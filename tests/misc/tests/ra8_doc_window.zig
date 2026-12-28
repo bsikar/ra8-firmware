@@ -13,7 +13,7 @@ const doc_wt_upper: u16 = 0x2000;
 const doc_wt_mid: u16 = 0x1800;
 const doc_wt_bad_polarity: u8 = 2;
 
-fn docRegs() *volatile soc.doc.r_doc_regs_t {
+fn docRegs() *volatile soc.doc.RDocRegs {
     return @ptrCast(soc.doc.ra8_doc());
 }
 

@@ -106,6 +106,3 @@ pub inline fn ra8_sdhi(instance: u8) ?*volatile RSdhiRegs {
 // Non-Secure IDAU bit[28] alias bases (when targeting NS TrustZone world).
 pub const k_ra8_sdhi0_ns_base_addr: usize = 0x50252000;
 pub const k_ra8_sdhi1_ns_base_addr: usize = 0x50252400;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_sdhi_regs_t = RSdhiRegs;

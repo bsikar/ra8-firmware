@@ -62,6 +62,3 @@ pub inline fn ra8_vreg_vccsel() *volatile u8 {
 pub inline fn ra8_vreg_lvocr() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_vreg_sysc_base_addr + k_ra8_vreg_off_lvocr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_vreg_vccsel_t = Ra8VregVccsel;

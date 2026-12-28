@@ -166,7 +166,3 @@ pub inline fn ra8_ipc_channel_to_unit(channel: u8) u8 {
     if (@as(u16, channel) >= @as(u16, k_ra8_ipc_channel_count)) return @intCast(k_ra8_ipc_nmi_unit_count);
     return channel >> 1;
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_ipc_core_id_t = Ra8IpcCoreId;
-pub const ra8_ipc_sem_attr_group_t = Ra8IpcSemAttrGroup;

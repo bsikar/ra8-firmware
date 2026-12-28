@@ -91,7 +91,7 @@ fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
     return true;
 }
 
-fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.r_usb_regs_t) bool {
+fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.RUsbRegs) bool {
     if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) return false;
     const pipe_bit: u16 = @as(u16, 1) << @intCast(i);
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);

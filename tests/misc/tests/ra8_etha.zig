@@ -31,9 +31,9 @@ var etha_cb_count: u32 = 0;
 var etha_cb_eaeis0: u32 = 0;
 var etha_cb_eaeis1: u32 = 0;
 var etha_cb_eaeis2: u32 = 0;
-var etha_cb_last_port: soc.etha.ra8_etha_port_t = 0;
+var etha_cb_last_port: soc.etha.Ra8EthaPort = 0;
 
-fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.ra8_etha_port_t, s0: u32, s1: u32, s2: u32) callconv(.c) void {
+fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.Ra8EthaPort, s0: u32, s1: u32, s2: u32) callconv(.c) void {
     _ = ctx;
     etha_cb_count += 1;
     etha_cb_eaeis0 = s0;
@@ -52,7 +52,7 @@ fn prep() void {
     etha_cb_last_port = soc.etha.k_ra8_etha_port_0;
 }
 
-fn makeCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
+fn makeCfg(mode: soc.etha.Ra8EthaOpc) hal.etha.Config {
     return .{
         .initial_mode = mode,
         .eaeie0_mask = 0,
@@ -237,7 +237,7 @@ test "etha power transition" {
 
 test "etha lifecycle bad args" {
     prep();
-    const bad: soc.etha.ra8_etha_port_t = soc.etha.k_ra8_etha_port_count;
+    const bad: soc.etha.Ra8EthaPort = soc.etha.k_ra8_etha_port_count;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.etha.ra8_etha_deinit(bad));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.etha.ra8_etha_enter_stop(bad));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.etha.ra8_etha_exit_stop(bad));
@@ -251,7 +251,7 @@ test "etha queue arb + depth" {
     const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     for (0..soc.etha.k_ra8_etha_tc_count) |i| {
-        const tc: soc.etha.ra8_etha_tc_t = @intCast(i);
+        const tc: soc.etha.Ra8EthaTc = @intCast(i);
         try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_queue_arb(soc.etha.k_ra8_etha_port_0, tc, @intCast(i)));
         try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_queue_depth(soc.etha.k_ra8_etha_port_0, tc, @intCast((i + 1) * 8)));
     }

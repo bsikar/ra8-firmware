@@ -24,7 +24,7 @@ var dma_rx_buf: [16]u32 = @splat(0);
 var dma_tx_only_buf: [8]u32 = @splat(0);
 var dma_bad_buf = [2]u32{ 1, 2 };
 
-fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 

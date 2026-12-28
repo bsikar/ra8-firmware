@@ -45,7 +45,7 @@ const dotf_test_iv3: u32 = 0x9ABCDEF0;
 const dotf_test_keyword_a: u32 = 0x01020304;
 const dotf_test_keyword_b: u32 = 0x05060708;
 
-fn dotfRegs(channel: u8) ?*volatile soc.dotf.ra8_dotf_regs_t {
+fn dotfRegs(channel: u8) ?*volatile soc.dotf.Ra8DotfRegs {
     const p = soc.dotf.ra8_dotf_regs(channel);
     if (p == null) return null;
     return @ptrCast(p);

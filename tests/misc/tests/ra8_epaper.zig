@@ -32,11 +32,11 @@ const epaper_bytes_8bpp_8x8: usize = 64;
 var state_bus: c.Ra8IoSpiBus = .{};
 var bus_ops: c.Ra8SpiBusOps = std.mem.zeroes(c.Ra8SpiBusOps);
 
-fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
+fn pinPort(pin: soc.common.Ra8PortPin) soc.common.Ra8Port {
     return @intCast((pin >> 8) & 0xFF);
 }
 
-fn pinIndex(pin: soc.common.ra8_port_pin_t) soc.common.ra8_pin_t {
+fn pinIndex(pin: soc.common.Ra8PortPin) soc.common.Ra8Pin {
     return @intCast(pin & 0xFF);
 }
 

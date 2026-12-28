@@ -27,7 +27,7 @@ var cb_ctx: ?*anyopaque = null;
 var cb_count: u32 = 0;
 var ctx_token: u8 = 0;
 
-fn i2cRegs(ch: u8) *volatile soc.i2c.r_i2c_regs_t {
+fn i2cRegs(ch: u8) *volatile soc.i2c.RI2cRegs {
     return @ptrCast(soc.i2c.ra8_i2c_regs(ch).?);
 }
 
@@ -90,7 +90,7 @@ test "target_init slot 0" {
 
     const reg_ptr = soc.i2c.ra8_i2c_regs(t_ch);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.i2c.RI2cRegs = @ptrCast(reg_ptr);
     try std.testing.expectEqual(t_sarl_exp, reg.SARL0);
     try std.testing.expectEqual(@as(u8, 0), reg.SARU0);
     try std.testing.expectEqual(@as(u8, soc.i2c.k_ra8_i2c_msk_icser_sar0e), reg.ICSER);

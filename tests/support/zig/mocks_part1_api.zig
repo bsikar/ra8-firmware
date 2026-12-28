@@ -126,11 +126,11 @@ pub const k_ra8_board_sdram_base = common.k_ra8_board_sdram_base;
 
 // ---- Re-exports from ra8_regs -----------------------------------------------
 pub const ra8_canfd = soc.canfd.ra8_canfd;
-pub const Ra8CtmsMode = soc.canfd.ra8_ctms_mode_t;
+pub const Ra8CtmsMode = soc.canfd.Ra8CtmsMode;
 pub const k_ra8_ctms_self_test_1 = soc.canfd.k_ra8_ctms_self_test_1;
 pub const k_ra8_canfd_data_bytes_max = soc.canfd.k_ra8_canfd_data_bytes_max;
 
-pub const Ra8CrcPoly = soc.crc.ra8_crc_poly_t;
+pub const Ra8CrcPoly = soc.crc.Ra8CrcPoly;
 pub const k_ra8_crc_poly_32_ieee802_3 = soc.crc.k_ra8_crc_poly_32_ieee802_3;
 
 pub const ra8_dmac = soc.dmac.ra8_dmac;
@@ -141,7 +141,7 @@ pub const ra8_doc = soc.doc.ra8_doc;
 pub const k_ra8_doc_mode_add = soc.doc.k_ra8_doc_mode_add;
 pub const k_ra8_doc_mask_oms = soc.doc.k_ra8_doc_mask_oms;
 
-pub const RDtcXferInfo = soc.dtc.r_dtc_xfer_info_t;
+pub const RDtcXferInfo = soc.dtc.RDtcXferInfo;
 
 pub const k_ra8_elc_event_icu_irq0 = soc.elc.k_ra8_elc_event_icu_irq0;
 
@@ -163,7 +163,7 @@ pub const k_ra8_eswm_miirr_rgrst1 = soc.ether.k_ra8_eswm_miirr_rgrst1;
 pub const k_ra8_eswm_miicr_miisel_rgmii = soc.ether.k_ra8_eswm_miicr_miisel_rgmii;
 pub const k_ra8_eswm_miicr_txcide = soc.ether.k_ra8_eswm_miicr_txcide;
 
-pub const Ra8GlcdcPixelFmt = soc.glcdc.ra8_glcdc_pixel_fmt_t;
+pub const Ra8GlcdcPixelFmt = soc.glcdc.Ra8GlcdcPixelFmt;
 pub const k_ra8_glcdc_fmt_rgb565 = soc.glcdc.k_ra8_glcdc_fmt_rgb565;
 
 pub const ra8_gpt = soc.gpt.ra8_gpt;
@@ -173,8 +173,8 @@ pub const k_ra8_i3c_i2c_msk_ntst_tdbef0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdb
 pub const k_ra8_i3c_i2c_msk_ntst_rdbff0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
 pub const k_ra8_i3c_i2c_msk_bcst_bfref = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
 
-pub const Ra8IcuIrqmd = soc.icu.ra8_icu_irqmd_t;
-pub const Ra8IcuFclksel = soc.icu.ra8_icu_fclksel_t;
+pub const Ra8IcuIrqmd = soc.icu.Ra8IcuIrqmd;
+pub const Ra8IcuFclksel = soc.icu.Ra8IcuFclksel;
 pub const k_ra8_icu_irqmd_falling = soc.icu.k_ra8_icu_irqmd_falling;
 pub const k_ra8_icu_fclksel_pclkb_64 = soc.icu.k_ra8_icu_fclksel_pclkb_64;
 pub const ra8_icu_ielsr = soc.icu.ra8_icu_ielsr;
@@ -182,16 +182,16 @@ pub const k_ra8_ielsr_iels_mask = soc.icu.k_ra8_ielsr_iels_mask;
 pub const k_ra8_ielsr_ir_mask = soc.icu.k_ra8_ielsr_ir_mask;
 pub const k_ra8_ielsr_dtce_mask = soc.icu.k_ra8_ielsr_dtce_mask;
 
-pub const Ra8IpcCoreId = soc.ipc.ra8_ipc_core_id_t;
+pub const Ra8IpcCoreId = soc.ipc.Ra8IpcCoreId;
 pub const k_ra8_ipc_core_cpu0 = soc.ipc.k_ra8_ipc_core_cpu0;
 pub const k_ra8_ipc_core_cpu1 = soc.ipc.k_ra8_ipc_core_cpu1;
 pub const k_ra8_ipc_sta_mask_rdy = soc.ipc.k_ra8_ipc_sta_mask_rdy;
 pub const ra8_ipc_channel = soc.ipc.ra8_ipc_channel;
 
-pub const Ra8SleepMode = soc.lpm.ra8_sleep_mode_t;
-pub const Ra8LpmDcssmode = soc.lpm.ra8_lpm_dcssmode_t;
-pub const Ra8LpmSscr1Ss2lp = soc.lpm.ra8_lpm_sscr1_ss2lp_t;
-pub const Ra8LpmDpsierIdx = soc.lpm.ra8_lpm_dpsier_idx_t;
+pub const Ra8SleepMode = soc.lpm.Ra8SleepMode;
+pub const Ra8LpmDcssmode = soc.lpm.Ra8LpmDcssmode;
+pub const Ra8LpmSscr1Ss2lp = soc.lpm.Ra8LpmSscr1Ss2lp;
+pub const Ra8LpmDpsierIdx = soc.lpm.Ra8LpmDpsierIdx;
 pub const k_ra8_lpm_lpscr_off = soc.lpm.k_ra8_lpm_lpscr_off;
 pub const k_ra8_lpm_prcr_off = soc.lpm.k_ra8_lpm_prcr_off;
 pub const k_ra8_lpm_dpsier2_off = soc.lpm.k_ra8_lpm_dpsier2_off;
@@ -209,7 +209,7 @@ pub const ra8_lpm_sysc_reg16 = soc.lpm.ra8_lpm_sysc_reg16;
 
 pub const k_ra8_mstp_eswm = soc.mstp.k_ra8_mstp_eswm;
 
-pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
+pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
 pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
 
 pub const ra8_port = soc.port.ra8_port;

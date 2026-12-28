@@ -135,7 +135,7 @@ test "gwca axi_init" {
 test "gwca install_linkfix" {
     prep();
     var table: [8]GwcaBasicDesc align(16) = @splat(.{});
-    const tbl: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&table);
+    const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.eth_gwca.ra8_eth_gwca_install_linkfix(null, 8));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 0));
@@ -153,7 +153,7 @@ test "gwca install_linkfix" {
 test "gwca bring_up full sequence" {
     prep();
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const tbl: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&table);
+    const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(gwmsPtr(), 2));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(gwarirmPtr(), 2));
@@ -169,7 +169,7 @@ test "gwca bring_up full sequence" {
 
 test "gwca timeout + bring_up failure legs" {
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const tbl: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&table);
+    const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
 
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(gwmsPtr()));
@@ -209,7 +209,7 @@ test "gwca configure_queue" {
     prep();
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
     var state_chain: [2]GwcaBasicDesc align(16) = @splat(.{});
-    const tbl: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&table);
+    const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 4));
 
     const cfg: hal.eth_gwca.QueueCfg = .{
@@ -247,7 +247,7 @@ test "gwca reload_queue" {
 test "gwca init_ring" {
     prep();
     var state_chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&state_chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&state_chain);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.eth_gwca.ra8_eth_gwca_init_ring(null, 4, 1500));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 1, 1500));
@@ -264,7 +264,7 @@ test "gwca init_ring" {
 test "gwca set_descriptor_buffer" {
     prep();
     var desc: GwcaBasicDesc = .{};
-    const dp: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&desc);
+    const dp: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&desc);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(null, @ptrFromInt(0x1000)));
     var buf: [16]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth_gwca.ra8_eth_gwca_set_descriptor_buffer(dp, &buf));
@@ -274,7 +274,7 @@ test "gwca set_descriptor_buffer" {
 test "gwca attach_buffers" {
     prep();
     var state_chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&state_chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&state_chain);
     var pool: [3 * gwca_slot_bytes_small]u8 = @splat(0);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.eth_gwca.ra8_eth_gwca_attach_buffers(null, 4, 64, &pool));
@@ -308,8 +308,8 @@ test "gwca kick_tx" {
 test "gwca find_slot" {
     prep();
     var chain: [gwca_chain_len]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
-    const ch_const: ?*const soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
+    const ch_const: ?*const soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth_gwca.ra8_eth_gwca_init_ring(ch, 5, 64));
 
     var found: u32 = 0;
@@ -334,7 +334,7 @@ test "gwca find_slot" {
 test "gwca tx_frame" {
     prep();
     var chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     var pool: [3 * gwca_slot_bytes_valid]u8 = @splat(0);
     const frame: [gwca_frame_bytes]u8 = @splat(0);
     var tail: u32 = 0;
@@ -349,7 +349,7 @@ test "gwca tx_frame" {
 test "gwca rx_frame" {
     prep();
     var chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     var pool: [3 * gwca_slot_bytes_valid]u8 = @splat(0);
     var out: [gwca_out_bytes]u8 = @splat(0);
     var head: u32 = 0;

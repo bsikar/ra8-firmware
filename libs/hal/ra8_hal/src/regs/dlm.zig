@@ -41,6 +41,3 @@ pub const k_ra8_alctrl_failcnt_shift: Ra8AlctrlBits = 30;
 pub const k_ra8_alctrl_al0: Ra8AlctrlBits = 0x00000000;
 pub const k_ra8_alctrl_al1: Ra8AlctrlBits = 0x00000005;
 pub const k_ra8_alctrl_al2: Ra8AlctrlBits = 0x000000A5;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_dlm_reg_addr_t = Ra8DlmRegAddr;

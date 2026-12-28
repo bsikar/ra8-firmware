@@ -50,23 +50,23 @@ pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
 
 // ---- ra8_regs register structs, constants, and MMIO accessors ---------------
-pub const Ra8Level = soc.common.ra8_level_t;
+pub const Ra8Level = soc.common.Ra8Level;
 pub const k_ra8_level_low = soc.common.k_ra8_level_low;
 
-pub const Ra8CrcPoly = soc.crc.ra8_crc_poly_t;
+pub const Ra8CrcPoly = soc.crc.Ra8CrcPoly;
 pub const k_ra8_crc_poly_16_ccitt = soc.crc.k_ra8_crc_poly_16_ccitt;
 
-pub const Ra8DrwWriteformat = soc.drw.ra8_drw_writeformat_t;
+pub const Ra8DrwWriteformat = soc.drw.Ra8DrwWriteformat;
 pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
 pub const k_ra8_drw_off_size = soc.drw.k_ra8_drw_off_size;
 pub const k_ra8_drw_size_height_pos = soc.drw.k_ra8_drw_size_height_pos;
 pub const k_ra8_drw_writefmt_rgb565 = soc.drw.k_ra8_drw_writefmt_rgb565;
 pub const ra8_drw_reg32 = soc.drw.ra8_drw_reg32;
 
-pub const Ra8ElcEvent = soc.elc.ra8_elc_event_t;
+pub const Ra8ElcEvent = soc.elc.Ra8ElcEvent;
 pub const k_ra8_elc_event_ulpt0_ulpti = soc.elc.k_ra8_elc_event_ulpt0_ulpti;
 
-pub const Ra8GlcdcPixelFmt = soc.glcdc.ra8_glcdc_pixel_fmt_t;
+pub const Ra8GlcdcPixelFmt = soc.glcdc.Ra8GlcdcPixelFmt;
 
 pub const k_ra8_lpm_lococr_off = soc.lpm.k_ra8_lpm_lococr_off;
 pub const k_ra8_lpm_prcr_off = soc.lpm.k_ra8_lpm_prcr_off;
@@ -77,44 +77,44 @@ pub const ra8_lpm_icu_reg32 = soc.lpm.ra8_lpm_icu_reg32;
 pub const ra8_lpm_sysc_reg16 = soc.lpm.ra8_lpm_sysc_reg16;
 pub const ra8_lpm_sysc_reg8 = soc.lpm.ra8_lpm_sysc_reg8;
 
-pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
+pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
 pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
 
-pub const RSciRegs = soc.sci.r_sci_regs_t;
+pub const RSciRegs = soc.sci.RSciRegs;
 pub const ra8_sci = soc.sci.ra8_sci;
 pub const k_ra8_sci_csr_bit_rdrf = soc.sci.k_ra8_sci_csr_bit_rdrf;
 pub const k_ra8_sci_csr_bit_tdre = soc.sci.k_ra8_sci_csr_bit_tdre;
 
-pub const RSpiRegs = soc.spi.r_spi_regs_t;
+pub const RSpiRegs = soc.spi.RSpiRegs;
 pub const ra8_spi = soc.spi.ra8_spi;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
 
-pub const RTsnCalRegs = soc.tsn.r_tsn_cal_regs_t;
-pub const RTsnCtrlRegs = soc.tsn.r_tsn_ctrl_regs_t;
+pub const RTsnCalRegs = soc.tsn.RTsnCalRegs;
+pub const RTsnCtrlRegs = soc.tsn.RTsnCtrlRegs;
 pub const ra8_tsn = soc.tsn.ra8_tsn;
 pub const k_ra8_tscr_mask_all = soc.tsn.k_ra8_tscr_mask_all;
 pub const k_ra8_tscr_mask_tsen = soc.tsn.k_ra8_tscr_mask_tsen;
 pub const k_ra8_tscr_mask_tsoe = soc.tsn.k_ra8_tscr_mask_tsoe;
 pub const k_ra8_tsn_cal_base_addr = soc.tsn.k_ra8_tsn_cal_base_addr;
 
-pub const RUlptRegs = soc.ulpt.r_ulpt_regs_t;
+pub const RUlptRegs = soc.ulpt.RUlptRegs;
 pub const ra8_ulpt = soc.ulpt.ra8_ulpt;
 
-pub const RWdtRegs = soc.wdt.r_wdt_regs_t;
+pub const RWdtRegs = soc.wdt.RWdtRegs;
 pub const ra8_wdt = soc.wdt.ra8_wdt;
 pub const k_ra8_wdt_refresh_b = soc.wdt.k_ra8_wdt_refresh_b;
 
 // ---- RMAC register constants & types (soc.rmac) ----------------------------
-pub const RRmacRegs = soc.rmac.r_rmac_regs_t;
+pub const RRmacRegs = soc.rmac.RRmacRegs;
 pub const ra8_rmac = soc.rmac.ra8_rmac;
-pub const Ra8RmacPort = soc.rmac.ra8_rmac_port_t;
-pub const Ra8RmacPis = soc.rmac.ra8_rmac_pis_t;
-pub const Ra8RmacLsc = soc.rmac.ra8_rmac_lsc_t;
-pub const Ra8RmacDuplex = soc.rmac.ra8_rmac_duplex_t;
-pub const Ra8RmacMrafc = soc.rmac.ra8_rmac_mrafc_t;
-pub const Ra8RmacPauseMode = soc.rmac.ra8_rmac_pause_mode_t;
-pub const Ra8RmacPfcGroup = soc.rmac.ra8_rmac_pfc_group_t;
+pub const Ra8RmacPort = soc.rmac.Ra8RmacPort;
+pub const Ra8RmacPis = soc.rmac.Ra8RmacPis;
+pub const Ra8RmacLsc = soc.rmac.Ra8RmacLsc;
+pub const Ra8RmacDuplex = soc.rmac.Ra8RmacDuplex;
+pub const Ra8RmacMrafc = soc.rmac.Ra8RmacMrafc;
+pub const Ra8RmacPauseMode = soc.rmac.Ra8RmacPauseMode;
+pub const Ra8RmacPfcGroup = soc.rmac.Ra8RmacPfcGroup;
 
 pub const k_ra8_rmac_port_0 = soc.rmac.k_ra8_rmac_port_0;
 pub const k_ra8_rmac_port_1 = soc.rmac.k_ra8_rmac_port_1;

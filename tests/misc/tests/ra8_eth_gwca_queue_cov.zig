@@ -46,7 +46,7 @@ test "compose stop_on_last -> SL" {
     prep();
     var table: [4]GwcaBasicDesc align(16) = @splat(.{});
     var chain: [2]GwcaBasicDesc align(16) = @splat(.{});
-    const tbl: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&table);
+    const tbl: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&table);
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth_gwca.ra8_eth_gwca_install_linkfix(tbl, 4));
 
     const cfg: hal.eth_gwca.QueueCfg = .{
@@ -72,7 +72,7 @@ test "decode_ptr null guard" {
 test "tx_frame happy path" {
     prep();
     var chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     const pool: [*]u8 = @ptrFromInt(sram_tx_pool_addr);
     var frame: [gwca_frame_bytes]u8 = undefined;
     var tail: u32 = 0;
@@ -94,7 +94,7 @@ test "tx_frame happy path" {
 test "tx_frame queue full" {
     prep();
     var chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     const pool: [*]u8 = @ptrFromInt(sram_tx_pool_addr);
     const frame: [gwca_frame_bytes]u8 = @splat(0);
     var tail: u32 = 0;
@@ -112,7 +112,7 @@ test "tx_frame queue full" {
 test "tx_frame unbacked slot" {
     prep();
     var chain: [4]GwcaBasicDesc align(16) = @splat(.{});
-    const ch: ?*soc.ether.ra8_gwca_basic_descriptor_t = @ptrCast(&chain);
+    const ch: ?*soc.ether.Ra8GwcaBasicDescriptor = @ptrCast(&chain);
     const frame: [gwca_frame_bytes]u8 = @splat(0);
     var tail: u32 = 0;
 

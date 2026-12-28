@@ -394,7 +394,3 @@ pub const RMipiDsiRegs = extern struct {
 pub inline fn ra8_mipi_dsi() *volatile RMipiDsiRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_mipi_dsi_base_addr_s)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_mipi_dsi_regs_t = RMipiDsiRegs;
-pub const ra8_mipi_dsi_bta_t = Ra8MipiDsiBta;

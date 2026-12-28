@@ -75,7 +75,3 @@ pub const RPdgRegs = extern struct {
 pub inline fn ra8_pdg() *volatile RPdgRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_pdg_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_pdg_regs_t = RPdgRegs;
-pub const ra8_pdg_frange_t = Ra8PdgFrange;

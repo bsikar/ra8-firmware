@@ -42,7 +42,7 @@ fn makeCfg() c.Ra8AcmphsCfg {
 
 test "acmphs init happy" {
     c.ra8_fake_mmap_reset();
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     reg.CMPCTL = acmphs_probe_cmpctl;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
@@ -53,7 +53,7 @@ test "acmphs enable first channel" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_enable(ra8_acmphs_test_ch_first));
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     try std.testing.expectEqual(
         @as(u8, soc.acmphs.k_ra8_acmphs_mask_hcen),
         reg.CMPCTL & @as(u8, @intCast(soc.acmphs.k_ra8_acmphs_mask_hcen)),
@@ -78,7 +78,7 @@ test "acmphs enable bad channel" {
 
 test "acmphs read output high" {
     c.ra8_fake_mmap_reset();
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     reg.CMPMON = @intCast(soc.acmphs.k_ra8_acmphs_mask_hcmon);
 
     var level: c.Ra8Level = c.k_ra8_level_low;
@@ -109,7 +109,7 @@ test "acmphs channel_init configured" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(ra8_acmphs_test_ch_first, &cfg));
 
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     try std.testing.expect((reg.CMPCTL & @as(u8, @intCast(soc.acmphs.k_ra8_acmphs_mask_hcen))) != 0);
     try std.testing.expectEqual(@as(u8, 0x01), reg.CMPSEL0);
     try std.testing.expectEqual(@as(u8, 0x02), reg.CMPSEL1);
@@ -135,7 +135,7 @@ test "acmphs channel_init no filter + invert" {
     cfg.edge = c.k_ra8_acmphs_edge_fall;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(ra8_acmphs_test_ch_first, &cfg));
 
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     try std.testing.expect((reg.CMPCTL & @as(u8, @intCast(soc.acmphs.k_ra8_acmphs_mask_cdfs))) == 0);
     try std.testing.expect((reg.CMPCTL & @as(u8, @intCast(soc.acmphs.k_ra8_acmphs_mask_cinv))) != 0);
 }
@@ -152,7 +152,7 @@ test "acmphs channel_deinit" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(ra8_acmphs_test_ch_first, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_deinit(ra8_acmphs_test_ch_first));
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_first).?);
     try std.testing.expectEqual(@as(u8, 0), reg.CMPCTL);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_acmphs_channel_deinit(ra8_acmphs_test_ch_bad));
 }
@@ -166,7 +166,7 @@ test "acmphs set_inputs" {
     prepW42();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_set_inputs(ra8_acmphs_test_ch_mid, 0xAA, 0x55));
 
-    const reg: *volatile soc.acmphs.r_acmphs_regs_t = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_mid).?);
+    const reg: *volatile soc.acmphs.RAcmphsRegs = @ptrCast(soc.acmphs.ra8_acmphs(ra8_acmphs_test_ch_mid).?);
     try std.testing.expectEqual(@as(u8, 0xAA), reg.CMPSEL0);
     try std.testing.expectEqual(@as(u8, 0x55), reg.CMPSEL1);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_acmphs_set_inputs(ra8_acmphs_test_ch_bad, 0, 0));

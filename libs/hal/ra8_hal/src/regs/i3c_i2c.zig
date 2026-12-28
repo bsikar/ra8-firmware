@@ -192,6 +192,3 @@ pub inline fn i3c_i2c_regs(channel: u8) ?*volatile RI3cI2cRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_i3c_i2c_channel_count))) return null;
     return @ptrFromInt(@as(usize, @intCast(k_ra8_i3c_i2c0_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_i3c_i2c_regs_t = RI3cI2cRegs;

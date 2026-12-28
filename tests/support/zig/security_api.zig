@@ -96,20 +96,20 @@ pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
 // ---- Port / pin constants (`soc.common` / `ra8_port_constants.h`) ----------
-pub const Ra8Port = soc.common.ra8_port_t;
+pub const Ra8Port = soc.common.Ra8Port;
 pub const k_ra8_port_count = soc.common.k_ra8_port_count;
 pub const k_ra8_port_max = soc.common.k_ra8_port_max;
-pub const Ra8Pin = soc.common.ra8_pin_t;
+pub const Ra8Pin = soc.common.Ra8Pin;
 pub const k_ra8_pin_count = soc.common.k_ra8_pin_count;
 pub const k_ra8_pin_max = soc.common.k_ra8_pin_max;
-pub const Ra8PortPin = soc.common.ra8_port_pin_t;
+pub const Ra8PortPin = soc.common.Ra8PortPin;
 pub const k_ra8_pin_none = soc.common.k_ra8_pin_none;
 pub const k_ra8_pin_led1 = soc.common.k_ra8_pin_led1;
 pub const k_ra8_pin_led2 = soc.common.k_ra8_pin_led2;
 pub const k_ra8_pin_led3 = soc.common.k_ra8_pin_led3;
 
 // ---- DLM registers (`soc.dlm` / `ra8_dlm_regs.h`) --------------------------
-pub const Ra8DlmRegAddr = soc.dlm.ra8_dlm_reg_addr_t;
+pub const Ra8DlmRegAddr = soc.dlm.Ra8DlmRegAddr;
 pub const k_ra8_pscu_base_addr = soc.dlm.k_ra8_pscu_base_addr;
 pub const k_ra8_pscu_ns_base_addr = soc.dlm.k_ra8_pscu_ns_base_addr;
 pub const k_ra8_dlmmon_addr = soc.dlm.k_ra8_dlmmon_addr;
@@ -165,7 +165,7 @@ pub const k_ra8_periph_bus_base_addr: usize = 0x40000000;
 pub const k_ra8_periph_bus_ns_base_addr: usize = 0x50000000;
 
 // ---- SAU (`soc.sau` + `ra8_sau.h`) -----------------------------------------
-pub const RSauRegs = soc.sau.r_sau_regs_t;
+pub const RSauRegs = soc.sau.RSauRegs;
 pub const k_ra8_sau_ctrl_enable = soc.sau.k_ra8_sau_ctrl_enable;
 pub const k_ra8_sau_ctrl_allns = soc.sau.k_ra8_sau_ctrl_allns;
 pub const k_ra8_sau_rlar_enable = soc.sau.k_ra8_sau_rlar_enable;
@@ -487,11 +487,11 @@ pub fn ra8_kbd_apply(t: ?*Ra8KbdText, kb: ?*Ra8KbdLayout, key_idx: u8) Ra8Err {
     const txt = t orelse return k_ra8_err_null_ptr;
     const layout = kb orelse return k_ra8_err_null_ptr;
     var native_kb = kbdFromWire(layout);
-    var native_t: fw_keyboard.Text = .{ .buf = txt.buf, .len = txt.len, .committed = txt.committed };
-    fw_keyboard.apply(&native_t, &native_kb, key_idx);
-    txt.buf = native_t.buf;
-    txt.len = native_t.len;
-    txt.committed = native_t.committed;
+    var native_text: fw_keyboard.Text = .{ .buf = txt.buf, .len = txt.len, .committed = txt.committed };
+    fw_keyboard.apply(&native_text, &native_kb, key_idx);
+    txt.buf = native_text.buf;
+    txt.len = native_text.len;
+    txt.committed = native_text.committed;
     kbdToWire(layout, &native_kb);
     return k_ra8_ok;
 }
@@ -849,7 +849,7 @@ pub const k_ra8_rsip_mask_status_bistok = soc.rsip.fields.k_ra8_rsip_mask_status
 pub const k_ra8_rsip_mask_isr_done = soc.rsip.fields.k_ra8_rsip_mask_isr_done;
 pub const k_ra8_rsip_mask_isr_rnd = soc.rsip.fields.k_ra8_rsip_mask_isr_rnd;
 
-pub const Ra8RsipAesMode = soc.rsip.fields.ra8_rsip_aes_mode_t;
+pub const Ra8RsipAesMode = soc.rsip.fields.Ra8RsipAesMode;
 pub const k_ra8_rsip_aes_mode_ecb = soc.rsip.fields.k_ra8_rsip_aes_mode_ecb;
 pub const k_ra8_rsip_aes_mode_cbc = soc.rsip.fields.k_ra8_rsip_aes_mode_cbc;
 pub const k_ra8_rsip_aes_mode_ctr = soc.rsip.fields.k_ra8_rsip_aes_mode_ctr;
@@ -858,13 +858,13 @@ pub const k_ra8_rsip_aes_mode_ccm = soc.rsip.fields.k_ra8_rsip_aes_mode_ccm;
 pub const k_ra8_rsip_aes_mode_cmac = soc.rsip.fields.k_ra8_rsip_aes_mode_cmac;
 pub const k_ra8_rsip_aes_mode_gmac = soc.rsip.fields.k_ra8_rsip_aes_mode_gmac;
 
-pub const Ra8RsipAesDir = soc.rsip.fields.ra8_rsip_aes_dir_t;
+pub const Ra8RsipAesDir = soc.rsip.fields.Ra8RsipAesDir;
 pub const k_ra8_rsip_dir_encrypt = soc.rsip.fields.k_ra8_rsip_dir_encrypt;
 pub const k_ra8_rsip_dir_decrypt = soc.rsip.fields.k_ra8_rsip_dir_decrypt;
 
 pub const k_ra8_rsip_sym_alg_aes128 = soc.rsip.fields.k_ra8_rsip_sym_alg_aes128;
 
-pub const Ra8RsipHashAlg = soc.rsip.fields.ra8_rsip_hash_alg_t;
+pub const Ra8RsipHashAlg = soc.rsip.fields.Ra8RsipHashAlg;
 pub const k_ra8_rsip_hash_sha224 = soc.rsip.fields.k_ra8_rsip_hash_sha224;
 pub const k_ra8_rsip_hash_sha256 = soc.rsip.fields.k_ra8_rsip_hash_sha256;
 pub const k_ra8_rsip_hash_sha384 = soc.rsip.fields.k_ra8_rsip_hash_sha384;
@@ -878,16 +878,16 @@ pub const k_ra8_rsip_hash_sha3_512 = soc.rsip.fields.k_ra8_rsip_hash_sha3_512;
 pub const k_ra8_rsip_hash_shake128 = soc.rsip.fields.k_ra8_rsip_hash_shake128;
 pub const k_ra8_rsip_hash_shake256 = soc.rsip.fields.k_ra8_rsip_hash_shake256;
 
-pub const Ra8RsipRsaSize = soc.rsip.fields.ra8_rsip_rsa_size_t;
+pub const Ra8RsipRsaSize = soc.rsip.fields.Ra8RsipRsaSize;
 pub const k_ra8_rsip_rsa_1024 = soc.rsip.fields.k_ra8_rsip_rsa_1024;
 pub const k_ra8_rsip_rsa_2048 = soc.rsip.fields.k_ra8_rsip_rsa_2048;
 pub const k_ra8_rsip_rsa_3072 = soc.rsip.fields.k_ra8_rsip_rsa_3072;
 pub const k_ra8_rsip_rsa_4096 = soc.rsip.fields.k_ra8_rsip_rsa_4096;
 
-pub const Ra8RsipRsaPad = soc.rsip.fields.ra8_rsip_rsa_pad_t;
+pub const Ra8RsipRsaPad = soc.rsip.fields.Ra8RsipRsaPad;
 pub const k_ra8_rsip_rsa_pad_oaep = soc.rsip.fields.k_ra8_rsip_rsa_pad_oaep;
 
-pub const Ra8RsipCurve = soc.rsip.fields.ra8_rsip_curve_t;
+pub const Ra8RsipCurve = soc.rsip.fields.Ra8RsipCurve;
 pub const k_ra8_rsip_curve_secp192r1 = soc.rsip.fields.k_ra8_rsip_curve_secp192r1;
 pub const k_ra8_rsip_curve_secp224r1 = soc.rsip.fields.k_ra8_rsip_curve_secp224r1;
 pub const k_ra8_rsip_curve_secp256r1 = soc.rsip.fields.k_ra8_rsip_curve_secp256r1;
@@ -905,7 +905,7 @@ pub const k_ra8_rsip_asym_op_ecdsa_verify = soc.rsip.fields.k_ra8_rsip_asym_op_e
 pub const k_ra8_rsip_asym_op_eddsa_sign = soc.rsip.fields.k_ra8_rsip_asym_op_eddsa_sign;
 pub const k_ra8_rsip_asym_op_eddsa_verify = soc.rsip.fields.k_ra8_rsip_asym_op_eddsa_verify;
 
-pub const Ra8RsipOemCmd = soc.rsip.fields.ra8_rsip_oem_cmd_t;
+pub const Ra8RsipOemCmd = soc.rsip.fields.Ra8RsipOemCmd;
 pub const k_ra8_rsip_oem_cmd_invalid = soc.rsip.fields.k_ra8_rsip_oem_cmd_invalid;
 pub const k_ra8_rsip_oem_cmd_aes128 = soc.rsip.fields.k_ra8_rsip_oem_cmd_aes128;
 pub const k_ra8_rsip_oem_cmd_aes192 = soc.rsip.fields.k_ra8_rsip_oem_cmd_aes192;
@@ -934,7 +934,7 @@ pub const k_ra8_rsip_handle_words_ecc256_priv = soc.rsip.fields.k_ra8_rsip_handl
 pub const k_ra8_rsip_handle_words_rsa2048_priv = soc.rsip.fields.k_ra8_rsip_handle_words_rsa2048_priv;
 pub const k_ra8_rsip_handle_words_rsa4096_priv = soc.rsip.fields.k_ra8_rsip_handle_words_rsa4096_priv;
 
-pub const Ra8RsipKdfOp = soc.rsip.fields.ra8_rsip_kdf_op_t;
+pub const Ra8RsipKdfOp = soc.rsip.fields.Ra8RsipKdfOp;
 pub const k_ra8_rsip_kdf_op_hkdf_sha256 = soc.rsip.fields.k_ra8_rsip_kdf_op_hkdf_sha256;
 pub const k_ra8_rsip_kdf_op_hkdf_sha384 = soc.rsip.fields.k_ra8_rsip_kdf_op_hkdf_sha384;
 pub const k_ra8_rsip_kdf_op_hkdf_sha512 = soc.rsip.fields.k_ra8_rsip_kdf_op_hkdf_sha512;
@@ -945,11 +945,11 @@ pub const k_ra8_rsip_kv_op_read = soc.rsip.fields.k_ra8_rsip_kv_op_read;
 pub const k_ra8_rsip_kv_op_write = soc.rsip.fields.k_ra8_rsip_kv_op_write;
 pub const k_ra8_rsip_kv_op_erase = soc.rsip.fields.k_ra8_rsip_kv_op_erase;
 
-pub const Ra8RsipLifeState = soc.rsip.fields.ra8_rsip_life_state_t;
+pub const Ra8RsipLifeState = soc.rsip.fields.Ra8RsipLifeState;
 pub const k_ra8_rsip_life_cm = soc.rsip.fields.k_ra8_rsip_life_cm;
 pub const k_ra8_rsip_life_dpl = soc.rsip.fields.k_ra8_rsip_life_dpl;
 
-pub const Ra8RsipDebugLevel = soc.rsip.fields.ra8_rsip_debug_level_t;
+pub const Ra8RsipDebugLevel = soc.rsip.fields.Ra8RsipDebugLevel;
 pub const k_ra8_rsip_debug_al0 = soc.rsip.fields.k_ra8_rsip_debug_al0;
 pub const k_ra8_rsip_debug_al1 = soc.rsip.fields.k_ra8_rsip_debug_al1;
 

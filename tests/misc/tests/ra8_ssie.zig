@@ -11,7 +11,7 @@ const ssie_cfg_tx_threshold: u8 = 7;
 const ssie_cfg_tx_threshold2: u8 = 0x40;
 const ssie_cfg_rx_threshold: u8 = 0x40;
 
-fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 
@@ -49,7 +49,7 @@ test "ssie init happy (controller I2S)" {
 
     const reg_ptr = soc.ssie.ra8_ssie(c.k_ra8_ssie_test_ch0);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile soc.ssie.r_ssie_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.ssie.RSsieRegs = @ptrCast(reg_ptr);
 
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_mst)) != 0);
     try std.testing.expectEqual(
@@ -96,7 +96,7 @@ test "ssie init peripheral TDM-4 24-bit" {
 
     const reg_ptr = soc.ssie.ra8_ssie(c.k_ra8_ssie_test_ch1);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile soc.ssie.r_ssie_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.ssie.RSsieRegs = @ptrCast(reg_ptr);
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_mst));
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_cks)) != 0);
     try std.testing.expectEqual(@as(u32, soc.ssie.k_ra8_ssie_omod_tdm), reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_omod));

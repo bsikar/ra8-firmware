@@ -36,6 +36,3 @@ pub const k_ra8_sau_rlar_limit_mask: Ra8SauRlarField = 0xFFFFFFE0;
 pub inline fn ra8_sau_regs() *volatile RSauRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_sau_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_sau_regs_t = RSauRegs;

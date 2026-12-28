@@ -24,7 +24,7 @@ const epaper_test_vcom_loopback: u16 = 0xFFFF;
 var state_bus: c.Ra8IoSpiBus = .{};
 var bus_ops: c.Ra8SpiBusOps = std.mem.zeroes(c.Ra8SpiBusOps);
 
-fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
+fn pinPort(pin: soc.common.Ra8PortPin) soc.common.Ra8Port {
     return @intCast((pin >> 8) & 0xFF);
 }
 

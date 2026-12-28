@@ -53,7 +53,7 @@ test "kinds with no row report not_found, not a zeroed row" {
 }
 
 test "uart 0..9 walk SCI0 down to SCI9" {
-    const want = [_]soc.mstp.ra8_mstp_t{
+    const want = [_]soc.mstp.Ra8Mstp{
         soc.mstp.k_ra8_mstp_sci0, soc.mstp.k_ra8_mstp_sci1, soc.mstp.k_ra8_mstp_sci2, soc.mstp.k_ra8_mstp_sci3, soc.mstp.k_ra8_mstp_sci4,
         soc.mstp.k_ra8_mstp_sci5, soc.mstp.k_ra8_mstp_sci6, soc.mstp.k_ra8_mstp_sci7, soc.mstp.k_ra8_mstp_sci8, soc.mstp.k_ra8_mstp_sci9,
     };
@@ -104,7 +104,7 @@ test "one past the last instance of a run is not_found" {
 test "resolve rejects an out-of-range kind and a NULL row" {
     const good: c.FwClockModule = .{ .kind = c.k_fw_clock_module_uart, .index = 0 };
     const bad: c.FwClockModule = .{
-        .kind = @intCast(c.K_FW_CLOCK_MODULE_KIND_COUNT),
+        .kind = @intCast(c.fw_clock_module_kind_count),
         .index = 0,
     };
     var row = std.mem.zeroes(c.FwClockRa8Row);

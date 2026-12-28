@@ -53,6 +53,3 @@ pub const k_ra8_mpu_rlar_limit_mask: Ra8MpuRlarBits = 0xFFFFFFE0;
 pub inline fn ra8_mpu_regs() *volatile RMpuRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_mpu_core_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_mpu_regs_t = RMpuRegs;

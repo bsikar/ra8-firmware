@@ -109,8 +109,8 @@ pub const k_ra8_clock_id_mriclk: Ra8ClockId = 9;
 
 // ---- ra8_icu.h / ra8_isr.h -------------------------------------------------
 pub const Ra8IcuIrqCfg = extern struct {
-    sense: soc.icu.ra8_icu_irqmd_t = 0,
-    filter_div: soc.icu.ra8_icu_fclksel_t = 0,
+    sense: soc.icu.Ra8IcuIrqmd = 0,
+    filter_div: soc.icu.Ra8IcuFclksel = 0,
     filter_en: bool = false,
 };
 

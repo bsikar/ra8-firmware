@@ -56,8 +56,8 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         const t = b.addTest(.{ .root_module = m });
-        const run_t = b.addRunArtifact(t);
-        ra8_build.configureHostTestRun(b, test_step, t, run_t);
-        test_step.dependOn(&run_t.step);
+        const run_unit = b.addRunArtifact(t);
+        ra8_build.configureHostTestRun(b, test_step, t, run_unit);
+        test_step.dependOn(&run_unit.step);
     }
 }

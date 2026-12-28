@@ -296,8 +296,3 @@ pub inline fn ra8_etha(port: Ra8EthaPort) *volatile REthaRegs {
     const base: usize = if (port == k_ra8_etha_port_1) ether.k_ra8_etha1_base_addr else ether.k_ra8_etha0_base_addr;
     return @ptrFromInt(base);
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_etha_opc_t = Ra8EthaOpc;
-pub const ra8_etha_port_t = Ra8EthaPort;
-pub const ra8_etha_tc_t = Ra8EthaTc;

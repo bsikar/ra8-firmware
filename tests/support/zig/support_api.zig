@@ -31,12 +31,12 @@ pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
 
 // ---- fw_os & fw_os_host_test -----------------------------------------------
-pub const K_FW_OS_THREAD_STORAGE_WORDS: usize = 32;
-pub const K_FW_OS_MUTEX_STORAGE_WORDS: usize = 16;
-pub const K_FW_OS_SEM_STORAGE_WORDS: usize = 16;
-pub const K_FW_OS_QUEUE_STORAGE_WORDS: usize = 16;
-pub const K_FW_OS_WAIT_FOREVER: u32 = 0xFFFF_FFFF;
-pub const K_FW_OS_NO_WAIT: u32 = 0;
+pub const fw_os_thread_storage_words: usize = 32;
+pub const fw_os_mutex_storage_words: usize = 16;
+pub const fw_os_sem_storage_words: usize = 16;
+pub const fw_os_queue_storage_words: usize = 16;
+pub const fw_os_wait_forever: u32 = 0xFFFF_FFFF;
+pub const fw_os_no_wait: u32 = 0;
 
 pub const FwOsPriority = u8;
 pub const k_fw_os_priority_idle: FwOsPriority = 0;
@@ -45,15 +45,15 @@ pub const k_fw_os_priority_normal: FwOsPriority = 2;
 pub const k_fw_os_priority_high: FwOsPriority = 3;
 
 pub const FwOsThread = extern struct {
-    storage: [K_FW_OS_THREAD_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_thread_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsMutex = extern struct {
-    storage: [K_FW_OS_MUTEX_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_mutex_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsSem = extern struct {
-    storage: [K_FW_OS_SEM_STORAGE_WORDS]u64 = @splat(0),
+    storage: [fw_os_sem_storage_words]u64 = @splat(0),
 };
 
 pub const FwOsIrqKey = u32;

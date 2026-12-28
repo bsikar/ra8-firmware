@@ -77,7 +77,3 @@ pub const RDtcXferInfo = extern struct {
 pub inline fn ra8_dtc() *volatile RDtcRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_dtc_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_dtc_regs_t = RDtcRegs;
-pub const r_dtc_xfer_info_t = RDtcXferInfo;

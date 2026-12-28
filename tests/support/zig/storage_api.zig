@@ -103,9 +103,9 @@ pub const Ra8LogByteSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: Ra8LogByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
 // ---- SoC registers, constants, and inline accessors (`ra8_regs`) ------------
-pub const Ra8Port = soc.common.ra8_port_t;
-pub const Ra8Pin = soc.common.ra8_pin_t;
-pub const Ra8PortPin = soc.common.ra8_port_pin_t;
+pub const Ra8Port = soc.common.Ra8Port;
+pub const Ra8Pin = soc.common.Ra8Pin;
+pub const Ra8PortPin = soc.common.Ra8PortPin;
 pub const k_ra8_port_10 = soc.common.k_ra8_port_10;
 pub const k_ra8_pin_3 = soc.common.k_ra8_pin_3;
 pub const k_ra8_pin_none = soc.common.k_ra8_pin_none;
@@ -128,25 +128,25 @@ pub const k_ra8_mrcps_mask_prgbsyc = soc.flash.k_ra8_mrcps_mask_prgbsyc;
 pub const ra8_mram_reg8 = soc.flash.ra8_mram_reg8;
 
 // OSPI / xSPI
-pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
+pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
 pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
-pub inline fn ra8_xspi(instance: u8) ?*volatile soc.ospi.r_xspi_regs_t {
+pub inline fn ra8_xspi(instance: u8) ?*volatile soc.ospi.RXspiRegs {
     return @ptrCast(soc.ospi.ra8_xspi(instance));
 }
 
 // SCI
 pub const k_ra8_sci_csr_bit_rdrf = soc.sci.k_ra8_sci_csr_bit_rdrf;
 pub const k_ra8_sci_csr_bit_tdre = soc.sci.k_ra8_sci_csr_bit_tdre;
-pub inline fn ra8_sci(channel: u8) ?*volatile soc.sci.r_sci_regs_t {
+pub inline fn ra8_sci(channel: u8) ?*volatile soc.sci.RSciRegs {
     return @ptrCast(soc.sci.ra8_sci(channel));
 }
 
 // SDHI
-pub const RSdhiRegs = soc.sdhi.r_sdhi_regs_t;
+pub const RSdhiRegs = soc.sdhi.RSdhiRegs;
 pub const k_ra8_sdhi_option_bus_1bit = soc.sdhi.k_ra8_sdhi_option_bus_1bit;
 pub const k_ra8_sdhi_option_bus_4bit = soc.sdhi.k_ra8_sdhi_option_bus_4bit;
 pub const k_ra8_sdhi_r1_app_cmd_mask = soc.sdhi.k_ra8_sdhi_r1_app_cmd_mask;
-pub inline fn ra8_sdhi(instance: u8) ?*volatile soc.sdhi.r_sdhi_regs_t {
+pub inline fn ra8_sdhi(instance: u8) ?*volatile soc.sdhi.RSdhiRegs {
     return @ptrCast(soc.sdhi.ra8_sdhi(instance));
 }
 

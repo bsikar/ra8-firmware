@@ -29,7 +29,7 @@ fn captureSetupMirror(usbreq_live: u16, usbval_live: u16, usbindx_live: u16, usb
 }
 
 fn dispatchIfNew(
-    reg: *volatile soc.usb.r_usb_regs_t,
+    reg: *volatile soc.usb.RUsbRegs,
     usbreq_live: u16,
     usbval_live: u16,
     usbindx_live: u16,

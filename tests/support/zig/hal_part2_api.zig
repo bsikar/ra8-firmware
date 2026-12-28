@@ -81,7 +81,7 @@ pub const ra8_time_on_tick = common.ra8_time_on_tick;
 
 // soc.acmphs
 pub const k_ra8_acmphs0_base_addr = soc.acmphs.k_ra8_acmphs0_base_addr;
-pub const RAcmphsRegs = soc.acmphs.r_acmphs_regs_t;
+pub const RAcmphsRegs = soc.acmphs.RAcmphsRegs;
 pub const ra8_acmphs = soc.acmphs.ra8_acmphs;
 
 // soc.cnecc
@@ -98,11 +98,11 @@ pub const k_ra8_drw_ns_base_addr = soc.drw.k_ra8_drw_ns_base_addr;
 pub const k_ra8_elc_event_pdm_dat2 = soc.elc.k_ra8_elc_event_pdm_dat2;
 
 // soc.gpt
-pub const RGptChannelRegs = soc.gpt.r_gpt_channel_regs_t;
+pub const RGptChannelRegs = soc.gpt.RGptChannelRegs;
 
 // soc.i2c
 pub const k_ra8_i2c0_base_addr = soc.i2c.k_ra8_i2c0_base_addr;
-pub const RI2cRegs = soc.i2c.r_i2c_regs_t;
+pub const RI2cRegs = soc.i2c.RI2cRegs;
 
 // soc.lpm
 pub const k_ra8_lpm_wupen0_off = soc.lpm.k_ra8_lpm_wupen0_off;
@@ -132,9 +132,9 @@ pub const k_ra8_mipi_dsi_vmset0_hsanolp = soc.mipi_dsi.k_ra8_mipi_dsi_vmset0_hsa
 pub const k_ra8_mipi_dsi_vmset0_vstart = soc.mipi_dsi.k_ra8_mipi_dsi_vmset0_vstart;
 pub const k_ra8_mipi_dsi_vmsr_stop = soc.mipi_dsi.k_ra8_mipi_dsi_vmsr_stop;
 pub const k_ra8_mipi_dsi_vmsr_virdy = soc.mipi_dsi.k_ra8_mipi_dsi_vmsr_virdy;
-pub const RMipiDsiRegs = soc.mipi_dsi.r_mipi_dsi_regs_t;
+pub const RMipiDsiRegs = soc.mipi_dsi.RMipiDsiRegs;
 pub const ra8_mipi_dsi = soc.mipi_dsi.ra8_mipi_dsi;
-pub const Ra8MipiDsiBta = soc.mipi_dsi.ra8_mipi_dsi_bta_t;
+pub const Ra8MipiDsiBta = soc.mipi_dsi.Ra8MipiDsiBta;
 
 // soc.mipi_phy
 pub const k_ra8_mipi_phy_mdc_hosten = soc.mipi_phy.k_ra8_mipi_phy_mdc_hosten;
@@ -161,7 +161,7 @@ pub const k_ra8_mipi_phy_refcr_rfreq_bias = soc.mipi_phy.k_ra8_mipi_phy_refcr_rf
 pub const k_ra8_mipi_phy_sfr_pllsf = soc.mipi_phy.k_ra8_mipi_phy_sfr_pllsf;
 pub const k_ra8_mipi_phy_sfr_pwrsf = soc.mipi_phy.k_ra8_mipi_phy_sfr_pwrsf;
 pub const k_ra8_mipi_phy_sfr_ready_mask = soc.mipi_phy.k_ra8_mipi_phy_sfr_ready_mask;
-pub const Ra8MipiPhyBlockOff = soc.mipi_phy.ra8_mipi_phy_block_off_t;
+pub const Ra8MipiPhyBlockOff = soc.mipi_phy.Ra8MipiPhyBlockOff;
 pub const ra8_mipi_phy_reg32 = soc.mipi_phy.ra8_mipi_phy_reg32;
 
 // soc.mstp
@@ -181,9 +181,9 @@ pub const k_ra8_mstp_sci9 = soc.mstp.k_ra8_mstp_sci9;
 pub const k_ra8_mstp_spi0 = soc.mstp.k_ra8_mstp_spi0;
 pub const k_ra8_mstp_spi1 = soc.mstp.k_ra8_mstp_spi1;
 pub const k_ra8_mstp_sram0 = soc.mstp.k_ra8_mstp_sram0;
-pub const RMstpRegs = soc.mstp.r_mstp_regs_t;
+pub const RMstpRegs = soc.mstp.RMstpRegs;
 pub const ra8_mstp = soc.mstp.ra8_mstp;
-pub const Ra8MstpReg = soc.mstp.ra8_mstp_reg_t;
+pub const Ra8MstpReg = soc.mstp.Ra8MstpReg;
 
 // soc.ospi
 pub const k_ra8_xspi_bmctl0_read_only = soc.ospi.k_ra8_xspi_bmctl0_read_only;
@@ -196,8 +196,8 @@ pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
 pub const k_ra8_xspi_lio_1s8s8s = soc.ospi.k_ra8_xspi_lio_1s8s8s;
 pub const k_ra8_xspi_lio_8d8d8d = soc.ospi.k_ra8_xspi_lio_8d8d8d;
 pub const k_ra8_xspi_liocfgcs_mask_ddren = soc.ospi.k_ra8_xspi_liocfgcs_mask_ddren;
-pub const RXspiRegs = soc.ospi.r_xspi_regs_t;
-pub const Ra8XspiLioMode = soc.ospi.ra8_xspi_lio_mode_t;
+pub const RXspiRegs = soc.ospi.RXspiRegs;
+pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
 
 // soc.pdg
 pub const k_ra8_pdg_channel_count = soc.pdg.k_ra8_pdg_channel_count;
@@ -212,23 +212,23 @@ pub const k_ra8_pdg_gtdlycr_mask_dlyrst = soc.pdg.k_ra8_pdg_gtdlycr_mask_dlyrst;
 pub const k_ra8_pdg_gtdlycr_mask_frange = soc.pdg.k_ra8_pdg_gtdlycr_mask_frange;
 pub const k_ra8_pdg_gtdlycr_shift_frange = soc.pdg.k_ra8_pdg_gtdlycr_shift_frange;
 pub const k_ra8_pdg_slot_count = soc.pdg.k_ra8_pdg_slot_count;
-pub const RPdgRegs = soc.pdg.r_pdg_regs_t;
+pub const RPdgRegs = soc.pdg.RPdgRegs;
 pub const ra8_pdg = soc.pdg.ra8_pdg;
-pub const Ra8PdgFrange = soc.pdg.ra8_pdg_frange_t;
+pub const Ra8PdgFrange = soc.pdg.Ra8PdgFrange;
 
 // soc.pdm
 pub const k_ra8_pdm_pddrcr_datre = soc.pdm.k_ra8_pdm_pddrcr_datre;
 pub const k_ra8_pdm_pdicr_idre = soc.pdm.k_ra8_pdm_pdicr_idre;
-pub const RPdmRegs = soc.pdm.r_pdm_regs_t;
+pub const RPdmRegs = soc.pdm.RPdmRegs;
 pub const ra8_pdm = soc.pdm.ra8_pdm;
 pub const ra8_pdm_ch = soc.pdm.ra8_pdm_ch;
 
 // soc.poeg
-pub const RPoegRegs = soc.poeg.r_poeg_regs_t;
+pub const RPoegRegs = soc.poeg.RPoegRegs;
 
 // soc.port
 pub const k_ra8_pcntr_high_half_shift = soc.port.k_ra8_pcntr_high_half_shift;
-pub const RPortRegs = soc.port.r_port_regs_t;
+pub const RPortRegs = soc.port.RPortRegs;
 
 // soc.reset
 pub const k_ra8_reset_aircr_sysresetreq_msk = soc.reset.k_ra8_reset_aircr_sysresetreq_msk;
@@ -281,7 +281,7 @@ pub const ra8_reset_syrstmsk1 = soc.reset.ra8_reset_syrstmsk1;
 pub const ra8_reset_syrstmsk2 = soc.reset.ra8_reset_syrstmsk2;
 
 // soc.rtc
-pub const RRtcRegs = soc.rtc.r_rtc_regs_t;
+pub const RRtcRegs = soc.rtc.RRtcRegs;
 pub const ra8_rtc = soc.rtc.ra8_rtc;
 
 // soc.sau
@@ -289,7 +289,7 @@ pub const k_ra8_sau_ctrl_allns = soc.sau.k_ra8_sau_ctrl_allns;
 pub const k_ra8_sau_ctrl_enable = soc.sau.k_ra8_sau_ctrl_enable;
 pub const k_ra8_sau_rlar_enable = soc.sau.k_ra8_sau_rlar_enable;
 pub const k_ra8_sau_rlar_nsc = soc.sau.k_ra8_sau_rlar_nsc;
-pub const RSauRegs = soc.sau.r_sau_regs_t;
+pub const RSauRegs = soc.sau.RSauRegs;
 pub const ra8_sau_regs = soc.sau.ra8_sau_regs;
 
 // soc.sci
@@ -321,7 +321,7 @@ pub const k_ra8_sci_xcr1_bit_sdst = soc.sci.k_ra8_sci_xcr1_bit_sdst;
 pub const k_ra8_sci_xcr1_bit_tcst = soc.sci.k_ra8_sci_xcr1_bit_tcst;
 pub const k_ra8_sci_xfclr_default = soc.sci.k_ra8_sci_xfclr_default;
 pub const k_ra8_sci_xsr0_bit_bfdf = soc.sci.k_ra8_sci_xsr0_bit_bfdf;
-pub const RSciRegs = soc.sci.r_sci_regs_t;
+pub const RSciRegs = soc.sci.RSciRegs;
 
 // soc.sdhi
 pub const k_ra8_sdhi0_base_addr = soc.sdhi.k_ra8_sdhi0_base_addr;
@@ -345,7 +345,7 @@ pub const k_ra8_sdhi_option_width_mask = soc.sdhi.k_ra8_sdhi_option_width_mask;
 pub const k_ra8_sdhi_r1_app_cmd_mask = soc.sdhi.k_ra8_sdhi_r1_app_cmd_mask;
 pub const k_ra8_sdhi_r1_illegal_command = soc.sdhi.k_ra8_sdhi_r1_illegal_command;
 pub const k_ra8_sdhi_stop_seccnt_en = soc.sdhi.k_ra8_sdhi_stop_seccnt_en;
-pub const RSdhiRegs = soc.sdhi.r_sdhi_regs_t;
+pub const RSdhiRegs = soc.sdhi.RSdhiRegs;
 
 // soc.spi
 pub const k_ra8_spcmd_bit_spb_lo = soc.spi.k_ra8_spcmd_bit_spb_lo;
@@ -366,16 +366,16 @@ pub const k_ra8_spsr_mask_modf = soc.spi.k_ra8_spsr_mask_modf;
 pub const k_ra8_spsr_mask_ovrf = soc.spi.k_ra8_spsr_mask_ovrf;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
-pub const RSpiRegs = soc.spi.r_spi_regs_t;
+pub const RSpiRegs = soc.spi.RSpiRegs;
 
 // soc.sram
-pub const RSramCpscuRegs = soc.sram.r_sram_cpscu_regs_t;
+pub const RSramCpscuRegs = soc.sram.RSramCpscuRegs;
 pub const ra8_sram_cpscu_regs = soc.sram.ra8_sram_cpscu_regs;
 
 // soc.ssie
 pub const k_ra8_ssie0_base_addr = soc.ssie.k_ra8_ssie0_base_addr;
 pub const k_ra8_ssie1_base_addr = soc.ssie.k_ra8_ssie1_base_addr;
-pub const RSsieRegs = soc.ssie.r_ssie_regs_t;
+pub const RSsieRegs = soc.ssie.RSsieRegs;
 pub const ra8_ssie = soc.ssie.ra8_ssie;
 
 // soc.system
@@ -396,7 +396,7 @@ pub const ra8_sys_sosccr = soc.system.ra8_sys_sosccr;
 // soc.ulpt
 pub const k_ra8_ulpt0_base_addr = soc.ulpt.k_ra8_ulpt0_base_addr;
 pub const k_ra8_ulpt1_base_addr = soc.ulpt.k_ra8_ulpt1_base_addr;
-pub const RUlptRegs = soc.ulpt.r_ulpt_regs_t;
+pub const RUlptRegs = soc.ulpt.RUlptRegs;
 pub const ra8_ulpt = soc.ulpt.ra8_ulpt;
 
 // soc.usb
@@ -404,7 +404,7 @@ pub const k_ra8_syscfg_bit_dcfm = soc.usb.k_ra8_syscfg_bit_dcfm;
 pub const k_ra8_syscfg_bit_dprpu = soc.usb.k_ra8_syscfg_bit_dprpu;
 pub const k_ra8_syscfg_bit_drpd = soc.usb.k_ra8_syscfg_bit_drpd;
 pub const k_ra8_syscfg_bit_hse = soc.usb.k_ra8_syscfg_bit_hse;
-pub const RUsbRegs = soc.usb.r_usb_regs_t;
+pub const RUsbRegs = soc.usb.RUsbRegs;
 pub const ra8_usb_fs = soc.usb.ra8_usb_fs;
 pub const ra8_usb_hs = soc.usb.ra8_usb_hs;
 
@@ -443,10 +443,10 @@ pub const k_ra8_wdt_refresh_b = soc.wdt.k_ra8_wdt_refresh_b;
 pub const k_ra8_wdt_sr_cnt_mask = soc.wdt.k_ra8_wdt_sr_cnt_mask;
 pub const k_ra8_wdt_sr_refef = soc.wdt.k_ra8_wdt_sr_refef;
 pub const k_ra8_wdt_sr_undff = soc.wdt.k_ra8_wdt_sr_undff;
-pub const RWdtRegs = soc.wdt.r_wdt_regs_t;
+pub const RWdtRegs = soc.wdt.RWdtRegs;
 pub const ra8_wdt = soc.wdt.ra8_wdt;
 pub const ra8_wdt_for = soc.wdt.ra8_wdt_for;
-pub const Ra8WdtInstance = soc.wdt.ra8_wdt_instance_t;
+pub const Ra8WdtInstance = soc.wdt.Ra8WdtInstance;
 pub const ra8_wdt_refresh_instance = soc.wdt.ra8_wdt_refresh_instance;
 
 // C-pointer wrappers for indexed SoC register accessors whose tests dereference

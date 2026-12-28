@@ -76,6 +76,3 @@ pub inline fn ra8_agt(channel: u8) ?*volatile RAgtRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_agt_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_agt0_base_addr + (channel) * @as(usize, @intCast(k_ra8_agt_channel_stride)))));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_agt_regs_t = RAgtRegs;

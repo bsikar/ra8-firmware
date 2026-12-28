@@ -34,7 +34,7 @@ const xip_seed: u32 = 0x1357_2468;
 const xip_iters: u32 = 64;
 
 comptime {
-    const Regs = hal.regs.ospi.r_xspi_regs_t;
+    const Regs = hal.regs.ospi.RXspiRegs;
     if (@offsetOf(Regs, "CMCFGCS") + 4 * @sizeOf(u32) != 0x020) @compileError("CMCFG0CS1 offset");
     if (@offsetOf(Regs, "BMCTL0") != 0x060) @compileError("BMCTL0 offset");
     if (@offsetOf(Regs, "CMCTLCH") != 0x068) @compileError("CMCTLCH offset");

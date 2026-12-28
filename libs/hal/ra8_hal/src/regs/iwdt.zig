@@ -61,6 +61,3 @@ pub inline fn ra8_iwdt_refresh() void {
     w.IWDTRR = k_ra8_iwdt_refresh_a;
     w.IWDTRR = k_ra8_iwdt_refresh_b;
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_iwdt_regs_t = RIwdtRegs;

@@ -191,10 +191,3 @@ pub inline fn ra8_lpm_sysc_reg16(off: Ra8LpmOff) *volatile u16 {
 pub inline fn ra8_lpm_icu_reg32(off: Ra8LpmOff) *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_lpm_icu_base_addr + off)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_lpm_dcssmode_t = Ra8LpmDcssmode;
-pub const ra8_lpm_dpsier_idx_t = Ra8LpmDpsierIdx;
-pub const ra8_lpm_ldo_state_t = Ra8LpmLdoState;
-pub const ra8_lpm_sscr1_ss2lp_t = Ra8LpmSscr1Ss2lp;
-pub const ra8_sleep_mode_t = Ra8SleepMode;

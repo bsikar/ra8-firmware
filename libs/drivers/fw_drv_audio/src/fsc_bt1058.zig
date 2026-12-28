@@ -455,14 +455,14 @@ test "FSC-BT1058 powerOn enforces >= 100 ms BT_SYS_CTRL holdoff and AT+A2DPRES=0
     try std.testing.expectEqualStrings("AT\r\nAT+A2DPRES=0\r\n", uart.txSlice());
 
     // Confirm SYS_CTRL high happened at >= 100 ms after PWR_EN high.
-    var pwr_high_t: ?u64 = null;
-    var sys_high_t: ?u64 = null;
+    var pwr_high_ms: ?u64 = null;
+    var sys_high_ms: ?u64 = null;
     for (log.slice()) |ev| {
-        if (ev.kind == .gpio_write and ev.id == 1 and ev.value == 1) pwr_high_t = ev.time_ms;
-        if (ev.kind == .gpio_write and ev.id == 3 and ev.value == 1) sys_high_t = ev.time_ms;
+        if (ev.kind == .gpio_write and ev.id == 1 and ev.value == 1) pwr_high_ms = ev.time_ms;
+        if (ev.kind == .gpio_write and ev.id == 3 and ev.value == 1) sys_high_ms = ev.time_ms;
     }
-    try std.testing.expect(pwr_high_t != null and sys_high_t != null);
-    try std.testing.expect(sys_high_t.? - pwr_high_t.? >= 100);
+    try std.testing.expect(pwr_high_ms != null and sys_high_ms != null);
+    try std.testing.expect(sys_high_ms.? - pwr_high_ms.? >= 100);
 
     try bt.powerOff();
     try std.testing.expect(!bt.powered);

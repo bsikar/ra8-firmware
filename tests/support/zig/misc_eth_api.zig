@@ -85,14 +85,14 @@ pub extern fn ra8_eth_test_inject_rx(payload: ?[*]const u8, len: u32) callconv(.
 
 // ---- ra8_rmac (`libs/hal/ra8_hal/inc/ra8_rmac.h`) ------------------------------
 pub const Ra8RmacConfig = extern struct {
-    rx_filter: soc.rmac.ra8_rmac_mrafc_t = 0,
+    rx_filter: soc.rmac.Ra8RmacMrafc = 0,
     err_irq_enable: u32 = 0,
     mon0_irq_enable: u32 = 0,
     mon1_irq_enable: u32 = 0,
     mon2_irq_enable: u32 = 0,
-    phy_interface: soc.rmac.ra8_rmac_pis_t = 0,
-    link_speed: soc.rmac.ra8_rmac_lsc_t = 0,
-    duplex: soc.rmac.ra8_rmac_duplex_t = 0,
+    phy_interface: soc.rmac.Ra8RmacPis = 0,
+    link_speed: soc.rmac.Ra8RmacLsc = 0,
+    duplex: soc.rmac.Ra8RmacDuplex = 0,
     eswclk_hz: u32 = 0,
     mdc_hz: u32 = 0,
 };
@@ -117,16 +117,16 @@ pub const k_ra8_rmac_phy_advert_100_hd: Ra8RmacPhyAdvert = 0x0080;
 pub const k_ra8_rmac_phy_advert_100_fd: Ra8RmacPhyAdvert = 0x0100;
 pub const k_ra8_rmac_phy_advert_pause: Ra8RmacPhyAdvert = 0x0400;
 
-pub extern fn ra8_rmac_init(port: soc.rmac.ra8_rmac_port_t, cfg: ?*const Ra8RmacConfig) callconv(.c) Ra8Err;
+pub extern fn ra8_rmac_init(port: soc.rmac.Ra8RmacPort, cfg: ?*const Ra8RmacConfig) callconv(.c) Ra8Err;
 pub extern fn ra8_rmac_set_pause_frame(
-    port: soc.rmac.ra8_rmac_port_t,
-    mode: soc.rmac.ra8_rmac_pause_mode_t,
+    port: soc.rmac.Ra8RmacPort,
+    mode: soc.rmac.Ra8RmacPauseMode,
     pause_time: u16,
     retry_time: u8,
     retry_level: u8,
 ) callconv(.c) Ra8Err;
 pub extern fn ra8_rmac_phy_auto_neg_wait(
-    port: soc.rmac.ra8_rmac_port_t,
+    port: soc.rmac.Ra8RmacPort,
     phy_addr: u8,
     timeout_ms: u32,
     out_link: ?*Ra8RmacPhyLink,

@@ -359,13 +359,13 @@ fn buildCaseJson(
         const port = confInt(&conf, "HIL_PORT", 7);
         const proto = conf.get("HIL_PROTO") orelse "tcp";
         const payload = confInt(&conf, "HIL_PAYLOAD_BYTES", 256);
-        const boot_t = confInt(&conf, "HIL_BOOT_TIMEOUT_S", 25);
-        const probe_t = confInt(&conf, "HIL_PROBE_TIMEOUT_S", 15);
+        const boot_timeout_s = confInt(&conf, "HIL_BOOT_TIMEOUT_S", 25);
+        const probe_timeout_s = confInt(&conf, "HIL_PROBE_TIMEOUT_S", 15);
         try w.writer.writeAll(",\n      \"board_ip\": ");
         try fs_util.writeJsonString(&w.writer, ip);
         try w.writer.print(",\n      \"port\": {d},\n      \"proto\": ", .{port});
         try fs_util.writeJsonString(&w.writer, proto);
-        try w.writer.print(",\n      \"payload_bytes\": {d},\n      \"boot_timeout_s\": {d},\n      \"probe_timeout_s\": {d}", .{ payload, boot_t, probe_t });
+        try w.writer.print(",\n      \"payload_bytes\": {d},\n      \"boot_timeout_s\": {d},\n      \"probe_timeout_s\": {d}", .{ payload, boot_timeout_s, probe_timeout_s });
     } else {
         const fw = confInt(&conf, "HIL_FRAME_WIDTH", 320);
         const fh = confInt(&conf, "HIL_FRAME_HEIGHT", 240);

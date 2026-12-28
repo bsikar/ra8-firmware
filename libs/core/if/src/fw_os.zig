@@ -23,12 +23,6 @@ pub const priorityNormal: u8 = 2;
 pub const priorityHigh: u8 = 3;
 
 // Compatibility aliases for external test suites until final integration.
-pub const K_FW_OS_THREAD_STORAGE_WORDS = threadStorageWords;
-pub const K_FW_OS_MUTEX_STORAGE_WORDS = mutexStorageWords;
-pub const K_FW_OS_SEM_STORAGE_WORDS = semStorageWords;
-pub const K_FW_OS_QUEUE_STORAGE_WORDS = queueStorageWords;
-pub const K_FW_OS_NO_WAIT = noWait;
-pub const K_FW_OS_WAIT_FOREVER = waitForever;
 pub const k_fw_os_priority_idle = priorityIdle;
 pub const k_fw_os_priority_low = priorityLow;
 pub const k_fw_os_priority_normal = priorityNormal;

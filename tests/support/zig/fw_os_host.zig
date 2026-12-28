@@ -71,7 +71,7 @@ fn internalForced(call: c.FwOsHostTestCall, out_err: *c.Ra8Err) bool {
 }
 
 fn internalWaitFailed(timeout_ms: u32) c.Ra8Err {
-    return if (timeout_ms == c.K_FW_OS_NO_WAIT) c.k_ra8_err_would_block else c.k_ra8_err_timeout;
+    return if (timeout_ms == c.fw_os_no_wait) c.k_ra8_err_would_block else c.k_ra8_err_timeout;
 }
 
 export fn fw_os_host_test_reset() callconv(.c) void {

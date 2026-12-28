@@ -249,15 +249,3 @@ pub const k_ra8_rsip_kv_slot_count: Ra8RsipSizes = 16;
 pub inline fn ra8_rsip_reg32(offset: offsets.Ra8RsipOff) *volatile u32 {
     return @ptrFromInt(@as(usize, (offsets.k_ra8_rsip_base_addr + offset)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_rsip_aes_dir_t = Ra8RsipAesDir;
-pub const ra8_rsip_aes_mode_t = Ra8RsipAesMode;
-pub const ra8_rsip_curve_t = Ra8RsipCurve;
-pub const ra8_rsip_debug_level_t = Ra8RsipDebugLevel;
-pub const ra8_rsip_hash_alg_t = Ra8RsipHashAlg;
-pub const ra8_rsip_kdf_op_t = Ra8RsipKdfOp;
-pub const ra8_rsip_life_state_t = Ra8RsipLifeState;
-pub const ra8_rsip_oem_cmd_t = Ra8RsipOemCmd;
-pub const ra8_rsip_rsa_pad_t = Ra8RsipRsaPad;
-pub const ra8_rsip_rsa_size_t = Ra8RsipRsaSize;

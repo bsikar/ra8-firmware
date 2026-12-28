@@ -169,6 +169,3 @@ pub inline fn ra8_dmac(channel: u8) ?*volatile RDmacChannelRegs {
 pub inline fn ra8_dma_shared() *volatile RDmaSharedRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_dma_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_dmac_channel_regs_t = RDmacChannelRegs;

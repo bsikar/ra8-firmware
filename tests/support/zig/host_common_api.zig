@@ -106,9 +106,9 @@ pub extern fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) ca
 
 // ---- MSTP ------------------------------------------------------------------
 pub const mstp = soc.mstp;
-pub const Ra8Mstp = soc.mstp.ra8_mstp_t;
+pub const Ra8Mstp = soc.mstp.Ra8Mstp;
 pub const ra8_mstp = soc.mstp.ra8_mstp;
-pub const RMstpRegs = soc.mstp.r_mstp_regs_t;
+pub const RMstpRegs = soc.mstp.RMstpRegs;
 
 pub const k_ra8_mstp_sram0 = soc.mstp.k_ra8_mstp_sram0;
 pub const k_ra8_mstp_sram1 = soc.mstp.k_ra8_mstp_sram1;

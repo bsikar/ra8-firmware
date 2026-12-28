@@ -138,6 +138,3 @@ pub const k_ra8_glcdc_ek_v_sync: Ra8GlcdcEkTiming = 3;
 
 pub const Ra8GlcdcEkClk = u32;
 pub const k_ra8_glcdc_ek_pixel_clk_hz: Ra8GlcdcEkClk = 51200000;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_glcdc_pixel_fmt_t = Ra8GlcdcPixelFmt;

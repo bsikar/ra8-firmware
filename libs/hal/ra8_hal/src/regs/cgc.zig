@@ -82,6 +82,3 @@ pub const k_ra8_hococr_hcstp: Ra8HococrBit = 0;
 
 pub const Ra8MoscwtcrVal = u8;
 pub const k_ra8_moscwtcr_2_to_16_cycles: Ra8MoscwtcrVal = 0x09;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_plodiv_t = Ra8Plodiv;

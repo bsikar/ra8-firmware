@@ -14,7 +14,7 @@ const doc_probe_dodsr0: u16 = 0x5555;
 const ra8_doc_test_a: u16 = 0x1234;
 const ra8_doc_test_b: u16 = 0x00FF;
 
-fn docRegs() *volatile soc.doc.r_doc_regs_t {
+fn docRegs() *volatile soc.doc.RDocRegs {
     return @ptrCast(soc.doc.ra8_doc());
 }
 

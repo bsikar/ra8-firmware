@@ -100,6 +100,3 @@ pub const k_ra8_mipi_phy_lp_clk_max_mhz: Ra8MipiPhyInputClk = 17;
 pub inline fn ra8_mipi_phy_reg32(offset: Ra8MipiPhyBlockOff) *volatile u32 {
     return @ptrFromInt(@as(usize, (glcdc.k_ra8_mipi_phy_base_addr + offset)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_mipi_phy_block_off_t = Ra8MipiPhyBlockOff;

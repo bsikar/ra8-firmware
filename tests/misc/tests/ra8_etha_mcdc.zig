@@ -26,7 +26,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
+fn makeCfg(mode: soc.etha.Ra8EthaOpc) hal.etha.Config {
     return .{
         .initial_mode = mode,
         .eaeie0_mask = 0,

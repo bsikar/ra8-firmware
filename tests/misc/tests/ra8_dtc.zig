@@ -18,11 +18,11 @@ const ra8_dtc_test_vector_addr: usize = 0x22000400;
 const ra8_dtc_test_vector_addr2: usize = 0x22000800;
 
 comptime {
-    if (@sizeOf(soc.dtc.r_dtc_regs_t) != dtc_regs_bytes) {
-        @compileError("r_dtc_regs_t must be 48 bytes (FSP R_DTC_Type)");
+    if (@sizeOf(soc.dtc.RDtcRegs) != dtc_regs_bytes) {
+        @compileError("RDtcRegs must be 48 bytes (FSP R_DTC_Type)");
     }
-    if (@sizeOf(soc.dtc.r_dtc_xfer_info_t) != 16) {
-        @compileError("r_dtc_xfer_info_t must be 16 bytes (HUM 18.2)");
+    if (@sizeOf(soc.dtc.RDtcXferInfo) != 16) {
+        @compileError("RDtcXferInfo must be 16 bytes (HUM 18.2)");
     }
 }
 
@@ -53,7 +53,7 @@ var dtc_src_buf: [4]u32 = @splat(0);
 var dtc_dst_buf: [4]u32 = @splat(0);
 var dtc_vectors: hal.dtc.VectorTable = std.mem.zeroes(hal.dtc.VectorTable);
 
-fn dtcRegs() *volatile soc.dtc.r_dtc_regs_t {
+fn dtcRegs() *volatile soc.dtc.RDtcRegs {
     return @ptrCast(soc.dtc.ra8_dtc());
 }
 

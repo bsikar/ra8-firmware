@@ -248,6 +248,3 @@ pub const RGptpRegs = extern struct {
 pub inline fn ra8_gptp() *volatile RGptpRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_gptp_base_addr)));
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const ra8_gwca_basic_descriptor_t = Ra8GwcaBasicDescriptor;

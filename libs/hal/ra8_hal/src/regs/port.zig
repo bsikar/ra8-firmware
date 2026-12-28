@@ -101,6 +101,3 @@ pub inline fn ra8_port14() *volatile RPortRegs {
 pub const Ra8PcntrHalf = u8;
 pub const k_ra8_pcntr_low_half_shift: Ra8PcntrHalf = 0;
 pub const k_ra8_pcntr_high_half_shift: Ra8PcntrHalf = 16;
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_port_regs_t = RPortRegs;

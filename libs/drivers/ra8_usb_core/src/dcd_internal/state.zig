@@ -212,8 +212,8 @@ var trace_ts: [dcd_trace_entries]u32 = @splat(0);
 var trace_seq: u32 = 0;
 
 // Host-test mock registers & NVIC state (dead-stripped on freestanding ARM).
-pub var host_regs_fs: soc.usb.r_usb_regs_t = std.mem.zeroes(soc.usb.r_usb_regs_t);
-pub var host_regs_hs: soc.usb.r_usb_regs_t = std.mem.zeroes(soc.usb.r_usb_regs_t);
+pub var host_regs_fs: soc.usb.RUsbRegs = std.mem.zeroes(soc.usb.RUsbRegs);
+pub var host_regs_hs: soc.usb.RUsbRegs = std.mem.zeroes(soc.usb.RUsbRegs);
 pub var host_null_regs: bool = false;
 pub var host_lpsts: u16 = 0;
 pub var host_dwt_cyccnt: u32 = 0;
@@ -238,7 +238,7 @@ pub inline fn volOr(comptime T: type, ptr: anytype, bits: T) void {
     volWrite(T, ptr, v | bits);
 }
 
-pub inline fn regBlock(speed: u8) ?*volatile soc.usb.r_usb_regs_t {
+pub inline fn regBlock(speed: u8) ?*volatile soc.usb.RUsbRegs {
     if (comptime is_freestanding) {
         if (comptime options.ns_alias) {
             const addr = if (speed == ra8_hal.usb.speed_hs)

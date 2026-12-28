@@ -385,13 +385,3 @@ pub inline fn ra8_rmac(port: Ra8RmacPort) *volatile RRmacRegs {
     const base: usize = if (port == k_ra8_rmac_port_1) ether.k_ra8_rmac1_base_addr else ether.k_ra8_rmac0_base_addr;
     return @ptrFromInt(base);
 }
-
-// Phase B compat aliases for external callers outside libs/hal.
-pub const r_rmac_regs_t = RRmacRegs;
-pub const ra8_rmac_duplex_t = Ra8RmacDuplex;
-pub const ra8_rmac_lsc_t = Ra8RmacLsc;
-pub const ra8_rmac_mrafc_t = Ra8RmacMrafc;
-pub const ra8_rmac_pause_mode_t = Ra8RmacPauseMode;
-pub const ra8_rmac_pfc_group_t = Ra8RmacPfcGroup;
-pub const ra8_rmac_pis_t = Ra8RmacPis;
-pub const ra8_rmac_port_t = Ra8RmacPort;
