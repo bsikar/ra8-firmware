@@ -21,6 +21,38 @@ pub const Disk = struct {
     block_count: u64 = 0,
     block_size: u32 = 0,
     io_failed: bool = false,
+
+    pub fn readBlocks(self: *Disk, lba: u64, count: u32, dst: []u8) fw_fs.Error!void {
+        if (self.io_failed) return error.OutOfRange;
+        const io = self.io orelse return error.OutOfRange;
+        const file = self.file orelse return error.OutOfRange;
+        var offset: u64 = 0;
+        var bytes: usize = 0;
+        if (!blockRange(self, lba, count, &offset, &bytes)) return error.OutOfRange;
+        if (bytes > dst.len) return error.OutOfRange;
+        if (!preadExact(io, file, offset, dst.ptr, bytes)) {
+            self.io_failed = true;
+            return error.HwError;
+        }
+    }
+
+    pub fn writeBlocks(self: *Disk, lba: u64, count: u32, src: []const u8) fw_fs.Error!void {
+        if (self.io_failed) return error.OutOfRange;
+        const io = self.io orelse return error.OutOfRange;
+        const file = self.file orelse return error.OutOfRange;
+        var offset: u64 = 0;
+        var bytes: usize = 0;
+        if (!blockRange(self, lba, count, &offset, &bytes)) return error.OutOfRange;
+        if (bytes > src.len) return error.OutOfRange;
+        if (!pwriteExact(io, file, offset, src.ptr, bytes)) {
+            self.io_failed = true;
+            return error.HwError;
+        }
+    }
+
+    pub fn getGeometry(self: *const Disk) fw_fs.Error!fw_fs.BlockDevice.Geometry {
+        return .{ .block_count = self.block_count, .block_size = self.block_size };
+    }
 };
 
 pub const Host = struct {
@@ -33,6 +65,7 @@ pub const Host = struct {
     image: ?std.Io.File = null,
     temp_exists: bool = false,
     disk: Disk = .{},
+    block_dev: fw_fs.BlockDevice = undefined,
     backend: fw_fs.Backend = .{},
 
     fn finalName(self: *const Host) []const u8 {
@@ -90,43 +123,6 @@ fn blockRange(disk: *const Disk, lba: u64, count: u32, out_offset: *u64, out_byt
     out_offset.* = offset;
     out_bytes.* = bytes;
     return true;
-}
-
-fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.Err {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
-    if (disk.io_failed) return err.out_of_range;
-    const io = disk.io orelse return err.out_of_range;
-    const file = disk.file orelse return err.out_of_range;
-    var offset: u64 = 0;
-    var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
-    if (!preadExact(io, file, offset, buffer, bytes)) {
-        disk.io_failed = true;
-        return err.fail;
-    }
-    return err.ok;
-}
-
-fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.Err {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
-    if (disk.io_failed) return err.out_of_range;
-    const io = disk.io orelse return err.out_of_range;
-    const file = disk.file orelse return err.out_of_range;
-    var offset: u64 = 0;
-    var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
-    if (!pwriteExact(io, file, offset, buffer, bytes)) {
-        disk.io_failed = true;
-        return err.fail;
-    }
-    return err.ok;
-}
-
-fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.Err {
-    const disk: *const Disk = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-    block_count.* = disk.block_count;
-    block_size.* = disk.block_size;
-    return err.ok;
 }
 
 const SplitPath = struct {
@@ -195,12 +191,8 @@ pub fn begin(io: std.Io, final_path: []const u8, block_count: u64, block_size: u
         .block_size = block_size,
         .io_failed = false,
     };
-    host.backend = .{
-        .read_block = diskRead,
-        .write_block = diskWrite,
-        .get_capacity = diskCapacity,
-        .ctx = &host.disk,
-    };
+    host.block_dev = fw_fs.BlockDevice.init(&host.disk);
+    host.backend = host.block_dev.asBackend();
     return true;
 }
 

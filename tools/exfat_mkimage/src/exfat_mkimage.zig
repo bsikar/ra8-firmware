@@ -23,6 +23,34 @@ const MkDisk = struct {
     block_count: u64,
     block_size: u32,
     io_failed: bool = false,
+
+    pub fn readBlocks(self: *MkDisk, lba: u64, count: u32, dst: []u8) fw_fs.Error!void {
+        if (self.io_failed) return error.OutOfRange;
+        var offset: u64 = 0;
+        var bytes: usize = 0;
+        if (!blockRange(self, lba, count, &offset, &bytes)) return error.OutOfRange;
+        if (bytes > dst.len) return error.OutOfRange;
+        if (!preadExact(self.io, self.file, offset, dst.ptr, bytes)) {
+            self.io_failed = true;
+            return error.HwError;
+        }
+    }
+
+    pub fn writeBlocks(self: *MkDisk, lba: u64, count: u32, src: []const u8) fw_fs.Error!void {
+        if (self.io_failed) return error.OutOfRange;
+        var offset: u64 = 0;
+        var bytes: usize = 0;
+        if (!blockRange(self, lba, count, &offset, &bytes)) return error.OutOfRange;
+        if (bytes > src.len) return error.OutOfRange;
+        if (!pwriteExact(self.io, self.file, offset, src.ptr, bytes)) {
+            self.io_failed = true;
+            return error.HwError;
+        }
+    }
+
+    pub fn getGeometry(self: *const MkDisk) fw_fs.Error!fw_fs.BlockDevice.Geometry {
+        return .{ .block_count = self.block_count, .block_size = self.block_size };
+    }
 };
 
 const MkOutput = struct {
@@ -96,39 +124,6 @@ fn blockRange(disk: *const MkDisk, lba: u64, count: u32, out_offset: *u64, out_b
     out_offset.* = offset;
     out_bytes.* = bytes;
     return true;
-}
-
-fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.Err {
-    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
-    if (disk.io_failed) return err.out_of_range;
-    var offset: u64 = 0;
-    var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
-    if (!preadExact(disk.io, disk.file, offset, buffer, bytes)) {
-        disk.io_failed = true;
-        return err.fail;
-    }
-    return err.ok;
-}
-
-fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.Err {
-    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
-    if (disk.io_failed) return err.out_of_range;
-    var offset: u64 = 0;
-    var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
-    if (!pwriteExact(disk.io, disk.file, offset, buffer, bytes)) {
-        disk.io_failed = true;
-        return err.fail;
-    }
-    return err.ok;
-}
-
-fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.Err {
-    const disk: *const MkDisk = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-    block_count.* = disk.block_count;
-    block_size.* = disk.block_size;
-    return err.ok;
 }
 
 const SplitPath = struct {
@@ -294,12 +289,8 @@ pub fn main(init: std.process.Init) !u8 {
         .block_count = mk_block_count,
         .block_size = mk_block_size,
     };
-    const backend = fw_fs.Backend{
-        .read_block = diskRead,
-        .write_block = diskWrite,
-        .get_capacity = diskCapacity,
-        .ctx = &disk,
-    };
+    const block_dev = fw_fs.BlockDevice.init(&disk);
+    const backend = block_dev.asBackend();
     const options = fw_fs.FormatOpts{
         .type = fw_fs.fs_type_exfat,
         .label = "RA8IMAGE",
