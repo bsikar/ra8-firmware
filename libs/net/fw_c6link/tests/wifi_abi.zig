@@ -2,58 +2,43 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
 const c6proto = @import("c6proto");
-const wifi = @import("wifi_abi");
+const wifi = @import("c6link_lib").wifi;
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
 const schema = c6proto.schema;
-comptime {
-    _ = stub.exports;
-}
-
-var bare_ids: [4]u32 = .{ 0, 0, 0, 0 };
-var bare_n: usize = 0;
 
 fn replyWifi(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     return switch (req.msg_id) {
         .req_wifi_init => schema.RpcMessage.initResp(req.uid, .{ .wifi_init = .{ .resp = 0 } }),
         .req_set_wifi_mode => schema.RpcMessage.initResp(req.uid, .{ .set_wifi_mode = .{ .resp = 0 } }),
+        .req_wifi_start => schema.RpcMessage.initResp(req.uid, .{ .wifi_start = .{ .resp = 0 } }),
+        .req_wifi_stop => schema.RpcMessage.initResp(req.uid, .{ .wifi_stop = .{ .resp = 0 } }),
+        .req_wifi_deinit => schema.RpcMessage.initResp(req.uid, .{ .wifi_deinit = .{ .resp = 0 } }),
+        .req_wifi_disconnect => schema.RpcMessage.initResp(req.uid, .{ .wifi_disconnect = .{ .resp = 0 } }),
         else => null,
     };
 }
 
-export fn priv_c6link_bare_req(_: ?*c.Link, req_id: u32) callconv(.c) c.Ra8Err {
-    if (bare_n < bare_ids.len) bare_ids[bare_n] = req_id;
-    bare_n += 1;
-    return 0;
-}
-
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
-    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
-    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
-    return stub.exports.priv_c6link_resp(take.link, take.rpc_id, msg.payload.resp.status());
-}
-
 test "wifi_start sends init, set_mode=STA, then bare start" {
     stub.reset(replyWifi);
-    bare_n = 0;
     var link = stub.openLink();
     try std.testing.expectEqual(@as(u16, 0), wifi.fw_c6link_wifi_start(&link));
-    try std.testing.expectEqual(@as(usize, 2), stub.state.calls);
+    try std.testing.expectEqual(@as(usize, 3), stub.state.calls);
     try std.testing.expect(stub.state.reqs[0].payload.cmd.wifi_init.cfg != null);
     try std.testing.expectEqual(@as(i32, 1), stub.state.reqs[1].payload.cmd.set_wifi_mode.mode);
-    try std.testing.expectEqual(@as(usize, 1), bare_n);
-    try std.testing.expectEqual(wifi.Id.start, bare_ids[0]);
+    try std.testing.expectEqual(schema.RpcId.req_wifi_start, stub.state.reqs[2].msg_id);
 }
 
 test "wifi_stop and wifi_leave issue bare requests" {
-    bare_n = 0;
+    stub.reset(replyWifi);
     var link = stub.openLink();
     try std.testing.expectEqual(@as(u16, 0), wifi.fw_c6link_wifi_stop(&link));
-    try std.testing.expectEqual(@as(usize, 2), bare_n);
-    try std.testing.expectEqual(wifi.Id.stop, bare_ids[0]);
-    try std.testing.expectEqual(wifi.Id.deinit, bare_ids[1]);
+    try std.testing.expectEqual(@as(usize, 2), stub.state.calls);
+    try std.testing.expectEqual(schema.RpcId.req_wifi_stop, stub.state.reqs[0].msg_id);
+    try std.testing.expectEqual(schema.RpcId.req_wifi_deinit, stub.state.reqs[1].msg_id);
 
-    bare_n = 0;
+    stub.reset(replyWifi);
     try std.testing.expectEqual(@as(u16, 0), wifi.fw_c6link_wifi_leave(&link));
-    try std.testing.expectEqual(wifi.Id.disconnect, bare_ids[0]);
+    try std.testing.expectEqual(@as(usize, 1), stub.state.calls);
+    try std.testing.expectEqual(schema.RpcId.req_wifi_disconnect, stub.state.reqs[0].msg_id);
 }

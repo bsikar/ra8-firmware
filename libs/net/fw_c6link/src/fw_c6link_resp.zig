@@ -48,14 +48,19 @@ fn remoteError(response: i32) c.Ra8Err {
 /// `priv_c6link_resp`: a null link is `null_ptr`. A nonzero `resp` names
 /// `rpc_id` and `resp` in the fault slot and returns the mapped error; zero
 /// clears the slot and returns `ok`.
-pub export fn priv_c6link_resp(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
-    const handle = link orelse return Err.null_ptr;
+/// Record the co-processor's verdict directly without crossing the C ABI.
+pub fn record(link: *c.Link, rpc_id: u32, resp: i32) c.Ra8Err {
     if (resp != 0) {
-        handle.fault.rpc_id = rpc_id;
-        handle.fault.resp = resp;
+        link.fault.rpc_id = rpc_id;
+        link.fault.resp = resp;
         return remoteError(resp);
     }
-    handle.fault.rpc_id = 0;
-    handle.fault.resp = 0;
+    link.fault.rpc_id = 0;
+    link.fault.resp = 0;
     return Err.ok;
+}
+
+pub export fn priv_c6link_resp(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
+    const handle = link orelse return Err.null_ptr;
+    return record(handle, rpc_id, resp);
 }

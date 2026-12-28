@@ -2,13 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
 const c6proto = @import("c6proto");
-const mac = @import("mac_abi");
+const mac = @import("c6link_lib").mac;
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
 const schema = c6proto.schema;
-comptime {
-    _ = stub.exports;
-}
 
 var mac_bytes: []const u8 = &.{ 0x24, 0x0A, 0xC4, 0x01, 0x02, 0x03 };
 var mac_resp_code: i32 = 0;

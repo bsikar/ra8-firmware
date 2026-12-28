@@ -7,6 +7,7 @@
 
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const resp_mod = @import("fw_c6link_resp.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
@@ -39,5 +40,6 @@ fn verdictFor(msg: *const schema.RpcMessage) i32 {
 pub export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
-    return c.priv_c6link_resp(take.link, take.rpc_id, verdictFor(msg));
+    const handle = take.link orelse return Err.null_ptr;
+    return resp_mod.record(handle, take.rpc_id, verdictFor(msg));
 }

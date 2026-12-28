@@ -34,26 +34,6 @@ pub fn effectiveTcpMss(iface_mtu: usize) u16 {
 
 pub export var _nx_ip_created_count: usize = 0;
 
-pub extern fn _tx_thread_create(
-    thread_ptr: *anyopaque,
-    name_ptr: [*]u8,
-    entry_function: *const fn (usize) callconv(.c) void,
-    entry_input: usize,
-    stack_start: ?*anyopaque,
-    stack_size: usize,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: usize,
-    auto_start: u32,
-) callconv(.c) u32;
-pub extern fn _tx_thread_terminate(thread_ptr: *anyopaque) callconv(.c) u32;
-pub extern fn _tx_thread_delete(thread_ptr: *anyopaque) callconv(.c) u32;
-pub extern fn _tx_thread_sleep(timer_ticks: usize) callconv(.c) u32;
-pub extern fn _tx_mutex_create(mutex_ptr: *anyopaque, name_ptr: [*]u8, inherit: u32) callconv(.c) u32;
-pub extern fn _tx_mutex_delete(mutex_ptr: *anyopaque) callconv(.c) u32;
-pub extern fn _tx_mutex_get(mutex_ptr: *anyopaque, wait_option: usize) callconv(.c) u32;
-pub extern fn _tx_mutex_put(mutex_ptr: *anyopaque) callconv(.c) u32;
-
 pub const DriverFn = *const fn (?*nt.NxIpDriver) callconv(.c) void;
 
 pub const IpSlot = struct {
@@ -85,11 +65,11 @@ pub const IpSlot = struct {
     tx_buf: [types.ethernet_frame_max]u8 = @splat(0),
 
     pub fn lock(self: *IpSlot) void {
-        if (self.mutex_created) _ = _tx_mutex_get(&self.mutex, nt.NX_WAIT_FOREVER);
+        if (self.mutex_created) _ = nt._tx_mutex_get(@ptrCast(&self.mutex), nt.NX_WAIT_FOREVER);
     }
 
     pub fn unlock(self: *IpSlot) void {
-        if (self.mutex_created) _ = _tx_mutex_put(&self.mutex);
+        if (self.mutex_created) _ = nt._tx_mutex_put(@ptrCast(&self.mutex));
     }
 };
 
@@ -205,7 +185,7 @@ fn ipWorkerThread(arg: usize) callconv(.c) void {
         }
         slot.unlock();
         flushTx(slot);
-        _ = _tx_thread_sleep(k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
     }
     @atomicStore(bool, &slot.worker_done, true, .release);
 }
@@ -270,14 +250,14 @@ pub export fn _nx_ip_create(
     slot.running = true;
     slot.worker_done = false;
 
-    if (_tx_mutex_create(&slot.mutex, &slot.mutex_name, 1) == 0) {
+    if (nt._tx_mutex_create(@ptrCast(&slot.mutex), @ptrCast(&slot.mutex_name), 1) == 0) {
         slot.mutex_created = true;
     }
 
     if (memory_opt != null and memory_size >= 512) {
-        if (_tx_thread_create(
-            &slot.thread,
-            &slot.thread_name,
+        if (nt._tx_thread_create(
+            @ptrCast(&slot.thread),
+            @ptrCast(&slot.thread_name),
             ipWorkerThread,
             @intCast(idx),
             memory_opt,
@@ -323,12 +303,12 @@ pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     if (slot.thread_created) {
         var waits: usize = 0;
         while (!@atomicLoad(bool, &slot.worker_done, .acquire) and waits < 100) : (waits += 1) {
-            _ = _tx_thread_sleep(5);
+            _ = nt._tx_thread_sleep(5);
         }
         worker_stopped = @atomicLoad(bool, &slot.worker_done, .acquire);
         if (worker_stopped) {
-            _ = _tx_thread_terminate(&slot.thread);
-            _ = _tx_thread_delete(&slot.thread);
+            _ = nt._tx_thread_terminate(@ptrCast(&slot.thread));
+            _ = nt._tx_thread_delete(@ptrCast(&slot.thread));
             slot.thread_created = false;
         }
     }
@@ -341,7 +321,7 @@ pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     }
     slot.stack.drainAllQueues();
     if (slot.mutex_created) {
-        _ = _tx_mutex_delete(&slot.mutex);
+        _ = nt._tx_mutex_delete(@ptrCast(&slot.mutex));
         slot.mutex_created = false;
     }
     @atomicStore(bool, &slot.in_use, false, .release);
@@ -430,7 +410,7 @@ pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual
         if ((cur & needed_status) == needed_status) return nt.NX_SUCCESS;
         if (wait_option == nt.NX_NO_WAIT) return nt.NX_NOT_SUCCESSFUL;
         if (wait_option != nt.NX_WAIT_FOREVER and elapsed >= wait_option) return nt.NX_NOT_SUCCESSFUL;
-        _ = _tx_thread_sleep(k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
         elapsed +|= k_tick_sleep_ticks;
     }
 }
@@ -522,7 +502,7 @@ pub fn nx_icmp_ping(
         }
         if (wait_option == nt.NX_NO_WAIT) return nt.NX_NOT_SUCCESSFUL;
         if (wait_option != nt.NX_WAIT_FOREVER and elapsed >= wait_option) return nt.NX_NOT_SUCCESSFUL;
-        _ = _tx_thread_sleep(k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
         elapsed +|= k_tick_sleep_ticks;
     }
 }

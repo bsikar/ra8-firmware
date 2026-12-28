@@ -69,8 +69,8 @@ extern fn ble_npl_eventq_get(evq: ?*anyopaque, tmo: u32) callconv(.c) ?*anyopaqu
 extern fn ble_npl_event_init(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) callconv(.c) void;
 extern fn ble_npl_event_run(ev: ?*anyopaque) callconv(.c) void;
 extern fn ble_npl_time_get() callconv(.c) u32;
-extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
-extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;
+const ble_npl_hw_enter_critical = alloc.ble_npl_hw_enter_critical;
+const ble_npl_hw_exit_critical = alloc.ble_npl_hw_exit_critical;
 extern fn ble_transport_ll_init() callconv(.c) void;
 extern fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) i32;
 extern fn ble_transport_to_ll_acl_impl(om: ?*OsMbuf) callconv(.c) i32;
@@ -160,7 +160,7 @@ fn readUsizeAt(bytes: []const u8, off: usize) usize {
     return std.mem.readInt(usize, bytes[off..][0..@sizeOf(usize)], .little);
 }
 
-fn writeIntAt(comptime T: type, dst: [*]u8, off: usize, val: T) void {
+fn writeIntAt(comptime T: type, dst: []u8, off: usize, val: T) void {
     std.mem.writeInt(T, dst[off..][0..@sizeOf(T)], val, .little);
 }
 
@@ -182,27 +182,27 @@ fn onHostEvent(_: ?*anyopaque, ev: host.Event) void {
             },
             .connected => |c_ev| {
                 var gev_c = BleGapEvent{ .type = 0 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(i32, raw, if (is_64) 8 else 4, 0);
                 writeIntAt(u16, raw, if (is_64) 12 else 8, c_ev.conn_handle);
                 emitGapEvent(&gev_c);
             },
             .connect_failed => |st| {
                 var gev_c = BleGapEvent{ .type = 0 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(i32, raw, if (is_64) 8 else 4, @intCast(st));
                 emitGapEvent(&gev_c);
             },
             .disconnected => |d_ev| {
                 var gev_c = BleGapEvent{ .type = 1 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(i32, raw, if (is_64) 8 else 4, @intCast(d_ev.reason));
                 writeIntAt(u16, raw, if (is_64) 44 else 40, d_ev.conn_handle);
                 emitGapEvent(&gev_c);
             },
             .adv_failed => |st| {
                 var gev_c = BleGapEvent{ .type = 9 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(i32, raw, if (is_64) 8 else 4, @intCast(st));
                 emitGapEvent(&gev_c);
             },
@@ -211,14 +211,14 @@ fn onHostEvent(_: ?*anyopaque, ev: host.Event) void {
         .gatt_server => |sev| switch (sev) {
             .mtu_changed => |m| {
                 var gev_c = BleGapEvent{ .type = 15 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(u16, raw, if (is_64) 8 else 4, m.conn_handle);
                 writeIntAt(u16, raw, if (is_64) 12 else 8, m.mtu);
                 emitGapEvent(&gev_c);
             },
             .subscribe => |sub| {
                 var gev_c = BleGapEvent{ .type = 14 };
-                const raw: [*]u8 = @ptrCast(&gev_c);
+                const raw = std.mem.asBytes(&gev_c);
                 writeIntAt(u16, raw, if (is_64) 8 else 4, sub.conn_handle);
                 writeIntAt(u16, raw, if (is_64) 10 else 6, sub.value_handle);
                 emitGapEvent(&gev_c);

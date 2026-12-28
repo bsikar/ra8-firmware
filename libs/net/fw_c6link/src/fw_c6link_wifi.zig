@@ -6,7 +6,9 @@
 
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const bare_mod = @import("fw_c6link_bare.zig");
 const rpc_call = @import("fw_c6link_call.zig");
+const take_mod = @import("fw_c6link_take.zig");
 const header = @import("c6link_rpc_c.zig");
 const wifi_init = @import("internal/wifi_init.zig");
 
@@ -42,20 +44,20 @@ fn guardCode(err: error{ Null, Closed }) c.Ra8Err {
 /// `fw_c6link_wifi_stop`: stop the station, then deinit the Wi-Fi driver.
 pub export fn fw_c6link_wifi_stop(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
-    const stopped = c.priv_c6link_bare_req(handle, Id.stop);
-    const deinit = c.priv_c6link_bare_req(handle, Id.deinit);
+    const stopped = bare_mod.bareReq(handle, Id.stop);
+    const deinit = bare_mod.bareReq(handle, Id.deinit);
     return if (stopped != Err.ok) stopped else deinit;
 }
 
 /// `fw_c6link_wifi_leave`: disconnect from the current access point.
 pub export fn fw_c6link_wifi_leave(link: ?*c.Link) callconv(.c) c.Ra8Err {
     const handle = opened(link) catch |err| return guardCode(err);
-    return c.priv_c6link_bare_req(handle, Id.disconnect);
+    return bare_mod.bareReq(handle, Id.disconnect);
 }
 
 fn call(handle: *c.Link, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId) c.Ra8Err {
     var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = req_id };
-    return rpc_call.call(handle, req, resp_id, c.priv_c6link_take_resp, &take);
+    return rpc_call.call(handle, req, resp_id, take_mod.priv_c6link_take_resp, &take);
 }
 
 fn doInit(handle: *c.Link) c.Ra8Err {
@@ -96,5 +98,5 @@ pub export fn fw_c6link_wifi_start(link: ?*c.Link) callconv(.c) c.Ra8Err {
     if (inited != Err.ok) return inited;
     const moded = doMode(handle);
     if (moded != Err.ok) return moded;
-    return c.priv_c6link_bare_req(handle, Id.start);
+    return bare_mod.bareReq(handle, Id.start);
 }

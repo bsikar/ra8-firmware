@@ -52,15 +52,15 @@ var s_thread_name = [_]u8{ 'r', 'a', '8', '_', 'e', 't', 'h', '_', 'r', 'x', 0 }
 
 var s_tx_mtx: nt.TxMutex = .{};
 var s_tx_mtx_made: u8 = 0;
-var s_tx_mtx_name = [_]u8{ 'r', 'a', '8', '_', 'e', 't', 'h', '_', 't', 'x', 0 };
+var s_tx_mtx_name = [_:0]u8{ 'r', 'a', '8', '_', 'e', 't', 'h', '_', 't', 'x' };
 
 var s_rx_mtx: nt.TxMutex = .{};
 var s_rx_mtx_made: u8 = 0;
-var s_rx_mtx_name = [_]u8{ 'r', 'a', '8', '_', 'e', 't', 'h', '_', 'r', 'x', '_', 'm', 0 };
+var s_rx_mtx_name = [_:0]u8{ 'r', 'a', '8', '_', 'e', 't', 'h', '_', 'r', 'x', '_', 'm' };
 
-fn ensureMutex(mtx: *nt.TxMutex, name: [*]u8, made: *u8) bool {
+fn ensureMutex(mtx: *nt.TxMutex, name: [:0]u8, made: *u8) bool {
     if (@atomicLoad(u8, made, .acquire) != 0) return true;
-    if (nt._txe_mutex_create(mtx, @ptrCast(name), nt.TX_INHERIT, @intCast(@sizeOf(nt.TxMutex))) == nt.TX_SUCCESS) {
+    if (nt._txe_mutex_create(mtx, @ptrCast(name.ptr), nt.TX_INHERIT, @intCast(@sizeOf(nt.TxMutex))) == nt.TX_SUCCESS) {
         @atomicStore(u8, made, 1, .release);
         return true;
     }

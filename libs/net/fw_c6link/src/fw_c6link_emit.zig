@@ -15,11 +15,15 @@ const c = header.c;
 /// A boot announcement marks the handle as having seen the co-processor
 /// start, the running pump (if any) counts it, then the callback (if any)
 /// receives it.
+/// Record and deliver one announcement directly without crossing the C ABI.
+pub fn emit(link: *c.Link, event: *const c.Event) void {
+    if (event.kind == c.k_ra8_c6link_event_boot) link.boot_seen = true;
+    if (link.stats) |stats| stats.*.events +%= 1;
+    if (link.event_cb) |deliver| deliver(link.cb_ctx, event);
+}
+
 pub export fn priv_c6link_emit(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
     const handle = link orelse return;
     const event = ev orelse return;
-
-    if (event.kind == c.k_ra8_c6link_event_boot) handle.boot_seen = true;
-    if (handle.stats) |stats| stats.*.events +%= 1;
-    if (handle.event_cb) |deliver| deliver(handle.cb_ctx, event);
+    emit(handle, event);
 }

@@ -6,7 +6,7 @@
 const std = @import("std");
 const abi = @import("esp_hosted_types");
 
-const spi_tag: [*:0]const u8 = "eh_spi";
+const spi_tag: [:0]const u8 = "eh_spi";
 const cs_setup_us: u32 = 25;
 
 comptime {

@@ -241,10 +241,13 @@ pub extern fn _txe_thread_create(
     cb_size: UINT,
 ) callconv(.c) UINT;
 
+pub extern fn _tx_thread_terminate(thread_ptr: ?*TxThread) callconv(.c) UINT;
+pub extern fn _tx_thread_delete(thread_ptr: ?*TxThread) callconv(.c) UINT;
 pub extern fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT;
 
 pub extern fn _tx_mutex_create(mutex_ptr: ?*TxMutex, name_ptr: ?[*:0]CHAR, inherit: UINT) callconv(.c) UINT;
 pub extern fn _txe_mutex_create(mutex_ptr: ?*TxMutex, name_ptr: ?[*:0]CHAR, inherit: UINT, cb_size: UINT) callconv(.c) UINT;
+pub extern fn _tx_mutex_delete(mutex_ptr: ?*TxMutex) callconv(.c) UINT;
 pub extern fn _tx_mutex_get(mutex_ptr: ?*TxMutex, wait_option: ULONG) callconv(.c) UINT;
 pub extern fn _tx_mutex_put(mutex_ptr: ?*TxMutex) callconv(.c) UINT;
 pub extern fn _tx_initialize_kernel_enter() callconv(.c) void;
@@ -282,17 +285,6 @@ pub extern fn nx_packet_data_append(
 pub extern fn nx_packet_release(packet_ptr: ?*NxPacket) callconv(.c) u32;
 pub extern fn nx_packet_transmit_release(packet_ptr: ?*NxPacket) callconv(.c) u32;
 
-pub extern fn _nx_ip_create(
-    ip_ptr: ?*NxIp,
-    name: ?[*:0]u8,
-    ip_address: usize,
-    network_mask: usize,
-    default_pool: ?*NxPacketPool,
-    ip_network_driver: ?*const fn (?*NxIpDriver) callconv(.c) void,
-    memory_ptr: ?*anyopaque,
-    memory_size: usize,
-    priority: u32,
-) callconv(.c) u32;
 pub extern fn _nxe_ip_create(
     ip_ptr: ?*NxIp,
     name: ?[*:0]u8,
@@ -328,15 +320,6 @@ pub extern fn _nx_ip_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPac
 pub extern fn _nx_arp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) callconv(.c) void;
 pub extern fn _nx_rarp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) callconv(.c) void;
 
-pub extern fn _nx_udp_socket_create(
-    ip_ptr: ?*NxIp,
-    socket_ptr: ?*NxUdpSocket,
-    name: ?[*:0]u8,
-    type_of_service: usize,
-    fragment: usize,
-    time_to_live: u32,
-    queue_maximum: usize,
-) callconv(.c) u32;
 pub extern fn _nxe_udp_socket_create(
     ip_ptr: ?*NxIp,
     socket_ptr: ?*NxUdpSocket,

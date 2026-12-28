@@ -2,14 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig build graph for `fw_c6link`.
-//!
-//! No build options: the wire layers are pure byte work with no target
-//! conditionals in them.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-/// Pure-Zig ABI type views shared by every ABI file in `fw_c6link`.
 const Headers = struct {
     public: *std.Build.Module,
     rpc: ?*std.Build.Module,
@@ -97,70 +93,57 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(wire_inline_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = c6proto_mod })).step);
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump.zig", "tests/pump_abi.zig", "pump_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_dispatch.zig", "tests/dispatch_abi.zig", "dispatch_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_field.zig", "tests/field_abi.zig", "field_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_emit.zig", "tests/emit_abi.zig", "emit_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_lifecycle.zig", "tests/lifecycle_abi.zig", "lifecycle_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_ready.zig", "tests/ready_abi.zig", "ready_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_eth.zig", "tests/eth_abi.zig", "eth_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_hci.zig", "tests/hci_abi.zig", "hci_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_capture.zig", "tests/capture_abi.zig", "capture_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_fw.zig", "tests/fw_abi.zig", "fw_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_bt.zig", "tests/bt_abi.zig", "bt_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_wifi.zig", "tests/wifi_abi.zig", "wifi_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_bare.zig", "tests/bare_abi.zig", "bare_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_take.zig", "tests/take_abi.zig", "take_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_resp.zig", "tests/resp_abi.zig", "resp_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_event.zig", "tests/event_abi.zig", "event_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_consume.zig", "tests/consume_abi.zig", "consume_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_call.zig", "tests/call_abi.zig", "call_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_ap_info.zig", "tests/ap_info_abi.zig", "ap_info_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_scan.zig", "tests/scan_abi.zig", "scan_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_mac.zig", "tests/mac_abi.zig", "mac_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, c6proto_mod, "src/fw_c6link_sta.zig", "tests/sta_abi.zig", "sta_abi");
+
+    const lib_tests = [_]struct { test_src: []const u8, import_name: []const u8, sub: ?[]const u8 = null }{
+        .{ .test_src = "tests/pump_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/dispatch_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/field_abi.zig", .import_name = "field_abi", .sub = "src/fw_c6link_field.zig" },
+        .{ .test_src = "tests/emit_abi.zig", .import_name = "emit_abi", .sub = "src/fw_c6link_emit.zig" },
+        .{ .test_src = "tests/lifecycle_abi.zig", .import_name = "lifecycle_abi", .sub = "src/fw_c6link_lifecycle.zig" },
+        .{ .test_src = "tests/ready_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/eth_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/hci_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/capture_abi.zig", .import_name = "capture_abi", .sub = "src/fw_c6link_capture.zig" },
+        .{ .test_src = "tests/fw_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/bt_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/wifi_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/bare_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/take_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/resp_abi.zig", .import_name = "resp_abi", .sub = "src/fw_c6link_resp.zig" },
+        .{ .test_src = "tests/event_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/consume_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/call_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/ap_info_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/scan_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/mac_abi.zig", .import_name = "c6link_lib" },
+        .{ .test_src = "tests/sta_abi.zig", .import_name = "c6link_lib" },
+    };
+    for (lib_tests) |spec| {
+        addAbiTest(b, test_step, target, optimize, headers, c6proto_mod, spec.sub, spec.test_src, spec.import_name);
+    }
 }
 
-/// An ABI file that reads the RPC codec types, tested on its own.
-fn addCodecAbiTest(
+fn addAbiTest(
     b: *std.Build,
     test_step: *std.Build.Step,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     headers: Headers,
     c6proto_mod: *std.Build.Module,
-    source: []const u8,
+    sub_source: ?[]const u8,
     test_source: []const u8,
     import_name: []const u8,
 ) void {
-    const abi = b.createModule(.{ .root_source_file = b.path(source), .target = target, .optimize = optimize });
-    addHeaders(abi, headers);
-    addVendorHeaders(abi, headers);
-    abi.addImport("c6proto", c6proto_mod);
+    const src = sub_source orelse "src/fw_c6link_lib.zig";
+    const mod = b.createModule(.{ .root_source_file = b.path(src), .target = target, .optimize = optimize });
+    addHeaders(mod, headers);
+    addVendorHeaders(mod, headers);
+    mod.addImport("c6proto", c6proto_mod);
     const tests = b.createModule(.{ .root_source_file = b.path(test_source), .target = target, .optimize = optimize });
-    tests.addImport(import_name, abi);
+    tests.addImport(import_name, mod);
     addHeaders(tests, headers);
     addVendorHeaders(tests, headers);
     tests.addImport("c6proto", c6proto_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tests })).step);
-}
-
-/// An ABI file that reads the core handle types, tested on its own.
-fn addHeaderAbiTest(
-    b: *std.Build,
-    test_step: *std.Build.Step,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    headers: Headers,
-    source: []const u8,
-    test_source: []const u8,
-    import_name: []const u8,
-) void {
-    const abi = b.createModule(.{ .root_source_file = b.path(source), .target = target, .optimize = optimize });
-    addHeaders(abi, headers);
-    const tests = b.createModule(.{ .root_source_file = b.path(test_source), .target = target, .optimize = optimize });
-    tests.addImport(import_name, abi);
-    addHeaders(tests, headers);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tests })).step);
 }
 

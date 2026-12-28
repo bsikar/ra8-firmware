@@ -31,7 +31,7 @@ pub const NetPalError = enum(u16) {
 };
 
 /// Component tag on the library's log lines.
-const tag: [*:0]const u8 = "NETPAL";
+const tag: [:0]const u8 = "NETPAL";
 
 const fw_core_log = @import("fw_core").log;
 const ra8_hal = @import("ra8_hal");
@@ -87,7 +87,7 @@ fn irqRestore(primask: u32) void {
 }
 
 /// Reject a NULL argument with the log line and `ra8_err_t` code.
-fn rejectNull(message: [*:0]const u8) u16 {
+fn rejectNull(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return @backingInt(NetPalError.null_ptr);
 }

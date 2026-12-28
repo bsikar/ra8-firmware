@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
-const rtos_tag: [*:0]const u8 = "ESPH_RTOS";
+const rtos_tag: [:0]const u8 = "ESPH_RTOS";
 const ms_per_tick: u32 = 1;
 const us_per_ms: u32 = 1000;
 const ms_per_sec: u32 = 1000;
@@ -75,15 +75,7 @@ var thread_stacks: [max_threads][thread_stack_bytes]u8 = @splat(@splat(0));
 
 pub export fn priv_ra8_esp_hosted_rtos_slot_take(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
     const used = used_opt orelse return count;
-    const saved = irqSave();
-    defer irqRestore(saved);
-    for (0..count) |i| {
-        if (!used[i]) {
-            used[i] = true;
-            return @intCast(i);
-        }
-    }
-    return count;
+    return abi.rtosSlotTake(used[0..count]);
 }
 
 pub export fn priv_ra8_esp_hosted_rtos_slot_index(
@@ -93,27 +85,16 @@ pub export fn priv_ra8_esp_hosted_rtos_slot_index(
     count: u32,
     used_opt: ?[*]const bool,
 ) callconv(.c) u32 {
-    const handle = handle_opt orelse return count;
     const base = base_opt orelse return count;
     const used = used_opt orelse return count;
-    if (stride == 0) return count;
-    const target_addr = @intFromPtr(handle);
-    const base_addr = @intFromPtr(base);
-    for (0..count) |i| {
-        const byte_off = std.math.mul(usize, i, stride) catch return count;
-        const slot_addr = std.math.add(usize, base_addr, byte_off) catch return count;
-        if (slot_addr == target_addr and used[i]) return @intCast(i);
-    }
-    return count;
+    return abi.rtosSlotIndex(handle_opt, base, stride, used[0..count]);
 }
 
-fn copyName(dst: *[name_max - 1:0]tx.CHAR, src_opt: ?[*:0]const u8) void {
+fn copyName(dst: *[name_max - 1:0]tx.CHAR, src_opt: ?[]const u8) void {
     dst.* = @splat(0);
     const src = src_opt orelse return;
-    var n: usize = 0;
-    while (n < name_max - 1 and src[n] != 0) : (n += 1) {
-        dst[n] = src[n];
-    }
+    const n = @min(src.len, name_max - 1);
+    @memcpy(dst[0..n], src[0..n]);
 }
 
 fn threadEntry(index: tx.ULONG) callconv(.c) void {
@@ -142,9 +123,7 @@ fn spinUs(usec: u32) void {
 }
 
 pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32 {
-    if (timeout_ms < 0) return @intCast(tx.TX_WAIT_FOREVER);
-    if (timeout_ms == 0) return @intCast(tx.TX_NO_WAIT);
-    return @as(u32, @intCast(timeout_ms)) / ms_per_tick;
+    return abi.rtosMsToTicks(timeout_ms);
 }
 
 pub export fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
@@ -174,7 +153,7 @@ fn hThreadCreate(
     const slot = &rtos_state.threads[idx];
     slot.entry = start_routine;
     slot.arg = sr_arg;
-    copyName(&slot.name, tname);
+    copyName(&slot.name, if (tname) |p| std.mem.sliceTo(p, 0) else null);
     if (tx.threadCreate(
         &slot.cb,
         &slot.name,
@@ -272,7 +251,7 @@ fn hTimerStart(
     const slot = &rtos_state.timers[idx];
     slot.cb_fn = timeout_handler;
     slot.arg = arg;
-    copyName(&slot.name, name);
+    copyName(&slot.name, if (name) |p| std.mem.sliceTo(p, 0) else null);
     const ticks: tx.ULONG = @intCast(priv_ra8_esp_hosted_rtos_ms_to_ticks(duration_ms));
     const repeat: tx.ULONG = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
     if (tx.timerCreate(

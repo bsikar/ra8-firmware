@@ -59,24 +59,23 @@ pub export fn nx_ether_driver_c6_bind(link: ?*fw_c6link.Link) callconv(.c) void 
     }
 }
 
-fn rxAcceptable(frame: ?[*]const u8, len: u16) bool {
+fn rxAcceptable(frame: []const u8) bool {
     if (s_rx_ip == null) return false;
     if (s_open == 0) return false;
-    if (frame == null) return false;
-    if (len < common.hdr_bytes or len > common.max_frame) return false;
+    if (frame.len < common.hdr_bytes or frame.len > common.max_frame) return false;
     return true;
 }
 
 pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
-    if (!rxAcceptable(frame, len)) {
+    const frame_ptr = frame orelse {
+        s_nx_c6_diag.rx_drop += 1;
+        return;
+    };
+    if (!rxAcceptable(frame_ptr[0..len])) {
         s_nx_c6_diag.rx_drop += 1;
         return;
     }
     const ip = s_rx_ip orelse {
-        s_nx_c6_diag.rx_drop += 1;
-        return;
-    };
-    const frame_ptr = frame orelse {
         s_nx_c6_diag.rx_drop += 1;
         return;
     };

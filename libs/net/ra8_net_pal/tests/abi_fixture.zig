@@ -149,8 +149,8 @@ pub fn logErrorValCalls() u32 {
     return log_error_val_calls;
 }
 
-pub fn logLastErrorMessage() [*:0]const u8 {
-    return log_last_error_message;
+pub fn logLastErrorMessage() []const u8 {
+    return @import("std").mem.sliceTo(log_last_error_message, 0);
 }
 
 pub fn logLastErrorValue() u32 {

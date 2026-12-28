@@ -219,7 +219,7 @@ pub fn nx_tcp_client_socket_connect(
         if (st == .closed) return nt.NX_NOT_CONNECTED;
         if (wait_opt == nt.NX_NO_WAIT) return nt.NX_NOT_SUCCESSFUL;
         if (wait_opt != nt.NX_WAIT_FOREVER and elapsed >= wait_opt) return nt.NX_NOT_SUCCESSFUL;
-        _ = ip_compat._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
         elapsed +|= ip_compat.k_tick_sleep_ticks;
     }
 }
@@ -273,7 +273,7 @@ pub export fn nx_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: 
         }
         if (wait_opt == nt.NX_NO_WAIT) return nt.NX_NOT_CONNECTED;
         if (wait_opt != nt.NX_WAIT_FOREVER and elapsed >= wait_opt) return nt.NX_NOT_CONNECTED;
-        _ = ip_compat._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
         elapsed +|= ip_compat.k_tick_sleep_ticks;
     }
 }
@@ -344,7 +344,7 @@ pub fn nx_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_opt: ?*nt.NxPacket, wa
         } else {
             if (wait_opt == nt.NX_NO_WAIT) return nt.NX_WINDOW_OVERFLOW;
             if (wait_opt != nt.NX_WAIT_FOREVER and elapsed >= wait_opt) return nt.NX_WINDOW_OVERFLOW;
-            _ = ip_compat._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
+            _ = nt._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
             elapsed +|= ip_compat.k_tick_sleep_ticks;
         }
     }
@@ -391,7 +391,7 @@ pub export fn nx_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?
         if (st == .closed or st == .close_wait or st == .time_wait or st == .last_ack) return nt.NX_NOT_CONNECTED;
         if (wait_opt == nt.NX_NO_WAIT) return nt.NX_NO_PACKET;
         if (wait_opt != nt.NX_WAIT_FOREVER and elapsed >= wait_opt) return nt.NX_NO_PACKET;
-        _ = ip_compat._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(ip_compat.k_tick_sleep_ticks);
         elapsed +|= ip_compat.k_tick_sleep_ticks;
     }
 }

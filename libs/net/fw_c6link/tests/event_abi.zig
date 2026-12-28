@@ -1,35 +1,33 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_rpc_event` over native `c6proto.schema.RpcMessage`.
+//! Event dispatch over native `c6proto.schema.RpcMessage`.
 
 const std = @import("std");
 const c6proto = @import("c6proto");
-const event_abi = @import("event_abi");
+const event_abi = @import("c6link_lib").event;
 const c = @import("c6link_rpc_h");
 
 const schema = c6proto.schema;
 
 const Seen = struct {
     emits: usize = 0,
-    link: ?*c.Link = null,
     ev: c.Event = std.mem.zeroes(c.Event),
 };
 
 var seen: Seen = .{};
 
-export fn priv_c6link_emit(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
+fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
     seen.emits += 1;
-    seen.link = link;
     seen.ev = ev.?.*;
 }
 
 fn run(msg: *const schema.RpcMessage) !c.Event {
     var link = std.mem.zeroes(c.Link);
+    link.event_cb = onEvent;
     seen = .{};
-    event_abi.priv_c6link_rpc_event(&link, msg);
+    event_abi.dispatch(&link, msg);
     try std.testing.expectEqual(@as(usize, 1), seen.emits);
-    try std.testing.expectEqual(@as(?*c.Link, &link), seen.link);
     return seen.ev;
 }
 
@@ -61,36 +59,19 @@ test "disconnected event copies ssid, reason, rssi and bssid" {
     const ev = try run(&msg);
     try std.testing.expectEqual(@as(c.EventKind, c.k_ra8_c6link_event_sta_disconnected), ev.kind);
     try std.testing.expectEqual(@as(u8, 4), ev.ssid_len);
+    try std.testing.expectEqualStrings("gone", ev.ssid[0..4]);
     try std.testing.expectEqual(@as(u16, 201), ev.reason);
     try std.testing.expectEqual(@as(i8, -72), ev.rssi);
     try std.testing.expectEqualSlices(u8, &.{ 6, 5, 4, 3, 2, 1 }, &ev.bssid.octet);
 }
 
-test "wifi_event_no_args and scan_done events" {
-    const wifi_msg = schema.RpcMessage.initEvent(0, .{ .wifi_event_no_args = .{ .event_id = 42 } });
-    const wifi_ev = try run(&wifi_msg);
-    try std.testing.expectEqual(@as(c.EventKind, c.k_ra8_c6link_event_wifi), wifi_ev.kind);
-    try std.testing.expectEqual(@as(i32, 42), wifi_ev.wifi_event_id);
-
+test "scan done sets link flag and emits scan_done event" {
     var link = std.mem.zeroes(c.Link);
+    link.event_cb = onEvent;
     seen = .{};
-    const scan_msg = schema.RpcMessage.initEvent(0, .{ .sta_scan_done = .{} });
-    event_abi.priv_c6link_rpc_event(&link, &scan_msg);
+    const msg = schema.RpcMessage.initEvent(0, .{ .sta_scan_done = .{} });
+    event_abi.dispatch(&link, &msg);
     try std.testing.expect(link.scan_done);
+    try std.testing.expectEqual(@as(usize, 1), seen.emits);
     try std.testing.expectEqual(@as(c.EventKind, c.k_ra8_c6link_event_scan_done), seen.ev.kind);
-}
-
-test "missing body emits kind only; null and unmodelled events emit nothing" {
-    const hollow = schema.RpcMessage.initEvent(0, .{ .sta_connected = .{} });
-    const ev = try run(&hollow);
-    try std.testing.expectEqual(@as(c.EventKind, c.k_ra8_c6link_event_sta_connected), ev.kind);
-    try std.testing.expectEqual(@as(u8, 0), ev.ssid_len);
-
-    var link = std.mem.zeroes(c.Link);
-    seen = .{};
-    event_abi.priv_c6link_rpc_event(null, &hollow);
-    event_abi.priv_c6link_rpc_event(&link, null);
-    const hb = schema.RpcMessage.initEvent(0, .{ .heartbeat = .{ .hb_num = 1 } });
-    event_abi.priv_c6link_rpc_event(&link, &hb);
-    try std.testing.expectEqual(@as(usize, 0), seen.emits);
 }

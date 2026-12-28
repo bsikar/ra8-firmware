@@ -5,7 +5,8 @@
 //! the public header. The C RPC decoder is stood in for by an export below.
 
 const std = @import("std");
-const pump_abi = @import("pump_abi");
+const lib = @import("c6link_lib");
+const pump_abi = lib.pump;
 
 const c = @import("c6link_h");
 const frame_bytes: u16 = c.k_ra8_c6link_frame_bytes;
@@ -39,19 +40,14 @@ fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     _ = ms;
 }
 
-export fn priv_c6link_rpc_consume(link: *c.Link, payload: [*]const u8, len: u16) callconv(.c) bool {
-    _ = payload;
+fn consumeHook(link: *c.Link, payload: []const u8) bool {
     bench.stats_seen = link.stats != null;
     bench.dispatched += 1;
-    return len == 8;
-}
-
-export fn priv_c6link_emit(link: *c.Link, ev: *const c.Event) callconv(.c) void {
-    _ = link;
-    _ = ev;
+    return payload.len == 8;
 }
 
 fn openLink() c.Link {
+    lib.consume.test_hook = consumeHook;
     var link = std.mem.zeroes(c.Link);
     link.transport.transfer = transfer;
     link.transport.handshake_active = handshakeActive;

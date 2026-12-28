@@ -2,27 +2,17 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
 const c6proto = @import("c6proto");
-const bt = @import("bt_abi");
+const bt = @import("c6link_lib").bt;
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
 const schema = c6proto.schema;
-comptime {
-    _ = stub.exports;
-}
 
 var fail_first_init: bool = false;
 
 fn replyBt(_: *c.Link, req: *const schema.RpcMessage, idx: usize) ?schema.RpcMessage {
-    const resp_code: i32 = if (fail_first_init and idx == 0) 0x104 else 0;
+    // ESP_ERR_INVALID_STATE = 0x103 -> mapped to RA8 Err.invalid_state (0x104)
+    const resp_code: i32 = if (fail_first_init and idx == 0) 0x103 else 0;
     return schema.RpcMessage.initResp(req.uid, .{ .feature_control = .{ .resp = resp_code } });
-}
-
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
-    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
-    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
-    const r = msg.payload.resp.feature_control.resp;
-    if (r == 0x104) return 0x104;
-    return stub.exports.priv_c6link_resp(take.link, take.rpc_id, r);
 }
 
 test "bt_start sends init then enable, and retries once on invalid_state" {
@@ -50,7 +40,8 @@ test "bt_stop sends disable then deinit and guards closed/null" {
     try std.testing.expectEqual(@as(usize, 2), stub.state.calls);
     try std.testing.expectEqual(schema.RpcFeatureCommand.bt_disable, stub.state.reqs[0].payload.cmd.feature_control.command);
     try std.testing.expectEqual(schema.RpcFeatureCommand.bt_deinit, stub.state.reqs[1].payload.cmd.feature_control.command);
+
     try std.testing.expectEqual(@as(u16, 0x504), bt.fw_c6link_bt_start(null));
-    var closed = std.mem.zeroes(c.Link);
-    try std.testing.expectEqual(@as(u16, 0x10F), bt.fw_c6link_bt_stop(&closed));
+    link.open = false;
+    try std.testing.expectEqual(@as(u16, 0x10F), bt.fw_c6link_bt_stop(&link));
 }

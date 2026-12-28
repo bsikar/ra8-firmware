@@ -3,8 +3,8 @@
 //!
 //! Static SRAM heap allocator for NimBLE GATT/ATT tables (ra8_ble_host).
 
-extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
-extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;
+pub extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
+pub extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;
 
 pub const pool_bytes: u32 = 8192;
 pub const align_bytes: u32 = 8;
@@ -126,12 +126,13 @@ pub const Heap = struct {
             self.splitBlock(idx, need);
             return p;
         }
+        const old_off = self.blocks[idx].offset;
         const old_size = self.blocks[idx].size;
         const next = self.mallocLocked(need) orelse return null;
+        const next_idx = self.findBlock(next) orelse return null;
+        const next_off = self.blocks[next_idx].offset;
         const copy_bytes: usize = @min(old_size, need);
-        const dst: [*]u8 = @ptrCast(next);
-        const src: [*]const u8 = @ptrCast(p);
-        @memcpy(dst[0..copy_bytes], src[0..copy_bytes]);
+        @memcpy(self.pool[next_off..][0..copy_bytes], self.pool[old_off..][0..copy_bytes]);
         self.freeLocked(p);
         return next;
     }

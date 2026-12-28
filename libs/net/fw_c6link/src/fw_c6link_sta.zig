@@ -7,7 +7,9 @@
 const std = @import("std");
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const bare_mod = @import("fw_c6link_bare.zig");
 const rpc_call = @import("fw_c6link_call.zig");
+const take_mod = @import("fw_c6link_take.zig");
 const header = @import("c6link_rpc_c.zig");
 const field_copy = @import("internal/field_copy.zig");
 const sta_cfg = @import("internal/sta_cfg.zig");
@@ -40,10 +42,8 @@ pub export fn fw_c6link_sta_cfg_set(
     const pass_len: u8 = if (pass) |p| sta_cfg.length(p[0..dst.pass.len]) else 0;
     sta_cfg.credentialsValid(ssid_len, pass_len) catch return Err.invalid_size;
 
-    const ssid_out: [*]u8 = @ptrCast(&dst.ssid);
-    const pass_out: [*]u8 = @ptrCast(&dst.pass);
-    @memcpy(ssid_out[0..ssid_len], name[0..ssid_len]);
-    if (pass) |p| @memcpy(pass_out[0..pass_len], p[0..pass_len]);
+    @memcpy(dst.ssid[0..ssid_len], name[0..ssid_len]);
+    if (pass) |p| @memcpy(dst.pass[0..pass_len], p[0..pass_len]);
     dst.ssid_len = ssid_len;
     dst.pass_len = pass_len;
     return Err.ok;
@@ -51,8 +51,6 @@ pub export fn fw_c6link_sta_cfg_set(
 
 fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
     const policy = sta_policy.policy();
-    const ssid_bytes: [*]const u8 = @ptrCast(&cfg.ssid);
-    const pass_bytes: [*]const u8 = @ptrCast(&cfg.pass);
     const bssid_len = sta_policy.bssidLen(cfg.bssid_set);
 
     var sta: schema.WifiStaConfig = .{
@@ -63,8 +61,8 @@ fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
         .threshold = .{ .authmode = policy.auth_threshold },
         .pmf_cfg = .{ .capable = policy.pmf_capable != 0 },
     };
-    sta.ssid.copyFrom(ssid_bytes[0..cfg.ssid_len]) catch return Err.invalid_size;
-    sta.password.copyFrom(pass_bytes[0..cfg.pass_len]) catch return Err.invalid_size;
+    sta.ssid.copyFrom(cfg.ssid[0..cfg.ssid_len]) catch return Err.invalid_size;
+    sta.password.copyFrom(cfg.pass[0..cfg.pass_len]) catch return Err.invalid_size;
     if (bssid_len > 0) {
         sta.bssid.copyFrom(cfg.bssid.octet[0..field_copy.Bound.mac_octets]) catch return Err.invalid_size;
     }
@@ -76,7 +74,7 @@ fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
     defer std.crypto.secureZero(u8, std.mem.asBytes(&req));
 
     var take = c.TakeCtx{ .link = link, .out = null, .rpc_id = Id.set_config };
-    return rpc_call.call(link, &req, .resp_wifi_set_config, c.priv_c6link_take_resp, &take);
+    return rpc_call.call(link, &req, .resp_wifi_set_config, take_mod.priv_c6link_take_resp, &take);
 }
 
 /// `fw_c6link_wifi_join`: store the credentials, then ask to connect.
@@ -88,5 +86,5 @@ pub export fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) callcon
 
     const configured = setConfig(handle, record);
     if (configured != Err.ok) return configured;
-    return c.priv_c6link_bare_req(handle, Id.connect);
+    return bare_mod.bareReq(handle, Id.connect);
 }

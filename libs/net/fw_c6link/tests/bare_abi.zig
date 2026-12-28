@@ -2,13 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
 const c6proto = @import("c6proto");
-const bare = @import("bare_abi");
+const bare = @import("c6link_lib").bare;
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
 const schema = c6proto.schema;
-comptime {
-    _ = stub.exports;
-}
 
 fn replyOk(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessage {
     return switch (req.msg_id) {
@@ -19,12 +16,6 @@ fn replyOk(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMessa
         .req_wifi_disconnect => schema.RpcMessage.initResp(req.uid, .{ .wifi_disconnect = .{ .resp = 0 } }),
         else => null,
     };
-}
-
-export fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
-    const take: *c.TakeCtx = @ptrCast(@alignCast(ctx.?));
-    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
-    return stub.exports.priv_c6link_resp(take.link, take.rpc_id, msg.payload.resp.status());
 }
 
 test "all five bare requests encode and match their response IDs" {

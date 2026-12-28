@@ -156,7 +156,7 @@ pub const Row = enum {
     idle,
 
     /// The message `RA8_CHECK_NULL_PTR` logged for this row.
-    pub fn message(self: Row) [*:0]const u8 {
+    pub fn message(self: Row) [:0]const u8 {
         return switch (self) {
             .open => "backend.open",
             .close => "backend.close",
@@ -363,20 +363,17 @@ test "validation stops at the first gap in lifecycle, session, query order" {
 }
 
 test "row messages are the C's check strings" {
-    try std.testing.expectEqualStrings("backend.open", std.mem.span(Row.open.message()));
-    try std.testing.expectEqualStrings("backend.close", std.mem.span(Row.close.message()));
-    try std.testing.expectEqualStrings("backend.radio_up", std.mem.span(Row.radio_up.message()));
-    try std.testing.expectEqualStrings(
-        "backend.radio_down",
-        std.mem.span(Row.radio_down.message()),
-    );
-    try std.testing.expectEqualStrings("backend.join", std.mem.span(Row.join.message()));
-    try std.testing.expectEqualStrings("backend.leave", std.mem.span(Row.leave.message()));
-    try std.testing.expectEqualStrings("backend.service", std.mem.span(Row.service.message()));
-    try std.testing.expectEqualStrings("backend.get_mac", std.mem.span(Row.get_mac.message()));
-    try std.testing.expectEqualStrings("backend.get_ap", std.mem.span(Row.get_ap.message()));
-    try std.testing.expectEqualStrings("backend.scan", std.mem.span(Row.scan.message()));
-    try std.testing.expectEqualStrings("backend.idle", std.mem.span(Row.idle.message()));
+    try std.testing.expectEqualStrings("backend.open", Row.open.message());
+    try std.testing.expectEqualStrings("backend.close", Row.close.message());
+    try std.testing.expectEqualStrings("backend.radio_up", Row.radio_up.message());
+    try std.testing.expectEqualStrings("backend.radio_down", Row.radio_down.message());
+    try std.testing.expectEqualStrings("backend.join", Row.join.message());
+    try std.testing.expectEqualStrings("backend.leave", Row.leave.message());
+    try std.testing.expectEqualStrings("backend.service", Row.service.message());
+    try std.testing.expectEqualStrings("backend.get_mac", Row.get_mac.message());
+    try std.testing.expectEqualStrings("backend.get_ap", Row.get_ap.message());
+    try std.testing.expectEqualStrings("backend.scan", Row.scan.message());
+    try std.testing.expectEqualStrings("backend.idle", Row.idle.message());
 }
 
 test "error values are the ra8_err_t codes the facade returns" {

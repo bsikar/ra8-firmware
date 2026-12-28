@@ -60,7 +60,7 @@ fn prep() void {
 }
 
 fn messageEquals(expected: []const u8) bool {
-    return std.mem.eql(u8, std.mem.span(fixture.logLastErrorMessage()), expected);
+    return std.mem.eql(u8, fixture.logLastErrorMessage(), expected);
 }
 
 test "init stores the supplied mac and starts the link down" {
