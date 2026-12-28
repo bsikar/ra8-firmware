@@ -62,6 +62,14 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(perf_harness_tests).step);
+    const hooks_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/hooks.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(hooks_tests).step);
 
     const test_files = [_][]const u8{
         "tests/scheduler.zig",

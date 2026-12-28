@@ -68,7 +68,7 @@ fn setPriorityGrouping() void {
     write32(nvic_aircr, aircr_vectkey | aircr_prigroup_4);
 }
 
-fn haltSecureClockFault() callconv(.c) noreturn {
+fn haltSecureClockFault() noreturn {
     while (true) {
         asm volatile ("wfi");
     }

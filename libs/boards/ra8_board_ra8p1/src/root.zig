@@ -14,6 +14,8 @@ pub const identity = @import("internal/identity.zig");
 pub const pins = @import("internal/pins.zig");
 pub const vocab = @import("internal/vocab.zig");
 pub const workloads = @import("internal/workloads.zig");
+pub const hooks = @import("internal/hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
 
 comptime {
     _ = abi;

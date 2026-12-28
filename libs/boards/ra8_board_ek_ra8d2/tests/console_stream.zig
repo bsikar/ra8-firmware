@@ -13,11 +13,11 @@ var bound_channel: u8 = 0;
 var bind_calls: usize = 0;
 var bound_state: ?*anyopaque = null;
 
-export fn priv_ra8_board_uart_console_is_up() bool {
+fn fakeConsoleUp() callconv(.c) bool {
     return console_up;
 }
 
-export fn ra8_io_stream_uart_init(s: *anyopaque, state: *anyopaque, channel: u8) u16 {
+fn fakeUartStreamInit(s: *console_stream.IoStream, state: *anyopaque, channel: u8) callconv(.c) u16 {
     _ = s;
     bound_state = state;
     bound_channel = channel;
@@ -25,12 +25,23 @@ export fn ra8_io_stream_uart_init(s: *anyopaque, state: *anyopaque, channel: u8)
     return 0;
 }
 
+fn installHooks() void {
+    console_stream.setHooks(.{
+        .uart_console_is_up = &fakeConsoleUp,
+        .uart_stream_init = @ptrCast(&fakeUartStreamInit),
+    });
+}
+
 test "a null out is refused" {
+    installHooks();
+    defer console_stream.resetHooks();
     console_up = true;
     try std.testing.expectEqual(console_stream.Err.null_ptr, console_stream.bind(null));
 }
 
 test "binding before the console is up is refused" {
+    installHooks();
+    defer console_stream.resetHooks();
     console_up = false;
     bind_calls = 0;
     var handle: console_stream.IoStream = .{};
@@ -39,6 +50,8 @@ test "binding before the console is up is refused" {
 }
 
 test "the handle binds to the VCOM channel" {
+    installHooks();
+    defer console_stream.resetHooks();
     console_up = true;
     var handle: console_stream.IoStream = .{};
     try std.testing.expectEqual(console_stream.Err.ok, console_stream.bind(&handle));
@@ -47,6 +60,8 @@ test "the handle binds to the VCOM channel" {
 }
 
 test "an app without ra8_io gets a refusal, not a link error" {
+    installHooks();
+    defer console_stream.resetHooks();
     console_up = true;
     bind_calls = 0;
     var handle: console_stream.IoStream = .{};
@@ -58,6 +73,8 @@ test "an app without ra8_io gets a refusal, not a link error" {
 }
 
 test "a null out is refused before the sink is even looked at" {
+    installHooks();
+    defer console_stream.resetHooks();
     try std.testing.expectEqual(
         console_stream.Err.null_ptr,
         console_stream.bindThrough(null, null),
@@ -65,6 +82,8 @@ test "a null out is refused before the sink is even looked at" {
 }
 
 test "two handles share one module-owned sink" {
+    installHooks();
+    defer console_stream.resetHooks();
     console_up = true;
     var first: console_stream.IoStream = .{};
     var second: console_stream.IoStream = .{};

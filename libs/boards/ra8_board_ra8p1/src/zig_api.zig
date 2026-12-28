@@ -5,6 +5,8 @@
 //! Mirrors the board namespaces exposed by `ra8_board_ek_ra8d2` so firmware
 //! apps importing `@import("ra8_board")` stay board-portable.
 
+const hooks_mod = @import("internal/hooks.zig");
+pub const BoardHooks = hooks_mod.BoardHooks;
 pub const identity = @import("internal/identity.zig");
 pub const pins = @import("internal/pins.zig");
 pub const vocab = @import("internal/vocab.zig");
@@ -31,6 +33,22 @@ pub const abi = struct {
     pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
     pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16;
     pub extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+    pub extern fn ra8_board_set_hooks(next: ?*const BoardHooks) callconv(.c) void;
+    pub extern fn ra8_board_get_hooks(out: ?*BoardHooks) callconv(.c) void;
+};
+
+pub const hooks = struct {
+    pub fn set(next: BoardHooks) void {
+        abi.ra8_board_set_hooks(&next);
+    }
+    pub fn get() BoardHooks {
+        var out: BoardHooks = .{};
+        abi.ra8_board_get_hooks(&out);
+        return out;
+    }
+    pub fn reset() void {
+        abi.ra8_board_set_hooks(null);
+    }
 };
 
 pub const info = struct {

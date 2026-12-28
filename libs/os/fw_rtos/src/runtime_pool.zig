@@ -119,7 +119,7 @@ pub export fn _tx_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) UINT {
     return _tx_byte_pool_delete(pool_opt);
 }
 
@@ -178,7 +178,7 @@ pub export fn _tx_byte_allocate(
         }
         cfg_mod.exitCritical(irq);
 
-        if (wait_option == TX_NO_WAIT or !root.s_kernel.started or root.s_kernel.currentThread() == null) {
+        if (wait_option == TX_NO_WAIT or !root.kernel.started or root.kernel.currentThread() == null) {
             out.* = null;
             return TX_NO_MEMORY;
         }
@@ -186,7 +186,7 @@ pub export fn _tx_byte_allocate(
             out.* = null;
             return TX_NO_MEMORY;
         }
-        if (root.s_kernel.pend_switch_hook == null) {
+        if (root.kernel.pend_switch_hook == null) {
             out.* = null;
             return TX_NO_MEMORY;
         }
@@ -254,7 +254,7 @@ pub export fn _tx_byte_pool_info_get(
     return TX_SUCCESS;
 }
 
-pub fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     return if (bytePoolValid(bp)) TX_SUCCESS else TX_POOL_ERROR;
 }
@@ -280,7 +280,7 @@ pub fn _tx_block_pool_create(
     block_size: ULONG,
     pool_start: ?*anyopaque,
     pool_size: ULONG,
-) callconv(.c) UINT {
+) UINT {
     ensureInit();
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const raw_start = pool_start orelse return TX_PTR_ERROR;
@@ -331,12 +331,12 @@ pub fn _txe_block_pool_create(
     pool_start: ?*anyopaque,
     pool_size: ULONG,
     pool_cb_size: UINT,
-) callconv(.c) UINT {
+) UINT {
     if (pool_cb_size != @sizeOf(TxBlockPool)) return TX_POOL_ERROR;
     return _tx_block_pool_create(pool_opt, name_ptr, block_size, pool_start, pool_size);
 }
 
-pub fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
+pub fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -348,7 +348,7 @@ pub fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub fn _txe_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
+pub fn _txe_block_pool_delete(pool_opt: ?*TxBlockPool) UINT {
     return _tx_block_pool_delete(pool_opt);
 }
 
@@ -356,7 +356,7 @@ pub fn _tx_block_allocate(
     pool_opt: ?*TxBlockPool,
     block_opt: ?*?*anyopaque,
     wait_option: ULONG,
-) callconv(.c) UINT {
+) UINT {
     _ = wait_option;
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const out = block_opt orelse return TX_PTR_ERROR;
@@ -381,11 +381,11 @@ pub fn _txe_block_allocate(
     pool_opt: ?*TxBlockPool,
     block_opt: ?*?*anyopaque,
     wait_option: ULONG,
-) callconv(.c) UINT {
+) UINT {
     return _tx_block_allocate(pool_opt, block_opt, wait_option);
 }
 
-pub fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _tx_block_release(block_opt: ?*anyopaque) UINT {
     const ptr = block_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(BlockHdr)) return TX_PTR_ERROR;
@@ -413,7 +413,7 @@ pub fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub fn _txe_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _txe_block_release(block_opt: ?*anyopaque) UINT {
     return _tx_block_release(block_opt);
 }
 
@@ -425,7 +425,7 @@ pub fn _tx_block_pool_info_get(
     first_suspended: ?*?*TxThread,
     suspended_count: ?*ULONG,
     next_pool: ?*?*TxBlockPool,
-) callconv(.c) UINT {
+) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);

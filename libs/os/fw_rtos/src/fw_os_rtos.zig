@@ -15,35 +15,37 @@ const cfg_mod = @import("config.zig");
 const sched_mod = @import("scheduler.zig");
 const sync_mod = @import("sync.zig");
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_no_mem: u16 = 0x102;
-pub const k_ra8_err_invalid_arg: u16 = 0x103;
-pub const k_ra8_err_invalid_state: u16 = 0x104;
-pub const k_ra8_err_invalid_size: u16 = 0x105;
-pub const k_ra8_err_not_supported: u16 = 0x107;
-pub const k_ra8_err_timeout: u16 = 0x108;
-pub const k_ra8_err_busy: u16 = 0x109;
-pub const k_ra8_err_would_block: u16 = 0x10B;
-pub const k_ra8_err_not_initialized: u16 = 0x10F;
-pub const k_ra8_err_access_denied: u16 = 0x112;
-pub const k_ra8_err_rtos_error: u16 = 0x301;
+pub const Err = struct {
+    pub const ok: u16 = 0;
+    pub const no_mem: u16 = 0x102;
+    pub const invalid_arg: u16 = 0x103;
+    pub const invalid_state: u16 = 0x104;
+    pub const invalid_size: u16 = 0x105;
+    pub const not_supported: u16 = 0x107;
+    pub const timeout: u16 = 0x108;
+    pub const busy: u16 = 0x109;
+    pub const would_block: u16 = 0x10B;
+    pub const not_initialized: u16 = 0x10F;
+    pub const access_denied: u16 = 0x112;
+    pub const rtos_error: u16 = 0x301;
+};
 
-pub const k_fw_os_no_wait: u32 = cfg_mod.no_wait;
-pub const k_fw_os_wait_forever: u32 = cfg_mod.wait_forever;
+pub const no_wait: u32 = cfg_mod.no_wait;
+pub const wait_forever: u32 = cfg_mod.wait_forever;
 
-pub const k_fw_os_thread_storage_words: usize = 32;
-pub const k_fw_os_mutex_storage_words: usize = 16;
-pub const k_fw_os_sem_storage_words: usize = 16;
-pub const k_fw_os_queue_storage_words: usize = 16;
+pub const thread_storage_words: usize = 32;
+pub const mutex_storage_words: usize = 16;
+pub const sem_storage_words: usize = 16;
+pub const queue_storage_words: usize = 16;
 
 pub const ThreadStorage = extern struct {
-    storage: [k_fw_os_thread_storage_words]u64 = @splat(0),
+    storage: [thread_storage_words]u64 = @splat(0),
 };
 pub const MutexStorage = extern struct {
-    storage: [k_fw_os_mutex_storage_words]u64 = @splat(0),
+    storage: [mutex_storage_words]u64 = @splat(0),
 };
 pub const SemStorage = extern struct {
-    storage: [k_fw_os_sem_storage_words]u64 = @splat(0),
+    storage: [sem_storage_words]u64 = @splat(0),
 };
 
 pub const ThreadCfgC = extern struct {
@@ -79,23 +81,23 @@ pub fn priorityForBand(band: u32) cfg_mod.Priority {
     };
 }
 
-/// Map an `RtosError` onto an `ra8_err_t` satisfying `fw_os.h`.
+/// Map an `RtosError` onto an `ra8_err_t` status code.
 pub fn errForRtos(err: cfg_mod.RtosError, waited: bool) u16 {
     return switch (err) {
-        error.InvalidArg, error.InvalidStack, error.OutOfRange => k_ra8_err_invalid_arg,
-        error.OutOfSlots => k_ra8_err_no_mem,
-        error.AlreadyStarted, error.NotStarted, error.InvalidState, error.Deadlock => k_ra8_err_invalid_state,
-        error.WouldBlock, error.QueueFull, error.QueueEmpty => if (waited) k_ra8_err_timeout else k_ra8_err_would_block,
-        error.TimedOut, error.WaitAborted => k_ra8_err_timeout,
-        error.NotOwner, error.PermissionDenied => k_ra8_err_access_denied,
-        error.NotSupported => k_ra8_err_not_supported,
+        error.InvalidArg, error.InvalidStack, error.OutOfRange => Err.invalid_arg,
+        error.OutOfSlots => Err.no_mem,
+        error.AlreadyStarted, error.NotStarted, error.InvalidState, error.Deadlock => Err.invalid_state,
+        error.WouldBlock, error.QueueFull, error.QueueEmpty => if (waited) Err.timeout else Err.would_block,
+        error.TimedOut, error.WaitAborted => Err.timeout,
+        error.NotOwner, error.PermissionDenied => Err.access_denied,
+        error.NotSupported => Err.not_supported,
     };
 }
 
-const k_thread_magic: u32 = 0x5A52_5448; // "ZRTH"
-const k_mutex_magic: u32 = 0x5A52_4D58; // "ZRMX"
-const k_sem_magic: u32 = 0x5A52_5345; // "ZRSE"
-const k_min_stack_bytes: usize = 128;
+const thread_magic: u32 = 0x5A52_5448; // "ZRTH"
+const mutex_magic: u32 = 0x5A52_4D58; // "ZRMX"
+const sem_magic: u32 = 0x5A52_5345; // "ZRSE"
+const min_stack_bytes: usize = 128;
 
 pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
     const KernelType = sched_mod.Kernel(cfg);
@@ -138,7 +140,7 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         fn threadTrampoline(arg_word: usize) void {
             if (arg_word == 0) return;
             const self: *InternalThread = @ptrFromInt(arg_word);
-            if (self.magic == k_thread_magic) {
+            if (self.magic == thread_magic) {
                 if (self.entry) |fn_ptr| {
                     fn_ptr(self.arg);
                 }
@@ -146,18 +148,18 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn threadCreate(thread_opt: ?*ThreadStorage, tcfg_opt: ?*const ThreadCfgC) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const thread_ptr = thread_opt orelse return k_ra8_err_invalid_arg;
-            const tcfg = tcfg_opt orelse return k_ra8_err_invalid_arg;
-            if (tcfg.entry == null or tcfg.stack == null or tcfg.stack_bytes < k_min_stack_bytes) {
-                return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const thread_ptr = thread_opt orelse return Err.invalid_arg;
+            const tcfg = tcfg_opt orelse return Err.invalid_arg;
+            if (tcfg.entry == null or tcfg.stack == null or tcfg.stack_bytes < min_stack_bytes) {
+                return Err.invalid_arg;
             }
-            if (tcfg.priority > 3) return k_ra8_err_invalid_arg;
+            if (tcfg.priority > 3) return Err.invalid_arg;
 
             const self: *InternalThread = @ptrCast(@alignCast(thread_ptr));
             self.entry = tcfg.entry;
             self.arg = tcfg.arg;
-            self.magic = k_thread_magic;
+            self.magic = thread_magic;
 
             const stack_ptr: [*]u8 = @ptrCast(tcfg.stack.?);
             const name_slice: []const u8 = if (tcfg.name) |n| std.mem.span(n) else "fw_os";
@@ -178,21 +180,21 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
                 self.tid = cfg_mod.invalid_tid;
                 return errForRtos(err, false);
             };
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn threadDelete(thread_opt: ?*ThreadStorage) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const thread_ptr = thread_opt orelse return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const thread_ptr = thread_opt orelse return Err.invalid_arg;
             const self: *InternalThread = @ptrCast(@alignCast(thread_ptr));
-            if (self.magic != k_thread_magic) return k_ra8_err_invalid_state;
+            if (self.magic != thread_magic) return Err.invalid_state;
             if (k.currentThread()) |cur| {
-                if (cur == self.tid) return k_ra8_err_invalid_state;
+                if (cur == self.tid) return Err.invalid_state;
             }
             k.terminateThread(self.tid) catch |err| return errForRtos(err, false);
             self.magic = 0;
             self.tid = cfg_mod.invalid_tid;
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn threadSleepMs(ms: u32) void {
@@ -211,85 +213,85 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn mutexInit(mutex_opt: ?*MutexStorage, recursive: bool) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const mutex_ptr = mutex_opt orelse return Err.invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
             self.mtx = MutexType.init(k, recursive) catch |err| return errForRtos(err, false);
-            self.magic = k_mutex_magic;
-            return k_ra8_ok;
+            self.magic = mutex_magic;
+            return Err.ok;
         }
 
         pub fn mutexDeinit(mutex_opt: ?*MutexStorage) u16 {
-            const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
+            const mutex_ptr = mutex_opt orelse return Err.invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
-            if (self.magic != k_mutex_magic) return k_ra8_err_invalid_state;
+            if (self.magic != mutex_magic) return Err.invalid_state;
             self.mtx.deinit() catch |err| {
-                if (err == error.WouldBlock) return k_ra8_err_busy;
+                if (err == error.WouldBlock) return Err.busy;
                 return errForRtos(err, false);
             };
             self.magic = 0;
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn mutexLock(mutex_opt: ?*MutexStorage, timeout_ms: u32) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const mutex_ptr = mutex_opt orelse return Err.invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
-            if (self.magic != k_mutex_magic) return k_ra8_err_invalid_state;
-            if (!k.started or k.currentThread() == null) return k_ra8_ok;
+            if (self.magic != mutex_magic) return Err.invalid_state;
+            if (!k.started or k.currentThread() == null) return Err.ok;
             const waited = timeout_ms != 0;
             const ticks = ticksForMs(timeout_ms, cfg.tick_hz);
             self.mtx.lock(ticks) catch |err| return errForRtos(err, waited);
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn mutexUnlock(mutex_opt: ?*MutexStorage) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const mutex_ptr = mutex_opt orelse return Err.invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
-            if (self.magic != k_mutex_magic) return k_ra8_err_invalid_state;
-            if (!k.started or k.currentThread() == null) return k_ra8_ok;
+            if (self.magic != mutex_magic) return Err.invalid_state;
+            if (!k.started or k.currentThread() == null) return Err.ok;
             self.mtx.unlock() catch |err| return errForRtos(err, false);
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn semInit(sem_opt: ?*SemStorage, initial_count: u32) u16 {
-            const k = bound_kernel orelse return k_ra8_err_not_initialized;
-            const sem_ptr = sem_opt orelse return k_ra8_err_invalid_arg;
+            const k = bound_kernel orelse return Err.not_initialized;
+            const sem_ptr = sem_opt orelse return Err.invalid_arg;
             const self: *InternalSem = @ptrCast(@alignCast(sem_ptr));
             self.sem = SemType.init(k, initial_count, std.math.maxInt(u32)) catch |err| return errForRtos(err, false);
-            self.magic = k_sem_magic;
-            return k_ra8_ok;
+            self.magic = sem_magic;
+            return Err.ok;
         }
 
         pub fn semDeinit(sem_opt: ?*SemStorage) u16 {
-            const sem_ptr = sem_opt orelse return k_ra8_err_invalid_arg;
+            const sem_ptr = sem_opt orelse return Err.invalid_arg;
             const self: *InternalSem = @ptrCast(@alignCast(sem_ptr));
-            if (self.magic != k_sem_magic) return k_ra8_err_invalid_state;
+            if (self.magic != sem_magic) return Err.invalid_state;
             self.sem.deinit() catch |err| {
-                if (err == error.WouldBlock) return k_ra8_err_busy;
+                if (err == error.WouldBlock) return Err.busy;
                 return errForRtos(err, false);
             };
             self.magic = 0;
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn semTake(sem_opt: ?*SemStorage, timeout_ms: u32) u16 {
-            const sem_ptr = sem_opt orelse return k_ra8_err_invalid_arg;
+            const sem_ptr = sem_opt orelse return Err.invalid_arg;
             const self: *InternalSem = @ptrCast(@alignCast(sem_ptr));
-            if (self.magic != k_sem_magic) return k_ra8_err_invalid_state;
+            if (self.magic != sem_magic) return Err.invalid_state;
             const waited = timeout_ms != 0;
             const ticks = ticksForMs(timeout_ms, cfg.tick_hz);
             self.sem.acquire(ticks) catch |err| return errForRtos(err, waited);
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn semGive(sem_opt: ?*SemStorage) u16 {
-            const sem_ptr = sem_opt orelse return k_ra8_err_invalid_arg;
+            const sem_ptr = sem_opt orelse return Err.invalid_arg;
             const self: *InternalSem = @ptrCast(@alignCast(sem_ptr));
-            if (self.magic != k_sem_magic) return k_ra8_err_invalid_state;
+            if (self.magic != sem_magic) return Err.invalid_state;
             self.sem.release() catch |err| return errForRtos(err, false);
-            return k_ra8_ok;
+            return Err.ok;
         }
 
         pub fn uptimeMs() u32 {

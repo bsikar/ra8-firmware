@@ -52,7 +52,7 @@ test "stack overflow and underflow quarantine offending module while sibling sur
     var mgr = TestMgr.init(&k, tz.TzBoundary.ekRa8d2Canonical());
     var contain = TestContain.init();
 
-    const k_tid = try k.createThread(.{ .name = "kernel_svc", .priority = 20 });
+    const kernel_tid = try k.createThread(.{ .name = "kernel_svc", .priority = 20 });
 
     var img_buf: [256]u8 = undefined;
     const img = buildModuleImg(&img_buf, grant.Capabilities.all_standard, 10);
@@ -84,7 +84,7 @@ test "stack overflow and underflow quarantine offending module while sibling sur
     // Sibling module B and kernel thread remain healthy and runnable.
     try std.testing.expect(mgr.modules[mid_b].active);
     try std.testing.expectEqual(@as(i32, 0), mgr.dispatchSyscall(tid_b, .ticks, 0, 0, 0).status);
-    try std.testing.expect((try k.tcbConst(k_tid)).state != .terminated);
+    try std.testing.expect((try k.tcbConst(kernel_tid)).state != .terminated);
 
     // Module B underflows past stack top -> also cleanly quarantined; kernel thread runs.
     const stack_b_top = mgr.modules[mid_b].stack_base + mgr.modules[mid_b].stack_size;
@@ -92,7 +92,7 @@ test "stack overflow and underflow quarantine offending module while sibling sur
     try std.testing.expectEqual(fc.FaultKind.usage_fault_stkof, udf_rep.kind);
     try std.testing.expect(udf_rep.contained);
     try std.testing.expect(!mgr.modules[mid_b].active);
-    try std.testing.expectEqual(@as(?rtos.ThreadId, k_tid), k.currentThread());
+    try std.testing.expectEqual(@as(?rtos.ThreadId, kernel_tid), k.currentThread());
 
     // Quarantined module slot recycles cleanly.
     const mid_re = try mgr.loadModule(img, &arena_a, 0x3214_0000, grant.Capabilities.all_standard, false);
@@ -176,7 +176,7 @@ test "module faulting while holding kernel mutex releases lock and unblocks kern
     var mgr = TestMgr.init(&k, tz.TzBoundary.ekRa8d2Canonical());
     var contain = TestContain.init();
 
-    const k_waiter = try k.createThread(.{ .name = "k_wait", .priority = 6, .auto_start = false });
+    const kernel_waiter = try k.createThread(.{ .name = "k_wait", .priority = 6, .auto_start = false });
 
     var img_buf: [256]u8 = undefined;
     const img = buildModuleImg(&img_buf, grant.Capabilities.all_standard, 12);
@@ -187,17 +187,17 @@ test "module faulting while holding kernel mutex releases lock and unblocks kern
     try std.testing.expectEqual(mod_tid, try k.start());
     // Module thread acquires kernel mutex, then kernel waiter blocks on it (PI boosts mod_tid to 6).
     try m.lock(rtos.config.wait_forever);
-    try k.resumeThread(k_waiter);
+    try k.resumeThread(kernel_waiter);
     try m.lock(rtos.config.wait_forever);
     try std.testing.expectEqual(@as(?rtos.ThreadId, mod_tid), k.currentThread());
     try std.testing.expectEqual(@as(?rtos.ThreadId, mod_tid), m.owner());
 
-    // Module attempts illegal SCB write -> quarantined, mutex released automatically -> k_waiter runs!
+    // Module attempts illegal SCB write -> quarantined, mutex released automatically -> kernel_waiter runs!
     const rep = contain.enforceModuleAccess(&mgr, mod_tid, 0xE000_ED04, 4, .write);
     try std.testing.expectEqual(fc.FaultKind.bus_fault_mmio, rep.kind);
     try std.testing.expect(rep.contained);
-    try std.testing.expectEqual(@as(?rtos.ThreadId, k_waiter), k.currentThread());
-    try std.testing.expectEqual(@as(?rtos.ThreadId, k_waiter), m.owner());
+    try std.testing.expectEqual(@as(?rtos.ThreadId, kernel_waiter), k.currentThread());
+    try std.testing.expectEqual(@as(?rtos.ThreadId, kernel_waiter), m.owner());
     try m.unlock();
 }
 

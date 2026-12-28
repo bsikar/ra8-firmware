@@ -23,6 +23,7 @@ pub const fw_os_rtos = @import("fw_os_rtos.zig");
 pub const fault_contain = @import("fault_contain.zig");
 pub const ipc_ring = @import("ipc_ring.zig");
 pub const perf_harness = @import("perf_harness.zig");
+pub const hooks = @import("hooks.zig");
 
 pub const KernelConfig = config.KernelConfig;
 pub const RtosError = config.RtosError;
@@ -44,3 +45,4 @@ pub const FwOsRuntime = fw_os_rtos.FwOsRuntime;
 pub const FaultContainment = fault_contain.FaultContainment;
 pub const SpscRing = ipc_ring.SpscRing;
 pub const DualCoreChannel = ipc_ring.DualCoreChannel;
+pub const RtosHooks = hooks.RtosHooks;

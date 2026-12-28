@@ -23,14 +23,14 @@ comptime {
     Startup.exportVectors();
 }
 
-var g_sched: board.context_switch.Scheduler = board.context_switch.Scheduler.init();
-var g_task_a_stack: [512]u8 align(8) = @splat(0);
-var g_task_b_stack: [512]u8 align(8) = @splat(0);
+var sched: board.context_switch.Scheduler = board.context_switch.Scheduler.init();
+var task_a_stack: [512]u8 align(8) = @splat(0);
+var task_b_stack: [512]u8 align(8) = @splat(0);
 
-var g_gpio_ctrl: board.if_gpio.Controller = board.if_gpio.Controller.init(true);
-var g_uart_ctrl: board.if_uart.Controller = board.if_uart.Controller.init(board.if_uart.default_peri_clk_hz, true);
-var g_spi_ctrl: board.if_spi.Controller = board.if_spi.Controller.init(board.if_spi.default_peri_clk_hz, true);
-var g_i2c_ctrl: board.if_i2c.Controller = board.if_i2c.Controller.init(board.if_i2c.default_peri_clk_hz, true);
+var gpio_ctrl: board.if_gpio.Controller = board.if_gpio.Controller.init(true);
+var uart_ctrl: board.if_uart.Controller = board.if_uart.Controller.init(board.if_uart.default_peri_clk_hz, true);
+var spi_ctrl: board.if_spi.Controller = board.if_spi.Controller.init(board.if_spi.default_peri_clk_hz, true);
+var i2c_ctrl: board.if_i2c.Controller = board.if_i2c.Controller.init(board.if_i2c.default_peri_clk_hz, true);
 
 fn demoWorker(_: usize) callconv(.c) void {
     while (true) {
@@ -45,7 +45,7 @@ fn boardMain() noreturn {
     board.mpu.applyTable(&board.mpu.canonical_rp2350_regions) catch {};
 
     var gpio_h: fw_if_api.gpio.Gpio = .{ .iface = null, .ctx = null, .bound = false };
-    _ = g_gpio_ctrl.bind(&gpio_h);
+    _ = gpio_ctrl.bind(&gpio_h);
     _ = fw_if_api.gpio.configure(&gpio_h, board.if_gpio.led_pin, .{
         .direction = fw_if_api.gpio.Direction.output,
         .pull = fw_if_api.gpio.Pull.none,
@@ -53,7 +53,7 @@ fn boardMain() noreturn {
     _ = fw_if_api.gpio.write(&gpio_h, board.if_gpio.led_pin, true);
 
     var uart_h: fw_if_api.uart.Uart = .{ .iface = null, .ctx = null, .bound = false };
-    _ = g_uart_ctrl.bind(&uart_h);
+    _ = uart_ctrl.bind(&uart_h);
     _ = fw_if_api.uart.configure(&uart_h, 0, .{
         .baud = 115_200,
         .data_bits = fw_if_api.uart.DataBits.eight,
@@ -64,14 +64,14 @@ fn boardMain() noreturn {
     _ = fw_if_api.uart.write(&uart_h, 0, banner.ptr, banner.len);
 
     var spi_h: fw_if_api.spi.Spi = .{ .iface = null, .ctx = null, .bound = false };
-    _ = g_spi_ctrl.bind(&spi_h);
+    _ = spi_ctrl.bind(&spi_h);
     _ = fw_if_api.spi.configure(&spi_h, 0, .{
         .clock_hz = 1_000_000,
         .mode = fw_if_api.spi.Mode.mode_0,
     });
 
     var i2c_h: fw_if_api.i2c.I2c = .{ .iface = null, .ctx = null, .bound = false };
-    _ = g_i2c_ctrl.bind(&i2c_h);
+    _ = i2c_ctrl.bind(&i2c_h);
     _ = fw_if_api.i2c.configure(&i2c_h, 0, .{ .speed = fw_if_api.i2c.Speed.fast });
 
     if (board.if_flash.FlashDevice.initXipPartition(0, 64 * 1024, true)) |flash_init| {
@@ -81,19 +81,19 @@ fn boardMain() noreturn {
         _ = fw_if.blockdev.getCaps(&bd, &caps);
     } else |_| {}
 
-    _ = g_sched.addTask(
-        &g_task_a_stack,
+    _ = sched.addTask(
+        &task_a_stack,
         @intFromPtr(&demoWorker),
         1,
         @intFromPtr(&board.startup.defaultTrapHandler),
     ) catch {};
-    _ = g_sched.addTask(
-        &g_task_b_stack,
+    _ = sched.addTask(
+        &task_b_stack,
         @intFromPtr(&demoWorker),
         2,
         @intFromPtr(&board.startup.defaultTrapHandler),
     ) catch {};
-    board.context_switch.bindScheduler(&g_sched);
+    board.context_switch.bindScheduler(&sched);
     board.context_switch.initSysTick(
         board.context_switch.default_sysclk_hz,
         board.context_switch.default_tick_hz,

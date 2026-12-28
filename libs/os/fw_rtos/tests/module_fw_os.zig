@@ -22,19 +22,19 @@ const TestKernel = rtos.Kernel(test_cfg);
 const TestMgr = rtos.ModuleManager(test_cfg);
 const TestFwOs = rtos.FwOsRuntime(test_cfg);
 
-var g_fault_mid: rtos.config.ModuleId = rtos.config.kernel_module_id;
-var g_fault_count: u32 = 0;
+var fault_mid: rtos.config.ModuleId = rtos.config.kernel_module_id;
+var fault_count: u32 = 0;
 
 fn onFault(mid: rtos.config.ModuleId, _: rtos.ThreadId, _: *const rtos.module_loader.FaultInfo) void {
-    g_fault_mid = mid;
-    g_fault_count += 1;
+    fault_mid = mid;
+    fault_count += 1;
 }
 
 test "module packImage and loadModuleInPlace executes entry_addr and handles module faults" {
     var k = TestKernel.init();
     var mgr = TestMgr.init(&k, null);
     mgr.fault_callback = &onFault;
-    g_fault_count = 0;
+    fault_count = 0;
 
     const nop_words: [16]u16 = @splat(0xBF00);
     const code: [32]u8 = @bitCast(nop_words); // Thumb NOPs
@@ -88,8 +88,8 @@ test "module packImage and loadModuleInPlace executes entry_addr and handles mod
     // Simulate MemManage fault on module thread -> terminated, callback fired, kernel continues on mgr_tid!
     const info = rtos.module_loader.FaultInfo{ .thread_id = tid, .module_id = mid, .pc = mod.entry_addr, .cfsr = 0x82, .mmfar = 0x2210_0040 };
     try std.testing.expect(mgr.handleMemoryFault(tid, &info));
-    try std.testing.expectEqual(@as(u32, 1), g_fault_count);
-    try std.testing.expectEqual(mid, g_fault_mid);
+    try std.testing.expectEqual(@as(u32, 1), fault_count);
+    try std.testing.expectEqual(mid, fault_mid);
     try std.testing.expectEqual(rtos.tcb.ThreadState.terminated, (try k.tcbConst(tid)).state);
     try std.testing.expectEqual(@as(?rtos.ThreadId, mgr_tid), k.currentThread());
 
@@ -100,7 +100,7 @@ test "module packImage and loadModuleInPlace executes entry_addr and handles mod
 test "fw_os_rtos mappings and runtime lifecycle satisfy fw_os contract" {
     try std.testing.expectEqual(@as(u32, 0), rtos.fw_os_rtos.ticksForMs(0, 1000));
     try std.testing.expectEqual(@as(u32, 1), rtos.fw_os_rtos.ticksForMs(5, 100));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_fw_os_wait_forever, rtos.fw_os_rtos.ticksForMs(std.math.maxInt(u32), 1000));
+    try std.testing.expectEqual(rtos.fw_os_rtos.wait_forever, rtos.fw_os_rtos.ticksForMs(std.math.maxInt(u32), 1000));
     try std.testing.expectEqual(@as(u32, 250), rtos.fw_os_rtos.msForTicks(25, 100));
 
     try std.testing.expectEqual(rtos.config.prio_idle, rtos.fw_os_rtos.priorityForBand(0));
@@ -108,8 +108,8 @@ test "fw_os_rtos mappings and runtime lifecycle satisfy fw_os contract" {
     try std.testing.expectEqual(rtos.config.prio_normal, rtos.fw_os_rtos.priorityForBand(2));
     try std.testing.expectEqual(rtos.config.prio_high, rtos.fw_os_rtos.priorityForBand(3));
 
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_err_would_block, rtos.fw_os_rtos.errForRtos(error.WouldBlock, false));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_err_timeout, rtos.fw_os_rtos.errForRtos(error.WouldBlock, true));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.would_block, rtos.fw_os_rtos.errForRtos(error.WouldBlock, false));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.timeout, rtos.fw_os_rtos.errForRtos(error.WouldBlock, true));
 
     var k = TestKernel.init();
     TestFwOs.bind(&k);
@@ -117,18 +117,18 @@ test "fw_os_rtos mappings and runtime lifecycle satisfy fw_os contract" {
     _ = try k.start();
 
     var mtx = rtos.fw_os_rtos.MutexStorage{};
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.mutexInit(&mtx, false));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.mutexLock(&mtx, 0));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_err_busy, TestFwOs.mutexDeinit(&mtx));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.mutexUnlock(&mtx));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.mutexDeinit(&mtx));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.mutexInit(&mtx, false));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.mutexLock(&mtx, 0));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.busy, TestFwOs.mutexDeinit(&mtx));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.mutexUnlock(&mtx));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.mutexDeinit(&mtx));
 
     var sem = rtos.fw_os_rtos.SemStorage{};
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semInit(&sem, 1));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semTake(&sem, 0));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_err_would_block, TestFwOs.semTake(&sem, 0));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semGive(&sem));
-    try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semDeinit(&sem));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.semInit(&sem, 1));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.semTake(&sem, 0));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.would_block, TestFwOs.semTake(&sem, 0));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.semGive(&sem));
+    try std.testing.expectEqual(rtos.fw_os_rtos.Err.ok, TestFwOs.semDeinit(&sem));
 }
 
 test "module IpcQueuePool and PIC r9 initial register binding" {

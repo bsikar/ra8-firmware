@@ -128,7 +128,7 @@ pub const Pdm = struct {
     pub const edge_falling: u8 = 1;
 };
 
-/// GPIO drive levels and input pull selection, as `ra8_port_constants.h`
+/// GPIO drive levels and input pull selection, matching the RA8 port constants
 /// numbers them.
 pub const Io = struct {
     pub const level_low: u32 = 0;
@@ -155,7 +155,7 @@ pub const IoExpander = struct {
     /// PCLKB = PLL1P/16 post-CGC.
     pub const pclkb_hz: u32 = 62_500_000;
 
-    /// Register map, from Renesas's `board_cfg_switch.c` for the sister
+    /// Register map, from Renesas's board switch configuration for the sister
     /// EK-RA8T2, which wires U15 identically.
     pub const reg_devid: u8 = 0x01;
     pub const reg_iodir: u8 = 0x03;

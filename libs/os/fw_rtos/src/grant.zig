@@ -308,8 +308,8 @@ pub fn ModuleGrantTable(comptime cfg: cfg_mod.KernelConfig) type {
 
             // Check dynamic grants.
             for (self.grants[0..self.grant_count]) |g| {
-                const g_end: u64 = @as(u64, g.base) + @as(u64, g.size);
-                if (@as(u64, addr) >= @as(u64, g.base) and end_u64 <= g_end) {
+                const grant_end: u64 = @as(u64, g.base) + @as(u64, g.size);
+                if (@as(u64, addr) >= @as(u64, g.base) and end_u64 <= grant_end) {
                     if (require_write and g.access != .read_write) {
                         return GrantError.PointerNotWritable;
                     }

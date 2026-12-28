@@ -21,6 +21,7 @@ const console_stream = @import("internal/console_stream.zig");
 const dualcore = @import("internal/dualcore.zig");
 const ethernet = @import("internal/ethernet.zig");
 const hal = @import("internal/hal.zig");
+const hooks = @import("internal/hooks.zig");
 const io_expander = @import("internal/io_expander.zig");
 const pdm_mic = @import("internal/pdm_mic.zig");
 const pdm_pins = @import("internal/pdm_pins.zig");
@@ -107,20 +108,29 @@ export fn ra8_board_uart_console_flush() u16 {
     return uart_console.flush();
 }
 
-export fn priv_ra8_board_uart_console_is_up() bool {
-    return uart_console.isUp();
+export fn ra8_board_set_hooks(next: ?*const hooks.BoardHooks) void {
+    if (next) |ptr| {
+        hooks.set(ptr.*);
+    } else {
+        hooks.reset();
+    }
+}
+
+export fn ra8_board_get_hooks(out: ?*hooks.BoardHooks) void {
+    const dst = out orelse return;
+    dst.* = hooks.get();
 }
 
 export fn ra8_board_ethernet_init() u16 {
     return ethernet.init();
 }
 
-export fn priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz: ?*u32) u16 {
+export fn ra8_board_eth_eswm_bring_up(out_eswclk_hz: ?*u32) u16 {
     const out = out_eswclk_hz orelse return vocab.Err.null_ptr;
     return ethernet.eswmBringUp(out);
 }
 
-export fn priv_ra8_board_eth_etha_to_config() u16 {
+export fn ra8_board_eth_etha_to_config() u16 {
     return ethernet.ethaToConfig();
 }
 
@@ -230,11 +240,7 @@ export fn ra8_board_led_pin(led: u8, out_pin: ?*u16) u16 {
     return leds.readPin(led, dst);
 }
 
-/// The header declares this beside the other four and
-/// ra8_board_ek_ra8d2_bringup.h:128 names it as prologue step 6, but it was
-/// the one LED entry point the ABI never exported. `leds.init` has been here
-/// the whole time; around thirty example main.c files call it and linked
-/// short, as did the board's own bringup, which reaches it as an extern.
+/// Exported LED init entry point (prologue step 6) forwarding to `leds.init`.
 export fn ra8_board_led_init(led: u8) u16 {
     return leds.init(led);
 }
@@ -339,9 +345,8 @@ export fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u8) u16 {
 }
 
 comptime {
-    // The identity strings and the three GLCDC pin tables are read by name
-    // from C: tests/misc/src/test_ra8_board_ek_ra8d2.c walks the tables and
-    // the connectors header declares all six as extern.
+    // The identity strings and the three GLCDC pin tables are exported by
+    // C-ABI symbol name for host board tests and external consumers.
     @export(&c_board_name, .{ .name = "k_ra8_board_name" });
     @export(&c_board_doc_rev, .{ .name = "k_ra8_board_doc_rev" });
     @export(&c_board_mcu, .{ .name = "k_ra8_board_mcu" });

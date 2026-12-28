@@ -77,6 +77,10 @@ const marker: I2cBusOps = .{
 };
 
 fn reset() void {
+    touch.setHooks(.{
+        .i2c_bus_bind_i3c = @ptrCast(&fakeI2cBindI3c),
+        .i2c_bus_as_ops = @ptrCast(&fakeI2cAsOps),
+    });
     step_count = 0;
     clock_id = 0xFFFF;
     clock_hz = 125_000_000;
@@ -113,14 +117,14 @@ export fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u16 {
     return i3c_err;
 }
 
-export fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) u16 {
+fn fakeI2cBindI3c(bus: *anyopaque, channel: u8) callconv(.c) u16 {
     note(.bind);
     bind_bus = bus;
     bind_channel = channel;
     return bind_err;
 }
 
-export fn ra8_io_i2c_bus_as_ops(bus: *const anyopaque, out: *I2cBusOps) u16 {
+fn fakeI2cAsOps(bus: *const anyopaque, out: *I2cBusOps) callconv(.c) u16 {
     note(.as_ops);
     as_ops_bus = bus;
     if (as_ops_err != Err.ok) return as_ops_err;

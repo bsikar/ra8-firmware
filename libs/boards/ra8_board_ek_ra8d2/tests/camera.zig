@@ -45,6 +45,10 @@ var as_ops_err: u16 = Err.ok;
 var as_ops_called: bool = false;
 
 fn reset() void {
+    camera.setHooks(.{
+        .i2c_bus_bind_riic = @ptrCast(&fakeI2cBindRiic),
+        .i2c_bus_as_ops = @ptrCast(&fakeI2cAsOps),
+    });
     routed = 0;
     route_fail_at = 0xFF;
     gpio_init_err = Err.ok;
@@ -135,13 +139,13 @@ export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u16 {
     return Err.ok;
 }
 
-export fn ra8_io_i2c_bus_bind_riic(bus: *anyopaque, channel: u8) callconv(.c) u16 {
+fn fakeI2cBindRiic(bus: *anyopaque, channel: u8) callconv(.c) u16 {
     bind_bus = bus;
     bind_channel = channel;
     return bind_err;
 }
 
-export fn ra8_io_i2c_bus_as_ops(bus: *const anyopaque, out: *anyopaque) callconv(.c) u16 {
+fn fakeI2cAsOps(bus: *const anyopaque, out: *anyopaque) callconv(.c) u16 {
     _ = out;
     as_ops_bus = bus;
     as_ops_called = true;

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The CEU descriptor types this board fills in, mirrored from
-//! `ra8_ceu_types.h`, plus the register encodings it selects. Same role
+//! the CEU HAL types, plus the register encodings it selects. Same role
 //! `clock_types.zig` plays for the chip clock binding: the layout has to match
 //! the C exactly, so it lives in one file rather than being spread over the
 //! code that populates it.

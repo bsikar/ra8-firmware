@@ -41,7 +41,7 @@ const prcr_lock: u16 = 0xA500;
 const hoco_20mhz: u8 = 0x02;
 const uart_idle_nops: u32 = 6000;
 
-var s_led1_on: bool = false;
+var led1_on: bool = false;
 
 inline fn reg32(addr: usize) *volatile u32 {
     return @ptrFromInt(addr);
@@ -114,18 +114,18 @@ fn formatHex32(value: u32) [8]u8 {
 
 pub export fn ra8_board_fpb_ra4t1_init() callconv(.c) void {
     initClockHoco20m();
-    s_led1_on = false;
+    led1_on = false;
     reg32(port2_pcntr1).* = led1_bit;
     initSci9Vcom();
 }
 
 pub fn ra8_board_fpb_ra4t1_led1_set(on: bool) void {
-    s_led1_on = on;
+    led1_on = on;
     reg32(port2_pcntr1).* = ledPcntr1Val(on);
 }
 
 pub export fn ra8_board_fpb_ra4t1_led1_toggle() callconv(.c) void {
-    ra8_board_fpb_ra4t1_led1_set(!s_led1_on);
+    ra8_board_fpb_ra4t1_led1_set(!led1_on);
 }
 
 pub fn ra8_board_fpb_ra4t1_uart_write_byte(byte: u8) void {

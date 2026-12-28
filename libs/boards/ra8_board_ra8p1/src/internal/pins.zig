@@ -37,7 +37,7 @@ pub const SwIrq = struct {
     pub const sw2: u8 = 12;
 };
 
-/// ELC event ids for those IRQ channels (libs/hal/ra8_hal/inc/ra8_elc_regs.h).
+/// ELC event ids for those IRQ channels (matching RA8 ELC register definitions).
 pub const SwEvent = struct {
     pub const irq12: u16 = 0x00D;
     pub const irq13: u16 = 0x00E;
