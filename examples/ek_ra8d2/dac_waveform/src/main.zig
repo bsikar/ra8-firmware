@@ -19,8 +19,7 @@ const Ra8DacBCfg = extern struct {
     enable_channel1: bool = false,
 };
 
-extern fn ra8_dac_b_init_configured(cfg: *const Ra8DacBCfg) callconv(.c) u16;
-
+const ra8_dac_b_init_configured = hal.direct.ra8_dac_b_init_configured;
 pub export var g_dac_waveform_tick: u32 = 0;
 
 fn panicHalt() noreturn {

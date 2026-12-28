@@ -19,7 +19,7 @@ pub fn c6_hosted_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_hosted_put_u32(value: u32) callconv(.c) void {
+pub fn c6_hosted_put_u32(value: u32) void {
     var digits: [c6_hosted_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -34,7 +34,7 @@ pub fn c6_hosted_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_hosted_put_i32(value: i32) callconv(.c) void {
+pub fn c6_hosted_put_i32(value: i32) void {
     var mag: u32 = @bitCast(value);
     if (value < 0) {
         c6_hosted_puts("-");
@@ -43,7 +43,7 @@ pub fn c6_hosted_put_i32(value: i32) callconv(.c) void {
     c6_hosted_put_u32(mag);
 }
 
-pub fn c6_hosted_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_hosted_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_hosted_hex_digits) return;
     var out: [c6_hosted_hex_digits]u8 = @splat(0);
     var i: u8 = 0;

@@ -1,6 +1,7 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const usb_types = @import("usb_types");
+const usb_host = @import("example_helpers").usb_host_compat;
 
 const hw_error: u16 = 0x204;
 const hw_timeout: u16 = 0x203;
@@ -56,16 +57,9 @@ comptime {
     if (@sizeOf(Ra8UsbSetup) != 8) @compileError("Ra8UsbSetup size mismatch");
 }
 
-extern fn ra8_usb_host_pipe_setup(
-    speed: u8,
-    pipe: u8,
-    dev_addr: u8,
-    ep_num: u8,
-    is_in: bool,
-    mps: u16,
-) callconv(.c) u16;
-extern fn ra8_usb_host_bulk_out(speed: u8, pipe: u8, data: [*]const u8, len: u16) callconv(.c) u16;
-extern fn ra8_usb_host_bulk_in(speed: u8, pipe: u8, data: [*]u8, max_len: u16, actual_len: *u16) callconv(.c) u16;
+const ra8_usb_host_pipe_setup = usb_host.ra8_usb_host_pipe_setup;
+const ra8_usb_host_bulk_out = usb_host.ra8_usb_host_bulk_out;
+const ra8_usb_host_bulk_in = usb_host.ra8_usb_host_bulk_in;
 
 pub export var g_tz_usb_host_phase: u32 = 0;
 pub export var g_tz_usb_host_pid: u32 = 0;

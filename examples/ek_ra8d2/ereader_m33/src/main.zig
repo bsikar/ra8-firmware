@@ -101,7 +101,7 @@ inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv
 inline fn ra8_isr_globals_enable() void {
     hal.isr.enableGlobals();
 }
-extern fn ra8_ipc_dispatch(channel: u8) void;
+const ra8_ipc_dispatch = hal.direct.ra8_ipc_dispatch;
 inline fn ra8_lpm_prcr_unlock() i32 {
     return @intCast(hal.abi.ra8_lpm_prcr_unlock());
 }

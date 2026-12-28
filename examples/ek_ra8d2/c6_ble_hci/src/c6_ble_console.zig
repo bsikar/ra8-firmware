@@ -20,7 +20,7 @@ pub fn c6_ble_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_ble_put_u32(value: u32) callconv(.c) void {
+pub fn c6_ble_put_u32(value: u32) void {
     var digits: [c6_ble_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -37,7 +37,7 @@ pub fn c6_ble_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_ble_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_ble_hex_digits) return;
     var out: [c6_ble_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
@@ -48,7 +48,7 @@ pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
+pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) void {
     const addr = bd_addr orelse return;
     for (0..ra8_ble_addr_bytes) |i| {
         if (i != 0) c6_ble_puts(":");
@@ -56,7 +56,7 @@ pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
     }
 }
 
-pub fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) void {
     c6_ble_puts("c6_ble: EK-RA8D2 <-> ESP32-C6 BLE HCI over fw_c6link\r\n");
     c6_ble_puts("c6_ble: cpuclk0_hz=");
     c6_ble_put_u32(cpuclk_hz);

@@ -42,11 +42,10 @@ const Ra8PdgStatusFull = extern struct {
     raw_gtdlycr2: u16 = 0,
 };
 
-extern fn ra8_pdg_init(cfg: *const Ra8PdgConfig) callconv(.c) Ra8Err;
-extern fn ra8_pdg_set_delay(channel: u8, pin: u8, edge: u8, code: u8) callconv(.c) Ra8Err;
-extern fn ra8_pdg_get_delay(channel: u8, pin: u8, edge: u8, out_code: *u8) callconv(.c) Ra8Err;
-extern fn ra8_pdg_get_status_full(out_status: *Ra8PdgStatusFull) callconv(.c) Ra8Err;
-
+const ra8_pdg_init = hal.direct.ra8_pdg_init;
+const ra8_pdg_set_delay = hal.direct.ra8_pdg_set_delay;
+const ra8_pdg_get_delay = hal.direct.ra8_pdg_get_delay;
+const ra8_pdg_get_status_full = hal.direct.ra8_pdg_get_status_full;
 pub export var g_pdg_cfg_ok: u32 = 0;
 pub export var g_pdg_delay_readback: u32 = 0;
 pub export var g_pdg_dll: u32 = 0;

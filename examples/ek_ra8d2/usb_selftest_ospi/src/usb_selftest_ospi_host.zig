@@ -1,6 +1,6 @@
 //! Host-side read-only OSPI verification ladder for usb_selftest_ospi.
 
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 

@@ -38,11 +38,10 @@ const Ra8PoegCfg = extern struct {
     invert_input: bool,
 };
 
-extern fn ra8_poeg_init(group: u8, cfg: *const Ra8PoegCfg) callconv(.c) u16;
-extern fn ra8_poeg_trigger_stop(group: u8) callconv(.c) u16;
-extern fn ra8_poeg_get_status(group: u8, out_status: *u32) callconv(.c) u16;
-extern fn ra8_poeg_clear_status(group: u8, mask: u32) callconv(.c) u16;
-
+const ra8_poeg_init = hal.direct.ra8_poeg_init;
+const ra8_poeg_trigger_stop = hal.direct.ra8_poeg_trigger_stop;
+const ra8_poeg_get_status = hal.direct.ra8_poeg_get_status;
+const ra8_poeg_clear_status = hal.direct.ra8_poeg_clear_status;
 pub export var g_poeg_shutoffs: u32 = 0;
 pub export var g_poeg_last_status: u32 = 0;
 pub export var g_poeg_heartbeat: u32 = 0;

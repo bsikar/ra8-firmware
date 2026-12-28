@@ -31,7 +31,7 @@ extern const g_ra8_ls_cpu1_stack_top: u32;
 
 const ra8_tz_secure_boot_sau_init = tz.abi.ra8_tz_secure_boot_sau_init;
 const ra8_tz_secure_boot_jump_ns = tz.abi.ra8_tz_secure_boot_jump_ns;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) callconv(.c) void;
+const ra8_log_emit_error_val = @import("fw_core").log.emitErrorVal;
 
 pub export var g_cpu1_pingpong_ipc_ipcsar_post: u32 = 0;
 pub export var g_cpu1_pingpong_ipc_tz_step: u8 = 0;

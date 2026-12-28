@@ -15,8 +15,7 @@ const gpt_irq_demo_priority: u8 = 3;
 const gpt_irq_demo_channel: u8 = 0;
 const gpt_irq_demo_ovf_event: u16 = 0x0C1;
 
-extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) Ra8Err;
-
+const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
 pub export var g_gpt_irq_count: u32 = 0;
 
 fn panicHalt() noreturn {

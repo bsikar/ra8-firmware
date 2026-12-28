@@ -22,8 +22,7 @@ const ok_tag = " match=Y\r\n";
 const bad_tag = " match=N\r\n";
 const pass_msg = "crc: selftest PASS\r\n";
 
-extern fn ra8_crc_reset() callconv(.c) void;
-
+const ra8_crc_reset = hal.direct.ra8_crc_reset;
 fn panicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");

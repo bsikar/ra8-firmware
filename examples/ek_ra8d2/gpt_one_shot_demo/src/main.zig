@@ -5,6 +5,7 @@
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
+const fw_if_api = @import("fw_if_api");
 const hal = @import("ra8_hal");
 
 const ok: u16 = 0;
@@ -24,9 +25,15 @@ const TimerCh = board.gpt_profile.TimerCh;
 
 const FwTimer = board.gpt_profile.FwTimer;
 
-extern fn fw_timer_open(tmr: ?*const FwTimer, ch: TimerCh, mode: u8, period: u32) u16;
-extern fn fw_timer_start(tmr: ?*const FwTimer, ch: TimerCh) u16;
-extern fn fw_timer_take_wrap(tmr: ?*const FwTimer, ch: TimerCh, out_wrapped: *bool) u16;
+fn fw_timer_open(tmr: ?*const FwTimer, ch: TimerCh, mode: u8, period: u32) u16 {
+    return fw_if_api.timer.open(@ptrCast(@alignCast(tmr)), .{ .index = ch.index }, mode, period);
+}
+fn fw_timer_start(tmr: ?*const FwTimer, ch: TimerCh) u16 {
+    return fw_if_api.timer.start(@ptrCast(@alignCast(tmr)), .{ .index = ch.index });
+}
+fn fw_timer_take_wrap(tmr: ?*const FwTimer, ch: TimerCh, out_wrapped: *bool) u16 {
+    return fw_if_api.timer.takeWrap(@ptrCast(@alignCast(tmr)), .{ .index = ch.index }, out_wrapped);
+}
 
 const gpt_os_demo_timer = TimerCh{ .index = 0 };
 

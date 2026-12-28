@@ -52,11 +52,10 @@ const SciLinCfg = extern struct {
     break_field_len: u16 = 0,
 };
 
-extern fn ra8_sci_lin_init(channel: u8, cfg: *const SciLinCfg) callconv(.c) u16;
-extern fn ra8_sci_lin_send_header(channel: u8, id: u8) callconv(.c) u16;
-extern fn ra8_sci_lin_pid(id: u8) callconv(.c) u8;
-extern fn ra8_sci_lin_send_response(channel: u8, mode: u8, pid: u8, data: [*]const u8, len: u8) callconv(.c) u16;
-
+const ra8_sci_lin_init = hal.direct.ra8_sci_lin_init;
+const ra8_sci_lin_send_header = hal.direct.ra8_sci_lin_send_header;
+const ra8_sci_lin_pid = hal.direct.ra8_sci_lin_pid;
+const ra8_sci_lin_send_response = hal.direct.ra8_sci_lin_send_response;
 fn linHilPanicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");

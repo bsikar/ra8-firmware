@@ -26,7 +26,7 @@ const gpt0: u8 = 0;
 
 const ok: u16 = core.err.ok;
 const ok_err: u16 = core.err.ok;
-extern fn ra8_gpt_start_free_run(channel: u8, period: u32) u16;
+const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 

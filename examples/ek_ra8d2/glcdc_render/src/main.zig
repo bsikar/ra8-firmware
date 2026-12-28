@@ -43,8 +43,7 @@ const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
 const display_backend_lcd_ra8_glcdc_val = display_pal.backend_lcd_ra8_glcdc;
-extern fn ra8_glcdc_get_status(out_mask: *u32) u16;
-
+const ra8_glcdc_get_status = hal.direct.ra8_glcdc_get_status;
 const panel_timing_val = GlcdcTiming{};
 var framebuffer_val: [gh_fb_pixels]u16 align(64) = undefined;
 

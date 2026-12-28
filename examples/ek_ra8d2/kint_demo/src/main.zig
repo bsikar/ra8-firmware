@@ -23,8 +23,7 @@ comptime {
     if (@sizeOf(IcuIrqCfg) != 3) @compileError("IcuIrqCfg size mismatch");
 }
 
-extern fn ra8_icu_init() callconv(.c) u16;
-
+const ra8_icu_init = hal.direct.ra8_icu_init;
 const log_msg = "kint: SW1 press\r\n";
 const boot_msg = "kint_demo: boot\r\n";
 

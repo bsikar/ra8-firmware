@@ -40,7 +40,7 @@ pub fn c6_fwver_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_fwver_put_u32(value: u32) callconv(.c) void {
+pub fn c6_fwver_put_u32(value: u32) void {
     var digits: [c6_fwver_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -55,7 +55,7 @@ pub fn c6_fwver_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_fwver_put_i32(value: i32) callconv(.c) void {
+pub fn c6_fwver_put_i32(value: i32) void {
     var mag: u32 = @bitCast(value);
     if (value < 0) {
         c6_fwver_puts("-");
@@ -64,7 +64,7 @@ pub fn c6_fwver_put_i32(value: i32) callconv(.c) void {
     c6_fwver_put_u32(mag);
 }
 
-pub fn c6_fwver_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_fwver_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_fwver_hex_digits) return;
     var out: [c6_fwver_hex_digits]u8 = @splat(0);
     var i: u8 = 0;
@@ -76,7 +76,7 @@ pub fn c6_fwver_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_fwver_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
+pub fn c6_fwver_put_text(text: ?[*]const u8, len: usize) void {
     const ptr = text orelse return;
     if (len == 0) return;
     const take = @min(len, c6_fwver_text_max);
@@ -88,7 +88,7 @@ pub fn c6_fwver_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     _ = board.console.write(out[0..take]);
 }
 
-pub fn c6_fwver_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_fwver_print_banner(cpuclk_hz: u32, pclka_hz: u32) void {
     c6_fwver_puts("c6_fwver: EK-RA8D2 <-> ESP32-C6 esp-hosted RPC round-trip\r\n");
     c6_fwver_puts("c6_fwver: cpuclk0_hz=");
     c6_fwver_put_u32(cpuclk_hz);

@@ -1,6 +1,7 @@
 //! Host-side self-test ladder, console formatters, and echo pattern for usb_selftest_cdc.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 
 const pat_round_mul: u32 = 97;
@@ -256,12 +257,12 @@ fn hostPass() u32 {
 }
 
 pub fn cdcHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(app_cfg.cdc_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(app_cfg.cdc_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(app_cfg.cdc_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.cdc_retry_ticks);
     }
     while (true) {
-        _ = abi._tx_thread_sleep(app_cfg.cdc_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.cdc_idle_ticks);
     }
 }

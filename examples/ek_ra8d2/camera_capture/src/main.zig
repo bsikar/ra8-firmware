@@ -194,8 +194,14 @@ var camera_capture: [cam_image.cam_uyvy_frame_bytes]u8 align(cam_cache_line) = @
 
 extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) u16;
 extern fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16;
-extern fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) callconv(.c) u16;
-extern fn fw_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, out_events: ?*u32) callconv(.c) u16;
+fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) u16 {
+    return ov5640.bindI2c(@ptrCast(@alignCast(out_dev)), @ptrCast(@alignCast(out_ctx)), @ptrCast(@alignCast(ops)), delay_ms);
+}
+fn fw_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, out_events: ?*u32) u16 {
+    const s = state orelse return core.err.null_ptr;
+    const o = out_events orelse return core.err.null_ptr;
+    return @import("example_helpers").c6_cam_types.fw_camera_source_ceu_get_last_events(@ptrCast(@alignCast(s)), o);
+}
 
 fn cameraDelayMs(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
     board.camera.delayMs(ctx, ms);

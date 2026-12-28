@@ -1,7 +1,8 @@
 //! USB host-mode HID boot-keyboard over the self-loop.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_host_keyboard_console.zig");
 const dev = @import("usb_host_keyboard_device.zig");
@@ -190,35 +191,23 @@ fn hostPass() u32 {
 }
 
 fn hostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.hid_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(abi.hid_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(abi.hid_retry_ticks);
     }
     while (true) {
-        _ = abi._tx_thread_sleep(abi.hid_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(abi.hid_idle_ticks);
     }
 }
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
-    _ = abi._txe_semaphore_create(&active_sem, @ptrCast(&sem_name), 0, abi.tx_sem_bytes);
+    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&active_sem)), @ptrCast(&sem_name), 0);
     dev.active_sem_ptr = &active_sem;
     dev.createDeviceThread();
-    _ = abi._txe_thread_create(
-        &host_thread,
-        @ptrCast(&host_name),
-        hostWorker,
-        0,
-        &host_stack,
-        abi.hid_host_stack,
-        abi.hid_host_priority,
-        abi.hid_host_priority,
-        abi.tx_no_time_slice,
-        abi.tx_auto_start,
-        abi.tx_thread_bytes,
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), @ptrCast(&host_name), @ptrCast(&hostWorker), 0, &host_stack, abi.hid_host_stack, abi.hid_host_priority, abi.hid_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -242,6 +231,6 @@ pub fn main() void {
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
 
     abi.ra8_isr_globals_enable();
-    abi._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

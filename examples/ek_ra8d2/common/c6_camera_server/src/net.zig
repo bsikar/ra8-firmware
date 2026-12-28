@@ -3,106 +3,160 @@
 //!
 //! NetX DHCP and single-connection HTTP camera server over ESP32-C6.
 
-const c = @import("c6_api.zig");
+const core = @import("fw_core");
+const c6link = @import("fw_c6link");
+const tx = @import("ra8_c6proto").tx_types;
+const nt = @import("net_types");
+const audio = @import("audio.zig");
 const console = @import("console_uart.zig");
 const http = @import("http");
 
+pub const C6CamLease = extern struct {
+    ip: u32 = 0,
+    mask: u32 = 0,
+    gateway: u32 = 0,
+    dhcp_server: u32 = 0,
+    bound: bool = false,
+};
+
+pub const C6CamFrameTiming = extern struct {
+    timestamp_ms: u32 = 0,
+    capture_ms: u32 = 0,
+    convert_ms: u32 = 0,
+    encode_ms: u32 = 0,
+};
+
+// App-supplied camera backend callbacks linked alongside `ra8_c6_camera_server`.
+pub extern fn c6_cam_camera_init() callconv(.c) core.err.Err;
+pub extern fn c6_cam_camera_capture_jpeg(
+    out_jpeg: ?*?*const u8,
+    out_bytes: ?*u32,
+    out_timing: ?*C6CamFrameTiming,
+) callconv(.c) core.err.Err;
+pub extern fn c6_cam_camera_description() callconv(.c) [*:0]const u8;
+pub extern fn c6_cam_camera_report_last_error() callconv(.c) void;
+
+const c6_cam_dhcp_wait_ms: u32 = 25000;
+const c6_cam_http_port: u32 = 80;
+const c6_cam_http_chunk: u32 = 1400;
+const c6_cam_request_max: usize = 512;
+const c6_cam_tcp_window: usize = 4096;
+const c6_cam_listen_backlog: u32 = 1;
+const c6_cam_stream_frames: u32 = 1024;
+const c6_cam_net_pkt_payload: u32 = 1568;
+const c6_cam_net_pool_bytes: usize = 49152;
+const c6_cam_net_ip_stack: usize = 2048;
+const c6_cam_net_arp_bytes: usize = 1040;
+const c6_cam_net_ip_prio: u32 = 3;
+const nx_ip_time_to_live: u32 = 0x80;
+const nx_ip_periodic_rate: usize = 100;
+const nx_tcp_packet: u32 = 76;
+
+const FwWifiMac = extern struct {
+    octet: [6]u8 = @splat(0),
+};
+
+const FwWifiLease = extern struct {
+    ip: u32 = 0,
+    mask: u32 = 0,
+    gateway: u32 = 0,
+    dhcp_server: u32 = 0,
+    bound: bool = false,
+};
+
 comptime {
-    if (c.c6_cam_net_pkt_payload < c.ra8_ipif_pkt_payload_min) {
+    if (c6_cam_net_pkt_payload < nt.ra8_ipif_pkt_payload_min) {
         @compileError("packet payload too small for Ethernet frame");
-    }
-    if (c.ra8_c6link_mac_bytes != c.ra8_wifi_mac_bytes) {
-        @compileError("C6 and Wi-Fi MAC sizes differ");
     }
 }
 
-var pool_mem_state: [c.c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
-var ip_stack_state: [c.c6_cam_net_ip_stack]u8 align(8) = @splat(0);
-var arp_cache_state: [c.c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
-var http_socket: c.NX_TCP_SOCKET = .{};
+var pool_mem_state: [c6_cam_net_pool_bytes]u8 align(4) = @splat(0);
+var ip_stack_state: [c6_cam_net_ip_stack]u8 align(8) = @splat(0);
+var arp_cache_state: [c6_cam_net_arp_bytes]u8 align(4) = @splat(0);
+var http_socket: nt.NxTcpSocket = .{};
 var socket_name = "c6_cam_http".*;
 
-var ipif_state: c.Ra8Ipif = .{};
-var bind: c.Ra8IpifWifi = .{};
+var ipif_state: nt.Ra8Ipif = .{};
+var bind: nt.Ra8IpifWifi = .{};
 
-const c6_cam_ipif_cfg: c.Ra8IpifCfg = blk: {
-    var cfg: c.Ra8IpifCfg = .{};
+const c6_cam_ipif_cfg: nt.Ra8IpifCfg = blk: {
+    var cfg: nt.Ra8IpifCfg = .{};
     cfg.name = "c6_cam";
     cfg.driver = null;
     cfg.pool_mem = &pool_mem_state;
     cfg.pool_bytes = pool_mem_state.len;
-    cfg.pkt_payload = c.c6_cam_net_pkt_payload;
+    cfg.pkt_payload = c6_cam_net_pkt_payload;
     cfg.ip_stack = &ip_stack_state;
     cfg.ip_stack_bytes = ip_stack_state.len;
-    cfg.ip_prio = c.c6_cam_net_ip_prio;
+    cfg.ip_prio = c6_cam_net_ip_prio;
     cfg.arp_cache = &arp_cache_state;
     cfg.arp_bytes = arp_cache_state.len;
     cfg.enable_tcp = true;
-    cfg.dhcp_wait_ms = c.c6_cam_dhcp_wait_ms;
+    cfg.dhcp_wait_ms = c6_cam_dhcp_wait_ms;
     break :blk cfg;
 };
 
-pub export fn c6_cam_net_up(
-    link_opt: ?*c.FwC6link,
-    mac_opt: ?*const c.FwC6linkMac,
-    out_opt: ?*c.C6CamLease,
-) callconv(.c) c.Ra8Err {
-    const link = link_opt orelse return c.null_ptr;
-    const mac = mac_opt orelse return c.null_ptr;
-    const out = out_opt orelse return c.null_ptr;
+pub fn netUp(
+    link_opt: ?*c6link.Link,
+    mac_opt: ?*const c6link.Mac,
+    out_opt: ?*C6CamLease,
+) core.err.Err {
+    const link = link_opt orelse return core.err.null_ptr;
+    const mac = mac_opt orelse return core.err.null_ptr;
+    const out = out_opt orelse return core.err.null_ptr;
     out.* = .{};
 
-    _ = c.ra8_ipif_down(&ipif_state);
+    _ = nt.ra8_ipif_down(&ipif_state);
 
     bind = .{
         .ipif = &ipif_state,
         .cfg = &c6_cam_ipif_cfg,
-        .link = link,
+        .link = @ptrCast(link),
     };
 
-    var station: c.FwWifiMac = .{};
+    var station: FwWifiMac = .{};
     @memcpy(&station.octet, &mac.octet);
 
-    var lease: c.FwWifiLease = .{};
-    const err = c.ra8_ipif_wifi_bind(&bind, &station, &lease);
-    if (err != c.ok) return err;
+    var lease: FwWifiLease = .{};
+    const err = nt.ra8_ipif_wifi_bind(&bind, @ptrCast(&station), @ptrCast(&lease));
+    if (err != core.err.ok) return err;
 
     out.ip = lease.ip;
     out.mask = lease.mask;
     out.gateway = lease.gateway;
     out.dhcp_server = lease.dhcp_server;
     out.bound = lease.bound;
-    return if (out.bound) c.ok else c.timeout;
+    return if (out.bound) core.err.ok else core.err.timeout;
 }
 
-fn httpSend(data: []const u8) c.UINT {
+fn httpSend(data: []const u8) u32 {
     var cursor: usize = 0;
     while (cursor < data.len) {
         const remaining = data.len - cursor;
-        const chunk: u32 = @min(remaining, @as(usize, c.c6_cam_http_chunk));
-        var packet: ?*c.NX_PACKET = null;
-        var status = c.nx_packet_allocate(&ipif_state.pool, &packet, c.NX_TCP_PACKET, c.NX_WAIT_FOREVER);
-        if (status != c.NX_SUCCESS) return status;
+        const chunk: u32 = @min(remaining, @as(usize, c6_cam_http_chunk));
+        var packet: ?*nt.NxPacket = null;
+        var status = nt.nx_packet_allocate(&ipif_state.pool, &packet, nx_tcp_packet, nt.NX_WAIT_FOREVER);
+        if (status != nt.NX_SUCCESS) return status;
 
-        status = c.nx_packet_data_append(
+        status = nt.nx_packet_data_append(
             packet,
             @ptrFromInt(@intFromPtr(data.ptr) + cursor),
             chunk,
             &ipif_state.pool,
-            c.NX_WAIT_FOREVER,
+            nt.NX_WAIT_FOREVER,
         );
-        if (status != c.NX_SUCCESS) {
-            _ = c._nxe_packet_release(&packet);
+        if (status != nt.NX_SUCCESS) {
+            _ = nt._nxe_packet_release(&packet);
             return status;
         }
-        status = c._nxe_tcp_socket_send(&http_socket, &packet, c.NX_WAIT_FOREVER);
-        if (status != c.NX_SUCCESS) {
-            _ = c._nxe_packet_release(&packet);
+        status = nt._nxe_tcp_socket_send(&http_socket, &packet, nt.NX_WAIT_FOREVER);
+        if (status != nt.NX_SUCCESS) {
+            _ = nt._nxe_packet_release(&packet);
             return status;
         }
         cursor += chunk;
     }
-    return c.NX_SUCCESS;
+    return nt.NX_SUCCESS;
 }
 
 fn httpResponse(
@@ -110,17 +164,17 @@ fn httpResponse(
     body: []const u8,
     timing: ?http.FrameTiming,
     timestamp_ms: u32,
-) c.UINT {
+) u32 {
     var header: [320]u8 = @splat(0);
     const len = @min(http.formatResponseHeader(&header, content_type, @intCast(body.len), timing, timestamp_ms), header.len);
     var status = httpSend(header[0..len]);
-    if (status == c.NX_SUCCESS) {
+    if (status == nt.NX_SUCCESS) {
         status = httpSend(body);
     }
     return status;
 }
 
-fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: c.C6CamFrameTiming) void {
+fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: C6CamFrameTiming) void {
     console.putsSlice(prefix);
     console.putU32(jpeg_bytes);
     console.puts(" capture_ms=");
@@ -132,29 +186,29 @@ fn emitCaptureTiming(prefix: []const u8, jpeg_bytes: u32, timing: c.C6CamFrameTi
     console.puts("\r\n");
 }
 
-fn httpStream() c.UINT {
+fn httpStream() u32 {
     var status = httpSend(http.stream_header);
     var frame_index: u32 = 0;
-    while (frame_index < c.c6_cam_stream_frames and status == c.NX_SUCCESS) : (frame_index += 1) {
+    while (frame_index < c6_cam_stream_frames and status == nt.NX_SUCCESS) : (frame_index += 1) {
         var jpeg_ptr: ?[*]const u8 = null;
         var jpeg_bytes: u32 = 0;
-        var timing: c.C6CamFrameTiming = .{};
-        const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
-        if (err != c.ok) {
-            c.c6_cam_camera_report_last_error();
-            return c.NX_NOT_SUCCESSFUL;
+        var timing: C6CamFrameTiming = .{};
+        const err = c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
+        if (err != core.err.ok) {
+            c6_cam_camera_report_last_error();
+            return nt.NX_NOT_SUCCESSFUL;
         }
         var part_header: [128]u8 = @splat(0);
         const len = @min(http.formatStreamPartHeader(&part_header, jpeg_bytes), part_header.len);
         status = httpSend(part_header[0..len]);
-        if (status == c.NX_SUCCESS) {
+        if (status == nt.NX_SUCCESS) {
             const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};
             status = httpSend(jpeg_slice);
         }
-        if (status == c.NX_SUCCESS) {
+        if (status == nt.NX_SUCCESS) {
             status = httpSend("\r\n");
         }
-        if (status == c.NX_SUCCESS) {
+        if (status == nt.NX_SUCCESS) {
             emitCaptureTiming("c6_cam: stream jpeg_bytes=", jpeg_bytes, timing);
         }
     }
@@ -164,9 +218,9 @@ fn httpStream() c.UINT {
 fn httpFrame() void {
     var jpeg_ptr: ?[*]const u8 = null;
     var jpeg_bytes: u32 = 0;
-    var timing: c.C6CamFrameTiming = .{};
-    const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
-    if (err == c.ok) {
+    var timing: C6CamFrameTiming = .{};
+    const err = c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
+    if (err == core.err.ok) {
         const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};
         _ = httpResponse("image/jpeg", jpeg_slice, .{
             .timestamp_ms = timing.timestamp_ms,
@@ -179,8 +233,8 @@ fn httpFrame() void {
     }
     _ = httpResponse("text/plain", "camera capture failed\n", null, 0);
     console.puts("c6_cam: frame FAIL err=");
-    console.puts(c.ra8_err_to_str(err));
-    c.c6_cam_camera_report_last_error();
+    console.puts(core.errToStr(err));
+    c6_cam_camera_report_last_error();
     console.puts("\r\n");
 }
 
@@ -188,8 +242,8 @@ fn httpAudio() void {
     var wav_ptr: ?[*]const u8 = null;
     var wav_bytes: u32 = 0;
     var timestamp_ms: u32 = 0;
-    const err = c.c6_cam_audio_snapshot_wav(@ptrCast(&wav_ptr), &wav_bytes, &timestamp_ms);
-    if (err == c.ok) {
+    const err = audio.snapshotWav(@ptrCast(&wav_ptr), &wav_bytes, &timestamp_ms);
+    if (err == core.err.ok) {
         const wav_slice = if (wav_ptr) |p| p[0..wav_bytes] else &[_]u8{};
         _ = httpResponse("audio/wav", wav_slice, null, timestamp_ms);
         console.puts("c6_cam: audio wav_bytes=");
@@ -217,59 +271,59 @@ fn httpDispatch(request: []const u8) void {
 }
 
 fn httpHandle() void {
-    var packet: ?*c.NX_PACKET = null;
-    if (c.nx_tcp_socket_receive(&http_socket, &packet, c.NX_WAIT_FOREVER) != c.NX_SUCCESS or packet == null) {
+    var packet: ?*nt.NxPacket = null;
+    if (nt.nx_tcp_socket_receive(&http_socket, &packet, nt.NX_WAIT_FOREVER) != nt.NX_SUCCESS or packet == null) {
         return;
     }
-    var packet_bytes: c.ULONG = 0;
-    const len_status = c.nx_packet_length_get(packet, &packet_bytes);
-    const req_len: c.ULONG = if (len_status == c.NX_SUCCESS)
-        @min(packet_bytes, @as(c.ULONG, c.c6_cam_request_max))
+    var packet_bytes: usize = 0;
+    const len_status = nt.nx_packet_length_get(packet, &packet_bytes);
+    const req_len: usize = if (len_status == nt.NX_SUCCESS)
+        @min(packet_bytes, c6_cam_request_max)
     else
         0;
-    var request: [c.c6_cam_request_max]u8 = @splat(0);
-    var copied: c.ULONG = 0;
+    var request: [c6_cam_request_max]u8 = @splat(0);
+    var copied: usize = 0;
     const extract_ok = (req_len > 0 and
-        c.nx_packet_data_extract_offset(packet, 0, &request, req_len, &copied) == c.NX_SUCCESS);
-    _ = c._nxe_packet_release(&packet);
-    const req_copied: usize = if (extract_ok) @min(@as(usize, copied), request.len) else 0;
+        nt.nx_packet_data_extract_offset(packet, 0, &request, req_len, &copied) == nt.NX_SUCCESS);
+    _ = nt._nxe_packet_release(&packet);
+    const req_copied: usize = if (extract_ok) @min(copied, request.len) else 0;
     httpDispatch(request[0..req_copied]);
 }
 
-pub export fn c6_cam_http_serve() callconv(.c) noreturn {
-    var status = c.nx_tcp_socket_create(
+pub fn httpServe() noreturn {
+    var status = nt._nx_tcp_socket_create(
         &ipif_state.ip,
         &http_socket,
         &socket_name,
-        c.NX_IP_NORMAL,
-        c.NX_FRAGMENT_OKAY,
-        c.NX_IP_TIME_TO_LIVE,
-        c.c6_cam_tcp_window,
+        nt.NX_IP_NORMAL,
+        nt.NX_FRAGMENT_OKAY,
+        nx_ip_time_to_live,
+        c6_cam_tcp_window,
         null,
         null,
     );
-    if (status == c.NX_SUCCESS) {
-        status = c.nx_tcp_server_socket_listen(
+    if (status == nt.NX_SUCCESS) {
+        status = nt.nx_tcp_server_socket_listen(
             &ipif_state.ip,
-            c.c6_cam_http_port,
+            c6_cam_http_port,
             &http_socket,
-            c.c6_cam_listen_backlog,
+            c6_cam_listen_backlog,
             null,
         );
     }
-    if (status != c.NX_SUCCESS) {
+    if (status != nt.NX_SUCCESS) {
         console.puts("c6_cam: FAIL HTTP socket setup\r\n");
         while (true) {
-            _ = c.tx_thread_sleep(c.NX_IP_PERIODIC_RATE);
+            _ = tx._tx_thread_sleep(nx_ip_periodic_rate);
         }
     }
     console.puts("c6_cam: PASS HTTP camera server listening\r\n");
     while (true) {
-        if (c.nx_tcp_server_socket_accept(&http_socket, c.NX_WAIT_FOREVER) == c.NX_SUCCESS) {
+        if (nt.nx_tcp_server_socket_accept(&http_socket, nt.NX_WAIT_FOREVER) == nt.NX_SUCCESS) {
             httpHandle();
-            _ = c.nx_tcp_socket_disconnect(&http_socket, c.NX_WAIT_FOREVER);
-            _ = c.nx_tcp_server_socket_unaccept(&http_socket);
+            _ = nt.nx_tcp_socket_disconnect(&http_socket, nt.NX_WAIT_FOREVER);
+            _ = nt.nx_tcp_server_socket_unaccept(&http_socket);
         }
-        _ = c.nx_tcp_server_socket_relisten(&ipif_state.ip, c.c6_cam_http_port, &http_socket);
+        _ = nt.nx_tcp_server_socket_relisten(&ipif_state.ip, c6_cam_http_port, &http_socket);
     }
 }

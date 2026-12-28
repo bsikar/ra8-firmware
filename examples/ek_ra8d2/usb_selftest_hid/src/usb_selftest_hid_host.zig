@@ -1,6 +1,7 @@
 //! Host-side self-test ladder for usb_selftest_hid.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_hid_console.zig");
 
@@ -192,10 +193,10 @@ fn hostPass() u32 {
 }
 
 pub fn hidHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.hid_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(abi.hid_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(abi.hid_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.hid_idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(abi.hid_idle_ticks);
 }

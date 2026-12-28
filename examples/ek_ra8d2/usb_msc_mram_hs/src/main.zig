@@ -3,6 +3,7 @@
 //!
 //! fw_rtos + ra8_usb_core Mass-Storage view of the onboard MRAM (USB-HS).
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core = @import("fw_core");
 const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
@@ -189,7 +190,7 @@ fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
 
 pub export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
-    example_helpers.usb_api._tx_timer_interrupt();
+    example_helpers.rtos_compat._tx_timer_interrupt();
     ux_dcd_ra8_usb_irq_reenable();
 }
 
@@ -429,32 +430,20 @@ fn demoWorker(arg: u32) callconv(.c) void {
                     @as(*volatile u32, &dbg_state3_seen).* +%= 1;
                     if (thr_state == TX_SUSPENDED) {
                         const thr_ptr: *TxThread = @ptrCast(@alignCast(&cls[80]));
-                        _ = example_helpers.usb_api._txe_thread_resume(thr_ptr);
+                        _ = example_helpers.rtos_compat._txe_thread_resume(thr_ptr);
                         @as(*volatile u32, &dbg_kicks).* +%= 1;
                     }
                 }
             }
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(1);
+        _ = tx_rt._tx_thread_sleep(1);
     }
 }
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     var thread_name = "usb_msc_mram_hs".*;
     _ = first_unused_memory;
-    _ = example_helpers.usb_api._txe_thread_create(
-        &demo_thread,
-        &thread_name,
-        demoWorker,
-        0,
-        &demo_stack,
-        demo_thread_stack,
-        8,
-        8,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 fn demoPanicHalt() noreturn {
@@ -476,5 +465,5 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) demoPanicHalt();
     if (demoPinsInit() != ok) demoPanicHalt();
     hal.isr.enableGlobals();
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

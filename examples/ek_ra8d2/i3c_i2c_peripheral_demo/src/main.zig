@@ -25,11 +25,10 @@ const I3cPeripheralCfg = extern struct {
     general_call: u8 = 0,
 };
 
-extern fn ra8_i3c_peripheral_open(channel: u8, cfg: *const I3cPeripheralCfg) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-
+const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
+const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
+const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
+const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
 fn iicPeripheralPanicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");

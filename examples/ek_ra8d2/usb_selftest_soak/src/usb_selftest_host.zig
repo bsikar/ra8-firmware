@@ -1,6 +1,6 @@
 //! Host-side self-test soak ladder (16x 1 MiB MRAM sweep + RO probe) for usb_selftest_soak.
 
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_console.zig");
 

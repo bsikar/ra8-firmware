@@ -121,7 +121,7 @@ comptime {
 pub export fn SysTick_Handler() callconv(.c) void {
     ra8_time_on_tick();
     if (@as(*const volatile bool, &tx_kernel_up).*) {
-        example_helpers.usb_api._tx_timer_interrupt();
+        example_helpers.rtos_compat._tx_timer_interrupt();
         ux_dcd_ra8_usb_irq_reenable();
     }
 }

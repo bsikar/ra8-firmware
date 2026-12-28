@@ -53,9 +53,9 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
 }
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
-extern fn ra8_wdt_get_counter(out_count: *u16) callconv(.c) u16;
+const ra8_wdt_get_counter = hal.direct.ra8_wdt_get_counter;
 const ra8_wdt_refresh_for = hal.abi.ra8_wdt_refresh_for;
-extern fn ra8_wdt_clear_status() callconv(.c) u16;
+const ra8_wdt_clear_status = hal.direct.ra8_wdt_clear_status;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 

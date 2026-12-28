@@ -1,7 +1,7 @@
 //! RTOS + fw_fs wear-levelled FAT demo on OSPI for EK-RA8D2.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const board = @import("ra8_board");
-const example_helpers = @import("example_helpers");
 const hal = @import("ra8_hal");
 const wl_nor = @import("ra8_wear_level_nor");
 const lx_fs = @import("ra8_lx_fs_backend");
@@ -79,7 +79,7 @@ inline fn fw_wl_nor_initialize() u32 {
     return wl_nor.fw_wl_nor_initialize();
 }
 inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(init_fn), info);
+    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(&init_fn), info);
 }
 inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
     return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
@@ -113,13 +113,13 @@ fn demoPrint(s: []const u8) void {
 fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
-    _ = example_helpers.usb_api._txe_mutex_get(m, TX_WAIT_FOREVER);
+    _ = tx_rt._tx_mutex_get(@ptrCast(@alignCast(m)), TX_WAIT_FOREVER);
 }
 
 fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
-    _ = example_helpers.usb_api._txe_mutex_put(m);
+    _ = tx_rt._tx_mutex_put(@ptrCast(@alignCast(m)));
 }
 
 fn lxOpenOrPanic() void {
@@ -195,10 +195,10 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     _ = fw_wl_nor_initialize();
-    _ = example_helpers.usb_api._txe_mutex_create(&fs_mutex, &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
+    _ = tx_rt._txe_mutex_create(@ptrCast(@alignCast(&fs_mutex)), &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
     if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
-    _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&threadEntry), 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
@@ -207,6 +207,6 @@ pub fn main() void {
     if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fslx] booting RTOS + fw_fs wear-levelling...\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

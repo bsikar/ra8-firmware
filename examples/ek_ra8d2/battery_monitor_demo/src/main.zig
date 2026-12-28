@@ -67,9 +67,8 @@ const Fuelgauge = extern struct {
     opened: bool = false,
 };
 
-extern fn ra8_fuelgauge_open(fg: *Fuelgauge, cfg: *const FuelgaugeCfg) u16;
-extern fn ra8_fuelgauge_read(fg: *Fuelgauge, out: *FuelgaugeState) u16;
-
+const ra8_fuelgauge_open = hal.direct.ra8_fuelgauge_open;
+const ra8_fuelgauge_read = hal.direct.ra8_fuelgauge_read;
 var bus_state: I2cBus = .{};
 var fg_state: Fuelgauge = .{};
 
@@ -94,7 +93,7 @@ const VregStatus = extern struct {
     io_buf_on: bool = false,
 };
 
-extern fn ra8_pwr_get_clock_hz(id: u8, out_hz: ?*u32) callconv(.c) u16;
+const ra8_pwr_get_clock_hz = hal.direct.ra8_pwr_get_clock_hz;
 extern fn ra8_vreg_get_status(out: ?*VregStatus) callconv(.c) u16;
 
 fn printSlice(msg: []const u8) void {

@@ -51,10 +51,9 @@ pub export var g_bkup_survived: u32 = 0;
 pub export var g_bkup_boot_count: u32 = 0;
 pub export var g_bkup_heartbeat: u32 = 0;
 
-extern fn ra8_reset_get_raw(out_raw: ?*Ra8ResetRaw) callconv(.c) u16;
-extern fn ra8_reset_clear_cause(mask: u32) callconv(.c) u16;
-extern fn ra8_reset_software_reset() callconv(.c) void;
-
+const ra8_reset_get_raw = hal.direct.ra8_reset_get_raw;
+const ra8_reset_clear_cause = hal.direct.ra8_reset_clear_cause;
+const ra8_reset_software_reset = hal.direct.ra8_reset_software_reset;
 fn panicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");

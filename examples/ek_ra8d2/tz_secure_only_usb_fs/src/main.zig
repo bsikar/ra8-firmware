@@ -3,8 +3,8 @@
 //!
 //! Secure-world-only fw_rtos + ra8_usb_core CDC ACM echo for EK-RA8D2 (USB-FS).
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core = @import("fw_core");
-const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const board = @import("ra8_board");
@@ -243,7 +243,7 @@ fn demoUsdBuildFrameworks() u16 {
 fn demoCdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = cdc_instance;
     pinConfiguredState();
-    _ = example_helpers.usb_api._txe_semaphore_put(&cdc_active_sem);
+    _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
     ux_dcd_ra8_usb_auto_echo_enable(2, 1);
 }
 
@@ -294,10 +294,10 @@ fn demoWorker(arg: u32) callconv(.c) void {
         @as(*volatile u32, &s_demo_diag.loop_iter).* +%= 1;
         if (@as(*const volatile ?*anyopaque, &cdc_acm_val).* == null) {
             @as(*volatile u32, &s_demo_diag.loop_cdc_null).* +%= 1;
-            _ = example_helpers.usb_api._txe_semaphore_get(&cdc_active_sem, TX_WAIT_FOREVER);
+            _ = tx_rt._tx_semaphore_get(@ptrCast(@alignCast(&cdc_active_sem)), TX_WAIT_FOREVER);
             continue;
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
     }
 }
 
@@ -305,20 +305,8 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     var sem_name = "cdc_active".*;
     var thread_name = "usb_cdc_echo".*;
     _ = first_unused_memory;
-    _ = example_helpers.usb_api._txe_semaphore_create(&cdc_active_sem, &sem_name, 0, @sizeOf(TxSemaphore));
-    _ = example_helpers.usb_api._txe_thread_create(
-        &demo_thread,
-        &thread_name,
-        demoWorker,
-        0,
-        &demo_stack,
-        demo_thread_stack,
-        8,
-        8,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&cdc_active_sem)), &sem_name, 0);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 fn demoPanicHalt() noreturn {
@@ -336,5 +324,5 @@ pub fn main() void {
     core.log.init();
     core.log.emitInfo("TZSECONLY", "tz_secure_only_usb_fs boot, CGC PLL2 enable OK");
     hal.isr.enableGlobals();
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

@@ -3,8 +3,8 @@
 //!
 //! Join the bench Wi-Fi over the ESP32-C6 and obtain an IP by DHCP.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
-const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -266,7 +266,7 @@ fn c6JoinWaitConnected() bool {
         _ = fw_c6link_poll(&link_val, ra8_c6link_announce_transfers, &stats);
         if (@as(*const volatile u8, &connected).* != 0) return true;
         if (@as(*const volatile u8, &disconnected).* != 0) return false;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_join_assoc_gap_ms);
+        _ = tx_rt._tx_thread_sleep(c6_join_assoc_gap_ms);
     }
     return false;
 }
@@ -336,7 +336,7 @@ fn c6JoinPhaseIp(mac: *const con.Ra8C6linkMac) bool {
 fn c6JoinHeartbeat(passed: bool) noreturn {
     while (true) {
         con.c6_join_puts(if (passed) "c6_join: alive PASS\r\n" else "c6_join: alive FAIL\r\n");
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_join_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_join_heartbeat_ms);
     }
 }
 
@@ -388,19 +388,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(
-        &worker,
-        &worker_name,
-        c6JoinWorkerEntry,
-        0,
-        &worker_stack,
-        worker_stack.len,
-        c6_join_worker_prio,
-        c6_join_worker_prio,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    ) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&c6JoinWorkerEntry), 0, &worker_stack, worker_stack.len, c6_join_worker_prio, c6_join_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         con.c6_join_puts("c6_join: worker thread creation failed\r\n");
     }
 }
@@ -410,6 +398,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_join_print_banner(cpuclk_hz, pclka_hz_val);
     con.c6_join_puts("c6_join: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     c6JoinPanicHalt();
 }

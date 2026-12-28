@@ -52,10 +52,10 @@ inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
 }
 const ra8_board_led_toggle = board.leds.toggle;
 extern fn ra8_canfd_init(channel: u8) callconv(.c) u16;
-extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) u16;
-extern fn ra8_canfd_set_test_mode(channel: u8, mode: u8) callconv(.c) u16;
-extern fn ra8_canfd_transmit(channel: u8, frame: *const CanfdFrame) callconv(.c) u16;
-extern fn ra8_canfd_receive(channel: u8, out_frame: *CanfdFrame) callconv(.c) u16;
+const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
+const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
+const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;
+const ra8_canfd_receive = hal.direct.ra8_canfd_receive;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 var kernel: Kernel = undefined;

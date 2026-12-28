@@ -25,7 +25,7 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_board_led_toggle = board.leds.toggle;
-extern fn ra8_gpt_start_free_run(channel: u8, period: u32) callconv(.c) u16;
+const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
 const ra8_gpt_read = hal.abi.ra8_gpt_read;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;

@@ -3,8 +3,8 @@
 //!
 //! Complete an esp-hosted RPC round-trip against the ESP32-C6 and verify version.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
-const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -123,7 +123,7 @@ fn c6FwverHeartbeat(passed: bool) noreturn {
         con.c6_fwver_put_u32(beat);
         con.c6_fwver_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_fwver_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_fwver_heartbeat_ms);
     }
 }
 
@@ -153,19 +153,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_fwver_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(
-        &c6_fwver_worker,
-        &c6_fwver_worker_name,
-        c6FwverWorkerEntry,
-        0,
-        &c6_fwver_worker_stack_val,
-        c6_fwver_worker_stack_val.len,
-        c6_fwver_worker_prio,
-        c6_fwver_worker_prio,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    ) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&c6_fwver_worker)), &c6_fwver_worker_name, @ptrCast(&c6FwverWorkerEntry), 0, &c6_fwver_worker_stack_val, c6_fwver_worker_stack_val.len, c6_fwver_worker_prio, c6_fwver_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         con.c6_fwver_puts("c6_fwver: worker thread creation failed\r\n");
     }
 }
@@ -175,6 +163,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_fwver_print_banner(c6_fwver_cpuclk_hz, c6_fwver_pclka_hz);
     con.c6_fwver_puts("c6_fwver: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     c6FwverPanicHalt();
 }

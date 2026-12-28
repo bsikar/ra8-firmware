@@ -18,7 +18,7 @@ pub fn c6_probe_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_probe_put_u32(value: u32) callconv(.c) void {
+pub fn c6_probe_put_u32(value: u32) void {
     var digits: [c6_fmt_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -33,7 +33,7 @@ pub fn c6_probe_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_probe_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_probe_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_fmt_hex_max) return;
     var out: [c6_fmt_hex_max]u8 = @splat(0);
     var i: u8 = 0;

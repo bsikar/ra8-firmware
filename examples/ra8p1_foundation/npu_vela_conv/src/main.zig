@@ -45,7 +45,7 @@ const ra8_npu_event_irq: u16 = 0x067;
 const ra8_isr_prio_default: u8 = 8;
 const sckdivcr2_addr: usize = 0x4001_E024;
 
-extern fn ra8_cgc_npuclk_init() callconv(.c) u16;
+const ra8_cgc_npuclk_init = hal.direct.ra8_cgc_npuclk_init;
 extern fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) callconv(.c) u16;
 extern fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) callconv(.c) u16;
 extern fn ra8_npu_irq_arm() callconv(.c) u16;

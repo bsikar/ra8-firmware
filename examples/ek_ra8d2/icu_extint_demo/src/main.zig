@@ -31,9 +31,8 @@ const IrqCfg = extern struct {
     filter_en: bool = false,
 };
 
-extern fn ra8_icu_init() u16;
-extern fn ra8_icu_read_irqcr(irq_num: u8, out_val: *u8) u16;
-
+const ra8_icu_init = hal.direct.ra8_icu_init;
+const ra8_icu_read_irqcr = hal.direct.ra8_icu_read_irqcr;
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }

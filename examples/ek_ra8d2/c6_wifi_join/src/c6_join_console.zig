@@ -30,7 +30,7 @@ pub fn c6_join_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_join_put_u32(value: u32) callconv(.c) void {
+pub fn c6_join_put_u32(value: u32) void {
     var digits: [c6_join_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -45,7 +45,7 @@ pub fn c6_join_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_join_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_join_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_join_hex_digits) return;
     var out: [c6_join_hex_digits]u8 = @splat(0);
     var i: u8 = 0;
@@ -57,14 +57,14 @@ pub fn c6_join_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_join_put_ip(ip: u32) callconv(.c) void {
+pub fn c6_join_put_ip(ip: u32) void {
     for (c6_join_ip_shifts, 0..) |shift, i| {
         if (i != 0) c6_join_puts(".");
         c6_join_put_u32((ip >> shift) & c6_join_ip_mask);
     }
 }
 
-pub fn c6_join_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {
+pub fn c6_join_put_mac(mac: ?*const Ra8C6linkMac) void {
     const m = mac orelse return;
     for (0..ra8_c6link_mac_bytes) |i| {
         if (i != 0) c6_join_puts(":");
@@ -72,7 +72,7 @@ pub fn c6_join_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {
     }
 }
 
-pub fn c6_join_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_join_print_banner(cpuclk_hz: u32, pclka_hz: u32) void {
     c6_join_puts("c6_join: EK-RA8D2 <-> ESP32-C6 Wi-Fi join + DHCP + reachability\r\n");
     c6_join_puts("c6_join: cpuclk0_hz=");
     c6_join_put_u32(cpuclk_hz);

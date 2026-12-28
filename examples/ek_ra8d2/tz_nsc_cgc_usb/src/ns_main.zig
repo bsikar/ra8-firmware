@@ -18,7 +18,7 @@ extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: *volatile u32) callconv(.c) u16;
 extern fn SVC_Handler() callconv(.c) void;
 extern fn PendSV_Handler() callconv(.c) void;
-extern fn _tx_timer_interrupt() callconv(.c) void;
+const _tx_timer_interrupt = @import("example_helpers").rtos_compat._tx_timer_interrupt;
 
 extern var g_ra8_threadx_systick_ready: u32;
 extern var g_ra8_ls_ns_stack_top: u32;

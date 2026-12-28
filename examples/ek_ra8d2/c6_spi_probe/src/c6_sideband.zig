@@ -58,7 +58,7 @@ const c6_wire_label = [c6_wire_count + 1][]const u8{
     "none",
 };
 
-pub fn c6_probe_sideband_init() callconv(.c) u16 {
+pub fn c6_probe_sideband_init() u16 {
     const pins = hal.abi.ra8_pin_interface_default();
     for (c6_sideband_pin) |p| {
         const err = pins.input_init(pins.ctx, p, ra8_pull_none);
@@ -67,7 +67,7 @@ pub fn c6_probe_sideband_init() callconv(.c) u16 {
     return ok;
 }
 
-pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c) void {
+pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) void {
     const out = out_opt orelse return;
     const pins = hal.abi.ra8_pin_interface_default();
     for (c6_sideband_pin, 0..) |p, i| {
@@ -99,7 +99,7 @@ pub fn c6_probe_vote(
     mid_opt: ?*const C6SidebandSample,
     post_opt: ?*const C6SidebandSample,
     st_opt: ?*C6ProbeStats,
-) callconv(.c) void {
+) void {
     const pre = pre_opt orelse return;
     const mid = mid_opt orelse return;
     const post = post_opt orelse return;
@@ -112,7 +112,7 @@ pub fn c6_probe_vote(
     }
 }
 
-pub fn c6_probe_best(votes_opt: ?[*]const u32, ignore: u8, min_votes: u32) callconv(.c) u8 {
+pub fn c6_probe_best(votes_opt: ?[*]const u32, ignore: u8, min_votes: u32) u8 {
     const votes = votes_opt orelse return @intCast(c6_sb_count);
     if (min_votes == 0) return @intCast(c6_sb_count);
     var best: u8 = @intCast(c6_sb_count);
@@ -152,7 +152,7 @@ fn pullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
     return err;
 }
 
-pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
+pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) u16 {
     const st = st_opt orelse return null_ptr;
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..c6_sb_count) |i| {
@@ -172,7 +172,7 @@ pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
     return ok;
 }
 
-fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callconv(.c) u8 {
+fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) u8 {
     const st = st_opt orelse return @intCast(c6_sb_count);
     if (st.pull_samples == 0) return @intCast(c6_sb_count);
     var found: u8 = @intCast(c6_sb_count);

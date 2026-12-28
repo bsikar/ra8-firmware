@@ -31,12 +31,11 @@ const Ra8CanfdFrame = extern struct {
 };
 
 extern fn ra8_canfd_init(ch: u8) callconv(.c) u16;
-extern fn ra8_canfd_set_bitrate(ch: u8, nominal: u32, data: u32) callconv(.c) u16;
+const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
 extern fn ra8_canfd_filter_set(slot: u16, id: u32, mask: u32, dlc: u8) callconv(.c) u16;
-extern fn ra8_canfd_set_test_mode(ch: u8, mode: u8) callconv(.c) u16;
-extern fn ra8_canfd_transmit(ch: u8, frame: *const Ra8CanfdFrame) callconv(.c) u16;
-extern fn ra8_canfd_receive(ch: u8, frame: *Ra8CanfdFrame) callconv(.c) u16;
-
+const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
+const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;
+const ra8_canfd_receive = hal.direct.ra8_canfd_receive;
 pub export var g_canfd_filter_match: u32 = 0;
 pub export var g_canfd_filter_mismatch: u32 = 0;
 pub export var g_canfd_filter_exact_match: u32 = 0;

@@ -3,8 +3,8 @@
 //!
 //! NetX Duo bring-up: packet pool, IP, DHCP client, and ICMP reachability check.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const nt = @import("net_types");
-const example_helpers = @import("example_helpers");
 const con = @import("c6_join_console.zig");
 
 pub const C6JoinLease = extern struct {
@@ -118,12 +118,12 @@ fn privNetPing(gateway: u32) bool {
             if (resp) |pkt| _ = _nxe_packet_release(pkt);
             return true;
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_join_ping_gap_ms);
+        _ = tx_rt._tx_thread_sleep(c6_join_ping_gap_ms);
     }
     return false;
 }
 
-pub fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C6JoinLease) callconv(.c) u16 {
+pub fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C6JoinLease) u16 {
     const l = link orelse return null_ptr;
     const m = mac orelse return null_ptr;
     const dst = out orelse return null_ptr;

@@ -1,6 +1,7 @@
 //! Host-side self-test ladder, console formatters & LUN pattern for usb_selftest_mlun.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 
 const hex_chars_u16: u8 = 4;
@@ -169,10 +170,10 @@ fn hostPass() u32 {
 }
 
 pub fn mlunHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(app_cfg.mlun_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(app_cfg.mlun_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(app_cfg.mlun_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.mlun_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(app_cfg.mlun_idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.mlun_idle_ticks);
 }

@@ -56,7 +56,7 @@ const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_reset_init = hal.abi.ra8_reset_init;
 const ra8_reset_get_cause = hal.abi.ra8_reset_get_cause;
-extern fn ra8_reset_clear_cause(mask: u32) callconv(.c) u16;
+const ra8_reset_clear_cause = hal.direct.ra8_reset_clear_cause;
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
 const ra8_wdt_refresh_for = hal.abi.ra8_wdt_refresh_for;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;

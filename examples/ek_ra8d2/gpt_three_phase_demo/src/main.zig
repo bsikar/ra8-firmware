@@ -37,9 +37,8 @@ const ThreePhaseCfg = extern struct {
     initial_duty_w: u32 = 0,
 };
 
-extern fn ra8_gpt_three_phase_open(cfg: *const ThreePhaseCfg) u16;
-extern fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) u16;
-
+const ra8_gpt_three_phase_open = hal.direct.ra8_gpt_three_phase_open;
+const ra8_gpt_three_phase_set_duty = hal.direct.ra8_gpt_three_phase_set_duty;
 export var g_gpt_three_phase_match: u32 = 0;
 export var g_gpt_three_phase_mismatch: u32 = 0;
 

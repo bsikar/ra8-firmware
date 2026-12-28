@@ -43,7 +43,7 @@ const Ra8IpifWifi = extern struct {
 fn ra8_ipif_down(ipif: *anyopaque) u16 {
     return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
 }
-fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *core.Ra8WifiLease) callconv(.c) u16 {
+fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *core.Ra8WifiLease) u16 {
     return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
 }
 

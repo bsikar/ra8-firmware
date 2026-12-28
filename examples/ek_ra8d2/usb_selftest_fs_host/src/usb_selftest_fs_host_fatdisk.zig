@@ -1,6 +1,7 @@
 //! Device-side synthesized FAT16 MRAM disk & USB-HS MSC worker for usb_selftest_fs_host.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 
 var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
@@ -249,6 +250,6 @@ pub fn selftestDeviceWorker(_: u32) callconv(.c) void {
                 }
             }
         }
-        _ = abi._tx_thread_sleep(1);
+        _ = tx_rt._tx_thread_sleep(1);
     }
 }

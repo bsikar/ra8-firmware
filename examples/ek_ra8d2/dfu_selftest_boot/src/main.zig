@@ -1,3 +1,4 @@
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core = @import("fw_core");
 const example_helpers = @import("example_helpers");
 const ux_dcd = @import("ux_dcd_ra8_usb");
@@ -210,7 +211,7 @@ fn fw_tls_external_get_random(
 export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
     if (@as(*const volatile bool, &tx_kernel_up).*) {
-        example_helpers.usb_api._tx_timer_interrupt();
+        example_helpers.rtos_compat._tx_timer_interrupt();
         ux_dcd_ra8_usb_irq_reenable();
     }
 }
@@ -266,7 +267,7 @@ fn dfu_device_worker(arg: u32) callconv(.c) void {
     dbg_dev_step = 4;
     while (true) {
         _ = ra8_dfu_device_worker_step();
-        _ = example_helpers.usb_api._tx_thread_sleep(dfu_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
     }
 }
 
@@ -326,7 +327,7 @@ fn dfu_host_pass() Ra8Err {
             committed = true;
             break;
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(dfu_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
     }
     if (!committed) {
         _ = dfu_print_fail("commit timeout", hw_timeout);
@@ -365,15 +366,15 @@ fn dfu_host_pass() Ra8Err {
 
 fn dfu_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    _ = example_helpers.usb_api._tx_thread_sleep(dfu_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(dfu_boot_wait_ticks);
     while (true) {
         const err = dfu_host_pass();
         if (err == core.err.ok) break;
         dbg_host_err = err;
-        _ = example_helpers.usb_api._tx_thread_sleep(dfu_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(dfu_retry_ticks);
     }
     while (true) {
-        _ = example_helpers.usb_api._tx_thread_sleep(dfu_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
     }
 }
 
@@ -381,32 +382,8 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
     tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
     _ = first_unused_memory;
     tx_kernel_up = true;
-    _ = example_helpers.usb_api._txe_thread_create(
-        &device_thread,
-        &device_thread_name,
-        &dfu_device_worker,
-        0,
-        &device_stack,
-        dfu_thread_stack,
-        dfu_dev_priority,
-        dfu_dev_priority,
-        tx_no_time_slice_val,
-        tx_auto_start_val,
-        tx_thread_size,
-    );
-    _ = example_helpers.usb_api._txe_thread_create(
-        &host_thread,
-        &host_thread_name,
-        &dfu_host_worker,
-        0,
-        &host_stack,
-        dfu_host_stack,
-        dfu_host_priority,
-        dfu_host_priority,
-        tx_no_time_slice_val,
-        tx_auto_start_val,
-        tx_thread_size,
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &device_thread_name, @ptrCast(&dfu_device_worker), 0, &device_stack, dfu_thread_stack, dfu_dev_priority, dfu_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_thread_name, @ptrCast(&dfu_host_worker), 0, &host_stack, dfu_host_stack, dfu_host_priority, dfu_host_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
 }
 
 fn dfu_panic_halt() noreturn {
@@ -437,6 +414,6 @@ fn dfu_setup_or_halt() void {
 pub fn main() noreturn {
     dfu_setup_or_halt();
     hal.isr.enableGlobals();
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     dfu_panic_halt();
 }

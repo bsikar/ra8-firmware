@@ -17,11 +17,9 @@ const reset_cause_loop_period_ms: u32 = 50;
 pub export var g_reset_cause_loop: u32 = 0;
 pub export var g_reset_cause_initial: u32 = 0;
 
-extern fn ra8_reset_software_reset() callconv(.c) void;
-extern fn ra8_fatal_error(tag: [*:0]const u8, msg: [*:0]const u8, err: u32) callconv(.c) noreturn;
-
-fn requireOk(err: u32, label: [:0]const u8) void {
-    if (err != core.err.ok) ra8_fatal_error("BOOT", label.ptr, err);
+const ra8_reset_software_reset = hal.direct.ra8_reset_software_reset;
+fn requireOk(err: u32, label: []const u8) void {
+    if (err != core.err.ok) core.Assert.fatalCompat().fail("BOOT", label, err);
 }
 
 pub fn main() void {
@@ -38,7 +36,7 @@ pub fn main() void {
     if (cause != ra8_reset_cause_software) {
         core.time.delayMs(reset_cause_settle_ms);
         ra8_reset_software_reset();
-        ra8_fatal_error("BOOT", "software_reset returned", core.err.invalid_state);
+        core.Assert.fatalCompat().fail("BOOT", "software_reset returned", core.err.invalid_state);
     }
 
     const loop_post: *volatile u32 = &g_reset_cause_loop;
