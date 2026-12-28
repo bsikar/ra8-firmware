@@ -14,6 +14,7 @@
 
 const std = @import("std");
 const cfg_mod = @import("config.zig");
+const compat = @import("compat_exports.zig").hooks_compat;
 
 /// Default CPU clock frequency (Hz) when neither `read_cpu_clk_hz` nor a
 /// linked clock provider reports a non-zero rate.
@@ -58,11 +59,7 @@ pub fn invokeTick() void {
         cb();
         return;
     }
-    if (comptime cfg_mod.is_armv8m_target) {
-        if (@extern(?*const fn () callconv(.c) void, .{ .name = "ra8_time_on_tick", .linkage = .weak })) |tick_fn| {
-            tick_fn();
-        }
-    }
+    compat.invokeTickFallback();
 }
 
 /// Dispatch the USB IRQ re-enable hook (injected hook first, weak Armv8-M compat fallback).
@@ -71,11 +68,7 @@ pub fn invokeUsbIrqReenable() void {
         cb();
         return;
     }
-    if (comptime cfg_mod.is_armv8m_target) {
-        if (@extern(?*const fn () callconv(.c) void, .{ .name = "ux_dcd_ra8_usb_irq_reenable", .linkage = .weak })) |usb_fn| {
-            usb_fn();
-        }
-    }
+    compat.invokeUsbIrqReenableFallback();
 }
 
 /// Resolve CPU clock Hz (injected hook first, weak Armv8-M CGC compat fallback, then default).
@@ -84,12 +77,7 @@ pub fn resolveCpuClkHz() u32 {
         const hz = cb();
         if (hz != 0) return hz;
     }
-    if (comptime cfg_mod.is_armv8m_target) {
-        if (@extern(?*const fn (u8, *u32) callconv(.c) u16, .{ .name = "ra8_cgc_get_clock_hz", .linkage = .weak })) |get_clk| {
-            var hz: u32 = 0;
-            if (get_clk(0, &hz) == 0 and hz != 0) return hz;
-        }
-    }
+    if (compat.resolveCpuClkHzFallback()) |hz| return hz;
     return default_cpu_clk_hz;
 }
 
@@ -99,11 +87,7 @@ pub fn invokeAppDefine(first_unused_memory: *anyopaque) void {
         cb(first_unused_memory);
         return;
     }
-    if (comptime cfg_mod.is_armv8m_target) {
-        if (@extern(?*const fn (?*anyopaque) callconv(.c) void, .{ .name = "tx_application_define", .linkage = .weak })) |app_def| {
-            app_def(first_unused_memory);
-        }
-    }
+    compat.invokeAppDefineFallback(first_unused_memory);
 }
 
 /// Notify any installed SysTick-ready observer.

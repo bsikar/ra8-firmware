@@ -1,15 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig watchdog supervisor state machine and RTOS kernel seam.
+//! Pure-Zig watchdog supervisor state machine and RTOS kernel DI seam.
 //!
+//! Callers may inject explicit pure-Zig `RtosHooks` via `setRtosHooks`.
 //! On host targets (`os.tag != .freestanding`), built-in host stand-ins with a
-//! one-shot failure injection hook back the mutex and thread operations. On
-//! freestanding targets, the supervisor binds to the RTOS kernel symbols.
+//! one-shot failure injection hook back the mutex and thread operations when no
+//! hooks are installed. On freestanding targets without explicit hooks, a
+//! temporary W5C compat fallback in `compat_exports.zig` binds to weak `fw_os_*`.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const core = @import("internal/root.zig");
+const compat = @import("compat_exports.zig");
 
 /// True on host builds where the freestanding RTOS is not linked.
 const off_target = builtin.os.tag != .freestanding;
@@ -30,6 +33,18 @@ pub const NowFn = *const fn () u32;
 /// Hardware watchdog refresh hook.
 pub const RefreshFn = *const fn () void;
 
+/// Pure-Zig dependency-injection hooks for RTOS kernel operations.
+pub const RtosHooks = struct {
+    mutex_init: *const fn (mutex: *anyopaque, recursive: bool) u16,
+    mutex_deinit: *const fn (mutex: *anyopaque) u16,
+    mutex_lock: *const fn (mutex: *anyopaque, timeout_ms: u32) u16,
+    mutex_unlock: *const fn (mutex: *anyopaque) u16,
+    thread_create: *const fn (thread: *anyopaque, entry: *const fn () void, stack: []u8, priority: u32) u16,
+    thread_delete: *const fn (thread: *anyopaque) u16,
+    thread_sleep_ms: *const fn (ms: u32) void,
+    uptime_ms: *const fn () u32,
+};
+
 /// Supervisor configuration passed to `init`.
 pub const Cfg = struct {
     stack: []u8,
@@ -46,20 +61,28 @@ pub const RtosCall = enum(u32) {
     thread_create = 3,
 };
 
-/// RTOS kernel seam (host stand-ins on host, freestanding kernel bindings on MCU).
+/// RTOS kernel seam (explicit `RtosHooks`, host stand-ins, or freestanding W5C compat).
 const rtos_seam = struct {
     const success: u32 = 0;
     const no_wait: u32 = 0;
     const wait_forever: u32 = 0xFFFFFFFF;
     const mutex_canary: u32 = 0xA5A5A5A5;
     const thread_canary: u32 = 0x5A5A5A5A;
-    const object_name: [*:0]const u8 = "ra8_wdt_sup";
     const forced_error: u32 = 0xFF;
 
     var forced_call: RtosCall = .none;
+    var active_hooks: ?RtosHooks = null;
 
     pub fn arm(call: RtosCall) void {
         forced_call = call;
+    }
+
+    pub fn setHooks(hooks: ?RtosHooks) void {
+        active_hooks = hooks;
+    }
+
+    pub fn getHooks() ?RtosHooks {
+        return active_hooks;
     }
 
     fn forcedStatus(call: RtosCall) u32 {
@@ -78,67 +101,37 @@ const rtos_seam = struct {
     else
         extern struct { words: [32]u64 = @splat(0) };
 
-    const FwOsThreadCfg = extern struct {
-        name: ?[*:0]const u8 = null,
-        entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
-        arg: ?*anyopaque = null,
-        stack: ?*anyopaque = null,
-        stack_bytes: usize = 0,
-        priority: u32 = 2,
-    };
-
-    const native = if (!off_target) struct {
-        extern fn fw_os_mutex_init(mutex: *anyopaque, recursive: bool) callconv(.c) u16;
-        extern fn fw_os_mutex_deinit(mutex: *anyopaque) callconv(.c) u16;
-        extern fn fw_os_mutex_lock(mutex: *anyopaque, timeout_ms: u32) callconv(.c) u16;
-        extern fn fw_os_mutex_unlock(mutex: *anyopaque) callconv(.c) u16;
-        extern fn fw_os_thread_create(thread: *anyopaque, cfg: *const FwOsThreadCfg) callconv(.c) u16;
-        extern fn fw_os_thread_delete(thread: *anyopaque) callconv(.c) u16;
-        extern fn fw_os_thread_sleep_ms(ms: u32) callconv(.c) void;
-        extern fn fw_os_uptime_ms() callconv(.c) u32;
-    } else struct {};
-
-    fn fwOsPriority(priority: u32) u32 {
-        if (priority <= 8) return 3;
-        if (priority <= 16) return 2;
-        if (priority < 31) return 1;
-        return 0;
-    }
-
     pub fn mutexWaitOption(has_current_thread: bool) u32 {
         return if (has_current_thread) wait_forever else no_wait;
     }
 
     pub fn mutexCreate(mutex: *MutexBlock) u32 {
+        if (active_hooks) |h| return h.mutex_init(@ptrCast(mutex), false);
         if (off_target) {
             const rc = forcedStatus(.mutex_create);
             if (rc != success) return rc;
             mutex.magic = mutex_canary;
             return success;
         }
-        return native.fw_os_mutex_init(@ptrCast(mutex), false);
+        return compat.mutexInit(@ptrCast(mutex), false);
     }
 
     pub fn mutexGet(mutex: *MutexBlock) u32 {
+        if (active_hooks) |h| return h.mutex_lock(@ptrCast(mutex), wait_forever);
         if (off_target) return forcedStatus(.mutex_get);
-        return native.fw_os_mutex_lock(@ptrCast(mutex), wait_forever);
+        return compat.mutexLock(@ptrCast(mutex), wait_forever);
     }
 
     pub fn mutexPut(mutex: *MutexBlock) u32 {
+        if (active_hooks) |h| return h.mutex_unlock(@ptrCast(mutex));
         if (off_target) return success;
-        return native.fw_os_mutex_unlock(@ptrCast(mutex));
+        return compat.mutexUnlock(@ptrCast(mutex));
     }
 
     pub fn mutexDelete(mutex: *MutexBlock) u32 {
+        if (active_hooks) |h| return h.mutex_deinit(@ptrCast(mutex));
         if (off_target) return success;
-        return native.fw_os_mutex_deinit(@ptrCast(mutex));
-    }
-
-    fn fwThreadTrampoline(arg: ?*anyopaque) callconv(.c) void {
-        if (arg) |fn_ptr| {
-            const entry: *const fn () void = @ptrCast(@alignCast(fn_ptr));
-            entry();
-        }
+        return compat.mutexDeinit(@ptrCast(mutex));
     }
 
     pub fn threadCreate(
@@ -147,21 +140,14 @@ const rtos_seam = struct {
         stack: []u8,
         priority: u32,
     ) u32 {
+        if (active_hooks) |h| return h.thread_create(@ptrCast(thread), entry, stack, priority);
         if (off_target) {
             const rc = forcedStatus(.thread_create);
             if (rc != success) return rc;
             thread.magic = thread_canary;
             return success;
         }
-        const tcfg: FwOsThreadCfg = .{
-            .name = object_name,
-            .entry = &fwThreadTrampoline,
-            .arg = @ptrCast(@constCast(entry)),
-            .stack = stack.ptr,
-            .stack_bytes = stack.len,
-            .priority = fwOsPriority(priority),
-        };
-        return native.fw_os_thread_create(@ptrCast(thread), &tcfg);
+        return compat.threadCreate(@ptrCast(thread), entry, stack, priority);
     }
 
     pub fn threadTerminate(thread: *ThreadBlock) u32 {
@@ -170,19 +156,25 @@ const rtos_seam = struct {
     }
 
     pub fn threadDelete(thread: *ThreadBlock) u32 {
+        if (active_hooks) |h| return h.thread_delete(@ptrCast(thread));
         if (off_target) return success;
-        return native.fw_os_thread_delete(@ptrCast(thread));
+        return compat.threadDelete(@ptrCast(thread));
     }
 
     pub fn threadSleep(ms: u32) u32 {
+        if (active_hooks) |h| {
+            h.thread_sleep_ms(ms);
+            return success;
+        }
         if (off_target) return success;
-        native.fw_os_thread_sleep_ms(ms);
+        compat.threadSleepMs(ms);
         return success;
     }
 
     pub fn timeGet() u32 {
+        if (active_hooks) |h| return h.uptime_ms();
         if (off_target) return 0;
-        return native.fw_os_uptime_ms();
+        return compat.uptimeMs();
     }
 };
 
@@ -199,6 +191,16 @@ const State = struct {
 
 var state: State = .{};
 
+/// Install pure-Zig RTOS hooks (pass `null` to restore default seam).
+pub fn setRtosHooks(hooks: ?RtosHooks) void {
+    rtos_seam.setHooks(hooks);
+}
+
+/// Read back the currently installed RTOS hooks.
+pub fn getRtosHooks() ?RtosHooks {
+    return rtos_seam.getHooks();
+}
+
 /// Host-only test seam: arm a one-shot RTOS failure on the next matching call.
 pub fn forceRtosFailure(call: RtosCall) void {
     if (off_target) {
@@ -207,7 +209,10 @@ pub fn forceRtosFailure(call: RtosCall) void {
 }
 
 fn defaultNow() u32 {
-    return if (off_target) rtos_seam.timeGet() *% core.default_tick_ms else rtos_seam.timeGet();
+    return if (off_target and rtos_seam.getHooks() == null)
+        rtos_seam.timeGet() *% core.default_tick_ms
+    else
+        rtos_seam.timeGet();
 }
 
 fn nowMs() u32 {

@@ -1,24 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI surface of the RA8P1 board-support layer: the exact symbols
-//! the RA8P1 board ABI declares, forwarding to the Zig policy modules and to
-//! the HAL.
-//!
-//! RA8P1 deliberately exports the same substitutable BSP names as EK-RA8D2, so
-//! only one board layer is ever linked into an image. The host coverage suite
-//! does link both, which is what `-Dabi-prefix` is for: it renames this whole
-//! surface (`ra8_board_*` -> `<prefix>board_*`, `k_ra8_board_*` ->
-//! `k_<prefix>board_*`) the way the C build's per-symbol `-D` renames used to,
-//! so the default EK-RA8D2 objects stay linked without duplicate definitions.
-//! The same mechanism `fw_core` uses for its freestanding archive.
+//! Pure-Zig implementation of the RA8P1 board-support layer, forwarding to
+//! `internal/*` policy modules, `BoardHooks`, and `ra8_hal`.
 //!
 //! Ring 5 / BSP, World S. This layer never touches an MCU register itself;
 //! `ra8_gpio_*`, `ra8_pfs_route_peripheral`, `ra8_icu_configure_irq_pin` and
 //! `ra8_sci_*` carry every register write, and each of those HAL entry points
 //! carries its own RA8P1-identical HUM citation (chip HUM R01UH1064EJ).
-
-const options = @import("build_config");
 
 const console_mod = @import("internal/console.zig");
 const hooks = @import("internal/hooks.zig");
@@ -28,7 +17,7 @@ const sci_hal = @import("internal/sci_hal.zig");
 const vocab = @import("internal/vocab.zig");
 
 const Err = vocab.Err;
-const ErrCode = vocab.ErrCode;
+pub const ErrCode = vocab.ErrCode;
 const Level = vocab.Level;
 const Pull = vocab.Pull;
 
@@ -74,48 +63,17 @@ const IcuMode = struct {
 const isr_prio_default: u8 = 8;
 
 /// `ra8_board_info_t`.
-const BoardInfo = extern struct {
+pub const BoardInfo = extern struct {
     name: [*:0]const u8,
     doc_rev: [*:0]const u8,
     mcu: [*:0]const u8,
 };
 
-const board_name: [*:0]const u8 = identity.Board.name;
-const board_doc_rev: [*:0]const u8 = identity.Board.doc_rev;
-const board_mcu: [*:0]const u8 = identity.Board.mcu;
+pub const board_name: [*:0]const u8 = identity.Board.name;
+pub const board_doc_rev: [*:0]const u8 = identity.Board.doc_rev;
+pub const board_mcu: [*:0]const u8 = identity.Board.mcu;
 
-// Every exported symbol, named as the suffix that follows the ABI prefix. The
-// `k_` constants carry their own leading `k_`, so both spellings rename
-// together.
-comptime {
-    @export(&board_name, .{ .name = options.abi_prefix ++ "board_name", .linkage = .strong });
-    @export(&board_doc_rev, .{ .name = options.abi_prefix ++ "board_doc_rev", .linkage = .strong });
-    @export(&board_mcu, .{ .name = options.abi_prefix ++ "board_mcu", .linkage = .strong });
-
-    const entries = .{
-        .{ "board_get_info", &getInfo },
-        .{ "board_led_pin", &ledPin },
-        .{ "board_led_init", &ledInit },
-        .{ "board_led_on", &ledOn },
-        .{ "board_led_off", &ledOff },
-        .{ "board_led_toggle", &ledToggle },
-        .{ "board_sw_pin", &swPin },
-        .{ "board_sw_init", &swInit },
-        .{ "board_sw_read", &swRead },
-        .{ "board_sw_attach_irq", &swAttachIrq },
-        .{ "board_uart_console_init", &consoleInit },
-        .{ "board_uart_console_write", &consoleWrite },
-        .{ "board_uart_console_read", &consoleRead },
-        .{ "board_uart_console_flush", &consoleFlush },
-        .{ "board_set_hooks", &setHooksAbi },
-        .{ "board_get_hooks", &getHooksAbi },
-    };
-    for (entries) |entry| {
-        @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
-    }
-}
-
-fn getInfo(out: ?*BoardInfo) callconv(.c) ErrCode {
+pub fn getInfo(out: ?*BoardInfo) ErrCode {
     const info = out orelse return Err.invalid_arg;
     info.* = .{
         .name = board_name,
@@ -125,44 +83,44 @@ fn getInfo(out: ?*BoardInfo) callconv(.c) ErrCode {
     return Err.ok;
 }
 
-fn ledPin(led: u8, out_pin: ?*u16) callconv(.c) ErrCode {
+pub fn ledPin(led: u8, out_pin: ?*u16) ErrCode {
     const slot = out_pin orelse return Err.invalid_arg;
     slot.* = pins.ledPin(led) orelse return Err.invalid_arg;
     return Err.ok;
 }
 
-fn ledInit(led: u8) callconv(.c) ErrCode {
+pub fn ledInit(led: u8) ErrCode {
     const pin = pins.ledPin(led) orelse return Err.invalid_arg;
     return ra8_gpio_output_init(pin, Level.low);
 }
 
-fn ledOn(led: u8) callconv(.c) ErrCode {
+pub fn ledOn(led: u8) ErrCode {
     const pin = pins.ledPin(led) orelse return Err.invalid_arg;
     return ra8_gpio_write(pin, Level.high);
 }
 
-fn ledOff(led: u8) callconv(.c) ErrCode {
+pub fn ledOff(led: u8) ErrCode {
     const pin = pins.ledPin(led) orelse return Err.invalid_arg;
     return ra8_gpio_write(pin, Level.low);
 }
 
-fn ledToggle(led: u8) callconv(.c) ErrCode {
+pub fn ledToggle(led: u8) ErrCode {
     const pin = pins.ledPin(led) orelse return Err.invalid_arg;
     return ra8_gpio_toggle(pin);
 }
 
-fn swPin(sw: u8, out_pin: ?*u16) callconv(.c) ErrCode {
+pub fn swPin(sw: u8, out_pin: ?*u16) ErrCode {
     const slot = out_pin orelse return Err.invalid_arg;
     slot.* = pins.swPin(sw) orelse return Err.invalid_arg;
     return Err.ok;
 }
 
-fn swInit(sw: u8) callconv(.c) ErrCode {
+pub fn swInit(sw: u8) ErrCode {
     const pin = pins.swPin(sw) orelse return Err.invalid_arg;
     return ra8_gpio_input_init(pin, Pull.up);
 }
 
-fn swRead(sw: u8, out_pressed: ?*u8) callconv(.c) ErrCode {
+pub fn swRead(sw: u8, out_pressed: ?*u8) ErrCode {
     const slot = out_pressed orelse return Err.invalid_arg;
     const pin = pins.swPin(sw) orelse return Err.invalid_arg;
 
@@ -175,11 +133,11 @@ fn swRead(sw: u8, out_pressed: ?*u8) callconv(.c) ErrCode {
     return Err.ok;
 }
 
-fn swAttachIrq(
+pub fn swAttachIrq(
     sw: u8,
-    cb: ?*const fn (?*anyopaque) callconv(.c) void,
+    cb: hooks.IsrHandler,
     ctx: ?*anyopaque,
-) callconv(.c) ErrCode {
+) ErrCode {
     const handler = cb orelse return Err.invalid_arg;
     const irq_num = pins.swIrqNum(sw) orelse return Err.invalid_arg;
 
@@ -203,31 +161,34 @@ fn swAttachIrq(
 
 var console: console_mod.Console(sci_hal) = .{};
 
-fn consoleInit(baud: u32) callconv(.c) ErrCode {
+pub fn consoleInit(baud: u32) ErrCode {
     return console.init(baud);
 }
 
-fn consoleWrite(data: ?[*]const u8, len: usize) callconv(.c) ErrCode {
+pub fn consoleWrite(data: ?[*]const u8, len: usize) ErrCode {
     return console.write(data, len);
 }
 
-fn consoleRead(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ErrCode {
+pub fn consoleRead(out: ?[*]u8, cap: usize, out_len: ?*usize) ErrCode {
     return console.read(out, cap, out_len);
 }
 
-fn consoleFlush() callconv(.c) ErrCode {
+pub fn consoleFlush() ErrCode {
     return console.flush();
 }
 
-fn setHooksAbi(next: ?*const hooks.BoardHooks) callconv(.c) void {
-    if (next) |ptr| {
-        hooks.set(ptr.*);
-    } else {
-        hooks.reset();
-    }
-}
-
-fn getHooksAbi(out: ?*hooks.BoardHooks) callconv(.c) void {
-    const dst = out orelse return;
-    dst.* = hooks.get();
+test "ra8_board_ra8p1 pure-Zig impl dispatches through BoardHooks" {
+    const std = @import("std");
+    const Fake = struct {
+        var toggled: u16 = 0;
+        fn toggle(pin: u16) ErrCode {
+            toggled = pin;
+            return Err.ok;
+        }
+    };
+    hooks.reset();
+    defer hooks.reset();
+    hooks.set(.{ .gpio_toggle = &Fake.toggle });
+    try std.testing.expectEqual(Err.ok, ledToggle(0));
+    try std.testing.expectEqual(pins.ledPin(0).?, Fake.toggled);
 }

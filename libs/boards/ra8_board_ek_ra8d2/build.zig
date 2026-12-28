@@ -26,12 +26,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "if_ra8_cgc", .module = if_cgc_mod },
         .{ .name = "if_ra8_gpt", .module = if_gpt_mod },
     };
-    _ = b.addModule("ra8_board_ek_ra8d2", .{
-        .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
     // The boot MPU marks the CPU0 <-> CPU1 window Normal non-cacheable only
     // under RA8_BOOT_ENABLE_CACHE_MPU, and the shared-RAM descriptor reports
     // the flag the running build carries rather than a constant.
@@ -43,6 +37,12 @@ pub fn build(b: *std.Build) void {
 
     const build_options = b.addOptions();
     build_options.addOption(bool, "boot_cache_mpu", boot_cache_mpu);
+
+    const facade_mod = b.addModule("ra8_board_ek_ra8d2", .{
+        .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const library_module = b.createModule(.{
         .imports = board_imports,
@@ -294,11 +294,16 @@ pub fn build(b: *std.Build) void {
     }
 
     const facade_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
+        .root_module = facade_mod,
     });
     test_step.dependOn(&b.addRunArtifact(facade_tests).step);
+    const board_api_mod = b.createModule(.{
+        .imports = board_imports,
+        .root_source_file = b.path("src/board_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    board_api_mod.addOptions("build_config", build_options);
+    const board_api_tests = b.addTest(.{ .root_module = board_api_mod });
+    test_step.dependOn(&b.addRunArtifact(board_api_tests).step);
 }

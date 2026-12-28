@@ -5,6 +5,7 @@
 //! facades that bind a handle, and the pin router. Declared apart from
 //! `hal.zig` so a host suite fakes exactly these and nothing else.
 
+const builtin = @import("builtin");
 const gpt = @import("gpt_types.zig");
 
 const ErrCode = gpt.ErrCode;
@@ -23,5 +24,10 @@ pub fn fw_timer_bind(tmr: *gpt.FwTimer, iface: *const gpt.TimerIface, ctx: ?*any
 pub fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque) ErrCode {
     return fw_if_abi.fw_pwm_bind(pwm, iface, ctx);
 }
-pub const ra8_pfs_route_peripheral = @import("ra8_hal").abi.ra8_pfs_route_peripheral;
+pub fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) ErrCode {
+    if (comptime builtin.is_test) {
+        return @extern(*const fn (u16, u8, [*:0]const u8) callconv(.c) ErrCode, .{ .name = "ra8_pfs_route_peripheral" })(pin, psel, owner);
+    }
+    return @import("ra8_hal").abi.ra8_pfs_route_peripheral(pin, psel, owner);
+}
 pub const ra8_pin_validator_release = @import("fw_core").pin_validator.release;

@@ -31,20 +31,20 @@ pub const SciCfg = extern struct {
 pub const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
 
 /// Injectable HAL/board hooks for RA8P1 board services.
-pub const BoardHooks = extern struct {
-    gpio_output_init: ?*const fn (u16, u8) callconv(.c) ErrCode = null,
-    gpio_input_init: ?*const fn (u16, u8) callconv(.c) ErrCode = null,
-    gpio_write: ?*const fn (u16, u8) callconv(.c) ErrCode = null,
-    gpio_read: ?*const fn (u16, *u8) callconv(.c) ErrCode = null,
-    gpio_toggle: ?*const fn (u16) callconv(.c) ErrCode = null,
-    icu_configure_irq_pin: ?*const fn (u8, *const IcuIrqCfg) callconv(.c) ErrCode = null,
-    isr_register: ?*const fn (u16, IsrHandler, ?*anyopaque, u8, ?*u16) callconv(.c) ErrCode = null,
-    cgc_get_clock_hz: ?*const fn (u8, *u32) callconv(.c) ErrCode = null,
-    pfs_route_peripheral: ?*const fn (u16, u8, [*:0]const u8) callconv(.c) ErrCode = null,
-    sci_init: ?*const fn (u8, *const SciCfg) callconv(.c) ErrCode = null,
-    sci_write_polling: ?*const fn (u8, [*]const u8, u32) callconv(.c) ErrCode = null,
-    sci_getc_polling: ?*const fn (u8, *u8) callconv(.c) ErrCode = null,
-    sci_flush: ?*const fn (u8) callconv(.c) ErrCode = null,
+pub const BoardHooks = struct {
+    gpio_output_init: ?*const fn (u16, u8) ErrCode = null,
+    gpio_input_init: ?*const fn (u16, u8) ErrCode = null,
+    gpio_write: ?*const fn (u16, u8) ErrCode = null,
+    gpio_read: ?*const fn (u16, *u8) ErrCode = null,
+    gpio_toggle: ?*const fn (u16) ErrCode = null,
+    icu_configure_irq_pin: ?*const fn (u8, *const IcuIrqCfg) ErrCode = null,
+    isr_register: ?*const fn (u16, IsrHandler, ?*anyopaque, u8, ?*u16) ErrCode = null,
+    cgc_get_clock_hz: ?*const fn (u8, *u32) ErrCode = null,
+    pfs_route_peripheral: ?*const fn (u16, u8, [*:0]const u8) ErrCode = null,
+    sci_init: ?*const fn (u8, *const SciCfg) ErrCode = null,
+    sci_write_polling: ?*const fn (u8, [*]const u8, u32) ErrCode = null,
+    sci_getc_polling: ?*const fn (u8, *u8) ErrCode = null,
+    sci_flush: ?*const fn (u8) ErrCode = null,
 };
 
 var active_hooks: BoardHooks = .{};
@@ -64,7 +64,7 @@ pub fn reset() void {
 test "ra8_board_ra8p1 BoardHooks set/get/reset round-trip" {
     const Fake = struct {
         var last_pin: u16 = 0;
-        fn toggle(pin: u16) callconv(.c) ErrCode {
+        fn toggle(pin: u16) ErrCode {
             last_pin = pin;
             return vocab.Err.ok;
         }
@@ -72,12 +72,12 @@ test "ra8_board_ra8p1 BoardHooks set/get/reset round-trip" {
 
     reset();
     defer reset();
-    try std.testing.expectEqual(@as(?*const fn (u16) callconv(.c) ErrCode, null), get().gpio_toggle);
+    try std.testing.expectEqual(@as(?*const fn (u16) ErrCode, null), get().gpio_toggle);
 
     set(.{ .gpio_toggle = &Fake.toggle });
     try std.testing.expectEqual(vocab.Err.ok, get().gpio_toggle.?(0x0404));
     try std.testing.expectEqual(@as(u16, 0x0404), Fake.last_pin);
 
     reset();
-    try std.testing.expectEqual(@as(?*const fn (u16) callconv(.c) ErrCode, null), get().gpio_toggle);
+    try std.testing.expectEqual(@as(?*const fn (u16) ErrCode, null), get().gpio_toggle);
 }

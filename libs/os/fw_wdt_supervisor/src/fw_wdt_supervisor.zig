@@ -10,6 +10,7 @@ pub const NowFn = impl.NowFn;
 pub const RefreshFn = impl.RefreshFn;
 pub const Cfg = impl.Cfg;
 pub const RtosCall = impl.RtosCall;
+pub const RtosHooks = impl.RtosHooks;
 
 pub const max_threads = impl.max_threads;
 pub const min_stack_bytes = impl.min_stack_bytes;
@@ -24,5 +25,7 @@ pub const start = impl.start;
 pub const tick = impl.tick;
 pub const setNowHook = impl.setNowHook;
 pub const setRefreshHook = impl.setRefreshHook;
+pub const setRtosHooks = impl.setRtosHooks;
+pub const getRtosHooks = impl.getRtosHooks;
 pub const forceRtosFailure = impl.forceRtosFailure;
 pub const mutexWaitOptionForThread = impl.mutexWaitOptionForThread;

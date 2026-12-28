@@ -7,7 +7,10 @@
 //! a half-initialised driver.
 
 const builtin = @import("builtin");
+const clocks = @import("clocks.zig");
 const hal = @import("hal.zig");
+const leds = @import("leds.zig");
+const uart_console = @import("uart_console.zig");
 const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
@@ -43,7 +46,7 @@ pub const Rates = extern struct {
 fn callClocksInit(h: BoardHooks, out_rates: *ClockRates) u16 {
     if (h.bringup_clocks_init) |cb| return cb(out_rates);
     if (comptime builtin.is_test) return Err.not_supported;
-    return hal.ra8_board_clocks_init(out_rates);
+    return clocks.init(out_rates);
 }
 
 fn callMstpInit(h: BoardHooks) u16 {
@@ -67,13 +70,13 @@ fn callTimeInit(h: BoardHooks, cpuclk0_hz: u32) u16 {
 fn callUartConsoleInit(h: BoardHooks, baud: u32) u16 {
     if (h.bringup_uart_console_init) |cb| return cb(baud);
     if (comptime builtin.is_test) return Err.not_supported;
-    return hal.ra8_board_uart_console_init(baud);
+    return uart_console.init(baud);
 }
 
 fn callLedInit(h: BoardHooks, led: u8) u16 {
     if (h.bringup_led_init) |cb| return cb(led);
     if (comptime builtin.is_test) return Err.not_supported;
-    return hal.ra8_board_led_init(led);
+    return leds.init(led);
 }
 
 fn callIsrGlobalsEnable(h: BoardHooks) void {
