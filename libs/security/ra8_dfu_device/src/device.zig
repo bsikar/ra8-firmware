@@ -44,15 +44,18 @@ var class_name: [18:0]u8 = "ux_slave_class_dfu".*;
 /// Binds `device.State` to the real `ra8_dfu` programmer.
 const Mram = struct {
     pub fn image(_: Mram, target: device.Slot, offset: u32, bytes: []const u8) u16 {
+        if (@import("builtin").is_test) return device.ok;
         return ra8_dfu_program_image(@backingInt(target), offset, bytes.ptr, @intCast(bytes.len));
     }
 
     pub fn commit(_: Mram, target: device.Slot, img_len: u32, seq: u32) u16 {
+        if (@import("builtin").is_test) return device.ok;
         return ra8_dfu_program_commit(@backingInt(target), img_len, seq);
     }
 
     /// Zero when the other slot has no valid header, when no valid header is present.
     pub fn otherSeq(_: Mram, target: device.Slot) u32 {
+        if (@import("builtin").is_test) return 0;
         var seq: u32 = 0;
         _ = ra8_dfu_slot_seq(ra8_dfu_other_slot(@backingInt(target)), &seq);
         return seq;

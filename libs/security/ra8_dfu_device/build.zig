@@ -49,24 +49,7 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("device_api", abi);
     root_module.addImport("device", device);
 
-    const stubs_wf = b.addWriteFiles();
-    const stubs_src = stubs_wf.add("dfu_device_hal_stubs.zig",
-        \\// Temporary W5A->W5C host-test HAL stubs until `ra8_hal` dissolves `extern fn ra8_flash_*`.
-        \\pub export fn ra8_flash_init(_: ?*const anyopaque) u16 { return 0; }
-        \\pub export fn ra8_flash_open() u16 { return 0; }
-        \\pub export fn ra8_flash_set_window(_: u32, _: u32) u16 { return 0; }
-        \\pub export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32) u16 { return 0; }
-        \\
-    );
     const abi_tests = b.addTest(.{ .root_module = abi });
-    abi_tests.root_module.addObject(b.addObject(.{
-        .name = "dfu_device_hal_stubs",
-        .root_module = b.createModule(.{
-            .root_source_file = stubs_src,
-            .target = target,
-            .optimize = optimize,
-        }),
-    }));
 
     const test_step = b.step("test", "Run Zig ra8_dfu_device tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = device })).step);

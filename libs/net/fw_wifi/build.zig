@@ -42,22 +42,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("fw_core", core_mod);
 
-    const wifi_log_fixture_obj = b.addObject(.{
-        .name = "fw_wifi_inline_log_fixture",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/log_fixture.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
     const wifi_inline_mod = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/wifi.zig"),
         .target = target,
         .optimize = optimize,
     });
-    wifi_inline_mod.addObject(wifi_log_fixture_obj);
 
     const wifi_types_mod = b.createModule(.{
         .root_source_file = b.path("src/fw_wifi_types.zig"),
