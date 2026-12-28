@@ -3,8 +3,8 @@
 //!
 //! Bring the ESP32-C6 Wi-Fi station up through the fw_c6link facade.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
-const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -144,16 +144,16 @@ fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) u16 {
     return c6link.abi.fw_c6link_wifi_mac(link, out);
 }
 fn fw_c6link_wifi_scan(link: *Ra8C6link, out: [*]Ra8C6linkApInfo, max: u16, count: *u16) u16 {
-    return c6link.abi.fw_c6link_wifi_scan(link, @ptrCast(out), max, count);
+    return c6link.abi.fw_c6link_wifi_scan(link, @ptrCast(&out), max, count);
 }
 fn fw_c6link_capture_bind(
     cap: *Ra8C6linkCapture,
     inner: *const Ra8C6linkTransport,
-    sink: *const fn (?*anyopaque, [*]const u8, u16) callconv(.c) void,
+    sink: *const fn (?*anyopaque, [*]const u8, u16) void,
     sink_ctx: ?*anyopaque,
     out: *Ra8C6linkTransport,
 ) u16 {
-    return c6link.abi.fw_c6link_capture_bind(cap, inner, @ptrCast(sink), sink_ctx, out);
+    return c6link.abi.fw_c6link_capture_bind(cap, inner, @ptrCast(&sink), sink_ctx, out);
 }
 
 var c6_wifi_cpuclk_hz: u32 = 0;
@@ -331,7 +331,7 @@ fn c6WifiHeartbeat(passed: bool) noreturn {
         con.c6_wifi_put_u32(beat);
         con.c6_wifi_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_wifi_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_wifi_heartbeat_ms);
     }
 }
 
@@ -393,19 +393,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_wifi_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(
-        &c6_wifi_worker,
-        &c6_wifi_worker_name,
-        c6WifiWorkerEntry,
-        0,
-        &c6_wifi_worker_stack_val,
-        c6_wifi_worker_stack_val.len,
-        c6_wifi_worker_prio,
-        c6_wifi_worker_prio,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    ) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&c6_wifi_worker)), &c6_wifi_worker_name, @ptrCast(&c6WifiWorkerEntry), 0, &c6_wifi_worker_stack_val, c6_wifi_worker_stack_val.len, c6_wifi_worker_prio, c6_wifi_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         con.c6_wifi_puts("c6_wifi: worker thread creation failed\r\n");
     }
 }
@@ -415,6 +403,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_wifi_print_banner(c6_wifi_cpuclk_hz, c6_wifi_pclka_hz);
     con.c6_wifi_puts("c6_wifi: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     c6WifiPanicHalt();
 }

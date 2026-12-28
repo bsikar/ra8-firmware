@@ -127,11 +127,24 @@ comptime {
     if (@sizeOf(Ra8Vsource) != 12) @compileError("vsource");
 }
 
-extern fn fw_arena_init(a: *FwArena, base: *anyopaque, size: u32) callconv(.c) Ra8Err;
-extern fn fw_tile_cache_stats(tc: *const FwTileCache, hits: ?*u32, misses: ?*u32, evicts: ?*u32) callconv(.c) Ra8Err;
-extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, dst: [*]u8, len: u32) callconv(.c) Ra8Err;
-extern fn fw_vmem_stats(vm: *const FwVmem, hits: ?*u32, misses: ?*u32, evicts: ?*u32) callconv(.c) Ra8Err;
-extern fn fw_vmem_stream_read_checked(st: *FwVmemStream, off: u64, buf: [*]u8, len: u32, out_got: *u32) callconv(.c) Ra8Err;
+fn fwArenaInit(a: *FwArena, base: *anyopaque, size: u32) Ra8Err {
+    return mem.arena.init(@ptrCast(@alignCast(a)), @ptrCast(base), size).code();
+}
+
+fn fwTileCacheStats(tc: *const FwTileCache, hits: ?*u32, misses: ?*u32, evicts: ?*u32) Ra8Err {
+    const self: *const mem.Tiles = @ptrCast(@alignCast(tc));
+    return self.stats(hits, misses, evicts).code();
+}
+
+fn fwVmemStats(vm: *const FwVmem, hits: ?*u32, misses: ?*u32, evicts: ?*u32) Ra8Err {
+    return mem.Pages.stats(@ptrCast(@alignCast(vm)), hits, misses, evicts).code();
+}
+
+fn fwVmemStreamReadChecked(st: *FwVmemStream, off: u64, buf: [*]u8, len: u32, out_got: *u32) Ra8Err {
+    return mem.abi.fw_vmem_stream_read(st, off, buf, len, out_got);
+}
+
+const ra8_vsource_loader = mem.vsourceLoader;
 
 const MemReport = struct {
     slab_free: u32 = 0,
@@ -251,14 +264,14 @@ fn memRunSlab(r: *MemReport) bool {
 
 fn memRunArena(r: *MemReport) bool {
     var arena: FwArena = .{};
-    if (fw_arena_init(&arena, &arena_pool, arena_pool.len) != ok) return false;
+    if (fwArenaInit(&arena, &arena_pool, arena_pool.len) != ok) return false;
     var b0: ?*anyopaque = null;
     var b1: ?*anyopaque = null;
     if (mem.abi.fw_arena_carve(&arena, mem_arena_carve0, mem_arena_align0, &b0) != ok) return false;
     if (mem.abi.fw_arena_carve(&arena, mem_arena_carve1, mem_arena_align1, &b1) != ok) return false;
     var big: ?*anyopaque = null;
     if (mem.abi.fw_arena_carve(&arena, mem_arena_big, mem_arena_align0, &big) != no_mem) return false;
-    if (fw_arena_init(&arena, &arena_pool, arena_pool.len) != ok) return false;
+    if (fwArenaInit(&arena, &arena_pool, arena_pool.len) != ok) return false;
     if (mem.abi.fw_arena_remaining(&arena, &r.arena_free) != ok) return false;
     return r.arena_free == mem_arena_pool_bytes;
 }
@@ -304,7 +317,7 @@ fn memRunTiles(r: *MemReport) bool {
         if (memTileTouch(&tc, tx) != ok) return false;
     }
     if (memTileTouch(&tc, 0) != ok) return false;
-    if (fw_tile_cache_stats(&tc, &r.tile_hits, &r.tile_misses, &r.tile_evictions) != ok) return false;
+    if (fwTileCacheStats(&tc, &r.tile_hits, &r.tile_misses, &r.tile_evictions) != ok) return false;
     return r.tile_hits == mem_tile_exp_hits and
         r.tile_misses == mem_tile_exp_miss and
         r.tile_evictions == mem_tile_exp_evict;
@@ -321,7 +334,7 @@ fn memBackingRead(_: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.
 
 fn memStreamWindow(st: *FwVmemStream, off: u64, len: u32, crc: *u32, out_got: *usize) bool {
     var got: u32 = 0;
-    if (fw_vmem_stream_read_checked(st, off, &win_buf, len, &got) != ok) return false;
+    if (fwVmemStreamReadChecked(st, off, &win_buf, len, &got) != ok) return false;
     var i: u32 = 0;
     while (i < got) : (i += 1) {
         if (win_buf[i] != memGenByte(off + i)) return false;
@@ -365,7 +378,7 @@ fn memRunVmem(r: *MemReport) bool {
     var crc: u32 = mem_crc_init;
     if (!memVmemReadWindows(&st, &crc)) return false;
     r.vmem_crc = crc ^ mem_crc_xorout;
-    if (fw_vmem_stats(&vm, null, null, &r.vmem_evictions) != ok) return false;
+    if (fwVmemStats(&vm, null, null, &r.vmem_evictions) != ok) return false;
     return r.vmem_evictions >= 1;
 }
 

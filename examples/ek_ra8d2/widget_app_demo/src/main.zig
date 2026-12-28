@@ -1,7 +1,42 @@
 //! Interactive fw_widget + fw_app launcher on the live GLCDC panel.
 
 const std = @import("std");
-const abi = @import("example_helpers").widget_api;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
+const display_pal = @import("ra8_display_pal");
+const fw_widget = @import("fw_widget");
+const fw_app = @import("fw_app");
+
+const ek_ra8d2_timing: hal.glcdc.Timing = .{
+    .h_active = 1024,
+    .h_front = 160,
+    .h_back = 160,
+    .h_sync = 4,
+    .v_active = 600,
+    .v_front = 12,
+    .v_back = 23,
+    .v_sync = 3,
+};
+
+fn displayBindGfx(fb: *const display_pal.Fb) u16 {
+    if (fb.pixels == null) return core.err.null_ptr;
+    const gfx_fmt: u8 = switch (fb.pixfmt) {
+        0 => 2,
+        1 => 3,
+        2, 3 => return core.err.not_supported,
+        else => return core.err.invalid_arg,
+    };
+    const surf: gfx.BindSurface = .{
+        .pixels = fb.pixels,
+        .w = fb.width_px,
+        .h = fb.height_px,
+        .stride_bytes = fb.stride_bytes,
+        .fmt = gfx_fmt,
+    };
+    return gfx.abi.fw_gfx_init_surface(&surf);
+}
 
 const fb_w: u16 = 512;
 const fb_h: u16 = 512;
@@ -49,11 +84,11 @@ const WaContent = struct {
 };
 
 const WaChrome = struct {
-    reg: *abi.AppRegistry,
+    reg: *fw_app.Registry,
 };
 
 const WaAppState = struct {
-    widgets: [w_count]abi.Widget = .{ .{}, .{}, .{} },
+    widgets: [w_count]fw_widget.types.Widget = .{ .{}, .{}, .{} },
     content: WaContent = .{},
     enters: u32 = 0,
     leaves: u32 = 0,
@@ -62,14 +97,14 @@ const WaAppState = struct {
 var sw1_pin: u16 = ra8_pin_none;
 var sw2_pin: u16 = ra8_pin_none;
 var framebuffer_val: [@as(usize, fb_w) * fb_h]u16 align(64) = @splat(0);
-var reg_val: abi.AppRegistry = .{};
-var slots: [app_settings]?*abi.App = .{ null, null, null };
+var reg_val: fw_app.Registry = .{};
+var slots: [app_settings]?*fw_app.App = .{ null, null, null };
 var chrome: WaChrome = .{ .reg = &reg_val };
 var library_val: WaAppState = .{};
 var reader_val: WaAppState = .{};
 var settings_val: WaAppState = .{};
-var wd_request: i16 = abi.ra8_app_none;
-var display: ?*anyopaque = null;
+var wd_request: i16 = fw_app.none_index;
+var display: ?*display_pal.Handle = null;
 var was_sw1: bool = false;
 var was_sw2: bool = false;
 
@@ -94,7 +129,7 @@ const set_lines = [_][:0]const u8{
 };
 
 fn print(msg: []const u8) void {
-    _ = abi.ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn failHalt(msg: []const u8) noreturn {
@@ -141,126 +176,119 @@ fn fbHash() u32 {
     return hsh;
 }
 
-fn activeName(reg: *const abi.AppRegistry) [*:0]const u8 {
-    var act: ?*abi.App = null;
-    if (abi.fw_app_active(reg, &act) != abi.ok) return "?";
+fn activeName(reg: *const fw_app.Registry) [*:0]const u8 {
+    var act: ?*fw_app.App = null;
+    if (fw_app.fw_app_active(reg, &act) != core.err.ok) return "?";
     return (act orelse return "?").name orelse "?";
 }
 
-fn statusRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
+fn statusRender(w: *fw_widget.types.Widget) void {
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return));
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_status_bg, true);
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_status_bg, true);
     const tx = w.rect.x + pad;
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad, activeName(ch.reg), &abi.fw_gfx_font_8x16, col_text, col_status_bg);
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad + line_h, "SW1 < prev    SW2 next >    tap a tab", &abi.fw_gfx_font_8x16, col_dim, col_status_bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad, activeName(ch.reg), gfx.font_8x16, col_text, col_status_bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad + line_h, "SW1 < prev    SW2 next >    tap a tab", gfx.font_8x16, col_dim, col_status_bg);
 }
 
-fn contentRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
+fn contentRender(w: *fw_widget.types.Widget) void {
     const c: *const WaContent = @ptrCast(@alignCast(w.ctx orelse return));
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, c.bg, true);
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, c.bg, true);
     const tx = w.rect.x + pad;
     var ty = w.rect.y + pad;
-    _ = abi.fw_gfx_text_out(tx, ty, c.title.ptr, &abi.fw_gfx_font_8x16, col_text, c.bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, ty, c.title.ptr, gfx.font_8x16, col_text, c.bg);
     ty += line_h + line_h;
     for (c.lines) |line| {
-        _ = abi.fw_gfx_text_out(tx, ty, line.ptr, &abi.fw_gfx_font_8x16, col_dim, c.bg);
+        _ = gfx.abi.fw_gfx_text_out(tx, ty, line.ptr, gfx.font_8x16, col_dim, c.bg);
         ty += line_h;
     }
 }
 
-fn tabbarRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
+fn tabbarRender(w: *fw_widget.types.Widget) void {
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return));
     var n: u16 = 0;
-    if (abi.fw_app_count(ch.reg, &n) != abi.ok or n == 0) return;
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_tabbar_bg, true);
+    if (fw_app.fw_app_count(ch.reg, &n) != core.err.ok or n == 0) return;
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_tabbar_bg, true);
     const tabw = @divTrunc(w.rect.w, @as(i32, n));
     for (0..n) |i| {
-        var app: ?*abi.App = null;
-        if (abi.fw_app_at(ch.reg, @intCast(i), &app) != abi.ok) continue;
+        var app: ?*fw_app.App = null;
+        if (fw_app.fw_app_at(ch.reg, @intCast(i), &app) != core.err.ok) continue;
         const ap = app orelse continue;
         const cx = w.rect.x + @as(i32, @intCast(i)) * tabw;
         const on = (@as(i32, @intCast(i)) == ch.reg.active);
         const fill = if (on) col_tab_on else col_tab_off;
-        _ = abi.fw_gfx_rect(cx + tab_inset, w.rect.y + tab_inset, tabw - 2 * tab_inset, w.rect.h - 2 * tab_inset, fill, true);
-        _ = abi.fw_gfx_text_out(cx + pad, w.rect.y + @divTrunc(w.rect.h, 2) - @divTrunc(line_h, 2), ap.name orelse "", &abi.fw_gfx_font_8x16, col_text, fill);
+        _ = gfx.abi.fw_gfx_rect(cx + tab_inset, w.rect.y + tab_inset, tabw - 2 * tab_inset, w.rect.h - 2 * tab_inset, fill, true);
+        _ = gfx.abi.fw_gfx_text_out(cx + pad, w.rect.y + @divTrunc(w.rect.h, 2) - @divTrunc(line_h, 2), ap.name orelse "", gfx.font_8x16, col_text, fill);
     }
 }
 
-fn tabbarOnInput(w_opt: ?*abi.Widget, ev: *const abi.WidgetEvent) bool {
-    const w = w_opt orelse return false;
-    if (ev.kind != abi.ra8_widget_ev_touch) return false;
+fn tabbarOnInput(w: *fw_widget.types.Widget, ev: *const fw_widget.types.Event) bool {
+    if (ev.kind != .touch) return false;
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return false));
     var n: u16 = 0;
-    if (abi.fw_app_count(ch.reg, &n) != abi.ok or n == 0) return false;
+    if (fw_app.fw_app_count(ch.reg, &n) != core.err.ok or n == 0) return false;
     const tabw = @divTrunc(w.rect.w, @as(i32, n));
     if (tabw <= 0) return false;
     const col = @divTrunc(ev.x - w.rect.x, tabw);
     if (col < 0 or col >= @as(i32, n)) return false;
-    var app: ?*abi.App = null;
-    if (abi.fw_app_at(ch.reg, @intCast(col), &app) != abi.ok) return false;
+    var app: ?*fw_app.App = null;
+    if (fw_app.fw_app_at(ch.reg, @intCast(col), &app) != core.err.ok) return false;
     const req: *volatile i16 = &wd_request;
     req.* = @intCast((app orelse return false).id);
     return true;
 }
 
-const status_vt: abi.WidgetVtable = .{ .render = statusRender };
-const content_vt: abi.WidgetVtable = .{ .render = contentRender };
-const tabbar_vt: abi.WidgetVtable = .{ .render = tabbarRender, .on_input = tabbarOnInput };
+const status_vt: fw_widget.types.Vtable = .{ .render = statusRender, .measure = null, .on_input = null };
+const content_vt: fw_widget.types.Vtable = .{ .render = contentRender, .measure = null, .on_input = null };
+const tabbar_vt: fw_widget.types.Vtable = .{ .measure = null, .render = tabbarRender, .on_input = tabbarOnInput };
 
 fn neighborId(dir: i32) i16 {
     var n: u16 = 0;
-    if (abi.fw_app_count(&reg_val, &n) != abi.ok or n == 0) return abi.ra8_app_none;
+    if (fw_app.fw_app_count(&reg_val, &n) != core.err.ok or n == 0) return fw_app.none_index;
     var cur: i32 = reg_val.active;
     if (cur < 0) cur = 0;
     const nx: u16 = @intCast(@mod(cur + dir + @as(i32, n), @as(i32, n)));
-    var app: ?*abi.App = null;
-    if (abi.fw_app_at(&reg_val, nx, &app) != abi.ok) return abi.ra8_app_none;
-    return @intCast((app orelse return abi.ra8_app_none).id);
+    var app: ?*fw_app.App = null;
+    if (fw_app.fw_app_at(&reg_val, nx, &app) != core.err.ok) return fw_app.none_index;
+    return @intCast((app orelse return fw_app.none_index).id);
 }
 
-fn appOnInput(a_opt: ?*abi.App, ev: *const abi.WidgetEvent) callconv(.c) bool {
-    const a = a_opt orelse return false;
+fn appOnInput(a: *fw_app.App, ev_raw: *const fw_app.WidgetEvent) callconv(.c) bool {
+    const ev: *const fw_widget.types.Event = @ptrCast(@alignCast(ev_raw));
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return false));
-    if (ev.kind == abi.ra8_widget_ev_button) {
+    if (ev.kind == .button) {
         const dir: i32 = if (ev.button_id == btn_prev) -1 else if (ev.button_id == btn_next) 1 else return false;
         const req: *volatile i16 = &wd_request;
         req.* = neighborId(dir);
         return true;
     }
     var handled = false;
-    _ = abi.fw_widget_dispatch(&st.widgets, w_count, ev, &handled);
+    _ = fw_widget.core.fw_widget_dispatch(&st.widgets, w_count, ev, &handled);
     return handled;
 }
 
-fn appRender(a_opt: ?*const abi.App) callconv(.c) void {
-    const a = a_opt orelse return;
+fn appRender(a: *const fw_app.App) callconv(.c) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
-    var scratch: [box_cap]abi.Box = undefined;
-    const frame: abi.Rect = .{ .x = 0, .y = 0, .w = fb_w, .h = fb_h };
-    _ = abi.fw_gfx_clear(col_clear);
-    _ = abi.fw_widget_layout_stack(&st.widgets, w_count, &frame, abi.ra8_widget_axis_col, 0, 0, &scratch, box_cap);
+    var scratch: [box_cap]fw_widget.core.Box = undefined;
+    const frame: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = fb_w, .h = fb_h };
+    _ = gfx.abi.fw_gfx_clear(col_clear);
+    _ = fw_widget.core.fw_widget_layout_stack(&st.widgets, w_count, &frame, .col, 0, 0, &scratch, box_cap);
     for (0..w_count) |i| {
-        _ = abi.fw_widget_invalidate(&st.widgets[i], abi.ra8_widget_refresh_quality);
+        _ = fw_widget.core.fw_widget_invalidate(&st.widgets[i], .quality);
     }
-    _ = abi.fw_widget_render_dirty(&st.widgets, w_count);
+    _ = fw_widget.core.fw_widget_render_dirty(&st.widgets, w_count);
 }
 
-fn appEnter(a_opt: ?*abi.App) callconv(.c) void {
-    const a = a_opt orelse return;
+fn appEnter(a: *fw_app.App) callconv(.c) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.enters += 1;
 }
 
-fn appLeave(a_opt: ?*abi.App) callconv(.c) void {
-    const a = a_opt orelse return;
+fn appLeave(a: *fw_app.App) callconv(.c) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.leaves += 1;
 }
 
-const app_vt: abi.AppVtable = .{
+const app_vt: fw_app.Vtable = .{
     .on_enter = appEnter,
     .render = appRender,
     .on_input = appOnInput,
@@ -276,41 +304,41 @@ fn stateInit(st: *WaAppState, title: [:0]const u8, lines: []const [:0]const u8, 
     st.widgets[w_tabbar] = .{ .vt = &tabbar_vt, .ctx = &chrome, .fixed = tabbar_h, .visible = true };
 }
 
-const display_cfg: abi.DisplayCfg = .{
-    .iface = &abi.display_backend_lcd_ra8_glcdc,
+const display_cfg: display_pal.Config = .{
+    .iface = &display_pal.backend_lcd_ra8_glcdc,
     .framebuffer = &framebuffer_val,
     .framebuffer_bytes = @sizeOf(@TypeOf(framebuffer_val)),
     .width_px = fb_w,
     .height_px = fb_h,
-    .pixfmt = abi.display_pixfmt_rgb565_val,
-    .panel_timing = &abi.ek_ra8d2_timing,
+    .pixfmt = 0,
+    .panel_timing = &ek_ra8d2_timing,
 };
 
 fn panelUp() bool {
-    if (abi.display_init(&display_cfg, &display) != abi.ok or display == null) return false;
-    var fb: abi.DisplayFb = .{};
-    if (abi.display_get_framebuffer(display, &fb) != abi.ok) return false;
+    if (display_pal.display_init(&display_cfg, &display) != core.err.ok or display == null) return false;
+    var fb: display_pal.Fb = .{};
+    if (display_pal.display_get_framebuffer(display, &fb) != core.err.ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
-    return abi.displayBindGfx(&fb) == abi.ok;
+    return displayBindGfx(&fb) == core.err.ok;
 }
 
 fn flushFull() void {
     const d = display orelse return;
-    _ = abi.display_flush(d, abi.display_full_rect(d), abi.display_refresh_quality);
+    _ = display_pal.display_flush(d, display_pal.display_full_rect(d), 1);
 }
 
 fn swPressed(pin: u16) bool {
     var level: u8 = 1;
-    const pins = abi.ra8_pin_interface_default();
-    const rd = pins.read orelse return false;
-    if (rd(pins.ctx, pin, &level) != abi.ok) return false;
+    const pins = hal.abi.ra8_pin_interface_default();
+    const rd = pins.read;
+    if (rd(pins.ctx, pin, &level) != core.err.ok) return false;
     return level == ra8_level_low;
 }
 
 fn routeButton(btn: u16) void {
-    const ev: abi.WidgetEvent = .{ .kind = abi.ra8_widget_ev_button, .button_id = btn };
+    const ev: fw_widget.types.Event = .{ .kind = .button, .reserved = 0, .button_id = btn, .x = 0, .y = 0 };
     var handled = false;
-    _ = abi.fw_app_route_input(&reg_val, &ev, &handled);
+    _ = fw_app.fw_app_route_input(&reg_val, @ptrCast(&ev), &handled);
 }
 
 fn pollButtons() void {
@@ -327,62 +355,64 @@ fn pollButtons() void {
 fn serviceRequest() void {
     const req: *volatile i16 = &wd_request;
     const want = req.*;
-    req.* = abi.ra8_app_none;
-    if (want == abi.ra8_app_none) return;
-    var act: ?*abi.App = null;
-    _ = abi.fw_app_active(&reg_val, &act);
+    req.* = fw_app.none_index;
+    if (want == fw_app.none_index) return;
+    var act: ?*fw_app.App = null;
+    _ = fw_app.fw_app_active(&reg_val, &act);
     if (act) |ap| {
         if (ap.id == @as(u16, @intCast(want))) return;
     }
-    if (abi.fw_app_launch(&reg_val, @intCast(want)) == abi.ok) {
-        _ = abi.fw_app_render(&reg_val);
+    if (fw_app.fw_app_launch(&reg_val, @intCast(want)) == core.err.ok) {
+        _ = fw_app.fw_app_render(&reg_val);
         flushFull();
     }
 }
 
-fn registerApps(library: *abi.App, reader: *abi.App, settings: *abi.App) bool {
+fn registerApps(library: *fw_app.App, reader: *fw_app.App, settings: *fw_app.App) bool {
     stateInit(&library_val, "Library", &lib_lines, col_lib_bg);
     stateInit(&reader_val, "Reader", &rdr_lines, col_rdr_bg);
     stateInit(&settings_val, "Settings", &set_lines, col_set_bg);
     library.* = .{ .vt = &app_vt, .ctx = &library_val, .id = app_library, .name = "Library" };
     reader.* = .{ .vt = &app_vt, .ctx = &reader_val, .id = app_reader, .name = "Reader" };
     settings.* = .{ .vt = &app_vt, .ctx = &settings_val, .id = app_settings, .name = "Settings", .removable = true };
-    return abi.fw_app_registry_init(&reg_val, &slots, slots.len) == abi.ok and
-        abi.fw_app_register(&reg_val, library) == abi.ok and
-        abi.fw_app_register(&reg_val, reader) == abi.ok and
-        abi.fw_app_register(&reg_val, settings) == abi.ok;
+    return fw_app.fw_app_registry_init(&reg_val, &slots, slots.len) == core.err.ok and
+        fw_app.fw_app_register(&reg_val, library) == core.err.ok and
+        fw_app.fw_app_register(&reg_val, reader) == core.err.ok and
+        fw_app.fw_app_register(&reg_val, settings) == core.err.ok;
 }
 
 fn selfcheck(out_lib: *u32, out_rdr: *u32) bool {
-    if (abi.fw_app_launch(&reg_val, app_library) != abi.ok) return false;
-    _ = abi.fw_app_render(&reg_val);
+    if (fw_app.fw_app_launch(&reg_val, app_library) != core.err.ok) return false;
+    _ = fw_app.fw_app_render(&reg_val);
     const lib = fbHash();
-    if (abi.fw_app_launch(&reg_val, app_reader) != abi.ok) return false;
-    _ = abi.fw_app_render(&reg_val);
+    if (fw_app.fw_app_launch(&reg_val, app_reader) != core.err.ok) return false;
+    _ = fw_app.fw_app_render(&reg_val);
     const rdr = fbHash();
     if (lib == rdr or library_val.leaves != 1 or reader_val.enters != 1 or library_val.enters != 1) return false;
 
     const tb = &reader_val.widgets[w_tabbar];
     var n: u16 = 0;
-    if (abi.fw_app_count(&reg_val, &n) != abi.ok or n == 0) return false;
+    if (fw_app.fw_app_count(&reg_val, &n) != core.err.ok or n == 0) return false;
     const tabw = @divTrunc(tb.rect.w, @as(i32, n));
-    const tev: abi.WidgetEvent = .{
-        .kind = abi.ra8_widget_ev_touch,
+    const tev: fw_widget.types.Event = .{
+        .kind = .touch,
+        .reserved = 0,
+        .button_id = 0,
         .x = tb.rect.x + @divTrunc(tabw, 2),
         .y = tb.rect.y + @divTrunc(tb.rect.h, 2),
     };
     const req: *volatile i16 = &wd_request;
-    req.* = abi.ra8_app_none;
+    req.* = fw_app.none_index;
     var handled = false;
-    _ = abi.fw_app_route_input(&reg_val, &tev, &handled);
+    _ = fw_app.fw_app_route_input(&reg_val, @ptrCast(&tev), &handled);
     if (!handled or req.* != app_library) return false;
 
-    _ = abi.fw_widget_invalidate(&reader_val.widgets[w_status], abi.ra8_widget_refresh_fast);
-    var dmg: abi.Rect = .{};
-    var hint: u8 = abi.ra8_widget_refresh_none;
+    _ = fw_widget.core.fw_widget_invalidate(&reader_val.widgets[w_status], .fast);
+    var dmg: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+    var hint: fw_widget.types.Refresh = .none;
     var nd: u16 = 0;
-    _ = abi.fw_widget_damage(&reader_val.widgets, w_count, &dmg, &hint, &nd);
-    if (nd != 1 or dmg.h != status_h or hint != abi.ra8_widget_refresh_fast) return false;
+    _ = fw_widget.core.fw_widget_damage(&reader_val.widgets, w_count, &dmg, &hint, &nd);
+    if (nd != 1 or dmg.h != status_h or hint != .fast) return false;
 
     out_lib.* = lib;
     out_rdr.* = rdr;
@@ -390,21 +420,21 @@ fn selfcheck(out_lib: *u32, out_rdr: *u32) bool {
 }
 
 pub fn main() void {
-    const bcfg: abi.BringupCfg = .{ .console_baud = uart_baud };
-    var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) failHalt("widget-app-demo: FAIL init\r\n");
-    _ = abi.ra8_board_sw_pin(ra8_board_sw1, &sw1_pin);
-    _ = abi.ra8_board_sw_pin(ra8_board_sw2, &sw2_pin);
-    _ = abi.ra8_board_sw_init(ra8_board_sw1);
-    _ = abi.ra8_board_sw_init(ra8_board_sw2);
-    abi.ra8_isr_globals_enable();
+    const bcfg: board.bringup.Cfg = .{ .console_baud = uart_baud };
+    var bout: board.bringup.Rates = .{};
+    if (board.bringup.run(&bcfg, &bout) != core.err.ok) failHalt("widget-app-demo: FAIL init\r\n");
+    _ = board.switches.pin(ra8_board_sw1, &sw1_pin);
+    _ = board.switches.pin(ra8_board_sw2, &sw2_pin);
+    _ = board.switches.init(ra8_board_sw1);
+    _ = board.switches.init(ra8_board_sw2);
+    hal.isr.enableGlobals();
     print("widget-app-demo: boot\r\n");
 
     if (!panelUp()) failHalt("widget-app-demo: FAIL panel\r\n");
 
-    var library: abi.App = .{};
-    var reader: abi.App = .{};
-    var settings: abi.App = .{};
+    var library: fw_app.App = .{};
+    var reader: fw_app.App = .{};
+    var settings: fw_app.App = .{};
     if (!registerApps(&library, &reader, &settings)) failHalt("widget-app-demo: FAIL register\r\n");
 
     var lib_crc: u32 = 0;
@@ -412,7 +442,7 @@ pub fn main() void {
     if (!selfcheck(&lib_crc, &rdr_crc)) failHalt("widget-app-demo: FAIL selfcheck\r\n");
 
     var n: u16 = 0;
-    _ = abi.fw_app_count(&reg_val, &n);
+    _ = fw_app.fw_app_count(&reg_val, &n);
     print("widget-app-demo: apps=");
     printUint(n);
     print(" lib=");
@@ -422,14 +452,14 @@ pub fn main() void {
     print(" route=ok flush=512x44 hint=fast PASS\r\n");
 
     const req: *volatile i16 = &wd_request;
-    req.* = abi.ra8_app_none;
-    _ = abi.fw_app_launch(&reg_val, app_library);
-    _ = abi.fw_app_render(&reg_val);
+    req.* = fw_app.none_index;
+    _ = fw_app.fw_app_launch(&reg_val, app_library);
+    _ = fw_app.fw_app_render(&reg_val);
     flushFull();
 
     while (true) {
         pollButtons();
         serviceRequest();
-        abi.ra8_delay_ms(frame_ms);
+        core.time.delayMs(frame_ms);
     }
 }

@@ -7,6 +7,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const fs = @import("fw_fs");
+const fw_if_api = @import("fw_if_api");
 const sdmmc_spi = @import("ra8_sdmmc_spi");
 
 const ok: u16 = 0;
@@ -84,7 +85,9 @@ const FsMount = fs.Mount;
 const FsFile = fs.File;
 const ListdirCb = ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
 
-extern fn fw_clock_rate_for(clk: ?*const FwClock, module: ClockModule, out_hz: *u32) u16;
+fn fw_clock_rate_for(clk: ?*const FwClock, module: ClockModule, out_hz: *u32) u16 {
+    return fw_if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
+}
 
 var payload: [fs_fmt_payload_bytes]u8 = undefined;
 var readback: [fs_fmt_payload_bytes]u8 = undefined;

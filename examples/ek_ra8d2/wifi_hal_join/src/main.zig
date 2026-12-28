@@ -3,8 +3,8 @@
 //!
 //! Wi-Fi join + DHCP demo over ESP32-C6 SPI using the fw_wifi facade.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core_fw = @import("fw_core");
-const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -193,7 +193,7 @@ fn heartbeat(passed: bool) void {
         console.wifi_hal_put_u32(beat);
         console.wifi_hal_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(wifi_hal_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(wifi_hal_heartbeat_ms);
     }
 }
 
@@ -296,7 +296,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err_val = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(&worker, &worker_name, workerEntry, 0, &worker_stack, worker_stack.len, wifi_hal_worker_prio, wifi_hal_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&workerEntry), 0, &worker_stack, worker_stack.len, wifi_hal_worker_prio, wifi_hal_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.wifi_hal_puts("wifi_hal: worker thread creation failed\r\n");
     }
 }
@@ -306,5 +306,5 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.wifi_hal_print_banner(cpuclk_hz, pclka_hz_val);
     console.wifi_hal_puts("wifi_hal: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

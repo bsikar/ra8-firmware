@@ -1,6 +1,7 @@
 //! Host-side self-test ladder (USB-FS HMSC + FAT16 verify + RO check) for usb_selftest_fs_host.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 
 const hex_chars_u16: u8 = 4;
 const hex_chars_u32: u8 = 8;
@@ -223,10 +224,10 @@ fn hostPass() u32 {
 }
 
 pub fn selftestHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(abi.retry_ticks);
+        _ = tx_rt._tx_thread_sleep(abi.retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(abi.idle_ticks);
 }

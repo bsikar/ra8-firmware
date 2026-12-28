@@ -147,6 +147,28 @@ pub fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
     board.camera.delayMs(ctx, milliseconds);
 }
 
+// COMPAT(@w5a-integrator): expose `fw_camera_source_ceu_get_last_events` on `ra8_hal.direct`.
 pub extern fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) callconv(.c) u16;
-pub extern fn c6_cam_puts(text: [*:0]const u8) callconv(.c) void;
-pub extern fn c6_cam_put_u32(value: u32) callconv(.c) void;
+
+pub fn c6_cam_puts(text: [*:0]const u8) void {
+    var len: usize = 0;
+    while (len < 1024 and text[len] != 0) : (len += 1) {}
+    _ = board.abi.ra8_board_uart_console_write(text, len);
+}
+
+pub fn c6_cam_put_u32(value: u32) void {
+    var buf: [10]u8 = undefined;
+    var n = value;
+    var i: usize = buf.len;
+    if (n == 0) {
+        i -= 1;
+        buf[i] = '0';
+    } else {
+        while (n != 0) {
+            i -= 1;
+            buf[i] = @intCast('0' + (n % 10));
+            n /= 10;
+        }
+    }
+    _ = board.abi.ra8_board_uart_console_write(buf[i..].ptr, buf.len - i);
+}

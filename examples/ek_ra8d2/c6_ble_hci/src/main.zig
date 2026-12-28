@@ -3,8 +3,8 @@
 //!
 //! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (fw_rtos worker).
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core_fw = @import("fw_core");
-const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -82,7 +82,7 @@ fn heartbeat(passed: bool) void {
         console.c6_ble_put_u32(beat);
         console.c6_ble_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_ble_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_ble_heartbeat_ms);
     }
 }
 
@@ -164,19 +164,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(
-        &worker,
-        &worker_name,
-        workerEntry,
-        0,
-        &worker_stack,
-        worker_stack.len,
-        c6_ble_worker_prio,
-        c6_ble_worker_prio,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    ) != 0) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&workerEntry), 0, &worker_stack, worker_stack.len, c6_ble_worker_prio, c6_ble_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != 0) {
         console.c6_ble_puts("c6_ble: worker thread creation failed\r\n");
     }
 }
@@ -186,5 +174,5 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.c6_ble_print_banner(cpuclk_hz, pclka_hz_val);
     console.c6_ble_puts("c6_ble: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

@@ -29,7 +29,7 @@ pub fn sdmsc_print(text: []const u8) u16 {
     return sciWrite(text);
 }
 
-pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
+pub fn sdmsc_print_dec(value: u32) u16 {
     var scratch: [sdmsc_dec_chars_u32]u8 = @splat(0);
     var out: [sdmsc_dec_chars_u32]u8 = @splat(0);
     var count: u8 = 0;
@@ -50,7 +50,7 @@ pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
     return sciWrite(out[0..count]);
 }
 
-fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
+fn sdmsc_print_hex(value: u32, digits: u8) u16 {
     var out: [sdmsc_hex_chars_u32]u8 = @splat(0);
     const width: u8 = @min(digits, sdmsc_hex_chars_u32);
     for (0..width) |i| {

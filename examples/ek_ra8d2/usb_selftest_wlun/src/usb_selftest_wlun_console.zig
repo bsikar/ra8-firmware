@@ -13,7 +13,7 @@ const wlun_hex_digit_split: u32 = 10;
 const wlun_nibble_mask: u32 = 0xF;
 const wlun_dec_radix: u32 = 10;
 
-pub fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) callconv(.c) void {
+pub fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) void {
     var i: u32 = 0;
     while (i < wlun_block_size) : (i += 1) {
         const v: u32 = (lun *% wlun_pat_lun_mul) +% (lba *% wlun_pat_lba_mul) +% i +% wlun_pat_bias;
@@ -21,7 +21,7 @@ pub fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) callconv(.c) void {
     }
 }
 
-fn wlun_nibble_to_hex(nibble: u32) callconv(.c) u8 {
+fn wlun_nibble_to_hex(nibble: u32) u8 {
     if (nibble < wlun_hex_digit_split) {
         return @intCast('0' + nibble);
     }
@@ -36,7 +36,7 @@ pub fn wlun_print(text: []const u8) u16 {
     return wlun_sci_write(text);
 }
 
-pub fn wlun_print_dec(value: u32) callconv(.c) u16 {
+pub fn wlun_print_dec(value: u32) u16 {
     var scratch: [wlun_dec_chars_u32]u8 = @splat(0);
     var out: [wlun_dec_chars_u32]u8 = @splat(0);
     var count: u8 = 0;
@@ -60,7 +60,7 @@ pub fn wlun_print_dec(value: u32) callconv(.c) u16 {
     return wlun_sci_write(out[0..count]);
 }
 
-pub fn wlun_print_hex(value: u32, digits: u8) callconv(.c) u16 {
+pub fn wlun_print_hex(value: u32, digits: u8) u16 {
     var out: [wlun_hex_chars_u32]u8 = @splat(0);
     const width: u8 = if (digits > wlun_hex_chars_u32) wlun_hex_chars_u32 else digits;
     var i: u8 = 0;

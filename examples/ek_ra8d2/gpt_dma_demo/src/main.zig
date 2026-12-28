@@ -26,16 +26,8 @@ const GptCfg = hal.gpt.Cfg;
 
 const DmaCompleteFn = ?*const fn (?*anyopaque) callconv(.c) void;
 
-extern fn ra8_dma_release(channel: u8) u16;
-extern fn ra8_gpt_write_dma(
-    channel: u8,
-    periods: [*]const u32,
-    count: u16,
-    on_complete: DmaCompleteFn,
-    ctx: ?*anyopaque,
-    out_dma_channel: *u8,
-) u16;
-
+const ra8_dma_release = hal.direct.ra8_dma_release;
+const ra8_gpt_write_dma = hal.direct.ra8_gpt_write_dma;
 const period_table = [gpt_dma_demo_period_count]u32{
     0x0000_1000,
     0x0000_2000,

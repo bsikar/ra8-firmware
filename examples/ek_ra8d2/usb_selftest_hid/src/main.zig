@@ -1,6 +1,7 @@
 //! USB self-loop: HS host verifies FS HID input reports.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_hid_console.zig");
 const host = @import("usb_selftest_hid_host.zig");
@@ -69,7 +70,7 @@ export fn SysTick_Handler() callconv(.c) void {
 fn hidActivate(hid_instance: ?*anyopaque) callconv(.c) void {
     @as(*volatile ?*anyopaque, &hid_class).* = hid_instance;
     abi.markDeviceConfigured();
-    _ = abi._txe_semaphore_put(&hid_active_sem);
+    _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&hid_active_sem)));
 }
 
 fn hidDeactivate(_: ?*anyopaque) callconv(.c) void {
@@ -154,7 +155,7 @@ fn sendIter(hid: ?*anyopaque, seq: *u32) void {
         @as(*volatile u32, &dbg_dev_sent).* += 1;
         _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     }
-    _ = abi._tx_thread_sleep(1);
+    _ = tx_rt._tx_thread_sleep(1);
 }
 
 fn hidDeviceWorker(_: u32) callconv(.c) void {
@@ -180,7 +181,7 @@ fn hidDeviceWorker(_: u32) callconv(.c) void {
     while (true) {
         const hid = @as(*volatile ?*anyopaque, &hid_class).*;
         if (hid == null) {
-            _ = abi._txe_semaphore_get(&hid_active_sem, abi.tx_wait_forever);
+            _ = tx_rt._tx_semaphore_get(@ptrCast(@alignCast(&hid_active_sem)), abi.tx_wait_forever);
             continue;
         }
         @as(*volatile u32, &dbg_dev_step).* = dev_step_send;
@@ -190,9 +191,9 @@ fn hidDeviceWorker(_: u32) callconv(.c) void {
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_semaphore_create(&hid_active_sem, &sem_name, 0, abi.tx_sem_bytes);
-    _ = abi._txe_thread_create(&device_thread, &dev_name, hidDeviceWorker, 0, &device_stack, abi.hid_thread_stack, abi.hid_dev_priority, abi.hid_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, host.hidHostWorker, 0, &host_stack, abi.hid_host_stack, abi.hid_host_priority, abi.hid_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&hid_active_sem)), &sem_name, 0);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&hidDeviceWorker), 0, &device_stack, abi.hid_thread_stack, abi.hid_dev_priority, abi.hid_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&host.hidHostWorker), 0, &host_stack, abi.hid_host_stack, abi.hid_host_priority, abi.hid_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -213,6 +214,6 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    abi._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

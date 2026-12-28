@@ -1,7 +1,7 @@
 //! RTOS + wear-levelling demo for EK-RA8D2 OSPI flash.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const board = @import("ra8_board");
-const example_helpers = @import("example_helpers");
 const hal = @import("ra8_hal");
 const wl_nor = @import("ra8_wear_level_nor");
 const lx_fs = @import("ra8_lx_fs_backend");
@@ -46,7 +46,7 @@ inline fn fw_wl_nor_initialize() u32 {
     return wl_nor.fw_wl_nor_initialize();
 }
 inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(init_fn), info);
+    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(&init_fn), info);
 }
 inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
     return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
@@ -171,7 +171,7 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
             demoPrintU32(demo_sector_io[0]);
             demoPrint("\r\n");
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(demo_tick_ms);
+        _ = tx_rt._tx_thread_sleep(demo_tick_ms);
     }
     demoPrint("[lx] burn-in complete\r\n");
     printWearStats();
@@ -182,7 +182,7 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     _ = fw_wl_nor_initialize();
-    _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&threadEntry), 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
@@ -191,6 +191,6 @@ pub fn main() void {
     if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[lx] booting RTOS + wear-levelling...\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

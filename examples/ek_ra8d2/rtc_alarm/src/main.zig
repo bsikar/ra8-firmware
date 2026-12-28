@@ -33,7 +33,7 @@ inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-extern fn ra8_rtc_clock_init(src: u8) callconv(.c) u16;
+const ra8_rtc_clock_init = hal.direct.ra8_rtc_clock_init;
 const ra8_rtc_init = hal.abi.ra8_rtc_init;
 const ra8_rtc_set = hal.abi.ra8_rtc_set;
 const ra8_rtc_get = hal.abi.ra8_rtc_get;

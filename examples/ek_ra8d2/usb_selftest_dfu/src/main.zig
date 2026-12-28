@@ -1,6 +1,7 @@
 //! USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_dfu_steps.zig");
 
@@ -173,24 +174,24 @@ fn dfuDeviceWorker(_: u32) callconv(.c) void {
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = 4;
-    while (true) _ = abi._tx_thread_sleep(app_cfg.dfu_idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.dfu_idle_ticks);
 }
 
 fn dfuHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(app_cfg.dfu_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(app_cfg.dfu_boot_wait_ticks);
     while (true) {
         const err = steps.dfuHostPass();
         if (err == abi.ok) break;
         @as(*volatile u32, &dbg_host_err).* = err;
-        _ = abi._tx_thread_sleep(app_cfg.dfu_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.dfu_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(app_cfg.dfu_idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.dfu_idle_ticks);
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, dfuDeviceWorker, 0, &device_stack, app_cfg.dfu_thread_stack, app_cfg.dfu_dev_priority, app_cfg.dfu_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, dfuHostWorker, 0, &host_stack, app_cfg.dfu_host_stack, app_cfg.dfu_host_priority, app_cfg.dfu_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&dfuDeviceWorker), 0, &device_stack, app_cfg.dfu_thread_stack, app_cfg.dfu_dev_priority, app_cfg.dfu_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&dfuHostWorker), 0, &host_stack, app_cfg.dfu_host_stack, app_cfg.dfu_host_priority, app_cfg.dfu_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -211,6 +212,6 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "dfu.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    abi._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

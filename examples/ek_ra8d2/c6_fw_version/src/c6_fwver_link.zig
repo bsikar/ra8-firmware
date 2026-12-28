@@ -197,7 +197,7 @@ pub fn c6_fwver_link_pump(
     max_transfers: u16,
     sink: ?C6FwverSink,
     stats_opt: ?*con.C6FwverPumpStats,
-) callconv(.c) u16 {
+) u16 {
     const stats = stats_opt orelse return null_ptr;
     if (payload_len != 0 and payload_opt == null) return null_ptr;
     if (max_transfers == 0) return invalid_arg;

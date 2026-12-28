@@ -144,7 +144,7 @@ fn printRxHeader(calc: u16) void {
     con.c6_hosted_puts("\r\n");
 }
 
-pub fn c6_hosted_run_transaction() callconv(.c) void {
+pub fn c6_hosted_run_transaction() void {
     c6HostedBuildIdleFrame();
     var ctx = HostedTransportCtx{
         .tx_buf = &c6_hosted_tx,

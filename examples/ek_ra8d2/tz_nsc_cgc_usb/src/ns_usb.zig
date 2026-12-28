@@ -5,6 +5,7 @@ const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
 const net_types = @import("net_types");
+const tx_types = @import("ra8_c6proto").tx_types;
 
 const ra8_usb_speed_fs: u8 = 0;
 const ra8_usb_device_port_fs: u8 = 0;
@@ -147,7 +148,9 @@ extern var s_ns_host_stack: [ns_host_stack_bytes]u8;
 extern var s_ns_host_thread_name: [11:0]u8;
 extern fn ns_host_worker(arg: u32) callconv(.c) void;
 
-extern fn _tx_time_get() callconv(.c) u32;
+fn _tx_time_get() u32 {
+    return @intCast(tx_types._tx_time_get());
+}
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,

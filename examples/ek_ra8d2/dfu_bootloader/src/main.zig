@@ -1,3 +1,4 @@
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
 const example_helpers = @import("example_helpers");
 const ux_dcd = @import("ux_dcd_ra8_usb");
@@ -249,7 +250,7 @@ const demo_usb_dfu = Ra8UsbDescDfu{ .can_download = true, .can_upload = true, .m
 export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
     if (@as(*const volatile bool, &tx_kernel_up).*) {
-        example_helpers.usb_api._tx_timer_interrupt();
+        example_helpers.rtos_compat._tx_timer_interrupt();
         ux_dcd_ra8_usb_irq_reenable();
     }
 }
@@ -385,14 +386,14 @@ fn blc_device_worker(arg: u32) callconv(.c) void {
             _ = blc_print("dfu-bootloader: image committed -- resetting into new slot\r\n");
             blc_system_reset();
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(blc_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(blc_idle_ticks);
     }
 }
 
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
     tx_kernel_up = true;
-    _ = example_helpers.usb_api._txe_thread_create(&device_thread, &device_thread_name, &blc_device_worker, 0, &device_stack, blc_thread_stack, blc_dev_priority, blc_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &device_thread_name, @ptrCast(&blc_device_worker), 0, &device_stack, blc_thread_stack, blc_dev_priority, blc_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
 }
 
 fn blc_setup_or_halt() void {
@@ -516,6 +517,6 @@ pub fn main() noreturn {
     blc_attach_bundle_hooks();
     _ = blc_print("dfu-bootloader: no bootable slot -- entering DFU\r\n");
     ra8_dfu_device_set_target(plan.dfu_target);
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     blc_panic_halt();
 }

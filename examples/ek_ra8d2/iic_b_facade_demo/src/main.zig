@@ -48,11 +48,10 @@ comptime {
     if (@sizeOf(I3cPeripheralCfg) != 2) @compileError("I3cPeripheralCfg size mismatch");
 }
 
-extern fn ra8_i3c_peripheral_open(channel: u8, cfg: *const I3cPeripheralCfg) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-
+const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
+const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
+const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
+const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
 var iic_bus: I2cBus = .{};
 
 const msg_boot = "iic_b facade: boot\r\n";

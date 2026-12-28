@@ -1,6 +1,6 @@
 //! SCI8 console formatters for usb_selftest_soak.
 
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 
 pub const hex_chars_u16: u8 = 4;
 pub const hex_chars_u32: u8 = 8;

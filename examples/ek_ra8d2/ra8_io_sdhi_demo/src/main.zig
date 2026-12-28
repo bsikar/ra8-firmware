@@ -29,8 +29,7 @@ inline fn ra8_board_uart_console_flush() Ra8Err {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
-extern fn ra8_sdhi_get_status(instance: u8, out_mask: ?*u32) callconv(.c) Ra8Err;
-
+const ra8_sdhi_get_status = hal.direct.ra8_sdhi_get_status;
 pub export var g_sdhi_status: u32 = 0;
 
 fn puts(msg: []const u8) void {

@@ -83,6 +83,6 @@ pub fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
     return lx_success;
 }
 
-pub fn csp_nor_wipe() callconv(.c) void {
+pub fn csp_nor_wipe() void {
     @memset(&nor_backing, csp_nor_erased);
 }

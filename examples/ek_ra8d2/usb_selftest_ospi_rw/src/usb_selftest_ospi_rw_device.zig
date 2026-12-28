@@ -1,6 +1,6 @@
 //! OSPI flash provisioning helper for usb_selftest_ospi_rw.
 
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 
 var dbg_ospi_prov: u32 = app_cfg.ospirw_no_mismatch;

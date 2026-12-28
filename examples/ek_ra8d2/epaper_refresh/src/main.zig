@@ -167,7 +167,7 @@ inline fn ra8_board_led_toggle(led: u8) i32 {
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-extern fn ra8_now_ms() u32;
+const ra8_now_ms = core.time.ms;
 inline fn ra8_pin_interface_default() *const Ra8PinInterface {
     return @ptrCast(hal.abi.ra8_pin_interface_default());
 }

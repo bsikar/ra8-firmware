@@ -40,8 +40,7 @@ const Ra8LpmConfig = extern struct {
 
 const Ra8PowerProfileStats = fw_power_profile.Stats;
 
-extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u16;
-
+const ra8_lpm_ulpt_standby_ms = hal.direct.ra8_lpm_ulpt_standby_ms;
 var profiler: fw_power_profile.Profiler = .{};
 
 const pp_demo_pass_msg = "pp: profile OK\r\n";

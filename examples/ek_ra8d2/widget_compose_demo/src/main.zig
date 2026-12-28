@@ -1,7 +1,41 @@
 //! Nested fw_widget tree composited on the live GLCDC panel.
 
 const std = @import("std");
-const abi = @import("example_helpers").widget_api;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
+const display_pal = @import("ra8_display_pal");
+const fw_widget = @import("fw_widget");
+
+const ek_ra8d2_timing: hal.glcdc.Timing = .{
+    .h_active = 1024,
+    .h_front = 160,
+    .h_back = 160,
+    .h_sync = 4,
+    .v_active = 600,
+    .v_front = 12,
+    .v_back = 23,
+    .v_sync = 3,
+};
+
+fn displayBindGfx(fb: *const display_pal.Fb) u16 {
+    if (fb.pixels == null) return core.err.null_ptr;
+    const gfx_fmt: u8 = switch (fb.pixfmt) {
+        0 => 2,
+        1 => 3,
+        2, 3 => return core.err.not_supported,
+        else => return core.err.invalid_arg,
+    };
+    const surf: gfx.BindSurface = .{
+        .pixels = fb.pixels,
+        .w = fb.width_px,
+        .h = fb.height_px,
+        .stride_bytes = fb.stride_bytes,
+        .fmt = gfx_fmt,
+    };
+    return gfx.abi.fw_gfx_init_surface(&surf);
+}
 
 const fb_w: u16 = 512;
 const fb_h: u16 = 512;
@@ -49,31 +83,36 @@ var framebuffer_val: [@as(usize, fb_w) * fb_h]u16 align(64) = @splat(0);
 var status: WcStatusCtx = .{};
 var left: WcTileCtx = .{ .label = "Left widget", .bg = col_left_bg };
 var right: WcTileCtx = .{ .label = "Right widget", .bg = col_right_bg };
-var root_kids: [root_n]abi.Widget = .{ .{}, .{}, .{} };
-var body_kids: [body_n]abi.Widget = .{ .{}, .{} };
-var body_scratch: [body_cap]abi.Box = undefined;
-var root_scratch: [root_cap]abi.Box = undefined;
+var root_kids: [root_n]fw_widget.types.Widget = .{ .{}, .{}, .{} };
+var body_kids: [body_n]fw_widget.types.Widget = .{ .{}, .{} };
+var body_scratch: [body_cap]fw_widget.core.Box = undefined;
+var root_scratch: [root_cap]fw_widget.core.Box = undefined;
 
-var body_panel: abi.WidgetPanel = .{
+var body_panel: fw_widget.panel.Panel = .{
     .children = &body_kids,
-    .box_scratch = &body_scratch,
+    .box_scratch = @ptrCast(&body_scratch),
     .count = body_n,
     .box_cap = body_cap,
     .gap = tile_gap,
-    .axis = abi.ra8_widget_axis_row,
+    .axis = .row,
+    .pad = 0,
+    .reserved = 0,
 };
-var root_panel: abi.WidgetPanel = .{
+var root_panel: fw_widget.panel.Panel = .{
     .children = &root_kids,
-    .box_scratch = &root_scratch,
+    .box_scratch = @ptrCast(&root_scratch),
     .count = root_n,
     .box_cap = root_cap,
-    .axis = abi.ra8_widget_axis_col,
+    .axis = .col,
+    .gap = 0,
+    .pad = 0,
+    .reserved = 0,
 };
-var root: abi.Widget = .{};
-var display: ?*anyopaque = null;
+var root: fw_widget.types.Widget = .{};
+var display: ?*display_pal.Handle = null;
 
 fn print(msg: []const u8) void {
-    _ = abi.ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn failHalt(msg: []const u8) noreturn {
@@ -144,39 +183,36 @@ fn fmtFrame(buf: *[24]u8, frame_in: u32) [:0]const u8 {
     return buf[0..pos :0];
 }
 
-fn statusRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
+fn statusRender(w: *fw_widget.types.Widget) void {
     const st: *WcStatusCtx = @ptrCast(@alignCast(w.ctx orelse return));
     st.renders += 1;
     var fbuf: [24]u8 = undefined;
     const fstr = fmtFrame(&fbuf, st.frame);
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_status_bg, true);
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_status_bg, true);
     const tx = w.rect.x + pad;
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad, "widget-compose-demo  status bar", &abi.fw_gfx_font_8x16, col_text, col_status_bg);
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad + line_h, fstr.ptr, &abi.fw_gfx_font_8x16, col_dim, col_status_bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad, "widget-compose-demo  status bar", gfx.font_8x16, col_text, col_status_bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad + line_h, fstr.ptr, gfx.font_8x16, col_dim, col_status_bg);
 }
 
-fn tileRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
+fn tileRender(w: *fw_widget.types.Widget) void {
     const t: *WcTileCtx = @ptrCast(@alignCast(w.ctx orelse return));
     t.renders += 1;
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, t.bg, true);
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, t.bg, true);
     const tx = w.rect.x + pad;
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad, t.label.ptr, &abi.fw_gfx_font_8x16, col_text, t.bg);
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + pad + 2 * line_h, "nested in the body panel", &abi.fw_gfx_font_8x16, col_dim, t.bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad, t.label.ptr, gfx.font_8x16, col_text, t.bg);
+    _ = gfx.abi.fw_gfx_text_out(tx, w.rect.y + pad + 2 * line_h, "nested in the body panel", gfx.font_8x16, col_dim, t.bg);
 }
 
-fn footerRender(w_opt: ?*abi.Widget) void {
-    const w = w_opt orelse return;
-    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_footer_bg, true);
-    _ = abi.fw_gfx_text_out(w.rect.x + pad, w.rect.y + @divTrunc(@as(i32, footer_h), 4), "fw_widget_panel: nested tree, damage-tracked flush", &abi.fw_gfx_font_8x16, col_dim, col_footer_bg);
+fn footerRender(w: *fw_widget.types.Widget) void {
+    _ = gfx.abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, col_footer_bg, true);
+    _ = gfx.abi.fw_gfx_text_out(w.rect.x + pad, w.rect.y + @divTrunc(@as(i32, footer_h), 4), "fw_widget_panel: nested tree, damage-tracked flush", gfx.font_8x16, col_dim, col_footer_bg);
 }
 
-const status_vt: abi.WidgetVtable = .{ .render = statusRender };
-const tile_vt: abi.WidgetVtable = .{ .render = tileRender };
-const footer_vt: abi.WidgetVtable = .{ .render = footerRender };
+const status_vt: fw_widget.types.Vtable = .{ .render = statusRender, .measure = null, .on_input = null };
+const tile_vt: fw_widget.types.Vtable = .{ .render = tileRender, .measure = null, .on_input = null };
+const footer_vt: fw_widget.types.Vtable = .{ .render = footerRender, .measure = null, .on_input = null };
 
-fn leafInit(w: *abi.Widget, vt: *const abi.WidgetVtable, ctx: ?*anyopaque, fixed: i16, flex: u16) void {
+fn leafInit(w: *fw_widget.types.Widget, vt: *const fw_widget.types.Vtable, ctx: ?*anyopaque, fixed: i16, flex: u16) void {
     w.* = .{ .vt = vt, .ctx = ctx, .fixed = fixed, .flex = flex, .visible = true };
 }
 
@@ -185,55 +221,55 @@ fn buildTree() bool {
     leafInit(&body_kids[w_right], &tile_vt, &right, 0, 1);
     leafInit(&root_kids[w_status], &status_vt, &status, status_h, 0);
     leafInit(&root_kids[w_footer], &footer_vt, null, footer_h, 0);
-    if (abi.fw_widget_panel_init(&root_kids[w_body], &body_panel) != abi.ok) return false;
+    if (fw_widget.panel.fw_widget_panel_init(&root_kids[w_body], &body_panel) != core.err.ok) return false;
     root_kids[w_body].flex = 1;
-    return abi.fw_widget_panel_init(&root, &root_panel) == abi.ok;
+    return fw_widget.panel.fw_widget_panel_init(&root, &root_panel) == core.err.ok;
 }
 
-fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
-    const frame: abi.Rect = .{ .x = 0, .y = 0, .w = fb_w, .h = fb_h };
-    return abi.fw_widget_panel_compose(&root, &frame, dmg, hint, dirty);
+fn compose(dmg: *fw_widget.types.Rect, hint: *fw_widget.types.Refresh, dirty: *u16) u16 {
+    const frame: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = fb_w, .h = fb_h };
+    return fw_widget.panel.fw_widget_panel_compose(&root, &frame, dmg, hint, dirty);
 }
 
-fn invalidateAll(refresh: u8) void {
-    for (&root_kids) |*k| _ = abi.fw_widget_invalidate(k, refresh);
+fn invalidateAll(refresh: fw_widget.types.Refresh) void {
+    for (&root_kids) |*k| _ = fw_widget.core.fw_widget_invalidate(k, refresh);
 }
 
-const display_cfg: abi.DisplayCfg = .{
-    .iface = &abi.display_backend_lcd_ra8_glcdc,
+const display_cfg: display_pal.Config = .{
+    .iface = &display_pal.backend_lcd_ra8_glcdc,
     .framebuffer = &framebuffer_val,
     .framebuffer_bytes = @sizeOf(@TypeOf(framebuffer_val)),
     .width_px = fb_w,
     .height_px = fb_h,
-    .pixfmt = abi.display_pixfmt_rgb565_val,
-    .panel_timing = &abi.ek_ra8d2_timing,
+    .pixfmt = 0,
+    .panel_timing = &ek_ra8d2_timing,
 };
 
 fn panelUp() bool {
-    if (abi.display_init(&display_cfg, &display) != abi.ok or display == null) return false;
-    var fb: abi.DisplayFb = .{};
-    if (abi.display_get_framebuffer(display, &fb) != abi.ok) return false;
+    if (display_pal.display_init(&display_cfg, &display) != core.err.ok or display == null) return false;
+    var fb: display_pal.Fb = .{};
+    if (display_pal.display_get_framebuffer(display, &fb) != core.err.ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
-    return abi.displayBindGfx(&fb) == abi.ok;
+    return displayBindGfx(&fb) == core.err.ok;
 }
 
-fn flushRect(dmg: *const abi.Rect, hint: u8) void {
+fn flushRect(dmg: *const fw_widget.types.Rect, hint: fw_widget.types.Refresh) void {
     const d = display orelse return;
     if (dmg.w <= 0 or dmg.h <= 0) return;
-    const r: abi.DisplayRect = .{ .x = @intCast(dmg.x), .y = @intCast(dmg.y), .w = @intCast(dmg.w), .h = @intCast(dmg.h) };
-    const dh = if (hint == abi.ra8_widget_refresh_fast) abi.display_refresh_fast else abi.display_refresh_quality;
-    _ = abi.display_flush(d, r, dh);
+    const r: display_pal.Rect = .{ .x = @intCast(dmg.x), .y = @intCast(dmg.y), .w = @intCast(dmg.w), .h = @intCast(dmg.h) };
+    const dh: u8 = if (hint == .fast) 0 else 1;
+    _ = display_pal.display_flush(d, r, dh);
 }
 
 fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
     left.renders = 0;
     right.renders = 0;
-    invalidateAll(abi.ra8_widget_refresh_quality);
-    var dmg: abi.Rect = .{};
-    var hint: u8 = abi.ra8_widget_refresh_none;
+    invalidateAll(.quality);
+    var dmg: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+    var hint: fw_widget.types.Refresh = .none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
-    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != abi.ra8_widget_refresh_quality) return false;
+    if (compose(&dmg, &hint, &nd) != core.err.ok) return false;
+    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != .quality) return false;
     if (left.renders != 1 or right.renders != 1) return false;
     crc0.* = fbHash();
     d0.* = nd;
@@ -241,12 +277,12 @@ fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
     left.renders = 0;
     right.renders = 0;
     status.frame += 1;
-    _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.ra8_widget_refresh_fast);
-    dmg = .{};
-    hint = abi.ra8_widget_refresh_none;
+    _ = fw_widget.core.fw_widget_invalidate(&root_kids[w_status], .fast);
+    dmg = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+    hint = .none;
     nd = 0;
-    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
-    if (nd != 1 or dmg.x != 0 or dmg.y != 0 or dmg.w != fb_w or dmg.h != status_h or hint != abi.ra8_widget_refresh_fast) return false;
+    if (compose(&dmg, &hint, &nd) != core.err.ok) return false;
+    if (nd != 1 or dmg.x != 0 or dmg.y != 0 or dmg.w != fb_w or dmg.h != status_h or hint != .fast) return false;
     if (left.renders != 0 or right.renders != 0) return false;
     crc1.* = fbHash();
     d1.* = nd;
@@ -254,10 +290,10 @@ fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
 }
 
 pub fn main() void {
-    const bcfg: abi.BringupCfg = .{ .console_baud = uart_baud };
-    var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) failHalt("widget-compose-demo: FAIL init\r\n");
-    abi.ra8_isr_globals_enable();
+    const bcfg: board.bringup.Cfg = .{ .console_baud = uart_baud };
+    var bout: board.bringup.Rates = .{};
+    if (board.bringup.run(&bcfg, &bout) != core.err.ok) failHalt("widget-compose-demo: FAIL init\r\n");
+    hal.isr.enableGlobals();
     print("widget-compose-demo: boot\r\n");
 
     if (!panelUp()) failHalt("widget-compose-demo: FAIL panel\r\n");
@@ -279,20 +315,20 @@ pub fn main() void {
     printHex(crc1);
     print(" flush=512x44 hint=fast PASS\r\n");
 
-    _ = abi.fw_gfx_clear(col_clear);
-    invalidateAll(abi.ra8_widget_refresh_quality);
-    var dmg: abi.Rect = .{};
-    var hint: u8 = abi.ra8_widget_refresh_none;
+    _ = gfx.abi.fw_gfx_clear(col_clear);
+    invalidateAll(.quality);
+    var dmg: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+    var hint: fw_widget.types.Refresh = .none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) == abi.ok) flushRect(&dmg, hint);
+    if (compose(&dmg, &hint, &nd) == core.err.ok) flushRect(&dmg, hint);
 
     while (true) {
         status.frame += 1;
-        _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.ra8_widget_refresh_fast);
-        var d2: abi.Rect = .{};
-        var h2: u8 = abi.ra8_widget_refresh_none;
+        _ = fw_widget.core.fw_widget_invalidate(&root_kids[w_status], .fast);
+        var d2: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
+        var h2: fw_widget.types.Refresh = .none;
         var n2: u16 = 0;
-        if (compose(&d2, &h2, &n2) == abi.ok) flushRect(&d2, h2);
-        abi.ra8_delay_ms(frame_ms);
+        if (compose(&d2, &h2, &n2) == core.err.ok) flushRect(&d2, h2);
+        core.time.delayMs(frame_ms);
     }
 }

@@ -56,8 +56,7 @@ const EtherPhyLink = extern struct {
 };
 
 extern fn ra8_rmac_get_status(port: u8, out: ?*RmacStatus) callconv(.c) u16;
-extern fn ra8_ether_phy_link_status_get(out: ?*EtherPhyLink) callconv(.c) u16;
-
+const ra8_ether_phy_link_status_get = hal.direct.ra8_ether_phy_link_status_get;
 pub export var g_eop_rmac_err: u32 = 0;
 pub export var g_eop_phy_up: u32 = 0;
 

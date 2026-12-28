@@ -3,6 +3,7 @@
 //!
 //! fw_rtos + ra8_usb_core Mass-Storage RAM-disk for EK-RA8D2 (USB-FS).
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core = @import("fw_core");
 const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
@@ -192,7 +193,7 @@ fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
 
 pub export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
-    example_helpers.usb_api._tx_timer_interrupt();
+    example_helpers.rtos_compat._tx_timer_interrupt();
     ux_dcd_ra8_usb_irq_reenable();
 }
 
@@ -368,26 +369,14 @@ fn demoWorker(arg: u32) callconv(.c) void {
     if (demoUsbOpen() != ok) return;
     if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != ok) return;
     while (true) {
-        _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
     }
 }
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     var thread_name = "usb_msc_device".*;
     _ = first_unused_memory;
-    _ = example_helpers.usb_api._txe_thread_create(
-        &demo_thread,
-        &thread_name,
-        demoWorker,
-        0,
-        &demo_stack,
-        demo_thread_stack,
-        8,
-        8,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 fn demoPanicHalt() noreturn {
@@ -403,5 +392,5 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

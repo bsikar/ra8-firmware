@@ -145,7 +145,7 @@ const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8
 const display_backend_lcd_ra8_glcdc_val = display_pal.backend_lcd_ra8_glcdc;
 const fw_gfx_font_8x16 = fw_gfx.font.font_8x16;
 
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_delay_ms = core.time.delayMs;
 
 var fb_pixels: [@as(usize, disp_w) * @as(usize, disp_h)]u16 align(64) linksection(".sdram_data") = undefined;
 var cam_raw: [effects.uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;

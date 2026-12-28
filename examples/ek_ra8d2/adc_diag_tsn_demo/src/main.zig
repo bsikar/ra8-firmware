@@ -33,9 +33,9 @@ const TsnConfig = extern struct {
     stab_us: u16,
 };
 
-extern fn ra8_adc_exit_stop() callconv(.c) u16;
-extern fn ra8_adc_self_diagnose(mode: u8, out_code: *u16, out_pass: *bool) u16;
-extern fn ra8_adc_read_internal_channel(chan: u8, out_raw: *u16) u16;
+const ra8_adc_exit_stop = hal.direct.ra8_adc_exit_stop;
+const ra8_adc_self_diagnose = hal.direct.ra8_adc_self_diagnose;
+const ra8_adc_read_internal_channel = hal.direct.ra8_adc_read_internal_channel;
 extern fn ra8_tsn_init(cfg: *const TsnConfig) u16;
 extern fn ra8_tsn_read_die_temp_milli_c(out_milli_c: *i32) u16;
 

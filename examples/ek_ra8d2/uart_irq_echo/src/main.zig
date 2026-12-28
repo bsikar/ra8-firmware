@@ -61,12 +61,12 @@ inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u32 {
     return hal.abi.ra8_sci_init(channel, @ptrCast(@alignCast(cfg)));
 }
 const ra8_sci_write_polling = hal.abi.ra8_sci_write_polling;
-extern fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn ra8_sci_dispatch_txi(channel: u8) callconv(.c) void;
-extern fn ra8_sci_dispatch_rxi(channel: u8) callconv(.c) void;
-extern fn ra8_sci_dispatch_eri(channel: u8) callconv(.c) void;
+const ra8_sci_attach_rx_handler = hal.direct.ra8_sci_attach_rx_handler;
+const ra8_sci_write = hal.direct.ra8_sci_write;
+const ra8_sci_read = hal.direct.ra8_sci_read;
+const ra8_sci_dispatch_txi = hal.direct.ra8_sci_dispatch_txi;
+const ra8_sci_dispatch_rxi = hal.direct.ra8_sci_dispatch_rxi;
+const ra8_sci_dispatch_eri = hal.direct.ra8_sci_dispatch_eri;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_init = hal.isr.init;

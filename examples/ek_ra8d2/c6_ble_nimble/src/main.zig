@@ -3,8 +3,8 @@
 //!
 //! Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI on EK-RA8D2.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const core_fw = @import("fw_core");
-const example_helpers = @import("example_helpers");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -152,7 +152,7 @@ fn pumpEntry(arg: u32) callconv(.c) void {
     _ = arg;
     while (true) {
         _ = ble_hci_ra8_ble_dispatch();
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_ble_nimble_pump_sleep_ms);
+        _ = tx_rt._tx_thread_sleep(c6_ble_nimble_pump_sleep_ms);
     }
 }
 
@@ -176,7 +176,7 @@ fn beatEntry(arg: u32) callconv(.c) void {
         console.c6_ble_nimble_puts("\r\n");
         console.c6_ble_nimble_console_unlock();
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_ble_nimble_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_ble_nimble_heartbeat_ms);
     }
 }
 
@@ -230,11 +230,11 @@ fn hostEntry(arg: u32) callconv(.c) void {
         console.c6_ble_nimble_puts("c6_nimble: FAIL NimBLE stack init failed\r\n");
         return;
     }
-    if (example_helpers.usb_api._txe_thread_create(&pump_thread, &pump_name, pumpEntry, 0, &pump_stack, pump_stack.len, c6_ble_nimble_pump_prio, c6_ble_nimble_pump_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&pump_thread)), &pump_name, @ptrCast(&pumpEntry), 0, &pump_stack, pump_stack.len, c6_ble_nimble_pump_prio, c6_ble_nimble_pump_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL pump thread create\r\n");
         return;
     }
-    if (example_helpers.usb_api._txe_thread_create(&beat_thread, &beat_name, beatEntry, 0, &beat_stack, beat_stack.len, c6_ble_nimble_beat_prio, c6_ble_nimble_beat_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&beat_thread)), &beat_name, @ptrCast(&beatEntry), 0, &beat_stack, beat_stack.len, c6_ble_nimble_beat_prio, c6_ble_nimble_beat_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL heartbeat thread create\r\n");
         return;
     }
@@ -252,7 +252,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(&host_thread, &host_name, hostEntry, 0, &host_stack, host_stack.len, c6_ble_nimble_host_prio, c6_ble_nimble_host_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&hostEntry), 0, &host_stack, host_stack.len, c6_ble_nimble_host_prio, c6_ble_nimble_host_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL host thread create\r\n");
     }
 }
@@ -262,5 +262,5 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.c6_ble_nimble_print_banner(cpuclk_hz, pclka_hz_val);
     console.c6_ble_nimble_puts("c6_nimble: entering ThreadX\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

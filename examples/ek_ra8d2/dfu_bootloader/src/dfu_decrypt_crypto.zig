@@ -173,7 +173,7 @@ fn defaultKeyProvider() *const Ra8DfuEncKeyProvider {
     return @ptrCast(@alignCast(rot.abi.ra8_dfu_enc_key_default_provider()));
 }
 
-pub fn blc_decrypt_key_provider() callconv(.c) *const Ra8DfuEncKeyProvider {
+pub fn blc_decrypt_key_provider() *const Ra8DfuEncKeyProvider {
     var probe = Ra8DfuEncKeyRecord{};
     if (blc_opt_in_dev_key_get(&probe)) {
         fw_tls_zeroize(&probe, @sizeOf(Ra8DfuEncKeyRecord));
@@ -194,7 +194,7 @@ const blc_decrypt_crypto = Ra8DfuDecryptCrypto{
     .sha256 = &blc_rsip_sha256_oneshot,
 };
 
-pub fn blc_decrypt_crypto_attach() callconv(.c) Ra8Err {
+pub fn blc_decrypt_crypto_attach() Ra8Err {
     const crypto_err = ra8_dfu_decrypt_set_crypto(&blc_decrypt_crypto);
     if (crypto_err != core.err.ok) return crypto_err;
     var probe = Ra8DfuEncKeyRecord{};

@@ -33,8 +33,7 @@ const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 const GptCfg = hal.gpt.Cfg;
 
-extern fn ra8_gpt_event_count_configure(channel: u8, up_source: u32, down_source: u32) callconv(.c) u16;
-
+const ra8_gpt_event_count_configure = hal.direct.ra8_gpt_event_count_configure;
 pub export var g_gpt_ecc_last_period: u32 = 0;
 pub export var g_gpt_ecc_capture_events: u32 = 0;
 pub export var g_gpt_ecc_pulse_count: u32 = 0;

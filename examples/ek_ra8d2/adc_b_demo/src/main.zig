@@ -25,8 +25,7 @@ const AdcCfg = extern struct {
     scan_mode: bool,
 };
 
-extern fn ra8_adc_init_configured(cfg: *const AdcCfg) callconv(.c) u16;
-
+const ra8_adc_init_configured = hal.direct.ra8_adc_init_configured;
 fn u16ToDec(buf: []u8, val: u16) usize {
     if (val == 0) {
         buf[0] = '0';

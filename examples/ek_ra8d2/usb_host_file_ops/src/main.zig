@@ -8,7 +8,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const fs = @import("fw_fs");
 const steps = @import("usb_host_file_ops_steps.zig");
-const usb_api = @import("example_helpers").usb_api;
+const usb_host = @import("example_helpers").usb_host_compat;
 
 const Ra8UsbHmscDevice = extern struct {
     device_address: u8 = 0,
@@ -92,21 +92,21 @@ fn runLadder(speed: u8) u16 {
     if (err != ok) return err;
     err = steps.print("\r\n");
     if (err != ok) return err;
-    err = usb_api.ra8_usb_hmsc_init(speed);
+    err = usb_host.ra8_usb_hmsc_init(speed);
     if (err != ok) {
         _ = steps.printFail("host init", err);
         return err;
     }
 
     var device = Ra8UsbHmscDevice{};
-    err = usb_api.ra8_usb_hmsc_enumerate(@ptrCast(&device));
+    err = usb_host.ra8_usb_hmsc_enumerate(@ptrCast(&device));
     if (err != ok) {
-        _ = usb_api.ra8_usb_hmsc_close();
+        _ = usb_host.ra8_usb_hmsc_close();
         return err;
     }
     err = printAttach(&device, speed);
     if (err != ok) {
-        _ = usb_api.ra8_usb_hmsc_close();
+        _ = usb_host.ra8_usb_hmsc_close();
         return err;
     }
 
@@ -114,12 +114,12 @@ fn runLadder(speed: u8) u16 {
     err = steps.mountVolume(&mount);
     if (err != ok) {
         steps.probeLayout();
-        _ = usb_api.ra8_usb_hmsc_close();
+        _ = usb_host.ra8_usb_hmsc_close();
         return err;
     }
 
     const mounted = mount orelse {
-        _ = usb_api.ra8_usb_hmsc_close();
+        _ = usb_host.ra8_usb_hmsc_close();
         return core.err.invalid_state;
     };
     err = steps.suiteCreate(mounted);
@@ -128,7 +128,7 @@ fn runLadder(speed: u8) u16 {
     }
     _ = fs.abi.ra8_fs_unmount(mount);
     if (err != ok) {
-        _ = usb_api.ra8_usb_hmsc_close();
+        _ = usb_host.ra8_usb_hmsc_close();
         return err;
     }
 

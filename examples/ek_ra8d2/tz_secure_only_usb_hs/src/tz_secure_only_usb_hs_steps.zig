@@ -3,8 +3,8 @@
 //!
 //! fw_rtos + ra8_usb_core CDC-ACM worker steps for tz_secure_only_usb_hs.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const board = @import("ra8_board");
-const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
@@ -134,7 +134,7 @@ fn demoCdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
     pinConfiguredState();
     @as(*volatile u32, &s_cdc_activate_count).* +%= 1;
     ux_dcd_ra8_usb_auto_echo_enable(2, 1);
-    _ = example_helpers.usb_api._txe_semaphore_put(&cdc_active_sem);
+    _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
     @as(*volatile u32, &s_cdc_activate_post_put).* +%= 1;
 }
 
@@ -216,25 +216,13 @@ fn intenb0WatchdogEntry(arg: u32) callconv(.c) void {
             intenb0.* = ra8_int0_full_mask;
             @as(*volatile u32, &s_intenb0_rearm_count).* +%= 1;
         }
-        _ = example_helpers.usb_api._tx_thread_sleep(1);
+        _ = tx_rt._tx_thread_sleep(1);
     }
 }
 
 fn demoWorkerSpawnIntenb0Watchdog() void {
     var thread_name = "usbhs_intenb0_wdog".*;
-    _ = example_helpers.usb_api._txe_thread_create(
-        &intenb0_watchdog_thread,
-        &thread_name,
-        intenb0WatchdogEntry,
-        0,
-        &intenb0_watchdog_stack,
-        intenb0_watchdog_stack.len,
-        15,
-        15,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&intenb0_watchdog_thread)), &thread_name, @ptrCast(&intenb0WatchdogEntry), 0, &intenb0_watchdog_stack, intenb0_watchdog_stack.len, 15, 15, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 fn demoWorkerCaptureEchoProbes() void {
@@ -254,7 +242,7 @@ fn demoWorkerEchoLoop() void {
         @as(*volatile u32, &s_demo_diag.loop_iter).* +%= 1;
         const cdc_snap = @as(*const volatile ?*anyopaque, &cdc_acm_val).* orelse {
             @as(*volatile u32, &s_demo_diag.loop_cdc_null).* +%= 1;
-            _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
+            _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
             continue;
         };
         pinConfiguredState();
@@ -263,7 +251,7 @@ fn demoWorkerEchoLoop() void {
         const read_status = cdcRead(cdc_snap, &buf, &n);
         @as(*volatile u32, &s_demo_diag.loop_post_read).* +%= 1;
         if (read_status != ok) {
-            _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
+            _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
             continue;
         }
         @as(*volatile u32, &s_demo_diag.loop_read_ok).* +%= 1;
@@ -296,18 +284,6 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     var sem_name = "cdc_active".*;
     var thread_name = "usb_cdc_echo_hs".*;
     _ = first_unused_memory;
-    _ = example_helpers.usb_api._txe_semaphore_create(&cdc_active_sem, &sem_name, 0, @sizeOf(TxSemaphore));
-    _ = example_helpers.usb_api._txe_thread_create(
-        &demo_thread,
-        &thread_name,
-        demoWorker,
-        0,
-        &demo_stack,
-        demo_thread_stack,
-        8,
-        8,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&cdc_active_sem)), &sem_name, 0);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }

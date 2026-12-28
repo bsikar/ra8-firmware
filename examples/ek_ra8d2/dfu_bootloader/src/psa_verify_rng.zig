@@ -15,6 +15,6 @@ pub fn fw_tls_external_get_random(
     return PSA_ERROR_INSUFFICIENT_ENTROPY;
 }
 
-pub fn mbedtls_ms_time() callconv(.c) u64 {
+pub fn mbedtls_ms_time() u64 {
     return 0;
 }

@@ -1,6 +1,7 @@
 //! USB self-loop: HS host writes and reads back a writable OSPI FS MSC device.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const ospi_dev = @import("usb_selftest_ospi_rw_device.zig");
 const steps = @import("usb_selftest_ospi_rw_steps.zig");
@@ -181,14 +182,14 @@ fn ospirwDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &dbg_dev_step).* = dev_step_attach;
     while (true) {
         @as(*volatile u32, &dbg_dev_step).* = dev_step_parked;
-        _ = abi._tx_thread_sleep(app_cfg.ospirw_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.ospirw_idle_ticks);
     }
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, ospirwDeviceWorker, 0, &device_stack, app_cfg.ospirw_thread_stack, app_cfg.ospirw_dev_priority, app_cfg.ospirw_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, steps.ospirwHostWorker, 0, &host_stack, app_cfg.ospirw_host_stack, app_cfg.ospirw_host_priority, app_cfg.ospirw_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&ospirwDeviceWorker), 0, &device_stack, app_cfg.ospirw_thread_stack, app_cfg.ospirw_dev_priority, app_cfg.ospirw_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&steps.ospirwHostWorker), 0, &host_stack, app_cfg.ospirw_host_stack, app_cfg.ospirw_host_priority, app_cfg.ospirw_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -209,6 +210,6 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "ospirw.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    abi._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

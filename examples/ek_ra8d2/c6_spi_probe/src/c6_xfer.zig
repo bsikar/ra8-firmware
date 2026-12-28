@@ -27,8 +27,7 @@ const c6_probe_hs_poll_ms: u32 = 5;
 const c6_probe_xfer_per_mode: usize = 4;
 const c6_probe_gap_ms: u32 = 100;
 
-extern fn ra8_sci_spi_deinit(channel: u8) callconv(.c) u16;
-
+const ra8_sci_spi_deinit = hal.direct.ra8_sci_spi_deinit;
 var c6_tx: [frm.c6_proto_buf_size]u8 = @splat(0);
 var c6_rx: [frm.c6_proto_buf_size]u8 = @splat(0);
 
@@ -128,7 +127,7 @@ fn oneXfer(index: u32, hs_idx: u8, st: *sb.C6ProbeStats) u8 {
     return reportFrame(st);
 }
 
-pub fn c6_probe_spi_pins_init() callconv(.c) u16 {
+pub fn c6_probe_spi_pins_init() u16 {
     var err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_sck, ra8_psel_sci_async, "c6probe.sck");
     if (err != ok) return err;
     err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_cipo, ra8_psel_sci_async, "c6probe.cipo");
@@ -139,7 +138,7 @@ pub fn c6_probe_spi_pins_init() callconv(.c) u16 {
     return pins.output_init(pins.ctx, ra8_board_pmod1_spi_cs, ra8_level_high);
 }
 
-pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, hs_opt: ?*u8) callconv(.c) bool {
+pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, hs_opt: ?*u8) bool {
     const st = st_opt orelse return false;
     const hs_idx = hs_opt orelse return false;
     const cfg = hal.sci_spi.Cfg{

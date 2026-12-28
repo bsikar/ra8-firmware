@@ -1,6 +1,7 @@
 //! Device MSC worker (over SD snapshot) & host verification ladder for usb_selftest_microsd.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_microsd_console.zig");
 
@@ -159,7 +160,7 @@ pub fn microsdDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &dbg_dev_step).* = dev_step_attach;
     while (true) {
         @as(*volatile u32, &dbg_dev_step).* = dev_step_parked;
-        _ = abi._tx_thread_sleep(app_cfg.microsd_idle_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.microsd_idle_ticks);
     }
 }
 
@@ -260,10 +261,10 @@ fn hostPass() u32 {
 }
 
 pub fn microsdHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(app_cfg.microsd_boot_wait_ticks);
+    _ = tx_rt._tx_thread_sleep(app_cfg.microsd_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = abi._tx_thread_sleep(app_cfg.microsd_retry_ticks);
+        _ = tx_rt._tx_thread_sleep(app_cfg.microsd_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(app_cfg.microsd_idle_ticks);
+    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.microsd_idle_ticks);
 }

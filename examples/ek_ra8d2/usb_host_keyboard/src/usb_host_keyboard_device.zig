@@ -1,6 +1,7 @@
 //! USBX HID boot-keyboard device worker for usb_host_keyboard.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 
 const kbd_keys = [5]u8{ 0x15, 0x04, 0x25, 0x07, 0x1F };
@@ -70,7 +71,7 @@ fn hidActivate(inst: ?*anyopaque) callconv(.c) void {
     cls_val.* = inst;
     pinConfigured();
     if (active_sem_ptr) |sem| {
-        _ = abi._txe_semaphore_put(sem);
+        _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(sem)));
     }
 }
 
@@ -159,7 +160,7 @@ fn sendIter(seq: *u32) void {
             _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
         }
     }
-    _ = abi._tx_thread_sleep(1);
+    _ = tx_rt._tx_thread_sleep(1);
 }
 
 fn deviceWorker(_: u32) callconv(.c) void {
@@ -189,7 +190,7 @@ fn deviceWorker(_: u32) callconv(.c) void {
     while (true) {
         if (cls_val.* == null) {
             if (active_sem_ptr) |sem| {
-                _ = abi._txe_semaphore_get(sem, abi.tx_wait_forever);
+                _ = tx_rt._tx_semaphore_get(@ptrCast(@alignCast(sem)), abi.tx_wait_forever);
             }
             continue;
         }
@@ -199,17 +200,5 @@ fn deviceWorker(_: u32) callconv(.c) void {
 }
 
 pub fn createDeviceThread() void {
-    _ = abi._txe_thread_create(
-        &device_thread,
-        @ptrCast(&device_thread_name),
-        deviceWorker,
-        0,
-        &device_stack,
-        abi.hid_thread_stack,
-        abi.hid_dev_priority,
-        abi.hid_dev_priority,
-        abi.tx_no_time_slice,
-        abi.tx_auto_start,
-        abi.tx_thread_bytes,
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), @ptrCast(&device_thread_name), @ptrCast(&deviceWorker), 0, &device_stack, abi.hid_thread_stack, abi.hid_dev_priority, abi.hid_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }

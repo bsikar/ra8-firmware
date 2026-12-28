@@ -3,8 +3,8 @@
 //!
 //! Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
-const example_helpers = @import("example_helpers");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -84,7 +84,7 @@ fn c6HostedHeartbeat() noreturn {
             con.c6_hosted_puts("c6_hosted_init: port down -- side-band cannot be read\r\n");
         }
         beat +%= 1;
-        _ = example_helpers.usb_api._tx_thread_sleep(c6_hosted_heartbeat_ms);
+        _ = tx_rt._tx_thread_sleep(c6_hosted_heartbeat_ms);
     }
 }
 
@@ -116,19 +116,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_hosted_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (example_helpers.usb_api._txe_thread_create(
-        &c6_hosted_worker,
-        &c6_hosted_worker_name,
-        c6HostedWorkerEntry,
-        0,
-        &c6_hosted_worker_stack_val,
-        c6_hosted_worker_stack_val.len,
-        c6_hosted_worker_prio,
-        c6_hosted_worker_prio,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    ) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&c6_hosted_worker)), &c6_hosted_worker_name, @ptrCast(&c6HostedWorkerEntry), 0, &c6_hosted_worker_stack_val, c6_hosted_worker_stack_val.len, c6_hosted_worker_prio, c6_hosted_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         con.c6_hosted_puts("c6_hosted_init: worker thread creation failed\r\n");
     }
 }
@@ -139,6 +127,6 @@ pub fn main() void {
     rep.c6_hosted_print_banner(c6_hosted_cpuclk_hz, c6_hosted_pclka_hz);
     rep.c6_hosted_print_pin_map();
     con.c6_hosted_puts("c6_hosted_init: entering ThreadX; port init runs from tx_application_define\r\n");
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     c6HostedPanicHalt();
 }

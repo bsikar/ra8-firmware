@@ -2,17 +2,17 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Audited ABI membrane for `libs/core/fw_box/src/` (re-exported from
-//! `example_helpers.box_ffi`) and EK-RA8D2 board bringup APIs.
+//! `example_helpers.box_vectors`) and EK-RA8D2 board bringup APIs.
 
 const builtin = @import("builtin");
-const box_ffi = @import("example_helpers").box_ffi;
+const box_vectors = @import("example_helpers").box_vectors;
 
-pub const Ra8UiRect = box_ffi.Ra8UiRect;
-pub const Ra8Box = box_ffi.Ra8Box;
-pub const Ra8BoxTree = box_ffi.Ra8BoxTree;
-pub const boxTreeInit = box_ffi.boxTreeInit;
-pub const boxAdd = box_ffi.boxAdd;
-pub const boxLayout = box_ffi.boxLayout;
+pub const Ra8UiRect = box_vectors.Ra8UiRect;
+pub const Ra8Box = box_vectors.Ra8Box;
+pub const Ra8BoxTree = box_vectors.Ra8BoxTree;
+pub const boxTreeInit = box_vectors.boxTreeInit;
+pub const boxAdd = box_vectors.boxAdd;
+pub const boxLayout = box_vectors.boxLayout;
 
 pub const board = if (builtin.os.tag == .freestanding) struct {
     /// Selector bit for LED1 (`k_ra8_board_bringup_led1`).
@@ -33,9 +33,9 @@ pub const board = if (builtin.os.tag == .freestanding) struct {
         pclka_hz: u32,
     };
 
+    const core = @import("fw_core");
     const ra8_board = @import("ra8_board");
     const ra8_hal = @import("ra8_hal");
-    extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
     pub fn bringup(console_baud: u32) u16 {
         const cfg = BringupCfg{
@@ -63,6 +63,6 @@ pub const board = if (builtin.os.tag == .freestanding) struct {
     }
 
     pub fn delayMs(ms: u32) void {
-        ra8_delay_ms(ms);
+        core.time.delayMs(ms);
     }
 } else struct {};

@@ -1,6 +1,6 @@
 //! Host-side self-test ladder (USB-HS HMSC + FAT16 verify + RO check) for usb_selftest_hs_host.
 
-const abi = @import("example_helpers").usb_api;
+const abi = @import("example_helpers").usb_selftest;
 
 const hex_chars_u16: u8 = 4;
 const hex_chars_u32: u8 = 8;

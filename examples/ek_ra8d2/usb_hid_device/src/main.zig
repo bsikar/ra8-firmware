@@ -3,8 +3,8 @@
 //!
 //! fw_rtos + ra8_usb_core HID boot-mouse demo for EK-RA8D2 (USB-FS).
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const board = @import("ra8_board");
-const example_helpers = @import("example_helpers");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
@@ -362,30 +362,18 @@ fn demoWorker(arg: u32) callconv(.c) void {
     var phase: DemoPhase = .right;
     while (true) {
         if (@as(*const volatile ?*anyopaque, &hid_class).* == null) {
-            _ = example_helpers.usb_api._tx_thread_sleep(demo_jiggle_period_ticks);
+            _ = tx_rt._tx_thread_sleep(demo_jiggle_period_ticks);
             continue;
         }
         demoJiggleSend(&phase);
-        _ = example_helpers.usb_api._tx_thread_sleep(demo_jiggle_period_ticks);
+        _ = tx_rt._tx_thread_sleep(demo_jiggle_period_ticks);
     }
 }
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     var thread_name = "usb_hid_device".*;
     _ = first_unused_memory;
-    _ = example_helpers.usb_api._txe_thread_create(
-        &demo_thread,
-        &thread_name,
-        demoWorker,
-        0,
-        &demo_stack,
-        demo_thread_stack,
-        8,
-        8,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 fn demoPanicHalt() noreturn {
@@ -401,5 +389,5 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
-    example_helpers.usb_api._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
 }

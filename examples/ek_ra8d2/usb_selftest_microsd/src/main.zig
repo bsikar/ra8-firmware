@@ -1,6 +1,7 @@
 //! USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC.
 
-const abi = @import("example_helpers").usb_api;
+const tx_rt = @import("ra8_c6proto").tx_types;
+const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_microsd_steps.zig");
 
@@ -81,8 +82,8 @@ fn sdSnapshot() u16 {
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&device_thread, &dev_name, steps.microsdDeviceWorker, 0, &device_stack, app_cfg.microsd_thread_stack, app_cfg.microsd_dev_priority, app_cfg.microsd_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = abi._txe_thread_create(&host_thread, &host_name, steps.microsdHostWorker, 0, &host_stack, app_cfg.microsd_host_stack, app_cfg.microsd_host_priority, app_cfg.microsd_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&steps.microsdDeviceWorker), 0, &device_stack, app_cfg.microsd_thread_stack, app_cfg.microsd_dev_priority, app_cfg.microsd_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&steps.microsdHostWorker), 0, &host_stack, app_cfg.microsd_host_stack, app_cfg.microsd_host_priority, app_cfg.microsd_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -108,6 +109,6 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "microsd.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    abi._tx_initialize_kernel_enter();
+    tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

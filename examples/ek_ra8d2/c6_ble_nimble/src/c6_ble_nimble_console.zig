@@ -3,8 +3,8 @@
 //!
 //! Bounded, thread-safe UART console formatters for c6_ble_nimble.
 
+const tx_rt = @import("ra8_c6proto").tx_types;
 const board = @import("ra8_board");
-const example_helpers = @import("example_helpers");
 
 const TxMutex = extern struct {
     words: [13]u32 = @splat(0),
@@ -22,24 +22,24 @@ const TX_WAIT_FOREVER: u32 = 0xFFFFFFFF;
 var console_mtx = TxMutex{};
 var console_mtx_ready: u8 = 0;
 
-pub fn c6_ble_nimble_console_lock_init() callconv(.c) void {
+pub fn c6_ble_nimble_console_lock_init() void {
     var mtx_name = "c6_con".*;
     if (console_mtx_ready == 0) {
-        if (example_helpers.usb_api._txe_mutex_create(&console_mtx, &mtx_name, TX_INHERIT, @sizeOf(TxMutex)) == TX_SUCCESS) {
+        if (tx_rt._txe_mutex_create(@ptrCast(@alignCast(&console_mtx)), &mtx_name, TX_INHERIT, @sizeOf(TxMutex)) == TX_SUCCESS) {
             console_mtx_ready = 1;
         }
     }
 }
 
-pub fn c6_ble_nimble_console_lock() callconv(.c) void {
-    if (console_mtx_ready != 0 and example_helpers.usb_api._tx_thread_identify() != null) {
-        _ = example_helpers.usb_api._txe_mutex_get(&console_mtx, TX_WAIT_FOREVER);
+pub fn c6_ble_nimble_console_lock() void {
+    if (console_mtx_ready != 0 and tx_rt._tx_thread_identify() != null) {
+        _ = tx_rt._tx_mutex_get(@ptrCast(@alignCast(&console_mtx)), TX_WAIT_FOREVER);
     }
 }
 
-pub fn c6_ble_nimble_console_unlock() callconv(.c) void {
-    if (console_mtx_ready != 0 and example_helpers.usb_api._tx_thread_identify() != null) {
-        _ = example_helpers.usb_api._txe_mutex_put(&console_mtx);
+pub fn c6_ble_nimble_console_unlock() void {
+    if (console_mtx_ready != 0 and tx_rt._tx_thread_identify() != null) {
+        _ = tx_rt._tx_mutex_put(@ptrCast(@alignCast(&console_mtx)));
     }
 }
 
@@ -48,7 +48,7 @@ pub fn c6_ble_nimble_puts(text: []const u8) void {
     _ = board.console.write(text[0..len]);
 }
 
-pub fn c6_ble_nimble_put_u32(value: u32) callconv(.c) void {
+pub fn c6_ble_nimble_put_u32(value: u32) void {
     var digits: [c6_ble_nimble_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -65,7 +65,7 @@ pub fn c6_ble_nimble_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub fn c6_ble_nimble_put_i32(value: i32) callconv(.c) void {
+pub fn c6_ble_nimble_put_i32(value: i32) void {
     if (value < 0) {
         c6_ble_nimble_puts("-");
         const mag: u32 = @intCast(-@as(i64, value));
@@ -75,7 +75,7 @@ pub fn c6_ble_nimble_put_i32(value: i32) callconv(.c) void {
     c6_ble_nimble_put_u32(@intCast(value));
 }
 
-fn c6_ble_nimble_put_hex(value: u32, digits: u8) callconv(.c) void {
+fn c6_ble_nimble_put_hex(value: u32, digits: u8) void {
     if (digits == 0 or digits > c6_ble_nimble_hex_digits) return;
     var out: [c6_ble_nimble_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
@@ -94,7 +94,7 @@ pub fn c6_ble_nimble_put_bd_addr_le(bd_addr: ?[*]const u8) callconv(.c) void {
     }
 }
 
-pub fn c6_ble_nimble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_ble_nimble_print_banner(cpuclk_hz: u32, pclka_hz: u32) void {
     c6_ble_nimble_puts("\\r\\n============================================================\\r\\n");
     c6_ble_nimble_puts("c6_ble_nimble: NimBLE 1.10.0 over C6 SPI HCI (ble_hci_c6link)\\r\\n");
     c6_ble_nimble_puts("c6_ble_nimble: CPUCLK=");
