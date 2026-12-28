@@ -23,14 +23,14 @@ var fail_read_on: u32 = 0;
 var fail_prog: bool = false;
 var fail_erase: bool = false;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 const flash_sectors: u32 = 4;
 const flash_bytes: u32 = flash_sectors * xspi.sector_bytes;
 var flash: [flash_bytes]u8 = undefined;
 
-export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16 {
+fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16 {
     _ = instance;
     reads += 1;
     if (fail_read_on == reads) return err_io;
@@ -39,7 +39,7 @@ export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u
     return xspi.ok;
 }
 
-export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16 {
+fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16 {
     _ = instance;
     programs += 1;
     if (fail_prog) return err_timeout;
@@ -51,7 +51,7 @@ export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const 
     return xspi.ok;
 }
 
-export fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16 {
+fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16 {
     _ = instance;
     erases += 1;
     if (fail_erase) return err_timeout;
@@ -81,6 +81,7 @@ fn setup() !*const xspi.Iface {
 const ra8_io_blockdev_xspi_init = io.blockdev_xspi.ra8_io_blockdev_xspi_init;
 
 test "init rejects null arguments with a log line each" {
+    installTestHooks();
     _ = try setup();
     errors_logged = 0;
     try std.testing.expectEqual(xspi.err_null_ptr, ra8_io_blockdev_xspi_init(null, &state, 1, 0, blocks, false));
@@ -89,6 +90,7 @@ test "init rejects null arguments with a log line each" {
 }
 
 test "init rejects out-of-range geometry without touching the state" {
+    installTestHooks();
     _ = try setup();
     try std.testing.expectEqual(xspi.err_invalid_arg, ra8_io_blockdev_xspi_init(&device, &state, xspi.instance_count, 0, blocks, false));
     try std.testing.expectEqual(xspi.err_invalid_arg, ra8_io_blockdev_xspi_init(&device, &state, 0, 512, blocks, false));
@@ -99,6 +101,7 @@ test "init rejects out-of-range geometry without touching the state" {
 }
 
 test "init binds the state and reports the all-ones-erase medium" {
+    installTestHooks();
     const iface = try setup();
     try std.testing.expectEqual(@as(u8, 1), state.instance);
     try std.testing.expectEqual(@as(u32, blocks), state.block_count);
@@ -115,6 +118,7 @@ test "init binds the state and reports the all-ones-erase medium" {
 }
 
 test "read is bounds-checked and propagates a HAL failure mid-request" {
+    installTestHooks();
     const iface = try setup();
     var buf: [blocks * 512]u8 = undefined;
     try std.testing.expectEqual(xspi.err_out_of_range, iface.read.?(device.ctx, 0, blocks + 1, &buf));
@@ -126,6 +130,7 @@ test "read is bounds-checked and propagates a HAL failure mid-request" {
 }
 
 test "read honours a sector-aligned base offset" {
+    installTestHooks();
     _ = try setup();
     var shifted_state: xspi.State = .{ .instance = 0, .base_off = 0, .block_count = 0, .read_only = false };
     var shifted: xspi.Device = .{ .iface = null, .ctx = null };
@@ -138,6 +143,7 @@ test "read honours a sector-aligned base offset" {
 }
 
 test "write runs the whole-sector read-modify-write for a mid-sector block" {
+    installTestHooks();
     const iface = try setup();
     var payload: [512]u8 = undefined;
     @memset(&payload, 0xA5);
@@ -159,6 +165,7 @@ test "write runs the whole-sector read-modify-write for a mid-sector block" {
 }
 
 test "write spanning a sector boundary rewrites both sectors" {
+    installTestHooks();
     const iface = try setup();
     var payload: [4 * 512]u8 = undefined;
     @memset(&payload, 0x3C);
@@ -173,6 +180,7 @@ test "write spanning a sector boundary rewrites both sectors" {
 }
 
 test "write is bounds-checked, read-only guarded and HAL-failure propagating" {
+    installTestHooks();
     const iface = try setup();
     var payload: [512]u8 = undefined;
     @memset(&payload, 0x11);
@@ -191,6 +199,7 @@ test "write is bounds-checked, read-only guarded and HAL-failure propagating" {
 }
 
 test "erase requires sector alignment and clears the span to all-ones" {
+    installTestHooks();
     const iface = try setup();
     try std.testing.expectEqual(xspi.err_invalid_arg, iface.erase.?(device.ctx, 1, xspi.blocks_per_sector));
     try std.testing.expectEqual(xspi.err_invalid_arg, iface.erase.?(device.ctx, 0, xspi.blocks_per_sector - 4));
@@ -204,6 +213,7 @@ test "erase requires sector alignment and clears the span to all-ones" {
 }
 
 test "null ctx and null buffer arguments are refused with a log line each" {
+    installTestHooks();
     const iface = try setup();
     var buf: [512]u8 = undefined;
     errors_logged = 0;
@@ -216,4 +226,11 @@ test "null ctx and null buffer arguments are refused with a log line each" {
     try std.testing.expectEqual(xspi.err_null_ptr, iface.get_caps.?(null, &caps));
     try std.testing.expectEqual(xspi.err_null_ptr, iface.get_caps.?(device.ctx, null));
     try std.testing.expectEqual(@as(u32, 7), errors_logged);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.xspi.read = ra8_xspi_flash_read;
+    io.hooks.xspi.program = ra8_xspi_flash_program;
+    io.hooks.xspi.erase_sector = ra8_xspi_flash_erase_sector;
 }

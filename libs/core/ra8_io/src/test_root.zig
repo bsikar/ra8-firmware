@@ -4,6 +4,7 @@
 //! Lazy test root for `ra8_io` unit tests: exposes every unit without
 //! eagerly forcing unrelated units' driver externs into each test binary.
 
+pub const hooks = @import("io_hooks.zig");
 pub const log = @import("ra8_io_log.zig");
 pub const stream_ram = @import("ra8_io_stream_ram.zig");
 pub const stream_uart = @import("ra8_io_stream_uart.zig");

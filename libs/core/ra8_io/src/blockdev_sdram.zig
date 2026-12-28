@@ -7,6 +7,7 @@
 //! `bd` and `state`
 //! stay opaque here; only ra8_io_blockdev_ram reads their layout.
 
+const io_hooks = @import("io_hooks.zig");
 const io_blockdev_ram = @import("ra8_io_blockdev_ram.zig");
 
 const tag = "ra8_io_blockdev_sdram";
@@ -30,11 +31,17 @@ comptime {
     if (max_blocks != 131072) @compileError("64 MiB / 512 must be 131072");
 }
 
-extern fn ra8_sdramc_init() u16;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+fn ra8_sdramc_init() u16 {
+    return io_hooks.sdram.init();
+}
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    io_hooks.log.emit_error_val(t, m, v);
+}
 
-pub export fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) u16 {
+pub fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) u16 {
     const device = bd orelse {
         ra8_log_emit_error(tag, "bd must not be nullptr");
         return err_null_ptr;

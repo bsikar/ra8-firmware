@@ -51,10 +51,53 @@ pub const Queue = extern struct {
     storage: [queueStorageWords]u64 = @splat(0),
 };
 
-pub extern fn fw_os_irq_lock() callconv(.c) IrqKey;
-pub extern fn fw_os_irq_unlock(key: IrqKey) callconv(.c) void;
-pub extern fn fw_os_uptime_ms() callconv(.c) u32;
-pub extern fn fw_os_tick_hz() callconv(.c) u32;
+/// Pure-Zig DI hook table for OS critical section and clock services.
+pub const Hooks = struct {
+    irqLock: *const fn () IrqKey = defaultIrqLock,
+    irqUnlock: *const fn (IrqKey) void = defaultIrqUnlock,
+    uptimeMs: *const fn () u32 = defaultUptimeMs,
+    tickHz: *const fn () u32 = defaultTickHz,
+
+    fn defaultIrqLock() IrqKey {
+        return 0;
+    }
+
+    fn defaultIrqUnlock(_: IrqKey) void {}
+
+    fn defaultUptimeMs() u32 {
+        return 0;
+    }
+
+    fn defaultTickHz() u32 {
+        return 1000;
+    }
+};
+
+var hooks: Hooks = .{};
+
+pub fn registerHooks(next: Hooks) void {
+    hooks = next;
+}
+
+pub fn resetHooks() void {
+    hooks = .{};
+}
+
+pub fn fw_os_irq_lock() IrqKey {
+    return hooks.irqLock();
+}
+
+pub fn fw_os_irq_unlock(key: IrqKey) void {
+    hooks.irqUnlock(key);
+}
+
+pub fn fw_os_uptime_ms() u32 {
+    return hooks.uptimeMs();
+}
+
+pub fn fw_os_tick_hz() u32 {
+    return hooks.tickHz();
+}
 
 /// Parameterised contract view for the `FW_OS_HAS_QUEUE` capability flag:
 /// when `has_queue` is false, `Queue` resolves to `void`.

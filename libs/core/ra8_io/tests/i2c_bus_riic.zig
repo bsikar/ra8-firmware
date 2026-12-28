@@ -22,11 +22,11 @@ var last_rd_len: u32 = 0;
 var last_stop: bool = false;
 var result: u16 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_i2c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
+fn ra8_i2c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     calls += 1;
     last_channel = channel;
     last_addr = addr;
@@ -36,7 +36,7 @@ export fn ra8_i2c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, sen
     return result;
 }
 
-export fn ra8_i2c_read(channel: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
+fn ra8_i2c_read(channel: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
     calls += 1;
     last_channel = channel;
     last_addr = addr;
@@ -45,7 +45,7 @@ export fn ra8_i2c_read(channel: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
     return result;
 }
 
-export fn ra8_i2c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+fn ra8_i2c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     calls += 1;
     last_channel = channel;
     last_addr = addr;
@@ -57,7 +57,7 @@ export fn ra8_i2c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32,
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_i2c_bus_bind_riic = io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic;
 
 fn reset() void {
@@ -74,12 +74,14 @@ fn bound(channel: u8) !Bus {
 }
 
 test "bind rejects a null bus and logs once" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(riic.err_null_ptr, ra8_io_i2c_bus_bind_riic(null, 0));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "bind rejects channel 3 and up without touching the bus" {
+    installTestHooks();
     reset();
     var b = Bus{ .iface = null, .ctx = null };
     try std.testing.expectEqual(riic.err_invalid_arg, ra8_io_i2c_bus_bind_riic(&b, riic.channel_count));
@@ -89,6 +91,7 @@ test "bind rejects channel 3 and up without touching the bus" {
 }
 
 test "bind fills the vtable and packs the channel into ctx" {
+    installTestHooks();
     reset();
     const b0 = try bound(0);
     const b2 = try bound(2);
@@ -98,6 +101,7 @@ test "bind fills the vtable and packs the channel into ctx" {
 }
 
 test "write forwards channel, address, payload and the stop flag" {
+    installTestHooks();
     reset();
     const b = try bound(1);
     const tx = [_]u8{ 0x10, 0x20, 0x30 };
@@ -112,6 +116,7 @@ test "write forwards channel, address, payload and the stop flag" {
 }
 
 test "read forwards channel, address, buffer and length" {
+    installTestHooks();
     reset();
     const b = try bound(2);
     var rx: [6]u8 = @splat(0);
@@ -123,6 +128,7 @@ test "read forwards channel, address, buffer and length" {
 }
 
 test "transfer forwards both phases" {
+    installTestHooks();
     reset();
     const b = try bound(0);
     const reg = [_]u8{0x0F};
@@ -137,6 +143,7 @@ test "transfer forwards both phases" {
 }
 
 test "a driver error passes straight back through every trampoline" {
+    installTestHooks();
     reset();
     const b = try bound(1);
     result = err_nack;
@@ -144,4 +151,12 @@ test "a driver error passes straight back through every trampoline" {
     try std.testing.expectEqual(err_nack, b.iface.?.read.?(b.ctx, 0x50, null, 0));
     try std.testing.expectEqual(err_nack, b.iface.?.transfer.?(b.ctx, 0x50, null, 0, null, 0));
     try std.testing.expectEqual(@as(u32, 3), calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.i2c.write = ra8_i2c_write;
+    io.hooks.i2c.read = ra8_i2c_read;
+    io.hooks.i2c.transfer = ra8_i2c_transfer;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

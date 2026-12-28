@@ -1,9 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root of the `ra8_io` archive: every ported unit, referenced so its ABI
-//! exports are emitted.
+//! Root of the `ra8_io` archive. Production units are pure Zig; temporary
+//! C-ABI compatibility exports are isolated in `compat_exports.zig` (W5C).
 
+const std = @import("std");
+const fw_if = @import("fw_if");
+const types = @import("ra8_io_types.zig");
+const compat = @import("compat_exports.zig");
+
+pub const hooks = @import("io_hooks.zig");
 pub const log = @import("ra8_io_log.zig");
 pub const stream_ram = @import("ra8_io_stream_ram.zig");
 pub const stream_uart = @import("ra8_io_stream_uart.zig");
@@ -34,32 +40,12 @@ pub const vfs = @import("ra8_io_vfs.zig");
 pub const fsfmt = @import("ra8_io_fsfmt.zig");
 
 comptime {
-    _ = log;
-    _ = stream_ram;
-    _ = stream_uart;
-    _ = stream_usbcdc;
-    _ = spi_bus;
-    _ = spi_bus_spi_b;
-    _ = spi_bus_sci_spi;
-    _ = i2c_bus_riic;
-    _ = i2c_bus_i3c;
-    _ = i2c_bus;
-    _ = netif;
-    _ = netif_net_pal;
-    _ = netif_c6link;
-    _ = blockdev_sdram;
-    _ = blockdev_usbmsc;
-    _ = blockdev_sdhi;
-    _ = stream_blockdev;
-    _ = blockdev_sdspi;
-    _ = blockdev_ram;
-    _ = blockdev;
-    _ = blockdev_mram;
-    _ = blockdev_cache;
-    _ = blockdev_vsource;
-    _ = blockdev_xspi;
-    _ = vfs_namespace;
-    _ = stream;
-    _ = vfs;
-    _ = fsfmt;
+    std.debug.assert(@sizeOf(types.stream.Stream) == @sizeOf(fw_if.stream.Stream));
+    std.debug.assert(@sizeOf(types.stream.Iface) == @sizeOf(fw_if.stream.Iface));
+    std.debug.assert(@sizeOf(types.blockdev.Device) == @sizeOf(fw_if.blockdev.Device));
+    std.debug.assert(@sizeOf(types.blockdev.Caps) == @sizeOf(fw_if.blockdev.Caps));
+    std.debug.assert(@sizeOf(types.i2c.BusOps) == @sizeOf(fw_if.i2c_bus_ops.BusOps));
+    std.debug.assert(@sizeOf(types.spi.BusOps) == @sizeOf(fw_if.spi_bus_ops.BusOps));
+    _ = compat.stream_exports;
+    _ = compat.full_exports;
 }

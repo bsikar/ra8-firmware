@@ -21,11 +21,11 @@ var last_ep: u8 = 0xFF;
 var sent_lens: [4]u16 = .{ 0, 0, 0, 0 };
 var sent_ptrs: [4]usize = .{ 0, 0, 0, 0 };
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16 {
+fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16 {
     sends += 1;
     if (sends == fail_on_send) return err_busy;
     last_ep = ep_addr;
@@ -37,7 +37,7 @@ export fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16 {
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_stream_usbcdc_init = io.stream_usbcdc.ra8_io_stream_usbcdc_init;
 
 fn reset() void {
@@ -60,6 +60,7 @@ fn capture(s: *const Stream) void {
 var big: [cdc.max_chunk + 10]u8 = undefined;
 
 test "init rejects each null argument and logs once per call" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: cdc.State = undefined;
@@ -71,6 +72,7 @@ test "init rejects each null argument and logs once per call" {
 }
 
 test "init records the endpoint and binds a write-only vtable" {
+    installTestHooks();
     reset();
     var s = Stream{ .iface = null, .ctx = null };
     var st: cdc.State = undefined;
@@ -83,6 +85,7 @@ test "init records the endpoint and binds a write-only vtable" {
 }
 
 test "a short write is one send and publishes len" {
+    installTestHooks();
     reset();
     var st = cdc.State{ .ep_addr = 0x81 };
     var n: u32 = 0;
@@ -94,6 +97,7 @@ test "a short write is one send and publishes len" {
 }
 
 test "a write past 65535 bytes splits into a full chunk and the rest" {
+    installTestHooks();
     reset();
     var st = cdc.State{ .ep_addr = 0x81 };
     var n: u32 = 0;
@@ -106,6 +110,7 @@ test "a write past 65535 bytes splits into a full chunk and the rest" {
 }
 
 test "a failed second chunk publishes the bytes already sent" {
+    installTestHooks();
     reset();
     var st = cdc.State{ .ep_addr = 0x81 };
     fail_on_send = 2;
@@ -117,6 +122,7 @@ test "a failed second chunk publishes the bytes already sent" {
 }
 
 test "a zero-length write sends nothing and publishes zero" {
+    installTestHooks();
     reset();
     var st = cdc.State{ .ep_addr = 0x81 };
     var n: u32 = 9;
@@ -126,10 +132,17 @@ test "a zero-length write sends nothing and publishes zero" {
 }
 
 test "write rejects a null context or buffer" {
+    installTestHooks();
     reset();
     var st = cdc.State{ .ep_addr = 0x81 };
     try std.testing.expectEqual(cdc.err_null_ptr, cdc.iface.write.?(null, "a", 1, null));
     try std.testing.expectEqual(cdc.err_null_ptr, cdc.iface.write.?(&st, null, 1, null));
     try std.testing.expectEqual(@as(u32, 2), errors_logged);
     try std.testing.expectEqual(@as(u32, 0), sends);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.usbcdc.ep_send = ra8_usb_pal_ep_send;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

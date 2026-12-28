@@ -6,6 +6,7 @@
 //! The vtable shape is the one the backend units pin against
 //! src/ra8_io_netif_internal.
 
+const io_hooks = @import("io_hooks.zig");
 const tag = "ra8_io_netif";
 
 /// ra8_err_t values this unit returns (ra8_err).
@@ -30,7 +31,9 @@ comptime {
     if (@sizeOf(Bus) != 2 * @sizeOf(usize)) @compileError("Bus must be two pointers");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 const Bound = struct {
     iface: *const Iface,
@@ -51,7 +54,7 @@ fn missing(message: [*:0]const u8) u16 {
 }
 
 /// `ra8_io_netif_send`: hand one frame to the bound transport.
-pub export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) u16 {
+pub fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) u16 {
     const b = switch (vtable(netif)) {
         .bound => |b| b,
         .err => |e| return e,
@@ -61,7 +64,7 @@ pub export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u1
 }
 
 /// `ra8_io_netif_poll`: pump the transport and drain at most one frame.
-pub export fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
+pub fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     const b = switch (vtable(netif)) {
         .bound => |b| b,
         .err => |e| return e,

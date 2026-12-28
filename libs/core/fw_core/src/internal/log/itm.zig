@@ -5,16 +5,14 @@
 //! target when no byte sink is installed.
 //!
 //! Everything here is target-only. A host build has no ITM and no MMIO to
-//! reach, so `ready` reports unavailable and `put` drops the byte, which is
-//! exactly what the C did behind `RA8_OFF_TARGET`.
+//! reach, so `ready` reports unavailable and `put` drops the byte.
 
 const builtin = @import("builtin");
 
-/// True on a freestanding image, false in a host test binary. The C spelled
-/// this `RA8_OFF_TARGET`, inverted.
+/// True on a freestanding image, false in a host test binary.
 pub const on_target = builtin.target.os.tag == .freestanding;
 
-/// ITM register addresses, from the Armv8-M architecture reference manual.
+/// ITM and CoreDebug register addresses from the Armv8-M ARM.
 pub const window = struct {
     /// Stimulus port 0.
     pub const stim0: usize = 0xE000_0000;
@@ -22,6 +20,8 @@ pub const window = struct {
     pub const tcr: usize = 0xE000_0E80;
     /// Trace Enable Register; bit 0 enables stimulus port 0.
     pub const tenr: usize = 0xE000_0E00;
+    /// Debug Exception and Monitor Control Register; bit 24 is TRCENA.
+    pub const demcr: usize = 0xE000_EDFC;
 };
 
 /// How many times `put` checks for stimulus-port space before dropping the
@@ -29,23 +29,33 @@ pub const window = struct {
 pub const poll_limit: u32 = 1000;
 
 const enable_bit: u32 = 1;
+const demcr_trcena_bit: u32 = 1 << 24;
 
 fn reg(comptime address: usize) *volatile u32 {
     return @ptrFromInt(address);
 }
 
-extern fn ra8_scb_trace_enabled() bool;
+/// Optional DI override for trace-enabled checks in host/board tests.
+pub var trace_enabled_hook: ?*const fn () bool = null;
+
+fn traceEnabled() bool {
+    if (trace_enabled_hook) |hook| return hook();
+    if (!on_target) return false;
+    return switch (builtin.cpu.arch) {
+        .thumb => (reg(window.demcr).* & demcr_trcena_bit) != 0,
+        else => false,
+    };
+}
 
 /// Whether the ITM block can be written right now.
 ///
-/// The DEMCR.TRCENA pre-check is load-bearing, not hygiene: reading any ITM
-/// register with the block powered down bus-faults, and a fault handler that
-/// logs would fault a second time and escalate to LOCKUP, hiding the original
-/// PC. That was a real USB bring-up failure.
+/// The DEMCR.TRCENA pre-check is load-bearing: reading any ITM register with
+/// the block powered down bus-faults, and a fault handler that logs would
+/// fault a second time and escalate to LOCKUP, hiding the original PC.
 pub fn ready() bool {
     if (!on_target) return false;
 
-    if (!ra8_scb_trace_enabled()) return false;
+    if (!traceEnabled()) return false;
 
     // Never poke ITM from an exception context. Dropping a log line beats a
     // second fault masking the first one's PC.

@@ -5,6 +5,7 @@
 //! that validates a bound device and dispatches to its backend vtable, plus
 //! ra8_io_blockdev_as_fs_backend, which adapts a device to ra8_fs_backend_t.
 
+const io_hooks = @import("io_hooks.zig");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev";
@@ -33,7 +34,9 @@ comptime {
     if (@sizeOf(FsBackend) != 5 * @sizeOf(usize)) @compileError("fs backend is five pointers");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -47,34 +50,34 @@ fn validate(bd: ?*const Device) ?u16 {
     return null;
 }
 
-pub export fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) u16 {
+pub fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) u16 {
     if (validate(bd)) |rc| return rc;
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const op = bd.?.iface.?.read orelse return nullPtr("backend read op missing");
     return op(bd.?.ctx, lba, count, dst);
 }
 
-pub export fn ra8_io_blockdev_write(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]const u8) u16 {
+pub fn ra8_io_blockdev_write(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     if (validate(bd)) |rc| return rc;
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const op = bd.?.iface.?.write orelse return nullPtr("backend write op missing");
     return op(bd.?.ctx, lba, count, src);
 }
 
-pub export fn ra8_io_blockdev_erase(bd: ?*const Device, lba: u32, count: u32) u16 {
+pub fn ra8_io_blockdev_erase(bd: ?*const Device, lba: u32, count: u32) u16 {
     if (validate(bd)) |rc| return rc;
     const op = bd.?.iface.?.erase orelse return err_not_supported;
     return op(bd.?.ctx, lba, count);
 }
 
-pub export fn ra8_io_blockdev_get_caps(bd: ?*const Device, out: ?*Caps) u16 {
+pub fn ra8_io_blockdev_get_caps(bd: ?*const Device, out: ?*Caps) u16 {
     if (validate(bd)) |rc| return rc;
     const caps = out orelse return nullPtr("out must not be nullptr");
     const op = bd.?.iface.?.get_caps orelse return nullPtr("backend get_caps op missing");
     return op(bd.?.ctx, caps);
 }
 
-pub export fn ra8_io_blockdev_sync(bd: ?*const Device) u16 {
+pub fn ra8_io_blockdev_sync(bd: ?*const Device) u16 {
     if (validate(bd)) |rc| return rc;
     const op = bd.?.iface.?.sync orelse return ok;
     return op(bd.?.ctx);
@@ -138,7 +141,7 @@ fn zeroCaps() Caps {
     };
 }
 
-pub export fn ra8_io_blockdev_as_fs_backend(bd: ?*const Device, out: ?*FsBackend) u16 {
+pub fn ra8_io_blockdev_as_fs_backend(bd: ?*const Device, out: ?*FsBackend) u16 {
     if (validate(bd)) |rc| return rc;
     const backend = out orelse return nullPtr("out must not be nullptr");
     backend.* = .{

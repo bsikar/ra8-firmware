@@ -77,12 +77,12 @@ const rw_caps = ns.Caps{ .supports_streaming_write = true, .supports_sync = true
 var format = ns.Format{ .name = "fake", .caps = rw_caps, .ops = &ops };
 var backend: [5]usize = @splat(0);
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 fn reset() !void {
     format = .{ .name = "fake", .caps = rw_caps, .ops = &ops };
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_init());
@@ -94,6 +94,7 @@ fn reset() !void {
 }
 
 test "mount_auto fills the table and refuses duplicates and overflow" {
+    installTestHooks();
     try reset();
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount_auto("sd", &backend));
     try std.testing.expectEqual(vfs.err_exists, vfs.ra8_io_vfs_mount_auto("sd", &backend));
@@ -112,6 +113,7 @@ test "mount_auto fills the table and refuses duplicates and overflow" {
 }
 
 test "a native mount needs a built-in type and is not unmounted by the table" {
+    installTestHooks();
     try reset();
     var m = vfs.FsMount{ .backend = @splat(0), .type = 0 };
     try std.testing.expectEqual(ns.err_invalid_arg, vfs.ra8_io_vfs_mount("fl", &m));
@@ -123,6 +125,7 @@ test "a native mount needs a built-in type and is not unmounted by the table" {
 }
 
 test "a file handle reads, writes, seeks and closes" {
+    installTestHooks();
     try reset();
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount_auto("sd", &backend));
     var f: ?*vfs.File = null;
@@ -147,6 +150,7 @@ test "a file handle reads, writes, seeks and closes" {
 }
 
 test "open refuses bad modes, read-only writes and a full handle table" {
+    installTestHooks();
     try reset();
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount_auto("sd", &backend));
     var f: ?*vfs.File = null;
@@ -162,6 +166,7 @@ test "open refuses bad modes, read-only writes and a full handle table" {
 }
 
 test "raw open reaches the native format and caps follow it" {
+    installTestHooks();
     try reset();
     var m = vfs.FsMount{ .backend = @splat(0), .type = vfs.fs_type_exfat };
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount("fl", &m));
@@ -182,4 +187,10 @@ test "raw open reaches the native format and caps follow it" {
 comptime {
     _ = @import("fs_stubs.zig");
     _ = @import("fs_stubs.zig").Exports;
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
 }

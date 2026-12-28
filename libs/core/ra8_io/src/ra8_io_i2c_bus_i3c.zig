@@ -8,6 +8,7 @@
 //! are the RIIC unit's mirror of struct ra8_io_i2c_bus_iface, so the layout
 //! is pinned in one place.
 
+const io_hooks = @import("io_hooks.zig");
 const riic = @import("ra8_io_types.zig").i2c;
 
 const tag = "ra8_io_i2c_bus_i3c";
@@ -22,10 +23,18 @@ pub const channelOf = riic.channelOf;
 /// ra8_i3c_i2c_regs: ra8_i3c_i2c_channel_count (HUM Ch 40.1.1, p 2445).
 pub const channel_count: u8 = 1;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16;
-extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) u16;
-extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_i3c_write(ch: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
+    return io_hooks.i3c.write(ch, addr, data, len, restart);
+}
+fn ra8_i3c_read(ch: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) u16 {
+    return io_hooks.i3c.read(ch, addr, buf, len, restart);
+}
+fn ra8_i3c_transfer(ch: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+    return io_hooks.i3c.transfer(ch, addr, wr, wr_len, rd, rd_len);
+}
 
 /// The facade's send_stop is the driver's restart inverted: a write that
 /// keeps the bus ends in a repeated START instead of a STOP.
@@ -44,7 +53,7 @@ fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u
 
 pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer };
 
-pub export fn ra8_io_i2c_bus_bind_i3c(bus: ?*Bus, channel: u8) u16 {
+pub fn ra8_io_i2c_bus_bind_i3c(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

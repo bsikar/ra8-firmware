@@ -7,6 +7,7 @@
 //! vtable is bound through ra8_io_stream_bind, in
 //! ra8_io_stream.zig.
 
+const io_hooks = @import("io_hooks.zig");
 const log = @import("ra8_io_log.zig");
 const io_stream = @import("ra8_io_stream.zig");
 const ram = @import("ra8_io_stream_ram.zig");
@@ -23,9 +24,15 @@ pub const State = extern struct {
     channel: u8,
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) u16;
-extern fn ra8_sci_flush(channel: u8) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_sci_write_polling(ch: u8, data: [*]const u8, len: u32) u16 {
+    return io_hooks.uart.write_polling(ch, data, len);
+}
+fn ra8_sci_flush(ch: u8) u16 {
+    return io_hooks.uart.flush(ch);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -51,7 +58,7 @@ fn uartFlush(ctx: ?*anyopaque) callconv(.c) u16 {
 
 pub const iface = Iface{ .write = &uartWrite, .flush = &uartFlush };
 
-pub export fn ra8_io_stream_uart_init(s: ?*Stream, state: ?*State, channel: u8) u16 {
+pub fn ra8_io_stream_uart_init(s: ?*Stream, state: ?*State, channel: u8) u16 {
     const stream = s orelse return nullPtr("s must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     st.channel = channel;

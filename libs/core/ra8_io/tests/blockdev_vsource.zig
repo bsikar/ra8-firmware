@@ -14,7 +14,7 @@ const log = io.log;
 
 var errors_logged: u32 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 const ra8_io_blockdev_ram_init = io.blockdev_ram.ra8_io_blockdev_ram_init;
@@ -43,6 +43,7 @@ fn bind() !void {
 }
 
 test "init rejects null arguments with a log line each" {
+    installTestHooks();
     _ = try setup();
     errors_logged = 0;
     try std.testing.expectEqual(vsource.err_null_ptr, ra8_io_blockdev_vsource_init(null, &device));
@@ -51,11 +52,13 @@ test "init rejects null arguments with a log line each" {
 }
 
 test "init binds the device and zeroes the bounce buffer" {
+    installTestHooks();
     _ = try setup();
     try bind();
 }
 
 test "null ctx and null buf are refused with a log line each" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [512]u8 = undefined;
@@ -66,6 +69,7 @@ test "null ctx and null buf are refused with a log line each" {
 }
 
 test "offset plus len past u64 is out of range" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [16]u8 = undefined;
@@ -74,6 +78,7 @@ test "offset plus len past u64 is out of range" {
 }
 
 test "aligned whole-sector read is byte-identical" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [1024]u8 = undefined;
@@ -82,6 +87,7 @@ test "aligned whole-sector read is byte-identical" {
 }
 
 test "unaligned head and tail span three sectors" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [1000]u8 = undefined;
@@ -90,6 +96,7 @@ test "unaligned head and tail span three sectors" {
 }
 
 test "sub-sector read inside one sector reads only that sector" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [5]u8 = undefined;
@@ -98,15 +105,21 @@ test "sub-sector read inside one sector reads only that sector" {
 }
 
 test "zero-length read is a no-op ok" {
+    installTestHooks();
     _ = try setup();
     try bind();
     try std.testing.expectEqual(vsource.ok, ra8_io_blockdev_vsource_read(&ctx, 123, @as([*]u8, undefined), 0));
 }
 
 test "device errors propagate unchanged" {
+    installTestHooks();
     _ = try setup();
     try bind();
     var buf: [512]u8 = undefined;
     // lba 8 is one past the eight-block device: the RAM backend bounds it.
     try std.testing.expectEqual(vsource.err_out_of_range, ra8_io_blockdev_vsource_read(&ctx, 8 * 512, &buf, 512));
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
 }

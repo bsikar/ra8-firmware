@@ -309,7 +309,7 @@ fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
     return stat_fat(m, p, dst);
 }
 
-pub export fn ra8_fs_stat(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
+pub fn ra8_fs_stat(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
     fs_lock.lock_acquire();
     const err: u16 = stat_locked(handle, path, out);
     fs_lock.lock_release();

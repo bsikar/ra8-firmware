@@ -6,6 +6,7 @@
 //! ra8_io_stream_ram, which is deleted. The vtable is bound through
 //! ra8_io_stream_bind in ra8_io_stream.zig.
 
+const io_hooks = @import("io_hooks.zig");
 const io_stream = @import("ra8_io_stream.zig");
 
 const Stream = @import("ra8_io_log.zig").Stream;
@@ -25,12 +26,14 @@ pub const State = extern struct {
     len: u32,
 };
 
-const stream_if = @import("fw_if").stream;
+const stream_if = @import("ra8_io_types.zig").stream;
 
 const WriteFn = stream_if.WriteFn;
 pub const Iface = stream_if.Iface;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -58,7 +61,7 @@ fn ramWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) c
 
 pub const iface = Iface{ .write = &ramWrite, .flush = null };
 
-pub export fn ra8_io_stream_ram_init(s: ?*Stream, state: ?*State, buf: ?[*]u8, cap: u32) u16 {
+pub fn ra8_io_stream_ram_init(s: ?*Stream, state: ?*State, buf: ?[*]u8, cap: u32) u16 {
     const stream = s orelse return nullPtr("s must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     const mem = buf orelse return nullPtr("buf must not be nullptr");
@@ -67,7 +70,7 @@ pub export fn ra8_io_stream_ram_init(s: ?*Stream, state: ?*State, buf: ?[*]u8, c
     return io_stream.ra8_io_stream_bind(stream, &iface, st);
 }
 
-pub export fn ra8_io_stream_ram_used(state: ?*const State, out_used: ?*u32) u16 {
+pub fn ra8_io_stream_ram_used(state: ?*const State, out_used: ?*u32) u16 {
     const st = state orelse return nullPtr("state must not be nullptr");
     const out = out_used orelse return nullPtr("out_used must not be nullptr");
     out.* = st.len;

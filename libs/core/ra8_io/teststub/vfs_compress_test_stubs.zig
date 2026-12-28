@@ -1,32 +1,35 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Test stand-ins for the seams `ra8_vfs_compress.zig` links: a RAM-backed
-//! VFS/fs pair and a reversible codec stub. The real codec has its own package
-//! tests (RA8FW-1155); the real `ra8_io` fabric is exercised by the stub-driver
-//! link and the host apps. Freestanding-safe (no libc headers).
+//! Pure-Zig test stand-ins for `ra8_vfs_compress.zig`: a RAM-backed VFS/fs
+//! pair and a reversible codec stub (zero `export fn`).
 
 const std = @import("std");
 
-const Ra8Err = u16;
+pub const Ra8Err = u16;
 const ra8_ok: Ra8Err = 0;
 const ra8_err_invalid_arg: Ra8Err = 0x103;
 const ra8_err_invalid_size: Ra8Err = 0x105;
 const ra8_err_not_found: Ra8Err = 0x106;
 const ra8_err_null_ptr: Ra8Err = 0x504;
 
-// ra8_fs_types: ra8_fs_mode_read = 0, ra8_fs_mode_write = 1.
-const ra8_fs_mode_write: i32 = 1;
+const ra8_fs_mode_write: u8 = 1;
 
 var ram: [256]u8 = @splat(0);
 var ram_len: u32 = 0;
 var write_calls: u32 = 0;
 var open_write_calls: u32 = 0;
 
-export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyopaque) Ra8Err {
+pub fn reset() void {
+    ram = @splat(0);
+    ram_len = 0;
+    write_calls = 0;
+    open_write_calls = 0;
+}
+
+pub fn vfsOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) Ra8Err {
     const p = path orelse return ra8_err_null_ptr;
     const out = out_file orelse return ra8_err_null_ptr;
-    // Refuse "absent:/..." like a missing mount (ra8_err_not_found).
     if (p[0] == 'a' and p[1] == 'b' and p[2] == 's') {
         return ra8_err_not_found;
     }
@@ -37,7 +40,7 @@ export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyo
     return ra8_ok;
 }
 
-export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) Ra8Err {
+pub fn fsWrite(file: ?*anyopaque, buf: ?[*]const u8, len: u32) Ra8Err {
     _ = file;
     const b = buf orelse return ra8_err_null_ptr;
     const n: usize = @min(@as(usize, len), ram.len);
@@ -47,7 +50,7 @@ export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) Ra8Err {
     return ra8_ok;
 }
 
-export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
+pub fn fsRead(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
     _ = file;
     const b = buf orelse return ra8_err_null_ptr;
     const got = got_len orelse return ra8_err_null_ptr;
@@ -57,13 +60,12 @@ export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u
     return ra8_ok;
 }
 
-export fn ra8_fs_close(file: ?*anyopaque) Ra8Err {
+pub fn fsClose(file: ?*anyopaque) Ra8Err {
     _ = file;
     return ra8_ok;
 }
 
-// Reversible codec stub: "RAW^" + XOR 0x5A of the payload.
-export fn fw_compress(
+pub fn compressFn(
     src: ?[*]const u8,
     src_len: u32,
     out: ?[*]u8,
@@ -91,7 +93,7 @@ export fn fw_compress(
     return ra8_ok;
 }
 
-export fn ra8_decompress(
+pub fn decompressFn(
     src: ?[*]const u8,
     src_len: u32,
     out: ?[*]u8,

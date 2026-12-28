@@ -24,11 +24,11 @@ var last_baud: u32 = 0;
 var last_pclk: u32 = 0;
 var result: u16 = 0;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
+fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     calls += 1;
     last_channel = channel;
     last_tx = tx;
@@ -36,7 +36,7 @@ export fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     return result;
 }
 
-export fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
+fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
     calls += 1;
     last_channel = channel;
     last_tx_buf = tx;
@@ -46,7 +46,7 @@ export fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyopaque
     return result;
 }
 
-export fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16 {
+fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16 {
     calls += 1;
     last_channel = channel;
     last_baud = baud_hz;
@@ -55,7 +55,7 @@ export fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16 {
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_spi_bus_bind_spi_b = io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b;
 
 fn reset() void {
@@ -72,12 +72,14 @@ fn bound(channel: u8) !Bus {
 }
 
 test "bind rejects a null bus and logs once" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(spib.err_null_ptr, ra8_io_spi_bus_bind_spi_b(null, 0));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "bind rejects channel 2 and up without touching the bus" {
+    installTestHooks();
     reset();
     var b = Bus{ .iface = null, .ctx = null };
     try std.testing.expectEqual(spib.err_invalid_arg, ra8_io_spi_bus_bind_spi_b(&b, spib.channel_count));
@@ -87,6 +89,7 @@ test "bind rejects channel 2 and up without touching the bus" {
 }
 
 test "bind fills the vtable and packs the channel into ctx" {
+    installTestHooks();
     reset();
     const b0 = try bound(0);
     const b1 = try bound(1);
@@ -96,6 +99,7 @@ test "bind fills the vtable and packs the channel into ctx" {
 }
 
 test "xfer8 forwards channel, byte and rx pointer" {
+    installTestHooks();
     reset();
     const b = try bound(1);
     var rx: u8 = 0;
@@ -108,6 +112,7 @@ test "xfer8 forwards channel, byte and rx pointer" {
 }
 
 test "write_read forwards buffers, length and frame width" {
+    installTestHooks();
     reset();
     const b = try bound(0);
     var tx = [_]u8{ 1, 2, 3, 4 };
@@ -121,6 +126,7 @@ test "write_read forwards buffers, length and frame width" {
 }
 
 test "set_clock forwards baud and pclk" {
+    installTestHooks();
     reset();
     const b = try bound(1);
     try std.testing.expectEqual(spib.ok, b.iface.?.set_clock.?(b.ctx, 4_000_000, 120_000_000));
@@ -130,6 +136,7 @@ test "set_clock forwards baud and pclk" {
 }
 
 test "a driver error passes straight back through every trampoline" {
+    installTestHooks();
     reset();
     const b = try bound(0);
     result = err_busy;
@@ -137,4 +144,12 @@ test "a driver error passes straight back through every trampoline" {
     try std.testing.expectEqual(err_busy, b.iface.?.write_read.?(b.ctx, null, null, 0, 7));
     try std.testing.expectEqual(err_busy, b.iface.?.set_clock.?(b.ctx, 1, 1));
     try std.testing.expectEqual(@as(u32, 3), calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.spi_b.xfer8 = ra8_spi_xfer8;
+    io.hooks.spi_b.write_read = ra8_spi_write_read;
+    io.hooks.spi_b.set_clock = ra8_spi_set_clock;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

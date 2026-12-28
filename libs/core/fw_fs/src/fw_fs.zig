@@ -238,25 +238,87 @@ comptime {
     std.debug.assert(@sizeOf(Space) == @sizeOf(types.FsSpace));
 }
 
+const fat_mount = @import("ra8_fs_fat_mount.zig");
+const fs_file = @import("ra8_fs_file.zig");
+const fat_fileio = @import("ra8_fs_fat_fileio.zig");
+const fat_dir = @import("ra8_fs_fat_dir.zig");
+const fs_dirmk = @import("ra8_fs_dirmk.zig");
+const fs_stat = @import("ra8_fs_stat.zig");
+const fs_space = @import("ra8_fs_space.zig");
+const fs_lock = @import("ra8_fs_lock.zig");
+
+/// Direct pure-Zig wrappers preserving the `fw_fs.abi.*` surface without any
+/// `extern fn` link-time bindings.
 pub const abi = struct {
-    pub extern fn ra8_fs_format(backend: ?*const Backend, opts: ?*const FormatOpts) callconv(.c) Err;
-    pub extern fn ra8_fs_mount(backend: ?*const Backend, out_handle: ?*?*Mount) callconv(.c) Err;
-    pub extern fn ra8_fs_unmount(handle: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_fs_open(handle: ?*anyopaque, path: ?[*:0]const u8, mode: u8, out_file: ?*?*File) callconv(.c) Err;
-    pub extern fn ra8_fs_close(file: ?*File) callconv(.c) Err;
-    pub extern fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) Err;
-    pub extern fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) callconv(.c) Err;
-    pub extern fn ra8_fs_write_file(handle: ?*anyopaque, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) callconv(.c) Err;
-    pub extern fn ra8_fs_seek(file: ?*File, offset_bytes: u64) callconv(.c) Err;
-    pub extern fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) callconv(.c) Err;
-    pub extern fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) callconv(.c) Err;
-    pub extern fn ra8_fs_unlink(handle: ?*const anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
-    pub extern fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
-    pub extern fn ra8_fs_mkdir(handle: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
-    pub extern fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_fs_stat(handle: ?*const anyopaque, path: ?[*:0]const u8, out: ?*Stat) callconv(.c) Err;
-    pub extern fn ra8_fs_free_space(handle: ?*const anyopaque, out: ?*Space) callconv(.c) Err;
-    pub extern fn ra8_fs_set_lock(lock: ?*const Lock) callconv(.c) Err;
+    pub fn ra8_fs_format(backend: ?*const Backend, opts: ?*const FormatOpts) Err {
+        return fat_mount.ra8_fs_format(@ptrCast(backend), @ptrCast(opts));
+    }
+    pub fn ra8_fs_probe(backend: ?*const Backend, out_type: ?*types.FsType) Err {
+        return fat_mount.ra8_fs_probe(@ptrCast(backend), out_type);
+    }
+    pub fn ra8_fs_mount(backend: ?*const Backend, out_handle: ?*?*Mount) Err {
+        return fat_mount.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle));
+    }
+    pub fn ra8_fs_unmount(handle: ?*anyopaque) Err {
+        return fat_mount.ra8_fs_unmount(@ptrCast(@alignCast(handle)));
+    }
+    pub fn ra8_fs_open(handle: ?*anyopaque, path: ?[*:0]const u8, mode: u8, out_file: ?*?*File) Err {
+        return fs_file.ra8_fs_open(@ptrCast(@alignCast(handle)), path, @fromBackingInt(@intCast(mode)), @ptrCast(out_file));
+    }
+    pub fn ra8_fs_close(file: ?*File) Err {
+        return fs_file.ra8_fs_close(@ptrCast(@alignCast(file)));
+    }
+    pub fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Err {
+        return fat_fileio.ra8_fs_read(@ptrCast(@alignCast(file)), buf, max_len, got_len);
+    }
+    pub fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) Err {
+        return fat_fileio.ra8_fs_write(@ptrCast(@alignCast(file)), buf, len);
+    }
+    pub fn ra8_fs_write_file(handle: ?*anyopaque, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) Err {
+        return fat_fileio.ra8_fs_write_file(@ptrCast(@alignCast(handle)), path, data, len);
+    }
+    pub fn ra8_fs_seek(file: ?*File, offset_bytes: u64) Err {
+        return fat_fileio.ra8_fs_seek(@ptrCast(@alignCast(file)), offset_bytes);
+    }
+    pub fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) Err {
+        return fat_fileio.ra8_fs_tell(@ptrCast(@alignCast(file)), out_offset);
+    }
+    pub fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) Err {
+        return fat_fileio.ra8_fs_size(@ptrCast(@alignCast(file)), out_bytes);
+    }
+    pub fn ra8_fs_unlink(handle: ?*const anyopaque, path: ?[*:0]const u8) Err {
+        return fat_dir.ra8_fs_unlink(@ptrCast(@alignCast(handle)), path);
+    }
+    pub fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) Err {
+        return fat_dir.ra8_fs_rename(@ptrCast(@alignCast(handle)), old_path, new_path);
+    }
+    pub fn ra8_fs_mkdir(handle: ?*anyopaque, path: ?[*:0]const u8) Err {
+        return fs_dirmk.ra8_fs_mkdir(@ptrCast(@alignCast(handle)), path);
+    }
+    pub fn ra8_fs_rmdir(handle: ?*const anyopaque, path: ?[*:0]const u8) Err {
+        return fs_dirmk.ra8_fs_rmdir(@ptrCast(@alignCast(handle)), path);
+    }
+    pub fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) Err {
+        return fat_dir.ra8_fs_listdir(@ptrCast(@alignCast(handle)), path, cb, ctx);
+    }
+    pub fn ra8_fs_dir_open(handle: ?*anyopaque, path: ?[*:0]const u8, directory_opt: ?*align(1) types.FsDir) Err {
+        return fat_dir.ra8_fs_dir_open(@ptrCast(@alignCast(handle)), path, directory_opt);
+    }
+    pub fn ra8_fs_dir_next(directory_opt: ?*align(1) types.FsDir, out_opt: ?*types.FsDirent, out_entry_opt: ?*bool) Err {
+        return fat_dir.ra8_fs_dir_next(directory_opt, out_opt, out_entry_opt);
+    }
+    pub fn ra8_fs_dir_close(directory_opt: ?*align(1) types.FsDir) Err {
+        return fat_dir.ra8_fs_dir_close(directory_opt);
+    }
+    pub fn ra8_fs_stat(handle: ?*const anyopaque, path: ?[*:0]const u8, out: ?*Stat) Err {
+        return fs_stat.ra8_fs_stat(@ptrCast(@alignCast(handle)), path, out);
+    }
+    pub fn ra8_fs_free_space(handle: ?*const anyopaque, out: ?*Space) Err {
+        return fs_space.ra8_fs_free_space(@ptrCast(@alignCast(handle)), out);
+    }
+    pub fn ra8_fs_set_lock(lock: ?*const Lock) Err {
+        return fs_lock.ra8_fs_set_lock(@ptrCast(lock));
+    }
 };
 
 const path_buf_cap: usize = 512;

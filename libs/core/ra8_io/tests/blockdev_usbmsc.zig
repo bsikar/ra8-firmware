@@ -22,11 +22,11 @@ var result: u16 = 0;
 var capacity_blocks: u32 = 0;
 var capacity_block_size: u32 = 512;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, _: ?[*]u8) u16 {
+fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, _: ?[*]u8) u16 {
     calls += 1;
     last_lun = lun;
     last_lba = lba;
@@ -34,7 +34,7 @@ export fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, _: ?[*]u8) u16 {
     return result;
 }
 
-export fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, _: ?[*]const u8) u16 {
+fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, _: ?[*]const u8) u16 {
     calls += 1;
     last_lun = lun;
     last_lba = lba;
@@ -42,7 +42,7 @@ export fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, _: ?[*]const u8) u
     return result;
 }
 
-export fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16 {
+fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16 {
     calls += 1;
     last_lun = lun;
     if (result != 0) return result;
@@ -52,7 +52,7 @@ export fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u3
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 const ra8_io_blockdev_usbmsc_init = io.blockdev_usbmsc.ra8_io_blockdev_usbmsc_init;
 
 fn reset() void {
@@ -69,6 +69,7 @@ fn bound(bd: *Bd, st: *State, lun: u8) !void {
 }
 
 test "init rejects a null handle or state, logging each" {
+    installTestHooks();
     reset();
     var bd: Bd = .{ .iface = null, .ctx = null };
     var st: State = .{ .lun = 0 };
@@ -79,6 +80,7 @@ test "init rejects a null handle or state, logging each" {
 }
 
 test "init accepts LUN 0 through k_ra8_hmsc_max_lun and rejects the next" {
+    installTestHooks();
     reset();
     var bd: Bd = .{ .iface = null, .ctx = null };
     var st: State = .{ .lun = 0 };
@@ -93,6 +95,7 @@ test "init accepts LUN 0 through k_ra8_hmsc_max_lun and rejects the next" {
 }
 
 test "read and write go to the bound LUN with the block count" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -108,6 +111,7 @@ test "read and write go to the bound LUN with the block count" {
 }
 
 test "a transfer past the READ(10)/WRITE(10) ceiling is out of range" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -119,6 +123,7 @@ test "a transfer past the READ(10)/WRITE(10) ceiling is out of range" {
 }
 
 test "null ctx or buffer is logged and reported before the driver" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -136,6 +141,7 @@ test "null ctx or buffer is logged and reported before the driver" {
 }
 
 test "a driver error passes straight back" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -149,6 +155,7 @@ test "a driver error passes straight back" {
 }
 
 test "get_caps reports 512-byte writable blocks and rejects other sizes" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -169,6 +176,7 @@ test "get_caps reports 512-byte writable blocks and rejects other sizes" {
 }
 
 test "read and write reject 32-bit LBA + count wraparound" {
+    installTestHooks();
     reset();
     var bd: Bd = undefined;
     var st: State = undefined;
@@ -177,4 +185,12 @@ test "read and write reject 32-bit LBA + count wraparound" {
     try std.testing.expectEqual(usbmsc.err_out_of_range, bd.iface.?.read.?(bd.ctx, 0xFFFF_FFFF, 2, &buf));
     try std.testing.expectEqual(usbmsc.err_out_of_range, bd.iface.?.write.?(bd.ctx, 0xFFFF_FFFF, 2, &buf));
     try std.testing.expectEqual(@as(u32, 0), calls);
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.usbmsc.read10 = ra8_usb_hmsc_read10;
+    io.hooks.usbmsc.write10 = ra8_usb_hmsc_write10;
+    io.hooks.usbmsc.read_capacity = ra8_usb_hmsc_read_capacity;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

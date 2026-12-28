@@ -22,10 +22,10 @@ var last_all_ff: bool = false;
 var fail_on: u32 = 0;
 var commit_to_backing: bool = false;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
+fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
     programs += 1;
     last_addr = addr;
     last_len = len;
@@ -67,12 +67,14 @@ fn hostState(read_only: bool) mram.State {
 }
 
 test "state matches the C layout" {
+    installTestHooks();
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(mram.State, "base"));
     try std.testing.expectEqual(@sizeOf(usize), @offsetOf(mram.State, "block_count"));
     try std.testing.expectEqual(@sizeOf(usize) + 4, @offsetOf(mram.State, "read_only"));
 }
 
 test "init logs null bd and state and rejects zero blocks" {
+    installTestHooks();
     reset();
     var bd: mram.Device = .{ .iface = null, .ctx = null };
     var st: mram.State = undefined;
@@ -84,6 +86,7 @@ test "init logs null bd and state and rejects zero blocks" {
 }
 
 test "init enforces alignment and the fenced upper Code-MRAM scratch window" {
+    installTestHooks();
     const start = mram.scratch_start;
     const end = start + mram.scratch_size;
     // Misaligned base
@@ -106,6 +109,7 @@ test "init enforces alignment and the fenced upper Code-MRAM scratch window" {
 }
 
 test "init binds the vtable and fills the state" {
+    installTestHooks();
     reset();
     var bd: mram.Device = .{ .iface = null, .ctx = null };
     var st: mram.State = undefined;
@@ -119,6 +123,7 @@ test "init binds the vtable and fills the state" {
 }
 
 test "read copies memory-mapped blocks and checks bounds" {
+    installTestHooks();
     reset();
     var st = hostState(false);
     for (&backing, 0..) |*b, i| b.* = @truncate(i);
@@ -129,6 +134,7 @@ test "read copies memory-mapped blocks and checks bounds" {
 }
 
 test "write programs 32-byte units over the secure Code-MRAM gate" {
+    installTestHooks();
     reset();
     var st = hostState(false);
     try std.testing.expectEqual(mram.ok, mram.iface.write.?(&st, 2, 1, &sector));
@@ -140,6 +146,7 @@ test "write programs 32-byte units over the secure Code-MRAM gate" {
 }
 
 test "erase fills 32-byte blocks with 0xFF and round-trips with write and read" {
+    installTestHooks();
     reset();
     commit_to_backing = true;
     @memset(&backing, 0x33);
@@ -174,6 +181,7 @@ test "erase fills 32-byte blocks with 0xFF and round-trips with write and read" 
 }
 
 test "read-only rejects write and erase before touching flash" {
+    installTestHooks();
     reset();
     var st = hostState(true);
     try std.testing.expectEqual(mram.err_not_supported, mram.iface.write.?(&st, 0, 1, &sector));
@@ -184,6 +192,7 @@ test "read-only rejects write and erase before touching flash" {
 var hostStateRw: mram.State = .{ .base = 0, .block_count = blocks, .read_only = false };
 
 test "null arguments log and caps describe a 0xFF erase-before-write device" {
+    installTestHooks();
     reset();
     var st = hostState(true);
     try std.testing.expectEqual(mram.err_null_ptr, mram.iface.read.?(null, 0, 1, &sector));
@@ -203,4 +212,10 @@ test "null arguments log and caps describe a 0xFF erase-before-write device" {
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.mram.write_block = ra8_flash_write_block;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+}

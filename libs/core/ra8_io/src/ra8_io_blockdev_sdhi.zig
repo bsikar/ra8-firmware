@@ -6,6 +6,7 @@
 //! capacity to ra8_sdcard_*; there is no erase and no write buffering, so
 //! both slots stay null.
 
+const io_hooks = @import("io_hooks.zig");
 const tag = "ra8_io_blockdev_sdhi";
 
 /// ra8_err_t values this unit returns (ra8_err).
@@ -18,7 +19,7 @@ pub const erase_value_zero: u8 = 0x00;
 /// One logical block per erase unit.
 pub const erase_unit_blocks: u32 = 1;
 
-const bd_if = @import("fw_if").blockdev;
+const bd_if = @import("ra8_io_types.zig").blockdev;
 
 pub const Caps = bd_if.Caps;
 pub const Iface = bd_if.Iface;
@@ -32,10 +33,18 @@ comptime {
     if (@sizeOf(Device) != 2 * @sizeOf(usize)) @compileError("blockdev is two pointers");
 }
 
-extern fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16;
-extern fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16;
-extern fn ra8_sdcard_get_capacity(out_blocks: *u32) u16;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
+    return io_hooks.sdhi.read_blocks(lba, buf, count);
+}
+fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
+    return io_hooks.sdhi.write_blocks(lba, buf, count);
+}
+fn ra8_sdcard_get_capacity(out_blocks: *u32) u16 {
+    return io_hooks.sdhi.get_capacity(out_blocks);
+}
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const dst = buf orelse {
@@ -81,7 +90,7 @@ pub const iface: Iface = .{
     .sync = null,
 };
 
-pub export fn ra8_io_blockdev_sdhi_init(bd: ?*Device) u16 {
+pub fn ra8_io_blockdev_sdhi_init(bd: ?*Device) u16 {
     const device = bd orelse {
         ra8_log_emit_error(tag, "bd must not be nullptr");
         return err_null_ptr;

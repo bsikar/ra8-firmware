@@ -51,12 +51,12 @@ fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) callconv(
     seen_size += size;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 fn reset() !void {
     fs.reset();
     try std.testing.expectEqual(ns.ok, fsfmt.ra8_io_fsfmt_init());
@@ -70,6 +70,7 @@ fn builtin(t: i32) !*const ns.Format {
 }
 
 test "the type map hands back the shared FAT format and exFAT" {
+    installTestHooks();
     const fat = try builtin(fsfmt.fs_type_fat12);
     try std.testing.expectEqual(fat, try builtin(fsfmt.fs_type_fat16));
     try std.testing.expectEqual(fat, try builtin(fsfmt.fs_type_fat32));
@@ -86,6 +87,7 @@ test "the type map hands back the shared FAT format and exFAT" {
 }
 
 test "probe asks exFAT, then FAT, then registered formats" {
+    installTestHooks();
     try reset();
     var out: ?*const ns.Format = null;
     try std.testing.expectEqual(ns.err_not_found, fsfmt.ra8_io_fsfmt_probe(&backend, &out));
@@ -104,6 +106,7 @@ test "probe asks exFAT, then FAT, then registered formats" {
 }
 
 test "the registry holds eight formats" {
+    installTestHooks();
     try reset();
     for (2..fsfmt.max_formats) |_| try std.testing.expectEqual(ns.ok, fsfmt.ra8_io_fsfmt_register(&fake));
     try std.testing.expectEqual(ns.err_no_mem, fsfmt.ra8_io_fsfmt_register(&fake));
@@ -116,6 +119,7 @@ fn expectRefused(rc: u16, f: ns.Format) !void {
 }
 
 test "register refuses missing operations and capability mismatches" {
+    installTestHooks();
     try expectRefused(ns.err_null_ptr, .{ .ops = &base_ops });
     var ops = base_ops;
     ops.probe = null;
@@ -136,6 +140,7 @@ test "register refuses missing operations and capability mismatches" {
 }
 
 test "a directory cursor needs a power-of-two workspace alignment" {
+    installTestHooks();
     var ops = base_ops;
     ops.dir_open = (try builtin(fsfmt.fs_type_exfat)).ops.dir_open;
     ops.dir_next = (try builtin(fsfmt.fs_type_exfat)).ops.dir_next;
@@ -149,6 +154,7 @@ test "a directory cursor needs a power-of-two workspace alignment" {
 }
 
 test "the built-in listdir walks every entry and closes the cursor" {
+    installTestHooks();
     try reset();
     const ops = (try builtin(fsfmt.fs_type_fat32)).ops;
     fs.dir_entries = 3;
@@ -161,6 +167,7 @@ test "the built-in listdir walks every entry and closes the cursor" {
 }
 
 test "the built-in dir_open needs room for a whole cursor" {
+    installTestHooks();
     try reset();
     const ops = (try builtin(fsfmt.fs_type_exfat)).ops;
     var state: fsfmt.FsDir = .{};
@@ -177,4 +184,10 @@ test "the built-in dir_open needs room for a whole cursor" {
 comptime {
     _ = @import("fs_stubs.zig");
     _ = @import("fs_stubs.zig").Exports;
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
 }

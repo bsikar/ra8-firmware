@@ -116,7 +116,7 @@ fn noop_op() callconv(.c) u16 {
 }
 var backend: [5]usize = @splat(0);
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 fn resetFakes() void {
@@ -135,6 +135,7 @@ fn lastSub() []const u8 {
 }
 
 test "path mutations dispatch the sub-path and log null paths" {
+    installTestHooks();
     resetFakes();
     try std.testing.expectEqual(ns.ok, ns.ra8_io_vfs_unlink("sd:/a.txt"));
     try std.testing.expectEqualStrings("/a.txt", lastSub());
@@ -147,12 +148,14 @@ test "path mutations dispatch the sub-path and log null paths" {
 }
 
 test "a resolve failure is returned and logged with its code" {
+    installTestHooks();
     resetFakes();
     try std.testing.expectEqual(@as(u16, 0x106), ns.ra8_io_vfs_rmdir("zz:/d"));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "read-only mounts, missing capabilities and missing ops are refused" {
+    installTestHooks();
     resetFakes();
     format.caps.read_only = true;
     try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_unlink("sd:/a"));
@@ -168,6 +171,7 @@ test "read-only mounts, missing capabilities and missing ops are refused" {
 }
 
 test "rename stays inside one mount" {
+    installTestHooks();
     resetFakes();
     try std.testing.expectEqual(ns.ok, ns.ra8_io_vfs_rename("sd:/a", "sd:/b"));
     try std.testing.expectEqualStrings("/a", lastSub());
@@ -181,6 +185,7 @@ test "rename stays inside one mount" {
 }
 
 test "stat copies the entry and reports a missing one as not existing" {
+    installTestHooks();
     resetFakes();
     var st: ns.VfsStat = .{ .exists = true, .size_bytes = 9 };
     try std.testing.expectEqual(ns.ok, ns.ra8_io_vfs_stat("sd:/a.txt", &st));
@@ -205,6 +210,7 @@ fn onEntry(_: ?[*:0]const u8, _: u8, size: u64, ctx: ?*anyopaque) callconv(.c) v
 }
 
 test "listdir hands the callback through" {
+    installTestHooks();
     resetFakes();
     listed = 0;
     try std.testing.expectEqual(ns.ok, ns.ra8_io_vfs_listdir("sd:/", &onEntry, &listed));
@@ -213,6 +219,7 @@ test "listdir hands the callback through" {
 }
 
 test "dir requirements report the format's cursor needs" {
+    installTestHooks();
     resetFakes();
     var bytes: u32 = 1;
     var alignment: u8 = 1;
@@ -230,6 +237,7 @@ test "dir requirements report the format's cursor needs" {
 }
 
 test "a directory cursor opens, steps and closes" {
+    installTestHooks();
     resetFakes();
     var ws: [64]u8 align(8) = undefined;
     var dir: ns.Dir = .{};
@@ -259,9 +267,10 @@ test "a directory cursor opens, steps and closes" {
 }
 
 // The other units in the same archive need these to link; unused here.
-export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 test "vfs namespace returns err_not_supported instead of trapping when optional ops are null" {
+    installTestHooks();
     resetFakes();
     const empty_ops = ns.Ops{
         .probe = @ptrCast(&probe_op),
@@ -295,4 +304,10 @@ test "vfs namespace returns err_not_supported instead of trapping when optional 
 comptime {
     _ = @import("fs_stubs.zig");
     _ = @import("fs_stubs.zig").Exports;
+}
+
+fn installTestHooks() void {
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
 }

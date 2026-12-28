@@ -5,10 +5,10 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
-        .ra8_if = .{ .path = "../if" },
+        .ra8_if = .{ .path = "../../core/if" },
         .ra8_io = .{ .path = "../ra8_io" },
-        .fw_mem = .{ .path = "../fw_mem" },
-        .fw_core = .{ .path = "../fw_core" },
+        .fw_mem = .{ .path = "../../core/fw_mem" },
+        .fw_core = .{ .path = "../../core/fw_core" },
     },
     .paths = .{
         "build.zig",

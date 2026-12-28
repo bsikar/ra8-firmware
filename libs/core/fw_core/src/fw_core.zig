@@ -1,16 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package facade for `fw_core`: exports stateless core modules and
-//! pure-Zig DI seams (`di`, `Logger`, `Clock`, `Assert`, `ErrorSink`,
-//! `Services`, `err`, `decomp`, `secure`) directly, plus thin compatibility
-//! bindings for archive singletons until final integration retires the C ABI
-//! archive boundary.
+//! Pure-Zig package facade for `fw_core`: zero `export fn`, zero `extern fn`.
 
 const zig_api = @import("zig_api");
 const secure_internal = @import("secure");
 
-pub const di = @import("di.zig");
+pub const di = zig_api.di;
 pub const Logger = di.Logger;
 pub const Clock = di.Clock;
 pub const Assert = di.Assert;
@@ -20,9 +16,6 @@ pub const Services = di.Services;
 pub const err = @import("err");
 pub const decomp = @import("decomp");
 
-// COMPAT(@fw-final-integrator): archive-singleton bindings remain routed
-// through `zig_api` while `build/workspace/custom_pkgs.zig` wires `zig_api_mod`
-// and external libraries link against `libfw_core_zig.a`.
 pub const boot_region = zig_api.boot_region;
 pub const crashlog = zig_api.crashlog;
 pub const error_interface = zig_api.error_interface;
@@ -31,8 +24,6 @@ pub const pin_validator = zig_api.pin_validator;
 pub const sbrk = zig_api.sbrk;
 pub const time_interface = zig_api.time_interface;
 
-/// Constant-time comparison and volatile memory scrub, routed directly to
-/// native Zig implementations without a C-ABI extern roundtrip.
 pub const secure = struct {
     pub const compare = secure_internal.compare;
     pub const scrub = secure_internal.scrub;
@@ -53,28 +44,19 @@ pub const secure = struct {
     }
 };
 
-/// COMPAT(@fw-final-integrator): thin compat facade over the legacy link-time
-/// weak `ra8_log_emit_*` symbols. New Zig code should accept `fw_core.Logger`.
 pub const log = struct {
-    pub const ByteSinkFn = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
+    pub const ByteSinkFn = zig_api.runtime.log.ByteSink;
 
-    extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-    extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-    extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-    extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-    extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-    extern fn ra8_log_init() callconv(.c) void;
-    extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-    extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
-
-    pub const init = ra8_log_init;
-    pub const emitError = ra8_log_emit_error;
-    pub const emitWarn = ra8_log_emit_warn;
-    pub const emitInfo = ra8_log_emit_info;
-    pub const emitErrorVal = ra8_log_emit_error_val;
-    pub const emitInfoVal = ra8_log_emit_info_val;
-    pub const emitDebug = ra8_log_emit_debug;
-    pub const setByteSink = ra8_log_set_byte_sink;
+    pub const init = zig_api.runtime.log.init;
+    pub const emitError = zig_api.runtime.log.emitError;
+    pub const emitWarn = zig_api.runtime.log.emitWarn;
+    pub const emitInfo = zig_api.runtime.log.emitInfo;
+    pub const emitErrorVal = zig_api.runtime.log.emitErrorVal;
+    pub const emitWarnVal = zig_api.runtime.log.emitWarnVal;
+    pub const emitInfoVal = zig_api.runtime.log.emitInfoVal;
+    pub const emitDebug = zig_api.runtime.log.emitDebug;
+    pub const emitDebugVal = zig_api.runtime.log.emitDebugVal;
+    pub const setByteSink = zig_api.runtime.log.setByteSink;
 
     pub inline fn errToStr(code: err.Err) [*:0]const u8 {
         return err.toStr(code).ptr;
@@ -89,42 +71,34 @@ pub inline fn errToStr(code: err.Err) [*:0]const u8 {
     return log.errToStr(code);
 }
 
-/// Boot region facade.
 pub const boot = struct {
     pub inline fn zeroSdramBss() err.Err {
         return zig_api.boot_region.zeroSdramBss();
     }
 };
 
-/// COMPAT(@fw-final-integrator): thin compat facade over the legacy link-time
-/// weak `ra8_time_*` symbols. New Zig code should accept `fw_core.Clock`.
 pub const time = struct {
-    extern fn ra8_time_init(cpuclk_hz: u32) callconv(.c) err.Err;
-    extern fn ra8_time_ms() callconv(.c) u32;
-    extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-    extern fn ra8_time_on_tick() callconv(.c) void;
+    pub const HwHooks = zig_api.runtime.time.HwHooks;
+    pub const setHwHooks = zig_api.runtime.time.setHwHooks;
+    pub const resetHwHooks = zig_api.runtime.time.resetHwHooks;
+    pub const setRtosTickHook = zig_api.runtime.time.setRtosTickHook;
+    pub const setUsbHook = zig_api.runtime.time.setUsbHook;
 
     pub inline fn init(cpuclk_hz: u32) err.Err {
-        return ra8_time_init(cpuclk_hz);
+        return zig_api.runtime.time.init(cpuclk_hz);
     }
     pub inline fn ms() u32 {
-        return ra8_time_ms();
+        return zig_api.runtime.time.ms();
     }
     pub inline fn delayMs(duration_ms: u32) void {
-        ra8_delay_ms(duration_ms);
+        zig_api.runtime.time.delayMs(duration_ms);
     }
     pub inline fn onTick() void {
-        ra8_time_on_tick();
+        zig_api.runtime.time.onTick();
     }
     pub fn compatClock() Clock {
         return Clock.systickCompat();
     }
 };
 
-/// COMPAT(@fw-final-integrator): alias retained for callers using
-/// `fw_core.secure_abi.memzero`; routed directly to native Zig `secure.memzero`.
-pub const secure_abi = struct {
-    pub inline fn memzero(ptr: ?*anyopaque, len: usize) void {
-        secure.memzero(ptr, len);
-    }
-};
+pub const secure_abi = secure;

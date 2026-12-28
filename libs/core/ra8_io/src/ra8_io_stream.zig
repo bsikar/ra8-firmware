@@ -7,8 +7,9 @@
 //! helpers into small stack buffers. Replaces ra8_io_stream, which is
 //! deleted.
 
-const Stream = @import("ra8_io_log.zig").Stream;
-const Iface = @import("ra8_io_stream_ram.zig").Iface;
+const io_hooks = @import("io_hooks.zig");
+pub const Stream = @import("ra8_io_log.zig").Stream;
+pub const Iface = @import("ra8_io_stream_ram.zig").Iface;
 
 const tag = "ra8_io_stream";
 
@@ -25,7 +26,9 @@ pub const puts_max: u32 = 65535;
 /// Widest min_digits ra8_io_stream_put_hex accepts.
 pub const hex_max_digits: u8 = 8;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -52,7 +55,7 @@ fn validate(s: ?*Stream) u16 {
     return ok;
 }
 
-pub export fn ra8_io_stream_bind(stream: ?*Stream, iface: ?*const Iface, context: ?*anyopaque) u16 {
+pub fn ra8_io_stream_bind(stream: ?*Stream, iface: ?*const Iface, context: ?*anyopaque) u16 {
     const s = stream orelse return err_null_ptr;
     const vtable = iface orelse return err_null_ptr;
     if (context == null) return err_null_ptr;
@@ -61,7 +64,7 @@ pub export fn ra8_io_stream_bind(stream: ?*Stream, iface: ?*const Iface, context
     return ok;
 }
 
-pub export fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
+pub fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const bound = resolveStream(s) catch |e| return switch (e) {
         error.Null => err_null_ptr,
         error.Unbound => err_not_initialized,
@@ -76,7 +79,7 @@ pub export fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_
     return rc;
 }
 
-pub export fn ra8_io_stream_flush(s: ?*Stream) u16 {
+pub fn ra8_io_stream_flush(s: ?*Stream) u16 {
     const bound = resolveStream(s) catch |e| return switch (e) {
         error.Null => err_null_ptr,
         error.Unbound => err_not_initialized,
@@ -85,14 +88,14 @@ pub export fn ra8_io_stream_flush(s: ?*Stream) u16 {
     return flush(bound.stream.ctx);
 }
 
-pub export fn ra8_io_stream_putc(s: ?*Stream, c: u8) u16 {
+pub fn ra8_io_stream_putc(s: ?*Stream, c: u8) u16 {
     const v = validate(s);
     if (v != ok) return v;
     const one = [1]u8{c};
     return ra8_io_stream_write(s, &one, 1, null);
 }
 
-pub export fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) u16 {
+pub fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) u16 {
     const v = validate(s);
     if (v != ok) return v;
     const text = str orelse return nullPtr("str must not be nullptr");
@@ -124,19 +127,19 @@ fn putDigits(s: ?*Stream, value: u64, base: u8, min_digits: u8) u16 {
     return ra8_io_stream_write(s, &out, n, null);
 }
 
-pub export fn ra8_io_stream_put_u32(s: ?*Stream, value: u32) u16 {
+pub fn ra8_io_stream_put_u32(s: ?*Stream, value: u32) u16 {
     const v = validate(s);
     if (v != ok) return v;
     return putDigits(s, value, 10, 1);
 }
 
-pub export fn ra8_io_stream_put_u64(s: ?*Stream, value: u64) u16 {
+pub fn ra8_io_stream_put_u64(s: ?*Stream, value: u64) u16 {
     const v = validate(s);
     if (v != ok) return v;
     return putDigits(s, value, 10, 1);
 }
 
-pub export fn ra8_io_stream_put_hex(s: ?*Stream, value: u32, min_digits: u8) u16 {
+pub fn ra8_io_stream_put_hex(s: ?*Stream, value: u32, min_digits: u8) u16 {
     const v = validate(s);
     if (v != ok) return v;
     if (min_digits == 0 or min_digits > hex_max_digits) return err_invalid_arg;

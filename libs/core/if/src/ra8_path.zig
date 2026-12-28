@@ -51,7 +51,7 @@ fn code(fault: policy.Fault) Err {
     };
 }
 
-pub export fn ra8_path_sanitize_segment(
+pub fn ra8_path_sanitize_segment(
     raw: ?[*:0]const u8,
     out: ?[*]u8,
     cap: usize,
@@ -67,7 +67,7 @@ pub export fn ra8_path_sanitize_segment(
     return core.ok;
 }
 
-pub export fn ra8_path_join_under(
+pub fn ra8_path_join_under(
     parent: ?[*:0]const u8,
     seg: ?[*:0]const u8,
     out: ?[*]u8,
@@ -86,7 +86,7 @@ pub export fn ra8_path_join_under(
     return core.ok;
 }
 
-pub export fn ra8_path_contained(
+pub fn ra8_path_contained(
     parent: ?[*:0]const u8,
     candidate: ?[*:0]const u8,
     out_contained: ?*u8,

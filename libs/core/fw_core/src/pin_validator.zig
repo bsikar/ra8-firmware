@@ -1,16 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI exports for `ra8_pin_validator`.
-//!
-//! The registry behind this file deals in slots and Zig errors. This one
-//! maps them onto the `ra8_err_t` codes the header promises, and emits the
-//! two log lines expected, through `ra8_log_emit_error`.
-//!
+//! Pure-Zig pin validator unit (zero `export fn`, zero `extern fn`).
 
 const registry = @import("pin_validator_registry");
 
-/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: u16 = 0;
     pub const gpio_conflict: u16 = 0x205;
@@ -19,45 +13,33 @@ const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-const tag: [*:0]const u8 = "PINVAL";
-
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-
 var state: registry.Registry = .{};
 
 fn errorFor(e: registry.IndexError) u16 {
     return switch (e) {
-        registry.IndexError.InvalidPort => err.gpio_invalid_port,
-        registry.IndexError.InvalidPin => err.gpio_invalid_pin,
+        error.InvalidPort => err.gpio_invalid_port,
+        error.InvalidPin => err.gpio_invalid_pin,
     };
 }
 
-pub export fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) u16 {
-    const held = owner orelse {
-        ra8_log_emit_error(tag, "owner must not be nullptr");
-        return err.null_ptr;
-    };
-
+pub fn claim(pin: u16, owner: ?*const anyopaque) u16 {
+    const held = owner orelse return err.null_ptr;
     const slot = registry.slotOf(pin) catch |e| return errorFor(e);
-
-    state.claim(slot, held) catch {
-        ra8_log_emit_error(tag, "pin already claimed");
-        return err.gpio_conflict;
-    };
+    state.claim(slot, held) catch return err.gpio_conflict;
     return err.ok;
 }
 
-pub export fn ra8_pin_validator_release(pin: u16) callconv(.c) u16 {
+pub fn release(pin: u16) u16 {
     const slot = registry.slotOf(pin) catch |e| return errorFor(e);
     state.release(slot);
     return err.ok;
 }
 
-pub export fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool {
+pub fn isClaimed(pin: u16) bool {
     const slot = registry.slotOf(pin) catch return false;
     return state.isClaimed(slot);
 }
 
-pub export fn ra8_pin_validator_reset() callconv(.c) void {
+pub fn reset() void {
     state.reset();
 }

@@ -120,61 +120,163 @@ pub const State = extern struct {
     removable_media: bool,
 };
 
-// The seams. Everything below the adapter stays C and substitutes at link time.
+// Pure-Zig DI seams below the adapter: default to direct Zig calls into
+// `ra8_io`, `fw_fs`, and `fw_if_api.fs`, and allow test injection without
+// link-time symbol interposition.
 
-const ra8_io_vfs_mkdir = ra8_io.abi.ra8_io_vfs_mkdir;
-const ra8_io_vfs_unlink = ra8_io.abi.ra8_io_vfs_unlink;
-const ra8_io_vfs_rmdir = ra8_io.abi.ra8_io_vfs_rmdir;
+pub const Hooks = struct {
+    vfs_mkdir: *const fn ([*:0]const u8) u16 = defaultVfsMkdir,
+    vfs_unlink: *const fn ([*:0]const u8) u16 = defaultVfsUnlink,
+    vfs_rmdir: *const fn ([*:0]const u8) u16 = defaultVfsRmdir,
+    vfs_stat: *const fn ([*:0]const u8, *core.NativeStat) u16 = defaultVfsStat,
+    vfs_open: *const fn ([*:0]const u8, u8, *?*anyopaque) u16 = defaultVfsOpen,
+    vfs_rename: *const fn ([*:0]const u8, [*:0]const u8) u16 = defaultVfsRename,
+    vfs_listdir: *const fn ([*:0]const u8, *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ?*anyopaque) u16 = defaultVfsListdir,
+    vfs_free_space: *const fn ([*:0]const u8, *core.NativeSpace) u16 = defaultVfsFreeSpace,
+    vfs_dir_requirements: *const fn ([*:0]const u8, *u32, *u8, *u16) u16 = defaultVfsDirRequirements,
+    vfs_dir_open: *const fn ([*:0]const u8, *core.NativeDir, ?*anyopaque, u32) u16 = defaultVfsDirOpen,
+    vfs_dir_next: *const fn (*core.NativeDir, *core.NativeDirent, *bool) u16 = defaultVfsDirNext,
+    vfs_dir_close: *const fn (*core.NativeDir) u16 = defaultVfsDirClose,
+    fs_read: *const fn (?*anyopaque, [*]u8, u32, *u32) u16 = defaultFsRead,
+    fs_write: *const fn (?*anyopaque, [*]const u8, u32) u16 = defaultFsWrite,
+    fs_seek: *const fn (?*anyopaque, u64) u16 = defaultFsSeek,
+    fs_tell: *const fn (?*anyopaque, *u64) u16 = defaultFsTell,
+    fs_size: *const fn (?*anyopaque, *u64) u16 = defaultFsSize,
+    fs_close: *const fn (?*anyopaque) u16 = defaultFsClose,
+    if_fs_bind: *const fn (*Fs, *const NamespaceIface, *const StreamIface, *const TransactionIface, ?*anyopaque, *const core.Caps) u16 = defaultIfFsBind,
+    if_fs_close: *const fn (*File) u16 = defaultIfFsClose,
+
+    fn defaultVfsMkdir(path: [*:0]const u8) u16 {
+        return ra8_io.abi.ra8_io_vfs_mkdir(path);
+    }
+    fn defaultVfsUnlink(path: [*:0]const u8) u16 {
+        return ra8_io.abi.ra8_io_vfs_unlink(path);
+    }
+    fn defaultVfsRmdir(path: [*:0]const u8) u16 {
+        return ra8_io.abi.ra8_io_vfs_rmdir(path);
+    }
+    fn defaultVfsStat(path: [*:0]const u8, out: *core.NativeStat) u16 {
+        return ra8_io.abi.ra8_io_vfs_stat(path, out);
+    }
+    fn defaultVfsOpen(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
+        return ra8_io.abi.ra8_io_vfs_open(path, mode, out_file);
+    }
+    fn defaultVfsRename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+        return ra8_io.abi.ra8_io_vfs_rename(old_path, new_path);
+    }
+    fn defaultVfsListdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+        return ra8_io.abi.ra8_io_vfs_listdir(path, cb, ctx);
+    }
+    fn defaultVfsFreeSpace(name: [*:0]const u8, out: *core.NativeSpace) u16 {
+        return ra8_io.abi.ra8_io_vfs_free_space(name, out);
+    }
+    fn defaultVfsDirRequirements(path: [*:0]const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
+        return ra8_io.abi.ra8_io_vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open);
+    }
+    fn defaultVfsDirOpen(path: [*:0]const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
+        return ra8_io.abi.ra8_io_vfs_dir_open(path, directory, workspace, workspace_bytes);
+    }
+    fn defaultVfsDirNext(directory: *core.NativeDir, out: *core.NativeDirent, out_entry: *bool) u16 {
+        return ra8_io.abi.ra8_io_vfs_dir_next(directory, out, out_entry);
+    }
+    fn defaultVfsDirClose(directory: *core.NativeDir) u16 {
+        return ra8_io.abi.ra8_io_vfs_dir_close(directory);
+    }
+    fn defaultFsRead(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
+        return fw_fs.abi.ra8_fs_read(@ptrCast(file), buf, max_len, got_len);
+    }
+    fn defaultFsWrite(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
+        return fw_fs.abi.ra8_fs_write(@ptrCast(file), buf, length);
+    }
+    fn defaultFsSeek(file: ?*anyopaque, offset_bytes: u64) u16 {
+        return fw_fs.abi.ra8_fs_seek(@ptrCast(file), offset_bytes);
+    }
+    fn defaultFsTell(file: ?*anyopaque, out_offset: *u64) u16 {
+        return fw_fs.abi.ra8_fs_tell(@ptrCast(file), out_offset);
+    }
+    fn defaultFsSize(file: ?*anyopaque, out_bytes: *u64) u16 {
+        return fw_fs.abi.ra8_fs_size(@ptrCast(file), out_bytes);
+    }
+    fn defaultFsClose(file: ?*anyopaque) u16 {
+        return fw_fs.abi.ra8_fs_close(@ptrCast(file));
+    }
+    fn defaultIfFsBind(out: *Fs, namespace_iface: *const NamespaceIface, stream_iface: *const StreamIface, transaction_iface: *const TransactionIface, ctx: ?*anyopaque, caps: *const core.Caps) u16 {
+        return fw_if_fs.abi.fw_fs_bind(@ptrCast(out), @ptrCast(namespace_iface), @ptrCast(stream_iface), @ptrCast(transaction_iface), ctx, @ptrCast(caps));
+    }
+    fn defaultIfFsClose(file: *File) u16 {
+        return fw_if_fs.abi.fw_fs_close(@ptrCast(file));
+    }
+};
+
+var hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    hooks = next;
+}
+
+pub fn resetHooks() void {
+    hooks = .{};
+}
+
+fn ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
+    return hooks.vfs_mkdir(path);
+}
+fn ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
+    return hooks.vfs_unlink(path);
+}
+fn ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
+    return hooks.vfs_rmdir(path);
+}
 inline fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
-    return ra8_io.abi.ra8_io_vfs_stat(path, out);
+    return hooks.vfs_stat(path, out);
 }
 inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-    return ra8_io.abi.ra8_io_vfs_open(path, mode, out_file);
+    return hooks.vfs_open(path, mode, out_file);
 }
 inline fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
-    return ra8_io.abi.ra8_io_vfs_rename(old_path, new_path);
+    return hooks.vfs_rename(old_path, new_path);
 }
 inline fn ra8_io_vfs_listdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
-    return ra8_io.abi.ra8_io_vfs_listdir(path, cb, ctx);
+    return hooks.vfs_listdir(path, cb, ctx);
 }
 inline fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
-    return ra8_io.abi.ra8_io_vfs_free_space(name, out);
+    return hooks.vfs_free_space(name, out);
 }
 inline fn ra8_io_vfs_dir_requirements(path: [*:0]const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
-    return ra8_io.abi.ra8_io_vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open);
+    return hooks.vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open);
 }
 inline fn ra8_io_vfs_dir_open(path: [*:0]const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
-    return ra8_io.abi.ra8_io_vfs_dir_open(path, directory, workspace, workspace_bytes);
+    return hooks.vfs_dir_open(path, directory, workspace, workspace_bytes);
 }
 inline fn ra8_io_vfs_dir_next(directory: *core.NativeDir, out: *core.NativeDirent, out_entry: *bool) u16 {
-    return ra8_io.abi.ra8_io_vfs_dir_next(directory, out, out_entry);
+    return hooks.vfs_dir_next(directory, out, out_entry);
 }
 inline fn ra8_io_vfs_dir_close(directory: *core.NativeDir) u16 {
-    return ra8_io.abi.ra8_io_vfs_dir_close(directory);
+    return hooks.vfs_dir_close(directory);
 }
 inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
-    return fw_fs.abi.ra8_fs_read(@ptrCast(file), buf, max_len, got_len);
+    return hooks.fs_read(file, buf, max_len, got_len);
 }
 inline fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
-    return fw_fs.abi.ra8_fs_write(@ptrCast(file), buf, length);
+    return hooks.fs_write(file, buf, length);
 }
 inline fn ra8_fs_seek(file: ?*anyopaque, offset_bytes: u64) u16 {
-    return fw_fs.abi.ra8_fs_seek(@ptrCast(file), offset_bytes);
+    return hooks.fs_seek(file, offset_bytes);
 }
 inline fn ra8_fs_tell(file: ?*anyopaque, out_offset: *u64) u16 {
-    return fw_fs.abi.ra8_fs_tell(@ptrCast(file), out_offset);
+    return hooks.fs_tell(file, out_offset);
 }
 inline fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) u16 {
-    return fw_fs.abi.ra8_fs_size(@ptrCast(file), out_bytes);
+    return hooks.fs_size(file, out_bytes);
 }
 inline fn ra8_fs_close(file: ?*anyopaque) u16 {
-    return fw_fs.abi.ra8_fs_close(@ptrCast(file));
+    return hooks.fs_close(file);
 }
 inline fn fw_fs_bind(out: *Fs, namespace_iface: *const NamespaceIface, stream_iface: *const StreamIface, transaction_iface: *const TransactionIface, ctx: ?*anyopaque, caps: *const core.Caps) u16 {
-    return fw_if_fs.abi.fw_fs_bind(@ptrCast(out), @ptrCast(namespace_iface), @ptrCast(stream_iface), @ptrCast(transaction_iface), ctx, @ptrCast(caps));
+    return hooks.if_fs_bind(out, namespace_iface, stream_iface, transaction_iface, ctx, caps);
 }
 inline fn fw_fs_close(file: *File) u16 {
-    return fw_if_fs.abi.fw_fs_close(@ptrCast(file));
+    return hooks.if_fs_close(file);
 }
 
 // Namespace operations.
@@ -307,7 +409,7 @@ fn vfsListdir(
 fn pathOp(
     ctx: ?*anyopaque,
     path: [*:0]const u8,
-    operation: *const fn ([*:0]const u8) callconv(.c) u16,
+    operation: *const fn ([*:0]const u8) u16,
 ) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
@@ -638,7 +740,7 @@ fn dirRequirements(
 }
 
 /// Bind a live named VFS mount into the portable filesystem facade.
-pub export fn fw_fs_ra8_vfs_init(
+pub fn fw_fs_ra8_vfs_init(
     out: ?*Fs,
     state_arg: ?*State,
     cfg_arg: ?*const Config,
@@ -823,3 +925,7 @@ pub const ZigVfsAdapter = struct {
         return sp;
     }
 };
+
+comptime {
+    _ = @import("compat_exports.zig");
+}

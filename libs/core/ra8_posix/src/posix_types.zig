@@ -313,11 +313,13 @@ pub fn fw_fs_close(file: *FsFile) Ra8Err {
     return if_api.fs.abi.fw_fs_close(@ptrCast(file));
 }
 
-pub extern "c" fn ra8_io_stream_bind(
+pub fn ra8_io_stream_bind(
     stream: *IoStream,
     iface: *const IoStreamIface,
     context: ?*anyopaque,
-) Ra8Err;
+) Ra8Err {
+    return ra8_io.abi.ra8_io_stream_bind(stream, iface, context);
+}
 
 pub fn fw_arena_init(arena: *Arena, base: ?*anyopaque, size: u32) Ra8Err {
     const ptr: [*]u8 = @ptrCast(base orelse return ra8_err_null_ptr);

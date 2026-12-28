@@ -414,7 +414,7 @@ pub fn truncate_locked(file_opt: ?*c.FsFile, new_size: u64) u16 {
 /// Public truncate entry: takes the library lock, runs the guarded body,
 /// releases it. Lock contract (RA8_OWNS_RESOURCE in the C original): this
 /// function owns `ra8_fs_lock` for the duration of the call.
-pub export fn ra8_fs_truncate(file: ?*c.FsFile, new_size: u64) u16 {
+pub fn ra8_fs_truncate(file: ?*c.FsFile, new_size: u64) u16 {
     fs_lock.lock_acquire();
     const err = truncate_locked(file, new_size);
     fs_lock.lock_release();

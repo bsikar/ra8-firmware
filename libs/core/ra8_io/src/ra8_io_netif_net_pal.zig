@@ -7,8 +7,7 @@
 //! NULL and every call goes straight to the PAL, whose own validation and
 //! error codes pass through.
 
-const builtin = @import("builtin");
-const net_pal = @import("ra8_net_pal");
+const io_hooks = @import("io_hooks.zig");
 const front = @import("ra8_io_netif.zig");
 
 pub const Iface = front.Iface;
@@ -16,13 +15,15 @@ pub const Bus = front.Bus;
 
 const tag = "ra8_io_netif_net_pal";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-const test_net_pal_stubs = struct {
-    extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) u16;
-    extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
-};
-const ra8_net_pal_send_frame = if (builtin.is_test) test_net_pal_stubs.ra8_net_pal_send_frame else net_pal.abi.ra8_net_pal_send_frame;
-const ra8_net_pal_recv_frame = if (builtin.is_test) test_net_pal_stubs.ra8_net_pal_recv_frame else net_pal.abi.ra8_net_pal_recv_frame;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) u16 {
+    return io_hooks.net_pal.send_frame(frame, len);
+}
+fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
+    return io_hooks.net_pal.recv_frame(out_buf, inout_len);
+}
 
 fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -42,7 +43,7 @@ fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
 const net_pal_iface = Iface{ .send = send, .poll = poll };
 
 /// `ra8_io_netif_bind_net_pal`: bind the ESWM singleton into a handle.
-pub export fn ra8_io_netif_bind_net_pal(netif: ?*Bus) u16 {
+pub fn ra8_io_netif_bind_net_pal(netif: ?*Bus) u16 {
     const n = netif orelse return missing("netif must not be nullptr");
     n.iface = &net_pal_iface;
     n.ctx = null;

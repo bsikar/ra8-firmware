@@ -15,7 +15,6 @@
 //! codec has its own package tests (RA8FW-1155).
 
 const std = @import("std");
-const builtin = @import("builtin");
 
 pub const Ra8Err = u16;
 pub const ra8_ok: Ra8Err = 0;
@@ -30,40 +29,66 @@ const ra8_fs_mode_read: u8 = fw_fs.mode_read;
 const ra8_fs_mode_write: u8 = fw_fs.mode_write;
 const FsFile = fw_fs.File;
 
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
-    return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
+pub const Hooks = struct {
+    vfs_open: *const fn (?[*:0]const u8, u8, ?*?*FsFile) Ra8Err = defaultVfsOpen,
+    fs_close: *const fn (?*FsFile) Ra8Err = defaultFsClose,
+    fs_read: *const fn (?*FsFile, ?[*]u8, u32, ?*u32) Ra8Err = defaultFsRead,
+    fs_write: *const fn (?*FsFile, ?[*]const u8, u32) Ra8Err = defaultFsWrite,
+    compress_fn: *const fn (?[*]const u8, u32, ?[*]u8, u32, ?*anyopaque, u32, ?*u32) Ra8Err = defaultCompress,
+    decompress_fn: *const fn (?[*]const u8, u32, ?[*]u8, u32, ?*u32) Ra8Err = defaultDecompress,
+
+    fn defaultVfsOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+        return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
+    }
+    fn defaultFsClose(file: ?*FsFile) Ra8Err {
+        return fw_fs.abi.ra8_fs_close(file);
+    }
+    fn defaultFsRead(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
+        return fw_fs.abi.ra8_fs_read(file, buf, max_len, got_len);
+    }
+    fn defaultFsWrite(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
+        return fw_fs.abi.ra8_fs_write(file, buf, len);
+    }
+    fn defaultCompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) Ra8Err {
+        return compress.abi.fw_compress(src, src_len, out, out_cap, scratch, scratch_len, out_len);
+    }
+    fn defaultDecompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) Ra8Err {
+        return compress.abi.ra8_decompress(src, src_len, out, out_cap, out_len);
+    }
+};
+
+pub var hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    hooks = next;
 }
-const ra8_fs_close = fw_fs.abi.ra8_fs_close;
+
+pub fn resetHooks() void {
+    hooks = .{};
+}
+
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+    return hooks.vfs_open(path, mode, out_file);
+}
+inline fn ra8_fs_close(file: ?*FsFile) Ra8Err {
+    return hooks.fs_close(file);
+}
 inline fn ra8_fs_read(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
-    return fw_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
+    return hooks.fs_read(file, buf, max_len, got_len);
 }
 inline fn ra8_fs_write(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
-    return fw_fs.abi.ra8_fs_write(file, buf, @intCast(len));
+    return hooks.fs_write(file, buf, len);
 }
-const test_codec_stubs = struct {
-    extern fn fw_compress(
-        src: ?[*]const u8,
-        src_len: u32,
-        out: ?[*]u8,
-        out_cap: u32,
-        scratch: ?*anyopaque,
-        scratch_len: u32,
-        out_len: ?*u32,
-    ) callconv(.c) Ra8Err;
-    extern fn ra8_decompress(
-        src: ?[*]const u8,
-        src_len: u32,
-        out: ?[*]u8,
-        out_cap: u32,
-        out_len: ?*u32,
-    ) callconv(.c) Ra8Err;
-};
-const fw_compress = if (builtin.is_test) test_codec_stubs.fw_compress else compress.abi.fw_compress;
-const ra8_decompress = if (builtin.is_test) test_codec_stubs.ra8_decompress else compress.abi.ra8_decompress;
+inline fn fw_compress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) Ra8Err {
+    return hooks.compress_fn(src, src_len, out, out_cap, scratch, scratch_len, out_len);
+}
+inline fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) Ra8Err {
+    return hooks.decompress_fn(src, src_len, out, out_cap, out_len);
+}
 
 /// ra8_vfs_compress: `[[nodiscard]] Ra8Err ra8_vfs_compress_write(...)`.
 /// Validate, compress into the caller blob, stream the blob to the file.
-pub export fn ra8_vfs_compress_write(
+pub fn ra8_vfs_compress_write(
     path: ?[*:0]const u8,
     src: ?[*]const u8,
     src_len: u32,
@@ -97,7 +122,7 @@ pub export fn ra8_vfs_compress_write(
 
 /// ra8_vfs_compress: `[[nodiscard]] Ra8Err ra8_vfs_compress_read(...)`.
 /// Pull the whole blob off the file, inflate it into the caller output.
-pub export fn ra8_vfs_compress_read(
+pub fn ra8_vfs_compress_read(
     path: ?[*:0]const u8,
     blob_buf: ?[*]u8,
     blob_cap: u32,
@@ -169,8 +194,33 @@ test {
 
 const unit_tests = struct {
     const vfs = @import("ra8_vfs_compress.zig");
+    const stubs = @import("vfs_stubs");
+    fn stubOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+        return stubs.vfsOpen(path, mode, @ptrCast(out_file));
+    }
+    fn stubClose(file: ?*FsFile) Ra8Err {
+        return stubs.fsClose(@ptrCast(file));
+    }
+    fn stubRead(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
+        return stubs.fsRead(@ptrCast(file), buf, max_len, got_len);
+    }
+    fn stubWrite(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
+        return stubs.fsWrite(@ptrCast(file), buf, len);
+    }
+    fn installStubs() void {
+        stubs.reset();
+        vfs.setHooks(.{
+            .vfs_open = stubOpen,
+            .fs_close = stubClose,
+            .fs_read = stubRead,
+            .fs_write = stubWrite,
+            .compress_fn = stubs.compressFn,
+            .decompress_fn = stubs.decompressFn,
+        });
+    }
 
     test "write rejects null pointers" {
+        installStubs();
         var blob: [16]u8 = undefined;
         var scratch: [8]u8 = undefined;
         var out_len: u32 = 0;
@@ -182,6 +232,7 @@ const unit_tests = struct {
     }
 
     test "read rejects null pointers" {
+        installStubs();
         var blob: [16]u8 = undefined;
         var out: [16]u8 = undefined;
         var out_len: u32 = 0;
@@ -192,6 +243,7 @@ const unit_tests = struct {
     }
 
     test "round trip through the stubbed VFS" {
+        installStubs();
         var payload: [24]u8 = undefined;
         for (&payload, 0..) |*b, i| b.* = @intCast(i * 7 + 1);
         var blob: [64]u8 = undefined;
@@ -208,6 +260,7 @@ const unit_tests = struct {
     }
 
     test "blob filling blob_cap exactly is refused as invalid_size" {
+        installStubs();
         var payload: [16]u8 = undefined;
         @memset(&payload, 0x42);
         var blob: [24]u8 = undefined;
@@ -223,6 +276,7 @@ const unit_tests = struct {
     }
 
     test "missing mount propagates not_found" {
+        installStubs();
         var payload: [4]u8 = .{ 1, 2, 3, 4 };
         var blob: [32]u8 = undefined;
         var scratch: [8]u8 = undefined;
@@ -235,6 +289,7 @@ const unit_tests = struct {
     }
 
     test "zero-length payload round trips and zero blob_cap read is refused" {
+        installStubs();
         var empty_src: [1]u8 = .{0};
         var blob: [16]u8 = @splat(0);
         var scratch: [8]u8 = @splat(0);

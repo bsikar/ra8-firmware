@@ -935,7 +935,7 @@ pub fn check_locked(handle_opt: ?*c.FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, 
 }
 
 /// Public entry point: the consistency check with the library-lock brackets.
-pub export fn ra8_fs_check(handle: ?*c.FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*c.FsCheckReport) u16 {
+pub fn ra8_fs_check(handle: ?*c.FsMount, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*c.FsCheckReport) u16 {
     fs_lock.lock_acquire();
     const err = check_locked(handle, bitmap, bitmap_bytes, report);
     fs_lock.lock_release();

@@ -165,17 +165,12 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const vfs_test = b.addTest(.{ .root_module = vfs_test_under });
     const vfs_stub_module = b.createModule(.{
         .root_source_file = b.path("teststub/vfs_compress_test_stubs.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const vfs_stub = b.addLibrary(.{
-        .name = "vfs_compress_test_stubs",
-        .linkage = .static,
-        .root_module = vfs_stub_module,
-    });
-    vfs_test.root_module.linkLibrary(vfs_stub);
+    vfs_test_under.addImport("vfs_stubs", vfs_stub_module);
+    const vfs_test = b.addTest(.{ .root_module = vfs_test_under });
     test_step.dependOn(&b.addRunArtifact(vfs_test).step);
 }

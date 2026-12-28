@@ -101,7 +101,7 @@ fn setAttrLocked(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clea
     return setAttrFat(m, p, set_mask, clear_mask);
 }
 
-pub export fn ra8_fs_set_attr(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
+pub fn ra8_fs_set_attr(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
     lock.lock_acquire();
     defer lock.lock_release();
     return setAttrLocked(handle, path, set_mask, clear_mask);

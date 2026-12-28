@@ -18,21 +18,21 @@ var sdramc_status: u16 = sdram.ok;
 var errors_logged: u32 = 0;
 var error_value: u32 = 0;
 
-export fn ra8_sdramc_init() u16 {
+fn ra8_sdramc_init() u16 {
     sdramc_calls += 1;
     return sdramc_status;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
+fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
     error_value = value;
 }
 
 // The archive root also emits the log unit; satisfy its imports.
-export fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
+fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
 
 const ra8_io_blockdev_sdram_init = io.blockdev_sdram.ra8_io_blockdev_sdram_init;
 
@@ -56,33 +56,39 @@ fn expectRejectedEarly(expected: u16, rc: u16, logged: u32) !void {
 }
 
 test "null bd logs and returns null_ptr before touching the controller" {
+    installTestHooks();
     reset();
     try expectRejectedEarly(sdram.err_null_ptr, ra8_io_blockdev_sdram_init(null, &state, 64), 1);
 }
 
 test "null state logs and returns null_ptr" {
+    installTestHooks();
     reset();
     try expectRejectedEarly(sdram.err_null_ptr, ra8_io_blockdev_sdram_init(&device, null, 64), 1);
 }
 
 test "zero blocks is invalid_size" {
+    installTestHooks();
     reset();
     try expectRejectedEarly(sdram.err_invalid_size, ra8_io_blockdev_sdram_init(&device, &state, 0), 0);
 }
 
 test "one block past the window is invalid_size" {
+    installTestHooks();
     reset();
     const rc = ra8_io_blockdev_sdram_init(&device, &state, sdram.max_blocks + 1);
     try expectRejectedEarly(sdram.err_invalid_size, rc, 0);
 }
 
 test "the whole window is accepted" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(sdram.ok, ra8_io_blockdev_sdram_init(&device, &state, 131072));
     try std.testing.expectEqual(@as(u32, 131072), state.block_count);
 }
 
 test "controller failure is logged and returned, RAM backend untouched" {
+    installTestHooks();
     reset();
     sdramc_status = err_io;
     try std.testing.expectEqual(err_io, ra8_io_blockdev_sdram_init(&device, &state, 64));
@@ -92,6 +98,7 @@ test "controller failure is logged and returned, RAM backend untouched" {
 }
 
 test "success binds the window as a writable RAM device" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(sdram.ok, ra8_io_blockdev_sdram_init(&device, &state, 64));
     try std.testing.expectEqual(@as(u32, 1), sdramc_calls);
@@ -101,4 +108,11 @@ test "success binds the window as a writable RAM device" {
     try std.testing.expectEqual(@as(u32, 64), state.block_count);
     try std.testing.expect(!state.read_only);
     try std.testing.expectEqual(@as(u32, 0), errors_logged);
+}
+
+fn installTestHooks() void {
+    io.hooks.sdram.init = ra8_sdramc_init;
+    io.hooks.log.emit_error = ra8_log_emit_error;
+    io.hooks.log.emit_error_val = ra8_log_emit_error_val;
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
 }

@@ -418,7 +418,7 @@ pub fn format_locked(backend_opt: ?*const c.FsBackend, opts_opt: ?*const c.FsFor
 // carries the guarantee the C side spelled with `RA8_OWNS_RESOURCE`.
 
 /// Format a volume: partition, geometry, and FAT/exFAT structures, per `opts`.
-export fn ra8_fs_format(
+pub fn ra8_fs_format(
     backend: ?*const c.FsBackend,
     opts: ?*const c.FsFormatOpts,
 ) c.Ra8Err {
@@ -428,7 +428,7 @@ export fn ra8_fs_format(
 }
 
 /// Detect the volume type on `backend` without mounting it.
-export fn ra8_fs_probe(
+pub fn ra8_fs_probe(
     backend: ?*const c.FsBackend,
     out_type: ?*c.FsType,
 ) c.Ra8Err {
@@ -438,7 +438,7 @@ export fn ra8_fs_probe(
 }
 
 /// Mount the auto-selected partition of `backend`'s medium.
-export fn ra8_fs_mount(
+pub fn ra8_fs_mount(
     backend: ?*const c.FsBackend,
     out_handle: ?*?*c.FsMount,
 ) c.Ra8Err {
@@ -452,7 +452,7 @@ export fn ra8_fs_mount(
 }
 
 /// Mount partition `index` (zero-based) of `backend`'s medium.
-export fn ra8_fs_mount_partition(
+pub fn ra8_fs_mount_partition(
     backend: ?*const c.FsBackend,
     index: u8,
     out_handle: ?*?*c.FsMount,
@@ -463,7 +463,7 @@ export fn ra8_fs_mount_partition(
 }
 
 /// Unmount the volume `handle` refers to and release its mount slot.
-export fn ra8_fs_unmount(handle: ?*c.FsMount) c.Ra8Err {
+pub fn ra8_fs_unmount(handle: ?*c.FsMount) c.Ra8Err {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return unmount_locked(handle);

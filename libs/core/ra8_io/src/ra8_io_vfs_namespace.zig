@@ -10,6 +10,7 @@
 //! mount table and its resolve/split/find/streq helpers live in
 //! ra8_io_vfs.zig and are reached as externs.
 
+const io_hooks = @import("io_hooks.zig");
 const io_vfs = @import("ra8_io_vfs.zig");
 
 const tag = "ra8_io_vfs_namespace";
@@ -152,8 +153,12 @@ comptime {
     if (@offsetOf(Dir, "is_open") != 2 * p + 4) @compileError("Dir layout");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    io_hooks.log.emit_error_val(t, m, v);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -196,19 +201,19 @@ fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]co
     return f(t.slot.mount_ctx, t.sub);
 }
 
-pub export fn ra8_io_vfs_unlink(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_unlink(path: ?[*:0]const u8) u16 {
     return mutatePath(path, "unlink", null);
 }
 
-pub export fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) u16 {
     return mutatePath(path, "mkdir", "supports_mkdir");
 }
 
-pub export fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) u16 {
     return mutatePath(path, "rmdir", "supports_rmdir");
 }
 
-pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
     const old = old_path orelse return nullPtr("old_path must not be nullptr");
     const new = new_path orelse return nullPtr("new_path must not be nullptr");
     var old_name: [name_max]u8 = undefined;
@@ -230,7 +235,7 @@ pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const 
     return f(slot.mount_ctx, osub, nsub);
 }
 
-pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
+pub fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
     const p = path orelse return nullPtr("path must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     o.* = .{};
@@ -255,7 +260,7 @@ pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
     return ok;
 }
 
-pub export fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) u16 {
+pub fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) u16 {
     const p = path orelse return nullPtr("path must not be nullptr");
     const callback = cb orelse return nullPtr("cb must not be nullptr");
     var t: Target = undefined;
@@ -266,7 +271,7 @@ pub export fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*an
     return listdir_fn(t.slot.mount_ctx, t.sub, callback, ctx);
 }
 
-pub export fn ra8_io_vfs_dir_requirements(
+pub fn ra8_io_vfs_dir_requirements(
     path: ?[*:0]const u8,
     out_bytes: ?*u32,
     out_align: ?*u8,
@@ -291,7 +296,7 @@ pub export fn ra8_io_vfs_dir_requirements(
     return ok;
 }
 
-pub export fn ra8_io_vfs_dir_open(
+pub fn ra8_io_vfs_dir_open(
     path: ?[*:0]const u8,
     directory: ?*Dir,
     workspace: ?*anyopaque,
@@ -317,7 +322,7 @@ pub export fn ra8_io_vfs_dir_open(
     return ok;
 }
 
-pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry: ?*bool) u16 {
+pub fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry: ?*bool) u16 {
     const dir = directory orelse return err_null_ptr;
     const o = out orelse return err_null_ptr;
     const entry = out_entry orelse return err_null_ptr;
@@ -329,7 +334,7 @@ pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry:
     return next_fn(dir.state, o, entry);
 }
 
-pub export fn ra8_io_vfs_dir_close(directory: ?*Dir) u16 {
+pub fn ra8_io_vfs_dir_close(directory: ?*Dir) u16 {
     const dir = directory orelse return err_null_ptr;
     const fmt = dir.format orelse return err_invalid_state;
     if (!dir.is_open) return err_invalid_state;

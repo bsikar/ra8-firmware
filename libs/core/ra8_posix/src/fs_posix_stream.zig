@@ -23,7 +23,7 @@ pub fn streamOpen(
     mode: t.FsOpenMode,
     file_state: ?*anyopaque,
     state_bytes: u32,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     if (state_bytes < @sizeOf(t.PosixFileState)) return t.ra8_err_no_mem;
     const flags = openFlags(mode) orelse return t.ra8_err_invalid_arg;
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
@@ -60,7 +60,7 @@ fn streamRead(
     dst: ?[*]u8,
     cap: u32,
     out_read: ?*u32,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const read_ptr = out_read orelse return t.ra8_err_null_ptr;
@@ -88,7 +88,7 @@ pub fn streamWrite(
     src: ?[*]const u8,
     len: u32,
     out_written: ?*u32,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const wptr = out_written orelse return t.ra8_err_null_ptr;
@@ -123,7 +123,7 @@ pub fn streamSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) callco
     return t.ra8_ok;
 }
 
-fn streamTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: ?*u64) callconv(.c) t.Ra8Err {
+fn streamTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: ?*u64) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const off_ptr = out_offset orelse return t.ra8_err_null_ptr;
@@ -134,7 +134,7 @@ fn streamTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: ?*u64) call
     return t.ra8_ok;
 }
 
-pub fn streamSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: ?*u64) callconv(.c) t.Ra8Err {
+pub fn streamSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: ?*u64) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const size_ptr = out_size orelse return t.ra8_err_null_ptr;

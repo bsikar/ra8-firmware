@@ -15,12 +15,12 @@ var written: [8]u8 = undefined;
 var written_len: usize = 0;
 var write_status: u16 = log.ok;
 
-export fn ra8_log_set_byte_sink(sink: ?log.ByteSink, ctx: ?*anyopaque) void {
+fn ra8_log_set_byte_sink(sink: ?log.ByteSink, ctx: ?*anyopaque) void {
     installed_sink = sink;
     installed_ctx = ctx;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
@@ -49,6 +49,7 @@ fn reset() void {
 }
 
 test "attach rejects a null stream and logs once" {
+    installTestHooks();
     reset();
     try std.testing.expectEqual(log.err_null_ptr, ra8_io_log_attach(null));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
@@ -56,6 +57,7 @@ test "attach rejects a null stream and logs once" {
 }
 
 test "attach rejects an unbound stream" {
+    installTestHooks();
     reset();
     var s = log.Stream{ .iface = null, .ctx = null };
     try std.testing.expectEqual(log.err_not_initialized, ra8_io_log_attach(&s));
@@ -64,6 +66,7 @@ test "attach rejects an unbound stream" {
 }
 
 test "attach installs the sink with the stream as its context" {
+    installTestHooks();
     reset();
     var s = log.Stream{ .iface = &vtable, .ctx = &sink_ctx };
     try std.testing.expectEqual(log.ok, ra8_io_log_attach(&s));
@@ -72,6 +75,7 @@ test "attach installs the sink with the stream as its context" {
 }
 
 test "the sink forwards each byte to the stream" {
+    installTestHooks();
     reset();
     var s = log.Stream{ .iface = &vtable, .ctx = &sink_ctx };
     _ = ra8_io_log_attach(&s);
@@ -81,6 +85,7 @@ test "the sink forwards each byte to the stream" {
 }
 
 test "the sink ignores a stream write error" {
+    installTestHooks();
     reset();
     var s = log.Stream{ .iface = &vtable, .ctx = &sink_ctx };
     _ = ra8_io_log_attach(&s);
@@ -90,12 +95,14 @@ test "the sink ignores a stream write error" {
 }
 
 test "the sink drops a byte with no context" {
+    installTestHooks();
     reset();
     log.sink(null, 'x');
     try std.testing.expectEqual(@as(usize, 0), written_len);
 }
 
 test "detach clears the sink" {
+    installTestHooks();
     reset();
     var s = log.Stream{ .iface = &vtable, .ctx = &sink_ctx };
     _ = ra8_io_log_attach(&s);
@@ -105,3 +112,8 @@ test "detach clears the sink" {
 }
 
 const err_io: u16 = 0x10A;
+
+fn installTestHooks() void {
+    io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+    io.hooks.log.emit_error = ra8_log_emit_error;
+}

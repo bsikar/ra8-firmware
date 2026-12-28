@@ -5,6 +5,7 @@
 //! sector cache wrapped around another block device. Reads fill a victim
 //! slot on a miss; writes go to the backend first, then refresh the cache.
 
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 const io_blockdev = @import("ra8_io_blockdev.zig");
@@ -45,8 +46,12 @@ comptime {
     if (@offsetOf(State, "n_slots") != 3 * @sizeOf(usize)) @compileError("cache state layout drifted");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    io_hooks.log.emit_error_val(t, m, v);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -186,7 +191,7 @@ const cache_iface = Iface{
     .sync = cacheSync,
 };
 
-pub export fn ra8_io_blockdev_cache_init(
+pub fn ra8_io_blockdev_cache_init(
     bd: ?*Device,
     state: ?*State,
     under: ?*const Device,
@@ -207,7 +212,7 @@ pub export fn ra8_io_blockdev_cache_init(
     return ok;
 }
 
-pub export fn ra8_io_blockdev_cache_stats(state: ?*const State, out_hits: ?*u32, out_misses: ?*u32) u16 {
+pub fn ra8_io_blockdev_cache_stats(state: ?*const State, out_hits: ?*u32, out_misses: ?*u32) u16 {
     const st = state orelse return nullPtr("state must not be nullptr");
     if (out_hits) |h| h.* = st.hits;
     if (out_misses) |m| m.* = st.misses;

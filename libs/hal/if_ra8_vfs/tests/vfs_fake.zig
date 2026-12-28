@@ -120,7 +120,31 @@ pub fn addNode(name: []const u8, is_dir: bool, payload: []const u8) usize {
     unreachable;
 }
 
+const fake_hooks: abi.Hooks = .{
+    .vfs_mkdir = ra8_io_vfs_mkdir,
+    .vfs_unlink = ra8_io_vfs_unlink,
+    .vfs_rmdir = ra8_io_vfs_rmdir,
+    .vfs_stat = ra8_io_vfs_stat,
+    .vfs_open = ra8_io_vfs_open,
+    .vfs_rename = ra8_io_vfs_rename,
+    .vfs_listdir = ra8_io_vfs_listdir,
+    .vfs_free_space = ra8_io_vfs_free_space,
+    .vfs_dir_requirements = ra8_io_vfs_dir_requirements,
+    .vfs_dir_open = ra8_io_vfs_dir_open,
+    .vfs_dir_next = ra8_io_vfs_dir_next,
+    .vfs_dir_close = ra8_io_vfs_dir_close,
+    .fs_read = ra8_fs_read,
+    .fs_write = ra8_fs_write,
+    .fs_seek = ra8_fs_seek,
+    .fs_tell = ra8_fs_tell,
+    .fs_size = ra8_fs_size,
+    .fs_close = ra8_fs_close,
+    .if_fs_bind = fw_fs_bind,
+    .if_fs_close = fw_fs_close,
+};
+
 pub fn resetMedium() void {
+    abi.setHooks(fake_hooks);
     for (&fake_nodes) |*node| node.* = .{};
     for (&fake_handles) |*handle| handle.* = .{};
     fake_stat_rc = 0;
@@ -165,7 +189,7 @@ pub fn resetMedium() void {
 
 // Exported seams.
 
-export fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
+fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
     fake_stat_calls += 1;
     record(&fake_last_path, path);
     if (fake_stat_rc != 0) return fake_stat_rc;
@@ -185,7 +209,7 @@ export fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
     return 0;
 }
 
-export fn ra8_io_vfs_open(
+fn ra8_io_vfs_open(
     path: [*:0]const u8,
     mode: u8,
     out_file: *?*anyopaque,
@@ -220,7 +244,7 @@ fn handleOf(file: ?*anyopaque) ?*Handle {
     return @ptrCast(@alignCast(file.?));
 }
 
-export fn ra8_fs_read(
+fn ra8_fs_read(
     file: ?*anyopaque,
     buf: [*]u8,
     max_len: u32,
@@ -237,7 +261,7 @@ export fn ra8_fs_read(
     return 0;
 }
 
-export fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
+fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
     if (fake_write_rc != 0) return fake_write_rc;
     const handle = handleOf(file) orelse return core.err_invalid_state;
     const node = &fake_nodes[handle.node];
@@ -249,26 +273,26 @@ export fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
     return 0;
 }
 
-export fn ra8_fs_seek(file: ?*anyopaque, offset_bytes: u64) u16 {
+fn ra8_fs_seek(file: ?*anyopaque, offset_bytes: u64) u16 {
     if (fake_seek_rc != 0) return fake_seek_rc;
     const handle = handleOf(file) orelse return core.err_invalid_state;
     handle.offset = offset_bytes;
     return 0;
 }
 
-export fn ra8_fs_tell(file: ?*anyopaque, out_offset: *u64) u16 {
+fn ra8_fs_tell(file: ?*anyopaque, out_offset: *u64) u16 {
     const handle = handleOf(file) orelse return core.err_invalid_state;
     out_offset.* = handle.offset;
     return 0;
 }
 
-export fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) u16 {
+fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) u16 {
     const handle = handleOf(file) orelse return core.err_invalid_state;
     out_bytes.* = fake_nodes[handle.node].length;
     return 0;
 }
 
-export fn ra8_fs_close(file: ?*anyopaque) u16 {
+fn ra8_fs_close(file: ?*anyopaque) u16 {
     fake_close_calls += 1;
     if (fake_close_rc != 0) return fake_close_rc;
     const handle = handleOf(file) orelse return core.err_invalid_state;
@@ -276,7 +300,7 @@ export fn ra8_fs_close(file: ?*anyopaque) u16 {
     return 0;
 }
 
-export fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
     fake_rename_calls += 1;
     record(&fake_last_path, old_path);
     record(&fake_last_path_b, new_path);
@@ -289,7 +313,7 @@ export fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u1
     return 0;
 }
 
-export fn ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
     fake_mkdir_calls += 1;
     record(&fake_last_path, path);
     if (fake_mkdir_rc != 0) return fake_mkdir_rc;
@@ -298,7 +322,7 @@ export fn ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
     return 0;
 }
 
-export fn ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
     fake_unlink_calls += 1;
     record(&fake_last_path, path);
     if (fake_unlink_rc != 0) return fake_unlink_rc;
@@ -307,17 +331,17 @@ export fn ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
     return 0;
 }
 
-export fn ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
     fake_rmdir_calls += 1;
     record(&fake_last_path, path);
     return fake_rmdir_rc;
 }
 
-export fn ra8_io_vfs_listdir(
+fn ra8_io_vfs_listdir(
     path: [*:0]const u8,
     cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
     ctx: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     record(&fake_last_path, path);
     for (&fake_nodes) |*node| {
         if (!node.used) continue;
@@ -327,7 +351,7 @@ export fn ra8_io_vfs_listdir(
     return fake_listdir_rc;
 }
 
-export fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
+fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
     record(&fake_last_path, name);
     if (fake_space_rc != 0) return fake_space_rc;
     out.* = .{
@@ -339,7 +363,7 @@ export fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16
     return 0;
 }
 
-export fn ra8_io_vfs_dir_requirements(
+fn ra8_io_vfs_dir_requirements(
     path: [*:0]const u8,
     out_bytes: *u32,
     out_align: *u8,
@@ -353,7 +377,7 @@ export fn ra8_io_vfs_dir_requirements(
     return 0;
 }
 
-export fn ra8_io_vfs_dir_open(
+fn ra8_io_vfs_dir_open(
     path: [*:0]const u8,
     directory: *core.NativeDir,
     workspace: ?*anyopaque,
@@ -370,7 +394,7 @@ export fn ra8_io_vfs_dir_open(
     return 0;
 }
 
-export fn ra8_io_vfs_dir_next(
+fn ra8_io_vfs_dir_next(
     directory: *core.NativeDir,
     out: *core.NativeDirent,
     out_entry: *bool,
@@ -392,12 +416,12 @@ export fn ra8_io_vfs_dir_next(
     return 0;
 }
 
-export fn ra8_io_vfs_dir_close(directory: *core.NativeDir) u16 {
+fn ra8_io_vfs_dir_close(directory: *core.NativeDir) u16 {
     directory.is_open = false;
     return fake_dir_close_rc;
 }
 
-export fn fw_fs_bind(
+fn fw_fs_bind(
     out: *abi.Fs,
     namespace_iface: *const abi.NamespaceIface,
     stream_iface: *const abi.StreamIface,
@@ -421,7 +445,7 @@ export fn fw_fs_bind(
     return 0;
 }
 
-export fn fw_fs_close(file: *abi.File) u16 {
+fn fw_fs_close(file: *abi.File) u16 {
     const iface = file.iface orelse return core.err_invalid_state;
     const closer = iface.close orelse return core.err_not_supported;
     const result = closer(file.ctx, file.state);

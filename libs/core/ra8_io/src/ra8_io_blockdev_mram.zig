@@ -7,6 +7,7 @@
 //! through ra8_flash_write_block in 32-byte units over the Secure MRCPC1 gate
 //! with interrupts masked and payloads staged on the SRAM stack.
 
+const io_hooks = @import("io_hooks.zig");
 const builtin = @import("builtin");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
@@ -46,8 +47,12 @@ pub const State = extern struct {
     read_only: bool,
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_flash_write_block(mram_addr: u32, src: [*]const u8, len: u32, world: u8) u16;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
+fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
+    return io_hooks.mram.write_block(addr, src, len, world);
+}
 
 fn maskInterrupts() u32 {
     if (builtin.target.cpu.arch != .thumb) return 0;
@@ -175,7 +180,7 @@ pub const iface: Iface = .{
     .sync = null,
 };
 
-pub export fn ra8_io_blockdev_mram_init(
+pub fn ra8_io_blockdev_mram_init(
     bd: ?*Device,
     st: ?*State,
     base_addr: usize,

@@ -1,37 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the Zig `libs/core/ra8_posix` implementations and C ABI exports.
+//! Pure-Zig unit tests for `libs/core/ra8_posix`.
 
 const std = @import("std");
 const posix = @import("ra8_posix");
 const t = posix.types;
-
-extern "c" fn mkdtemp(template: [*:0]u8) ?[*:0]u8;
-extern "c" fn priv_ra8_io_stream_posix_write_loop(
-    fd: c_int,
-    bytes: ?[*]const u8,
-    length: u32,
-    out_written: ?*u32,
-    writer: t.IoStreamPosixWriteFn,
-    writer_context: ?*anyopaque,
-) t.Ra8Err;
-extern "c" fn priv_fs_posix_root_alias_classify(
-    component: [*:0]const u8,
-    target: [*]const u8,
-    target_bytes: usize,
-    out_alias: *t.PosixRootAlias,
-) t.Ra8Err;
-
-export fn ra8_io_stream_bind(
-    stream: ?*t.IoStream,
-    iface: ?*const t.IoStreamIface,
-    ctx: ?*anyopaque,
-) t.Ra8Err {
-    if (stream == null or iface == null or ctx == null) return t.ra8_err_null_ptr;
-    if (iface.?.write == null) return t.ra8_err_invalid_arg;
-    return t.ra8_ok;
-}
 
 const FakeWriter = struct {
     calls: u32 = 0,
@@ -78,7 +52,7 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
     const payload = "hello!";
     var written: u32 = 99;
     var ctx = FakeWriter{ .mode = .ok_chunked };
-    const rc = priv_ra8_io_stream_posix_write_loop(
+    const rc = posix.writeLoop(
         1,
         payload.ptr,
         payload.len,
@@ -93,20 +67,20 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
     ctx = .{ .mode = .eintr_forever };
     try std.testing.expectEqual(
         t.ra8_err_retry_limit,
-        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        posix.writeLoop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
 
     ctx = .{ .mode = .over_report };
     try std.testing.expectEqual(
         t.ra8_err_protocol_error,
-        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        posix.writeLoop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 
     ctx = .{ .mode = .zero_ok };
     try std.testing.expectEqual(
         t.ra8_err_protocol_error,
-        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        posix.writeLoop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 }
 
@@ -136,34 +110,38 @@ test "root alias classification matches exact Darwin tuples only" {
     const tmp_target = "private/tmp";
     try std.testing.expectEqual(
         t.ra8_ok,
-        priv_fs_posix_root_alias_classify("tmp", tmp_target.ptr, tmp_target.len, &alias),
+        posix.rootAliasClassify("tmp", tmp_target.ptr, tmp_target.len, &alias),
     );
     try std.testing.expectEqual(t.posix_root_alias_tmp, alias);
 
     const var_target = "private/var";
     try std.testing.expectEqual(
         t.ra8_ok,
-        priv_fs_posix_root_alias_classify("var", var_target.ptr, var_target.len, &alias),
+        posix.rootAliasClassify("var", var_target.ptr, var_target.len, &alias),
     );
     try std.testing.expectEqual(t.posix_root_alias_var, alias);
 
     const other = "other/tmp";
     try std.testing.expectEqual(
         t.ra8_err_access_denied,
-        priv_fs_posix_root_alias_classify("tmp", other.ptr, other.len, &alias),
+        posix.rootAliasClassify("tmp", other.ptr, other.len, &alias),
     );
     try std.testing.expectEqual(t.posix_root_alias_none, alias);
 }
 
 test "fs posix init deinit and host open argument validation" {
-    var tmpl = "/tmp/ra8_posix_zig_test_XXXXXX".*;
-    const root_ptr = mkdtemp(&tmpl) orelse return error.OutOfMemory;
-    defer _ = std.posix.system.rmdir(root_ptr);
+    var path_buf: [64]u8 = @splat(0);
+    const root_slice = try std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "/tmp/ra8_posix_zig_test_{d}", .{std.c.getpid()});
+    path_buf[root_slice.len] = 0;
+    const root_z: [*:0]const u8 = @ptrCast(path_buf[0..root_slice.len :0].ptr);
+    _ = std.posix.system.rmdir(root_z);
+    try std.testing.expectEqual(@as(c_int, 0), std.posix.system.mkdir(root_z, 0o700));
+    defer _ = std.posix.system.rmdir(root_z);
 
     var fs: t.Fs = .{};
     var state: t.FsPosixState = .{};
     const cfg: t.FsPosixCfg = .{
-        .root_path = root_ptr,
+        .root_path = root_z,
         .removable_media = false,
     };
     try std.testing.expectEqual(t.ra8_ok, posix.abi.fw_fs_posix_init(&fs, &state, &cfg));

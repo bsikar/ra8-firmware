@@ -1,11 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The fw_fs facade the format registry (ra8_io_fsfmt.zig) forwards to.
-//! Every ra8_io test root links the whole archive, so each one pulls these in
-//! with `comptime { _ = @import("fs_stubs.zig"); }`. By default every call
-//! fails with ra8_err_not_supported and probe detects nothing; the knobs
-//! below let the registry test drive probe and the directory walk.
+//! Pure-Zig `fw_fs` hook stand-ins for `ra8_io` format registry and VFS tests.
 
 const io = @import("ra8_io");
 const fsfmt = io.fsfmt;
@@ -19,78 +15,45 @@ pub var dir_entries: u32 = 0;
 /// ra8_fs_dir_close calls since the last reset.
 pub var dir_closes: u32 = 0;
 
+fn stubProbe(_: *const anyopaque, out: *i32) u16 {
+    out.* = probe_type orelse return not_supported;
+    return 0;
+}
+
+fn stubDirOpen(_: ?*anyopaque, _: [*:0]const u8, raw_dir: *anyopaque) u16 {
+    const dir: *fsfmt.FsDir = @ptrCast(@alignCast(raw_dir));
+    dir.is_open = true;
+    return 0;
+}
+
+fn stubDirNext(_: *anyopaque, raw_out: *anyopaque, present: *bool) u16 {
+    const out: *fsfmt.FsDirent = @ptrCast(@alignCast(raw_out));
+    present.* = dir_entries > 0;
+    if (dir_entries == 0) return 0;
+    dir_entries -= 1;
+    out.name[0] = 'a';
+    out.attr = 0x20;
+    out.size_bytes = 7;
+    return 0;
+}
+
+fn stubDirClose(raw_dir: *anyopaque) u16 {
+    const dir: *fsfmt.FsDir = @ptrCast(@alignCast(raw_dir));
+    dir.is_open = false;
+    dir_closes += 1;
+    return 0;
+}
+
 pub fn reset() void {
     probe_type = null;
     dir_entries = 0;
     dir_closes = 0;
+    io.hooks.fs = .{
+        .probe = stubProbe,
+        .dir_open = stubDirOpen,
+        .dir_next = stubDirNext,
+        .dir_close = stubDirClose,
+    };
 }
 
-pub const Exports = struct {
-    export fn ra8_fs_probe(_: *const anyopaque, out: *i32) u16 {
-        out.* = probe_type orelse return not_supported;
-        return 0;
-    }
-    export fn ra8_fs_mount(_: *const anyopaque, _: *?*anyopaque) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_unmount(_: ?*anyopaque) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_open(_: ?*anyopaque, _: [*:0]const u8, _: i32, _: *?*anyopaque) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_close(_: ?*anyopaque) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_read(_: ?*anyopaque, _: *anyopaque, _: u32, _: *u32) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_write(_: ?*anyopaque, _: *const anyopaque, _: u32) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_seek(_: ?*anyopaque, _: u64) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_tell(_: ?*const anyopaque, _: *u64) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_size(_: ?*const anyopaque, _: *u64) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_stat(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_dir_open(_: ?*anyopaque, _: [*:0]const u8, dir: *fsfmt.FsDir) u16 {
-        dir.is_open = true;
-        return 0;
-    }
-    export fn ra8_fs_dir_next(_: *fsfmt.FsDir, out: *fsfmt.FsDirent, present: *bool) u16 {
-        present.* = dir_entries > 0;
-        if (dir_entries == 0) return 0;
-        dir_entries -= 1;
-        out.name[0] = 'a';
-        out.attr = 0x20;
-        out.size_bytes = 7;
-        return 0;
-    }
-    export fn ra8_fs_dir_close(dir: *fsfmt.FsDir) u16 {
-        dir.is_open = false;
-        dir_closes += 1;
-        return 0;
-    }
-    export fn ra8_fs_unlink(_: ?*anyopaque, _: [*:0]const u8) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_rename(_: ?*anyopaque, _: [*:0]const u8, _: [*:0]const u8) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_mkdir(_: ?*anyopaque, _: [*:0]const u8) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_rmdir(_: ?*anyopaque, _: [*:0]const u8) u16 {
-        return not_supported;
-    }
-    export fn ra8_fs_free_space(_: ?*anyopaque, _: *anyopaque) u16 {
-        return not_supported;
-    }
-};
+pub const Exports = struct {};

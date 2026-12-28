@@ -6,6 +6,7 @@
 //! byte-offset read over it as an unaligned head, a whole-sector middle and an
 //! unaligned tail.
 
+const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
 const io_blockdev = @import("ra8_io_blockdev.zig");
 const blockdev = @import("ra8_io_blockdev.zig");
@@ -34,7 +35,9 @@ comptime {
     if (@sizeOf(Ctx) != @sizeOf(usize) + block_bytes) @compileError("vsource ctx layout drifted");
 }
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    io_hooks.log.emit_error(t, m);
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -105,7 +108,7 @@ fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
     return copySlice(ctx, @intCast(cur.cur / block_bytes), 0, cur.out[0..cur.remain]);
 }
 
-pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
+pub fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     const c = ctx orelse return nullPtr("ctx must not be nullptr");
     const dev = bd orelse return nullPtr("bd must not be nullptr");
     c.bd = dev;
@@ -113,7 +116,7 @@ pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     return ok;
 }
 
-pub export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
+pub fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
     const raw = ctx_v orelse return nullPtr("ctx must not be nullptr");
     if (len == 0) return ok;
     const dst = buf orelse return nullPtr("buf must not be nullptr");
