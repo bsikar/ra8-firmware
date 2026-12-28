@@ -46,7 +46,7 @@ test "embedded literata_latin1 TTF via @embedFile has valid SFNT header and matc
     try std.testing.expectEqual(@as(usize, 37392), literata_latin1.data.len);
     try std.testing.expectEqual(@as(u32, 37392), literata_latin1.len);
     try std.testing.expect(fonts.isSfntHeader(literata_latin1.data));
-    try std.testing.expectEqual(@as(c_uint, 37392), literata_latin1.g_ra8_font_literata_latin1_len);
+    try std.testing.expectEqual(@as(u32, 37392), literata_latin1.g_ra8_font_literata_latin1_len);
     try std.testing.expectEqualSlices(u8, literata_latin1.data, &literata_latin1.g_ra8_font_literata_latin1);
 }
 

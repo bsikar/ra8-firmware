@@ -29,6 +29,4 @@ pub const abi = struct {
     pub extern fn fw_ota_download_to_inactive_bank(manifest: ?*const Manifest) callconv(.c) u16;
     pub extern fn fw_ota_verify_signature(manifest: ?*const Manifest) callconv(.c) u16;
     pub extern fn fw_ota_commit_and_reboot() callconv(.c) u16;
-    pub extern fn fw_ota_run_step() callconv(.c) u16;
-    pub extern fn fw_ota_run_full_update() callconv(.c) u16;
 };

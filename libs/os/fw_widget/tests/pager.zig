@@ -17,12 +17,6 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
-export fn fw_widget_invalidate(widget: *abi.Widget, refresh: u8) callconv(.c) u16 {
-    widget.dirty = true;
-    if (refresh > widget.refresh) widget.refresh = refresh;
-    return abi.err.ok;
-}
-
 const Draw = struct {
     x: i32,
     y: i32,

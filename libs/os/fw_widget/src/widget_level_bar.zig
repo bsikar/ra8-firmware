@@ -5,7 +5,7 @@
 //! remains marked; positive values fill above it and negative values below.
 
 const std = @import("std");
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
 pub const Rect = types.Rect;

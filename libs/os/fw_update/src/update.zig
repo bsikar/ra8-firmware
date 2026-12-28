@@ -44,7 +44,7 @@ pub fn fw_update_stage_write(
 ) u16 {
     const session = session_opt orelse return Err.null_ptr.raw();
     const data = data_opt orelse return Err.null_ptr.raw();
-    return sess.stageWrite(session, offset, data, len);
+    return sess.stageWrite(session, offset, data[0..len]);
 }
 
 pub fn fw_update_stage_finish(session_opt: ?*Session) u16 {

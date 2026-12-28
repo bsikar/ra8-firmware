@@ -22,12 +22,9 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: u8) callconv(.c) u16 {
+fn observeInvalidate(_: *abi.Widget, refresh: abi.Refresh) void {
     invalidations += 1;
-    last_refresh = refresh;
-    w.dirty = true;
-    w.refresh = refresh;
-    return abi.err.ok;
+    last_refresh = @backingInt(refresh);
 }
 
 var fills: u32 = 0;
@@ -53,6 +50,7 @@ var figure_answer: bool = false;
 
 fn reset() void {
     last_message = null;
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     last_refresh = 0xFF;
     fills = 0;

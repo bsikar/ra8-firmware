@@ -104,26 +104,28 @@ pub const State = struct {
         return addr;
     }
 
-    fn flashProgram(self: *const State, bank_off: u32, src: [*]const u8, len: u32) u16 {
-        if (len == 0) return Err.ok.raw();
+    fn flashProgram(self: *const State, bank_off: u32, src: []const u8) u16 {
+        if (src.len == 0) return Err.ok.raw();
+        const len: u32 = std.math.cast(u32, src.len) orelse return impl.err.invalid_size;
         const cfg = self.activeCfg() orelse return impl.err.not_initialized;
         const addr = checkedFlashAddr(cfg, bank_off, len) orelse return impl.err.invalid_size;
         return cfg.flash.program.?(
             cfg.flash.ctx,
             addr,
-            src,
+            src.ptr,
             len,
         );
     }
 
-    fn flashReadback(self: *const State, bank_off: u32, dst: [*]u8, len: u32) u16 {
-        if (len == 0) return Err.ok.raw();
+    fn flashReadback(self: *const State, bank_off: u32, dst: []u8) u16 {
+        if (dst.len == 0) return Err.ok.raw();
+        const len: u32 = std.math.cast(u32, dst.len) orelse return impl.err.invalid_size;
         const cfg = self.activeCfg() orelse return impl.err.not_initialized;
         const addr = checkedFlashAddr(cfg, bank_off, len) orelse return impl.err.invalid_size;
         return cfg.flash.readback.?(
             cfg.flash.ctx,
             addr,
-            dst,
+            dst.ptr,
             len,
         );
     }
@@ -195,7 +197,7 @@ pub const State = struct {
                 else
                     rem;
                 const mapped = self.mapBundlePayloadOff(pos);
-                const e = self.flashProgram(mapped, src[cursor..].ptr, @intCast(chunk_len));
+                const e = self.flashProgram(mapped, src[cursor .. cursor + chunk_len]);
                 if (e != Err.ok.raw()) return e;
                 pos += @intCast(chunk_len);
                 cursor += chunk_len;
@@ -236,7 +238,7 @@ fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv
         }
         // Raw firmware images need page-aligned writes intact (e.g. 32B MRAM);
         // do not split [0..4) from [4..] when the full magic header is present.
-        return st.flashProgram(0, data, len);
+        return st.flashProgram(0, slice);
     }
 
     if (offset < 4 and st.probe_len < 4 and st.session.expected_bytes >= bn.header_bytes) {
@@ -255,18 +257,18 @@ fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv
             if (p_err != Err.ok.raw()) return p_err;
             return st.writeBundleSpan(4, slice[idx..]);
         }
-        const f_err = st.flashProgram(0, &st.probe, 4);
+        const f_err = st.flashProgram(0, st.probe[0..4]);
         if (f_err != Err.ok.raw()) return f_err;
-        return st.flashProgram(4, slice[idx..].ptr, @intCast(slice.len - idx));
+        return st.flashProgram(4, slice[idx..]);
     }
 
-    return st.flashProgram(offset, data, len);
+    return st.flashProgram(offset, slice);
 }
 
 fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     if (!st.bundle_mode) {
-        return st.flashReadback(offset, dst, len);
+        return st.flashReadback(offset, dst[0..len]);
     }
     if (st.meta_pay_off > max_meta_bytes) return Err.invalid_size.raw();
     const read_end = std.math.add(u64, offset, len) catch return Err.invalid_size.raw();
@@ -289,7 +291,7 @@ fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c)
             else
                 rem;
             const mapped = st.mapBundlePayloadOff(pos);
-            const e = st.flashReadback(mapped, dst + cursor, @intCast(take));
+            const e = st.flashReadback(mapped, dst[cursor .. cursor + take]);
             if (e != Err.ok.raw()) return e;
             pos += @intCast(take);
             cursor += take;

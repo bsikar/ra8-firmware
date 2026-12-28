@@ -87,9 +87,9 @@ pub fn For(comptime Seams: type) type {
             return implementation.hit(layout, px, py, containsSeam);
         }
 
-        pub fn keyGlyph(kb: ?*const Layout, key_idx: u8) c_char {
+        pub fn keyGlyph(kb: ?*const Layout, key_idx: u8) u8 {
             const layout = kb orelse return 0;
-            return @bitCast(implementation.glyphOf(layout, key_idx));
+            return implementation.glyphOf(layout, key_idx);
         }
 
         pub fn textInit(t: ?*Text) u16 {

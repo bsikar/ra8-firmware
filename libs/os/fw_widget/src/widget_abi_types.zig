@@ -9,6 +9,7 @@
 //! lives here is only what all of them share, so porting the next translation
 //! unit does not re-declare `fw_widget_t` a tenth time.
 
+const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 const paint_abi = @import("widget_paint.zig");
 
@@ -89,9 +90,22 @@ pub const Widget = extern struct {
     dirty: bool,
 };
 
-/// `fw_widget_invalidate` from `fw_widget`: mark the
-/// widget dirty, folding the hint upward in strength.
-pub extern fn fw_widget_invalidate(w: *Widget, refresh: Refresh) callconv(.c) u16;
+/// Test-only observer hook for unit tests that assert invalidation counts/order.
+/// Dead-code eliminated in all non-test builds.
+pub const InvalidateObserver = *const fn (w: *Widget, refresh: Refresh) void;
+pub var test_invalidate_observer: ?InvalidateObserver = null;
+
+/// Mark `w` dirty and fold `refresh` upward in strength.
+pub fn fw_widget_invalidate(w: *Widget, refresh: Refresh) u16 {
+    if (builtin.is_test) {
+        if (test_invalidate_observer) |obs| obs(w, refresh);
+    }
+    if (refresh == .none) return err.invalid_arg;
+    w.dirty = true;
+    const hint = @backingInt(refresh);
+    if (hint > w.refresh) w.refresh = hint;
+    return err.ok;
+}
 
 comptime {
     const ptr = @sizeOf(usize);

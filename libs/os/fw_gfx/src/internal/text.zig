@@ -50,22 +50,25 @@ const rgba_shifts = [_]u5{ 16, 8, 0 };
 /// Measure a NUL-terminated run. Invalid or unsupported Unicode scalars each
 /// occupy the replacement glyph, matching the draw path exactly.
 pub fn measure(text: [*:0]const u8, face: Face) Extent {
-    return measureWeight(text, face, .regular);
+    return measureWeightSlice(boundedSlice(text), face, .regular);
 }
 
 /// Measure the visible bounds of a run at the selected weight. Bold expands
 /// the final visible edge by one pixel, matching the rasterizer.
 pub fn measureWeight(text: [*:0]const u8, face: Face, weight: Weight) Extent {
+    return measureWeightSlice(boundedSlice(text), face, weight);
+}
+
+fn measureWeightSlice(bytes: []const u8, face: Face, weight: Weight) Extent {
     if (face == .sans) {
-        const bytes = byteLength(text);
-        const width = @as(u32, @intCast(bytes)) * sans.width;
-        return .{ .width = width + @intFromBool(weight == .bold and bytes > 0), .height = sans.height };
+        const width = @as(u32, @intCast(bytes.len)) * sans.width;
+        return .{ .width = width + @intFromBool(weight == .bold and bytes.len > 0), .height = sans.height };
     }
 
     var extent = Extent{ .width = 0, .height = @as(u32, atlas.ascent + atlas.descent) };
     var offset: usize = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         const glyph = lookup(decoded.codepoint);
         extent.width +|= @intCast(glyph.advance);
         offset += decoded.byte_count;
@@ -84,7 +87,7 @@ pub fn drawSans(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
-    drawSansWeight(text, x, y, fg, bg, .regular, user, put_pixel);
+    drawSansWeightSlice(boundedSlice(text), x, y, fg, bg, .regular, user, put_pixel);
 }
 
 /// Draw the IBM bitmap face and expand bold strokes by one pixel rightward.
@@ -98,9 +101,21 @@ pub fn drawSansWeight(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
-    var offset: usize = 0;
-    while (offset < max_bytes and text[offset] != 0) : (offset += 1) {
-        const glyph = bitmap.glyph(text[offset]) orelse bitmap.glyph(0x3F).?;
+    drawSansWeightSlice(boundedSlice(text), x, y, fg, bg, weight, user, put_pixel);
+}
+
+fn drawSansWeightSlice(
+    bytes: []const u8,
+    x: i32,
+    y: i32,
+    fg: u32,
+    bg: u32,
+    weight: Weight,
+    user: ?*anyopaque,
+    put_pixel: PixelFn,
+) void {
+    for (bytes, 0..) |ch, offset| {
+        const glyph = bitmap.glyph(ch) orelse bitmap.glyph(0x3F).?;
         for (glyph, 0..) |row_bits, row| {
             for (0..bitmap.geometry.width) |col| {
                 const on = row_bits & (@as(u8, 1) << @intCast(7 - col)) != 0;
@@ -110,9 +125,8 @@ pub fn drawSansWeight(
     }
 
     if (weight == .bold) {
-        offset = 0;
-        while (offset < max_bytes and text[offset] != 0) : (offset += 1) {
-            const glyph = bitmap.glyph(text[offset]) orelse bitmap.glyph(0x3F).?;
+        for (bytes, 0..) |ch, offset| {
+            const glyph = bitmap.glyph(ch) orelse bitmap.glyph(0x3F).?;
             for (glyph, 0..) |row_bits, row| {
                 for (0..bitmap.geometry.width) |col| {
                     const on = row_bits & (@as(u8, 1) << @intCast(7 - col)) != 0;
@@ -141,7 +155,7 @@ pub fn drawSerif(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
-    drawSerifWeight(text, x, y, fg, bg, .regular, user, put_pixel);
+    drawSerifWeightSlice(boundedSlice(text), x, y, fg, bg, .regular, user, put_pixel);
 }
 
 /// Draw a Literata run with a one-pixel rightward stroke expansion for bold.
@@ -155,11 +169,24 @@ pub fn drawSerifWeight(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
+    drawSerifWeightSlice(boundedSlice(text), x, y, fg, bg, weight, user, put_pixel);
+}
+
+fn drawSerifWeightSlice(
+    bytes: []const u8,
+    x: i32,
+    y: i32,
+    fg: u32,
+    bg: u32,
+    weight: Weight,
+    user: ?*anyopaque,
+    put_pixel: PixelFn,
+) void {
     const line_height: i32 = atlas.ascent + atlas.descent;
     var pen_x = x;
     var offset: usize = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         const glyph = lookup(decoded.codepoint);
         paintBackground(pen_x, y, glyph.advance, line_height, bg, user, put_pixel);
         if (weight == .bold) paintBackground(pen_x +% glyph.advance, y, 1, line_height, bg, user, put_pixel);
@@ -169,8 +196,8 @@ pub fn drawSerifWeight(
 
     pen_x = x;
     offset = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         const glyph = lookup(decoded.codepoint);
         paintGlyph(pen_x, y, glyph, fg, bg, user, put_pixel, false);
         if (weight == .bold) paintGlyph(pen_x, y, glyph, fg, bg, user, put_pixel, true);
@@ -180,14 +207,14 @@ pub fn drawSerifWeight(
 }
 
 /// Measure one of the five reading sizes using the matching face metrics.
-fn measureScaled(text: [*:0]const u8, face: Face, size: u8) Extent {
-    return measureScaledWeight(text, face, .regular, size);
+fn measureScaled(bytes: []const u8, face: Face, size: u8) Extent {
+    return measureScaledWeight(bytes, face, .regular, size);
 }
 
 /// Measure a face and stroke weight at the selected reading size.
-fn measureScaledWeight(text: [*:0]const u8, face: Face, weight: Weight, size: u8) Extent {
+fn measureScaledWeight(bytes: []const u8, face: Face, weight: Weight, size: u8) Extent {
     const numerator: u32 = @intCast(scaleNumerator(size));
-    const base = measureWeight(text, face, weight);
+    const base = measureWeightSlice(bytes, face, weight);
     return .{
         .width = @intCast((@as(u64, base.width) * numerator + 5) / 6),
         .height = @intCast((@as(u64, base.height) * numerator + 5) / 6),
@@ -196,17 +223,18 @@ fn measureScaledWeight(text: [*:0]const u8, face: Face, weight: Weight, size: u8
 
 /// Measure a complete face, weight and size selection for widget style callbacks.
 pub fn measureStyle(text: [*:0]const u8, face: Face, weight: Weight, size: u8) Extent {
+    const bytes = boundedSlice(text);
     if (display_atlas.get(@backingInt(face), @backingInt(weight), size)) |selected| {
-        return measureDisplay(text, selected);
+        return measureDisplay(bytes, selected);
     }
-    return measureScaledWeight(text, face, weight, size);
+    return measureScaledWeight(bytes, face, weight, size);
 }
 
-fn measureDisplay(text: [*:0]const u8, selected: display_atlas.Atlas) Extent {
+fn measureDisplay(bytes: []const u8, selected: display_atlas.Atlas) Extent {
     var extent = Extent{ .width = 0, .height = @intCast(selected.ascent + selected.descent) };
     var offset: usize = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         extent.width +|= @intCast(lookupDisplay(selected, decoded.codepoint).advance);
         offset += decoded.byte_count;
     }
@@ -226,15 +254,16 @@ pub fn drawStyle(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
+    const bytes = boundedSlice(text);
     if (display_atlas.get(@backingInt(face), @backingInt(weight), size)) |selected| {
-        drawDisplay(text, x, y, selected, fg, bg, user, put_pixel);
+        drawDisplay(bytes, x, y, selected, fg, bg, user, put_pixel);
         return;
     }
-    drawScaledWeight(text, x, y, face, weight, size, fg, bg, user, put_pixel);
+    drawScaledWeight(bytes, x, y, face, weight, size, fg, bg, user, put_pixel);
 }
 
 fn drawDisplay(
-    text: [*:0]const u8,
+    bytes: []const u8,
     x: i32,
     y: i32,
     selected: display_atlas.Atlas,
@@ -246,8 +275,8 @@ fn drawDisplay(
     const line_height = selected.ascent + selected.descent;
     var pen_x = x;
     var offset: usize = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         const glyph = lookupDisplay(selected, decoded.codepoint);
         paintBackground(pen_x, y, glyph.advance, line_height, bg, user, put_pixel);
         pen_x +%= glyph.advance;
@@ -256,8 +285,8 @@ fn drawDisplay(
 
     pen_x = x;
     offset = 0;
-    while (offset < max_bytes and text[offset] != 0) {
-        const decoded = decode(text, offset);
+    while (offset < bytes.len) {
+        const decoded = decode(bytes, offset);
         const glyph = lookupDisplay(selected, decoded.codepoint);
         paintDisplayGlyph(pen_x, y, selected, glyph, fg, bg, user, put_pixel);
         pen_x +%= glyph.advance;
@@ -342,7 +371,7 @@ fn putScaled(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
 /// Draw sans or Literata text at one of five sizes while preserving each face's
 /// glyph shapes. Size three is the original face metric.
 fn drawScaled(
-    text: [*:0]const u8,
+    bytes: []const u8,
     x: i32,
     y: i32,
     face: Face,
@@ -352,12 +381,12 @@ fn drawScaled(
     user: ?*anyopaque,
     put_pixel: PixelFn,
 ) void {
-    drawScaledWeight(text, x, y, face, .regular, size, fg, bg, user, put_pixel);
+    drawScaledWeight(bytes, x, y, face, .regular, size, fg, bg, user, put_pixel);
 }
 
 /// Draw a weighted face at one of five reading sizes.
 fn drawScaledWeight(
-    text: [*:0]const u8,
+    bytes: []const u8,
     x: i32,
     y: i32,
     face: Face,
@@ -377,9 +406,9 @@ fn drawScaledWeight(
     };
     const sink_ptr: ?*anyopaque = @ptrCast(@constCast(&sink));
     if (face == .sans) {
-        drawSansWeight(text, x, y, fg, bg, weight, sink_ptr, putScaled);
+        drawSansWeightSlice(bytes, x, y, fg, bg, weight, sink_ptr, putScaled);
     } else {
-        drawSerifWeight(text, x, y, fg, bg, weight, sink_ptr, putScaled);
+        drawSerifWeightSlice(bytes, x, y, fg, bg, weight, sink_ptr, putScaled);
     }
 }
 
@@ -395,11 +424,11 @@ fn scaleNumerator(size: u8) i32 {
     };
 }
 
-/// Return the byte length capped at the existing fw_gfx text walk limit.
-fn byteLength(text: [*:0]const u8) usize {
+/// Slice a NUL-terminated string capped at the existing fw_gfx text walk limit.
+fn boundedSlice(text: [*:0]const u8) []const u8 {
     var length: usize = 0;
     while (length < max_bytes and text[length] != 0) : (length += 1) {}
-    return length;
+    return text[0..length];
 }
 
 /// One decoded scalar and the number of input bytes consumed.
@@ -409,17 +438,18 @@ const Decoded = struct {
 };
 
 /// Decode one UTF-8 scalar. Ill-formed sequences consume one byte so a
-/// truncated sequence cannot read beyond the terminating NUL.
-fn decode(text: [*:0]const u8, offset: usize) Decoded {
-    const first = text[offset];
+/// truncated sequence cannot read past the slice end.
+fn decode(bytes: []const u8, offset: usize) Decoded {
+    const first = bytes[offset];
     if (first < 0x80) return .{ .codepoint = first, .byte_count = 1 };
 
     const length: usize = if (first >= 0xC2 and first <= 0xDF) 2 else if (first >= 0xE0 and first <= 0xEF) 3 else if (first >= 0xF0 and first <= 0xF4) 4 else return replacement();
+    if (offset + length > bytes.len) return replacement();
     var sequence: [4]u8 = .{ 0, 0, 0, 0 };
     sequence[0] = first;
     var i: usize = 1;
     while (i < length) : (i += 1) {
-        const byte = text[offset + i];
+        const byte = bytes[offset + i];
         if (byte == 0 or byte & 0xC0 != 0x80) return replacement();
         sequence[i] = byte;
     }
@@ -634,7 +664,7 @@ test "serif and every native display atlas keep ink inside the line box" {
                 var pixels = PixelRecorder{};
                 const face: test_sut.Face = if (face_index == 0) .sans else .serif;
                 const weight: test_sut.Weight = if (weight_index == 0) .regular else .bold;
-                const sample: [*:0]const u8 = if (size == 8) "09:41" else "Hj";
+                const sample: [:0]const u8 = if (size == 8) "09:41" else "Hj";
                 test_sut.drawStyle(sample, 10, line_y, face, weight, @intCast(size), 0, 0xFFFFFF, &pixels, PixelRecorder.putPixel);
                 const height: i32 = @intCast(test_sut.measureStyle(sample, face, weight, @intCast(size)).height);
                 try std.testing.expect(pixels.ink_pixels > 0);

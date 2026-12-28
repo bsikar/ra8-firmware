@@ -14,7 +14,8 @@
 //! Like every leaf so far it routes to key *indices*, not to child widgets:
 //! the widget tree's child-array shape is still the container's problem.
 
-const types = @import("widget_abi_types.zig");
+const std = @import("std");
+pub const types = @import("widget_abi_types.zig");
 const paint_ops = @import("paint_ops.zig");
 const text_field_abi = @import("widget_text_field.zig");
 
@@ -124,8 +125,7 @@ fn render(w: *Widget) callconv(.c) void {
 
     const n = count(kbd_ops.user);
     for (0..n) |i| {
-        var info: KeyInfo = undefined;
-        @memset(@as([*]u8, @ptrCast(&info))[0..@sizeOf(KeyInfo)], 0);
+        var info = std.mem.zeroes(KeyInfo);
         key_info(kbd_ops.user, @intCast(i), &info);
         drawKey(kbd, backend, &info);
     }
@@ -147,8 +147,7 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     if (idx == key.no_hit) return true;
 
     if (kbd.focused_field) |field| {
-        var info: KeyInfo = undefined;
-        @memset(@as([*]u8, @ptrCast(&info))[0..@sizeOf(KeyInfo)], 0);
+        var info = std.mem.zeroes(KeyInfo);
         info.action = .other;
         if (ops.key_info) |key_info| {
             key_info(ops.user, idx, &info);

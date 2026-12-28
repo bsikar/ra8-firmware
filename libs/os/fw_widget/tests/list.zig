@@ -13,12 +13,9 @@ comptime {
 var invalidations: u32 = 0;
 var last_refresh: u8 = 0;
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {}
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: u8) callconv(.c) u16 {
+fn observeInvalidate(_: *abi.Widget, refresh: abi.types.Refresh) void {
     invalidations += 1;
-    last_refresh = refresh;
-    w.dirty = true;
-    w.refresh = refresh;
-    return abi.err.ok;
+    last_refresh = @backingInt(refresh);
 }
 var routed_action: u16 = 0;
 fn selected(_: *abi.Widget, action_id: u16) callconv(.c) void {
@@ -50,6 +47,7 @@ test "hit testing routes only points inside a real row" {
     try std.testing.expectEqual(@as(?u16, null), abi.hitRow(r, 0, 2, 20));
 }
 test "tap selects row action and reports exactly that row as damage" {
+    abi.types.test_invalidate_observer = observeInvalidate;
     invalidations = 0;
     routed_action = 0;
     var w = widget();

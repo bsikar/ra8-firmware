@@ -13,4 +13,4 @@ pub const len: u32 = @intCast(data.len);
 pub export const g_ra8_font_literata_latin1: [data.len]u8 = data.*;
 
 /// C ABI byte length matching `g_ra8_font_literata_latin1`.
-pub export const g_ra8_font_literata_latin1_len: c_uint = len;
+pub export const g_ra8_font_literata_latin1_len: u32 = len;

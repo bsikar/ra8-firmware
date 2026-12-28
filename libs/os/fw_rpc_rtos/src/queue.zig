@@ -85,7 +85,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
             if (self.failure != null) return error.QueueDown;
 
             var words: Words = @splat(0);
-            @memcpy(@as([*]u8, @ptrCast(&words))[0..self.message_bytes], message);
+            @memcpy(std.mem.asBytes(&words)[0..self.message_bytes], message);
             switch (api.send(self.handle, &words, tx.Wait.none)) {
                 tx.Status.success => {},
                 tx.Status.queue_full => return error.QueueFull,
@@ -103,7 +103,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
                 tx.Status.queue_empty => return false,
                 else => |status| return self.fail(status),
             }
-            @memcpy(into, @as([*]const u8, @ptrCast(&words))[0..self.message_bytes]);
+            @memcpy(into, std.mem.asBytes(&words)[0..self.message_bytes]);
             return true;
         }
 

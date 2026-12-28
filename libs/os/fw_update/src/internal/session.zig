@@ -251,8 +251,9 @@ pub fn stageBegin(session: *Session, total_bytes: u32) u16 {
     return Err.ok.raw();
 }
 
-pub fn stageWrite(session: *Session, offset: u32, data: [*]const u8, len: u32) u16 {
+pub fn stageWrite(session: *Session, offset: u32, data: []const u8) u16 {
     if (session.stage != @backingInt(pl.Stage.staging)) return Err.invalid_state.raw();
+    const len: u32 = std.math.cast(u32, data.len) orelse return Err.invalid_size.raw();
 
     const span_err = pl.stageWriteValid(
         offset,
@@ -264,7 +265,7 @@ pub fn stageWrite(session: *Session, offset: u32, data: [*]const u8, len: u32) u
     if (span_err != Err.ok.raw()) return span_err;
 
     const write_fn = session.cfg.storage.write orelse return transitionRollback(session, Err.null_ptr.raw());
-    const wr_err = write_fn(session.cfg.storage.ctx, offset, data, len);
+    const wr_err = write_fn(session.cfg.storage.ctx, offset, data.ptr, len);
     if (wr_err != Err.ok.raw()) {
         return transitionRollback(session, wr_err);
     }

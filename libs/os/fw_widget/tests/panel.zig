@@ -59,26 +59,22 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 
-export fn fw_widget_invalidate(w: *abi.Widget, refresh: u8) callconv(.c) u16 {
+fn observeInvalidate(w: *abi.Widget, refresh: abi.Refresh) void {
     Flat.log.appendBounded(.invalidate) catch unreachable;
-    invalidations.appendBounded(.{ .widget = w, .refresh = refresh }) catch unreachable;
-    w.dirty = true;
-    w.refresh = refresh;
-    return abi.err.ok;
+    invalidations.appendBounded(.{ .widget = w, .refresh = @backingInt(refresh) }) catch unreachable;
 }
 
-export fn fw_widget_layout_stack(
-    _: [*]abi.Widget,
-    count: u16,
+fn mockLayoutStack(
+    widgets: []abi.Widget,
     frame: *const abi.Rect,
     axis: abi.Axis,
     gap: i16,
     pad: i16,
     box_scratch: ?*abi.Box,
     box_cap: u16,
-) callconv(.c) u16 {
+) u16 {
     Flat.log.appendBounded(.layout) catch unreachable;
-    Flat.layout_count = count;
+    Flat.layout_count = @intCast(widgets.len);
     Flat.layout_frame = frame.*;
     Flat.layout_axis = axis;
     Flat.layout_gap = gap;
@@ -88,26 +84,25 @@ export fn fw_widget_layout_stack(
     return Flat.layout_result;
 }
 
-export fn fw_widget_damage(
-    _: [*]const abi.Widget,
-    count: u16,
+fn mockDamage(
+    widgets: []const abi.Widget,
     out_rect: *abi.Rect,
     out_hint: *abi.Refresh,
     out_count: *u16,
-) callconv(.c) u16 {
+) u16 {
     Flat.log.appendBounded(.damage) catch unreachable;
-    Flat.damage_count = count;
+    Flat.damage_count = @intCast(widgets.len);
     out_rect.* = .{ .x = 1, .y = 2, .w = 3, .h = 4 };
     out_hint.* = .fast;
-    out_count.* = count;
+    out_count.* = @intCast(widgets.len);
     return Flat.damage_result;
 }
 
-export fn fw_widget_render_dirty(widgets: [*]abi.Widget, count: u16) callconv(.c) u16 {
+fn mockRenderDirty(widgets: []abi.Widget) u16 {
     Flat.log.appendBounded(.render_dirty) catch unreachable;
-    Flat.render_count = count;
+    Flat.render_count = @intCast(widgets.len);
     if (Flat.render_recurses) {
-        for (widgets[0..count]) |*child| {
+        for (widgets) |*child| {
             if (!child.visible or !child.dirty) continue;
             child.dirty = false;
             const vt = child.vt orelse continue;
@@ -117,19 +112,25 @@ export fn fw_widget_render_dirty(widgets: [*]abi.Widget, count: u16) callconv(.c
     return Flat.render_result;
 }
 
-export fn fw_widget_dispatch(
-    _: [*]abi.Widget,
-    count: u16,
+fn mockDispatch(
+    widgets: []abi.Widget,
     _: *const abi.Event,
     out_handled: *bool,
-) callconv(.c) u16 {
+) u16 {
     Flat.log.appendBounded(.dispatch) catch unreachable;
-    Flat.dispatch_count = count;
+    Flat.dispatch_count = @intCast(widgets.len);
     out_handled.* = Flat.dispatch_handled;
     return abi.err.ok;
 }
 
 fn reset() void {
+    abi.types.test_invalidate_observer = observeInvalidate;
+    abi.test_ops = .{
+        .layout_stack = mockLayoutStack,
+        .dispatch = mockDispatch,
+        .damage = mockDamage,
+        .render_dirty = mockRenderDirty,
+    };
     Flat.log.clearRetainingCapacity();
     Flat.layout_result = abi.err.ok;
     Flat.damage_result = abi.err.ok;

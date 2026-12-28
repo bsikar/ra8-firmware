@@ -79,12 +79,12 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
             return QueueStatus.err;
         }
 
-        pub fn send(self: *Self, qid: u32, src: [*]const u8, len: u32) i32 {
+        pub fn sendSlice(self: *Self, qid: u32, src: []const u8) i32 {
             if (qid >= max_queues) return QueueStatus.err;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             const s = &self.slots[qid];
-            if (!s.active or len < s.msg_bytes or len > max_msg_bytes) return QueueStatus.err;
+            if (!s.active or src.len < s.msg_bytes or src.len > max_msg_bytes) return QueueStatus.err;
             if (s.count >= depth) return QueueStatus.full;
             @memcpy(s.buf[s.tail][0..s.msg_bytes], src[0..s.msg_bytes]);
             s.tail = (s.tail + 1) % depth;
@@ -92,17 +92,25 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
             return QueueStatus.ok;
         }
 
-        pub fn receive(self: *Self, qid: u32, dst: [*]u8, len: u32) i32 {
+        pub fn send(self: *Self, qid: u32, src: [*]const u8, len: u32) i32 {
+            return self.sendSlice(qid, src[0..len]);
+        }
+
+        pub fn receiveSlice(self: *Self, qid: u32, dst: []u8) i32 {
             if (qid >= max_queues) return QueueStatus.err;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             const s = &self.slots[qid];
-            if (!s.active or len < s.msg_bytes or len > max_msg_bytes) return QueueStatus.err;
+            if (!s.active or dst.len < s.msg_bytes or dst.len > max_msg_bytes) return QueueStatus.err;
             if (s.count == 0) return QueueStatus.empty;
             @memcpy(dst[0..s.msg_bytes], s.buf[s.head][0..s.msg_bytes]);
             s.head = (s.head + 1) % depth;
             s.count -= 1;
             return QueueStatus.ok;
+        }
+
+        pub fn receive(self: *Self, qid: u32, dst: [*]u8, len: u32) i32 {
+            return self.receiveSlice(qid, dst[0..len]);
         }
 
         pub fn infoGet(self: *const Self, qid: u32, out: *QueueInfo) i32 {
@@ -179,8 +187,8 @@ pub fn packImage(
 pub const QueueDispatchVtable = struct {
     ctx: *anyopaque,
     create: *const fn (ctx: *anyopaque, msg_bytes: u32) i32,
-    send: *const fn (ctx: *anyopaque, qid: u32, src: [*]const u8, len: u32) i32,
-    receive: *const fn (ctx: *anyopaque, qid: u32, dst: [*]u8, len: u32) i32,
+    send: *const fn (ctx: *anyopaque, qid: u32, src: []const u8) i32,
+    receive: *const fn (ctx: *anyopaque, qid: u32, dst: []u8) i32,
     info_get: *const fn (ctx: *anyopaque, qid: u32, out: *QueueInfo) i32,
 };
 
@@ -191,13 +199,13 @@ pub fn queueVtable(pool: anytype) QueueDispatchVtable {
             const p: *P = @ptrCast(@alignCast(ctx));
             return p.create(msg_bytes);
         }
-        fn sendFn(ctx: *anyopaque, qid: u32, src: [*]const u8, len: u32) i32 {
+        fn sendFn(ctx: *anyopaque, qid: u32, src: []const u8) i32 {
             const p: *P = @ptrCast(@alignCast(ctx));
-            return p.send(qid, src, len);
+            return p.sendSlice(qid, src);
         }
-        fn receiveFn(ctx: *anyopaque, qid: u32, dst: [*]u8, len: u32) i32 {
+        fn receiveFn(ctx: *anyopaque, qid: u32, dst: []u8) i32 {
             const p: *P = @ptrCast(@alignCast(ctx));
-            return p.receive(qid, dst, len);
+            return p.receiveSlice(qid, dst);
         }
         fn infoFn(ctx: *anyopaque, qid: u32, out: *QueueInfo) i32 {
             const p: *P = @ptrCast(@alignCast(ctx));
@@ -304,7 +312,7 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 return;
                             }
                             const src: [*]const u8 = @ptrFromInt(frame.r2);
-                            frame.r0 = @bitCast(qt.send(qt.ctx, frame.r1, src, frame.r3));
+                            frame.r0 = @bitCast(qt.send(qt.ctx, frame.r1, src[0..frame.r3]));
                         },
                         .queue_recv => {
                             const qt = active_queues orelse {
@@ -316,7 +324,7 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 return;
                             }
                             const dst: [*]u8 = @ptrFromInt(frame.r2);
-                            frame.r0 = @bitCast(qt.receive(qt.ctx, frame.r1, dst, frame.r3));
+                            frame.r0 = @bitCast(qt.receive(qt.ctx, frame.r1, dst[0..frame.r3]));
                         },
                         .queue_info => {
                             const qt = active_queues orelse {

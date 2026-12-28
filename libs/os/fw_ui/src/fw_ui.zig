@@ -42,7 +42,7 @@ fn rejectNull(message: [:0]const u8) u16 {
 }
 
 /// Test whether a point lies inside a rectangle; a null rectangle is a miss.
-pub export fn fw_ui_rect_contains(r: ?*const Rect, px: i32, py: i32) callconv(.c) bool {
+pub fn fw_ui_rect_contains(r: ?*const Rect, px: i32, py: i32) bool {
     const rect = r orelse return false;
     return rect.contains(px, py);
 }

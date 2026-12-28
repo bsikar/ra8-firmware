@@ -7,7 +7,7 @@
 //! routes taps, and invalidates only its own rectangle after a page turn.
 
 const std = @import("std");
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 
@@ -35,8 +35,8 @@ pub const geometry = struct {
 };
 
 const tag = "fw_widget_pager";
-const previous_label: [*:0]const u8 = "Previous";
-const next_label: [*:0]const u8 = "Next";
+const previous_label: [:0]const u8 = "Previous";
+const next_label: [:0]const u8 = "Next";
 
 /// Caller-owned page state. `page` is zero-based; the displayed label is
 /// one-based. A zero item count or zero capacity has zero pages.
@@ -79,17 +79,16 @@ pub fn clampPage(page: u16, pages: u16) u16 {
     return @min(page, pages - geometry.step);
 }
 
-fn drawText(backend: *const Paint, rect: Rect, text: [*:0]const u8, fg: u32, bg: u32, face: paint_abi.Face, weight: paint_abi.Weight, size: paint_abi.TextSize) void {
-    ops.drawTextInRect(backend, rect, text, geometry.no_inset, .center, face, weight, size, fg, bg);
+fn drawText(backend: *const Paint, rect: Rect, text: [:0]const u8, fg: u32, bg: u32, face: paint_abi.Face, weight: paint_abi.Weight, size: paint_abi.TextSize) void {
+    ops.drawTextInRect(backend, rect, text.ptr, geometry.no_inset, .center, face, weight, size, fg, bg);
 }
 
 /// Format into stack storage so rendering never allocates.
-fn pageLabel(buffer: []u8, pager: *const Pager, page: u16, pages: u16) [*:0]const u8 {
-    const label = switch (pager.label_format) {
+fn pageLabel(buffer: []u8, pager: *const Pager, page: u16, pages: u16) [:0]const u8 {
+    return switch (pager.label_format) {
         .page => std.fmt.bufPrintSentinel(buffer, "Page {d} of {d}", .{ if (pages == 0) 0 else page + 1, pages }, 0),
         .range => rangeLabel(buffer, pager, page, pages),
-    } catch return "Page 0 of 0";
-    return label.ptr;
+    } catch "Page 0 of 0";
 }
 
 fn rangeLabel(buffer: []u8, pager: *const Pager, page: u16, pages: u16) ![:0]u8 {

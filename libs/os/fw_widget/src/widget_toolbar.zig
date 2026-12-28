@@ -14,7 +14,7 @@
 //! byte.
 
 const fw_ui = @import("fw_ui_core");
-const types = @import("widget_abi_types.zig");
+pub const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
 /// Rectangle of the published ABI (`fw_ui_rect_t`).
