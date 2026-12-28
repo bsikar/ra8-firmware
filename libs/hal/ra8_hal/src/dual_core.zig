@@ -23,54 +23,50 @@ const off_initvtor: usize = 0x044;
 const off_waitcr: usize = 0x054;
 const off_actcsr: usize = 0x064;
 
-var fake: dc.Fake = .{};
+pub const fake_slot = common.SharedVar(dc.Fake, "__ra8_hal_dual_core_fake", .{});
 
-fn actcsrTestKey() callconv(.c) *const volatile anyopaque {
-    return &fake.actcsr;
-}
-
-comptime {
-    if (hosted) @export(&actcsrTestKey, .{ .name = "ra8_dual_core_test_actcsr_key" });
+pub fn actcsrTestKey() *const volatile anyopaque {
+    return &fake_slot.ptr().*.actcsr;
 }
 
 const Hw = struct {
     pub fn actcsrRead(_: Hw) u16 {
-        if (hosted) return fake.actcsr;
+        if (hosted) return fake_slot.ptr().*.actcsr;
         return @as(*volatile u16, @ptrFromInt(ctrl_base + off_actcsr)).*;
     }
     pub fn actcsrWrite(_: Hw, value: u16) void {
-        if (hosted) return fake.writeActcsr(value);
+        if (hosted) return fake_slot.ptr().*.writeActcsr(value);
         @as(*volatile u16, @ptrFromInt(ctrl_base + off_actcsr)).* = value;
     }
     pub fn waitcrRead(_: Hw) u8 {
-        if (hosted) return fake.waitcr;
+        if (hosted) return fake_slot.ptr().*.waitcr;
         return @as(*volatile u8, @ptrFromInt(ctrl_base + off_waitcr)).*;
     }
     pub fn waitcrWrite(_: Hw, value: u8) void {
-        if (hosted) return fake.writeWaitcr(value);
+        if (hosted) return fake_slot.ptr().*.writeWaitcr(value);
         @as(*volatile u8, @ptrFromInt(ctrl_base + off_waitcr)).* = value;
     }
     pub fn initvtorWrite(_: Hw, value: u32) void {
         if (hosted) {
-            fake.initvtor = value;
+            fake_slot.ptr().*.initvtor = value;
             return;
         }
         @as(*volatile u32, @ptrFromInt(ctrl_base + off_initvtor)).* = value;
     }
     pub fn actPoll(_: Hw, iter: u32, cond: bool) bool {
-        return common.waitEval(&fake.actcsr, iter, cond);
+        return common.waitEval(&fake_slot.ptr().*.actcsr, iter, cond);
     }
     pub const logError = common.Log(tag).logError;
 };
 
-export fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) u16 {
+pub fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) u16 {
     return dc.release(Hw{}, is_cpu0, entry, sp);
 }
 
-export fn ra8_cpu1_halt() u16 {
+pub fn ra8_cpu1_halt() u16 {
     return dc.halt(Hw{}, is_cpu0);
 }
 
-export fn ra8_cpu1_is_running() bool {
+pub fn ra8_cpu1_is_running() bool {
     return dc.isRunning(Hw{});
 }

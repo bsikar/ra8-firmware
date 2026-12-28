@@ -10,7 +10,9 @@ const ev = @import("../internal/xspi_events.zig");
 
 const tag = "XSPI";
 
-extern var s_xspi_state: [ev.instance_count]ev.State;
+inline fn s_xspi_state_ptr() *[ev.instance_count]ev.State {
+    return @ptrCast(@alignCast(@import("../xspi_events.zig").s_xspi_state_slot.ptr()));
+}
 
 const Regs = struct {
     base: usize,
@@ -43,13 +45,13 @@ pub fn ra8_xspi_clear_status(instance: u8, mask: u32) u16 {
 
 pub fn ra8_xspi_attach_handler(instance: u8, func: ?ev.EventFn, ctx: ?*anyopaque) u16 {
     if (!ev.inRange(instance)) return common.err_invalid_arg;
-    ev.attach(&s_xspi_state[instance], func, ctx);
+    ev.attach(&s_xspi_state_ptr().*[instance], func, ctx);
     return 0;
 }
 
 pub fn ra8_xspi_dispatch(instance: u8) void {
     const r = regs(instance) orelse return;
-    ev.dispatch(r, s_xspi_state[instance]);
+    ev.dispatch(r, s_xspi_state_ptr().*[instance]);
 }
 
 pub fn ra8_xspi_enter_stop(instance: u8) u16 {

@@ -21,9 +21,21 @@ pub const Handler = *const fn (?*anyopaque) callconv(.c) void;
 
 extern fn ra8_pin_validator_claim(pin: u16, owner: [*:0]const u8) u16;
 extern fn ra8_pin_validator_release(pin: u16) u16;
-extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuCfg) u16;
-extern fn ra8_isr_register(event: u16, handler: Handler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
-extern fn ra8_isr_unregister(event: u16) u16;
+inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
+    const target = @import("../icu.zig").ra8_icu_configure_irq_pin;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_isr_register(_p0: u16, _p1: Handler, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
+    const target = @import("../isr.zig").ra8_isr_register;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
+inline fn ra8_isr_unregister(_p0: u16) u16 {
+    const target = @import("../isr.zig").ra8_isr_unregister;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
 const ra8_gpio_write = @import("gpio_pins.zig").ra8_gpio_write;
 const ra8_gpio_read = @import("gpio_pins.zig").ra8_gpio_read;
 const ra8_gpio_toggle = @import("gpio_pins.zig").ra8_gpio_toggle;

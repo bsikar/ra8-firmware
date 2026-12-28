@@ -25,7 +25,9 @@ pub const Cfg = extern struct {
 
 /// Owned by i2c_xfer.zig, declared in ra8_i2c_internal.
 const tag: [:0]const u8 = "I2C";
-extern var ra8_i2c_state: [cfg.channel_count]State;
+inline fn ra8_i2c_state_ptr() *[cfg.channel_count]State {
+    return @ptrCast(@alignCast(@import("i2c_xfer.zig").ra8_i2c_state_slot.ptr()));
+}
 /// Exported by i2c_clock.zig (RA8FW-695).
 const i2c_br = @import("internal/i2c_bitrate.zig");
 fn i2c_internal_bitrate(bus_hz: u32, pclkb_hz: u32, out_cks: ?*u8, out_brh: ?*u8, out_brl: ?*u8) u16 {
@@ -51,7 +53,7 @@ fn regs(channel: u8) ?[*]volatile u8 {
     return @ptrFromInt(addr);
 }
 
-export fn ra8_i2c_init(channel: u8, config: ?*const Cfg) u16 {
+pub fn ra8_i2c_init(channel: u8, config: ?*const Cfg) u16 {
     const c = config orelse {
         common.logError(tag, "i2c_init: cfg");
         return common.err_null_ptr;
@@ -65,17 +67,17 @@ export fn ra8_i2c_init(channel: u8, config: ?*const Cfg) u16 {
     if (mst_err != common.ok) return fail(mst_err, "i2c_init: mstp");
 
     cfg.applyInit(reg, rate, c.bus_hz >= cfg.fast_plus_hz);
-    ra8_i2c_state[channel].initialized = true;
-    ra8_i2c_state[channel].bus_held = false;
+    ra8_i2c_state_ptr().*[channel].initialized = true;
+    ra8_i2c_state_ptr().*[channel].bus_held = false;
     common.logInfoVal(tag, "i2c_init channel", channel);
     return common.ok;
 }
 
-export fn ra8_i2c_deinit(channel: u8) u16 {
+pub fn ra8_i2c_deinit(channel: u8) u16 {
     const reg = regs(channel) orelse return common.err_invalid_arg;
     // ICE = 0 puts SCL/SDA back in the inactive state (HUM 39.2.1, p 2369).
     reg[cfg.off_iccr1] = 0;
-    ra8_i2c_state[channel].initialized = false;
-    ra8_i2c_state[channel].bus_held = false;
+    ra8_i2c_state_ptr().*[channel].initialized = false;
+    ra8_i2c_state_ptr().*[channel].bus_held = false;
     return common.ra8_mstp_disable(cfg.mstpId(channel));
 }

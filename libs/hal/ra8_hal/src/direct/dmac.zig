@@ -14,7 +14,7 @@ const dmac0_base: usize = 0x4000A000;
 const channel_stride: usize = 0x40;
 const dma_shared_base: usize = 0x4000A800;
 
-var slots: dmac.Slots = .{};
+pub const slots_slot = common.SharedVar(dmac.Slots, "__ra8_hal_direct_dmac_slots", .{});
 
 const Hw = struct {
     pub fn channel(_: Hw, ch: u8) ?*volatile dmac.ChannelRegs {
@@ -57,21 +57,21 @@ pub fn ra8_dmac_set_address_mode(channel: u8, src_mode: u8, dest_mode: u8) u16 {
 pub fn ra8_dmac_attach_half_complete_handler(channel: u8, f: ?dmac.CallbackFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return slots.attach(channel, true, f, ctx);
+    return slots_slot.ptr().*.attach(channel, true, f, ctx);
 }
 
 pub fn ra8_dmac_attach_callback(channel: u8, f: ?dmac.CallbackFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return slots.attach(channel, false, f, ctx);
+    return slots_slot.ptr().*.attach(channel, false, f, ctx);
 }
 
 pub fn ra8_dmac_dispatch(channel: u8) void {
-    slots.dispatch(channel, false);
+    slots_slot.ptr().*.dispatch(channel, false);
 }
 
 pub fn ra8_dmac_dispatch_half(channel: u8) void {
-    slots.dispatch(channel, true);
+    slots_slot.ptr().*.dispatch(channel, true);
 }
 
 pub fn ra8_dmac_software_trigger(channel: u8) u16 {

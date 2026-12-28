@@ -27,12 +27,22 @@ const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 const EventFn = *const fn (ctx: ?*anyopaque, status: u32) callconv(.c) void;
 
 /// Per-channel mode and init flag; the other I3C units and the C tests read it by this name.
-extern var ra8_i3c_chan: [channel_count]Chan;
-var handler_fn: ?EventFn = null;
-var handler_ctx: ?*anyopaque = null;
+inline fn ra8_i3c_chan_ptr() *[channel_count]Chan {
+    return @ptrCast(@alignCast(@import("../i3c_life.zig").ra8_i3c_chan_slot.ptr()));
+}
+pub const handler_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_direct_i3c_life_handler_fn", null);
+pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_direct_i3c_life_handler_ctx", null);
 
-extern fn ra8_i3c_i2c_init(channel: u8, cfg: *const I2cCfg) u16;
-extern fn ra8_i3c_i2c_deinit(channel: u8) u16;
+inline fn ra8_i3c_i2c_init(_p0: u8, _p1: *const I2cCfg) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_i3c_i2c_deinit(_p0: u8) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
 const ra8_i3c_i2c_get_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_get_errors;
 const ra8_i3c_i2c_clear_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_clear_errors;
 
@@ -61,7 +71,7 @@ pub fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
         }
         life.nativeInit(Mmio{});
     }
-    ra8_i3c_chan[channel] = .{ .initialized = true, .mode = c.mode };
+    ra8_i3c_chan_ptr().*[channel] = .{ .initialized = true, .mode = c.mode };
     common.logInfo(tag, "i3c_init");
     return common.ok;
 }
@@ -69,22 +79,22 @@ pub fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
 pub fn ra8_i3c_deinit(channel: u8) u16 {
     if (channel >= channel_count) return common.err_invalid_arg;
     var err: u16 = undefined;
-    if (ra8_i3c_chan[channel].mode == mode_i2c) {
+    if (ra8_i3c_chan_ptr().*[channel].mode == mode_i2c) {
         err = ra8_i3c_i2c_deinit(channel);
     } else {
         life.nativeDeinit(Mmio{});
-        handler_fn = null;
-        handler_ctx = null;
+        handler_fn_slot.ptr().* = null;
+        handler_ctx_slot.ptr().* = null;
         err = common.ra8_mstp_disable(mstp_i3c);
     }
-    ra8_i3c_chan[channel].initialized = false;
+    ra8_i3c_chan_ptr().*[channel].initialized = false;
     return err;
 }
 
 pub fn ra8_i3c_attach_handler(channel: u8, f: ?EventFn, ctx: ?*anyopaque) u16 {
     if (channel >= channel_count) return common.err_invalid_arg;
-    handler_fn = f;
-    handler_ctx = ctx;
+    handler_fn_slot.ptr().* = f;
+    handler_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
@@ -92,10 +102,10 @@ pub fn ra8_i3c_attach_handler(channel: u8, f: ?EventFn, ctx: ?*anyopaque) u16 {
 /// mask (I2C-compat) or the latched INST flags (native).
 pub fn ra8_i3c_dispatch(channel: u8) void {
     if (channel >= channel_count) return;
-    const f = handler_fn;
-    const ctx = handler_ctx;
+    const f = handler_fn_slot.ptr().*;
+    const ctx = handler_ctx_slot.ptr().*;
     var mask: u32 = undefined;
-    if (ra8_i3c_chan[channel].mode == mode_i2c) {
+    if (ra8_i3c_chan_ptr().*[channel].mode == mode_i2c) {
         var m: u8 = 0;
         _ = ra8_i3c_i2c_get_errors(channel, &m);
         _ = ra8_i3c_i2c_clear_errors(channel);

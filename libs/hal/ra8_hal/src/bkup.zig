@@ -16,9 +16,9 @@ const vbae_settle_iters: u32 = 1000;
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) callconv(.c) void;
 
-export var ra8_bkup_initialized: bool = false;
-var bkup_fn: ?EventFn = null;
-var bkup_ctx: ?*anyopaque = null;
+pub const ra8_bkup_initialized_slot = common.SharedVar(bool, "__ra8_hal_bkup_ra8_bkup_initialized", false);
+pub const bkup_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_bkup_bkup_fn", null);
+pub const bkup_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_bkup_bkup_ctx", null);
 
 const Mmio = struct {
     fn ptr(comptime T: type, off: usize) *volatile T {
@@ -45,66 +45,66 @@ const C = struct {
         while (i < vbae_settle_iters) : (i += 1) asm volatile ("nop");
     }
     pub fn setInitialized(_: C, value: bool) void {
-        ra8_bkup_initialized = value;
+        ra8_bkup_initialized_slot.ptr().* = value;
     }
     pub fn isInitialized(_: C) bool {
-        return ra8_bkup_initialized;
+        return ra8_bkup_initialized_slot.ptr().*;
     }
     pub fn dispatch(_: C, flags: u8) void {
         ra8_bkup_dispatch(flags);
     }
 };
 
-export fn ra8_bkup_init(cfg: ?*const bkup.Config) u16 {
+pub fn ra8_bkup_init(cfg: ?*const bkup.Config) u16 {
     return bkup.init(Mmio{}, C{}, cfg);
 }
-export fn ra8_bkup_deinit() u16 {
+pub fn ra8_bkup_deinit() u16 {
     return bkup.deinit(Mmio{}, C{});
 }
-export fn ra8_bkup_cold_start_init(level: u8, timeout_iters: u32) u16 {
+pub fn ra8_bkup_cold_start_init(level: u8, timeout_iters: u32) u16 {
     return bkup.coldStartInit(Mmio{}, C{}, level, timeout_iters);
 }
-export fn ra8_bkup_warm_start_check(needs_reinit: ?*bool, timeout_iters: u32) u16 {
+pub fn ra8_bkup_warm_start_check(needs_reinit: ?*bool, timeout_iters: u32) u16 {
     return bkup.warmStartCheck(Mmio{}, C{}, needs_reinit, timeout_iters);
 }
-export fn ra8_bkup_no_switch_init(timeout_iters: u32) u16 {
+pub fn ra8_bkup_no_switch_init(timeout_iters: u32) u16 {
     return bkup.noSwitchInit(Mmio{}, C{}, timeout_iters);
 }
-export fn ra8_bkup_get_status(out: ?*bkup.Status) u16 {
+pub fn ra8_bkup_get_status(out: ?*bkup.Status) u16 {
     return bkup.getStatus(Mmio{}, C{}, out);
 }
-export fn ra8_bkup_clear_status(mask: u8) u16 {
+pub fn ra8_bkup_clear_status(mask: u8) u16 {
     return bkup.clearStatus(Mmio{}, mask);
 }
-export fn ra8_bkup_read_word(word_index: u8, out: ?*u32) u16 {
+pub fn ra8_bkup_read_word(word_index: u8, out: ?*u32) u16 {
     return bkup.readWord(Mmio{}, C{}, word_index, out);
 }
-export fn ra8_bkup_write_word(word_index: u8, value: u32) u16 {
+pub fn ra8_bkup_write_word(word_index: u8, value: u32) u16 {
     return bkup.writeWord(Mmio{}, word_index, value);
 }
-export fn ra8_bkup_read_byte(index: u16, out: ?*u8) u16 {
+pub fn ra8_bkup_read_byte(index: u16, out: ?*u8) u16 {
     return bkup.readByte(Mmio{}, C{}, index, out);
 }
-export fn ra8_bkup_write_byte(index: u16, value: u8) u16 {
+pub fn ra8_bkup_write_byte(index: u16, value: u8) u16 {
     return bkup.writeByte(Mmio{}, index, value);
 }
-export fn ra8_bkup_zero_all() u16 {
+pub fn ra8_bkup_zero_all() u16 {
     return bkup.zeroAll(Mmio{});
 }
-export fn ra8_bkup_set_voltage_monitor(enable: bool) u16 {
+pub fn ra8_bkup_set_voltage_monitor(enable: bool) u16 {
     return bkup.setVoltageMonitor(Mmio{}, enable);
 }
-export fn ra8_bkup_get_voltage_monitor_enabled(enabled_out: ?*bool) u16 {
+pub fn ra8_bkup_get_voltage_monitor_enabled(enabled_out: ?*bool) u16 {
     return bkup.getVoltageMonitor(Mmio{}, C{}, enabled_out);
 }
-export fn ra8_bkup_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    bkup_fn = func;
-    bkup_ctx = ctx;
+pub fn ra8_bkup_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
+    bkup_fn_slot.ptr().* = func;
+    bkup_ctx_slot.ptr().* = ctx;
     return bkup.ok;
 }
-export fn ra8_bkup_isr_handle() u16 {
+pub fn ra8_bkup_isr_handle() u16 {
     return bkup.isrHandle(Mmio{}, C{});
 }
-export fn ra8_bkup_dispatch(tamper_flags: u8) void {
-    if (bkup_fn) |func| func(bkup_ctx, tamper_flags);
+pub fn ra8_bkup_dispatch(tamper_flags: u8) void {
+    if (bkup_fn_slot.ptr().*) |func| func(bkup_ctx_slot.ptr().*, tamper_flags);
 }

@@ -12,7 +12,9 @@ const sd = @import("../internal/sci_dma_isr.zig");
 const tag = "SCI";
 const freestanding = builtin.os.tag == .freestanding;
 
-extern var ra8_sci_state: [sci.channel_count]sd.State;
+inline fn ra8_sci_state_ptr() *[sci.channel_count]sd.State {
+    return @ptrCast(@alignCast(@import("../sci.zig").ra8_sci_state_slot.ptr()));
+}
 
 const sci_cfg_mod = @import("../internal/sci_cfg.zig");
 const sci_ctl_mod = @import("../internal/sci_ctl.zig");
@@ -73,11 +75,11 @@ const Hw = struct {
 };
 
 pub fn ra8_sci_init(channel: u8, cfg: ?*const anyopaque) u16 {
-    return sci.init(Hw{}, &ra8_sci_state, channel, cfg);
+    return sci.init(Hw{}, &ra8_sci_state_ptr().*, channel, cfg);
 }
 
 pub fn ra8_sci_deinit(channel: u8) u16 {
-    return sci.deinit(Hw{}, &ra8_sci_state, channel);
+    return sci.deinit(Hw{}, &ra8_sci_state_ptr().*, channel);
 }
 
 pub fn ra8_sci_putc_polling(channel: u8, byte: u8) u16 {
@@ -101,19 +103,19 @@ pub fn ra8_sci_set_baud(channel: u8, baud: u32, pclk_hz: u32) u16 {
 }
 
 pub fn ra8_sci_write(channel: u8, data: ?[*]const u8, len: u32) u16 {
-    return sci.writeAsync(Hw{}, &ra8_sci_state, channel, data, len);
+    return sci.writeAsync(Hw{}, &ra8_sci_state_ptr().*, channel, data, len);
 }
 
 pub fn ra8_sci_read(channel: u8, buf: ?[*]u8, len: u32) u16 {
-    return sci.readAsync(Hw{}, &ra8_sci_state, channel, buf, len);
+    return sci.readAsync(Hw{}, &ra8_sci_state_ptr().*, channel, buf, len);
 }
 
 pub fn ra8_sci_abort(channel: u8, direction: u8) u16 {
-    return sci.abort(Hw{}, &ra8_sci_state, channel, direction);
+    return sci.abort(Hw{}, &ra8_sci_state_ptr().*, channel, direction);
 }
 
 pub fn ra8_sci_read_stop(channel: u8, remaining: ?*u32) u16 {
-    return sci.readStop(Hw{}, &ra8_sci_state, channel, remaining);
+    return sci.readStop(Hw{}, &ra8_sci_state_ptr().*, channel, remaining);
 }
 
 pub fn ra8_sci_receive_suspend(channel: u8) u16 {

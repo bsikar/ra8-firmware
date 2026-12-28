@@ -9,7 +9,7 @@ const adc = @import("../internal/adc.zig");
 
 const tag = "ADC";
 
-var state: adc.State = .{};
+pub const state_slot = common.SharedVar(adc.State, "__ra8_hal_direct_adc_state", .{});
 
 const Hw = common.FixedMmio(adc.base);
 
@@ -32,15 +32,15 @@ const Ops = struct {
 };
 
 pub fn ra8_adc_init() u16 {
-    return adc.init(Hw{}, Ops{}, &state);
+    return adc.init(Hw{}, Ops{}, &state_slot.ptr().*);
 }
 
 pub fn ra8_adc_init_configured(cfg: ?*const adc.AdcCfg) u16 {
-    return adc.initConfigured(Hw{}, Ops{}, &state, cfg);
+    return adc.initConfigured(Hw{}, Ops{}, &state_slot.ptr().*, cfg);
 }
 
 pub fn ra8_adc_deinit() u16 {
-    return adc.deinit(Hw{}, Ops{}, &state);
+    return adc.deinit(Hw{}, Ops{}, &state_slot.ptr().*);
 }
 
 pub fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) u16 {
@@ -48,7 +48,7 @@ pub fn ra8_adc_read_channel(channel: u8, out_raw: ?*u16) u16 {
 }
 
 pub fn ra8_adc_set_resolution(resolution: u8) u16 {
-    return adc.setResolution(Hw{}, &state, resolution);
+    return adc.setResolution(Hw{}, &state_slot.ptr().*, resolution);
 }
 
 pub fn ra8_adc_get_status(out_mask: ?*u16) u16 {
@@ -60,7 +60,7 @@ pub fn ra8_adc_clear_status() u16 {
 }
 
 pub fn ra8_adc_attach_handler(fn_cb: ?adc.CompleteFn, ctx: ?*anyopaque) u16 {
-    return adc.attachHandler(&state, fn_cb, ctx);
+    return adc.attachHandler(&state_slot.ptr().*, fn_cb, ctx);
 }
 
 pub fn ra8_adc_enter_stop() u16 {
@@ -68,11 +68,11 @@ pub fn ra8_adc_enter_stop() u16 {
 }
 
 pub fn ra8_adc_dispatch_cnv_end(channel: u8) void {
-    adc.dispatchCnvEnd(Hw{}, &state, channel);
+    adc.dispatchCnvEnd(Hw{}, &state_slot.ptr().*, channel);
 }
 
 pub fn ra8_adc_configure_scan_group(group: u8, cfg: ?*const adc.ScanGroupCfg) u16 {
-    return adc.configureScanGroup(Hw{}, Ops{}, &state, group, cfg);
+    return adc.configureScanGroup(Hw{}, Ops{}, &state_slot.ptr().*, group, cfg);
 }
 
 pub fn ra8_adc_start_group(group: u8) u16 {
@@ -84,7 +84,7 @@ pub fn ra8_adc_stop_group(group: u8) u16 {
 }
 
 pub fn ra8_adc_read_group_results(group: u8, out_buf: ?[*]u16, out_count: ?*u8) u16 {
-    return adc.readGroupResults(Hw{}, Ops{}, &state, group, out_buf, out_count);
+    return adc.readGroupResults(Hw{}, Ops{}, &state_slot.ptr().*, group, out_buf, out_count);
 }
 
 pub fn ra8_adc_set_continuous_scan(group: u8, enable: bool) u16 {

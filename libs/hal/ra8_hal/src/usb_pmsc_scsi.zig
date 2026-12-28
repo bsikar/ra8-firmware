@@ -7,7 +7,9 @@
 
 const scsi = @import("internal/usb_pmsc_scsi.zig");
 
-extern var g_usb_pmsc_state: scsi.State;
+inline fn g_usb_pmsc_state_ptr() *scsi.State {
+    return @ptrCast(@alignCast(@import("usb_pmsc.zig").g_usb_pmsc_state_slot.ptr()));
+}
 
 comptime {
     const host = @sizeOf(usize) == 8;
@@ -16,28 +18,28 @@ comptime {
     if (host and @offsetOf(scsi.Storage, "ctx") != 32) @compileError("storage.ctx sits at +32 on host");
 }
 
-pub fn priv_handle_inquiry(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
-    return scsi.inquiry(&g_usb_pmsc_state.storage, buf, capacity, out_len);
+pub fn handleInquiry(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
+    return scsi.inquiry(&g_usb_pmsc_state_ptr().*.storage, buf, capacity, out_len);
 }
 
-pub fn priv_handle_read_capacity(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
-    return scsi.readCapacity(&g_usb_pmsc_state.storage, buf, capacity, out_len);
+pub fn handleReadCapacity(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
+    return scsi.readCapacity(&g_usb_pmsc_state_ptr().*.storage, buf, capacity, out_len);
 }
 
-pub fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
+pub fn handleRequestSense(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
     return scsi.requestSense(buf, capacity, out_len);
 }
 
-pub fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
+pub fn handleModeSense(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
     return scsi.modeSense(buf, capacity, out_len);
 }
 
-pub fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
-    return scsi.read10(&g_usb_pmsc_state.storage, &g_usb_pmsc_state.cbw_cdb, buf, capacity, out_len);
+pub fn handleRead10(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
+    return scsi.read10(&g_usb_pmsc_state_ptr().*.storage, &g_usb_pmsc_state_ptr().*.cbw_cdb, buf, capacity, out_len);
 }
 
-pub fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) u16 {
+pub fn handleWrite10(buf: ?[*]const u8, out_len: *u32) u16 {
     // Legacy 2-arg seam kept for tests/usb caller; overflow check still enforced.
     var empty: [1]u8 = .{0};
-    return scsi.write10(&g_usb_pmsc_state.storage, &g_usb_pmsc_state.cbw_cdb, buf orelse &empty, if (buf == null) 0 else @import("std").math.maxInt(u32), out_len);
+    return scsi.write10(&g_usb_pmsc_state_ptr().*.storage, &g_usb_pmsc_state_ptr().*.cbw_cdb, buf orelse &empty, if (buf == null) 0 else @import("std").math.maxInt(u32), out_len);
 }

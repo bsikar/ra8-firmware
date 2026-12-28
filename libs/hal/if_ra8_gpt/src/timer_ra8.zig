@@ -124,17 +124,17 @@ const iface: Iface = .{
     .take_wrap = &takeWrap,
 };
 
-pub export fn fw_timer_ra8_iface() callconv(.c) *const Iface {
+pub fn ifacePtr() *const Iface {
     return &iface;
 }
 
-pub export fn fw_timer_ra8_bind(tmr: ?*Timer) callconv(.c) u16 {
+pub fn bind(tmr: ?*Timer) u16 {
     return fw_timer.bind(tmr, &iface, null);
 }
 
 /// Open `ch` free-running with GTCCRA capturing on `source_mask`
 /// (`ra8_gpt_capture_src_t` bits). Undone by the ordinary `close`.
-pub export fn fw_timer_ra8_open_capture(ch: Ch, period: u32, source_mask: u32) callconv(.c) u16 {
+pub fn openCapture(ch: Ch, period: u32, source_mask: u32) u16 {
     if (ch.index >= Limits.channel_count) return Err.not_found;
     if (period == 0 or !capture.validSources(source_mask)) return Err.invalid_arg;
 

@@ -31,6 +31,6 @@ const Hw = struct {
     }
 };
 
-export fn ra8_canfd_filter_set(filter_id: u16, accept_id: u32, mask: u32, dlc: u8) u16 {
+pub fn ra8_canfd_filter_set(filter_id: u16, accept_id: u32, mask: u32, dlc: u8) u16 {
     return filter.set(Hw{}, filter_id, accept_id, mask, dlc) catch common.err_invalid_arg;
 }

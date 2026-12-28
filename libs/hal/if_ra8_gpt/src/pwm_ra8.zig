@@ -145,10 +145,10 @@ const iface: Iface = .{
     .set_duty = &setDuty,
 };
 
-pub export fn fw_pwm_ra8_iface() callconv(.c) *const Iface {
+pub fn ifacePtr() *const Iface {
     return &iface;
 }
 
-pub export fn fw_pwm_ra8_bind(pwm: ?*Pwm) callconv(.c) u16 {
+pub fn bind(pwm: ?*Pwm) u16 {
     return fw_pwm.bind(pwm, &iface, null);
 }

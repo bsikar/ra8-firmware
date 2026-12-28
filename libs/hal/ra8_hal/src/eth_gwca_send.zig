@@ -6,6 +6,6 @@
 const impl = @import("direct/eth_gwca_send.zig");
 const recv = @import("internal/eth_gwca_recv.zig");
 
-export fn ra8_eth_gwca_default_send(state: ?*recv.DefaultState, frame: ?[*]const u8, len: u32) u16 {
+pub fn ra8_eth_gwca_default_send(state: ?*recv.DefaultState, frame: ?[*]const u8, len: u32) u16 {
     return impl.ra8_eth_gwca_default_send(state, frame, len);
 }

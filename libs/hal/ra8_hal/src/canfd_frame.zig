@@ -6,10 +6,10 @@
 const impl = @import("direct/canfd_frame.zig");
 const frame = @import("internal/canfd_frame.zig");
 
-export fn ra8_canfd_transmit(channel: u8, f: ?*const frame.Frame) u16 {
+pub fn ra8_canfd_transmit(channel: u8, f: ?*const frame.Frame) u16 {
     return impl.ra8_canfd_transmit(channel, f);
 }
 
-export fn ra8_canfd_receive(channel: u8, out: ?*frame.Frame) u16 {
+pub fn ra8_canfd_receive(channel: u8, out: ?*frame.Frame) u16 {
     return impl.ra8_canfd_receive(channel, out);
 }

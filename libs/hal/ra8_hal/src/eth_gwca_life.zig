@@ -18,8 +18,12 @@ const off_fwpc = [3]usize{ 0x104, 0x114, 0x124 };
 /// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 
-extern var ra8_gwca_fn: ?events.EventFn;
-extern var ra8_gwca_ctx: ?*anyopaque;
+inline fn ra8_gwca_fn_ptr() *?events.EventFn {
+    return @ptrCast(@alignCast(@import("eth_gwca_events.zig").ra8_gwca_fn_slot.ptr()));
+}
+inline fn ra8_gwca_ctx_ptr() *?*anyopaque {
+    return @ptrCast(@alignCast(@import("eth_gwca_events.zig").ra8_gwca_ctx_slot.ptr()));
+}
 
 const Ops = struct {
     pub fn mstpEnable(_: Ops) u16 {
@@ -34,8 +38,8 @@ const Ops = struct {
     }
     pub const info = common.Log(tag).info;
     pub fn clearHandler(_: Ops) void {
-        ra8_gwca_fn = null;
-        ra8_gwca_ctx = null;
+        ra8_gwca_fn_ptr().* = null;
+        ra8_gwca_ctx_ptr().* = null;
     }
 };
 
@@ -50,14 +54,14 @@ fn view() life.View {
     };
 }
 
-export fn ra8_eth_gwca_init() u16 {
+pub fn ra8_eth_gwca_init() u16 {
     return life.init(Ops{}, view());
 }
 
-export fn ra8_eth_gwca_deinit() u16 {
+pub fn ra8_eth_gwca_deinit() u16 {
     return life.deinit(Ops{}, view());
 }
 
-export fn ra8_eth_gwca_enter_stop() u16 {
+pub fn ra8_eth_gwca_enter_stop() u16 {
     return life.enterStop(Ops{}, view());
 }

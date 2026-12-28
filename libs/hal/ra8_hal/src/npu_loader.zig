@@ -11,22 +11,22 @@ const tag = "NPU-LOAD";
 
 const Ops = common.Log(tag);
 
-export fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
+pub fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
     return loader.load(Ops{}, blob, blob_bytes, arena, out_job);
 }
 
-export fn ra8_npu_arena_bytes(blob: ?*const anyopaque, blob_bytes: u32, out_bytes: ?*u32) u16 {
+pub fn ra8_npu_arena_bytes(blob: ?*const anyopaque, blob_bytes: u32, out_bytes: ?*u32) u16 {
     return loader.arenaBytes(Ops{}, blob, blob_bytes, out_bytes);
 }
 
-export fn ra8_npu_model_from_flash(window: ?*const loader.NpuFlashWindow, xip_offset: u32, blob_bytes: u32, out_entry: ?*loader.NpuModelEntry) u16 {
+pub fn ra8_npu_model_from_flash(window: ?*const loader.NpuFlashWindow, xip_offset: u32, blob_bytes: u32, out_entry: ?*loader.NpuModelEntry) u16 {
     return loader.modelFromFlash(Ops{}, window, xip_offset, blob_bytes, out_entry);
 }
 
-export fn ra8_npu_shared_arena_bytes(table: ?*const loader.NpuModelTable, out_bytes: ?*u32) u16 {
+pub fn ra8_npu_shared_arena_bytes(table: ?*const loader.NpuModelTable, out_bytes: ?*u32) u16 {
     return loader.sharedArenaBytes(Ops{}, table, out_bytes);
 }
 
-export fn ra8_npu_table_load(table: ?*const loader.NpuModelTable, model_index: u32, shared_arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
+pub fn ra8_npu_table_load(table: ?*const loader.NpuModelTable, model_index: u32, shared_arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
     return loader.tableLoad(Ops{}, table, model_index, shared_arena, out_job);
 }

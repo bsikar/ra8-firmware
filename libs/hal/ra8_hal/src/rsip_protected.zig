@@ -19,11 +19,11 @@ comptime {
     std.debug.assert(@sizeOf(Handle) == 1048);
 }
 
-var aes_handle: Handle = .{};
-var aes_iv: [p.iv_bytes]u8 = @splat(0);
-var aes_iv_set = false;
-var aes_mode: u8 = 0;
-var aes_active = false;
+pub const aes_handle_slot = common.SharedVar(Handle, "__ra8_hal_rsip_protected_aes_handle", .{});
+pub const aes_iv_slot = common.SharedVar([p.iv_bytes]u8, "__ra8_hal_rsip_protected_aes_iv", @splat(0));
+pub const aes_iv_set_slot = common.SharedVar(bool, "__ra8_hal_rsip_protected_aes_iv_set", false);
+pub const aes_mode_slot = common.SharedVar(u8, "__ra8_hal_rsip_protected_aes_mode", 0);
+pub const aes_active_slot = common.SharedVar(bool, "__ra8_hal_rsip_protected_aes_active", false);
 
 /// RA8_CHECK_NULL_PTR: log the message and return null_ptr.
 fn nullCheck(ptr: anytype, message: [:0]const u8) ?u16 {
@@ -42,15 +42,15 @@ fn aesInstall(raw: [*]const u8, bits: u16, out: *Handle) u16 {
 }
 
 fn sessionIv(iv: ?[*]const u8) void {
-    aes_iv_set = iv != null;
+    aes_iv_set_slot.ptr().* = iv != null;
     if (iv) |src| {
-        @memcpy(&aes_iv, src[0..p.iv_bytes]);
+        @memcpy(&aes_iv_slot.ptr().*, src[0..p.iv_bytes]);
     } else {
-        p.scrub(&aes_iv);
+        p.scrub(&aes_iv_slot.ptr().*);
     }
 }
 
-export fn ra8_rsip_protected_aes_init(wrapped_key: ?[*]const u8, key_bits: u16, mode: u8, iv: ?[*]const u8) u16 {
+pub fn ra8_rsip_protected_aes_init(wrapped_key: ?[*]const u8, key_bits: u16, mode: u8, iv: ?[*]const u8) u16 {
     if (nullCheck(wrapped_key, "p_aes_init: wrapped_key")) |e| return e;
     const wk = wrapped_key.?;
     const rc = hw_rsip.keyValidate(wk, p.type_aes);
@@ -63,38 +63,38 @@ export fn ra8_rsip_protected_aes_init(wrapped_key: ?[*]const u8, key_bits: u16, 
     const irc = aesInstall(&raw, key_bits, &handle);
     p.scrub(raw[0..n]);
     if (irc != ok) return irc;
-    aes_handle = handle;
-    aes_mode = mode;
+    aes_handle_slot.ptr().* = handle;
+    aes_mode_slot.ptr().* = mode;
     sessionIv(iv);
-    aes_active = true;
+    aes_active_slot.ptr().* = true;
     return ok;
 }
 
 fn cipher(dir: u8, in: [*]const u8, out: [*]u8, len: u32) u16 {
-    const iv: ?[*]const u8 = if (aes_iv_set) &aes_iv else null;
-    return hw_rsip.aesCipher(&aes_handle, aes_mode, dir, iv, in, out, len);
+    const iv: ?[*]const u8 = if (aes_iv_set_slot.ptr().*) &aes_iv_slot.ptr().* else null;
+    return hw_rsip.aesCipher(&aes_handle_slot.ptr().*, aes_mode_slot.ptr().*, dir, iv, in, out, len);
 }
 
-export fn ra8_rsip_protected_aes_encrypt(plaintext: ?[*]const u8, ciphertext: ?[*]u8, len: u32) u16 {
-    if (!aes_active) return p.err_invalid_state;
+pub fn ra8_rsip_protected_aes_encrypt(plaintext: ?[*]const u8, ciphertext: ?[*]u8, len: u32) u16 {
+    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
     if (nullCheck(plaintext, "p_aes_encrypt: plaintext")) |e| return e;
     if (nullCheck(ciphertext, "p_aes_encrypt: ciphertext")) |e| return e;
     return cipher(p.dir_encrypt, plaintext.?, ciphertext.?, len);
 }
 
-export fn ra8_rsip_protected_aes_decrypt(ciphertext: ?[*]const u8, plaintext: ?[*]u8, len: u32) u16 {
-    if (!aes_active) return p.err_invalid_state;
+pub fn ra8_rsip_protected_aes_decrypt(ciphertext: ?[*]const u8, plaintext: ?[*]u8, len: u32) u16 {
+    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
     if (nullCheck(ciphertext, "p_aes_decrypt: ciphertext")) |e| return e;
     if (nullCheck(plaintext, "p_aes_decrypt: plaintext")) |e| return e;
     return cipher(p.dir_decrypt, ciphertext.?, plaintext.?, len);
 }
 
-export fn ra8_rsip_protected_aes_finish() u16 {
-    if (!aes_active) return p.err_invalid_state;
-    p.scrub(std.mem.asBytes(&aes_handle));
-    p.scrub(&aes_iv);
-    aes_iv_set = false;
-    aes_active = false;
+pub fn ra8_rsip_protected_aes_finish() u16 {
+    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
+    p.scrub(std.mem.asBytes(&aes_handle_slot.ptr().*));
+    p.scrub(&aes_iv_slot.ptr().*);
+    aes_iv_set_slot.ptr().* = false;
+    aes_active_slot.ptr().* = false;
     return ok;
 }
 
@@ -112,7 +112,7 @@ fn rsaInstall(wrapped: [*]const u8, size: u16, mod_bytes: u32, out: *Handle) u16
     return rc;
 }
 
-export fn ra8_rsip_protected_rsa_decrypt(wrapped_priv: ?[*]const u8, size: u16, ciphertext: ?[*]const u8, ciphertext_len: u32, plaintext_out: ?[*]u8, plaintext_cap: u32) u16 {
+pub fn ra8_rsip_protected_rsa_decrypt(wrapped_priv: ?[*]const u8, size: u16, ciphertext: ?[*]const u8, ciphertext_len: u32, plaintext_out: ?[*]u8, plaintext_cap: u32) u16 {
     if (nullCheck(wrapped_priv, "p_rsa_decrypt: wrapped_priv")) |e| return e;
     if (nullCheck(ciphertext, "p_rsa_decrypt: ciphertext")) |e| return e;
     if (nullCheck(plaintext_out, "p_rsa_decrypt: plaintext_out")) |e| return e;
@@ -127,7 +127,7 @@ export fn ra8_rsip_protected_rsa_decrypt(wrapped_priv: ?[*]const u8, size: u16, 
     return hw_rsip.rsaSign(&handle, size, ciphertext.?, ciphertext_len, plaintext_out.?);
 }
 
-export fn ra8_rsip_protected_ecdsa_sign(wrapped_priv: ?[*]const u8, curve: u8, hash: ?[*]const u8, hash_len: u32, sig_out: ?[*]u8) u16 {
+pub fn ra8_rsip_protected_ecdsa_sign(wrapped_priv: ?[*]const u8, curve: u8, hash: ?[*]const u8, hash_len: u32, sig_out: ?[*]u8) u16 {
     if (nullCheck(wrapped_priv, "p_ecdsa_sign: wrapped_priv")) |e| return e;
     if (nullCheck(hash, "p_ecdsa_sign: hash")) |e| return e;
     if (nullCheck(sig_out, "p_ecdsa_sign: sig_out")) |e| return e;

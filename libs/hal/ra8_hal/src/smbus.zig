@@ -37,62 +37,62 @@ const CBus = struct {
     pub const logError = common.Log(tag).logError;
 };
 
-var state: sm.Smbus(CBus) = .{};
+pub const state_slot = common.SharedVar(sm.Smbus(CBus), "__ra8_hal_smbus_state", .{});
 
 fn fail(msg: [:0]const u8, code: u16) u16 {
     common.logError(tag, msg);
     return code;
 }
 
-export fn ra8_smbus_pec(data: ?[*]const u8, len: u32) u8 {
+pub fn ra8_smbus_pec(data: ?[*]const u8, len: u32) u8 {
     const p = data orelse return sm.pec_init;
     return sm.pec(p[0..len]);
 }
 
-export fn ra8_smbus_init(cfg: ?*const Cfg) u16 {
+pub fn ra8_smbus_init(cfg: ?*const Cfg) u16 {
     const c = cfg orelse return fail("smbus_init: cfg", common.err_null_ptr);
     if (c.bus.write == null) return fail("init: bus.write missing", common.err_invalid_arg);
     if (c.bus.read == null) return fail("init: bus.read missing", common.err_invalid_arg);
     if (c.bus.transfer == null) return fail("init: bus.transfer missing", common.err_invalid_arg);
-    return state.init(.{ .ops = c.bus }, c.pec_enabled);
+    return state_slot.ptr().*.init(.{ .ops = c.bus }, c.pec_enabled);
 }
 
-export fn ra8_smbus_deinit() u16 {
-    return state.deinit();
+pub fn ra8_smbus_deinit() u16 {
+    return state_slot.ptr().*.deinit();
 }
 
-export fn ra8_smbus_send_byte(target_7b: u8, data: u8) u16 {
-    return state.sendByte(target_7b, data);
+pub fn ra8_smbus_send_byte(target_7b: u8, data: u8) u16 {
+    return state_slot.ptr().*.sendByte(target_7b, data);
 }
 
-export fn ra8_smbus_receive_byte(target_7b: u8, out_data: ?*u8) u16 {
+pub fn ra8_smbus_receive_byte(target_7b: u8, out_data: ?*u8) u16 {
     const out = out_data orelse return fail("receive_byte: out_data", common.err_null_ptr);
-    return state.receiveByte(target_7b, out);
+    return state_slot.ptr().*.receiveByte(target_7b, out);
 }
 
-export fn ra8_smbus_write_byte_data(target_7b: u8, cmd: u8, data: u8) u16 {
-    return state.writeByteData(target_7b, cmd, data);
+pub fn ra8_smbus_write_byte_data(target_7b: u8, cmd: u8, data: u8) u16 {
+    return state_slot.ptr().*.writeByteData(target_7b, cmd, data);
 }
 
-export fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: ?*u8) u16 {
+pub fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: ?*u8) u16 {
     const out = out_data orelse return fail("read_byte_data: out_data", common.err_null_ptr);
-    return state.readByteData(target_7b, cmd, out);
+    return state_slot.ptr().*.readByteData(target_7b, cmd, out);
 }
 
-export fn ra8_smbus_block_write(target_7b: u8, cmd: u8, data: ?[*]const u8, len: u8) u16 {
-    return state.blockWrite(target_7b, cmd, data, len);
+pub fn ra8_smbus_block_write(target_7b: u8, cmd: u8, data: ?[*]const u8, len: u8) u16 {
+    return state_slot.ptr().*.blockWrite(target_7b, cmd, data, len);
 }
 
-export fn ra8_smbus_block_read(target_7b: u8, cmd: u8, buf: ?[*]u8, cap: u8, out_len: ?*u8) u16 {
+pub fn ra8_smbus_block_read(target_7b: u8, cmd: u8, buf: ?[*]u8, cap: u8, out_len: ?*u8) u16 {
     const b = buf orelse return fail("block_read: buf", common.err_null_ptr);
     const n = out_len orelse return fail("block_read: out_len", common.err_null_ptr);
-    return state.blockRead(target_7b, cmd, b, cap, n);
+    return state_slot.ptr().*.blockRead(target_7b, cmd, b, cap, n);
 }
 
-export fn ra8_smbus_alert_register_callback(f: ?sm.AlertFn, ctx: ?*anyopaque) u16 {
-    return state.alertRegister(f, ctx);
+pub fn ra8_smbus_alert_register_callback(f: ?sm.AlertFn, ctx: ?*anyopaque) u16 {
+    return state_slot.ptr().*.alertRegister(f, ctx);
 }
 
-export fn ra8_smbus_alert_dispatch() u16 {
-    return state.alertDispatch();
+pub fn ra8_smbus_alert_dispatch() u16 {
+    return state_slot.ptr().*.alertDispatch();
 }

@@ -14,7 +14,7 @@ const ra8_log_emit_error = common.logError;
 const eth_tag = "ETH";
 
 /// `ra8_err_t ra8_eth_rgmii_select(ra8_eth_mii_port_t port)`.
-export fn ra8_eth_rgmii_select(port: u8) u16 {
+pub fn ra8_eth_rgmii_select(port: u8) u16 {
     eth_media.rgmiiSelect(eth_media.hardware(), port) catch {
         ra8_log_emit_error(eth_tag, "Range check failed");
         return val_err_invalid_arg;

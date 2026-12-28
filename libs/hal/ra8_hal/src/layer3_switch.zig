@@ -17,7 +17,7 @@ const ra8_log_emit_info_val = common.logInfoVal;
 const ra8_log_emit_error = common.logError;
 
 const l3sw_tag = "L3SW";
-var l3sw_state: layer3_switch.State = .{};
+pub const l3sw_state_slot = common.SharedVar(layer3_switch.State, "__ra8_hal_layer3_switch_l3sw_state", .{});
 
 fn l3swStatus(err: layer3_switch.Error) u16 {
     return switch (err) {
@@ -30,36 +30,36 @@ fn l3swStatus(err: layer3_switch.Error) u16 {
 }
 
 /// `ra8_err_t ra8_layer3_switch_open(const ra8_layer3_switch_cfg_t* cfg)`.
-export fn ra8_layer3_switch_open(cfg: ?*const layer3_switch.Cfg) u16 {
+pub fn ra8_layer3_switch_open(cfg: ?*const layer3_switch.Cfg) u16 {
     const config = cfg orelse {
         ra8_log_emit_error(l3sw_tag, "cfg must not be nullptr");
         return val_err_null_ptr;
     };
-    l3sw_state.open(config.*) catch |err| return l3swStatus(err);
+    l3sw_state_slot.ptr().*.open(config.*) catch |err| return l3swStatus(err);
     ra8_log_emit_info_val(l3sw_tag, "l3sw open ports", config.port_count);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_layer3_switch_route_add(const ra8_layer3_switch_route_t* route)`.
-export fn ra8_layer3_switch_route_add(route: ?*const layer3_switch.Route) u16 {
+pub fn ra8_layer3_switch_route_add(route: ?*const layer3_switch.Route) u16 {
     if (route == null) {
         ra8_log_emit_error(l3sw_tag, "route must not be nullptr");
         return val_err_null_ptr;
     }
-    l3sw_state.route() catch |err| return l3swStatus(err);
+    l3sw_state_slot.ptr().*.route() catch |err| return l3swStatus(err);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_layer3_switch_route_delete(uint32_t dst_ip, uint32_t mask)`.
-export fn ra8_layer3_switch_route_delete(dst_ip: u32, mask: u32) u16 {
+pub fn ra8_layer3_switch_route_delete(dst_ip: u32, mask: u32) u16 {
     _ = dst_ip;
     _ = mask;
-    l3sw_state.route() catch |err| return l3swStatus(err);
+    l3sw_state_slot.ptr().*.route() catch |err| return l3swStatus(err);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_layer3_switch_status_get(uint8_t* out_open, uint8_t* out_promisc)`.
-export fn ra8_layer3_switch_status_get(out_open: ?*u8, out_promisc: ?*u8) u16 {
+pub fn ra8_layer3_switch_status_get(out_open: ?*u8, out_promisc: ?*u8) u16 {
     const open_out = out_open orelse {
         ra8_log_emit_error(l3sw_tag, "out_open must not be nullptr");
         return val_err_null_ptr;
@@ -68,13 +68,13 @@ export fn ra8_layer3_switch_status_get(out_open: ?*u8, out_promisc: ?*u8) u16 {
         ra8_log_emit_error(l3sw_tag, "out_promisc must not be nullptr");
         return val_err_null_ptr;
     };
-    open_out.* = @intFromBool(l3sw_state.opened);
-    promisc_out.* = @intFromBool(l3sw_state.promiscuous);
+    open_out.* = @intFromBool(l3sw_state_slot.ptr().*.opened);
+    promisc_out.* = @intFromBool(l3sw_state_slot.ptr().*.promiscuous);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_layer3_switch_close(void)`.
-export fn ra8_layer3_switch_close() u16 {
-    l3sw_state.close() catch |err| return l3swStatus(err);
+pub fn ra8_layer3_switch_close() u16 {
+    l3sw_state_slot.ptr().*.close() catch |err| return l3swStatus(err);
     return val_ok;
 }

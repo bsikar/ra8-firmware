@@ -5,6 +5,6 @@
 
 const impl = @import("direct/xspi_cmd.zig");
 
-export fn ra8_xspi_flash_read_id(instance: u8, out_id: ?*u32) u16 {
+pub fn ra8_xspi_flash_read_id(instance: u8, out_id: ?*u32) u16 {
     return impl.ra8_xspi_flash_read_id(instance, out_id);
 }

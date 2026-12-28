@@ -35,7 +35,7 @@ const Hw = struct {
 
 const hw = Hw{};
 
-export const ra8_lvd_map: [4]lvd_events.Map = lvd.map;
+pub const ra8_lvd_map: [4]lvd_events.Map = lvd.map;
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
 fn failed(rc: u16, msg: [:0]const u8) bool {
@@ -53,7 +53,7 @@ fn mapOf(channel: u8, msg: [:0]const u8) ?lvd_events.Map {
     return lvd.map[idx];
 }
 
-export fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
+pub fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
     const c = cfg orelse {
         common.logError(tag, "cfg must not be nullptr");
         return lvd.codes.null_ptr;
@@ -67,13 +67,13 @@ export fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
     return ok;
 }
 
-export fn ra8_lvd_channel_deinit(channel: u8) u16 {
+pub fn ra8_lvd_channel_deinit(channel: u8) u16 {
     const m = mapOf(channel, "lvd_deinit: bad channel") orelse return lvd.codes.invalid_arg;
     lvd.deinit(hw, m);
     return ok;
 }
 
-export fn ra8_lvd_set_threshold(channel: u8, threshold: u8) u16 {
+pub fn ra8_lvd_set_threshold(channel: u8, threshold: u8) u16 {
     const m = mapOf(channel, "lvd_set_threshold: bad channel") orelse return lvd.codes.invalid_arg;
     if (!lvd.thresholdOk(threshold)) {
         _ = failed(lvd.codes.invalid_arg, "lvd_set_threshold: bad threshold");
@@ -83,7 +83,7 @@ export fn ra8_lvd_set_threshold(channel: u8, threshold: u8) u16 {
     return ok;
 }
 
-export fn ra8_lvd_set_irq_edge(channel: u8, edge: u8) u16 {
+pub fn ra8_lvd_set_irq_edge(channel: u8, edge: u8) u16 {
     const m = mapOf(channel, "lvd_set_irq_edge: bad channel") orelse return lvd.codes.invalid_arg;
     if (!lvd.edgeOk(edge)) {
         _ = failed(lvd.codes.invalid_arg, "lvd_set_irq_edge: bad edge");
@@ -94,7 +94,7 @@ export fn ra8_lvd_set_irq_edge(channel: u8, edge: u8) u16 {
     return ok;
 }
 
-export fn ra8_lvd_set_irq_kind(channel: u8, kind: u8) u16 {
+pub fn ra8_lvd_set_irq_kind(channel: u8, kind: u8) u16 {
     const m = mapOf(channel, "lvd_set_irq_kind: bad channel") orelse return lvd.codes.invalid_arg;
     if (!m.has_irq) return lvd.codes.not_supported;
     lvd.setKind(hw, m, kind);

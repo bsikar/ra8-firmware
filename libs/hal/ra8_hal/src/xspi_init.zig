@@ -5,6 +5,6 @@
 
 const impl = @import("direct/xspi_init.zig");
 
-export fn ra8_xspi_init(instance: u8, mode: u32) u16 {
+pub fn ra8_xspi_init(instance: u8, mode: u32) u16 {
     return impl.ra8_xspi_init(instance, mode);
 }

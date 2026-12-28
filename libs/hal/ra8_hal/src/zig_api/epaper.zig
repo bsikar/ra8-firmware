@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` IT8951 e-paper panel driver.
 
+const hal_common = @import("../hal_common.zig");
 const devinfo_mod = @import("../internal/epaper_devinfo.zig");
 const geom_mod = @import("../internal/epaper_geom.zig");
 
@@ -40,7 +41,11 @@ pub const Cfg = extern struct {
 pub const DevInfo = devinfo_mod.DevInfo;
 pub const InfoHead = geom_mod.InfoHead;
 
-pub extern fn ra8_epaper_init(cfg: ?*const Cfg) callconv(.c) u16;
+pub inline fn ra8_epaper_init(_p0: ?*const Cfg) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
 pub inline fn ra8_epaper_bits_per_pixel(pf: u8) u8 {
     return @import("../direct.zig").ra8_epaper_bits_per_pixel(pf);
 }
@@ -62,12 +67,38 @@ pub inline fn ra8_epaper_validate_cfg(cfg: ?*const Cfg) u16 {
 pub inline fn ra8_epaper_geometry_agrees(info: ?*const DevInfo, cfg: ?*const Cfg) bool {
     return @import("../direct.zig").ra8_epaper_geometry_agrees(info, cfg);
 }
-pub extern fn ra8_epaper_dev_info(out_info: ?*DevInfo) callconv(.c) u16;
+pub inline fn ra8_epaper_dev_info(_p0: ?*DevInfo) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_dev_info;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
 const devinfo_unit = @import("../epaper_devinfo.zig");
 pub const ra8_epaper_decode_dev_info = devinfo_unit.ra8_epaper_decode_dev_info;
-pub extern fn ra8_epaper_get_vcom(out_mv: ?*u16) callconv(.c) u16;
-pub extern fn ra8_epaper_set_vcom(mv: u16) callconv(.c) u16;
-pub extern fn ra8_epaper_vcom_verified() callconv(.c) bool;
-pub extern fn ra8_epaper_load_image(area: ?*const Area, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) callconv(.c) u16;
-pub extern fn ra8_epaper_display_area(area: ?*const Area, waveform: u8) callconv(.c) u16;
-pub extern fn ra8_epaper_sleep() callconv(.c) u16;
+pub inline fn ra8_epaper_get_vcom(_p0: ?*u16) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_get_vcom;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_epaper_set_vcom(_p0: u16) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_set_vcom;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_epaper_vcom_verified() bool {
+    const target = @import("../epaper.zig").ra8_epaper_vcom_verified;
+    return hal_common.coerceRet(bool, target());
+}
+pub inline fn ra8_epaper_load_image(_p0: ?*const Area, _p1: ?[*]const u8, _p2: usize, _p3: u8, _p4: u8) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_load_image;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
+}
+pub inline fn ra8_epaper_display_area(_p0: ?*const Area, _p1: u8) u16 {
+    const target = @import("../epaper.zig").ra8_epaper_display_area;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_epaper_sleep() u16 {
+    const target = @import("../epaper.zig").ra8_epaper_sleep;
+    return hal_common.coerceRet(u16, target());
+}

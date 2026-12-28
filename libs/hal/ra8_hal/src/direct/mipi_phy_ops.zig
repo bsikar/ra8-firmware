@@ -11,7 +11,7 @@ const ops = @import("../internal/mipi_phy_ops.zig");
 
 const tag = "MIPI_PHY";
 
-var dual_mode: ops.Dual = .off;
+pub const dual_mode_slot = common.SharedVar(ops.Dual, "__ra8_hal_direct_mipi_phy_ops_dual_mode", .off);
 
 const mipi_timing_mod = @import("../internal/mipi_phy_timing.zig");
 fn mipi_phy_compute_freq(pll: *const anyopaque, mosc_mhz: u8) u32 {
@@ -26,7 +26,11 @@ fn mipi_phy_find_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, out: *anyopaque
     return common.ok;
 }
 const ra8_mipi_phy_set_pclka_freq = @import("mipi_phy.zig").ra8_mipi_phy_set_pclka_freq;
-extern fn ra8_mstp_is_stopped(id: u16, out_stopped: *bool) u16;
+inline fn ra8_mstp_is_stopped(_p0: u16, _p1: *bool) u16 {
+    const target = @import("../mstp.zig").ra8_mstp_is_stopped;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 fn reg(off: usize) u32 {
     const p: *const volatile u32 = @ptrFromInt(ops.base_addr + off);
@@ -92,16 +96,16 @@ pub fn ra8_mipi_phy_get_active_mode() u8 {
 }
 
 pub fn ra8_mipi_phy_set_dual_mode(mode: u8) u16 {
-    dual_mode = ops.dualFromInt(mode) orelse return common.err_invalid_arg;
+    dual_mode_slot.ptr().* = ops.dualFromInt(mode) orelse return common.err_invalid_arg;
     return common.ok;
 }
 
 pub fn ra8_mipi_phy_get_dual_mode() u8 {
-    return @backingInt(dual_mode);
+    return @backingInt(dual_mode_slot.ptr().*);
 }
 
 pub fn ra8_mipi_phy_dual_mode_can_acquire(requestor: u8) bool {
-    return ops.canAcquire(dual_mode, requestor);
+    return ops.canAcquire(dual_mode_slot.ptr().*, requestor);
 }
 
 pub fn ra8_mipi_phy_set_pclka_freq_hz(hz: u32) u16 {

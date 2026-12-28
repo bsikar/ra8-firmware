@@ -40,8 +40,12 @@ pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, 
 pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
-pub extern fn ra8_mstp_enable(id: u16) u16;
-pub extern fn ra8_mstp_disable(id: u16) u16;
+pub inline fn ra8_mstp_enable(id: u16) u16 {
+    return @import("mstp.zig").ra8_mstp_enable(id);
+}
+pub inline fn ra8_mstp_disable(id: u16) u16 {
+    return @import("mstp.zig").ra8_mstp_disable(id);
+}
 
 pub inline fn logWarn(tag: [:0]const u8, message: [:0]const u8) void {
     ra8_log_emit_warn(tag.ptr, message.ptr);
@@ -294,4 +298,89 @@ pub fn mmioPoll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool 
         if (test_hooks.mmio_poll) |f| return f(reg, iter, flag_set);
     }
     return compat_seam.ra8_fake_mmio_poll(reg, iter, flag_set);
+}
+
+/// Shared singleton storage across `ra8_hal` direct Zig imports and
+/// `libra8_hal.a` compat exports without duplicate module-local copies.
+fn stateMode() u8 {
+    const hal_options = @import("ra8_hal_options");
+    return if (@hasDecl(hal_options, "state_mode")) hal_options.state_mode else 0;
+}
+
+pub fn SharedVarAligned(
+    comptime T: type,
+    comptime align_bytes: ?usize,
+    comptime sym_name: []const u8,
+    comptime init_val: T,
+) type {
+    const A = align_bytes orelse @alignOf(T);
+    return struct {
+        var storage: T align(A) = init_val;
+        var sym_ptr: *anyopaque = @ptrCast(&storage);
+        comptime {
+            if (stateMode() == 1 and @sizeOf(T) > 0) {
+                @export(&sym_ptr, .{ .name = sym_name });
+            }
+        }
+        pub inline fn ptr() *align(A) T {
+            if (stateMode() != 2 or @sizeOf(T) == 0) return &storage;
+            const slot = @extern(*const *anyopaque, .{ .name = sym_name });
+            return @ptrCast(@alignCast(slot.*));
+        }
+    };
+}
+
+pub fn SharedVar(comptime T: type, comptime sym_name: []const u8, comptime init_val: T) type {
+    return SharedVarAligned(T, null, sym_name, init_val);
+}
+
+/// Externally-visible C-ABI shared variable (for test-visible `g_*` globals).
+pub fn SharedExternVar(comptime T: type, comptime sym_name: []const u8, comptime init_val: T) type {
+    return struct {
+        var storage: T = init_val;
+        comptime {
+            if (stateMode() == 1) {
+                @export(&storage, .{ .name = sym_name });
+            }
+        }
+        pub inline fn ptr() *T {
+            if (stateMode() != 2) return &storage;
+            return @extern(*T, .{ .name = sym_name });
+        }
+    };
+}
+
+pub inline fn castPtr(comptime Child: type, v: anytype) Child {
+    if (@typeInfo(@TypeOf(v)) == .@"fn") {
+        return @ptrCast(&v);
+    }
+    const ci = @typeInfo(Child);
+    if (ci == .pointer and ci.pointer.child == anyopaque) {
+        return @ptrCast(v);
+    }
+    return @ptrCast(@alignCast(v));
+}
+
+pub inline fn coerceArg(comptime T: type, val: anytype) T {
+    const V = @TypeOf(val);
+    if (V == T) return val;
+    if (V == @TypeOf(null)) return null;
+    if (@typeInfo(T) == .@"enum" and @typeInfo(V) == .int) {
+        return @fromBackingInt(@intCast(val));
+    }
+    if (@typeInfo(T) == .int and @typeInfo(V) == .@"enum") {
+        return @backingInt(val);
+    }
+    if (@typeInfo(T) == .optional) {
+        const Inner = @typeInfo(T).optional.child;
+        if (@typeInfo(V) == .optional) {
+            return if (val) |v| castPtr(Inner, v) else null;
+        }
+        return castPtr(Inner, val);
+    }
+    return castPtr(T, val);
+}
+
+pub inline fn coerceRet(comptime T: type, val: anytype) T {
+    return coerceArg(T, val);
 }

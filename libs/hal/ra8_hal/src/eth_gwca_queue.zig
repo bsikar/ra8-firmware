@@ -36,7 +36,7 @@ pub fn setLinkfixEntry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) v
     q.setLinkfixEntry(entry, @intFromPtr(chain_head));
 }
 
-pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile q.Desc) ?[*]u8 {
+pub fn decodePtr(desc: ?*const volatile q.Desc) ?[*]u8 {
     return q.decodePtr(desc orelse return null);
 }
 

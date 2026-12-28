@@ -10,8 +10,12 @@ const cmd = @import("../internal/mipi_dsi_cmd.zig");
 const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
-extern var ra8_mipi_dsi_pending_rx_buffer: ?[*]u8;
-extern var ra8_mipi_dsi_pending_rx_len: u16;
+inline fn ra8_mipi_dsi_pending_rx_buffer_ptr() *?[*]u8 {
+    return @ptrCast(@alignCast(@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer_slot.ptr()));
+}
+inline fn ra8_mipi_dsi_pending_rx_len_ptr() *u16 {
+    return @ptrCast(@alignCast(@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len_slot.ptr()));
+}
 
 const Dsi = struct {
     pub const read32 = common.FixedMmio(base_addr).read32;
@@ -21,8 +25,8 @@ const Dsi = struct {
     }
     pub const errVal = common.Log(tag).errVal;
     pub fn setPendingRx(_: Dsi, buf: [*]u8, len: u16) void {
-        ra8_mipi_dsi_pending_rx_buffer = buf;
-        ra8_mipi_dsi_pending_rx_len = len;
+        ra8_mipi_dsi_pending_rx_buffer_ptr().* = buf;
+        ra8_mipi_dsi_pending_rx_len_ptr().* = len;
     }
 };
 

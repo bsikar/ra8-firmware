@@ -27,22 +27,22 @@ const Hw = struct {
     }
 };
 
-export fn ra8_rsip_ecdsa_sign(key: ?*const rsip.Handle, curve: u8, digest: ?[*]const u8, digest_len: u32, signature: ?[*]u8) u16 {
+pub fn ra8_rsip_ecdsa_sign(key: ?*const rsip.Handle, curve: u8, digest: ?[*]const u8, digest_len: u32, signature: ?[*]u8) u16 {
     return ecc.ecdsaSign(Hw{}, guarded, key, curve, digest, digest_len, signature);
 }
 
-export fn ra8_rsip_ecdsa_verify(key: ?*const rsip.Handle, curve: u8, digest: ?[*]const u8, digest_len: u32, signature: ?[*]const u8) u16 {
+pub fn ra8_rsip_ecdsa_verify(key: ?*const rsip.Handle, curve: u8, digest: ?[*]const u8, digest_len: u32, signature: ?[*]const u8) u16 {
     return ecc.ecdsaVerify(Hw{}, guarded, key, curve, digest, digest_len, signature);
 }
 
-export fn ra8_rsip_eddsa_sign(key: ?*const rsip.Handle, msg: ?[*]const u8, msg_len: u32, signature: ?[*]u8) u16 {
+pub fn ra8_rsip_eddsa_sign(key: ?*const rsip.Handle, msg: ?[*]const u8, msg_len: u32, signature: ?[*]u8) u16 {
     return ecc.eddsaSign(Hw{}, guarded, key, msg, msg_len, signature);
 }
 
-export fn ra8_rsip_eddsa_verify(key: ?*const rsip.Handle, msg: ?[*]const u8, msg_len: u32, signature: ?[*]const u8) u16 {
+pub fn ra8_rsip_eddsa_verify(key: ?*const rsip.Handle, msg: ?[*]const u8, msg_len: u32, signature: ?[*]const u8) u16 {
     return ecc.eddsaVerify(Hw{}, guarded, key, msg, msg_len, signature);
 }
 
-export fn ra8_rsip_ecdh_compute(key: ?*const rsip.Handle, curve: u8, peer_x: ?[*]const u8, peer_y: ?[*]const u8, out: ?*rsip.Handle) u16 {
+pub fn ra8_rsip_ecdh_compute(key: ?*const rsip.Handle, curve: u8, peer_x: ?[*]const u8, peer_y: ?[*]const u8, out: ?*rsip.Handle) u16 {
     return ecc.ecdhCompute(Hw{}, guarded, key, curve, peer_x, peer_y, out);
 }

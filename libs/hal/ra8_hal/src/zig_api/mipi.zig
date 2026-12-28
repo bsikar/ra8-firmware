@@ -3,6 +3,7 @@
 //!
 //! Typed Zig facade over the `ra8_hal` MIPI CSI/DSI/PHY ABI.
 
+const hal_common = @import("../hal_common.zig");
 const hal_abi = @import("../ra8_hal.zig").abi;
 const csi_info = @import("../internal/mipi_csi_info.zig");
 const dsi_lc = @import("../internal/mipi_dsi_lifecycle.zig");
@@ -130,14 +131,40 @@ pub const dsi = struct {
 
 pub const phy = struct {
     const ra8_mipi_phy_init = hal_abi.ra8_mipi_phy_init;
-    extern fn ra8_mipi_phy_deinit() callconv(.c) u16;
-    extern fn ra8_mipi_phy_reset() callconv(.c) u16;
-    extern fn ra8_mipi_phy_get_status(out_mask: ?*u32) callconv(.c) u16;
-    extern fn ra8_mipi_phy_is_ldo_stable() callconv(.c) bool;
-    extern fn ra8_mipi_phy_is_pll_locked() callconv(.c) bool;
-    extern fn ra8_mipi_phy_wait_ready() callconv(.c) u16;
-    extern fn ra8_mipi_phy_set_lane_count(count: u8) callconv(.c) u16;
-    extern fn ra8_mipi_phy_get_lane_count() callconv(.c) u8;
+    inline fn ra8_mipi_phy_deinit() u16 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_deinit;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_mipi_phy_reset() u16 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_reset;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_mipi_phy_get_status(_p0: ?*u32) u16 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_get_status;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    inline fn ra8_mipi_phy_is_ldo_stable() bool {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_is_ldo_stable;
+        return hal_common.coerceRet(bool, target());
+    }
+    inline fn ra8_mipi_phy_is_pll_locked() bool {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_is_pll_locked;
+        return hal_common.coerceRet(bool, target());
+    }
+    inline fn ra8_mipi_phy_wait_ready() u16 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_wait_ready;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_mipi_phy_set_lane_count(_p0: u8) u16 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_set_lane_count;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    inline fn ra8_mipi_phy_get_lane_count() u8 {
+        const target = @import("../mipi_phy.zig").ra8_mipi_phy_get_lane_count;
+        return hal_common.coerceRet(u8, target());
+    }
     inline fn ra8_mipi_phy_get_state() u8 {
         return @import("../direct.zig").ra8_mipi_phy_get_state();
     }

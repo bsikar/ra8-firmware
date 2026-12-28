@@ -10,9 +10,9 @@ const agt = @import("internal/agt.zig");
 const tag = "AGT";
 const ok = agt.codes.ok;
 
-var held: [agt.mstp_count]bool = @splat(false);
-var event_fn: ?agt.EventFn = null;
-var event_ctx: ?*anyopaque = null;
+pub const held_slot = common.SharedVar([agt.mstp_count]bool, "__ra8_hal_agt_held", @splat(false));
+pub const event_fn_slot = common.SharedVar(?agt.EventFn, "__ra8_hal_agt_event_fn", null);
+pub const event_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_agt_event_ctx", null);
 
 const Hw = common.AbsMmio;
 
@@ -33,20 +33,20 @@ fn nullFail(msg: [:0]const u8) u16 {
 
 /// Take the channel's module-stop reference once (AGT0/AGT1 only).
 fn acquire(channel: u8) u16 {
-    if (channel >= agt.mstp_count or held[channel]) return ok;
+    if (channel >= agt.mstp_count or held_slot.ptr().*[channel]) return ok;
     const rc = common.ra8_mstp_enable(agt.mstp_ids[channel]);
     if (rc != ok) return rc;
-    held[channel] = true;
+    held_slot.ptr().*[channel] = true;
     return ok;
 }
 
 fn release(channel: u8) u16 {
-    if (channel >= agt.mstp_count or !held[channel]) return ok;
-    held[channel] = false;
+    if (channel >= agt.mstp_count or !held_slot.ptr().*[channel]) return ok;
+    held_slot.ptr().*[channel] = false;
     return common.ra8_mstp_disable(agt.mstp_ids[channel]);
 }
 
-export fn ra8_agt_start_free_run(channel: u8, reload: u16) u16 {
+pub fn ra8_agt_start_free_run(channel: u8, reload: u16) u16 {
     const r = agt.regs(channel) orelse return nullFail("channel out of range");
     const rc = acquire(channel);
     if (failed(rc, "agt_start: mstp enable")) return rc;
@@ -55,7 +55,7 @@ export fn ra8_agt_start_free_run(channel: u8, reload: u16) u16 {
     return ok;
 }
 
-export fn ra8_agt_stop(channel: u8) u16 {
+pub fn ra8_agt_stop(channel: u8) u16 {
     const r = agt.regs(channel) orelse return nullFail("channel out of range");
     hw.write8(r + agt.off_cr, 0);
     return ok;
@@ -67,46 +67,46 @@ fn stopAndRelease(channel: u8) u16 {
     return release(channel);
 }
 
-export fn ra8_agt_deinit(channel: u8) u16 {
+pub fn ra8_agt_deinit(channel: u8) u16 {
     return stopAndRelease(channel);
 }
 
-export fn ra8_agt_set_reload(channel: u8, reload: u16) u16 {
+pub fn ra8_agt_set_reload(channel: u8, reload: u16) u16 {
     const r = agt.regs(channel) orelse return nullFail("channel out of range");
     hw.write16(r + agt.off_agt, reload);
     return ok;
 }
 
-export fn ra8_agt_get_status(channel: u8, out_mask: ?*u8) u16 {
+pub fn ra8_agt_get_status(channel: u8, out_mask: ?*u8) u16 {
     const out = out_mask orelse return nullFail("out_mask must not be nullptr");
     const r = agt.regs(channel) orelse return nullFail("channel out of range");
     out.* = hw.read8(r + agt.off_cr);
     return ok;
 }
 
-export fn ra8_agt_attach_handler(f: ?agt.EventFn, ctx: ?*anyopaque) u16 {
-    event_fn = f;
-    event_ctx = ctx;
+pub fn ra8_agt_attach_handler(f: ?agt.EventFn, ctx: ?*anyopaque) u16 {
+    event_fn_slot.ptr().* = f;
+    event_ctx_slot.ptr().* = ctx;
     return ok;
 }
 
-export fn ra8_agt_dispatch(channel: u8) void {
+pub fn ra8_agt_dispatch(channel: u8) void {
     if (agt.regs(channel) == null) return;
-    const f = event_fn;
-    const ctx = event_ctx;
+    const f = event_fn_slot.ptr().*;
+    const ctx = event_ctx_slot.ptr().*;
     if (f) |cb| cb(ctx, channel);
 }
 
-export fn ra8_agt_enter_stop(channel: u8) u16 {
+pub fn ra8_agt_enter_stop(channel: u8) u16 {
     return stopAndRelease(channel);
 }
 
-export fn ra8_agt_exit_stop(channel: u8) u16 {
+pub fn ra8_agt_exit_stop(channel: u8) u16 {
     if (agt.regs(channel) == null) return agt.codes.invalid_arg;
     return acquire(channel);
 }
 
-export fn ra8_agt_start_pulse_output(channel: u8, cfg: ?*const agt.PulseCfg) u16 {
+pub fn ra8_agt_start_pulse_output(channel: u8, cfg: ?*const agt.PulseCfg) u16 {
     const c = cfg orelse return nullFail("cfg must not be nullptr");
     const r = agt.regs(channel) orelse return nullFail("channel out of range");
     const v: u16 = if (agt.pulseCfgOk(c.*)) ok else agt.codes.invalid_arg;
@@ -128,7 +128,7 @@ fn acquireCascade() u16 {
     return ok;
 }
 
-export fn ra8_agt_start_cascade(cfg: ?*const agt.CascadeCfg) u16 {
+pub fn ra8_agt_start_cascade(cfg: ?*const agt.CascadeCfg) u16 {
     const c = cfg orelse return nullFail("cfg must not be nullptr");
     const tck = agt.cascadeTck(c.clock) orelse {
         _ = failed(agt.codes.invalid_arg, "cascade: bad clock enum");
@@ -138,8 +138,8 @@ export fn ra8_agt_start_cascade(cfg: ?*const agt.CascadeCfg) u16 {
     if (failed(rc, "cascade: mstp enable")) return rc;
     agt.armCascade(hw, c.reload32, tck);
     if (c.on_underflow) |f| {
-        event_fn = f;
-        event_ctx = c.ctx;
+        event_fn_slot.ptr().* = f;
+        event_ctx_slot.ptr().* = c.ctx;
     }
     common.logInfoVal(tag, "cascade start", c.reload32);
     return ok;

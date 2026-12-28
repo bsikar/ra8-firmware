@@ -42,52 +42,52 @@ const Lvd = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-var state: ev.State = .{};
+pub const state_slot = common.SharedVar(ev.State, "__ra8_hal_lvd_events_state", .{});
 
-export fn ra8_lvd_set_security(mask: u32) u16 {
+pub fn ra8_lvd_set_security(mask: u32) u16 {
     return ev.setSecurity(Lvd{}, mask);
 }
 
-export fn ra8_lvd_unlock_n_channels() u16 {
+pub fn ra8_lvd_unlock_n_channels() u16 {
     return ev.unlockN(Lvd{});
 }
 
-export fn ra8_lvd_relock_n_channels() u16 {
+pub fn ra8_lvd_relock_n_channels() u16 {
     return ev.relockN(Lvd{});
 }
 
-export fn ra8_lvd_enable_elc_event(channel: u8) u16 {
+pub fn ra8_lvd_enable_elc_event(channel: u8) u16 {
     return ev.enableElcEvent(Lvd{}, channel);
 }
 
-export fn ra8_lvd_disable_elc_event(channel: u8) u16 {
+pub fn ra8_lvd_disable_elc_event(channel: u8) u16 {
     return ev.disableElcEvent(Lvd{}, channel);
 }
 
-export fn ra8_lvd_configure_for_standby(channel: u8) u16 {
+pub fn ra8_lvd_configure_for_standby(channel: u8) u16 {
     return ev.configureForStandby(Lvd{}, channel);
 }
 
-export fn ra8_lvd_cancel_deep_standby_path() u16 {
+pub fn ra8_lvd_cancel_deep_standby_path() u16 {
     return ev.cancelDeepStandbyPath(Lvd{});
 }
 
-export fn ra8_lvd_filter_delay_us(div: u8, loco_hz: u32) u32 {
+pub fn ra8_lvd_filter_delay_us(div: u8, loco_hz: u32) u32 {
     return ev.filterDelayUs(div, loco_hz);
 }
 
-export fn ra8_lvd_attach_handler(f: ev.EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_lvd_attach_handler(f: ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return ev.attachHandler(&state, f, ctx);
+    return ev.attachHandler(&state_slot.ptr().*, f, ctx);
 }
 
-export fn ra8_lvd_attach_channel_handler(channel: u8, f: ev.EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_lvd_attach_channel_handler(channel: u8, f: ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return ev.attachChannelHandler(&state, Lvd{}, channel, f, ctx);
+    return ev.attachChannelHandler(&state_slot.ptr().*, Lvd{}, channel, f, ctx);
 }
 
-export fn ra8_lvd_dispatch(channel: u8) void {
-    ev.dispatch(&state, Lvd{}, channel);
+pub fn ra8_lvd_dispatch(channel: u8) void {
+    ev.dispatch(&state_slot.ptr().*, Lvd{}, channel);
 }

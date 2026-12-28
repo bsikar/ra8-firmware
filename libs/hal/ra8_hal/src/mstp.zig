@@ -46,32 +46,32 @@ const Hw = struct {
 };
 
 /// The one private gate, as the C kept `s_refcount` file-static.
-var mod_gate: mstp.Gate = .{};
+pub const mod_gate_slot = common.SharedVar(mstp.Gate, "__ra8_hal_mstp_mod_gate", .{});
 
-export fn ra8_mstp_init() u16 {
+pub fn ra8_mstp_init() u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.init(Hw{}, &mod_gate);
+    return mstp.init(Hw{}, &mod_gate_slot.ptr().*);
 }
 
-export fn ra8_mstp_enable(id: u16) u16 {
+pub fn ra8_mstp_enable(id: u16) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.enable(Hw{}, &mod_gate, id);
+    return mstp.enable(Hw{}, &mod_gate_slot.ptr().*, id);
 }
 
-export fn ra8_mstp_disable(id: u16) u16 {
+pub fn ra8_mstp_disable(id: u16) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return mstp.disable(Hw{}, &mod_gate, id);
+    return mstp.disable(Hw{}, &mod_gate_slot.ptr().*, id);
 }
 
-export fn ra8_mstp_get_refcount(id: u16, out_ref: ?*u8) u16 {
-    return mstp.refcount(Hw{}, &mod_gate, id, out_ref);
+pub fn ra8_mstp_get_refcount(id: u16, out_ref: ?*u8) u16 {
+    return mstp.refcount(Hw{}, &mod_gate_slot.ptr().*, id, out_ref);
 }
 
-export fn ra8_mstp_is_stopped(id: u16, out_stopped: ?*bool) u16 {
-    return mstp.stopped(Hw{}, &mod_gate, id, out_stopped);
+pub fn ra8_mstp_is_stopped(id: u16, out_stopped: ?*bool) u16 {
+    return mstp.stopped(Hw{}, &mod_gate_slot.ptr().*, id, out_stopped);
 }
 
 comptime {

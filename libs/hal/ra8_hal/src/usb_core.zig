@@ -45,7 +45,7 @@ const Mmio = struct {
 
 const Ops = common.Log(tag);
 
-pub fn priv_pick(speed: u8) ?*volatile anyopaque {
+pub fn pick(speed: u8) ?*volatile anyopaque {
     if (speed == core.speed_fs) return @ptrFromInt(fs_base);
     if (speed == core.speed_hs) return @ptrFromInt(hs_base);
     return null;

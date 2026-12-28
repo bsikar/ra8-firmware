@@ -12,7 +12,9 @@ const setup = @import("../internal/spi_b_setup.zig");
 
 const spi_b_spbr = @import("../internal/spi_b_clock.zig").spbr;
 /// Owned by src/spi_b_events.zig (RA8FW-894).
-extern var ra8_spi_state: [channel_count]events.State;
+inline fn ra8_spi_state_ptr() *[channel_count]events.State {
+    return @ptrCast(@alignCast(@import("../spi_b_events.zig").ra8_spi_state_slot.ptr()));
+}
 
 const tag = "SPI_B";
 const channel_count: u8 = 2;
@@ -52,7 +54,7 @@ fn program(channel: u8, cfg: setup.Cfg) void {
 }
 
 fn resetState(channel: u8, initialized: bool) void {
-    ra8_spi_state[channel] = .{ .cb = null, .ctx = null, .initialized = initialized };
+    ra8_spi_state_ptr().*[channel] = .{ .cb = null, .ctx = null, .initialized = initialized };
 }
 
 pub fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {

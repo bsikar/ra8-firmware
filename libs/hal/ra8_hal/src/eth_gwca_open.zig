@@ -14,16 +14,27 @@ const recv = @import("internal/eth_gwca_recv.zig");
 
 const tag = "ETHGWC";
 
-extern fn ra8_eth_gwca_init() u16;
+inline fn ra8_eth_gwca_init() u16 {
+    const target = @import("eth_gwca_life.zig").ra8_eth_gwca_init;
+    return common.coerceRet(u16, target());
+}
 const gwca_q = @import("eth_gwca_queue.zig");
 const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
 const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
-extern fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16;
+inline fn ra8_eth_gwca_bring_up(_p0: ?[*]volatile q.Desc, _p1: u32) u16 {
+    const target = @import("eth_gwca_bringup.zig").ra8_eth_gwca_bring_up;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
-extern var g_ra8_eth_gwca_open_step: u32;
-extern var g_ra8_eth_gwca_pre_step: u32;
+inline fn g_ra8_eth_gwca_open_step_ptr() *u32 {
+    return @ptrCast(@alignCast(@import("eth_gwca_bringup.zig").g_ra8_eth_gwca_open_step_slot.ptr()));
+}
+inline fn g_ra8_eth_gwca_pre_step_ptr() *u32 {
+    return @ptrCast(@alignCast(@import("eth_gwca_bringup.zig").g_ra8_eth_gwca_pre_step_slot.ptr()));
+}
 
 const Hw = struct {
     pub fn init(_: Hw) u16 {
@@ -55,11 +66,11 @@ const Hw = struct {
     }
     pub const dsb = common.Ops("").dsb;
     pub fn setPreStep(_: Hw, v: u32) void {
-        const p: *volatile u32 = &g_ra8_eth_gwca_pre_step;
+        const p: *volatile u32 = &g_ra8_eth_gwca_pre_step_ptr().*;
         p.* = v;
     }
     pub fn setOpenStep(_: Hw, v: u32) void {
-        const p: *volatile u32 = &g_ra8_eth_gwca_open_step;
+        const p: *volatile u32 = &g_ra8_eth_gwca_open_step_ptr().*;
         p.* = v;
     }
     pub const nullPtr = common.Log(tag).nullPtr;
@@ -70,6 +81,6 @@ const Hw = struct {
     }
 };
 
-export fn ra8_eth_gwca_default_open(state: ?*recv.DefaultState) u16 {
+pub fn ra8_eth_gwca_default_open(state: ?*recv.DefaultState) u16 {
     return o.open(Hw{}, state);
 }

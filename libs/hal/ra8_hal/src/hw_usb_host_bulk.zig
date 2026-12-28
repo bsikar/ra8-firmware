@@ -11,7 +11,7 @@ const tag = "USB";
 
 const usb_core = @import("usb_core.zig");
 const host_ctrl_mod = @import("internal/usb_host_ctrl.zig");
-const do_pick = usb_core.priv_pick;
+const do_pick = usb_core.pick;
 fn host_program_devadd(reg: *volatile anyopaque, dev_addr: u8) void {
     const HcReg = struct {
         ptr: *volatile anyopaque,
@@ -36,7 +36,11 @@ const pipe_pid = usb_core.pipePid;
 const select_cfifo = usb_core.selectCfifo;
 const wait_frdy = usb_core.waitFrdy;
 const fifo_read = usb_core.fifoRead;
-extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
+inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u16) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
 
 fn regs(base: usize) *anyopaque {
     return @ptrFromInt(base);

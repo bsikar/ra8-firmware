@@ -16,9 +16,15 @@ const tag = "DOTF";
 const off_convareast: usize = 0x0;
 const off_convaread: usize = 0x4;
 
-extern var ra8_dotf_state: [power.channel_count]state.ChanState;
-extern var ra8_dotf_fn: ?handler.EventFn;
-extern var ra8_dotf_ctx: ?*anyopaque;
+inline fn ra8_dotf_state_ptr() *[power.channel_count]state.ChanState {
+    return @ptrCast(@alignCast(@import("dotf_state.zig").ra8_dotf_state_slot.ptr()));
+}
+inline fn ra8_dotf_fn_ptr() *?handler.EventFn {
+    return @ptrCast(@alignCast(@import("dotf_handler.zig").ra8_dotf_fn_slot.ptr()));
+}
+inline fn ra8_dotf_ctx_ptr() *?*anyopaque {
+    return @ptrCast(@alignCast(@import("dotf_handler.zig").ra8_dotf_ctx_slot.ptr()));
+}
 
 fn word(addr: usize) *volatile u32 {
     return @ptrFromInt(addr);
@@ -37,11 +43,11 @@ const Hw = struct {
         word(status.reg00(ch)).* = state.reg00_disable;
     }
     pub fn stateReset(_: Hw, ch: u8) void {
-        state.reset(&ra8_dotf_state[ch]);
+        state.reset(&ra8_dotf_state_ptr().*[ch]);
     }
     pub fn clearHandler(_: Hw) void {
-        ra8_dotf_fn = null;
-        ra8_dotf_ctx = null;
+        ra8_dotf_fn_ptr().* = null;
+        ra8_dotf_ctx_ptr().* = null;
     }
     pub fn fail(_: Hw, msg: [:0]const u8, err: u16) void {
         common.logError(tag, msg);
@@ -50,11 +56,11 @@ const Hw = struct {
     pub const info = common.Log(tag).info;
 };
 
-export fn ra8_dotf_init() u16 {
+pub fn ra8_dotf_init() u16 {
     return life.init(Hw{});
 }
 
-export fn ra8_dotf_deinit() u16 {
+pub fn ra8_dotf_deinit() u16 {
     life.deinit(Hw{});
     return common.ok;
 }

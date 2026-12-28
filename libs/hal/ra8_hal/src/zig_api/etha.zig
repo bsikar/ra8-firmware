@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` Ethernet Switch ETHA ports.
 
+const hal_common = @import("../hal_common.zig");
 const cbs = @import("../internal/etha_cbs.zig");
 const cfg = @import("../internal/etha_cfg.zig");
 const irq = @import("../internal/etha_irq.zig");
@@ -31,18 +32,66 @@ pub const TasQueue = tas.Queue;
 pub const TasQueues = tas.Queues;
 pub const EventFn = *const fn (ctx: ?*anyopaque, port: u8, s0: u32, s1: u32, s2: u32) callconv(.c) void;
 
-pub extern fn ra8_etha_init(port: u8, config: ?*const Config) callconv(.c) u16;
-pub extern fn ra8_etha_deinit(port: u8) callconv(.c) u16;
-pub extern fn ra8_etha_get_status(port: u8, out: ?*Status) callconv(.c) u16;
-pub extern fn ra8_etha_clear_status(port: u8, block: u8, mask: u32) callconv(.c) u16;
-pub extern fn ra8_etha_enable_irq(port: u8, block: u8, mask: u32) callconv(.c) u16;
-pub extern fn ra8_etha_disable_irq(port: u8, block: u8, mask: u32) callconv(.c) u16;
-pub extern fn ra8_etha_attach_handler(port: u8, cb: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
-pub extern fn ra8_etha_dispatch(port: u8) callconv(.c) void;
-pub extern fn ra8_etha_enter_stop(port: u8) callconv(.c) u16;
-pub extern fn ra8_etha_exit_stop(port: u8) callconv(.c) u16;
-pub extern fn ra8_etha_reset(port: u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_mode(port: u8, mode: u8) callconv(.c) u16;
+pub inline fn ra8_etha_init(_p0: u8, _p1: ?*const Config) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_etha_deinit(_p0: u8) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_etha_get_status(_p0: u8, _p1: ?*Status) u16 {
+    const target = @import("../etha_irq.zig").ra8_etha_get_status;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_etha_clear_status(_p0: u8, _p1: u8, _p2: u32) u16 {
+    const target = @import("../etha_irq.zig").ra8_etha_clear_status;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}
+pub inline fn ra8_etha_enable_irq(_p0: u8, _p1: u8, _p2: u32) u16 {
+    const target = @import("../etha_irq.zig").ra8_etha_enable_irq;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}
+pub inline fn ra8_etha_disable_irq(_p0: u8, _p1: u8, _p2: u32) u16 {
+    const target = @import("../etha_irq.zig").ra8_etha_disable_irq;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}
+pub inline fn ra8_etha_attach_handler(_p0: u8, _p1: ?EventFn, _p2: ?*anyopaque) u16 {
+    const target = @import("../etha_irq.zig").ra8_etha_attach_handler;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}
+pub inline fn ra8_etha_dispatch(_p0: u8) void {
+    const target = @import("../etha_irq.zig").ra8_etha_dispatch;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    target(hal_common.coerceArg(P[0].?, _p0));
+}
+pub inline fn ra8_etha_enter_stop(_p0: u8) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_enter_stop;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_etha_exit_stop(_p0: u8) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_exit_stop;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_etha_reset(_p0: u8) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_reset;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
+    const target = @import("../etha_life.zig").ra8_etha_set_mode;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
 const cfg_unit = @import("../etha_cfg.zig");
 pub const ra8_etha_set_queue_arb = cfg_unit.ra8_etha_set_queue_arb;
 pub const ra8_etha_set_queue_depth = cfg_unit.ra8_etha_set_queue_depth;
@@ -78,8 +127,28 @@ pub inline fn ra8_etha_read_stats(port: u8, out: ?*Stats) u16 {
 pub inline fn ra8_etha_clear_stats(port: u8) u16 {
     return @import("../direct.zig").ra8_etha_clear_stats(port);
 }
-pub extern fn ra8_etha_descriptor_ring_init(port: u8, num_tx: u16, num_rx: u16, buffer_size: u16) callconv(.c) u16;
-pub extern fn ra8_etha_descriptor_ring_init_cfg(port: u8, cfg_in: ?*const RingCfg) callconv(.c) u16;
-pub extern fn ra8_etha_get_stats(port: u8, out: ?*PortStats) callconv(.c) u16;
-pub extern fn ra8_etha_account_traffic(port: u8, tx_ok: u32, tx_err: u32, rx_ok: u32, rx_err: u32, rx_drop: u32) callconv(.c) u16;
-pub extern fn ra8_etha_open(port: u8, phy: ?*const PhyOpen, out_link: ?*anyopaque) callconv(.c) u16;
+pub inline fn ra8_etha_descriptor_ring_init(_p0: u8, _p1: u16, _p2: u16, _p3: u16) u16 {
+    const target = @import("../etha_stats.zig").ra8_etha_descriptor_ring_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
+}
+pub inline fn ra8_etha_descriptor_ring_init_cfg(_p0: u8, _p1: ?*const RingCfg) u16 {
+    const target = @import("../etha_stats.zig").ra8_etha_descriptor_ring_init_cfg;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_etha_get_stats(_p0: u8, _p1: ?*PortStats) u16 {
+    const target = @import("../etha_stats.zig").ra8_etha_get_stats;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_etha_account_traffic(_p0: u8, _p1: u32, _p2: u32, _p3: u32, _p4: u32, _p5: u32) u16 {
+    const target = @import("../etha_stats.zig").ra8_etha_account_traffic;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4), hal_common.coerceArg(P[5].?, _p5)));
+}
+pub inline fn ra8_etha_open(_p0: u8, _p1: ?*const PhyOpen, _p2: ?*anyopaque) u16 {
+    const target = @import("../etha_stats.zig").ra8_etha_open;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}

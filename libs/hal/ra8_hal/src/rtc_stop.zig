@@ -22,12 +22,12 @@ fn rcr2() *volatile u8 {
     return @ptrFromInt(rcr2_addr);
 }
 
-export fn ra8_rtc_enter_stop() u16 {
+pub fn ra8_rtc_enter_stop() u16 {
     s.enterStop(Hw{}, rcr2());
     return common.ok;
 }
 
-export fn ra8_rtc_exit_stop() u16 {
+pub fn ra8_rtc_exit_stop() u16 {
     s.exitStop(Hw{}, rcr2());
     return common.ok;
 }

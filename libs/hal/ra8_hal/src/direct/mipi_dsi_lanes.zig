@@ -13,9 +13,15 @@ const ln = @import("../internal/mipi_dsi_lanes.zig");
 const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
-extern var ra8_mipi_dsi_continuous_clock: bool;
-extern var ra8_mipi_dsi_clock_lanes_in_ulps: bool;
-extern var ra8_mipi_dsi_data_lanes_in_ulps: bool;
+inline fn ra8_mipi_dsi_continuous_clock_ptr() *bool {
+    return @ptrCast(@alignCast(@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_continuous_clock_slot.ptr()));
+}
+inline fn ra8_mipi_dsi_clock_lanes_in_ulps_ptr() *bool {
+    return @ptrCast(@alignCast(@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_clock_lanes_in_ulps_slot.ptr()));
+}
+inline fn ra8_mipi_dsi_data_lanes_in_ulps_ptr() *bool {
+    return @ptrCast(@alignCast(@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_data_lanes_in_ulps_slot.ptr()));
+}
 
 const Dsi = struct {
     pub const read32 = common.FixedMmio(base_addr).read32;
@@ -34,9 +40,9 @@ const PtrReader = struct {
 
 fn flags() ln.Flags {
     return .{
-        .continuous_clock = &ra8_mipi_dsi_continuous_clock,
-        .clock_ulps = &ra8_mipi_dsi_clock_lanes_in_ulps,
-        .data_ulps = &ra8_mipi_dsi_data_lanes_in_ulps,
+        .continuous_clock = &ra8_mipi_dsi_continuous_clock_ptr().*,
+        .clock_ulps = &ra8_mipi_dsi_clock_lanes_in_ulps_ptr().*,
+        .data_ulps = &ra8_mipi_dsi_data_lanes_in_ulps_ptr().*,
     };
 }
 

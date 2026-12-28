@@ -27,18 +27,18 @@ const Hw = struct {
     }
 };
 
-export fn ra8_rsip_rsa_sign(key: ?*const rsip.Handle, size: u16, digest: ?[*]const u8, digest_len: u32, signature: ?[*]u8) u16 {
+pub fn ra8_rsip_rsa_sign(key: ?*const rsip.Handle, size: u16, digest: ?[*]const u8, digest_len: u32, signature: ?[*]u8) u16 {
     return rsa.sign(Hw{}, guarded, key, size, digest, digest_len, signature);
 }
 
-export fn ra8_rsip_rsa_verify(key: ?*const rsip.Handle, size: u16, digest: ?[*]const u8, digest_len: u32, signature: ?[*]const u8) u16 {
+pub fn ra8_rsip_rsa_verify(key: ?*const rsip.Handle, size: u16, digest: ?[*]const u8, digest_len: u32, signature: ?[*]const u8) u16 {
     return rsa.verify(Hw{}, guarded, key, size, digest, digest_len, signature);
 }
 
-export fn ra8_rsip_rsa_encrypt(key: ?*const rsip.Handle, size: u16, pad: u32, plaintext: ?[*]const u8, plaintext_len: u32, ciphertext: ?[*]u8) u16 {
+pub fn ra8_rsip_rsa_encrypt(key: ?*const rsip.Handle, size: u16, pad: u32, plaintext: ?[*]const u8, plaintext_len: u32, ciphertext: ?[*]u8) u16 {
     return rsa.encrypt(Hw{}, guarded, key, size, pad, plaintext, plaintext_len, ciphertext);
 }
 
-export fn ra8_rsip_rsa_decrypt(key: ?*const rsip.Handle, size: u16, pad: u32, ciphertext: ?[*]const u8, plaintext: ?[*]u8, plaintext_cap: u32, recovered_len: ?*u32) u16 {
+pub fn ra8_rsip_rsa_decrypt(key: ?*const rsip.Handle, size: u16, pad: u32, ciphertext: ?[*]const u8, plaintext: ?[*]u8, plaintext_cap: u32, recovered_len: ?*u32) u16 {
     return rsa.decrypt(Hw{}, guarded, key, size, pad, ciphertext, plaintext, plaintext_cap, recovered_len);
 }

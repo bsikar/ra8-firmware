@@ -10,7 +10,10 @@ pub extern var g_ra8_flash_maci_cmd8_len: u32;
 pub extern var g_ra8_flash_maci_cmd16_log: [maci_log_cap]u16;
 pub extern var g_ra8_flash_maci_cmd16_len: u32;
 
-pub extern fn ra8_flash_internal_maci_log_reset() callconv(.c) void;
+pub inline fn ra8_flash_internal_maci_log_reset() void {
+    const target = @import("../flash.zig").maciLogReset;
+    target();
+}
 const flash_mod = @import("../internal/flash.zig");
 const common_mod = @import("../hal_common.zig");
 pub fn priv_ra8_flash_internal_wait_buffer_ready_call(limit: u32) u16 {

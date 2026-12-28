@@ -20,18 +20,18 @@ const Hw = struct {
     }
 };
 
-export fn ra8_rsip_key_inject_aes(installed_key_buf: ?[*]u8, raw_key: ?[*]const u8, key_bits: u16) u16 {
+pub fn ra8_rsip_key_inject_aes(installed_key_buf: ?[*]u8, raw_key: ?[*]const u8, key_bits: u16) u16 {
     return ki.injectAes(Hw{}, guarded, installed_key_buf, raw_key, key_bits);
 }
 
-export fn ra8_rsip_key_inject_rsa(installed_key_buf: ?[*]u8, raw_modulus: ?[*]const u8, raw_exponent: ?[*]const u8, size: u16) u16 {
+pub fn ra8_rsip_key_inject_rsa(installed_key_buf: ?[*]u8, raw_modulus: ?[*]const u8, raw_exponent: ?[*]const u8, size: u16) u16 {
     return ki.injectRsa(Hw{}, guarded, installed_key_buf, raw_modulus, raw_exponent, size);
 }
 
-export fn ra8_rsip_key_inject_ecc(installed_key_buf: ?[*]u8, curve: u8, raw_priv_or_pub: ?[*]const u8, is_private: bool) u16 {
+pub fn ra8_rsip_key_inject_ecc(installed_key_buf: ?[*]u8, curve: u8, raw_priv_or_pub: ?[*]const u8, is_private: bool) u16 {
     return ki.injectEcc(Hw{}, guarded, installed_key_buf, curve, raw_priv_or_pub, is_private);
 }
 
-export fn ra8_rsip_key_validate(installed_key_buf: ?[*]const u8, expected_type: u32) u16 {
+pub fn ra8_rsip_key_validate(installed_key_buf: ?[*]const u8, expected_type: u32) u16 {
     return ki.validate(Hw{}, guarded, installed_key_buf, expected_type);
 }

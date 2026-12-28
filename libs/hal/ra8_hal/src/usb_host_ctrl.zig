@@ -10,7 +10,7 @@ const hc = @import("internal/usb_host_ctrl.zig");
 const tag = "USB";
 
 const usb_core = @import("usb_core.zig");
-const do_pick = usb_core.priv_pick;
+const do_pick = usb_core.pick;
 const is_hs = usb_core.isHs;
 const dcp_pid = usb_core.dcpPid;
 const select_cfifo = usb_core.selectCfifo;
@@ -18,7 +18,7 @@ const wait_frdy = usb_core.waitFrdy;
 const fifo_read = usb_core.fifoRead;
 const dcp_push_chunk = usb_core.dcpPushChunk;
 
-var host_ctrl_stage: u8 = 0;
+pub const host_ctrl_stage_slot = common.SharedVar(u8, "__ra8_hal_usb_host_ctrl_host_ctrl_stage", 0);
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -68,24 +68,24 @@ const Ops = struct {
     pub const err = common.Log(tag).err;
 };
 
-export fn ra8_usb_host_ctrl_stage() u8 {
-    return @as(*const volatile u8, @ptrCast(&host_ctrl_stage)).*;
+pub fn ra8_usb_host_ctrl_stage() u8 {
+    return @as(*const volatile u8, @ptrCast(&host_ctrl_stage_slot.ptr().*)).*;
 }
 
-export fn ra8_usb_dcp_out_arm(speed: u8) u16 {
+pub fn ra8_usb_dcp_out_arm(speed: u8) u16 {
     return hc.dcpOutArm(Ops{}, speed);
 }
 
-export fn ra8_usb_dcp_out_read(speed: u8, buf: ?[*]u8, cap: u16, out_rx: ?*u16) u16 {
+pub fn ra8_usb_dcp_out_read(speed: u8, buf: ?[*]u8, cap: u16, out_rx: ?*u16) u16 {
     return hc.dcpOutRead(Ops{}, speed, buf, cap, out_rx);
 }
 
-export fn ra8_usb_host_control_xfer(
+pub fn ra8_usb_host_control_xfer(
     speed: u8,
     setup: ?*const hc.SetupPacket,
     data: ?[*]u8,
     data_len: u16,
     out_received: ?*u16,
 ) u16 {
-    return hc.controlXfer(Ops{}, speed, setup, data, data_len, out_received, @ptrCast(&host_ctrl_stage));
+    return hc.controlXfer(Ops{}, speed, setup, data, data_len, out_received, @ptrCast(&host_ctrl_stage_slot.ptr().*));
 }

@@ -11,14 +11,41 @@ const impl = @import("../internal/lpm_ulpt.zig");
 
 pub const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
 
-extern fn ra8_ulpt_init() u16;
-extern fn ra8_ulpt_start(channel: u8, period: u32) u16;
-extern fn ra8_ulpt_stop(channel: u8) u16;
-extern fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16;
+inline fn ra8_ulpt_init() u16 {
+    const target = @import("../ulpt.zig").ra8_ulpt_init;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_ulpt_start(_p0: u8, _p1: u32) u16 {
+    const target = @import("../ulpt.zig").ra8_ulpt_start;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_ulpt_stop(_p0: u8) u16 {
+    const target = @import("../ulpt.zig").ra8_ulpt_stop;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_ulpt_get_status(_p0: u8, _p1: ?*u8) u16 {
+    const target = @import("../ulpt.zig").ra8_ulpt_get_status;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
-extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
-extern fn ra8_isr_unregister(event: u16) u16;
-extern fn ra8_isr_lookup_slot(event: u16, out_slot: ?*u16) u16;
+inline fn ra8_isr_register(_p0: u16, _p1: IsrHandler, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
+    const target = @import("../isr.zig").ra8_isr_register;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
+inline fn ra8_isr_unregister(_p0: u16) u16 {
+    const target = @import("../isr.zig").ra8_isr_unregister;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_isr_lookup_slot(_p0: u16, _p1: ?*u16) u16 {
+    const target = @import("../isr.zig").ra8_isr_lookup_slot;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 fn defaultWakeIsr(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;

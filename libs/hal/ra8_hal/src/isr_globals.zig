@@ -22,10 +22,10 @@ const Hw = struct {
     }
 };
 
-export fn ra8_isr_globals_enable() void {
+pub fn ra8_isr_globals_enable() void {
     gate.enable(Hw);
 }
 
-export fn ra8_isr_globals_disable() void {
+pub fn ra8_isr_globals_disable() void {
     gate.disable(Hw);
 }

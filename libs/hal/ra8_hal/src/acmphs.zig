@@ -11,8 +11,8 @@ const tag = "ACMPHS";
 
 const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
 
-var handler: ?EventFn = null;
-var handler_ctx: ?*anyopaque = null;
+pub const handler_slot = common.SharedVar(?EventFn, "__ra8_hal_acmphs_handler", null);
+pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_acmphs_handler_ctx", null);
 
 fn reg(channel: u8, offset: usize) *volatile u8 {
     return @ptrFromInt(acmphs.regAddr(channel, offset));
@@ -41,7 +41,7 @@ fn resetChannel(channel: u8) u16 {
     return common.ok;
 }
 
-export fn ra8_acmphs_init() u16 {
+pub fn ra8_acmphs_init() u16 {
     var ch: u8 = 0;
     while (ch < acmphs.channel_count) : (ch += 1) {
         const err = resetChannel(ch);
@@ -51,7 +51,7 @@ export fn ra8_acmphs_init() u16 {
     return common.ok;
 }
 
-export fn ra8_acmphs_channel_enable(channel: u8) u16 {
+pub fn ra8_acmphs_channel_enable(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     const ctl = reg(channel, acmphs.off_cmpctl);
     ctl.* = ctl.* | acmphs.mask_hcen;
@@ -59,14 +59,14 @@ export fn ra8_acmphs_channel_enable(channel: u8) u16 {
     return common.ok;
 }
 
-export fn ra8_acmphs_read_output(channel: u8, out: ?*u8) u16 {
+pub fn ra8_acmphs_read_output(channel: u8, out: ?*u8) u16 {
     const o = out orelse return common.nullPtr(tag, "out must not be nullptr");
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     o.* = acmphs.levelOf(reg(channel, acmphs.off_cmpmon).*);
     return common.ok;
 }
 
-export fn ra8_acmphs_channel_init(channel: u8, cfg: ?*const acmphs.Cfg) u16 {
+pub fn ra8_acmphs_channel_init(channel: u8, cfg: ?*const acmphs.Cfg) u16 {
     const c = cfg orelse return common.nullPtr(tag, "cfg must not be nullptr");
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     const err = mstpEnable(channel, "acmphs_init: mstp");
@@ -77,7 +77,7 @@ export fn ra8_acmphs_channel_init(channel: u8, cfg: ?*const acmphs.Cfg) u16 {
     return common.ok;
 }
 
-export fn ra8_acmphs_channel_deinit(channel: u8) u16 {
+pub fn ra8_acmphs_channel_deinit(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     reg(channel, acmphs.off_cmpctl).* = 0;
     reg(channel, acmphs.off_cmpsel0).* = 0;
@@ -86,50 +86,50 @@ export fn ra8_acmphs_channel_deinit(channel: u8) u16 {
     return common.ok;
 }
 
-export fn ra8_acmphs_set_inputs(channel: u8, ivpsel: u8, ivrefsel: u8) u16 {
+pub fn ra8_acmphs_set_inputs(channel: u8, ivpsel: u8, ivrefsel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     reg(channel, acmphs.off_cmpsel0).* = ivpsel;
     reg(channel, acmphs.off_cmpsel1).* = ivrefsel;
     return common.ok;
 }
 
-export fn ra8_acmphs_get_status(channel: u8, out_mask: ?*u8) u16 {
+pub fn ra8_acmphs_get_status(channel: u8, out_mask: ?*u8) u16 {
     const o = out_mask orelse return common.nullPtr(tag, "out_mask must not be nullptr");
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     o.* = reg(channel, acmphs.off_cmpctl).* & acmphs.ctl_mask;
     return common.ok;
 }
 
-export fn ra8_acmphs_clear_status(channel: u8) u16 {
+pub fn ra8_acmphs_clear_status(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     reg(channel, acmphs.off_cmpctl).* = 0;
     return common.ok;
 }
 
-export fn ra8_acmphs_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_acmphs_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    handler = fn_ptr;
-    handler_ctx = ctx;
+    handler_slot.ptr().* = fn_ptr;
+    handler_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
-export fn ra8_acmphs_enter_stop(channel: u8) u16 {
+pub fn ra8_acmphs_enter_stop(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     const id = acmphs.mstpId(channel) orelse return common.ok;
     return common.ra8_mstp_disable(id);
 }
 
-export fn ra8_acmphs_exit_stop(channel: u8) u16 {
+pub fn ra8_acmphs_exit_stop(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
     const id = acmphs.mstpId(channel) orelse return common.ok;
     return common.ra8_mstp_enable(id);
 }
 
 /// ISR-safe: reads the handler pair once, then calls it.
-export fn ra8_acmphs_dispatch(channel: u8) void {
+pub fn ra8_acmphs_dispatch(channel: u8) void {
     if (!acmphs.channelOk(channel)) return;
-    const f = handler;
-    const ctx = handler_ctx;
+    const f = handler_slot.ptr().*;
+    const ctx = handler_ctx_slot.ptr().*;
     if (f) |call| call(ctx, channel);
 }

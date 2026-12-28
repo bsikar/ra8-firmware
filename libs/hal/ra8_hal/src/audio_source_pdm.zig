@@ -9,6 +9,7 @@
 //! in `test_ra8_pdm` substitutes them at link time exactly as
 //! it did for the C implementation.
 
+const common = @import("hal_common.zig");
 const std = @import("std");
 pub const abi = @import("audio_abi_types");
 pub const pdm_core = @import("internal/audio_source_pdm.zig");
@@ -118,19 +119,76 @@ comptime {
 /// `ra8_pdm_data_callback_t`.
 pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) callconv(.c) void;
 
-extern fn ra8_pdm_init() u16;
-extern fn ra8_pdm_deinit() u16;
-extern fn ra8_pdm_configure(ch: u8, cfg: *const PdmChannelCfg) u16;
-extern fn ra8_pdm_start(ch: u8) u16;
-extern fn ra8_pdm_read_enable(ch: u8) u16;
-extern fn ra8_pdm_read(ch: u8, out: [*]i32, max: u32, out_count: *u32) u16;
-extern fn ra8_pdm_stream_enable(
-    ch: u8,
-    callback: ?PdmDataCallback,
-    ctx: ?*anyopaque,
-    priority: u8,
-) u16;
-extern fn ra8_pdm_stop(ch: u8) u16;
+inline fn ra8_pdm_init() u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_pdm_init" });
+        return ext();
+    }
+    const target = @import("pdm.zig").ra8_pdm_init;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_pdm_deinit() u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_pdm_deinit" });
+        return ext();
+    }
+    const target = @import("pdm.zig").ra8_pdm_deinit;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_pdm_configure(_p0: u8, _p1: *const PdmChannelCfg) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8, *const PdmChannelCfg) callconv(.c) u16, .{ .name = "ra8_pdm_configure" });
+        return ext(_p0, _p1);
+    }
+    const target = @import("pdm.zig").ra8_pdm_configure;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_pdm_start(_p0: u8) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_start" });
+        return ext(_p0);
+    }
+    const target = @import("pdm.zig").ra8_pdm_start;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_pdm_read_enable(_p0: u8) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_read_enable" });
+        return ext(_p0);
+    }
+    const target = @import("pdm.zig").ra8_pdm_read_enable;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_pdm_read(_p0: u8, _p1: [*]i32, _p2: u32, _p3: *u32) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8, [*]i32, u32, *u32) callconv(.c) u16, .{ .name = "ra8_pdm_read" });
+        return ext(_p0, _p1, _p2, _p3);
+    }
+    const target = @import("pdm.zig").ra8_pdm_read;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_pdm_stream_enable(_p0: u8, _p1: ?PdmDataCallback, _p2: ?*anyopaque, _p3: u8) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8, ?PdmDataCallback, ?*anyopaque, u8) callconv(.c) u16, .{ .name = "ra8_pdm_stream_enable" });
+        return ext(_p0, _p1, _p2, _p3);
+    }
+    const target = @import("pdm.zig").ra8_pdm_stream_enable;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_pdm_stop(_p0: u8) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_stop" });
+        return ext(_p0);
+    }
+    const target = @import("pdm.zig").ra8_pdm_stop;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
 extern fn ra8_time_ms() u32;
 extern fn ra8_delay_ms(ms: u32) void;
 
@@ -340,11 +398,11 @@ fn prepareHardware(cfg: *const PdmCfg) u16 {
     return status;
 }
 
-pub export fn fw_audio_source_pdm_init(
+pub fn fw_audio_source_pdm_init(
     source: ?*abi.Source,
     state: ?*PdmState,
     cfg: ?*const PdmCfg,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return abi.err.null_ptr;
     const backing = state orelse return abi.err.null_ptr;
     const config = cfg orelse return abi.err.null_ptr;

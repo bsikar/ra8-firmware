@@ -20,7 +20,7 @@ pub const State = extern struct {
     peripheral_ctx: ?*anyopaque = null,
 };
 
-export var ra8_i2c_state: [cfg.channel_count]State = @splat(.{});
+pub const ra8_i2c_state_slot = common.SharedVar([cfg.channel_count]State, "__ra8_hal_i2c_xfer_ra8_i2c_state", @splat(.{}));
 const tag: [:0]const u8 = "I2C";
 
 const Regs = struct {
@@ -50,22 +50,22 @@ fn fail(message: [:0]const u8) u16 {
     return common.err_null_ptr;
 }
 
-export fn ra8_i2c_write(channel: u8, addr7: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
+pub fn ra8_i2c_write(channel: u8, addr7: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const r = regs(channel) orelse return fail("i2c_write: channel");
     const d = data orelse return fail("i2c_write: data");
-    return xfer.write(r, &ra8_i2c_state[channel].bus_held, addr7, d[0..len], send_stop);
+    return xfer.write(r, &ra8_i2c_state_slot.ptr().*[channel].bus_held, addr7, d[0..len], send_stop);
 }
 
-export fn ra8_i2c_read(channel: u8, addr7: u8, data: ?[*]u8, len: u32) u16 {
+pub fn ra8_i2c_read(channel: u8, addr7: u8, data: ?[*]u8, len: u32) u16 {
     const r = regs(channel) orelse return fail("i2c_read: channel");
     const d = data orelse return fail("i2c_read: data");
     if (len == 0) return common.err_invalid_arg;
-    return xfer.read(r, &ra8_i2c_state[channel].bus_held, addr7, d[0..len]);
+    return xfer.read(r, &ra8_i2c_state_slot.ptr().*[channel].bus_held, addr7, d[0..len]);
 }
 
 /// Write (holding the bus when a read follows), then read. Checks do not
 /// log, as before.
-export fn ra8_i2c_transfer(channel: u8, addr7: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+pub fn ra8_i2c_transfer(channel: u8, addr7: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     if (cfg.regsAddr(channel) == null) return common.err_null_ptr;
     if (wr_len == 0 and rd_len == 0) return common.err_invalid_arg;
     if (wr_len != 0 and wr == null) return common.err_null_ptr;
@@ -78,8 +78,8 @@ export fn ra8_i2c_transfer(channel: u8, addr7: u8, wr: ?[*]const u8, wr_len: u32
     return common.ok;
 }
 
-export fn ra8_i2c_scan(channel: u8, addr7: u8, out_acked: ?*bool) u16 {
+pub fn ra8_i2c_scan(channel: u8, addr7: u8, out_acked: ?*bool) u16 {
     const r = regs(channel) orelse return fail("i2c_scan: channel");
     const acked = out_acked orelse return fail("i2c_scan: out_acked");
-    return xfer.scan(r, &ra8_i2c_state[channel].bus_held, addr7, acked);
+    return xfer.scan(r, &ra8_i2c_state_slot.ptr().*[channel].bus_held, addr7, acked);
 }

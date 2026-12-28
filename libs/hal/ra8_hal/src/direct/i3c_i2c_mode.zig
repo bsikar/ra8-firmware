@@ -17,15 +17,21 @@ comptime {
     if (@sizeOf(PeripheralCfg) != 2) @compileError("peripheral cfg is 2 bytes");
 }
 
-extern var ra8_i3c_chan: [1]Chan;
-extern fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16;
+inline fn ra8_i3c_chan_ptr() *[1]Chan {
+    return @ptrCast(@alignCast(@import("../i3c_life.zig").ra8_i3c_chan_slot.ptr()));
+}
+inline fn ra8_i3c_i2c_set_clock(_p0: u8, _p1: u32, _p2: u32) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_set_clock;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
+}
 const ra8_i3c_i2c_scan = @import("i3c_i2c_control.zig").ra8_i3c_i2c_scan;
 const ra8_i3c_i2c_get_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_get_errors;
 const ra8_i3c_i2c_clear_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_clear_errors;
 const ra8_i3c_i2c_abort = @import("i3c_i2c_control.zig").ra8_i3c_i2c_abort;
 
 fn guard(channel: u8) ?u16 {
-    return compat.guard(&ra8_i3c_chan, channel);
+    return compat.guard(&ra8_i3c_chan_ptr().*, channel);
 }
 
 pub fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
@@ -60,10 +66,10 @@ pub fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const PeripheralCfg) u16 {
         common.logError(tag, "peripheral_open: cfg");
         return common.err_null_ptr;
     };
-    if (channel >= ra8_i3c_chan.len) return common.err_invalid_arg;
+    if (channel >= ra8_i3c_chan_ptr().*.len) return common.err_invalid_arg;
     const bcfg = PeripheralCfg{ .peripheral_addr_7b = c.peripheral_addr_7b, .general_call = c.general_call };
     const rc = hw_periph.open(channel, @ptrCast(&bcfg));
-    if (rc == common.ok) ra8_i3c_chan[channel] = .{ .initialized = true, .mode = compat.mode_i2c };
+    if (rc == common.ok) ra8_i3c_chan_ptr().*[channel] = .{ .initialized = true, .mode = compat.mode_i2c };
     return rc;
 }
 

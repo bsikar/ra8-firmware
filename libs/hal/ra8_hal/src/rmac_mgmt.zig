@@ -18,14 +18,14 @@ fn mmioFor(port: u8) Mmio {
     return .{ .base = port_bases[if (port == 1) 1 else 0] };
 }
 
-export fn ra8_rmac_get_status(port: u8, out: ?*mg.Status) u16 {
+pub fn ra8_rmac_get_status(port: u8, out: ?*mg.Status) u16 {
     return mg.getStatus(mmioFor(port), C{}, port, out);
 }
 
-export fn ra8_rmac_clear_status(port: u8, err_mask: u32, mon0: u32, mon1: u32, mon2: u32) u16 {
+pub fn ra8_rmac_clear_status(port: u8, err_mask: u32, mon0: u32, mon1: u32, mon2: u32) u16 {
     return mg.clearStatus(mmioFor(port), C{}, port, err_mask, .{ mon0, mon1, mon2 });
 }
 
-export fn ra8_rmac_read_stats(port: u8, out: ?*mg.Stats) u16 {
+pub fn ra8_rmac_read_stats(port: u8, out: ?*mg.Stats) u16 {
     return mg.readStats(mmioFor(port), C{}, port, out);
 }

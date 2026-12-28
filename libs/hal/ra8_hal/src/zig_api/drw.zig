@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` DRW display-list, MVE, and internal helpers.
 
+const hal_common = @import("../hal_common.zig");
 const draw_mod = @import("../internal/drw_draw.zig");
 const drw_mod = @import("../internal/drw.zig");
 const mve_mod = @import("../internal/drw_mve.zig");
@@ -34,21 +35,42 @@ pub const Dlist = draw_mod.Dlist;
 
 pub fn programRectBbox(rect: ?*const anyopaque) void {
     const Mmio = struct {
-        pub fn write(_: @This(), off: usize, v: u32) void {
-            @as(*volatile u32, @ptrFromInt(drw_mod.drw_base + off)).* = v;
+        pub fn write32(_: @This(), off: usize, v: u32) void {
+            @as(*volatile u32, @ptrFromInt(drw_mod.secure_base + off)).* = v;
         }
     };
     const r = rect orelse return;
     drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(r)));
 }
-pub extern fn priv_ra8_drw_internal_rect_off_surface(rect: ?*const anyopaque) callconv(.c) bool;
+pub inline fn priv_ra8_drw_internal_rect_off_surface(_p0: ?*const anyopaque) bool {
+    const target = @import("../drw.zig").rectOffSurface;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(bool, target(hal_common.coerceArg(P[0].?, _p0)));
+}
 pub const priv_ra8_drw_internal_rect_below_min = drw_mod.rectBelowMin;
 pub const priv_ra8_drw_internal_rect_above_max = drw_mod.rectAboveMax;
 
-pub extern fn ra8_drw_dlist_begin(dl: ?*Dlist, buf: ?[*]align(1) u32, cap_words: u32) callconv(.c) u16;
-pub extern fn ra8_drw_dlist_add_fill(dl: ?*Dlist, rect: ?*const anyopaque) callconv(.c) u16;
-pub extern fn ra8_drw_dlist_end(dl: ?*Dlist) callconv(.c) u16;
-pub extern fn ra8_drw_dlist_run(dl: ?*const Dlist) callconv(.c) u16;
+// Temporary callconv(.c) for untouched W5B tests/misc/tests/ra8_drw_render.zig `@ptrCast(&hal.drw.ra8_drw_dlist_begin)`.
+pub fn ra8_drw_dlist_begin(_p0: ?*Dlist, _p1: ?[*]align(1) u32, _p2: u32) callconv(.c) u16 {
+    const target = @import("../drw.zig").ra8_drw_dlist_begin;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+}
+pub inline fn ra8_drw_dlist_add_fill(_p0: ?*Dlist, _p1: ?*const anyopaque) u16 {
+    const target = @import("../drw.zig").ra8_drw_dlist_add_fill;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_drw_dlist_end(_p0: ?*Dlist) u16 {
+    const target = @import("../drw.zig").ra8_drw_dlist_end;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_drw_dlist_run(_p0: ?*const Dlist) u16 {
+    const target = @import("../drw.zig").ra8_drw_dlist_run;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
 
 pub inline fn ra8_drw_mve_rgb888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
     return @import("../direct.zig").ra8_drw_mve_rgb888_to_rgb565(src, dst, pixel_count);

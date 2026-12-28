@@ -3,6 +3,7 @@
 //!
 //! Typed Zig facade over the `ra8_hal` I3C/I2C controller and peripheral ABI.
 
+const hal_common = @import("../hal_common.zig");
 const hal_abi = @import("../ra8_hal.zig").abi;
 const ccc_mod = @import("../internal/i3c_ccc.zig");
 const i2c_mod = @import("../internal/i3c_i2c.zig");
@@ -15,7 +16,11 @@ pub const Ibi = ibi_mod.Ibi;
 pub const PeripheralCfg = periph_mod.Cfg;
 
 const ra8_i3c_init = hal_abi.ra8_i3c_init;
-extern fn ra8_i3c_deinit(channel: u8) callconv(.c) u16;
+inline fn ra8_i3c_deinit(_p0: u8) u16 {
+    const target = @import("../i3c_life.zig").ra8_i3c_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
 inline fn ra8_i3c_bus_enable(enable: bool) u16 {
     return @import("../direct.zig").ra8_i3c_bus_enable(enable);
 }
@@ -33,7 +38,11 @@ inline fn ra8_i3c_clear_status(mask: u32) u16 {
 }
 const ra8_i3c_write = hal_abi.ra8_i3c_write;
 const ra8_i3c_read = hal_abi.ra8_i3c_read;
-extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16;
+inline fn ra8_i3c_transfer(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u32, _p4: ?[*]u8, _p5: u32) u16 {
+    const target = @import("../i3c_xfer.zig").ra8_i3c_transfer;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4), hal_common.coerceArg(P[5].?, _p5)));
+}
 inline fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) u16 {
     return @import("../direct.zig").ra8_i3c_scan(channel, addr, out_acked);
 }
@@ -52,10 +61,26 @@ inline fn ra8_i3c_ibi_enable(target_addr: u8) u16 {
 inline fn ra8_i3c_ibi_read(out_ibi: ?*Ibi) u16 {
     return @import("../direct.zig").ra8_i3c_ibi_read(out_ibi);
 }
-extern fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const I2cCfg) callconv(.c) u16;
-extern fn ra8_i3c_i2c_deinit(channel: u8) callconv(.c) u16;
-extern fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) u16;
-extern fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) u16;
+inline fn ra8_i3c_i2c_init(_p0: u8, _p1: ?*const I2cCfg) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_i3c_i2c_deinit(_p0: u8) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_i3c_i2c_write(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u32, _p4: bool) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_write;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
+}
+inline fn ra8_i3c_i2c_read(_p0: u8, _p1: u8, _p2: ?[*]u8, _p3: u32, _p4: bool) u16 {
+    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_read;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
+}
 
 pub const init = ra8_i3c_init;
 

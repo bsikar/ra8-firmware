@@ -16,27 +16,27 @@ const Hw = common.AbsMmio;
 
 const hw = Hw{};
 
-export fn ra8_flash_zeroize_huk() u16 {
+pub fn ra8_flash_zeroize_huk() u16 {
     if (!rt.ready("zeroize before init")) return common.err_not_initialized;
     return if (ctl.zeroize(hw, ctl.zeroize_spin)) ok else common.err_hw_timeout;
 }
 
-export fn ra8_flash_set_security_attribution(new_msar: u16) u16 {
+pub fn ra8_flash_set_security_attribution(new_msar: u16) u16 {
     hw.write16(ctl.reg(ctl.off_msar), new_msar);
     return ok;
 }
 
-export fn ra8_flash_set_ecc_encoder_enable(enable: bool) u16 {
+pub fn ra8_flash_set_ecc_encoder_enable(enable: bool) u16 {
     hw.write16(ctl.reg(ctl.off_mrceecc), ctl.encoderWord(enable));
     return ok;
 }
 
-export fn ra8_flash_set_ecc_decoder_enable(enable: bool) u16 {
+pub fn ra8_flash_set_ecc_decoder_enable(enable: bool) u16 {
     hw.write16(ctl.reg(ctl.off_mrcdecc), ctl.decoderWord(enable));
     return ok;
 }
 
-export fn ra8_flash_get_ecc_error_addr(code_ted: ?*u32, code_dec: ?*u32, extra_ted: ?*u32, extra_dec: ?*u32) u16 {
+pub fn ra8_flash_get_ecc_error_addr(code_ted: ?*u32, code_dec: ?*u32, extra_ted: ?*u32, extra_dec: ?*u32) u16 {
     const ct = code_ted orelse {
         _ = rt.present(null, "out_code_ted null");
         return null_ptr;
@@ -60,7 +60,7 @@ export fn ra8_flash_get_ecc_error_addr(code_ted: ?*u32, code_dec: ?*u32, extra_t
     return ok;
 }
 
-export fn ra8_flash_get_program_error_addr(out_addr: ?*u32) u16 {
+pub fn ra8_flash_get_program_error_addr(out_addr: ?*u32) u16 {
     const out = out_addr orelse {
         _ = rt.present(null, "out_addr must not be nullptr");
         return null_ptr;
@@ -69,14 +69,14 @@ export fn ra8_flash_get_program_error_addr(out_addr: ?*u32) u16 {
     return ok;
 }
 
-export fn ra8_flash_set_update_transfer(list_select: u8) u16 {
+pub fn ra8_flash_set_update_transfer(list_select: u8) u16 {
     if (list_select > ctl.max_list_select) return common.err_invalid_arg;
     hw.write8(ctl.reg(ctl.off_mctrlsr), list_select & ctl.mctrlsr_list_mask);
     hw.write16(ctl.reg(ctl.off_mctrcntr), ctl.mctrcntr_start);
     return ok;
 }
 
-export fn ra8_flash_get_update_status(busy: ?*u8, done: ?*u8, err: ?*u8) u16 {
+pub fn ra8_flash_get_update_status(busy: ?*u8, done: ?*u8, err: ?*u8) u16 {
     const b = busy orelse {
         _ = rt.present(null, "out_busy null");
         return null_ptr;
@@ -96,7 +96,7 @@ export fn ra8_flash_get_update_status(busy: ?*u8, done: ?*u8, err: ?*u8) u16 {
     return ok;
 }
 
-export fn ra8_flash_msuinitr_kick() u16 {
+pub fn ra8_flash_msuinitr_kick() u16 {
     const reg: *volatile u16 = @ptrFromInt(ctl.reg(ctl.off_msuinitr));
     reg.* = ctl.msuinitr_full_init;
     var i: u32 = 0;
@@ -108,9 +108,9 @@ export fn ra8_flash_msuinitr_kick() u16 {
     return common.err_hw_timeout;
 }
 
-export fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) u16 {
+pub fn ra8_flash_update_clock_freq(mrcfreq_mhz: u16, mrefreq_mhz: u8) u16 {
     if (!ctl.freqOk(mrcfreq_mhz, mrefreq_mhz)) return common.err_invalid_arg;
-    const prefetch_was = rt.ra8_flash_rt.prefetch_on;
+    const prefetch_was = rt.ra8_flash_rt_ptr().*.prefetch_on;
     rt.setPrefetch(false);
     hw.write32(ctl.reg(ctl.off_mrcfreq), ctl.mrcfreqWord(mrcfreq_mhz));
     hw.write32(ctl.reg(ctl.off_mrefreq), ctl.mrefreqWord(mrefreq_mhz));

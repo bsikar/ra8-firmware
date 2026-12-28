@@ -15,8 +15,14 @@ const off_rdr: usize = 0x00;
 const off_tdr: usize = 0x04;
 const off_ccr0: usize = 0x08;
 
-extern var ra8_sci_state: [@as(usize, sd.channel_max) + 1]sd.State;
-extern fn ra8_dma_request(req: *const anyopaque, out_ch: *u8) u16;
+inline fn ra8_sci_state_ptr() *[@as(usize, sd.channel_max) + 1]sd.State {
+    return @ptrCast(@alignCast(@import("../sci.zig").ra8_sci_state_slot.ptr()));
+}
+inline fn ra8_dma_request(_p0: *const anyopaque, _p1: *u8) u16 {
+    const target = @import("../dma.zig").ra8_dma_request;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 const ra8_sci_clear_errors = @import("sci_ctl.zig").ra8_sci_clear_errors;
 
 comptime {
@@ -67,12 +73,12 @@ pub fn ra8_sci_read_dma(channel: u8, out_buf: ?[*]u8, len: u16, done: ?sd.DoneFn
 
 pub fn ra8_sci_dispatch_txi(channel: u8) void {
     if (channel > sd.channel_max) return;
-    sd.dispatchTxi(mmio(channel), &ra8_sci_state[channel]);
+    sd.dispatchTxi(mmio(channel), &ra8_sci_state_ptr().*[channel]);
 }
 
 pub fn ra8_sci_dispatch_rxi(channel: u8) void {
     if (channel > sd.channel_max) return;
-    sd.dispatchRxi(mmio(channel), &ra8_sci_state[channel]);
+    sd.dispatchRxi(mmio(channel), &ra8_sci_state_ptr().*[channel]);
 }
 
 pub fn ra8_sci_dispatch_eri(channel: u8) void {

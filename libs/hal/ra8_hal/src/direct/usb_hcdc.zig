@@ -9,17 +9,53 @@ const hcdc = @import("../internal/usb_hcdc.zig");
 
 const tag = "USBHCDC";
 
-extern fn ra8_usb_host_init(speed: u8) u16;
-extern fn ra8_usb_host_deinit(speed: u8) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16;
-extern fn ra8_usb_host_setup_request(speed: u8, setup: *const hc.SetupPacket) u16;
-extern fn ra8_usb_set_address(speed: u8, addr: u8) u16;
-extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u8, mp: u16) u16;
-extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
-extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
+inline fn ra8_usb_host_init(_p0: u8) u16 {
+    const target = @import("../usb_irq.zig").ra8_usb_host_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_deinit(_p0: u8) u16 {
+    const target = @import("../usb_irq.zig").ra8_usb_host_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
+    const target = @import("../usb_irq.zig").ra8_usb_host_set_uact;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
+    const target = @import("../usb_irq.zig").ra8_usb_host_bus_reset;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_setup_request(_p0: u8, _p1: *const hc.SetupPacket) u16 {
+    const target = @import("../usb_irq.zig").ra8_usb_host_setup_request;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_set_address(_p0: u8, _p1: u8) u16 {
+    const target = @import("../usb_device.zig").ra8_usb_set_address;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8, _p5: u16) u16 {
+    const target = @import("../usb_device.zig").ra8_usb_configure_endpoint;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
+}
+inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u16) u16 {
+    const target = @import("../usb_xfer.zig").ra8_usb_queue_in;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) u16 {
+    const target = @import("../usb_xfer.zig").ra8_usb_queue_out;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
 
-var state: hcdc.State = .{};
+pub const state_slot = common.SharedVar(hcdc.State, "__ra8_hal_direct_usb_hcdc_state", .{});
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -55,23 +91,23 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_hcdc_init(speed: u8) u16 {
-    return hcdc.init(Ops{}, &state, speed);
+    return hcdc.init(Ops{}, &state_slot.ptr().*, speed);
 }
 pub fn ra8_usb_hcdc_close() u16 {
-    return hcdc.close(Ops{}, &state);
+    return hcdc.close(Ops{}, &state_slot.ptr().*);
 }
 pub fn ra8_usb_hcdc_attach_callback(on_attach: ?hcdc.AttachFn, ctx: ?*anyopaque) u16 {
-    return hcdc.attachCallback(&state, on_attach, ctx);
+    return hcdc.attachCallback(&state_slot.ptr().*, on_attach, ctx);
 }
 pub fn ra8_usb_hcdc_send(data: ?[*]const u8, len: u16) u16 {
-    return hcdc.send(Ops{}, &state, data, len);
+    return hcdc.send(Ops{}, &state_slot.ptr().*, data, len);
 }
 pub fn ra8_usb_hcdc_recv(out_buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return hcdc.recv(Ops{}, &state, out_buf, max_len, got_len);
+    return hcdc.recv(Ops{}, &state_slot.ptr().*, out_buf, max_len, got_len);
 }
 pub fn ra8_usb_hcdc_set_line_coding(baud: u32, parity: u8, stop_bits: u8) u16 {
-    return hcdc.setLineCoding(Ops{}, &state, baud, parity, stop_bits);
+    return hcdc.setLineCoding(Ops{}, &state_slot.ptr().*, baud, parity, stop_bits);
 }
 pub fn ra8_usb_hcdc_step() u16 {
-    return hcdc.step(Ops{}, &state);
+    return hcdc.step(Ops{}, &state_slot.ptr().*);
 }
