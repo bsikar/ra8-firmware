@@ -3,7 +3,7 @@
 //!
 //! Unified module graph root for the extended `.fwapp` v3 runtime surface:
 //! - `api`: `fw_app_api_t` v1/v2 ABI, memory checks, sandbox, kernel, shims
-//! - `appimg_pack`: legacy v1/v2 container packer
+//! - `appimg_pack`: host-side `.fwapp` v3 container packer
 //! - `package_v3`: `.fwapp` v3 signed binary package format & verifier
 //! - `syscall_abi`: versioned v1/v2/v3 syscall ABI & version-skew dispatcher
 //! - `slot_installer`: atomic dual-slot (A/B) installer, USB MSC & HTTP framing

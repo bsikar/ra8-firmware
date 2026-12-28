@@ -22,8 +22,8 @@
 const std = @import("std");
 
 /// API generation this firmware serves. Equal to the `.fwapp` format's
-/// `api_version_current`; a test holds the two together.
-pub const version: u32 = 2;
+/// authoritative `abi_major` (`3`); a test holds the two together.
+pub const version: u32 = 3;
 
 /// One argument word: `ALIGN_TYPE`, 32 bits on the Cortex-M, the pointer
 /// width on the host the tests run on.

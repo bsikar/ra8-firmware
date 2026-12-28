@@ -425,8 +425,7 @@ pub fn MscUploadSession(comptime max_image_bytes: usize) type {
             self.written += copy_len;
 
             if (!self.header_checked and self.written >= pkg.Format.header_bytes_v3) {
-                const magic = std.mem.readInt(u32, self.buf[0..4], .little);
-                if (magic != pkg.Format.magic) return InstallError.InvalidMagic;
+                if (!std.mem.eql(u8, self.buf[0..4], &pkg.Format.magic)) return InstallError.InvalidMagic;
                 const ver = std.mem.readInt(u32, self.buf[4..8], .little);
                 const total = switch (ver) {
                     pkg.Format.version_v3 => blk: {

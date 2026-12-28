@@ -55,8 +55,12 @@ test "a well-formed v3 image parses and round-trips its fields" {
     const image = try imageOf(std.testing.allocator, h);
     defer std.testing.allocator.free(image);
 
+    try std.testing.expectEqualSlices(u8, "FWAP", image[0..4]);
+
     const parsed = try appimg.parse(image);
+    try std.testing.expectEqualSlices(u8, "FWAP", &parsed.magic);
     try std.testing.expectEqual(@as(u32, 3), parsed.format_version);
+    try std.testing.expectEqual(@as(u16, 3), parsed.abi_major);
     try std.testing.expectEqual(h.code_size, parsed.code_size);
     try std.testing.expectEqual(h.data_size, parsed.data_size);
     try std.testing.expectEqual(@as(u64, appimg.Capability.display), parsed.capabilities);
@@ -65,12 +69,12 @@ test "a well-formed v3 image parses and round-trips its fields" {
 
 test "legacy format v1 and v2 containers are rejected with Validation" {
     var v1: [160 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, v1[0..4], appimg.Format.magic, .little);
+    @memcpy(v1[0..4], &appimg.Format.magic);
     std.mem.writeInt(u32, v1[4..8], 1, .little);
     try std.testing.expectError(appimg.Error.Validation, appimg.parse(&v1));
 
     var v2: [168 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, v2[0..4], appimg.Format.magic, .little);
+    @memcpy(v2[0..4], &appimg.Format.magic);
     std.mem.writeInt(u32, v2[4..8], 2, .little);
     try std.testing.expectError(appimg.Error.Validation, appimg.parse(&v2));
 }
@@ -137,10 +141,17 @@ test "an image shorter than the header is refused before anything is read" {
 
 test "the wrong magic is a validation refusal" {
     var h = goodHeader();
-    h.magic = 0xDEADBEEF;
+    h.magic = .{ 0xDE, 0xAD, 0xBE, 0xEF };
     const image = try imageOf(std.testing.allocator, h);
     defer std.testing.allocator.free(image);
     try std.testing.expectError(appimg.Error.Validation, appimg.parse(image));
+
+    // Legacy reversed little-endian "PAWF" magic must be rejected.
+    var pawf = goodHeader();
+    pawf.magic = .{ 'P', 'A', 'W', 'F' };
+    const pawf_img = try imageOf(std.testing.allocator, pawf);
+    defer std.testing.allocator.free(pawf_img);
+    try std.testing.expectError(appimg.Error.Validation, appimg.parse(pawf_img));
 }
 
 test "a format revision this build does not read is a validation refusal" {

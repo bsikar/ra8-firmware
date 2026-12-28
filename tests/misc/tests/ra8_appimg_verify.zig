@@ -23,7 +23,7 @@ const VerifySpy = struct {
 
 fn zeroAppImgHeader() fw_app.AppImgHeader {
     return .{
-        .magic = 0,
+        .magic = @splat(0),
         .format_version = 0,
         .abi_major = 0,
         .abi_minor = 0,
@@ -114,7 +114,7 @@ test "valid image admitted" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
-    try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
+    try std.testing.expectEqualSlices(u8, &fw_app.appimg.Format.magic, &out.magic);
     try std.testing.expectEqual(verify_test_code, out.code_size);
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
     try std.testing.expectEqual(@as(u8, 0xA5), spy.key_byte);
@@ -167,7 +167,7 @@ test "unsigned image refused" {
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
 }
 
 test "tampered image refused" {
@@ -192,7 +192,7 @@ test "tampered image refused" {
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
 
     // Payload tamper fails SHA-256 integrity before consulting the backend.
     image[@sizeOf(fw_app.AppImgHeader) + 4] ^= 0xFF;
@@ -201,7 +201,7 @@ test "tampered image refused" {
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
 }
 
 test "withheld capability refused first" {
@@ -231,7 +231,7 @@ test "withheld capability refused first" {
 test "malformed container refused first" {
     var image: [verify_test_file]u8 = @splat(0);
     var hdr = goodHeader();
-    hdr.magic = 0xDEADBEEF;
+    hdr.magic = .{ 0xDE, 0xAD, 0xBE, 0xEF };
     buildImage(&hdr, &image);
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
@@ -272,7 +272,7 @@ test "absent backend reported" {
         err.not_supported,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
 }
 
 test "incomplete verifier refused" {
@@ -361,14 +361,14 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
     };
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
-    try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
+    try std.testing.expectEqualSlices(u8, &fw_app.appimg.Format.magic, &out.magic);
 
     image[image.len - 1] ^= 0x01;
     try std.testing.expectEqual(
         err.crc_mismatch,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
     image[image.len - 1] ^= 0x01;
 
     var wrong_key = pubkey;

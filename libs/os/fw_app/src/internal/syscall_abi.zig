@@ -30,7 +30,10 @@ pub const AbiVersion = struct {
     pub const v1_0: AbiVersion = .{ .major = 1, .minor = 0 };
     pub const v2_0: AbiVersion = .{ .major = 2, .minor = 0 };
     pub const v3_0: AbiVersion = .{ .major = 3, .minor = 0 };
-    pub const current: AbiVersion = v3_0;
+    pub const current: AbiVersion = .{
+        .major = pkg.Format.abi_major_current,
+        .minor = pkg.Format.abi_minor_current,
+    };
 
     /// Pack as `(major << 16) | minor` for the `api_version_ext` / wire representation.
     pub fn encode(self: AbiVersion) u32 {

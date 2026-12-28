@@ -46,9 +46,12 @@ test "a packed image is admitted under its own key with the manifest intact" {
     const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
 
+    try std.testing.expectEqualSlices(u8, "FWAP", bytes[0..4]);
+
     const head = try admit(bytes, key_pair);
     try std.testing.expectEqual(@as(usize, header_bytes + code.len + data.len), bytes.len);
     try std.testing.expectEqual(@as(u32, 3), head.format_version);
+    try std.testing.expectEqual(appimg.Format.abi_major, head.abi_major);
     try std.testing.expectEqual(@as(u32, 4), head.entry_offset);
     try std.testing.expectEqual(@as(u32, code.len), head.code_size);
     try std.testing.expectEqual(@as(u32, data.len), head.data_size);

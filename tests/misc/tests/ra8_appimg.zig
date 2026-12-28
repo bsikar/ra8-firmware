@@ -14,7 +14,7 @@ const appimg_test_file: usize = @sizeOf(fw_app.AppImgHeader) + appimg_test_code 
 
 fn zeroAppImgHeader() fw_app.AppImgHeader {
     return .{
-        .magic = 0,
+        .magic = @splat(0),
         .format_version = 0,
         .abi_major = 0,
         .abi_minor = 0,
@@ -73,8 +73,9 @@ test "appimg: well-formed header parses" {
     serialise(&src, &bytes);
 
     var out = zeroAppImgHeader();
+    try std.testing.expectEqualSlices(u8, "FWAP", bytes[0..4]);
     try std.testing.expectEqual(err.ok, fw_app.ra8_appimg_parse(&bytes, bytes.len, &out));
-    try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
+    try std.testing.expectEqualSlices(u8, &fw_app.appimg.Format.magic, &out.magic);
     try std.testing.expectEqual(appimg_test_code, out.code_size);
     try std.testing.expectEqual(appimg_test_data, out.data_size);
     try std.testing.expectEqualStrings("com.example.reader", std.mem.sliceTo(&out.app_id, 0));
@@ -86,7 +87,7 @@ test "appimg: bad identity refused" {
     var out = zeroAppImgHeader();
 
     var hdr = goodHeader();
-    hdr.magic = 0xDEADBEEF;
+    hdr.magic = .{ 0xDE, 0xAD, 0xBE, 0xEF };
     serialise(&hdr, &bytes);
     try std.testing.expectEqual(
         err.validation_failed,
@@ -108,7 +109,7 @@ test "appimg: bad identity refused" {
         err.not_supported,
         fw_app.ra8_appimg_parse(&bytes, bytes.len, &out),
     );
-    try std.testing.expectEqual(@as(u32, 0), out.magic);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, &out.magic);
 }
 
 test "appimg: undefined capability bit refused" {
@@ -299,7 +300,7 @@ test "appimg: capability grant compared" {
 
 test "appimg: legacy format v1 and v2 rejected" {
     var v1_bytes: [160 + appimg_test_code]u8 = @splat(0);
-    std.mem.writeInt(u32, v1_bytes[0..4], fw_app.appimg.Format.magic, .little);
+    @memcpy(v1_bytes[0..4], &fw_app.appimg.Format.magic);
     std.mem.writeInt(u32, v1_bytes[4..8], 1, .little);
 
     var out = zeroAppImgHeader();
@@ -309,7 +310,7 @@ test "appimg: legacy format v1 and v2 rejected" {
     );
 
     var v2_bytes: [168 + appimg_test_code]u8 = @splat(0);
-    std.mem.writeInt(u32, v2_bytes[0..4], fw_app.appimg.Format.magic, .little);
+    @memcpy(v2_bytes[0..4], &fw_app.appimg.Format.magic);
     std.mem.writeInt(u32, v2_bytes[4..8], 2, .little);
     try std.testing.expectEqual(
         err.validation_failed,

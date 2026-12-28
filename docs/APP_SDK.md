@@ -31,7 +31,7 @@ Format revision 3 (224-byte header) is the sole supported `.fwapp` container for
 
 | Offset | Size | Field | Validation Rule |
 |-------:|-----:|-------|-----------------|
-| `0x00` | 4 | `magic` | `0x46574150` (`"FWAP"`) |
+| `0x00` | 4 | `magic` | Exact 4-byte ASCII `[4]u8{ 'F', 'W', 'A', 'P' }` (`0x46 0x57 0x41 0x50` on disk) |
 | `0x04` | 4 | `format_version` | `3` |
 | `0x08` | 2 | `abi_major` | `1 ..= host.abi_major` (current: `3`) |
 | `0x0A` | 2 | `abi_minor` | If `abi_major == host.abi_major`, `<= host.abi_minor` (current: `0`) |

@@ -22,14 +22,18 @@ pub const Width = struct {
 
 /// Container magic, format revision (v3-only), and the loadable-size caps.
 pub const Format = struct {
-    /// ASCII "FWAP", the marker at the head of every `.fwapp` file.
-    pub const magic: u32 = 0x46574150;
+    /// Wire magic bytes `"FWAP"` (`0x46 0x57 0x41 0x50` on disk, endian-independent).
+    pub const magic: [4]u8 = .{ 'F', 'W', 'A', 'P' };
     /// Sole supported container format revision (v3, 224-byte header).
     pub const version: u32 = 0x00000003;
-    /// Syscall-table ABI major generation the runner implements today.
-    pub const api_version_current: u16 = 2;
-    /// Syscall-table ABI minor generation the runner implements today.
-    pub const api_minor_current: u16 = 0;
+    /// Authoritative syscall-table ABI major generation the runner implements today.
+    pub const abi_major: u16 = 3;
+    /// Authoritative syscall-table ABI minor generation the runner implements today.
+    pub const abi_minor: u16 = 0;
+    /// Backwards-compatible alias for `abi_major`.
+    pub const api_version_current: u16 = abi_major;
+    /// Backwards-compatible alias for `abi_minor`.
+    pub const api_minor_current: u16 = abi_minor;
     /// Largest code, data or stack segment the loader will admit (4 MiB).
     pub const segment_max: u32 = 1024 * 1024;
     /// Smallest stack a module may ask for (512 B).
@@ -56,8 +60,10 @@ pub const Capability = struct {
 /// Package flags for format v3.
 pub const Flags = struct {
     pub const none: u16 = 0x0000;
-    pub const pic_code: u16 = 0x0001;
-    pub const known: u16 = 0x000F;
+    pub const pic_code: u16 = 1 << 0;
+    pub const xip_capable: u16 = 1 << 1;
+    pub const debug_build: u16 = 1 << 2;
+    pub const known: u16 = pic_code | xip_capable | debug_build;
 };
 
 /// Why a candidate image was refused.
@@ -76,7 +82,7 @@ pub const Error = error{
 /// On-disk wire header for `.fwapp` format revision 3 (224 bytes, zero padding).
 /// Byte-for-byte identical to `package_v3.HeaderV3`.
 pub const Header = extern struct {
-    magic: u32 = 0,
+    magic: [4]u8 = @splat(0),
     format_version: u32 = 0,
     abi_major: u16 = 0,
     abi_minor: u16 = 0,
@@ -129,6 +135,9 @@ pub const Header = extern struct {
 
 comptime {
     std.debug.assert(@sizeOf(Header) == Format.header_bytes);
+    std.debug.assert(@offsetOf(Header, "magic") == 0);
+    std.debug.assert(@sizeOf(@FieldType(Header, "magic")) == 4);
+    std.debug.assert(@offsetOf(Header, "format_version") == 4);
     std.debug.assert(@offsetOf(Header, "capabilities") == 48);
     std.debug.assert(@offsetOf(Header, "app_id") == 56);
     std.debug.assert(@offsetOf(Header, "display_name") == 88);
@@ -149,7 +158,7 @@ fn terminated(field: []const u8) bool {
 
 /// Prove the fixed content fields: magic, v3 revision, flags, capabilities, text, ABI.
 fn checkIdentity(header: Header) Error!void {
-    if (header.magic != Format.magic) return Error.Validation;
+    if (!std.mem.eql(u8, &header.magic, &Format.magic)) return Error.Validation;
     if (header.format_version != Format.version) return Error.Validation;
     if ((header.flags & ~Flags.known) != 0) return Error.Validation;
     if ((header.capabilities & ~Capability.known_u64) != 0) return Error.Validation;
@@ -157,8 +166,8 @@ fn checkIdentity(header: Header) Error!void {
     if (!terminated(&header.display_name)) return Error.Validation;
     if (header.app_id[0] == 0) return Error.Validation;
     if (header.abi_major == 0) return Error.Validation;
-    if (header.abi_major > Format.api_version_current) return Error.Unsupported;
-    if (header.abi_major == Format.api_version_current and header.abi_minor > Format.api_minor_current) {
+    if (header.abi_major > Format.abi_major) return Error.Unsupported;
+    if (header.abi_major == Format.abi_major and header.abi_minor > Format.abi_minor) {
         return Error.Unsupported;
     }
 }
@@ -196,7 +205,7 @@ fn checkSizes(header: Header, len: usize) Error!void {
 /// Rejects legacy v1/v2 or any non-v3 `format_version` with `Error.Validation`.
 pub fn parse(bytes: []const u8) Error!Header {
     if (bytes.len < Format.header_bytes) {
-        if (bytes.len >= 8 and std.mem.readInt(u32, bytes[0..4], .little) == Format.magic) {
+        if (bytes.len >= 8 and std.mem.eql(u8, bytes[0..4], &Format.magic)) {
             const version = std.mem.readInt(u32, bytes[4..8], .little);
             if (version != Format.version) return Error.Validation;
         }

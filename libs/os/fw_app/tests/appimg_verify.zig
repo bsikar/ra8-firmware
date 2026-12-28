@@ -88,12 +88,12 @@ test "the signed message is the v3 header prefix (160B) and then the payload" {
 test "legacy format v1 and v2 images are refused before the backend is reached" {
     var spy = Spy{ .answer = .good };
     var v1: [160 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, v1[0..4], appimg.Format.magic, .little);
+    @memcpy(v1[0..4], &appimg.Format.magic);
     std.mem.writeInt(u32, v1[4..8], 1, .little);
     try std.testing.expectError(appimg.Error.Validation, gate.verify(spy.backend(appimg.Capability.known), &v1));
 
     var v2: [168 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, v2[0..4], appimg.Format.magic, .little);
+    @memcpy(v2[0..4], &appimg.Format.magic);
     std.mem.writeInt(u32, v2[4..8], 2, .little);
     try std.testing.expectError(appimg.Error.Validation, gate.verify(spy.backend(appimg.Capability.known), &v2));
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -145,7 +145,7 @@ test "the backend sees both signed runs, at their real lengths" {
 test "a malformed container is refused before the backend is reached" {
     var spy = Spy{ .answer = .good };
     var h = goodHeader();
-    h.magic = 0;
+    h.magic = @splat(0);
     const image = try imageOf(std.testing.allocator, h);
     defer std.testing.allocator.free(image);
 

@@ -24,8 +24,8 @@ pub const header_bytes = 224;
 pub fn headerBytes(_: []const u8) usize {
     return header_bytes;
 }
-/// appimg.Header.magic, "FWAP" (0x4657_4150).
-pub const appimg_magic: u32 = 0x4657_4150;
+/// appimg.Header.magic, ASCII "FWAP" (`0x46 0x57 0x41 0x50` on disk).
+pub const appimg_magic: [4]u8 = .{ 'F', 'W', 'A', 'P' };
 const format_version_v3: u32 = 3;
 const code_size_offset = 24;
 const data_size_offset = 28;
@@ -84,7 +84,7 @@ const backend = FsBackend{ .read_block = &readBlocks, .write_block = &writeBlock
 /// data sizes account for exactly the rest of the file.
 pub fn headerOk(bytes: []const u8) bool {
     if (bytes.len < header_bytes) return false;
-    if (std.mem.readInt(u32, bytes[0..4], .little) != appimg_magic) return false;
+    if (!std.mem.eql(u8, bytes[0..4], &appimg_magic)) return false;
     if (std.mem.readInt(u32, bytes[4..8], .little) != format_version_v3) return false;
     const code = std.mem.readInt(u32, bytes[code_size_offset..][0..4], .little);
     const data = std.mem.readInt(u32, bytes[data_size_offset..][0..4], .little);
@@ -148,7 +148,7 @@ fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
 
     var offset = len0;
     while (offset + 8 <= total) : (offset += 1) {
-        if (std.mem.readInt(u32, bytes[offset..][0..4], .little) == appimg_magic) break;
+        if (std.mem.eql(u8, bytes[offset..][0..4], &appimg_magic)) break;
     }
     if (offset + 8 > total) return error.open;
     const len1 = embeddedAppLen(bytes[offset..total]) orelse return error.header;

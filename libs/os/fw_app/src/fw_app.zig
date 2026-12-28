@@ -16,6 +16,27 @@ const std = @import("std");
 const implementation = @import("internal/root.zig");
 pub const appimg = @import("internal/appimg.zig");
 pub const appimg_verify = @import("internal/appimg_verify.zig");
+pub const package_v3 = @import("internal/package_v3.zig");
+
+/// Authoritative `.fwapp` v3 wire contract constants & freestanding zero-heap API.
+pub const magic: [4]u8 = appimg.Format.magic;
+pub const header_size: usize = appimg.Format.header_bytes;
+pub const abi_major: u16 = appimg.Format.abi_major;
+pub const abi_minor: u16 = appimg.Format.abi_minor;
+pub const format_version: u32 = appimg.Format.version;
+pub const HeaderV3 = package_v3.HeaderV3;
+pub const NormalizedManifest = package_v3.NormalizedManifest;
+pub const PlatformLimits = package_v3.PlatformLimits;
+pub const AdmissionPolicy = package_v3.AdmissionPolicy;
+pub const PackSpec = package_v3.PackSpec;
+pub const CapMask = package_v3.CapMask;
+pub const Flags = package_v3.Flags;
+pub const PackageError = package_v3.Error;
+pub const parseHeaderWithLimits = package_v3.parseHeaderWithLimits;
+pub const parseWithLimits = package_v3.parseWithLimits;
+pub const verify = package_v3.verify;
+pub const packInto = package_v3.packInto;
+pub const packedSize = package_v3.packedSize;
 
 /// Lifecycle state of one app (`fw_app_state_t`).
 pub const AppState = implementation.AppState;
@@ -481,7 +502,11 @@ pub const AppImgVerifier = extern struct {
 comptime {
     const word = @sizeOf(usize);
 
-    std.debug.assert(@sizeOf(AppImgHeader) == 224);
+    std.debug.assert(@sizeOf(AppImgHeader) == header_size);
+    std.debug.assert(@sizeOf(HeaderV3) == header_size);
+    std.debug.assert(std.mem.eql(u8, &magic, "FWAP"));
+    std.debug.assert(abi_major == package_v3.Format.abi_major_current);
+    std.debug.assert(@offsetOf(AppImgHeader, "magic") == 0);
     std.debug.assert(@offsetOf(AppImgHeader, "capabilities") == 48);
     std.debug.assert(@offsetOf(AppImgHeader, "app_id") == 56);
     std.debug.assert(@offsetOf(AppImgHeader, "display_name") == 88);
