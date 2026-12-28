@@ -7,10 +7,10 @@ const c6link = @import("fw_c6link");
 const ble = @import("ra8_ble_host");
 const is_64 = @sizeOf(usize) == 8;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 271;
-const k_ra8_c6link_announce_transfers: u16 = 8;
-const k_ra8_ble_addr_bytes: usize = 6;
+const ok: u16 = 0;
+const not_initialized: u16 = 271;
+const ra8_c6link_announce_transfers: u16 = 8;
+const ra8_ble_addr_bytes: usize = 6;
 const c6_ble_nimble_bas_uuid16: u16 = 0x180F;
 const c6_ble_nimble_name_max: usize = 31;
 
@@ -80,8 +80,8 @@ pub const C6BleNimbleState = extern struct {
     connected: bool = false,
     own_addr_type: u8 = 0,
     battery_level: u8 = 0,
-    bd_addr: [k_ra8_ble_addr_bytes]u8 = @splat(0),
-    peer_addr: [k_ra8_ble_addr_bytes]u8 = @splat(0),
+    bd_addr: [ra8_ble_addr_bytes]u8 = @splat(0),
+    peer_addr: [ra8_ble_addr_bytes]u8 = @splat(0),
     conn_handle: u16 = 0,
     mtu: u16 = 0,
     subscribe_attr_handle: u16 = 0,
@@ -348,33 +348,33 @@ fn setDeviceName(name_opt: ?[*:0]const u8) void {
 }
 
 pub export fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) callconv(.c) bool {
-    state.open_err = k_ra8_err_not_initialized;
-    state.ready_err = k_ra8_err_not_initialized;
-    state.ble_err = k_ra8_err_not_initialized;
+    state.open_err = not_initialized;
+    state.ready_err = not_initialized;
+    state.ble_err = not_initialized;
     const cfg = cfg_opt orelse return false;
     const link = cfg.link orelse return false;
     const arena = cfg.arena orelse return false;
 
     const lcfg = Ra8C6linkCfg{ .transport = cfg.transport, .arena = arena, .arena_bytes = cfg.arena_bytes };
     state.open_err = fw_c6link_open(link, &lcfg);
-    if (state.open_err != k_ra8_ok) return false;
+    if (state.open_err != ok) return false;
     state.link_opened = true;
 
-    state.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &state.fw);
-    if (state.ready_err != k_ra8_ok) return false;
+    state.ready_err = fw_c6link_await_ready(link, ra8_c6link_announce_transfers, &state.fw);
+    if (state.ready_err != ok) return false;
     state.ready_ok = true;
 
     const bcfg = Ra8BleConfig{};
     state.ble_err = ra8_ble_open(&bcfg);
-    if (state.ble_err != k_ra8_ok) return false;
+    if (state.ble_err != ok) return false;
     state.ble_opened = true;
 
     state.ble_err = ble_hci_c6link_init(link);
-    if (state.ble_err != k_ra8_ok) return false;
+    if (state.ble_err != ok) return false;
     state.c6_bound = true;
 
     state.ble_err = ble_hci_ra8_ble_init();
-    if (state.ble_err != k_ra8_ok) return false;
+    if (state.ble_err != ok) return false;
     state.hs_bound = true;
     return true;
 }
@@ -421,4 +421,4 @@ pub export fn c6_ble_nimble_reset_state() callconv(.c) void {
     setDeviceName("EK-RA8D2");
 }
 
-pub const k_c6_ble_nimble_battery_init: u8 = 85;
+pub const c6_ble_nimble_battery_init: u8 = 85;

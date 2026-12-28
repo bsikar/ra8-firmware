@@ -4,10 +4,10 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_hw_error: u16 = 516;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
+const ok: u16 = 0;
+const hw_error: u16 = 516;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1 << 0;
 
 const timer_demo_baud: u32 = 115200;
 const timer_demo_period_ms: u32 = 1000;
@@ -56,24 +56,24 @@ fn timerDelta(start: u32, stop: u32) u32 {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = timer_demo_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = timer_demo_baud, .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_gpt_start_free_run(timer_demo_gpt_channel, timer_demo_gpt_period) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (ra8_gpt_start_free_run(timer_demo_gpt_channel, timer_demo_gpt_period) != ok) panicHalt();
 }
 
 fn oneCapture() u16 {
     var start: u32 = 0;
     var stop: u32 = 0;
-    if (ra8_gpt_read(timer_demo_gpt_channel, &start) != k_ra8_ok) return k_ra8_err_hw_error;
-    _ = ra8_board_led_toggle(k_ra8_board_led1);
+    if (ra8_gpt_read(timer_demo_gpt_channel, &start) != ok) return hw_error;
+    _ = ra8_board_led_toggle(ra8_board_led1);
     ra8_delay_ms(timer_demo_capture_ms);
-    if (ra8_gpt_read(timer_demo_gpt_channel, &stop) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_gpt_read(timer_demo_gpt_channel, &stop) != ok) return hw_error;
     const delta = timerDelta(start, stop);
     var hex: [8]u8 = @splat(0);
     wordToHex(delta, &hex);
-    if (ra8_board_uart_console_write(prefix.ptr, prefix.len) != k_ra8_ok) return k_ra8_err_hw_error;
-    if (ra8_board_uart_console_write(&hex, hex.len) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_board_uart_console_write(prefix.ptr, prefix.len) != ok) return hw_error;
+    if (ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
     return ra8_board_uart_console_write(eol.ptr, eol.len);
 }
 
@@ -81,7 +81,7 @@ pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     while (true) {
-        if (oneCapture() != k_ra8_ok) break;
+        if (oneCapture() != ok) break;
         ra8_delay_ms(timer_demo_period_ms);
     }
     panicHalt();

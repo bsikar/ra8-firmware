@@ -9,16 +9,16 @@ const c6proto = @import("ra8_c6proto");
 
 const c6_hosted_sck_hz: u32 = 5_000_000;
 const c6_hosted_edge_poll_ms: u32 = 2;
-const k_ra8_board_pmod1_sci_channel: u32 = 2;
-const k_ra8_spi_mode_3: u32 = 3;
-const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
+const ra8_board_pmod1_sci_channel: u32 = 2;
+const ra8_spi_mode_3: u32 = 3;
+const ra8_esp_hosted_irq_none: u8 = 0xFF;
 
-const k_ra8_esp_hosted_pin_cs: u16 = 0x0804;
-const k_ra8_esp_hosted_pin_copi: u16 = 0x0801;
-const k_ra8_esp_hosted_pin_cipo: u16 = 0x0802;
-const k_ra8_esp_hosted_pin_sck: u16 = 0x0803;
-const k_ra8_esp_hosted_pin_handshake: u16 = 0x0006;
-const k_ra8_esp_hosted_pin_data_ready: u16 = 0x0402;
+const ra8_esp_hosted_pin_cs: u16 = 0x0804;
+const ra8_esp_hosted_pin_copi: u16 = 0x0801;
+const ra8_esp_hosted_pin_cipo: u16 = 0x0802;
+const ra8_esp_hosted_pin_sck: u16 = 0x0803;
+const ra8_esp_hosted_pin_handshake: u16 = 0x0006;
+const ra8_esp_hosted_pin_data_ready: u16 = 0x0402;
 
 const H_GPIO_HANDSHAKE_Port: ?*anyopaque = @ptrFromInt(0);
 const H_GPIO_HANDSHAKE_Pin: i32 = 6;
@@ -48,7 +48,7 @@ fn c6HostedPrintRoute(label: []const u8, pin: u16) void {
     const irq = ra8_esp_hosted_pin_irq_num(pin);
     con.c6_hosted_puts("c6_hosted_init: ");
     con.c6_hosted_print_pin(label, pin);
-    if (irq == k_ra8_esp_hosted_irq_none) {
+    if (irq == ra8_esp_hosted_irq_none) {
         con.c6_hosted_puts(" irq=none path=software-edge-detector poll_ms=");
         con.c6_hosted_put_u32(c6_hosted_edge_poll_ms);
     } else {
@@ -82,9 +82,9 @@ pub fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     con.c6_hosted_puts(" pclka_hz=");
     con.c6_hosted_put_u32(pclka_hz);
     con.c6_hosted_puts("\r\nc6_hosted_init: spi sci=");
-    con.c6_hosted_put_u32(k_ra8_board_pmod1_sci_channel);
+    con.c6_hosted_put_u32(ra8_board_pmod1_sci_channel);
     con.c6_hosted_puts(" mode=");
-    con.c6_hosted_put_u32(k_ra8_spi_mode_3);
+    con.c6_hosted_put_u32(ra8_spi_mode_3);
     con.c6_hosted_puts(" sck_hz=");
     con.c6_hosted_put_u32(c6_hosted_sck_hz);
     con.c6_hosted_puts("\r\n");
@@ -92,17 +92,17 @@ pub fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
 
 pub fn c6_hosted_print_pin_map() callconv(.c) void {
     con.c6_hosted_puts("c6_hosted_init: bus");
-    con.c6_hosted_print_pin(" cs", k_ra8_esp_hosted_pin_cs);
-    con.c6_hosted_print_pin(" copi", k_ra8_esp_hosted_pin_copi);
-    con.c6_hosted_print_pin(" cipo", k_ra8_esp_hosted_pin_cipo);
-    con.c6_hosted_print_pin(" sck", k_ra8_esp_hosted_pin_sck);
+    con.c6_hosted_print_pin(" cs", ra8_esp_hosted_pin_cs);
+    con.c6_hosted_print_pin(" copi", ra8_esp_hosted_pin_copi);
+    con.c6_hosted_print_pin(" cipo", ra8_esp_hosted_pin_cipo);
+    con.c6_hosted_print_pin(" sck", ra8_esp_hosted_pin_sck);
     con.c6_hosted_puts("\r\nc6_hosted_init: driver-view");
     con.c6_hosted_print_gpio(" handshake", H_GPIO_HANDSHAKE_Port, H_GPIO_HANDSHAKE_Pin);
     con.c6_hosted_print_gpio(" data_ready", H_GPIO_DATA_READY_Port, H_GPIO_DATA_READY_Pin);
     con.c6_hosted_print_gpio(" reset", H_GPIO_PORT_RESET, H_GPIO_PIN_RESET);
     con.c6_hosted_puts("\r\n");
-    c6HostedPrintRoute("handshake", k_ra8_esp_hosted_pin_handshake);
-    c6HostedPrintRoute("data_ready", k_ra8_esp_hosted_pin_data_ready);
+    c6HostedPrintRoute("handshake", ra8_esp_hosted_pin_handshake);
+    c6HostedPrintRoute("data_ready", ra8_esp_hosted_pin_data_ready);
 }
 
 pub fn c6_hosted_report_sideband() callconv(.c) void {

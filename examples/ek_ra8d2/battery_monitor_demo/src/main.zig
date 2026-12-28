@@ -12,11 +12,10 @@ const fw_batt = @import("fw_batt");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_hw_init_failed: u16 = 0x201;
-const k_ra8_psel_iic: u8 = 0x07;
-const k_ra8_i3c_mode_i2c: u8 = 1;
-const k_ra8_fuelgauge_default_addr_7b: u8 = 0x36;
+const hw_init_failed: u16 = 0x201;
+const ra8_psel_iic: u8 = 0x07;
+const ra8_i3c_mode_i2c: u8 = 1;
+const ra8_fuelgauge_default_addr_7b: u8 = 0x36;
 
 const uart_baud: u32 = 115_200;
 const bus_hz_val: u32 = 100_000;
@@ -140,19 +139,19 @@ fn printNag(nag: fw_batt.Nag, soc: u8) void {
 }
 
 fn pinsInit() u16 {
-    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, k_ra8_psel_iic, "battery.scl1") != k_ra8_ok) {
-        return k_ra8_err_hw_init_failed;
+    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, ra8_psel_iic, "battery.scl1") != core.err.ok) {
+        return hw_init_failed;
     }
-    return hal.abi.ra8_pfs_route_peripheral(pin_sda, k_ra8_psel_iic, "battery.sda1");
+    return hal.abi.ra8_pfs_route_peripheral(pin_sda, ra8_psel_iic, "battery.sda1");
 }
 
 fn setupOrHalt() u32 {
     const cfg = BringupCfg{ .console_baud = uart_baud };
     var out = BringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         panicHalt("battery-monitor: FAIL init\r\n");
     }
-    if (pinsInit() != k_ra8_ok) {
+    if (pinsInit() != core.err.ok) {
         panicHalt("battery-monitor: FAIL init\r\n");
     }
     return out.pclka_hz;
@@ -160,7 +159,7 @@ fn setupOrHalt() u32 {
 
 fn readOrHalt(out_soc: *u8, out_chg: *u8) void {
     var st = FuelgaugeState{};
-    if (ra8_fuelgauge_read(&fg_state, &st) != k_ra8_ok) {
+    if (ra8_fuelgauge_read(&fg_state, &st) != core.err.ok) {
         panicHalt("battery: NAK (no fuel gauge)\r\n");
     }
     out_soc.* = if (st.soc_pct > soc_max) soc_max else st.soc_pct;
@@ -171,36 +170,36 @@ pub fn main() void {
     const pclka_hz = setupOrHalt();
     hal.isr.enableGlobals();
     var cpu_hz: u32 = 0;
-    if (ra8_pwr_get_clock_hz(0, &cpu_hz) == k_ra8_ok) {
+    if (ra8_pwr_get_clock_hz(0, &cpu_hz) == core.err.ok) {
         @as(*volatile u32, &g_bat_cpu_hz).* = cpu_hz;
     }
     var vreg_st: VregStatus = .{};
-    if (ra8_vreg_get_status(&vreg_st) == k_ra8_ok) {
+    if (ra8_vreg_get_status(&vreg_st) == core.err.ok) {
         @as(*volatile u32, &g_bat_vreg_mode).* = vreg_st.mode;
     }
     printSlice("battery-monitor: boot\r\n");
 
     const iic_cfg = I3cCfg{
-        .mode = k_ra8_i3c_mode_i2c,
+        .mode = ra8_i3c_mode_i2c,
         .bus_hz = bus_hz_val,
         .pclka_hz = pclka_hz,
     };
     var bus_ops = I2cBusOps{};
-    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != k_ra8_ok) {
+    if (io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != k_ra8_ok) {
+    if (io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
 
     const fg_cfg = FuelgaugeCfg{
         .bus = bus_ops,
-        .target_7b = k_ra8_fuelgauge_default_addr_7b,
+        .target_7b = ra8_fuelgauge_default_addr_7b,
     };
-    if (ra8_fuelgauge_open(&fg_state, &fg_cfg) != k_ra8_ok) {
+    if (ra8_fuelgauge_open(&fg_state, &fg_cfg) != core.err.ok) {
         panicHalt("battery: NAK (no fuel gauge)\r\n");
     }
 

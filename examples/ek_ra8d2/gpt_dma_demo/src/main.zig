@@ -7,11 +7,11 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_4: u8 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_4: u8 = 1;
 
 const gpt_dma_demo_initial_period: u32 = 0x0000_FFFF;
 const gpt_dma_demo_period_count: u16 = 4;
@@ -52,23 +52,23 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_dma_init() != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
+    if (hal.abi.ra8_dma_init() != ok) panicHalt();
 }
 
 fn onComplete(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
     const done_ptr: *volatile u8 = &dma_done;
     done_ptr.* = 1;
-    _ = board.leds.toggle(k_ra8_board_led1);
+    _ = board.leds.toggle(ra8_board_led1);
 }
 
 fn armChannel() u16 {
     const cfg = GptCfg{
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_4,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_4,
         .period = gpt_dma_demo_initial_period,
         .duty_a = 0,
         .duty_b = 0,
@@ -88,7 +88,7 @@ fn runOne() bool {
         onComplete,
         null,
         &dma_chan,
-    ) != k_ra8_ok) {
+    ) != ok) {
         return false;
     }
     var i: u32 = 0;
@@ -104,7 +104,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (armChannel() != k_ra8_ok) panicHalt();
+    if (armChannel() != ok) panicHalt();
 
     while (true) {
         if (runOne()) {

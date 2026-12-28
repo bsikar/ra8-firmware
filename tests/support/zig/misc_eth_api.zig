@@ -9,15 +9,15 @@ const soc = @import("ra8_regs");
 
 // ---- fw_core.err (via host_common_api) ------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
+pub const ok = common.ok;
+pub const busy = common.busy;
+pub const hw_timeout = common.hw_timeout;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const no_data = common.no_data;
+pub const not_initialized = common.not_initialized;
+pub const null_ptr = common.null_ptr;
+pub const out_of_range = common.out_of_range;
 
 // ---- Host fake MMAP / MMIO / MSTP (via host_common_api) -------------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
@@ -31,18 +31,18 @@ pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const Ra8EthEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
 pub const Ra8EthMiiPort = u8;
-pub const k_ra8_eth_mii_port_0: Ra8EthMiiPort = 0;
-pub const k_ra8_eth_mii_port_1: Ra8EthMiiPort = 1;
-pub const k_ra8_eth_mii_port_count: Ra8EthMiiPort = 2;
+pub const ra8_eth_mii_port_0: Ra8EthMiiPort = 0;
+pub const ra8_eth_mii_port_1: Ra8EthMiiPort = 1;
+pub const ra8_eth_mii_port_count: Ra8EthMiiPort = 2;
 
 pub const Ra8EthLimits = u16;
-pub const k_ra8_eth_num_tx_desc: Ra8EthLimits = 8;
-pub const k_ra8_eth_num_rx_desc: Ra8EthLimits = 8;
-pub const k_ra8_eth_buf_size: Ra8EthLimits = 1536;
-pub const k_ra8_eth_mac_len: Ra8EthLimits = 6;
-pub const k_ra8_eth_desc_align: Ra8EthLimits = 16;
-pub const k_ra8_eth_min_frame: Ra8EthLimits = 60;
-pub const k_ra8_eth_max_frame: Ra8EthLimits = 1514;
+pub const ra8_eth_num_tx_desc: Ra8EthLimits = 8;
+pub const ra8_eth_num_rx_desc: Ra8EthLimits = 8;
+pub const ra8_eth_buf_size: Ra8EthLimits = 1536;
+pub const ra8_eth_mac_len: Ra8EthLimits = 6;
+pub const ra8_eth_desc_align: Ra8EthLimits = 16;
+pub const ra8_eth_min_frame: Ra8EthLimits = 60;
+pub const ra8_eth_max_frame: Ra8EthLimits = 1514;
 
 pub const Ra8EthCfg = extern struct {
     mac_address: [6]u8 = @splat(0),
@@ -98,12 +98,12 @@ pub const Ra8RmacConfig = extern struct {
 };
 
 pub const Ra8RmacPhySpeed = u8;
-pub const k_ra8_rmac_phy_speed_unknown: Ra8RmacPhySpeed = 0;
-pub const k_ra8_rmac_phy_speed_10_hd: Ra8RmacPhySpeed = 1;
-pub const k_ra8_rmac_phy_speed_10_fd: Ra8RmacPhySpeed = 2;
-pub const k_ra8_rmac_phy_speed_100_hd: Ra8RmacPhySpeed = 3;
-pub const k_ra8_rmac_phy_speed_100_fd: Ra8RmacPhySpeed = 4;
-pub const k_ra8_rmac_phy_speed_count: Ra8RmacPhySpeed = 5;
+pub const ra8_rmac_phy_speed_unknown: Ra8RmacPhySpeed = 0;
+pub const ra8_rmac_phy_speed_10_hd: Ra8RmacPhySpeed = 1;
+pub const ra8_rmac_phy_speed_10_fd: Ra8RmacPhySpeed = 2;
+pub const ra8_rmac_phy_speed_100_hd: Ra8RmacPhySpeed = 3;
+pub const ra8_rmac_phy_speed_100_fd: Ra8RmacPhySpeed = 4;
+pub const ra8_rmac_phy_speed_count: Ra8RmacPhySpeed = 5;
 
 pub const Ra8RmacPhyLink = extern struct {
     up: bool = false,
@@ -111,11 +111,11 @@ pub const Ra8RmacPhyLink = extern struct {
 };
 
 pub const Ra8RmacPhyAdvert = u16;
-pub const k_ra8_rmac_phy_advert_10_hd: Ra8RmacPhyAdvert = 0x0020;
-pub const k_ra8_rmac_phy_advert_10_fd: Ra8RmacPhyAdvert = 0x0040;
-pub const k_ra8_rmac_phy_advert_100_hd: Ra8RmacPhyAdvert = 0x0080;
-pub const k_ra8_rmac_phy_advert_100_fd: Ra8RmacPhyAdvert = 0x0100;
-pub const k_ra8_rmac_phy_advert_pause: Ra8RmacPhyAdvert = 0x0400;
+pub const ra8_rmac_phy_advert_10_hd: Ra8RmacPhyAdvert = 0x0020;
+pub const ra8_rmac_phy_advert_10_fd: Ra8RmacPhyAdvert = 0x0040;
+pub const ra8_rmac_phy_advert_100_hd: Ra8RmacPhyAdvert = 0x0080;
+pub const ra8_rmac_phy_advert_100_fd: Ra8RmacPhyAdvert = 0x0100;
+pub const ra8_rmac_phy_advert_pause: Ra8RmacPhyAdvert = 0x0400;
 
 pub extern fn ra8_rmac_init(port: soc.rmac.Ra8RmacPort, cfg: ?*const Ra8RmacConfig) callconv(.c) Ra8Err;
 pub extern fn ra8_rmac_set_pause_frame(
@@ -134,11 +134,11 @@ pub extern fn ra8_rmac_phy_auto_neg_wait(
 
 // ---- eth_frame_fixture (`tests/fixtures/inc/eth_frame_fixture.h`) ----------
 pub const EffLayout = u8;
-pub const k_eff_mac_bytes: EffLayout = 6;
-pub const k_eff_hdr_bytes: EffLayout = 14;
-pub const k_eff_etype_off_high: EffLayout = 12;
-pub const k_eff_etype_off_low: EffLayout = 13;
-pub const k_eff_byte_shift: EffLayout = 8;
+pub const eff_mac_bytes: EffLayout = 6;
+pub const eff_hdr_bytes: EffLayout = 14;
+pub const eff_etype_off_high: EffLayout = 12;
+pub const eff_etype_off_low: EffLayout = 13;
+pub const eff_byte_shift: EffLayout = 8;
 
 pub fn eff_parse_eth_header(
     frame_opt: ?[*]const u8,
@@ -147,20 +147,20 @@ pub fn eff_parse_eth_header(
     out_src_opt: ?[*]u8,
     out_etype_opt: ?*u16,
 ) Ra8Err {
-    const frame = frame_opt orelse return k_ra8_err_null_ptr;
-    const out_dst = out_dst_opt orelse return k_ra8_err_null_ptr;
-    const out_src = out_src_opt orelse return k_ra8_err_null_ptr;
-    const out_etype = out_etype_opt orelse return k_ra8_err_null_ptr;
-    if (frame_len < @as(u32, k_eff_hdr_bytes)) {
-        return k_ra8_err_invalid_arg;
+    const frame = frame_opt orelse return null_ptr;
+    const out_dst = out_dst_opt orelse return null_ptr;
+    const out_src = out_src_opt orelse return null_ptr;
+    const out_etype = out_etype_opt orelse return null_ptr;
+    if (frame_len < @as(u32, eff_hdr_bytes)) {
+        return invalid_arg;
     }
-    for (0..k_eff_mac_bytes) |i| {
+    for (0..eff_mac_bytes) |i| {
         out_dst[i] = frame[i];
-        out_src[i] = frame[@as(usize, k_eff_mac_bytes) + i];
+        out_src[i] = frame[@as(usize, eff_mac_bytes) + i];
     }
-    out_etype.* = (@as(u16, frame[k_eff_etype_off_high]) << k_eff_byte_shift) |
-        @as(u16, frame[k_eff_etype_off_low]);
-    return k_ra8_ok;
+    out_etype.* = (@as(u16, frame[eff_etype_off_high]) << eff_byte_shift) |
+        @as(u16, frame[eff_etype_off_low]);
+    return ok;
 }
 
 comptime {

@@ -29,7 +29,7 @@ pub const ok: u16 = fw_core.err.ok;
 pub const err_invalid_arg: u16 = fw_core.err.invalid_arg;
 pub const err_not_supported: u16 = fw_core.err.not_supported;
 pub const err_validation_failed: u16 = fw_core.err.validation_failed;
-pub const err_range_check_failed: u16 = fw_core.err.k_ra8_err_range_check_failed;
+pub const err_range_check_failed: u16 = fw_core.err.range_check_failed;
 pub const err_null_ptr: u16 = fw_core.err.null_ptr;
 
 /// Max accepted width/height in pixels per axis.

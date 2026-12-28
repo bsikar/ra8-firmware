@@ -10,29 +10,27 @@ const tls = @import("fw_tls");
 const usb_pal = @import("ra8_usb_pal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
-const k_ra8_err_crc_mismatch: Ra8Err = 0x0405;
-const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
+const hw_timeout: Ra8Err = 0x0203;
+const crc_mismatch: Ra8Err = 0x0405;
 
 const Ra8UsbSpeed = u8;
-const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
-const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
+const ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+const ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
 const Ra8DfuSlot = u8;
-const k_ra8_dfu_slot_a: Ra8DfuSlot = 0;
+const ra8_dfu_slot_a: Ra8DfuSlot = 0;
 
-const k_ra8_board_usb_port_fs: u32 = 0;
-const k_ra8_board_usb_role_device: u32 = 0;
-const k_ra8_board_usbhs_pin_vbus: u16 = 0x0408;
+const ra8_board_usb_port_fs: u32 = 0;
+const ra8_board_usb_role_device: u32 = 0;
+const ra8_board_usbhs_pin_vbus: u16 = 0x0408;
 
 const Ra8Psel = u8;
-const k_ra8_psel_usb_hs: Ra8Psel = 0x14;
+const ra8_psel_usb_hs: Ra8Psel = 0x14;
 
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
-const k_ra8_usb_class_dfu: u8 = 4;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_class_dfu: u8 = 4;
 
 const tx_thread_size: u32 = 176;
 const tx_no_time_slice_val: u32 = 0;
@@ -106,8 +104,8 @@ fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
     return dfu.abi.ra8_dfu_slot_valid(@fromBackingInt(slot));
 }
 
-const k_ra8_rot_trailer_magic: u32 = 0x524F5431;
-const k_ra8_rot_version: u32 = 1;
+const ra8_rot_trailer_magic: u32 = 0x524F5431;
+const ra8_rot_version: u32 = 1;
 const PSA_ERROR_INSUFFICIENT_ENTROPY: i32 = -148;
 
 const Ra8RotTrailer = extern struct {
@@ -186,11 +184,11 @@ var dbg_pass_count: u32 = 0;
 var dbg_dev_step: u32 = 0;
 var dbg_host_err: u32 = 0;
 
-var device_framework: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var device_framework: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
 var device_framework_len: u32 = 0;
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var string_framework_len: u32 = 0;
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var language_id_framework_len: u32 = 0;
 
 var device_thread_name: [10:0]u8 = "dfu_device".*;
@@ -219,7 +217,7 @@ export fn SysTick_Handler() callconv(.c) void {
 
 fn dfu_usb_build_frameworks() Ra8Err {
     const function = Ra8UsbClass{
-        .kind = k_ra8_usb_class_dfu,
+        .kind = ra8_usb_class_dfu,
         .dfu = demo_usb_dfu,
     };
     const cfg = Ra8UsbDeviceCfg{
@@ -236,22 +234,22 @@ fn dfu_usb_build_frameworks() Ra8Err {
         .langid_cap = language_id_framework.len,
     };
     const composed = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (composed != k_ra8_ok) return composed;
+    if (composed != core.err.ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn dfu_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    if (dfu_usb_build_frameworks() != k_ra8_ok) {
-        dbg_host_err = k_ra8_err_invalid_arg;
+    if (dfu_usb_build_frameworks() != core.err.ok) {
+        dbg_host_err = core.err.invalid_arg;
         return;
     }
-    ra8_dfu_device_set_target(k_ra8_dfu_slot_a);
+    ra8_dfu_device_set_target(ra8_dfu_slot_a);
     const e = ra8_dfu_device_start(
-        k_ra8_usb_speed_fs,
+        ra8_usb_speed_fs,
         &usbx_pool,
         usbx_pool.len,
         &device_framework,
@@ -261,7 +259,7 @@ fn dfu_device_worker(arg: u32) callconv(.c) void {
         &language_id_framework,
         language_id_framework_len,
     );
-    if (e != k_ra8_ok) {
+    if (e != core.err.ok) {
         dbg_host_err = e;
         return;
     }
@@ -297,26 +295,26 @@ fn dfu_print_hex(value: u32, digits: u8) Ra8Err {
 
 fn dfu_print_fail(what: []const u8, err: Ra8Err) Ra8Err {
     var e = dfu_print("ra8d2 dfu: FAIL ");
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = dfu_print(what);
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = dfu_print(" err=0x");
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = dfu_print_hex(err, dfu_hex_chars_u32);
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     return dfu_print("\r\n");
 }
 
 fn dfu_host_pass() Ra8Err {
     dbg_phase = dfu_phase_init;
     var err = dfu_print("ra8d2 dfu-boot: host up, DFU-flashing a bootable Slot-A payload...\r\n");
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     dbg_phase = dfu_phase_download;
     var res = Ra8DfuHostResult{};
-    err = ra8_dfu_host_program(k_ra8_usb_speed_hs, &boot_payload, boot_payload.len, &res);
+    err = ra8_dfu_host_program(ra8_usb_speed_hs, &boot_payload, boot_payload.len, &res);
     dbg_pid = res.pid;
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         _ = dfu_print_fail("dfu program", err);
         return err;
     }
@@ -331,26 +329,26 @@ fn dfu_host_pass() Ra8Err {
         _ = example_helpers.usb_api._tx_thread_sleep(dfu_idle_ticks);
     }
     if (!committed) {
-        _ = dfu_print_fail("commit timeout", k_ra8_err_hw_timeout);
-        return k_ra8_err_hw_timeout;
+        _ = dfu_print_fail("commit timeout", hw_timeout);
+        return hw_timeout;
     }
     const cerr = ra8_dfu_device_last_error();
-    if (cerr != k_ra8_ok) {
+    if (cerr != core.err.ok) {
         _ = dfu_print_fail("device commit", cerr);
         return cerr;
     }
-    if (!ra8_dfu_slot_valid(k_ra8_dfu_slot_a)) {
-        _ = dfu_print_fail("Slot A not bootable after commit", k_ra8_err_crc_mismatch);
-        return k_ra8_err_crc_mismatch;
+    if (!ra8_dfu_slot_valid(ra8_dfu_slot_a)) {
+        _ = dfu_print_fail("Slot A not bootable after commit", crc_mismatch);
+        return crc_mismatch;
     }
 
-    const slot_a_base = dfu.slots.base(k_ra8_dfu_slot_a);
+    const slot_a_base = dfu.slots.base(ra8_dfu_slot_a);
     const slot_ptr: [*]const u8 = @ptrFromInt(slot_a_base);
     if (rot.abi.ra8_rot_trailer_after(slot_ptr, boot_payload.len)) |trailer_raw| {
         const trailer: *const Ra8RotTrailer = @ptrCast(@alignCast(trailer_raw));
-        if (trailer.magic == k_ra8_rot_trailer_magic and trailer.version == k_ra8_rot_version) {
+        if (trailer.magic == ra8_rot_trailer_magic and trailer.version == ra8_rot_version) {
             const rot_err = rot.abi.ra8_rot_verify_image(slot_ptr, boot_payload.len, trailer);
-            if (rot_err != k_ra8_ok) {
+            if (rot_err != core.err.ok) {
                 _ = dfu_print_fail("Slot A RoT signature verify", rot_err);
                 return rot_err;
             }
@@ -360,9 +358,9 @@ fn dfu_host_pass() Ra8Err {
     dbg_phase = dfu_phase_pass;
     dbg_pass_count += 1;
     err = dfu_print("ra8d2 dfu-boot: Slot A DFU-committed + bootable -- USB SELFTEST DFU-BOOT COMMIT PASS\r\n");
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     _ = board.leds.on(board.leds.led2);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn dfu_host_worker(arg: u32) callconv(.c) void {
@@ -370,7 +368,7 @@ fn dfu_host_worker(arg: u32) callconv(.c) void {
     _ = example_helpers.usb_api._tx_thread_sleep(dfu_boot_wait_ticks);
     while (true) {
         const err = dfu_host_pass();
-        if (err == k_ra8_ok) break;
+        if (err == core.err.ok) break;
         dbg_host_err = err;
         _ = example_helpers.usb_api._tx_thread_sleep(dfu_retry_ticks);
     }
@@ -418,10 +416,10 @@ fn dfu_panic_halt() noreturn {
 }
 
 fn dfu_route_usb_or_halt() void {
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) dfu_panic_halt();
-    if (board.io_expander.setUsbhsHostMode() != k_ra8_ok) dfu_panic_halt();
-    if (board.usb.hsPowerSet(true) != k_ra8_ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_usbhs_pin_vbus, k_ra8_psel_usb_hs, "dfu.hs_vbus") != k_ra8_ok) dfu_panic_halt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != core.err.ok) dfu_panic_halt();
+    if (board.io_expander.setUsbhsHostMode() != core.err.ok) dfu_panic_halt();
+    if (board.usb.hsPowerSet(true) != core.err.ok) dfu_panic_halt();
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "dfu.hs_vbus") != core.err.ok) dfu_panic_halt();
 }
 
 fn dfu_setup_or_halt() void {
@@ -430,9 +428,9 @@ fn dfu_setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != k_ra8_ok) dfu_panic_halt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) dfu_panic_halt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) dfu_panic_halt();
+    if (hal.abi.ra8_cgc_usbhs_pll_enable() != core.err.ok) dfu_panic_halt();
     dfu_route_usb_or_halt();
 }
 

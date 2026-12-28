@@ -10,8 +10,6 @@ const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-
 const baud: u32 = 115_200;
 const period_ms: u32 = 1000;
 const buf_words: usize = 256;
@@ -67,12 +65,12 @@ fn swevtIsr(ctx: ?*anyopaque) callconv(.c) void {
 fn setupOrHalt() void {
     const cfg = board.bringup.Cfg{};
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (hal.isr.init() != k_ra8_ok) panicHalt();
-    if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(baud) != k_ra8_ok) panicHalt();
-    if (board.leds.init(board.leds.led1) != k_ra8_ok) panicHalt();
-    if (board.leds.init(board.leds.led2) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
+    if (hal.isr.init() != core.err.ok) panicHalt();
+    if (hal.sys.elc.ra8_elc_init() != core.err.ok) panicHalt();
+    if (board.console.init(baud) != core.err.ok) panicHalt();
+    if (board.leds.init(board.leds.led1) != core.err.ok) panicHalt();
+    if (board.leds.init(board.leds.led2) != core.err.ok) panicHalt();
 }
 
 fn fillBuffers(dst_init: u32) void {
@@ -98,13 +96,13 @@ fn bindTransfer() u16 {
 }
 
 fn bringupOrHalt() void {
-    if (hal.dtc.ra8_dtc_init(&dtc_vt) != k_ra8_ok) panicHalt();
-    if (hal.dtc.ra8_dtc_attach_handler(completeCb, null) != k_ra8_ok) panicHalt();
-    if (hal.isr.register(event_swevt0, @ptrCast(&swevtIsr), null, isr_prio, &dtc_slot) != k_ra8_ok) {
+    if (hal.dtc.ra8_dtc_init(&dtc_vt) != core.err.ok) panicHalt();
+    if (hal.dtc.ra8_dtc_attach_handler(completeCb, null) != core.err.ok) panicHalt();
+    if (hal.isr.register(event_swevt0, @ptrCast(&swevtIsr), null, isr_prio, &dtc_slot) != core.err.ok) {
         panicHalt();
     }
-    if (bindTransfer() != k_ra8_ok) panicHalt();
-    if (hal.dtc.ra8_dtc_enable() != k_ra8_ok) panicHalt();
+    if (bindTransfer() != core.err.ok) panicHalt();
+    if (hal.dtc.ra8_dtc_enable() != core.err.ok) panicHalt();
 }
 
 fn allMatchSrc() bool {
@@ -124,9 +122,9 @@ fn allEqual(expect: u32) bool {
 fn runArmed(out_ok: *bool) u16 {
     fillBuffers(0);
     const arm = bindTransfer();
-    if (arm != k_ra8_ok) return arm;
+    if (arm != core.err.ok) return arm;
     const trig = hal.sys.elc.ra8_elc_software_trigger(swevt_index);
-    if (trig != k_ra8_ok) return trig;
+    if (trig != core.err.ok) return trig;
 
     const act = @as(*volatile u32, &g_dtc_activations);
     act.* = act.* + 1;
@@ -137,17 +135,17 @@ fn runArmed(out_ok: *bool) u16 {
     }
 
     out_ok.* = allMatchSrc();
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn runDisarmed(out_ok: *bool) u16 {
     fillBuffers(dst_sentinel);
     const bind = bindTransfer();
-    if (bind != k_ra8_ok) return bind;
+    if (bind != core.err.ok) return bind;
     const disarm = ra8_isr_set_dtc(dtc_slot, false);
-    if (disarm != k_ra8_ok) return disarm;
+    if (disarm != core.err.ok) return disarm;
     const trig = hal.sys.elc.ra8_elc_software_trigger(swevt_index);
-    if (trig != k_ra8_ok) return trig;
+    if (trig != core.err.ok) return trig;
 
     const act = @as(*volatile u32, &g_dtc_activations);
     act.* = act.* + 1;
@@ -158,7 +156,7 @@ fn runDisarmed(out_ok: *bool) u16 {
     }
 
     out_ok.* = allEqual(dst_sentinel);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -171,8 +169,8 @@ pub fn main() void {
         const e_arm = runArmed(&armed_ok);
         const e_dis = runDisarmed(&disarmed_ok);
 
-        const arm_good = e_arm == k_ra8_ok and armed_ok;
-        const dis_good = e_dis == k_ra8_ok and disarmed_ok;
+        const arm_good = e_arm == core.err.ok and armed_ok;
+        const dis_good = e_dis == core.err.ok and disarmed_ok;
         @as(*volatile u32, &g_dtc_armed_ok).* = if (arm_good) 1 else 0;
         @as(*volatile u32, &g_dtc_disarmed_ok).* = if (dis_good) 1 else 0;
 

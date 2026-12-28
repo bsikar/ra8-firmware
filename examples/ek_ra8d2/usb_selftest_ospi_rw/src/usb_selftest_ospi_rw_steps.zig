@@ -80,30 +80,30 @@ fn writeDisk(lun: u32) u32 {
             patternFill(lun, blk + @as(u32, @intCast(s)), wbuf[s * app_cfg.ospirw_block_size ..][0..app_cfg.ospirw_block_size]);
         }
         const err = abi.ra8_usb_hmsc_write10(@intCast(lun), blk, app_cfg.ospirw_burst_blocks, &wbuf);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             printFail("WRITE(10)", err);
             return err;
         }
     }
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn verifyOne(lun: u32) u32 {
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     var err = abi.ra8_usb_hmsc_read_capacity(@intCast(lun), &block_count, &block_size);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         printFail("read_capacity", err);
         return err;
     }
     if (block_count != app_cfg.ospirw_sectors) {
-        printFail("capacity mismatch", abi.k_ra8_err_invalid_size);
-        return abi.k_ra8_err_invalid_size;
+        printFail("capacity mismatch", abi.invalid_size);
+        return abi.invalid_size;
     }
     var blk: u32 = 0;
     while (blk < app_cfg.ospirw_sectors) : (blk += app_cfg.ospirw_burst_blocks) {
         err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, app_cfg.ospirw_burst_blocks, &burst);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             printFail("READ(10)", err);
             return err;
         }
@@ -114,85 +114,85 @@ fn verifyOne(lun: u32) u32 {
             for (burst[boff..][0..app_cfg.ospirw_block_size], expect) |g, w| {
                 if (g != w) {
                     @as(*volatile u32, &dbg_mismatch).* = (lun << 24) | (blk + idx);
-                    printFail("LUN data mismatch", abi.k_ra8_err_invalid_state);
-                    return abi.k_ra8_err_invalid_state;
+                    printFail("LUN data mismatch", abi.invalid_state);
+                    return abi.invalid_state;
                 }
             }
         }
     }
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn printLunOk(lun: u32) u32 {
     var err = printStr("ra8d2 ospirw: LUN ");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = printDec(lun);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     return printStr(" OK (64 sectors, write+read verified)\r\n");
 }
 
 fn hostEnumerate(device: *abi.HmscDevice) u32 {
     @as(*volatile u32, &dbg_phase).* = phase_enum;
     var err: u32 = abi.ra8_usb_hmsc_enumerate(device);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         printFail("enumerate", err);
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
     @as(*volatile u32, &dbg_max_lun).* = device.max_lun;
     err = printStr("ra8d2 ospirw: enumerated pid=0x");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = printHex(device.product_id, hex_chars_u16);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = printStr(", GET_MAX_LUN=");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = printDec(device.max_lun);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     return printStr("\r\n");
 }
 
 fn hostPass() u32 {
     @as(*volatile u32, &dbg_phase).* = phase_init;
     var err = printStr("ra8d2 ospirw: host up on USB-HS, probing the loop...\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    err = abi.ra8_usb_hmsc_init(abi.k_ra8_usb_speed_hs);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) return err;
+    err = abi.ra8_usb_hmsc_init(abi.ra8_usb_speed_hs);
+    if (err != abi.ok) {
         printFail("host init", err);
         return err;
     }
     var device: abi.HmscDevice = .{};
     err = hostEnumerate(&device);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     @as(*volatile u32, &dbg_phase).* = phase_verify;
     @as(*volatile u32, &dbg_luns_ok).* = 0;
     for (0..app_cfg.ospirw_count) |lun| {
         const l: u32 = @intCast(lun);
         err = writeDisk(l);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             _ = abi.ra8_usb_hmsc_close();
             return err;
         }
         err = verifyOne(l);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             _ = abi.ra8_usb_hmsc_close();
             return err;
         }
         @as(*volatile u32, &dbg_luns_ok).* += 1;
         err = printLunOk(l);
-        if (err != abi.k_ra8_ok) return err;
+        if (err != abi.ok) return err;
     }
     @as(*volatile u32, &dbg_phase).* = phase_pass;
     @as(*volatile u32, &dbg_pass_count).* += 1;
     err = printStr("ra8d2 ospirw: USB SELFTEST WRITABLE-OSPI PASS\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    _ = abi.ra8_board_led_on(abi.k_ra8_board_led2);
-    return abi.k_ra8_ok;
+    if (err != abi.ok) return err;
+    _ = abi.ra8_board_led_on(abi.ra8_board_led2);
+    return abi.ok;
 }
 
 pub fn ospirwHostWorker(_: u32) callconv(.c) void {
     _ = abi._tx_thread_sleep(app_cfg.ospirw_boot_wait_ticks);
     while (true) {
-        if (hostPass() == abi.k_ra8_ok) break;
+        if (hostPass() == abi.ok) break;
         _ = abi._tx_thread_sleep(app_cfg.ospirw_retry_ticks);
     }
     while (true) _ = abi._tx_thread_sleep(app_cfg.ospirw_idle_ticks);

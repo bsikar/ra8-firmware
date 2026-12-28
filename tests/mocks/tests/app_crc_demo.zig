@@ -43,17 +43,17 @@ fn swCrc32(data: []const u8) u32 {
 // Bring-up succeeds with the IEEE 802.3 polynomial selector.
 test "crc_demo: init with IEEE 802.3 polynomial" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(c.k_ra8_crc_poly_32_ieee802_3));
+    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
 }
 
 // Reset + compute applies the IEEE-802.3 init / xor-out convention.
 test "crc_demo: compute applies IEEE seed + xor-out" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(c.k_ra8_crc_poly_32_ieee802_3));
+    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
     c.ra8_crc_reset();
     var got: u32 = crc_poison_out;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_crc_compute(&t_crc_payload, t_crc_payload_n, &got),
     );
     try std.testing.expectEqual(@as(u32, 0), got);
@@ -72,7 +72,7 @@ test "crc_demo: software CRC-32 takes both bit branches" {
 // NULL data pointer rejected by ra8_crc_compute.
 test "crc_demo: NULL data rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_crc_init(c.k_ra8_crc_poly_32_ieee802_3));
+    try std.testing.expectEqual(c.ok, c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3));
     var out: u32 = 0;
-    try std.testing.expect(c.ra8_crc_compute(null, t_crc_payload_n, &out) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_crc_compute(null, t_crc_payload_n, &out) != c.ok);
 }

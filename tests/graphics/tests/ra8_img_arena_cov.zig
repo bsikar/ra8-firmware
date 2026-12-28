@@ -77,7 +77,7 @@ test "fw_imgdec.scratch.realloc: oldsz=0 skips memcpy" {
 
     const one_blk = scratch.alloc(&arena, 1);
     try std.testing.expect(one_blk != null);
-    try std.testing.expectEqual(@as(usize, c.k_ra8_imgdec_scratch_align), arena.offset);
+    try std.testing.expectEqual(@as(usize, c.ra8_imgdec_scratch_align), arena.offset);
     try std.testing.expectEqual(@as(usize, 1), arena.live);
 
     const fresh = scratch.realloc(&arena, one_blk, 0, 16);

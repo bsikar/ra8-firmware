@@ -8,7 +8,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
 const demo_baud: u32 = 115200;
 const demo_period_ms: u32 = 1000;
@@ -28,13 +27,13 @@ const demo_nibble_bits: u5 = 4;
 const demo_nibble_mask: u32 = 0x0F;
 const demo_dlist_words: usize = 32;
 
-const k_ra8_drw_writefmt_argb8888: u8 = 2;
-const k_ra8_drw_status_buserr_mask: u32 = (1 << 8) | (1 << 9) | (1 << 10);
+const ra8_drw_writefmt_argb8888: u8 = 2;
+const ra8_drw_status_buserr_mask: u32 = (1 << 8) | (1 << 9) | (1 << 10);
 
 const Ra8DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
-    format: u8 = k_ra8_drw_writefmt_argb8888,
+    format: u8 = ra8_drw_writefmt_argb8888,
     enable_caches: bool = false,
     enable_buffered_writes: bool = false,
 };
@@ -76,7 +75,7 @@ fn demo_setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         demo_panic_halt();
     }
 }
@@ -85,22 +84,22 @@ fn demo_configure() Ra8Err {
     const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&dlist_fb[0]),
         .pitch_px = demo_fb_dim,
-        .format = k_ra8_drw_writefmt_argb8888,
+        .format = ra8_drw_writefmt_argb8888,
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
     const err = hal.abi.ra8_drw_init(&cfg);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     var rev: u32 = 0;
-    if (ra8_drw_get_hwrevision(&rev) == k_ra8_ok) {
+    if (ra8_drw_get_hwrevision(&rev) == core.err.ok) {
         @as(*volatile u32, &g_dlist_rev).* = rev;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn demo_build_dlist(out_dl: *hal.drw.Dlist) Ra8Err {
     var err = hal.drw.ra8_drw_dlist_begin(out_dl, &dlist_buf, @intCast(demo_dlist_words));
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     const clear = Ra8DrwRect{
         .x = 0,
         .y = 0,
@@ -116,9 +115,9 @@ fn demo_build_dlist(out_dl: *hal.drw.Dlist) Ra8Err {
         .color_argb8888 = demo_fill_argb,
     };
     err = hal.drw.ra8_drw_dlist_add_fill(out_dl, &clear);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.drw.ra8_drw_dlist_add_fill(out_dl, &box);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return hal.drw.ra8_drw_dlist_end(out_dl);
 }
 
@@ -158,22 +157,22 @@ pub fn main() noreturn {
     demo_setup_or_halt();
     hal.isr.enableGlobals();
 
-    if (demo_configure() != k_ra8_ok) demo_panic_halt();
+    if (demo_configure() != core.err.ok) demo_panic_halt();
 
     var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
-    if (demo_build_dlist(&dl) != k_ra8_ok) demo_panic_halt();
+    if (demo_build_dlist(&dl) != core.err.ok) demo_panic_halt();
 
     for (&dlist_fb) |*px| {
         px.* = demo_poison;
     }
 
     while (true) {
-        if (hal.drw.ra8_drw_dlist_run(&dl) == k_ra8_ok) {
+        if (hal.drw.ra8_drw_dlist_run(&dl) == core.err.ok) {
             _ = hal.abi.ra8_drw_wait_idle(demo_idle_budget);
         }
         var status: u32 = 0;
-        if (ra8_drw_get_status(&status) == k_ra8_ok) {
-            @as(*volatile u32, &g_dlist_buserr).* |= (status & k_ra8_drw_status_buserr_mask);
+        if (ra8_drw_get_status(&status) == core.err.ok) {
+            @as(*volatile u32, &g_dlist_buserr).* |= (status & ra8_drw_status_buserr_mask);
         }
         const crc = demo_fb_hash();
         const match = (crc == demo_golden_crc);

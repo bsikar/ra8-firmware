@@ -8,23 +8,22 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_lpm_dcssmode_128us: u8 = 1;
-const k_ra8_lpm_ss2lp_default: u8 = 0;
+const ra8_lpm_dcssmode_128us: u8 = 1;
+const ra8_lpm_ss2lp_default: u8 = 0;
 
-const k_ra8_lpm_wupen0_iwdt: u32 = 65536;
-const k_ra8_lpm_wupen0_pvd1: u32 = 262144;
-const k_ra8_lpm_wupen0_pvd2: u32 = 524288;
-const k_ra8_lpm_wupen0_vbatt: u32 = 1048576;
-const k_ra8_lpm_wupen0_rtcalm: u32 = 16777216;
-const k_ra8_lpm_wupen0_rtcprd: u32 = 33554432;
+const ra8_lpm_wupen0_iwdt: u32 = 65536;
+const ra8_lpm_wupen0_pvd1: u32 = 262144;
+const ra8_lpm_wupen0_pvd2: u32 = 524288;
+const ra8_lpm_wupen0_vbatt: u32 = 1048576;
+const ra8_lpm_wupen0_rtcalm: u32 = 16777216;
+const ra8_lpm_wupen0_rtcprd: u32 = 33554432;
 
-const k_ra8_lpm_wupen1_comphs0: u32 = 8;
-const k_ra8_lpm_wupen1_sosc: u32 = 128;
-const k_ra8_lpm_wupen1_ulpt0u: u32 = 256;
-const k_ra8_lpm_wupen1_ulpt0a: u32 = 512;
-const k_ra8_lpm_wupen1_ulpt0b: u32 = 1024;
-const k_ra8_lpm_wupen1_i3c0: u32 = 2048;
+const ra8_lpm_wupen1_comphs0: u32 = 8;
+const ra8_lpm_wupen1_sosc: u32 = 128;
+const ra8_lpm_wupen1_ulpt0u: u32 = 256;
+const ra8_lpm_wupen1_ulpt0a: u32 = 512;
+const ra8_lpm_wupen1_ulpt0b: u32 = 1024;
+const ra8_lpm_wupen1_i3c0: u32 = 2048;
 
 const lpm_wupen_all_mask: u32 = 0xFFFFFFFF;
 const lpm_wake_baud: u32 = 115200;
@@ -48,22 +47,22 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1,
     };
     var out: board.bringup.Rates = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
 
     const lpm_cfg: hal.lpm.Config = .{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = false,
-        .dcdc_softstart = k_ra8_lpm_dcssmode_128us,
-        .sscr_low_power = k_ra8_lpm_ss2lp_default,
+        .dcdc_softstart = ra8_lpm_dcssmode_128us,
+        .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.lpm.init(&lpm_cfg) != k_ra8_ok) panicHalt();
+    if (hal.lpm.init(&lpm_cfg) != core.err.ok) panicHalt();
 }
 
 fn snapshotCause() Ra8Err {
     var cause: u64 = 0;
     const err = ra8_lpm_get_exit_cause(&cause);
-    if (err == k_ra8_ok) {
+    if (err == core.err.ok) {
         const p: *volatile u64 = @ptrCast(&g_lpm_wake_matrix_armed);
         p.* = cause;
     }
@@ -72,45 +71,45 @@ fn snapshotCause() Ra8Err {
 
 fn walkWupen0() Ra8Err {
     const bits = [_]u32{
-        k_ra8_lpm_wupen0_iwdt,
-        k_ra8_lpm_wupen0_pvd1,
-        k_ra8_lpm_wupen0_pvd2,
-        k_ra8_lpm_wupen0_vbatt,
-        k_ra8_lpm_wupen0_rtcalm,
-        k_ra8_lpm_wupen0_rtcprd,
+        ra8_lpm_wupen0_iwdt,
+        ra8_lpm_wupen0_pvd1,
+        ra8_lpm_wupen0_pvd2,
+        ra8_lpm_wupen0_vbatt,
+        ra8_lpm_wupen0_rtcalm,
+        ra8_lpm_wupen0_rtcprd,
     };
     for (bits) |b| {
         var err = hal.lpm.armWupen0Bits(b);
-        if (err != k_ra8_ok) return err;
+        if (err != core.err.ok) return err;
         err = snapshotCause();
-        if (err != k_ra8_ok) return err;
+        if (err != core.err.ok) return err;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn walkWupen1() Ra8Err {
     const bits = [_]u32{
-        k_ra8_lpm_wupen1_comphs0,
-        k_ra8_lpm_wupen1_sosc,
-        k_ra8_lpm_wupen1_ulpt0u,
-        k_ra8_lpm_wupen1_ulpt0a,
-        k_ra8_lpm_wupen1_ulpt0b,
-        k_ra8_lpm_wupen1_i3c0,
+        ra8_lpm_wupen1_comphs0,
+        ra8_lpm_wupen1_sosc,
+        ra8_lpm_wupen1_ulpt0u,
+        ra8_lpm_wupen1_ulpt0a,
+        ra8_lpm_wupen1_ulpt0b,
+        ra8_lpm_wupen1_i3c0,
     };
     for (bits) |b| {
         var err = hal.lpm.armWupen1Bits(b);
-        if (err != k_ra8_ok) return err;
+        if (err != core.err.ok) return err;
         err = snapshotCause();
-        if (err != k_ra8_ok) return err;
+        if (err != core.err.ok) return err;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn disarmAll() Ra8Err {
     var err = hal.lpm.clearWupen0Bits(lpm_wupen_all_mask);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.lpm.clearWupen1Bits(lpm_wupen_all_mask);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return snapshotCause();
 }
 
@@ -119,9 +118,9 @@ pub fn main() void {
     hal.isr.enableGlobals();
     _ = board.console.write(lpm_wake_boot_msg);
 
-    if (walkWupen0() != k_ra8_ok) panicHalt();
-    if (walkWupen1() != k_ra8_ok) panicHalt();
-    if (disarmAll() != k_ra8_ok) panicHalt();
+    if (walkWupen0() != core.err.ok) panicHalt();
+    if (walkWupen1() != core.err.ok) panicHalt();
+    if (disarmAll() != core.err.ok) panicHalt();
 
     _ = board.console.write(lpm_wake_done_msg);
     _ = board.leds.on(board.leds.led1);

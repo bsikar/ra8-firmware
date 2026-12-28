@@ -20,8 +20,8 @@ const TestUart = struct {
     report_extra: usize = 0,
     waits: u32 = 0,
     reads: u32 = 0,
-    write_result: c.Ra8Err = c.k_ra8_ok,
-    read_result: c.Ra8Err = c.k_ra8_ok,
+    write_result: c.Ra8Err = c.ok,
+    read_result: c.Ra8Err = c.ok,
     read_before_write: bool = false,
 };
 
@@ -33,7 +33,7 @@ fn testUartReset() void {
 
 fn testUartWrite(data: ?[*]const u8, length: usize) callconv(.c) c.Ra8Err {
     if ((test_uart.output_length + length) > test_uart.output.len) {
-        return c.k_ra8_err_invalid_size;
+        return c.invalid_size;
     }
     if (length > 0) {
         @memcpy(test_uart.output[test_uart.output_length..][0..length], data.?[0..length]);
@@ -48,7 +48,7 @@ fn testUartRead(data: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c)
         test_uart.read_before_write = true;
     }
     out_length.?.* = 0;
-    if (test_uart.read_result != c.k_ra8_ok) {
+    if (test_uart.read_result != c.ok) {
         return test_uart.read_result;
     }
     var available = test_uart.input_length - test_uart.input_offset;
@@ -59,7 +59,7 @@ fn testUartRead(data: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c)
         test_uart.input_offset += available;
     }
     out_length.?.* = available + test_uart.report_extra;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn testUartWait(delay_ms: u32) callconv(.c) void {
@@ -90,43 +90,43 @@ fn makePacket(ssid: []const u8, psk: []const u8, url: []const u8, out: []u8) usi
 fn expectRejected(packet: []const u8) !void {
     var credentials: c.Ra8NetCredentials = undefined;
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expect(c.ra8_net_provision_parse(packet.ptr, packet.len, &credentials) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_net_provision_parse(packet.ptr, packet.len, &credentials) != c.ok);
     for (std.mem.asBytes(&credentials)) |b| {
         try std.testing.expectEqual(@as(u8, 0), b);
     }
 }
 
 test "net provision parser accepts valid packets" {
-    var packet: [c.k_ra8_net_provision_line_bytes_max]u8 = @splat(0);
+    var packet: [c.ra8_net_provision_line_bytes_max]u8 = @splat(0);
     var credentials: c.Ra8NetCredentials = .{};
 
     var length = makePacket("bench", "password", "", &packet);
     try std.testing.expect(length != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_parse(&packet, length, &credentials));
+    try std.testing.expectEqual(c.ok, c.ra8_net_provision_parse(&packet, length, &credentials));
     try std.testing.expectEqualStrings("bench", std.mem.sliceTo(&credentials.ssid, 0));
     try std.testing.expectEqualStrings("password", std.mem.sliceTo(&credentials.psk, 0));
     try std.testing.expectEqual(@as(u16, 0), credentials.url_len);
 
     const uppercase_hex = "RA8NET1:6A:70617373776F7264:\n";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_parse(uppercase_hex, uppercase_hex.len, &credentials));
+    try std.testing.expectEqual(c.ok, c.ra8_net_provision_parse(uppercase_hex, uppercase_hex.len, &credentials));
     try std.testing.expectEqualStrings("j", std.mem.sliceTo(&credentials.ssid, 0));
     try std.testing.expectEqualStrings("password", std.mem.sliceTo(&credentials.psk, 0));
 
-    const psk_63: [c.k_ra8_net_provision_psk_bytes_max - 1]u8 = @splat('p');
+    const psk_63: [c.ra8_net_provision_psk_bytes_max - 1]u8 = @splat('p');
     length = makePacket("bench", &psk_63, "", &packet);
     try std.testing.expect(length != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_parse(&packet, length, &credentials));
-    try std.testing.expectEqual(@as(u16, c.k_ra8_net_provision_psk_bytes_max - 1), credentials.psk_len);
+    try std.testing.expectEqual(c.ok, c.ra8_net_provision_parse(&packet, length, &credentials));
+    try std.testing.expectEqual(@as(u16, c.ra8_net_provision_psk_bytes_max - 1), credentials.psk_len);
 
-    const max_ssid: [c.k_ra8_net_provision_ssid_bytes_max]u8 = @splat('s');
-    const max_psk: [c.k_ra8_net_provision_psk_bytes_max]u8 = @splat('a');
-    const max_url: [c.k_ra8_net_provision_url_bytes_max]u8 = @splat('u');
+    const max_ssid: [c.ra8_net_provision_ssid_bytes_max]u8 = @splat('s');
+    const max_psk: [c.ra8_net_provision_psk_bytes_max]u8 = @splat('a');
+    const max_url: [c.ra8_net_provision_url_bytes_max]u8 = @splat('u');
     length = makePacket(&max_ssid, &max_psk, &max_url, &packet);
     try std.testing.expectEqual(packet.len, length);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_parse(&packet, length, &credentials));
-    try std.testing.expectEqual(@as(u16, c.k_ra8_net_provision_ssid_bytes_max), credentials.ssid_len);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_net_provision_psk_bytes_max), credentials.psk_len);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_net_provision_url_bytes_max), credentials.url_len);
+    try std.testing.expectEqual(c.ok, c.ra8_net_provision_parse(&packet, length, &credentials));
+    try std.testing.expectEqual(@as(u16, c.ra8_net_provision_ssid_bytes_max), credentials.ssid_len);
+    try std.testing.expectEqual(@as(u16, c.ra8_net_provision_psk_bytes_max), credentials.psk_len);
+    try std.testing.expectEqual(@as(u16, c.ra8_net_provision_url_bytes_max), credentials.url_len);
     c.ra8_net_provision_clear(&credentials);
 }
 
@@ -135,9 +135,9 @@ test "net provision parser rejects malformed packets and decoded controls" {
 
     var credentials: c.Ra8NetCredentials = undefined;
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_parse(null, 1, &credentials));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_parse(null, 1, &credentials));
     for (std.mem.asBytes(&credentials)) |b| try std.testing.expectEqual(@as(u8, 0), b);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_parse(wrong_prefix, wrong_prefix.len, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_parse(wrong_prefix, wrong_prefix.len, null));
 
     const bad_vectors = [_][]const u8{
         wrong_prefix,
@@ -164,16 +164,16 @@ test "net provision parser rejects malformed packets and decoded controls" {
         try expectRejected(vec);
     }
 
-    const overlong: [c.k_ra8_net_provision_line_bytes_max + 1]u8 = @splat(0);
+    const overlong: [c.ra8_net_provision_line_bytes_max + 1]u8 = @splat(0);
     try expectRejected(&overlong);
 }
 
 test "net provision parser rejects field bounds" {
     var packet: [test_uart_bytes]u8 = @splat(0);
-    const over_ssid: [c.k_ra8_net_provision_ssid_bytes_max + 1]u8 = @splat('s');
-    const psk_64_nonhex: [c.k_ra8_net_provision_psk_bytes_max]u8 = @splat('p');
-    const over_psk: [c.k_ra8_net_provision_psk_bytes_max + 1]u8 = @splat('a');
-    const over_url: [c.k_ra8_net_provision_url_bytes_max + 1]u8 = @splat('u');
+    const over_ssid: [c.ra8_net_provision_ssid_bytes_max + 1]u8 = @splat('s');
+    const psk_64_nonhex: [c.ra8_net_provision_psk_bytes_max]u8 = @splat('p');
+    const over_psk: [c.ra8_net_provision_psk_bytes_max + 1]u8 = @splat('a');
+    const over_url: [c.ra8_net_provision_url_bytes_max + 1]u8 = @splat('u');
 
     try expectRejected(packet[0..makePacket("", "password", "", &packet)]);
     try expectRejected(packet[0..makePacket(&over_ssid, "password", "", &packet)]);
@@ -194,8 +194,8 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     testUartReset();
     test_uart.input_length = makePacket("bench", "password", "https://example.invalid/a", &test_uart.input);
     var credentials: c.Ra8NetCredentials = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_receive(&uart, 100, &credentials));
-    const prompt = std.mem.sliceTo(&c.k_ra8_net_provision_ready_prompt, 0);
+    try std.testing.expectEqual(c.ok, c.ra8_net_provision_receive(&uart, 100, &credentials));
+    const prompt = std.mem.sliceTo(&c.ra8_net_provision_ready_prompt, 0);
     try std.testing.expectEqual(prompt.len, test_uart.output_length);
     try std.testing.expectEqualStrings(prompt, test_uart.output[0..test_uart.output_length]);
     try std.testing.expect(!test_uart.read_before_write);
@@ -206,7 +206,7 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     // Timeout quietly
     testUartReset();
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.ra8_net_provision_receive(&uart, 4, &credentials));
+    try std.testing.expectEqual(c.timeout, c.ra8_net_provision_receive(&uart, 4, &credentials));
     try std.testing.expectEqual(@as(u32, 4), test_uart.reads);
     try std.testing.expectEqual(@as(u32, 4), test_uart.waits);
     for (std.mem.asBytes(&credentials)) |b| try std.testing.expectEqual(@as(u8, 0), b);
@@ -214,22 +214,22 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     // Invalid dependencies and timeout bounds
     testUartReset();
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_receive(null, 1, &credentials));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_receive(&uart, 1, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_receive(null, 1, &credentials));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_receive(&uart, 1, null));
     var bad_uart = uart;
     bad_uart.write = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
     bad_uart.write = testUartWrite;
     bad_uart.read = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
     bad_uart.read = testUartRead;
     bad_uart.wait_ms = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_net_provision_receive(&bad_uart, 1, &credentials));
     bad_uart.wait_ms = testUartWait;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_net_provision_receive(&bad_uart, 0, &credentials));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_net_provision_receive(&bad_uart, 0, &credentials));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_net_provision_receive(&bad_uart, c.k_ra8_net_provision_timeout_ms_max + 1, &credentials),
+        c.invalid_arg,
+        c.ra8_net_provision_receive(&bad_uart, c.ra8_net_provision_timeout_ms_max + 1, &credentials),
     );
     for (std.mem.asBytes(&credentials)) |b| try std.testing.expectEqual(@as(u8, 0), b);
     try std.testing.expectEqual(@as(usize, 0), test_uart.output_length);
@@ -237,14 +237,14 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
 
     // I/O failure propagation
     testUartReset();
-    test_uart.write_result = c.k_ra8_err_protocol_error;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    test_uart.write_result = c.protocol_error;
+    try std.testing.expectEqual(c.protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
     try std.testing.expectEqual(@as(u32, 0), test_uart.reads);
 
     testUartReset();
-    test_uart.read_result = c.k_ra8_err_protocol_error;
+    test_uart.read_result = c.protocol_error;
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
     try std.testing.expectEqual(@as(u32, 1), test_uart.reads);
     try std.testing.expectEqual(@as(u32, 0), test_uart.waits);
     for (std.mem.asBytes(&credentials)) |b| try std.testing.expectEqual(@as(u8, 0), b);
@@ -255,17 +255,17 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     test_uart.input[test_uart.input_length] = 'x';
     test_uart.input_length += 1;
     test_uart.chunk_bytes = test_uart.input_length;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
 
     testUartReset();
     test_uart.report_extra = test_uart.input.len;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_net_provision_receive(&uart, 2, &credentials));
 
     testUartReset();
-    @memset(test_uart.input[0..c.k_ra8_net_provision_line_bytes_max], '1');
-    test_uart.input_length = c.k_ra8_net_provision_line_bytes_max;
+    @memset(test_uart.input[0..c.ra8_net_provision_line_bytes_max], '1');
+    test_uart.input_length = c.ra8_net_provision_line_bytes_max;
     test_uart.chunk_bytes = test_uart.input_length;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    try std.testing.expectEqual(c.invalid_size, c.ra8_net_provision_receive(&uart, 2, &credentials));
 
     const malformed = "RA8NET1:61:00:\n";
     testUartReset();
@@ -273,7 +273,7 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     test_uart.input_length = malformed.len;
     test_uart.chunk_bytes = test_uart.input_length;
     @memset(std.mem.asBytes(&credentials), test_fill);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_net_provision_receive(&uart, 2, &credentials));
+    try std.testing.expectEqual(c.invalid_size, c.ra8_net_provision_receive(&uart, 2, &credentials));
     for (std.mem.asBytes(&credentials)) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }
 

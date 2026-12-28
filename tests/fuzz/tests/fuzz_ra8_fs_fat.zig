@@ -14,7 +14,7 @@ const block_count: u64 = 1024;
 var blob: []const u8 = &.{};
 
 fn fuzzFatReadBlock(_: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
-    if (buf == null) return c.k_ra8_err_null_ptr;
+    if (buf == null) return c.null_ptr;
     const denom: usize = if (blob.len > 0) blob.len else 1;
     var s: u32 = 0;
     while (s < count) : (s += 1) {
@@ -24,17 +24,17 @@ fn fuzzFatReadBlock(_: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(
             buf.?[(s * sector_bytes) + i] = if (blob.len > 0) blob[off] else 0;
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn fuzzFatWriteBlock(_: ?*anyopaque, _: u64, _: u32, _: ?[*]const u8) callconv(.c) c.Ra8Err {
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn fuzzFatGetCapacity(_: ?*anyopaque, out_count: ?*u64, out_size: ?*u32) callconv(.c) c.Ra8Err {
     if (out_count) |ptr| ptr.* = block_count;
     if (out_size) |ptr| ptr.* = sector_bytes;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn fuzzOne(data: []const u8) void {
@@ -49,7 +49,7 @@ fn fuzzOne(data: []const u8) void {
         .ctx = null,
     };
     var mount: ?*c.Ra8FsMount = null;
-    if (c.ra8_fs_mount(&backend, &mount) == c.k_ra8_ok and mount != null) {
+    if (c.ra8_fs_mount(&backend, &mount) == c.ok and mount != null) {
         _ = c.ra8_fs_unmount(mount);
     }
 }

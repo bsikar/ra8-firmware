@@ -11,8 +11,8 @@ const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
 
-const test_lcd_fb_l1_addr: u32 = c.k_ra8_board_sdram_base;
-const test_lcd_fb_l2_addr: u32 = c.k_ra8_board_sdram_base + 0x40000;
+const test_lcd_fb_l1_addr: u32 = c.ra8_board_sdram_base;
+const test_lcd_fb_l2_addr: u32 = c.ra8_board_sdram_base + 0x40000;
 const test_lcd_redraw_n: u8 = 4;
 
 const test_lcd_l1_w: u16 = 128;
@@ -36,11 +36,11 @@ fn resetWorld() void {
 test "lcd_demo: CGC + SysTick + LED1 init" {
     _ = test_lcd_rgb565;
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, &hz));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(hz));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_get_clock_hz(c.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(hz));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(c.ra8_board_led1));
 }
 
 // Layer-1 + Layer-2 + blend + start sequence on the GLCDC.
@@ -50,8 +50,8 @@ test "lcd_demo: GLCDC two-layer bring-up + start" {
     cfg.framebuffer_addr = test_lcd_fb_l1_addr;
     cfg.width_px = test_lcd_l1_w;
     cfg.height_px = test_lcd_l1_h;
-    cfg.format = c.k_ra8_glcdc_fmt_rgb565;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_init(&cfg));
+    cfg.format = c.ra8_glcdc_fmt_rgb565;
+    try std.testing.expectEqual(c.ok, c.ra8_glcdc_init(&cfg));
 
     var l2: c.Ra8GlcdcLayer2Cfg = .{};
     l2.framebuffer_addr = test_lcd_fb_l2_addr;
@@ -60,41 +60,41 @@ test "lcd_demo: GLCDC two-layer bring-up + start" {
     l2.height_px = test_lcd_l2_h;
     l2.pos_x = test_lcd_l2_x;
     l2.pos_y = test_lcd_l2_y;
-    l2.format = c.k_ra8_glcdc_fmt_rgb565;
+    l2.format = c.ra8_glcdc_fmt_rgb565;
     l2.alpha = test_lcd_alpha;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_layer2(&l2));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_blend(c.k_ra8_blend_alpha, test_lcd_alpha));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_set_background_color(0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_start(true));
+    try std.testing.expectEqual(c.ok, c.ra8_glcdc_set_layer2(&l2));
+    try std.testing.expectEqual(c.ok, c.ra8_glcdc_set_blend(c.ra8_blend_alpha, test_lcd_alpha));
+    try std.testing.expectEqual(c.ok, c.ra8_glcdc_set_background_color(0));
+    try std.testing.expectEqual(c.ok, c.ra8_glcdc_start(true));
 }
 
 // Per-frame redraw loop: LED1 toggles N times without error.
 test "lcd_demo: per-frame LED1 toggle loop" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(c.ra8_board_led1));
     var i: u8 = 0;
     while (i < test_lcd_redraw_n) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
+        try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(c.ra8_board_led1));
     }
 }
 
 // NULL config rejected by ra8_glcdc_init (panic-halt path).
 test "lcd_demo: ra8_glcdc_init(NULL) rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_glcdc_init(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_glcdc_init(null));
 }
 
 // NULL layer-2 cfg rejected by ra8_glcdc_set_layer2.
 test "lcd_demo: set_layer2(NULL) rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_glcdc_set_layer2(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_glcdc_set_layer2(null));
 }
 
 // Out-of-range blend mode rejected.
 test "lcd_demo: set_blend rejects out-of-range mode" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_glcdc_set_blend(@as(c.Ra8GlcdcBlendMode, 0xFF), test_lcd_alpha),
     );
 }
@@ -103,7 +103,7 @@ test "lcd_demo: set_blend rejects out-of-range mode" {
 test "lcd_demo: led_toggle rejects invalid id" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        board.abi.ra8_board_led_toggle(@as(c.Ra8BoardLedId, c.k_ra8_board_led_count)),
+        c.invalid_arg,
+        board.abi.ra8_board_led_toggle(@as(c.Ra8BoardLedId, c.ra8_board_led_count)),
     );
 }

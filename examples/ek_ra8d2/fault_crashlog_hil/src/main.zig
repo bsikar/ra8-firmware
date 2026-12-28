@@ -7,8 +7,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_exc_magic_valid: u32 = 4195868333;
+const ok: u16 = 0;
+const ra8_exc_magic_valid: u32 = 4195868333;
 const fc_uart_baud: u32 = 115_200;
 const fc_synth_exc: u32 = 6;
 const fc_synth_pc: u32 = 0x0200_1234;
@@ -89,7 +89,7 @@ fn panicHalt(msg: []const u8) noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = fc_uart_baud };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) {
         panicHalt(msg_fail);
     }
 }
@@ -113,7 +113,7 @@ fn makeSynth(out: *ExcLast) void {
         .frame_ptr = 0,
         .nmisr = 0,
     };
-    out.magic = k_ra8_exc_magic_valid;
+    out.magic = ra8_exc_magic_valid;
     out.exc_number = fc_synth_exc;
     out.frame.pc = fc_synth_pc;
     out.frame.lr = fc_synth_lr;

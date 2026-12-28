@@ -56,7 +56,7 @@ fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
         dir,
         ep_type,
         max_pkt,
-    ) != fw_core.err.k_ra8_ok) {
+    ) != fw_core.err.ok) {
         state.volInc(u32, &state.diag.ep_create_fail);
         return ux.UX_ERROR;
     }
@@ -72,7 +72,7 @@ fn endpointStall(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
     const ep = ep_opt orelse return ux.UX_ERROR;
     const pipe = state.epToPipe(ep.ux_slave_endpoint_descriptor.bEndpointAddress);
     if (pipe >= state.ux_dcd_ra8_usb_max_pipes) return ux.UX_ERROR;
-    return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.dcd.speed, pipe) == fw_core.err.k_ra8_ok) ux.UX_SUCCESS else ux.UX_ERROR;
+    return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.dcd.speed, pipe) == fw_core.err.ok) ux.UX_SUCCESS else ux.UX_ERROR;
 }
 
 fn endpointDestroy(ep_opt: ?*ux.UxSlaveEndpoint) u32 {

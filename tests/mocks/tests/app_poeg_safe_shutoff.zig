@@ -21,11 +21,11 @@ fn computeOk(shutoff: u8, reenabled: u8, running: u8) u8 {
 }
 
 fn deriveSt(writable: u32) u32 {
-    const trig: u32 = @as(u32, @intCast(c.k_ra8_poeg_status_pidf)) |
-        @as(u32, @intCast(c.k_ra8_poeg_status_iocf)) |
-        @as(u32, @intCast(c.k_ra8_poeg_status_ovrf)) |
-        @as(u32, @intCast(c.k_ra8_poeg_status_ssf));
-    const st: u32 = @intCast(c.k_ra8_poeg_status_st);
+    const trig: u32 = @as(u32, @intCast(c.ra8_poeg_status_pidf)) |
+        @as(u32, @intCast(c.ra8_poeg_status_iocf)) |
+        @as(u32, @intCast(c.ra8_poeg_status_ovrf)) |
+        @as(u32, @intCast(c.ra8_poeg_status_ssf));
+    const st: u32 = @intCast(c.ra8_poeg_status_st);
     const base = writable & ~st;
     if ((base & trig) != 0) {
         return base | st;
@@ -40,8 +40,8 @@ fn prep() void {
 
 fn makeGptCfg() c.Ra8GptCfg {
     var cfg: c.Ra8GptCfg = .{};
-    cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
-    cfg.prescaler = c.k_ra8_gpt_ps_div_4;
+    cfg.mode = c.ra8_gpt_mode_saw_pwm;
+    cfg.prescaler = c.ra8_gpt_ps_div_4;
     cfg.period = t_poeg_gpt_prd;
     cfg.duty_a = t_poeg_gpt_duty;
     cfg.duty_b = t_poeg_gpt_duty;
@@ -68,9 +68,9 @@ test "poeg_safe_shutoff: verdict MC/DC" {
 
 // The ra8_emulator ST-derivation latches / clears as the STATE flag does.
 test "poeg_safe_shutoff: ST derivation" {
-    const ssf: u32 = @intCast(c.k_ra8_poeg_status_ssf);
-    const st: u32 = @intCast(c.k_ra8_poeg_status_st);
-    const pide: u32 = @intCast(c.k_ra8_poeg_en_pide);
+    const ssf: u32 = @intCast(c.ra8_poeg_status_ssf);
+    const st: u32 = @intCast(c.ra8_poeg_status_st);
+    const pide: u32 = @intCast(c.ra8_poeg_en_pide);
 
     try std.testing.expect((deriveSt(ssf) & st) != 0);
     try std.testing.expect((deriveSt(pide) & st) == 0);
@@ -82,20 +82,20 @@ test "poeg_safe_shutoff: driver assert + clear" {
     prep();
 
     const cfg = makePoegCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_init(t_poeg_group, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_poeg_init(t_poeg_group, &cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_trigger_stop(t_poeg_group));
+    try std.testing.expectEqual(c.ok, c.ra8_poeg_trigger_stop(t_poeg_group));
     var asserted: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_get_status(t_poeg_group, &asserted));
-    try std.testing.expect((asserted & @as(u32, @intCast(c.k_ra8_poeg_status_ssf))) != 0);
+    try std.testing.expectEqual(c.ok, c.ra8_poeg_get_status(t_poeg_group, &asserted));
+    try std.testing.expect((asserted & @as(u32, @intCast(c.ra8_poeg_status_ssf))) != 0);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_poeg_clear_status(t_poeg_group, @intCast(c.k_ra8_poeg_status_ssf)),
+        c.ok,
+        c.ra8_poeg_clear_status(t_poeg_group, @intCast(c.ra8_poeg_status_ssf)),
     );
     var cleared: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_poeg_get_status(t_poeg_group, &cleared));
-    try std.testing.expect((cleared & @as(u32, @intCast(c.k_ra8_poeg_status_ssf))) == 0);
+    try std.testing.expectEqual(c.ok, c.ra8_poeg_get_status(t_poeg_group, &cleared));
+    try std.testing.expect((cleared & @as(u32, @intCast(c.ra8_poeg_status_ssf))) == 0);
 }
 
 // Out-of-range group is rejected by the driver the demo would call.
@@ -103,8 +103,8 @@ test "poeg_safe_shutoff: bad group rejected" {
     prep();
 
     const cfg = makePoegCfg();
-    try std.testing.expect(c.ra8_poeg_init(t_poeg_group_bad, &cfg) != c.k_ra8_ok);
-    try std.testing.expect(c.ra8_poeg_trigger_stop(t_poeg_group_bad) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_poeg_init(t_poeg_group_bad, &cfg) != c.ok);
+    try std.testing.expect(c.ra8_poeg_trigger_stop(t_poeg_group_bad) != c.ok);
 }
 
 // The GPT descriptor the demo arms is accepted; NULL cfg is rejected.
@@ -112,8 +112,8 @@ test "poeg_safe_shutoff: GPT arm + reject" {
     prep();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(t_poeg_gpt_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_gpt_init(t_poeg_gpt_channel, &cfg));
     var count: u32 = poeg_poison_out;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_read(t_poeg_gpt_channel, &count));
-    try std.testing.expect(c.ra8_gpt_init(t_poeg_gpt_channel, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_gpt_read(t_poeg_gpt_channel, &count));
+    try std.testing.expect(c.ra8_gpt_init(t_poeg_gpt_channel, null) != c.ok);
 }

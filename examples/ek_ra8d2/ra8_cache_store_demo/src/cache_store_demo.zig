@@ -2,12 +2,12 @@ const std = @import("std");
 const cache_store = @import("fw_cache_store");
 pub const lx = @import("lx_nor_ram.zig");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_state: u16 = 0x104;
-const k_ra8_err_invalid_size: u16 = 0x105;
-const k_ra8_err_not_found: u16 = 0x106;
-const k_ra8_err_busy: u16 = 265;
-const k_ra8_err_null_ptr: u16 = 0x504;
+const ok: u16 = 0;
+const invalid_state: u16 = 0x104;
+const invalid_size: u16 = 0x105;
+const not_found: u16 = 0x106;
+const busy: u16 = 265;
+const null_ptr: u16 = 0x504;
 
 pub const stage_none: u8 = 0;
 pub const stage_mounted: u8 = 1;
@@ -173,65 +173,65 @@ fn buildCfg(in: *const CacheStoreDemoCfg, format: bool) Ra8CacheStoreCfg {
 }
 
 fn putAndVerify(st: *Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const CacheStoreDemoCfg) u16 {
-    if (len > cfg.scratch_bytes) return k_ra8_err_invalid_size;
-    const scratch = cfg.scratch orelse return k_ra8_err_null_ptr;
+    if (len > cfg.scratch_bytes) return invalid_size;
+    const scratch = cfg.scratch orelse return null_ptr;
     demoFill(scratch, len, seed);
     var rc = fw_cache_store_put(st, key, scratch, len);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     var rd = Ra8CacheStoreReader{};
     rc = fw_cache_store_get(st, key, &rd);
-    if (rc != k_ra8_ok) return rc;
-    if (rd.byte_len != len) return k_ra8_err_invalid_state;
+    if (rc != ok) return rc;
+    if (rd.byte_len != len) return invalid_state;
     @memset(scratch[0..len], 0);
     rc = fw_cache_store_read(&rd, 0, scratch, len);
-    if (rc != k_ra8_ok) return rc;
-    if (!demoMatches(scratch, len, seed)) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (rc != ok) return rc;
+    if (!demoMatches(scratch, len, seed)) return invalid_state;
+    return ok;
 }
 
 fn getAndVerify(st: *const Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const CacheStoreDemoCfg) u16 {
-    const scratch = cfg.scratch orelse return k_ra8_err_null_ptr;
+    const scratch = cfg.scratch orelse return null_ptr;
     var rd = Ra8CacheStoreReader{};
     var rc = fw_cache_store_get(st, key, &rd);
-    if (rc != k_ra8_ok) return rc;
-    if (rd.byte_len != len) return k_ra8_err_invalid_state;
+    if (rc != ok) return rc;
+    if (rd.byte_len != len) return invalid_state;
     @memset(scratch[0..len], 0);
     rc = fw_cache_store_read(&rd, 0, scratch, len);
-    if (rc != k_ra8_ok) return rc;
-    if (!demoMatches(scratch, len, seed)) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (rc != ok) return rc;
+    if (!demoMatches(scratch, len, seed)) return invalid_state;
+    return ok;
 }
 
 fn phaseSeed(st: *Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
     var rc = putAndVerify(st, demo_key_cover, demo_seed_cover, demo_len_cover, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     rc = putAndVerify(st, demo_key_tile_a, demo_seed_tile_a, demo_len_tile_a, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     rc = putAndVerify(st, demo_key_tile_b, demo_seed_tile_b, demo_len_tile_b, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     return putAndVerify(st, demo_key_tile_c, demo_seed_tile_c, demo_len_tile_c, cfg);
 }
 
 fn phaseEvict(st: *Ra8CacheStore) u16 {
     var rc = fw_cache_store_pin(st, demo_key_cover, true);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     rc = fw_cache_store_evict(st, demo_key_tile_b);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(st, demo_key_tile_b, &rd) != k_ra8_err_not_found) return k_ra8_err_invalid_state;
-    if (fw_cache_store_get(st, demo_key_tile_a, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (fw_cache_store_get(st, demo_key_tile_c, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (fw_cache_store_evict(st, demo_key_cover) != k_ra8_err_busy) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (fw_cache_store_get(st, demo_key_tile_b, &rd) != not_found) return invalid_state;
+    if (fw_cache_store_get(st, demo_key_tile_a, &rd) != ok) return invalid_state;
+    if (fw_cache_store_get(st, demo_key_tile_c, &rd) != ok) return invalid_state;
+    if (fw_cache_store_evict(st, demo_key_cover) != busy) return invalid_state;
+    return ok;
 }
 
 fn verifySurvivors(st: *const Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
     var rc = getAndVerify(st, demo_key_cover, demo_seed_cover, demo_len_cover, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     rc = getAndVerify(st, demo_key_tile_a, demo_seed_tile_a, demo_len_tile_a, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     rc = getAndVerify(st, demo_key_tile_c, demo_seed_tile_c, demo_len_tile_c, cfg);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
     return getAndVerify(st, demo_key_tile_d, demo_seed_tile_d, demo_len_tile_d, cfg);
 }
 
@@ -244,74 +244,74 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     }
     const cs2 = buildCfg(cfg, false);
     var st2 = Ra8CacheStore{};
-    if (fw_cache_store_init(&st2, &cs2) != k_ra8_ok) {
+    if (fw_cache_store_init(&st2, &cs2) != ok) {
         out.status = status_err_remount;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_remounted;
-    if (verifySurvivors(&st2, cfg) != k_ra8_ok) {
+    if (verifySurvivors(&st2, cfg) != ok) {
         out.status = status_err_persist;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.survivors = demo_survivors;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(&st2, demo_key_tile_b, &rd) != k_ra8_err_not_found) {
+    if (fw_cache_store_get(&st2, demo_key_tile_b, &rd) != not_found) {
         out.status = status_err_persist;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.evicted_stayed_gone = true;
-    if (fw_cache_store_evict(&st2, demo_key_cover) != k_ra8_err_busy) {
+    if (fw_cache_store_evict(&st2, demo_key_cover) != busy) {
         out.status = status_err_persist;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.pin_survived = true;
     _ = fw_cache_store_close(&st2);
-    return k_ra8_ok;
+    return ok;
 }
 
 pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: ?*CacheStoreDemoResult) callconv(.c) u16 {
-    const out = out_opt orelse return k_ra8_err_null_ptr;
+    const out = out_opt orelse return null_ptr;
     out.* = .{};
-    const cfg = cfg_opt orelse return k_ra8_err_null_ptr;
+    const cfg = cfg_opt orelse return null_ptr;
 
     const cs = buildCfg(cfg, true);
     var st = Ra8CacheStore{};
-    if (fw_cache_store_init(&st, &cs) != k_ra8_ok) {
+    if (fw_cache_store_init(&st, &cs) != ok) {
         out.status = status_err_mount;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_mounted;
 
-    if (phaseSeed(&st, cfg) != k_ra8_ok) {
+    if (phaseSeed(&st, cfg) != ok) {
         out.status = status_err_seed;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_seeded;
 
-    if (phaseEvict(&st) != k_ra8_ok) {
+    if (phaseEvict(&st) != ok) {
         out.status = status_err_evict;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_evicted;
 
-    if (putAndVerify(&st, demo_key_tile_d, demo_seed_tile_d, demo_len_tile_d, cfg) != k_ra8_ok) {
+    if (putAndVerify(&st, demo_key_tile_d, demo_seed_tile_d, demo_len_tile_d, cfg) != ok) {
         out.status = status_err_reuse;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_reused;
 
-    if (fw_cache_store_close(&st) != k_ra8_ok) {
+    if (fw_cache_store_close(&st) != ok) {
         out.status = status_err_close;
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     out.last_stage = stage_closed;
 
-    if (phaseRemount(cfg, out) != k_ra8_ok) {
-        return k_ra8_err_invalid_state;
+    if (phaseRemount(cfg, out) != ok) {
+        return invalid_state;
     }
     out.last_stage = stage_persisted;
     out.status = status_ok;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub const cache_store_demo_ok = status_ok;

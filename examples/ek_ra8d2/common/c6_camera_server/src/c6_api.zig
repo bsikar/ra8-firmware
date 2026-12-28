@@ -18,12 +18,12 @@ pub const CHAR = u8;
 pub const UCHAR = u8;
 pub const VOID = void;
 
-pub const k_ra8_ok: Ra8Err = core.err.ok;
-pub const k_ra8_err_invalid_state: Ra8Err = core.err.invalid_state;
-pub const k_ra8_err_timeout: Ra8Err = core.err.timeout;
-pub const k_ra8_err_no_data: Ra8Err = 0x10A;
-pub const k_ra8_err_not_initialized: Ra8Err = core.err.not_initialized;
-pub const k_ra8_err_null_ptr: Ra8Err = core.err.null_ptr;
+pub const ok: Ra8Err = core.err.ok;
+pub const invalid_state: Ra8Err = core.err.invalid_state;
+pub const timeout: Ra8Err = core.err.timeout;
+pub const no_data: Ra8Err = 0x10A;
+pub const not_initialized: Ra8Err = core.err.not_initialized;
+pub const null_ptr: Ra8Err = core.err.null_ptr;
 
 pub const ra8_err_to_str = core.errToStr;
 
@@ -81,7 +81,7 @@ pub const c6_cam_http_serve = @import("net.zig").c6_cam_http_serve;
 
 // Board, time, ISR, SDRAM (imported natively from fw_core, ra8_board, ra8_hal)
 
-pub const k_ra8_board_pmod1_sci_channel: u8 = board.pmod1_sci_channel;
+pub const ra8_board_pmod1_sci_channel: u8 = board.pmod1_sci_channel;
 pub const Ra8BoardBringupCfg = board.bringup.Cfg;
 pub const Ra8BoardBringupOut = board.bringup.Rates;
 
@@ -99,10 +99,10 @@ pub const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
 
 // Audio & PDM
 
-pub const k_ra8_audio_format_pcm_s32le: u8 = 1;
-pub const k_ra8_pdm_hpf_h_count: usize = 2;
-pub const k_ra8_pdm_comp_h_count: usize = 11;
-pub const k_ra8_pdm_lpf_h1_count: usize = 20;
+pub const ra8_audio_format_pcm_s32le: u8 = 1;
+pub const ra8_pdm_hpf_h_count: usize = 2;
+pub const ra8_pdm_comp_h_count: usize = 11;
+pub const ra8_pdm_lpf_h1_count: usize = 20;
 
 pub const FwAudioBuffer = extern struct {
     data: ?*anyopaque = null,
@@ -149,10 +149,10 @@ pub const Ra8PdmChannelCfg = extern struct {
     rx_threshold: u8 = 0,
     hpf_s0: u16 = 0,
     hpf_k1: u16 = 0,
-    hpf_h: [k_ra8_pdm_hpf_h_count]u16 = @splat(0),
-    comp_h: [k_ra8_pdm_comp_h_count]u16 = @splat(0),
+    hpf_h: [ra8_pdm_hpf_h_count]u16 = @splat(0),
+    comp_h: [ra8_pdm_comp_h_count]u16 = @splat(0),
     lpf_h0: u16 = 0,
-    lpf_h1: [k_ra8_pdm_lpf_h1_count]u16 = @splat(0),
+    lpf_h1: [ra8_pdm_lpf_h1_count]u16 = @splat(0),
 };
 
 pub const FwAudioSourcePdmCfg = extern struct {
@@ -268,21 +268,21 @@ pub const tx_thread_sleep = _tx_thread_sleep;
 
 // ESP32-C6 link & ESP-Hosted port
 
-pub const k_ra8_c6link_frame_bytes: usize = 1600;
-pub const k_ra8_c6link_mac_bytes: usize = 6;
-pub const k_ra8_c6link_ssid_max: usize = 32;
-pub const k_ra8_c6link_pass_max: usize = 64;
-pub const k_ra8_c6link_dma_align: usize = 64;
-pub const k_ra8_c6link_announce_transfers: u16 = 8;
+pub const ra8_c6link_frame_bytes: usize = 1600;
+pub const ra8_c6link_mac_bytes: usize = 6;
+pub const ra8_c6link_ssid_max: usize = 32;
+pub const ra8_c6link_pass_max: usize = 64;
+pub const ra8_c6link_dma_align: usize = 64;
+pub const ra8_c6link_announce_transfers: u16 = 8;
 
-pub const k_ra8_c6link_event_boot: u8 = 0;
-pub const k_ra8_c6link_event_sta_connected: u8 = 1;
-pub const k_ra8_c6link_event_sta_disconnected: u8 = 2;
-pub const k_ra8_c6link_event_wifi: u8 = 3;
-pub const k_ra8_c6link_event_scan_done: u8 = 4;
+pub const ra8_c6link_event_boot: u8 = 0;
+pub const ra8_c6link_event_sta_connected: u8 = 1;
+pub const ra8_c6link_event_sta_disconnected: u8 = 2;
+pub const ra8_c6link_event_wifi: u8 = 3;
+pub const ra8_c6link_event_scan_done: u8 = 4;
 
 pub const FwC6linkMac = extern struct {
-    octet: [k_ra8_c6link_mac_bytes]u8 = @splat(0),
+    octet: [ra8_c6link_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwC6linkFwVersion = extern struct {
@@ -303,7 +303,7 @@ pub const FwC6linkEvent = extern struct {
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
     bssid: FwC6linkMac = .{},
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
 };
 
 pub const FwC6linkFault = extern struct {
@@ -368,8 +368,8 @@ pub const FwC6link = extern struct {
     wait: FwC6linkWait = .{},
     fault: FwC6linkFault = .{},
     stats: ?*FwC6linkStats = null,
-    tx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
-    rx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
+    tx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
+    rx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
     hci_rx_cb: ?FwC6linkRxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,
@@ -381,8 +381,8 @@ pub const FwC6link = extern struct {
 };
 
 pub const FwC6linkStaCfg = extern struct {
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
-    pass: [k_ra8_c6link_pass_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    pass: [ra8_c6link_pass_max + 1]u8 = @splat(0),
     bssid: FwC6linkMac = .{},
     ssid_len: u8 = 0,
     pass_len: u8 = 0,
@@ -442,12 +442,12 @@ pub fn fw_c6link_wifi_join(
 
 // Wi-Fi, NetX Duo, and IP interface bring-up (`ra8_ipif`)
 
-pub const k_ra8_wifi_mac_bytes: usize = 6;
-pub const k_ra8_ipif_name_max: usize = 32;
-pub const k_ra8_ipif_pkt_payload_min: u32 = 1520;
+pub const ra8_wifi_mac_bytes: usize = 6;
+pub const ra8_ipif_name_max: usize = 32;
+pub const ra8_ipif_pkt_payload_min: u32 = 1520;
 
 pub const FwWifiMac = extern struct {
-    octet: [k_ra8_wifi_mac_bytes]u8 = @splat(0),
+    octet: [ra8_wifi_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwWifiLease = extern struct {
@@ -555,9 +555,9 @@ pub const Ra8Ipif = extern struct {
     pool: NX_PACKET_POOL = .{},
     ip: NX_IP = .{},
     dhcp: NX_DHCP = .{},
-    pool_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
-    ip_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
-    dhcp_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
+    pool_name: [ra8_ipif_name_max]CHAR = @splat(0),
+    ip_name: [ra8_ipif_name_max]CHAR = @splat(0),
+    dhcp_name: [ra8_ipif_name_max]CHAR = @splat(0),
     dhcp_wait_ms: u32 = 0,
     up: bool = false,
     dhcp_started: bool = false,

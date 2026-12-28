@@ -15,7 +15,7 @@ const iic_b_edge_byte_c: u8 = 0x33;
 const iic_b_edge_long_len: u32 = 1_000_000;
 
 const iic_b_edge_cfg: c.Ra8I3cI2cCfg = .{
-    .bus_hz = @intCast(c.k_ra8_i3c_i2c_speed_fast),
+    .bus_hz = @intCast(c.ra8_i3c_i2c_speed_fast),
     .pclka_hz = 60_000_000,
 };
 
@@ -36,14 +36,14 @@ fn prep() void {
 
 fn primeNtstAndBus(channel: u8) void {
     const reg = c.i3c_i2c_regs(channel);
-    reg.?.*.NTST = @as(u32, c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
-    reg.?.*.BCST = @as(u32, c.k_ra8_i3c_i2c_msk_bcst_bfref);
+    reg.?.*.NTST = @as(u32, c.ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, c.ra8_i3c_i2c_msk_ntst_rdbff0);
+    reg.?.*.BCST = @as(u32, c.ra8_i3c_i2c_msk_bcst_bfref);
 }
 
 fn iicBNackHook() callconv(.c) void {
     const reg = c.i3c_i2c_regs(nack_ch);
     if (reg != null) {
-        reg.?.*.BST = reg.?.*.BST | @as(u32, c.k_ra8_i3c_i2c_msk_bst_nackdf);
+        reg.?.*.BST = reg.?.*.BST | @as(u32, c.ra8_i3c_i2c_msk_bst_nackdf);
     }
 }
 
@@ -58,72 +58,72 @@ fn iicBNackHookDisarm() void {
 
 test "iic_b bus-busy during START rejected on every retry" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
     const reg = c.i3c_i2c_regs(0);
     reg.?.*.BCST = 0;
     reg.?.*.CNDCTL = 0;
 
     for (0..i2c_probe_rounds) |_| {
         try std.testing.expectEqual(
-            c.k_ra8_err_busy,
+            c.busy,
             c.ra8_i3c_i2c_write(0, iic_b_edge_target, &iic_b_edge_payload, 1, false),
         );
     }
-    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CNDCTL & @as(u32, c.k_ra8_i3c_i2c_msk_cndctl_stcnd));
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CNDCTL & @as(u32, c.ra8_i3c_i2c_msk_cndctl_stcnd));
 }
 
 test "iic_b NAK on address byte yields nack + STOP" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
     primeNtstAndBus(0);
     iicBNackHookArm(0);
     const r = c.ra8_i3c_i2c_write(0, iic_b_edge_target, &iic_b_edge_long, iic_b_edge_long_len, false);
     iicBNackHookDisarm();
-    try std.testing.expectEqual(c.k_ra8_err_nack, r);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).?.*.CNDCTL);
+    try std.testing.expectEqual(c.nack, r);
+    try std.testing.expectEqual(@as(u32, c.ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).?.*.CNDCTL);
 }
 
 test "iic_b NAK after address (data byte) yields nack + STOP" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
     primeNtstAndBus(0);
     iicBNackHookArm(0);
     const r = c.ra8_i3c_i2c_write(0, iic_b_edge_target, &iic_b_edge_long, iic_b_edge_long_len, false);
     iicBNackHookDisarm();
-    try std.testing.expectEqual(c.k_ra8_err_nack, r);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).?.*.CNDCTL);
+    try std.testing.expectEqual(c.nack, r);
+    try std.testing.expectEqual(@as(u32, c.ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).?.*.CNDCTL);
 }
 
 test "iic_b repeated-start: write+read transfer" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
     primeNtstAndBus(0);
     var rx: u8 = 0;
     const tx = [_]u8{ iic_b_edge_byte_a, iic_b_edge_byte_b };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_transfer(0, iic_b_edge_target, &tx, 2, @ptrCast(&rx), 1));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_transfer(0, iic_b_edge_target, &tx, 2, @ptrCast(&rx), 1));
     const reg = c.i3c_i2c_regs(0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.?.*.CNDCTL);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_ackctl_acktwp), reg.?.*.ACKCTL);
+    try std.testing.expectEqual(@as(u32, c.ra8_i3c_i2c_msk_cndctl_spcnd), reg.?.*.CNDCTL);
+    try std.testing.expectEqual(@as(u32, c.ra8_i3c_i2c_msk_ackctl_acktwp), reg.?.*.ACKCTL);
 }
 
 test "iic_b clock-stretch limit: TDBEF0 never sets => hw_timeout" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
     const reg = c.i3c_i2c_regs(0);
-    reg.?.*.BCST = @as(u32, c.k_ra8_i3c_i2c_msk_bcst_bfref);
+    reg.?.*.BCST = @as(u32, c.ra8_i3c_i2c_msk_bcst_bfref);
     reg.?.*.NTST = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
+        c.hw_timeout,
         c.ra8_i3c_i2c_write(0, iic_b_edge_target, &iic_b_edge_payload, 3, false),
     );
 }
 
 test "iic_b set_clock extreme values" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_set_clock(0, 0, 60_000_000));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_set_clock(0, 100_000, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_set_clock(99, 100_000, 60_000_000));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_set_clock(0, @intCast(c.k_ra8_i3c_i2c_speed_standard), 60_000_000));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_set_clock(0, @intCast(c.k_ra8_i3c_i2c_speed_fast), 60_000_000));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_init(0, &iic_b_edge_cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_i3c_i2c_set_clock(0, 0, 60_000_000));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_i3c_i2c_set_clock(0, 100_000, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_i3c_i2c_set_clock(99, 100_000, 60_000_000));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_set_clock(0, @intCast(c.ra8_i3c_i2c_speed_standard), 60_000_000));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_i2c_set_clock(0, @intCast(c.ra8_i3c_i2c_speed_fast), 60_000_000));
 }

@@ -22,30 +22,30 @@ pub const MaxAlign = u128;
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_would_block = common.k_ra8_err_would_block;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_empty = common.k_ra8_err_empty;
-pub const k_ra8_err_cancelled = common.k_ra8_err_cancelled;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_access_denied = common.k_ra8_err_access_denied;
-pub const k_ra8_err_hw_init_failed = common.k_ra8_err_hw_init_failed;
-pub const k_ra8_err_hw_not_ready = common.k_ra8_err_hw_not_ready;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
-pub const k_ra8_err_checksum_mismatch = common.k_ra8_err_checksum_mismatch;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const no_data = common.no_data;
+pub const would_block = common.would_block;
+pub const exists = common.exists;
+pub const empty = common.empty;
+pub const cancelled = common.cancelled;
+pub const not_initialized = common.not_initialized;
+pub const access_denied = common.access_denied;
+pub const hw_init_failed = common.hw_init_failed;
+pub const hw_not_ready = common.hw_not_ready;
+pub const hw_timeout = common.hw_timeout;
+pub const hw_error = common.hw_error;
+pub const out_of_range = common.out_of_range;
+pub const checksum_mismatch = common.checksum_mismatch;
+pub const null_ptr = common.null_ptr;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
@@ -56,41 +56,41 @@ pub const Ra8LogByteSinkFn = common.Ra8LogByteSinkFn;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- Re-exports from support_api (fw_if_fs & fw_if_fs_ra8_vfs) -----
-pub const k_fw_fs_path_cap = support.k_fw_fs_path_cap;
+pub const fw_fs_path_cap = support.fw_fs_path_cap;
 pub const FwFsNodeType = support.FwFsNodeType;
-pub const k_fw_fs_node_none = support.k_fw_fs_node_none;
-pub const k_fw_fs_node_file = support.k_fw_fs_node_file;
-pub const k_fw_fs_node_directory = support.k_fw_fs_node_directory;
-pub const k_fw_fs_node_symlink = support.k_fw_fs_node_symlink;
-pub const k_fw_fs_node_other = support.k_fw_fs_node_other;
+pub const fw_fs_node_none = support.fw_fs_node_none;
+pub const fw_fs_node_file = support.fw_fs_node_file;
+pub const fw_fs_node_directory = support.fw_fs_node_directory;
+pub const fw_fs_node_symlink = support.fw_fs_node_symlink;
+pub const fw_fs_node_other = support.fw_fs_node_other;
 
 pub const FwFsOpenMode = support.FwFsOpenMode;
-pub const k_fw_fs_open_read = support.k_fw_fs_open_read;
-pub const k_fw_fs_open_write_truncate = support.k_fw_fs_open_write_truncate;
-pub const k_fw_fs_open_append = support.k_fw_fs_open_append;
-pub const k_fw_fs_open_create_new = support.k_fw_fs_open_create_new;
+pub const fw_fs_open_read = support.fw_fs_open_read;
+pub const fw_fs_open_write_truncate = support.fw_fs_open_write_truncate;
+pub const fw_fs_open_append = support.fw_fs_open_append;
+pub const fw_fs_open_create_new = support.fw_fs_open_create_new;
 
 pub const FwFsTransactionPolicy = support.FwFsTransactionPolicy;
-pub const k_fw_fs_txn_create_new = support.k_fw_fs_txn_create_new;
-pub const k_fw_fs_txn_replace_atomic = support.k_fw_fs_txn_replace_atomic;
+pub const fw_fs_txn_create_new = support.fw_fs_txn_create_new;
+pub const fw_fs_txn_replace_atomic = support.fw_fs_txn_replace_atomic;
 
 pub const FwFsCapability = support.FwFsCapability;
-pub const k_fw_fs_cap_namespace = support.k_fw_fs_cap_namespace;
-pub const k_fw_fs_cap_stream = support.k_fw_fs_cap_stream;
-pub const k_fw_fs_cap_space_query = support.k_fw_fs_cap_space_query;
-pub const k_fw_fs_cap_same_volume_rename = support.k_fw_fs_cap_same_volume_rename;
-pub const k_fw_fs_cap_atomic_replace = support.k_fw_fs_cap_atomic_replace;
-pub const k_fw_fs_cap_atomic_noreplace = support.k_fw_fs_cap_atomic_noreplace;
-pub const k_fw_fs_cap_create_exclusive = support.k_fw_fs_cap_create_exclusive;
-pub const k_fw_fs_cap_file_sync = support.k_fw_fs_cap_file_sync;
-pub const k_fw_fs_cap_durable_file_sync = support.k_fw_fs_cap_durable_file_sync;
-pub const k_fw_fs_cap_durable_directory_sync = support.k_fw_fs_cap_durable_directory_sync;
-pub const k_fw_fs_cap_transactions = support.k_fw_fs_cap_transactions;
-pub const k_fw_fs_cap_symlinks = support.k_fw_fs_cap_symlinks;
-pub const k_fw_fs_cap_rejects_symlink_walk = support.k_fw_fs_cap_rejects_symlink_walk;
-pub const k_fw_fs_cap_case_sensitive = support.k_fw_fs_cap_case_sensitive;
-pub const k_fw_fs_cap_removable_media = support.k_fw_fs_cap_removable_media;
-pub const k_fw_fs_cap_thread_safe = support.k_fw_fs_cap_thread_safe;
+pub const fw_fs_cap_namespace = support.fw_fs_cap_namespace;
+pub const fw_fs_cap_stream = support.fw_fs_cap_stream;
+pub const fw_fs_cap_space_query = support.fw_fs_cap_space_query;
+pub const fw_fs_cap_same_volume_rename = support.fw_fs_cap_same_volume_rename;
+pub const fw_fs_cap_atomic_replace = support.fw_fs_cap_atomic_replace;
+pub const fw_fs_cap_atomic_noreplace = support.fw_fs_cap_atomic_noreplace;
+pub const fw_fs_cap_create_exclusive = support.fw_fs_cap_create_exclusive;
+pub const fw_fs_cap_file_sync = support.fw_fs_cap_file_sync;
+pub const fw_fs_cap_durable_file_sync = support.fw_fs_cap_durable_file_sync;
+pub const fw_fs_cap_durable_directory_sync = support.fw_fs_cap_durable_directory_sync;
+pub const fw_fs_cap_transactions = support.fw_fs_cap_transactions;
+pub const fw_fs_cap_symlinks = support.fw_fs_cap_symlinks;
+pub const fw_fs_cap_rejects_symlink_walk = support.fw_fs_cap_rejects_symlink_walk;
+pub const fw_fs_cap_case_sensitive = support.fw_fs_cap_case_sensitive;
+pub const fw_fs_cap_removable_media = support.fw_fs_cap_removable_media;
+pub const fw_fs_cap_thread_safe = support.fw_fs_cap_thread_safe;
 
 pub const FwFsCaps = support.FwFsCaps;
 pub const FwFsDatetime = support.FwFsDatetime;
@@ -144,24 +144,24 @@ pub const fw_fs_ra8_vfs_init = support.fw_fs_ra8_vfs_init;
 
 // ---- fw_fs & ra8_io_blockdev & ra8_io_vfs ----------------------------------
 pub const Ra8FsMode = u8;
-pub const k_ra8_fs_mode_read: Ra8FsMode = 0;
-pub const k_ra8_fs_mode_write: Ra8FsMode = 1;
-pub const k_ra8_fs_mode_append: Ra8FsMode = 2;
+pub const ra8_fs_mode_read: Ra8FsMode = 0;
+pub const ra8_fs_mode_write: Ra8FsMode = 1;
+pub const ra8_fs_mode_append: Ra8FsMode = 2;
 
 pub const Ra8FsAttr = u8;
-pub const k_ra8_fs_attr_read_only: Ra8FsAttr = 0x01;
-pub const k_ra8_fs_attr_hidden: Ra8FsAttr = 0x02;
-pub const k_ra8_fs_attr_system: Ra8FsAttr = 0x04;
-pub const k_ra8_fs_attr_volume_id: Ra8FsAttr = 0x08;
-pub const k_ra8_fs_attr_directory: Ra8FsAttr = 0x10;
-pub const k_ra8_fs_attr_archive: Ra8FsAttr = 0x20;
+pub const ra8_fs_attr_read_only: Ra8FsAttr = 0x01;
+pub const ra8_fs_attr_hidden: Ra8FsAttr = 0x02;
+pub const ra8_fs_attr_system: Ra8FsAttr = 0x04;
+pub const ra8_fs_attr_volume_id: Ra8FsAttr = 0x08;
+pub const ra8_fs_attr_directory: Ra8FsAttr = 0x10;
+pub const ra8_fs_attr_archive: Ra8FsAttr = 0x20;
 
 pub const Ra8FsType = support.Ra8FsType;
-pub const k_ra8_fs_type_unknown: Ra8FsType = 0;
-pub const k_ra8_fs_type_fat12: Ra8FsType = 12;
-pub const k_ra8_fs_type_fat16: Ra8FsType = 16;
-pub const k_ra8_fs_type_fat32: Ra8FsType = 32;
-pub const k_ra8_fs_type_exfat: Ra8FsType = 64;
+pub const ra8_fs_type_unknown: Ra8FsType = 0;
+pub const ra8_fs_type_fat12: Ra8FsType = 12;
+pub const ra8_fs_type_fat16: Ra8FsType = 16;
+pub const ra8_fs_type_fat32: Ra8FsType = 32;
+pub const ra8_fs_type_exfat: Ra8FsType = 64;
 
 pub const Ra8FsBackend = support.Ra8FsBackend;
 pub const Ra8FsMount = support.Ra8FsMount;
@@ -235,7 +235,7 @@ pub extern fn ra8_fs_write_file(mount: ?*Ra8FsMount, path: ?[*:0]const u8, data:
 pub extern fn ra8_fs_rename(mount: ?*Ra8FsMount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_unlink(mount: ?*Ra8FsMount, path: ?[*:0]const u8) callconv(.c) Ra8Err;
 
-pub const k_ra8_io_block_size_bytes: u16 = 512;
+pub const ra8_io_block_size_bytes: u16 = 512;
 pub const Ra8IoBlockdevIface = opaque {};
 pub const Ra8IoBlockdev = extern struct {
     iface: ?*const Ra8IoBlockdevIface = null,
@@ -317,45 +317,45 @@ pub const fw_tls_aead_encrypt = fw_tls.crypto_api.fw_tls_aead_encrypt;
 pub const fw_tls_aead_decrypt = fw_tls.crypto_api.fw_tls_aead_decrypt;
 
 // ---- NPU registers (ra8_regs.npu) & HAL/loader/blob -------------------------
-pub const k_ra8_mem_mram_base: u32 = 0x0200_0000;
-pub const k_ra8_mem_ospi_cs0_base: u32 = 0x8000_0000;
-pub const k_ra8_mem_ospi_cs1_base: u32 = 0x9000_0000;
+pub const ra8_mem_mram_base: u32 = 0x0200_0000;
+pub const ra8_mem_ospi_cs0_base: u32 = 0x8000_0000;
+pub const ra8_mem_ospi_cs1_base: u32 = 0x9000_0000;
 
-pub const k_ra8_npu_base_addr = soc.npu.k_ra8_npu_base_addr;
-pub const k_ra8_npu_off_id = soc.npu.k_ra8_npu_off_id;
-pub const k_ra8_npu_off_status = soc.npu.k_ra8_npu_off_status;
-pub const k_ra8_npu_off_cmd = soc.npu.k_ra8_npu_off_cmd;
-pub const k_ra8_npu_off_reset = soc.npu.k_ra8_npu_off_reset;
-pub const k_ra8_npu_off_qbase_lo = soc.npu.k_ra8_npu_off_qbase_lo;
-pub const k_ra8_npu_off_qbase_hi = soc.npu.k_ra8_npu_off_qbase_hi;
-pub const k_ra8_npu_off_qread = soc.npu.k_ra8_npu_off_qread;
-pub const k_ra8_npu_off_qsize = soc.npu.k_ra8_npu_off_qsize;
-pub const k_ra8_npu_off_prot = soc.npu.k_ra8_npu_off_prot;
-pub const k_ra8_npu_off_config = soc.npu.k_ra8_npu_off_config;
-pub const k_ra8_npu_off_basep0_lo = soc.npu.k_ra8_npu_off_basep0_lo;
+pub const ra8_npu_base_addr = soc.npu.ra8_npu_base_addr;
+pub const ra8_npu_off_id = soc.npu.ra8_npu_off_id;
+pub const ra8_npu_off_status = soc.npu.ra8_npu_off_status;
+pub const ra8_npu_off_cmd = soc.npu.ra8_npu_off_cmd;
+pub const ra8_npu_off_reset = soc.npu.ra8_npu_off_reset;
+pub const ra8_npu_off_qbase_lo = soc.npu.ra8_npu_off_qbase_lo;
+pub const ra8_npu_off_qbase_hi = soc.npu.ra8_npu_off_qbase_hi;
+pub const ra8_npu_off_qread = soc.npu.ra8_npu_off_qread;
+pub const ra8_npu_off_qsize = soc.npu.ra8_npu_off_qsize;
+pub const ra8_npu_off_prot = soc.npu.ra8_npu_off_prot;
+pub const ra8_npu_off_config = soc.npu.ra8_npu_off_config;
+pub const ra8_npu_off_basep0_lo = soc.npu.ra8_npu_off_basep0_lo;
 pub const Ra8NpuRegionIdx = soc.npu.Ra8NpuRegionIdx;
-pub const k_ra8_npu_region_0 = soc.npu.k_ra8_npu_region_0;
-pub const k_ra8_npu_region_1 = soc.npu.k_ra8_npu_region_1;
-pub const k_ra8_npu_region_2 = soc.npu.k_ra8_npu_region_2;
-pub const k_ra8_npu_region_count = soc.npu.k_ra8_npu_region_count;
-pub const k_ra8_npu_reg_hi_offset = soc.npu.k_ra8_npu_reg_hi_offset;
-pub const k_ra8_npu_basep_stride_bytes = soc.npu.k_ra8_npu_basep_stride_bytes;
-pub const k_ra8_npu_cmd_run_bit = soc.npu.k_ra8_npu_cmd_run_bit;
-pub const k_ra8_npu_cmd_clear_irq_bit = soc.npu.k_ra8_npu_cmd_clear_irq_bit;
-pub const k_ra8_npu_status_state_bit = soc.npu.k_ra8_npu_status_state_bit;
-pub const k_ra8_npu_status_irq_raised_bit = soc.npu.k_ra8_npu_status_irq_raised_bit;
-pub const k_ra8_npu_status_bus_error_bit = soc.npu.k_ra8_npu_status_bus_error_bit;
-pub const k_ra8_npu_status_reset_bit = soc.npu.k_ra8_npu_status_reset_bit;
-pub const k_ra8_npu_status_cmd_parse_bit = soc.npu.k_ra8_npu_status_cmd_parse_bit;
-pub const k_ra8_npu_status_cmd_end_bit = soc.npu.k_ra8_npu_status_cmd_end_bit;
-pub const k_ra8_npu_status_ecc_fault_bit = soc.npu.k_ra8_npu_status_ecc_fault_bit;
+pub const ra8_npu_region_0 = soc.npu.ra8_npu_region_0;
+pub const ra8_npu_region_1 = soc.npu.ra8_npu_region_1;
+pub const ra8_npu_region_2 = soc.npu.ra8_npu_region_2;
+pub const ra8_npu_region_count = soc.npu.ra8_npu_region_count;
+pub const ra8_npu_reg_hi_offset = soc.npu.ra8_npu_reg_hi_offset;
+pub const ra8_npu_basep_stride_bytes = soc.npu.ra8_npu_basep_stride_bytes;
+pub const ra8_npu_cmd_run_bit = soc.npu.ra8_npu_cmd_run_bit;
+pub const ra8_npu_cmd_clear_irq_bit = soc.npu.ra8_npu_cmd_clear_irq_bit;
+pub const ra8_npu_status_state_bit = soc.npu.ra8_npu_status_state_bit;
+pub const ra8_npu_status_irq_raised_bit = soc.npu.ra8_npu_status_irq_raised_bit;
+pub const ra8_npu_status_bus_error_bit = soc.npu.ra8_npu_status_bus_error_bit;
+pub const ra8_npu_status_reset_bit = soc.npu.ra8_npu_status_reset_bit;
+pub const ra8_npu_status_cmd_parse_bit = soc.npu.ra8_npu_status_cmd_parse_bit;
+pub const ra8_npu_status_cmd_end_bit = soc.npu.ra8_npu_status_cmd_end_bit;
+pub const ra8_npu_status_ecc_fault_bit = soc.npu.ra8_npu_status_ecc_fault_bit;
 pub const ra8_npu_reg = soc.npu.ra8_npu_reg;
 
 pub const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
     region_count: u8 = 0,
-    region_base: [k_ra8_npu_region_count]u64 = @splat(0),
+    region_base: [ra8_npu_region_count]u64 = @splat(0),
 };
 
 pub const Ra8NpuStatus = extern struct {
@@ -383,56 +383,56 @@ pub extern fn ra8_npu_irq_arm() callconv(.c) Ra8Err;
 pub extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
 pub extern fn ra8_npu_wait_irq() callconv(.c) Ra8Err;
 
-pub const k_ra8_npu_fake_magic: u32 = 0x5E55_0000;
-pub const k_ra8_npu_fake_magic_mask: u32 = 0xFFFF_0000;
-pub const k_ra8_npu_fake_op_mask: u32 = 0x0000_FFFF;
-pub const k_ra8_npu_fake_op_copy: u32 = 0x0001;
-pub const k_ra8_npu_fake_op_addk: u32 = 0x0002;
-pub const k_ra8_npu_fake_word_op: u32 = 0;
-pub const k_ra8_npu_fake_word_src: u32 = 1;
-pub const k_ra8_npu_fake_word_dst: u32 = 2;
-pub const k_ra8_npu_fake_word_count: u32 = 3;
-pub const k_ra8_npu_fake_word_const: u32 = 4;
-pub const k_ra8_npu_fake_word_num: u32 = 5;
-pub const k_ra8_npu_fake_header_bytes: u32 = 20;
-pub const k_ra8_npu_fake_max_bytes: u32 = 4096;
-pub const k_ra8_npu_fake_byte_mask: u32 = 0xFF;
+pub const ra8_npu_fake_magic: u32 = 0x5E55_0000;
+pub const ra8_npu_fake_magic_mask: u32 = 0xFFFF_0000;
+pub const ra8_npu_fake_op_mask: u32 = 0x0000_FFFF;
+pub const ra8_npu_fake_op_copy: u32 = 0x0001;
+pub const ra8_npu_fake_op_addk: u32 = 0x0002;
+pub const ra8_npu_fake_word_op: u32 = 0;
+pub const ra8_npu_fake_word_src: u32 = 1;
+pub const ra8_npu_fake_word_dst: u32 = 2;
+pub const ra8_npu_fake_word_count: u32 = 3;
+pub const ra8_npu_fake_word_const: u32 = 4;
+pub const ra8_npu_fake_word_num: u32 = 5;
+pub const ra8_npu_fake_header_bytes: u32 = 20;
+pub const ra8_npu_fake_max_bytes: u32 = 4096;
+pub const ra8_npu_fake_byte_mask: u32 = 0xFF;
 
-pub const k_ra8_npu_blob_magic: u32 = 0x3155_504E;
-pub const k_ra8_npu_blob_version: u32 = 1;
-pub const k_ra8_npu_blob_word_magic: u32 = 0;
-pub const k_ra8_npu_blob_word_version: u32 = 1;
-pub const k_ra8_npu_blob_word_total_bytes: u32 = 2;
-pub const k_ra8_npu_blob_word_region_count: u32 = 3;
-pub const k_ra8_npu_blob_word_cmd_offset: u32 = 4;
-pub const k_ra8_npu_blob_word_cmd_bytes: u32 = 5;
-pub const k_ra8_npu_blob_word_accel: u32 = 6;
-pub const k_ra8_npu_blob_word_checksum: u32 = 7;
-pub const k_ra8_npu_blob_header_words: u32 = 8;
+pub const ra8_npu_blob_magic: u32 = 0x3155_504E;
+pub const ra8_npu_blob_version: u32 = 1;
+pub const ra8_npu_blob_word_magic: u32 = 0;
+pub const ra8_npu_blob_word_version: u32 = 1;
+pub const ra8_npu_blob_word_total_bytes: u32 = 2;
+pub const ra8_npu_blob_word_region_count: u32 = 3;
+pub const ra8_npu_blob_word_cmd_offset: u32 = 4;
+pub const ra8_npu_blob_word_cmd_bytes: u32 = 5;
+pub const ra8_npu_blob_word_accel: u32 = 6;
+pub const ra8_npu_blob_word_checksum: u32 = 7;
+pub const ra8_npu_blob_header_words: u32 = 8;
 
 pub const Ra8NpuBlobRdesc = u32;
-pub const k_ra8_npu_blob_rdesc_role: Ra8NpuBlobRdesc = 0;
-pub const k_ra8_npu_blob_rdesc_flags: Ra8NpuBlobRdesc = 1;
-pub const k_ra8_npu_blob_rdesc_size: Ra8NpuBlobRdesc = 2;
-pub const k_ra8_npu_blob_rdesc_data_offset: Ra8NpuBlobRdesc = 3;
-pub const k_ra8_npu_blob_region_words: Ra8NpuBlobRdesc = 4;
+pub const ra8_npu_blob_rdesc_role: Ra8NpuBlobRdesc = 0;
+pub const ra8_npu_blob_rdesc_flags: Ra8NpuBlobRdesc = 1;
+pub const ra8_npu_blob_rdesc_size: Ra8NpuBlobRdesc = 2;
+pub const ra8_npu_blob_rdesc_data_offset: Ra8NpuBlobRdesc = 3;
+pub const ra8_npu_blob_region_words: Ra8NpuBlobRdesc = 4;
 
-pub const k_ra8_npu_blob_header_bytes: u32 = 32;
-pub const k_ra8_npu_blob_region_desc_bytes: u32 = 16;
-pub const k_ra8_npu_blob_word_bytes: u32 = 4;
-pub const k_ra8_npu_blob_arena_align: u32 = 16;
+pub const ra8_npu_blob_header_bytes: u32 = 32;
+pub const ra8_npu_blob_region_desc_bytes: u32 = 16;
+pub const ra8_npu_blob_word_bytes: u32 = 4;
+pub const ra8_npu_blob_arena_align: u32 = 16;
 
-pub const k_ra8_npu_blob_role_weights: u32 = 0;
-pub const k_ra8_npu_blob_role_scratch: u32 = 1;
-pub const k_ra8_npu_blob_role_input: u32 = 2;
-pub const k_ra8_npu_blob_role_output: u32 = 3;
-pub const k_ra8_npu_blob_role_other: u32 = 4;
+pub const ra8_npu_blob_role_weights: u32 = 0;
+pub const ra8_npu_blob_role_scratch: u32 = 1;
+pub const ra8_npu_blob_role_input: u32 = 2;
+pub const ra8_npu_blob_role_output: u32 = 3;
+pub const ra8_npu_blob_role_other: u32 = 4;
 
-pub const k_ra8_npu_blob_rflag_baked: u32 = 0x1;
-pub const k_ra8_npu_blob_rflag_alias: u32 = 0x2;
-pub const k_ra8_npu_blob_accel_ethos_u55_256: u32 = 256;
-pub const k_ra8_npu_blob_fnv_offset: u32 = 0x811C_9DC5;
-pub const k_ra8_npu_blob_fnv_prime: u32 = 0x0100_0193;
+pub const ra8_npu_blob_rflag_baked: u32 = 0x1;
+pub const ra8_npu_blob_rflag_alias: u32 = 0x2;
+pub const ra8_npu_blob_accel_ethos_u55_256: u32 = 256;
+pub const ra8_npu_blob_fnv_offset: u32 = 0x811C_9DC5;
+pub const ra8_npu_blob_fnv_prime: u32 = 0x0100_0193;
 
 pub fn ra8_npu_blob_read_word(buf: ?[*]const u8, byte_off: u32) u32 {
     var value: u32 = 0;
@@ -442,10 +442,10 @@ pub fn ra8_npu_blob_read_word(buf: ?[*]const u8, byte_off: u32) u32 {
     return value;
 }
 
-pub const k_ra8_npu_max_models: u32 = 16;
-pub const k_ra8_npu_xip_ospi_cs0_min: u32 = 0x8000_0000;
-pub const k_ra8_npu_xip_ospi_cs1_min: u32 = 0x9000_0000;
-pub const k_ra8_npu_xip_ospi_cs_size: u32 = 0x1000_0000;
+pub const ra8_npu_max_models: u32 = 16;
+pub const ra8_npu_xip_ospi_cs0_min: u32 = 0x8000_0000;
+pub const ra8_npu_xip_ospi_cs1_min: u32 = 0x9000_0000;
+pub const ra8_npu_xip_ospi_cs_size: u32 = 0x1000_0000;
 
 pub const Ra8NpuArena = extern struct {
     base: ?[*]u8 = null,
@@ -587,16 +587,16 @@ pub extern fn lx_nor_fake_ram_fail_writes(count: UINT) callconv(.c) void;
 // ---- fw_cache_store & ra8_vsource & cache-store test fixture constants -----
 pub const fw_cache_store_nor_init_fn = ?*const fn (?*LX_NOR_FLASH) callconv(.c) UINT;
 
-pub const k_ra8_cache_store_sector_bytes: u32 = 512;
-pub const k_ra8_cache_store_min_sectors: u32 = 8;
-pub const k_ra8_cache_store_overprov_pct: u32 = 20;
-pub const k_ra8_cache_store_max_overprov: u32 = 90;
+pub const ra8_cache_store_sector_bytes: u32 = 512;
+pub const ra8_cache_store_min_sectors: u32 = 8;
+pub const ra8_cache_store_overprov_pct: u32 = 20;
+pub const ra8_cache_store_max_overprov: u32 = 90;
 
-pub const k_ra8_cs_super_magic: u32 = 0x5243_5331;
-pub const k_ra8_cs_entry_magic: u32 = 0x5243_5345;
-pub const k_ra8_cs_format_version: u32 = 1;
-pub const k_ra8_cs_dirty: u32 = 0;
-pub const k_ra8_cs_clean: u32 = 1;
+pub const ra8_cs_super_magic: u32 = 0x5243_5331;
+pub const ra8_cs_entry_magic: u32 = 0x5243_5345;
+pub const ra8_cs_format_version: u32 = 1;
+pub const ra8_cs_dirty: u32 = 0;
+pub const ra8_cs_clean: u32 = 1;
 
 pub const FwCacheStoreEntry = extern struct {
     key: u32 = 0,
@@ -784,13 +784,13 @@ pub const t_flash_pool: u32 = 40;
 // ---- libc getenv & pure-Zig fixture file read helper for exfat_fs_test -----
 pub extern fn getenv(name: [*:0]const u8) callconv(.c) ?[*:0]const u8;
 
-pub const k_ra8_test_file_ok: u32 = 0;
-pub const k_ra8_test_file_invalid: u32 = 1;
-pub const k_ra8_test_file_capacity: u32 = 2;
-pub const k_ra8_test_file_error: u32 = 3;
+pub const ra8_test_file_ok: u32 = 0;
+pub const ra8_test_file_invalid: u32 = 1;
+pub const ra8_test_file_capacity: u32 = 2;
+pub const ra8_test_file_error: u32 = 3;
 
 pub const Ra8TestFileResult = struct {
-    status: u32 = k_ra8_test_file_invalid,
+    status: u32 = ra8_test_file_invalid,
     required: usize = 0,
     supplied: usize = 0,
     transferred: usize = 0,
@@ -808,24 +808,24 @@ pub fn internal_test_file_read(
     var res: Ra8TestFileResult = .{ .supplied = supplied };
     const open_rc = std.os.linux.open(path, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true, .NONBLOCK = true }, 0);
     if (std.os.linux.errno(open_rc) != .SUCCESS) {
-        res.status = k_ra8_test_file_error;
+        res.status = ra8_test_file_error;
         return res;
     }
     const fd: std.posix.fd_t = @intCast(open_rc);
     defer _ = std.os.linux.close(fd);
     const lseek_rc = std.os.linux.lseek(fd, 0, std.posix.SEEK.END);
     if (std.os.linux.errno(@as(usize, @truncate(lseek_rc))) != .SUCCESS) {
-        res.status = k_ra8_test_file_error;
+        res.status = ra8_test_file_error;
         return res;
     }
     const size: usize = @intCast(lseek_rc);
     res.required = size;
     if (size > supplied) {
-        res.status = k_ra8_test_file_capacity;
+        res.status = ra8_test_file_capacity;
         return res;
     }
     if (size == 0) {
-        res.status = k_ra8_test_file_ok;
+        res.status = ra8_test_file_ok;
         return res;
     }
     const dst = destination orelse return res;
@@ -834,13 +834,13 @@ pub fn internal_test_file_read(
     while (off < size) {
         const pread_rc = std.os.linux.pread(fd, stg + off, size - off, @intCast(off));
         if (std.os.linux.errno(pread_rc) != .SUCCESS or pread_rc == 0) {
-            res.status = k_ra8_test_file_error;
+            res.status = ra8_test_file_error;
             return res;
         }
         off += pread_rc;
     }
     @memcpy(dst[0..size], stg[0..size]);
     res.transferred = size;
-    res.status = k_ra8_test_file_ok;
+    res.status = ra8_test_file_ok;
     return res;
 }

@@ -29,12 +29,12 @@ const m85_done_poll_budget: u32 = 200_000_000;
 const heavy_work_iters: u32 = 256;
 const banner_cap: usize = 96;
 const ipc_wake_channel: u8 = 0;
-const k_ra8_ipc_event_irq0: u32 = 1;
-const k_ra8_ipc_irq_event_0: u8 = 0;
-const k_ra8_ipc_elc_event_irq0: u16 = 91;
-const k_ra8_isr_prio_default: u8 = 8;
-const k_ra8_lpm_clock_hoco: u8 = 1;
-const k_ra8_ok: i32 = 0;
+const ra8_ipc_event_irq0: u32 = 1;
+const ra8_ipc_irq_event_0: u8 = 0;
+const ra8_ipc_elc_event_irq0: u16 = 91;
+const ra8_isr_prio_default: u8 = 8;
+const ra8_lpm_clock_hoco: u8 = 1;
+const ok: i32 = 0;
 
 const Erm33Mailbox = extern struct {
     magic: u32,
@@ -254,30 +254,30 @@ fn ipc0ReceiveIsr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn armIpcWake() bool {
-    if (ra8_isr_init() != k_ra8_ok) return false;
+    if (ra8_isr_init() != ok) return false;
     const cfg = Ra8IpcConfig{
         .channel = ipc_wake_channel,
         .reset_fifo = true,
         .clear_status = true,
-        .event_mask = k_ra8_ipc_event_irq0,
+        .event_mask = ra8_ipc_event_irq0,
     };
-    if (ra8_ipc_init(&cfg) != k_ra8_ok) return false;
-    if (ra8_ipc_attach_event_handler(ipc_wake_channel, k_ra8_ipc_irq_event_0, ipcWakeHandler, null) != k_ra8_ok) return false;
-    if (ra8_isr_register(k_ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, k_ra8_isr_prio_default, null) != k_ra8_ok) return false;
+    if (ra8_ipc_init(&cfg) != ok) return false;
+    if (ra8_ipc_attach_event_handler(ipc_wake_channel, ra8_ipc_irq_event_0, ipcWakeHandler, null) != ok) return false;
+    if (ra8_isr_register(ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, ra8_isr_prio_default, null) != ok) return false;
     ra8_isr_globals_enable();
     return true;
 }
 
 fn m85LpmConfigure() void {
-    if (ra8_lpm_prcr_unlock() != k_ra8_ok) return;
+    if (ra8_lpm_prcr_unlock() != ok) return;
     const cfg = Ra8LpmConfig{ .opa_bus_keep = true };
     _ = ra8_lpm_init(&cfg);
     _ = ra8_lpm_prcr_relock();
 }
 
 fn m85GateHoco(stop: bool) void {
-    if (ra8_lpm_prcr_unlock() != k_ra8_ok) return;
-    _ = ra8_lpm_set_clock_stop(k_ra8_lpm_clock_hoco, stop);
+    if (ra8_lpm_prcr_unlock() != ok) return;
+    _ = ra8_lpm_set_clock_stop(ra8_lpm_clock_hoco, stop);
     _ = ra8_lpm_prcr_relock();
 }
 
@@ -360,14 +360,14 @@ pub fn main() void {
         ra8_log_emit_info("M85", "IPC wake arm failed -- page-turn WFI falls back to bounded poll");
     }
     m85LpmConfigure();
-    if (ra8_sdramc_init() != k_ra8_ok) {
+    if (ra8_sdramc_init() != ok) {
         ra8_log_emit_info("M85", "sdramc_init FAILED -- halting");
         parkForever();
     }
     ra8_log_emit_info("M85", "releasing Cortex-M33 secondary core ...");
     const err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     ra8_log_emit_info_val("M85", "ra8_cpu1_release rc (0 = ok)", @bitCast(err));
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         ra8_log_emit_info("M85", "release FAILED -- halting");
         parkForever();
     }

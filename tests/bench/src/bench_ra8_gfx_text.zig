@@ -25,8 +25,8 @@ pub fn main() u8 {
         return 1;
     }
     _ = c.internal_bench_print_header(&output, "bench_ra8_gfx_text");
-    const e = c.fw_gfx_init(&fb, bench_text_fb_w, bench_text_fb_h, c.k_ra8_gfx_format_rgb565);
-    if (e != c.k_ra8_ok) {
+    const e = c.fw_gfx_init(&fb, bench_text_fb_w, bench_text_fb_h, c.ra8_gfx_format_rgb565);
+    if (e != c.ok) {
         _ = c.internal_test_output_text(&errors, "fw_gfx_init failed (");
         _ = c.internal_test_output_i64(&errors, @intCast(e));
         _ = c.internal_test_output_text(&errors, ")\n");
@@ -36,9 +36,9 @@ pub fn main() u8 {
     const str = "The quick brown fox jumps over the lazy dog.";
     const bytes_per_iter: u64 = @as(u64, bench_text_fb_w) * @as(u64, bench_text_fb_h) * bench_text_bpp;
 
-    var iters: u64 = c.k_ra8_bench_min_iters;
+    var iters: u64 = c.ra8_bench_min_iters;
     var ns: u64 = 0;
-    while (iters <= c.k_ra8_bench_max_iters) : (iters *= 2) {
+    while (iters <= c.ra8_bench_max_iters) : (iters *= 2) {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
@@ -47,7 +47,7 @@ pub fn main() u8 {
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;
-        if ((ns / c.k_ra8_bench_ns_per_us) >= c.k_ra8_bench_min_us) break;
+        if ((ns / c.ra8_bench_ns_per_us) >= c.ra8_bench_min_us) break;
     }
     _ = c.internal_bench_report(&output, "gfx_text_pangram_8x16_rgb565", iters, ns, bytes_per_iter);
     return 0;

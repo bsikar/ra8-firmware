@@ -112,7 +112,7 @@ fn awaitDone(link: *c.Link) c.Ra8Err {
             return Err.timeout;
         }
         var stats: c.Stats = .{};
-        const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
+        const pumped = pump_mod.runPump(link, @intCast(c.ra8_c6link_rpc_transfers), &stats);
         if (pumped != Err.ok and pumped != Err.hw_timeout) return pumped;
     }
     return Err.ok;

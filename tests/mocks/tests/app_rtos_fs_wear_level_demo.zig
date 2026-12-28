@@ -16,11 +16,11 @@ fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.
     _ = ctx;
     _ = lba;
     if (buf == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     const total: usize = @as(usize, count) * test_fslx_block_size;
     @memset(buf.?[0..total], 0);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
@@ -28,17 +28,17 @@ fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) cal
     _ = lba;
     _ = count;
     _ = buf;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (block_count == null or block_size == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     block_count.?.* = test_fslx_block_count;
     block_size.?.* = test_fslx_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn makeMockBackend() c.Ra8FsBackend {
@@ -58,33 +58,33 @@ fn resetWorld() void {
 
 test "fslx_demo: pre-kernel CGC + clock readback" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
     var cpuclk0_hz: u32 = 0;
     var pclka_hz: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, &cpuclk0_hz));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_pclka, &pclka_hz));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(cpuclk0_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_get_clock_hz(c.ra8_clock_id_cpuclk0, &cpuclk0_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_get_clock_hz(c.ra8_clock_id_pclka, &pclka_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(cpuclk0_hz));
 }
 
 // MC/DC: Compound decision `backend == NULL || out_handle == NULL` (backend == NULL vector).
 test "fslx_demo: mount(NULL backend) rejected" {
     resetWorld();
     var handle: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(null, &handle));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mount(null, &handle));
 }
 
 // MC/DC: Compound decision `backend == NULL || out_handle == NULL` (out_handle == NULL vector).
 test "fslx_demo: mount(NULL out_handle) rejected" {
     resetWorld();
     const backend = makeMockBackend();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(&backend, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mount(&backend, null));
 }
 
 test "fslx_demo: mount of unformatted device fails" {
     resetWorld();
     const backend = makeMockBackend();
     var handle: ?*c.Ra8FsMount = null;
-    try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.ok);
 }
 
 // MC/DC: Decision `read_block == NULL || write_block == NULL || get_capacity == NULL` (get_capacity == NULL vector).
@@ -93,7 +93,7 @@ test "fslx_demo: mount rejects backend with NULL get_capacity" {
     var backend = makeMockBackend();
     backend.get_capacity = null;
     var handle: ?*c.Ra8FsMount = null;
-    try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_mount(&backend, &handle) != c.ok);
 }
 
 test "fslx_demo: panic flush before SCI init returns cleanly" {

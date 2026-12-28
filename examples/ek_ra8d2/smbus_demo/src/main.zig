@@ -11,10 +11,9 @@ const iic_chan: u8 = 0;
 const lsm_addr: u8 = 0x6B;
 const reg_whoami: u8 = 0x0F;
 const whoami_val: u8 = 0x6C;
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_hw_init_failed: u16 = 513;
-const k_ra8_psel_iic: u8 = 7;
-const k_ra8_i3c_mode_i2c: u8 = 1;
+const hw_init_failed: u16 = 513;
+const ra8_psel_iic: u8 = 7;
+const ra8_i3c_mode_i2c: u8 = 1;
 const pin_scl: u16 = 1292;
 const pin_sda: u16 = 1291;
 
@@ -50,32 +49,32 @@ fn printHex8(val: u8) void {
 }
 
 fn pinsInit() Ra8Err {
-    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, k_ra8_psel_iic, "smbus.scl1") != k_ra8_ok) return k_ra8_err_hw_init_failed;
-    return hal.abi.ra8_pfs_route_peripheral(pin_sda, k_ra8_psel_iic, "smbus.sda1");
+    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, ra8_psel_iic, "smbus.scl1") != core.err.ok) return hw_init_failed;
+    return hal.abi.ra8_pfs_route_peripheral(pin_sda, ra8_psel_iic, "smbus.sda1");
 }
 
 pub fn main() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var bout = Ra8BoardBringupOut{};
-    if (board.bringup.run(&bcfg, &bout) != k_ra8_ok) panicHalt("smbus: FAIL bringup\r\n");
-    if (pinsInit() != k_ra8_ok) panicHalt("smbus: FAIL bringup\r\n");
+    if (board.bringup.run(&bcfg, &bout) != core.err.ok) panicHalt("smbus: FAIL bringup\r\n");
+    if (pinsInit() != core.err.ok) panicHalt("smbus: FAIL bringup\r\n");
     hal.isr.enableGlobals();
     puts("smbus: boot\r\n");
-    const iic_cfg = Ra8I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = bus_hz_val, .pclka_hz = bout.pclka_hz };
+    const iic_cfg = Ra8I3cCfg{ .mode = ra8_i3c_mode_i2c, .bus_hz = bus_hz_val, .pclka_hz = bout.pclka_hz };
     var bus_ops = Ra8I2cBusOps{};
-    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != k_ra8_ok or
-        io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != k_ra8_ok or
-        io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != k_ra8_ok)
+    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != core.err.ok or
+        io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != core.err.ok or
+        io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != core.err.ok)
     {
         panicHalt("smbus: FAIL init\r\n");
     }
     const smbus_cfg = Ra8SmbusCfg{ .bus = bus_ops, .pec_enabled = false };
-    if (ra8_smbus_init(&smbus_cfg) != k_ra8_ok) panicHalt("smbus: FAIL init\r\n");
+    if (ra8_smbus_init(&smbus_cfg) != core.err.ok) panicHalt("smbus: FAIL init\r\n");
     var a: u8 = 0;
     var b: u8 = 0;
-    if (ra8_smbus_read_byte_data(lsm_addr, reg_whoami, &a) != k_ra8_ok or
-        ra8_smbus_send_byte(lsm_addr, reg_whoami) != k_ra8_ok or
-        ra8_smbus_receive_byte(lsm_addr, &b) != k_ra8_ok)
+    if (ra8_smbus_read_byte_data(lsm_addr, reg_whoami, &a) != core.err.ok or
+        ra8_smbus_send_byte(lsm_addr, reg_whoami) != core.err.ok or
+        ra8_smbus_receive_byte(lsm_addr, &b) != core.err.ok)
     {
         panicHalt("smbus: NAK (no LSM6DSO)\r\n");
     }

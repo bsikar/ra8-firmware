@@ -48,7 +48,7 @@ fn expectAlias(leaf: [*:0]const u8, tail: u32, want: []const u8) !void {
     var got: [c.max_8_3_name]u8 = @splat(0);
     var units: [c.lfn_write_max]u16 = @splat(0);
     var nunits: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf8ToUtf16(leaf, &units, c.lfn_write_max, &nunits));
+    try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(leaf, &units, c.lfn_write_max, &nunits));
     fs_int.lfnAliasBasis(&units, nunits, tail, &got);
     try std.testing.expectEqualSlices(u8, want, &got);
 }
@@ -166,12 +166,12 @@ test "lfn alias MC/DC: numeric tail widths 1..6" {
 }
 
 test "lfn slot MC/DC: fixed fields, terminator and padding" {
-    var ent: [c.k_ra8_fs_dir_entry_bytes]u8 = @splat(0);
+    var ent: [c.ra8_fs_dir_entry_bytes]u8 = @splat(0);
 
     const hello = [_]u16{ 'H', 'E', 'L', 'L', 'O' };
     fs_int.lfnFillSlot(&ent, &hello, lwm_short_len, 1, 1, lwm_csum_a);
     try std.testing.expectEqual(@as(u8, lwm_seq_last | 1), ent[c.lfn_off_seq]);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_fs_attr_lfn), ent[c.dir_off_attr]);
+    try std.testing.expectEqual(@as(u8, c.ra8_fs_attr_lfn), ent[c.dir_off_attr]);
     try std.testing.expectEqual(@as(u8, 0), ent[c.lfn_off_type]);
     try std.testing.expectEqual(lwm_csum_a, ent[c.lfn_off_checksum]);
     try std.testing.expectEqual(@as(u16, 0), fs_int.rd16(@ptrCast(&ent[c.lfn_off_clus_lo])));
@@ -212,13 +212,13 @@ test "lfn slot MC/DC: writer output survives the reader" {
     for (names) |name| {
         var units: [c.lfn_write_max]u16 = @splat(0);
         var nlen: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf8ToUtf16(name.ptr, &units, c.lfn_write_max, &nlen));
+        try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(name.ptr, &units, c.lfn_write_max, &nlen));
         const groups: u32 = (nlen + lwm_per_group - 1) / lwm_per_group;
         var st: c.LfnState = .{};
         fs_int.lfnReset(&st);
         for (0..groups) |i_usize| {
             const i: u32 = @intCast(i_usize);
-            var ent: [c.k_ra8_fs_dir_entry_bytes]u8 = @splat(0);
+            var ent: [c.ra8_fs_dir_entry_bytes]u8 = @splat(0);
             fs_int.lfnFillSlot(&ent, &units, nlen, groups - i, if (i == 0) 1 else 0, csum);
             fs_int.lfnAdd(&st, &ent);
         }
@@ -228,7 +228,7 @@ test "lfn slot MC/DC: writer output survives the reader" {
         try std.testing.expectEqual(nlen, got_units);
 
         var back: [c.lfn_utf8_cap]u8 = @splat(0);
-        try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(got, got_units, &back, c.lfn_utf8_cap));
+        try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(got, got_units, &back, c.lfn_utf8_cap));
         const back_len = std.mem.indexOfScalar(u8, &back, 0) orelse back.len;
         try std.testing.expectEqualStrings(name, back[0..back_len]);
 

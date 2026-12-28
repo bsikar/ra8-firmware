@@ -3,14 +3,12 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const crypto = @import("fw_crypto");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
-const k_ra8_err_crc_mismatch: u16 = 0x405;
+const crc_mismatch: u16 = 0x405;
 
-const k_ra8_psa_gcm_nonce_len: usize = 12;
-const k_ra8_psa_gcm_tag_len: usize = 16;
-const k_ra8_psa_key_type_aes: u8 = 1;
-const k_ra8_psa_alg_aes_gcm: u8 = 2;
+const ra8_psa_gcm_nonce_len: usize = 12;
+const ra8_psa_gcm_tag_len: usize = 16;
+const ra8_psa_key_type_aes: u8 = 1;
+const ra8_psa_alg_aes_gcm: u8 = 2;
 const aes_demo_usage_aead: u32 = 0x04 | 0x08;
 
 const aes_demo_baud: u32 = 115200;
@@ -47,28 +45,28 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var bringup_out: board.bringup.Rates = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (crypto.abi.fw_crypto_init() != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
+    if (crypto.abi.fw_crypto_init() != core.err.ok) panicHalt();
 }
 
 fn oneRoundTrip() u16 {
     const attr: Ra8PsaKeyAttr = .{
-        .type = k_ra8_psa_key_type_aes,
-        .alg = k_ra8_psa_alg_aes_gcm,
+        .type = ra8_psa_key_type_aes,
+        .alg = ra8_psa_alg_aes_gcm,
         .usage = aes_demo_usage_aead,
     };
     var key: ?*anyopaque = null;
     var err = crypto.abi.fw_psa_key_import(&key, &attr, &key_state, key_state.len);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     defer _ = crypto.abi.fw_psa_key_destroy(key);
 
-    var ct: [aes_demo_plain_bytes + k_ra8_psa_gcm_tag_len]u8 = @splat(0);
+    var ct: [aes_demo_plain_bytes + ra8_psa_gcm_tag_len]u8 = @splat(0);
     var ct_len: usize = 0;
     err = crypto.abi.fw_psa_aead_encrypt(
         key,
-        k_ra8_psa_alg_aes_gcm,
+        ra8_psa_alg_aes_gcm,
         &nonce,
-        k_ra8_psa_gcm_nonce_len,
+        ra8_psa_gcm_nonce_len,
         aad.ptr,
         aad.len,
         plain.ptr,
@@ -77,15 +75,15 @@ fn oneRoundTrip() u16 {
         ct.len,
         &ct_len,
     );
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     var recovered: [aes_demo_plain_bytes]u8 = @splat(0);
     var rec_len: usize = 0;
     err = crypto.abi.fw_psa_aead_decrypt(
         key,
-        k_ra8_psa_alg_aes_gcm,
+        ra8_psa_alg_aes_gcm,
         &nonce,
-        k_ra8_psa_gcm_nonce_len,
+        ra8_psa_gcm_nonce_len,
         aad.ptr,
         aad.len,
         &ct,
@@ -94,12 +92,12 @@ fn oneRoundTrip() u16 {
         recovered.len,
         &rec_len,
     );
-    if (err != k_ra8_ok) return err;
-    if (rec_len != aes_demo_plain_bytes) return k_ra8_err_invalid_size;
+    if (err != core.err.ok) return err;
+    if (rec_len != aes_demo_plain_bytes) return core.err.invalid_size;
     for (plain, 0..) |b, i| {
-        if (recovered[i] != b) return k_ra8_err_crc_mismatch;
+        if (recovered[i] != b) return crc_mismatch;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -107,7 +105,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
 
     while (true) {
-        if (oneRoundTrip() == k_ra8_ok) {
+        if (oneRoundTrip() == core.err.ok) {
             _ = board.console.write(msg_ok);
             _ = board.leds.toggle(board.leds.led1);
         } else {

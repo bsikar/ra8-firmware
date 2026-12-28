@@ -51,8 +51,8 @@ const Ra8IpifWifi = extern struct {
     link: ?*anyopaque = null,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_null_ptr: u16 = 1284;
+const ok: u16 = 0;
+const null_ptr: u16 = 1284;
 const NX_SUCCESS: u32 = 0;
 
 const c6_join_pkt_payload: u32 = 1568;
@@ -65,7 +65,7 @@ const c6_join_dhcp_wait_ms: u32 = 25000;
 const c6_join_ping_tries: u32 = 4;
 const c6_join_ping_wait_ms: u32 = 2000;
 const c6_join_ping_gap_ms: u32 = 250;
-const k_ra8_ipif_ip_offset: usize = 60;
+const ra8_ipif_ip_offset: usize = 60;
 
 fn ra8_ipif_down(ipif: *anyopaque) u16 {
     return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
@@ -111,7 +111,7 @@ const ipif_cfg = Ra8IpifCfg{
 
 fn privNetPing(gateway: u32) bool {
     if (gateway == 0) return false;
-    const ip_ptr: *anyopaque = @ptrCast(@alignCast(&ipif_val[k_ra8_ipif_ip_offset]));
+    const ip_ptr: *anyopaque = @ptrCast(@alignCast(&ipif_val[ra8_ipif_ip_offset]));
     for (0..c6_join_ping_tries) |_| {
         var resp: ?*anyopaque = null;
         if (_nxe_icmp_ping(ip_ptr, gateway, &ping_payload, c6_join_ping_len, &resp, c6_join_ping_wait_ms) == NX_SUCCESS) {
@@ -124,9 +124,9 @@ fn privNetPing(gateway: u32) bool {
 }
 
 pub fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C6JoinLease) callconv(.c) u16 {
-    const l = link orelse return k_ra8_err_null_ptr;
-    const m = mac orelse return k_ra8_err_null_ptr;
-    const dst = out orelse return k_ra8_err_null_ptr;
+    const l = link orelse return null_ptr;
+    const m = mac orelse return null_ptr;
+    const dst = out orelse return null_ptr;
     dst.* = .{};
 
     const station = Ra8WifiMac{ .octet = m.octet };
@@ -139,11 +139,11 @@ pub fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C
 
     var lease = Ra8WifiLease{};
     const leased = ra8_ipif_wifi_bind(&bind, &station, &lease);
-    if (leased != k_ra8_ok) return leased;
+    if (leased != ok) return leased;
     dst.ip = lease.ip;
     dst.mask = lease.mask;
     dst.gateway = lease.gateway;
     dst.dhcp_server = lease.dhcp_server;
     dst.ping_ok = privNetPing(dst.gateway);
-    return k_ra8_ok;
+    return ok;
 }

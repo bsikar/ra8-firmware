@@ -42,18 +42,18 @@ const ep_hrdy_pin: u16 = 0x0401; // P4_01
 const ep_vcom_min_mv: u16 = 200;
 const ep_vcom_max_mv: u16 = 4000;
 
-const k_ra8_ok: i32 = 0;
-const k_ra8_err_invalid_arg: i32 = 0x103;
-const k_ra8_level_high: u8 = 1;
-const k_ra8_pull_up: u8 = 1;
-const k_ra8_spi_mode_0: u8 = 0;
+const ok: i32 = 0;
+const invalid_arg: i32 = 0x103;
+const ra8_level_high: u8 = 1;
+const ra8_pull_up: u8 = 1;
+const ra8_spi_mode_0: u8 = 0;
 const display_pixfmt_rgb565: u8 = 0;
 const display_refresh_fast_val: u8 = 0;
 const display_refresh_quality_val: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led3: u32 = 0x4;
-const k_ra8_board_led_red: u8 = 2;
-const k_ra8_board_led_blue: u8 = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led3: u32 = 0x4;
+const ra8_board_led_red: u8 = 2;
+const ra8_board_led_blue: u8 = 0;
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -232,7 +232,7 @@ fn epRegionFits(x: u16, y: u16, w: u16, h: u16, pw: u16, ph: u16) bool {
 }
 
 fn epFlushOk(init_err: i32, full_err: i32, part_err: i32) bool {
-    return (init_err == k_ra8_ok) and (full_err == k_ra8_ok) and (part_err == k_ra8_ok);
+    return (init_err == ok) and (full_err == ok) and (part_err == ok);
 }
 
 fn epU32ToDec(buf: []u8, val: u32) usize {
@@ -255,7 +255,7 @@ fn epU32ToDec(buf: []u8, val: u32) usize {
 }
 
 fn epPanicHalt() noreturn {
-    _ = ra8_board_led_on(k_ra8_board_led_red);
+    _ = ra8_board_led_on(ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
     }
@@ -268,10 +268,10 @@ fn epEmit(msg: []const u8) void {
 fn epBringupCore(out_pclka_hz: *u32) void {
     const bringup_cfg = Ra8BoardBringupCfg{
         .console_baud = ep_uart_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led3,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) {
         epPanicHalt();
     }
     out_pclka_hz.* = bringup_out.pclka_hz;
@@ -279,29 +279,29 @@ fn epBringupCore(out_pclka_hz: *u32) void {
 
 fn epBringupPanelBus(pclka_hz: u32) void {
     const pins = ra8_pin_interface_default();
-    if (pins.output_init(pins.ctx, ep_reset_pin, k_ra8_level_high) != k_ra8_ok) {
+    if (pins.output_init(pins.ctx, ep_reset_pin, ra8_level_high) != ok) {
         epPanicHalt();
     }
-    if (pins.input_init(pins.ctx, ep_hrdy_pin, k_ra8_pull_up) != k_ra8_ok) {
+    if (pins.input_init(pins.ctx, ep_hrdy_pin, ra8_pull_up) != ok) {
         epPanicHalt();
     }
 
     const spi_cfg = Ra8SpiCfg{
         .baud_hz = ep_spi_baud_hz,
         .pclka_hz = pclka_hz,
-        .mode = k_ra8_spi_mode_0,
+        .mode = ra8_spi_mode_0,
         .lsb_first = false,
         .loopback = false,
     };
-    if (ra8_spi_init(ep_spi_channel, &spi_cfg) != k_ra8_ok) {
+    if (ra8_spi_init(ep_spi_channel, &spi_cfg) != ok) {
         epPanicHalt();
     }
-    if (ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != k_ra8_ok) {
+    if (ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != ok) {
         epPanicHalt();
     }
 
     var ops = Ra8SpiBusOps{};
-    if (ra8_io_spi_bus_as_ops(&spi_bus, &ops) != k_ra8_ok) {
+    if (ra8_io_spi_bus_as_ops(&spi_bus, &ops) != ok) {
         epPanicHalt();
     }
     epaper_cfg.bus = ops;
@@ -309,7 +309,7 @@ fn epBringupPanelBus(pclka_hz: u32) void {
     epaper_cfg.busy_pin = ep_hrdy_pin;
     epaper_cfg.panel_width = ep_panel_w;
     epaper_cfg.panel_height = ep_panel_h;
-    if (ra8_epaper_waveform_cfg_for_lut("M641", &epaper_cfg.waveform) != k_ra8_ok) {
+    if (ra8_epaper_waveform_cfg_for_lut("M641", &epaper_cfg.waveform) != ok) {
         epPanicHalt();
     }
 }
@@ -333,10 +333,10 @@ fn epCalibrateVcom() bool {
         .has_provisioned = false,
     };
     var cal = Ra8EpdCalResult{};
-    if (epd_cal.resolve(&cal_cfg, &cal) != k_ra8_ok) {
+    if (epd_cal.resolve(&cal_cfg, &cal) != ok) {
         return false;
     }
-    return epd_cal.apply(&cal_cfg, &cal) == k_ra8_ok;
+    return epd_cal.apply(&cal_cfg, &cal) == ok;
 }
 
 fn epPaintChecker() void {
@@ -409,7 +409,7 @@ fn epRunRefreshCycle(disp: *const display_pal.Handle, full_err: *i32, part_err: 
     full_err.* = display_pal.abi.display_flush(@ptrCast(@alignCast(disp)), display_pal.abi.display_full_rect(disp), display_refresh_quality_val);
     epReportStage("full-refresh", ra8_now_ms() - t0_full, @as(u32, ep_panel_w) * @as(u32, ep_panel_h));
 
-    part_err.* = k_ra8_err_invalid_arg;
+    part_err.* = invalid_arg;
     if (epRegionFits(ep_box_x, ep_box_y, ep_box_w, ep_box_h, ep_panel_w, ep_panel_h)) {
         epPaintRegionBlack();
         const box = display_pal.Rect{
@@ -446,9 +446,9 @@ pub fn main() void {
         epEmit(ep_msg_fail);
         epPanicHalt();
     };
-    if (init_err != k_ra8_ok or
-        display_pal.abi.display_get_caps(disp, @ptrCast(@alignCast(&caps))) != k_ra8_ok or
-        display_pal.abi.display_get_framebuffer(disp, @ptrCast(@alignCast(&fb))) != k_ra8_ok)
+    if (init_err != ok or
+        display_pal.abi.display_get_caps(disp, @ptrCast(@alignCast(&caps))) != ok or
+        display_pal.abi.display_get_framebuffer(disp, @ptrCast(@alignCast(&fb))) != ok)
     {
         epEmit(ep_msg_fail);
         epPanicHalt();
@@ -460,8 +460,8 @@ pub fn main() void {
         epPanicHalt();
     }
 
-    var full_err: i32 = k_ra8_err_invalid_arg;
-    var part_err: i32 = k_ra8_err_invalid_arg;
+    var full_err: i32 = invalid_arg;
+    var part_err: i32 = invalid_arg;
     epRunRefreshCycle(disp, &full_err, &part_err);
 
     _ = display_pal.abi.display_deinit(disp);
@@ -473,7 +473,7 @@ pub fn main() void {
     epEmit(ep_msg_pass);
 
     while (true) {
-        _ = ra8_board_led_toggle(k_ra8_board_led_blue);
+        _ = ra8_board_led_toggle(ra8_board_led_blue);
         ra8_delay_ms(ep_heartbeat_ms);
     }
 }

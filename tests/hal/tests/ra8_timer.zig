@@ -12,13 +12,13 @@ const test_sleep_ms: u32 = 0;
 
 test "timer now_ms matches time_ms" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(test_cpu_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(test_cpu_hz));
     try std.testing.expectEqual(c.ra8_time_ms(), c.ra8_now_ms());
 }
 
 test "timer now_ms advances with ticks" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(test_cpu_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(test_cpu_hz));
     const start = c.ra8_now_ms();
     for (0..test_tick_add) |_| {
         c.ra8_time_on_tick();
@@ -28,7 +28,7 @@ test "timer now_ms advances with ticks" {
 
 test "timer sleep_ms zero returns immediately" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(test_cpu_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(test_cpu_hz));
     const before = c.ra8_now_ms();
     c.ra8_sleep_ms(test_sleep_ms);
     const after = c.ra8_now_ms();

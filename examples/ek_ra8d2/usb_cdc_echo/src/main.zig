@@ -8,23 +8,23 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_supported: u16 = 263;
-const k_ra8_err_null_ptr: u16 = 1284;
+const ok: u16 = 0;
+const not_supported: u16 = 263;
+const null_ptr: u16 = 1284;
 
 const demo_echo_buf_bytes: usize = 64;
 const demo_poll_budget: u32 = 200000;
 
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_dev_state_default: u8 = 1;
-const k_ra8_usb_dev_state_configured: u8 = 3;
-const k_ra8_cdc_pipe_bulk_out: u8 = 2;
-const k_ra8_cdc_req_get_line_coding: u8 = 33;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_dev_state_default: u8 = 1;
+const ra8_usb_dev_state_configured: u8 = 3;
+const ra8_cdc_pipe_bulk_out: u8 = 2;
+const ra8_cdc_req_get_line_coding: u8 = 33;
 
-const k_ra8_board_usb_port_fs: u8 = 0;
-const k_ra8_board_usb_role_device: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_led1: u8 = 0;
+const ra8_board_usb_port_fs: u8 = 0;
+const ra8_board_usb_role_device: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_led1: u8 = 0;
 
 const demo_int_brdy: u16 = 1 << 8;
 const demo_int_ctrt: u16 = 1 << 11;
@@ -152,24 +152,24 @@ fn cdcCh9Descriptor(action: CdcCh9Action) ?[]const u8 {
 }
 
 fn demoStageDescriptor(action: CdcCh9Action, setup: *const Ra8UsbSetup) u16 {
-    const desc = cdcCh9Descriptor(action) orelse return k_ra8_err_not_supported;
+    const desc = cdcCh9Descriptor(action) orelse return not_supported;
     const want: u16 = @min(@as(u16, @intCast(desc.len)), setup.w_length);
-    return hal.abi.ra8_usb_dcp_in_data(k_ra8_usb_speed_fs, desc.ptr, want);
+    return hal.abi.ra8_usb_dcp_in_data(ra8_usb_speed_fs, desc.ptr, want);
 }
 
 fn demoHandleCdcClassSetup(setup: *const Ra8UsbSetup) u16 {
-    if (setup.b_request == k_ra8_cdc_req_get_line_coding) {
+    if (setup.b_request == ra8_cdc_req_get_line_coding) {
         var coding = Ra8UsbCdcLineCoding{};
         const lc_err = ra8_usb_cdc_get_line_coding(&coding);
-        if (lc_err != k_ra8_ok) return lc_err;
+        if (lc_err != ok) return lc_err;
         var wire: [7]u8 = @splat(0);
         std.mem.writeInt(u32, wire[0..4], coding.dte_rate, .little);
         wire[4] = coding.char_format;
         wire[5] = coding.parity_type;
         wire[6] = coding.data_bits;
         const want: u16 = @min(7, setup.w_length);
-        const in_err = hal.abi.ra8_usb_dcp_in_data(k_ra8_usb_speed_fs, &wire, want);
-        if (in_err != k_ra8_ok) return in_err;
+        const in_err = hal.abi.ra8_usb_dcp_in_data(ra8_usb_speed_fs, &wire, want);
+        if (in_err != ok) return in_err;
     }
     return ra8_usb_cdc_handle_setup(setup);
 }
@@ -179,31 +179,31 @@ fn demoDispatchSetup(setup: *const Ra8UsbSetup) void {
     const err: u16 = switch (action) {
         .get_device_desc, .get_config_desc, .get_string_langid, .get_string_mfg, .get_string_prod, .get_string_serial => demoStageDescriptor(action, setup),
         .set_address => blk: {
-            const e = ra8_usb_set_address(k_ra8_usb_speed_fs, @truncate(setup.w_value));
-            break :blk if (e == k_ra8_ok) hal.abi.ra8_usb_control_response(k_ra8_usb_speed_fs, true) else e;
+            const e = ra8_usb_set_address(ra8_usb_speed_fs, @truncate(setup.w_value));
+            break :blk if (e == ok) hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true) else e;
         },
         .set_configuration => blk: {
-            const e = hal.abi.ra8_usb_control_response(k_ra8_usb_speed_fs, true);
-            if (e == k_ra8_ok) _ = hal.abi.ra8_usb_rearm_out_pipe(k_ra8_usb_speed_fs, k_ra8_cdc_pipe_bulk_out);
+            const e = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true);
+            if (e == ok) _ = hal.abi.ra8_usb_rearm_out_pipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
             break :blk e;
         },
         .cdc_class => demoHandleCdcClassSetup(setup),
-        .stall => k_ra8_err_not_supported,
+        .stall => not_supported,
     };
-    if (err != k_ra8_ok) {
-        _ = hal.abi.ra8_usb_control_response(k_ra8_usb_speed_fs, false);
+    if (err != ok) {
+        _ = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, false);
     }
 }
 
 fn demoHandleDvst() void {
     var state: u8 = 0;
-    if (ra8_usb_get_device_state(k_ra8_usb_speed_fs, &state) != k_ra8_ok) return;
-    if (state == k_ra8_usb_dev_state_default) {
+    if (ra8_usb_get_device_state(ra8_usb_speed_fs, &state) != ok) return;
+    if (state == ra8_usb_dev_state_default) {
         @as(*volatile bool, &configured).* = false;
-        _ = hal.abi.ra8_usb_device_busreset_rearm(k_ra8_usb_speed_fs);
-    } else if (state == k_ra8_usb_dev_state_configured and !@as(*const volatile bool, &configured).*) {
+        _ = hal.abi.ra8_usb_device_busreset_rearm(ra8_usb_speed_fs);
+    } else if (state == ra8_usb_dev_state_configured and !@as(*const volatile bool, &configured).*) {
         @as(*volatile bool, &configured).* = true;
-        _ = hal.abi.ra8_usb_rearm_out_pipe(k_ra8_usb_speed_fs, k_ra8_cdc_pipe_bulk_out);
+        _ = hal.abi.ra8_usb_rearm_out_pipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
         core.log.emitInfo("USBCDC", "usb_cdc_echo configured");
     }
 }
@@ -211,33 +211,33 @@ fn demoHandleDvst() void {
 fn demoEchoBulk() void {
     var buf: [demo_echo_buf_bytes]u8 = @splat(0);
     var len: u16 = buf.len;
-    if (ra8_usb_cdc_recv(&buf, &len) != k_ra8_ok or len == 0) return;
-    if (ra8_usb_cdc_send(&buf, len) != k_ra8_ok) return;
+    if (ra8_usb_cdc_recv(&buf, &len) != ok or len == 0) return;
+    if (ra8_usb_cdc_send(&buf, len) != ok) return;
     @as(*volatile u32, &g_cdc_echo_packets).* +%= 1;
     @as(*volatile u32, &g_cdc_echo_bytes).* +%= len;
     for (0..len) |_| {
-        _ = board.leds.toggle(k_ra8_board_led1);
+        _ = board.leds.toggle(ra8_board_led1);
     }
 }
 
 fn demoPollOnce() void {
     var sts: u16 = 0;
-    if (ra8_usb_get_status(k_ra8_usb_speed_fs, &sts) != k_ra8_ok) return;
+    if (ra8_usb_get_status(ra8_usb_speed_fs, &sts) != ok) return;
     if ((sts & demo_int_ctrt) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_ctrt);
+        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_ctrt);
         var setup = Ra8UsbSetup{};
-        if (ra8_usb_read_setup_if_valid(k_ra8_usb_speed_fs, &setup) == k_ra8_ok) {
+        if (ra8_usb_read_setup_if_valid(ra8_usb_speed_fs, &setup) == ok) {
             demoDispatchSetup(&setup);
         } else {
-            _ = hal.abi.ra8_usb_control_response(k_ra8_usb_speed_fs, true);
+            _ = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true);
         }
     }
     if ((sts & demo_int_dvst) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_dvst);
+        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_dvst);
         demoHandleDvst();
     }
     if ((sts & demo_int_brdy) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(k_ra8_usb_speed_fs, demo_int_brdy);
+        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_brdy);
         demoEchoBulk();
     }
 }
@@ -249,16 +249,16 @@ fn demoPanicHalt() noreturn {
 }
 
 pub fn main() void {
-    const bringup_cfg = board.bringup.Cfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     core.log.init();
     core.log.emitInfo("USBCDC", "usb_cdc_echo boot, CGC PLL2 enable OK");
     hal.isr.enableGlobals();
-    if (hal.usb.cdc.init(k_ra8_usb_speed_fs) != k_ra8_ok) demoPanicHalt();
-    if (hal.usb.cdc.attach(true) != k_ra8_ok) demoPanicHalt();
+    if (hal.usb.cdc.init(ra8_usb_speed_fs) != ok) demoPanicHalt();
+    if (hal.usb.cdc.attach(true) != ok) demoPanicHalt();
     for (0..demo_poll_budget) |_| {
         demoPollOnce();
     }

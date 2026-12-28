@@ -5,8 +5,8 @@
 
 const tz = @import("ra8_tz_secure_boot");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_sau_attr_ns: u8 = 0;
+const ok: u16 = 0;
+const ra8_sau_attr_ns: u8 = 0;
 
 const sbns_ns_load_base: usize = 0x02080000;
 const sbns_ns_run_base: usize = 0x32100000;
@@ -41,9 +41,9 @@ fn ra8_tz_partition_apply(partition: *const Ra8TzPartition) u16 {
 }
 
 const regions = [3]Ra8SauRegion{
-    .{ .base = tz_ns_code_base, .size = tz_ns_code_size, .attr = k_ra8_sau_attr_ns },
-    .{ .base = tz_ns_sram_base, .size = tz_ns_sram_size, .attr = k_ra8_sau_attr_ns },
-    .{ .base = tz_ns_per_base, .size = tz_ns_per_size, .attr = k_ra8_sau_attr_ns },
+    .{ .base = tz_ns_code_base, .size = tz_ns_code_size, .attr = ra8_sau_attr_ns },
+    .{ .base = tz_ns_sram_base, .size = tz_ns_sram_size, .attr = ra8_sau_attr_ns },
+    .{ .base = tz_ns_per_base, .size = tz_ns_per_size, .attr = ra8_sau_attr_ns },
 };
 
 const sram_boundary_val = [4]u32{
@@ -78,6 +78,6 @@ fn tzCopyNsImage() void {
 }
 
 pub export fn ra8_trustzone_init() callconv(.c) void {
-    if (tzPartitionApply() != k_ra8_ok) return;
+    if (tzPartitionApply() != ok) return;
     tzCopyNsImage();
 }

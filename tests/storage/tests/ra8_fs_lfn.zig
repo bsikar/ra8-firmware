@@ -57,27 +57,27 @@ var disk: MemDisk = .{};
 
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * block_size_val);
     const len: usize = @intCast(count * block_size_val);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * block_size_val);
     const len: usize = @intCast(count * block_size_val);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = block_size_val;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const backend: c.Ra8FsBackend = .{
@@ -169,31 +169,31 @@ test "fw_fs LFN: open by long name + 8.3 alias" {
     defer freeVolume();
     try buildVolumeWithLfn();
     var mount: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &mount));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "mybook.epub", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "MyBook.EPUB", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "MYBOOK~1.EPU", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(mount, "other.epub", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "mybook.epub", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "MyBook.EPUB", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "MYBOOK~1.EPU", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(mount, "other.epub", c.ra8_fs_mode_read, &f));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
 }
 
 test "fw_fs LFN: listdir reports the long name" {
     defer freeVolume();
     try buildVolumeWithLfn();
     var mount: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &mount));
 
     var cap: ListdirCapture = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", captureCb, &cap));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", captureCb, &cap));
     try std.testing.expectEqual(@as(u8, 1), cap.count);
     const len = std.mem.indexOfScalar(u8, &cap.last, 0).?;
     try std.testing.expectEqualStrings("mybook.epub", cap.last[0..len]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
 }

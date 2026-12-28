@@ -13,7 +13,7 @@ const TxMutex = extern struct {
 const c6_ble_nimble_str_max: usize = 256;
 const c6_ble_nimble_dec_digits: usize = 10;
 const c6_ble_nimble_hex_digits: usize = 8;
-const k_ra8_ble_addr_bytes: usize = 6;
+const ra8_ble_addr_bytes: usize = 6;
 
 const TX_SUCCESS: u32 = 0;
 const TX_INHERIT: u32 = 1;
@@ -88,9 +88,9 @@ fn c6_ble_nimble_put_hex(value: u32, digits: u8) callconv(.c) void {
 
 pub fn c6_ble_nimble_put_bd_addr_le(bd_addr: ?[*]const u8) callconv(.c) void {
     const addr = bd_addr orelse return;
-    for (0..k_ra8_ble_addr_bytes) |i| {
+    for (0..ra8_ble_addr_bytes) |i| {
         if (i != 0) c6_ble_nimble_puts(":");
-        c6_ble_nimble_put_hex(addr[k_ra8_ble_addr_bytes - 1 - i], 2);
+        c6_ble_nimble_put_hex(addr[ra8_ble_addr_bytes - 1 - i], 2);
     }
 }
 

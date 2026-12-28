@@ -22,10 +22,10 @@ const C6FwverRsp = struct {
     seen: bool = false,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_size: u16 = 0x105;
-const k_ra8_err_validation_failed: u16 = 0x501;
-const k_ra8_err_null_ptr: u16 = 0x504;
+const ok: u16 = 0;
+const invalid_size: u16 = 0x105;
+const validation_failed: u16 = 0x501;
+const null_ptr: u16 = 0x504;
 
 const c6_fwver_rpc_uid: u32 = 1;
 const ESP_SERIAL_IF: u8 = 3;
@@ -52,23 +52,23 @@ fn tlvHead(out: [*]u8, at: usize, typ: u8, len: u16) usize {
 }
 
 pub fn c6_fwver_rpc_request(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
-    const out = out_opt orelse return k_ra8_err_null_ptr;
-    const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
+    const out = out_opt orelse return null_ptr;
+    const out_len = out_len_opt orelse return null_ptr;
     out_len.* = 0;
 
     const req = schema.RpcMessage.initCmd(c6_fwver_rpc_uid, .{ .get_coprocessor_fw_version = {} });
-    const proto_len = codec_rpc.encodedRpcSize(&req) catch return k_ra8_err_validation_failed;
-    if (cap < proto_len + tlv_overhead) return k_ra8_err_invalid_size;
+    const proto_len = codec_rpc.encodedRpcSize(&req) catch return validation_failed;
+    if (cap < proto_len + tlv_overhead) return invalid_size;
 
     var at = tlvHead(out, 0, tlv_t_epname, tlv_ep_len);
     @memcpy(out[at..][0..tlv_ep_len], RPC_EP_NAME_RSP);
     at += tlv_ep_len;
     at = tlvHead(out, at, tlv_t_data, @intCast(proto_len));
 
-    const encoded = codec_rpc.encodeRpc(&req, out[at..cap]) catch return k_ra8_err_validation_failed;
-    if (encoded.len != proto_len) return k_ra8_err_validation_failed;
+    const encoded = codec_rpc.encodeRpc(&req, out[at..cap]) catch return validation_failed;
+    if (encoded.len != proto_len) return validation_failed;
     out_len.* = @intCast(at + proto_len);
-    return k_ra8_ok;
+    return ok;
 }
 
 fn tlvBody(payload: [*]const u8, len: u16, proto_len: *u16) ?[*]const u8 {

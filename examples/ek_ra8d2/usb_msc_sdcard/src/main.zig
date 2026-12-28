@@ -14,7 +14,7 @@ const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
 const net_types = @import("net_types");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
 const sdmsc_thread_stack: usize = 4096;
 const sdmsc_baud: u32 = 115200;
@@ -22,17 +22,17 @@ const sdmsc_sd_spi_channel: u8 = 0;
 const sdmsc_dev_priority: u32 = 8;
 const sdmsc_blocks_per_mib: u32 = 2048;
 
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led2: u32 = 2;
-const k_ra8_board_clock_uart_pmod2: i32 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led2: u32 = 2;
+const ra8_board_clock_uart_pmod2: i32 = 0;
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_usb_port_fs: u8 = 0;
-const k_ra8_board_usb_role_device: u8 = 0;
+const ra8_board_usb_port_fs: u8 = 0;
+const ra8_board_usb_role_device: u8 = 0;
 
-const k_ra8_board_pmod2_spi_sck: u16 = 1537;
-const k_ra8_board_pmod2_spi_cipo: u16 = 1538;
-const k_ra8_board_pmod2_spi_copi: u16 = 1539;
-const k_ra8_board_pmod2_spi_cs: u16 = 1540;
+const ra8_board_pmod2_spi_sck: u16 = 1537;
+const ra8_board_pmod2_spi_cipo: u16 = 1538;
+const ra8_board_pmod2_spi_copi: u16 = 1539;
+const ra8_board_pmod2_spi_cs: u16 = 1540;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -134,39 +134,39 @@ fn sdmscPanicHalt() noreturn {
 
 fn sdmscPrintCardBanner(blocks: u32) u16 {
     var err = console.sdmsc_print("usb_msc_sdcard: card ");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = console.sdmsc_print_dec(blocks);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = console.sdmsc_print(" blocks (");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = console.sdmsc_print_dec(blocks / sdmsc_blocks_per_mib);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return console.sdmsc_print(" MiB)\r\n");
 }
 
 fn sdmscCardUp(pclka_hz: u32) u16 {
     const pins = Ra8SdmmcSpiSciPins{
-        .sck = k_ra8_board_pmod2_spi_sck,
-        .cipo = k_ra8_board_pmod2_spi_cipo,
-        .copi = k_ra8_board_pmod2_spi_copi,
-        .cs = k_ra8_board_pmod2_spi_cs,
+        .sck = ra8_board_pmod2_spi_sck,
+        .cipo = ra8_board_pmod2_spi_cipo,
+        .copi = ra8_board_pmod2_spi_copi,
+        .cs = ra8_board_pmod2_spi_cs,
     };
     var transport = Ra8SdmmcSpiTransport{};
     var err = sdmmc.transportSci(sdmsc_sd_spi_channel, pclka_hz, @ptrCast(&pins), @ptrCast(&transport));
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd transport", err);
         return err;
     }
     err = ra8_sdmmc_spi_init(&transport);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd init (card seated?)", err);
         return err;
     }
     var blocks: u32 = 0;
     err = sdmmc.getCapacity(&blocks);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         @as(*volatile u32, &dbg_sd_err).* = err;
         _ = console.sdmsc_print_fail("sd capacity", err);
         return err;
@@ -179,19 +179,19 @@ fn sdmscCardUp(pclka_hz: u32) u16 {
 fn sdmscSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{
         .console_baud = sdmsc_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) sdmscPanicHalt();
-    if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) sdmscPanicHalt();
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) sdmscPanicHalt();
+    if (ra8_cgc_usbfs_clock_enable() != ok) sdmscPanicHalt();
     var pclka_hz: u32 = 0;
     const clk_sci = FwClockModule{
         .kind = fw_clock_module_uart,
-        .index = @intCast(k_ra8_board_clock_uart_pmod2),
+        .index = @intCast(ra8_board_clock_uart_pmod2),
     };
-    if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok) sdmscPanicHalt();
+    if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != ok) sdmscPanicHalt();
     _ = sdmscCardUp(pclka_hz);
-    if (ra8_board_usb_port_init(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) {
+    if (ra8_board_usb_port_init(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) {
         sdmscPanicHalt();
     }
 }

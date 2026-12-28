@@ -8,7 +8,6 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const fw_app = @import("fw_app");
 
-const k_ra8_ok: u16 = core.err.ok;
 const app_launch_hil_baud: u32 = 115200;
 const app_launch_pass_banner = "app_launch_demo: demo PASS\r\n";
 
@@ -18,7 +17,7 @@ const app_id_settings: u16 = 2;
 const app_reg_cap: usize = 2;
 const app_nav_cap: usize = 4;
 const app_btn_back: u16 = 1;
-const k_ra8_widget_ev_button: u8 = 1;
+const ra8_widget_ev_button: u8 = 1;
 
 const Ra8WidgetEvent = extern struct {
     kind: u8 = 0,
@@ -143,7 +142,7 @@ fn stubOnInput(a: ?*FwApp, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
     const c = ctxFrom(a);
     c.inputs +%= 1;
     const ev = ev_opt orelse return false;
-    if (ev.kind != k_ra8_widget_ev_button or ev.button_id != app_btn_back) {
+    if (ev.kind != ra8_widget_ev_button or ev.button_id != app_btn_back) {
         return false;
     }
     core.log.emitInfo(c.name, "back requested");
@@ -163,7 +162,7 @@ const app_stub_vt = FwAppVtable{
 fn hilConsoleInit() bool {
     const cfg: board.bringup.Cfg = .{ .console_baud = app_launch_hil_baud };
     var out: board.bringup.Rates = .{};
-    return board.bringup.run(&cfg, &out) == k_ra8_ok;
+    return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn hilEmitPass() void {
@@ -172,8 +171,8 @@ fn hilEmitPass() void {
 }
 
 fn registerApps() bool {
-    if (fw_app_registry_init(&reg_val, &slots, app_reg_cap) != k_ra8_ok) return false;
-    if (fw_app_nav_init(&nav_val, &reg_val, &nav_stack, app_nav_cap) != k_ra8_ok) return false;
+    if (fw_app_registry_init(&reg_val, &slots, app_reg_cap) != core.err.ok) return false;
+    if (fw_app_nav_init(&nav_val, &reg_val, &nav_stack, app_nav_cap) != core.err.ok) return false;
     reader_app = .{
         .vt = &app_stub_vt,
         .ctx = &reader_ctx,
@@ -181,7 +180,7 @@ fn registerApps() bool {
         .name = "reader",
         .removable = false,
     };
-    var ok = fw_app_register(&reg_val, &reader_app) == k_ra8_ok;
+    var ok = fw_app_register(&reg_val, &reader_app) == core.err.ok;
     if (ship_settings) {
         settings_app = .{
             .vt = &app_stub_vt,
@@ -191,7 +190,7 @@ fn registerApps() bool {
             .removable = true,
         };
         if (ok) {
-            ok = fw_app_register(&reg_val, &settings_app) == k_ra8_ok;
+            ok = fw_app_register(&reg_val, &settings_app) == core.err.ok;
         }
     }
     return ok;
@@ -199,17 +198,17 @@ fn registerApps() bool {
 
 fn enterReader() bool {
     var depth: u16 = 1;
-    if (fw_app_nav_go(&nav_val, app_id_reader) != k_ra8_ok) return false;
-    if (fw_app_render(&reg_val) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&nav_val, app_id_reader) != core.err.ok) return false;
+    if (fw_app_render(&reg_val) != core.err.ok) return false;
     if (reader_ctx.enters != 1) return false;
-    if (fw_app_nav_depth(&nav_val, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&nav_val, &depth) != core.err.ok) return false;
     return depth == 0;
 }
 
 fn routeBack() bool {
-    const back = Ra8WidgetEvent{ .kind = k_ra8_widget_ev_button, .button_id = app_btn_back };
+    const back = Ra8WidgetEvent{ .kind = ra8_widget_ev_button, .button_id = app_btn_back };
     var handled = false;
-    if (fw_app_route_input(&reg_val, &back, &handled) != k_ra8_ok) return false;
+    if (fw_app_route_input(&reg_val, &back, &handled) != core.err.ok) return false;
     if (!handled) return false;
     return reader_ctx.inputs == 1;
 }
@@ -217,12 +216,12 @@ fn routeBack() bool {
 fn switchAndBack() bool {
     var depth: u16 = 0;
     var popped = false;
-    if (fw_app_nav_go(&nav_val, app_id_settings) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&nav_val, app_id_settings) != core.err.ok) return false;
     if (reader_ctx.leaves != 1) return false;
     if (settings_ctx.enters != 1) return false;
-    if (fw_app_nav_depth(&nav_val, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&nav_val, &depth) != core.err.ok) return false;
     if (depth != 1) return false;
-    if (fw_app_nav_back(&nav_val, &popped) != k_ra8_ok) return false;
+    if (fw_app_nav_back(&nav_val, &popped) != core.err.ok) return false;
     if (!popped) return false;
     if (settings_ctx.leaves != 1) return false;
     return reader_ctx.enters == 2;
@@ -233,7 +232,7 @@ fn selfcheck() bool {
     if (!routeBack()) return false;
     if (ship_settings and !switchAndBack()) return false;
     var act: ?*FwApp = null;
-    if (fw_app_active(&reg_val, &act) != k_ra8_ok) return false;
+    if (fw_app_active(&reg_val, &act) != core.err.ok) return false;
     const active = act orelse return false;
     return active.id == app_id_reader;
 }

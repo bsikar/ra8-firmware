@@ -26,10 +26,10 @@ fn ramWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) callconv(.
     const ram: *TestRamSink = @ptrCast(@alignCast(context.?));
     ram.calls += 1;
     if (ram.fail_call != 0 and ram.calls == ram.fail_call) {
-        return .{ .status = c.k_ra8_test_output_error, .accepted = 0, .os_error = c.EIO };
+        return .{ .status = c.ra8_test_output_error, .accepted = 0, .os_error = c.EIO };
     }
     if (ram.zero_progress) {
-        return .{ .status = c.k_ra8_test_output_ok, .accepted = 0, .os_error = 0 };
+        return .{ .status = c.ra8_test_output_ok, .accepted = 0, .os_error = 0 };
     }
     var accepted = length;
     if (ram.max_chunk != 0 and accepted > ram.max_chunk) {
@@ -40,11 +40,11 @@ fn ramWrite(context: ?*anyopaque, bytes: ?[*]const u8, length: usize) callconv(.
         accepted = available;
     }
     if (accepted == 0) {
-        return .{ .status = c.k_ra8_test_output_short, .accepted = 0, .os_error = 0 };
+        return .{ .status = c.ra8_test_output_short, .accepted = 0, .os_error = 0 };
     }
     @memcpy(ram.bytes[ram.length .. ram.length + accepted], bytes.?[0..accepted]);
     ram.length += accepted;
-    return .{ .status = c.k_ra8_test_output_ok, .accepted = accepted, .os_error = 0 };
+    return .{ .status = c.ra8_test_output_ok, .accepted = accepted, .os_error = 0 };
 }
 
 test "injected positive-short retries, zero-progress, and error latches" {
@@ -54,7 +54,7 @@ test "injected positive-short retries, zero-progress, and error latches" {
 
     try std.testing.expect(c.internal_test_output_init(&output, ramWrite, &ram));
     try std.testing.expectEqual(
-        c.k_ra8_test_output_ok,
+        c.ra8_test_output_ok,
         c.internal_test_output_write_all(&output, payload.ptr, payload.len),
     );
     try std.testing.expectEqual(test_output_short_calls, ram.calls);
@@ -64,14 +64,14 @@ test "injected positive-short retries, zero-progress, and error latches" {
     ram = .{ .zero_progress = true };
     try std.testing.expect(c.internal_test_output_init(&output, ramWrite, &ram));
     try std.testing.expectEqual(
-        c.k_ra8_test_output_short,
+        c.ra8_test_output_short,
         c.internal_test_output_text(&output, "x"),
     );
 
     ram = .{ .fail_call = 1 };
     try std.testing.expect(c.internal_test_output_init(&output, ramWrite, &ram));
     try std.testing.expectEqual(
-        c.k_ra8_test_output_error,
+        c.ra8_test_output_error,
         c.internal_test_output_text(&output, "x"),
     );
     try std.testing.expectEqual(@as(c_int, c.EIO), output.os_error);
@@ -91,7 +91,7 @@ test "signed, unsigned, padded-hex, and fixed-two formatting" {
     _ = c.internal_test_output_text(&output, "|");
     _ = c.internal_test_output_fixed2(&output, test_output_fixed_value);
 
-    try std.testing.expectEqual(c.k_ra8_test_output_ok, output.status);
+    try std.testing.expectEqual(c.ra8_test_output_ok, output.status);
     try std.testing.expectEqual(expected.len, ram.length);
     try std.testing.expectEqualStrings(expected, ram.bytes[0..expected.len]);
 }
@@ -105,7 +105,7 @@ test "exact raw-pipe output and observable EPIPE propagation" {
     var state: c.Ra8TestOutputFd = .{};
     try std.testing.expect(c.internal_test_output_fd_init(&output, &state, descriptors[1]));
     try std.testing.expectEqual(
-        c.k_ra8_test_output_ok,
+        c.ra8_test_output_ok,
         c.internal_test_output_write_all(&output, payload.ptr, payload.len),
     );
 
@@ -125,7 +125,7 @@ test "exact raw-pipe output and observable EPIPE propagation" {
     state = .{};
     try std.testing.expect(c.internal_test_output_fd_init(&output, &state, descriptors[1]));
     try std.testing.expectEqual(
-        c.k_ra8_test_output_error,
+        c.ra8_test_output_error,
         c.internal_test_output_text(&output, "broken"),
     );
     try std.testing.expectEqual(@as(c_int, c.EPIPE), output.os_error);

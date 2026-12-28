@@ -8,7 +8,6 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
 const doc_demo_period_ms: u32 = 1000;
 
 const doc_demo_operands = [8]u16{
@@ -38,11 +37,11 @@ fn hwSum(out_sum: *u16) u16 {
     for (doc_demo_operands[1..]) |op| {
         var partial: u16 = 0;
         const err = hal.sys.doc.ra8_doc_add16(acc, op, &partial);
-        if (err != k_ra8_ok) return err;
+        if (err != core.err.ok) return err;
         acc = partial;
     }
     out_sum.* = acc;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn setupOrHalt() void {
@@ -50,16 +49,16 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (hal.sys.doc.ra8_doc_init() != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
+    if (hal.sys.doc.ra8_doc_init() != core.err.ok) panicHalt();
 }
 
 fn oneIter(out_match: *bool) u16 {
     var hw: u16 = 0;
     const err = hwSum(&hw);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     out_match.* = hw == swSum();
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -69,7 +68,7 @@ pub fn main() void {
     while (true) {
         var match = false;
         const err = oneIter(&match);
-        if (err == k_ra8_ok and match) {
+        if (err == core.err.ok and match) {
             const p: *volatile u32 = @ptrCast(&g_doc_match);
             p.* +%= 1;
             _ = board.leds.toggle(board.leds.led1);

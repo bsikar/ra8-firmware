@@ -24,9 +24,9 @@ const alloc_max: usize = 8192;
 const queue_words_max: u32 = 16;
 const queue_word_bytes: u32 = 4;
 const queue_elems_max: u32 = 64;
-const max_queues: usize = abi.k_ra8_esp_hosted_max_queues;
-const pool_bytes: usize = abi.k_ra8_esp_hosted_pool_bytes;
-const queue_pool_bytes: usize = abi.k_ra8_esp_hosted_queue_pool_bytes;
+const max_queues: usize = abi.ra8_esp_hosted_max_queues;
+const pool_bytes: usize = abi.ra8_esp_hosted_pool_bytes;
+const queue_pool_bytes: usize = abi.ra8_esp_hosted_queue_pool_bytes;
 
 const AllocHdr = extern struct {
     base: ?*anyopaque,
@@ -61,7 +61,7 @@ var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
 pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
     if (pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool already initialised");
-        return abi.k_ra8_err_invalid_state;
+        return abi.invalid_state;
     }
     pool_state = .{};
     if (tx.bytePoolCreate(
@@ -71,7 +71,7 @@ pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
         @as(tx.ULONG, @intCast(transport_mem.len)),
     ) != tx.TX_SUCCESS) {
         abi.ra8_log_emit_error(mem_tag, "transport byte pool refused");
-        return abi.k_ra8_err_rtos_error;
+        return abi.rtos_error;
     }
     if (tx.bytePoolCreate(
         &pool_state.queue_pool,
@@ -82,26 +82,26 @@ pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
         _ = tx.bytePoolDelete(&pool_state.transport);
         pool_state = .{};
         abi.ra8_log_emit_error(mem_tag, "queue byte pool refused");
-        return abi.k_ra8_err_rtos_error;
+        return abi.rtos_error;
     }
     pool_state.ready = true;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn rtosPoolDeinit() callconv(.c) abi.Ra8Err {
     if (!pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool not initialised");
-        return abi.k_ra8_err_not_initialized;
+        return abi.not_initialized;
     }
-    var worst: abi.Ra8Err = abi.k_ra8_ok;
+    var worst: abi.Ra8Err = abi.ok;
     for (&pool_state.queues) |*q| {
         if (!q.used) continue;
-        if (tx.queueDelete(&q.cb) != tx.TX_SUCCESS) worst = abi.k_ra8_err_rtos_error;
-        if (tx.byteRelease(q.storage) != tx.TX_SUCCESS) worst = abi.k_ra8_err_rtos_error;
+        if (tx.queueDelete(&q.cb) != tx.TX_SUCCESS) worst = abi.rtos_error;
+        if (tx.byteRelease(q.storage) != tx.TX_SUCCESS) worst = abi.rtos_error;
         q.used = false;
     }
-    if (tx.bytePoolDelete(&pool_state.queue_pool) != tx.TX_SUCCESS) worst = abi.k_ra8_err_rtos_error;
-    if (tx.bytePoolDelete(&pool_state.transport) != tx.TX_SUCCESS) worst = abi.k_ra8_err_rtos_error;
+    if (tx.bytePoolDelete(&pool_state.queue_pool) != tx.TX_SUCCESS) worst = abi.rtos_error;
+    if (tx.bytePoolDelete(&pool_state.transport) != tx.TX_SUCCESS) worst = abi.rtos_error;
     pool_state = .{};
     return worst;
 }
@@ -144,25 +144,25 @@ pub fn rtosAlloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
 pub fn rtosRelease(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     const addr = @intFromPtr(ptr);
     if (addr < hdr_bytes) {
         abi.ra8_log_emit_error(mem_tag, "release of a pointer this port never handed out");
-        return abi.k_ra8_err_invalid_arg;
+        return abi.invalid_arg;
     }
     var hdr: AllocHdr = undefined;
     const hdr_ptr: [*]u8 = @ptrFromInt(addr - hdr_bytes);
     @memcpy(std.mem.asBytes(&hdr), hdr_ptr[0..@sizeOf(AllocHdr)]);
     if (hdr.magic != hdr_magic) {
         abi.ra8_log_emit_error(mem_tag, "release of a pointer this port never handed out");
-        return abi.k_ra8_err_invalid_arg;
+        return abi.invalid_arg;
     }
     var cleared = hdr;
     cleared.magic = 0;
     @memcpy(hdr_ptr[0..@sizeOf(AllocHdr)], std.mem.asBytes(&cleared));
-    if (tx.byteRelease(hdr.base) != tx.TX_SUCCESS) return abi.k_ra8_err_rtos_error;
-    return abi.k_ra8_ok;
+    if (tx.byteRelease(hdr.base) != tx.TX_SUCCESS) return abi.rtos_error;
+    return abi.ok;
 }
 
 pub fn rtosBlockSize(
@@ -171,20 +171,20 @@ pub fn rtosBlockSize(
 ) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "block_size of a null pointer");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     const out_size = out_size_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "out_size is NULL");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     const addr = @intFromPtr(ptr);
-    if (addr < hdr_bytes) return abi.k_ra8_err_invalid_arg;
+    if (addr < hdr_bytes) return abi.invalid_arg;
     var hdr: AllocHdr = undefined;
     const src: [*]const u8 = @ptrFromInt(addr - hdr_bytes);
     @memcpy(std.mem.asBytes(&hdr), src[0..@sizeOf(AllocHdr)]);
-    if (hdr.magic != hdr_magic) return abi.k_ra8_err_invalid_arg;
+    if (hdr.magic != hdr_magic) return abi.invalid_arg;
     out_size.* = hdr.size;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn rtosQueueWords(item_bytes: u32) callconv(.c) u32 {
@@ -233,7 +233,7 @@ fn hRealloc(mem_opt: ?*anyopaque, newsize: usize) callconv(.c) ?*anyopaque {
         return null;
     }
     var oldsize: usize = 0;
-    if (rtosBlockSize(mem, &oldsize) != abi.k_ra8_ok) return null;
+    if (rtosBlockSize(mem, &oldsize) != abi.ok) return null;
     const fresh = rtosAlloc(newsize, align_none) orelse return null;
     const dst: [*]u8 = @ptrCast(fresh);
     const src: [*]const u8 = @ptrCast(mem);
@@ -335,7 +335,7 @@ fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
 pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "vtable is NULL");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     out._h_memcpy = hMemcpy;
     out._h_memset = hMemset;
@@ -351,7 +351,7 @@ pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_queue_msg_waiting = hQueueMsgWaiting;
     out._h_reset_queue = hResetQueue;
     out._h_destroy_queue = hDestroyQueue;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 const test_stubs = if (@import("builtin").is_test) struct {
@@ -371,7 +371,7 @@ test "adversarial rtos_pool: queue_words resists u32 overflow and block_size rej
 
     var sz: usize = 999;
     try std.testing.expectEqual(
-        abi.k_ra8_err_invalid_arg,
+        abi.invalid_arg,
         rtosBlockSize(@ptrFromInt(4), &sz),
     );
     try std.testing.expectEqual(@as(usize, 999), sz);

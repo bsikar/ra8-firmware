@@ -56,35 +56,35 @@ pub fn forC(comptime C: type) type {
 
         pub fn fltRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             _ = ctx;
-            if (lba + count > flt.block_count) return C.k_ra8_err_out_of_range;
+            if (lba + count > flt.block_count) return C.out_of_range;
             if (flt_read_arm != flt_region_none and fltRegionOf(@intCast(lba)) == flt_read_arm) {
                 flt_read_arm = flt_region_none;
-                return C.k_ra8_err_out_of_range;
+                return C.out_of_range;
             }
             const n: usize = @as(usize, count) * flt_block_size;
             const off: usize = @as(usize, @intCast(lba)) * flt_block_size;
-            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], flt.bytes[off..][0..n]);
-            return C.k_ra8_ok;
+            @memcpy((buf orelse return C.null_ptr)[0..n], flt.bytes[off..][0..n]);
+            return C.ok;
         }
 
         pub fn fltWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             _ = ctx;
-            if (lba + count > flt.block_count) return C.k_ra8_err_out_of_range;
+            if (lba + count > flt.block_count) return C.out_of_range;
             if (flt_write_arm != flt_region_none and fltRegionOf(@intCast(lba)) == flt_write_arm) {
                 flt_write_arm = flt_region_none;
-                return C.k_ra8_err_out_of_range;
+                return C.out_of_range;
             }
             const n: usize = @as(usize, count) * flt_block_size;
             const off: usize = @as(usize, @intCast(lba)) * flt_block_size;
-            @memcpy(flt.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
-            return C.k_ra8_ok;
+            @memcpy(flt.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
+            return C.ok;
         }
 
         pub fn fltCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = flt.block_count;
             block_size.?.* = flt_block_size;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const flt_backend: C.Ra8FsBackend = .{
@@ -110,8 +110,8 @@ pub fn forC(comptime C: type) type {
             flt.block_count = flt_blocks;
             @memset(flt.bytes[0..total], @intCast(flt_fill));
             var opts: C.Ra8FsFormatOpts = .{};
-            opts.type = C.k_ra8_fs_type_exfat;
-            if (C.ra8_fs_format(&flt_backend, &opts) != C.k_ra8_ok) @panic("format failed");
+            opts.type = C.ra8_fs_type_exfat;
+            if (C.ra8_fs_format(&flt_backend, &opts) != C.ok) @panic("format failed");
         }
 
         pub fn fltBindGeometry(h_in: ?*const C.Ra8FsMount) void {
@@ -131,7 +131,7 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn fltMount(out_h: *?*C.Ra8FsMount) void {
-            if (C.ra8_fs_mount(&flt_backend, out_h) != C.k_ra8_ok) @panic("mount failed");
+            if (C.ra8_fs_mount(&flt_backend, out_h) != C.ok) @panic("mount failed");
             fltBindGeometry(out_h.*.?);
         }
 
@@ -142,7 +142,7 @@ pub fn forC(comptime C: type) type {
             while (i < len) : (i += 1) {
                 make_buf[i] = @truncate(i & flt_byte_mask);
             }
-            if (C.ra8_fs_write_file(h, name, &make_buf, len) != C.k_ra8_ok) @panic("write_file failed");
+            if (C.ra8_fs_write_file(h, name, &make_buf, len) != C.ok) @panic("write_file failed");
         }
     };
 }

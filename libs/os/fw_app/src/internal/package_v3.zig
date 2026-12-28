@@ -85,28 +85,28 @@ pub const PlatformLimits = struct {
 
 /// On-disk wire header for `.fwapp` format revision 3 (224 bytes, zero padding).
 pub const HeaderV3 = extern struct {
-    magic: u32,
-    format_version: u32,
-    abi_major: u16,
-    abi_minor: u16,
-    app_version_major: u16,
-    app_version_minor: u16,
-    app_version_patch: u16,
-    flags: u16,
-    entry_offset: u32,
-    code_size: u32,
-    data_size: u32,
-    bss_size: u32,
-    stack_size: u32,
-    ram_cap_bytes: u32,
-    flash_cap_bytes: u32,
-    capability_mask: u64,
-    app_id: [appimg.Width.app_id]u8,
-    display_name: [appimg.Width.display_name]u8,
-    icon_offset: u32,
-    icon_length: u32,
-    payload_sha256: [Format.sha256_bytes]u8,
-    signature: [Format.signature_bytes]u8,
+    magic: u32 = 0,
+    format_version: u32 = 0,
+    abi_major: u16 = 0,
+    abi_minor: u16 = 0,
+    app_version_major: u16 = 0,
+    app_version_minor: u16 = 0,
+    app_version_patch: u16 = 0,
+    flags: u16 = 0,
+    entry_offset: u32 = 0,
+    code_size: u32 = 0,
+    data_size: u32 = 0,
+    bss_size: u32 = 0,
+    stack_size: u32 = 0,
+    ram_cap_bytes: u32 = 0,
+    flash_cap_bytes: u32 = 0,
+    capability_mask: u64 = 0,
+    app_id: [appimg.Width.app_id]u8 = @splat(0),
+    display_name: [appimg.Width.display_name]u8 = @splat(0),
+    icon_offset: u32 = 0,
+    icon_length: u32 = 0,
+    payload_sha256: [Format.sha256_bytes]u8 = @splat(0),
+    signature: [Format.signature_bytes]u8 = @splat(0),
 
     pub fn payloadLenChecked(self: HeaderV3) ?usize {
         const code_data = std.math.add(usize, self.code_size, self.data_size) catch return null;
@@ -308,7 +308,7 @@ pub fn packInto(
     const icon_off: u32 = if (icon != null) std.math.add(u32, code_u32, data_u32) catch return Error.OutOfRange else 0;
     const icon_len: u32 = if (icon != null) Format.icon_bytes else 0;
 
-    var hdr = std.mem.zeroes(HeaderV3);
+    var hdr: HeaderV3 = .{};
     hdr.magic = Format.magic;
     hdr.format_version = Format.version_v3;
     hdr.abi_major = spec.abi_major;

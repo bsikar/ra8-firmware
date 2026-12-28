@@ -42,9 +42,9 @@ fn buildFat32Vol() !void {
     fat_dir.disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.disk.byte_count);
     @memset(fat_dir.disk.bytes, 0);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat32;
+    opts.type = c.ra8_fs_type_fat32;
     opts.label = "ALLOCCOV";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fat_dir.state_backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fat_dir.state_backend, &opts));
 }
 
 fn readFsinfoFree() u32 {
@@ -57,7 +57,7 @@ fn readFsinfoFree() u32 {
 
 fn seedFile(h: ?*c.Ra8FsMount) !void {
     const payload: [ac_payload]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "DATA.BIN", &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, "DATA.BIN", &payload, payload.len));
 }
 
 test "fs alloc: an out-of-range BPB_FSInfo is treated as absent" {
@@ -68,9 +68,9 @@ test "fs alloc: an out-of-range BPB_FSInfo is treated as absent" {
     fat_dir.disk.bytes[ac_bpb_off_fsi + 1] = @intCast((ac_fsi_bad_lba >> ac_shift_byte) & ac_byte_mask);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     try seedFile(h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     try std.testing.expectEqual(before, readFsinfoFree());
 }
 
@@ -80,40 +80,40 @@ test "fs alloc: FSInfo seed reports its read failures" {
 
     armInject(ac_reads_locate);
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_mount(&inject_backend, &h));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_mount(&inject_backend, &h));
 
     armInject(ac_reads_sector);
     h = null;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_mount(&inject_backend, &h));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_mount(&inject_backend, &h));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: FSInfo writeback reports its I/O failures" {
     defer fat_dir.freeVol();
     try buildFat32Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     try seedFile(h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "DATA.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, "DATA.BIN"));
 
     const saved = h.?.backend;
     fat_dir.swapToInject(h, 0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_unmount(h));
     h.?.backend = saved;
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     try seedFile(h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "DATA.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, "DATA.BIN"));
     fat_dir.swapToInject(h, @intCast(fat_dir.geo_reads_inf), 1);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_unmount(h));
     h.?.backend = saved;
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     try std.testing.expect(readFsinfoFree() != ac_free_unknown);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }

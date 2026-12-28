@@ -3,14 +3,14 @@
 //! Pure-Zig RA8 `gpt` peripheral register definitions and MMIO accessors.
 
 pub const Ra8GptAddr = usize;
-pub const k_ra8_gpt0_base_addr: Ra8GptAddr = 0x40322000;
-pub const k_ra8_gpt_gtclk_addr: Ra8GptAddr = 0x40323F10;
-pub const k_ra8_gpt_odc_base_addr: Ra8GptAddr = 0x40324000;
-pub const k_ra8_gpt_ops_base_addr: Ra8GptAddr = 0x40323F00;
+pub const ra8_gpt0_base_addr: Ra8GptAddr = 0x40322000;
+pub const ra8_gpt_gtclk_addr: Ra8GptAddr = 0x40323F10;
+pub const ra8_gpt_odc_base_addr: Ra8GptAddr = 0x40324000;
+pub const ra8_gpt_ops_base_addr: Ra8GptAddr = 0x40323F00;
 
 pub const Ra8GptLimits = u16;
-pub const k_ra8_gpt_channel_count: Ra8GptLimits = 14;
-pub const k_ra8_gpt_channel_stride: Ra8GptLimits = 0x100;
+pub const ra8_gpt_channel_count: Ra8GptLimits = 14;
+pub const ra8_gpt_channel_stride: Ra8GptLimits = 0x100;
 
 pub const RGptChannelRegs = extern struct {
     GTWP: u32,
@@ -69,6 +69,6 @@ pub const RGptChannelRegs = extern struct {
 };
 
 pub inline fn ra8_gpt(channel: u8) ?*volatile RGptChannelRegs {
-    if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_gpt_channel_count))) return null;
-    return @ptrFromInt((@as(usize, k_ra8_gpt0_base_addr + (channel) * @as(usize, @intCast(k_ra8_gpt_channel_stride)))));
+    if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(ra8_gpt_channel_count))) return null;
+    return @ptrFromInt((@as(usize, ra8_gpt0_base_addr + (channel) * @as(usize, @intCast(ra8_gpt_channel_stride)))));
 }

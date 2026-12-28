@@ -32,13 +32,13 @@ comptime {
 
 fn initStormGuard(speed: u8) void {
     var slot: u16 = 0;
-    if (ra8_hal.abi.ra8_isr_lookup_slot(isr.pickEvent(speed), &slot) == fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_isr_lookup_slot(isr.pickEvent(speed), &slot) == fw_core.err.ok) {
         state.usb_irq_slot = slot;
     }
 }
 
 fn initBindOwner(speed: u8) u16 {
-    const slave = runtime_hooks.slave() orelse return fw_core.err.k_ra8_err_invalid_state;
+    const slave = runtime_hooks.slave() orelse return fw_core.err.invalid_state;
     const owner: *ux.UxSlaveDcd = &slave.ux_system_slave_dcd;
     owner.ux_slave_dcd_status = ux.UX_DCD_STATUS_OPERATIONAL;
     owner.ux_slave_dcd_controller_type = state.ra8_usb_dcd_controller_id;
@@ -55,7 +55,7 @@ fn initBindOwner(speed: u8) u16 {
 
     if (comptime !state.options.polled_only) {
         var rc = ra8_hal.abi.ra8_isr_init();
-        if (rc != fw_core.err.k_ra8_ok) return rc;
+        if (rc != fw_core.err.ok) return rc;
         rc = ra8_hal.abi.ra8_isr_register(
             isr.pickEvent(speed),
             isr.pickIsr(speed),
@@ -63,10 +63,10 @@ fn initBindOwner(speed: u8) u16 {
             state.ra8_usb_dcd_isr_prio,
             null,
         );
-        if (rc != fw_core.err.k_ra8_ok) return rc;
+        if (rc != fw_core.err.ok) return rc;
         initStormGuard(speed);
     }
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 fn initParseFramework(device: *ux.UxSlaveDevice) void {
@@ -139,17 +139,17 @@ pub export fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void {
 /// Bring up the USBX DCD bridge for the selected RA8 USB controller.
 pub export fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16 {
     if (speed > ra8_hal.usb.speed_hs) {
-        return fw_core.err.k_ra8_err_invalid_arg;
+        return fw_core.err.invalid_arg;
     }
     var rc = ra8_hal.abi.ra8_usb_device_init(speed);
-    if (rc != fw_core.err.k_ra8_ok) return rc;
+    if (rc != fw_core.err.ok) return rc;
 
     ra8_hal.abi.ra8_usb_attach_handler(speed, &isr.eventCb, null);
 
     rc = initBindOwner(speed);
-    if (rc != fw_core.err.k_ra8_ok) return rc;
+    if (rc != fw_core.err.ok) return rc;
 
-    const slave = runtime_hooks.slave() orelse return fw_core.err.k_ra8_err_invalid_state;
+    const slave = runtime_hooks.slave() orelse return fw_core.err.invalid_state;
     slave.ux_system_slave_speed = if (speed == ra8_hal.usb.speed_hs)
         ux.UX_HIGH_SPEED_DEVICE
     else
@@ -167,13 +167,13 @@ pub export fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16 {
     }
 
     state.logInfo("DCD bridge installed");
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 /// Tear down the USBX DCD bridge.
 pub fn ux_dcd_ra8_usb_uninitialize() u16 {
     if (state.dcd.state == state.ux_dcd_ra8_usb_state_uninit) {
-        return fw_core.err.k_ra8_err_invalid_state;
+        return fw_core.err.invalid_state;
     }
     ra8_hal.abi.ra8_usb_attach_handler(state.dcd.speed, null, null);
     _ = ra8_hal.abi.ra8_usb_device_deinit(state.dcd.speed);
@@ -183,7 +183,7 @@ pub fn ux_dcd_ra8_usb_uninitialize() u16 {
     }
     state.dcd.state = state.ux_dcd_ra8_usb_state_uninit;
     state.dcd.owner = null;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 /// Query the DCD bridge lifecycle state.
@@ -210,12 +210,12 @@ fn portClassTrampoline(command: ?*ux.UxSlaveClassCommand) callconv(.c) u32 {
 
 fn portSystemInit(pool: ?*anyopaque, pool_bytes: u32) callconv(.c) u16 {
     if (pool == null or pool_bytes == 0) {
-        return fw_core.err.k_ra8_err_invalid_arg;
+        return fw_core.err.invalid_arg;
     }
     return if (runtime_hooks.systemInitialize(pool, pool_bytes, null, 0) == ux.UX_SUCCESS)
-        fw_core.err.k_ra8_ok
+        fw_core.err.ok
     else
-        fw_core.err.k_ra8_err_invalid_state;
+        fw_core.err.invalid_state;
 }
 
 fn portErrorCbRegister(error_cb: ?usb_pal.ErrorCb) callconv(.c) u16 {
@@ -225,7 +225,7 @@ fn portErrorCbRegister(error_cb: ?usb_pal.ErrorCb) callconv(.c) u16 {
     } else {
         runtime_hooks.errorCallbackRegister(null);
     }
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 fn portDeviceStackInit(
@@ -249,7 +249,7 @@ fn portDeviceStackInit(
         langid_fw_len,
         null,
     );
-    return if (status == ux.UX_SUCCESS) fw_core.err.k_ra8_ok else fw_core.err.k_ra8_err_invalid_state;
+    return if (status == ux.UX_SUCCESS) fw_core.err.ok else fw_core.err.invalid_state;
 }
 
 fn portClassRegister(
@@ -259,11 +259,11 @@ fn portClassRegister(
     interface: u8,
     class_param: ?*anyopaque,
 ) callconv(.c) u16 {
-    const param = class_param orelse return fw_core.err.k_ra8_err_invalid_arg;
+    const param = class_param orelse return fw_core.err.invalid_arg;
 
     const name = std.mem.sliceTo(class_name_z, 0);
     if (name.len == 0 or name.len >= port_class_name.len) {
-        return fw_core.err.k_ra8_err_invalid_arg;
+        return fw_core.err.invalid_arg;
     }
     @memcpy(port_class_name[0..name.len], name);
     port_class_name[name.len] = 0;
@@ -276,7 +276,7 @@ fn portClassRegister(
         interface,
         param,
     );
-    return if (status == ux.UX_SUCCESS) fw_core.err.k_ra8_ok else fw_core.err.k_ra8_err_invalid_state;
+    return if (status == ux.UX_SUCCESS) fw_core.err.ok else fw_core.err.invalid_state;
 }
 
 fn portDcdOpen(port: u8) callconv(.c) u16 {

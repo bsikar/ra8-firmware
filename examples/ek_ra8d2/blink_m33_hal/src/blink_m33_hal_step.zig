@@ -3,12 +3,12 @@
 
 //! One-iteration LED1 blink step for the HAL-based M33 example.
 
-const k_ra8_level_low: u8 = 0;
-const k_ra8_level_high: u8 = 1;
-const k_ra8_pin_led1: u16 = 0x0600;
-const k_ra8_port0_base: usize = 0x4040_0000;
-const k_ra8_port_stride: usize = 0x20;
-const k_ra8_pcntr_high_half_shift: u5 = 16;
+const ra8_level_low: u8 = 0;
+const ra8_level_high: u8 = 1;
+const ra8_pin_led1: u16 = 0x0600;
+const ra8_port0_base: usize = 0x4040_0000;
+const ra8_port_stride: usize = 0x20;
+const ra8_pcntr_high_half_shift: u5 = 16;
 
 const PortRegs = extern struct {
     PCNTR1: u32,
@@ -26,13 +26,13 @@ fn pinPin(pin: u16) u8 {
 }
 
 fn pcntrSetOutput(port: u8, pin: u8, level: u8) void {
-    const addr: usize = k_ra8_port0_base + (@as(usize, port) * k_ra8_port_stride);
+    const addr: usize = ra8_port0_base + (@as(usize, port) * ra8_port_stride);
     const port_regs: *volatile PortRegs = @ptrFromInt(addr);
     const pdr_mask: u32 = @as(u32, 1) << @as(u5, @intCast(pin));
-    const podr_mask: u32 = pdr_mask << k_ra8_pcntr_high_half_shift;
+    const podr_mask: u32 = pdr_mask << ra8_pcntr_high_half_shift;
     var pcntr1 = port_regs.PCNTR1;
     pcntr1 |= pdr_mask;
-    if (level == k_ra8_level_high) {
+    if (level == ra8_level_high) {
         pcntr1 |= podr_mask;
     } else {
         pcntr1 &= ~podr_mask;
@@ -42,10 +42,10 @@ fn pcntrSetOutput(port: u8, pin: u8, level: u8) void {
 
 /// Advance the blink by one step: toggle `level` and drive LED1 to the new level.
 pub fn step(level: u8) u8 {
-    const next: u8 = if (level == k_ra8_level_high)
-        k_ra8_level_low
+    const next: u8 = if (level == ra8_level_high)
+        ra8_level_low
     else
-        k_ra8_level_high;
-    pcntrSetOutput(pinPort(k_ra8_pin_led1), pinPin(k_ra8_pin_led1), next);
+        ra8_level_high;
+    pcntrSetOutput(pinPort(ra8_pin_led1), pinPin(ra8_pin_led1), next);
     return next;
 }

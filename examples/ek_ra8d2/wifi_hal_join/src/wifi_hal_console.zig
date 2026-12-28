@@ -9,13 +9,13 @@ pub const Ra8WifiMac = extern struct {
     octet: [6]u8 = @splat(0),
 };
 
-const k_ra8_wifi_mac_bytes: usize = 6;
+const ra8_wifi_mac_bytes: usize = 6;
 const wifi_hal_sck_hz: u32 = 5000000;
 const wifi_hal_str_max: usize = 256;
 const wifi_hal_dec_digits: usize = 10;
 const wifi_hal_hex_digits: usize = 8;
-const k_ra8_c6link_frame_bytes: u32 = 1600;
-const k_ra8_board_pmod1_sci_channel: u32 = 2;
+const ra8_c6link_frame_bytes: u32 = 1600;
+const ra8_board_pmod1_sci_channel: u32 = 2;
 
 pub fn wifi_hal_puts(text: []const u8) void {
     const len = @min(text.len, wifi_hal_str_max);
@@ -81,7 +81,7 @@ pub fn wifi_hal_put_ip(ip: u32) callconv(.c) void {
 
 pub fn wifi_hal_put_mac(mac_opt: ?*const Ra8WifiMac) callconv(.c) void {
     const mac = mac_opt orelse return;
-    for (0..k_ra8_wifi_mac_bytes) |i| {
+    for (0..ra8_wifi_mac_bytes) |i| {
         if (i != 0) wifi_hal_puts(":");
         wifi_hal_put_hex(mac.octet[i], 2);
     }
@@ -95,10 +95,10 @@ pub fn wifi_hal_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     wifi_hal_put_u32(pclka_hz);
     wifi_hal_puts("\r\n");
     wifi_hal_puts("wifi_hal: spi sci=");
-    wifi_hal_put_u32(k_ra8_board_pmod1_sci_channel);
+    wifi_hal_put_u32(ra8_board_pmod1_sci_channel);
     wifi_hal_puts(" sck_hz=");
     wifi_hal_put_u32(wifi_hal_sck_hz);
     wifi_hal_puts(" frame_bytes=");
-    wifi_hal_put_u32(k_ra8_c6link_frame_bytes);
+    wifi_hal_put_u32(ra8_c6link_frame_bytes);
     wifi_hal_puts("\r\n");
 }

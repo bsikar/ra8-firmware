@@ -10,7 +10,7 @@ const hal = @import("ra8_hal");
 const display_pal = @import("ra8_display_pal");
 const gfx = @import("fw_gfx");
 
-const k_ra8_board_led_blue: u8 = 0;
+const ra8_board_led_blue: u8 = 0;
 const display_pixfmt_rgb565: u8 = 0;
 const tone_fb_w: u16 = 1024;
 const tone_fb_h: u16 = 600;
@@ -54,7 +54,7 @@ const BringupOut = board.bringup.Rates;
 
 const display_backend_lcd_ra8_glcdc_val = display_pal.backend_lcd_ra8_glcdc;
 const fw_gfx_font_8x16 = gfx.font.font_8x16;
-const k_ra8_gfx_tone_lut_nominal = gfx.gfx.tone_lut_nominal;
+const ra8_gfx_tone_lut_nominal = gfx.gfx.tone_lut_nominal;
 const GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
@@ -129,7 +129,7 @@ fn renderToneDemo() void {
         }
     }
 
-    _ = gfx.abi.fw_gfx_tone_prepare(&k_ra8_gfx_tone_lut_nominal, &map_nominal);
+    _ = gfx.abi.fw_gfx_tone_prepare(&ra8_gfx_tone_lut_nominal, &map_nominal);
     _ = gfx.abi.fw_gfx_tone_prepare(&calibrated_s_curve, &map_calibrated);
 
     _ = gfx.abi.fw_gfx_text_out(40, 22, "Panel Gray-Level Tone LUT Calibration", &fw_gfx_font_8x16, tone_ink_argb, tone_paper_argb);
@@ -149,7 +149,7 @@ fn renderToneDemo() void {
     var i: usize = 0;
     while (i < 16) : (i += 1) {
         const px = 40 + @as(i32, @intCast(i)) * patch_w;
-        const nom_g: u32 = k_ra8_gfx_tone_lut_nominal.level_gray8[i];
+        const nom_g: u32 = ra8_gfx_tone_lut_nominal.level_gray8[i];
         const nom_c: u32 = 0xFF00_0000 | (nom_g << 16) | (nom_g << 8) | nom_g;
         _ = gfx.abi.fw_gfx_rect(px, 298, patch_w, 24, nom_c, true);
         _ = gfx.abi.fw_gfx_rect(px, 298, patch_w, 24, tone_edge_argb, false);
@@ -164,7 +164,7 @@ fn renderToneDemo() void {
     _ = gfx.abi.fw_gfx_rect(40, 375, @intCast(tone_ramp_w), 42, 0xFF2E_7D32, false);
     _ = gfx.abi.fw_gfx_text_out(56, 388, "PASS: 16-knot LUT strictly monotonic & unbiased blue-noise dither verified", &fw_gfx_font_8x16, 0xFF1B_5E20, 0xFFEB_F5EE);
 
-    _ = board.leds.on(k_ra8_board_led_blue);
+    _ = board.leds.on(ra8_board_led_blue);
     const msg = "gfx-tone-lut-demo: lut=strictly_monotonic PASS\r\n";
     _ = board.console.write(msg);
 }

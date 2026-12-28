@@ -125,7 +125,7 @@ fn ctrtHandleValid(speed: u8) void {
         .w_index = usbindx_live,
         .w_length = usbleng_live,
     };
-    reg.INTSTS0 = ~soc.usb.k_ra8_intsts0_mask_valid;
+    reg.INTSTS0 = ~soc.usb.ra8_intsts0_mask_valid;
 
     var is_set_address = false;
     if ((usbreq_live & state.ra8_usb_usbreq_breq_mask) == state.ra8_usb_usbreq_set_addr) {
@@ -142,18 +142,18 @@ fn ctrtHandleValid(speed: u8) void {
 
 /// Handle the CTRT (control-transfer-stage) interrupt branch.
 pub fn handleCtrt(speed: u8, intsts0: u16) void {
-    const ctsq: u16 = intsts0 & soc.usb.k_ra8_intsts0_mask_ctsq;
-    const have_valid = (intsts0 & soc.usb.k_ra8_intsts0_mask_valid) != 0;
+    const ctsq: u16 = intsts0 & soc.usb.ra8_intsts0_mask_ctsq;
+    const have_valid = (intsts0 & soc.usb.ra8_intsts0_mask_valid) != 0;
 
     if (have_valid) {
         ctrtHandleValid(speed);
     }
 
     switch (ctsq) {
-        soc.usb.k_ra8_ctsq_rdss, soc.usb.k_ra8_ctsq_wrss, soc.usb.k_ra8_ctsq_wrnd => {
+        soc.usb.ra8_ctsq_rdss, soc.usb.ra8_ctsq_wrss, soc.usb.ra8_ctsq_wrnd => {
             _ = ra8_hal.abi.ra8_usb_control_response(speed, true);
         },
-        soc.usb.k_ra8_ctsq_sqer => {
+        soc.usb.ra8_ctsq_sqer => {
             _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
         },
         else => {},
@@ -184,7 +184,7 @@ pub fn handleCtrlOutData(speed: u8) void {
         data_ptr,
         wlen,
         &rx,
-    ) != fw_core.err.k_ra8_ok) {
+    ) != fw_core.err.ok) {
         _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
         return;
     }

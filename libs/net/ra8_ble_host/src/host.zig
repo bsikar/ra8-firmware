@@ -684,7 +684,7 @@ pub const Host = struct {
 /// to `ra8_ble_host.types.Transport`.
 pub const Ra8H4Transport = struct {
     pub const SendFn = *const fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) callconv(.c) u16;
-    pub const k_ra8_ok: u16 = 0;
+    pub const ok: u16 = 0;
 
     c_send: SendFn,
     c_ctx: ?*anyopaque = null,
@@ -700,6 +700,6 @@ pub const Ra8H4Transport = struct {
         const self: *Ra8H4Transport = @ptrCast(@alignCast(ctx.?));
         if (h4_pkt.len > std.math.maxInt(u16)) return error.InvalidLength;
         const rc = self.c_send(self.c_ctx, h4_pkt.ptr, @intCast(h4_pkt.len));
-        if (rc != k_ra8_ok) return error.TransportFailed;
+        if (rc != ok) return error.TransportFailed;
     }
 };

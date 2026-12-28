@@ -17,8 +17,8 @@ const c = header.c;
 const schema = c6proto.schema;
 const codec_rpc = c6proto.codec_rpc;
 
-const header_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
-const max_payload: u16 = @intCast(c.k_ra8_c6link_max_payload);
+const header_bytes: usize = @intCast(c.ra8_c6link_header_bytes);
+const max_payload: u16 = @intCast(c.ra8_c6link_max_payload);
 
 fn stage(link: *c.Link, req: *const schema.RpcMessage) c.Ra8Err {
     link.tx_len = 0;
@@ -78,7 +78,7 @@ pub fn call(
     link.wait.armed = true;
 
     var stats: c.Stats = .{};
-    const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
+    const pumped = pump_mod.runPump(link, @intCast(c.ra8_c6link_rpc_transfers), &stats);
     const got = link.wait.satisfied;
     const result = link.wait.result;
     clear(link);

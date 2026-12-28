@@ -82,21 +82,21 @@ test "jpeg_sw MC/DC get_dimensions: pad+marker+seg+wh decisions" {
     c.ra8_fake_mmap_reset();
     var w: u16 = 0;
     var h: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&pad_jpeg, pad_jpeg.len, &w, &h));
+    try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&pad_jpeg, pad_jpeg.len, &w, &h));
     try std.testing.expectEqual(@as(u16, 16), w);
 
     w = 0;
     h = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&soi_eoi_jpeg, soi_eoi_jpeg.len, &w, &h));
+    try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&soi_eoi_jpeg, soi_eoi_jpeg.len, &w, &h));
     try std.testing.expectEqual(@as(u16, 16), w);
     try std.testing.expectEqual(@as(u16, 32), h);
 
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&bad_seg_jpeg, bad_seg_jpeg.len, &w, &h) != c.k_ra8_ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&over_seg_jpeg, over_seg_jpeg.len, &w, &h) != c.k_ra8_ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&w0_jpeg, w0_jpeg.len, &w, &h) != c.k_ra8_ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&h0_jpeg, h0_jpeg.len, &w, &h) != c.k_ra8_ok);
+    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&bad_seg_jpeg, bad_seg_jpeg.len, &w, &h) != c.ok);
+    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&over_seg_jpeg, over_seg_jpeg.len, &w, &h) != c.ok);
+    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&w0_jpeg, w0_jpeg.len, &w, &h) != c.ok);
+    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&h0_jpeg, h0_jpeg.len, &w, &h) != c.ok);
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         c.fw_jpeg_sw_get_dimensions(&sof2_jpeg, sof2_jpeg.len, &w, &h),
     );
 
@@ -109,7 +109,7 @@ test "jpeg_sw MC/DC get_dimensions: pad+marker+seg+wh decisions" {
     for (ok_cases) |case| {
         w = 0;
         h = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(case.ptr, @intCast(case.len), &w, &h));
+        try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(case.ptr, @intCast(case.len), &w, &h));
         try std.testing.expectEqual(@as(u16, 16), w);
         try std.testing.expectEqual(@as(u16, 16), h);
     }
@@ -123,13 +123,13 @@ test "jpeg_sw MC/DC decode: pad-skip + sof unsupported + RST marker" {
     fillGradient(&rgb_in, jt_w, jt_h);
     var produced: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.k_ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
+        c.ok,
+        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
     );
     var dw: u16 = 0;
     var dh: u16 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
@@ -141,7 +141,7 @@ test "jpeg_sw MC/DC decode: pad-skip + sof unsupported + RST marker" {
     var dw2: u16 = 0;
     var dh2: u16 = 0;
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&prog_jpeg, prog_jpeg.len, &out_buf, out_buf.len, &dw2, &dh2) != c.k_ra8_ok,
+        c.fw_jpeg_sw_decode(&prog_jpeg, prog_jpeg.len, &out_buf, out_buf.len, &dw2, &dh2) != c.ok,
     );
 }
 
@@ -159,7 +159,7 @@ test "jpeg_sw MC/DC dec_parse_dqt + dec_parse_dht guards" {
     };
     for (cases) |case| {
         try std.testing.expect(
-            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.k_ra8_ok,
+            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.ok,
         );
     }
 }
@@ -173,23 +173,23 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
 
     var produced: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.k_ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
+        c.ok,
+        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
     );
     var dw: u16 = 0;
     var dh: u16 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
     produced = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.k_ra8_jpeg_sw_quality_min, &jpeg, jt_jpeg_cap, &produced),
+        c.ok,
+        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_min, &jpeg, jt_jpeg_cap, &produced),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
@@ -199,7 +199,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
     };
     var out_buf: [jpeg_out_small]u8 = @splat(0);
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&sof0_ncomp2, sof0_ncomp2.len, &out_buf, out_buf.len, &dw, &dh) != c.k_ra8_ok,
+        c.fw_jpeg_sw_decode(&sof0_ncomp2, sof0_ncomp2.len, &out_buf, out_buf.len, &dw, &dh) != c.ok,
     );
 
     const sof0_bad_subsamp = [_]u8{
@@ -207,7 +207,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
         0x01, 0x21, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9,
     };
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&sof0_bad_subsamp, sof0_bad_subsamp.len, &out_buf, out_buf.len, &dw, &dh) != c.k_ra8_ok,
+        c.fw_jpeg_sw_decode(&sof0_bad_subsamp, sof0_bad_subsamp.len, &out_buf, out_buf.len, &dw, &dh) != c.ok,
     );
 }
 
@@ -217,13 +217,13 @@ test "jpeg_sw MC/DC dec_skip_segment + decode SOF-range" {
     var dw: u16 = 0;
     var dh: u16 = 0;
 
-    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_short, app1_short.len, &out, out.len, &dw, &dh) != c.k_ra8_ok);
-    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_overrun, app1_overrun.len, &out, out.len, &dw, &dh) != c.k_ra8_ok);
+    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_short, app1_short.len, &out, out.len, &dw, &dh) != c.ok);
+    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_overrun, app1_overrun.len, &out, out.len, &dw, &dh) != c.ok);
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         c.fw_jpeg_sw_decode(&sof1_jpeg, sof1_jpeg.len, &out, out.len, &dw, &dh),
     );
-    try std.testing.expect(c.fw_jpeg_sw_decode(&dac_then_short, dac_then_short.len, &out, out.len, &dw, &dh) != c.k_ra8_ok);
+    try std.testing.expect(c.fw_jpeg_sw_decode(&dac_then_short, dac_then_short.len, &out, out.len, &dw, &dh) != c.ok);
 }
 
 test "jpeg_sw MC/DC decode: RST in marker chain" {
@@ -240,7 +240,7 @@ test "jpeg_sw MC/DC decode: RST in marker chain" {
     };
     for (cases) |case| {
         try std.testing.expect(
-            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.k_ra8_ok,
+            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.ok,
         );
     }
 }

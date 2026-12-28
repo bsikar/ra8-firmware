@@ -11,10 +11,10 @@ const std = @import("std");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_validation_failed: u16 = 0x501;
-const k_ra8_dfu_run_base: usize = 0x2202_0000;
-const k_ra8_wdt0: u32 = 0;
+const ok: u16 = 0;
+const validation_failed: u16 = 0x501;
+const ra8_dfu_run_base: usize = 0x2202_0000;
+const ra8_wdt0: u32 = 0;
 
 const confirm_probe_sentinel: usize = 0x2201_0000;
 const confirm_probe_counter: usize = 0x2201_0004;
@@ -43,7 +43,7 @@ fn payloadZeroBss() void {
 
 fn payloadSelfTest() bool {
     const pc_hint = @intFromPtr(&payloadSelfTest);
-    if (pc_hint < k_ra8_dfu_run_base) {
+    if (pc_hint < ra8_dfu_run_base) {
         return false;
     }
     const sp_val: u32 = @truncate(@intFromPtr(&pc_hint));
@@ -84,7 +84,7 @@ pub export fn payload_reset() callconv(.c) noreturn {
 
     counter.* = 0;
     if (!payloadSelfTest()) {
-        err_word.* = k_ra8_err_validation_failed;
+        err_word.* = validation_failed;
         sentinel.* = confirm_sentinel_fail;
         while (true) {
             asm volatile ("wfi");
@@ -93,12 +93,12 @@ pub export fn payload_reset() callconv(.c) noreturn {
 
     const confirm_err = ra8_dfu_confirm();
     err_word.* = confirm_err;
-    sentinel.* = if (confirm_err == k_ra8_ok) confirm_sentinel_ok else confirm_sentinel_fail;
+    sentinel.* = if (confirm_err == ok) confirm_sentinel_ok else confirm_sentinel_fail;
 
     // NASA Rule 2 exemption: terminal leaf payload heartbeat loop; refreshes WDT0
     // if trial watchdog was armed by the bootloader before hand-off.
     while (true) {
-        _ = ra8_wdt_refresh_for(k_ra8_wdt0);
+        _ = ra8_wdt_refresh_for(ra8_wdt0);
         counter.* = counter.* +% 1;
     }
 }

@@ -20,7 +20,7 @@ const test_setup_breq: u8 = 0x42;
 const sample_desc = [test_desc_len]u8{ 0x09, 0x02, 0x12, 0x00, 0x01, 0x01, 0x00, 0x80 };
 
 var setup_cb_calls: i32 = 0;
-var setup_cb_return_code: c.Ra8Err = c.k_ra8_ok;
+var setup_cb_return_code: c.Ra8Err = c.ok;
 
 fn testSetupCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
@@ -34,59 +34,59 @@ fn prep() void {
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_pvnd_close();
     setup_cb_calls = 0;
-    setup_cb_return_code = c.k_ra8_ok;
+    setup_cb_return_code = c.ok;
 }
 
 test "ra8_usb_pvnd_set_descriptors: NULL / zero-len / store" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_init(c.ra8_usb_speed_fs));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pvnd_set_descriptors(null, test_desc_len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pvnd_set_descriptors(&sample_desc, 0));
+    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_pvnd_set_descriptors(null, test_desc_len));
+    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_pvnd_set_descriptors(&sample_desc, 0));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         usb_ext.ra8_usb_pvnd_set_descriptors(&sample_desc, @intCast(sample_desc.len)),
     );
 }
 
 test "ra8_usb_pvnd_recv reports no_data and zeroes got_len on empty pipe" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_init(c.ra8_usb_speed_fs));
 
     var buf: [test_recv_capacity]u8 = @splat(0);
     var got: u16 = t_got_unset;
-    try std.testing.expectEqual(c.k_ra8_err_no_data, usb_ext.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
+    try std.testing.expectEqual(c.no_data, usb_ext.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
     try std.testing.expectEqual(@as(u16, 0), got);
 }
 
 test "ra8_usb_pvnd_recv drains a staged bank and reports the byte count" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_init(c.ra8_usb_speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = test_pipe1_brdy_bit;
-    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.k_ra8_fifoctr_frdy)) | test_recv_avail;
+    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.ra8_fifoctr_frdy)) | test_recv_avail;
 
     var buf: [test_recv_capacity]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
     try std.testing.expectEqual(test_recv_avail, got);
 }
 
 test "ra8_usb_pvnd_handle_setup stalls EP0 when the vendor callback fails" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_attach_setup_handler(testSetupCb, null));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_attach_setup_handler(testSetupCb, null));
 
-    setup_cb_return_code = c.k_ra8_err_timeout;
+    setup_cb_return_code = c.timeout;
     var setup: c.Ra8UsbSetup = .{};
-    setup.bm_request_type = @intCast(usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
+    setup.bm_request_type = @intCast(usb_ext.ra8_pvnd_bm_vendor_dev_in);
     setup.b_request = test_setup_breq;
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_pvnd_handle_setup(&setup));
     try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
 }
 
@@ -95,8 +95,8 @@ test "ra8_usb_pvnd_init maps a device-init failure to hw_init_failed" {
 
     var i: u16 = 0;
     while (i < test_mstp_saturate) : (i += 1) {
-        _ = c.ra8_mstp_enable(soc.mstp.k_ra8_mstp_usbfs);
+        _ = c.ra8_mstp_enable(soc.mstp.ra8_mstp_usbfs);
     }
 
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, usb_ext.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.hw_init_failed, usb_ext.ra8_usb_pvnd_init(c.ra8_usb_speed_fs));
 }

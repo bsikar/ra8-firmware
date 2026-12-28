@@ -18,17 +18,17 @@ fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
     fillPayload(&payload);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var back: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
     try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &payload, &back);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
@@ -52,7 +52,7 @@ fn listNameAt(l: *const lfn_util.NameList, idx: usize) []const u8 {
 
 fn listdirIsExactly(h: *c.Ra8FsMount, path: [:0]const u8, want: []const u8) !bool {
     var l: lfn_util.NameList = .{};
-    if (c.ra8_fs_listdir(h, path.ptr, collectCb, &l) != c.k_ra8_ok) {
+    if (c.ra8_fs_listdir(h, path.ptr, collectCb, &l) != c.ok) {
         return false;
     }
     if (l.count != 1) {
@@ -72,10 +72,10 @@ fn createEmptyFiles(h: *c.Ra8FsMount, dir_path: []const u8, count: u32) !void {
 
         var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(
-            c.k_ra8_ok,
-            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.k_ra8_fs_mode_write, &f),
+            c.ok,
+            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.ra8_fs_mode_write, &f),
         );
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
 }
 
@@ -83,7 +83,7 @@ test "lfn write: a 26-character name round-trips" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -102,7 +102,7 @@ test "lfn write: 13 / 14 / 26-character group boundaries" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -118,7 +118,7 @@ test "lfn write: 13 / 14 / 26-character group boundaries" {
     try writeAndVerify(mount, n26);
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(@as(u32, 3), l.count);
     try std.testing.expectEqualStrings("Thirteen1.chr", listNameAt(&l, 0));
     try std.testing.expectEqualStrings("Fourteen12.chr", listNameAt(&l, 1));
@@ -136,7 +136,7 @@ test "lfn write: colliding basis names get ~1 ~2 ~3" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -157,7 +157,7 @@ test "lfn write: colliding basis names get ~1 ~2 ~3" {
     try std.testing.expectEqual(@as(u32, 3), found);
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(@as(u32, 3), l.count);
     try std.testing.expectEqualStrings("Long Document Three.txt", listNameAt(&l, 2));
     try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(mount));
@@ -167,7 +167,7 @@ test "lfn write: NTRes case flags instead of a chain" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -191,7 +191,7 @@ test "lfn write: NTRes case flags instead of a chain" {
     try std.testing.expectEqual(@as(u32, 0), r.orphans);
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(@as(u32, 2), l.count);
     try std.testing.expectEqualStrings("data.log", listNameAt(&l, 0));
     try std.testing.expectEqualStrings("Mix.Log", listNameAt(&l, 1));
@@ -201,7 +201,7 @@ test "lfn write: base and extension case flags are independent" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -215,7 +215,7 @@ test "lfn write: base and extension case flags are independent" {
     try std.testing.expectEqual(@as(u8, lfn_util.lw_ntres_ext), lfn_util.rootSlot(mount, 2)[lfn_util.lw_off_ntres]);
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(@as(u32, 4), l.count);
     try std.testing.expectEqualStrings("readme.TXT", listNameAt(&l, 0));
     try std.testing.expectEqualStrings("NOTICE.txt", listNameAt(&l, 1));
@@ -231,17 +231,17 @@ test "lfn write: a run that does not fit grows the directory" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/SUB"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(mount, "/SUB"));
     try createEmptyFiles(mount, "/SUB", lww_sub_fill);
 
     try writeAndVerify(mount, "/SUB/Spilling Over The Edge.txt");
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/SUB", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/SUB", collectCb, &l));
     try std.testing.expectEqual(lww_sub_fill + 1, l.count);
     try std.testing.expectEqualStrings("Spilling Over The Edge.txt", listNameAt(&l, lww_sub_fill));
 }
@@ -250,7 +250,7 @@ test "lfn write: the fixed root cannot grow -> no_mem" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -258,8 +258,8 @@ test "lfn write: the fixed root cannot grow -> no_mem" {
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(
-        c.k_ra8_err_no_mem,
-        c.ra8_fs_open(mount, "/Needs Three Slots Here.txt", c.k_ra8_fs_mode_write, &f),
+        c.no_mem,
+        c.ra8_fs_open(mount, "/Needs Three Slots Here.txt", c.ra8_fs_mode_write, &f),
     );
 
     var r: lfn_util.ScanResult = .{};
@@ -273,16 +273,16 @@ test "lfn write: unstorable names are refused" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(mount, "/who?.txt", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(mount, "/", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(mount, "/bad|name"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_open(mount, "/who?.txt", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_open(mount, "/", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(mount, "/bad|name"));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/D"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(mount, "/D"));
     var toolong: [lfn_util.lw_path_cap]u8 = @splat(0);
     const prefix = "/D/";
     @memcpy(toolong[0..prefix.len], prefix);
@@ -291,18 +291,18 @@ test "lfn write: unstorable names are refused" {
     toolong[lead + lfn_util.lw_max_name + 1] = 0;
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name + 1 :0].ptr, c.k_ra8_fs_mode_write, &f),
+        c.invalid_arg,
+        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name + 1 :0].ptr, c.ra8_fs_mode_write, &f),
     );
 
     toolong[lead + lfn_util.lw_max_name] = 0;
     const leaf = toolong[lead .. lead + lfn_util.lw_max_name];
     try std.testing.expectEqual(@as(usize, lfn_util.lw_max_name), leaf.len);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name :0].ptr, c.k_ra8_fs_mode_write, &f),
+        c.ok,
+        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name :0].ptr, c.ra8_fs_mode_write, &f),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try std.testing.expect(try listdirIsExactly(mount, "/D", leaf));
     try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(mount));
 }

@@ -22,14 +22,14 @@ const Ra8UsbHmscDevice = extern struct {
     product_id: u16 = 0,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led2: u32 = 2;
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_speed_hs: u8 = 1;
-const k_ra8_psel_usb_fs: u8 = 19;
-const k_ra8_psel_usb_hs: u8 = 20;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led2: u32 = 2;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_speed_hs: u8 = 1;
+const ra8_psel_usb_fs: u8 = 19;
+const ra8_psel_usb_hs: u8 = 20;
 
 const fileops_pin_hs_vbus: u16 = 0x0408;
 const fileops_pin_fs_vbus: u16 = 0x0407;
@@ -44,75 +44,75 @@ fn panicHalt() noreturn {
 }
 
 fn routeUsbOrHalt() void {
-    if (board.io_expander.setUsbhsHostMode() != k_ra8_ok) panicHalt();
-    if (board.usb.hsPowerSet(true) != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_hs_vbus, k_ra8_psel_usb_hs, "fileops.hs_vbus") != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbus, k_ra8_psel_usb_fs, "fileops.fs_vbus") != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbusen, k_ra8_psel_usb_fs, "fileops.fs_vbusen") != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dp, k_ra8_psel_usb_fs, "fileops.fs_dp") != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dm, k_ra8_psel_usb_fs, "fileops.fs_dm") != k_ra8_ok) panicHalt();
+    if (board.io_expander.setUsbhsHostMode() != ok) panicHalt();
+    if (board.usb.hsPowerSet(true) != ok) panicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_hs_vbus, ra8_psel_usb_hs, "fileops.hs_vbus") != ok) panicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbus, ra8_psel_usb_fs, "fileops.fs_vbus") != ok) panicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbusen, ra8_psel_usb_fs, "fileops.fs_vbusen") != ok) panicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dp, ra8_psel_usb_fs, "fileops.fs_dp") != ok) panicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dm, ra8_psel_usb_fs, "fileops.fs_dm") != ok) panicHalt();
 }
 
 fn setupOrHalt() void {
     const bringup_cfg = board.bringup.Cfg{
         .console_baud = steps.fileops_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
+    if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) panicHalt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) panicHalt();
     routeUsbOrHalt();
 }
 
 fn portName(speed: u8) []const u8 {
-    return if (speed == k_ra8_usb_speed_hs) "USB-HS" else "USB-FS";
+    return if (speed == ra8_usb_speed_hs) "USB-HS" else "USB-FS";
 }
 
 fn printAttach(device: *const Ra8UsbHmscDevice, speed: u8) u16 {
     var err = steps.print("ra8d2 fileops: device attached vid=0x");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.printHex(device.vendor_id, steps.fileops_hex_chars_u16);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.print(" pid=0x");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.printHex(device.product_id, steps.fileops_hex_chars_u16);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.print(" port=");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.print(portName(speed));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return steps.print("\r\n");
 }
 
 fn runLadder(speed: u8) u16 {
     var err = steps.print("ra8d2 fileops: probing ");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.print(portName(speed));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = steps.print("\r\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = usb_api.ra8_usb_hmsc_init(speed);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = steps.printFail("host init", err);
         return err;
     }
 
     var device = Ra8UsbHmscDevice{};
     err = usb_api.ra8_usb_hmsc_enumerate(@ptrCast(&device));
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
     err = printAttach(&device, speed);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
 
     var mount: ?*steps.Ra8FsMount = null;
     err = steps.mountVolume(&mount);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         steps.probeLayout();
         _ = usb_api.ra8_usb_hmsc_close();
         return err;
@@ -123,33 +123,33 @@ fn runLadder(speed: u8) u16 {
         return core.err.invalid_state;
     };
     err = steps.suiteCreate(mounted);
-    if (err == k_ra8_ok) {
+    if (err == ok) {
         err = steps.suiteMutate(mounted);
     }
     _ = fs.abi.ra8_fs_unmount(mount);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = usb_api.ra8_usb_hmsc_close();
         return err;
     }
 
     err = steps.print("ra8d2 fileops: ALL FILE OPS PASSED\r\n");
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.on(k_ra8_board_led1);
-    return k_ra8_ok;
+    if (err != ok) return err;
+    _ = board.leds.on(ra8_board_led1);
+    return ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (steps.print("ra8d2 fileops: ready, plug a USB drive into either USB jack\r\n") != k_ra8_ok) panicHalt();
+    if (steps.print("ra8d2 fileops: ready, plug a USB drive into either USB jack\r\n") != ok) panicHalt();
 
-    var speed: u8 = k_ra8_usb_speed_hs;
+    var speed: u8 = ra8_usb_speed_hs;
     var err = runLadder(speed);
-    while (err != k_ra8_ok) {
+    while (err != ok) {
         _ = steps.printFail("ladder", err);
         _ = steps.print("ra8d2 fileops: trying the other port in 5 s\r\n");
         core.time.delayMs(steps.fileops_retry_ms);
-        speed = if (speed == k_ra8_usb_speed_hs) k_ra8_usb_speed_fs else k_ra8_usb_speed_hs;
+        speed = if (speed == ra8_usb_speed_hs) ra8_usb_speed_fs else ra8_usb_speed_hs;
         err = runLadder(speed);
     }
 

@@ -142,7 +142,7 @@ var root_panel: abi.WidgetPanel = .{
     .box_scratch = &root_scratch,
     .count = root_n,
     .box_cap = root_cap,
-    .axis = abi.k_ra8_widget_axis_col,
+    .axis = abi.ra8_widget_axis_col,
 };
 var root: abi.Widget = .{};
 
@@ -221,7 +221,7 @@ fn buildTree() bool {
     leafInit(&root_kids[w_grid], abi.fw_widget_book_grid_vtable(), &grid, 0, 1);
     leafInit(&root_kids[w_prog], abi.fw_widget_progress_bar_vtable(), &prog, prog_h, 0);
     leafInit(&root_kids[w_nav], abi.fw_widget_nav_bar_vtable(), &nav, nav_h, 0);
-    return abi.fw_widget_panel_init(&root, &root_panel) == abi.k_ra8_ok;
+    return abi.fw_widget_panel_init(&root, &root_panel) == abi.ok;
 }
 
 fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
@@ -244,39 +244,39 @@ const display_cfg: abi.DisplayCfg = .{
 };
 
 fn panelUp() bool {
-    if (abi.display_init(&display_cfg, &display) != abi.k_ra8_ok or display == null) return false;
+    if (abi.display_init(&display_cfg, &display) != abi.ok or display == null) return false;
     var fb: abi.DisplayFb = .{};
-    if (abi.display_get_framebuffer(display, &fb) != abi.k_ra8_ok) return false;
+    if (abi.display_get_framebuffer(display, &fb) != abi.ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
-    return abi.displayBindGfx(&fb) == abi.k_ra8_ok;
+    return abi.displayBindGfx(&fb) == abi.ok;
 }
 
 fn flushRect(dmg: *const abi.Rect, hint: u8) void {
     const d = display orelse return;
     if (dmg.w <= 0 or dmg.h <= 0) return;
     const r: abi.DisplayRect = .{ .x = @intCast(dmg.x), .y = @intCast(dmg.y), .w = @intCast(dmg.w), .h = @intCast(dmg.h) };
-    const dh = if (hint == abi.k_ra8_widget_refresh_fast) abi.display_refresh_fast else abi.display_refresh_quality;
+    const dh = if (hint == abi.ra8_widget_refresh_fast) abi.display_refresh_fast else abi.display_refresh_quality;
     _ = abi.display_flush(d, r, dh);
 }
 
 fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
-    invalidateAll(abi.k_ra8_widget_refresh_quality);
+    invalidateAll(abi.ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
-    var hint: u8 = abi.k_ra8_widget_refresh_none;
+    var hint: u8 = abi.ra8_widget_refresh_none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) != abi.k_ra8_ok) return false;
-    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != abi.k_ra8_widget_refresh_quality) return false;
+    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
+    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != abi.ra8_widget_refresh_quality) return false;
     crc0.* = fbHash();
     d0.* = nd;
 
     clock_val += 1;
     clockFmt();
-    _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.ra8_widget_refresh_fast);
     dmg = .{};
-    hint = abi.k_ra8_widget_refresh_none;
+    hint = abi.ra8_widget_refresh_none;
     nd = 0;
-    if (compose(&dmg, &hint, &nd) != abi.k_ra8_ok) return false;
-    if (nd != 1 or dmg.x != 0 or dmg.y != 0 or dmg.w != fb_w or dmg.h != status_h or hint != abi.k_ra8_widget_refresh_fast) return false;
+    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
+    if (nd != 1 or dmg.x != 0 or dmg.y != 0 or dmg.w != fb_w or dmg.h != status_h or hint != abi.ra8_widget_refresh_fast) return false;
     crc1.* = fbHash();
     d1.* = nd;
     return crc0.* != crc1.*;
@@ -285,7 +285,7 @@ fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{ .console_baud = uart_baud };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) failHalt("widget-chrome-demo: FAIL init\r\n");
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) failHalt("widget-chrome-demo: FAIL init\r\n");
     abi.ra8_isr_globals_enable();
     print("widget-chrome-demo: boot\r\n");
 
@@ -309,20 +309,20 @@ pub fn main() void {
     print(" flush=512x44 hint=fast PASS\r\n");
 
     _ = abi.fw_gfx_clear(col_clear);
-    invalidateAll(abi.k_ra8_widget_refresh_quality);
+    invalidateAll(abi.ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
-    var hint: u8 = abi.k_ra8_widget_refresh_none;
+    var hint: u8 = abi.ra8_widget_refresh_none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) == abi.k_ra8_ok) flushRect(&dmg, hint);
+    if (compose(&dmg, &hint, &nd) == abi.ok) flushRect(&dmg, hint);
 
     while (true) {
         clock_val += 1;
         clockFmt();
-        _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.k_ra8_widget_refresh_fast);
+        _ = abi.fw_widget_invalidate(&root_kids[w_status], abi.ra8_widget_refresh_fast);
         var d2: abi.Rect = .{};
-        var h2: u8 = abi.k_ra8_widget_refresh_none;
+        var h2: u8 = abi.ra8_widget_refresh_none;
         var n2: u16 = 0;
-        if (compose(&d2, &h2, &n2) == abi.k_ra8_ok) flushRect(&d2, h2);
+        if (compose(&d2, &h2, &n2) == abi.ok) flushRect(&d2, h2);
         abi.ra8_delay_ms(frame_ms);
     }
 }

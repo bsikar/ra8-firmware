@@ -10,13 +10,13 @@ const fw_core = @import("fw_core");
 pub const core = @import("internal/root.zig");
 
 pub const Err = struct {
-    pub const ok = fw_core.err.k_ra8_ok;
-    pub const no_mem = fw_core.err.k_ra8_err_no_mem;
-    pub const invalid_size = fw_core.err.k_ra8_err_invalid_size;
-    pub const not_initialized = fw_core.err.k_ra8_err_not_initialized;
-    pub const hw_timeout = fw_core.err.k_ra8_err_hw_timeout;
-    pub const hw_error = fw_core.err.k_ra8_err_hw_error;
-    pub const null_ptr = fw_core.err.k_ra8_err_null_ptr;
+    pub const ok = fw_core.err.ok;
+    pub const no_mem = fw_core.err.no_mem;
+    pub const invalid_size = fw_core.err.invalid_size;
+    pub const not_initialized = fw_core.err.not_initialized;
+    pub const hw_timeout = fw_core.err.hw_timeout;
+    pub const hw_error = fw_core.err.hw_error;
+    pub const null_ptr = fw_core.err.null_ptr;
 };
 
 const tag: [:0]const u8 = "MODEM_AT";

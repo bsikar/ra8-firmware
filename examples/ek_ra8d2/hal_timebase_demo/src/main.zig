@@ -14,10 +14,10 @@ const demo_u32_digits: usize = 10;
 const demo_hz_per_mhz: u32 = 1000000;
 const demo_dec_base: u32 = 10;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_systick_clk_cpu: u8 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_systick_clk_cpu: u8 = 1;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -63,10 +63,10 @@ fn demoEmitU32(value_in: u32) void {
 fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
     const bringup_cfg = BringupCfg{
         .console_baud = demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) {
         demoPanicHalt();
     }
     const cpuclk0_hz = bringup_out.cpuclk0_hz;
@@ -74,10 +74,10 @@ fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
     ra8_dwt_cyccnt_enable();
 
     var reload: u32 = 0;
-    if (ra8_systick_reload_for(cpuclk0_hz, demo_tick_hz, &reload) != k_ra8_ok) {
+    if (ra8_systick_reload_for(cpuclk0_hz, demo_tick_hz, &reload) != ok) {
         demoPanicHalt();
     }
-    if (ra8_systick_configure(reload, k_ra8_systick_clk_cpu, true) != k_ra8_ok) {
+    if (ra8_systick_configure(reload, ra8_systick_clk_cpu, true) != ok) {
         demoPanicHalt();
     }
 
@@ -113,7 +113,7 @@ pub fn main() void {
 
     while (true) {
         demoEmitMeasurement(cpuclk0_hz);
-        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) {
+        if (board.leds.toggle(ra8_board_led1) != ok) {
             break;
         }
     }

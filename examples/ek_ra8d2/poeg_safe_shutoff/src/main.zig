@@ -3,19 +3,19 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_err_null_ptr: u32 = 0x504;
+const ra8_ok: u32 = 0;
+const null_ptr: u32 = 0x504;
 
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_4: u8 = 1;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_4: u8 = 1;
 
-const k_ra8_poeg_status_ssf: u32 = 8;
-const k_ra8_poeg_status_st: u32 = 65536;
+const ra8_poeg_status_ssf: u32 = 8;
+const ra8_poeg_status_st: u32 = 65536;
 
 const poeg_demo_baud: u32 = 115200;
 const poeg_demo_period_ms: u32 = 1000;
@@ -60,16 +60,16 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
         .console_baud = poeg_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 fn armGpt() u32 {
     const cfg = Ra8GptCfg{
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_4,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_4,
         .period = poeg_demo_gpt_prd,
         .duty_a = poeg_demo_gpt_duty,
         .duty_b = poeg_demo_gpt_duty,
@@ -93,58 +93,58 @@ fn poegDemoCycle(out_ok: *bool) u32 {
 
     var before: u32 = 0;
     const rd0 = hal.abi.ra8_gpt_read(poeg_demo_gpt_channel, &before);
-    if (rd0 != k_ra8_ok) return rd0;
+    if (rd0 != ra8_ok) return rd0;
 
     const terr = ra8_poeg_trigger_stop(poeg_demo_group);
-    if (terr != k_ra8_ok) return terr;
+    if (terr != ra8_ok) return terr;
 
     var asserted: u32 = 0;
     const serr = ra8_poeg_get_status(poeg_demo_group, &asserted);
-    if (serr != k_ra8_ok) return serr;
+    if (serr != ra8_ok) return serr;
 
     const last_ptr: *volatile u32 = &g_poeg_last_status;
     last_ptr.* = asserted;
-    const shutoff = (asserted & k_ra8_poeg_status_ssf) != 0;
+    const shutoff = (asserted & ra8_poeg_status_ssf) != 0;
 
     core.time.delayMs(poeg_demo_settle_ms);
 
-    const cerr = ra8_poeg_clear_status(poeg_demo_group, k_ra8_poeg_status_ssf);
-    if (cerr != k_ra8_ok) return cerr;
+    const cerr = ra8_poeg_clear_status(poeg_demo_group, ra8_poeg_status_ssf);
+    if (cerr != ra8_ok) return cerr;
 
     var cleared: u32 = 0;
     const cs = ra8_poeg_get_status(poeg_demo_group, &cleared);
-    if (cs != k_ra8_ok) return cs;
+    if (cs != ra8_ok) return cs;
 
-    const reenabled = (cleared & k_ra8_poeg_status_ssf) == 0;
+    const reenabled = (cleared & ra8_poeg_status_ssf) == 0;
 
     var after: u32 = 0;
     const rd1 = hal.abi.ra8_gpt_read(poeg_demo_gpt_channel, &after);
-    if (rd1 != k_ra8_ok) return rd1;
+    if (rd1 != ra8_ok) return rd1;
 
     const running = after != before;
     out_ok.* = shutoff and reenabled and running;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (armGpt() != k_ra8_ok) panicHalt();
-    if (armPoeg() != k_ra8_ok) panicHalt();
+    if (armGpt() != ra8_ok) panicHalt();
+    if (armPoeg() != ra8_ok) panicHalt();
 
     while (true) {
         var ok = false;
         const err = poegDemoCycle(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == ra8_ok and ok;
         if (good) {
             _ = board.console.write(poeg_demo_ok_msg);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
             const p: *volatile u32 = &g_poeg_shutoffs;
             p.* = p.* + 1;
         } else {
             _ = board.console.write(poeg_demo_bad_msg);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
             const p: *volatile u32 = &g_poeg_mismatch;
             p.* = p.* + 1;
         }

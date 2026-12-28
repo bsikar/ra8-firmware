@@ -26,9 +26,9 @@ const Ra8EspHostedPortCfg = extern struct {
     sci_channel: u8 = 0,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 259;
-const k_ra8_board_pmod1_sci_channel: u8 = 2;
+const ok: u16 = 0;
+const not_initialized: u16 = 259;
+const ra8_board_pmod1_sci_channel: u8 = 2;
 
 const c6_hosted_uart_baud: u32 = 115200;
 const c6_hosted_sck_hz: u32 = 5_000_000;
@@ -53,7 +53,7 @@ const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 
 var c6_hosted_cpuclk_hz: u32 = 0;
 var c6_hosted_pclka_hz: u32 = 0;
-var c6_hosted_init_err: u16 = k_ra8_err_not_initialized;
+var c6_hosted_init_err: u16 = not_initialized;
 var c6_hosted_worker = TxThread{};
 var c6_hosted_worker_name = "c6_hosted_init".*;
 var c6_hosted_worker_stack_val: [c6_hosted_worker_stack]u8 align(8) = @splat(0);
@@ -65,7 +65,7 @@ fn c6HostedPanicHalt() noreturn {
 fn c6HostedSetupOrHalt() void {
     const cfg = board.bringup.Cfg{ .console_baud = c6_hosted_uart_baud };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6HostedPanicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) c6HostedPanicHalt();
     c6_hosted_cpuclk_hz = out.cpuclk0_hz;
     c6_hosted_pclka_hz = out.pclka_hz;
 }
@@ -93,7 +93,7 @@ fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
     con.c6_hosted_puts("c6_hosted_init: port_init=");
     con.c6_hosted_puts(core.err.toStr(c6_hosted_init_err));
     con.c6_hosted_puts("\r\n");
-    if (c6_hosted_init_err != k_ra8_ok) {
+    if (c6_hosted_init_err != ok) {
         con.c6_hosted_puts("c6_hosted_init: FAIL port init failed -- no transaction attempted\r\n");
         c6HostedHeartbeat();
     }
@@ -106,14 +106,14 @@ fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
 
 pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
-    if (ra8_esp_hosted_port_set_event_cb(&rep.c6_hosted_on_event, null) != k_ra8_ok) {
+    if (ra8_esp_hosted_port_set_event_cb(&rep.c6_hosted_on_event, null) != ok) {
         con.c6_hosted_puts("c6_hosted_init: event handler registration refused\r\n");
     }
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = c6_hosted_pclka_hz,
         .sck_hz = c6_hosted_sck_hz,
         .edge_poll_ms = c6_hosted_edge_poll_ms,
-        .sci_channel = k_ra8_board_pmod1_sci_channel,
+        .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_hosted_init_err = ra8_esp_hosted_port_init(&cfg);
     if (example_helpers.usb_api._txe_thread_create(

@@ -10,10 +10,10 @@ pub const Ra8C6linkMac = extern struct {
 };
 
 pub const c6_join_sck_hz: u32 = 5_000_000;
-const k_ra8_board_pmod1_sci_channel: u32 = 2;
-const k_ra8_c6link_frame_bytes: u32 = 1600;
-const k_ra8_c6link_max_payload: u32 = 1588;
-const k_ra8_c6link_mac_bytes: usize = 6;
+const ra8_board_pmod1_sci_channel: u32 = 2;
+const ra8_c6link_frame_bytes: u32 = 1600;
+const ra8_c6link_max_payload: u32 = 1588;
+const ra8_c6link_mac_bytes: usize = 6;
 const c6_join_str_max: usize = 256;
 const c6_join_dec_radix: u32 = 10;
 const c6_join_dec_digits: usize = 10;
@@ -66,7 +66,7 @@ pub fn c6_join_put_ip(ip: u32) callconv(.c) void {
 
 pub fn c6_join_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {
     const m = mac orelse return;
-    for (0..k_ra8_c6link_mac_bytes) |i| {
+    for (0..ra8_c6link_mac_bytes) |i| {
         if (i != 0) c6_join_puts(":");
         c6_join_put_hex(m.octet[i], c6_join_hex_byte);
     }
@@ -80,12 +80,12 @@ pub fn c6_join_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_join_put_u32(pclka_hz);
     c6_join_puts("\r\n");
     c6_join_puts("c6_join: spi sci=");
-    c6_join_put_u32(k_ra8_board_pmod1_sci_channel);
+    c6_join_put_u32(ra8_board_pmod1_sci_channel);
     c6_join_puts(" sck_hz=");
     c6_join_put_u32(c6_join_sck_hz);
     c6_join_puts(" frame_bytes=");
-    c6_join_put_u32(k_ra8_c6link_frame_bytes);
+    c6_join_put_u32(ra8_c6link_frame_bytes);
     c6_join_puts(" max_payload=");
-    c6_join_put_u32(k_ra8_c6link_max_payload);
+    c6_join_put_u32(ra8_c6link_max_payload);
     c6_join_puts("\r\n");
 }

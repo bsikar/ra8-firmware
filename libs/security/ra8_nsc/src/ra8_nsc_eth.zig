@@ -10,9 +10,9 @@ const s_tag = "NSCETH";
 
 inline fn nullErr(msg: [:0]const u8) abi.Err {
     abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.k_ra8_err_null_ptr;
+    return abi.null_ptr;
 }
-const k_ra8_nsc_eth_frame_max: u16 = 1518;
+const ra8_nsc_eth_frame_max: u16 = 1518;
 
 const NetifSendFn = fn (netif: ?*const anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) abi.Err;
 const NetifPollFn = fn (netif: ?*const anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err;
@@ -35,19 +35,19 @@ var s_netif: ?*const anyopaque = null;
 fn ethBind(netif: ?*const anyopaque) callconv(.c) abi.Err {
     if (netif == null) {
         s_netif = null;
-        return abi.k_ra8_ok;
+        return abi.ok;
     }
     if (ra8_io_netif_send == null or ra8_io_netif_poll == null) {
-        return abi.k_ra8_err_not_initialized;
+        return abi.not_initialized;
     }
     s_netif = netif;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
     const frame_ptr = ns_frame orelse return nullErr("eth_send: ns_frame");
-    if (len == 0 or len > k_ra8_nsc_eth_frame_max) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeR(frame_ptr, len)) return abi.k_ra8_err_invalid_arg;
+    if (len == 0 or len > ra8_nsc_eth_frame_max) return abi.invalid_arg;
+    if (!cmse.nsRangeR(frame_ptr, len)) return abi.invalid_arg;
     if (s_netif) |netif| {
         if (ra8_io_netif_send) |send_fn| {
             return send_fn(netif, frame_ptr, len);
@@ -59,10 +59,10 @@ fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
 fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
     const buf_ptr = ns_buf orelse return nullErr("eth_recv: ns_buf");
     const len_ptr = inout_len orelse return nullErr("eth_recv: inout_len");
-    if (!cmse.nsRangeRW(len_ptr, @sizeOf(u16))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(len_ptr, @sizeOf(u16))) return abi.invalid_arg;
     const cap = len_ptr.*;
-    if (cap < k_ra8_nsc_eth_frame_max) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeRW(buf_ptr, cap)) return abi.k_ra8_err_invalid_arg;
+    if (cap < ra8_nsc_eth_frame_max) return abi.invalid_arg;
+    if (!cmse.nsRangeRW(buf_ptr, cap)) return abi.invalid_arg;
     var local_len: u16 = cap;
     const rc = if (s_netif) |netif| blk: {
         if (ra8_io_netif_poll) |poll_fn| {
@@ -70,13 +70,13 @@ fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
         }
         break :blk ra8_net_pal_recv_frame(buf_ptr, &local_len);
     } else ra8_net_pal_recv_frame(buf_ptr, &local_len);
-    if (rc != abi.k_ra8_ok) {
+    if (rc != abi.ok) {
         len_ptr.* = 0;
         return rc;
     }
     if (local_len > cap) {
         len_ptr.* = 0;
-        return abi.k_ra8_err_invalid_arg;
+        return abi.invalid_arg;
     }
     len_ptr.* = local_len;
     return rc;

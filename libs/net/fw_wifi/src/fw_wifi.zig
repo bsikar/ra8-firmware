@@ -18,7 +18,7 @@ pub const Wifi = wifi.Wifi;
 
 /// Compatibility namespace (direct Zig functions, zero C-ABI indirection).
 pub const abi = struct {
-    pub const k_ra8_wifi_backend_c6link = c6link.k_ra8_wifi_backend_c6link;
+    pub const ra8_wifi_backend_c6link = c6link.ra8_wifi_backend_c6link;
     pub fn fw_wifi_c6link_setup(self: ?*anyopaque, cfg: ?*const anyopaque, out_wcfg: ?*anyopaque) u16 {
         return c6link.fw_wifi_c6link_setup(@ptrCast(@alignCast(self)), @ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_wcfg)));
     }

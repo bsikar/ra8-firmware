@@ -26,14 +26,14 @@ const test_small_cap: u32 = 4;
 const test_tiny_cap: u32 = 2;
 const test_partial_read: u32 = 100;
 
-const test_error: c.Ra8Err = c.k_ra8_err_hw_error;
+const test_error: c.Ra8Err = c.hw_error;
 
 fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
     _ = buf;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
@@ -41,7 +41,7 @@ fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]u8) callconv
     _ = lba;
     _ = block_count;
     _ = buf;
-    return c.k_ra8_err_hw_error;
+    return c.hw_error;
 }
 
 fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
@@ -49,7 +49,7 @@ fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) ca
     _ = lba;
     _ = block_count;
     _ = buf;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
@@ -57,35 +57,35 @@ fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: ?[*]const u8) c
     _ = lba;
     _ = block_count;
     _ = buf;
-    return c.k_ra8_err_hw_error;
+    return c.hw_error;
 }
 
 fn cbCapNormal(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     block_count.?.* = test_block_count;
     block_size.?.* = test_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbCapErr(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     block_count.?.* = 0;
     block_size.?.* = 0;
-    return c.k_ra8_err_hw_error;
+    return c.hw_error;
 }
 
 fn cbCapBsZero(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     block_count.?.* = test_block_count;
     block_size.?.* = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbCapCountZero(ctx: ?*anyopaque, block_count: ?*u32, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     block_count.?.* = 0;
     block_size.?.* = test_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbInqOk(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
@@ -93,7 +93,7 @@ fn cbInqOk(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]
     _ = vendor8;
     _ = product16;
     _ = revision4;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn cbInqErr(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*]u8) callconv(.c) c.Ra8Err {
@@ -101,7 +101,7 @@ fn cbInqErr(ctx: ?*anyopaque, vendor8: ?[*]u8, product16: ?[*]u8, revision4: ?[*
     _ = vendor8;
     _ = product16;
     _ = revision4;
-    return c.k_ra8_err_hw_error;
+    return c.hw_error;
 }
 
 const ok_storage = c.Ra8UsbPmscStorage{
@@ -116,8 +116,8 @@ fn setupWith(storage: *const c.Ra8UsbPmscStorage) !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_pmsc_close();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pmsc_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pmsc_attach_storage(storage));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_pmsc_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_pmsc_attach_storage(storage));
 }
 
 fn seedRwCdb(lba: u32, block_count: u16) void {
@@ -138,7 +138,7 @@ test "INQUIRY rejects a buffer smaller than the 36-byte response" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.usb.priv_handle_inquiry(&buf, test_small_cap, &out_len));
+    try std.testing.expectEqual(c.invalid_size, hal.usb.priv_handle_inquiry(&buf, test_small_cap, &out_len));
 }
 
 test "INQUIRY propagates a get_inquiry backend error" {
@@ -156,8 +156,8 @@ test "INQUIRY happy path yields a 36-byte response" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_inquiry(&buf, test_buf_capacity, &out_len));
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pmsc_inquiry_resp_len)), out_len);
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_inquiry(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(@as(u32, @intCast(c.ra8_pmsc_inquiry_resp_len)), out_len);
     try std.testing.expectEqual(@as(u8, 0x80), buf[1]);
 }
 
@@ -167,7 +167,7 @@ test "READ_CAPACITY(10) rejects a buffer smaller than 8 bytes" {
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         hal.usb.priv_handle_read_capacity(&buf, test_small_cap, &out_len),
     );
 }
@@ -189,8 +189,8 @@ test "READ_CAPACITY(10) reports last LBA 0 when block count is 0" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_read_capacity(&buf, test_buf_capacity, &out_len));
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pmsc_read_capacity_resp_len)), out_len);
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_read_capacity(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(@as(u32, @intCast(c.ra8_pmsc_read_capacity_resp_len)), out_len);
     try std.testing.expectEqual(@as(u8, 0x00), buf[0]);
     try std.testing.expectEqual(@as(u8, 0x00), buf[1]);
     try std.testing.expectEqual(@as(u8, 0x00), buf[2]);
@@ -203,7 +203,7 @@ test "REQUEST SENSE rejects a buffer smaller than 18 bytes" {
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         hal.usb.priv_handle_request_sense(&buf, test_small_cap, &out_len),
     );
 }
@@ -213,8 +213,8 @@ test "REQUEST SENSE returns a canned no-sense response" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_request_sense(&buf, test_buf_capacity, &out_len));
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pmsc_request_sense_resp_len)), out_len);
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_request_sense(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(@as(u32, @intCast(c.ra8_pmsc_request_sense_resp_len)), out_len);
     try std.testing.expectEqual(@as(u8, 0x70), buf[0]);
     try std.testing.expectEqual(@as(u8, 0x0A), buf[7]);
 }
@@ -224,7 +224,7 @@ test "MODE SENSE(6) rejects a buffer smaller than 4 bytes" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.usb.priv_handle_mode_sense(&buf, test_tiny_cap, &out_len));
+    try std.testing.expectEqual(c.invalid_size, hal.usb.priv_handle_mode_sense(&buf, test_tiny_cap, &out_len));
 }
 
 test "MODE SENSE(6) returns a header-only 4-byte response" {
@@ -232,8 +232,8 @@ test "MODE SENSE(6) returns a header-only 4-byte response" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_mode_sense(&buf, test_buf_capacity, &out_len));
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pmsc_mode_sense_resp_len)), out_len);
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_mode_sense(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(@as(u32, @intCast(c.ra8_pmsc_mode_sense_resp_len)), out_len);
     try std.testing.expectEqual(@as(u8, 0x03), buf[0]);
 }
 
@@ -243,7 +243,7 @@ test "READ(10) with zero block count is a no-op" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_read10(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_read10(&buf, test_buf_capacity, &out_len));
     try std.testing.expectEqual(@as(u32, 0), out_len);
 }
 
@@ -266,7 +266,7 @@ test "READ(10) falls back to 512-byte blocks when backend reports 0" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_read10(&buf, test_buf_capacity, &out_len));
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_read10(&buf, test_buf_capacity, &out_len));
     try std.testing.expectEqual(test_block_size, out_len);
 }
 
@@ -276,7 +276,7 @@ test "READ(10) rejects a request larger than the destination buffer" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.usb.priv_handle_read10(&buf, test_partial_read, &out_len));
+    try std.testing.expectEqual(c.invalid_size, hal.usb.priv_handle_read10(&buf, test_partial_read, &out_len));
 }
 
 test "READ(10) propagates a read_block backend error" {
@@ -296,7 +296,7 @@ test "WRITE(10) with zero block count is a no-op" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = t_byte_mask;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_write10(&buf, &out_len));
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_write10(&buf, &out_len));
     try std.testing.expectEqual(@as(u32, 0), out_len);
 }
 
@@ -319,7 +319,7 @@ test "WRITE(10) falls back to 512-byte blocks when backend reports 0" {
 
     var buf: [test_buf_capacity]u8 = @splat(0);
     var out_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.usb.priv_handle_write10(&buf, &out_len));
+    try std.testing.expectEqual(c.ok, hal.usb.priv_handle_write10(&buf, &out_len));
     try std.testing.expectEqual(test_block_size, out_len);
 }
 

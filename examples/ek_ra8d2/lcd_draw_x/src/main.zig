@@ -7,21 +7,21 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const display_pal = @import("ra8_display_pal");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
 const fb_w: u16 = 512;
 const fb_h: u16 = 512;
-const k_ra8_board_fb_align_bytes: usize = 64;
+const ra8_board_fb_align_bytes: usize = 64;
 const color_bg: u16 = 0x001F;
 const color_x: u16 = 0xFFE0;
 const lcd_x_thickness: i32 = 4;
 const lcd_powerup_delay_ms: u32 = 500;
 const lcd_heartbeat_ms: u32 = 500;
 
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led3: u32 = 4;
-const k_ra8_board_led_blue: u8 = 0;
-const k_ra8_board_led_red: u8 = 2;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led3: u32 = 4;
+const ra8_board_led_blue: u8 = 0;
+const ra8_board_led_red: u8 = 2;
 const display_pixfmt_rgb565: u8 = 0;
 
 const Ra8GlcdcTiming = extern struct {
@@ -54,7 +54,7 @@ const DisplayFbCfg = extern struct {
     pixfmt: u8 = 0,
 };
 
-var framebuffer: [@as(usize, fb_w) * @as(usize, fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
+var framebuffer: [@as(usize, fb_w) * @as(usize, fb_h)]u16 align(ra8_board_fb_align_bytes) = @splat(0);
 
 const lcd_draw_x_fb_cfg = DisplayFbCfg{
     .pixels = &framebuffer,
@@ -65,7 +65,7 @@ const lcd_draw_x_fb_cfg = DisplayFbCfg{
 };
 
 fn lcdPanicHalt() noreturn {
-    _ = board.leds.on(k_ra8_board_led_red);
+    _ = board.leds.on(ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
     }
@@ -100,16 +100,16 @@ fn lcdDrawX(color: u16) void {
 
 fn lcdBringupClocks() void {
     const bringup_cfg = board.bringup.Cfg{
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led3,
         .enable_interrupts = true,
     };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) lcdPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) lcdPanicHalt();
 }
 
 fn lcdBringupPanel() void {
     var d: ?*display_pal.Handle = null;
-    if (display_pal.abi.display_pal_bind_glcdc(&d, &lcd_draw_x_fb_cfg, &panel_ek_ra8d2_timing) != k_ra8_ok) {
+    if (display_pal.abi.display_pal_bind_glcdc(&d, &lcd_draw_x_fb_cfg, &panel_ek_ra8d2_timing) != ok) {
         lcdPanicHalt();
     }
 }
@@ -121,7 +121,7 @@ pub fn main() void {
     lcdDrawX(color_x);
     lcdBringupPanel();
     while (true) {
-        _ = board.leds.toggle(k_ra8_board_led_blue);
+        _ = board.leds.toggle(ra8_board_led_blue);
         core.time.delayMs(lcd_heartbeat_ms);
     }
 }

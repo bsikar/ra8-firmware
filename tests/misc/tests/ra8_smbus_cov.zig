@@ -20,13 +20,13 @@ fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.RI3cI2cRegs {
 
 fn bindBus(out: *c.Ra8I2cBusOps) !void {
     const iic_cfg: c.Ra8I3cCfg = .{
-        .mode = c.k_ra8_i3c_mode_i2c,
-        .bus_hz = @as(u32, c.k_ra8_i3c_i2c_speed_fast),
+        .mode = c.ra8_i3c_mode_i2c,
+        .bus_hz = @as(u32, c.ra8_i3c_i2c_speed_fast),
         .pclka_hz = 60000000,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c(&state_bus, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&state_bus, out));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(0, &iic_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_io_i2c_bus_bind_i3c(&state_bus, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_io_i2c_bus_as_ops(&state_bus, out));
 }
 
 fn makeCfg(pec_enabled: bool) !c.Ra8SmbusCfg {
@@ -43,13 +43,13 @@ fn prepPec(pec_enabled: bool) !void {
     _ = c.ra8_mstp_init();
     _ = c.ra8_smbus_deinit();
     const cfg = try makeCfg(pec_enabled);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_smbus_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_smbus_init(&cfg));
 }
 
 fn primeIicB() void {
     const reg = i3cRegs(0);
-    reg.NTST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
-    reg.BCST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref);
+    reg.NTST = @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_rdbff0);
+    reg.BCST = @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_bcst_bfref);
 }
 
 fn resetToUninit() void {
@@ -61,13 +61,13 @@ fn resetToUninit() void {
 test "ra8_smbus_receive_byte: not_initialized guard (line 213)" {
     resetToUninit();
     var out: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_smbus_receive_byte(cov_target, &out));
+    try std.testing.expectEqual(c.not_initialized, c.ra8_smbus_receive_byte(cov_target, &out));
 }
 
 test "ra8_smbus_write_byte_data: not_initialized guard (line 242)" {
     resetToUninit();
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.ra8_smbus_write_byte_data(cov_target, cov_cmd, 0xA5),
     );
 }
@@ -76,7 +76,7 @@ test "ra8_smbus_read_byte_data: not_initialized guard (line 262)" {
     resetToUninit();
     var out: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.ra8_smbus_read_byte_data(cov_target, cov_cmd, &out),
     );
 }
@@ -85,7 +85,7 @@ test "ra8_smbus_block_write: not_initialized guard (line 296)" {
     resetToUninit();
     const payload = [1]u8{0xA5};
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.ra8_smbus_block_write(cov_target, cov_cmd, &payload, 1),
     );
 }
@@ -95,7 +95,7 @@ test "ra8_smbus_block_read: not_initialized guard (line 330)" {
     var buf = [4]u8{ 0, 0, 0, 0 };
     var got: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.ra8_smbus_block_read(cov_target, cov_cmd, &buf, 4, &got),
     );
 }
@@ -103,25 +103,25 @@ test "ra8_smbus_block_read: not_initialized guard (line 330)" {
 test "ra8_smbus_receive_byte: propagates ra8_i3c_read error (line 219)" {
     try prepPec(false);
     var out: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_smbus_receive_byte(cov_target, &out));
+    try std.testing.expectEqual(c.busy, c.ra8_smbus_receive_byte(cov_target, &out));
 }
 
 test "ra8_smbus_read_byte_data: propagates ra8_i3c_transfer error (line 270)" {
     try prepPec(false);
     var out: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_smbus_read_byte_data(cov_target, cov_cmd, &out));
+    try std.testing.expectEqual(c.busy, c.ra8_smbus_read_byte_data(cov_target, cov_cmd, &out));
 }
 
 test "ra8_smbus_block_read: propagates ra8_i3c_transfer error (line 343)" {
     try prepPec(false);
     var buf = [4]u8{ 0, 0, 0, 0 };
     var got: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_smbus_block_read(cov_target, cov_cmd, &buf, 4, &got));
+    try std.testing.expectEqual(c.busy, c.ra8_smbus_block_read(cov_target, cov_cmd, &buf, 4, &got));
 }
 
 test "ra8_smbus_alert_dispatch: propagates ra8_i3c_read error (line 396)" {
     try prepPec(false);
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_smbus_alert_dispatch());
+    try std.testing.expectEqual(c.busy, c.ra8_smbus_alert_dispatch());
 }
 
 test "ra8_smbus_read_byte_data: PEC mismatch path (lines 273-281)" {
@@ -129,7 +129,7 @@ test "ra8_smbus_read_byte_data: PEC mismatch path (lines 273-281)" {
     primeIicB();
     var out: u8 = t_byte_unset;
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         c.ra8_smbus_read_byte_data(cov_target, cov_cmd, &out),
     );
     try std.testing.expectEqual(@as(u8, 0xFF), out);
@@ -141,7 +141,7 @@ test "ra8_smbus_block_read: PEC mismatch path (lines 354-366)" {
     var buf: [t_block_cap]u8 = @splat(0);
     var out_len: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         c.ra8_smbus_block_read(cov_target, cov_cmd, &buf, 255, &out_len),
     );
 }
@@ -152,7 +152,7 @@ test "ra8_smbus_block_read: count > cap returns invalid_size (line 348)" {
     var buf: u8 = 0;
     var out_len: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         c.ra8_smbus_block_read(cov_target, cov_cmd, @ptrCast(&buf), 1, &out_len),
     );
     try std.testing.expectEqual(@as(u8, 0x81), out_len);

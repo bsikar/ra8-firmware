@@ -126,7 +126,7 @@ fn modelTransfer(
     model.hci_tx_pkt_type = 0;
 
     const err = rsp.base_transfer.?(ctx, tx, rx, len);
-    if (err != errCode(c.k_ra8_ok)) {
+    if (err != errCode(c.ok)) {
         return err;
     }
 
@@ -143,14 +143,14 @@ fn modelTransfer(
 
 fn pumpOnce(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
-    std.debug.assert(c.ble_hci_ra8_ble_dispatch() == errCode(c.k_ra8_ok));
+    std.debug.assert(c.ble_hci_ra8_ble_dispatch() == errCode(c.ok));
 }
 
 fn drainHostEvents() !void {
     const evq = c.nimble_port_get_dflt_eventq();
     var i: u32 = 0;
     while (i < pump_budget) : (i += 1) {
-        try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_ra8_ble_dispatch());
+        try std.testing.expectEqual(errCode(c.ok), c.ble_hci_ra8_ble_dispatch());
         const ev = c.ble_npl_eventq_get(evq, 0);
         if (ev != null) {
             c.ble_npl_event_run(ev);
@@ -197,7 +197,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
 
     const acfg = ble_nimble.C6BleNimbleAppCfg{
         .device_name = "EK-RA8D2",
-        .initial_battery_pct = @intCast(ble_nimble.k_c6_ble_nimble_battery_init),
+        .initial_battery_pct = @intCast(ble_nimble.c6_ble_nimble_battery_init),
         .notify_cb = recordEvt,
         .notify_ctx = null,
     };
@@ -326,12 +326,12 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
 
     // Unbound state after reset refuses ra8_ble operations cleanly.
     const bcfg = c.Ra8BleConfig{ .use_external_osc = 0, .deep_sleep_enable = 0 };
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&bcfg));
-    try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_ble_dispatch());
+    try std.testing.expectEqual(errCode(c.ok), c.ra8_ble_open(&bcfg));
+    try std.testing.expectEqual(errCode(c.not_initialized), c.ra8_ble_dispatch());
     var cap_len: u16 = 99;
     _ = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 0), cap_len);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_close());
+    try std.testing.expectEqual(errCode(c.ok), c.ra8_ble_close());
 }
 
 // MC/DC: exercises static NimBLE SRAM allocator alloc/grow/shrink/coalesce/oom bounds.

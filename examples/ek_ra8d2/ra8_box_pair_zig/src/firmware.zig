@@ -79,7 +79,7 @@ pub const target_entry = if (builtin.os.tag == .freestanding) struct {
     }
 
     pub fn main() noreturn {
-        if (ffi.board.bringup(console_baud) != vectors.k_ra8_ok) {
+        if (ffi.board.bringup(console_baud) != vectors.ok) {
             haltLoop();
         }
         ffi.board.enableGlobalIrqs();
@@ -97,7 +97,7 @@ pub const target_entry = if (builtin.os.tag == .freestanding) struct {
         @atomicStore(u32, &g_ra8_box_pair_zig_pass, 1, .release);
         while (true) {
             _ = ffi.board.uartWrite(line);
-            if (ffi.board.ledToggle(ffi.board.led1_id) != vectors.k_ra8_ok) {
+            if (ffi.board.ledToggle(ffi.board.led1_id) != vectors.ok) {
                 break;
             }
             ffi.board.delayMs(banner_period_ms);

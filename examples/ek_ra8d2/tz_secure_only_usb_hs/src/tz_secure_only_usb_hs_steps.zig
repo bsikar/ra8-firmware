@@ -57,17 +57,17 @@ const DemoDiag = extern struct {
     loop_post_write: u32 = 0,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_state: u16 = 260;
+const ok: u16 = 0;
+const invalid_state: u16 = 260;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_usb_speed_hs: u8 = 1;
-const k_ra8_usb_device_port_hs: u8 = 1;
+const ra8_board_led1: u8 = 0;
+const ra8_usb_speed_hs: u8 = 1;
+const ra8_usb_device_port_hs: u8 = 1;
 
-const k_ra8_usb_hs0_base_addr: usize = 0x4035_1000;
-const k_ra8_usb_off_intenb0: usize = 0x030;
-const k_ra8_usbhs_off_lpsts: usize = 0x102;
-const k_ra8_int0_full_mask: u16 = 0x9F00;
+const ra8_usb_hs0_base_addr: usize = 0x4035_1000;
+const ra8_usb_off_intenb0: usize = 0x030;
+const ra8_usbhs_off_lpsts: usize = 0x102;
+const ra8_int0_full_mask: u16 = 0x9F00;
 const usbhs_psarb_addr: usize = 0x4020_4004;
 const usbhs_pparb_addr: usize = 0x4020_401C;
 
@@ -149,7 +149,7 @@ fn cdcRead(cdc_acm: ?*anyopaque, buf: []u8, actual_len: *u32) u16 {
     var actual: u32 = 0;
     const status = _ux_device_class_cdc_acm_read(cdc_acm, buf.ptr, @intCast(buf.len), &actual);
     actual_len.* = actual;
-    return if (status == UX_SUCCESS) k_ra8_ok else k_ra8_err_invalid_state;
+    return if (status == UX_SUCCESS) ok else invalid_state;
 }
 
 fn cdcWrite(cdc_acm: ?*anyopaque, buf: []const u8, actual_len: *u32) u16 {
@@ -157,11 +157,11 @@ fn cdcWrite(cdc_acm: ?*anyopaque, buf: []const u8, actual_len: *u32) u16 {
     var actual: u32 = 0;
     const status = _ux_device_class_cdc_acm_write(cdc_acm, @constCast(buf.ptr), @intCast(buf.len), &actual);
     actual_len.* = actual;
-    return if (status == UX_SUCCESS) k_ra8_ok else k_ra8_err_invalid_state;
+    return if (status == UX_SUCCESS) ok else invalid_state;
 }
 
 fn demoWorkerUsbOpen() bool {
-    if (desc.buildFrameworks() != k_ra8_ok) return false;
+    if (desc.buildFrameworks() != ok) return false;
     var fw = desc.Ra8UsbDeviceFrameworks{
         .device = &desc.device_framework_fs,
         .device_cap = desc.device_framework_fs.len,
@@ -179,7 +179,7 @@ fn demoWorkerUsbOpen() bool {
         .ux_slave_class_cdc_acm_parameter_change = null,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
-        .port = k_ra8_usb_device_port_hs,
+        .port = ra8_usb_device_port_hs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = demo_usbx_pool_bytes,
@@ -193,27 +193,27 @@ fn demoWorkerUsbOpen() bool {
         .hs_device_framework_len = desc.device_framework_hs_len,
     };
     @as(*volatile u32, &boot_probe).* = 4;
-    return usb_pal.abi.ra8_usb_device_open(&cfg) == k_ra8_ok;
+    return usb_pal.abi.ra8_usb_device_open(&cfg) == ok;
 }
 
 fn demoWorkerStartDcd() bool {
     @as(*volatile u32, &boot_probe).* = 7;
     @as(*volatile u32, &s_host_kick_done).* = 0;
     @as(*volatile u32, &boot_probe).* = 8;
-    if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_hs) != k_ra8_ok) return false;
+    if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_hs) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 10;
-    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_hs, true) != k_ra8_ok) return false;
+    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_hs, true) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 11;
     return true;
 }
 
 fn intenb0WatchdogEntry(arg: u32) callconv(.c) void {
     _ = arg;
-    const intenb0: *volatile u16 = @ptrFromInt(k_ra8_usb_hs0_base_addr + k_ra8_usb_off_intenb0);
+    const intenb0: *volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr + ra8_usb_off_intenb0);
     @as(*volatile u32, &s_intenb0_watchdog_started).* = 1;
     while (true) {
-        if (intenb0.* != k_ra8_int0_full_mask) {
-            intenb0.* = k_ra8_int0_full_mask;
+        if (intenb0.* != ra8_int0_full_mask) {
+            intenb0.* = ra8_int0_full_mask;
             @as(*volatile u32, &s_intenb0_rearm_count).* +%= 1;
         }
         _ = example_helpers.usb_api._tx_thread_sleep(1);
@@ -238,8 +238,8 @@ fn demoWorkerSpawnIntenb0Watchdog() void {
 }
 
 fn demoWorkerCaptureEchoProbes() void {
-    const syscfg: *const volatile u16 = @ptrFromInt(k_ra8_usb_hs0_base_addr);
-    const lpsts: *const volatile u16 = @ptrFromInt(k_ra8_usb_hs0_base_addr + k_ra8_usbhs_off_lpsts);
+    const syscfg: *const volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr);
+    const lpsts: *const volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr + ra8_usbhs_off_lpsts);
     const psarb: *const volatile u32 = @ptrFromInt(usbhs_psarb_addr);
     const pparb: *const volatile u32 = @ptrFromInt(usbhs_pparb_addr);
     @as(*volatile u16, &s_syscfg_in_echo_loop).* = syscfg.*;
@@ -262,7 +262,7 @@ fn demoWorkerEchoLoop() void {
         var n: u32 = 0;
         const read_status = cdcRead(cdc_snap, &buf, &n);
         @as(*volatile u32, &s_demo_diag.loop_post_read).* +%= 1;
-        if (read_status != k_ra8_ok) {
+        if (read_status != ok) {
             _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
             continue;
         }
@@ -273,10 +273,10 @@ fn demoWorkerEchoLoop() void {
         }
         @as(*volatile u32, &s_demo_diag.loop_pre_write).* +%= 1;
         var written: u32 = 0;
-        if (cdcWrite(cdc_snap, buf[0..n], &written) != k_ra8_ok) continue;
+        if (cdcWrite(cdc_snap, buf[0..n], &written) != ok) continue;
         @as(*volatile u32, &s_demo_diag.loop_post_write).* +%= 1;
         for (0..written) |_| {
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         }
     }
 }

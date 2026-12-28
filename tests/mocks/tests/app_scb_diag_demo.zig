@@ -7,17 +7,17 @@
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const app_scb_vtor_addr: usize = c.k_ra8_core_scb_base_addr + 0x08;
-const app_scb_cfsr_addr: usize = c.k_ra8_core_scb_base_addr + 0x28;
-const app_scb_hfsr_addr: usize = c.k_ra8_core_scb_base_addr + 0x2C;
-const app_scb_dfsr_addr: usize = c.k_ra8_core_scb_base_addr + 0x30;
-const app_scb_mmfar_addr: usize = c.k_ra8_core_scb_base_addr + 0x34;
-const app_scb_bfar_addr: usize = c.k_ra8_core_scb_base_addr + 0x38;
-const app_scb_afsr_addr: usize = c.k_ra8_core_scb_base_addr + 0x3C;
-const app_scb_sfsr_addr: usize = c.k_ra8_core_scb_base_addr + 0xE4;
-const app_scb_sfar_addr: usize = c.k_ra8_core_scb_base_addr + 0xE8;
+const app_scb_vtor_addr: usize = c.ra8_core_scb_base_addr + 0x08;
+const app_scb_cfsr_addr: usize = c.ra8_core_scb_base_addr + 0x28;
+const app_scb_hfsr_addr: usize = c.ra8_core_scb_base_addr + 0x2C;
+const app_scb_dfsr_addr: usize = c.ra8_core_scb_base_addr + 0x30;
+const app_scb_mmfar_addr: usize = c.ra8_core_scb_base_addr + 0x34;
+const app_scb_bfar_addr: usize = c.ra8_core_scb_base_addr + 0x38;
+const app_scb_afsr_addr: usize = c.ra8_core_scb_base_addr + 0x3C;
+const app_scb_sfsr_addr: usize = c.ra8_core_scb_base_addr + 0xE4;
+const app_scb_sfar_addr: usize = c.ra8_core_scb_base_addr + 0xE8;
 
-const app_plant_vtor: u32 = c.k_ra8_board_mram_base;
+const app_plant_vtor: u32 = c.ra8_board_mram_base;
 const app_plant_cfsr: u32 = 0xDEB0_0000;
 const app_plant_hfsr: u32 = 0xDEB0_0004;
 const app_plant_dfsr: u32 = 0xDEB0_0008;
@@ -33,7 +33,7 @@ fn appScbReg(addr: usize) *volatile u32 {
 }
 
 fn appScbDemoVerdict(err: c.Ra8Err, cfsr: u32, hfsr: u32) bool {
-    return (err == c.k_ra8_ok) and (cfsr == 0) and (hfsr == 0);
+    return (err == c.ok) and (cfsr == 0) and (hfsr == 0);
 }
 
 fn resetWorld() void {
@@ -58,7 +58,7 @@ test "scb_diag_demo: VTOR query + fault-status dump" {
     try std.testing.expect(c.ra8_scb_trace_enabled());
 
     var fs: c.Ra8ScbFaultStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_scb_read_fault_status(&fs));
+    try std.testing.expectEqual(c.ok, c.ra8_scb_read_fault_status(&fs));
     try std.testing.expectEqual(app_plant_cfsr, fs.cfsr);
     try std.testing.expectEqual(app_plant_hfsr, fs.hfsr);
     try std.testing.expectEqual(app_plant_dfsr, fs.dfsr);
@@ -71,10 +71,10 @@ test "scb_diag_demo: VTOR query + fault-status dump" {
 
 // MC/DC: (err == k_ra8_ok) && (cfsr == 0) && (hfsr == 0) -- 4 vectors.
 test "scb_diag_demo: verdict decision MC/DC" {
-    try std.testing.expect(appScbDemoVerdict(c.k_ra8_ok, 0, 0));
-    try std.testing.expect(!appScbDemoVerdict(c.k_ra8_err_null_ptr, 0, 0));
-    try std.testing.expect(!appScbDemoVerdict(c.k_ra8_ok, app_fault_bit, 0));
-    try std.testing.expect(!appScbDemoVerdict(c.k_ra8_ok, 0, app_fault_bit));
+    try std.testing.expect(appScbDemoVerdict(c.ok, 0, 0));
+    try std.testing.expect(!appScbDemoVerdict(c.null_ptr, 0, 0));
+    try std.testing.expect(!appScbDemoVerdict(c.ok, app_fault_bit, 0));
+    try std.testing.expect(!appScbDemoVerdict(c.ok, 0, app_fault_bit));
 }
 
 test "scb_diag_demo: clean boot -> probe PASS" {

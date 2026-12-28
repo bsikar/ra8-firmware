@@ -9,9 +9,9 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag = "NSCLPM";
 
-const k_ra8_lpm_dcssmode_128us: u8 = 1;
-const k_ra8_lpm_ss2lp_default: u8 = 0;
-const k_ra8_lpm_ulpt_default_isr_prio: u8 = 4;
+const ra8_lpm_dcssmode_128us: u8 = 1;
+const ra8_lpm_ss2lp_default: u8 = 0;
+const ra8_lpm_ulpt_default_isr_prio: u8 = 4;
 
 const hal_abi = @import("ra8_hal").abi;
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
@@ -38,47 +38,47 @@ fn flushConsole() void {
 }
 
 fn idlePrepare() callconv(.c) abi.Err {
-    if (s_nsc_lpm_ready) return abi.k_ra8_ok;
+    if (s_nsc_lpm_ready) return abi.ok;
 
     const cfg = abi.LpmConfig{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = false,
-        .dcdc_softstart = k_ra8_lpm_dcssmode_128us,
-        .sscr_low_power = k_ra8_lpm_ss2lp_default,
+        .dcdc_softstart = ra8_lpm_dcssmode_128us,
+        .sscr_low_power = ra8_lpm_ss2lp_default,
     };
 
     const err = ra8_lpm_prcr_unlock();
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     const init_err = ra8_lpm_init(&cfg);
     const relock_err = ra8_lpm_prcr_relock();
-    if (init_err != abi.k_ra8_ok) return init_err;
-    if (relock_err != abi.k_ra8_ok) return relock_err;
+    if (init_err != abi.ok) return init_err;
+    if (relock_err != abi.ok) return relock_err;
 
-    const wake_err = ra8_lpm_ulpt_wake_prepare(null, null, k_ra8_lpm_ulpt_default_isr_prio);
-    if (wake_err != abi.k_ra8_ok) return wake_err;
+    const wake_err = ra8_lpm_ulpt_wake_prepare(null, null, ra8_lpm_ulpt_default_isr_prio);
+    if (wake_err != abi.ok) return wake_err;
 
     s_nsc_lpm_ready = true;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn standbyMs(period_ms: u32) callconv(.c) abi.Err {
     var ticks: u32 = 0;
     var err = ra8_lpm_ulpt_ms_to_ticks(period_ms, &ticks);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
 
     if (!s_nsc_lpm_ready) {
         err = idlePrepare();
-        if (err != abi.k_ra8_ok) return err;
+        if (err != abi.ok) return err;
     }
 
     flushConsole();
 
     err = ra8_lpm_ulpt_standby_ticks(ticks);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
 
     s_nsc_lpm_wake_count +%= 1;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn idleDisarm() callconv(.c) abi.Err {
@@ -89,12 +89,12 @@ fn idleDisarm() callconv(.c) abi.Err {
 fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
     const dst = out_count orelse {
         abi.ra8_log_emit_error(s_tag, "lpm_get_wake_count: out_count");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
-    if (!cmse.nsRangeRW(dst, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(dst, @sizeOf(u32))) return abi.invalid_arg;
     const local_count = s_nsc_lpm_wake_count;
     dst.* = local_count;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 comptime {

@@ -27,21 +27,21 @@ test "ra8_nsc_eth_send MC/DC: length validator OR" {
     // V1: valid length -> validator dec F. PAL is not initialized in this TU,
     // so the tail call returns a non-invalid_arg error.
     const v1 = c.ra8_nsc_eth_send(&frame, test_eth_len_ok);
-    try std.testing.expect(v1 != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(v1 != c.invalid_arg);
 
     // V2: len=0 -> dec T via C1 -> invalid_arg.
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_nsc_eth_send(&frame, test_eth_len_zero),
     );
 
     // V3: len=1519 (one past max) -> dec T via C2 -> invalid_arg.
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_nsc_eth_send(&frame, test_eth_len_over),
     );
 
     // Bonus: maximum still accepted (confirms `>` is strict).
     const v_max = c.ra8_nsc_eth_send(&frame, test_eth_len_max);
-    try std.testing.expect(v_max != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(v_max != c.invalid_arg);
 }

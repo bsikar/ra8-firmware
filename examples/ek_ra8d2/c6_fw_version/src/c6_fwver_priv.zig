@@ -5,9 +5,9 @@
 
 const con = @import("c6_fwver_console.zig");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_size: u16 = 0x105;
-const k_ra8_err_null_ptr: u16 = 0x504;
+const ok: u16 = 0;
+const invalid_size: u16 = 0x105;
+const null_ptr: u16 = 0x504;
 
 const ESP_PRIV_IF: u8 = 5;
 const ESP_PRIV_EVENT_INIT: u8 = 0x22;
@@ -44,13 +44,13 @@ fn putTlv(out: [*]u8, at: usize, tag: u8, value: u8) usize {
 }
 
 pub fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
-    const out = out_opt orelse return k_ra8_err_null_ptr;
-    const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
+    const out = out_opt orelse return null_ptr;
+    const out_len = out_len_opt orelse return null_ptr;
     const tlv_bytes: usize = tag_count * tlv_stride;
     const total: usize = tlv_bytes + evt_hdr;
     if (cap < total) {
         out_len.* = 0;
-        return k_ra8_err_invalid_size;
+        return invalid_size;
     }
     out[evt_type] = ESP_PRIV_EVENT_INIT;
     out[evt_len] = @intCast(tlv_bytes);
@@ -61,7 +61,7 @@ pub fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) ca
     at = putTlv(out, at, SLV_CONFIG_THROTTLE_HIGH_THRESHOLD, H_WIFI_TX_DATA_THROTTLE_HIGH_THRESHOLD);
     at = putTlv(out, at, SLV_CONFIG_THROTTLE_LOW_THRESHOLD, H_WIFI_TX_DATA_THROTTLE_LOW_THRESHOLD);
     out_len.* = @intCast(at);
-    return k_ra8_ok;
+    return ok;
 }
 
 fn decodeTlv(tag: u8, value: [*]const u8, len: u8) void {

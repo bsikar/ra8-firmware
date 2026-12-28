@@ -20,25 +20,25 @@ fn resetState() void {
 test "apply_sw4 writes the caller's byte to the U15 OUTPUT register" {
     resetState();
     const riic1 = soc.i2c.ra8_i2c_regs(test_u15_riic_channel).?;
-    riic1.*.ICSR2 = @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tdre);
+    riic1.*.ICSR2 = @as(u8, soc.i2c.ra8_i2c_msk_icsr2_tdre);
 
     const err = c.ra8_board_io_expander_apply_sw4(test_u15_sw4_probe_byte);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, err);
+    try std.testing.expectEqual(c.hw_timeout, err);
     try std.testing.expectEqual(test_u15_sw4_probe_byte, riic1.*.ICDRT);
 }
 
 test "apply_sw4 programs U15 IODIR to all outputs" {
     resetState();
     const riic1 = soc.i2c.ra8_i2c_regs(test_u15_riic_channel).?;
-    riic1.*.ICSR2 = @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tend);
+    riic1.*.ICSR2 = @as(u8, soc.i2c.ra8_i2c_msk_icsr2_tdre) | @as(u8, soc.i2c.ra8_i2c_msk_icsr2_tend);
 
     const err = c.ra8_board_io_expander_apply_sw4(test_u15_sw4_probe_byte);
-    try std.testing.expectEqual(c.k_ra8_ok, err);
+    try std.testing.expectEqual(c.ok, err);
     try std.testing.expectEqual(test_u15_iodir_all_outputs, riic1.*.ICDRT);
 }
 
 test "apply_sw4 propagates a U15 write timeout" {
     resetState();
     const err = c.ra8_board_io_expander_apply_sw4(test_u15_sw4_probe_byte);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, err);
+    try std.testing.expectEqual(c.hw_timeout, err);
 }

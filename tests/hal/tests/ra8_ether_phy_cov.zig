@@ -31,10 +31,10 @@ fn covBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8
     const st: *TestCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
         st.fail_next_read = 0;
-        return c.k_ra8_err_hw_error;
+        return c.hw_error;
     }
     if (reg >= cov_reg_count) {
-        return c.k_ra8_err_invalid_arg;
+        return c.invalid_arg;
     }
     if (reg == 0) {
         if (st.reset_reads_remaining > 0) {
@@ -44,7 +44,7 @@ fn covBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) c.Ra8
         }
     }
     out.?.* = st.regs[reg];
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err {
@@ -52,13 +52,13 @@ fn covBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8
     const st: *TestCovIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {
         st.fail_next_write = 0;
-        return c.k_ra8_err_hw_error;
+        return c.hw_error;
     }
     if (reg >= cov_reg_count) {
-        return c.k_ra8_err_invalid_arg;
+        return c.invalid_arg;
     }
     st.regs[reg] = data;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covPrep() void {
@@ -75,7 +75,7 @@ fn covMakeCfg() c.Ra8EtherPhyCfg {
             .ctx = &cov_io,
         },
         .phy_address = cov_phy_addr,
-        .mii_type = c.k_ra8_ether_phy_rmii,
+        .mii_type = c.ra8_ether_phy_rmii,
         .reset_wait_us = phy_reset_wait_us,
     };
 }
@@ -85,11 +85,11 @@ test "open: BMCR write failure propagates and rolls back opened flag" {
     const cfg = covMakeCfg();
 
     cov_io.fail_next_write = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.hw_error, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.reset_reads_remaining = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "open: BMCR poll read failure propagates and rolls back opened flag" {
@@ -97,11 +97,11 @@ test "open: BMCR poll read failure propagates and rolls back opened flag" {
     const cfg = covMakeCfg();
 
     cov_io.fail_next_read = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.hw_error, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.reset_reads_remaining = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "open: reset-poll timeout returns k_ra8_err_hw_timeout" {
@@ -109,72 +109,72 @@ test "open: reset-poll timeout returns k_ra8_err_hw_timeout" {
     const cfg = covMakeCfg();
 
     cov_io.reset_reads_remaining = cov_timeout_remaining;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.hw_timeout, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.reset_reads_remaining = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "link_status_get: BMSR read failure propagates error" {
     covPrep();
     const cfg = covMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.fail_next_read = 1;
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, hal.direct.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.hw_error, hal.direct.ra8_ether_phy_link_status_get(&link));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "link_status_get: LPA 100half resolves speed to k_ra8_ether_phy_speed_100h" {
     covPrep();
     const cfg = covMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.regs[1] = 0x0004 | 0x0020;
     cov_io.regs[phy_reg_1000base_status] = phy_ability_full_duplex;
 
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
-    try std.testing.expectEqual(c.k_ra8_ether_phy_speed_100h, link.speed);
+    try std.testing.expectEqual(c.ra8_ether_phy_speed_100h, link.speed);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "link_status_get: LPA 10full resolves speed to k_ra8_ether_phy_speed_10f" {
     covPrep();
     const cfg = covMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.regs[1] = 0x0004 | 0x0020;
     cov_io.regs[phy_reg_1000base_status] = phy_ability_half_duplex;
 
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
-    try std.testing.expectEqual(c.k_ra8_ether_phy_speed_10f, link.speed);
+    try std.testing.expectEqual(c.ra8_ether_phy_speed_10f, link.speed);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }
 
 test "link_status_get: LPA 10half resolves speed to k_ra8_ether_phy_speed_10h" {
     covPrep();
     const cfg = covMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     cov_io.regs[1] = 0x0004 | 0x0020;
     cov_io.regs[phy_reg_1000base_status] = 0x0020;
 
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
-    try std.testing.expectEqual(c.k_ra8_ether_phy_speed_10h, link.speed);
+    try std.testing.expectEqual(c.ra8_ether_phy_speed_10h, link.speed);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ether_phy_close());
 }

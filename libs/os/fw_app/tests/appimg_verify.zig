@@ -49,7 +49,7 @@ const Spy = struct {
 };
 
 fn goodHeader() appimg.Header {
-    var h = std.mem.zeroes(appimg.Header);
+    var h: appimg.Header = .{};
     h.magic = appimg.Format.magic;
     h.format_version = appimg.Format.version;
     h.abi_major = appimg.Format.api_version_current;

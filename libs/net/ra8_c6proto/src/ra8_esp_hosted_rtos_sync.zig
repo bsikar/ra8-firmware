@@ -8,8 +8,8 @@ const tx = @import("esp_hosted_tx.zig");
 
 const sync_tag: [:0]const u8 = "ESPH_SYNC";
 const sem_initial: tx.ULONG = 1;
-const max_mutexes: usize = abi.k_ra8_esp_hosted_max_mutexes;
-const max_sems: usize = abi.k_ra8_esp_hosted_max_semaphores;
+const max_mutexes: usize = abi.ra8_esp_hosted_max_mutexes;
+const max_sems: usize = abi.ra8_esp_hosted_max_semaphores;
 
 const SyncState = struct {
     mutexes: [max_mutexes]tx.TxMutex = @splat(.{}),
@@ -120,26 +120,26 @@ fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) i32 {
 pub fn rtosSyncInit() callconv(.c) abi.Ra8Err {
     if (sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables already initialised");
-        return abi.k_ra8_err_invalid_state;
+        return abi.invalid_state;
     }
     sync_state = .{ .ready = true };
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn rtosSyncDeinit() callconv(.c) abi.Ra8Err {
     if (!sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables not initialised");
-        return abi.k_ra8_err_not_initialized;
+        return abi.not_initialized;
     }
-    var worst: abi.Ra8Err = abi.k_ra8_ok;
+    var worst: abi.Ra8Err = abi.ok;
     for (0..max_sems) |i| {
         if (sync_state.sem_used[i] and hDestroySemaphore(&sync_state.sems[i]) != abi.RET_OK) {
-            worst = abi.k_ra8_err_rtos_error;
+            worst = abi.rtos_error;
         }
     }
     for (0..max_mutexes) |i| {
         if (sync_state.mutex_used[i] and hDestroyMutex(&sync_state.mutexes[i]) != abi.RET_OK) {
-            worst = abi.k_ra8_err_rtos_error;
+            worst = abi.rtos_error;
         }
     }
     sync_state = .{};
@@ -149,7 +149,7 @@ pub fn rtosSyncDeinit() callconv(.c) abi.Ra8Err {
 pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(sync_tag, "vtable is NULL");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     out._h_create_mutex = hCreateMutex;
     out._h_lock_mutex = hLockMutex;
@@ -160,7 +160,7 @@ pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_post_semaphore = hPostSemaphore;
     out._h_post_semaphore_from_isr = hPostSemaphore;
     out._h_destroy_semaphore = hDestroySemaphore;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 // Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:

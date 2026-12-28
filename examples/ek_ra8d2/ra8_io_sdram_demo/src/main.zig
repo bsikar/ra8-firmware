@@ -5,14 +5,14 @@ const io = @import("ra8_io");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_fs_type_fat12: u8 = 12;
-const k_ra8_psel_sci_async: u8 = 4;
-const k_ra8_sci_data_8: u8 = 8;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
+const ok: u32 = 0;
+const ra8_fs_type_fat12: u8 = 12;
+const ra8_psel_sci_async: u8 = 4;
+const ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_clock_uart_console: u8 = 3;
+const ra8_board_clock_uart_console: u8 = 3;
 
 const demo_uart_chan: u8 = 8;
 const demo_uart_baud: u32 = 115200;
@@ -61,7 +61,7 @@ inline fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRa
 const tag: [:0]const u8 = "ra8_io_sdram_demo";
 const params = rt.RoundtripParams{
     .vfs_prefix = "dr",
-    .fat_type = k_ra8_fs_type_fat12,
+    .fat_type = ra8_fs_type_fat12,
     .volume_label = "RAIOSDRAM",
     .log_tag = tag,
     .root_file = "HELLO.TXT",
@@ -86,31 +86,31 @@ fn setupOrHalt() void {
     var pclka_hz: u32 = 0;
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
-    const cmod = FwClockModule{ .kind = fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok or
-        fw_clock_rate_for(ra8_board_clock(), cmod, &pclka_hz) != k_ra8_ok or
-        ra8_pfs_route_peripheral(demo_txd, k_ra8_psel_sci_async, "demo.txd") != k_ra8_ok or
-        ra8_pfs_route_peripheral(demo_rxd, k_ra8_psel_sci_async, "demo.rxd") != k_ra8_ok)
+    const cmod = FwClockModule{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
+    if (ra8_board_bringup(&bcfg, &bout) != ok or
+        fw_clock_rate_for(ra8_board_clock(), cmod, &pclka_hz) != ok or
+        ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != ok or
+        ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != ok)
     {
         while (true) {}
     }
     const scfg = Ra8SciCfg{
         .baud = demo_uart_baud,
-        .data_bits = k_ra8_sci_data_8,
-        .parity = k_ra8_sci_parity_none,
-        .stop_bits = k_ra8_sci_stop_1,
+        .data_bits = ra8_sci_data_8,
+        .parity = ra8_sci_parity_none,
+        .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(demo_uart_chan, &scfg) != k_ra8_ok) {
+    if (ra8_sci_init(demo_uart_chan, &scfg) != ok) {
         while (true) {}
     }
 }
 
 fn demoRun(out_mount: *?*anyopaque) u32 {
     var e = rt.check(ra8_io_blockdev_sdram_init(&bd_state, &bstate, demo_disk_blocks), tag, "sdram blockdev init");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = rt.check(rt.roundtripMount(&bd_state, &params, &be, out_mount), tag, "mount");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return rt.roundtripRootFile(out_mount.*, &params);
 }
 
@@ -122,9 +122,9 @@ pub fn main() void {
     demoPrint("ra8_io_sdram_demo: boot\r\n");
 
     var mnt: ?*anyopaque = null;
-    if (demoRun(&mnt) == k_ra8_ok) {
+    if (demoRun(&mnt) == ok) {
         demoPrint("ra8_io_sdram_demo: wrote/read 128 bytes dr:/HELLO.TXT PASS\r\n");
-        if (rt.roundtripSubdirFile(&params) == k_ra8_ok) {
+        if (rt.roundtripSubdirFile(&params) == ok) {
             demoPrint("ra8_io_sdram_demo: mkdir+nested dr:/SUB/NOTE.TXT PASS\r\n");
         } else {
             demoPrint("ra8_io_sdram_demo: mkdir FAIL\r\n");

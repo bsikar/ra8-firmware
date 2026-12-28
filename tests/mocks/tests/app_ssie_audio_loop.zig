@@ -33,11 +33,11 @@ const test_ssie_pattern = [16]u32{
 
 fn defaultCfg() c.Ra8SsieCfg {
     return .{
-        .role = c.k_ra8_ssie_role_controller,
-        .format = c.k_ra8_ssie_format_i2s,
-        .data_word = c.k_ra8_ssie_dwl_16,
-        .system_word = c.k_ra8_ssie_swl_32,
-        .bclk_div = c.k_ra8_ssie_bclk_div_32,
+        .role = c.ra8_ssie_role_controller,
+        .format = c.ra8_ssie_format_i2s,
+        .data_word = c.ra8_ssie_dwl_16,
+        .system_word = c.ra8_ssie_swl_32,
+        .bclk_div = c.ra8_ssie_bclk_div_32,
         .use_gpt_clk = false,
         .long_frame = true,
         .bckp_rising = false,
@@ -61,39 +61,39 @@ fn resetWorld() void {
 test "ssie_audio_loop: init + start + stream" {
     resetWorld();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(test_ssie_app_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_ssie_init(test_ssie_app_channel, &cfg));
     // Seed SSISR.IIRQ so ra8_ssie_start sees the channel as idle.
-    c.ra8_ssie(test_ssie_app_channel).?.SSISR = @as(u32, c.k_ra8_ssie_mask_iirq);
+    c.ra8_ssie(test_ssie_app_channel).?.SSISR = @as(u32, c.ra8_ssie_mask_iirq);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ssie_start(test_ssie_app_channel, c.k_ra8_ssie_dir_tx_rx),
+        c.ok,
+        c.ra8_ssie_start(test_ssie_app_channel, c.ra8_ssie_dir_tx_rx),
     );
     var i: u8 = 0;
     while (i < test_ssie_app_sample_count) : (i += 1) {
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.ra8_ssie_write_sample(test_ssie_app_channel, test_ssie_pattern[i]),
         );
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_stop(test_ssie_app_channel));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_deinit(test_ssie_app_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_ssie_stop(test_ssie_app_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_ssie_deinit(test_ssie_app_channel));
 }
 
 // MC/DC: Decision `cfg == nullptr` (NULL vector).
 test "ssie_audio_loop: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_init(test_ssie_app_channel, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_ssie_init(test_ssie_app_channel, null));
 }
 
 // MC/DC: Decision `channel < k_ra8_ssie_max_channel` (out-of-range vector).
 test "ssie_audio_loop: bad channel rejected" {
     resetWorld();
     const cfg = defaultCfg();
-    try std.testing.expect(c.ra8_ssie_init(test_ssie_app_bad_channel, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_ssie_init(test_ssie_app_bad_channel, &cfg) != c.ok);
 }
 
 // MC/DC: Decision `channel < k_ra8_ssie_max_channel` for write_sample (out-of-range vector).
 test "ssie_audio_loop: write bad channel rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_ssie_write_sample(test_ssie_app_bad_channel, 0xDEAD_BEEF) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_ssie_write_sample(test_ssie_app_bad_channel, 0xDEAD_BEEF) != c.ok);
 }

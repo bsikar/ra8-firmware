@@ -37,7 +37,7 @@ const s_tag = "NSCIO";
 
 inline fn nullErr(msg: [:0]const u8) abi.Err {
     abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.k_ra8_err_null_ptr;
+    return abi.null_ptr;
 }
 
 const hal_abi = @import("ra8_hal").abi;
@@ -69,19 +69,19 @@ const ra8_eth_init = hal_abi.ra8_eth_init;
 
 fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("gpt_init: cfg");
-    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_gpt_init(channel, &local_cfg);
 }
 
 fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
     const out_ptr = out orelse return nullErr("gpt_read: out");
-    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.invalid_arg;
     var local_val: u32 = 0;
     const err = ra8_gpt_read(channel, &local_val);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     out_ptr.* = local_val;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn adcInit() callconv(.c) abi.Err {
@@ -90,12 +90,12 @@ fn adcInit() callconv(.c) abi.Err {
 
 fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
     const out_ptr = out_raw orelse return nullErr("adc_read: out_raw");
-    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u16))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u16))) return abi.invalid_arg;
     var local_raw: u16 = 0;
     const err = ra8_adc_read_channel(channel, &local_raw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     out_ptr.* = local_raw;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn dacBInit() callconv(.c) abi.Err {
@@ -112,12 +112,12 @@ fn acmphsInit() callconv(.c) abi.Err {
 
 fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
     const out_ptr = out orelse return nullErr("acmphs_read: out");
-    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.invalid_arg;
     var local_val: u8 = 0;
     const err = ra8_acmphs_read_output(channel, &local_val);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     out_ptr.* = local_val;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn crcInit(poly: u8) callconv(.c) abi.Err {
@@ -127,32 +127,32 @@ fn crcInit(poly: u8) callconv(.c) abi.Err {
 fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err {
     const data_ptr = data orelse return nullErr("crc_compute: data");
     const out_ptr = out_crc orelse return nullErr("crc_compute: out_crc");
-    if (!cmse.nsRangeR(data_ptr, len)) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(data_ptr, len)) return abi.invalid_arg;
+    if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.invalid_arg;
     var local_crc: u32 = 0;
     const err = ra8_crc_compute(data_ptr, len, &local_crc);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     out_ptr.* = local_crc;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("glcdc_init: cfg");
-    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GlcdcConfig))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GlcdcConfig))) return abi.invalid_arg;
     // Copy onto Secure stack before validating/forwarding (eliminates NS TOCTOU).
     const local_cfg = cfg_ptr.*;
     const bpp = glcdcFormatBpp(local_cfg.format);
-    if (bpp == 0) return abi.k_ra8_err_invalid_arg;
+    if (bpp == 0) return abi.invalid_arg;
     if (local_cfg.framebuffer_addr != 0 and local_cfg.width_px > 0 and local_cfg.height_px > 0) {
         const fb_bytes = glcdcFbSpanBytes(local_cfg.width_px, local_cfg.height_px, bpp) orelse {
-            return abi.k_ra8_err_invalid_arg;
+            return abi.invalid_arg;
         };
         if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), fb_bytes)) {
-            return abi.k_ra8_err_invalid_arg;
+            return abi.invalid_arg;
         }
     }
     const err = ra8_glcdc_init(&local_cfg);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         s_glcdc_fb = .{};
         return err;
     }
@@ -162,7 +162,7 @@ fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
         .bpp = bpp,
         .ready = (local_cfg.width_px > 0 and local_cfg.height_px > 0),
     };
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn glcdcSetBackgroundColor(argb: u32) callconv(.c) abi.Err {
@@ -174,12 +174,12 @@ fn glcdcStart(enable: bool) callconv(.c) abi.Err {
 }
 
 fn glcdcLayer1Show(fb_addr: usize) callconv(.c) abi.Err {
-    if (fb_addr == 0) return abi.k_ra8_err_null_ptr;
-    if (!s_glcdc_fb.ready) return abi.k_ra8_err_not_initialized;
+    if (fb_addr == 0) return abi.null_ptr;
+    if (!s_glcdc_fb.ready) return abi.not_initialized;
     const fb_bytes = glcdcFbSpanBytes(s_glcdc_fb.width_px, s_glcdc_fb.height_px, s_glcdc_fb.bpp) orelse {
-        return abi.k_ra8_err_invalid_arg;
+        return abi.invalid_arg;
     };
-    if (!cmse.nsRangeR(@ptrFromInt(fb_addr), fb_bytes)) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(@ptrFromInt(fb_addr), fb_bytes)) return abi.invalid_arg;
     return ra8_glcdc_layer1_show(fb_addr);
 }
 
@@ -194,8 +194,8 @@ fn sdramcInit() callconv(.c) abi.Err {
 
 fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
     const addr_ptr = addr orelse return nullErr("dcache_clean: addr");
-    if (size == 0) return abi.k_ra8_ok;
-    if (!cmse.nsRangeR(addr_ptr, size)) return abi.k_ra8_err_invalid_arg;
+    if (size == 0) return abi.ok;
+    if (!cmse.nsRangeR(addr_ptr, size)) return abi.invalid_arg;
     return ra8_cache_dcache_clean_by_addr(addr_ptr, size);
 }
 

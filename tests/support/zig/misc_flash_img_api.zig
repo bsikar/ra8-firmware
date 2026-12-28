@@ -12,23 +12,23 @@ const ra8_io = @import("ra8_io");
 
 // ---- fw_core.err (via host_common_api) ------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
-pub const k_ra8_err_crc_mismatch = common.k_ra8_err_crc_mismatch;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const exists = common.exists;
+pub const not_initialized = common.not_initialized;
+pub const hw_timeout = common.hw_timeout;
+pub const hw_error = common.hw_error;
+pub const out_of_range = common.out_of_range;
+pub const crc_mismatch = common.crc_mismatch;
+pub const null_ptr = common.null_ptr;
 
 // ---- Host fake MMAP / MMIO / Logging (via host_common_api) ----------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
@@ -40,33 +40,33 @@ pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
 // ---- Flash (ra8_hal flash) -----------------------------------------------
 pub const Ra8FlashWorld = u8;
-pub const k_ra8_flash_world_ns: Ra8FlashWorld = 0;
-pub const k_ra8_flash_world_s: Ra8FlashWorld = 1;
+pub const ra8_flash_world_ns: Ra8FlashWorld = 0;
+pub const ra8_flash_world_s: Ra8FlashWorld = 1;
 
 pub const Ra8FlashIrqSrc = u8;
-pub const k_ra8_flash_irq_code_ecc_ted: Ra8FlashIrqSrc = 0;
-pub const k_ra8_flash_irq_code_ecc_dec: Ra8FlashIrqSrc = 1;
-pub const k_ra8_flash_irq_extra_ecc_ted: Ra8FlashIrqSrc = 2;
-pub const k_ra8_flash_irq_extra_ecc_dec: Ra8FlashIrqSrc = 3;
-pub const k_ra8_flash_irq_program_err: Ra8FlashIrqSrc = 4;
-pub const k_ra8_flash_irq_extra_err: Ra8FlashIrqSrc = 5;
-pub const k_ra8_flash_irq_extra_cmdlk: Ra8FlashIrqSrc = 6;
-pub const k_ra8_flash_irq_extra_ready: Ra8FlashIrqSrc = 7;
-pub const k_ra8_flash_irq_count: Ra8FlashIrqSrc = 8;
+pub const ra8_flash_irq_code_ecc_ted: Ra8FlashIrqSrc = 0;
+pub const ra8_flash_irq_code_ecc_dec: Ra8FlashIrqSrc = 1;
+pub const ra8_flash_irq_extra_ecc_ted: Ra8FlashIrqSrc = 2;
+pub const ra8_flash_irq_extra_ecc_dec: Ra8FlashIrqSrc = 3;
+pub const ra8_flash_irq_program_err: Ra8FlashIrqSrc = 4;
+pub const ra8_flash_irq_extra_err: Ra8FlashIrqSrc = 5;
+pub const ra8_flash_irq_extra_cmdlk: Ra8FlashIrqSrc = 6;
+pub const ra8_flash_irq_extra_ready: Ra8FlashIrqSrc = 7;
+pub const ra8_flash_irq_count: Ra8FlashIrqSrc = 8;
 
 pub const Ra8FlashStartup = u8;
-pub const k_ra8_flash_startup_default: Ra8FlashStartup = 0;
-pub const k_ra8_flash_startup_alternate: Ra8FlashStartup = 1;
-pub const k_ra8_flash_startup_btflg: Ra8FlashStartup = 2;
+pub const ra8_flash_startup_default: Ra8FlashStartup = 0;
+pub const ra8_flash_startup_alternate: Ra8FlashStartup = 1;
+pub const ra8_flash_startup_btflg: Ra8FlashStartup = 2;
 
 pub const Ra8FlashArcId = u8;
-pub const k_ra8_flash_arc_sec: Ra8FlashArcId = 0;
-pub const k_ra8_flash_arc_oembl: Ra8FlashArcId = 1;
-pub const k_ra8_flash_arc_nsec_0: Ra8FlashArcId = 2;
-pub const k_ra8_flash_arc_nsec_1: Ra8FlashArcId = 3;
-pub const k_ra8_flash_arc_nsec_2: Ra8FlashArcId = 4;
-pub const k_ra8_flash_arc_nsec_3: Ra8FlashArcId = 5;
-pub const k_ra8_flash_arc_count: Ra8FlashArcId = 6;
+pub const ra8_flash_arc_sec: Ra8FlashArcId = 0;
+pub const ra8_flash_arc_oembl: Ra8FlashArcId = 1;
+pub const ra8_flash_arc_nsec_0: Ra8FlashArcId = 2;
+pub const ra8_flash_arc_nsec_1: Ra8FlashArcId = 3;
+pub const ra8_flash_arc_nsec_2: Ra8FlashArcId = 4;
+pub const ra8_flash_arc_nsec_3: Ra8FlashArcId = 5;
+pub const ra8_flash_arc_count: Ra8FlashArcId = 6;
 
 pub const Ra8FlashCfg = extern struct {
     mrcfreq_mhz: u16 = 0,
@@ -182,35 +182,35 @@ pub fn make_cfg() Ra8FlashCfg {
 pub const FwArena = fw_mem.arena.Arena;
 
 pub fn fw_arena_init(arena: ?*FwArena, base: ?*anyopaque, size: u32) Ra8Err {
-    const self = arena orelse return k_ra8_err_null_ptr;
-    const region = base orelse return k_ra8_err_null_ptr;
+    const self = arena orelse return null_ptr;
+    const region = base orelse return null_ptr;
     return fw_mem.arena.init(self, @ptrCast(region), size).code();
 }
 
 pub fn fw_arena_carve(arena: ?*FwArena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) Ra8Err {
-    const self = arena orelse return k_ra8_err_null_ptr;
-    const dst = out_ptr orelse return k_ra8_err_null_ptr;
+    const self = arena orelse return null_ptr;
+    const dst = out_ptr orelse return null_ptr;
     return fw_mem.arena.carve(self, bytes, alignment, dst).code();
 }
 
 pub fn fw_arena_remaining(arena: ?*const FwArena, out_remaining: ?*u32) Ra8Err {
-    const self = arena orelse return k_ra8_err_null_ptr;
-    const dst = out_remaining orelse return k_ra8_err_null_ptr;
+    const self = arena orelse return null_ptr;
+    const dst = out_remaining orelse return null_ptr;
     dst.* = fw_mem.arena.remaining(self);
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_arena_high_water(arena: ?*const FwArena, out_high_water: ?*u32) Ra8Err {
-    const self = arena orelse return k_ra8_err_null_ptr;
-    const dst = out_high_water orelse return k_ra8_err_null_ptr;
+    const self = arena orelse return null_ptr;
+    const dst = out_high_water orelse return null_ptr;
     dst.* = fw_mem.arena.highWater(self);
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_arena_reset(arena: ?*FwArena) Ra8Err {
-    const self = arena orelse return k_ra8_err_null_ptr;
+    const self = arena orelse return null_ptr;
     fw_mem.arena.reset(self);
-    return k_ra8_ok;
+    return ok;
 }
 
 // ---- Host composition root (ra8_posix / fw_fs) ---------------------------
@@ -297,29 +297,29 @@ pub extern fn ra8_host_close(host: ?*Ra8Host) callconv(.c) Ra8Err;
 
 // ---- Imgdec (fw_imgdec) --------------------------------------------------
 pub const FwImgdecFormat = u32;
-pub const k_ra8_imgdec_format_none: FwImgdecFormat = fw_imgdec.Format.none;
-pub const k_ra8_imgdec_format_jpeg: FwImgdecFormat = fw_imgdec.Format.jpeg;
-pub const k_ra8_imgdec_format_png: FwImgdecFormat = fw_imgdec.Format.png;
-pub const k_ra8_imgdec_format_webp: FwImgdecFormat = fw_imgdec.Format.webp;
-pub const k_ra8_imgdec_format_gif: FwImgdecFormat = fw_imgdec.Format.gif;
-pub const k_ra8_imgdec_format_bmp: FwImgdecFormat = fw_imgdec.Format.bmp;
-pub const k_ra8_imgdec_format_tga: FwImgdecFormat = fw_imgdec.Format.tga;
+pub const ra8_imgdec_format_none: FwImgdecFormat = fw_imgdec.Format.none;
+pub const ra8_imgdec_format_jpeg: FwImgdecFormat = fw_imgdec.Format.jpeg;
+pub const ra8_imgdec_format_png: FwImgdecFormat = fw_imgdec.Format.png;
+pub const ra8_imgdec_format_webp: FwImgdecFormat = fw_imgdec.Format.webp;
+pub const ra8_imgdec_format_gif: FwImgdecFormat = fw_imgdec.Format.gif;
+pub const ra8_imgdec_format_bmp: FwImgdecFormat = fw_imgdec.Format.bmp;
+pub const ra8_imgdec_format_tga: FwImgdecFormat = fw_imgdec.Format.tga;
 
 pub const FwImgdecPixel = u32;
-pub const k_ra8_imgdec_pixel_none: FwImgdecPixel = fw_imgdec.Pixel.none;
-pub const k_ra8_imgdec_pixel_grey8: FwImgdecPixel = fw_imgdec.Pixel.grey8;
-pub const k_ra8_imgdec_pixel_rgb888: FwImgdecPixel = fw_imgdec.Pixel.rgb888;
-pub const k_ra8_imgdec_pixel_rgba8888: FwImgdecPixel = fw_imgdec.Pixel.rgba8888;
+pub const ra8_imgdec_pixel_none: FwImgdecPixel = fw_imgdec.Pixel.none;
+pub const ra8_imgdec_pixel_grey8: FwImgdecPixel = fw_imgdec.Pixel.grey8;
+pub const ra8_imgdec_pixel_rgb888: FwImgdecPixel = fw_imgdec.Pixel.rgb888;
+pub const ra8_imgdec_pixel_rgba8888: FwImgdecPixel = fw_imgdec.Pixel.rgba8888;
 
 pub const FwImgdecLimits = u32;
-pub const k_ra8_imgdec_dim_max: FwImgdecLimits = fw_imgdec.Limits.dim_max;
-pub const k_ra8_imgdec_format_mask: FwImgdecLimits = fw_imgdec.Format.mask;
-pub const k_ra8_imgdec_pixel_mask: FwImgdecLimits = fw_imgdec.Pixel.mask;
-pub const k_ra8_imgdec_sniff_bytes: FwImgdecLimits = fw_imgdec.Limits.sniff_bytes;
-pub const k_ra8_imgdec_dims_bytes: FwImgdecLimits = fw_imgdec.Limits.dims_bytes;
+pub const ra8_imgdec_dim_max: FwImgdecLimits = fw_imgdec.Limits.dim_max;
+pub const ra8_imgdec_format_mask: FwImgdecLimits = fw_imgdec.Format.mask;
+pub const ra8_imgdec_pixel_mask: FwImgdecLimits = fw_imgdec.Pixel.mask;
+pub const ra8_imgdec_sniff_bytes: FwImgdecLimits = fw_imgdec.Limits.sniff_bytes;
+pub const ra8_imgdec_dims_bytes: FwImgdecLimits = fw_imgdec.Limits.dims_bytes;
 
 pub const FwImgdecScratchLimits = u32;
-pub const k_ra8_imgdec_scratch_align: FwImgdecScratchLimits = 16;
+pub const ra8_imgdec_scratch_align: FwImgdecScratchLimits = 16;
 
 pub const FwImgdecCaps = fw_imgdec.Caps;
 pub const FwImgdecImage = fw_imgdec.Image;
@@ -337,85 +337,85 @@ pub fn fw_imgdec_pixel_bytes(pixel: FwImgdecPixel) u32 {
 }
 
 pub fn fw_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecFormat) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
-    slot.* = k_ra8_imgdec_format_none;
-    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
+    slot.* = ra8_imgdec_format_none;
+    const raw = bytes orelse return null_ptr;
     slot.* = fw_imgdec.sniffBytes(raw[0..byte_count]) catch |fault| {
-        slot.* = k_ra8_imgdec_format_none;
+        slot.* = ra8_imgdec_format_none;
         return fw_imgdec.vocab.faultCode(fault);
     };
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_imgdec_get_caps(dec: ?*const FwImgdec, out: ?*FwImgdecCaps) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
-    const handle = dec orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
+    const handle = dec orelse return null_ptr;
     return fw_imgdec.fabric.fetchCaps(handle, slot);
 }
 
 pub fn fw_imgdec_supports(dec: ?*const FwImgdec, format: FwImgdecFormat, pixel: FwImgdecPixel, out_ok: ?*bool) Ra8Err {
-    const slot = out_ok orelse return k_ra8_err_null_ptr;
+    const slot = out_ok orelse return null_ptr;
     const handle = dec orelse {
         slot.* = false;
-        return k_ra8_err_null_ptr;
+        return null_ptr;
     };
     return fw_imgdec.fabric.supports(handle, format, pixel, slot);
 }
 
 pub fn fw_imgdec_decode(dec: ?*const FwImgdec, req: ?*const FwImgdecReq, out: ?*FwImgdecImage) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
-    const handle = dec orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
+    const handle = dec orelse return null_ptr;
     const request = req orelse {
         slot.* = .{};
-        return k_ra8_err_null_ptr;
+        return null_ptr;
     };
     return fw_imgdec.fabric.decode(handle, request, slot, fw_imgdec.arena_ops);
 }
 
 pub fn fw_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
     slot.* = .{};
-    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const raw = bytes orelse return null_ptr;
     const geom = fw_imgdec.probeDims(raw[0..byte_count]) catch |fault| {
         slot.* = .{};
         return fw_imgdec.vocab.faultCode(fault);
     };
     slot.* = geom;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_imgdec_probe(dec: ?*const FwImgdec, bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecGeom) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
-    const handle = dec orelse return k_ra8_err_null_ptr;
-    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
+    const handle = dec orelse return null_ptr;
+    const raw = bytes orelse return null_ptr;
     slot.* = .{};
     return fw_imgdec.fabric.probe(handle, raw[0..byte_count], slot);
 }
 
 pub fn fw_imgdec_name(format: FwImgdecFormat, out: ?*FwImgdecName) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
     slot.* = .{};
     const row = fw_imgdec.name.name(format) catch |fault| return fw_imgdec.vocab.faultCode(fault);
     const abi_name = fw_imgdec.name.toAbi(row);
     slot.* = .{ .format = abi_name.format, .ext = abi_name.ext, .mime = abi_name.mime };
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_imgdec_identify(bytes: ?[*]const u8, byte_count: u32, out: ?*FwImgdecName) Ra8Err {
-    const slot = out orelse return k_ra8_err_null_ptr;
+    const slot = out orelse return null_ptr;
     slot.* = .{};
-    const raw = bytes orelse return k_ra8_err_null_ptr;
+    const raw = bytes orelse return null_ptr;
     const row = fw_imgdec.name.identify(raw[0..byte_count]) catch |fault| return fw_imgdec.vocab.faultCode(fault);
     const abi_name = fw_imgdec.name.toAbi(row);
     slot.* = .{ .format = abi_name.format, .ext = abi_name.ext, .mime = abi_name.mime };
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn fw_imgdec_scratch_init(scratch: ?*FwImgdecScratch, base: ?*anyopaque, cap: usize) Ra8Err {
-    const slot = scratch orelse return k_ra8_err_invalid_arg;
+    const slot = scratch orelse return invalid_arg;
     if (base == null) {
         slot.* = .{};
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     const raw: [*]u8 = @ptrCast(base.?);
     return fw_imgdec.scratch.init(slot, raw[0..cap]);
@@ -449,9 +449,9 @@ pub fn fw_imgdec_scratch_free(scratch: ?*FwImgdecScratch, ptr: ?*anyopaque) void
 }
 
 pub fn fw_imgdec_scratch_carve(scratch: ?*FwImgdecScratch, arena: ?*FwArena, bytes: u32, alignment: u32) Ra8Err {
-    const slot = scratch orelse return k_ra8_err_invalid_arg;
+    const slot = scratch orelse return invalid_arg;
     slot.* = .{};
-    const arena_handle = arena orelse return k_ra8_err_invalid_arg;
+    const arena_handle = arena orelse return invalid_arg;
     return fw_imgdec.scratchCarve(slot, arena_handle, bytes, alignment);
 }
 

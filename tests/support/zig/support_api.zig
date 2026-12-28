@@ -10,25 +10,25 @@ const fw_c6link = @import("fw_c6link");
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_would_block = common.k_ra8_err_would_block;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_empty = common.k_ra8_err_empty;
-pub const k_ra8_err_cancelled = common.k_ra8_err_cancelled;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_access_denied = common.k_ra8_err_access_denied;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const no_data = common.no_data;
+pub const would_block = common.would_block;
+pub const exists = common.exists;
+pub const empty = common.empty;
+pub const cancelled = common.cancelled;
+pub const not_initialized = common.not_initialized;
+pub const access_denied = common.access_denied;
+pub const null_ptr = common.null_ptr;
+pub const out_of_range = common.out_of_range;
 
 // ---- fw_os & fw_os_host_test -----------------------------------------------
 pub const fw_os_thread_storage_words: usize = 32;
@@ -39,10 +39,10 @@ pub const fw_os_wait_forever: u32 = 0xFFFF_FFFF;
 pub const fw_os_no_wait: u32 = 0;
 
 pub const FwOsPriority = u8;
-pub const k_fw_os_priority_idle: FwOsPriority = 0;
-pub const k_fw_os_priority_low: FwOsPriority = 1;
-pub const k_fw_os_priority_normal: FwOsPriority = 2;
-pub const k_fw_os_priority_high: FwOsPriority = 3;
+pub const fw_os_priority_idle: FwOsPriority = 0;
+pub const fw_os_priority_low: FwOsPriority = 1;
+pub const fw_os_priority_normal: FwOsPriority = 2;
+pub const fw_os_priority_high: FwOsPriority = 3;
 
 pub const FwOsThread = extern struct {
     storage: [fw_os_thread_storage_words]u64 = @splat(0),
@@ -67,28 +67,28 @@ pub const FwOsThreadCfg = extern struct {
     priority: FwOsPriority = 0,
 };
 
-pub const k_fw_os_host_test_max_threads: u32 = 4;
+pub const fw_os_host_test_max_threads: u32 = 4;
 
 pub const FwOsHostTestCall = u32;
-pub const k_fw_os_host_test_call_none: FwOsHostTestCall = 0;
-pub const k_fw_os_host_test_call_thread_create: FwOsHostTestCall = 1;
-pub const k_fw_os_host_test_call_thread_delete: FwOsHostTestCall = 2;
-pub const k_fw_os_host_test_call_mutex_init: FwOsHostTestCall = 3;
-pub const k_fw_os_host_test_call_mutex_deinit: FwOsHostTestCall = 4;
-pub const k_fw_os_host_test_call_mutex_lock: FwOsHostTestCall = 5;
-pub const k_fw_os_host_test_call_mutex_unlock: FwOsHostTestCall = 6;
-pub const k_fw_os_host_test_call_sem_init: FwOsHostTestCall = 7;
-pub const k_fw_os_host_test_call_sem_deinit: FwOsHostTestCall = 8;
-pub const k_fw_os_host_test_call_sem_take: FwOsHostTestCall = 9;
-pub const k_fw_os_host_test_call_sem_give: FwOsHostTestCall = 10;
+pub const fw_os_host_test_call_none: FwOsHostTestCall = 0;
+pub const fw_os_host_test_call_thread_create: FwOsHostTestCall = 1;
+pub const fw_os_host_test_call_thread_delete: FwOsHostTestCall = 2;
+pub const fw_os_host_test_call_mutex_init: FwOsHostTestCall = 3;
+pub const fw_os_host_test_call_mutex_deinit: FwOsHostTestCall = 4;
+pub const fw_os_host_test_call_mutex_lock: FwOsHostTestCall = 5;
+pub const fw_os_host_test_call_mutex_unlock: FwOsHostTestCall = 6;
+pub const fw_os_host_test_call_sem_init: FwOsHostTestCall = 7;
+pub const fw_os_host_test_call_sem_deinit: FwOsHostTestCall = 8;
+pub const fw_os_host_test_call_sem_take: FwOsHostTestCall = 9;
+pub const fw_os_host_test_call_sem_give: FwOsHostTestCall = 10;
 
 // ---- fw_c6link -------------------------------------------------------------
-pub const k_ra8_c6link_frame_bytes: u16 = 1600;
-pub const k_ra8_c6link_mac_bytes: u16 = 6;
-pub const k_ra8_c6link_ssid_max: u16 = 32;
-pub const k_ra8_c6link_pass_max: u8 = 64;
-pub const k_ra8_c6link_dma_align: u16 = 64;
-pub const k_ra8_c6link_announce_transfers: u16 = 8;
+pub const ra8_c6link_frame_bytes: u16 = 1600;
+pub const ra8_c6link_mac_bytes: u16 = 6;
+pub const ra8_c6link_ssid_max: u16 = 32;
+pub const ra8_c6link_pass_max: u8 = 64;
+pub const ra8_c6link_dma_align: u16 = 64;
+pub const ra8_c6link_announce_transfers: u16 = 8;
 
 pub const FwC6linkEventKind = u8;
 
@@ -100,7 +100,7 @@ pub const FwC6linkTransport = extern struct {
 };
 
 pub const FwC6linkMac = extern struct {
-    octet: [k_ra8_c6link_mac_bytes]u8 = @splat(0),
+    octet: [ra8_c6link_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwC6linkFwVersion = extern struct {
@@ -121,7 +121,7 @@ pub const FwC6linkEvent = extern struct {
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
     bssid: FwC6linkMac = .{},
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
 };
 
 pub const FwC6linkFault = extern struct {
@@ -167,7 +167,7 @@ pub const FwC6linkWait = extern struct {
 };
 
 pub const FwC6link = extern struct {
-    transport: FwC6linkTransport align(k_ra8_c6link_dma_align) = .{},
+    transport: FwC6linkTransport align(ra8_c6link_dma_align) = .{},
     event_cb: FwC6linkEventCb = null,
     rx_cb: FwC6linkRxCb = null,
     cb_ctx: ?*anyopaque = null,
@@ -179,8 +179,8 @@ pub const FwC6link = extern struct {
     wait: FwC6linkWait = .{},
     fault: FwC6linkFault = .{},
     stats: ?*FwC6linkStats = null,
-    tx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
-    rx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
+    tx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
+    rx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
     hci_rx_cb: FwC6linkRxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,
@@ -199,45 +199,45 @@ pub fn fw_c6link_await_ready(link: ?*FwC6link, max_transfers: u16, out_ver: ?*Fw
 }
 
 // ---- fw_if_fs & fw_if_fs_ra8_vfs -------------------------------------------
-pub const k_fw_fs_path_cap: u16 = 512;
+pub const fw_fs_path_cap: u16 = 512;
 
 pub const FwFsNodeType = u8;
-pub const k_fw_fs_node_none: FwFsNodeType = 0;
-pub const k_fw_fs_node_file: FwFsNodeType = 1;
-pub const k_fw_fs_node_directory: FwFsNodeType = 2;
-pub const k_fw_fs_node_symlink: FwFsNodeType = 3;
-pub const k_fw_fs_node_other: FwFsNodeType = 4;
+pub const fw_fs_node_none: FwFsNodeType = 0;
+pub const fw_fs_node_file: FwFsNodeType = 1;
+pub const fw_fs_node_directory: FwFsNodeType = 2;
+pub const fw_fs_node_symlink: FwFsNodeType = 3;
+pub const fw_fs_node_other: FwFsNodeType = 4;
 
 pub const FwFsOpenMode = u8;
-pub const k_fw_fs_open_read: FwFsOpenMode = 0;
-pub const k_fw_fs_open_write_truncate: FwFsOpenMode = 1;
-pub const k_fw_fs_open_append: FwFsOpenMode = 2;
-pub const k_fw_fs_open_create_new: FwFsOpenMode = 3;
+pub const fw_fs_open_read: FwFsOpenMode = 0;
+pub const fw_fs_open_write_truncate: FwFsOpenMode = 1;
+pub const fw_fs_open_append: FwFsOpenMode = 2;
+pub const fw_fs_open_create_new: FwFsOpenMode = 3;
 
 pub const FwFsTransactionPolicy = u8;
-pub const k_fw_fs_txn_create_new: FwFsTransactionPolicy = 0;
-pub const k_fw_fs_txn_replace_atomic: FwFsTransactionPolicy = 1;
+pub const fw_fs_txn_create_new: FwFsTransactionPolicy = 0;
+pub const fw_fs_txn_replace_atomic: FwFsTransactionPolicy = 1;
 
 pub const FwFsCapability = u32;
-pub const k_fw_fs_cap_namespace: FwFsCapability = 1 << 0;
-pub const k_fw_fs_cap_stream: FwFsCapability = 1 << 1;
-pub const k_fw_fs_cap_space_query: FwFsCapability = 1 << 2;
-pub const k_fw_fs_cap_same_volume_rename: FwFsCapability = 1 << 3;
-pub const k_fw_fs_cap_atomic_replace: FwFsCapability = 1 << 4;
-pub const k_fw_fs_cap_atomic_noreplace: FwFsCapability = 1 << 5;
-pub const k_fw_fs_cap_create_exclusive: FwFsCapability = 1 << 6;
-pub const k_fw_fs_cap_file_sync: FwFsCapability = 1 << 7;
-pub const k_fw_fs_cap_durable_file_sync: FwFsCapability = 1 << 8;
-pub const k_fw_fs_cap_durable_directory_sync: FwFsCapability = 1 << 9;
-pub const k_fw_fs_cap_transactions: FwFsCapability = 1 << 10;
-pub const k_fw_fs_cap_symlinks: FwFsCapability = 1 << 11;
-pub const k_fw_fs_cap_rejects_symlink_walk: FwFsCapability = 1 << 12;
-pub const k_fw_fs_cap_case_sensitive: FwFsCapability = 1 << 13;
-pub const k_fw_fs_cap_removable_media: FwFsCapability = 1 << 14;
-pub const k_fw_fs_cap_thread_safe: FwFsCapability = 1 << 15;
-pub const k_fw_fs_cap_created_time: FwFsCapability = 1 << 16;
-pub const k_fw_fs_cap_modified_time: FwFsCapability = 1 << 17;
-pub const k_fw_fs_cap_accessed_time: FwFsCapability = 1 << 18;
+pub const fw_fs_cap_namespace: FwFsCapability = 1 << 0;
+pub const fw_fs_cap_stream: FwFsCapability = 1 << 1;
+pub const fw_fs_cap_space_query: FwFsCapability = 1 << 2;
+pub const fw_fs_cap_same_volume_rename: FwFsCapability = 1 << 3;
+pub const fw_fs_cap_atomic_replace: FwFsCapability = 1 << 4;
+pub const fw_fs_cap_atomic_noreplace: FwFsCapability = 1 << 5;
+pub const fw_fs_cap_create_exclusive: FwFsCapability = 1 << 6;
+pub const fw_fs_cap_file_sync: FwFsCapability = 1 << 7;
+pub const fw_fs_cap_durable_file_sync: FwFsCapability = 1 << 8;
+pub const fw_fs_cap_durable_directory_sync: FwFsCapability = 1 << 9;
+pub const fw_fs_cap_transactions: FwFsCapability = 1 << 10;
+pub const fw_fs_cap_symlinks: FwFsCapability = 1 << 11;
+pub const fw_fs_cap_rejects_symlink_walk: FwFsCapability = 1 << 12;
+pub const fw_fs_cap_case_sensitive: FwFsCapability = 1 << 13;
+pub const fw_fs_cap_removable_media: FwFsCapability = 1 << 14;
+pub const fw_fs_cap_thread_safe: FwFsCapability = 1 << 15;
+pub const fw_fs_cap_created_time: FwFsCapability = 1 << 16;
+pub const fw_fs_cap_modified_time: FwFsCapability = 1 << 17;
+pub const fw_fs_cap_accessed_time: FwFsCapability = 1 << 18;
 
 pub const FwFsCaps = extern struct {
     max_file_bytes: u64 = 0,
@@ -288,7 +288,7 @@ pub const FwFsDirent = extern struct {
 };
 
 pub const FwFsDirentValue = extern struct {
-    name: [k_fw_fs_path_cap]u8 = @splat(0),
+    name: [fw_fs_path_cap]u8 = @splat(0),
     size_bytes: u64 = 0,
     name_bytes: u16 = 0,
     type: FwFsNodeType = 0,
@@ -387,8 +387,8 @@ pub const FwFsTransaction = extern struct {
     validated: bool = false,
 };
 
-pub const k_ra8_io_vfs_name_max: u8 = 16;
-pub const k_fw_fs_ra8_vfs_full_path_cap: u16 = k_fw_fs_path_cap + k_ra8_io_vfs_name_max + 2;
+pub const ra8_io_vfs_name_max: u8 = 16;
+pub const fw_fs_ra8_vfs_full_path_cap: u16 = fw_fs_path_cap + ra8_io_vfs_name_max + 2;
 
 pub const Ra8FsType = u8;
 pub const Ra8FsBackend = extern struct {
@@ -426,9 +426,9 @@ pub const FwFsRa8VfsCfg = extern struct {
 };
 
 pub const FwFsRa8VfsState = extern struct {
-    mount_name: [k_ra8_io_vfs_name_max]u8 = @splat(0),
-    path_a: [k_fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
-    path_b: [k_fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
+    mount_name: [ra8_io_vfs_name_max]u8 = @splat(0),
+    path_a: [fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
+    path_b: [fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
     mount: ?*Ra8FsMount = null,
     directory_workspace_bytes: u32 = 0,
     transaction_id: u32 = 0,

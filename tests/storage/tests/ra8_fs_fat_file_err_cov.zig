@@ -6,7 +6,7 @@ test "ra8_fs_fat_file cov: root directory full returns no_mem" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
@@ -17,129 +17,129 @@ test "ra8_fs_fat_file cov: root directory full returns no_mem" {
         "F12.TXT", "F13.TXT", "F14.TXT", "F15.TXT",
     };
     for (names) |name| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &tmp));
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(tmp));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &tmp));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(tmp));
     }
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.ra8_fs_open(h, "F16.TXT", c.k_ra8_fs_mode_write, &tmp));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), c.ra8_fs_open(h, "F16.TXT", c.ra8_fs_mode_write, &tmp));
 }
 
 test "ra8_fs_fat_file cov: create new file with full slot table" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
     for ([_][*:0]const u8{ "PA.TXT", "PB.TXT", "PC.TXT", "PD.TXT" }) |name| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &tmp));
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(tmp));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &tmp));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(tmp));
     }
 
     var fa: ?*c.Ra8FsFile = null;
     var fb: ?*c.Ra8FsFile = null;
     var fc: ?*c.Ra8FsFile = null;
     var fd: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "PA.TXT", c.k_ra8_fs_mode_read, &fa));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "PB.TXT", c.k_ra8_fs_mode_read, &fb));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "PC.TXT", c.k_ra8_fs_mode_read, &fc));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "PD.TXT", c.k_ra8_fs_mode_read, &fd));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "PA.TXT", c.ra8_fs_mode_read, &fa));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "PB.TXT", c.ra8_fs_mode_read, &fb));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "PC.TXT", c.ra8_fs_mode_read, &fc));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "PD.TXT", c.ra8_fs_mode_read, &fd));
 
     var fn_h: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.ra8_fs_open(h, "NEW.TXT", c.k_ra8_fs_mode_write, &fn_h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), c.ra8_fs_open(h, "NEW.TXT", c.ra8_fs_mode_write, &fn_h));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(fa));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(fb));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(fc));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(fd));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(fa));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(fb));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(fc));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(fd));
 }
 
 test "ra8_fs_fat_file cov: ra8_fs_open on unmounted handle" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_state), c.ra8_fs_open(h, "DEAD.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_state), c.ra8_fs_open(h, "DEAD.TXT", c.ra8_fs_mode_read, &f));
 }
 
 test "ra8_fs_fat_file cov: ra8_fs_open dispatches to exFAT" {
     ff_util.buildExfatVolume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_open(h, "EFILE.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_fs_open(h, "EFILE.TXT", c.ra8_fs_mode_read, &f));
 }
 
 test "ra8_fs_fat_file cov: free_chain write error propagates through truncate" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
 
     var f: ?*c.Ra8FsFile = null;
     const one: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "WFAIL.TXT", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "WFAIL.TXT", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const saved = h.?.backend;
     ff_util.swapToInject(h, @intCast(ff_util.cov_reads_inf), 1);
     var f2: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "WFAIL.TXT", c.k_ra8_fs_mode_write, &f2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_fs_open(h, "WFAIL.TXT", c.ra8_fs_mode_write, &f2));
     h.?.backend = saved;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 }
 
 test "ra8_fs_fat_file cov: directory read error inside truncate_existing" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
 
     var f: ?*c.Ra8FsFile = null;
     const one: u8 = 'Y';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "RFAIL.TXT", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "RFAIL.TXT", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const saved = h.?.backend;
     ff_util.swapToInject(h, 2, 0);
     var f2: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "RFAIL.TXT", c.k_ra8_fs_mode_write, &f2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_fs_open(h, "RFAIL.TXT", c.ra8_fs_mode_write, &f2));
     h.?.backend = saved;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 }
 
 test "ra8_fs_fat_file cov: read error in write_new_dir_entry" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
 
     const saved = h.?.backend;
     ff_util.swapToInject(h, 3, 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "NDIR.TXT", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_fs_open(h, "NDIR.TXT", c.ra8_fs_mode_write, &f));
     h.?.backend = saved;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 }
 
 test "ra8_fs_fat_file cov: dir_find I/O error propagated at ra8_fs_open line 484" {
     ff_util.buildFat16Volume();
     defer ff_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ff_util.state_backend, &h));
 
     const saved = h.?.backend;
     ff_util.swapToInject(h, 0, 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "FIND.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_fs_open(h, "FIND.TXT", c.ra8_fs_mode_read, &f));
     h.?.backend = saved;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 }

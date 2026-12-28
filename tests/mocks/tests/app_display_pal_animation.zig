@@ -40,26 +40,26 @@ test "display_pal_animation: full main() bring-up sequence" {
 
     var d: ?*c.DisplayHandle = null;
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_init(&cfg, &d));
+    try std.testing.expectEqual(c.ok, c.display_init(&cfg, &d));
 
     var caps: c.DisplayCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_get_caps(d, &caps));
+    try std.testing.expectEqual(c.ok, c.display_get_caps(d, &caps));
     try std.testing.expect(caps.continuous_refresh);
     try std.testing.expectEqual(@as(u32, 0), caps.refresh_latency_us_typ);
 
     var fb: c.DisplayFb = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_get_framebuffer(d, &fb));
+    try std.testing.expectEqual(c.ok, c.display_get_framebuffer(d, &fb));
     try std.testing.expectEqual(@intFromPtr(&test_fb), @intFromPtr(fb.pixels));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_clear(d, 0x0000));
+    try std.testing.expectEqual(c.ok, c.display_clear(d, 0x0000));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.display_flush(d, c.display_full_rect(d), c.display_refresh_init),
     );
     const pixels: [*]const u16 = @ptrCast(@alignCast(fb.pixels.?));
     try std.testing.expectEqual(@as(u16, 0x0000), pixels[0]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_deinit(d));
+    try std.testing.expectEqual(c.ok, c.display_deinit(d));
 }
 
 // MC/DC: `s_caps.continuous_refresh ? k_display_refresh_fast : k_display_refresh_quality`.
@@ -68,10 +68,10 @@ test "display_pal_animation: per-frame paint + flush" {
 
     var d: ?*c.DisplayHandle = null;
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_init(&cfg, &d));
+    try std.testing.expectEqual(c.ok, c.display_init(&cfg, &d));
 
     var caps: c.DisplayCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_get_caps(d, &caps));
+    try std.testing.expectEqual(c.ok, c.display_get_caps(d, &caps));
     const hint: c.DisplayRefreshHint = if (caps.continuous_refresh)
         c.display_refresh_fast
     else
@@ -80,9 +80,9 @@ test "display_pal_animation: per-frame paint + flush" {
 
     var k: u32 = 0;
     while (k < 3) : (k += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.display_clear(d, 0x07E0 + k));
-        try std.testing.expectEqual(c.k_ra8_ok, c.display_flush(d, c.display_full_rect(d), hint));
+        try std.testing.expectEqual(c.ok, c.display_clear(d, 0x07E0 + k));
+        try std.testing.expectEqual(c.ok, c.display_flush(d, c.display_full_rect(d), hint));
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.display_deinit(d));
+    try std.testing.expectEqual(c.ok, c.display_deinit(d));
 }

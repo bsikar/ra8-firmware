@@ -71,7 +71,7 @@ fn checkStaticPath() void {
     cfg.ip_address = 0xC0A84D2A;
     cfg.ip_netmask = 0xFFFFFF00;
     var e = nt.ra8_ipif_up(&s_ipif, &cfg);
-    check(1, e == fw_core.err.k_ra8_ok, "static up ok");
+    check(1, e == fw_core.err.ok, "static up ok");
     var addr: nt.ULONG = 0;
     var mask: nt.ULONG = 0;
     var st = nt.nx_ip_address_get(&s_ipif.ip, &addr, &mask);
@@ -81,7 +81,7 @@ fn checkStaticPath() void {
     st = nt.nx_ip_status_check(&s_ipif.ip, nt.NX_IP_ADDRESS_RESOLVED, &actual, 50);
     check(4, st == nt.NX_SUCCESS, "timed status check survives (static, wait>0)");
     e = nt.ra8_ipif_down(&s_ipif);
-    check(5, e == fw_core.err.k_ra8_ok, "down ok");
+    check(5, e == fw_core.err.ok, "down ok");
 }
 
 fn checkUdpPath() void {
@@ -89,7 +89,7 @@ fn checkUdpPath() void {
     var e = nt.ra8_ipif_up(&u1_ipif, &cfg);
     var sock: nt.NxUdpSocket = .{};
     var st = nt._nxe_udp_socket_create(&u1_ipif.ip, &sock, @constCast("s1"), nt.NX_IP_NORMAL, nt.NX_FRAGMENT_OKAY, 0x80, 5, @intCast(@sizeOf(nt.NxUdpSocket)));
-    check(6, e == fw_core.err.k_ra8_ok and st == nt.NX_SUCCESS, "UDP socket create by default");
+    check(6, e == fw_core.err.ok and st == nt.NX_SUCCESS, "UDP socket create by default");
     _ = nt.nx_udp_socket_delete(&sock);
     dn("u1", &u1_ipif);
 
@@ -98,14 +98,14 @@ fn checkUdpPath() void {
     e = nt.ra8_ipif_up(&u2_ipif, &cfg);
     var sock2: nt.NxUdpSocket = .{};
     st = nt._nxe_udp_socket_create(&u2_ipif.ip, &sock2, @constCast("s2"), nt.NX_IP_NORMAL, nt.NX_FRAGMENT_OKAY, 0x80, 5, @intCast(@sizeOf(nt.NxUdpSocket)));
-    check(7, e == fw_core.err.k_ra8_ok and st == nt.NX_NOT_ENABLED, "disable_udp -> NX_NOT_ENABLED");
+    check(7, e == fw_core.err.ok and st == nt.NX_NOT_ENABLED, "disable_udp -> NX_NOT_ENABLED");
     dn("u2", &u2_ipif);
 
     cfg = makeCfg();
     cfg.ip_address = 0xC0A84D2A;
     cfg.ip_netmask = 0;
     e = nt.ra8_ipif_up(&n1_ipif, &cfg);
-    check(8, e == fw_core.err.k_ra8_err_invalid_arg, "no-mask rejected (0x103)");
+    check(8, e == fw_core.err.invalid_arg, "no-mask rejected (0x103)");
     dn("n1", &n1_ipif);
 }
 
@@ -115,7 +115,7 @@ fn checkDhcpPath() void {
     var addr: nt.ULONG = 0xdeadbeef;
     var mask: nt.ULONG = 0;
     var st = nt.nx_ip_address_get(&d1_ipif.ip, &addr, &mask);
-    check(9, e == fw_core.err.k_ra8_ok and st == nt.NX_SUCCESS and addr == 0, "zero-address created unbound");
+    check(9, e == fw_core.err.ok and st == nt.NX_SUCCESS and addr == 0, "zero-address created unbound");
     dhcp_block = .{};
     st = nt.nx_dhcp_create(&dhcp_block, &d1_ipif.ip, @constCast("dh"));
     check(10, st == nt.NX_SUCCESS, "DHCP create NX_SUCCESS");
@@ -137,7 +137,7 @@ fn checkDhcpPath() void {
     e = nt.ra8_ipif_dhcp(&d2_ipif, &lease);
     check(
         14,
-        e == fw_core.err.k_ra8_err_timeout and !lease.bound and lease.ip == 0 and lease.mask == 0 and lease.gateway == 0 and lease.dhcp_server == 0,
+        e == fw_core.err.timeout and !lease.bound and lease.ip == 0 and lease.mask == 0 and lease.gateway == 0 and lease.dhcp_server == 0,
         "DHCP path times out on the dead link, lease stays zeroed",
     );
     dn("d2", &d2_ipif);

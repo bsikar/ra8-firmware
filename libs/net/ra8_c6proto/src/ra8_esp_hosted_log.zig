@@ -10,7 +10,7 @@ const fmt_core = @import("esp_hosted_fmt_core.zig");
 const line_max: usize = 160;
 const dump_bytes_max: u32 = 32;
 const dump_cost: usize = 3;
-const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;
+const digits_max: usize = abi.ra8_esp_hosted_fmt_digits_max;
 const default_tag: [:0]const u8 = "C6LINK";
 
 var log_level: i32 = abi.ESP_LOG_INFO;
@@ -83,10 +83,10 @@ pub fn ra8_esp_hosted_log_hexdump(
         const digits = fmt_core.utoa(
             &nibbles,
             bytes[i],
-            abi.k_ra8_esp_hosted_log_dump_radix,
+            abi.ra8_esp_hosted_log_dump_radix,
             false,
         );
-        if (digits < abi.k_ra8_esp_hosted_log_dump_nibbles) {
+        if (digits < abi.ra8_esp_hosted_log_dump_nibbles) {
             line[pos] = '0';
             pos += 1;
         }

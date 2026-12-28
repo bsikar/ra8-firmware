@@ -20,11 +20,11 @@ const pp_standby_us: u32 = 500;
 const pp_post_reset_us: u32 = 75;
 const pp_edges_closed: u32 = 2;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_power_profile_region_active: u8 = 0;
-const k_ra8_power_profile_region_sleep: u8 = 1;
-const k_ra8_power_profile_region_software_standby: u8 = 2;
+const ok: u16 = 0;
+const invalid_arg: u16 = 259;
+const ra8_power_profile_region_active: u8 = 0;
+const ra8_power_profile_region_sleep: u8 = 1;
+const ra8_power_profile_region_software_standby: u8 = 2;
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -47,16 +47,16 @@ fn print(text: [:0]const u8) void {
 }
 
 fn doMarkEnter(region: u8) u16 {
-    if (!fw_power_profile.Profiler.inRange(region)) return k_ra8_err_invalid_arg;
+    if (!fw_power_profile.Profiler.inRange(region)) return invalid_arg;
     probe.enter_edges += 1;
     profiler.markEnter(region, probe.now_us);
-    return k_ra8_ok;
+    return ok;
 }
 
 fn doMarkExit(region: u8) u16 {
-    if (!fw_power_profile.Profiler.inRange(region)) return k_ra8_err_invalid_arg;
+    if (!fw_power_profile.Profiler.inRange(region)) return invalid_arg;
     probe.exit_edges += 1;
-    return if (profiler.markExit(region, probe.now_us) == .closed) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (profiler.markExit(region, probe.now_us) == .closed) ok else invalid_arg;
 }
 
 fn advance(delta_us: u32) void {
@@ -65,7 +65,7 @@ fn advance(delta_us: u32) void {
 
 fn closedStay(region: u8, span_us: u32) u16 {
     const err = doMarkEnter(region);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     advance(span_us);
     return doMarkExit(region);
 }
@@ -73,30 +73,30 @@ fn closedStay(region: u8, span_us: u32) u16 {
 fn walkTimeline() u16 {
     profiler.reset();
 
-    var err = closedStay(k_ra8_power_profile_region_active, pp_active_a_us);
-    if (err != k_ra8_ok) return err;
+    var err = closedStay(ra8_power_profile_region_active, pp_active_a_us);
+    if (err != ok) return err;
 
     advance(pp_gap_us);
 
-    err = closedStay(k_ra8_power_profile_region_active, pp_active_b_us);
-    if (err != k_ra8_ok) return err;
+    err = closedStay(ra8_power_profile_region_active, pp_active_b_us);
+    if (err != ok) return err;
 
-    err = closedStay(k_ra8_power_profile_region_sleep, pp_sleep_us);
-    if (err != k_ra8_ok) return err;
+    err = closedStay(ra8_power_profile_region_sleep, pp_sleep_us);
+    if (err != ok) return err;
 
-    err = doMarkEnter(k_ra8_power_profile_region_software_standby);
-    if (err != k_ra8_ok) return err;
+    err = doMarkEnter(ra8_power_profile_region_software_standby);
+    if (err != ok) return err;
 
     advance(pp_standby_us);
-    return k_ra8_ok;
+    return ok;
 }
 
 fn checkStats() u16 {
     const stats = &profiler.stats;
 
-    const active = &stats.regions[k_ra8_power_profile_region_active];
-    const sleep = &stats.regions[k_ra8_power_profile_region_sleep];
-    const standby = &stats.regions[k_ra8_power_profile_region_software_standby];
+    const active = &stats.regions[ra8_power_profile_region_active];
+    const sleep = &stats.regions[ra8_power_profile_region_sleep];
+    const standby = &stats.regions[ra8_power_profile_region_software_standby];
 
     const want_active: u64 = @as(u64, pp_active_a_us) + @as(u64, pp_active_b_us);
     const want_open_at: u64 = pp_t0_us + want_active + @as(u64, pp_gap_us) + @as(u64, pp_sleep_us);
@@ -109,7 +109,7 @@ fn checkStats() u16 {
         (standby.total_time_us == 0) and standby.is_open and
         (standby.last_enter_us == want_open_at);
 
-    return if (active_ok and sleep_ok and standby_ok) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (active_ok and sleep_ok and standby_ok) ok else invalid_arg;
 }
 
 fn checkEdges() u16 {
@@ -119,24 +119,24 @@ fn checkEdges() u16 {
     const counted = (probe.enter_edges == want_enters) and
         (probe.exit_edges == want_exits) and
         ((want_enters + want_exits) == ((closed_regions * pp_edges_closed) + 1));
-    return if (counted) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (counted) ok else invalid_arg;
 }
 
 fn checkReset() u16 {
     profiler.reset();
 
-    const was_active = &profiler.stats.regions[k_ra8_power_profile_region_active];
+    const was_active = &profiler.stats.regions[ra8_power_profile_region_active];
     if (was_active.entries != 0 or was_active.total_time_us != 0) {
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
 
-    const err = closedStay(k_ra8_power_profile_region_active, pp_post_reset_us);
-    if (err != k_ra8_ok) return err;
+    const err = closedStay(ra8_power_profile_region_active, pp_post_reset_us);
+    if (err != ok) return err;
 
-    const fresh = &profiler.stats.regions[k_ra8_power_profile_region_active];
+    const fresh = &profiler.stats.regions[ra8_power_profile_region_active];
     const clean = (fresh.entries == 1) and (fresh.exits == 1) and
         (fresh.total_time_us == pp_post_reset_us);
-    return if (clean) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (clean) ok else invalid_arg;
 }
 
 pub fn main() void {
@@ -147,35 +147,35 @@ pub fn main() void {
     _ = board.console_stream.open(@ptrCast(&uart));
     _ = io.abi.ra8_io_log_attach(&uart);
     print("power_profile_stats_demo: boot\r\n");
-    if (bringup_err != k_ra8_ok) {
+    if (bringup_err != ok) {
         print("power_profile_stats_demo: bringup FAIL\r\n");
         _ = hal.abi.ra8_sci_flush(pp_uart_chan);
         while (true) {}
     }
 
     var pass = true;
-    if (walkTimeline() == k_ra8_ok) {
+    if (walkTimeline() == ok) {
         print("power_profile_stats_demo: timeline PASS\r\n");
     } else {
         print("power_profile_stats_demo: timeline FAIL\r\n");
         pass = false;
     }
 
-    if (checkStats() == k_ra8_ok) {
+    if (checkStats() == ok) {
         print("power_profile_stats_demo: accounting PASS\r\n");
     } else {
         print("power_profile_stats_demo: accounting FAIL\r\n");
         pass = false;
     }
 
-    if (checkEdges() == k_ra8_ok) {
+    if (checkEdges() == ok) {
         print("power_profile_stats_demo: edges PASS\r\n");
     } else {
         print("power_profile_stats_demo: edges FAIL\r\n");
         pass = false;
     }
 
-    if (checkReset() == k_ra8_ok) {
+    if (checkReset() == ok) {
         print("power_profile_stats_demo: reset PASS\r\n");
     } else {
         print("power_profile_stats_demo: reset FAIL\r\n");

@@ -9,10 +9,10 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_err_hw_error: u32 = 0x204;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_led1: u8 = 0;
+const ok: u32 = 0;
+const hw_error: u32 = 0x204;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_led1: u8 = 0;
 
 const rng_demo_baud: u32 = 115200;
 const rng_demo_period_ms: u32 = 1000;
@@ -47,17 +47,17 @@ fn nibbleToHex(nibble: u8) u8 {
 }
 
 fn setupOrHalt() void {
-    const cfg: Ra8BoardBringupCfg = .{ .console_baud = rng_demo_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg: Ra8BoardBringupCfg = .{ .console_baud = rng_demo_baud, .leds_mask = ra8_board_bringup_led1 };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (fw_crypto_init() != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (fw_crypto_init() != ok) panicHalt();
 }
 
 fn emitOneLine() u32 {
     var rng: [rng_demo_bytes_per_line]u8 = @splat(0);
     var hex: [rng_demo_bytes_per_line * 2]u8 = @splat(0);
 
-    if (fw_crypto_random(&rng, rng.len) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (fw_crypto_random(&rng, rng.len) != ok) return hw_error;
     var all_same = true;
     for (rng[1..]) |b| {
         if (b != rng[0]) {
@@ -68,25 +68,25 @@ fn emitOneLine() u32 {
     if (all_same) {
         const fail_banner = "rng_demo: FAIL stuck\r\n";
         _ = ra8_board_uart_console_write(fail_banner, fail_banner.len);
-        return k_ra8_err_hw_error;
+        return hw_error;
     }
     for (rng, 0..) |b, i| {
         hex[i * 2] = nibbleToHex(b >> 4);
         hex[i * 2 + 1] = nibbleToHex(b);
     }
-    if (ra8_board_uart_console_write(rng_demo_prefix, rng_demo_prefix.len) != k_ra8_ok) return k_ra8_err_hw_error;
-    if (ra8_board_uart_console_write(&hex, hex.len) != k_ra8_ok) return k_ra8_err_hw_error;
-    if (ra8_board_uart_console_write(rng_demo_eol, rng_demo_eol.len) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_board_uart_console_write(rng_demo_prefix, rng_demo_prefix.len) != ok) return hw_error;
+    if (ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
+    if (ra8_board_uart_console_write(rng_demo_eol, rng_demo_eol.len) != ok) return hw_error;
     _ = ra8_board_uart_console_write(rng_demo_pass_msg, rng_demo_pass_msg.len);
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     while (true) {
-        if (emitOneLine() != k_ra8_ok) break;
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        if (emitOneLine() != ok) break;
+        _ = ra8_board_led_toggle(ra8_board_led1);
         ra8_delay_ms(rng_demo_period_ms);
     }
     panicHalt();

@@ -34,7 +34,7 @@ var mock_stack_xfer_calls: u32 = 0;
 var mock_last_stack_xfer_len: usize = 0;
 var mock_err_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null;
 
-var mock_hal_init_rc: u16 = fw_core.err.k_ra8_ok;
+var mock_hal_init_rc: u16 = fw_core.err.ok;
 var mock_isr_slot: u16 = 7;
 var mock_registered_isr: ?dcd.isr.IsrHandler = null;
 var mock_attached_fn: ?ra8_hal.usb.EventFn = null;
@@ -44,15 +44,15 @@ var mock_dispatch_calls: u32 = 0;
 var mock_clear_status_calls: u32 = 0;
 var mock_busreset_rearm_calls: u32 = 0;
 var mock_cfg_ep_calls: u32 = 0;
-var mock_cfg_ep_rc: u16 = fw_core.err.k_ra8_ok;
+var mock_cfg_ep_rc: u16 = fw_core.err.ok;
 var mock_last_cfg_type: u8 = 0;
 var mock_last_cfg_dir: u8 = 0;
 var mock_stall_ep_calls: u32 = 0;
 var mock_queue_in_calls: u32 = 0;
-var mock_queue_in_rc: u16 = fw_core.err.k_ra8_ok;
+var mock_queue_in_rc: u16 = fw_core.err.ok;
 var mock_queue_in_last_len: u16 = 0;
 var mock_queue_in_last_buf: [512]u8 = @splat(0);
-var mock_queue_out_rc: u16 = fw_core.err.k_ra8_ok;
+var mock_queue_out_rc: u16 = fw_core.err.ok;
 var mock_queue_out_data: [64]u8 = @splat(0);
 var mock_queue_out_len: u16 = 0;
 var mock_rearm_calls: u32 = 0;
@@ -63,7 +63,7 @@ var mock_dcp_in_calls: u32 = 0;
 var mock_dcp_out_arm_calls: u32 = 0;
 var mock_dcp_out_read_data: [64]u8 = @splat(0);
 var mock_dcp_out_read_len: u16 = 0;
-var mock_read_setup_rc: u16 = fw_core.err.k_ra8_ok;
+var mock_read_setup_rc: u16 = fw_core.err.ok;
 var mock_read_setup_pkt: ra8_hal.usb.Setup = .{};
 var mock_chg_fn_calls: u32 = 0;
 var mock_chg_fn_last: usize = 0;
@@ -131,17 +131,17 @@ const mock_inq_ops: inq.InquiryOps = .{
 pub export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
 pub export fn ra8_isr_init() callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_isr_register(_: u16, handler: ?dcd.isr.IsrHandler, _: ?*anyopaque, _: u8, _: ?*u16) callconv(.c) u16 {
     mock_registered_isr = handler;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_isr_lookup_slot(_: u16, out_slot: *u16) callconv(.c) u16 {
     out_slot.* = mock_isr_slot;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_device_init(_: u8) callconv(.c) u16 {
@@ -149,7 +149,7 @@ pub export fn ra8_usb_device_init(_: u8) callconv(.c) u16 {
 }
 
 pub export fn ra8_usb_device_deinit(_: u8) callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_attach_handler(_: u8, fn_ptr: ?ra8_hal.usb.EventFn, ctx: ?*anyopaque) callconv(.c) void {
@@ -167,12 +167,12 @@ pub export fn ra8_usb_dispatch(_: u8) callconv(.c) void {
 
 pub export fn ra8_usb_clear_status(_: u8, _: u16) callconv(.c) u16 {
     mock_clear_status_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_device_busreset_rearm(_: u8) callconv(.c) u16 {
     mock_busreset_rearm_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_configure_endpoint(_: u8, _: u8, _: u8, dir: u8, ep_type: u8, _: u16) callconv(.c) u16 {
@@ -184,7 +184,7 @@ pub export fn ra8_usb_configure_endpoint(_: u8, _: u8, _: u8, dir: u8, ep_type: 
 
 pub export fn ra8_usb_stall_endpoint(_: u8, _: u8) callconv(.c) u16 {
     mock_stall_ep_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_queue_in(_: u8, _: u8, data: ?[*]const u8, len: u16) callconv(.c) u16 {
@@ -198,51 +198,51 @@ pub export fn ra8_usb_queue_in(_: u8, _: u8, data: ?[*]const u8, len: u16) callc
 }
 
 pub export fn ra8_usb_queue_out(_: u8, _: u8, data: [*]u8, in_out_len: *u16, _: bool) callconv(.c) u16 {
-    if (mock_queue_out_rc != fw_core.err.k_ra8_ok) return mock_queue_out_rc;
+    if (mock_queue_out_rc != fw_core.err.ok) return mock_queue_out_rc;
     const cap = in_out_len.*;
     const n = if (mock_queue_out_len < cap) mock_queue_out_len else cap;
     if (n > 0) @memcpy(data[0..n], mock_queue_out_data[0..n]);
     in_out_len.* = n;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_rearm_out_pipe(_: u8, _: u8) callconv(.c) u16 {
     mock_rearm_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_park_out_pipe(_: u8, _: u8) callconv(.c) u16 {
     mock_park_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_control_response(_: u8, accept: bool) callconv(.c) u16 {
     mock_ctrl_resp_calls += 1;
     mock_ctrl_resp_last_accept = accept;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_dcp_in_data(_: u8, _: ?[*]const u8, _: u16) callconv(.c) u16 {
     mock_dcp_in_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_dcp_out_arm(_: u8) callconv(.c) u16 {
     mock_dcp_out_arm_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_dcp_out_read(_: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) u16 {
     const n = if (mock_dcp_out_read_len < cap) mock_dcp_out_read_len else cap;
     if (n > 0) @memcpy(buf[0..n], mock_dcp_out_read_data[0..n]);
     out_rx.* = n;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub export fn ra8_usb_read_setup_unconditional(_: u8, out_setup: *ra8_hal.usb.Setup) callconv(.c) u16 {
-    if (mock_read_setup_rc != fw_core.err.k_ra8_ok) return mock_read_setup_rc;
+    if (mock_read_setup_rc != fw_core.err.ok) return mock_read_setup_rc;
     out_setup.* = mock_read_setup_pkt;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 fn resetDcdGlobals() void {
@@ -283,8 +283,8 @@ fn resetDcdGlobals() void {
     state.isr_invocations = 0;
     state.isr_spurious_run = 0;
     state.dcd_irq_spurious_mask_count = 0;
-    state.host_regs_fs = std.mem.zeroes(soc.usb.RUsbRegs);
-    state.host_regs_hs = std.mem.zeroes(soc.usb.RUsbRegs);
+    state.host_regs_fs = .{};
+    state.host_regs_hs = .{};
     state.host_lpsts = 0x4000;
     state.host_nvic_enabled = false;
     state.host_nvic_pend_count = 0;
@@ -299,13 +299,13 @@ fn resetMockCounters() void {
     mock_disconnect_calls = 0;
     mock_stall_calls = 0;
     mock_stack_xfer_calls = 0;
-    mock_hal_init_rc = fw_core.err.k_ra8_ok;
-    mock_cfg_ep_rc = fw_core.err.k_ra8_ok;
+    mock_hal_init_rc = fw_core.err.ok;
+    mock_cfg_ep_rc = fw_core.err.ok;
     mock_cfg_ep_calls = 0;
     mock_stall_ep_calls = 0;
     mock_queue_in_calls = 0;
-    mock_queue_in_rc = fw_core.err.k_ra8_ok;
-    mock_queue_out_rc = fw_core.err.k_ra8_ok;
+    mock_queue_in_rc = fw_core.err.ok;
+    mock_queue_out_rc = fw_core.err.ok;
     mock_queue_out_len = 0;
     mock_rearm_calls = 0;
     mock_park_calls = 0;
@@ -327,25 +327,25 @@ fn resetHarness() void {
 test "ux_dcd initialize, EP0 setup, and uninitialize lifecycle" {
     resetHarness();
     try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_uninit, dcd.ux_dcd_ra8_usb_state());
-    try std.testing.expectEqual(fw_core.err.k_ra8_err_invalid_state, dcd.ux_dcd_ra8_usb_uninitialize());
-    try std.testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, dcd.ux_dcd_ra8_usb_initialize(9));
+    try std.testing.expectEqual(fw_core.err.invalid_state, dcd.ux_dcd_ra8_usb_uninitialize());
+    try std.testing.expectEqual(fw_core.err.invalid_arg, dcd.ux_dcd_ra8_usb_initialize(9));
 
     state.host_regs_hs.SYSCFG = 0x0401;
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_hs));
     try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_ready, dcd.ux_dcd_ra8_usb_state());
     try std.testing.expectEqual(@as(u16, 0x0401), state.syscfg_after_dcd_init);
     try std.testing.expectEqual(@as(u16, 0x4000), state.lpsts_after_dcd_init);
     try std.testing.expectEqual(ux.UX_DEVICE_ATTACHED, mock_slave.ux_system_slave_device.ux_slave_device_state);
     try std.testing.expect(mock_registered_isr != null);
 
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_uninitialize());
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_uninitialize());
     try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_uninit, dcd.ux_dcd_ra8_usb_state());
 }
 
 test "ux_dcd function dispatcher handles endpoint create, stall, destroy, state change" {
     resetHarness();
     try std.testing.expectEqual(ux.UX_CONTROLLER_UNKNOWN, dcd.ep._ux_dcd_ra8_usb_function(null, ux.UX_DCD_GET_FRAME_NUMBER, null));
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
 
     var ep_out: ux.UxSlaveEndpoint = .{};
     ep_out.ux_slave_endpoint_descriptor.bEndpointAddress = 0x02;
@@ -368,7 +368,7 @@ test "ux_dcd function dispatcher handles endpoint create, stall, destroy, state 
 
 test "ux_dcd orphan OUT capture and consumption on subsequent transfer request" {
     resetHarness();
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
 
     var ep_out: ux.UxSlaveEndpoint = .{};
     ep_out.ux_slave_endpoint_descriptor.bEndpointAddress = 0x02;
@@ -379,7 +379,7 @@ test "ux_dcd orphan OUT capture and consumption on subsequent transfer request" 
     mock_queue_out_data[0] = 0x55;
     mock_queue_out_data[1] = 0x53;
     mock_queue_out_len = 31;
-    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_fs, 1 << soc.usb.k_ra8_int0_bit_brdy);
+    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_fs, 1 << soc.usb.ra8_int0_bit_brdy);
     try std.testing.expectEqual(@as(u16, 31), state.orphan_len);
     try std.testing.expectEqual(@as(u8, 2), state.orphan_pipe);
 
@@ -397,13 +397,13 @@ test "ux_dcd orphan OUT capture and consumption on subsequent transfer request" 
 
 test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferred ctrl OUT" {
     resetHarness();
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_hs));
 
     // DVST with RHST=FS (2) re-aims framework and enters Default re-arm.
     state.host_regs_hs.DVSTCTR0 = 0x0002;
     state.host_regs_hs.USBREQ = 0x0680; // GET_DESCRIPTOR
     state.host_regs_hs.USBLENG = 0x0012;
-    const dvst_default_sts: u16 = (@as(u16, 1) << soc.usb.k_ra8_int0_bit_dvst) | soc.usb.k_ra8_dvsq_default;
+    const dvst_default_sts: u16 = (@as(u16, 1) << soc.usb.ra8_int0_bit_dvst) | soc.usb.ra8_dvsq_default;
     dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_hs, dvst_default_sts);
     try std.testing.expectEqual(ux.UX_FULL_SPEED_DEVICE, mock_slave.ux_system_slave_speed);
     try std.testing.expectEqual(@as(u32, 1), mock_busreset_rearm_calls);
@@ -412,9 +412,9 @@ test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferr
     // CTRT + VALID with SET_ADDRESS (0x0500, wLength=0) clears VALID and skips chapter-9.
     state.host_regs_hs.USBREQ = 0x0500;
     state.host_regs_hs.USBLENG = 0;
-    state.host_regs_hs.INTSTS0 = soc.usb.k_ra8_intsts0_mask_valid;
-    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_hs, (@as(u16, 1) << soc.usb.k_ra8_int0_bit_ctrt) | soc.usb.k_ra8_intsts0_mask_valid);
-    try std.testing.expectEqual(@as(u16, 0), state.host_regs_hs.INTSTS0 & soc.usb.k_ra8_intsts0_mask_valid);
+    state.host_regs_hs.INTSTS0 = soc.usb.ra8_intsts0_mask_valid;
+    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_hs, (@as(u16, 1) << soc.usb.ra8_int0_bit_ctrt) | soc.usb.ra8_intsts0_mask_valid);
+    try std.testing.expectEqual(@as(u16, 0), state.host_regs_hs.INTSTS0 & soc.usb.ra8_intsts0_mask_valid);
     try std.testing.expectEqual(@as(u32, 1), mock_ctrl_req_calls);
 
     // Deferred control-OUT data stage (e.g. DFU_DNLOAD): arms DCP on SETUP, drains on BRDY.
@@ -433,7 +433,7 @@ test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferr
     mock_dcp_out_read_data[1] = 0xAD;
     mock_dcp_out_read_len = 4;
     state.host_regs_hs.BRDYSTS = 0x0001;
-    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_hs, 1 << soc.usb.k_ra8_int0_bit_brdy);
+    dcd.ux_dcd_ra8_usb_irq(ra8_hal.usb.speed_hs, 1 << soc.usb.ra8_int0_bit_brdy);
     try std.testing.expect(!state.ctrl_out_pending);
     try std.testing.expect(state.ctrl_out_done);
     try std.testing.expectEqual(@as(u8, 0xDE), mock_ctrl_buf[0]);
@@ -442,7 +442,7 @@ test "ux_dcd IRQ DVST speed tracking, CTRT SET_ADDRESS short-circuit, and deferr
 
 test "ux_dcd storm guard masks after threshold and reenable clears run counter + pends stashed pipe" {
     resetHarness();
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_core.err.ok, dcd.ux_dcd_ra8_usb_initialize(ra8_hal.usb.speed_fs));
 
     mock_intsts0_snap = 0x0090; // status bits only, no event
     var n: u32 = 0;
@@ -464,17 +464,17 @@ test "ux_device_port_stack_ops opens USBX stack cleanly" {
     resetHarness();
     const ops = dcd.ux_device_port_stack_ops_with_dcd();
     var pool: [128]u8 = @splat(0);
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, ops.system_init.?(&pool, pool.len));
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, ops.error_cb_register.?(null));
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, ops.device_stack_init.?(&mock_hs_fw, 64, &mock_fs_fw, 64, &mock_hs_fw, 1, &mock_fs_fw, 1));
+    try std.testing.expectEqual(fw_core.err.ok, ops.system_init.?(&pool, pool.len));
+    try std.testing.expectEqual(fw_core.err.ok, ops.error_cb_register.?(null));
+    try std.testing.expectEqual(fw_core.err.ok, ops.device_stack_init.?(&mock_hs_fw, 64, &mock_fs_fw, 64, &mock_hs_fw, 1, &mock_fs_fw, 1));
     var dummy_param: u32 = 1;
     const dummy_entry = struct {
         fn run(_: ?*anyopaque) callconv(.c) u32 {
             return ux.UX_SUCCESS;
         }
     }.run;
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, ops.class_register.?("cdc_acm", &dummy_entry, 1, 0, &dummy_param));
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, ops.dcd_open.?(usb_pal.device_port_fs));
+    try std.testing.expectEqual(fw_core.err.ok, ops.class_register.?("cdc_acm", &dummy_entry, 1, 0, &dummy_param));
+    try std.testing.expectEqual(fw_core.err.ok, ops.dcd_open.?(usb_pal.device_port_fs));
     try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_ready, dcd.ux_dcd_ra8_usb_state());
 }
 

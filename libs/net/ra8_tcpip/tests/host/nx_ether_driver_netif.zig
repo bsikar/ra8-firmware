@@ -102,7 +102,7 @@ var s_mock_netif: ra8_io.Netif = .{
 };
 
 export fn ra8_io_netif_send(_: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u16) callconv(.c) u16 {
-    const src = frame orelse return fw_core.err.k_ra8_err_null_ptr;
+    const src = frame orelse return fw_core.err.null_ptr;
     @memcpy(s_mock_send_frame[0..len], src[0..len]);
     s_mock_send_len = len;
     return s_send_rc;
@@ -111,13 +111,13 @@ export fn ra8_io_netif_send(_: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u
 export fn ra8_io_netif_poll(_: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
     s_poll_calls += 1;
     if (s_mock_rx_head == s_mock_rx_tail) {
-        return fw_core.err.k_ra8_err_no_data;
+        return fw_core.err.no_data;
     }
     const len = s_mock_rx_len[s_mock_rx_tail];
     @memcpy(out_buf.?[0..len], s_mock_rx_queue[s_mock_rx_tail][0..len]);
     inout_len.?.* = len;
     s_mock_rx_tail += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 var s_open_calls: u32 = 0;
@@ -127,7 +127,7 @@ var s_open_mac: [6]u8 = @splat(0);
 fn fakeOpenA(mac: ?[*]const u8) callconv(.c) u16 {
     s_open_calls += 1;
     @memcpy(&s_open_mac, mac.?[0..6]);
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 fn fakeCloseA() callconv(.c) void {
     s_close_calls += 1;
@@ -144,7 +144,7 @@ const s_ops_a = nt.NxNetifBackendOps{
 
 fn fakeOpenB(_: ?[*]const u8) callconv(.c) u16 {
     s_open_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 const s_ops_b = nt.NxNetifBackendOps{
     .open = fakeOpenB,
@@ -178,7 +178,7 @@ fn resetAll() void {
     s_poll_calls = 0;
     s_mock_rx_head = 0;
     s_mock_rx_tail = 0;
-    s_send_rc = fw_core.err.k_ra8_ok;
+    s_send_rc = fw_core.err.ok;
     s_alloc_rc = 0;
     s_append_rc = 0;
     s_mock_send_frame = @splat(0);
@@ -201,9 +201,9 @@ fn testBindAndInitA() !void {
     drv.nx_ether_driver_netif(&s_req);
     try std.testing.expectEqual(@as(nt.UINT, nt.NX_NOT_SUCCESSFUL), s_req.nx_ip_driver_status);
     try std.testing.expectEqual(@as(u32, 0), s_open_calls);
-    try std.testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, drv.nx_ether_driver_netif_bind(null, &s_ops_a));
-    try std.testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, drv.nx_ether_driver_netif_bind(&s_mock_netif, null));
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_a));
+    try std.testing.expectEqual(fw_core.err.null_ptr, drv.nx_ether_driver_netif_bind(null, &s_ops_a));
+    try std.testing.expectEqual(fw_core.err.null_ptr, drv.nx_ether_driver_netif_bind(&s_mock_netif, null));
+    try std.testing.expectEqual(fw_core.err.ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_a));
 
     resetAll();
     setIfaceMac();
@@ -264,7 +264,7 @@ fn testSendAndStatusA() !void {
 
     s_req.nx_ip_driver_command = nt.NX_LINK_ENABLE;
     drv.nx_ether_driver_netif(&s_req);
-    s_send_rc = fw_core.err.k_ra8_err_busy;
+    s_send_rc = fw_core.err.busy;
     s_req.nx_ip_driver_command = nt.NX_LINK_PACKET_SEND;
     drv.nx_ether_driver_netif(&s_req);
     try std.testing.expectEqual(@as(nt.UINT, nt.NX_NOT_SUCCESSFUL), s_req.nx_ip_driver_status);
@@ -289,7 +289,7 @@ fn testGetStatusAndRx() !void {
     try std.testing.expectEqual(@as(nt.ULONG, nt.NX_FALSE), link);
 
     resetAll();
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_b));
+    try std.testing.expectEqual(fw_core.err.ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_b));
     setIfaceMac();
     s_req.nx_ip_driver_command = nt.NX_LINK_INITIALIZE;
     s_req.nx_ip_driver_interface = &s_iface;
@@ -376,7 +376,7 @@ fn testSetMacParity() !void {
     try std.testing.expectEqual(@as(u8, 0x55), s_open_mac[5]);
     s_req.nx_ip_driver_command = nt.NX_LINK_UNINITIALIZE;
     drv.nx_ether_driver_netif(&s_req);
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_a));
+    try std.testing.expectEqual(fw_core.err.ok, drv.nx_ether_driver_netif_bind(&s_mock_netif, &s_ops_a));
     const app_mac = [_]u8{ 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
     drv.nx_ether_driver_netif_set_mac(&app_mac);
     s_req.nx_ip_driver_command = nt.NX_LINK_INITIALIZE;
@@ -424,14 +424,14 @@ export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) vo
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
 export fn ra8_eth_init(_: ?*const anyopaque) callconv(.c) u16 {
     s_eth_open_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_deinit() callconv(.c) u16 {
     s_eth_close_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_attach_handler(_: ?*const anyopaque, _: ?*anyopaque) callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_link_status(out: ?*extern struct { link_up: u8, speed_mbps: u16, full_duplex: u8 }) callconv(.c) u16 {
     if (out) |o| {
@@ -439,14 +439,14 @@ export fn ra8_eth_link_status(out: ?*extern struct { link_up: u8, speed_mbps: u1
         o.speed_mbps = 100;
         o.full_duplex = 1;
     }
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_write(_: ?[*]const u8, _: u32) callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_read(_: ?[*]u8, _: u32, got: ?*u32) callconv(.c) u16 {
     if (got) |g| g.* = 0;
-    return fw_core.err.k_ra8_err_no_data;
+    return fw_core.err.no_data;
 }
 
 test "netif backend glue ops contracts (c6 and net_pal)" {
@@ -455,11 +455,11 @@ test "netif backend glue ops contracts (c6 and net_pal)" {
     try std.testing.expect(c6_ops.close == null);
     try std.testing.expect(c6_ops.link_up == null);
     var mac = [_]u8{ 1, 2, 3, 4, 5, 6 };
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, c6_ops.open.?(&mac));
+    try std.testing.expectEqual(fw_core.err.ok, c6_ops.open.?(&mac));
 
     const np_ops = glue_net_pal.nx_ether_driver_netif_net_pal_ops();
     try std.testing.expectEqual(@as(u16, 128), np_ops.mtu);
-    try std.testing.expectEqual(fw_core.err.k_ra8_ok, np_ops.open.?(&mac));
+    try std.testing.expectEqual(fw_core.err.ok, np_ops.open.?(&mac));
     try std.testing.expectEqual(@as(u32, 1), s_eth_open_calls);
     s_eth_link_up = 1;
     try std.testing.expect(np_ops.link_up.?());

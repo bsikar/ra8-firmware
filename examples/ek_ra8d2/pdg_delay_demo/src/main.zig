@@ -8,15 +8,15 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_ok: Ra8Err = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
-const k_ra8_pdg_frange_80_160_mhz: u8 = 0;
-const k_ra8_pdg_pin_a: u8 = 0;
-const k_ra8_pdg_edge_rising: u8 = 0;
+const ra8_pdg_frange_80_160_mhz: u8 = 0;
+const ra8_pdg_pin_a: u8 = 0;
+const ra8_pdg_edge_rising: u8 = 0;
 
 const pdg_demo_baud: u32 = 115200;
 const pdg_demo_period_ms: u32 = 1000;
@@ -72,32 +72,32 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
         .console_baud = pdg_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 fn configure() Ra8Err {
     const cfg: Ra8PdgConfig = .{
-        .frange = k_ra8_pdg_frange_80_160_mhz,
+        .frange = ra8_pdg_frange_80_160_mhz,
         .channel_mask = pdg_demo_chan_mask,
         .auto_tune = 0,
         .gptclk_hz = 0,
     };
     const ierr = ra8_pdg_init(&cfg);
-    if (ierr != k_ra8_ok) return ierr;
-    return ra8_pdg_set_delay(pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, pdg_demo_delay_code);
+    if (ierr != ra8_ok) return ierr;
+    return ra8_pdg_set_delay(pdg_demo_channel, ra8_pdg_pin_a, ra8_pdg_edge_rising, pdg_demo_delay_code);
 }
 
 fn sample(out_ok: *bool) Ra8Err {
     var code: u8 = 0;
-    const derr = ra8_pdg_get_delay(pdg_demo_channel, k_ra8_pdg_pin_a, k_ra8_pdg_edge_rising, &code);
-    if (derr != k_ra8_ok) return derr;
+    const derr = ra8_pdg_get_delay(pdg_demo_channel, ra8_pdg_pin_a, ra8_pdg_edge_rising, &code);
+    if (derr != ra8_ok) return derr;
 
     var st: Ra8PdgStatusFull = .{};
     const err = ra8_pdg_get_status_full(&st);
-    if (err != k_ra8_ok) return err;
+    if (err != ra8_ok) return err;
 
     writeVol(&g_pdg_delay_readback, code);
     writeVol(&g_pdg_dll, if (st.dll_enabled != 0) 1 else 0);
@@ -105,25 +105,25 @@ fn sample(out_ok: *bool) Ra8Err {
     const powered = st.per_channel_powered[pdg_demo_channel] != 0;
     const bypass_n = st.per_channel_bypass_off[pdg_demo_channel] != 0;
     out_ok.* = st.dll_enabled != 0 and powered and bypass_n;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (configure() != k_ra8_ok) panicHalt();
+    if (configure() != ra8_ok) panicHalt();
 
     while (true) {
         var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == ra8_ok and ok;
         writeVol(&g_pdg_cfg_ok, if (good) 1 else 0);
         if (good) {
             _ = board.console.write(pdg_demo_ok_msg);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             _ = board.console.write(pdg_demo_bad_msg);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
         }
         writeVol(&g_pdg_heartbeat, readVol(&g_pdg_heartbeat) + 1);
         core.time.delayMs(pdg_demo_period_ms);

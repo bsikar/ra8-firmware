@@ -3,13 +3,13 @@
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_ssie_role_controller: u8 = 1;
-const k_ra8_ssie_format_i2s: u8 = 0;
-const k_ra8_ssie_dwl_16: u8 = 1;
-const k_ra8_ssie_swl_32: u8 = 3;
-const k_ra8_ssie_bclk_div_32: u8 = 5;
-const k_ra8_ssie_dir_tx_rx: u8 = 3;
+const ok: u16 = 0;
+const ra8_ssie_role_controller: u8 = 1;
+const ra8_ssie_format_i2s: u8 = 0;
+const ra8_ssie_dwl_16: u8 = 1;
+const ra8_ssie_swl_32: u8 = 3;
+const ra8_ssie_bclk_div_32: u8 = 5;
+const ra8_ssie_dir_tx_rx: u8 = 3;
 
 const ssie_loop_baud: u32 = 115200;
 const ssie_loop_channel: u8 = 0;
@@ -71,16 +71,16 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = ssie_loop_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
 }
 
 fn runLoop() u16 {
     const cfg = SsieCfg{
-        .role = k_ra8_ssie_role_controller,
-        .format = k_ra8_ssie_format_i2s,
-        .data_word = k_ra8_ssie_dwl_16,
-        .system_word = k_ra8_ssie_swl_32,
-        .bclk_div = k_ra8_ssie_bclk_div_32,
+        .role = ra8_ssie_role_controller,
+        .format = ra8_ssie_format_i2s,
+        .data_word = ra8_ssie_dwl_16,
+        .system_word = ra8_ssie_swl_32,
+        .bclk_div = ra8_ssie_bclk_div_32,
         .use_gpt_clk = false,
         .long_frame = true,
         .bckp_rising = false,
@@ -94,21 +94,21 @@ fn runLoop() u16 {
         .rx_threshold = ssie_loop_rx_threshold,
     };
     var err = ra8_ssie_init(ssie_loop_channel, &cfg);
-    if (err != k_ra8_ok) return err;
-    err = ra8_ssie_start(ssie_loop_channel, k_ra8_ssie_dir_tx_rx);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
+    err = ra8_ssie_start(ssie_loop_channel, ra8_ssie_dir_tx_rx);
+    if (err != ok) return err;
     for (pattern) |sample| {
         err = ra8_ssie_write_sample(ssie_loop_channel, sample);
-        if (err != k_ra8_ok) return err;
+        if (err != ok) return err;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    if (runLoop() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != k_ra8_ok) panicHalt();
+    if (runLoop() != ok) panicHalt();
+    if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) panicHalt();
     _ = ra8_ssie_stop(ssie_loop_channel);
     _ = ra8_ssie_deinit(ssie_loop_channel);
     while (true) {

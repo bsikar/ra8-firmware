@@ -10,7 +10,6 @@ const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
 const hil_baud: u32 = 115200;
 const pass_banner = "blink_m33_hal: m33 released PASS\r\n";
 
@@ -20,7 +19,7 @@ extern const g_ra8_ls_cpu1_stack_top: u8;
 fn consoleInit() bool {
     const cfg: board.bringup.Cfg = .{ .console_baud = hil_baud };
     var out: board.bringup.Rates = .{};
-    return board.bringup.run(&cfg, &out) == k_ra8_ok;
+    return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn emitPass() void {
@@ -50,7 +49,7 @@ pub fn main() void {
     core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
     const err = hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
     core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         core.log.emitInfo("M85", "release FAILED -- halting");
         parkForever();
     }

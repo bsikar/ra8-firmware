@@ -2,8 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_adc_res_12bit: u8 = 2;
-const k_ra8_adc_trig_software: u8 = 0;
+const ra8_adc_res_12bit: u8 = 2;
+const ra8_adc_trig_software: u8 = 0;
 
 const adc_b_demo_baud: u32 = 115200;
 const adc_b_demo_period_ms: u32 = 500;
@@ -64,8 +64,8 @@ fn setupOrHalt() void {
 
 fn arm() u16 {
     const cfg: AdcCfg = .{
-        .resolution = k_ra8_adc_res_12bit,
-        .trigger = k_ra8_adc_trig_software,
+        .resolution = ra8_adc_res_12bit,
+        .trigger = ra8_adc_trig_software,
         .right_aligned = true,
         .scan_mode = false,
     };

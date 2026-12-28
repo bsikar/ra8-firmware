@@ -16,18 +16,17 @@ const lin_hil_id_count: usize = 4;
 const lin_hil_data_len: u8 = 2;
 const lin_hil_break_len: u16 = 0x00A0;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_board_led1: u8 = board.leds.led1;
-const k_ra8_board_bringup_led1: u32 = board.bringup.Leds.led1;
-const k_ra8_board_pmod1_uart_txd: u16 = 2049;
-const k_ra8_board_pmod1_uart_rxd: u16 = 2050;
-const k_ra8_psel_sci_async: u8 = 4;
-const k_ra8_sci_data_8: u8 = 8;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
-const k_ra8_sci_lin_role_commander: u8 = 0;
-const k_ra8_sci_lin_clk_div16: u8 = 2;
-const k_ra8_sci_lin_checksum_enhanced: u8 = 1;
+const ra8_board_led1: u8 = board.leds.led1;
+const ra8_board_bringup_led1: u32 = board.bringup.Leds.led1;
+const ra8_board_pmod1_uart_txd: u16 = 2049;
+const ra8_board_pmod1_uart_rxd: u16 = 2050;
+const ra8_psel_sci_async: u8 = 4;
+const ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
+const ra8_sci_lin_role_commander: u8 = 0;
+const ra8_sci_lin_clk_div16: u8 = 2;
+const ra8_sci_lin_checksum_enhanced: u8 = 1;
 
 const lin_hil_ids = [lin_hil_id_count]u8{ 0x01, 0x02, 0x11, 0x3C };
 const lin_hil_payload = [lin_hil_data_len]u8{ 0xA5, 0x5A };
@@ -67,35 +66,35 @@ fn linHilPanicHalt() noreturn {
 fn linHilSetupOrHalt() void {
     const bringup_cfg = BringupCfg{
         .console_baud = lin_hil_console_baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) linHilPanicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_pmod1_uart_txd, k_ra8_psel_sci_async, "lin.txd2") != k_ra8_ok) linHilPanicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_pmod1_uart_rxd, k_ra8_psel_sci_async, "lin.rxd2") != k_ra8_ok) linHilPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) linHilPanicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_uart_txd, ra8_psel_sci_async, "lin.txd2") != core.err.ok) linHilPanicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_uart_rxd, ra8_psel_sci_async, "lin.rxd2") != core.err.ok) linHilPanicHalt();
 
     const lin_cfg = SciLinCfg{
         .uart = .{
             .baud = lin_hil_lin_baud,
-            .data_bits = k_ra8_sci_data_8,
-            .parity = k_ra8_sci_parity_none,
-            .stop_bits = k_ra8_sci_stop_1,
+            .data_bits = ra8_sci_data_8,
+            .parity = ra8_sci_parity_none,
+            .stop_bits = ra8_sci_stop_1,
             .pclk_hz = lin_hil_pclk_hz,
         },
-        .role = k_ra8_sci_lin_role_commander,
-        .timer_clk = k_ra8_sci_lin_clk_div16,
+        .role = ra8_sci_lin_role_commander,
+        .timer_clk = ra8_sci_lin_clk_div16,
         .break_field_len = lin_hil_break_len,
     };
-    if (ra8_sci_lin_init(lin_hil_channel, &lin_cfg) != k_ra8_ok) linHilPanicHalt();
+    if (ra8_sci_lin_init(lin_hil_channel, &lin_cfg) != core.err.ok) linHilPanicHalt();
 }
 
 fn linHilSendFrame(id: u8) u16 {
     const herr = ra8_sci_lin_send_header(lin_hil_channel, id);
-    if (herr != k_ra8_ok) return herr;
+    if (herr != core.err.ok) return herr;
     const pid = ra8_sci_lin_pid(id);
     return ra8_sci_lin_send_response(
         lin_hil_channel,
-        k_ra8_sci_lin_checksum_enhanced,
+        ra8_sci_lin_checksum_enhanced,
         pid,
         &lin_hil_payload,
         lin_hil_data_len,
@@ -110,12 +109,12 @@ pub fn main() void {
     var idx: usize = 0;
     while (true) {
         const id = lin_hil_ids[idx];
-        if (linHilSendFrame(id) == k_ra8_ok) {
+        if (linHilSendFrame(id) == core.err.ok) {
             _ = board.console.write(lin_hil_frame_msg);
         } else {
             _ = board.console.write(lin_hil_fault_msg);
         }
-        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (board.leds.toggle(ra8_board_led1) != core.err.ok) break;
         idx = (idx + 1) % lin_hil_id_count;
         core.time.delayMs(lin_hil_period_ms);
     }

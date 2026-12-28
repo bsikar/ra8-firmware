@@ -12,8 +12,8 @@ const sdmmc_spi = @import("ra8_sdmmc_spi");
 const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_state: u16 = 260;
+const ok: u16 = 0;
+const invalid_state: u16 = 260;
 
 const sdmsc_usbx_pool_bytes: u32 = 32768;
 const sdmsc_idle_ticks: u32 = 50;
@@ -40,16 +40,16 @@ const demo_usb_out_ep: u8 = 0x02;
 const demo_usb_data_bytes: u16 = 64;
 const demo_usb_functions: u8 = 1;
 
-const k_ra8_usb_desc_langid_en_us: u16 = 1033;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_desc_langid_en_us: u16 = 1033;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
 
-const k_ra8_usb_class_msc: u8 = 3;
-const k_ra8_usb_device_port_fs: u8 = 0;
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_usb_class_msc: u8 = 3;
+const ra8_usb_device_port_fs: u8 = 0;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
 const UX_SUCCESS: u32 = 0;
 const UX_ERROR: u32 = 0xFF;
@@ -199,7 +199,7 @@ const demo_usb_device = Ra8UsbDescDevice{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 SDCARD RW",
     .serial = "00000019",
-    .langid = k_ra8_usb_desc_langid_en_us,
+    .langid = ra8_usb_desc_langid_en_us,
     .max_power_ma = demo_usb_max_power_ma,
     .self_powered = false,
     .remote_wakeup = false,
@@ -212,9 +212,9 @@ const demo_usb_msc = Ra8UsbDescMsc{
     .high_speed = false,
 };
 
-var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
@@ -234,7 +234,7 @@ const msc_class_driver = Ra8UsbDeviceClassDriver{
 
 fn buildFrameworks() u16 {
     const function = Ra8UsbClass{
-        .kind = k_ra8_usb_class_msc,
+        .kind = ra8_usb_class_msc,
         .payload = .{ .msc = demo_usb_msc },
     };
     const cfg = Ra8UsbDeviceCfg{
@@ -251,11 +251,11 @@ fn buildFrameworks() u16 {
         .langid_cap = language_id_framework.len,
     };
     const composed = ra8_usb_device_compose(&cfg, &fw);
-    if (composed != k_ra8_ok) return composed;
+    if (composed != ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn sdmscMscRead(
@@ -274,14 +274,14 @@ fn sdmscMscRead(
         return UX_ERROR;
     }
     const err = sdmmc_spi.readBlocks(lba, data_pointer, number_blocks);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         dbg_media_err = err;
         media_status.* = senseStatus(scsi_sense_medium_error, scsi_asc_unrecovered_read, scsi_ascq_none);
         return UX_ERROR;
     }
     dbg_read_blocks +%= number_blocks;
     media_status.* = 0;
-    _ = ra8_board_led_toggle(k_ra8_board_led1);
+    _ = ra8_board_led_toggle(ra8_board_led1);
     return UX_SUCCESS;
 }
 
@@ -301,14 +301,14 @@ fn sdmscMscWrite(
         return UX_ERROR;
     }
     const err = sdmmc_spi.writeBlocks(lba, data_pointer, number_blocks);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         dbg_media_err = err;
         media_status.* = senseStatus(scsi_sense_medium_error, scsi_asc_write_fault, scsi_ascq_none);
         return UX_ERROR;
     }
     dbg_write_blocks +%= number_blocks;
     media_status.* = 0;
-    _ = ra8_board_led_toggle(k_ra8_board_led2);
+    _ = ra8_board_led_toggle(ra8_board_led2);
     return UX_SUCCESS;
 }
 
@@ -325,7 +325,7 @@ fn sdmscMscStatus(
 
 fn sdmscUsbOpen() u16 {
     const built = buildFrameworks();
-    if (built != k_ra8_ok) return built;
+    if (built != ok) return built;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     var msc_params = UxSlaveClassStorageParameter{
         .ux_slave_class_storage_parameter_number_lun = 1,
@@ -355,7 +355,7 @@ fn sdmscUsbOpen() u16 {
         .langid_len = language_id_framework_len,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
-        .port = k_ra8_usb_device_port_fs,
+        .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = sdmsc_usbx_pool_bytes,
@@ -370,10 +370,10 @@ fn sdmscUsbOpen() u16 {
 
 fn sdmscPrintReady() u16 {
     var err = console.sdmsc_print("usb_msc_sdcard: USB MSC SDCARD READY (RW, ");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     err = console.sdmsc_print_dec(total.*);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return console.sdmsc_print(" blocks)\r\n");
 }
 
@@ -381,25 +381,25 @@ pub fn sdmsc_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     if (total.* == 0) {
-        _ = console.sdmsc_print_fail("no card -- not attaching USB", k_ra8_err_invalid_state);
+        _ = console.sdmsc_print_fail("no card -- not attaching USB", invalid_state);
         return;
     }
     var err = sdmscUsbOpen();
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         @as(*volatile u32, &dbg_dev_err).* = err;
         _ = console.sdmsc_print_fail("usbx open", err);
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = sdmsc_dev_step_class;
-    err = ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs);
-    if (err != k_ra8_ok) {
+    err = ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs);
+    if (err != ok) {
         @as(*volatile u32, &dbg_dev_err).* = err;
         _ = console.sdmsc_print_fail("dcd init", err);
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = sdmsc_dev_step_dcd;
-    err = ra8_usb_device_attach(k_ra8_usb_speed_fs, true);
-    if (err != k_ra8_ok) {
+    err = ra8_usb_device_attach(ra8_usb_speed_fs, true);
+    if (err != ok) {
         @as(*volatile u32, &dbg_dev_err).* = err;
         _ = console.sdmsc_print_fail("device attach", err);
         return;

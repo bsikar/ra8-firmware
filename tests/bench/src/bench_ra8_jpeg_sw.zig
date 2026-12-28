@@ -50,7 +50,7 @@ pub fn main() u8 {
         bench_jpeg_buf_cap,
         &produced,
     );
-    if (e != c.k_ra8_ok or produced == 0) {
+    if (e != c.ok or produced == 0) {
         _ = c.internal_test_output_text(&errors, "jpeg encode failed (");
         _ = c.internal_test_output_i64(&errors, @intCast(e));
         _ = c.internal_test_output_text(&errors, ")\n");
@@ -68,9 +68,9 @@ pub fn main() u8 {
 
     var dw: u16 = 0;
     var dh: u16 = 0;
-    var iters: u64 = c.k_ra8_bench_min_iters;
+    var iters: u64 = c.ra8_bench_min_iters;
     var ns: u64 = 0;
-    while (iters <= c.k_ra8_bench_max_iters) : (iters *= 2) {
+    while (iters <= c.ra8_bench_max_iters) : (iters *= 2) {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
@@ -78,7 +78,7 @@ pub fn main() u8 {
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;
-        if ((ns / c.k_ra8_bench_ns_per_us) >= c.k_ra8_bench_min_us) break;
+        if ((ns / c.ra8_bench_ns_per_us) >= c.ra8_bench_min_us) break;
     }
     _ = c.internal_bench_report(&output, "jpeg_decode_64x64_q75", iters, ns, produced);
     return 0;

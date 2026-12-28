@@ -55,18 +55,18 @@ export fn priv_c6link_test_reset() callconv(.c) void {
 
     var config: c.FwC6linkCfg = .{};
     priv_c6link_test_cfg(&config);
-    assertCond(c.fw_c6link_open(&s_link, &config) == c.k_ra8_ok, "fw_c6link_open");
+    assertCond(c.fw_c6link_open(&s_link, &config) == c.ok, "fw_c6link_open");
 }
 
 export fn priv_c6link_test_bringup() callconv(.c) void {
     priv_c6link_test_reset();
     var version: c.FwC6linkFwVersion = .{};
     assertCond(
-        c.fw_c6link_await_ready(&s_link, c.k_ra8_c6link_announce_transfers, &version) == c.k_ra8_ok,
+        c.fw_c6link_await_ready(&s_link, c.ra8_c6link_announce_transfers, &version) == c.ok,
         "fw_c6link_await_ready",
     );
     assertCond(c6m.ra8_c6_model().*.caps_seen, "caps_seen");
-    assertCond(version.chip_id == c6m.k_c6m_chip_id, "version.chip_id == k_c6m_chip_id");
+    assertCond(version.chip_id == c6m.c6m_chip_id, "version.chip_id == k_c6m_chip_id");
     s_event_count = 0;
     c6m.ra8_c6_model().*.seen_n = 0;
 }

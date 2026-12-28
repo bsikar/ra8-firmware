@@ -7,10 +7,10 @@ const fw_core = @import("fw_core");
 const nt = @import("net_types.zig");
 
 fn c6Open(_: ?[*]const u8) callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
-const k_c6_ops: nt.NxNetifBackendOps = .{
+const c6_ops: nt.NxNetifBackendOps = .{
     .open = c6Open,
     .close = null,
     .link_up = null,
@@ -18,5 +18,5 @@ const k_c6_ops: nt.NxNetifBackendOps = .{
 };
 
 pub fn nx_ether_driver_netif_c6_ops() callconv(.c) *const nt.NxNetifBackendOps {
-    return &k_c6_ops;
+    return &c6_ops;
 }

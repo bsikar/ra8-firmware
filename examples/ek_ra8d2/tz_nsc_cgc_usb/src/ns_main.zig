@@ -1,9 +1,8 @@
 const core = @import("fw_core");
 const net_types = @import("net_types");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_plodiv_div4: u8 = 3;
-const k_ra8_clock_id_cpuclk0: u8 = 0;
+const ra8_plodiv_div4: u8 = 3;
+const ra8_clock_id_cpuclk0: u8 = 0;
 
 const ns_pll2_mul_int: u8 = 80;
 const ns_pll2_mul_quarters: u8 = 0;
@@ -45,13 +44,13 @@ fn nsExerciseVeneers() linksection(".ns_text") bool {
     const mismatch: *volatile u32 = &g_tz_nsc_cgc_usb_mismatch;
 
     step.* = ns_step_pll2;
-    if (ra8_nsc_cgc_pll2_enable(ns_pll2_mul_int, ns_pll2_mul_quarters, k_ra8_plodiv_div4) != k_ra8_ok) {
+    if (ra8_nsc_cgc_pll2_enable(ns_pll2_mul_int, ns_pll2_mul_quarters, ra8_plodiv_div4) != core.err.ok) {
         mismatch.* += 1;
         return false;
     }
 
     step.* = ns_step_usbfs;
-    if (ra8_nsc_cgc_usbfs_clock_enable() != k_ra8_ok) {
+    if (ra8_nsc_cgc_usbfs_clock_enable() != core.err.ok) {
         mismatch.* += 1;
         return false;
     }
@@ -60,7 +59,7 @@ fn nsExerciseVeneers() linksection(".ns_text") bool {
     const sp_probe: *volatile u32 = &g_tz_nsc_cgc_usb_sp_probe;
     sp_probe.* = @intFromPtr(&sp_local);
     step.* = ns_step_query;
-    if (ra8_nsc_cgc_get_clock_hz(k_ra8_clock_id_cpuclk0, &g_tz_nsc_cgc_usb_clock_hz) != k_ra8_ok) {
+    if (ra8_nsc_cgc_get_clock_hz(ra8_clock_id_cpuclk0, &g_tz_nsc_cgc_usb_clock_hz) != core.err.ok) {
         mismatch.* += 1;
         return false;
     }

@@ -773,7 +773,7 @@ test "debug channel publishes 256 records and flags records beyond its cap" {
 }
 
 test "debug set_state rejects overlong string without corrupting prior state or leaking tail bytes" {
-    var w = std.mem.zeroes(abi.Widget);
+    var w: abi.Widget = .{};
     try std.testing.expectEqual(
         abi.err.ok,
         debug.fw_widget_debug_register(@ptrCast(&w), "btn", "button", "idle"),
@@ -785,7 +785,7 @@ test "debug set_state rejects overlong string without corrupting prior state or 
         debug.fw_widget_debug_set_state(@ptrCast(&w), "this_state_string_is_way_too_long_for_buffer"),
     );
 
-    var kids = [_]abi.Widget{std.mem.zeroes(abi.Widget)};
+    var kids = [_]abi.Widget{.{}};
     var local_scratch: [2]usize = @splat(0);
     var p = abi.Panel{
         .children = &kids,

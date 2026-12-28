@@ -212,8 +212,8 @@ var trace_ts: [dcd_trace_entries]u32 = @splat(0);
 var trace_seq: u32 = 0;
 
 // Host-test mock registers & NVIC state (dead-stripped on freestanding ARM).
-pub var host_regs_fs: soc.usb.RUsbRegs = std.mem.zeroes(soc.usb.RUsbRegs);
-pub var host_regs_hs: soc.usb.RUsbRegs = std.mem.zeroes(soc.usb.RUsbRegs);
+pub var host_regs_fs: soc.usb.RUsbRegs = .{};
+pub var host_regs_hs: soc.usb.RUsbRegs = .{};
 pub var host_null_regs: bool = false;
 pub var host_lpsts: u16 = 0;
 pub var host_dwt_cyccnt: u32 = 0;
@@ -242,9 +242,9 @@ pub inline fn regBlock(speed: u8) ?*volatile soc.usb.RUsbRegs {
     if (comptime is_freestanding) {
         if (comptime options.ns_alias) {
             const addr = if (speed == ra8_hal.usb.speed_hs)
-                soc.usb.k_ra8_usb_hs0_ns_base_addr
+                soc.usb.ra8_usb_hs0_ns_base_addr
             else
-                soc.usb.k_ra8_usb_fs0_ns_base_addr;
+                soc.usb.ra8_usb_fs0_ns_base_addr;
             return @ptrFromInt(addr);
         }
         return if (speed == ra8_hal.usb.speed_hs) soc.usb.ra8_usb_hs() else soc.usb.ra8_usb_fs();
@@ -256,7 +256,7 @@ pub inline fn regBlock(speed: u8) ?*volatile soc.usb.RUsbRegs {
 pub inline fn readLpsts() u16 {
     if (comptime is_freestanding) {
         if (comptime options.ns_alias) {
-            const ptr: *const volatile u16 = @ptrFromInt(soc.usb.k_ra8_usb_hs0_ns_base_addr + soc.usb.k_ra8_usbhs_off_lpsts);
+            const ptr: *const volatile u16 = @ptrFromInt(soc.usb.ra8_usb_hs0_ns_base_addr + soc.usb.ra8_usbhs_off_lpsts);
             return ptr.*;
         }
         return soc.usb.ra8_usbhs_lpsts().*;

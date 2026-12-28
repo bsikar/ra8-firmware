@@ -19,7 +19,7 @@ fn prep() void {
 
 test "open rejects NULL cfg" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_open(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_layer3_switch_open(null));
 }
 
 test "open rejects zero port_count or mtu_bytes" {
@@ -28,11 +28,11 @@ test "open rejects zero port_count or mtu_bytes" {
     cfg.port_count = 0;
     cfg.mtu_bytes = l3_mtu_bytes;
     cfg.promiscuous = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_layer3_switch_open(&cfg));
 
     cfg.port_count = 4;
     cfg.mtu_bytes = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_layer3_switch_open(&cfg));
 }
 
 test "open / close lifecycle" {
@@ -41,10 +41,10 @@ test "open / close lifecycle" {
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_close());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_layer3_switch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.exists, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_close());
+    try std.testing.expectEqual(c.invalid_state, c.ra8_layer3_switch_close());
 }
 
 test "route_add validates and refuses on placeholder" {
@@ -53,30 +53,30 @@ test "route_add validates and refuses on placeholder" {
     route.dst_ip = test_l3_dst_ip;
     route.mask = test_l3_mask;
     route.egress_port = 1;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_route_add(null));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_layer3_switch_route_add(&route));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_layer3_switch_route_add(null));
+    try std.testing.expectEqual(c.not_initialized, c.ra8_layer3_switch_route_add(&route));
 
     var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_layer3_switch_route_add(&route));
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.not_supported, c.ra8_layer3_switch_route_add(&route));
 }
 
 test "route_delete state-checked" {
     prep();
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
     );
     var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 4;
     cfg.mtu_bytes = 1500;
     cfg.promiscuous = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_open(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         c.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
     );
 }
@@ -85,15 +85,15 @@ test "status_get null + reflects state" {
     prep();
     var op: u8 = 0;
     var pr: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_status_get(null, &pr));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_layer3_switch_status_get(&op, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_layer3_switch_status_get(null, &pr));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_layer3_switch_status_get(&op, null));
 
     var cfg: c.Ra8Layer3SwitchCfg = .{};
     cfg.port_count = 2;
     cfg.mtu_bytes = 9000;
     cfg.promiscuous = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_layer3_switch_status_get(&op, &pr));
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_layer3_switch_status_get(&op, &pr));
     try std.testing.expectEqual(@as(u8, 1), op);
     try std.testing.expectEqual(@as(u8, 1), pr);
 }

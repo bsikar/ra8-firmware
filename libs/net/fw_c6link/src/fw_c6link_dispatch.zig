@@ -35,7 +35,7 @@ pub fn dispatch(link: *c.Link, view: header.RxView) bool {
         .priv => {
             if (frame.isPrivInitPayload(payload)) {
                 var ev: c.Event = .{};
-                ev.kind = c.k_ra8_c6link_event_boot;
+                ev.kind = c.ra8_c6link_event_boot;
                 emit_mod.emit(link, &ev);
             } else {
                 bump(link, "unrouted");

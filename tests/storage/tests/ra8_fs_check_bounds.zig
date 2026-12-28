@@ -12,12 +12,12 @@ const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);
 fn chkFat32FaultMount() !?*c.Ra8FsMount {
     fmt_fix.allocGarbageCard(@intCast(fmt_fix.fmt_blocks_fat32));
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat32;
+    opts.type = c.ra8_fs_type_fat32;
     opts.label = "CHK";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
     fmt_fix.faultReset();
     return h;
 }
@@ -29,7 +29,7 @@ test "ra8_fs_check bounds FAT and exFAT directory worklists" {
 
     fs.check.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(chk_util.chk_overflow_clus), false);
     try std.testing.expectEqual(@as(u32, 1), report.faults_total);
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
     try std.testing.expectEqual(@as(u32, chk_util.chk_overflow_clus), report.first_fault.cluster);
 
     report = .{};
@@ -38,7 +38,7 @@ test "ra8_fs_check bounds FAT and exFAT directory worklists" {
 
     fs.check.ra8_fs_check_test_exfat_push_overflow(&ctx, @intCast(chk_util.chk_overflow_clus), false);
     try std.testing.expectEqual(@as(u32, 1), report.faults_total);
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
     try std.testing.expectEqual(@as(u32, chk_util.chk_overflow_clus), report.first_fault.cluster);
 
     report = .{};
@@ -47,7 +47,7 @@ test "ra8_fs_check bounds FAT and exFAT directory worklists" {
 }
 
 test "ra8_fs_check FAT16 validates the successor after the exact hop bound" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN", @intCast(chk_util.chk_payload_mc));
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "A.BIN", @intCast(chk_util.chk_payload_mc));
     defer chk_util.chkTeardown(h);
 
     const eo = chk_util.fatRootEntry(h, "A       BIN");
@@ -64,25 +64,25 @@ test "ra8_fs_check FAT16 validates the successor after the exact hop bound" {
     const tail = first + bclus - 1;
     const tail_off = chk_util.fat16Off(h, tail);
     chk_util.diskWr16(tail_off, @intCast(chk_util.chk_eoc_fat16));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     h.?.count_of_clusters = bclus;
     var r: c.Ra8FsCheckReport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     chk_util.diskWr16(tail_off, @intCast(first));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     h.?.count_of_clusters = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
     try std.testing.expectEqual(@as(u32, 1), r.chains_crosslinked);
 }
 
 test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, null, 0);
     defer chk_util.chkTeardown(h);
 
     const first: u32 = @intCast(chk_util.chk_first_clus);
@@ -98,8 +98,8 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     }
     const tail = first + bclus - 1;
     const tail_off = chk_util.fat16Off(h, tail);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
 
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
@@ -109,12 +109,12 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     chk_util.diskWr16(tail_off, @intCast(first));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
@@ -123,13 +123,13 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 }
 
 test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const first: u32 = @intCast(chk_util.chk_first_clus);
@@ -142,8 +142,8 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     const tail_off = chk_util.exfatFatOff(h, tail);
 
     chk_util.diskWr32(tail_off, @intCast(chk_util.chk_exfat_fat_eoc));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
 
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
@@ -153,12 +153,12 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     chk_util.diskWr32(tail_off, first);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
@@ -167,13 +167,13 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     chk_util.diskWr32(tail_off, first + bclus);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
@@ -182,17 +182,17 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_chain, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_bad_chain, r.first_fault.kind);
     try std.testing.expectEqual(tail, r.first_fault.cluster);
 }
 
 test "ra8_fs_check exFAT chained-file walk propagates a FAT read failure" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
     fmt_fix.faultReset();
     fmt_fix.faultReadLba(@as(u64, chk_util.exfatFatOff(h, @intCast(chk_util.chk_first_clus))) / @as(u64, fmt_fix.fmt_block_size), 0);
 
@@ -204,12 +204,12 @@ test "ra8_fs_check exFAT chained-file walk propagates a FAT read failure" {
     ctx.rep = @ptrCast(&report);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = @intCast(chk_util.chk_bound_clusters);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, @intCast(chk_util.chk_first_clus)));
+    try std.testing.expectEqual(c.hw_error, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, @intCast(chk_util.chk_first_clus)));
     fmt_fix.faultReset();
 }
 
 test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
-    const h = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    const h = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const bclus: u32 = @intCast(chk_util.chk_bound_clusters);
@@ -235,7 +235,7 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
     fs.check.ra8_fs_check_test_exfat_mark_run(&ctx, first, bclus + 1);
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
     try std.testing.expectEqual(first + bclus, r.first_fault.cluster);
 
     visited = @splat(0);
@@ -247,12 +247,12 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
     fs.check.ra8_fs_check_test_exfat_mark_run(&ctx, first, std.math.maxInt(u64));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
     try std.testing.expectEqual(first + bclus, r.first_fault.cluster);
 }
 
 test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const first: u32 = @intCast(chk_util.chk_first_clus);
@@ -265,8 +265,8 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     const tail_off = chk_util.exfatFatOff(h, tail);
 
     chk_util.diskWr32(tail_off, @intCast(chk_util.chk_exfat_fat_eoc));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
 
     var visited: [1]u8 = @splat(0);
     var r: c.Ra8FsCheckReport = .{};
@@ -276,12 +276,12 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     chk_util.diskWr32(tail_off, first);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     visited = @splat(0);
     r = .{};
     r.clusters_total = bclus;
@@ -290,46 +290,46 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 }
 
 test "ra8_fs_check exFAT accepts an exact-bound directory ending at EOC" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const entries_per_cluster: u32 = (h.?.sectors_per_cluster * @as(u32, fmt_fix.fmt_block_size)) / @as(u32, chk_util.chk_dir_ent);
     try std.testing.expectEqual(@as(u32, 0), @as(u32, chk_util.chk_scan_limit) % entries_per_cluster);
     const exact_clusters: u32 = @as(u32, chk_util.chk_scan_limit) / entries_per_cluster;
     chk_util.exfatBuildBoundDirectory(h, exact_clusters);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     var r: c.Ra8FsCheckReport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_none, r.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_none, r.first_fault.kind);
 }
 
 test "ra8_fs_check exFAT reports a directory beyond the entry ceiling" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const entries_per_cluster: u32 = (h.?.sectors_per_cluster * @as(u32, fmt_fix.fmt_block_size)) / @as(u32, chk_util.chk_dir_ent);
     try std.testing.expectEqual(@as(u32, 0), @as(u32, chk_util.chk_scan_limit) % entries_per_cluster);
     const exact_clusters: u32 = @as(u32, chk_util.chk_scan_limit) / entries_per_cluster;
     chk_util.exfatBuildBoundDirectory(h, exact_clusters + 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     var r: c.Ra8FsCheckReport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_scan_truncated, r.first_fault.kind);
     try std.testing.expectEqual(h.?.root_cluster, r.first_fault.cluster);
     try std.testing.expectEqual(@as(u32, 1), r.faults_total);
 }
 
 test "ra8_fs_check exFAT reports a File set crossing the entry ceiling" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
 
     const cbytes: u32 = h.?.sectors_per_cluster * @as(u32, fmt_fix.fmt_block_size);
@@ -344,11 +344,11 @@ test "ra8_fs_check exFAT reports a File set crossing the entry ceiling" {
     fmt_fix.disk.bytes[file] = @intCast(chk_util.chk_exfat_file);
     fmt_fix.disk.bytes[file + @as(u32, chk_util.chk_off_file_secnt)] = 1;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     var r: c.Ra8FsCheckReport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, r.first_fault.kind);
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ra8_fs_check_fault_scan_truncated, r.first_fault.kind);
     try std.testing.expectEqual(h.?.root_cluster, r.first_fault.cluster);
     try std.testing.expectEqual(@as(u32, 1), r.faults_total);
     try std.testing.expectEqual(@as(u32, 0), r.entries_bad);
@@ -358,23 +358,23 @@ test "ra8_fs_check publishes its report only after a complete scan" {
     defer fmt_fix.freeVolume();
     fmt_fix.allocGarbageCard(@intCast(fmt_fix.fmt_blocks_fat16));
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "CHK";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
     var r: c.Ra8FsCheckReport = .{};
     const bytes = std.mem.asBytes(&r);
     @memset(bytes, @intCast(chk_util.chk_report_fill));
     fmt_fix.faultReset();
     fmt_fix.fault_read_at = 1;
-    try std.testing.expect(c.ra8_fs_check(h, &chk_util.chk_bitmap, chk_util.chk_bitmap.len, &r) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_check(h, &chk_util.chk_bitmap, chk_util.chk_bitmap.len, &r) != c.ok);
     for (bytes) |b| {
         try std.testing.expectEqual(@as(u8, @intCast(chk_util.chk_report_fill)), b);
     }
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "ra8_fs_check FAT32 surfaces a boot-sector read failure from the FSInfo pass" {
@@ -383,10 +383,10 @@ test "ra8_fs_check FAT32 surfaces a boot-sector read failure from the FSInfo pas
     var r: c.Ra8FsCheckReport = .{};
 
     fmt_fix.faultReadLba(h.?.partition_base_lba, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.hw_error, chk_util.chkRun(h, &r));
 
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 }
 
@@ -401,22 +401,22 @@ test "ra8_fs_check FAT32 surfaces an FSInfo-sector read failure" {
     try std.testing.expect(fsinfo < h.?.reserved_sectors);
 
     fmt_fix.faultReadLba(h.?.partition_base_lba + fsinfo, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.hw_error, chk_util.chkRun(h, &r));
 
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 }
 
 test "ra8_fs_check exFAT accepts a directory run ending on a cluster edge" {
-    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, null, 0);
+    var h: ?*c.Ra8FsMount = chk_util.chkSetup(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, null, 0);
     defer chk_util.chkTeardown(h);
     chk_util.exfatBuildBoundDirectory(h, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
 
     var r: c.Ra8FsCheckReport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, chk_util.chkRun(h, &r));
+    try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
-    try std.testing.expectEqual(c.k_ra8_fs_check_fault_none, r.first_fault.kind);
+    try std.testing.expectEqual(c.ra8_fs_check_fault_none, r.first_fault.kind);
 }

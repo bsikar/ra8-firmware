@@ -6,8 +6,8 @@
 const std = @import("std");
 const c = @import("support_api");
 
-const k_cursor_test_directory_work: usize = 8192;
-const k_cursor_test_file_work: usize = 64;
+const cursor_test_directory_work: usize = 8192;
+const cursor_test_file_work: usize = 64;
 
 const CursorTestNested = struct {
     fs: *const c.FwFs,
@@ -58,17 +58,17 @@ fn internalCursorPath(path: []u8, name: []const u8) bool {
 
 fn internalCursorWrite(fs: *const c.FwFs) void {
     const value = [_]u8{0xA5};
-    var work: [k_cursor_test_file_work]u8 align(16) = @splat(0);
+    var work: [cursor_test_file_work]u8 align(16) = @splat(0);
     var file: c.FwFsFile = .{};
     assertEq(
-        c.k_ra8_ok,
-        c.fw_fs_open(&fs.streams, "/cursor/beta", c.k_fw_fs_open_write_truncate, &file, &work, work.len),
+        c.ok,
+        c.fw_fs_open(&fs.streams, "/cursor/beta", c.fw_fs_open_write_truncate, &file, &work, work.len),
         "cursor open beta",
     );
     var written: u32 = 0;
-    assertEq(c.k_ra8_ok, c.fw_fs_write(&file, &value, value.len, &written), "cursor write beta");
+    assertEq(c.ok, c.fw_fs_write(&file, &value, value.len, &written), "cursor write beta");
     assertEq(@as(u32, value.len), written, "cursor written len");
-    assertEq(c.k_ra8_ok, c.fw_fs_close(&file), "cursor close beta");
+    assertEq(c.ok, c.fw_fs_close(&file), "cursor close beta");
 }
 
 fn internalCursorNested(
@@ -77,25 +77,25 @@ fn internalCursorNested(
     out_continue: ?*bool,
 ) callconv(.c) c.Ra8Err {
     const nested: *CursorTestNested = @ptrCast(@alignCast(ctx.?));
-    var path: [c.k_fw_fs_path_cap:0]u8 = @splat(0);
-    const entry_name = if (entry.?.*.name) |n| std.mem.sliceTo(n, 0) else return c.k_ra8_err_invalid_size;
+    var path: [c.fw_fs_path_cap:0]u8 = @splat(0);
+    const entry_name = if (entry.?.*.name) |n| std.mem.sliceTo(n, 0) else return c.invalid_size;
     if (!internalCursorPath(&path, entry_name)) {
-        return c.k_ra8_err_invalid_size;
+        return c.invalid_size;
     }
     var stat: c.FwFsStat = .{};
     const err = c.fw_fs_stat(&nested.fs.names, &path, &stat);
-    if (err != c.k_ra8_ok or !stat.exists or stat.type != entry.?.*.type) {
-        return if (err == c.k_ra8_ok) c.k_ra8_err_invalid_state else err;
+    if (err != c.ok or !stat.exists or stat.type != entry.?.*.type) {
+        return if (err == c.ok) c.invalid_state else err;
     }
     nested.count += 1;
     out_continue.?.* = true;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn internalCursorFaultReset(fault: *CursorTestFault) void {
     fault.* = .{
-        .entry = .{ .name_bytes = 2, .type = c.k_fw_fs_node_file, .size_bytes = 1 },
-        .status = c.k_ra8_ok,
+        .entry = .{ .name_bytes = 2, .type = c.fw_fs_node_file, .size_bytes = 1 },
+        .status = c.ok,
         .present = true,
     };
     @memcpy(fault.entry.name[0..3], "ok\x00");
@@ -126,18 +126,18 @@ fn internalCursorExpect(directory: *c.FwFsDir, expected_status: c.Ra8Err, expect
     assertEq(expected_present, present, "dir_next present");
     if (!expected_present) {
         assertEq(@as(u16, 0), output.name_bytes, "cleared name_bytes");
-        assertEq(@as(c.FwFsNodeType, c.k_fw_fs_node_none), output.type, "cleared type");
+        assertEq(@as(c.FwFsNodeType, c.fw_fs_node_none), output.type, "cleared type");
     }
 }
 
 fn internalCursorWorkspaceMcdc(fs: *const c.FwFs) void {
-    var work: [k_cursor_test_directory_work]u8 align(16) = @splat(0);
+    var work: [cursor_test_directory_work]u8 align(16) = @splat(0);
     var directory: c.FwFsDir = .{};
     var names = fs.names;
     names.caps.directory_workspace_align = 0;
-    assertEq(c.k_ra8_err_invalid_state, c.fw_fs_dir_open(&names, "/", &directory, &work, work.len), "align 0");
+    assertEq(c.invalid_state, c.fw_fs_dir_open(&names, "/", &directory, &work, work.len), "align 0");
     names.caps.directory_workspace_align = 3;
-    assertEq(c.k_ra8_err_invalid_state, c.fw_fs_dir_open(&names, "/", &directory, &work, work.len), "align 3");
+    assertEq(c.invalid_state, c.fw_fs_dir_open(&names, "/", &directory, &work, work.len), "align 3");
 }
 
 fn internalCursorNameMcdc(fs: *const c.FwFs) void {
@@ -146,23 +146,23 @@ fn internalCursorNameMcdc(fs: *const c.FwFs) void {
     var directory: c.FwFsDir = .{};
     internalCursorFaultReset(&fault);
     internalCursorFaultBind(fs, &fault, &iface, &directory);
-    internalCursorExpect(&directory, c.k_ra8_ok, true);
+    internalCursorExpect(&directory, c.ok, true);
     fault.entry.name_bytes = 0;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    internalCursorExpect(&directory, c.invalid_state, false);
     internalCursorFaultReset(&fault);
     directory.caps.name_max_bytes = 1;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    internalCursorExpect(&directory, c.invalid_state, false);
     internalCursorFaultReset(&fault);
-    directory.caps.name_max_bytes = c.k_fw_fs_path_cap;
-    fault.entry.name_bytes = c.k_fw_fs_path_cap;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    directory.caps.name_max_bytes = c.fw_fs_path_cap;
+    fault.entry.name_bytes = c.fw_fs_path_cap;
+    internalCursorExpect(&directory, c.invalid_state, false);
     internalCursorFaultReset(&fault);
     directory.caps = fs.caps;
     fault.entry.name[2] = 'x';
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    internalCursorExpect(&directory, c.invalid_state, false);
     internalCursorFaultReset(&fault);
     fault.entry.name[1] = 0;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    internalCursorExpect(&directory, c.invalid_state, false);
 }
 
 fn internalCursorTypeMcdc(fs: *const c.FwFs) void {
@@ -171,17 +171,17 @@ fn internalCursorTypeMcdc(fs: *const c.FwFs) void {
     var directory: c.FwFsDir = .{};
     internalCursorFaultReset(&fault);
     internalCursorFaultBind(fs, &fault, &iface, &directory);
-    fault.entry.type = c.k_fw_fs_node_none;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    fault.entry.type = c.fw_fs_node_none;
+    internalCursorExpect(&directory, c.invalid_state, false);
     fault.entry.type = std.math.maxInt(u8);
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
-    fault.entry.type = c.k_fw_fs_node_directory;
+    internalCursorExpect(&directory, c.invalid_state, false);
+    fault.entry.type = c.fw_fs_node_directory;
     fault.entry.size_bytes = 1;
-    internalCursorExpect(&directory, c.k_ra8_err_invalid_state, false);
+    internalCursorExpect(&directory, c.invalid_state, false);
     fault.entry.size_bytes = 0;
-    internalCursorExpect(&directory, c.k_ra8_ok, true);
+    internalCursorExpect(&directory, c.ok, true);
     internalCursorFaultReset(&fault);
-    internalCursorExpect(&directory, c.k_ra8_ok, true);
+    internalCursorExpect(&directory, c.ok, true);
 }
 
 fn internalCursorNextMcdc(fs: *const c.FwFs) void {
@@ -192,14 +192,14 @@ fn internalCursorNextMcdc(fs: *const c.FwFs) void {
     internalCursorFaultBind(fs, &fault, &iface, &directory);
     var output: c.FwFsDirentValue = .{};
     var present = false;
-    assertEq(c.k_ra8_err_null_ptr, c.fw_fs_dir_next(&directory, null, &present), "dir_next null out");
-    assertEq(c.k_ra8_err_null_ptr, c.fw_fs_dir_next(&directory, &output, null), "dir_next null present");
-    internalCursorExpect(&directory, c.k_ra8_ok, true);
+    assertEq(c.null_ptr, c.fw_fs_dir_next(&directory, null, &present), "dir_next null out");
+    assertEq(c.null_ptr, c.fw_fs_dir_next(&directory, &output, null), "dir_next null present");
+    internalCursorExpect(&directory, c.ok, true);
     fault.present = false;
-    internalCursorExpect(&directory, c.k_ra8_ok, false);
-    fault.status = c.k_ra8_fail;
+    internalCursorExpect(&directory, c.ok, false);
+    fault.status = c.fail;
     fault.present = true;
-    internalCursorExpect(&directory, c.k_ra8_fail, false);
+    internalCursorExpect(&directory, c.fail, false);
 }
 
 fn internalCursorOpenPair(
@@ -210,17 +210,17 @@ fn internalCursorOpenPair(
     second: *c.FwFsDir,
 ) void {
     assertEq(
-        c.k_ra8_err_no_mem,
+        c.no_mem,
         c.fw_fs_dir_open(&fs.names, "/cursor", first, first_work.ptr, fs.caps.directory_workspace_bytes - 1),
         "dir_open undersized",
     );
     assertEq(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_fs_dir_open(&fs.names, "/cursor", first, first_work.ptr, fs.caps.directory_workspace_bytes),
         "dir_open first",
     );
     assertEq(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_fs_dir_open(&fs.names, "/cursor", second, second_work.ptr, fs.caps.directory_workspace_bytes),
         "dir_open second",
     );
@@ -231,51 +231,51 @@ fn internalCursorWalkPair(fs: *const c.FwFs, first: *c.FwFsDir, second: *c.FwFsD
     var second_entry: c.FwFsDirentValue = .{};
     var first_present = false;
     var second_present = false;
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next1 first");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next1 second");
+    assertEq(c.ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next1 first");
+    assertEq(c.ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next1 second");
     assertCond(first_present and second_present, "both present 1");
     assertCond(std.mem.eql(u8, std.mem.sliceTo(&first_entry.name, 0), std.mem.sliceTo(&second_entry.name, 0)), "same name 1");
-    var path: [c.k_fw_fs_path_cap:0]u8 = @splat(0);
+    var path: [c.fw_fs_path_cap:0]u8 = @splat(0);
     assertCond(internalCursorPath(&path, std.mem.sliceTo(&first_entry.name, 0)), "cursor path");
     var stat: c.FwFsStat = .{};
-    assertEq(c.k_ra8_ok, c.fw_fs_stat(&fs.names, &path, &stat), "nested stat");
+    assertEq(c.ok, c.fw_fs_stat(&fs.names, &path, &stat), "nested stat");
     assertCond(stat.exists and stat.type == first_entry.type, "stat matches entry");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next2 first");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next2 second");
+    assertEq(c.ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next2 first");
+    assertEq(c.ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next2 second");
     assertCond(first_present and second_present, "both present 2");
     assertCond(std.mem.eql(u8, std.mem.sliceTo(&first_entry.name, 0), std.mem.sliceTo(&second_entry.name, 0)), "same name 2");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next3 first");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next3 second");
+    assertEq(c.ok, c.fw_fs_dir_next(first, &first_entry, &first_present), "next3 first");
+    assertEq(c.ok, c.fw_fs_dir_next(second, &second_entry, &second_present), "next3 second");
     assertCond(!first_present and !second_present, "both eof");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_close(first), "close first");
-    assertEq(c.k_ra8_ok, c.fw_fs_dir_close(second), "close second");
-    assertEq(c.k_ra8_err_invalid_state, c.fw_fs_dir_next(first, &first_entry, &first_present), "next after close");
+    assertEq(c.ok, c.fw_fs_dir_close(first), "close first");
+    assertEq(c.ok, c.fw_fs_dir_close(second), "close second");
+    assertEq(c.invalid_state, c.fw_fs_dir_next(first, &first_entry, &first_present), "next after close");
 }
 
 fn internalCursorCallbackAndCleanup(fs: *const c.FwFs) void {
     var nested: CursorTestNested = .{ .fs = fs };
     var count: u32 = 0;
     var complete = false;
-    assertEq(c.k_ra8_ok, c.fw_fs_listdir(&fs.names, "/cursor", 2, &internalCursorNested, &nested, &count, &complete), "listdir cursor");
+    assertEq(c.ok, c.fw_fs_listdir(&fs.names, "/cursor", 2, &internalCursorNested, &nested, &count, &complete), "listdir cursor");
     assertCond(complete and count == 2 and nested.count == 2, "listdir nested count");
-    assertEq(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/cursor/beta"), "unlink beta");
-    assertEq(c.k_ra8_ok, c.fw_fs_rmdir(&fs.names, "/cursor/alpha"), "rmdir alpha");
-    assertEq(c.k_ra8_ok, c.fw_fs_rmdir(&fs.names, "/cursor"), "rmdir cursor");
+    assertEq(c.ok, c.fw_fs_unlink(&fs.names, "/cursor/beta"), "unlink beta");
+    assertEq(c.ok, c.fw_fs_rmdir(&fs.names, "/cursor/alpha"), "rmdir alpha");
+    assertEq(c.ok, c.fw_fs_rmdir(&fs.names, "/cursor"), "rmdir cursor");
 }
 
 export fn fw_if_fs_test_directory_cursors(fs: *const c.FwFs) callconv(.c) void {
-    assertCond(fs.caps.directory_workspace_bytes <= k_cursor_test_directory_work, "dir work fits");
+    assertCond(fs.caps.directory_workspace_bytes <= cursor_test_directory_work, "dir work fits");
     assertCond(fs.caps.directory_workspace_align != 0, "dir align nonzero");
     assertCond((fs.caps.directory_workspace_align & (fs.caps.directory_workspace_align - 1)) == 0, "dir align pow2");
     internalCursorWorkspaceMcdc(fs);
     internalCursorNameMcdc(fs);
     internalCursorTypeMcdc(fs);
     internalCursorNextMcdc(fs);
-    assertEq(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/cursor"), "mkdir cursor");
-    assertEq(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, "/cursor/alpha"), "mkdir alpha");
+    assertEq(c.ok, c.fw_fs_mkdir(&fs.names, "/cursor"), "mkdir cursor");
+    assertEq(c.ok, c.fw_fs_mkdir(&fs.names, "/cursor/alpha"), "mkdir alpha");
     internalCursorWrite(fs);
-    var first_work: [k_cursor_test_directory_work]u8 align(16) = @splat(0);
-    var second_work: [k_cursor_test_directory_work]u8 align(16) = @splat(0);
+    var first_work: [cursor_test_directory_work]u8 align(16) = @splat(0);
+    var second_work: [cursor_test_directory_work]u8 align(16) = @splat(0);
     var first: c.FwFsDir = .{};
     var second: c.FwFsDir = .{};
     internalCursorOpenPair(fs, &first_work, &second_work, &first, &second);

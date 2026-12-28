@@ -2,9 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_hw_error: u16 = 0x204;
-const k_ra8_crc_poly_32_ieee802_3: u8 = 4;
+const hw_error: u16 = 0x204;
+const ra8_crc_poly_32_ieee802_3: u8 = 4;
 
 const crc_demo_baud: u32 = 115200;
 const crc_demo_period_ms: u32 = 1000;
@@ -67,14 +66,14 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var bringup_out: board.bringup.Rates = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_crc_init(k_ra8_crc_poly_32_ieee802_3) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
+    if (hal.abi.ra8_crc_init(ra8_crc_poly_32_ieee802_3) != core.err.ok) panicHalt();
 }
 
 fn oneIter(out_match: *bool) u16 {
     var hw: u32 = 0;
     ra8_crc_reset();
-    if (hal.abi.ra8_crc_compute(&payload, payload.len, &hw) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (hal.abi.ra8_crc_compute(&payload, payload.len, &hw) != core.err.ok) return hw_error;
     const sw = swCrc32(&payload);
 
     var hwhex: [8]u8 = undefined;
@@ -90,10 +89,10 @@ fn oneIter(out_match: *bool) u16 {
     if (out_match.*) {
         _ = board.console.write(ok_tag);
         _ = board.console.write(pass_msg);
-        return k_ra8_ok;
+        return core.err.ok;
     }
     _ = board.console.write(bad_tag);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -102,7 +101,7 @@ pub fn main() void {
 
     while (true) {
         var match = false;
-        if (oneIter(&match) != k_ra8_ok) break;
+        if (oneIter(&match) != core.err.ok) break;
         const led = if (match) board.leds.led1 else board.leds.led2;
         _ = board.leds.toggle(led);
         core.time.delayMs(crc_demo_period_ms);

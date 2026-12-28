@@ -8,9 +8,8 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
-const k_ra8_err_hw_error: Ra8Err = 0x0204;
+const hw_timeout: Ra8Err = 0x0203;
+const hw_error: Ra8Err = 0x0204;
 
 const dtc_coh_baud: u32 = 115200;
 const dtc_coh_buf_words: usize = 256;
@@ -32,10 +31,10 @@ const dtc_coh_crb_one_block: u16 = 0x0001;
 const dtc_coh_vt_entries: usize = 96;
 const dtc_coh_vt_align: usize = 1024;
 
-const k_ra8_icu_base_addr: usize = 0x40006000;
-const k_ra8_icu_off_ielsr0: usize = 0x6300;
-const k_ra8_icu_num_ielsr: u16 = 96;
-const k_ra8_ielsr_dtce_mask: u32 = 0x01000000;
+const ra8_icu_base_addr: usize = 0x40006000;
+const ra8_icu_off_ielsr0: usize = 0x6300;
+const ra8_icu_num_ielsr: u16 = 96;
+const ra8_ielsr_dtce_mask: u32 = 0x01000000;
 
 const dtc_coh_pass_banner = "dtc_coherency_hil: dtc coherent PASS\r\n";
 const dtc_coh_fail_banner = "dtc_coherency_hil: dtc coherent FAIL\r\n";
@@ -63,25 +62,25 @@ fn dtc_coh_swevt_isr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn ra8_icu_ielsr(index: u16) ?*volatile u32 {
-    if (index >= k_ra8_icu_num_ielsr) return null;
-    return @ptrFromInt(k_ra8_icu_base_addr + k_ra8_icu_off_ielsr0 + (@as(usize, index) * @sizeOf(u32)));
+    if (index >= ra8_icu_num_ielsr) return null;
+    return @ptrFromInt(ra8_icu_base_addr + ra8_icu_off_ielsr0 + (@as(usize, index) * @sizeOf(u32)));
 }
 
 fn dtc_coh_setup_or_halt() void {
     const cfg = board.bringup.Cfg{};
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) dtc_coh_park();
-    if (hal.isr.init() != k_ra8_ok) dtc_coh_park();
-    if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) dtc_coh_park();
-    if (board.console.init(dtc_coh_baud) != k_ra8_ok) dtc_coh_park();
-    if (board.leds.init(board.leds.led1) != k_ra8_ok) dtc_coh_park();
-    if (board.leds.init(board.leds.led2) != k_ra8_ok) dtc_coh_park();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) dtc_coh_park();
+    if (hal.isr.init() != core.err.ok) dtc_coh_park();
+    if (hal.sys.elc.ra8_elc_init() != core.err.ok) dtc_coh_park();
+    if (board.console.init(dtc_coh_baud) != core.err.ok) dtc_coh_park();
+    if (board.leds.init(board.leds.led1) != core.err.ok) dtc_coh_park();
+    if (board.leds.init(board.leds.led2) != core.err.ok) dtc_coh_park();
 }
 
 fn dtc_coh_bringup_or_halt() void {
-    if (hal.dtc.ra8_dtc_init(&dtc_vt) != k_ra8_ok) dtc_coh_park();
-    if (hal.dtc.ra8_dtc_attach_handler(&dtc_coh_complete_cb, null) != k_ra8_ok) dtc_coh_park();
-    if (hal.isr.register(dtc_coh_event_swevt0, @ptrCast(&dtc_coh_swevt_isr), null, dtc_coh_isr_prio, &dtc_slot) != k_ra8_ok) {
+    if (hal.dtc.ra8_dtc_init(&dtc_vt) != core.err.ok) dtc_coh_park();
+    if (hal.dtc.ra8_dtc_attach_handler(&dtc_coh_complete_cb, null) != core.err.ok) dtc_coh_park();
+    if (hal.isr.register(dtc_coh_event_swevt0, @ptrCast(&dtc_coh_swevt_isr), null, dtc_coh_isr_prio, &dtc_slot) != core.err.ok) {
         dtc_coh_park();
     }
     if (dtc_slot >= dtc_coh_vt_entries) dtc_coh_park();
@@ -107,9 +106,9 @@ fn dtc_coh_program_ti() void {
 }
 
 fn dtc_coh_arm_slot() Ra8Err {
-    const slot_reg = ra8_icu_ielsr(dtc_slot) orelse return k_ra8_err_hw_error;
-    slot_reg.* |= k_ra8_ielsr_dtce_mask;
-    return k_ra8_ok;
+    const slot_reg = ra8_icu_ielsr(dtc_slot) orelse return hw_error;
+    slot_reg.* |= ra8_ielsr_dtce_mask;
+    return core.err.ok;
 }
 
 fn dtc_coh_verify() bool {
@@ -121,33 +120,33 @@ fn dtc_coh_verify() bool {
 
 fn dtc_coh_run_once(out_ok: *bool) Ra8Err {
     out_ok.* = false;
-    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&src, @intCast(@sizeOf(@TypeOf(src)))) != k_ra8_ok) {
-        return k_ra8_err_hw_error;
+    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&src, @intCast(@sizeOf(@TypeOf(src)))) != core.err.ok) {
+        return hw_error;
     }
-    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&dtc_ti, @intCast(@sizeOf(@TypeOf(dtc_ti)))) != k_ra8_ok) {
-        return k_ra8_err_hw_error;
+    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&dtc_ti, @intCast(@sizeOf(@TypeOf(dtc_ti)))) != core.err.ok) {
+        return hw_error;
     }
     const en = hal.dtc.ra8_dtc_enable();
-    if (en != k_ra8_ok) return en;
+    if (en != core.err.ok) return en;
     const arm = dtc_coh_arm_slot();
-    if (arm != k_ra8_ok) return arm;
+    if (arm != core.err.ok) return arm;
     const trig = hal.sys.elc.ra8_elc_software_trigger(dtc_coh_swevt_index);
-    if (trig != k_ra8_ok) return trig;
+    if (trig != core.err.ok) return trig;
 
     var done = false;
     var i: u32 = 0;
     while (i < dtc_coh_poll_limit) : (i += 1) {
-        if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst, @intCast(@sizeOf(@TypeOf(dst)))) != k_ra8_ok) {
-            return k_ra8_err_hw_error;
+        if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst, @intCast(@sizeOf(@TypeOf(dst)))) != core.err.ok) {
+            return hw_error;
         }
         if (dtc_coh_verify()) {
             done = true;
             break;
         }
     }
-    if (!done) return k_ra8_err_hw_timeout;
+    if (!done) return hw_timeout;
     out_ok.* = true;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn dtc_coh_report(ok: bool) void {
@@ -176,7 +175,7 @@ pub fn main() noreturn {
 
     var ok = false;
     const err = dtc_coh_run_once(&ok);
-    const good = err == k_ra8_ok and ok;
+    const good = err == core.err.ok and ok;
     dtc_coh_report(good);
 
     dtc_coh_park();

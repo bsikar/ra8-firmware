@@ -37,8 +37,8 @@ fn prep() void {
 
 fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
-        .lane_count = c.k_ra8_mipi_dsi_lanes_2,
-        .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
+        .lane_count = c.ra8_mipi_dsi_lanes_2,
+        .clock_mode = c.ra8_mipi_dsi_clock_continuous,
         .max_return_packet_size = test_max_return_pkt,
         .ulps_wakeup_period = test_ulps_wkup,
         .ecc_check_enable = true,
@@ -65,7 +65,7 @@ fn makeCfg() c.Ra8MipiDsiConfig {
 
 fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
     var cfg = makeCfg();
-    cfg.clock_mode = c.k_ra8_mipi_dsi_clock_non_continuous;
+    cfg.clock_mode = c.ra8_mipi_dsi_clock_non_continuous;
     return cfg;
 }
 
@@ -86,43 +86,43 @@ fn makeTiming() c.Ra8MipiDsiVideoTiming {
 test "mipi_dsi MC/DC validate_cfg: lc!=1 && lc!=2" {
     prep();
     var cfg = makeCfg();
-    cfg.lane_count = c.k_ra8_mipi_dsi_lanes_1;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    cfg.lane_count = c.ra8_mipi_dsi_lanes_1;
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     prep();
     cfg = makeCfg();
-    cfg.lane_count = c.k_ra8_mipi_dsi_lanes_2;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    cfg.lane_count = c.ra8_mipi_dsi_lanes_2;
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     prep();
     cfg = makeCfg();
     cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, mcdc_dsi_lane_bad_5);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_init(&cfg));
 }
 
 // MC/DC: validate_cmd null/LP/HS guards.
 test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_mipi_dsi_send_long_packet(c.k_ra8_mipi_dsi_dt_null_packet, c.k_ra8_mipi_dsi_vc0, null, 0, false),
+        c.ok,
+        hal.direct.ra8_mipi_dsi_send_long_packet(c.ra8_mipi_dsi_dt_null_packet, c.ra8_mipi_dsi_vc0, null, 0, false),
     );
     const four = [mcdc_dsi_long_len]u8{ 0x01, 0x02, 0x03, 0x04 };
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &four,
             mcdc_dsi_long_len,
             false,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             null,
             mcdc_dsi_long_len,
             false,
@@ -130,10 +130,10 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
     );
     var lp_buf: [t_lp_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &lp_buf,
             128,
             true,
@@ -141,20 +141,20 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
     );
     var hs_buf: [t_hs_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &hs_buf,
             1024,
             false,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &hs_buf,
             mcdc_dsi_lp_over,
             true,
@@ -162,10 +162,10 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
     );
     var big_buf: [t_over_cap]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &big_buf,
             mcdc_dsi_hs_over,
             false,
@@ -177,13 +177,13 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
 test "mipi_dsi MC/DC make_dsc_a: short payload byte selection" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_short_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_1,
+            c.ra8_mipi_dsi_vc0,
             0xA1,
             0xB2,
         ),
@@ -192,13 +192,13 @@ test "mipi_dsi MC/DC make_dsc_a: short payload byte selection" {
     try std.testing.expectEqual(@as(u32, 0xB2), (reg.*.SQCH0DSC[0].A >> 8) & 0xFF);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const one_byte = [1]u8{0xC3};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_0,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_0,
+            c.ra8_mipi_dsi_vc0,
             &one_byte,
             1,
             false,
@@ -208,13 +208,13 @@ test "mipi_dsi MC/DC make_dsc_a: short payload byte selection" {
     try std.testing.expectEqual(@as(u32, 0x00), (reg.*.SQCH1DSC[0].A >> 8) & 0xFF);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const any_byte = [1]u8{0xDD};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_0,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_0,
+            c.ra8_mipi_dsi_vc0,
             &any_byte,
             0,
             false,
@@ -224,12 +224,12 @@ test "mipi_dsi MC/DC make_dsc_a: short payload byte selection" {
     try std.testing.expectEqual(@as(u32, 0x00), (reg.*.SQCH1DSC[0].A >> 8) & 0xFF);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_0,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_0,
+            c.ra8_mipi_dsi_vc0,
             null,
             0,
             false,
@@ -241,35 +241,35 @@ test "mipi_dsi MC/DC make_dsc_a: short payload byte selection" {
 test "mipi_dsi MC/DC check_link_state: LP+VRUN guard" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
     reg.*.LINKSR = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_short_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_1,
+            c.ra8_mipi_dsi_vc0,
             0x01,
             0x02,
         ),
     );
-    reg.*.LINKSR = c.k_ra8_mipi_dsi_link_vrun;
+    reg.*.LINKSR = c.ra8_mipi_dsi_link_vrun;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         hal.direct.ra8_mipi_dsi_send_short_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_1,
+            c.ra8_mipi_dsi_vc0,
             0x01,
             0x02,
         ),
     );
-    reg.*.LINKSR = c.k_ra8_mipi_dsi_link_vrun;
+    reg.*.LINKSR = c.ra8_mipi_dsi_link_vrun;
     const hs_payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &hs_payload,
             hs_payload.len,
             false,
@@ -281,14 +281,14 @@ test "mipi_dsi MC/DC check_link_state: LP+VRUN guard" {
 test "mipi_dsi MC/DC send_stage_and_pulse: is_long && tx_len>0" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
     const four = [4]u8{ 0x11, 0x22, 0x33, 0x44 };
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             &four,
             4,
             false,
@@ -297,12 +297,12 @@ test "mipi_dsi MC/DC send_stage_and_pulse: is_long && tx_len>0" {
     try std.testing.expectEqual(@as(u32, 0x44332211), reg.*.TXPPD0R);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_long_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_long_write,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_long_write,
+            c.ra8_mipi_dsi_vc0,
             null,
             0,
             false,
@@ -311,12 +311,12 @@ test "mipi_dsi MC/DC send_stage_and_pulse: is_long && tx_len>0" {
     try std.testing.expectEqual(@as(u32, 0), reg.*.TXPPD0R);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_short_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_1,
+            c.ra8_mipi_dsi_vc0,
             0x01,
             0x02,
         ),
@@ -327,122 +327,122 @@ test "mipi_dsi MC/DC send_stage_and_pulse: is_long && tx_len>0" {
 test "mipi_dsi MC/DC send_long/cmd_long/cmd_payload: tx>0 && data==NULL" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const four = [4]u8{ 0x01, 0x02, 0x03, 0x04 };
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_mipi_dsi_send_long_packet(c.k_ra8_mipi_dsi_dt_null_packet, c.k_ra8_mipi_dsi_vc0, null, 0, false),
+        c.ok,
+        hal.direct.ra8_mipi_dsi_send_long_packet(c.ra8_mipi_dsi_dt_null_packet, c.ra8_mipi_dsi_vc0, null, 0, false),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_mipi_dsi_send_long_packet(c.k_ra8_mipi_dsi_dt_dcs_long_write, c.k_ra8_mipi_dsi_vc0, &four, 4, false),
+        c.ok,
+        hal.direct.ra8_mipi_dsi_send_long_packet(c.ra8_mipi_dsi_dt_dcs_long_write, c.ra8_mipi_dsi_vc0, &four, 4, false),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        hal.direct.ra8_mipi_dsi_send_long_packet(c.k_ra8_mipi_dsi_dt_dcs_long_write, c.k_ra8_mipi_dsi_vc0, null, 4, false),
+        c.null_ptr,
+        hal.direct.ra8_mipi_dsi_send_long_packet(c.ra8_mipi_dsi_dt_dcs_long_write, c.ra8_mipi_dsi_vc0, null, 4, false),
     );
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command_long(c.k_ra8_mipi_dsi_dt_null_packet, null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command_long(c.k_ra8_mipi_dsi_dt_dcs_long_write, &four, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_dsi_send_command_long(c.k_ra8_mipi_dsi_dt_dcs_long_write, null, 4));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command_long(c.ra8_mipi_dsi_dt_null_packet, null, 0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command_long(c.ra8_mipi_dsi_dt_dcs_long_write, &four, 4));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_mipi_dsi_send_command_long(c.ra8_mipi_dsi_dt_dcs_long_write, null, 4));
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command_payload(c.k_ra8_mipi_dsi_dt_null_packet, null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command_payload(c.k_ra8_mipi_dsi_dt_dcs_long_write, &four, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_dsi_send_command_payload(c.k_ra8_mipi_dsi_dt_dcs_long_write, null, 4));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command_payload(c.ra8_mipi_dsi_dt_null_packet, null, 0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command_payload(c.ra8_mipi_dsi_dt_dcs_long_write, &four, 4));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_mipi_dsi_send_command_payload(c.ra8_mipi_dsi_dt_dcs_long_write, null, 4));
 }
 
 // MC/DC: ulps_enter / ulps_exit lane + state guards.
 test "mipi_dsi MC/DC ulps_enter/exit: lane + state guards" {
     prep();
     const cfg_cont = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg_cont));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_data));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg_cont));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_data));
     var reg = c.ra8_mipi_dsi();
-    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_dlent)) != 0);
+    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_dlent)) != 0);
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_data));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_dlent));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_data));
-    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_dlexit)) != 0);
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_data));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_dlent));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_data));
+    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_dlexit)) != 0);
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_data));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_dlexit));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_data));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_dlexit));
 
     prep();
     const cfg_nc = makeCfgNonContinuous();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg_nc));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg_nc));
     reg = c.ra8_mipi_dsi();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clent)) != 0);
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clent)) != 0);
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clent));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clexit)) != 0);
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clent));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clexit)) != 0);
 }
 
 // MC/DC: set_video_timing sync + porch + active overflow.
 test "mipi_dsi MC/DC set_video_timing: sync+porch+active overflow" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     var t = makeTiming();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.horizontal_sync = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.vertical_sync = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.horizontal_back_porch = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.horizontal_front_porch = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.vertical_back_porch = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.vertical_front_porch = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.horizontal_active = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
     t.vertical_active = t_timing_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_mipi_dsi_set_video_timing(&t));
 }
 
 // MC/DC: `(pending_rx_buffer != NULL) && (pending_rx_len > 0)`.
 test "mipi_dsi MC/DC dispatch_receive: pending buf && len>0" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
-    reg.*.RXSR = c.k_ra8_mipi_dsi_rxsr_rxresp;
+    reg.*.RXSR = c.ra8_mipi_dsi_rxsr_rxresp;
     hal.direct.ra8_mipi_dsi_dispatch_receive();
     // `sendCommand` arms `payload_max` (16 B) on `p_rx_buffer != null`; back with 16 B so `rxPayloadRead` cannot clobber stack.
     var rx_backing: [16]u8 = @splat(0);
     const rx: *[4]u8 = rx_backing[0..4];
     reg.*.LINKSR = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_read_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_read,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_read,
+            c.ra8_mipi_dsi_vc0,
             0xAA,
             0x55,
             rx,
             rx.len,
         ),
     );
-    reg.*.RXSR = c.k_ra8_mipi_dsi_rxsr_rxresp;
+    reg.*.RXSR = c.ra8_mipi_dsi_rxsr_rxresp;
     hal.direct.ra8_mipi_dsi_dispatch_receive();
 }
 
@@ -450,13 +450,13 @@ test "mipi_dsi MC/DC dispatch_receive: pending buf && len>0" {
 test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     var reg = c.ra8_mipi_dsi();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_send_short_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_short_write_1,
+            c.ra8_mipi_dsi_vc0,
             0x01,
             0x02,
         ),
@@ -464,15 +464,15 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
     _ = reg.*.SQCH0DSC[0].D;
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     reg = c.ra8_mipi_dsi();
     var rx: [4]u8 = @splat(0);
     reg.*.LINKSR = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_mipi_dsi_read_packet(
-            c.k_ra8_mipi_dsi_dt_dcs_read,
-            c.k_ra8_mipi_dsi_vc0,
+            c.ra8_mipi_dsi_dt_dcs_read,
+            c.ra8_mipi_dsi_vc0,
             0xAA,
             0x55,
             &rx,
@@ -483,15 +483,15 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
     try std.testing.expectEqual(exp_rx_addr, reg.*.SQCH0DSC[0].D);
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     reg = c.ra8_mipi_dsi();
     reg.*.LINKSR = 0;
     var rx_only: [4]u8 = @splat(0);
     const tx_buf = [2]u8{ t_payload_b0, t_payload_b1 };
     const cmd: c.Ra8MipiDsiCommand = .{
-        .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
-        .virtual_channel = c.k_ra8_mipi_dsi_vc0,
-        .bta = c.k_ra8_mipi_dsi_bta_none,
+        .cmd_id = c.ra8_mipi_dsi_dt_dcs_short_write_1,
+        .virtual_channel = c.ra8_mipi_dsi_vc0,
+        .bta = c.ra8_mipi_dsi_bta_none,
         .low_power = true,
         .ack_request = false,
         .aux_operation = false,
@@ -500,7 +500,7 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
         .p_tx_buffer = &tx_buf,
         .p_rx_buffer = &rx_only,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command(&cmd));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command(&cmd));
     const exp_rx_only_addr: u32 = @truncate(@intFromPtr(&rx_only));
     try std.testing.expectEqual(exp_rx_only_addr, reg.*.SQCH0DSC[0].D);
 }
@@ -509,12 +509,12 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
 test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
 
     const v1_cmd: c.Ra8MipiDsiCommand = .{
-        .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_short_write_0,
-        .virtual_channel = c.k_ra8_mipi_dsi_vc0,
-        .bta = c.k_ra8_mipi_dsi_bta_none,
+        .cmd_id = c.ra8_mipi_dsi_dt_dcs_short_write_0,
+        .virtual_channel = c.ra8_mipi_dsi_vc0,
+        .bta = c.ra8_mipi_dsi_bta_none,
         .low_power = false,
         .ack_request = false,
         .aux_operation = false,
@@ -523,12 +523,12 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
         .p_tx_buffer = null,
         .p_rx_buffer = null,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command(&v1_cmd));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command(&v1_cmd));
 
     const v2_cmd: c.Ra8MipiDsiCommand = .{
-        .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
-        .virtual_channel = c.k_ra8_mipi_dsi_vc0,
-        .bta = c.k_ra8_mipi_dsi_bta_none,
+        .cmd_id = c.ra8_mipi_dsi_dt_dcs_long_write,
+        .virtual_channel = c.ra8_mipi_dsi_vc0,
+        .bta = c.ra8_mipi_dsi_bta_none,
         .low_power = false,
         .ack_request = false,
         .aux_operation = false,
@@ -537,13 +537,13 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
         .p_tx_buffer = null,
         .p_rx_buffer = null,
     };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_dsi_send_command(&v2_cmd));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_mipi_dsi_send_command(&v2_cmd));
 
     const v3_payload = [_]u8{ 0x01, 0x02, 0x03, 0x04 };
     const v3_cmd: c.Ra8MipiDsiCommand = .{
-        .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
-        .virtual_channel = c.k_ra8_mipi_dsi_vc0,
-        .bta = c.k_ra8_mipi_dsi_bta_none,
+        .cmd_id = c.ra8_mipi_dsi_dt_dcs_long_write,
+        .virtual_channel = c.ra8_mipi_dsi_vc0,
+        .bta = c.ra8_mipi_dsi_bta_none,
         .low_power = false,
         .ack_request = false,
         .aux_operation = false,
@@ -552,21 +552,21 @@ test "mipi_dsi MC/DC validate_cmd: tx_len>0 && p_tx==NULL via send_command" {
         .p_tx_buffer = &v3_payload,
         .p_rx_buffer = null,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command(&v3_cmd));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command(&v3_cmd));
 }
 
 // MC/DC: `cmd->aux_operation && ((link & VRUN) != 0U)`.
 test "mipi_dsi MC/DC check_link_state: aux_op && VRUN" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
 
     const hs_payload = [_]u8{ 0x10, 0x20 };
     const base: c.Ra8MipiDsiCommand = .{
-        .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_long_write,
-        .virtual_channel = c.k_ra8_mipi_dsi_vc0,
-        .bta = c.k_ra8_mipi_dsi_bta_none,
+        .cmd_id = c.ra8_mipi_dsi_dt_dcs_long_write,
+        .virtual_channel = c.ra8_mipi_dsi_vc0,
+        .bta = c.ra8_mipi_dsi_bta_none,
         .low_power = false,
         .ack_request = false,
         .aux_operation = false,
@@ -577,37 +577,37 @@ test "mipi_dsi MC/DC check_link_state: aux_op && VRUN" {
     };
 
     reg.*.LINKSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command(&base));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command(&base));
 
     var v2 = base;
     v2.aux_operation = true;
-    reg.*.LINKSR = c.k_ra8_mipi_dsi_link_vrun;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_mipi_dsi_send_command(&v2));
+    reg.*.LINKSR = c.ra8_mipi_dsi_link_vrun;
+    try std.testing.expectEqual(c.invalid_state, hal.direct.ra8_mipi_dsi_send_command(&v2));
 
     var v3 = base;
     v3.aux_operation = true;
     reg.*.LINKSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_send_command(&v3));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_send_command(&v3));
 }
 
 // MC/DC: `((lanes & CLOCK) != 0U) && clock_lanes_in_ulps`.
 test "mipi_dsi MC/DC ulps_exit: (lanes & CLOCK) && clock_in_ulps" {
     prep();
     const cfg = makeCfgNonContinuous();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_init(&cfg));
     const reg = c.ra8_mipi_dsi();
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_data));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_data));
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_data));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clexit));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_data));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clexit));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.k_ra8_mipi_dsi_lane_clock));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_enter(c.ra8_mipi_dsi_lane_clock));
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clexit)) != 0);
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expect((reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clexit)) != 0);
 
     reg.*.ULPSCR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.k_ra8_mipi_dsi_lane_clock));
-    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.k_ra8_mipi_dsi_ulpscr_clexit));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_mipi_dsi_ulps_exit(c.ra8_mipi_dsi_lane_clock));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.ULPSCR & @as(u32, c.ra8_mipi_dsi_ulpscr_clexit));
 }

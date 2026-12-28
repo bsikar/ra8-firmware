@@ -15,15 +15,15 @@ var store: [store_bytes]u8 = @splat(0);
 fn fresh(scratch: *c.FwImgdecScratch) !void {
     @memset(&store, fill_byte);
     scratch.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_init(scratch, &store, store.len));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_scratch_init(scratch, &store, store.len));
 }
 
 test "init refuses a missing record, store or capacity" {
     var scratch: c.FwImgdecScratch = .{};
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(null, &store, store.len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(&scratch, null, store.len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_scratch_init(&scratch, &store, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_imgdec_scratch_init(null, &store, store.len));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_imgdec_scratch_init(&scratch, null, store.len));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_scratch_init(&scratch, &store, 0));
 
     try std.testing.expect(scratch.base == null);
     try std.testing.expectEqual(@as(usize, 0), scratch.cap);
@@ -41,9 +41,9 @@ test "every block is alignment-rounded and inside the store" {
     try std.testing.expect(second != null);
 
     const gap = @intFromPtr(second.?) - @intFromPtr(first.?);
-    try std.testing.expectEqual(@as(usize, c.k_ra8_imgdec_scratch_align), gap);
+    try std.testing.expectEqual(@as(usize, c.ra8_imgdec_scratch_align), gap);
     try std.testing.expectEqual(@as(usize, 2), scratch.live);
-    try std.testing.expectEqual(@as(usize, 2 * c.k_ra8_imgdec_scratch_align), scratch.offset);
+    try std.testing.expectEqual(@as(usize, 2 * c.ra8_imgdec_scratch_align), scratch.offset);
 }
 
 test "a request past the capacity is refused, not clamped" {

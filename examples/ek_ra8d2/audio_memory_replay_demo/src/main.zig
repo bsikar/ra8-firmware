@@ -12,12 +12,6 @@ const io = @import("ra8_io");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_invalid_state: u16 = core.err.invalid_state;
-const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
-const k_ra8_err_not_supported: u16 = core.err.not_supported;
-const k_ra8_err_not_initialized: u16 = core.err.not_initialized;
-const k_ra8_err_null_ptr: u16 = core.err.null_ptr;
 const pcm_s16le: u8 = 0;
 
 const uart_chan: u8 = 8;
@@ -103,16 +97,16 @@ fn bytesMatch(captured: [*]const u8, len: u32) bool {
 
 fn checkValidate() u16 {
     const good = fixtureFrame();
-    if (fw_audio.validateFrame(&good) != .ok) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&good) != .ok) return core.err.invalid_state;
 
     var no_data = good;
     no_data.data = null;
-    if (fw_audio.validateFrame(&no_data) != .null_data) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&no_data) != .null_data) return core.err.invalid_state;
 
     var torn = good;
     torn.bytes = good.bytes - container;
-    if (fw_audio.validateFrame(&torn) != .bytes_mismatch) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (fw_audio.validateFrame(&torn) != .bytes_mismatch) return core.err.invalid_state;
+    return core.err.ok;
 }
 
 fn ignoreFrame(ctx: ?*anyopaque, frame: *const AudioFrame) callconv(.c) void {
@@ -125,11 +119,11 @@ fn replayRoundTrip() u16 {
     var state = AudioSourceMemoryState{};
     var source = AudioSource{};
     var err = fw_audio_source_memory_init(&source, &state, &fixture);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     var info = AudioSourceInfo{};
     err = fw_audio_source_get_info(&source, &info);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     if (info.frame_bytes != fixture.bytes or
         info.samples_per_frame != fixture.sample_count or
         info.sample_rate_hz != fixture.sample_rate_hz or
@@ -137,45 +131,45 @@ fn replayRoundTrip() u16 {
         info.valid_bits != fixture.valid_bits or
         info.format != fixture.format)
     {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
-    if (info.frame_bytes > fixture_bytes) return k_ra8_err_invalid_size;
+    if (info.frame_bytes > fixture_bytes) return core.err.invalid_size;
 
     const short_buf = AudioBuffer{ .data = &capture, .capacity = short_bytes };
     var out: AudioFrame = .{};
-    if (fw_audio_source_capture(&source, &short_buf, &out) != k_ra8_err_invalid_size) {
-        return k_ra8_err_invalid_state;
+    if (fw_audio_source_capture(&source, &short_buf, &out) != core.err.invalid_size) {
+        return core.err.invalid_state;
     }
 
     const buf = AudioBuffer{ .data = &capture, .capacity = info.frame_bytes };
     err = fw_audio_source_capture(&source, &buf, &out);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     if (out.data != @as(?*const anyopaque, &capture) or
         out.bytes != info.frame_bytes or
         out.sample_count != fixture.sample_count or
         out.timestamp_ms != fixture.timestamp_ms)
     {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
-    if (!bytesMatch(&capture, out.bytes)) return k_ra8_err_invalid_state;
-    if (fw_audio.validateFrame(&out) != .ok) return k_ra8_err_invalid_state;
+    if (!bytesMatch(&capture, out.bytes)) return core.err.invalid_state;
+    if (fw_audio.validateFrame(&out) != .ok) return core.err.invalid_state;
 
     @memset(&capture, 0);
     err = fw_audio_source_capture(&source, &buf, &out);
-    if (err != k_ra8_ok) return err;
-    if (!bytesMatch(&capture, out.bytes)) return k_ra8_err_invalid_state;
+    if (err != core.err.ok) return err;
+    if (!bytesMatch(&capture, out.bytes)) return core.err.invalid_state;
 
-    if (fw_audio_source_stream_start(&source, &buf, ignoreFrame, null) != k_ra8_err_not_supported) {
-        return k_ra8_err_invalid_state;
+    if (fw_audio_source_stream_start(&source, &buf, ignoreFrame, null) != core.err.not_supported) {
+        return core.err.invalid_state;
     }
 
     err = fw_audio_source_stop(&source);
-    if (err != k_ra8_ok) return err;
-    if (source.iface != null) return k_ra8_err_invalid_state;
-    if (fw_audio_source_get_info(&source, &info) != k_ra8_err_not_initialized) {
-        return k_ra8_err_invalid_state;
+    if (err != core.err.ok) return err;
+    if (source.iface != null) return core.err.invalid_state;
+    if (fw_audio_source_get_info(&source, &info) != core.err.not_initialized) {
+        return core.err.invalid_state;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -186,16 +180,16 @@ pub fn main() void {
     _ = board.console_stream.open(@ptrCast(&uart));
     _ = io.abi.ra8_io_log_attach(&uart);
     print("audio_memory_replay_demo: boot\r\n");
-    if (bringup_err != k_ra8_ok) {
+    if (bringup_err != core.err.ok) {
         print("audio_memory_replay_demo: bringup FAIL\r\n");
         _ = hal.abi.ra8_sci_flush(uart_chan);
         while (true) {}
     }
 
     fillFixture();
-    if (checkValidate() != k_ra8_ok) {
+    if (checkValidate() != core.err.ok) {
         print("audio_memory_replay_demo: frame validate FAIL\r\n");
-    } else if (replayRoundTrip() != k_ra8_ok) {
+    } else if (replayRoundTrip() != core.err.ok) {
         print("audio_memory_replay_demo: memory replay FAIL\r\n");
     } else {
         print("audio_memory_replay_demo: memory replay PASS\r\n");

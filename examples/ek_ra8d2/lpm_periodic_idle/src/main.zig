@@ -7,11 +7,11 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_isr_prio_default: u8 = 8;
-const k_ra8_lpm_dcssmode_128us: u8 = 1;
-const k_ra8_lpm_ss2lp_default: u8 = 0;
+const ok: Ra8Err = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_isr_prio_default: u8 = 8;
+const ra8_lpm_dcssmode_128us: u8 = 1;
+const ra8_lpm_ss2lp_default: u8 = 0;
 
 const lpi_baud: u32 = 115200;
 const lpi_period_ticks: u32 = 0x4000;
@@ -48,51 +48,51 @@ fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = lpi_baud };
     var out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) panicHalt();
 
     const lpm_cfg: Ra8LpmConfig = .{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = false,
-        .dcdc_softstart = k_ra8_lpm_dcssmode_128us,
-        .sscr_low_power = k_ra8_lpm_ss2lp_default,
+        .dcdc_softstart = ra8_lpm_dcssmode_128us,
+        .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
     const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != k_ra8_ok) panicHalt();
-    if (lpm_err != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (lpm_err != ok) panicHalt();
 }
 
 fn armWake() Ra8Err {
     const err = hal.isr.init();
-    if (err != k_ra8_ok) return err;
-    return hal.abi.ra8_lpm_ulpt_wake_prepare(ulptIsr, null, k_ra8_isr_prio_default);
+    if (err != ok) return err;
+    return hal.abi.ra8_lpm_ulpt_wake_prepare(ulptIsr, null, ra8_isr_prio_default);
 }
 
 fn doWork() Ra8Err {
-    var err = board.leds.toggle(k_ra8_board_led1);
-    if (err != k_ra8_ok) return err;
+    var err = board.leds.toggle(ra8_board_led1);
+    if (err != ok) return err;
     err = board.console.write(lpi_work_msg);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return board.console.flush();
 }
 
 pub fn main() void {
     setupOrHalt();
-    if (armWake() != k_ra8_ok) panicHalt();
+    if (armWake() != ok) panicHalt();
     hal.isr.enableGlobals();
 
-    if (board.console.write(lpi_boot_msg) != k_ra8_ok) panicHalt();
+    if (board.console.write(lpi_boot_msg) != ok) panicHalt();
     _ = board.console.flush();
 
     var period: u32 = 0;
     while (period < lpi_period_count) : (period += 1) {
-        if (doWork() != k_ra8_ok) panicHalt();
-        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lpi_period_ticks) != k_ra8_ok) panicHalt();
+        if (doWork() != ok) panicHalt();
+        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lpi_period_ticks) != ok) panicHalt();
     }
 
     _ = hal.abi.ra8_lpm_ulpt_wake_disarm();
-    if (board.console.write(lpi_pass_msg) != k_ra8_ok) panicHalt();
+    if (board.console.write(lpi_pass_msg) != ok) panicHalt();
     _ = board.console.flush();
     panicHalt();
 }

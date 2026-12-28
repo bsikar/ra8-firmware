@@ -20,11 +20,11 @@ fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
     };
     switch (event) {
         .esp_init => |body| {
-            ev.kind = c.k_ra8_c6link_event_boot;
+            ev.kind = c.ra8_c6link_event_boot;
             ev.reset_reason = body.cp_reset_reason;
         },
         .sta_connected => |body| {
-            ev.kind = c.k_ra8_c6link_event_sta_connected;
+            ev.kind = c.ra8_c6link_event_sta_connected;
             if (body.sta_connected) |inner| {
                 ev.ssid_len = field.copyStrSlice(&ev.ssid, inner.ssid.slice());
                 ev.channel = @truncate(inner.channel);
@@ -32,7 +32,7 @@ fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
             }
         },
         .sta_disconnected => |body| {
-            ev.kind = c.k_ra8_c6link_event_sta_disconnected;
+            ev.kind = c.ra8_c6link_event_sta_disconnected;
             if (body.sta_disconnected) |inner| {
                 ev.ssid_len = field.copyStrSlice(&ev.ssid, inner.ssid.slice());
                 ev.reason = @truncate(inner.reason);
@@ -41,10 +41,10 @@ fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
             }
         },
         .wifi_event_no_args => |body| {
-            ev.kind = c.k_ra8_c6link_event_wifi;
+            ev.kind = c.ra8_c6link_event_wifi;
             ev.wifi_event_id = body.event_id;
         },
-        .sta_scan_done => ev.kind = c.k_ra8_c6link_event_scan_done,
+        .sta_scan_done => ev.kind = c.ra8_c6link_event_scan_done,
         else => return false,
     }
     return true;

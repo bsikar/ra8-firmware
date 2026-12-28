@@ -37,15 +37,15 @@ fn fuzzOne(data: []const u8) !void {
     const outb = fzU64(data, 7);
 
     var b: c.Ra8DecompBudget = .{};
-    if (c.ra8_decomp_budget_init(&b, &lim) != c.k_ra8_ok) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_decomp_budget_init(&b, null));
+    if (c.ra8_decomp_budget_init(&b, &lim) != c.ok) {
+        try std.testing.expectEqual(c.ok, c.ra8_decomp_budget_init(&b, null));
     }
     _ = c.ra8_decomp_check_declared(&b.limits, comp, outb);
     _ = c.ra8_decomp_budget_charge_output(&b, comp, outb);
     _ = c.ra8_decomp_budget_charge_output(&b, comp, outb);
     _ = c.ra8_decomp_budget_charge_entry(&b);
     _ = c.ra8_decomp_budget_charge_iter(&b);
-    if (c.ra8_decomp_budget_enter(&b) == c.k_ra8_ok) {
+    if (c.ra8_decomp_budget_enter(&b) == c.ok) {
         c.ra8_decomp_budget_leave(&b);
     }
     c.ra8_decomp_budget_leave(&b);

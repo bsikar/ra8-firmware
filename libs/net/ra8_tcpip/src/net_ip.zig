@@ -13,9 +13,9 @@ const stack_mod = tcpip.stack;
 const tcp_mod = tcpip.tcp;
 const udp_mod = tcpip.udp;
 
-pub const k_max_ips: usize = 2;
-pub const k_tick_step_ms: u64 = 10;
-pub const k_tick_sleep_ticks: usize = 10;
+pub const max_ips: usize = 2;
+pub const tick_step_ms: u64 = 10;
+pub const tick_sleep_ticks: usize = 10;
 /// `ipv4.zig` drops fragmented packets safely; full 1500-byte Ethernet MTU and
 /// 1460-byte TCP MSS avoid IP fragmentation on standard Ethernet links.
 pub const fragmentation_supported: bool = false;
@@ -80,7 +80,7 @@ const DhcpSlot = struct {
     started: bool = false,
 };
 
-pub var s_ip_slots: [k_max_ips]IpSlot = @splat(.{});
+pub var s_ip_slots: [max_ips]IpSlot = @splat(.{});
 var s_dhcp_slots: [2]DhcpSlot = @splat(.{});
 var s_ping_seq: u16 = 1;
 
@@ -177,7 +177,7 @@ fn ipWorkerThread(arg: usize) callconv(.c) void {
     const slot = &s_ip_slots[idx];
     while (@atomicLoad(bool, &slot.running, .acquire)) {
         slot.lock();
-        slot.now_ms +%= k_tick_step_ms;
+        slot.now_ms +%= tick_step_ms;
         slot.stack.tick(slot.now_ms);
         if (slot.dhcp_active and !slot.stack.config.ip.isUnspecified()) {
             slot.resolved = true;
@@ -185,7 +185,7 @@ fn ipWorkerThread(arg: usize) callconv(.c) void {
         }
         slot.unlock();
         flushTx(slot);
-        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
+        _ = nt._tx_thread_sleep(tick_sleep_ticks);
     }
     @atomicStore(bool, &slot.worker_done, true, .release);
 }
@@ -410,8 +410,8 @@ pub fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual_opt: ?
         if ((cur & needed_status) == needed_status) return nt.NX_SUCCESS;
         if (wait_option == nt.NX_NO_WAIT) return nt.NX_NOT_SUCCESSFUL;
         if (wait_option != nt.NX_WAIT_FOREVER and elapsed >= wait_option) return nt.NX_NOT_SUCCESSFUL;
-        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
-        elapsed +|= k_tick_sleep_ticks;
+        _ = nt._tx_thread_sleep(tick_sleep_ticks);
+        elapsed +|= tick_sleep_ticks;
     }
 }
 
@@ -502,8 +502,8 @@ pub fn nx_icmp_ping(
         }
         if (wait_option == nt.NX_NO_WAIT) return nt.NX_NOT_SUCCESSFUL;
         if (wait_option != nt.NX_WAIT_FOREVER and elapsed >= wait_option) return nt.NX_NOT_SUCCESSFUL;
-        _ = nt._tx_thread_sleep(k_tick_sleep_ticks);
-        elapsed +|= k_tick_sleep_ticks;
+        _ = nt._tx_thread_sleep(tick_sleep_ticks);
+        elapsed +|= tick_sleep_ticks;
     }
 }
 pub fn _nxe_icmp_ping(ip_opt: ?*nt.NxIp, ip_address: usize, data_opt: ?[*]const u8, data_size: usize, resp_ptr_opt: ?*?*nt.NxPacket, wait_option: usize) callconv(.c) u32 {

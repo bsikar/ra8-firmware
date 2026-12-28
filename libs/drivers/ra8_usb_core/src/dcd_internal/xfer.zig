@@ -19,13 +19,13 @@ fn ep0Transfer(tr: *ux.UxSlaveTransfer) u32 {
             state.dcd.speed,
             tr.ux_slave_transfer_request_data_pointer,
             len,
-        ) != fw_core.err.k_ra8_ok) {
+        ) != fw_core.err.ok) {
             return ux.UX_TRANSFER_ERROR;
         }
         tr.ux_slave_transfer_request_actual_length = len;
         return ux.UX_SUCCESS;
     }
-    if (ra8_hal.abi.ra8_usb_control_response(state.dcd.speed, true) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_control_response(state.dcd.speed, true) != fw_core.err.ok) {
         return ux.UX_TRANSFER_ERROR;
     }
     return ux.UX_SUCCESS;
@@ -81,7 +81,7 @@ fn submitConsumeOrphan(tr: *ux.UxSlaveTransfer, pipe: u8) u32 {
         _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
         return ux.UX_SUCCESS;
     }
-    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.ok) {
         state.dcd.pipes[pipe].xfer = null;
         return ux.UX_TRANSFER_ERROR;
     }
@@ -127,7 +127,7 @@ fn submitInPipe(tr: *ux.UxSlaveTransfer, pipe: u8) u32 {
         pipe,
         tr.ux_slave_transfer_request_data_pointer,
         chunk,
-    ) != fw_core.err.k_ra8_ok) {
+    ) != fw_core.err.ok) {
         state.dcd.pipes[pipe].xfer = null;
         fifoUnlock(primask);
         return ux.UX_TRANSFER_ERROR;
@@ -148,7 +148,7 @@ fn submitPipe(tr: *ux.UxSlaveTransfer, pipe: u8, ep_addr: u8) u32 {
     if (state.orphan_len != 0 and state.orphan_pipe == pipe) {
         return submitConsumeOrphan(tr, pipe);
     }
-    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.ok) {
         state.dcd.pipes[pipe].xfer = null;
         return ux.UX_TRANSFER_ERROR;
     }

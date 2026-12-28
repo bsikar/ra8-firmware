@@ -14,11 +14,11 @@ const std = @import("std");
 
 const core_err = @import("fw_core").err;
 pub const Ra8Err = core_err.Err;
-pub const ra8_ok = core_err.k_ra8_ok;
-pub const ra8_err_no_mem = core_err.k_ra8_err_no_mem;
-pub const ra8_err_null_ptr = core_err.k_ra8_err_null_ptr;
-pub const ra8_err_invalid_size = core_err.k_ra8_err_invalid_size;
-pub const ra8_err_validation_failed = core_err.k_ra8_err_validation_failed;
+pub const ra8_ok = core_err.ok;
+pub const ra8_err_no_mem = core_err.no_mem;
+pub const ra8_err_null_ptr = core_err.null_ptr;
+pub const ra8_err_invalid_size = core_err.invalid_size;
+pub const ra8_err_validation_failed = core_err.validation_failed;
 
 // ---- Public XML span types ---------------
 pub const XmlSpan = struct { offset: u32 = 0, length: u32 = 0 };

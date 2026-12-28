@@ -8,29 +8,29 @@ const core = @import("fw_core");
 const secure_app = @import("fw_secure_app");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_err_invalid_arg: Ra8Err = 259;
-const k_ra8_err_invalid_state: Ra8Err = 260;
-const k_ra8_err_invalid_size: Ra8Err = 261;
-const k_ra8_err_not_found: Ra8Err = 262;
-const k_ra8_err_not_supported: Ra8Err = 263;
-const k_ra8_err_no_data: Ra8Err = 266;
-const k_ra8_err_null_ptr: Ra8Err = 1284;
+const ra8_ok: Ra8Err = 0;
+const invalid_arg: Ra8Err = 259;
+const invalid_state: Ra8Err = 260;
+const invalid_size: Ra8Err = 261;
+const not_found: Ra8Err = 262;
+const not_supported: Ra8Err = 263;
+const no_data: Ra8Err = 266;
+const null_ptr: Ra8Err = 1284;
 
-const k_ra8_key_vault_slots: u16 = 8;
-const k_ra8_key_vault_key_bytes: usize = 32;
-const k_ra8_key_vault_chal_bytes: usize = 32;
-const k_ra8_key_vault_digest_bytes: usize = 32;
-const k_ra8_key_vault_mac_key_bytes: usize = 32;
+const ra8_key_vault_slots: u16 = 8;
+const ra8_key_vault_key_bytes: usize = 32;
+const ra8_key_vault_chal_bytes: usize = 32;
+const ra8_key_vault_digest_bytes: usize = 32;
+const ra8_key_vault_mac_key_bytes: usize = 32;
 
-const k_ra8_ota_bank_a: u8 = 0;
-const k_ra8_ota_bank_b: u8 = 1;
+const ra8_ota_bank_a: u8 = 0;
+const ra8_ota_bank_b: u8 = 1;
 
 const kat_baud: u32 = 115200;
 const kat_period_ms: u32 = 500;
 const kat_radix: u32 = 10;
 const kat_dec_max: usize = 10;
-const kat_bad_slot: u16 = k_ra8_key_vault_slots;
+const kat_bad_slot: u16 = ra8_key_vault_slots;
 const kat_bad_mac_len: u16 = 24;
 const kat_short_mac_cap: u16 = 16;
 const kat_bad_bank: u8 = 2;
@@ -64,25 +64,25 @@ const fw_ota_commit_pending = secure_app.abi.fw_ota_commit_pending;
 const fw_ota_commit_set_bank_config = secure_app.abi.fw_ota_commit_set_bank_config;
 const fw_ota_commit_get_bank_config = secure_app.abi.fw_ota_commit_get_bank_config;
 
-const kat_key = [k_ra8_key_vault_key_bytes]u8{
+const kat_key = [ra8_key_vault_key_bytes]u8{
     0xA5, 0xA4, 0xA7, 0xA6, 0xA1, 0xA0, 0xA3, 0xA2, 0xAD, 0xAC, 0xAF,
     0xAE, 0xA9, 0xA8, 0xAB, 0xAA, 0xB5, 0xB4, 0xB7, 0xB6, 0xB1, 0xB0,
     0xB3, 0xB2, 0xBD, 0xBC, 0xBF, 0xBE, 0xB9, 0xB8, 0xBB, 0xBA,
 };
 
-const kat_challenge = [k_ra8_key_vault_chal_bytes]u8{
+const kat_challenge = [ra8_key_vault_chal_bytes]u8{
     0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64,
     0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F,
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79,
 };
 
-const kat_expect_digest = [k_ra8_key_vault_digest_bytes]u8{
+const kat_expect_digest = [ra8_key_vault_digest_bytes]u8{
     0xD5, 0xF1, 0xEC, 0x45, 0x7E, 0xE9, 0x1A, 0x9B, 0xC2, 0x30, 0x02,
     0x03, 0x70, 0xA7, 0x73, 0x55, 0xD7, 0x04, 0xC3, 0xC9, 0xAF, 0xE4,
     0x10, 0x07, 0x43, 0xCB, 0xD8, 0x4B, 0x75, 0xDF, 0x48, 0x77,
 };
 
-const kat_mac_key = [k_ra8_key_vault_mac_key_bytes]u8{
+const kat_mac_key = [ra8_key_vault_mac_key_bytes]u8{
     0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B,
     0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26,
     0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30,
@@ -130,7 +130,7 @@ fn katStep(step: u32, expect: Ra8Err, actual: Ra8Err) bool {
 }
 
 fn katStepBool(step: u32, ok: bool) bool {
-    return katStep(step, k_ra8_ok, if (ok) k_ra8_ok else k_ra8_err_invalid_state);
+    return katStep(step, ra8_ok, if (ok) ra8_ok else invalid_state);
 }
 
 fn katBytesEqual(a: []const u8, b: []const u8) bool {
@@ -142,41 +142,41 @@ fn katBytesEqual(a: []const u8, b: []const u8) bool {
 }
 
 fn katRunVaultGroup(dev_eval: bool, init_rc: Ra8Err) bool {
-    const exp_ok: Ra8Err = if (dev_eval) k_ra8_ok else k_ra8_err_not_supported;
-    const exp_bad_slot: Ra8Err = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
-    const exp_bad_mac_len: Ra8Err = if (dev_eval) k_ra8_err_invalid_arg else k_ra8_err_not_supported;
-    const exp_unset_mac: Ra8Err = if (dev_eval) k_ra8_err_not_found else k_ra8_err_not_supported;
-    const exp_short_cap: Ra8Err = if (dev_eval) k_ra8_err_invalid_size else k_ra8_err_not_supported;
+    const exp_ok: Ra8Err = if (dev_eval) ra8_ok else not_supported;
+    const exp_bad_slot: Ra8Err = if (dev_eval) invalid_arg else not_supported;
+    const exp_bad_mac_len: Ra8Err = if (dev_eval) invalid_arg else not_supported;
+    const exp_unset_mac: Ra8Err = if (dev_eval) not_found else not_supported;
+    const exp_short_cap: Ra8Err = if (dev_eval) invalid_size else not_supported;
 
     var ok = true;
     ok = katStep(1, exp_ok, init_rc) and ok;
     ok = katStep(2, exp_ok, fw_key_vault_store(0, &kat_key)) and ok;
     ok = katStep(3, exp_bad_slot, fw_key_vault_store(kat_bad_slot, &kat_key)) and ok;
-    ok = katStep(4, k_ra8_err_null_ptr, fw_key_vault_store(0, null)) and ok;
+    ok = katStep(4, null_ptr, fw_key_vault_store(0, null)) and ok;
 
-    var digest: [k_ra8_key_vault_digest_bytes]u8 = @splat(0);
+    var digest: [ra8_key_vault_digest_bytes]u8 = @splat(0);
     ok = katStep(5, exp_ok, fw_key_vault_sha256_xor_challenge(0, &kat_challenge, &digest)) and ok;
     if (dev_eval) {
         ok = katStepBool(6, katBytesEqual(&digest, &kat_expect_digest)) and ok;
     } else {
-        const zeroes: [k_ra8_key_vault_digest_bytes]u8 = @splat(0);
+        const zeroes: [ra8_key_vault_digest_bytes]u8 = @splat(0);
         ok = katStepBool(6, katBytesEqual(&digest, &zeroes)) and ok;
     }
-    ok = katStep(7, k_ra8_err_null_ptr, fw_key_vault_sha256_xor_challenge(0, null, &digest)) and ok;
-    ok = katStep(8, k_ra8_err_null_ptr, fw_key_vault_sha256_xor_challenge(0, &kat_challenge, null)) and ok;
+    ok = katStep(7, null_ptr, fw_key_vault_sha256_xor_challenge(0, null, &digest)) and ok;
+    ok = katStep(8, null_ptr, fw_key_vault_sha256_xor_challenge(0, &kat_challenge, null)) and ok;
     ok = katStep(9, exp_bad_slot, fw_key_vault_sha256_xor_challenge(kat_bad_slot, &kat_challenge, &digest)) and ok;
 
-    var mac_read: [k_ra8_key_vault_mac_key_bytes]u8 = @splat(0);
+    var mac_read: [ra8_key_vault_mac_key_bytes]u8 = @splat(0);
     var mac_len: u16 = 0;
     ok = katStep(10, exp_unset_mac, fw_key_vault_load_mac_key(&mac_read, @intCast(mac_read.len), &mac_len)) and ok;
-    ok = katStep(11, k_ra8_err_null_ptr, fw_key_vault_set_mac_key(null, 0)) and ok;
+    ok = katStep(11, null_ptr, fw_key_vault_set_mac_key(null, 0)) and ok;
     ok = katStep(12, exp_bad_mac_len, fw_key_vault_set_mac_key(&kat_mac_key, kat_bad_mac_len)) and ok;
-    ok = katStep(13, exp_ok, fw_key_vault_set_mac_key(&kat_mac_key, @intCast(k_ra8_key_vault_mac_key_bytes))) and ok;
+    ok = katStep(13, exp_ok, fw_key_vault_set_mac_key(&kat_mac_key, @intCast(ra8_key_vault_mac_key_bytes))) and ok;
     ok = katStep(14, exp_short_cap, fw_key_vault_load_mac_key(&mac_read, kat_short_mac_cap, &mac_len)) and ok;
     const load_err = fw_key_vault_load_mac_key(&mac_read, @intCast(mac_read.len), &mac_len);
     ok = katStep(15, exp_ok, load_err) and ok;
     if (dev_eval) {
-        ok = katStepBool(16, mac_len == k_ra8_key_vault_mac_key_bytes and katBytesEqual(&mac_read, &kat_mac_key)) and ok;
+        ok = katStepBool(16, mac_len == ra8_key_vault_mac_key_bytes and katBytesEqual(&mac_read, &kat_mac_key)) and ok;
     } else {
         ok = katStepBool(16, mac_len == 0) and ok;
     }
@@ -185,35 +185,35 @@ fn katRunVaultGroup(dev_eval: bool, init_rc: Ra8Err) bool {
 
 fn katRunOtaGroup() bool {
     var ok = true;
-    ok = katStep(17, k_ra8_ok, fw_ota_commit_reset()) and ok;
+    ok = katStep(17, ra8_ok, fw_ota_commit_reset()) and ok;
 
-    var pending: u8 = k_ra8_ota_bank_a;
-    ok = katStep(18, k_ra8_err_no_data, fw_ota_commit_pending(&pending)) and ok;
-    ok = katStep(19, k_ra8_err_null_ptr, fw_ota_commit_pending(null)) and ok;
-    ok = katStep(20, k_ra8_err_invalid_arg, fw_ota_commit_swap_bank(kat_bad_bank)) and ok;
-    ok = katStep(21, k_ra8_err_not_supported, fw_ota_commit_swap_bank(k_ra8_ota_bank_b)) and ok;
-    ok = katStep(22, k_ra8_err_no_data, fw_ota_commit_pending(&pending)) and ok;
+    var pending: u8 = ra8_ota_bank_a;
+    ok = katStep(18, no_data, fw_ota_commit_pending(&pending)) and ok;
+    ok = katStep(19, null_ptr, fw_ota_commit_pending(null)) and ok;
+    ok = katStep(20, invalid_arg, fw_ota_commit_swap_bank(kat_bad_bank)) and ok;
+    ok = katStep(21, not_supported, fw_ota_commit_swap_bank(ra8_ota_bank_b)) and ok;
+    ok = katStep(22, no_data, fw_ota_commit_pending(&pending)) and ok;
 
     var bank_cfg: u32 = 0;
-    ok = katStep(23, k_ra8_ok, fw_ota_commit_get_bank_config(&bank_cfg)) and ok;
+    ok = katStep(23, ra8_ok, fw_ota_commit_get_bank_config(&bank_cfg)) and ok;
     ok = katStepBool(24, bank_cfg == 0) and ok;
-    ok = katStep(25, k_ra8_err_not_supported, fw_ota_commit_set_bank_config(0xFFFFFFFF)) and ok;
+    ok = katStep(25, not_supported, fw_ota_commit_set_bank_config(0xFFFFFFFF)) and ok;
     const cfg_err = fw_ota_commit_get_bank_config(&bank_cfg);
-    ok = katStepBool(26, cfg_err == k_ra8_ok and bank_cfg == 0) and ok;
-    ok = katStep(27, k_ra8_err_null_ptr, fw_ota_commit_get_bank_config(null)) and ok;
+    ok = katStepBool(26, cfg_err == ra8_ok and bank_cfg == 0) and ok;
+    ok = katStep(27, null_ptr, fw_ota_commit_get_bank_config(null)) and ok;
     return ok;
 }
 
 fn katSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = kat_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) katPanicHalt();
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) katPanicHalt();
 }
 
 pub fn main() void {
     katSetupOrHalt();
     const init_rc = fw_key_vault_init();
-    const dev_eval = (init_rc != k_ra8_err_not_supported);
+    const dev_eval = (init_rc != not_supported);
     katWrite(if (dev_eval) kat_mode_dev_eval else kat_mode_prod);
 
     var ok = katRunVaultGroup(dev_eval, init_rc);

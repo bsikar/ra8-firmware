@@ -7,14 +7,14 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_sw1: u8 = 0;
-const k_ra8_board_sw_released: u8 = 0;
-const k_ra8_board_sw_pressed: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_64: u8 = 3;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_sw1: u8 = 0;
+const ra8_board_sw_released: u8 = 0;
+const ra8_board_sw_pressed: u8 = 1;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_64: u8 = 3;
 
 const gpt_capture_period: u32 = 0xFFFF_FFFF;
 const gpt_capture_poll_period_ms: u32 = 10;
@@ -34,33 +34,33 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (board.switches.init(k_ra8_board_sw1) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
+    if (board.switches.init(ra8_board_sw1) != ok) panicHalt();
     const cfg = GptCfg{
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_64,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_64,
         .period = gpt_capture_period,
         .duty_a = 0,
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_capture_channel, &cfg) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_gpt_init(gpt_capture_channel, &cfg) != ok) panicHalt();
 }
 
 fn readCounter() u32 {
     var val: u32 = 0;
-    if (hal.abi.ra8_gpt_read(gpt_capture_channel, &val) != k_ra8_ok) {
+    if (hal.abi.ra8_gpt_read(gpt_capture_channel, &val) != ok) {
         return 0xFFFF_FFFF;
     }
     return val;
 }
 
 fn detectEdge(prev: *u8) bool {
-    var now: u8 = k_ra8_board_sw_released;
-    if (board.switches.read(k_ra8_board_sw1, &now) != k_ra8_ok) return false;
-    const fell = (prev.* == k_ra8_board_sw_released) and (now == k_ra8_board_sw_pressed);
+    var now: u8 = ra8_board_sw_released;
+    if (board.switches.read(ra8_board_sw1, &now) != ok) return false;
+    const fell = (prev.* == ra8_board_sw_released) and (now == ra8_board_sw_pressed);
     prev.* = now;
     return fell;
 }
@@ -69,7 +69,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    var last_state: u8 = k_ra8_board_sw_released;
+    var last_state: u8 = ra8_board_sw_released;
     var last_tick: u32 = 0;
     var prev_count: u32 = 0;
     var have_prev = false;
@@ -79,7 +79,7 @@ pub fn main() void {
             const now = readCounter();
             _ = now -% last_tick;
             last_tick = now;
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         }
         const now_count = readCounter();
         if (now_count != 0xFFFF_FFFF) {

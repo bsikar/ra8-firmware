@@ -26,7 +26,7 @@ test "doc init clears regs" {
     reg.DODIR = doc_probe_dodir;
     reg.DODSR0 = doc_probe_dodsr0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.doc.ra8_doc_init());
+    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_init());
     try std.testing.expectEqual(@as(u8, 0), reg.DOCR);
     try std.testing.expectEqual(@as(u16, 0), reg.DODIR);
     try std.testing.expectEqual(@as(u16, 0), reg.DODSR0);
@@ -36,10 +36,10 @@ test "doc add16 programs the add-mode register trace" {
     c.ra8_fake_mmap_reset();
 
     var sum: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.doc.ra8_doc_add16(ra8_doc_test_a, ra8_doc_test_b, &sum));
+    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_add16(ra8_doc_test_a, ra8_doc_test_b, &sum));
 
     const reg = docRegs();
-    try std.testing.expectEqual(@as(u8, soc.doc.k_ra8_doc_mode_add), reg.DOCR & @as(u8, soc.doc.k_ra8_doc_mask_oms));
+    try std.testing.expectEqual(@as(u8, soc.doc.ra8_doc_mode_add), reg.DOCR & @as(u8, soc.doc.ra8_doc_mask_oms));
     const dodir: *volatile u16 = @ptrCast(&reg.DODIR);
     try std.testing.expectEqual(ra8_doc_test_b, dodir.*);
     const dodsr0: *volatile u16 = @ptrCast(&reg.DODSR0);
@@ -49,17 +49,17 @@ test "doc add16 programs the add-mode register trace" {
 
 test "doc add16 null out" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.doc.ra8_doc_add16(1, 2, null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.doc.ra8_doc_add16(1, 2, null));
 }
 
 test "doc sub16 programs the subtract-mode register trace" {
     c.ra8_fake_mmap_reset();
 
     var diff: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.doc.ra8_doc_sub16(ra8_doc_test_a, ra8_doc_test_b, &diff));
+    try std.testing.expectEqual(c.ok, hal.sys.doc.ra8_doc_sub16(ra8_doc_test_a, ra8_doc_test_b, &diff));
 
     const reg = docRegs();
-    try std.testing.expectEqual(@as(u8, soc.doc.k_ra8_doc_mode_subtract), reg.DOCR & @as(u8, soc.doc.k_ra8_doc_mask_oms));
+    try std.testing.expectEqual(@as(u8, soc.doc.ra8_doc_mode_subtract), reg.DOCR & @as(u8, soc.doc.ra8_doc_mask_oms));
     const dodir: *volatile u16 = @ptrCast(&reg.DODIR);
     try std.testing.expectEqual(ra8_doc_test_b, dodir.*);
     const dodsr0: *volatile u16 = @ptrCast(&reg.DODSR0);
@@ -69,5 +69,5 @@ test "doc sub16 programs the subtract-mode register trace" {
 
 test "doc sub16 null out" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.doc.ra8_doc_sub16(10, 4, null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.doc.ra8_doc_sub16(10, 4, null));
 }

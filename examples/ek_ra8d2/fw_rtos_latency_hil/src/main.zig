@@ -13,7 +13,7 @@ const perf = fw_rtos.perf_harness;
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const baud: u32 = 115_200;
 const samples: usize = 64;
 
@@ -69,7 +69,7 @@ fn dwtClock() u64 {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != ok) {
         emit("fw_rtos_latency_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

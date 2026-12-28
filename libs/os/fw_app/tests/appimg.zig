@@ -16,7 +16,7 @@ const header_bytes = @sizeOf(appimg.Header);
 
 /// A valid v3 header, as the base every negative case perturbs.
 fn goodHeader() appimg.Header {
-    var h = std.mem.zeroes(appimg.Header);
+    var h: appimg.Header = .{};
     h.magic = appimg.Format.magic;
     h.format_version = appimg.Format.version;
     h.abi_major = appimg.Format.api_version_current;

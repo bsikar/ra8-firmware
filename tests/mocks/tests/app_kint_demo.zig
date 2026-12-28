@@ -19,8 +19,8 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8IcuIrqCfg {
     var cfg: c.Ra8IcuIrqCfg = .{};
-    cfg.sense = c.k_ra8_icu_irqmd_falling;
-    cfg.filter_div = c.k_ra8_icu_fclksel_pclkb_64;
+    cfg.sense = c.ra8_icu_irqmd_falling;
+    cfg.filter_div = c.ra8_icu_fclksel_pclkb_64;
     cfg.filter_en = true;
     return cfg;
 }
@@ -28,18 +28,18 @@ fn makeCfg() c.Ra8IcuIrqCfg {
 // Golden bring-up: icu_init + sw_init + configure_irq_pin.
 test "kint_demo: arm SW1 falling-edge IRQ" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_sw_init(c.k_ra8_board_sw1));
+    try std.testing.expectEqual(c.ok, c.ra8_icu_init());
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_sw_init(c.ra8_board_sw1));
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, &cfg));
 }
 
 // NULL cfg rejected by ra8_icu_configure_irq_pin.
 test "kint_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
+    try std.testing.expectEqual(c.ok, c.ra8_icu_init());
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, null),
     );
 }
@@ -47,10 +47,10 @@ test "kint_demo: NULL cfg rejected" {
 // Out-of-range IRQ channel rejected.
 test "kint_demo: bad IRQ chan rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
+    try std.testing.expectEqual(c.ok, c.ra8_icu_init());
     const cfg = makeCfg();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_icu_configure_irq_pin(test_kint_app_irq_chan_bad, &cfg),
     );
 }
@@ -58,6 +58,6 @@ test "kint_demo: bad IRQ chan rejected" {
 // NULL out_pressed rejected by ra8_board_sw_read.
 test "kint_demo: sw_read NULL rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_sw_init(c.k_ra8_board_sw1));
-    try std.testing.expect(c.ra8_board_sw_read(c.k_ra8_board_sw1, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_sw_init(c.ra8_board_sw1));
+    try std.testing.expect(c.ra8_board_sw_read(c.ra8_board_sw1, null) != c.ok);
 }

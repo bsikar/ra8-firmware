@@ -26,7 +26,7 @@ pub const scratch_bytes: u32 = @sizeOf(fw_deflate.Deflater);
 pub const scratch_align: u32 = @alignOf(fw_deflate.Deflater);
 
 /// Compatibility alias for `libs/core/ra8_io` until Wave 2 migrates `ra8_io`.
-pub const k_ra8_compress_scratch_bytes: u32 = scratch_bytes;
+pub const ra8_compress_scratch_bytes: u32 = scratch_bytes;
 
 var decompress_busy: std.atomic.Value(bool) = .init(false);
 var decompress_inflater: fw_deflate.Inflater = .{};

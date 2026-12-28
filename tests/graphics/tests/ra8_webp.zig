@@ -68,7 +68,7 @@ test "fw_webp_decode_rgba: lossless golden + arena drain" {
         &w,
         &h,
     );
-    try std.testing.expectEqual(c.k_ra8_ok, e);
+    try std.testing.expectEqual(c.ok, e);
     try std.testing.expectEqual(dim, w);
     try std.testing.expectEqual(dim, h);
 
@@ -105,7 +105,7 @@ test "fw_webp_decode_rgba: lossy path runs" {
         &w,
         &h,
     );
-    try std.testing.expectEqual(c.k_ra8_ok, e);
+    try std.testing.expectEqual(c.ok, e);
     try std.testing.expectEqual(dim, w);
     try std.testing.expectEqual(dim, h);
     try std.testing.expectEqual(@as(usize, 0), arena.live);
@@ -115,14 +115,14 @@ test "fw_webp_get_info: ok + null/empty guards" {
     var w: u32 = 0;
     var h: u32 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, &h));
+    try std.testing.expectEqual(c.ok, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, &h));
     try std.testing.expectEqual(dim, w);
     try std.testing.expectEqual(dim, h);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_webp_get_info(null, 4, &w, &h));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, null, &h));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_webp_get_info(&webp_lossless, 0, &w, &h));
+    try std.testing.expectEqual(c.null_ptr, c.fw_webp_get_info(null, 4, &w, &h));
+    try std.testing.expectEqual(c.null_ptr, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, null, &h));
+    try std.testing.expectEqual(c.null_ptr, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, null));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_webp_get_info(&webp_lossless, 0, &w, &h));
 }
 
 test "fw_webp_get_info: garbage rejected" {
@@ -130,7 +130,7 @@ test "fw_webp_get_info: garbage rejected" {
     var w: u32 = 0;
     var h: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         c.fw_webp_get_info(&garbage, garbage.len, &w, &h),
     );
 }
@@ -139,9 +139,9 @@ test "fw_webp_get_info: dimension cap MC/DC" {
     var w: u32 = 0;
     var h: u32 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_webp_get_info(&webp_wide, webp_wide.len, &w, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_webp_get_info(&webp_tall, webp_tall.len, &w, &h));
+    try std.testing.expectEqual(c.ok, c.fw_webp_get_info(&webp_lossless, webp_lossless.len, &w, &h));
+    try std.testing.expectEqual(c.not_supported, c.fw_webp_get_info(&webp_wide, webp_wide.len, &w, &h));
+    try std.testing.expectEqual(c.not_supported, c.fw_webp_get_info(&webp_tall, webp_tall.len, &w, &h));
 }
 
 test "fw_webp_decode_rgba: null guards" {
@@ -149,15 +149,15 @@ test "fw_webp_decode_rgba: null guards" {
     var fb: [fb_bytes]u8 = @splat(0);
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_webp_decode_rgba(null, 4, &arena, &fb, stride, fb.len, null, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, null, &fb, stride, fb.len, null, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &arena, null, stride, fb.len, null, null),
     );
 }
@@ -166,7 +166,7 @@ test "fw_webp_decode_rgba: header error propagates" {
     var arena = internalFreshArena();
     var fb: [fb_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         c.fw_webp_decode_rgba(&webp_wide, webp_wide.len, &arena, &fb, stride, fb.len, null, null),
     );
 }
@@ -176,19 +176,19 @@ test "fw_webp_decode_rgba: output-size MC/DC" {
 
     var a1 = internalFreshArena();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &a1, &fb, stride, fb.len, null, null),
     );
 
     var a2 = internalFreshArena();
     try std.testing.expectEqual(
-        c.k_ra8_err_range_check_failed,
+        c.range_check_failed,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &a2, &fb, bpp * 4, fb.len, null, null),
     );
 
     var a3 = internalFreshArena();
     try std.testing.expectEqual(
-        c.k_ra8_err_range_check_failed,
+        c.range_check_failed,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &a3, &fb, stride, 100, null, null),
     );
 }
@@ -199,7 +199,7 @@ test "fw_webp_decode_rgba: stride > INT_MAX rejected" {
     const huge_stride: usize = @as(usize, @intCast(c.INT_MAX)) + 1;
     const huge_cap: usize = @as(usize, 1) << 40;
     try std.testing.expectEqual(
-        c.k_ra8_err_range_check_failed,
+        c.range_check_failed,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &arena, &fb, huge_stride, huge_cap, null, null),
     );
 }
@@ -209,7 +209,7 @@ test "fw_webp_decode_rgba: arena OOM -> clean failure" {
     var arena: c.Ra8WebpArena = .{ .base = &tiny, .cap = tiny.len, .offset = 0, .live = 0 };
     var fb: [fb_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         c.fw_webp_decode_rgba(&webp_lossless, webp_lossless.len, &arena, &fb, stride, fb.len, null, null),
     );
     try std.testing.expectEqual(@as(usize, 0), arena.live);

@@ -78,10 +78,10 @@ var now_fails: bool = false;
 fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) callconv(.c) c.Ra8Err {
     _ = ctx;
     if (now_fails) {
-        return c.k_ra8_err_hw_error;
+        return c.hw_error;
     }
     out.?.* = state_now;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn setFakeClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8) !void {
@@ -94,7 +94,7 @@ fn setFakeClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8) !void {
     state_now.second = s;
     now_fails = false;
     const clk = c.Ra8FsClock{ .now = fakeNow, .ctx = null };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(&clk));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(&clk));
 }
 
 fn useInstant1() !void {
@@ -152,16 +152,16 @@ fn expectLegalDate(packed_val: u16) !void {
 
 fn makeFile(h: *c.Ra8FsMount, path: [*:0]const u8) !void {
     const payload: [ts_payload]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path, &payload, payload.len));
 }
 
 test "fs timestamps: set_clock guards" {
     defer clearFakeClock();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(null));
     const broken = c.Ra8FsClock{ .now = null, .ctx = null };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_clock(&broken));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_clock(&broken));
     const good = c.Ra8FsClock{ .now = fakeNow, .ctx = null };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(&good));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(&good));
 }
 
 test "fs timestamps: no clock -> legal 1980-01-01" {
@@ -169,7 +169,7 @@ test "fs timestamps: no clock -> legal 1980-01-01" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -193,7 +193,7 @@ test "fs timestamps: failing clock -> epoch, write still succeeds" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -211,7 +211,7 @@ test "fs timestamps: installed clock stamps create" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -230,7 +230,7 @@ test "fs timestamps: out-of-range clock readings clamp" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -268,17 +268,17 @@ test "fs timestamps: write moves mtime, not ctime" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     try useInstant1();
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "MTIME.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "MTIME.BIN", c.ra8_fs_mode_write, &f));
 
     try useInstant2();
     const payload: [ts_payload]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, payload.len));
 
     const ent = try findEntry(mount, "MTIME   BIN");
     try std.testing.expectEqual(ts_t1_date, readEntryWord(ent, ts_off_crt_date));
@@ -287,7 +287,7 @@ test "fs timestamps: write moves mtime, not ctime" {
     try std.testing.expectEqual(ts_t2_time, readEntryWord(ent, ts_off_wrt_time));
     try std.testing.expectEqual(ts_t2_date, readEntryWord(ent, ts_off_acc_date));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 test "fs timestamps: close stamps the final mtime" {
@@ -295,26 +295,26 @@ test "fs timestamps: close stamps the final mtime" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     try useInstant2();
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "CLOSE.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "CLOSE.BIN", c.ra8_fs_mode_write, &f));
     const payload: [ts_payload]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, payload.len));
 
     try useInstant3();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     const ent = try findEntry(mount, "CLOSE   BIN");
     try std.testing.expectEqual(ts_t3_date, readEntryWord(ent, ts_off_wrt_date));
     try std.testing.expectEqual(ts_t3_time, readEntryWord(ent, ts_off_wrt_time));
 
     try useInstant1();
     var r: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "CLOSE.BIN", c.k_ra8_fs_mode_read, &r));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(r));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "CLOSE.BIN", c.ra8_fs_mode_read, &r));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(r));
     try std.testing.expectEqual(ts_t3_date, readEntryWord(ent, ts_off_wrt_date));
     try std.testing.expectEqual(ts_t3_time, readEntryWord(ent, ts_off_wrt_time));
 }
@@ -324,27 +324,27 @@ test "fs timestamps: close refuses to touch a stale handle" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
     try useInstant1();
 
     const payload: [ts_payload]u8 = @splat(0);
     var g: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "GUARD.BIN", c.k_ra8_fs_mode_write, &g));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(g, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "GUARD.BIN", c.ra8_fs_mode_write, &g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(g, &payload, payload.len));
     g.?.in_use = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(g));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "GUARD.BIN", c.k_ra8_fs_mode_append, &g));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(g, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "GUARD.BIN", c.ra8_fs_mode_append, &g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(g, &payload, payload.len));
     g.?.mount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(g));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "GUARD.BIN", c.k_ra8_fs_mode_append, &g));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(g, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "GUARD.BIN", c.ra8_fs_mode_append, &g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(g, &payload, payload.len));
     mount.in_use = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(g));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(g));
     mount.in_use = 1;
 }
 
@@ -353,7 +353,7 @@ test "fs timestamps: truncate moves mtime" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -364,8 +364,8 @@ test "fs timestamps: truncate moves mtime" {
 
     try useInstant2();
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "TRUNC.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "TRUNC.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(ts_t2_date, readEntryWord(ent, ts_off_wrt_date));
     try std.testing.expectEqual(ts_t2_time, readEntryWord(ent, ts_off_wrt_time));
     try std.testing.expectEqual(ts_t1_date, readEntryWord(ent, ts_off_crt_date));
@@ -376,7 +376,7 @@ test "fs timestamps: rename moves atime only" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -384,7 +384,7 @@ test "fs timestamps: rename moves atime only" {
     try makeFile(mount, "OLD.BIN");
 
     try useInstant2();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(mount, "OLD.BIN", "NEW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(mount, "OLD.BIN", "NEW.BIN"));
 
     const ent = try findEntry(mount, "NEW     BIN");
     try std.testing.expectEqual(ts_t2_date, readEntryWord(ent, ts_off_acc_date));
@@ -398,12 +398,12 @@ test "fs timestamps: mkdir stamps the dot entries" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     try useInstant1();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/LOGS"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(mount, "/LOGS"));
 
     const ent = try findEntry(mount, "LOGS       ");
     try std.testing.expectEqual(ts_t1_date, readEntryWord(ent, ts_off_crt_date));

@@ -5,30 +5,30 @@
 
 pub fn forC(comptime C: type) type {
     return struct {
-        pub const k_c6m_queue: u32 = 10;
-        pub const k_c6m_seen: u32 = 16;
-        pub const k_c6m_fw_major: u32 = 2;
-        pub const k_c6m_fw_minor: u32 = 12;
-        pub const k_c6m_fw_patch: u32 = 11;
-        pub const k_c6m_chip_id: u32 = 0x0D;
-        pub const k_c6m_channel: u32 = 6;
-        pub const k_c6m_reason: u32 = 15;
-        pub const k_c6m_rssi_mag: u32 = 55;
-        pub const k_c6m_eth_len: u32 = 64;
-        pub const k_c6m_wifi_ev: u32 = 2;
-        pub const k_c6m_bssid_first: u32 = 2;
-        pub const k_c6m_mac_first: u32 = 9;
-        pub const k_c6m_eth_first: u32 = 0x80;
-        pub const k_c6m_caps_bytes: u32 = 17;
-        pub const k_c6m_scan_count: u32 = 2;
-        pub const k_c6m_scan_alt_ch: u32 = 11;
-        pub const k_c6m_scan_alt_rssi: u32 = 62;
-        pub const k_c6m_scan_wpa2: u32 = 3;
-        pub const k_c6m_scan_alt_first: u32 = 3;
-        pub const k_c6m_hci_cap: u32 = 264;
+        pub const c6m_queue: u32 = 10;
+        pub const c6m_seen: u32 = 16;
+        pub const c6m_fw_major: u32 = 2;
+        pub const c6m_fw_minor: u32 = 12;
+        pub const c6m_fw_patch: u32 = 11;
+        pub const c6m_chip_id: u32 = 0x0D;
+        pub const c6m_channel: u32 = 6;
+        pub const c6m_reason: u32 = 15;
+        pub const c6m_rssi_mag: u32 = 55;
+        pub const c6m_eth_len: u32 = 64;
+        pub const c6m_wifi_ev: u32 = 2;
+        pub const c6m_bssid_first: u32 = 2;
+        pub const c6m_mac_first: u32 = 9;
+        pub const c6m_eth_first: u32 = 0x80;
+        pub const c6m_caps_bytes: u32 = 17;
+        pub const c6m_scan_count: u32 = 2;
+        pub const c6m_scan_alt_ch: u32 = 11;
+        pub const c6m_scan_alt_rssi: u32 = 62;
+        pub const c6m_scan_wpa2: u32 = 3;
+        pub const c6m_scan_alt_first: u32 = 3;
+        pub const c6m_hci_cap: u32 = 264;
 
-        pub const k_c6m_esp_fail: i32 = -1;
-        pub const k_c6m_esp_invalid_state: i32 = 0x103;
+        pub const c6m_esp_fail: i32 = -1;
+        pub const c6m_esp_invalid_state: i32 = 0x103;
 
         pub const Ra8C6Model = extern struct {
             handshake: bool = false,
@@ -44,24 +44,24 @@ pub fn forC(comptime C: type) type {
             transfers: u16 = 0,
             delays: u32 = 0,
             last_delay_ms: u16 = 0,
-            seen: [k_c6m_seen]u32 = @splat(0),
+            seen: [c6m_seen]u32 = @splat(0),
             seen_n: u8 = 0,
             bt_already_inited: bool = false,
             bt_inited: bool = false,
             bt_enabled: bool = false,
-            ssid: [(if (@hasDecl(C, "k_ra8_c6link_ssid_max")) C.k_ra8_c6link_ssid_max else 32) + 1]u8 = @splat(0),
+            ssid: [(if (@hasDecl(C, "ra8_c6link_ssid_max")) C.ra8_c6link_ssid_max else 32) + 1]u8 = @splat(0),
             ssid_len: u8 = 0,
-            pass: [(if (@hasDecl(C, "k_ra8_c6link_pass_max")) C.k_ra8_c6link_pass_max else 64) + 1]u8 = @splat(0),
+            pass: [(if (@hasDecl(C, "ra8_c6link_pass_max")) C.ra8_c6link_pass_max else 64) + 1]u8 = @splat(0),
             pass_len: u8 = 0,
             caps_seen: bool = false,
-            caps: [k_c6m_caps_bytes]u8 = @splat(0),
+            caps: [c6m_caps_bytes]u8 = @splat(0),
             caps_len: u8 = 0,
             eth_tx_len: u16 = 0,
-            eth_tx: [k_c6m_eth_len]u8 = @splat(0),
+            eth_tx: [c6m_eth_len]u8 = @splat(0),
             hci_tx_len: u16 = 0,
             hci_tx_pkt_type: u8 = 0,
-            hci_tx: [k_c6m_hci_cap]u8 = @splat(0),
-            queue: [k_c6m_queue][if (@hasDecl(C, "k_ra8_c6link_frame_bytes")) C.k_ra8_c6link_frame_bytes else 1600]u8 = @splat(@splat(0)),
+            hci_tx: [c6m_hci_cap]u8 = @splat(0),
+            queue: [c6m_queue][if (@hasDecl(C, "ra8_c6link_frame_bytes")) C.ra8_c6link_frame_bytes else 1600]u8 = @splat(@splat(0)),
             head: u8 = 0,
             tail: u8 = 0,
         };

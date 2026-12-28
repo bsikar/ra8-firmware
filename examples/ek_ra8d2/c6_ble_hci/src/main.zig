@@ -22,9 +22,9 @@ const Ra8EspHostedPortCfg = extern struct {
     sci_channel: u8 = 0,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 271;
-const k_ra8_board_pmod1_sci_channel: u8 = 2;
+const ra8_ok: u16 = 0;
+const not_initialized: u16 = 271;
+const ra8_board_pmod1_sci_channel: u8 = 2;
 
 const c6_ble_uart_baud: u32 = 115200;
 const c6_ble_sck_hz: u32 = 5000000;
@@ -49,7 +49,7 @@ const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 
 var cpuclk_hz: u32 = 0;
 var pclka_hz_val: u32 = 0;
-var init_err: u16 = k_ra8_err_not_initialized;
+var init_err: u16 = not_initialized;
 var worker = TxThread{};
 var worker_name = "c6_ble_hci".*;
 var worker_stack: [c6_ble_worker_stack]u8 align(8) = @splat(0);
@@ -65,7 +65,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = board.bringup.Cfg{ .console_baud = c6_ble_uart_baud };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ra8_ok) panicHalt();
     cpuclk_hz = bringup_out.cpuclk0_hz;
     pclka_hz_val = bringup_out.pclka_hz;
 }
@@ -126,7 +126,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     console.c6_ble_puts("c6_ble: port_init=");
     console.c6_ble_puts(core_fw.err.toStr(init_err));
     console.c6_ble_puts("\r\n");
-    if (init_err != k_ra8_ok) {
+    if (init_err != ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL port init failed -- no HCI frame sent\r\n");
         heartbeat(false);
         return;
@@ -141,7 +141,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
         .poll_budget = c6_ble_cmd_poll_budget,
     };
     const bound = ra8_esp_hosted_c6link_bind(&rcfg.transport);
-    if (bound != k_ra8_ok) {
+    if (bound != ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL transport bind err=");
         console.c6_ble_puts(core_fw.err.toStr(bound));
         console.c6_ble_puts("\r\n");
@@ -161,7 +161,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .pclk_hz = pclka_hz_val,
         .sck_hz = c6_ble_sck_hz,
         .edge_poll_ms = c6_ble_edge_poll_ms,
-        .sci_channel = k_ra8_board_pmod1_sci_channel,
+        .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
     if (example_helpers.usb_api._txe_thread_create(

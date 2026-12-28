@@ -68,7 +68,7 @@ const paint_val: abi.WidgetPaint = .{
 };
 
 fn onButtonPress(_: ?*abi.Widget) void {
-    _ = abi.fw_widget_invalidate(&root_kids[w_body], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&root_kids[w_body], abi.ra8_widget_refresh_fast);
 }
 
 var title: abi.WidgetLabel = .{
@@ -77,7 +77,7 @@ var title: abi.WidgetLabel = .{
     .fg = col_text,
     .bg = col_title_bg,
     .pad = pad_val,
-    .@"align" = abi.k_ra8_widget_align_center,
+    .@"align" = abi.ra8_widget_align_center,
 };
 
 var footer: abi.WidgetLabel = .{
@@ -86,7 +86,7 @@ var footer: abi.WidgetLabel = .{
     .fg = col_dim,
     .bg = col_footer_bg,
     .pad = pad_val,
-    .@"align" = abi.k_ra8_widget_align_left,
+    .@"align" = abi.ra8_widget_align_left,
 };
 
 var btn_a: abi.WidgetButton = .{
@@ -99,7 +99,7 @@ var btn_a: abi.WidgetButton = .{
     .border = col_btn_brd,
     .pad = pad_val,
     .border_w = btn_border,
-    .@"align" = abi.k_ra8_widget_align_center,
+    .@"align" = abi.ra8_widget_align_center,
 };
 
 var btn_b: abi.WidgetButton = .{
@@ -112,7 +112,7 @@ var btn_b: abi.WidgetButton = .{
     .border = col_btn_brd,
     .pad = pad_val,
     .border_w = btn_border,
-    .@"align" = abi.k_ra8_widget_align_center,
+    .@"align" = abi.ra8_widget_align_center,
 };
 
 var root_kids: [root_n]abi.Widget = .{ .{}, .{}, .{} };
@@ -126,14 +126,14 @@ var body_panel: abi.WidgetPanel = .{
     .count = body_n,
     .box_cap = body_cap,
     .gap = btn_gap,
-    .axis = abi.k_ra8_widget_axis_row,
+    .axis = abi.ra8_widget_axis_row,
 };
 var root_panel: abi.WidgetPanel = .{
     .children = &root_kids,
     .box_scratch = &root_scratch,
     .count = root_n,
     .box_cap = root_cap,
-    .axis = abi.k_ra8_widget_axis_col,
+    .axis = abi.ra8_widget_axis_col,
 };
 var root: abi.Widget = .{};
 var display: ?*anyopaque = null;
@@ -169,19 +169,19 @@ fn fbHash() u32 {
 }
 
 fn buildTree() bool {
-    if (abi.fw_widget_label_init(&root_kids[w_title], &title) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_label_init(&root_kids[w_title], &title) != abi.ok) return false;
     root_kids[w_title].fixed = title_h;
-    if (abi.fw_widget_label_init(&root_kids[w_footer], &footer) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_label_init(&root_kids[w_footer], &footer) != abi.ok) return false;
     root_kids[w_footer].fixed = footer_h;
-    if (abi.fw_widget_button_init(&body_kids[w_btn_a], &btn_a) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_button_init(&body_kids[w_btn_a], &btn_a) != abi.ok) return false;
     body_kids[w_btn_a].flex = 1;
     body_kids[w_btn_a].action_id = act_a;
-    if (abi.fw_widget_button_init(&body_kids[w_btn_b], &btn_b) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_button_init(&body_kids[w_btn_b], &btn_b) != abi.ok) return false;
     body_kids[w_btn_b].flex = 1;
     body_kids[w_btn_b].action_id = act_b;
-    if (abi.fw_widget_panel_init(&root_kids[w_body], &body_panel) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_panel_init(&root_kids[w_body], &body_panel) != abi.ok) return false;
     root_kids[w_body].flex = 1;
-    return abi.fw_widget_panel_init(&root, &root_panel) == abi.k_ra8_ok;
+    return abi.fw_widget_panel_init(&root, &root_panel) == abi.ok;
 }
 
 fn invalidateAll(refresh: u8) void {
@@ -194,7 +194,7 @@ fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
 }
 
 fn routeTouch(x: i32, y: i32) bool {
-    const ev: abi.WidgetEvent = .{ .kind = abi.k_ra8_widget_ev_touch, .x = x, .y = y };
+    const ev: abi.WidgetEvent = .{ .kind = abi.ra8_widget_ev_touch, .x = x, .y = y };
     const vt = root.vt orelse return false;
     const on_in = vt.on_input orelse return false;
     return on_in(&root, &ev);
@@ -211,39 +211,39 @@ const display_cfg: abi.DisplayCfg = .{
 };
 
 fn panelUp() bool {
-    if (abi.display_init(&display_cfg, &display) != abi.k_ra8_ok or display == null) return false;
+    if (abi.display_init(&display_cfg, &display) != abi.ok or display == null) return false;
     var fb: abi.DisplayFb = .{};
-    if (abi.display_get_framebuffer(display, &fb) != abi.k_ra8_ok) return false;
+    if (abi.display_get_framebuffer(display, &fb) != abi.ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
-    return abi.displayBindGfx(&fb) == abi.k_ra8_ok;
+    return abi.displayBindGfx(&fb) == abi.ok;
 }
 
 fn flushRect(dmg: *const abi.Rect, hint: u8) void {
     const d = display orelse return;
     if (dmg.w <= 0 or dmg.h <= 0) return;
     const r: abi.DisplayRect = .{ .x = @intCast(dmg.x), .y = @intCast(dmg.y), .w = @intCast(dmg.w), .h = @intCast(dmg.h) };
-    const dh = if (hint == abi.k_ra8_widget_refresh_fast) abi.display_refresh_fast else abi.display_refresh_quality;
+    const dh = if (hint == abi.ra8_widget_refresh_fast) abi.display_refresh_fast else abi.display_refresh_quality;
     _ = abi.display_flush(d, r, dh);
 }
 
 fn selfcheck(crc0: *u32, crc1: *u32) bool {
     _ = abi.fw_gfx_clear(col_clear);
-    invalidateAll(abi.k_ra8_widget_refresh_quality);
+    invalidateAll(abi.ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
-    var hint: u8 = abi.k_ra8_widget_refresh_none;
+    var hint: u8 = abi.ra8_widget_refresh_none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) != abi.k_ra8_ok) return false;
-    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != abi.k_ra8_widget_refresh_quality) return false;
+    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
+    if (nd != root_n or dmg.w != fb_w or dmg.h != fb_h or hint != abi.ra8_widget_refresh_quality) return false;
     crc0.* = fbHash();
 
     if (!routeTouch(touch_ax, touch_y)) return false;
     if (btn_a.presses != 1 or !btn_a.pressed) return false;
 
     dmg = .{};
-    hint = abi.k_ra8_widget_refresh_none;
+    hint = abi.ra8_widget_refresh_none;
     nd = 0;
-    if (compose(&dmg, &hint, &nd) != abi.k_ra8_ok) return false;
-    if (nd != 1 or dmg.y != title_h or dmg.h != body_h or hint != abi.k_ra8_widget_refresh_fast) return false;
+    if (compose(&dmg, &hint, &nd) != abi.ok) return false;
+    if (nd != 1 or dmg.y != title_h or dmg.h != body_h or hint != abi.ra8_widget_refresh_fast) return false;
     crc1.* = fbHash();
     return crc0.* != crc1.*;
 }
@@ -251,7 +251,7 @@ fn selfcheck(crc0: *u32, crc1: *u32) bool {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{ .console_baud = uart_baud };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) failHalt("widget-kit-demo: FAIL init\r\n");
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) failHalt("widget-kit-demo: FAIL init\r\n");
     abi.ra8_isr_globals_enable();
     print("widget-kit-demo: boot\r\n");
 
@@ -269,20 +269,20 @@ pub fn main() void {
     print(" flush=512x440 hint=fast PASS\r\n");
 
     _ = abi.fw_gfx_clear(col_clear);
-    invalidateAll(abi.k_ra8_widget_refresh_quality);
+    invalidateAll(abi.ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
-    var hint: u8 = abi.k_ra8_widget_refresh_none;
+    var hint: u8 = abi.ra8_widget_refresh_none;
     var nd: u16 = 0;
-    if (compose(&dmg, &hint, &nd) == abi.k_ra8_ok) flushRect(&dmg, hint);
+    if (compose(&dmg, &hint, &nd) == abi.ok) flushRect(&dmg, hint);
 
     while (true) {
         const tx = if ((tick & 1) == 0) touch_ax else touch_bx;
         tick += 1;
         _ = routeTouch(tx, touch_y);
         var d2: abi.Rect = .{};
-        var h2: u8 = abi.k_ra8_widget_refresh_none;
+        var h2: u8 = abi.ra8_widget_refresh_none;
         var n2: u16 = 0;
-        if (compose(&d2, &h2, &n2) == abi.k_ra8_ok) flushRect(&d2, h2);
+        if (compose(&d2, &h2, &n2) == abi.ok) flushRect(&d2, h2);
         abi.ra8_delay_ms(frame_ms);
     }
 }

@@ -8,7 +8,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
 const gpt_irq_demo_period: u32 = 0x0000FFFF;
 const gpt_irq_demo_loop_ms: u32 = 100;
@@ -35,14 +34,14 @@ fn gptIrqIsr(_: ?*anyopaque) callconv(.c) void {
 fn setupOrHalt() void {
     const cfg: board.bringup.Cfg = .{ .leds_mask = board.bringup.Leds.led1 };
     var out: board.bringup.Rates = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
 }
 
 fn arm() Ra8Err {
     var err = hal.isr.init();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.isr.register(gpt_irq_demo_ovf_event, &gptIrqIsr, null, gpt_irq_demo_priority, null);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     const cfg: hal.gpt.Cfg = .{
         .mode = hal.gpt.Mode.saw_pwm,
         .prescaler = hal.gpt.Prescaler.div_1,
@@ -52,13 +51,13 @@ fn arm() Ra8Err {
         .auto_start = false,
     };
     err = hal.abi.ra8_gpt_init(gpt_irq_demo_channel, &cfg);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return ra8_gpt_start_free_run(gpt_irq_demo_channel, gpt_irq_demo_period);
 }
 
 pub fn main() void {
     setupOrHalt();
-    if (arm() != k_ra8_ok) panicHalt();
+    if (arm() != core.err.ok) panicHalt();
     hal.isr.enableGlobals();
     while (true) {
         core.time.delayMs(gpt_irq_demo_loop_ms);

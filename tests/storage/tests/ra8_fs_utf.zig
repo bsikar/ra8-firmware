@@ -34,14 +34,14 @@ const ut_mixed_units: u32 = 14;
 
 fn decodeOk(in: [*:0]const u8, want_units: u32, out: []u16) !void {
     var n: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf8ToUtf16(in, out.ptr, @intCast(out.len), &n));
+    try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(in, out.ptr, @intCast(out.len), &n));
     try std.testing.expectEqual(want_units, n);
 }
 
 fn decodeRejects(in: [*:0]const u8) !void {
     var units: [ut_units]u16 = @splat(0);
     var n: u32 = ut_poison;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, fs_int.utf8ToUtf16(in, &units, ut_units, &n));
+    try std.testing.expectEqual(c.invalid_arg, fs_int.utf8ToUtf16(in, &units, ut_units, &n));
     try std.testing.expectEqual(@as(u32, 0), n);
 }
 
@@ -56,23 +56,23 @@ test "fw_fs utf: one vector per UTF-8 sequence length" {
 
     try decodeOk(&one, 1, &units);
     try std.testing.expectEqual(ut_cp_1, units[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
     try std.testing.expectEqualStrings(&one, std.mem.sliceTo(&back, 0));
 
     try decodeOk(&two, 1, &units);
     try std.testing.expectEqual(ut_cp_2, units[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
     try std.testing.expectEqualStrings(&two, std.mem.sliceTo(&back, 0));
 
     try decodeOk(&three, 1, &units);
     try std.testing.expectEqual(ut_cp_3, units[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&units, 1, &back, ut_bytes));
     try std.testing.expectEqualStrings(&three, std.mem.sliceTo(&back, 0));
 
     try decodeOk(&four, 2, &units);
     try std.testing.expectEqual(ut_sur_hi_of_4, units[0]);
     try std.testing.expectEqual(ut_sur_lo_of_4, units[1]);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&units, 2, &back, ut_bytes));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&units, 2, &back, ut_bytes));
     try std.testing.expectEqualStrings(&four, std.mem.sliceTo(&back, 0));
 }
 
@@ -87,7 +87,7 @@ test "fw_fs utf: a mixed-script name survives both directions" {
     var back: [ut_bytes]u8 = @splat(0);
     try decodeOk(&name, ut_mixed_units, &units);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         fs_int.utf16ToUtf8(&units, ut_mixed_units, &back, ut_bytes),
     );
     try std.testing.expectEqualStrings(&name, std.mem.sliceTo(&back, 0));
@@ -129,15 +129,15 @@ test "fw_fs utf: an unpaired surrogate is reported, not replaced" {
     const high_then_hi = [_]u16{ ut_sur_hi_of_4, ut_unit_above_lo };
     const proper_pair = [_]u16{ ut_sur_hi_of_4, ut_sur_lo_of_4 };
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, fs_int.utf16ToUtf8(&lone_low, 1, &out, ut_bytes));
+    try std.testing.expectEqual(c.invalid_arg, fs_int.utf16ToUtf8(&lone_low, 1, &out, ut_bytes));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, fs_int.utf16ToUtf8(&lone_high, 1, &out, ut_bytes));
+    try std.testing.expectEqual(c.invalid_arg, fs_int.utf16ToUtf8(&lone_high, 1, &out, ut_bytes));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, fs_int.utf16ToUtf8(&high_then_a, 2, &out, ut_bytes));
+    try std.testing.expectEqual(c.invalid_arg, fs_int.utf16ToUtf8(&high_then_a, 2, &out, ut_bytes));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, fs_int.utf16ToUtf8(&high_then_hi, 2, &out, ut_bytes));
+    try std.testing.expectEqual(c.invalid_arg, fs_int.utf16ToUtf8(&high_then_hi, 2, &out, ut_bytes));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&proper_pair, 2, &out, ut_bytes));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&proper_pair, 2, &out, ut_bytes));
     try std.testing.expectEqual(@as(usize, 4), std.mem.sliceTo(&out, 0).len);
 }
 
@@ -147,16 +147,16 @@ test "fw_fs utf: capacity is tested per whole character" {
     const bmp = [_:0]u8{ 0xC3, 0xA9 };
     const four = [_:0]u8{ 0xF0, 0x9F, 0x98, 0x80 };
 
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf8ToUtf16(&bmp, &one_unit, 1, &n));
+    try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(&bmp, &one_unit, 1, &n));
     try std.testing.expectEqual(@as(u32, 1), n);
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, fs_int.utf8ToUtf16(&four, &one_unit, 1, &n));
+    try std.testing.expectEqual(c.no_mem, fs_int.utf8ToUtf16(&four, &one_unit, 1, &n));
     try std.testing.expectEqual(@as(u32, 0), n);
 
     const units = [_]u16{ut_cp_2};
     var out: [4]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.utf16ToUtf8(&units, 1, &out, 3));
+    try std.testing.expectEqual(c.ok, fs_int.utf16ToUtf8(&units, 1, &out, 3));
     try std.testing.expectEqual(@as(usize, 2), std.mem.sliceTo(&out, 0).len);
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, fs_int.utf16ToUtf8(&units, 1, &out, 2));
+    try std.testing.expectEqual(c.no_mem, fs_int.utf16ToUtf8(&units, 1, &out, 2));
     try std.testing.expectEqual(@as(u8, 0), out[0]);
 }
 
@@ -165,13 +165,13 @@ test "fw_fs utf: NULL argument guards" {
     var n: u32 = 0;
     var out: [ut_bytes]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf8ToUtf16(null, &units, ut_units, &n));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf8ToUtf16("A", null, ut_units, &n));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf8ToUtf16("A", &units, ut_units, null));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf8ToUtf16(null, &units, ut_units, &n));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf8ToUtf16("A", null, ut_units, &n));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf8ToUtf16("A", &units, ut_units, null));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf16ToUtf8(null, 1, &out, ut_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf16ToUtf8(&units, 1, null, ut_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs_int.utf16ToUtf8(&units, 1, &out, 0));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf16ToUtf8(null, 1, &out, ut_bytes));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf16ToUtf8(&units, 1, null, ut_bytes));
+    try std.testing.expectEqual(c.null_ptr, fs_int.utf16ToUtf8(&units, 1, &out, 0));
 }
 
 test "fw_fs utf: up-case matches Unicode's simple mapping" {

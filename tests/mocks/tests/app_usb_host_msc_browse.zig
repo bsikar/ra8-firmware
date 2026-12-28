@@ -34,22 +34,22 @@ fn resetWorld() void {
 // MC/DC: Decision `ra8_pfs_route_peripheral != ok` (ok vector).
 test "usb_host_msc_browse: PFS routes USBHS_VBUS sense" {
     resetWorld();
-    const pin: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(pin, test_hmsc_psel_usbhs, "test.vbus_sns"));
+    const pin: c.Ra8PortPin = (@as(u16, c.ra8_port_4) << 8) | @as(u16, c.ra8_pin_8);
+    try std.testing.expectEqual(c.ok, c.ra8_pfs_route_peripheral(pin, test_hmsc_psel_usbhs, "test.vbus_sns"));
 }
 
 // MC/DC: Decision `ra8_usb_hmsc_init() != k_ra8_ok` (speed=hs vector).
 test "usb_host_msc_browse: hmsc_init HS" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_hs));
 }
 
 // MC/DC: Short-circuit chain of two `!= ok` guards (all-ok vector).
 test "usb_host_msc_browse: init + attach_callback" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_hs));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_hmsc_attach_callback(testHmscOnAttach, @ptrFromInt(test_hmsc_ctx_token)),
     );
 }
@@ -57,40 +57,40 @@ test "usb_host_msc_browse: init + attach_callback" {
 // MC/DC: Chained `inquiry != ok` and `read_capacity != ok` call-shape.
 test "usb_host_msc_browse: inquiry + read_capacity call-shape" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_hs));
     var resp: c.Ra8UsbHmscInquiryResponse = .{};
     const e1 = c.ra8_usb_hmsc_inquiry(test_hmsc_target_lun, &resp);
-    try std.testing.expect(e1 != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(e1 != c.invalid_arg);
     var blocks: u32 = 0;
     var bsize: u32 = 0;
     const e2 = c.ra8_usb_hmsc_read_capacity(test_hmsc_target_lun, &blocks, &bsize);
-    try std.testing.expect(e2 != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(e2 != c.invalid_arg);
 }
 
 // MC/DC: Decision `read10 != ok` call-shape.
 test "usb_host_msc_browse: read10 LBA0 call-shape" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_hs));
     var buf: [test_hmsc_block_size]u8 = @splat(0);
     const err = c.ra8_usb_hmsc_read10(test_hmsc_target_lun, 0, 1, &buf);
-    try std.testing.expect(err != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(err != c.invalid_arg);
 }
 
 // MC/DC: Failure vector for speed-validation in hmsc_init.
 test "usb_host_msc_browse: hmsc_init rejects bogus speed" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hmsc_init(test_hmsc_bogus_speed));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_usb_hmsc_init(test_hmsc_bogus_speed));
 }
 
 // MC/DC: Failure side of `initialized == true` invariant in close.
 test "usb_host_msc_browse: hmsc_close before init rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hmsc_close());
+    try std.testing.expectEqual(c.invalid_state, c.ra8_usb_hmsc_close());
 }
 
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_host_msc_browse: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
-    try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, test_hmsc_psel_usbhs, "test.bad") != c.k_ra8_ok);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.ra8_pin_0);
+    try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, test_hmsc_psel_usbhs, "test.bad") != c.ok);
 }

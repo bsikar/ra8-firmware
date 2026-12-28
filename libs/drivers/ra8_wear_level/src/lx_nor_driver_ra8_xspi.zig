@@ -66,17 +66,17 @@ const PinRef = struct {
 };
 
 const ra8_xspi_pin_refs = [ra8_xspi_pin_count]PinRef{
-    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_4 }, // CS,  P104
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_8 }, // CK,  P808
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_1 }, // DQS, P801
-    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_0 }, // DQ0, P100
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_3 }, // DQ1, P803
-    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_3 }, // DQ2, P103
-    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_1 }, // DQ3, P101
-    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_2 }, // DQ4, P102
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_0 }, // DQ5, P800
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_2 }, // DQ6, P802
-    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_4 }, // DQ7, P804
+    .{ .port = soc.common.ra8_port_1, .pin = soc.common.ra8_pin_4 }, // CS,  P104
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_8 }, // CK,  P808
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_1 }, // DQS, P801
+    .{ .port = soc.common.ra8_port_1, .pin = soc.common.ra8_pin_0 }, // DQ0, P100
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_3 }, // DQ1, P803
+    .{ .port = soc.common.ra8_port_1, .pin = soc.common.ra8_pin_3 }, // DQ2, P103
+    .{ .port = soc.common.ra8_port_1, .pin = soc.common.ra8_pin_1 }, // DQ3, P101
+    .{ .port = soc.common.ra8_port_1, .pin = soc.common.ra8_pin_2 }, // DQ4, P102
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_0 }, // DQ5, P800
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_2 }, // DQ6, P802
+    .{ .port = soc.common.ra8_port_8, .pin = soc.common.ra8_pin_4 }, // DQ7, P804
     .{ .port = 0xFF, .pin = 0xFF }, // Reserved sentinel
 };
 
@@ -107,7 +107,7 @@ fn norRead(
         @ptrCast(dst),
         bytes,
     );
-    return if (err == fw_core.err.k_ra8_ok) lx_types.lx_success else lx_types.lx_error;
+    return if (err == fw_core.err.ok) lx_types.lx_success else lx_types.lx_error;
 }
 
 fn norWrite(
@@ -126,7 +126,7 @@ fn norWrite(
         @ptrCast(src),
         bytes,
     );
-    return if (err == fw_core.err.k_ra8_ok) lx_types.lx_success else lx_types.lx_error;
+    return if (err == fw_core.err.ok) lx_types.lx_success else lx_types.lx_error;
 }
 
 fn norBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) callconv(.c) lx_types.UINT {
@@ -136,7 +136,7 @@ fn norBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) callconv(.c
     }
     const offset: u32 = @as(u32, @intCast(block)) * ra8_lx_nor_block_bytes;
     const err = ra8_hal.abi.ra8_xspi_flash_erase_sector(ra8_lx_xspi_instance, offset);
-    return if (err == fw_core.err.k_ra8_ok) lx_types.lx_success else lx_types.lx_error;
+    return if (err == fw_core.err.ok) lx_types.lx_success else lx_types.lx_error;
 }
 
 fn norBlockErasedVerify(block: lx_types.ULONG) callconv(.c) lx_types.UINT {
@@ -154,7 +154,7 @@ fn norBlockErasedVerify(block: lx_types.ULONG) callconv(.c) lx_types.UINT {
             @ptrCast(&ra8_lx_nor_sector_buffer[0]),
             chunk_bytes,
         );
-        if (err != fw_core.err.k_ra8_ok) {
+        if (err != fw_core.err.ok) {
             return lx_types.lx_error;
         }
         var i: u32 = 0;
@@ -178,30 +178,30 @@ fn internalCaptureXspiPinState() void {
             .pmr_observed = ra8_lx_pin_unobserved,
             .pfs_raw = 0,
         };
-        if (ref.port > soc.common.k_ra8_port_max or ref.pin > soc.common.k_ra8_pin_max) continue;
+        if (ref.port > soc.common.ra8_port_max or ref.pin > soc.common.ra8_pin_max) continue;
         const pfs = soc.pfs.ra8_pfs_pmn(ref.port, ref.pin) orelse continue;
         const raw: u32 = pfs.*;
         pin_observed[idx].pfs_raw = raw;
         pin_observed[idx].psel_observed =
-            @intCast((raw >> @as(u5, @intCast(soc.pfs.k_ra8_pfs_bit_psel0))) & ra8_lx_pfs_psel_mask);
+            @intCast((raw >> @as(u5, @intCast(soc.pfs.ra8_pfs_bit_psel0))) & ra8_lx_pfs_psel_mask);
         pin_observed[idx].pmr_observed =
-            if ((raw & soc.pfs.k_ra8_pfs_mask_pmr) != 0) 1 else 0;
+            if ((raw & soc.pfs.ra8_pfs_mask_pmr) != 0) 1 else 0;
     }
 }
 
 fn internalStampObservedStart() void {
     rdid_observed.magic = ra8_xspi_rdid_magic;
     rdid_observed.call_count += 1;
-    rdid_observed.rid_err = fw_core.err.k_ra8_ok;
+    rdid_observed.rid_err = fw_core.err.ok;
     rdid_observed.jedec_id = 0;
-    rdid_observed.reset_8d_err = fw_core.err.k_ra8_ok;
-    rdid_observed.reset_1s_err = fw_core.err.k_ra8_ok;
+    rdid_observed.reset_8d_err = fw_core.err.ok;
+    rdid_observed.reset_1s_err = fw_core.err.ok;
     rdid_observed.stage = @backingInt(Stage.pins);
 }
 
 fn internalResetPhase8d() lx_types.UINT {
     rdid_observed.stage = @backingInt(Stage.init_8d);
-    if (ra8_hal.abi.ra8_xspi_init(ra8_lx_xspi_instance, soc.ospi.k_ra8_xspi_lio_8d8d8d) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_xspi_init(ra8_lx_xspi_instance, soc.ospi.ra8_xspi_lio_8d8d8d) != fw_core.err.ok) {
         fw_core.log.emitError(tag, "ra8_xspi_init 8d failed");
         return lx_types.lx_error;
     }
@@ -214,7 +214,7 @@ fn internalResetPhase8d() lx_types.UINT {
 
 fn internalResetPhase1s() lx_types.UINT {
     rdid_observed.stage = @backingInt(Stage.init_1s);
-    if (ra8_hal.abi.ra8_xspi_init(ra8_lx_xspi_instance, soc.ospi.k_ra8_xspi_lio_1s1s1s) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_xspi_init(ra8_lx_xspi_instance, soc.ospi.ra8_xspi_lio_1s1s1s) != fw_core.err.ok) {
         fw_core.log.emitError(tag, "ra8_xspi_init 1s failed");
         return lx_types.lx_error;
     }
@@ -231,7 +231,7 @@ fn internalProbeRdid() lx_types.UINT {
     const rid_err = ra8_hal.abi.ra8_xspi_flash_read_id(ra8_lx_xspi_instance, &jedec_id);
     rdid_observed.rid_err = @intCast(rid_err);
     rdid_observed.jedec_id = jedec_id;
-    if (rid_err != fw_core.err.k_ra8_ok) {
+    if (rid_err != fw_core.err.ok) {
         fw_core.log.emitErrorVal(tag, "RDID transfer failed err", @intCast(rid_err));
         return lx_types.lx_error;
     }
@@ -251,7 +251,7 @@ fn internalBusInitOnce() lx_types.UINT {
     internalStampObservedStart();
     _ = ra8_board_io_expander_set_octospi_active();
 
-    if (ra8_board_xspi_pins_init() != fw_core.err.k_ra8_ok) {
+    if (ra8_board_xspi_pins_init() != fw_core.err.ok) {
         internalCaptureXspiPinState();
         fw_core.log.emitError(tag, "xspi pin init failed");
         return lx_types.lx_error;

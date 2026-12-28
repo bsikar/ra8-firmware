@@ -47,22 +47,22 @@ test "sdmmc spi mcdc validate transport or chain" {
 
     sd_util.per_test_setup();
     var t = sd_util.mock_transport;
-    try std.testing.expect(c.ra8_sdmmc_spi_init(&t) != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(c.ra8_sdmmc_spi_init(&t) != c.invalid_arg);
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.set_clock = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.cs = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.xfer = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 }
 
 test "sdmmc spi mcdc fs get capacity null or" {
@@ -74,14 +74,14 @@ test "sdmmc spi mcdc fs get capacity null or" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
     var bc: u64 = 0;
     var bs: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, backend.get_capacity.?(backend.ctx, &bc, &bs));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.get_capacity.?(backend.ctx, null, &bs));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.get_capacity.?(backend.ctx, &bc, null));
+    try std.testing.expectEqual(c.ok, backend.get_capacity.?(backend.ctx, &bc, &bs));
+    try std.testing.expectEqual(c.null_ptr, backend.get_capacity.?(backend.ctx, null, &bs));
+    try std.testing.expectEqual(c.null_ptr, backend.get_capacity.?(backend.ctx, &bc, null));
 }
 
 test "sdmmc spi crc7 published vectors" {
@@ -117,7 +117,7 @@ test "sdmmc spi init null transport rejected" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     sd_util.per_test_setup();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdmmc_spi_init(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdmmc_spi_init(null));
 }
 
 test "sdmmc spi init validates callbacks" {
@@ -129,22 +129,22 @@ test "sdmmc spi init validates callbacks" {
 
     sd_util.per_test_setup();
     var t = sd_util.mock_transport;
-    try std.testing.expect(c.ra8_sdmmc_spi_init(&t) != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(c.ra8_sdmmc_spi_init(&t) != c.invalid_arg);
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.set_clock = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.cs = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 
     sd_util.per_test_setup();
     t = sd_util.mock_transport;
     t.xfer = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_init(&t));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_init(&t));
 }
 
 test "sdmmc spi init full sdhc path" {
@@ -156,17 +156,17 @@ test "sdmmc spi init full sdhc path" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
     try std.testing.expectEqual(@as(u32, (0xFFFF + 1) * 1024), cap);
 
-    var card_type: c.Ra8SdmmcSpiCardType = c.k_ra8_sdmmc_spi_type_unknown;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_card_type(&card_type));
-    try std.testing.expectEqual(c.k_ra8_sdmmc_spi_type_sdhc, card_type);
+    var card_type: c.Ra8SdmmcSpiCardType = c.ra8_sdmmc_spi_type_unknown;
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_card_type(&card_type));
+    try std.testing.expectEqual(c.ra8_sdmmc_spi_type_sdhc, card_type);
 
-    try std.testing.expectEqual(c.k_ra8_sdmmc_spi_clock_data_hz, sd_util.mock.clock_hz);
+    try std.testing.expectEqual(c.ra8_sdmmc_spi_clock_data_hz, sd_util.mock.clock_hz);
 }
 
 test "sdmmc spi init cmd8 classifies v1 card" {
@@ -183,7 +183,7 @@ test "sdmmc spi init cmd8 classifies v1 card" {
     sd_util.queue_command_response_r1(sd_util.test_r1_idle);
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
 
-    var csd_v1: [c.k_ra8_sdmmc_spi_csd_response_len]u8 = @splat(0);
+    var csd_v1: [c.ra8_sdmmc_spi_csd_response_len]u8 = @splat(0);
     csd_v1[0] = 0x00;
     csd_v1[sd_csd_idx_bl_len] = sd_csd_bl_len_512;
     csd_v1[6] = 0x03;
@@ -194,11 +194,11 @@ test "sdmmc spi init cmd8 classifies v1 card" {
     sd_util.queue_csd_read(&csd_v1);
 
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
 
-    var card_type: c.Ra8SdmmcSpiCardType = c.k_ra8_sdmmc_spi_type_unknown;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_card_type(&card_type));
-    try std.testing.expectEqual(c.k_ra8_sdmmc_spi_type_sdv1, card_type);
+    var card_type: c.Ra8SdmmcSpiCardType = c.ra8_sdmmc_spi_type_unknown;
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_card_type(&card_type));
+    try std.testing.expectEqual(c.ra8_sdmmc_spi_type_sdv1, card_type);
 }
 
 test "sdmmc spi bind fs backend populates struct" {
@@ -210,9 +210,9 @@ test "sdmmc spi bind fs backend populates struct" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
     try std.testing.expect(backend.read_block != null);
     try std.testing.expect(backend.write_block != null);
     try std.testing.expect(backend.get_capacity != null);
@@ -220,8 +220,8 @@ test "sdmmc spi bind fs backend populates struct" {
 
     var blocks: u64 = 0;
     var bsize: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, backend.get_capacity.?(backend.ctx, &blocks, &bsize));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sdmmc_spi_block_size), bsize);
+    try std.testing.expectEqual(c.ok, backend.get_capacity.?(backend.ctx, &blocks, &bsize));
+    try std.testing.expectEqual(@as(u32, c.ra8_sdmmc_spi_block_size), bsize);
     try std.testing.expect(blocks > 0);
 }
 
@@ -231,7 +231,7 @@ test "sdmmc spi bind fs backend uninitialized rejected" {
 
     sd_util.per_test_setup();
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
 }
 
 test "sdmmc spi transport sci factory and shims" {
@@ -244,26 +244,26 @@ test "sdmmc spi transport sci factory and shims" {
     sciFactoryPrep();
 
     var tr: c.Ra8SdmmcSpiTransport = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_transport_sci(0, 60000000, &factory_pins, &tr));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_transport_sci(0, 60000000, &factory_pins, &tr));
     try std.testing.expect(tr.set_clock != null);
     try std.testing.expect(tr.cs != null);
     try std.testing.expect(tr.xfer != null);
     try std.testing.expect(tr.ctx != null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, tr.set_clock.?(tr.ctx, 1000000));
-    try std.testing.expectEqual(c.k_ra8_ok, tr.cs.?(tr.ctx, true));
-    try std.testing.expectEqual(c.k_ra8_ok, tr.cs.?(tr.ctx, false));
+    try std.testing.expectEqual(c.ok, tr.set_clock.?(tr.ctx, 1000000));
+    try std.testing.expectEqual(c.ok, tr.cs.?(tr.ctx, true));
+    try std.testing.expectEqual(c.ok, tr.cs.?(tr.ctx, false));
 
     const reg = c.ra8_sci(0);
-    reg.?.*.CSR = (@as(u32, 1) << c.k_ra8_sci_csr_bit_tdre) | (@as(u32, 1) << c.k_ra8_sci_csr_bit_rdrf);
+    reg.?.*.CSR = (@as(u32, 1) << c.ra8_sci_csr_bit_tdre) | (@as(u32, 1) << c.ra8_sci_csr_bit_rdrf);
     reg.?.*.RDR = sd_stamp_rdr;
     const tx = [_]u8{ 0xA5, 0x5A };
     var rx = [_]u8{ 0, 0 };
-    try std.testing.expectEqual(c.k_ra8_ok, tr.xfer.?(tr.ctx, &tx, &rx, 2));
+    try std.testing.expectEqual(c.ok, tr.xfer.?(tr.ctx, &tx, &rx, 2));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, tr.set_clock.?(null, 1000000));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, tr.cs.?(null, true));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, tr.xfer.?(null, &tx, &rx, 2));
+    try std.testing.expectEqual(c.null_ptr, tr.set_clock.?(null, 1000000));
+    try std.testing.expectEqual(c.null_ptr, tr.cs.?(null, true));
+    try std.testing.expectEqual(c.null_ptr, tr.xfer.?(null, &tx, &rx, 2));
 }
 
 test "sdmmc spi transport sci factory rejects" {
@@ -276,9 +276,9 @@ test "sdmmc spi transport sci factory rejects" {
     sciFactoryPrep();
 
     var tr: c.Ra8SdmmcSpiTransport = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdmmc_spi_transport_sci(0, 60000000, null, &tr));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdmmc_spi_transport_sci(0, 60000000, &factory_pins, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_transport_sci(0, 0, &factory_pins, &tr));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdmmc_spi_transport_sci(0, 60000000, null, &tr));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdmmc_spi_transport_sci(0, 60000000, &factory_pins, null));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_transport_sci(0, 0, &factory_pins, &tr));
 
     const bad: c.Ra8SdmmcSpiSciPins = .{
         .sck = ra8Pin(99, 0),
@@ -286,7 +286,7 @@ test "sdmmc spi transport sci factory rejects" {
         .copi = ra8Pin(1, 2),
         .cs = ra8Pin(1, 3),
     };
-    try std.testing.expect(c.ra8_sdmmc_spi_transport_sci(0, 60000000, &bad, &tr) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_sdmmc_spi_transport_sci(0, 60000000, &bad, &tr) != c.ok);
 }
 
 test "sdmmc spi init double rejected" {
@@ -297,7 +297,7 @@ test "sdmmc spi init double rejected" {
     }
 
     sd_util.init_sdhc_ok();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
 }
 
 test "sdmmc spi init finalize clock failure" {
@@ -310,9 +310,9 @@ test "sdmmc spi init finalize clock failure" {
     sd_util.per_test_setup();
     sd_util.setclk_calls = 0;
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sdmmc_spi_init(&sd_util.mock_transport_failclk));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_sdmmc_spi_init(&sd_util.mock_transport_failclk));
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_get_capacity(&cap));
 }
 
 test "sdmmc spi capacity type query guards" {
@@ -322,11 +322,11 @@ test "sdmmc spi capacity type query guards" {
     sd_util.per_test_setup();
 
     var cap: u32 = 0;
-    var card_type: c.Ra8SdmmcSpiCardType = c.k_ra8_sdmmc_spi_type_unknown;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdmmc_spi_get_capacity(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdmmc_spi_get_card_type(null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_get_capacity(&cap));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_get_card_type(&card_type));
+    var card_type: c.Ra8SdmmcSpiCardType = c.ra8_sdmmc_spi_type_unknown;
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdmmc_spi_get_capacity(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdmmc_spi_get_card_type(null));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_get_card_type(&card_type));
 }
 
 test "sdmmc spi fs backend shims" {
@@ -339,36 +339,36 @@ test "sdmmc spi fs backend shims" {
     sd_util.init_sdhc_ok();
 
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_bind_fs_backend(&backend));
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
 
-    var buf: [c.k_ra8_sdmmc_spi_block_size]u8 = @splat(0);
+    var buf: [c.ra8_sdmmc_spi_block_size]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.read_block.?(backend.ctx, 0, 1, null));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, backend.read_block.?(backend.ctx, cap, 1, &buf));
+    try std.testing.expectEqual(c.null_ptr, backend.read_block.?(backend.ctx, 0, 1, null));
+    try std.testing.expectEqual(c.out_of_range, backend.read_block.?(backend.ctx, cap, 1, &buf));
 
-    var block: [c.k_ra8_sdmmc_spi_block_size]u8 = undefined;
-    for (0..c.k_ra8_sdmmc_spi_block_size) |i| {
+    var block: [c.ra8_sdmmc_spi_block_size]u8 = undefined;
+    for (0..c.ra8_sdmmc_spi_block_size) |i| {
         block[i] = @truncate((@as(u32, @intCast(i)) * sd_test_stride_13) & sd_test_ff);
     }
     sd_util.queue_read_back(&block);
-    try std.testing.expectEqual(c.k_ra8_ok, backend.read_block.?(backend.ctx, 0, 1, &buf));
+    try std.testing.expectEqual(c.ok, backend.read_block.?(backend.ctx, 0, 1, &buf));
     try std.testing.expectEqualSlices(u8, &block, &buf);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.write_block.?(backend.ctx, 0, 1, null));
+    try std.testing.expectEqual(c.null_ptr, backend.write_block.?(backend.ctx, 0, 1, null));
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_write_block_tail(sd_util.test_data_response_accept, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, backend.write_block.?(backend.ctx, 3, 1, &block));
+    try std.testing.expectEqual(c.ok, backend.write_block.?(backend.ctx, 3, 1, &block));
 
     const past_u32: u64 = @as(u64, std.math.maxInt(u32)) + 1;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, backend.erase_blocks.?(backend.ctx, 0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, backend.erase_blocks.?(backend.ctx, past_u32, 1));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, backend.erase_blocks.?(backend.ctx, 0, past_u32));
+    try std.testing.expectEqual(c.invalid_arg, backend.erase_blocks.?(backend.ctx, 0, 0));
+    try std.testing.expectEqual(c.out_of_range, backend.erase_blocks.?(backend.ctx, past_u32, 1));
+    try std.testing.expectEqual(c.out_of_range, backend.erase_blocks.?(backend.ctx, 0, past_u32));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_deinit());
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_deinit());
     var bc: u64 = 0;
     var bs: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, backend.get_capacity.?(backend.ctx, &bc, &bs));
+    try std.testing.expectEqual(c.invalid_state, backend.get_capacity.?(backend.ctx, &bc, &bs));
 }

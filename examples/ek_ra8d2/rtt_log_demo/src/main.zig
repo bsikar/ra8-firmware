@@ -4,9 +4,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1 << 0;
 const rtt_demo_period_ms: u32 = 1000;
 const rtt_up_buf_bytes: usize = 1024;
 const rtt_down_buf_bytes: usize = 32;
@@ -46,7 +46,7 @@ fn rttInit() void {
 }
 
 fn rttWrite(data: []const u8) u16 {
-    if (data.len == 0) return k_ra8_ok;
+    if (data.len == 0) return ok;
     const up = &s_rtt_cb.up[0];
     const rd_ptr: *const volatile u32 = &up.rd_off;
     const wr_ptr: *volatile u32 = &up.wr_off;
@@ -57,7 +57,7 @@ fn rttWrite(data: []const u8) u16 {
         s_rtt_up_buf[wr_ptr.*] = b;
         wr_ptr.* = next;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn formatLine(counter: u32, buf: []u8) usize {
@@ -89,9 +89,9 @@ fn formatLine(counter: u32, buf: []u8) usize {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     rttInit();
 }
 
@@ -102,8 +102,8 @@ pub fn main() void {
     while (true) {
         var buf: [rtt_msg_buf_bytes]u8 = undefined;
         const n = formatLine(counter, &buf);
-        if (rttWrite(buf[0..n]) != k_ra8_ok) break;
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (rttWrite(buf[0..n]) != ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         counter += 1;
         ra8_delay_ms(rtt_demo_period_ms);
     }

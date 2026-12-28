@@ -27,10 +27,10 @@ fn resetPort() !void {
     }
     c.internal_ra8_esp_hosted_tx_shim_reset();
     funcs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind(&funcs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&funcs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_init());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&funcs));
 }
 
 fn cleanupPort() void {
@@ -47,9 +47,9 @@ test "malloc_align returns a genuinely aligned block that frees" {
     try std.testing.expectEqual(@as(usize, 0), @intFromPtr(p.?) % c.HOSTED_MEM_ALIGNMENT_64);
 
     var recorded: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_block_size(p, &recorded));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_block_size(p, &recorded));
     try std.testing.expectEqual(@as(usize, 100), recorded);
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_release(p));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_release(p));
 
     try std.testing.expect(funcs._h_malloc_align.?(100, 0) == null);
     try std.testing.expect(funcs._h_malloc_align.?(100, 128) == null);
@@ -57,9 +57,9 @@ test "malloc_align returns a genuinely aligned block that frees" {
     try std.testing.expect(funcs._h_malloc.?(0) == null);
     try std.testing.expect(funcs._h_malloc.?(8193) == null);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_release(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_rtos_release(null));
     var foreign: [t_pool_foreign_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_rtos_release(&foreign[32]));
+    try std.testing.expectEqual(c.invalid_arg, c.priv_ra8_esp_hosted_rtos_release(&foreign[32]));
 }
 
 test "realloc preserves contents growing and shrinking" {
@@ -79,7 +79,7 @@ test "realloc preserves contents growing and shrinking" {
         try std.testing.expectEqual(@as(u8, @intCast(i + 1)), grown[i]);
     }
     var recorded: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_block_size(grown_ptr, &recorded));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_block_size(grown_ptr, &recorded));
     try std.testing.expectEqual(t_pool_grow_bytes, recorded);
 
     const shrunk_ptr = funcs._h_realloc.?(grown_ptr, 16);
@@ -88,11 +88,11 @@ test "realloc preserves contents growing and shrinking" {
     for (0..16) |i| {
         try std.testing.expectEqual(@as(u8, @intCast(i + 1)), shrunk[i]);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_block_size(shrunk_ptr, &recorded));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_block_size(shrunk_ptr, &recorded));
     try std.testing.expectEqual(@as(usize, 16), recorded);
 
     try std.testing.expect(funcs._h_realloc.?(shrunk_ptr, 0) == null);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_block_size(null, &recorded));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_rtos_block_size(null, &recorded));
 }
 
 test "calloc zeroes its block and refuses an overflowing product" {
@@ -114,9 +114,9 @@ test "calloc zeroes its block and refuses an overflowing product" {
 test "pool exhaustion reports null" {
     defer cleanupPort();
     try resetPort();
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_pool, c.TX_NO_MEMORY);
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_pool, c.TX_NO_MEMORY);
     try std.testing.expect(funcs._h_malloc.?(64) == null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_pool, c.TX_SUCCESS);
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_pool, c.TX_SUCCESS);
     try std.testing.expect(funcs._h_malloc.?(64) == null);
     try std.testing.expect(funcs._h_malloc.?(64) != null);
 
@@ -147,7 +147,7 @@ test "pool stats report live ThreadX byte-pool numbers" {
 
     c.priv_ra8_esp_hosted_rtos_pool_stats(null, null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     var down_avail: u32 = t_pool_stat_poison;
     var down_frags: u32 = t_pool_stat_poison;
     c.priv_ra8_esp_hosted_rtos_pool_stats(&down_avail, &down_frags);
@@ -230,7 +230,7 @@ test "queue create bounds and fixed-table exhaustion" {
     try std.testing.expect(funcs._h_create_queue.?(0, t_pool_msg_bytes) == null);
     try std.testing.expect(funcs._h_create_queue.?(t_pool_depth_over, t_pool_msg_bytes) == null);
 
-    var queues: [c.k_ra8_esp_hosted_max_queues]?*anyopaque = @splat(null);
+    var queues: [c.ra8_esp_hosted_max_queues]?*anyopaque = @splat(null);
     for (&queues) |*slot| {
         slot.* = funcs._h_create_queue.?(4, t_pool_msg_bytes);
         try std.testing.expect(slot.* != null);
@@ -242,7 +242,7 @@ test "queue create bounds and fixed-table exhaustion" {
     const survivor = funcs._h_create_queue.?(4, t_pool_msg_bytes);
     try std.testing.expect(survivor != null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(funcs._h_create_queue.?(4, t_pool_msg_bytes) == null);
     try std.testing.expectEqual(c.RET_INVALID, funcs._h_queue_msg_waiting.?(survivor));
 }
@@ -269,14 +269,14 @@ test "semaphore create + one try-take leaves it empty" {
     try std.testing.expectEqual(c.RET_INVALID, funcs._h_destroy_semaphore.?(null));
     try std.testing.expectEqual(c.RET_OK, funcs._h_destroy_semaphore.?(sem));
     try std.testing.expectEqual(c.RET_INVALID, funcs._h_get_semaphore.?(sem, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(funcs._h_create_semaphore.?(3) == null);
 }
 
 test "semaphore table refuses beyond its fixed budget" {
     defer cleanupPort();
     try resetPort();
-    var sems: [c.k_ra8_esp_hosted_max_semaphores]?*anyopaque = @splat(null);
+    var sems: [c.ra8_esp_hosted_max_semaphores]?*anyopaque = @splat(null);
     for (&sems) |*slot| {
         slot.* = funcs._h_create_semaphore.?(1);
         try std.testing.expect(slot.* != null);
@@ -305,7 +305,7 @@ test "mutex lock/unlock, unbalanced release, fixed table" {
     try std.testing.expectEqual(c.RET_OK, funcs._h_destroy_mutex.?(m));
     try std.testing.expectEqual(c.RET_INVALID, funcs._h_lock_mutex.?(m, 0));
 
-    var mutexes: [c.k_ra8_esp_hosted_max_mutexes]?*anyopaque = @splat(null);
+    var mutexes: [c.ra8_esp_hosted_max_mutexes]?*anyopaque = @splat(null);
     for (&mutexes) |*slot| {
         slot.* = funcs._h_create_mutex.?();
         try std.testing.expect(slot.* != null);
@@ -315,6 +315,6 @@ test "mutex lock/unlock, unbalanced release, fixed table" {
         try std.testing.expectEqual(c.RET_OK, funcs._h_destroy_mutex.?(slot));
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(funcs._h_create_mutex.?() == null);
 }

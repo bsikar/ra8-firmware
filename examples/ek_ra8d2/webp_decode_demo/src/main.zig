@@ -11,7 +11,7 @@ const fb_bytes: usize = dim * stride;
 const scratch_bytes: usize = 256 * 1024;
 const probe_r: u8 = 32;
 const probe_a: u8 = 255;
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
 const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
@@ -49,7 +49,7 @@ fn decodeOk() bool {
 pub fn main() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     const banner = if (decodeOk()) "webp: PASS 8x8\r\n" else "webp: FAIL\r\n";
     _ = ra8_board_uart_console_write(banner.ptr, banner.len);
     panicHalt();

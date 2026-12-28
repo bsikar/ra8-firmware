@@ -65,27 +65,27 @@ var disk: MemDisk = .{};
 
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
     const len: usize = @intCast(count * disk_block_size);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
     const len: usize = @intCast(count * disk_block_size);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = disk_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const backend: c.Ra8FsBackend = .{
@@ -176,14 +176,14 @@ fn capBadBlockSize(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) call
     _ = ctx;
     block_count.?.* = disk_blocks_fat16;
     block_size.?.* = fs_block_size_unsupported;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 test "fw_fs MC/DC: LFN name compare length arms" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
 
     const short11 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&short11);
@@ -193,12 +193,12 @@ test "fw_fs MC/DC: LFN name compare length arms" {
     plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "AB.EPUB", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "AB.EPUBX", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "AB.EPU", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "AB.EPUB", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, "AB.EPUBX", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, "AB.EPU", c.ra8_fs_mode_read, &f));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: LFN terminator (val==0 || val==pad)" {
@@ -210,14 +210,14 @@ test "fw_fs MC/DC: LFN terminator (val==0 || val==pad)" {
     for ([_]u16{ lfn_term16, lfn_pad16 }) |pad_val| {
         try buildFat16Volume();
         var h: ?*c.Ra8FsMount = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
         const root = disk.bytes.?[root_off .. root_off + disk_block_size];
         plantLfnEntry(root[0..dir_entry_bytes], 1, true, csum, "AB.EPUB", pad_val);
         plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
         var f: ?*c.Ra8FsFile = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "AB.EPUB", c.k_ra8_fs_mode_read, &f));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "AB.EPUB", c.ra8_fs_mode_read, &f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
         freeVolume();
     }
 }
@@ -230,21 +230,21 @@ test "fw_fs MC/DC: LFN order range (order<1 || order>19)" {
 
     const Case = struct { order: u8, expected: c.Ra8Err };
     const cases = [_]Case{
-        .{ .order = 1, .expected = c.k_ra8_ok },
-        .{ .order = 0, .expected = c.k_ra8_err_not_found },
-        .{ .order = lfn_seq_max, .expected = c.k_ra8_err_not_found },
+        .{ .order = 1, .expected = c.ok },
+        .{ .order = 0, .expected = c.not_found },
+        .{ .order = lfn_seq_max, .expected = c.not_found },
     };
     for (cases) |tc| {
         try buildFat16Volume();
         var h: ?*c.Ra8FsMount = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
         const root = disk.bytes.?[root_off .. root_off + disk_block_size];
         plantLfnEntry(root[0..dir_entry_bytes], tc.order, true, csum, "AB.EPUB", lfn_term16);
         plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
         var f: ?*c.Ra8FsFile = null;
-        try std.testing.expectEqual(tc.expected, c.ra8_fs_open(h, "AB.EPUB", c.k_ra8_fs_mode_read, &f));
-        if (tc.expected == c.k_ra8_ok) try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(tc.expected, c.ra8_fs_open(h, "AB.EPUB", c.ra8_fs_mode_read, &f));
+        if (tc.expected == c.ok) try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
         freeVolume();
     }
 }
@@ -253,7 +253,7 @@ test "fw_fs MC/DC: read walk-cache resume" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
 
     var wr: [read_payload]u8 = @splat(0);
     var rd: [read_payload]u8 = @splat(0);
@@ -261,15 +261,15 @@ test "fw_fs MC/DC: read walk-cache resume" {
         slot.* = @truncate((i * fs_pattern_stride) + 3);
     }
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "BACK.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &wr, wr.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "BACK.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &wr, wr.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "BACK.BIN", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "BACK.BIN", c.ra8_fs_mode_read, &f));
     var total: usize = 0;
     while (total < read_payload) {
         var got: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, @ptrCast(&rd[total]), read_chunk, &got));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, @ptrCast(&rd[total]), read_chunk, &got));
         if (got == 0) break;
         total += got;
     }
@@ -277,58 +277,58 @@ test "fw_fs MC/DC: read walk-cache resume" {
     try std.testing.expectEqualSlices(u8, &wr, &rd);
 
     @memset(rd[0..read_chunk], 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_seek(f, 0));
     var got2: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &rd, read_chunk, &got2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &rd, read_chunk, &got2));
     try std.testing.expectEqual(read_chunk, got2);
     try std.testing.expectEqualSlices(u8, wr[0..read_chunk], rd[0..read_chunk]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs format MC/DC: FAT16 band upper bound" {
     defer freeVolume();
     try allocCard(disk_blocks_big16);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "BIGFAT16";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
-    try std.testing.expectEqual(c.k_ra8_fs_type_fat16, h.?.type);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ra8_fs_type_fat16, h.?.type);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs format MC/DC: FAT32 band lower bound" {
     defer freeVolume();
     try allocCard(disk_blocks_fat32);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat32;
+    opts.type = c.ra8_fs_type_fat32;
     opts.label = "F32BAND";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
-    try std.testing.expectEqual(c.k_ra8_fs_type_fat32, h.?.type);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ra8_fs_type_fat32, h.?.type);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs format MC/DC: unsupported type reject" {
     defer freeVolume();
     try allocCard(disk_blocks_fat16);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_unknown;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_fs_format(&backend, &opts));
+    opts.type = c.ra8_fs_type_unknown;
+    try std.testing.expectEqual(c.not_supported, c.ra8_fs_format(&backend, &opts));
 }
 
 test "fw_fs format MC/DC: block-size guard" {
     defer freeVolume();
     try allocCard(disk_blocks_fat16);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+    opts.type = c.ra8_fs_type_fat16;
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
     var bad = backend;
     bad.get_capacity = capBadBlockSize;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_format(&bad, &opts));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_format(&bad, &opts));
 }
 
 test "fw_fs format MC/DC: exFAT label pack terminator and cap" {
@@ -336,13 +336,13 @@ test "fw_fs format MC/DC: exFAT label pack terminator and cap" {
     for ([_][*:0]const u8{ "RAEXFAT", "ABCDEFGHIJK" }) |lbl| {
         try allocCard(exfat_blocks);
         var opts: c.Ra8FsFormatOpts = .{};
-        opts.type = c.k_ra8_fs_type_exfat;
+        opts.type = c.ra8_fs_type_exfat;
         opts.label = lbl;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
         var h: ?*c.Ra8FsMount = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
-        try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
+        try std.testing.expectEqual(c.ra8_fs_type_exfat, h.?.type);
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
         freeVolume();
     }
 }

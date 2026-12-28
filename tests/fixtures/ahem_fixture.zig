@@ -5,5 +5,5 @@
 
 pub const data: []const u8 = @embedFile("ahem.ttf");
 
-pub export const k_fixture_ahem: [data.len]u8 align(4) = data.*;
-pub export const k_fixture_ahem_len: u32 = @intCast(data.len);
+pub export const fixture_ahem: [data.len]u8 align(4) = data.*;
+pub export const fixture_ahem_len: u32 = @intCast(data.len);

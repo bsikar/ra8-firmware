@@ -18,26 +18,26 @@ test "bscan init happy" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_init());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_init());
 
     var status: hal.bscan.Status = .{
         .initialized = false,
-        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_status(&status));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_get_status(&status));
     try std.testing.expect(status.initialized);
-    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.ra8_bscan_instr_bypass, status.last_instruction);
     try std.testing.expectEqual(ra8_bscan_test_idcode_expected, status.expected_idcode);
 }
 
 test "bscan get_idcode happy" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_init());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_init());
 
     var idcode: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_idcode(&idcode));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_get_idcode(&idcode));
     try std.testing.expectEqual(ra8_bscan_test_idcode_expected, idcode);
 }
 
@@ -45,7 +45,7 @@ test "bscan get_idcode null" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_init();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.bscan.ra8_bscan_get_idcode(null));
+    try std.testing.expectEqual(c.null_ptr, hal.bscan.ra8_bscan_get_idcode(null));
 }
 
 test "bscan get_idcode not initialized" {
@@ -53,46 +53,46 @@ test "bscan get_idcode not initialized" {
     _ = hal.bscan.ra8_bscan_deinit();
 
     var idcode: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.bscan.ra8_bscan_get_idcode(&idcode));
+    try std.testing.expectEqual(c.not_initialized, hal.bscan.ra8_bscan_get_idcode(&idcode));
 }
 
 test "bscan get_status null" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.bscan.ra8_bscan_get_status(null));
+    try std.testing.expectEqual(c.null_ptr, hal.bscan.ra8_bscan_get_status(null));
 }
 
 test "bscan set_instruction happy" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_init());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_init());
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_idcode));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_set_instruction(soc.bscan.ra8_bscan_instr_idcode));
 
     var status: hal.bscan.Status = .{
         .initialized = false,
-        .last_instruction = soc.bscan.k_ra8_bscan_instr_bypass,
+        .last_instruction = soc.bscan.ra8_bscan_instr_bypass,
         .expected_idcode = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_status(&status));
-    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_idcode, status.last_instruction);
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_get_status(&status));
+    try std.testing.expectEqual(soc.bscan.ra8_bscan_instr_idcode, status.last_instruction);
 }
 
 test "bscan set_instruction reserved" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_init());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_init());
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_2),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_4),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_a),
     );
 }
@@ -101,24 +101,24 @@ test "bscan set_instruction not initialized" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
 
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.bscan.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_extest));
+    try std.testing.expectEqual(c.not_initialized, hal.bscan.ra8_bscan_set_instruction(soc.bscan.ra8_bscan_instr_extest));
 }
 
 test "bscan clear_status happy" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_extest));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_init());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_set_instruction(soc.bscan.ra8_bscan_instr_extest));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_clear_status(0));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_clear_status(0));
 
     var status: hal.bscan.Status = .{
         .initialized = false,
-        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_status(&status));
-    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_get_status(&status));
+    try std.testing.expectEqual(soc.bscan.ra8_bscan_instr_bypass, status.last_instruction);
     try std.testing.expect(status.initialized);
 }
 
@@ -126,32 +126,32 @@ test "bscan clear_status bad mask" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_init();
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.bscan.ra8_bscan_clear_status(ra8_bscan_test_bad_mask));
+    try std.testing.expectEqual(c.invalid_arg, hal.bscan.ra8_bscan_clear_status(ra8_bscan_test_bad_mask));
 }
 
 test "bscan clear_status not initialized" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_deinit();
 
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.bscan.ra8_bscan_clear_status(0));
+    try std.testing.expectEqual(c.not_initialized, hal.bscan.ra8_bscan_clear_status(0));
 }
 
 test "bscan deinit idempotent" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_deinit());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_deinit());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_deinit());
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_deinit());
 
     var status: hal.bscan.Status = .{
         .initialized = true,
-        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_status(&status));
+    try std.testing.expectEqual(c.ok, hal.bscan.ra8_bscan_get_status(&status));
     try std.testing.expect(!status.initialized);
-    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.ra8_bscan_instr_bypass, status.last_instruction);
 }
 
 test "bscan idcode constant matches header" {
-    try std.testing.expectEqual(ra8_bscan_test_idcode_expected, @as(u32, soc.bscan.k_ra8_bscan_jtidr_reset));
+    try std.testing.expectEqual(ra8_bscan_test_idcode_expected, @as(u32, soc.bscan.ra8_bscan_jtidr_reset));
 }

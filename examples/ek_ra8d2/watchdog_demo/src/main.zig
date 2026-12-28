@@ -4,11 +4,11 @@ const hal = @import("ra8_hal");
 const board = @import("ra8_board");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_reset_cause_unknown: u8 = 0;
-const k_ra8_reset_cause_power_on: u8 = 1;
-const k_ra8_reset_cause_iwdt: u8 = 11;
+const ok: u32 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_reset_cause_unknown: u8 = 0;
+const ra8_reset_cause_power_on: u8 = 1;
+const ra8_reset_cause_iwdt: u8 = 11;
 
 const ms_per_sec: u32 = 1000;
 const wdt_demo_baud: u32 = 115200;
@@ -53,26 +53,26 @@ fn panicHalt() noreturn {
 }
 
 fn bannerFor(cause: u8) []const u8 {
-    if (cause == k_ra8_reset_cause_power_on) return msg_pwr;
-    if (cause == k_ra8_reset_cause_iwdt) return msg_wdt;
+    if (cause == ra8_reset_cause_power_on) return msg_pwr;
+    if (cause == ra8_reset_cause_iwdt) return msg_wdt;
     return msg_other;
 }
 
 fn setupOrHalt() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
-    if (ra8_reset_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(wdt_demo_baud) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
-    if (ra8_iwdt_init() != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (ra8_reset_init() != ok) panicHalt();
+    if (ra8_board_uart_console_init(wdt_demo_baud) != ok) panicHalt();
+    if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
+    if (ra8_iwdt_init() != ok) panicHalt();
 }
 
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 
-    var cause: u8 = k_ra8_reset_cause_unknown;
+    var cause: u8 = ra8_reset_cause_unknown;
     _ = ra8_reset_get_cause(&cause);
     const msg = bannerFor(cause);
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -81,7 +81,7 @@ pub fn main() void {
     const total_refreshes = wdt_demo_alive_seconds * refreshes_per_sec;
     for (0..total_refreshes) |_| {
         ra8_iwdt_refresh_deferred();
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        _ = ra8_board_led_toggle(ra8_board_led1);
         ra8_delay_ms(wdt_demo_refresh_ms);
     }
 

@@ -9,15 +9,15 @@ const con = @import("c6_console.zig");
 const frm = @import("c6_frame.zig");
 const sb = @import("c6_sideband.zig");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_level_low: u8 = 0;
-const k_ra8_level_high: u8 = 1;
-const k_ra8_psel_sci_async: u8 = 0x04;
-const k_ra8_board_pmod1_sci_channel: u8 = 2;
-const k_ra8_board_pmod1_spi_cs: u16 = 0x0804;
-const k_ra8_board_pmod1_spi_copi: u16 = 0x0801;
-const k_ra8_board_pmod1_spi_cipo: u16 = 0x0802;
-const k_ra8_board_pmod1_spi_sck: u16 = 0x0803;
+const ok: u16 = 0;
+const ra8_level_low: u8 = 0;
+const ra8_level_high: u8 = 1;
+const ra8_psel_sci_async: u8 = 0x04;
+const ra8_board_pmod1_sci_channel: u8 = 2;
+const ra8_board_pmod1_spi_cs: u16 = 0x0804;
+const ra8_board_pmod1_spi_copi: u16 = 0x0801;
+const ra8_board_pmod1_spi_cipo: u16 = 0x0802;
+const ra8_board_pmod1_spi_sck: u16 = 0x0803;
 
 const c6_probe_sck_hz: u32 = 1_000_000;
 const c6_probe_cs_hold_ms: u32 = 2;
@@ -40,7 +40,7 @@ fn fillIdleTx() void {
 
 fn cs(level: u8) void {
     const pins = hal.abi.ra8_pin_interface_default();
-    _ = pins.write(pins.ctx, k_ra8_board_pmod1_spi_cs, level);
+    _ = pins.write(pins.ctx, ra8_board_pmod1_spi_cs, level);
     core.time.delayMs(c6_probe_cs_hold_ms);
 }
 
@@ -65,18 +65,18 @@ fn waitReady(hs_idx: u8) bool {
 fn transfer(pre: *sb.C6SidebandSample, mid: *sb.C6SidebandSample, post: *sb.C6SidebandSample) u16 {
     fillIdleTx();
     sb.c6_probe_sample_sideband(pre);
-    cs(k_ra8_level_low);
-    var err = hal.abi.ra8_sci_spi_xfer(k_ra8_board_pmod1_sci_channel, &c6_tx, &c6_rx, frm.c6_proto_hdr_size);
+    cs(ra8_level_low);
+    var err = hal.abi.ra8_sci_spi_xfer(ra8_board_pmod1_sci_channel, &c6_tx, &c6_rx, frm.c6_proto_hdr_size);
     sb.c6_probe_sample_sideband(mid);
-    if (err == k_ra8_ok) {
+    if (err == ok) {
         err = hal.abi.ra8_sci_spi_xfer(
-            k_ra8_board_pmod1_sci_channel,
+            ra8_board_pmod1_sci_channel,
             c6_tx[frm.c6_proto_hdr_size..].ptr,
             c6_rx[frm.c6_proto_hdr_size..].ptr,
             frm.c6_proto_buf_size - frm.c6_proto_hdr_size,
         );
     }
-    cs(k_ra8_level_high);
+    cs(ra8_level_high);
     core.time.delayMs(c6_probe_settle_ms);
     sb.c6_probe_sample_sideband(post);
     return err;
@@ -121,7 +121,7 @@ fn oneXfer(index: u32, hs_idx: u8, st: *sb.C6ProbeStats) u8 {
     sb.c6_probe_print_sideband("    mid ", &mid);
     sb.c6_probe_print_sideband("    post", &post);
     sb.c6_probe_vote(&pre, &mid, &post, st);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         con.c6_probe_puts("    spi transfer error\r\n");
         return frm.c6_frame_garbage;
     }
@@ -129,14 +129,14 @@ fn oneXfer(index: u32, hs_idx: u8, st: *sb.C6ProbeStats) u8 {
 }
 
 pub fn c6_probe_spi_pins_init() callconv(.c) u16 {
-    var err = hal.abi.ra8_pfs_route_peripheral(k_ra8_board_pmod1_spi_sck, k_ra8_psel_sci_async, "c6probe.sck");
-    if (err != k_ra8_ok) return err;
-    err = hal.abi.ra8_pfs_route_peripheral(k_ra8_board_pmod1_spi_cipo, k_ra8_psel_sci_async, "c6probe.cipo");
-    if (err != k_ra8_ok) return err;
-    err = hal.abi.ra8_pfs_route_peripheral(k_ra8_board_pmod1_spi_copi, k_ra8_psel_sci_async, "c6probe.copi");
-    if (err != k_ra8_ok) return err;
+    var err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_sck, ra8_psel_sci_async, "c6probe.sck");
+    if (err != ok) return err;
+    err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_cipo, ra8_psel_sci_async, "c6probe.cipo");
+    if (err != ok) return err;
+    err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_copi, ra8_psel_sci_async, "c6probe.copi");
+    if (err != ok) return err;
     const pins = hal.abi.ra8_pin_interface_default();
-    return pins.output_init(pins.ctx, k_ra8_board_pmod1_spi_cs, k_ra8_level_high);
+    return pins.output_init(pins.ctx, ra8_board_pmod1_spi_cs, ra8_level_high);
 }
 
 pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, hs_opt: ?*u8) callconv(.c) bool {
@@ -153,7 +153,7 @@ pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, h
     con.c6_probe_puts(" sck_hz=");
     con.c6_probe_put_u32(c6_probe_sck_hz);
     con.c6_probe_puts("\r\n");
-    if (hal.abi.ra8_sci_spi_init(k_ra8_board_pmod1_sci_channel, &cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_sci_spi_init(ra8_board_pmod1_sci_channel, &cfg) != ok) {
         con.c6_probe_puts("c6_probe: sci spi init failed\r\n");
         return false;
     }
@@ -164,6 +164,6 @@ pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, h
         hs_idx.* = sb.c6_probe_best(&st.hs_vote, @intCast(sb.c6_sb_count), sb.c6_probe_min_votes);
         core.time.delayMs(c6_probe_gap_ms);
     }
-    _ = ra8_sci_spi_deinit(k_ra8_board_pmod1_sci_channel);
+    _ = ra8_sci_spi_deinit(ra8_board_pmod1_sci_channel);
     return decoded;
 }

@@ -7,11 +7,11 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_4: u8 = 1;
-const k_ra8_gpt_ccr_a: u8 = 0;
+const ok: u16 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_4: u8 = 1;
+const ra8_gpt_ccr_a: u8 = 0;
 
 const gpt_pwm_demo_period: u32 = 0x0000_FFFF;
 const gpt_pwm_demo_step_ms: u32 = 20;
@@ -32,15 +32,15 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
 }
 
 fn arm() u16 {
     const cfg = GptCfg{
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_4,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_4,
         .period = gpt_pwm_demo_period,
         .duty_a = 0,
         .duty_b = 0,
@@ -53,7 +53,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (arm() != k_ra8_ok) panicHalt();
+    if (arm() != ok) panicHalt();
 
     var duty: u32 = 0;
     var up = true;
@@ -61,13 +61,13 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (hal.abi.ra8_gpt_set_duty(gpt_pwm_demo_channel, k_ra8_gpt_ccr_a, duty) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_set_duty(gpt_pwm_demo_channel, ra8_gpt_ccr_a, duty) != ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
             break;
         }
         var now_count: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_pwm_demo_channel, &now_count) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_read(gpt_pwm_demo_channel, &now_count) != ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
         } else if (have_prev and (now_count == prev_count)) {

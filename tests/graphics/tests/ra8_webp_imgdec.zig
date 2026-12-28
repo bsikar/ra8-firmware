@@ -63,8 +63,8 @@ fn reqHelper(bytes: []const u8, stride: u32, cap: u32) c.FwImgdecReq {
         .dst = &state_dst,
         .dst_bytes = cap,
         .dst_stride = stride,
-        .format = c.k_ra8_imgdec_format_webp,
-        .want = c.k_ra8_imgdec_pixel_rgba8888,
+        .format = c.ra8_imgdec_format_webp,
+        .want = c.ra8_imgdec_pixel_rgba8888,
     };
 }
 
@@ -72,11 +72,11 @@ test "bind refuses a null handle and a null scratch" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_webp_imgdec_bind(null, &arena));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_webp_imgdec_bind(&dec, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_webp_imgdec_bind(null, &arena));
+    try std.testing.expectEqual(c.null_ptr, c.fw_webp_imgdec_bind(&dec, null));
     try std.testing.expect(dec.iface == null);
     try std.testing.expect(dec.ctx == null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
     try std.testing.expect(dec.iface != null);
     try std.testing.expectEqual(@intFromPtr(&arena), @intFromPtr(dec.ctx));
 }
@@ -85,14 +85,14 @@ test "the advertised matrix is WebP into RGBA8888 alone" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
     var caps: c.FwImgdecCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_get_caps(&dec, &caps));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_get_caps(&dec, &caps));
 
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, caps.formats);
-    try std.testing.expectEqual(c.k_ra8_imgdec_pixel_rgba8888, caps.pixels);
+    try std.testing.expectEqual(c.ra8_imgdec_format_webp, caps.formats);
+    try std.testing.expectEqual(c.ra8_imgdec_pixel_rgba8888, caps.pixels);
     try std.testing.expectEqual(@as(u32, 0), caps.scratch_bytes);
     try std.testing.expectEqual(@as(u32, 0), caps.scratch_align);
-    try std.testing.expectEqual(c.k_ra8_webp_max_dim, caps.dim_max);
+    try std.testing.expectEqual(c.ra8_webp_max_dim, caps.dim_max);
     try std.testing.expect(!caps.streams);
 }
 
@@ -100,29 +100,29 @@ test "the seam answers only the pair this backend opens" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
     var ok: bool = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_webp, c.k_ra8_imgdec_pixel_rgba8888, &ok),
+        c.ok,
+        c.fw_imgdec_supports(&dec, c.ra8_imgdec_format_webp, c.ra8_imgdec_pixel_rgba8888, &ok),
     );
     try std.testing.expect(ok);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_webp, c.k_ra8_imgdec_pixel_rgb888, &ok),
+        c.ok,
+        c.fw_imgdec_supports(&dec, c.ra8_imgdec_format_webp, c.ra8_imgdec_pixel_rgb888, &ok),
     );
     try std.testing.expect(!ok);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_jpeg, c.k_ra8_imgdec_pixel_rgba8888, &ok),
+        c.ok,
+        c.fw_imgdec_supports(&dec, c.ra8_imgdec_format_jpeg, c.ra8_imgdec_pixel_rgba8888, &ok),
     );
     try std.testing.expect(!ok);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_imgdec_supports(&dec, c.k_ra8_imgdec_format_gif, c.k_ra8_imgdec_pixel_rgba8888, &ok),
+        c.ok,
+        c.fw_imgdec_supports(&dec, c.ra8_imgdec_format_gif, c.ra8_imgdec_pixel_rgba8888, &ok),
     );
     try std.testing.expect(!ok);
 }
@@ -130,18 +130,18 @@ test "the seam answers only the pair this backend opens" {
 test "a lossless WebP decodes bit-exact through the seam" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     const req = reqHelper(&webp_lossless, 0, t_fb);
     var out: c.FwImgdecImage = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_decode(&dec, &req, &out));
 
     try std.testing.expectEqual(t_dim, out.width_px);
     try std.testing.expectEqual(t_dim, out.height_px);
     try std.testing.expectEqual(t_stride, out.stride);
     try std.testing.expectEqual(t_fb, out.used_bytes);
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, out.format);
-    try std.testing.expectEqual(c.k_ra8_imgdec_pixel_rgba8888, out.pixel);
+    try std.testing.expectEqual(c.ra8_imgdec_format_webp, out.format);
+    try std.testing.expectEqual(c.ra8_imgdec_pixel_rgba8888, out.pixel);
 
     for (0..t_dim) |y| {
         for (0..t_dim) |x| {
@@ -159,11 +159,11 @@ test "a lossless WebP decodes bit-exact through the seam" {
 test "the lossy bitstream decodes through the same seam" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     const req = reqHelper(&webp_lossy, 0, t_fb);
     var out: c.FwImgdecImage = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(t_dim, out.width_px);
     try std.testing.expectEqual(t_dim, out.height_px);
     try std.testing.expect(!out.had_alpha);
@@ -173,11 +173,11 @@ test "the lossy bitstream decodes through the same seam" {
 test "a padded stride is honoured and its pad excluded" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     const req = reqHelper(&webp_lossless, t_pad_stride, t_pad_fb);
     var out: c.FwImgdecImage = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_decode(&dec, &req, &out));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_decode(&dec, &req, &out));
 
     try std.testing.expectEqual(t_pad_stride, out.stride);
     try std.testing.expectEqual((t_dim - 1) * t_pad_stride + t_stride, out.used_bytes);
@@ -191,55 +191,55 @@ test "a padded stride is honoured and its pad excluded" {
 test "a PNG declared as WebP is refused" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     const req = reqHelper(&png_head, 0, t_fb);
     var out: c.FwImgdecImage = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_decode(&dec, &req, &out));
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(usize, 0), arena.offset);
 }
 
 test "a frame past the per-axis cap is refused on the header" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     comptime {
-        std.debug.assert(t_wide_dim > c.k_ra8_webp_max_dim);
+        std.debug.assert(t_wide_dim > c.ra8_webp_max_dim);
     }
     const req = reqHelper(&webp_wide, 0, t_fb);
     var out: c.FwImgdecImage = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_decode(&dec, &req, &out));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_decode(&dec, &req, &out));
     try std.testing.expectEqual(@as(usize, 0), arena.offset);
 }
 
 test "a short destination and a thin stride are refused" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
     var out: c.FwImgdecImage = .{};
 
     const short_dst = reqHelper(&webp_lossless, 0, t_fb - 1);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_decode(&dec, &short_dst, &out));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_decode(&dec, &short_dst, &out));
 
     const thin_stride = reqHelper(&webp_lossless, t_stride - 1, t_fb);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_decode(&dec, &thin_stride, &out));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_decode(&dec, &thin_stride, &out));
 }
 
 test "the pre-decode query answers without touching the arena" {
     var arena = freshArena();
     var dec: c.FwImgdec = .{};
     var geom: c.FwImgdecGeom = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_webp_imgdec_bind(&dec, &arena));
+    try std.testing.expectEqual(c.ok, c.fw_webp_imgdec_bind(&dec, &arena));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_imgdec_probe(&dec, &webp_lossless, webp_lossless.len, &geom),
     );
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, geom.format);
+    try std.testing.expectEqual(c.ra8_imgdec_format_webp, geom.format);
     try std.testing.expectEqual(t_dim, geom.width_px);
     try std.testing.expectEqual(t_dim, geom.height_px);
 
-    try std.testing.expect(c.k_ra8_ok != c.fw_imgdec_probe(&dec, &png_head, png_head.len, &geom));
+    try std.testing.expect(c.ok != c.fw_imgdec_probe(&dec, &png_head, png_head.len, &geom));
     try std.testing.expectEqual(@as(usize, 0), arena.offset);
 }

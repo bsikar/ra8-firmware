@@ -4,16 +4,16 @@ const hal = @import("ra8_hal");
 const board = @import("ra8_board");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_wdt0: u8 = 0;
-const k_ra8_wdt_timeout_1024: u8 = 0;
-const k_ra8_wdt_clkdiv_4: u8 = 1;
-const k_ra8_wdt_window_start_75: u8 = 2;
-const k_ra8_wdt_window_end_25: u8 = 2;
-const k_ra8_wdt_on_expiry_nmi: u8 = 0;
-const k_ra8_wdt_sleep_stop_count: u8 = 1;
+const ok: u32 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_wdt0: u8 = 0;
+const ra8_wdt_timeout_1024: u8 = 0;
+const ra8_wdt_clkdiv_4: u8 = 1;
+const ra8_wdt_window_start_75: u8 = 2;
+const ra8_wdt_window_end_25: u8 = 2;
+const ra8_wdt_on_expiry_nmi: u8 = 0;
+const ra8_wdt_sleep_stop_count: u8 = 1;
 
 const baud: u32 = 115200;
 const poll_ms: u32 = 5;
@@ -71,22 +71,22 @@ fn banner(msg: []const u8) void {
 
 fn iter() bool {
     var counter: u16 = 0;
-    if (ra8_wdt_get_counter(&counter) != k_ra8_ok) {
+    if (ra8_wdt_get_counter(&counter) != ok) {
         banner(msg_counter_failed);
         return false;
     }
     if (counter < window_low or counter > window_high) {
         return true;
     }
-    if (ra8_wdt_refresh_for(k_ra8_wdt0) != k_ra8_ok) {
+    if (ra8_wdt_refresh_for(ra8_wdt0) != ok) {
         banner(msg_refresh_failed);
         return false;
     }
-    if (ra8_wdt_clear_status() != k_ra8_ok) {
+    if (ra8_wdt_clear_status() != ok) {
         banner(msg_clear_failed);
         return false;
     }
-    _ = ra8_board_led_toggle(k_ra8_board_led1);
+    _ = ra8_board_led_toggle(ra8_board_led1);
     banner(msg_refresh);
     return true;
 }
@@ -94,22 +94,22 @@ fn iter() bool {
 pub fn main() void {
     const bcfg: BringupCfg = .{
         .console_baud = baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = ra8_board_bringup_led1,
     };
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
     ra8_isr_globals_enable();
     banner(msg_boot);
 
     const cfg: WdtCfg = .{
-        .timeout = k_ra8_wdt_timeout_1024,
-        .clock_div = k_ra8_wdt_clkdiv_4,
-        .window_start = k_ra8_wdt_window_start_75,
-        .window_end = k_ra8_wdt_window_end_25,
-        .on_expiry = k_ra8_wdt_on_expiry_nmi,
-        .stop_in_sleep = k_ra8_wdt_sleep_stop_count,
+        .timeout = ra8_wdt_timeout_1024,
+        .clock_div = ra8_wdt_clkdiv_4,
+        .window_start = ra8_wdt_window_start_75,
+        .window_end = ra8_wdt_window_end_25,
+        .on_expiry = ra8_wdt_on_expiry_nmi,
+        .stop_in_sleep = ra8_wdt_sleep_stop_count,
     };
-    if (ra8_wdt_init(&cfg) != k_ra8_ok) {
+    if (ra8_wdt_init(&cfg) != ok) {
         banner(msg_init_failed);
         panicHalt();
     }

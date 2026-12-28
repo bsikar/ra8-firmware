@@ -191,7 +191,7 @@ fn childSecureFault() void {
 test "ra8_exception_report exc 7 snapshots SFSR/SFAR" {
     const payload = try runTrappedChild(childSecureFault);
     try std.testing.expectEqual(@as(u32, 1), payload.hits);
-    try std.testing.expectEqual(c.k_ra8_exc_magic_valid, payload.first.magic);
+    try std.testing.expectEqual(c.ra8_exc_magic_valid, payload.first.magic);
     try std.testing.expectEqual(@as(u32, 7), payload.first.exc_number);
     try std.testing.expectEqual(@as(u32, 0x00000048), payload.first.diag.sfsr);
     try std.testing.expectEqual(@as(u32, 0x30001234), payload.first.diag.sfar);
@@ -212,7 +212,7 @@ test "ra8_exception_report_nmi records the NMISR cause" {
     const nmisr: u32 = (@as(u32, 1) << 1) | (@as(u32, 1) << 14);
     const payload = try runTrappedChild(childNmiCause);
     try std.testing.expectEqual(@as(u32, 1), payload.hits);
-    try std.testing.expectEqual(c.k_ra8_exc_magic_valid, payload.first.magic);
+    try std.testing.expectEqual(c.ra8_exc_magic_valid, payload.first.magic);
     try std.testing.expectEqual(@as(u32, 2), payload.first.exc_number);
     try std.testing.expectEqual(nmisr, payload.first.nmisr);
     try std.testing.expectEqual(@as(u32, 0x02002000), payload.first.frame.pc);

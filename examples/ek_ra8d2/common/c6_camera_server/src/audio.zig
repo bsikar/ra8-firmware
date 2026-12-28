@@ -22,7 +22,7 @@ fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.FwAudioFrame) callconv(.c
     _ = ctx;
     const frame = frame_opt orelse return;
     const data_ptr = frame.data orelse return;
-    if (frame.format != c.k_ra8_audio_format_pcm_s32le) return;
+    if (frame.format != c.ra8_audio_format_pcm_s32le) return;
 
     const bank: usize = @atomicLoad(u8, &audio_active_bank, .monotonic);
     if (bank >= wav.bank_count) return;
@@ -34,12 +34,12 @@ fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.FwAudioFrame) callconv(.c
 
 pub export fn c6_cam_audio_start() callconv(.c) c.Ra8Err {
     var err = board_zig.pdm.micRoute();
-    if (err != c.k_ra8_ok) return err;
+    if (err != c.ok) return err;
 
     var board: board_zig.pdm.MicConfig = undefined;
     err = board_zig.pdm.micGetConfig(board_zig.pdm.mic1, &board);
-    if (err != c.k_ra8_ok) return err;
-    if (board.sample_rate_hz != wav.rate_hz) return c.k_ra8_err_invalid_state;
+    if (err != c.ok) return err;
+    if (board.sample_rate_hz != wav.rate_hz) return c.invalid_state;
 
     const pdm_cfg: *const c.Ra8PdmChannelCfg = @ptrCast(&board.pdm);
     const cfg: c.FwAudioSourcePdmCfg = .{
@@ -54,14 +54,14 @@ pub export fn c6_cam_audio_start() callconv(.c) c.Ra8Err {
         .irq_priority = wav.irq_priority,
     };
     err = c.fw_audio_source_pdm_init(&audio_source, &audio_state, &cfg);
-    if (err != c.k_ra8_ok) return err;
+    if (err != c.ok) return err;
 
     const buffer: c.FwAudioBuffer = .{
         .data = &audio_frame,
         .capacity = @sizeOf(@TypeOf(audio_frame)),
     };
     err = c.fw_audio_source_stream_start(&audio_source, &buffer, onAudioFrame, null);
-    if (err != c.k_ra8_ok) {
+    if (err != c.ok) {
         _ = c.fw_audio_source_stop(&audio_source);
     }
     return err;
@@ -72,9 +72,9 @@ pub export fn c6_cam_audio_snapshot_wav(
     out_bytes_opt: ?*u32,
     out_timestamp_ms_opt: ?*u32,
 ) callconv(.c) c.Ra8Err {
-    const out_wav = out_wav_opt orelse return c.k_ra8_err_null_ptr;
-    const out_bytes = out_bytes_opt orelse return c.k_ra8_err_null_ptr;
-    const out_timestamp_ms = out_timestamp_ms_opt orelse return c.k_ra8_err_null_ptr;
+    const out_wav = out_wav_opt orelse return c.null_ptr;
+    const out_bytes = out_bytes_opt orelse return c.null_ptr;
+    const out_timestamp_ms = out_timestamp_ms_opt orelse return c.null_ptr;
 
     out_wav.* = null;
     out_bytes.* = 0;
@@ -85,7 +85,7 @@ pub export fn c6_cam_audio_snapshot_wav(
     const samples = audio_banks[snapshot_bank].sample_count;
     if (samples == 0) {
         exitCritical(saved_primask);
-        return c.k_ra8_err_no_data;
+        return c.no_data;
     }
     const write = audio_banks[snapshot_bank].write_index;
     const timestamp_ms = audio_banks[snapshot_bank].oldest_timestamp_ms;
@@ -97,7 +97,7 @@ pub export fn c6_cam_audio_snapshot_wav(
     out_bytes.* = wav.encodeSnapshot(&audio_ring[snapshot_bank], samples, write, &audio_wav);
     out_wav.* = &audio_wav;
     out_timestamp_ms.* = timestamp_ms;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 inline fn enterCritical() u32 {

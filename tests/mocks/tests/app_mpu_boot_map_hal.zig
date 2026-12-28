@@ -40,7 +40,7 @@ fn appMapIsCanonical() bool {
     if (shram.size != app_shram_size) {
         return false;
     }
-    if (shram.attr_idx != c.k_ra8_mpu_attr_idx_1) {
+    if (shram.attr_idx != c.ra8_mpu_attr_idx_1) {
         return false;
     }
     return true;
@@ -49,15 +49,15 @@ fn appMapIsCanonical() bool {
 test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
     appResetWorld(app_mpu_dregion);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(c.ok, c.ra8_mpu_apply_boot_map());
     try std.testing.expectEqual(true, c.ra8_mpu_is_enabled());
     try std.testing.expectEqual(true, appMapIsCanonical());
 
     const s: c.RMpuRegs = c.ra8_mpu_regs().*;
     try std.testing.expectEqual(app_mpu_mair0, s.MAIR0);
     try std.testing.expectEqual(@as(u32, 0), s.MAIR1);
-    const expected_ctrl: u32 = @as(u32, @intCast(c.k_ra8_mpu_ctrl_enable)) |
-        @as(u32, @intCast(c.k_ra8_mpu_ctrl_privdefena));
+    const expected_ctrl: u32 = @as(u32, @intCast(c.ra8_mpu_ctrl_enable)) |
+        @as(u32, @intCast(c.ra8_mpu_ctrl_privdefena));
     try std.testing.expectEqual(expected_ctrl, s.CTRL);
 
     try std.testing.expectEqual(@as(u32, app_region_count - 1), s.RNR);
@@ -72,6 +72,6 @@ test "mpu_boot_map_hal: step-1 verdict is FAIL when MPU never enabled" {
 
 test "mpu_boot_map_hal: apply fails + MPU stays off on too few regions" {
     appResetWorld(app_mpu_few);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mpu_apply_boot_map());
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mpu_apply_boot_map());
     try std.testing.expectEqual(false, c.ra8_mpu_is_enabled());
 }

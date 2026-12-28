@@ -92,7 +92,7 @@ fn internalPtEncode(g: PtGolden) !u32 {
     internalPtFillGradient(g.w, g.h);
     var len: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_jpeg_sw_encode(&pt_rgb, g.w, g.h, g.quality, &pt_jpeg, pt_jpeg.len, &len),
     );
     return len;
@@ -115,7 +115,7 @@ fn internalPtPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Er
     @memcpy(buf[0..n], pt_jpeg[p.pos..][0..n]);
     p.pos += @intCast(n);
     got.* = n;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn internalPtOnGeom(
@@ -134,7 +134,7 @@ fn internalPtOnGeom(
     _ = stripe_rows;
     out_stripe.* = &pt_stripe;
     out_stripe_cap.* = @intCast(pt_stripe.len);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn internalPtOnRows(
@@ -150,7 +150,7 @@ fn internalPtOnRows(
     const nbytes: usize = @as(usize, width) * nrows * channels;
     s.hash = internalPtFnv1a32(s.hash, px[0..nbytes]);
     s.rows += nrows;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 test "jpeg_sw parity: encoder byte stream matches goldens" {
@@ -168,13 +168,13 @@ test "jpeg_sw parity: decoder RGB output matches goldens" {
         const len = try internalPtEncode(g);
         var dw: u16 = 0;
         var dh: u16 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&pt_jpeg, len, &dw, &dh));
+        try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&pt_jpeg, len, &dw, &dh));
         try std.testing.expectEqual(g.w, dw);
         try std.testing.expectEqual(g.h, dh);
 
         @memset(&pt_dec, 0);
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.fw_jpeg_sw_decode(&pt_jpeg, len, &pt_dec, pt_dec.len, &dw, &dh),
         );
         const nbytes: usize = @as(usize, dw) * dh * 3;
@@ -189,7 +189,7 @@ test "jpeg_sw parity: streaming decode matches whole-buffer goldens" {
         var pc: PtPullCtx = .{ .len = len };
         var sk: PtSink = .{};
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.fw_jpeg_sw_decode_stripes(
                 internalPtPull,
                 &pc,

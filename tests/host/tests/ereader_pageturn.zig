@@ -55,7 +55,7 @@ test "step: chapter crossing + book-end clamp" {
     // PREV at page 0 of chapter 1 -> chapter 0, last-page sentinel, crossed
     try std.testing.expect(pt.step(1, 0, 4, 3, pt.ErDir.prev, &ch, &p, &x));
     try std.testing.expectEqual(@as(u32, 0), ch);
-    try std.testing.expectEqual(@as(u32, pt.k_er_page_last), p);
+    try std.testing.expectEqual(@as(u32, pt.er_page_last), p);
     try std.testing.expectEqual(true, x);
     // NEXT at the last page of the last chapter -> book end, no change
     try std.testing.expectEqual(false, pt.step(2, 2, 3, 3, pt.ErDir.next, &ch, &p, &x));
@@ -80,7 +80,7 @@ test "step MC/DC: next/prev boundary conditions" {
     try std.testing.expectEqual(@as(u32, 0), p);
     // PREV: C=F, D=T -> cross back (V5)
     try std.testing.expect(pt.step(1, 0, 2, 2, pt.ErDir.prev, &ch, &p, &x));
-    try std.testing.expect(ch == 0 and p == @as(u32, pt.k_er_page_last) and x);
+    try std.testing.expect(ch == 0 and p == @as(u32, pt.er_page_last) and x);
     // PREV: C=F, D=F -> clamp (V6)
     try std.testing.expectEqual(false, pt.step(0, 0, 2, 2, pt.ErDir.prev, &ch, &p, &x));
 }

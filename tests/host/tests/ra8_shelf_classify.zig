@@ -93,7 +93,7 @@ fn shcScanCb(name_opt: ?[*:0]const u8, attr: u8, _: u64, ctx: ?*anyopaque) callc
     const name = name_opt orelse return;
     const sc: *ShcScan = @ptrCast(@alignCast(ctx.?));
     const skip: u8 = @intCast(c.ra8_fs_attr_directory | c.ra8_fs_attr_volume_id);
-    var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_rabook;
+    var fmt: sh.sh_book_fmt_t = sh.sh_fmt_rabook;
     const name_slice = std.mem.sliceTo(name, 0);
     if ((attr & skip) != 0 or !sh.sh_book_classify(name, &fmt) or
         name_slice.len >= scan_name or sc.count >= scan_max)
@@ -127,20 +127,20 @@ test "shelf: classify long + legacy + comic extensions" {
     c.ra8_log_set_byte_sink(testLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_epub;
+    var fmt: sh.sh_book_fmt_t = sh.sh_fmt_epub;
 
     // Long forms the tools now write.
-    try std.testing.expect(sh.sh_book_classify("Meditations.rabook", &fmt) and fmt == sh.k_sh_fmt_rabook);
-    try std.testing.expect(sh.sh_book_classify("Pride and Prejudice.epub", &fmt) and fmt == sh.k_sh_fmt_epub);
+    try std.testing.expect(sh.sh_book_classify("Meditations.rabook", &fmt) and fmt == sh.sh_fmt_rabook);
+    try std.testing.expect(sh.sh_book_classify("Pride and Prejudice.epub", &fmt) and fmt == sh.sh_fmt_epub);
 
     // Legacy 8.3 truncations still resolve (case-insensitive vs upper-cased 8.3).
-    try std.testing.expect(sh.sh_book_classify("BOOK01.RBK", &fmt) and fmt == sh.k_sh_fmt_rabook);
-    try std.testing.expect(sh.sh_book_classify("BOOK01.EPB", &fmt) and fmt == sh.k_sh_fmt_epub);
+    try std.testing.expect(sh.sh_book_classify("BOOK01.RBK", &fmt) and fmt == sh.sh_fmt_rabook);
+    try std.testing.expect(sh.sh_book_classify("BOOK01.EPB", &fmt) and fmt == sh.sh_fmt_epub);
 
     // Comics -- never truncated (already 3-char), both cases.
-    try std.testing.expect(sh.sh_book_classify("Akira.cbz", &fmt) and fmt == sh.k_sh_fmt_cbz);
-    try std.testing.expect(sh.sh_book_classify("SERIES.CBR", &fmt) and fmt == sh.k_sh_fmt_cbr);
-    try std.testing.expect(sh.sh_book_classify("tape.cbt", &fmt) and fmt == sh.k_sh_fmt_cbt);
+    try std.testing.expect(sh.sh_book_classify("Akira.cbz", &fmt) and fmt == sh.sh_fmt_cbz);
+    try std.testing.expect(sh.sh_book_classify("SERIES.CBR", &fmt) and fmt == sh.sh_fmt_cbr);
+    try std.testing.expect(sh.sh_book_classify("tape.cbt", &fmt) and fmt == sh.sh_fmt_cbt);
 
     // Non-books and edge cases are rejected.
     try std.testing.expect(!sh.sh_book_classify("README.txt", &fmt));
@@ -172,9 +172,9 @@ test "shelf: long book names discovered + openable through a mount" {
     try std.testing.expect(i_rab >= 0);
     try std.testing.expect(i_epb >= 0);
     try std.testing.expect(i_leg >= 0);
-    try std.testing.expectEqual(sh.k_sh_fmt_rabook, sc.fmt[@intCast(i_rab)]);
-    try std.testing.expectEqual(sh.k_sh_fmt_epub, sc.fmt[@intCast(i_epb)]);
-    try std.testing.expectEqual(sh.k_sh_fmt_rabook, sc.fmt[@intCast(i_leg)]);
+    try std.testing.expectEqual(sh.sh_fmt_rabook, sc.fmt[@intCast(i_rab)]);
+    try std.testing.expectEqual(sh.sh_fmt_epub, sc.fmt[@intCast(i_epb)]);
+    try std.testing.expectEqual(sh.sh_fmt_rabook, sc.fmt[@intCast(i_leg)]);
 
     // Every discovered name opens -- the discovery name is the on-card name.
     for (0..sc.count) |i| {

@@ -12,17 +12,17 @@ const rpc_types = @import("rpc_types");
 
 // ---- Common error codes, fakes, DMA, ISR, time, board memmap, target model --
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_spi_error = common.k_ra8_err_spi_error;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+pub const ok = common.ok;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const not_found = common.not_found;
+pub const spi_error = common.spi_error;
+pub const null_ptr = common.null_ptr;
 
-pub const k_ra8_dma_channel_count = common.k_ra8_dma_channel_count;
+pub const ra8_dma_channel_count = common.ra8_dma_channel_count;
 pub const Ra8DmacWidth = common.Ra8DmacWidth;
-pub const k_ra8_dmac_width_byte = common.k_ra8_dmac_width_byte;
-pub const k_ra8_dmac_width_half = common.k_ra8_dmac_width_half;
+pub const ra8_dmac_width_byte = common.ra8_dmac_width_byte;
+pub const ra8_dmac_width_half = common.ra8_dmac_width_half;
 pub const Ra8DmaRequest = common.Ra8DmaRequest;
 pub const ra8_dma_fake_peek_request = common.ra8_dma_fake_peek_request;
 pub const ra8_dma_dispatch_complete = common.ra8_dma_dispatch_complete;
@@ -31,58 +31,58 @@ pub const RDmacChannelRegs = soc.dmac.RDmacChannelRegs;
 pub const ra8_dmac = soc.dmac.ra8_dmac;
 
 pub const Ra8ElcEvent = common.Ra8ElcEvent;
-pub const k_ra8_isr_slot_none = common.k_ra8_isr_slot_none;
+pub const ra8_isr_slot_none = common.ra8_isr_slot_none;
 pub const ra8_isr_lookup_slot = common.ra8_isr_lookup_slot;
 pub const ra8_isr_dispatch = common.ra8_isr_dispatch;
 
-pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
+pub const ra8_fake_mmio_max_faults = common.ra8_fake_mmio_max_faults;
 pub const ra8_fake_mmio_set_poll_hook = common.ra8_fake_mmio_set_poll_hook;
 
 pub const ra8_time_init = common.ra8_time_init;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;
 
-pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
+pub const ra8_fake_world_max_regions = common.ra8_fake_world_max_regions;
 pub const Ra8FakeWorldAttr = common.Ra8FakeWorldAttr;
-pub const k_ra8_fake_world_attr_secure = common.k_ra8_fake_world_attr_secure;
-pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
+pub const ra8_fake_world_attr_secure = common.ra8_fake_world_attr_secure;
+pub const ra8_fake_world_attr_ns = common.ra8_fake_world_attr_ns;
 
-pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
-pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
+pub const ra8_fake_xspi_flash_bytes = common.ra8_fake_xspi_flash_bytes;
+pub const ra8_fake_xspi_flash_status_idle = common.ra8_fake_xspi_flash_status_idle;
 
 pub const RXspiRegs = soc.ospi.RXspiRegs;
 pub const ra8_xspi = soc.ospi.ra8_xspi;
-pub const k_ra8_xspi_instance_count = soc.ospi.k_ra8_xspi_instance_count;
-pub const k_ra8_xspi_cdctl0_mask_trreq = soc.ospi.k_ra8_xspi_cdctl0_mask_trreq;
-pub const k_ra8_xspi_cdt_mask_cmd = soc.ospi.k_ra8_xspi_cdt_mask_cmd;
-pub const k_ra8_xspi_cdt_mask_cmdsize = soc.ospi.k_ra8_xspi_cdt_mask_cmdsize;
-pub const k_ra8_xspi_cdt_mask_datasize = soc.ospi.k_ra8_xspi_cdt_mask_datasize;
-pub const k_ra8_xspi_cdt_pos_cmd = soc.ospi.k_ra8_xspi_cdt_pos_cmd;
-pub const k_ra8_xspi_cdt_pos_cmdsize = soc.ospi.k_ra8_xspi_cdt_pos_cmdsize;
-pub const k_ra8_xspi_cdt_pos_datasize = soc.ospi.k_ra8_xspi_cdt_pos_datasize;
-pub const k_ra8_xspi_ints_mask_cmdcmp = soc.ospi.k_ra8_xspi_ints_mask_cmdcmp;
-pub const k_ra8_xspi_sector_len = soc.ospi.k_ra8_xspi_sector_len;
+pub const ra8_xspi_instance_count = soc.ospi.ra8_xspi_instance_count;
+pub const ra8_xspi_cdctl0_mask_trreq = soc.ospi.ra8_xspi_cdctl0_mask_trreq;
+pub const ra8_xspi_cdt_mask_cmd = soc.ospi.ra8_xspi_cdt_mask_cmd;
+pub const ra8_xspi_cdt_mask_cmdsize = soc.ospi.ra8_xspi_cdt_mask_cmdsize;
+pub const ra8_xspi_cdt_mask_datasize = soc.ospi.ra8_xspi_cdt_mask_datasize;
+pub const ra8_xspi_cdt_pos_cmd = soc.ospi.ra8_xspi_cdt_pos_cmd;
+pub const ra8_xspi_cdt_pos_cmdsize = soc.ospi.ra8_xspi_cdt_pos_cmdsize;
+pub const ra8_xspi_cdt_pos_datasize = soc.ospi.ra8_xspi_cdt_pos_datasize;
+pub const ra8_xspi_ints_mask_cmdcmp = soc.ospi.ra8_xspi_ints_mask_cmdcmp;
+pub const ra8_xspi_sector_len = soc.ospi.ra8_xspi_sector_len;
 
-pub const k_ra8_xspi_cdbuf_idx_cdt: u8 = 0;
-pub const k_ra8_xspi_cdbuf_idx_addr: u8 = 1;
-pub const k_ra8_xspi_cdbuf_idx_data0: u8 = 2;
-pub const k_ra8_xspi_cdbuf_idx_data1: u8 = 3;
+pub const ra8_xspi_cdbuf_idx_cdt: u8 = 0;
+pub const ra8_xspi_cdbuf_idx_addr: u8 = 1;
+pub const ra8_xspi_cdbuf_idx_data0: u8 = 2;
+pub const ra8_xspi_cdbuf_idx_data1: u8 = 3;
 
-pub const k_ra8_board_mram_base = common.k_ra8_board_mram_base;
-pub const k_ra8_board_mram_size = common.k_ra8_board_mram_size;
-pub const k_ra8_board_noinit_size = common.k_ra8_board_noinit_size;
-pub const k_ra8_board_ns_mram_base = common.k_ra8_board_ns_mram_base;
-pub const k_ra8_board_ns_mram_size = common.k_ra8_board_ns_mram_size;
-pub const k_ra8_board_ns_sram_base = common.k_ra8_board_ns_sram_base;
-pub const k_ra8_board_ns_sram_size = common.k_ra8_board_ns_sram_size;
-pub const k_ra8_board_ofs_otp_base = common.k_ra8_board_ofs_otp_base;
-pub const k_ra8_board_ofs_otp_size = common.k_ra8_board_ofs_otp_size;
-pub const k_ra8_board_sdram_base = common.k_ra8_board_sdram_base;
-pub const k_ra8_board_sdram_size = common.k_ra8_board_sdram_size;
-pub const k_ra8_board_sram_base = common.k_ra8_board_sram_base;
-pub const k_ra8_board_sram_size = common.k_ra8_board_sram_size;
-pub const k_ra8_core_ppb_base_addr = common.k_ra8_core_ppb_base_addr;
-pub const k_ra8_periph_bus_base_addr = common.k_ra8_periph_bus_base_addr;
-pub const k_ra8_periph_bus_ns_base_addr = common.k_ra8_periph_bus_ns_base_addr;
+pub const ra8_board_mram_base = common.ra8_board_mram_base;
+pub const ra8_board_mram_size = common.ra8_board_mram_size;
+pub const ra8_board_noinit_size = common.ra8_board_noinit_size;
+pub const ra8_board_ns_mram_base = common.ra8_board_ns_mram_base;
+pub const ra8_board_ns_mram_size = common.ra8_board_ns_mram_size;
+pub const ra8_board_ns_sram_base = common.ra8_board_ns_sram_base;
+pub const ra8_board_ns_sram_size = common.ra8_board_ns_sram_size;
+pub const ra8_board_ofs_otp_base = common.ra8_board_ofs_otp_base;
+pub const ra8_board_ofs_otp_size = common.ra8_board_ofs_otp_size;
+pub const ra8_board_sdram_base = common.ra8_board_sdram_base;
+pub const ra8_board_sdram_size = common.ra8_board_sdram_size;
+pub const ra8_board_sram_base = common.ra8_board_sram_base;
+pub const ra8_board_sram_size = common.ra8_board_sram_size;
+pub const ra8_core_ppb_base_addr = common.ra8_core_ppb_base_addr;
+pub const ra8_periph_bus_base_addr = common.ra8_periph_bus_base_addr;
+pub const ra8_periph_bus_ns_base_addr = common.ra8_periph_bus_ns_base_addr;
 
 // ---- POSIX mmap for ra8_fake_mmap.zig --------------------------------------
 pub const PROT_READ: c_int = 0x1;
@@ -101,12 +101,12 @@ pub extern fn mmap(
 ) callconv(.c) *anyopaque;
 
 // ---- fw_c6link & ra8_c6proto ABI for ra8_c6_model.zig ----------------------
-pub const k_ra8_c6link_frame_bytes: u16 = 1600;
-pub const k_ra8_c6link_header_bytes: u16 = 12;
-pub const k_ra8_c6link_max_payload: u16 = 1588;
-pub const k_ra8_c6link_mac_bytes: u16 = 6;
-pub const k_ra8_c6link_ssid_max: u16 = 32;
-pub const k_ra8_c6link_pass_max: u16 = 64;
+pub const ra8_c6link_frame_bytes: u16 = 1600;
+pub const ra8_c6link_header_bytes: u16 = 12;
+pub const ra8_c6link_max_payload: u16 = 1588;
+pub const ra8_c6link_mac_bytes: u16 = 6;
+pub const ra8_c6link_ssid_max: u16 = 32;
+pub const ra8_c6link_pass_max: u16 = 64;
 
 pub const FwC6linkTransport = extern struct {
     transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) Ra8Err = null,

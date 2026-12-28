@@ -11,11 +11,11 @@ comptime {
     _ = @import("example_helpers").psa_kat;
 }
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_ok: u32 = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
 const rot_baud: u32 = 115200;
 const rot_period_ms: u32 = 1000;
@@ -96,7 +96,7 @@ fn rotGenuineOk() bool {
     const img = rot_buf[rot_align_pad..];
     @memcpy(img, &rot_fixture_image);
     const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) == k_ra8_ok;
+    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) == ra8_ok;
 }
 
 fn rotTamperRejected() bool {
@@ -104,7 +104,7 @@ fn rotTamperRejected() bool {
     @memcpy(img, &rot_fixture_image);
     img[0] ^= rot_tamper_bit;
     const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) != k_ra8_ok;
+    return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) != ra8_ok;
 }
 
 fn panicHalt() noreturn {
@@ -116,13 +116,13 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
         .console_baud = rot_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
     rotWrite(rot_diag_boot);
     fw_tls_mem_init(&rot_heap, rot_heap.len);
-    if (fw_crypto_init() != k_ra8_ok) {
+    if (fw_crypto_init() != ra8_ok) {
         rotWrite(rot_diag_psa_fail);
         panicHalt();
     }
@@ -149,10 +149,10 @@ pub fn main() void {
         }
         if (ok) {
             rotWrite(rot_msg_pass);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = ra8_board_led_toggle(ra8_board_led1);
         } else {
             rotWrite(rot_msg_fail);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = ra8_board_led_toggle(ra8_board_led2);
         }
         ra8_delay_ms(rot_period_ms);
     }

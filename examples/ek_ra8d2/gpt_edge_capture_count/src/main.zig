@@ -17,18 +17,17 @@ const gpt_ecc_count_channel: u8 = 1;
 const gpt_ecc_pin_capture: u16 = (@as(u16, 4) << 8) | 8;
 const gpt_ecc_pin_count: u16 = (@as(u16, 4) << 8) | 9;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_board_led1: u8 = board.leds.led1;
-const k_ra8_board_bringup_led1: u32 = board.bringup.Leds.led1;
-const k_ra8_psel_gpt0: u8 = 3;
+const ra8_board_led1: u8 = board.leds.led1;
+const ra8_board_bringup_led1: u32 = board.bringup.Leds.led1;
+const ra8_psel_gpt0: u8 = 3;
 
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_1: u8 = 0;
-const k_ra8_gpt_ccr_a: u8 = 0;
-const k_ra8_gpt_status_ccra: u32 = 0x00000001;
-const k_ra8_gpt_cap_src_ioca_rising: u32 = 0x00000300;
-const k_ra8_gpt_cnt_src_none: u32 = 0x00000000;
-const k_ra8_gpt_cnt_src_ioca_rising: u32 = 0x00000300;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_1: u8 = 0;
+const ra8_gpt_ccr_a: u8 = 0;
+const ra8_gpt_status_ccra: u32 = 0x00000001;
+const ra8_gpt_cap_src_ioca_rising: u32 = 0x00000300;
+const ra8_gpt_cnt_src_none: u32 = 0x00000000;
+const ra8_gpt_cnt_src_ioca_rising: u32 = 0x00000300;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
@@ -63,57 +62,57 @@ fn gptEccPeriodValid(delta_ticks: u32) bool {
 }
 
 fn gptEccClocksOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) {
         gptEccPanicHalt();
     }
 }
 
 fn gptEccRoutePinsOrHalt() void {
-    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_capture, k_ra8_psel_gpt0, "gpt_ecc.gtioc0a") != k_ra8_ok) {
+    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_capture, ra8_psel_gpt0, "gpt_ecc.gtioc0a") != core.err.ok) {
         gptEccPanicHalt();
     }
-    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_count, k_ra8_psel_gpt0, "gpt_ecc.gtioc1a") != k_ra8_ok) {
+    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_count, ra8_psel_gpt0, "gpt_ecc.gtioc1a") != core.err.ok) {
         gptEccPanicHalt();
     }
 }
 
 fn gptEccTimersOrHalt() void {
     const cfg = GptCfg{
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_1,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_1,
         .period = gpt_ecc_period,
         .duty_a = 0,
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_ecc_capture_channel, &cfg) != k_ra8_ok) gptEccPanicHalt();
-    if (hal.abi.ra8_gpt_capture_configure(gpt_ecc_capture_channel, k_ra8_gpt_ccr_a, k_ra8_gpt_cap_src_ioca_rising) != k_ra8_ok) {
+    if (hal.abi.ra8_gpt_init(gpt_ecc_capture_channel, &cfg) != core.err.ok) gptEccPanicHalt();
+    if (hal.abi.ra8_gpt_capture_configure(gpt_ecc_capture_channel, ra8_gpt_ccr_a, ra8_gpt_cap_src_ioca_rising) != core.err.ok) {
         gptEccPanicHalt();
     }
-    if (hal.abi.ra8_gpt_init(gpt_ecc_count_channel, &cfg) != k_ra8_ok) gptEccPanicHalt();
-    if (ra8_gpt_event_count_configure(gpt_ecc_count_channel, k_ra8_gpt_cnt_src_ioca_rising, k_ra8_gpt_cnt_src_none) != k_ra8_ok) {
+    if (hal.abi.ra8_gpt_init(gpt_ecc_count_channel, &cfg) != core.err.ok) gptEccPanicHalt();
+    if (ra8_gpt_event_count_configure(gpt_ecc_count_channel, ra8_gpt_cnt_src_ioca_rising, ra8_gpt_cnt_src_none) != core.err.ok) {
         gptEccPanicHalt();
     }
 }
 
 fn gptEccServiceCapture(prev_latch: *u32) bool {
     var status: u32 = 0;
-    if (hal.abi.ra8_gpt_get_status(gpt_ecc_capture_channel, &status) != k_ra8_ok) return false;
-    if ((status & k_ra8_gpt_status_ccra) == 0) return false;
+    if (hal.abi.ra8_gpt_get_status(gpt_ecc_capture_channel, &status) != core.err.ok) return false;
+    if ((status & ra8_gpt_status_ccra) == 0) return false;
 
     var latch: u32 = 0;
-    if (hal.abi.ra8_gpt_capture_read(gpt_ecc_capture_channel, k_ra8_gpt_ccr_a, &latch) == k_ra8_ok) {
+    if (hal.abi.ra8_gpt_capture_read(gpt_ecc_capture_channel, ra8_gpt_ccr_a, &latch) == core.err.ok) {
         const delta = latch -% prev_latch.*;
         prev_latch.* = latch;
         if (gptEccPeriodValid(delta)) {
             writeVol(&g_gpt_ecc_last_period, delta);
             writeVol(&g_gpt_ecc_capture_events, readVol(&g_gpt_ecc_capture_events) +% 1);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         }
     }
-    _ = hal.abi.ra8_gpt_clear_status(gpt_ecc_capture_channel, k_ra8_gpt_status_ccra);
+    _ = hal.abi.ra8_gpt_clear_status(gpt_ecc_capture_channel, ra8_gpt_status_ccra);
     return true;
 }
 
@@ -131,12 +130,12 @@ pub fn main() void {
         _ = gptEccServiceCapture(&prev_latch);
 
         var pulses: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_ecc_count_channel, &pulses) == k_ra8_ok) {
+        if (hal.abi.ra8_gpt_read(gpt_ecc_count_channel, &pulses) == core.err.ok) {
             writeVol(&g_gpt_ecc_pulse_count, pulses);
         }
 
         var now_free: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_ecc_capture_channel, &now_free) == k_ra8_ok) {
+        if (hal.abi.ra8_gpt_read(gpt_ecc_capture_channel, &now_free) == core.err.ok) {
             if (have_prev and now_free != prev_free) {
                 writeVol(&g_gpt_ecc_tick, readVol(&g_gpt_ecc_tick) +% 1);
             }

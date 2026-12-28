@@ -9,42 +9,42 @@ const Ra8Box = ffi.Ra8Box;
 const Ra8BoxTree = ffi.Ra8BoxTree;
 const Ra8UiRect = ffi.Ra8UiRect;
 
-pub const k_ra8_box_none: i32 = -1;
-pub const k_ra8_box_no_colour: u32 = 0;
-pub const k_ra8_box_stack_v: u8 = 0;
-pub const k_ra8_box_stack_h: u8 = 1;
-pub const k_ra8_box_grid: u8 = 2;
-pub const k_ra8_box_leaf: u8 = 3;
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_invalid_arg: u16 = 259;
-pub const k_ra8_err_null_ptr: u16 = 1284;
+pub const ra8_box_none: i32 = -1;
+pub const ra8_box_no_colour: u32 = 0;
+pub const ra8_box_stack_v: u8 = 0;
+pub const ra8_box_stack_h: u8 = 1;
+pub const ra8_box_grid: u8 = 2;
+pub const ra8_box_leaf: u8 = 3;
+pub const ok: u16 = 0;
+pub const invalid_arg: u16 = 259;
+pub const null_ptr: u16 = 1284;
 pub const max_nodes_per_case: usize = 8;
 
 pub const Constants = struct {
-    k_ra8_box_none: i32,
-    k_ra8_box_no_colour: i32,
-    k_ra8_box_stack_v: u8,
-    k_ra8_box_stack_h: u8,
-    k_ra8_box_grid: u8,
-    k_ra8_box_leaf: u8,
-    k_ra8_ok: u16,
-    k_ra8_err_invalid_arg: u16,
-    k_ra8_err_null_ptr: u16,
+    ra8_box_none: i32,
+    ra8_box_no_colour: i32,
+    ra8_box_stack_v: u8,
+    ra8_box_stack_h: u8,
+    ra8_box_grid: u8,
+    ra8_box_leaf: u8,
+    ok: u16,
+    invalid_arg: u16,
+    null_ptr: u16,
     sizeof_ra8_ui_rect_t: usize,
     sizeof_ra8_box_t: usize,
     max_nodes_per_case: u16,
 };
 
 pub const constants = Constants{
-    .k_ra8_box_none = k_ra8_box_none,
-    .k_ra8_box_no_colour = 0,
-    .k_ra8_box_stack_v = k_ra8_box_stack_v,
-    .k_ra8_box_stack_h = k_ra8_box_stack_h,
-    .k_ra8_box_grid = k_ra8_box_grid,
-    .k_ra8_box_leaf = k_ra8_box_leaf,
-    .k_ra8_ok = k_ra8_ok,
-    .k_ra8_err_invalid_arg = k_ra8_err_invalid_arg,
-    .k_ra8_err_null_ptr = k_ra8_err_null_ptr,
+    .ra8_box_none = ra8_box_none,
+    .ra8_box_no_colour = 0,
+    .ra8_box_stack_v = ra8_box_stack_v,
+    .ra8_box_stack_h = ra8_box_stack_h,
+    .ra8_box_grid = ra8_box_grid,
+    .ra8_box_leaf = ra8_box_leaf,
+    .ok = ok,
+    .invalid_arg = invalid_arg,
+    .null_ptr = null_ptr,
     .sizeof_ra8_ui_rect_t = @sizeOf(Ra8UiRect),
     .sizeof_ra8_box_t = @sizeOf(Ra8Box),
     .max_nodes_per_case = 8,
@@ -96,25 +96,25 @@ fn rect(x: i32, y: i32, w: i32, h: i32) Ra8UiRect {
 }
 
 pub const err_vectors = [_]ErrVec{
-    .{ .id = "tree_init_null_tree", .op = .tree_init, .null_tree = true, .null_arg = false, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = k_ra8_err_null_ptr, .expected_idx = -1 },
-    .{ .id = "tree_init_null_storage", .op = .tree_init, .null_tree = false, .null_arg = true, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = k_ra8_err_null_ptr, .expected_idx = -1 },
-    .{ .id = "tree_init_zero_cap", .op = .tree_init, .null_tree = false, .null_arg = false, .cap = 0, .seed_count = 0, .index_arg = 0, .expected_err = k_ra8_err_invalid_arg, .expected_idx = -1 },
+    .{ .id = "tree_init_null_tree", .op = .tree_init, .null_tree = true, .null_arg = false, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = null_ptr, .expected_idx = -1 },
+    .{ .id = "tree_init_null_storage", .op = .tree_init, .null_tree = false, .null_arg = true, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = null_ptr, .expected_idx = -1 },
+    .{ .id = "tree_init_zero_cap", .op = .tree_init, .null_tree = false, .null_arg = false, .cap = 0, .seed_count = 0, .index_arg = 0, .expected_err = invalid_arg, .expected_idx = -1 },
     .{ .id = "add_null_tree", .op = .add, .null_tree = true, .null_arg = false, .cap = 4, .seed_count = 0, .index_arg = -1, .expected_err = 0, .expected_idx = -1 },
     .{ .id = "add_null_node", .op = .add, .null_tree = false, .null_arg = true, .cap = 4, .seed_count = 0, .index_arg = -1, .expected_err = 0, .expected_idx = -1 },
     .{ .id = "add_bad_parent_neg", .op = .add, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = -2, .expected_err = 0, .expected_idx = -1 },
     .{ .id = "add_bad_parent_oob", .op = .add, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = 1, .expected_err = 0, .expected_idx = -1 },
     .{ .id = "add_overflow_cap", .op = .add, .null_tree = false, .null_arg = false, .cap = 1, .seed_count = 1, .index_arg = 0, .expected_err = 0, .expected_idx = -1 },
-    .{ .id = "layout_null_tree", .op = .layout, .null_tree = true, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = 0, .expected_err = k_ra8_err_null_ptr, .expected_idx = -1 },
-    .{ .id = "layout_null_frame", .op = .layout, .null_tree = false, .null_arg = true, .cap = 4, .seed_count = 1, .index_arg = 0, .expected_err = k_ra8_err_null_ptr, .expected_idx = -1 },
-    .{ .id = "layout_empty_tree", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = k_ra8_err_invalid_arg, .expected_idx = -1 },
-    .{ .id = "layout_bad_root_neg", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = -1, .expected_err = k_ra8_err_invalid_arg, .expected_idx = -1 },
-    .{ .id = "layout_bad_root_oob", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = 1, .expected_err = k_ra8_err_invalid_arg, .expected_idx = -1 },
+    .{ .id = "layout_null_tree", .op = .layout, .null_tree = true, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = 0, .expected_err = null_ptr, .expected_idx = -1 },
+    .{ .id = "layout_null_frame", .op = .layout, .null_tree = false, .null_arg = true, .cap = 4, .seed_count = 1, .index_arg = 0, .expected_err = null_ptr, .expected_idx = -1 },
+    .{ .id = "layout_empty_tree", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 0, .index_arg = 0, .expected_err = invalid_arg, .expected_idx = -1 },
+    .{ .id = "layout_bad_root_neg", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = -1, .expected_err = invalid_arg, .expected_idx = -1 },
+    .{ .id = "layout_bad_root_oob", .op = .layout, .null_tree = false, .null_arg = false, .cap = 4, .seed_count = 1, .index_arg = 1, .expected_err = invalid_arg, .expected_idx = -1 },
 };
 
 const vec0_nodes = [_]NodeVec{
     .{
         .parent = -1,
-        .input = .{ .kind = k_ra8_box_stack_v, .grid_cols = 1, .pad = 10, .gap = 10, .fill = 0xFF11_2233, .border = 0xFF22_3344, .border_w = 1, .tag = 100 },
+        .input = .{ .kind = ra8_box_stack_v, .grid_cols = 1, .pad = 10, .gap = 10, .fill = 0xFF11_2233, .border = 0xFF22_3344, .border_w = 1, .tag = 100 },
         .expected_index = 0,
         .expected_first_child = 1,
         .expected_next = -1,
@@ -122,7 +122,7 @@ const vec0_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 30, .fill = 0xFFFF_0000, .tag = 101 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 30, .fill = 0xFFFF_0000, .tag = 101 },
         .expected_index = 1,
         .expected_first_child = -1,
         .expected_next = 2,
@@ -130,7 +130,7 @@ const vec0_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .flex = 1, .fill = 0xFF00_FF00, .tag = 102 },
+        .input = .{ .kind = ra8_box_leaf, .flex = 1, .fill = 0xFF00_FF00, .tag = 102 },
         .expected_index = 2,
         .expected_first_child = -1,
         .expected_next = 3,
@@ -138,7 +138,7 @@ const vec0_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 20, .fill = 0xFF00_00FF, .tag = 103 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 20, .fill = 0xFF00_00FF, .tag = 103 },
         .expected_index = 3,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -149,7 +149,7 @@ const vec0_nodes = [_]NodeVec{
 const vec1_nodes = [_]NodeVec{
     .{
         .parent = -1,
-        .input = .{ .kind = k_ra8_box_stack_h, .grid_cols = 1, .pad = 10, .gap = 10, .tag = 200 },
+        .input = .{ .kind = ra8_box_stack_h, .grid_cols = 1, .pad = 10, .gap = 10, .tag = 200 },
         .expected_index = 0,
         .expected_first_child = 1,
         .expected_next = -1,
@@ -157,7 +157,7 @@ const vec1_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 40, .fill = 1, .border = 2, .border_w = 1, .tag = 201 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 40, .fill = 1, .border = 2, .border_w = 1, .tag = 201 },
         .expected_index = 1,
         .expected_first_child = -1,
         .expected_next = 2,
@@ -165,7 +165,7 @@ const vec1_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .flex = 1, .fill = 3, .border = 4, .border_w = 2, .tag = 202 },
+        .input = .{ .kind = ra8_box_leaf, .flex = 1, .fill = 3, .border = 4, .border_w = 2, .tag = 202 },
         .expected_index = 2,
         .expected_first_child = -1,
         .expected_next = 3,
@@ -173,7 +173,7 @@ const vec1_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .flex = 2, .fill = 5, .border = 6, .border_w = 3, .tag = 203 },
+        .input = .{ .kind = ra8_box_leaf, .flex = 2, .fill = 5, .border = 6, .border_w = 3, .tag = 203 },
         .expected_index = 3,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -184,7 +184,7 @@ const vec1_nodes = [_]NodeVec{
 const vec2_nodes = [_]NodeVec{
     .{
         .parent = -1,
-        .input = .{ .kind = k_ra8_box_grid, .grid_cols = 2, .gap = 10, .tag = 300 },
+        .input = .{ .kind = ra8_box_grid, .grid_cols = 2, .gap = 10, .tag = 300 },
         .expected_index = 0,
         .expected_first_child = 1,
         .expected_next = -1,
@@ -192,7 +192,7 @@ const vec2_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 301 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 301 },
         .expected_index = 1,
         .expected_first_child = -1,
         .expected_next = 2,
@@ -200,7 +200,7 @@ const vec2_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 25, .tag = 302 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 25, .tag = 302 },
         .expected_index = 2,
         .expected_first_child = -1,
         .expected_next = 3,
@@ -208,7 +208,7 @@ const vec2_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 303 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 303 },
         .expected_index = 3,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -219,7 +219,7 @@ const vec2_nodes = [_]NodeVec{
 const vec3_nodes = [_]NodeVec{
     .{
         .parent = -1,
-        .input = .{ .kind = k_ra8_box_stack_v, .grid_cols = 1, .pad = 8, .gap = 8, .tag = 400 },
+        .input = .{ .kind = ra8_box_stack_v, .grid_cols = 1, .pad = 8, .gap = 8, .tag = 400 },
         .expected_index = 0,
         .expected_first_child = 1,
         .expected_next = -1,
@@ -227,7 +227,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_stack_h, .grid_cols = 1, .fixed = 40, .gap = 4, .tag = 401 },
+        .input = .{ .kind = ra8_box_stack_h, .grid_cols = 1, .fixed = 40, .gap = 4, .tag = 401 },
         .expected_index = 1,
         .expected_first_child = 3,
         .expected_next = 2,
@@ -235,7 +235,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_grid, .grid_cols = 3, .flex = 1, .gap = 10, .tag = 402 },
+        .input = .{ .kind = ra8_box_grid, .grid_cols = 3, .flex = 1, .gap = 10, .tag = 402 },
         .expected_index = 2,
         .expected_first_child = 5,
         .expected_next = -1,
@@ -243,7 +243,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 1,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 60, .tag = 403 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 60, .tag = 403 },
         .expected_index = 3,
         .expected_first_child = -1,
         .expected_next = 4,
@@ -251,7 +251,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 1,
-        .input = .{ .kind = k_ra8_box_leaf, .flex = 1, .tag = 404 },
+        .input = .{ .kind = ra8_box_leaf, .flex = 1, .tag = 404 },
         .expected_index = 4,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -259,7 +259,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 2,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 405 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 405 },
         .expected_index = 5,
         .expected_first_child = -1,
         .expected_next = 6,
@@ -267,7 +267,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 2,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 406 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 406 },
         .expected_index = 6,
         .expected_first_child = -1,
         .expected_next = 7,
@@ -275,7 +275,7 @@ const vec3_nodes = [_]NodeVec{
     },
     .{
         .parent = 2,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 407 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 407 },
         .expected_index = 7,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -286,7 +286,7 @@ const vec3_nodes = [_]NodeVec{
 const vec4_nodes = [_]NodeVec{
     .{
         .parent = -1,
-        .input = .{ .kind = k_ra8_box_grid, .pad = 15, .gap = 20, .tag = 500 },
+        .input = .{ .kind = ra8_box_grid, .pad = 15, .gap = 20, .tag = 500 },
         .expected_index = 0,
         .expected_first_child = 1,
         .expected_next = -1,
@@ -294,7 +294,7 @@ const vec4_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .tag = 501 },
+        .input = .{ .kind = ra8_box_leaf, .tag = 501 },
         .expected_index = 1,
         .expected_first_child = -1,
         .expected_next = 2,
@@ -302,7 +302,7 @@ const vec4_nodes = [_]NodeVec{
     },
     .{
         .parent = 0,
-        .input = .{ .kind = k_ra8_box_leaf, .fixed = 10, .tag = 502 },
+        .input = .{ .kind = ra8_box_leaf, .fixed = 10, .tag = 502 },
         .expected_index = 2,
         .expected_first_child = -1,
         .expected_next = -1,
@@ -319,7 +319,7 @@ pub const layout_vectors = [_]LayoutVec{
 };
 
 fn seedTree(tree: *Ra8BoxTree, seed_count: u16) bool {
-    const leaf = Ra8Box{ .kind = k_ra8_box_leaf };
+    const leaf = Ra8Box{ .kind = ra8_box_leaf };
     var i: u16 = 0;
     while (i < seed_count) : (i += 1) {
         if (ffi.boxAdd(tree, -1, &leaf) < 0) return false;
@@ -330,11 +330,11 @@ fn seedTree(tree: *Ra8BoxTree, seed_count: u16) bool {
 fn evalErrVector(vec: ErrVec) bool {
     var storage: [max_nodes_per_case]Ra8Box = @splat(Ra8Box.zeroed());
     var tree = Ra8BoxTree.empty();
-    const leaf = Ra8Box{ .kind = k_ra8_box_leaf };
+    const leaf = Ra8Box{ .kind = ra8_box_leaf };
     const frame = rect(0, 0, 10, 10);
 
     if (vec.op != .tree_init) {
-        if (ffi.boxTreeInit(&tree, &storage, vec.cap) != k_ra8_ok) return false;
+        if (ffi.boxTreeInit(&tree, &storage, vec.cap) != ok) return false;
         if (!seedTree(&tree, vec.seed_count)) return false;
     }
 
@@ -383,14 +383,14 @@ fn evalLayoutVector(vec: LayoutVec) bool {
 
     var storage: [max_nodes_per_case]Ra8Box = @splat(Ra8Box.zeroed());
     var tree = Ra8BoxTree.empty();
-    if (ffi.boxTreeInit(&tree, &storage, max_nodes_per_case) != k_ra8_ok) return false;
+    if (ffi.boxTreeInit(&tree, &storage, max_nodes_per_case) != ok) return false;
 
     for (vec.nodes) |node| {
         const idx = ffi.boxAdd(&tree, node.parent, &node.input);
         if (idx != node.expected_index) return false;
     }
     if (tree.count != vec.nodes.len) return false;
-    if (ffi.boxLayout(&tree, vec.root, &vec.frame) != k_ra8_ok) return false;
+    if (ffi.boxLayout(&tree, vec.root, &vec.frame) != ok) return false;
 
     for (vec.nodes, 0..) |expected, idx| {
         if (!checkNode(storage[idx], expected)) return false;
@@ -398,9 +398,9 @@ fn evalLayoutVector(vec: LayoutVec) bool {
     return true;
 }
 
-fn record(out: *PairResult, id: []const u8, ok: bool) void {
+fn record(out: *PairResult, id: []const u8, is_ok: bool) void {
     out.total += 1;
-    if (ok) {
+    if (is_ok) {
         out.passed += 1;
     } else {
         out.failed += 1;

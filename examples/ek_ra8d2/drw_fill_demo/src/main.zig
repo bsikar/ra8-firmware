@@ -3,9 +3,8 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_ra8_drw_writefmt_argb8888: u8 = 2;
+const ra8_drw_writefmt_argb8888: u8 = 2;
 
 const drw_demo_baud: u32 = 115200;
 const drw_demo_period_ms: u32 = 1000;
@@ -61,7 +60,7 @@ fn drw_demo_setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         drw_demo_panic_halt();
     }
 }
@@ -70,12 +69,12 @@ fn drw_demo_configure() Ra8Err {
     const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&drw_fb[0]),
         .pitch_px = drw_demo_fb_dim,
-        .format = k_ra8_drw_writefmt_argb8888,
+        .format = ra8_drw_writefmt_argb8888,
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
     var rev: u32 = 0;
-    if (ra8_drw_get_hwrevision(&rev) == k_ra8_ok) {
+    if (ra8_drw_get_hwrevision(&rev) == core.err.ok) {
         g_drw_rev = rev;
     }
     return hal.abi.ra8_drw_init(&cfg);
@@ -93,32 +92,32 @@ fn drw_demo_fill_and_check(out_ok: *bool) Ra8Err {
         .color_argb8888 = drw_demo_fill_argb,
     };
     const ferr = hal.abi.ra8_drw_fill_rect(&rect);
-    if (ferr != k_ra8_ok) {
+    if (ferr != core.err.ok) {
         g_drw_fill_err = ferr;
         return ferr;
     }
     const werr = hal.abi.ra8_drw_wait_idle(drw_demo_idle_budget);
-    g_drw_fill_err = if (werr == k_ra8_ok) 0 else werr;
+    g_drw_fill_err = if (werr == core.err.ok) 0 else werr;
 
     const centre = drw_fb[drw_demo_px(drw_demo_center, drw_demo_center)];
     const tl = drw_fb[drw_demo_px(0, 0)];
     const br = drw_fb[drw_demo_px(drw_demo_fb_dim - 1, drw_demo_fb_dim - 1)];
     out_ok.* = centre == drw_demo_fill_argb and tl == 0 and br == 0;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() noreturn {
     drw_demo_setup_or_halt();
     hal.isr.enableGlobals();
 
-    if (drw_demo_configure() != k_ra8_ok) {
+    if (drw_demo_configure() != core.err.ok) {
         drw_demo_panic_halt();
     }
 
     while (true) {
         var ok = false;
         const err = drw_demo_fill_and_check(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == core.err.ok and ok;
         g_drw_match = if (good) 1 else 0;
         if (good) {
             _ = board.console.write(drw_demo_ok_msg);

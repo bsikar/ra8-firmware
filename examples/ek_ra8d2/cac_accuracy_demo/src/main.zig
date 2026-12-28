@@ -11,7 +11,7 @@ const cac_demo_tol_shift: u5 = 4;
 const cac_demo_cacr1_main: u8 = 0x00;
 const cac_demo_cacr2_loco: u8 = 0x09;
 
-const k_ra8_cac_base_addr: usize = 0x40202400;
+const ra8_cac_base_addr: usize = 0x40202400;
 
 const RCacRegs = extern struct {
     CACR0: u8,
@@ -57,7 +57,7 @@ fn configure() u16 {
     const err = hal.cac.ra8_cac_init(upper, lower);
     if (err != core.err.ok) return err;
 
-    const cac: *volatile RCacRegs = @ptrFromInt(k_ra8_cac_base_addr);
+    const cac: *volatile RCacRegs = @ptrFromInt(ra8_cac_base_addr);
     cac.CACR1 = cac_demo_cacr1_main;
     cac.CACR2 = cac_demo_cacr2_loco;
     return core.err.ok;

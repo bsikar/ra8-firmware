@@ -32,7 +32,7 @@ fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) ca
         written += 1;
     }
     if (out_sent) |ptr| ptr.* = written;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) c.Ra8Err {
@@ -49,14 +49,14 @@ fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) call
         produced += 1;
     }
     if (out_received) |ptr| ptr.* = produced;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
     if (!initialized) {
-        if (c.fw_tls_global_init() != c.k_ra8_ok) return;
+        if (c.fw_tls_global_init() != c.ok) return;
         initialized = true;
     }
 
@@ -69,7 +69,7 @@ fn fuzzOne(data: []const u8) void {
     cfg.server_name = null;
 
     var session: c.FwTlsSession = null;
-    if (c.fw_tls_session_open(&session, &cfg) != c.k_ra8_ok) return;
+    if (c.fw_tls_session_open(&session, &cfg) != c.ok) return;
     _ = c.fw_tls_handshake(session);
 
     var sent: usize = 0;

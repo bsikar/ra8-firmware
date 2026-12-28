@@ -17,24 +17,24 @@ fn covProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
 
 fn covMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
     out_mount.?.* = backend.?.*.ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = mount_ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
     _ = path;
     _ = mode;
     out_file.?.* = mount_ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = file_ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
@@ -42,39 +42,39 @@ fn covRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32)
     _ = buf;
     _ = bytes;
     out_read.?.* = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv(.c) c.Ra8Err {
     _ = file_ctx;
     _ = buf;
     _ = bytes;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covSeek(file_ctx: ?*anyopaque, offset: u64) callconv(.c) c.Ra8Err {
     _ = file_ctx;
     _ = offset;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
     _ = file_ctx;
     out_offset.?.* = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covSize(file_ctx: ?*const anyopaque, out_size: ?*u64) callconv(.c) c.Ra8Err {
     _ = file_ctx;
     out_size.?.* = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covStat(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, out: ?*c.Ra8FsStat) callconv(.c) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     out.?.* = .{};
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covListdir(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, cb: c.Ra8FsListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
@@ -82,7 +82,7 @@ fn covListdir(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, cb: c.Ra8FsListdirCb
     _ = path;
     _ = cb;
     _ = cb_ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covDirOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) callconv(.c) c.Ra8Err {
@@ -90,19 +90,19 @@ fn covDirOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaq
     _ = path;
     _ = dir_state;
     _ = state_bytes;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covDirNext(dir_state: ?*anyopaque, out: ?*c.Ra8FsDirent, out_entry: ?*bool) callconv(.c) c.Ra8Err {
     _ = dir_state;
     out.?.* = .{};
     out_entry.?.* = false;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn covDirClose(dir_state: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = dir_state;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const valid_ops: c.Ra8IoFsfmtOps = .{
@@ -130,15 +130,15 @@ const valid_format: c.Ra8IoFsfmt = .{
 
 test "fsfmt required ops validation" {
     c.ra8_log_set_byte_sink(logSink, null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(null));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_register(null));
 
     var fmt = valid_format;
     fmt.name = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_register(&fmt));
     fmt = valid_format;
     fmt.ops = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_register(&fmt));
 
     const required_fields = [_][]const u8{
         "probe", "mount", "unmount", "open", "close",   "read",
@@ -149,7 +149,7 @@ test "fsfmt required ops validation" {
         @field(ops, field_name) = null;
         fmt = valid_format;
         fmt.ops = &ops;
-        try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
+        try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_register(&fmt));
     }
 }
 
@@ -164,13 +164,13 @@ test "fsfmt capability consistency" {
         .{ .cap = "atomic_rename", .op = "rename" },
     };
     inline for (cap_pairs) |pair| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
+        try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
         var ops = valid_ops;
         @field(ops, pair.op) = null;
         var fmt = valid_format;
         @field(fmt.caps, pair.cap) = true;
         fmt.ops = &ops;
-        try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+        try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     }
 
     var fmt = valid_format;
@@ -178,61 +178,61 @@ test "fsfmt capability consistency" {
     fmt.caps.directory_workspace_bytes = 1;
     fmt.caps.max_open_directories = 1;
     fmt.caps.directory_workspace_align = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_register(&fmt));
 
     inline for ([_][]const u8{ "dir_open", "dir_next", "dir_close" }) |member| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
+        try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
         var ops = valid_ops;
         @field(ops, member) = null;
         fmt.ops = &ops;
-        try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+        try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     }
 
     var ops = valid_ops;
     fmt.ops = &ops;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
     fmt.caps.directory_workspace_bytes = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     fmt.caps.directory_workspace_bytes = 1;
     fmt.caps.max_open_directories = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     fmt.caps.max_open_directories = 1;
     fmt.caps.directory_workspace_align = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     fmt.caps.directory_workspace_align = 3;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
     fmt = valid_format;
     fmt.caps.durable_sync = true;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_register(&fmt));
 }
 
 test "fsfmt registry boundaries" {
     c.ra8_log_set_byte_sink(logSink, null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    for (2..c.k_ra8_io_fsfmt_max) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&valid_format));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
+    for (2..c.ra8_io_fsfmt_max) |_| {
+        try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_register(&valid_format));
     }
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_io_fsfmt_register(&valid_format));
+    try std.testing.expectEqual(c.no_mem, c.ra8_io_fsfmt_register(&valid_format));
 
     var out: ?*const c.Ra8IoFsfmt = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_fat16, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_fat12, &out));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_fat16, &out));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_fat32, &out));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_exfat, &out));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_unknown, &out));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_fat16, null));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_fat12, &out));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_fat16, &out));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_fat32, &out));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_exfat, &out));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_io_fsfmt_get_builtin(c.ra8_fs_type_unknown, &out));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&valid_format));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_init());
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_register(&valid_format));
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_probe(null, &out));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_probe(&backend, null));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_io_fsfmt_probe(&backend, &out));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_probe(null, &out));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_fsfmt_probe(&backend, null));
+    try std.testing.expectEqual(c.not_found, c.ra8_io_fsfmt_probe(&backend, &out));
     var marker: u8 = 1;
     backend.ctx = &marker;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_probe(&backend, &out));
+    try std.testing.expectEqual(c.ok, c.ra8_io_fsfmt_probe(&backend, &out));
     try std.testing.expect(out == @as(?*const c.Ra8IoFsfmt, &valid_format));
 }

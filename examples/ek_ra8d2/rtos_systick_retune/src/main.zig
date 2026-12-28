@@ -5,11 +5,11 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1 << 0;
 const fw_clock_module_core: u8 = 1;
-const k_ra8_rtos_tick_hz: u32 = 1000;
+const ra8_rtos_tick_hz: u32 = 1000;
 
 const retune_thread_stack_bytes: usize = 1024;
 const retune_thread_priority: rtos.Priority = 4;
@@ -24,7 +24,7 @@ const rtos_cfg = rtos.KernelConfig{
     .max_mpu_regions = 4,
     .max_grants_per_module = 0,
     .max_modules = 1,
-    .tick_hz = k_ra8_rtos_tick_hz,
+    .tick_hz = ra8_rtos_tick_hz,
 };
 
 const Kernel = rtos.Kernel(rtos_cfg);
@@ -67,16 +67,16 @@ fn readSystRvr() u32 {
 fn threadEntry(_: usize) void {
     const tick: *volatile u32 = &g_rtos_retune_tick;
     while (true) {
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        _ = ra8_board_led_toggle(ra8_board_led1);
         tick.* += 1;
         kernel.sleep(retune_loop_ticks) catch {};
     }
 }
 
 pub fn main() void {
-    const cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
+    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
 
     var cpuclk_hz: u32 = 0;
@@ -86,9 +86,9 @@ pub fn main() void {
     kernel.initInPlace();
     Port.bind(&kernel);
 
-    const expected = rtos.timer.systickReloadFor(cpuclk_hz, k_ra8_rtos_tick_hz) catch 0;
-    const retune_ok = if (clk_err == k_ra8_ok and expected != 0) blk: {
-        Port.initLowLevel(cpuclk_hz, k_ra8_rtos_tick_hz) catch break :blk false;
+    const expected = rtos.timer.systickReloadFor(cpuclk_hz, ra8_rtos_tick_hz) catch 0;
+    const retune_ok = if (clk_err == ok and expected != 0) blk: {
+        Port.initLowLevel(cpuclk_hz, ra8_rtos_tick_hz) catch break :blk false;
         break :blk true;
     } else false;
 
@@ -96,7 +96,7 @@ pub fn main() void {
     const rel_ptr: *volatile u32 = &g_rtos_retune_reload;
     const bad_ptr: *volatile u32 = &g_rtos_retune_bad;
     rel_ptr.* = expected;
-    if (!retune_ok or clk_err != k_ra8_ok or live_rvr != expected) {
+    if (!retune_ok or clk_err != ok or live_rvr != expected) {
         bad_ptr.* = 1;
     }
 

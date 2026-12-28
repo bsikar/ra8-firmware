@@ -54,7 +54,7 @@ fn dispatchIfNew(
     _ = setup_mod.dispatchSetup(&setup);
     state.volWrite(u16, &state.last_dispatched_usbreq, usbreq_live);
 
-    reg.INTSTS0 = ~soc.usb.k_ra8_intsts0_mask_valid;
+    reg.INTSTS0 = ~soc.usb.ra8_intsts0_mask_valid;
 }
 
 /// Process the DVSQ=Default branch of DVST handling.

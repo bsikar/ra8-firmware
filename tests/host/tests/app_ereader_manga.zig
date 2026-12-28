@@ -15,7 +15,7 @@ const t_tile_edge: u32 = 256;
 const t_cap_edge: u32 = 2048;
 const t_cell_bytes: u32 = 256 * 256;
 const t_view_cols: u32 = ((t_fb_w + t_tile_edge - 1) / t_tile_edge) + 1;
-const t_view_rows: u32 = (((t_fb_h - mg.k_mg_statusbar_h) + t_tile_edge - 1) / t_tile_edge) + 1;
+const t_view_rows: u32 = (((t_fb_h - mg.mg_statusbar_h) + t_tile_edge - 1) / t_tile_edge) + 1;
 const t_cells: u32 = (t_view_cols + 1) * (t_view_rows + 1);
 const t_stress_cells: u32 = 4;
 const t_buckets: u32 = 64;
@@ -347,16 +347,16 @@ test "ereader_manga: mg_zone_hit tap-zone classification" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 20)); // status bar
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, -1, 300)); // left of panel
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 1024, 300)); // right of panel
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 600)); // below panel
-    try std.testing.expectEqual(mg.k_mg_zone_pan_up, mg.mg_zone_hit(&state_reader, 500, 100));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_down, mg.mg_zone_hit(&state_reader, 500, 500));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_left, mg.mg_zone_hit(&state_reader, 50, 300));
-    try std.testing.expectEqual(mg.k_mg_zone_pan_right, mg.mg_zone_hit(&state_reader, 950, 300));
-    try std.testing.expectEqual(mg.k_mg_zone_zoom, mg.mg_zone_hit(&state_reader, 500, 300));
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(null, 500, 300)); // null guard
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 20)); // status bar
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(&state_reader, -1, 300)); // left of panel
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(&state_reader, 1024, 300)); // right of panel
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(&state_reader, 500, 600)); // below panel
+    try std.testing.expectEqual(mg.mg_zone_pan_up, mg.mg_zone_hit(&state_reader, 500, 100));
+    try std.testing.expectEqual(mg.mg_zone_pan_down, mg.mg_zone_hit(&state_reader, 500, 500));
+    try std.testing.expectEqual(mg.mg_zone_pan_left, mg.mg_zone_hit(&state_reader, 50, 300));
+    try std.testing.expectEqual(mg.mg_zone_pan_right, mg.mg_zone_hit(&state_reader, 950, 300));
+    try std.testing.expectEqual(mg.mg_zone_zoom, mg.mg_zone_hit(&state_reader, 500, 300));
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(null, 500, 300)); // null guard
 }
 
 test "ereader_manga: mg_reader_tap pan / clamp / zoom" {
@@ -371,7 +371,7 @@ test "ereader_manga: mg_reader_tap pan / clamp / zoom" {
     try std.testing.expectEqual(@as(i32, @intCast(t_page_w - t_fb_w)), state_reader.view_x);
     try std.testing.expect(!mg.mg_reader_tap(&state_reader, 950, 300));
     try std.testing.expect(mg.mg_reader_tap(&state_reader, 500, 300));
-    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_fit), state_reader.zoom);
+    try std.testing.expectEqual(@as(u8, mg.mg_zoom_fit), state_reader.zoom);
     try std.testing.expectEqual(@as(i32, 0), state_reader.view_x);
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&state_reader));
     try std.testing.expect(!mg.mg_reader_tap(&state_reader, 950, 300));
@@ -428,7 +428,7 @@ test "ereader_manga: each geometry bound is enforced" {
     cfg.fb_w = 0;
     try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_w = @intCast(t_fb_w);
-    cfg.fb_h = @intCast(mg.k_mg_statusbar_h);
+    cfg.fb_h = @intCast(mg.mg_statusbar_h);
     try std.testing.expectEqual(c.ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_h = @intCast(t_fb_h);
 

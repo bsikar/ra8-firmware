@@ -9,11 +9,11 @@ comptime {
     _ = @import("example_helpers").psa_kat;
 }
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_ok: u32 = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
 const kat_baud: u32 = 115200;
 const kat_period_ms: u32 = 1000;
@@ -173,10 +173,10 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
         .console_baud = kat_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
     _ = board.console.write(kat_diag_boot);
     fw_tls_mem_init(&kat_heap, kat_heap.len);
     if (fw_tls_crypto_init() != PSA_SUCCESS) {
@@ -197,10 +197,10 @@ pub fn main() void {
         if (!katEcdsaP256()) ok = false;
         if (ok) {
             _ = board.console.write(kat_msg_ok);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             _ = board.console.write(kat_msg_fail);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
         }
         core.time.delayMs(kat_period_ms);
     }

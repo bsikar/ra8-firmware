@@ -10,14 +10,14 @@ test "PSA compat hash, ECDSA sign/verify, random" {
 
     var digest: [32]u8 = undefined;
     var dlen: usize = 0;
-    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_hash_compute(cc.k_psa_alg_sha256, "abc", 3, &digest, digest.len, &dlen));
+    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_hash_compute(cc.psa_alg_sha256, "abc", 3, &digest, digest.len, &dlen));
     try std.testing.expectEqual(@as(usize, 32), dlen);
 
     const kp_seed: [32]u8 = @splat(0x11);
     const kp = try std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(kp_seed);
     var attr = cc.fw_tls_key_attributes_init();
-    cc.fw_tls_set_key_type(&attr, cc.k_psa_key_type_ecc_priv_r1);
-    cc.fw_tls_set_key_algorithm(&attr, cc.k_psa_alg_ecdsa_sha256);
+    cc.fw_tls_set_key_type(&attr, cc.psa_key_type_ecc_priv_r1);
+    cc.fw_tls_set_key_algorithm(&attr, cc.psa_alg_ecdsa_sha256);
     cc.fw_tls_set_key_usage_flags(&attr, 0x00001000);
     var priv_id: u32 = 0;
     const sk = kp.secret_key.toBytes();
@@ -26,21 +26,21 @@ test "PSA compat hash, ECDSA sign/verify, random" {
 
     var sig: [64]u8 = undefined;
     var sig_len: usize = 0;
-    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_sign_hash(priv_id, cc.k_psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig.len, &sig_len));
+    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_sign_hash(priv_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig.len, &sig_len));
     try std.testing.expectEqual(@as(usize, 64), sig_len);
 
     var pub_attr = cc.fw_tls_key_attributes_init();
-    cc.fw_tls_set_key_type(&pub_attr, cc.k_psa_key_type_ecc_pub_r1);
-    cc.fw_tls_set_key_algorithm(&pub_attr, cc.k_psa_alg_ecdsa_sha256);
+    cc.fw_tls_set_key_type(&pub_attr, cc.psa_key_type_ecc_pub_r1);
+    cc.fw_tls_set_key_algorithm(&pub_attr, cc.psa_alg_ecdsa_sha256);
     cc.fw_tls_set_key_usage_flags(&pub_attr, 0x00002000);
     var pub_id: u32 = 0;
     const pk = kp.public_key.toUncompressedSec1();
     try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_key_import(&pub_attr, &pk, pk.len, &pub_id));
     defer _ = cc.fw_tls_key_destroy(pub_id);
-    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_verify_hash(pub_id, cc.k_psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig_len));
+    try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_verify_hash(pub_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig_len));
 
     sig[0] ^= 1;
-    try std.testing.expectEqual(cc.k_psa_error_invalid_signature, cc.fw_tls_verify_hash(pub_id, cc.k_psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig_len));
+    try std.testing.expectEqual(cc.psa_error_invalid_signature, cc.fw_tls_verify_hash(pub_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig_len));
 
     var rng_buf: [16]u8 = @splat(0);
     try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_random(&rng_buf, rng_buf.len));
@@ -83,8 +83,8 @@ test "fw_tls_aead_encrypt guards pt_len+16 overflow and fw_tls_aes scrubs key ta
     defer cc.fw_tls_crypto_deinit();
 
     var attr = cc.fw_tls_key_attributes_init();
-    cc.fw_tls_set_key_type(&attr, cc.k_psa_key_type_aes);
-    cc.fw_tls_set_key_algorithm(&attr, cc.k_psa_alg_gcm);
+    cc.fw_tls_set_key_type(&attr, cc.psa_key_type_aes);
+    cc.fw_tls_set_key_algorithm(&attr, cc.psa_alg_gcm);
     cc.fw_tls_set_key_usage_flags(&attr, 0x00000100);
     const aes_key: [16]u8 = @splat(0x33);
     var key_id: u32 = 0;
@@ -95,8 +95,8 @@ test "fw_tls_aead_encrypt guards pt_len+16 overflow and fw_tls_aes scrubs key ta
     var out_buf: [32]u8 = undefined;
     var out_len: usize = 0;
     try std.testing.expectEqual(
-        cc.k_psa_error_invalid_argument,
-        cc.fw_tls_aead_encrypt(key_id, cc.k_psa_alg_gcm, &nonce, nonce.len, null, 0, &out_buf, std.math.maxInt(usize) - 8, &out_buf, out_buf.len, &out_len),
+        cc.psa_error_invalid_argument,
+        cc.fw_tls_aead_encrypt(key_id, cc.psa_alg_gcm, &nonce, nonce.len, null, 0, &out_buf, std.math.maxInt(usize) - 8, &out_buf, out_buf.len, &out_len),
     );
 
     // Switching from a 256-bit key to a 128-bit key scrubs the upper 16 bytes of ctx.key.

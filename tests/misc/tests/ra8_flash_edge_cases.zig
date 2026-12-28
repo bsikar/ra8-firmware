@@ -31,7 +31,7 @@ fn makeCfg() c.Ra8FlashCfg {
 test "flash blank_check on partially-erased page returns false" {
     c.ra8_fake_mmap_reset();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_flash_init(&cfg));
 
     const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..16) |i| {
@@ -42,18 +42,18 @@ test "flash blank_check on partially-erased page returns false" {
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 32, &blank));
+    try std.testing.expectEqual(c.ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 32, &blank));
     try std.testing.expect(!blank);
 
     blank = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 16, &blank));
+    try std.testing.expectEqual(c.ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 16, &blank));
     try std.testing.expect(blank);
 }
 
 test "flash blank_check spanning page boundary" {
     c.ra8_fake_mmap_reset();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_flash_init(&cfg));
 
     const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..32) |i| {
@@ -64,7 +64,7 @@ test "flash blank_check spanning page boundary" {
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 64, &blank));
+    try std.testing.expectEqual(c.ok, c.ra8_flash_blank_check(flash_edge_addr_extra_in, 64, &blank));
     try std.testing.expect(!blank);
 }
 
@@ -72,44 +72,44 @@ test "flash write_block rejects spans crossing the 32-byte page" {
     c.ra8_fake_mmap_reset();
     const buf: [32]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(soc.flash.k_ra8_flash_code_start + 30), &buf, 8, c.k_ra8_flash_world_ns),
+        c.invalid_arg,
+        c.ra8_flash_write_block(@intCast(soc.flash.ra8_flash_code_start + 30), &buf, 8, c.ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_flash_write_block(@intCast(soc.flash.k_ra8_flash_code_start + 28), &buf, 8, c.k_ra8_flash_world_ns),
+        c.invalid_arg,
+        c.ra8_flash_write_block(@intCast(soc.flash.ra8_flash_code_start + 28), &buf, 8, c.ra8_flash_world_ns),
     );
 }
 
 test "flash config_set_write returns hw_error when MSTATR sets OTERR" {
     c.ra8_fake_mmap_reset();
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(
-        soc.flash.k_ra8_mstatr_mask_mrdy | soc.flash.k_ra8_mstatr_mask_oterr,
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(
+        soc.flash.ra8_mstatr_mask_mrdy | soc.flash.ra8_mstatr_mask_oterr,
     );
 
-    const buf: [soc.flash.k_ra8_mram_config_set_word_count]u16 = @splat(0);
+    const buf: [soc.flash.ra8_mram_config_set_word_count]u16 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_error,
+        c.hw_error,
         c.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf),
     );
 }
 
 test "flash extra_mram_erase rejects address outside the window" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_extra_mram_erase(flash_edge_addr_extra_bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_flash_extra_mram_erase(flash_edge_addr_extra_bad));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_flash_extra_mram_erase(flash_edge_addr_below_mram),
     );
 }
 
 test "flash config_set_write returns hw_timeout if MRDY never asserts" {
     c.ra8_fake_mmap_reset();
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = 0;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = 0;
 
-    const buf: [soc.flash.k_ra8_mram_config_set_word_count]u16 = @splat(0);
+    const buf: [soc.flash.ra8_mram_config_set_word_count]u16 = @splat(0);
     const r = c.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf);
-    try std.testing.expect(r == c.k_ra8_err_hw_timeout or r == c.k_ra8_err_hw_error);
+    try std.testing.expect(r == c.hw_timeout or r == c.hw_error);
 }
 
 test "flash MC/DC: window_allows_pure AND" {
@@ -126,35 +126,35 @@ test "flash MC/DC: window_allows_pure AND" {
 test "flash MC/DC: wait_buffer_ready AND (line 150)" {
     c.ra8_fake_mmap_reset();
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(
-        soc.flash.k_ra8_mrcps_mask_prgbsyc | soc.flash.k_ra8_mrcps_mask_abuffull,
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(
+        soc.flash.ra8_mrcps_mask_prgbsyc | soc.flash.ra8_mrcps_mask_abuffull,
     );
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_prgbsyc);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_prgbsyc);
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abuffull);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_abuffull);
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = 0;
+    try std.testing.expectEqual(c.ok, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
 }
 
 test "flash MC/DC: wait_commit_done AND (line 181)" {
     c.ra8_fake_mmap_reset();
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = 0;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = 0;
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(
-        soc.flash.k_ra8_mrcps_mask_abufemp | soc.flash.k_ra8_mrcps_mask_prgbsyc,
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(
+        soc.flash.ra8_mrcps_mask_abufemp | soc.flash.ra8_mrcps_mask_prgbsyc,
     );
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_prgbsyc);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_prgbsyc);
+    try std.testing.expectEqual(c.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
 
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_abufemp);
+    try std.testing.expectEqual(c.ok, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
 }

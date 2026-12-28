@@ -39,11 +39,11 @@ fn spiXfer(_: ?*const anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callcon
 
 fn sdSpiOpen() u16 {
     const err = abi.ra8_board_pmod2_spi_bus_init();
-    if (err != abi.k_ra8_ok_u16) return err;
+    if (err != abi.ra8_ok_u16) return err;
     const cfg: abi.SciSpiCfg = .{
-        .baud_hz = abi.k_ra8_sdmmc_spi_clock_init_hz,
+        .baud_hz = abi.ra8_sdmmc_spi_clock_init_hz,
         .pclk_hz = pclka_hz_state,
-        .mode = abi.k_ra8_spi_mode_0,
+        .mode = abi.ra8_spi_mode_0,
         .lsb_first = false,
     };
     return abi.ra8_sci_spi_init(app_cfg.microsd_sd_spi_channel, &cfg);
@@ -51,13 +51,13 @@ fn sdSpiOpen() u16 {
 
 fn sdSnapshot() u16 {
     var err = sdSpiOpen();
-    if (err != abi.k_ra8_ok_u16) {
+    if (err != abi.ra8_ok_u16) {
         @as(*volatile u32, &dbg_sd_err).* = err;
         return err;
     }
     const tr: abi.SdmmcSpiTransport = .{ .set_clock = spiSetClock, .cs = spiCs, .xfer = spiXfer, .ctx = &pclka_hz_state };
     err = abi.ra8_sdmmc_spi_init(&tr);
-    if (err != abi.k_ra8_ok_u16) {
+    if (err != abi.ra8_ok_u16) {
         @as(*volatile u32, &dbg_sd_err).* = err;
         return err;
     }
@@ -67,7 +67,7 @@ fn sdSnapshot() u16 {
     for (0..app_cfg.microsd_sectors) |lba| {
         const off = lba * app_cfg.microsd_block_size;
         err = abi.ra8_sdmmc_spi_read_block(@intCast(lba), steps.s_usb_selftest_microsd_sd_snapshot[off..].ptr);
-        if (err != abi.k_ra8_ok_u16) {
+        if (err != abi.ra8_ok_u16) {
             @as(*volatile u32, &dbg_sd_err).* = err;
             return err;
         }
@@ -76,7 +76,7 @@ fn sdSnapshot() u16 {
     const hi = steps.s_usb_selftest_microsd_sd_snapshot[app_cfg.microsd_bootsig_off + 1] == app_cfg.microsd_bootsig_hi;
     @as(*volatile u32, &steps.s_usb_selftest_microsd_dbg_bootsig).* = if (lo and hi) 1 else 0;
     @as(*volatile u32, &dbg_sd_err).* = 0;
-    return abi.k_ra8_ok_u16;
+    return abi.ra8_ok_u16;
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
@@ -92,21 +92,21 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = app_cfg.microsd_baud,
-        .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
+        .leds_mask = abi.ra8_board_bringup_led1 | abi.ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbfs_clock_enable() != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbhs_pll_enable() != abi.ok) panicHalt();
     var pclka_hz: u32 = 0;
-    const mod: abi.FwClockModule = .{ .kind = abi.fw_clock_module_uart_val, .index = abi.k_ra8_board_pmod2_sci_channel };
-    if (abi.fw_clock_rate_for(abi.ra8_board_clock(), mod, &pclka_hz) != abi.k_ra8_ok) panicHalt();
+    const mod: abi.FwClockModule = .{ .kind = abi.fw_clock_module_uart_val, .index = abi.ra8_board_pmod2_sci_channel };
+    if (abi.fw_clock_rate_for(abi.ra8_board_clock(), mod, &pclka_hz) != abi.ok) panicHalt();
     pclka_hz_state = pclka_hz;
     _ = sdSnapshot();
-    if (abi.ra8_board_usb_port_init(abi.k_ra8_board_usb_port_fs, abi.k_ra8_board_usb_role_device) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usbhs_pwr_set(true) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbhs_pin_vbus, abi.k_ra8_psel_usb_hs, "microsd.hs_vbus") != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_usb_port_init(abi.ra8_board_usb_port_fs, abi.ra8_board_usb_role_device) != abi.ok) panicHalt();
+    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.ok) panicHalt();
+    if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "microsd.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
     abi._tx_initialize_kernel_enter();
     panicHalt();

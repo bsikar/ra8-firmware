@@ -49,7 +49,7 @@ fn mountImage(io: std.Io, image_out: []const u8, h: *host.Host, mount: *?*fw_fs.
         host.abort(h);
         return false;
     }
-    if (fw_fs.abi.ra8_fs_mount(&h.backend, mount) != err.k_ra8_ok or h.disk.io_failed) {
+    if (fw_fs.abi.ra8_fs_mount(&h.backend, mount) != err.ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }
@@ -57,7 +57,7 @@ fn mountImage(io: std.Io, image_out: []const u8, h: *host.Host, mount: *?*fw_fs.
 }
 
 fn finishImage(h: *host.Host, mount: *fw_fs.Mount) bool {
-    if (fw_fs.abi.ra8_fs_unmount(mount) != err.k_ra8_ok or h.disk.io_failed) {
+    if (fw_fs.abi.ra8_fs_unmount(mount) != err.ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }

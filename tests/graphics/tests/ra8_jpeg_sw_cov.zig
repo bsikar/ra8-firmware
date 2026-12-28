@@ -98,7 +98,7 @@ test "jpeg_sw_cov get_dimensions: jpeg_len<4 -> invalid_size (line 495)" {
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, 3, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_size), e);
 }
 
 test "jpeg_sw_cov get_dimensions: non-FF byte -> protocol_error (line 503)" {
@@ -107,7 +107,7 @@ test "jpeg_sw_cov get_dimensions: non-FF byte -> protocol_error (line 503)" {
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, buf.len, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), e);
 }
 
 test "jpeg_sw_cov get_dimensions: pad run to EOF (line 511)" {
@@ -116,7 +116,7 @@ test "jpeg_sw_cov get_dimensions: pad run to EOF (line 511)" {
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, buf.len, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), e);
 }
 
 test "jpeg_sw_cov get_dimensions: truncated after marker (line 520)" {
@@ -125,7 +125,7 @@ test "jpeg_sw_cov get_dimensions: truncated after marker (line 520)" {
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, buf.len, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), e);
 }
 
 test "jpeg_sw_cov get_dimensions: SOF0 seglen<8 -> protocol_error (line 528)" {
@@ -134,7 +134,7 @@ test "jpeg_sw_cov get_dimensions: SOF0 seglen<8 -> protocol_error (line 528)" {
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, buf.len, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), e);
 }
 
 test "jpeg_sw_cov get_dimensions: SOF0 precision!=8 -> not_supported (line 532)" {
@@ -152,5 +152,5 @@ test "jpeg_sw_cov get_dimensions: SOF0 precision!=8 -> not_supported (line 532)"
     var w: u16 = 0;
     var h: u16 = 0;
     const e = c.fw_jpeg_sw_get_dimensions(&buf, buf.len, &w, &h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), e);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_supported), e);
 }

@@ -347,9 +347,9 @@ export fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u8) u16 {
 comptime {
     // The identity strings and the three GLCDC pin tables are exported by
     // C-ABI symbol name for host board tests and external consumers.
-    @export(&c_board_name, .{ .name = "k_ra8_board_name" });
-    @export(&c_board_doc_rev, .{ .name = "k_ra8_board_doc_rev" });
-    @export(&c_board_mcu, .{ .name = "k_ra8_board_mcu" });
+    @export(&c_board_name, .{ .name = "ra8_board_name" });
+    @export(&c_board_doc_rev, .{ .name = "ra8_board_doc_rev" });
+    @export(&c_board_mcu, .{ .name = "ra8_board_mcu" });
 
     @export(&c_glcdc_rgb888_pins, .{ .name = "g_ra8_board_glcdc_rgb888_pins" });
     @export(&c_glcdc_rgb666_pins, .{ .name = "g_ra8_board_glcdc_rgb666_pins" });

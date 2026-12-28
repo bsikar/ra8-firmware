@@ -22,7 +22,7 @@ test "ra8_dual_core_cov: is_running returns false before any release (ACT=0)" {
 test "ra8_dual_core_cov: release rejects NULL entry" {
     resetMmio();
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_cpu1_release(null, @ptrFromInt(dc_cov_dummy_sp)),
     );
 }
@@ -30,7 +30,7 @@ test "ra8_dual_core_cov: release rejects NULL entry" {
 test "ra8_dual_core_cov: release rejects mis-aligned entry" {
     resetMmio();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_cpu1_release(@ptrFromInt(dc_cov_dummy_entry + 1), @ptrFromInt(dc_cov_dummy_sp)),
     );
 }
@@ -38,7 +38,7 @@ test "ra8_dual_core_cov: release rejects mis-aligned entry" {
 test "ra8_dual_core_cov: release rejects mis-aligned sp" {
     resetMmio();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_cpu1_release(@ptrFromInt(dc_cov_dummy_entry), @ptrFromInt(dc_cov_dummy_sp + 1)),
     );
 }
@@ -46,7 +46,7 @@ test "ra8_dual_core_cov: release rejects mis-aligned sp" {
 test "ra8_dual_core_cov: release with valid args -> is_running true" {
     resetMmio();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_cpu1_release(@ptrFromInt(dc_cov_dummy_entry), @ptrFromInt(dc_cov_dummy_sp)),
     );
     try std.testing.expectEqual(true, c.ra8_cpu1_is_running());
@@ -54,16 +54,16 @@ test "ra8_dual_core_cov: release with valid args -> is_running true" {
 
 test "ra8_dual_core_cov: halt -> is_running false (active but stalled)" {
     resetMmio();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cpu1_halt());
+    try std.testing.expectEqual(c.ok, c.ra8_cpu1_halt());
     try std.testing.expectEqual(false, c.ra8_cpu1_is_running());
 }
 
 test "ra8_dual_core_cov: release ACT-poll timeout" {
     resetMmio();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_dual_core_test_actcsr_key()));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(c.ra8_dual_core_test_actcsr_key()));
     try std.testing.expectEqual(
-        c.k_ra8_err_timeout,
+        c.timeout,
         c.ra8_cpu1_release(@ptrFromInt(dc_cov_dummy_entry), @ptrFromInt(dc_cov_dummy_sp)),
     );
     c.ra8_fake_mmio_reset();

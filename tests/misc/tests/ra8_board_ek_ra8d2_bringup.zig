@@ -30,32 +30,32 @@ fn oscsfPreseed() void {
 test "bringup: null cfg rejected" {
     resetState();
     var out: c.Ra8BoardBringupOut = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.abi.ra8_board_bringup(null, &out));
+    try std.testing.expectEqual(c.null_ptr, board.abi.ra8_board_bringup(null, &out));
 }
 
 test "bringup: null out rejected" {
     resetState();
     const cfg: c.Ra8BoardBringupCfg = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.abi.ra8_board_bringup(&cfg, null));
+    try std.testing.expectEqual(c.null_ptr, board.abi.ra8_board_bringup(&cfg, null));
 }
 
 test "bringup: unknown leds_mask bit rejected" {
     resetState();
     var cfg: c.Ra8BoardBringupCfg = .{};
-    cfg.leds_mask = @as(u32, c.k_ra8_board_bringup_leds_all) + 1;
+    cfg.leds_mask = @as(u32, c.ra8_board_bringup_leds_all) + 1;
     var out: c.Ra8BoardBringupOut = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.abi.ra8_board_bringup(&cfg, &out));
+    try std.testing.expectEqual(c.invalid_arg, board.abi.ra8_board_bringup(&cfg, &out));
 }
 
 test "bringup: clock failure propagated, out untouched" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
     const cfg: c.Ra8BoardBringupCfg = .{};
     var out: c.Ra8BoardBringupOut = .{
         .cpuclk0_hz = bringup_poison_hz,
         .pclka_hz = bringup_poison_hz,
     };
-    try std.testing.expect(board.abi.ra8_board_bringup(&cfg, &out) != c.k_ra8_ok);
+    try std.testing.expect(board.abi.ra8_board_bringup(&cfg, &out) != c.ok);
     try std.testing.expectEqual(bringup_poison_hz, out.cpuclk0_hz);
     try std.testing.expectEqual(bringup_poison_hz, out.pclka_hz);
 }
@@ -65,12 +65,12 @@ test "bringup: zero baud skips the console" {
     oscsfPreseed();
     const cfg: c.Ra8BoardBringupCfg = .{};
     var out: c.Ra8BoardBringupOut = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_bringup(&cfg, &out));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), out.cpuclk0_hz);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), out.pclka_hz);
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_bringup(&cfg, &out));
+    try std.testing.expectEqual(@as(u32, c.ra8_cpuclk0_hz), out.cpuclk0_hz);
+    try std.testing.expectEqual(@as(u32, c.ra8_pclka_hz), out.pclka_hz);
     const byte: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         board.abi.ra8_board_uart_console_write(@ptrCast(&byte), 1),
     );
 }
@@ -79,12 +79,12 @@ test "bringup: LED pin conflict propagated" {
     resetState();
     oscsfPreseed();
     var led1_pin: c.Ra8PortPin = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(c.k_ra8_board_led1, &led1_pin));
-    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(led1_pin, "test.led1.conflict"));
+    try std.testing.expectEqual(c.ok, c.ra8_board_led_pin(c.ra8_board_led1, &led1_pin));
+    try std.testing.expectEqual(c.ok, fw_core.pin_validator.claim(led1_pin, "test.led1.conflict"));
     var cfg: c.Ra8BoardBringupCfg = .{};
-    cfg.leds_mask = c.k_ra8_board_bringup_led1;
+    cfg.leds_mask = c.ra8_board_bringup_led1;
     var out: c.Ra8BoardBringupOut = .{};
-    try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.abi.ra8_board_bringup(&cfg, &out));
+    try std.testing.expectEqual(c.gpio_conflict, board.abi.ra8_board_bringup(&cfg, &out));
 }
 
 test "bringup: full prologue, console + LEDs + interrupts" {
@@ -92,21 +92,21 @@ test "bringup: full prologue, console + LEDs + interrupts" {
     oscsfPreseed();
     const cfg: c.Ra8BoardBringupCfg = .{
         .console_baud = bringup_console_baud,
-        .leds_mask = c.k_ra8_board_bringup_leds_all,
+        .leds_mask = c.ra8_board_bringup_leds_all,
         .enable_interrupts = true,
     };
     var out: c.Ra8BoardBringupOut = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_bringup(&cfg, &out));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), out.cpuclk0_hz);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), out.pclka_hz);
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_bringup(&cfg, &out));
+    try std.testing.expectEqual(@as(u32, c.ra8_cpuclk0_hz), out.cpuclk0_hz);
+    try std.testing.expectEqual(@as(u32, c.ra8_pclka_hz), out.pclka_hz);
 
     const byte: u8 = 0x41;
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_write(@ptrCast(&byte), 1));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_uart_console_write(@ptrCast(&byte), 1));
 
     var led: u8 = 0;
-    while (led < c.k_ra8_board_led_count) : (led += 1) {
+    while (led < c.ra8_board_led_count) : (led += 1) {
         var pin: c.Ra8PortPin = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(led, &pin));
-        try std.testing.expect(fw_core.pin_validator.claim(pin, "test.led.after") != c.k_ra8_ok);
+        try std.testing.expectEqual(c.ok, c.ra8_board_led_pin(led, &pin));
+        try std.testing.expect(fw_core.pin_validator.claim(pin, "test.led.after") != c.ok);
     }
 }

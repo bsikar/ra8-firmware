@@ -18,7 +18,7 @@ pub const C6FwverPumpStats = extern struct {
 };
 
 pub const c6_fwver_sck_hz: u32 = 5_000_000;
-const k_ra8_board_pmod1_sci_channel: u32 = 2;
+const ra8_board_pmod1_sci_channel: u32 = 2;
 pub const c6_fwver_frame_bytes: u32 = 1600;
 const max_payload_size: u32 = 1588;
 const c6_fwver_str_max: usize = 256;
@@ -96,7 +96,7 @@ pub fn c6_fwver_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_fwver_put_u32(pclka_hz);
     c6_fwver_puts("\r\n");
     c6_fwver_puts("c6_fwver: spi sci=");
-    c6_fwver_put_u32(k_ra8_board_pmod1_sci_channel);
+    c6_fwver_put_u32(ra8_board_pmod1_sci_channel);
     c6_fwver_puts(" sck_hz=");
     c6_fwver_put_u32(c6_fwver_sck_hz);
     c6_fwver_puts(" frame_bytes=");

@@ -7,17 +7,16 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_npu_region_count: usize = 8;
+const ra8_npu_region_count: usize = 8;
 
-const k_ra8_npu_fake_magic: u32 = 0x5E55_0000;
-const k_ra8_npu_fake_op_addk: u32 = 2;
-const k_ra8_npu_fake_word_op: usize = 0;
-const k_ra8_npu_fake_word_src: usize = 1;
-const k_ra8_npu_fake_word_dst: usize = 2;
-const k_ra8_npu_fake_word_count: usize = 3;
-const k_ra8_npu_fake_word_const: usize = 4;
-const k_ra8_npu_fake_word_num: usize = 5;
+const ra8_npu_fake_magic: u32 = 0x5E55_0000;
+const ra8_npu_fake_op_addk: u32 = 2;
+const ra8_npu_fake_word_op: usize = 0;
+const ra8_npu_fake_word_src: usize = 1;
+const ra8_npu_fake_word_dst: usize = 2;
+const ra8_npu_fake_word_count: usize = 3;
+const ra8_npu_fake_word_const: usize = 4;
+const ra8_npu_fake_word_num: usize = 5;
 
 const npu_smoke_baud: u32 = 115200;
 const npu_smoke_arena_bytes: usize = 64;
@@ -42,7 +41,7 @@ const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
     region_count: u8 = 0,
-    region_base: [k_ra8_npu_region_count]u64 = @splat(0),
+    region_base: [ra8_npu_region_count]u64 = @splat(0),
 };
 
 const Ra8NpuStatus = extern struct {
@@ -66,7 +65,7 @@ extern fn ethosu_invoke_v3(
 ) callconv(.c) i32;
 extern fn ethosu_release_driver(drv: ?*anyopaque) callconv(.c) void;
 
-var npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
+var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
 var npu_weights: [npu_smoke_arena_bytes]u8 = @splat(0);
 var npu_input: [npu_smoke_arena_bytes]u8 = @splat(0);
 var npu_output: [npu_smoke_arena_bytes]u8 = @splat(0);
@@ -89,16 +88,16 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(npu_smoke_baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (board.console.init(npu_smoke_baud) != core.err.ok) panicHalt();
 }
 
 fn buildStream() void {
-    npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
-    npu_cmd_stream[k_ra8_npu_fake_word_src] = npu_smoke_region_input;
-    npu_cmd_stream[k_ra8_npu_fake_word_dst] = npu_smoke_region_output;
-    npu_cmd_stream[k_ra8_npu_fake_word_count] = npu_smoke_arena_bytes;
-    npu_cmd_stream[k_ra8_npu_fake_word_const] = npu_smoke_addk;
+    npu_cmd_stream[ra8_npu_fake_word_op] = ra8_npu_fake_magic | ra8_npu_fake_op_addk;
+    npu_cmd_stream[ra8_npu_fake_word_src] = npu_smoke_region_input;
+    npu_cmd_stream[ra8_npu_fake_word_dst] = npu_smoke_region_output;
+    npu_cmd_stream[ra8_npu_fake_word_count] = npu_smoke_arena_bytes;
+    npu_cmd_stream[ra8_npu_fake_word_const] = npu_smoke_addk;
 }
 
 fn seedArenas() void {
@@ -120,9 +119,9 @@ fn runJob() u16 {
     job.region_base[npu_smoke_region_output] = @intFromPtr(&npu_output);
 
     var err = hal.abi.ra8_npu_submit(&job);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.abi.ra8_npu_run();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return hal.abi.ra8_npu_wait();
 }
 
@@ -172,14 +171,14 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (hal.abi.ra8_npu_init() == k_ra8_ok) {
+    if (hal.abi.ra8_npu_init() == core.err.ok) {
         _ = hal.abi.ra8_npu_read_id(&id);
         @as(*volatile u32, &g_npu_smoke_id).* = id;
         buildStream();
         seedArenas();
-        run_ok = (runJob() == k_ra8_ok);
+        run_ok = (runJob() == core.err.ok);
         var st = Ra8NpuStatus{};
-        if (ra8_npu_read_status(&st) == k_ra8_ok) {
+        if (ra8_npu_read_status(&st) == core.err.ok) {
             @as(*volatile u32, &g_npu_smoke_status).* = st.raw;
         }
         const matched = verify(&check);

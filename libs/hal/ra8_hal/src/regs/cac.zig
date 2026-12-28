@@ -3,7 +3,7 @@
 //! Pure-Zig RA8 `cac` peripheral register definitions and MMIO accessors.
 
 pub const Ra8CacAddr = usize;
-pub const k_ra8_cac_base_addr: Ra8CacAddr = 0x40202400;
+pub const ra8_cac_base_addr: Ra8CacAddr = 0x40202400;
 
 pub const RCacRegs = extern struct {
     CACR0: u8,
@@ -18,5 +18,5 @@ pub const RCacRegs = extern struct {
 };
 
 pub inline fn ra8_cac() *volatile RCacRegs {
-    return @ptrFromInt(@as(usize, @intCast(k_ra8_cac_base_addr)));
+    return @ptrFromInt(@as(usize, @intCast(ra8_cac_base_addr)));
 }

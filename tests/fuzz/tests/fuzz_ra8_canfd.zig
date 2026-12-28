@@ -17,7 +17,7 @@ fn fuzzOne(data: []const u8) void {
     if (data.len < header_bytes or data.len > max_input) return;
 
     c.ra8_fake_mmap_reset();
-    if (c.ra8_canfd_init(channel) != c.k_ra8_ok) return;
+    if (c.ra8_canfd_init(channel) != c.ok) return;
 
     const id_word = std.mem.readInt(u32, data[0..4], .little);
     const ptr_word = std.mem.readInt(u32, data[4..8], .little);
@@ -29,11 +29,11 @@ fn fuzzOne(data: []const u8) void {
     reg.*.CFDRF[0].PTR = ptr_word;
     reg.*.CFDRF[0].FDSTS = fdsts_word;
 
-    const copy_len = @min(payload.len, soc.canfd.k_ra8_canfd_data_bytes_max);
+    const copy_len = @min(payload.len, soc.canfd.ra8_canfd_data_bytes_max);
     for (payload[0..copy_len], 0..) |b, idx| {
         reg.*.CFDRF[0].DF[idx] = b;
     }
-    reg.*.CFDRFSTS[0] &= ~@as(u32, soc.canfd.k_ra8_rfsts_bit_empty);
+    reg.*.CFDRFSTS[0] &= ~@as(u32, soc.canfd.ra8_rfsts_bit_empty);
 
     var out: c.Ra8CanfdFrame = .{};
     _ = c.ra8_canfd_receive(channel, &out);

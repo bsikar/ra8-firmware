@@ -20,10 +20,10 @@ test "stub-gate: TRNG is a reachable deterministic PRNG (insecure)" {
     var a: [stub_trng_len]u8 = @splat(0);
     var b: [stub_trng_len]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&a, stub_trng_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&b, stub_trng_len));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&a, stub_trng_len));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&b, stub_trng_len));
 
     try std.testing.expectEqualSlices(u8, &a, &b);
 
@@ -44,10 +44,10 @@ test "stub-gate: vault store + challenge reachable and deterministic" {
         chal[i] = @intCast(stub_key_bytes - i);
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_store(stub_slot_zero, &key));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out2));
+    try std.testing.expectEqual(c.ok, c.fw_key_vault_init());
+    try std.testing.expectEqual(c.ok, c.fw_key_vault_store(stub_slot_zero, &key));
+    try std.testing.expectEqual(c.ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out1));
+    try std.testing.expectEqual(c.ok, c.fw_key_vault_sha256_xor_challenge(stub_slot_zero, &chal, &out2));
 
     try std.testing.expectEqualSlices(u8, &out1, &out2);
 }
@@ -60,11 +60,11 @@ test "stub-gate: RSIP key-wrap round-trips (non-cryptographic)" {
     }
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        rsip_ext.ra8_rsip_key_inject_aes(&wrapped, &raw, rsip_ext.k_ra8_rsip_aes_key_bits_128),
+        c.ok,
+        rsip_ext.ra8_rsip_key_inject_aes(&wrapped, &raw, rsip_ext.ra8_rsip_aes_key_bits_128),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        rsip_ext.ra8_rsip_key_validate(&wrapped, rsip_ext.k_ra8_rsip_wrapped_type_aes),
+        c.ok,
+        rsip_ext.ra8_rsip_key_validate(&wrapped, rsip_ext.ra8_rsip_wrapped_type_aes),
     );
 }

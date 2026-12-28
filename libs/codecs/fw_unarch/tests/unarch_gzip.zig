@@ -133,7 +133,7 @@ fn assertHostileVariableHeaders(got: *usize) !void {
     tiny[2] = 8;
     tiny[3] = 0x08;
     @memset(tiny[tg_off_extra..][0..tg_len_unterm], 'n');
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(&tiny, null, got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(&tiny, null, got));
 
     const big = &s_member;
     @memset(big, 0);
@@ -144,7 +144,7 @@ fn assertHostileVariableHeaders(got: *usize) !void {
     @memset(big[tg_off_extra..][0..tg_longname], 'n');
     big[t_hdr_fixed + tg_longname] = 0;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
+        @as(fw_core.err.Err, fw_core.err.validation_failed),
         tgUnwrap(big[0 .. 10 + tg_longname + 1], null, got),
     );
 
@@ -155,7 +155,7 @@ fn assertHostileVariableHeaders(got: *usize) !void {
     fx[3] = 0x04;
     fx[t_hdr_fixed] = t_byte_mask;
     fx[t_hdr_fixed_p1] = 0x00;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(&fx, null, got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(&fx, null, got));
 }
 
 test "gzip: magic probe + argument guards" {
@@ -171,29 +171,29 @@ test "gzip: magic probe + argument guards" {
     var got: usize = 1;
     var mem: unarch.Mem = .{ .base = &s_member, .len = 32 };
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_gzip_unwrap(null, &mem, 32, &s_arena, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_gzip_unwrap(ua.unarch_mem_read, &mem, 32, null, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_gzip_unwrap(ua.unarch_mem_read, &mem, 32, &s_arena, 8, null, null),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_gzip_unwrap(ua.unarch_mem_read, &mem, 0, &s_arena, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_gzip_unwrap(ua.unarch_mem_read, &mem, 32, &s_arena, 0, null, &got),
     );
     var bad = fw_core.decomp.defaultLimits();
     bad.max_iterations = 0;
     const len = try tgBuild(s_payload[0..16], 0);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_arg), tgUnwrap(s_member[0..len], &bad, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.invalid_arg), tgUnwrap(s_member[0..len], &bad, &got));
 }
 
 test "gzip: honest members decode" {
@@ -201,17 +201,17 @@ test "gzip: honest members decode" {
     var got: usize = 0;
 
     var len = try tgBuild(s_payload[0..tg_payload], 0);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(tg_payload, got);
     try testing.expectEqualSlices(u8, s_payload[0..got], s_arena[0..got]);
 
     len = try tgBuild(s_payload[0..tg_payload], t_magic_b0);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(tg_payload, got);
     try testing.expectEqualSlices(u8, s_payload[0..got], s_arena[0..got]);
 
     len = try tgBuild(s_payload[0..0], 0);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
 }
 
@@ -221,25 +221,25 @@ test "gzip: hostile headers rejected" {
 
     var save = s_member[0];
     s_member[0] = t_magic_wrong;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.not_supported), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
     s_member[0] = save;
 
     save = s_member[2];
     s_member[2] = t_method_wrong;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.not_supported), tgUnwrap(s_member[0..len], null, &got));
     s_member[2] = save;
 
     save = s_member[3];
     s_member[3] |= 0x20;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.not_supported), tgUnwrap(s_member[0..len], null, &got));
     s_member[3] = save;
 
     s_member[t_hdr_fixed] ^= t_byte_mask;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
     s_member[t_hdr_fixed] ^= t_byte_mask;
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(s_member[0..6], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(s_member[0..6], null, &got));
     try assertHostileVariableHeaders(&got);
 }
 
@@ -250,25 +250,25 @@ test "gzip: hostile bodies + trailers rejected" {
 
     const save = s_member[10];
     s_member[t_hdr_fixed] = 0x06;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
     s_member[t_hdr_fixed] = save;
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(s_member[0 .. len - 20], null, &got));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(s_member[0 .. len - 4], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(s_member[0 .. len - 20], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(s_member[0 .. len - 4], null, &got));
 
     s_member[len - 8] ^= t_byte_mask;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
     s_member[len - 8] ^= t_byte_mask;
 
     s_member[len - 1] ^= t_byte_mask;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.checksum_mismatch), tgUnwrap(s_member[0..len], null, &got));
     s_member[len - 1] ^= t_byte_mask;
 
     s_member[len] = t_trailing_junk;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), tgUnwrap(s_member[0 .. len + 1], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), tgUnwrap(s_member[0 .. len + 1], null, &got));
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), tgUnwrap(s_member[0..len], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), tgUnwrap(s_member[0..len], null, &got));
     try testing.expectEqual(@as(usize, 256), got);
 }
 
@@ -280,22 +280,22 @@ test "gzip: policy bounds fire" {
     var lim = fw_core.decomp.defaultLimits();
     lim.max_ratio = 2;
     lim.ratio_grace_bytes = 16;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_ratio), tgUnwrap(s_member[0..len], &lim, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.decomp_ratio), tgUnwrap(s_member[0..len], &lim, &got));
     try testing.expectEqual(@as(usize, 0), got);
 
     lim = fw_core.decomp.defaultLimits();
     lim.max_output_bytes = t_output_cap;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_output_cap), tgUnwrap(s_member[0..len], &lim, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.decomp_output_cap), tgUnwrap(s_member[0..len], &lim, &got));
 
     tgFill(s_payload[0..tg_payload]);
     len = try tgBuild(s_payload[0..tg_payload], 0);
     lim = fw_core.decomp.defaultLimits();
     lim.max_iterations = 2;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_iterations), tgUnwrap(s_member[0..len], &lim, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.decomp_iterations), tgUnwrap(s_member[0..len], &lim, &got));
 
     var mem: unarch.Mem = .{ .base = &s_member, .len = len };
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem),
+        @as(fw_core.err.Err, fw_core.err.no_mem),
         ua.unarch_gzip_unwrap(ua.unarch_mem_read, &mem, @intCast(len), &s_arena, 1024, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);

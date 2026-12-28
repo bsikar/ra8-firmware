@@ -17,7 +17,7 @@ const Code = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-var arena: [c.k_ra8_c6link_arena_min]u8 = undefined;
+var arena: [c.ra8_c6link_arena_min]u8 = undefined;
 var marker: u8 = 0;
 
 fn transfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u16) callconv(.c) c.Ra8Err {
@@ -101,7 +101,7 @@ test "open refuses each missing transport row, a missing arena and a small arena
     cfg.arena = null;
     try std.testing.expectEqual(Code.null_ptr, code(lifecycle.fw_c6link_open(&link, &cfg)));
     cfg = goodCfg();
-    cfg.arena_bytes = c.k_ra8_c6link_arena_min - 1;
+    cfg.arena_bytes = c.ra8_c6link_arena_min - 1;
     try std.testing.expectEqual(Code.invalid_size, code(lifecycle.fw_c6link_open(&link, &cfg)));
     try std.testing.expect(!link.open);
 }

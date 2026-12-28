@@ -19,15 +19,15 @@ export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callcon
 }
 
 const JsonConstants = struct {
-    k_ra8_box_none: i32,
-    k_ra8_box_no_colour: i32,
-    k_ra8_box_stack_v: u8,
-    k_ra8_box_stack_h: u8,
-    k_ra8_box_grid: u8,
-    k_ra8_box_leaf: u8,
-    k_ra8_ok: u16,
-    k_ra8_err_invalid_arg: u16,
-    k_ra8_err_null_ptr: u16,
+    ra8_box_none: i32,
+    ra8_box_no_colour: i32,
+    ra8_box_stack_v: u8,
+    ra8_box_stack_h: u8,
+    ra8_box_grid: u8,
+    ra8_box_leaf: u8,
+    ok: u16,
+    invalid_arg: u16,
+    null_ptr: u16,
     sizeof_ra8_ui_rect_t: usize,
     sizeof_ra8_box_t: usize,
     max_nodes_per_case: u16,
@@ -98,15 +98,15 @@ test "Zig constants match canonical vectors.json" {
 
     try std.testing.expectEqual(@as(u32, 1), parsed.value.schema);
     try std.testing.expectEqualStrings("fw_box", parsed.value.library);
-    try std.testing.expectEqual(jc.k_ra8_box_none, zc.k_ra8_box_none);
-    try std.testing.expectEqual(jc.k_ra8_box_no_colour, zc.k_ra8_box_no_colour);
-    try std.testing.expectEqual(jc.k_ra8_box_stack_v, zc.k_ra8_box_stack_v);
-    try std.testing.expectEqual(jc.k_ra8_box_stack_h, zc.k_ra8_box_stack_h);
-    try std.testing.expectEqual(jc.k_ra8_box_grid, zc.k_ra8_box_grid);
-    try std.testing.expectEqual(jc.k_ra8_box_leaf, zc.k_ra8_box_leaf);
-    try std.testing.expectEqual(jc.k_ra8_ok, zc.k_ra8_ok);
-    try std.testing.expectEqual(jc.k_ra8_err_invalid_arg, zc.k_ra8_err_invalid_arg);
-    try std.testing.expectEqual(jc.k_ra8_err_null_ptr, zc.k_ra8_err_null_ptr);
+    try std.testing.expectEqual(jc.ra8_box_none, zc.ra8_box_none);
+    try std.testing.expectEqual(jc.ra8_box_no_colour, zc.ra8_box_no_colour);
+    try std.testing.expectEqual(jc.ra8_box_stack_v, zc.ra8_box_stack_v);
+    try std.testing.expectEqual(jc.ra8_box_stack_h, zc.ra8_box_stack_h);
+    try std.testing.expectEqual(jc.ra8_box_grid, zc.ra8_box_grid);
+    try std.testing.expectEqual(jc.ra8_box_leaf, zc.ra8_box_leaf);
+    try std.testing.expectEqual(jc.ok, zc.ok);
+    try std.testing.expectEqual(jc.invalid_arg, zc.invalid_arg);
+    try std.testing.expectEqual(jc.null_ptr, zc.null_ptr);
     try std.testing.expectEqual(jc.sizeof_ra8_ui_rect_t, zc.sizeof_ra8_ui_rect_t);
     try std.testing.expectEqual(jc.sizeof_ra8_box_t, zc.sizeof_ra8_box_t);
     try std.testing.expectEqual(jc.max_nodes_per_case, zc.max_nodes_per_case);

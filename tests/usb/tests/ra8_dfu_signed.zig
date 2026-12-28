@@ -21,7 +21,7 @@ const test_lied_body_len: u32 = 32;
 const test_dfu_seq: u32 = 7;
 
 fn fakeMarkProgramReady() void {
-    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_abufemp);
 }
 
 fn fillBodyPattern(buf: []u8) void {
@@ -35,12 +35,12 @@ fn buildTestSignedTrailer(
     img_version: u32,
     out_trailer: *c.Ra8RotTrailer,
 ) !void {
-    var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var digest: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_psa_hash_compute(
-            c.k_ra8_psa_alg_sha_256,
+            c.ra8_psa_alg_sha_256,
             body.ptr,
             body.len,
             &digest,
@@ -51,32 +51,32 @@ fn buildTestSignedTrailer(
 
     var rootkey: ?[*]const u8 = null;
     var rootlen: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rot_root_public_key(&rootkey, &rootlen));
+    try std.testing.expectEqual(c.ok, c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
     const sattr: c.FwPsaKeyAttr = .{
-        .type = c.k_ra8_psa_key_type_ecc_p256_priv,
-        .alg = c.k_ra8_psa_alg_ecdsa_sha_256,
-        .usage = c.k_ra8_psa_usage_sign,
+        .type = c.ra8_psa_key_type_ecc_p256_priv,
+        .alg = c.ra8_psa_alg_ecdsa_sha_256,
+        .usage = c.ra8_psa_usage_sign,
     };
     var signer: c.FwPsaKey = null;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_psa_key_import(&signer, &sattr, rootkey, @intCast(rootlen)),
     );
 
-    var combined: [@sizeOf(u32) + c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var combined: [@sizeOf(u32) + c.ra8_rot_digest_bytes]u8 = @splat(0);
     for (0..@sizeOf(u32)) |i| {
         const shift: u5 = @intCast(i * t_octet_bits);
         combined[i] = @truncate(img_version >> shift);
     }
     @memcpy(combined[@sizeOf(u32)..], &digest);
 
-    var signed_material: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var signed_material: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var bound_len: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_psa_hash_compute(
-            c.k_ra8_psa_alg_sha_256,
+            c.ra8_psa_alg_sha_256,
             &combined,
             combined.len,
             &signed_material,
@@ -85,13 +85,13 @@ fn buildTestSignedTrailer(
         ),
     );
 
-    var sig: [c.k_ra8_rot_sig_bytes]u8 = @splat(0);
+    var sig: [c.ra8_rot_sig_bytes]u8 = @splat(0);
     var siglen: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_psa_sign_hash(
             signer,
-            c.k_ra8_psa_alg_ecdsa_sha_256,
+            c.ra8_psa_alg_ecdsa_sha_256,
             &signed_material,
             signed_material.len,
             &sig,
@@ -102,8 +102,8 @@ fn buildTestSignedTrailer(
     _ = c.fw_psa_key_destroy(signer);
 
     out_trailer.* = .{
-        .magic = @intCast(c.k_ra8_rot_trailer_magic),
-        .version = @intCast(c.k_ra8_rot_version),
+        .magic = @intCast(c.ra8_rot_trailer_magic),
+        .version = @intCast(c.ra8_rot_version),
         .img_version = img_version,
         .body_len = @intCast(body.len),
         .sig_len = @intCast(siglen),
@@ -128,28 +128,28 @@ test "dfu_signed: valid signed image accepted" {
     const found_tr = c.ra8_rot_trailer_after(&payload, test_signed_body_len);
     try std.testing.expect(found_tr != null);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_rot_verify_image(&payload, test_signed_body_len, found_tr),
     );
     try std.testing.expectEqual(test_signed_img_ver, c.ra8_rot_trailer_image_version(found_tr));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_prepare(c.k_ra8_dfu_slot_a));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_program_prepare(c.ra8_dfu_slot_a));
     fakeMarkProgramReady();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_dfu_program_image(c.k_ra8_dfu_slot_a, 0, &payload, test_program_len),
+        c.ok,
+        c.ra8_dfu_program_image(c.ra8_dfu_slot_a, 0, &payload, test_program_len),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_a, test_program_len, test_dfu_seq),
+        c.ok,
+        c.ra8_dfu_program_commit(c.ra8_dfu_slot_a, test_program_len, test_dfu_seq),
     );
-    try std.testing.expect(c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
+    try std.testing.expect(c.ra8_dfu_slot_valid(c.ra8_dfu_slot_a));
 
-    const slot_base = c.ra8_dfu_slot_base(c.k_ra8_dfu_slot_a);
+    const slot_base = c.ra8_dfu_slot_base(c.ra8_dfu_slot_a);
     const slot_tr = c.ra8_rot_trailer_after(@ptrFromInt(slot_base), test_signed_body_len);
     try std.testing.expect(slot_tr != null);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_rot_verify_image(@ptrFromInt(slot_base), test_signed_body_len, slot_tr),
     );
 }
@@ -165,14 +165,14 @@ test "dfu_signed: tampered body rejected" {
 
     body[0] ^= t_tamper_body_mask;
     try std.testing.expectEqual(
-        c.k_ra8_err_checksum_mismatch,
+        c.checksum_mismatch,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 
     body[0] ^= t_tamper_body_mask;
     body[body.len / 2] ^= t_tamper_body_mask;
     try std.testing.expectEqual(
-        c.k_ra8_err_checksum_mismatch,
+        c.checksum_mismatch,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 }
@@ -188,7 +188,7 @@ test "dfu_signed: corrupted signature rejected" {
 
     trailer.sig[0] ^= t_tamper_sig_mask;
     const err = c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer);
-    try std.testing.expectEqual(c.k_ra8_err_crc_mismatch, err);
+    try std.testing.expectEqual(c.crc_mismatch, err);
 }
 
 test "dfu_signed: bad magic and version rejected" {
@@ -202,14 +202,14 @@ test "dfu_signed: bad magic and version rejected" {
 
     trailer.magic = test_bad_magic;
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 
-    trailer.magic = @intCast(c.k_ra8_rot_trailer_magic);
+    trailer.magic = @intCast(c.ra8_rot_trailer_magic);
     trailer.version = test_bad_version;
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 }
@@ -224,24 +224,24 @@ test "dfu_signed: mismatched lengths rejected" {
     try buildTestSignedTrailer(&body, test_signed_img_ver, &trailer);
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         c.ra8_rot_verify_image(&body, test_lied_body_len, &trailer),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_rot_verify_image(&body, 0, &trailer));
+    try std.testing.expectEqual(c.invalid_size, c.ra8_rot_verify_image(&body, 0, &trailer));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.ra8_rot_verify_image(&body, @as(u32, c.k_ra8_rot_body_max) + 1, &trailer),
+        c.invalid_size,
+        c.ra8_rot_verify_image(&body, @as(u32, c.ra8_rot_body_max) + 1, &trailer),
     );
 
     trailer.sig_len = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 
-    trailer.sig_len = @as(u32, c.k_ra8_rot_sig_bytes) + 1;
+    trailer.sig_len = @as(u32, c.ra8_rot_sig_bytes) + 1;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         c.ra8_rot_verify_image(&body, test_signed_body_len, &trailer),
     );
 }
@@ -256,16 +256,16 @@ test "dfu_signed: NULL guards fail closed" {
     try buildTestSignedTrailer(&body, test_signed_img_ver, &trailer);
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_rot_verify_image(null, test_signed_body_len, &trailer),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_rot_verify_image(&body, test_signed_body_len, null),
     );
 
     try std.testing.expect(c.ra8_rot_trailer_after(null, test_signed_body_len) == null);
     try std.testing.expect(c.ra8_rot_trailer_after(&body, 0) == null);
-    try std.testing.expect(c.ra8_rot_trailer_after(&body, @as(u32, c.k_ra8_rot_body_max) + 1) == null);
+    try std.testing.expect(c.ra8_rot_trailer_after(&body, @as(u32, c.ra8_rot_body_max) + 1) == null);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_rot_trailer_image_version(null));
 }

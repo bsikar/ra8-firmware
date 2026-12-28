@@ -22,8 +22,6 @@ const data = @import("vela_conv_int8.zig");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-
 const baud: u32 = 115_200;
 const arena_bytes: u32 = 1024;
 const arena_align: usize = 16;
@@ -157,8 +155,8 @@ fn park() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (board.console.init(baud) != core.err.ok) panicHalt();
 }
 
 fn clampI8(v: i32) i8 {
@@ -260,20 +258,20 @@ fn runPipeline(out: *Report) void {
     seedQ8AndWeights();
     const edge_ok = verifyVqrshlEdges();
 
-    if (hal.abi.ra8_npu_init() != k_ra8_ok) return;
+    if (hal.abi.ra8_npu_init() != core.err.ok) return;
 
-    const id_ok = hal.abi.ra8_npu_read_id(&out.id) == k_ra8_ok and out.id == expect_id;
-    const cfg_ok = ra8_npu_read_config(&out.cfg) == k_ra8_ok and out.cfg == expect_cfg;
-    const prot_ok = ra8_npu_read_prot(&out.prot) == k_ra8_ok and out.prot == expect_prot;
+    const id_ok = hal.abi.ra8_npu_read_id(&out.id) == core.err.ok and out.id == expect_id;
+    const cfg_ok = ra8_npu_read_config(&out.cfg) == core.err.ok and out.cfg == expect_cfg;
+    const prot_ok = ra8_npu_read_prot(&out.prot) == core.err.ok and out.prot == expect_prot;
 
     var need: u32 = 0;
-    if (ra8_npu_arena_bytes(&data.model_bytes, data.model_bytes.len, &need) != k_ra8_ok or need > arena_bytes) {
+    if (ra8_npu_arena_bytes(&data.model_bytes, data.model_bytes.len, &need) != core.err.ok or need > arena_bytes) {
         return;
     }
 
     const arena = Ra8NpuArena{ .base = &npu_arena, .bytes = arena_bytes };
     var job: Ra8NpuJob = .{};
-    if (ra8_npu_load(&data.model_bytes, data.model_bytes.len, &arena, &job) != k_ra8_ok) {
+    if (ra8_npu_load(&data.model_bytes, data.model_bytes.len, &arena, &job) != core.err.ok) {
         return;
     }
     if (job.region_count <= input_region) {
@@ -290,16 +288,16 @@ fn runPipeline(out: *Report) void {
     var qread_pre: u32 = std.math.maxInt(u32);
     var st_done: Ra8NpuStatus = .{};
     var st_clear: Ra8NpuStatus = .{};
-    const sub_ok = hal.abi.ra8_npu_submit(&job) == k_ra8_ok and
-        ra8_npu_read_qread(&qread_pre) == k_ra8_ok and qread_pre == 0;
-    const run_ok = sub_ok and hal.abi.ra8_npu_run() == k_ra8_ok and hal.abi.ra8_npu_wait() == k_ra8_ok;
+    const sub_ok = hal.abi.ra8_npu_submit(&job) == core.err.ok and
+        ra8_npu_read_qread(&qread_pre) == core.err.ok and qread_pre == 0;
+    const run_ok = sub_ok and hal.abi.ra8_npu_run() == core.err.ok and hal.abi.ra8_npu_wait() == core.err.ok;
     const post_ok = run_ok and
-        ra8_npu_read_status(&st_done) == k_ra8_ok and
+        ra8_npu_read_status(&st_done) == core.err.ok and
         st_done.cmd_end and !st_done.running and !st_done.fault and
-        ra8_npu_read_qread(&out.qread) == k_ra8_ok and
+        ra8_npu_read_qread(&out.qread) == core.err.ok and
         out.qread == job.cmd_stream_bytes and
-        ra8_npu_clear_irq() == k_ra8_ok and
-        ra8_npu_read_status(&st_clear) == k_ra8_ok and !st_clear.irq_raised;
+        ra8_npu_clear_irq() == core.err.ok and
+        ra8_npu_read_status(&st_clear) == core.err.ok and !st_clear.irq_raised;
 
     const out_ok = post_ok and verifyConvOutput(output_tensor, &out.check);
 

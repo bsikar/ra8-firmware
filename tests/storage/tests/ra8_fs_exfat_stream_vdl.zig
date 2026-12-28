@@ -23,10 +23,10 @@ fn repairChecksum(h: *const c.Ra8FsMount) void {
 
 fn makePartlyValidFile(h: *c.Ra8FsMount) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "VDL.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "VDL.BIN", c.ra8_fs_mode_write, &f));
     @memset(&poison, xsv_residue);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, &poison, @intCast(stream_util.xs_multi_cluster)));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, &poison, @intCast(stream_util.xs_multi_cluster)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const strm = stream_util.streamStrm0Off(h);
     mut_util.diskSetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_valid)), xsv_valid_len);
@@ -54,11 +54,11 @@ fn expectThreeRegionBytes(buf: []const u8) !void {
 
 fn expectThreeRegions(h: *c.Ra8FsMount, total: u32) !void {
     var r: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "VDL.BIN", c.k_ra8_fs_mode_read, &r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "VDL.BIN", c.ra8_fs_mode_read, &r));
     var got: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(r, &whole, total, &got));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(r, &whole, total, &got));
     try std.testing.expectEqual(total, got);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(r));
     try expectThreeRegionBytes(whole[0..total]);
 }
 
@@ -66,20 +66,20 @@ test "exfat stream: reads past ValidDataLength are zeros" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
     try makePartlyValidFile(h.?);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "VDL.BIN", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "VDL.BIN", c.ra8_fs_mode_read, &f));
     var size: u64 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_size(f, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_size(f, &size));
     try std.testing.expectEqual(@as(u64, @intCast(stream_util.xs_multi_cluster)), size);
 
     var got: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(f, &whole, @intCast(stream_util.xs_multi_cluster), &got));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(f, &whole, @intCast(stream_util.xs_multi_cluster), &got));
     try std.testing.expectEqual(@as(u32, @intCast(stream_util.xs_multi_cluster)), got);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     try expectResidueThenZero(whole[0..@intCast(stream_util.xs_multi_cluster)], xsv_valid_len);
     stream_util.streamDumpImage("stream_read_past_valid", h);
@@ -89,14 +89,14 @@ test "exfat stream: append past the prefix zero-fills the gap" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
     try makePartlyValidFile(h.?);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "VDL.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "VDL.BIN", c.ra8_fs_mode_append, &f));
     stream_util.streamWritePattern(f, xsv_append_len, @intCast(stream_util.xs_chunk), @intCast(stream_util.xs_multi_cluster), xsv_tail_seed);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_multi_cluster)) + xsv_append_len;
     const strm = stream_util.streamStrm0Off(h);
@@ -111,22 +111,22 @@ test "exfat stream: an inverted ValidDataLength is clamped" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "INV.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "INV.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const strm = stream_util.streamStrm0Off(h);
     mut_util.diskSetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_valid)), @intCast(stream_util.xs_multi_cluster));
     repairChecksum(h.?);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "INV.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "INV.BIN", c.ra8_fs_mode_append, &f));
     const one: u8 = 'c';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_sub_sector)) + 1;
     try std.testing.expectEqual(total, mut_util.diskGetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_dlen))));
@@ -139,13 +139,13 @@ test "exfat stream: an unrewritable entry set is refused" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "WIDE.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "WIDE.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     stream_util.streamDumpImage("stream_oversized_set_refused", h);
 
@@ -158,21 +158,21 @@ test "exfat stream: an unrewritable entry set is refused" {
         mut_util.disk.bytes[mut_util.rootByte(h, i)] = @intCast(mut_util.mut_type_name);
     }
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.ra8_fs_open(h, "WIDE.BIN", c.k_ra8_fs_mode_append, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.ra8_fs_open(h, "WIDE.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_supported), c.ra8_fs_open(h, "WIDE.BIN", c.ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_supported), c.ra8_fs_open(h, "WIDE.BIN", c.ra8_fs_mode_write, &f));
 }
 
 test "exfat stream: a file above 4 GiB opens and reports its real size" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "HUGE.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     stream_util.streamDumpImage("stream_over_4gib_accepted", h);
 
@@ -180,32 +180,32 @@ test "exfat stream: a file above 4 GiB opens and reports its real size" {
     mut_util.diskSetU32le(strm + @as(u32, @intCast(stream_util.xs_off_dlen_hi)), xsv_over_4gib);
     repairChecksum(h.?);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "HUGE.BIN", c.ra8_fs_mode_read, &f));
     var size: u64 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_size(f, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_size(f, &size));
     try std.testing.expectEqual((@as(u64, xsv_over_4gib) << 32) | @as(u64, @intCast(stream_util.xs_sub_sector)), size);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), c.ra8_fs_open(h, "HUGE.BIN", c.ra8_fs_mode_append, &f));
 }
 
 test "exfat stream: open(write) on a directory is refused" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FOLDER", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FOLDER", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
     stream_util.streamDumpImage("stream_write_over_directory_refused", h);
     mut_util.markFirstFileAsDirectory(h);
 
     const strm = stream_util.streamStrm0Off(h);
     const before = mut_util.diskGetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_dlen)));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_open(h, "FOLDER", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_open(h, "FOLDER", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_fs_open(h, "FOLDER", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_fs_open(h, "FOLDER", c.ra8_fs_mode_append, &f));
     try std.testing.expectEqual(before, mut_util.diskGetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_dlen))));
 }

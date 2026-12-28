@@ -10,7 +10,6 @@ const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
 const lowpower_mailbox_addr: usize = 0x2210_0000;
 const lowpower_magic: u32 = 0x484F4C44;
 const lowpower_core_m33: u32 = 1;
@@ -36,7 +35,7 @@ fn lowpowerMailbox() *volatile LowpowerMailbox {
 fn consoleInit() bool {
     const cfg: board.bringup.Cfg = .{ .console_baud = hil_baud };
     var out: board.bringup.Rates = .{};
-    return board.bringup.run(&cfg, &out) == k_ra8_ok;
+    return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn emitPass() void {
@@ -89,7 +88,7 @@ pub fn main() void {
     core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
     const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         core.log.emitInfo("M85", "release FAILED -- halting");
         parkForever();
     }

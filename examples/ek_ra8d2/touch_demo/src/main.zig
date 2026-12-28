@@ -2,8 +2,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u32 = core.err.ok;
-const k_ra8_touch_irq_pin_unset: u8 = 32;
+const ra8_touch_irq_pin_unset: u8 = 32;
 
 const td_uart_baud: u32 = 115200;
 const td_max_points: u8 = 5;
@@ -71,7 +70,7 @@ fn tdPollPoints(out_x: *u16, out_y: *u16) u8 {
     var i: u32 = 0;
     while (i < td_poll_max and seen == 0) : (i += 1) {
         var got: u8 = 0;
-        if (hal.abi.ra8_touch_read(&pts, td_max_points, &got) == k_ra8_ok and got >= 1) {
+        if (hal.abi.ra8_touch_read(&pts, td_max_points, &got) == core.err.ok and got >= 1) {
             out_x.* = pts[0].x;
             out_y.* = pts[0].y;
             seen = got;
@@ -83,7 +82,7 @@ fn tdPollPoints(out_x: *u16, out_y: *u16) u8 {
 fn tdSetupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = td_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) tdPanicHalt(msg_fail);
+    if (board.bringup.run(&cfg, &out) != core.err.ok) tdPanicHalt(msg_fail);
 }
 
 pub fn main() void {
@@ -93,9 +92,9 @@ pub fn main() void {
 
     const cfg = Ra8BoardTouchCfg{
         .max_points = td_max_points,
-        .irq_pin = k_ra8_touch_irq_pin_unset,
+        .irq_pin = ra8_touch_irq_pin_unset,
     };
-    if (board.abi.ra8_board_touch_open(&cfg) != k_ra8_ok) tdPanicHalt(msg_open);
+    if (board.abi.ra8_board_touch_open(&cfg) != core.err.ok) tdPanicHalt(msg_open);
 
     var px: u16 = 0;
     var py: u16 = 0;

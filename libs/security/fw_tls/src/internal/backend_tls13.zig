@@ -28,7 +28,7 @@ pub const TlsProvider = struct {
 
     pub fn fillRandom(_: *TlsProvider, out: []u8) zcrypto.CryptoError!void {
         if (builtin.os.tag == .freestanding) {
-            if (crypto_api.fillRandomBytes(out) != crypto_api.k_psa_success) {
+            if (crypto_api.fillRandomBytes(out) != crypto_api.psa_success) {
                 return zcrypto.CryptoError.EntropyUnavailable;
             }
             return;

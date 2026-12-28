@@ -80,33 +80,33 @@ fn makeDefaultCfg() hal.cnecc.Config {
 
 test "cnecc init null cfg" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.cnecc.ra8_cnecc_init(null));
+    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_init(null));
 }
 
 test "cnecc init propagates MSTP timeout" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.hw_timeout, hal.cnecc.ra8_cnecc_init(&cfg));
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 }
 
 test "cnecc init happy" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     var i: u8 = ra8_cnecc_test_inst_first;
     while (i <= ra8_cnecc_test_inst_last) : (i += 1) {
         const reg = soc.cnecc.ra8_cnecc(i);
         try std.testing.expect(reg != null);
-        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
-        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1edic) != 0);
-        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec2edic) != 0);
-        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1ecp);
-        try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_emca_unlock, reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_emca);
-        try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_test_disable, reg.?.EC710TMC);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf) != 0);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1edic) != 0);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec2edic) != 0);
+        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1ecp);
+        try std.testing.expectEqual(soc.cnecc.ra8_cnecc_mask_emca_unlock, reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_emca);
+        try std.testing.expectEqual(soc.cnecc.ra8_cnecc_mask_test_disable, reg.?.EC710TMC);
     }
 }
 
@@ -120,14 +120,14 @@ test "cnecc init no correction, no irqs" {
     cfg.instances[1].irq_1bit = false;
     cfg.instances[1].irq_2bit = false;
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     const reg = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_first);
     try std.testing.expect(reg != null);
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1ecp) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1edic);
-    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec2edic);
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1ecp) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1edic);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec2edic);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf) != 0);
 }
 
 test "cnecc init with judgment disabled" {
@@ -135,19 +135,19 @@ test "cnecc init with judgment disabled" {
     var cfg = makeDefaultCfg();
     cfg.instances[0].enable = false;
     cfg.instances[1].enable = false;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     var i: u8 = ra8_cnecc_test_inst_first;
     while (i <= ra8_cnecc_test_inst_last) : (i += 1) {
         const reg = soc.cnecc.ra8_cnecc(i);
-        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf);
+        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf);
     }
 }
 
 test "cnecc enable/disable instance bounds" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_enable_instance(ra8_cnecc_test_inst_bad));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_disable_instance(ra8_cnecc_test_inst_huge));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_enable_instance(ra8_cnecc_test_inst_bad));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_disable_instance(ra8_cnecc_test_inst_huge));
 }
 
 test "cnecc enable/disable per-instance toggles ECERVF" {
@@ -155,96 +155,96 @@ test "cnecc enable/disable per-instance toggles ECERVF" {
     var cfg = makeDefaultCfg();
     cfg.instances[0].enable = false;
     cfg.instances[1].enable = false;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_enable_instance(ra8_cnecc_test_inst_first));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_enable_instance(ra8_cnecc_test_inst_first));
     const r0 = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_first).?;
     const r1 = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_last).?;
-    try std.testing.expect((r0.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
-    try std.testing.expectEqual(@as(u32, 0), r1.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf);
-    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_emca_unlock, r0.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_emca);
+    try std.testing.expect((r0.*.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf) != 0);
+    try std.testing.expectEqual(@as(u32, 0), r1.*.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf);
+    try std.testing.expectEqual(soc.cnecc.ra8_cnecc_mask_emca_unlock, r0.*.EC710CTL & soc.cnecc.ra8_cnecc_mask_emca);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_disable_instance(ra8_cnecc_test_inst_first));
-    try std.testing.expectEqual(@as(u32, 0), r0.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf);
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_disable_instance(ra8_cnecc_test_inst_first));
+    try std.testing.expectEqual(@as(u32, 0), r0.*.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf);
 }
 
 test "cnecc set_irq_enables" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.cnecc.ra8_cnecc_set_irq_enables(ra8_cnecc_test_inst_bad, true, true),
     );
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.cnecc.ra8_cnecc_set_irq_enables(ra8_cnecc_test_inst_first, false, true),
     );
     const reg = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_first);
-    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1edic);
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec2edic) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1edic);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec2edic) != 0);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.cnecc.ra8_cnecc_set_irq_enables(ra8_cnecc_test_inst_first, true, false),
     );
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1edic) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec2edic);
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1edic) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec2edic);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ecervf) != 0);
 }
 
 test "cnecc set_correction_permission" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.cnecc.ra8_cnecc_set_correction_permission(ra8_cnecc_test_inst_bad, true),
     );
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.cnecc.ra8_cnecc_set_correction_permission(ra8_cnecc_test_inst_last, false),
     );
     const reg = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_last);
-    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1ecp) != 0);
+    try std.testing.expect((reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1ecp) != 0);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.cnecc.ra8_cnecc_set_correction_permission(ra8_cnecc_test_inst_last, true),
     );
-    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1ecp);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.ra8_cnecc_mask_ec1ecp);
 }
 
 test "cnecc get_status null out" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, null));
+    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, null));
 }
 
 test "cnecc get_status bad instance" {
     prep();
     var s = zeroCneccStatus();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_bad, &s));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_huge, &s));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_bad, &s));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_huge, &s));
 }
 
 test "cnecc get_status decodes flags" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     const reg = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_first);
     try std.testing.expect(reg != null);
-    reg.?.EC710CTL = soc.cnecc.k_ra8_cnecc_mask_ecer1f | soc.cnecc.k_ra8_cnecc_mask_ecsedf0 |
-        soc.cnecc.k_ra8_cnecc_mask_ecervf | soc.cnecc.k_ra8_cnecc_mask_ec1edic |
-        soc.cnecc.k_ra8_cnecc_mask_ecemf;
+    reg.?.EC710CTL = soc.cnecc.ra8_cnecc_mask_ecer1f | soc.cnecc.ra8_cnecc_mask_ecsedf0 |
+        soc.cnecc.ra8_cnecc_mask_ecervf | soc.cnecc.ra8_cnecc_mask_ec1edic |
+        soc.cnecc.ra8_cnecc_mask_ecemf;
     reg.?.EC710EAD0 = ra8_cnecc_test_addr_a;
 
     var s = zeroCneccStatus();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
     try std.testing.expect(s.err_present);
     try std.testing.expect(s.err_1bit);
     try std.testing.expect(!s.err_2bit);
@@ -258,12 +258,12 @@ test "cnecc get_status decodes flags" {
     try std.testing.expect(!s.test_mode);
     try std.testing.expectEqual(ra8_cnecc_test_addr_a, s.last_addr);
 
-    reg.?.EC710CTL = soc.cnecc.k_ra8_cnecc_mask_ecer2f | soc.cnecc.k_ra8_cnecc_mask_ecdedf0 |
-        soc.cnecc.k_ra8_cnecc_mask_ecovff | soc.cnecc.k_ra8_cnecc_mask_ecervf |
-        soc.cnecc.k_ra8_cnecc_mask_ec1ecp | soc.cnecc.k_ra8_cnecc_mask_ec2edic;
+    reg.?.EC710CTL = soc.cnecc.ra8_cnecc_mask_ecer2f | soc.cnecc.ra8_cnecc_mask_ecdedf0 |
+        soc.cnecc.ra8_cnecc_mask_ecovff | soc.cnecc.ra8_cnecc_mask_ecervf |
+        soc.cnecc.ra8_cnecc_mask_ec1ecp | soc.cnecc.ra8_cnecc_mask_ec2edic;
     reg.?.EC710EAD0 = ra8_cnecc_test_addr_b;
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
     try std.testing.expect(!s.err_1bit);
     try std.testing.expect(s.err_2bit);
     try std.testing.expect(s.overflow);
@@ -277,30 +277,30 @@ test "cnecc get_status decodes flags" {
 test "cnecc get_status masks ECEAD to 10 bits" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     const reg = soc.cnecc.ra8_cnecc(ra8_cnecc_test_inst_first);
     reg.?.EC710EAD0 = ra8_cnecc_test_addr_over | cnecc_addr_high_bits;
     var s = zeroCneccStatus();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
-    try std.testing.expectEqual(@as(u16, @truncate(ra8_cnecc_test_addr_over & soc.cnecc.k_ra8_cnecc_mask_ecead)), s.last_addr);
-    try std.testing.expect(s.last_addr <= soc.cnecc.k_ra8_cnecc_ead_max);
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_status(ra8_cnecc_test_inst_first, &s));
+    try std.testing.expectEqual(@as(u16, @truncate(ra8_cnecc_test_addr_over & soc.cnecc.ra8_cnecc_mask_ecead)), s.last_addr);
+    try std.testing.expect(s.last_addr <= soc.cnecc.ra8_cnecc_ead_max);
 }
 
 test "cnecc get_counters" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
 
     var counters: hal.cnecc.Counters = .{
         .one_bit_count = 1,
         .two_bit_count = 2,
         .overflow_count = 3,
     };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_bad, &counters));
+    try std.testing.expectEqual(c.null_ptr, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, null));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_bad, &counters));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &counters));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &counters));
     try std.testing.expectEqual(@as(u32, 0), counters.one_bit_count);
     try std.testing.expectEqual(@as(u32, 0), counters.two_bit_count);
     try std.testing.expectEqual(@as(u32, 0), counters.overflow_count);
@@ -309,24 +309,24 @@ test "cnecc get_counters" {
 test "cnecc reset_counters" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_attach_handler(stubCneccCb, null));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_attach_handler(stubCneccCb, null));
 
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_test_inst_first, false, ra8_cnecc_test_addr_a);
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_test_inst_first, true, ra8_cnecc_test_addr_b);
     hal.cnecc.ra8_cnecc_dispatch_overflow(ra8_cnecc_test_inst_first);
 
     var before: hal.cnecc.Counters = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &before));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &before));
     try std.testing.expectEqual(@as(u32, 1), before.one_bit_count);
     try std.testing.expectEqual(@as(u32, 1), before.two_bit_count);
     try std.testing.expectEqual(@as(u32, 1), before.overflow_count);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_huge));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_first));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_huge));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_first));
 
     var after: hal.cnecc.Counters = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &after));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_get_counters(ra8_cnecc_test_inst_first, &after));
     try std.testing.expectEqual(@as(u32, 0), after.one_bit_count);
     try std.testing.expectEqual(@as(u32, 0), after.two_bit_count);
     try std.testing.expectEqual(@as(u32, 0), after.overflow_count);
@@ -335,16 +335,16 @@ test "cnecc reset_counters" {
 test "cnecc bbr mirror tracks dispatch + reset" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_attach_handler(stubCneccCb, null));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_attach_handler(stubCneccCb, null));
 
     var bbr0: hal.cnecc.Counters = .{
         .one_bit_count = cnecc_counter_seed,
         .two_bit_count = cnecc_counter_seed,
         .overflow_count = cnecc_counter_seed,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_huge, &bbr0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_first, &bbr0));
+    try std.testing.expectEqual(c.invalid_arg, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_huge, &bbr0));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_first, &bbr0));
     try std.testing.expectEqual(@as(u32, 0), bbr0.one_bit_count);
 
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_test_inst_first, false, ra8_cnecc_test_addr_a);
@@ -354,12 +354,12 @@ test "cnecc bbr mirror tracks dispatch + reset" {
     try std.testing.expectEqual(@as(u32, 1), bbr0.two_bit_count);
     try std.testing.expectEqual(@as(u32, 1), bbr0.overflow_count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_first));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_reset_counters(ra8_cnecc_test_inst_first));
     try std.testing.expectEqual(@as(u32, 0), bbr0.one_bit_count);
     try std.testing.expectEqual(@as(u32, 0), bbr0.two_bit_count);
     try std.testing.expectEqual(@as(u32, 0), bbr0.overflow_count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_first, null));
+    try std.testing.expectEqual(c.ok, hal.cnecc.ra8_cnecc_set_counter_mirror(ra8_cnecc_test_inst_first, null));
     hal.cnecc.ra8_cnecc_dispatch(ra8_cnecc_test_inst_first, false, ra8_cnecc_test_addr_a);
     try std.testing.expectEqual(@as(u32, 0), bbr0.one_bit_count);
 }

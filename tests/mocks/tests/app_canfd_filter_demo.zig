@@ -28,7 +28,7 @@ fn resetWorld() void {
 test "canfd_filter_demo: program two slots ok" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_filter_set(
             test_filter_slot_a,
             test_filter_id_exact,
@@ -37,7 +37,7 @@ test "canfd_filter_demo: program two slots ok" {
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_filter_set(
             test_filter_slot_b,
             test_filter_id_mask,
@@ -56,7 +56,7 @@ test "canfd_filter_demo: filter_set rejects out-of-range slot" {
             test_filter_id_exact,
             test_filter_mask_full,
             test_filter_dlc,
-        ) != c.k_ra8_ok,
+        ) != c.ok,
     );
 }
 
@@ -69,6 +69,6 @@ test "canfd_filter_demo: filter_set rejects bad dlc" {
             test_filter_id_exact,
             test_filter_mask_full,
             99,
-        ) != c.k_ra8_ok,
+        ) != c.ok,
     );
 }

@@ -112,13 +112,13 @@ test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
 test "dtc_transfer_demo: arm sets DTCE, keeps IELS, clears IR" {
     resetWorld();
     const fresh: u32 = t_dtc_iels_sample;
-    const armed: u32 = fresh | @as(u32, c.k_ra8_ielsr_dtce_mask);
-    try std.testing.expectEqual(t_dtc_iels_sample, armed & @as(u32, c.k_ra8_ielsr_iels_mask));
-    try std.testing.expect((armed & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
+    const armed: u32 = fresh | @as(u32, c.ra8_ielsr_dtce_mask);
+    try std.testing.expectEqual(t_dtc_iels_sample, armed & @as(u32, c.ra8_ielsr_iels_mask));
+    try std.testing.expect((armed & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
 
-    const completed: u32 = t_dtc_iels_sample | @as(u32, c.k_ra8_ielsr_ir_mask);
-    const rewritten: u32 = completed | @as(u32, c.k_ra8_ielsr_dtce_mask);
-    try std.testing.expect((rewritten & @as(u32, c.k_ra8_ielsr_ir_mask)) != 0);
-    try std.testing.expect((rewritten & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(t_dtc_iels_sample, rewritten & @as(u32, c.k_ra8_ielsr_iels_mask));
+    const completed: u32 = t_dtc_iels_sample | @as(u32, c.ra8_ielsr_ir_mask);
+    const rewritten: u32 = completed | @as(u32, c.ra8_ielsr_dtce_mask);
+    try std.testing.expect((rewritten & @as(u32, c.ra8_ielsr_ir_mask)) != 0);
+    try std.testing.expect((rewritten & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(t_dtc_iels_sample, rewritten & @as(u32, c.ra8_ielsr_iels_mask));
 }

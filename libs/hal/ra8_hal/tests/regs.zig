@@ -22,7 +22,7 @@ test "channel bounds return null for out-of-range channels" {
     try std.testing.expectEqual(@as(?*volatile soc.sci.RSciRegs, null), soc.sci.ra8_sci(255));
     try std.testing.expect(soc.dmac.ra8_dmac(0) != null);
     try std.testing.expectEqual(@as(?*volatile soc.dmac.RDmacChannelRegs, null), soc.dmac.ra8_dmac(255));
-    try std.testing.expect(soc.pfs.ra8_pfs_pmn(soc.common.k_ra8_port_0, soc.common.k_ra8_pin_0) != null);
+    try std.testing.expect(soc.pfs.ra8_pfs_pmn(soc.common.ra8_port_0, soc.common.ra8_pin_0) != null);
     try std.testing.expectEqual(@as(?*volatile u32, null), soc.pfs.ra8_pfs_pmn(255, 0));
     try std.testing.expectEqual(@as(?*volatile u32, null), soc.pfs.ra8_pfs_pmn(0, 255));
     try std.testing.expect(soc.port.ra8_port(0) != null);
@@ -30,9 +30,9 @@ test "channel bounds return null for out-of-range channels" {
 }
 
 test "NS IDAU alias constants preserve +0x1000_0000 offset" {
-    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_base_addr + 0x1000_0000, soc.mstp.k_ra8_mstp_ns_base_addr);
-    try std.testing.expectEqual(soc.sdhi.k_ra8_sdhi0_base_addr + 0x1000_0000, soc.sdhi.k_ra8_sdhi0_ns_base_addr);
-    try std.testing.expectEqual(soc.usb.k_ra8_usb_fs0_base_addr + 0x1000_0000, soc.usb.k_ra8_usb_fs0_ns_base_addr);
+    try std.testing.expectEqual(soc.mstp.ra8_mstp_base_addr + 0x1000_0000, soc.mstp.ra8_mstp_ns_base_addr);
+    try std.testing.expectEqual(soc.sdhi.ra8_sdhi0_base_addr + 0x1000_0000, soc.sdhi.ra8_sdhi0_ns_base_addr);
+    try std.testing.expectEqual(soc.usb.ra8_usb_fs0_base_addr + 0x1000_0000, soc.usb.ra8_usb_fs0_ns_base_addr);
 }
 
 test "CRC union and GWCA descriptors preserve expected ABI sizes" {

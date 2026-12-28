@@ -36,12 +36,12 @@ pub fn printHex(value: u32, digits: u8) u32 {
 
 pub fn printFail(what: []const u8, err: u32) u32 {
     var e = print("ra8d2 hid: FAIL ");
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = print(what);
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = print(" err=0x");
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = printHex(err, 8);
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     return print("\r\n");
 }

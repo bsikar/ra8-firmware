@@ -8,19 +8,18 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const npu = @import("fw_npu");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_isr_prio_default: u8 = 8;
-const k_ra8_npu_event_irq: u16 = 0x067;
-const k_ra8_npu_region_count: usize = 8;
+const ra8_isr_prio_default: u8 = 8;
+const ra8_npu_event_irq: u16 = 0x067;
+const ra8_npu_region_count: usize = 8;
 
-const k_ra8_npu_fake_magic: u32 = 0x5E55_0000;
-const k_ra8_npu_fake_op_addk: u32 = 2;
-const k_ra8_npu_fake_word_op: usize = 0;
-const k_ra8_npu_fake_word_src: usize = 1;
-const k_ra8_npu_fake_word_dst: usize = 2;
-const k_ra8_npu_fake_word_count: usize = 3;
-const k_ra8_npu_fake_word_const: usize = 4;
-const k_ra8_npu_fake_word_num: usize = 5;
+const ra8_npu_fake_magic: u32 = 0x5E55_0000;
+const ra8_npu_fake_op_addk: u32 = 2;
+const ra8_npu_fake_word_op: usize = 0;
+const ra8_npu_fake_word_src: usize = 1;
+const ra8_npu_fake_word_dst: usize = 2;
+const ra8_npu_fake_word_count: usize = 3;
+const ra8_npu_fake_word_const: usize = 4;
+const ra8_npu_fake_word_num: usize = 5;
 
 const npu_infer_baud: u32 = 115200;
 const npu_infer_arena_bytes: usize = 32;
@@ -48,7 +47,7 @@ const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
     region_count: u8 = 0,
-    region_base: [k_ra8_npu_region_count]u64 = @splat(0),
+    region_base: [ra8_npu_region_count]u64 = @splat(0),
 };
 
 extern fn ra8_npu_irq_arm() callconv(.c) u16;
@@ -57,7 +56,7 @@ extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
 extern fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) callconv(.c) u16;
 extern fn ra8_npu_dequantize_u8(in_u8: [*]const u8, out_f: [*]f32, count: usize, scale: f32, zp: i32) callconv(.c) u16;
 
-var npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
+var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
 var npu_weights: [npu_infer_arena_bytes]u8 = @splat(0);
 var infer_input_f: [npu_infer_arena_bytes]f32 = @splat(0);
 var npu_input: [npu_infer_arena_bytes]u8 = @splat(0);
@@ -79,17 +78,17 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(npu_infer_baud) != k_ra8_ok) panicHalt();
-    if (hal.isr.init() != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (board.console.init(npu_infer_baud) != core.err.ok) panicHalt();
+    if (hal.isr.init() != core.err.ok) panicHalt();
 }
 
 fn buildStream() void {
-    npu_cmd_stream[k_ra8_npu_fake_word_op] = k_ra8_npu_fake_magic | k_ra8_npu_fake_op_addk;
-    npu_cmd_stream[k_ra8_npu_fake_word_src] = npu_infer_region_input;
-    npu_cmd_stream[k_ra8_npu_fake_word_dst] = npu_infer_region_output;
-    npu_cmd_stream[k_ra8_npu_fake_word_count] = npu_infer_arena_bytes;
-    npu_cmd_stream[k_ra8_npu_fake_word_const] = @bitCast(npu_infer_addk);
+    npu_cmd_stream[ra8_npu_fake_word_op] = ra8_npu_fake_magic | ra8_npu_fake_op_addk;
+    npu_cmd_stream[ra8_npu_fake_word_src] = npu_infer_region_input;
+    npu_cmd_stream[ra8_npu_fake_word_dst] = npu_infer_region_output;
+    npu_cmd_stream[ra8_npu_fake_word_count] = npu_infer_arena_bytes;
+    npu_cmd_stream[ra8_npu_fake_word_const] = @bitCast(npu_infer_addk);
 }
 
 fn prepareInput() u16 {
@@ -112,11 +111,11 @@ fn runJobIrq() u16 {
     job.region_base[npu_infer_region_output] = @intFromPtr(&npu_output);
 
     var err = hal.abi.ra8_npu_submit(&job);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = ra8_npu_irq_arm();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.abi.ra8_npu_run();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return ra8_npu_wait_irq();
 }
 
@@ -171,16 +170,16 @@ fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     out_id.* = 0;
     out_tflm.* = npu.ethosuAvailable(true);
     out_check.* = 0;
-    if (hal.abi.ra8_npu_init() != k_ra8_ok) return false;
+    if (hal.abi.ra8_npu_init() != core.err.ok) return false;
     _ = hal.abi.ra8_npu_read_id(out_id);
-    if (hal.isr.register(k_ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, k_ra8_isr_prio_default, null) != k_ra8_ok) {
+    if (hal.isr.register(ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, ra8_isr_prio_default, null) != core.err.ok) {
         return false;
     }
     hal.isr.enableGlobals();
     buildStream();
-    if (prepareInput() != k_ra8_ok) return false;
-    if (runJobIrq() != k_ra8_ok) return false;
-    if (ra8_npu_dequantize_u8(&npu_output, &infer_output_f, npu_infer_arena_bytes, infer_scale, npu_infer_zero_point) != k_ra8_ok) {
+    if (prepareInput() != core.err.ok) return false;
+    if (runJobIrq() != core.err.ok) return false;
+    if (ra8_npu_dequantize_u8(&npu_output, &infer_output_f, npu_infer_arena_bytes, infer_scale, npu_infer_zero_point) != core.err.ok) {
         return false;
     }
     return verify(out_check);

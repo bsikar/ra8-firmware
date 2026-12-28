@@ -8,16 +8,16 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ok: Ra8Err = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
-const k_ra8_sram_bank_count: usize = 4;
-const k_ra8_sram_ecc_with_chk: u8 = 2;
-const k_ra8_sram_on_error_interrupt: u8 = 0;
-const k_ra8_sram_region_128kb: u8 = 1;
+const ra8_sram_bank_count: usize = 4;
+const ra8_sram_ecc_with_chk: u8 = 2;
+const ra8_sram_on_error_interrupt: u8 = 0;
+const ra8_sram_region_128kb: u8 = 1;
 
 const mecc_baud: u32 = 115200;
 const mecc_period_ms: u32 = 1000;
@@ -34,13 +34,13 @@ const Ra8SramBankCfg = extern struct {
     zero_init: bool = false,
 };
 const Ra8SramSecurityCfg = extern struct {
-    bank_ns: [k_ra8_sram_bank_count]bool = @splat(false),
+    bank_ns: [ra8_sram_bank_count]bool = @splat(false),
     wtsc_ns: bool = false,
     ecc_region_ns: bool = false,
-    boundary_offset: [k_ra8_sram_bank_count]u32 = @splat(0),
+    boundary_offset: [ra8_sram_bank_count]u32 = @splat(0),
 };
 const Ra8SramConfig = extern struct {
-    banks: [k_ra8_sram_bank_count]Ra8SramBankCfg = @splat(.{}),
+    banks: [ra8_sram_bank_count]Ra8SramBankCfg = @splat(.{}),
     security: Ra8SramSecurityCfg = .{},
     apply_security: bool = false,
 };
@@ -48,8 +48,8 @@ const Ra8SramStatus = extern struct {
     raw_esr: u16 = 0,
     one_bit_mask: u8 = 0,
     two_bit_mask: u8 = 0,
-    addr_1bit: [k_ra8_sram_bank_count]usize = @splat(0),
-    addr_2bit: [k_ra8_sram_bank_count]usize = @splat(0),
+    addr_1bit: [ra8_sram_bank_count]usize = @splat(0),
+    addr_2bit: [ra8_sram_bank_count]usize = @splat(0),
 };
 
 comptime {
@@ -89,19 +89,19 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
         .console_baud = mecc_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) panicHalt();
 }
 
 fn configure() Ra8Err {
     var cfg: Ra8SramConfig = .{};
     cfg.banks[mecc_bank] = .{
-        .ecc_mode = k_ra8_sram_ecc_with_chk,
-        .on_error = k_ra8_sram_on_error_interrupt,
+        .ecc_mode = ra8_sram_ecc_with_chk,
+        .on_error = ra8_sram_on_error_interrupt,
         .enable_1bit_latch = true,
-        .eccrgn = k_ra8_sram_region_128kb,
+        .eccrgn = ra8_sram_region_128kb,
         .zero_init = true,
     };
     return ra8_sram_init(&cfg);
@@ -110,11 +110,11 @@ fn configure() Ra8Err {
 fn inject(two_bit: bool, out_caught: *bool) Ra8Err {
     var caught: bool = false;
     const serr = ra8_sram_self_test(mecc_bank, mecc_probe_offset, two_bit, &caught);
-    if (serr != k_ra8_ok) return serr;
+    if (serr != ok) return serr;
 
     var st: Ra8SramStatus = .{};
     const gerr = ra8_sram_get_status(&st);
-    if (gerr != k_ra8_ok) return gerr;
+    if (gerr != ok) return gerr;
 
     if (two_bit) {
         writeVol(&g_mecc_2bit_mask, st.two_bit_mask);
@@ -123,18 +123,18 @@ fn inject(two_bit: bool, out_caught: *bool) Ra8Err {
     }
 
     const cerr = ra8_sram_clear_status(st.raw_esr);
-    if (cerr != k_ra8_ok) return cerr;
+    if (cerr != ok) return cerr;
 
     out_caught.* = caught;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (configure() != k_ra8_ok) panicHalt();
+    if (configure() != ok) panicHalt();
     var cnecc_st: hal.cnecc.Status = undefined;
-    if (hal.cnecc.ra8_cnecc_get_status(0, &cnecc_st) == k_ra8_ok) {
+    if (hal.cnecc.ra8_cnecc_get_status(0, &cnecc_st) == ok) {
         writeVol(&g_mecc_cnecc_ctrl, cnecc_st.raw_ctl);
     }
 
@@ -143,17 +143,17 @@ pub fn main() void {
         var c2 = false;
         const e1 = inject(false, &c1);
         const e2 = inject(true, &c2);
-        const ok1 = e1 == k_ra8_ok and c1;
-        const ok2 = e2 == k_ra8_ok and c2;
+        const ok1 = e1 == ok and c1;
+        const ok2 = e2 == ok and c2;
         writeVol(&g_mecc_1bit_caught, if (ok1) 1 else 0);
         writeVol(&g_mecc_2bit_caught, if (ok2) 1 else 0);
 
         if (ok1 and ok2) {
             _ = board.console.write(mecc_ok_msg);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             _ = board.console.write(mecc_bad_msg);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
         }
         writeVol(&g_mecc_heartbeat, readVol(&g_mecc_heartbeat) + 1);
         core.time.delayMs(mecc_period_ms);

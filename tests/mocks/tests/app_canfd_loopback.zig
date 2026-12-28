@@ -26,9 +26,9 @@ fn resetWorld() void {
 // MC/DC: `ra8_canfd_init != ok || ra8_canfd_set_bitrate != ok` (3 vectors).
 test "canfd_loopback: init + bitrate ok" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_canfd_app_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_canfd_app_channel));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_set_bitrate(
             test_canfd_app_channel,
             test_canfd_app_bitrate,
@@ -41,13 +41,13 @@ test "canfd_loopback: init + bitrate ok" {
 // MC/DC: `ra8_canfd(channel) == nullptr`.
 test "canfd_loopback: CTME / CTMS bits stamped" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_canfd_app_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_canfd_app_channel));
     const reg = c.ra8_canfd(test_canfd_app_channel);
     try std.testing.expect(reg != null);
     reg.?.CFDC[0].STS = canfd_sts_all_ones;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_canfd_set_test_mode(test_canfd_app_channel, c.k_ra8_ctms_self_test_1),
+        c.ok,
+        c.ra8_canfd_set_test_mode(test_canfd_app_channel, c.ra8_ctms_self_test_1),
     );
     const actual = reg.?.CFDC[0].CTR;
     try std.testing.expect((actual & test_canfd_app_ctme_mask) != 0);
@@ -61,9 +61,9 @@ test "canfd_loopback: CTME / CTMS bits stamped" {
 // MC/DC: `transmit != ok || receive != ok`.
 test "canfd_loopback: TX + RX poll round-trip" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_canfd_app_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_canfd_app_channel));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_set_bitrate(
             test_canfd_app_channel,
             test_canfd_app_bitrate,
@@ -80,21 +80,21 @@ test "canfd_loopback: TX + RX poll round-trip" {
     const payload = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x11, 0x22, 0x33 };
     @memcpy(tx.data[0..payload.len], &payload);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(test_canfd_app_channel, &tx));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_transmit(test_canfd_app_channel, &tx));
     var rx: c.Ra8CanfdFrame = .{};
     const r = c.ra8_canfd_receive(test_canfd_app_channel, &rx);
-    try std.testing.expect(r == c.k_ra8_ok or r == c.k_ra8_err_no_data);
+    try std.testing.expect(r == c.ok or r == c.no_data);
 }
 
 // Bad channel index is rejected by ra8_canfd_init.
 test "canfd_loopback: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_canfd_init(test_canfd_app_bad_chan) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_canfd_init(test_canfd_app_bad_chan) != c.ok);
 }
 
 // Zero bitrate is rejected by ra8_canfd_set_bitrate.
 test "canfd_loopback: zero bitrate rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_canfd_app_channel));
-    try std.testing.expect(c.ra8_canfd_set_bitrate(test_canfd_app_channel, 0, 0) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_canfd_app_channel));
+    try std.testing.expect(c.ra8_canfd_set_bitrate(test_canfd_app_channel, 0, 0) != c.ok);
 }

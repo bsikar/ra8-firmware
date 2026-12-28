@@ -20,18 +20,18 @@ const modem_creg_roaming: u32 = 5;
 const modem_cgatt_detached: u32 = 0;
 const modem_cgatt_attached: u32 = 1;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_hw_error: u16 = 516;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_ok: u16 = 0;
+const hw_error: u16 = 516;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_clock_uart_mikrobus: u8 = 2;
-const k_ra8_board_mikrobus_rx: u16 = 2056;
-const k_ra8_board_mikrobus_tx: u16 = 2057;
-const k_ra8_psel_sci_async: u8 = 4;
-const k_ra8_sci_data_8: u8 = 8;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
+const ra8_board_clock_uart_mikrobus: u8 = 2;
+const ra8_board_mikrobus_rx: u16 = 2056;
+const ra8_board_mikrobus_tx: u16 = 2057;
+const ra8_psel_sci_async: u8 = 4;
+const ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
 
 const BringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -112,7 +112,7 @@ fn modemSignalValid(rssi: u32) bool {
 }
 
 fn modemStepPassed(is_cme_probe: bool, err: u16) bool {
-    return (is_cme_probe and (err == k_ra8_err_hw_error)) or ((!is_cme_probe) and (err == k_ra8_ok));
+    return (is_cme_probe and (err == hw_error)) or ((!is_cme_probe) and (err == ra8_ok));
 }
 
 fn modemRunOk(sim_ready: bool, signal_ok: bool, registered: bool, attached: bool, cme_ok: bool) bool {
@@ -226,20 +226,20 @@ fn modemClocksOrHalt(out_pclka_hz: *u32) void {
     var bringup_out = BringupOut{};
     const clk_sci = FwClockModule{
         .kind = fw_clock_module_uart,
-        .index = k_ra8_board_clock_uart_mikrobus,
+        .index = ra8_board_clock_uart_mikrobus,
     };
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) or
-        (fw_clock_rate_for(ra8_board_clock(), clk_sci, out_pclka_hz) != k_ra8_ok))
+    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) or
+        (fw_clock_rate_for(ra8_board_clock(), clk_sci, out_pclka_hz) != ra8_ok))
     {
         modemPanicHalt();
     }
 }
 
 fn modemPfsOrHalt() void {
-    if (ra8_pfs_route_peripheral(k_ra8_board_mikrobus_tx, k_ra8_psel_sci_async, "modem_at_demo.txd7") != k_ra8_ok) {
+    if (ra8_pfs_route_peripheral(ra8_board_mikrobus_tx, ra8_psel_sci_async, "modem_at_demo.txd7") != ra8_ok) {
         modemPanicHalt();
     }
-    if (ra8_pfs_route_peripheral(k_ra8_board_mikrobus_rx, k_ra8_psel_sci_async, "modem_at_demo.rxd7") != k_ra8_ok) {
+    if (ra8_pfs_route_peripheral(ra8_board_mikrobus_rx, ra8_psel_sci_async, "modem_at_demo.rxd7") != ra8_ok) {
         modemPanicHalt();
     }
 }
@@ -248,17 +248,17 @@ fn modemSetupOrHalt() void {
     var pclka_hz: u32 = 0;
     modemClocksOrHalt(&pclka_hz);
     modemPfsOrHalt();
-    if (ra8_board_uart_console_init(modem_console_baud) != k_ra8_ok) modemPanicHalt();
+    if (ra8_board_uart_console_init(modem_console_baud) != ra8_ok) modemPanicHalt();
     const cfg = SciCfg{
         .baud = modem_baud,
-        .data_bits = k_ra8_sci_data_8,
-        .parity = k_ra8_sci_parity_none,
-        .stop_bits = k_ra8_sci_stop_1,
+        .data_bits = ra8_sci_data_8,
+        .parity = ra8_sci_parity_none,
+        .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(modem_uart_channel, &cfg) != k_ra8_ok) modemPanicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) modemPanicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) modemPanicHalt();
+    if (ra8_sci_init(modem_uart_channel, &cfg) != ra8_ok) modemPanicHalt();
+    if (ra8_board_led_init(ra8_board_led1) != ra8_ok) modemPanicHalt();
+    if (ra8_board_led_init(ra8_board_led2) != ra8_ok) modemPanicHalt();
 }
 
 fn modemBind(line_buf: []u8) u16 {
@@ -273,7 +273,7 @@ fn modemBind(line_buf: []u8) u16 {
         .default_timeout_ms = modem_cmd_timeout_ms,
     };
     const ierr = modem_at.init(&cfg);
-    if (ierr != k_ra8_ok) return ierr;
+    if (ierr != ra8_ok) return ierr;
     return modem_at.registerUnsolicitedHandler("+CREG:", modemOnCregUrc, null);
 }
 
@@ -289,25 +289,25 @@ fn modemFail(step: []const u8) noreturn {
     modemTx("modem: ");
     modemTx(step);
     modemTx(" FAIL\r\n");
-    _ = ra8_board_led_on(k_ra8_board_led2);
+    _ = ra8_board_led_on(ra8_board_led2);
     modemPanicHalt();
 }
 
 fn modemPhaseSync() void {
-    if (modemCmdOk("AT") != k_ra8_ok) modemFail("sync");
-    if (modemCmdOk("ATE0") != k_ra8_ok) modemFail("sync");
-    if (modemCmdOk("AT+CMEE=1") != k_ra8_ok) modemFail("sync");
+    if (modemCmdOk("AT") != ra8_ok) modemFail("sync");
+    if (modemCmdOk("ATE0") != ra8_ok) modemFail("sync");
+    if (modemCmdOk("AT+CMEE=1") != ra8_ok) modemFail("sync");
 }
 
 fn modemPhaseSim() bool {
     var buf: [modem_capture_cap]u8 = @splat(0);
-    if (modemQuery("AT+CPIN?", &buf) != k_ra8_ok) modemFail("cpin");
+    if (modemQuery("AT+CPIN?", &buf) != ra8_ok) modemFail("cpin");
     return modemLineContains(&buf, "READY");
 }
 
 fn modemPhaseSignal(out_rssi: *u32) bool {
     var buf: [modem_capture_cap]u8 = @splat(0);
-    if (modemQuery("AT+CSQ", &buf) != k_ra8_ok) modemFail("csq");
+    if (modemQuery("AT+CSQ", &buf) != ra8_ok) modemFail("csq");
     var rssi: u32 = modem_csq_unknown;
     _ = modemParseFirstUint(&buf, &rssi);
     out_rssi.* = rssi;
@@ -316,16 +316,16 @@ fn modemPhaseSignal(out_rssi: *u32) bool {
 }
 
 fn modemPhaseRegistration() bool {
-    if (modemCmdOk("AT+CREG=1") != k_ra8_ok) modemFail("creg");
+    if (modemCmdOk("AT+CREG=1") != ra8_ok) modemFail("creg");
     _ = modem_at.poll();
-    if (modemCmdOk("AT+CREG?") != k_ra8_ok) modemFail("creg");
+    if (modemCmdOk("AT+CREG?") != ra8_ok) modemFail("creg");
     modemEmitKv(" reg=", creg_stat);
     return creg_seen and modemCregRegistered(creg_stat);
 }
 
 fn modemPhaseAttach() bool {
     var buf: [modem_capture_cap]u8 = @splat(0);
-    if (modemQuery("AT+CGATT?", &buf) != k_ra8_ok) modemFail("cgatt");
+    if (modemQuery("AT+CGATT?", &buf) != ra8_ok) modemFail("cgatt");
     var flag: u32 = modem_cgatt_detached;
     _ = modemParseFirstUint(&buf, &flag);
     modemEmitKv(" attach=", flag);
@@ -341,7 +341,7 @@ pub fn main() void {
     modemSetupOrHalt();
     ra8_isr_globals_enable();
 
-    if (modemBind(&line_val) != k_ra8_ok) modemFail("init");
+    if (modemBind(&line_val) != ra8_ok) modemFail("init");
 
     modemPhaseSync();
     const sim_ready = modemPhaseSim();
@@ -357,7 +357,7 @@ pub fn main() void {
     modemTx(if (ok) " PASS\r\n" else " FAIL\r\n");
 
     while (true) {
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        _ = ra8_board_led_toggle(ra8_board_led1);
         ra8_delay_ms(modem_heartbeat_ms);
     }
 }

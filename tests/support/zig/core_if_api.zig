@@ -12,62 +12,62 @@ const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_would_block = common.k_ra8_err_would_block;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_empty = common.k_ra8_err_empty;
-pub const k_ra8_err_cancelled = common.k_ra8_err_cancelled;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_estop = common.k_ra8_err_estop;
-pub const k_ra8_err_not_empty = common.k_ra8_err_not_empty;
-pub const k_ra8_err_access_denied = common.k_ra8_err_access_denied;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const no_data = common.no_data;
+pub const would_block = common.would_block;
+pub const exists = common.exists;
+pub const empty = common.empty;
+pub const cancelled = common.cancelled;
+pub const not_initialized = common.not_initialized;
+pub const estop = common.estop;
+pub const not_empty = common.not_empty;
+pub const access_denied = common.access_denied;
 
-pub const k_ra8_err_hw_init_failed = common.k_ra8_err_hw_init_failed;
-pub const k_ra8_err_hw_not_ready = common.k_ra8_err_hw_not_ready;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-pub const k_ra8_err_gpio_conflict = common.k_ra8_err_gpio_conflict;
-pub const k_ra8_err_gpio_invalid_port = common.k_ra8_err_gpio_invalid_port;
-pub const k_ra8_err_gpio_invalid_pin = common.k_ra8_err_gpio_invalid_pin;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
-pub const k_ra8_err_hw_unmapped = common.k_ra8_err_hw_unmapped;
+pub const hw_init_failed = common.hw_init_failed;
+pub const hw_not_ready = common.hw_not_ready;
+pub const hw_timeout = common.hw_timeout;
+pub const hw_error = common.hw_error;
+pub const gpio_conflict = common.gpio_conflict;
+pub const gpio_invalid_port = common.gpio_invalid_port;
+pub const gpio_invalid_pin = common.gpio_invalid_pin;
+pub const out_of_range = common.out_of_range;
+pub const hw_unmapped = common.hw_unmapped;
 
-pub const k_ra8_err_rtos_error = common.k_ra8_err_rtos_error;
-pub const k_ra8_err_rtos_thread_create = common.k_ra8_err_rtos_thread_create;
-pub const k_ra8_err_rtos_semaphore = common.k_ra8_err_rtos_semaphore;
-pub const k_ra8_err_rtos_mutex = common.k_ra8_err_rtos_mutex;
-pub const k_ra8_err_rtos_queue = common.k_ra8_err_rtos_queue;
-pub const k_ra8_err_rtos_timer = common.k_ra8_err_rtos_timer;
+pub const rtos_error = common.rtos_error;
+pub const rtos_thread_create = common.rtos_thread_create;
+pub const rtos_semaphore = common.rtos_semaphore;
+pub const rtos_mutex = common.rtos_mutex;
+pub const rtos_queue = common.rtos_queue;
+pub const rtos_timer = common.rtos_timer;
 
-pub const k_ra8_err_comm_error = common.k_ra8_err_comm_error;
-pub const k_ra8_err_spi_error = common.k_ra8_err_spi_error;
-pub const k_ra8_err_uart_error = common.k_ra8_err_uart_error;
-pub const k_ra8_err_i2c_error = common.k_ra8_err_i2c_error;
-pub const k_ra8_err_crc_mismatch = common.k_ra8_err_crc_mismatch;
-pub const k_ra8_err_protocol_error = common.k_ra8_err_protocol_error;
-pub const k_ra8_err_nack = common.k_ra8_err_nack;
-pub const k_ra8_err_conflict = common.k_ra8_err_conflict;
-pub const k_ra8_err_retry_limit = common.k_ra8_err_retry_limit;
+pub const comm_error = common.comm_error;
+pub const spi_error = common.spi_error;
+pub const uart_error = common.uart_error;
+pub const i2c_error = common.i2c_error;
+pub const crc_mismatch = common.crc_mismatch;
+pub const protocol_error = common.protocol_error;
+pub const nack = common.nack;
+pub const conflict = common.conflict;
+pub const retry_limit = common.retry_limit;
 
-pub const k_ra8_err_validation_failed = common.k_ra8_err_validation_failed;
-pub const k_ra8_err_checksum_mismatch = common.k_ra8_err_checksum_mismatch;
-pub const k_ra8_err_range_check_failed = common.k_ra8_err_range_check_failed;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-pub const k_ra8_err_decomp_output_cap = common.k_ra8_err_decomp_output_cap;
-pub const k_ra8_err_decomp_ratio = common.k_ra8_err_decomp_ratio;
-pub const k_ra8_err_decomp_entries = common.k_ra8_err_decomp_entries;
-pub const k_ra8_err_decomp_depth = common.k_ra8_err_decomp_depth;
-pub const k_ra8_err_decomp_iterations = common.k_ra8_err_decomp_iterations;
+pub const validation_failed = common.validation_failed;
+pub const checksum_mismatch = common.checksum_mismatch;
+pub const range_check_failed = common.range_check_failed;
+pub const null_ptr = common.null_ptr;
+pub const decomp_output_cap = common.decomp_output_cap;
+pub const decomp_ratio = common.decomp_ratio;
+pub const decomp_entries = common.decomp_entries;
+pub const decomp_depth = common.decomp_depth;
+pub const decomp_iterations = common.decomp_iterations;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_time_ms = common.ra8_time_ms;
@@ -94,58 +94,58 @@ pub const ra8_log_warn_val = common.ra8_log_warn_val;
 pub const ra8_log_info_val = common.ra8_log_info_val;
 pub const ra8_log_debug_val = common.ra8_log_debug_val;
 
-pub const k_ra8_board_itcm_size = common.k_ra8_board_itcm_size;
-pub const k_ra8_board_dtcm_size = common.k_ra8_board_dtcm_size;
+pub const ra8_board_itcm_size = common.ra8_board_itcm_size;
+pub const ra8_board_dtcm_size = common.ra8_board_dtcm_size;
 
 // ---- ra8_device & ra8_board_ra8p1 --------------------------------------
-pub const k_ra8_mem_mram_base: usize = 0x0200_0000;
-pub const k_ra8_mem_itcm_base: usize = 0x0000_0000;
-pub const k_ra8_mem_dtcm_base: usize = 0x2000_0000;
-pub const k_ra8_mem_sram_base: usize = 0x2200_0000;
-pub const k_ra8_mem_mram_size: u32 = 0x0010_0000;
-pub const k_ra8_mem_sram_size: u32 = 0x001A_0000;
-pub const k_ra8_mem_itcm_size: u32 = 0x0001_0000;
-pub const k_ra8_mem_dtcm_size: u32 = 0x0001_0000;
+pub const ra8_mem_mram_base: usize = 0x0200_0000;
+pub const ra8_mem_itcm_base: usize = 0x0000_0000;
+pub const ra8_mem_dtcm_base: usize = 0x2000_0000;
+pub const ra8_mem_sram_base: usize = 0x2200_0000;
+pub const ra8_mem_mram_size: u32 = 0x0010_0000;
+pub const ra8_mem_sram_size: u32 = 0x001A_0000;
+pub const ra8_mem_itcm_size: u32 = 0x0001_0000;
+pub const ra8_mem_dtcm_size: u32 = 0x0001_0000;
 
-pub const k_ra8_cap_mram_bytes: u32 = 0x0010_0000;
-pub const k_ra8_cap_user_sram_bytes: u32 = 0x001A_0000;
-pub const k_ra8_cap_m85_itcm_bytes: u32 = 0x0002_0000;
-pub const k_ra8_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
-pub const k_ra8_cap_m85_icache_bytes: u32 = 0x0000_4000;
-pub const k_ra8_cap_m85_dcache_bytes: u32 = 0x0000_4000;
-pub const k_ra8_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
-pub const k_ra8_cap_m33_stcm_bytes: u32 = 0x0001_0000;
-pub const k_ra8_cap_m33_ccache_bytes: u32 = 0x0000_4000;
-pub const k_ra8_cap_m33_scache_bytes: u32 = 0x0000_4000;
-pub const k_ra8_cap_sram_island_bytes: u32 = 0x0020_0000;
+pub const ra8_cap_mram_bytes: u32 = 0x0010_0000;
+pub const ra8_cap_user_sram_bytes: u32 = 0x001A_0000;
+pub const ra8_cap_m85_itcm_bytes: u32 = 0x0002_0000;
+pub const ra8_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
+pub const ra8_cap_m85_icache_bytes: u32 = 0x0000_4000;
+pub const ra8_cap_m85_dcache_bytes: u32 = 0x0000_4000;
+pub const ra8_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
+pub const ra8_cap_m33_stcm_bytes: u32 = 0x0001_0000;
+pub const ra8_cap_m33_ccache_bytes: u32 = 0x0000_4000;
+pub const ra8_cap_m33_scache_bytes: u32 = 0x0000_4000;
+pub const ra8_cap_sram_island_bytes: u32 = 0x0020_0000;
 
-pub const k_ra8p1_board_cap_m85_itcm_bytes: u32 = 0x0002_0000;
-pub const k_ra8p1_board_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
-pub const k_ra8p1_board_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
-pub const k_ra8p1_board_cap_m33_stcm_bytes: u32 = 0x0001_0000;
+pub const ra8p1_board_cap_m85_itcm_bytes: u32 = 0x0002_0000;
+pub const ra8p1_board_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
+pub const ra8p1_board_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
+pub const ra8p1_board_cap_m33_stcm_bytes: u32 = 0x0001_0000;
 
 // ---- ra8_regs vreg ---------------------------------------------------------
-pub const k_ra8_vreg_dcdc_step_fast_on = soc.vreg.k_ra8_vreg_dcdc_step_fast_on;
-pub const k_ra8_vreg_mask_dcdcon = soc.vreg.k_ra8_vreg_mask_dcdcon;
-pub const k_ra8_vreg_mask_fst = soc.vreg.k_ra8_vreg_mask_fst;
-pub const k_ra8_vreg_mask_lcboost = soc.vreg.k_ra8_vreg_mask_lcboost;
-pub const k_ra8_vreg_mask_lvo0e = soc.vreg.k_ra8_vreg_mask_lvo0e;
-pub const k_ra8_vreg_mask_lvo1e = soc.vreg.k_ra8_vreg_mask_lvo1e;
-pub const k_ra8_vreg_mask_ocpen = soc.vreg.k_ra8_vreg_mask_ocpen;
-pub const k_ra8_vreg_mask_pd = soc.vreg.k_ra8_vreg_mask_pd;
-pub const k_ra8_vreg_mask_stopza = soc.vreg.k_ra8_vreg_mask_stopza;
+pub const ra8_vreg_dcdc_step_fast_on = soc.vreg.ra8_vreg_dcdc_step_fast_on;
+pub const ra8_vreg_mask_dcdcon = soc.vreg.ra8_vreg_mask_dcdcon;
+pub const ra8_vreg_mask_fst = soc.vreg.ra8_vreg_mask_fst;
+pub const ra8_vreg_mask_lcboost = soc.vreg.ra8_vreg_mask_lcboost;
+pub const ra8_vreg_mask_lvo0e = soc.vreg.ra8_vreg_mask_lvo0e;
+pub const ra8_vreg_mask_lvo1e = soc.vreg.ra8_vreg_mask_lvo1e;
+pub const ra8_vreg_mask_ocpen = soc.vreg.ra8_vreg_mask_ocpen;
+pub const ra8_vreg_mask_pd = soc.vreg.ra8_vreg_mask_pd;
+pub const ra8_vreg_mask_stopza = soc.vreg.ra8_vreg_mask_stopza;
 pub const Ra8VregVccsel = soc.vreg.Ra8VregVccsel;
-pub const k_ra8_vreg_vccsel_2v4_to_2v7 = soc.vreg.k_ra8_vreg_vccsel_2v4_to_2v7;
-pub const k_ra8_vreg_vccsel_2v7_to_3v0 = soc.vreg.k_ra8_vreg_vccsel_2v7_to_3v0;
-pub const k_ra8_vreg_vccsel_3v0_to_3v6 = soc.vreg.k_ra8_vreg_vccsel_3v0_to_3v6;
+pub const ra8_vreg_vccsel_2v4_to_2v7 = soc.vreg.ra8_vreg_vccsel_2v4_to_2v7;
+pub const ra8_vreg_vccsel_2v7_to_3v0 = soc.vreg.ra8_vreg_vccsel_2v7_to_3v0;
+pub const ra8_vreg_vccsel_3v0_to_3v6 = soc.vreg.ra8_vreg_vccsel_3v0_to_3v6;
 pub const ra8_vreg_dcdcctl = soc.vreg.ra8_vreg_dcdcctl;
 pub const ra8_vreg_lvocr = soc.vreg.ra8_vreg_lvocr;
 pub const ra8_vreg_vccsel = soc.vreg.ra8_vreg_vccsel;
 
 // ---- ra8_io streams & blockdev ---------------------------------------------
-pub const k_ra8_io_block_size_bytes: u16 = 512;
-pub const k_ra8_io_erase_value_zero: u8 = 0x00;
-pub const k_ra8_io_erase_value_ones: u8 = 0xFF;
+pub const ra8_io_block_size_bytes: u16 = 512;
+pub const ra8_io_erase_value_zero: u8 = 0x00;
+pub const ra8_io_erase_value_ones: u8 = 0xFF;
 
 pub const Ra8IoBlockdevCaps = extern struct {
     block_count: u32 = 0,
@@ -190,7 +190,7 @@ pub const Ra8IoStreamBlockdevState = extern struct {
     bd: ?*const Ra8IoBlockdev = null,
     lba: u32 = 0,
     fill: u32 = 0,
-    sector: [k_ra8_io_block_size_bytes]u8 = @splat(0),
+    sector: [ra8_io_block_size_bytes]u8 = @splat(0),
 };
 
 pub const Ra8IoStreamUartState = extern struct {
@@ -278,8 +278,8 @@ pub extern fn ra8_io_log_detach() callconv(.c) void;
 
 // ---- fw_keycache / fw_vmem / ra8_vsource -----------------------------------
 pub const FwKeycacheEvict = u8;
-pub const k_ra8_keycache_evict_lru: FwKeycacheEvict = 0;
-pub const k_ra8_keycache_evict_slru: FwKeycacheEvict = 1;
+pub const ra8_keycache_evict_lru: FwKeycacheEvict = 0;
+pub const ra8_keycache_evict_slru: FwKeycacheEvict = 1;
 
 pub const fw_keycache_hash_fn = ?*const fn (?*const anyopaque, u32, ?*anyopaque) callconv(.c) u32;
 pub const fw_keycache_render_fn = ?*const fn (?*anyopaque, ?*const anyopaque, ?[*]u8, u32, ?*anyopaque) callconv(.c) Ra8Err;
@@ -370,38 +370,38 @@ pub const Ra8Vsource = extern struct {
 
 // ---- fw_if_clock / fw_if_pwm / fw_if_timer ---------------------------------
 pub const Ra8ClockId = u8;
-pub const k_ra8_clock_id_cpuclk0: Ra8ClockId = 0;
-pub const k_ra8_clock_id_cpuclk1: Ra8ClockId = 1;
-pub const k_ra8_clock_id_iclk: Ra8ClockId = 2;
-pub const k_ra8_clock_id_pclka: Ra8ClockId = 3;
-pub const k_ra8_clock_id_pclkb: Ra8ClockId = 4;
-pub const k_ra8_clock_id_pclkc: Ra8ClockId = 5;
-pub const k_ra8_clock_id_pclkd: Ra8ClockId = 6;
-pub const k_ra8_clock_id_pclke: Ra8ClockId = 7;
-pub const k_ra8_clock_id_fclk: Ra8ClockId = 8;
-pub const k_ra8_clock_id_mriclk: Ra8ClockId = 9;
+pub const ra8_clock_id_cpuclk0: Ra8ClockId = 0;
+pub const ra8_clock_id_cpuclk1: Ra8ClockId = 1;
+pub const ra8_clock_id_iclk: Ra8ClockId = 2;
+pub const ra8_clock_id_pclka: Ra8ClockId = 3;
+pub const ra8_clock_id_pclkb: Ra8ClockId = 4;
+pub const ra8_clock_id_pclkc: Ra8ClockId = 5;
+pub const ra8_clock_id_pclkd: Ra8ClockId = 6;
+pub const ra8_clock_id_pclke: Ra8ClockId = 7;
+pub const ra8_clock_id_fclk: Ra8ClockId = 8;
+pub const ra8_clock_id_mriclk: Ra8ClockId = 9;
 
 pub const FwClockModuleKind = u8;
-pub const k_fw_clock_module_none: FwClockModuleKind = 0;
-pub const k_fw_clock_module_core: FwClockModuleKind = 1;
-pub const k_fw_clock_module_uart: FwClockModuleKind = 2;
-pub const k_fw_clock_module_spi: FwClockModuleKind = 3;
-pub const k_fw_clock_module_i2c: FwClockModuleKind = 4;
-pub const k_fw_clock_module_can: FwClockModuleKind = 5;
-pub const k_fw_clock_module_timer: FwClockModuleKind = 6;
-pub const k_fw_clock_module_pwm: FwClockModuleKind = 7;
-pub const k_fw_clock_module_adc: FwClockModuleKind = 8;
-pub const k_fw_clock_module_dac: FwClockModuleKind = 9;
-pub const k_fw_clock_module_dma: FwClockModuleKind = 10;
-pub const k_fw_clock_module_display: FwClockModuleKind = 11;
-pub const k_fw_clock_module_camera: FwClockModuleKind = 12;
-pub const k_fw_clock_module_usb: FwClockModuleKind = 13;
-pub const k_fw_clock_module_ethernet: FwClockModuleKind = 14;
-pub const k_fw_clock_module_sdhost: FwClockModuleKind = 15;
-pub const k_fw_clock_module_crypto: FwClockModuleKind = 16;
-pub const k_fw_clock_module_rtc: FwClockModuleKind = 17;
-pub const k_fw_clock_module_watchdog: FwClockModuleKind = 18;
-pub const k_fw_clock_module_memory: FwClockModuleKind = 19;
+pub const fw_clock_module_none: FwClockModuleKind = 0;
+pub const fw_clock_module_core: FwClockModuleKind = 1;
+pub const fw_clock_module_uart: FwClockModuleKind = 2;
+pub const fw_clock_module_spi: FwClockModuleKind = 3;
+pub const fw_clock_module_i2c: FwClockModuleKind = 4;
+pub const fw_clock_module_can: FwClockModuleKind = 5;
+pub const fw_clock_module_timer: FwClockModuleKind = 6;
+pub const fw_clock_module_pwm: FwClockModuleKind = 7;
+pub const fw_clock_module_adc: FwClockModuleKind = 8;
+pub const fw_clock_module_dac: FwClockModuleKind = 9;
+pub const fw_clock_module_dma: FwClockModuleKind = 10;
+pub const fw_clock_module_display: FwClockModuleKind = 11;
+pub const fw_clock_module_camera: FwClockModuleKind = 12;
+pub const fw_clock_module_usb: FwClockModuleKind = 13;
+pub const fw_clock_module_ethernet: FwClockModuleKind = 14;
+pub const fw_clock_module_sdhost: FwClockModuleKind = 15;
+pub const fw_clock_module_crypto: FwClockModuleKind = 16;
+pub const fw_clock_module_rtc: FwClockModuleKind = 17;
+pub const fw_clock_module_watchdog: FwClockModuleKind = 18;
+pub const fw_clock_module_memory: FwClockModuleKind = 19;
 pub const fw_clock_module_kind_count: u32 = 20;
 
 pub const FwClockModule = extern struct {
@@ -440,12 +440,12 @@ pub extern fn fw_clock_ra8_bind(clk: ?*FwClock) callconv(.c) Ra8Err;
 pub const FwPwmDuty = u32;
 pub const fw_pwm_duty_full: u32 = 65536;
 pub const FwPwmPolarity = u8;
-pub const k_fw_pwm_pol_none: FwPwmPolarity = 0;
-pub const k_fw_pwm_pol_active_high: FwPwmPolarity = 1;
-pub const k_fw_pwm_pol_active_low: FwPwmPolarity = 2;
+pub const fw_pwm_pol_none: FwPwmPolarity = 0;
+pub const fw_pwm_pol_active_high: FwPwmPolarity = 1;
+pub const fw_pwm_pol_active_low: FwPwmPolarity = 2;
 
-pub const k_fw_pwm_ra8_channel_count: u32 = 10;
-pub const k_fw_pwm_ra8_counter_bits: u32 = 32;
+pub const fw_pwm_ra8_channel_count: u32 = 10;
+pub const fw_pwm_ra8_counter_bits: u32 = 32;
 
 pub const FwPwmCh = extern struct {
     index: u8 = 0,
@@ -485,13 +485,13 @@ pub extern fn fw_pwm_set_duty(pwm: ?*const FwPwm, ch: FwPwmCh, duty: FwPwmDuty) 
 pub extern fn fw_pwm_ra8_bind(pwm: ?*FwPwm) callconv(.c) Ra8Err;
 
 pub const FwTimerMode = u8;
-pub const k_fw_timer_mode_none: FwTimerMode = 0;
-pub const k_fw_timer_mode_free_run: FwTimerMode = 1;
-pub const k_fw_timer_mode_one_shot: FwTimerMode = 2;
-pub const k_fw_timer_mode_capture: FwTimerMode = 3;
+pub const fw_timer_mode_none: FwTimerMode = 0;
+pub const fw_timer_mode_free_run: FwTimerMode = 1;
+pub const fw_timer_mode_one_shot: FwTimerMode = 2;
+pub const fw_timer_mode_capture: FwTimerMode = 3;
 
-pub const k_fw_timer_ra8_channel_count: u32 = 10;
-pub const k_fw_timer_ra8_counter_bits: u32 = 32;
+pub const fw_timer_ra8_channel_count: u32 = 10;
+pub const fw_timer_ra8_counter_bits: u32 = 32;
 
 pub const FwTimerCh = extern struct {
     index: u8 = 0,
@@ -647,21 +647,21 @@ pub inline fn WEXITSTATUS(status: c_int) c_int {
 }
 
 // ---- Pure-Zig test output helpers ------------------------------------
-pub const k_ra8_test_output_text_cap: usize = 65535;
-pub const k_ra8_test_output_dec_cap: usize = 20;
-pub const k_ra8_test_output_hex_cap: usize = 16;
-pub const k_ra8_test_output_dec_base: usize = 10;
-pub const k_ra8_test_output_hex_base: usize = 16;
-pub const k_ra8_test_output_fixed_scale: usize = 100;
+pub const ra8_test_output_text_cap: usize = 65535;
+pub const ra8_test_output_dec_cap: usize = 20;
+pub const ra8_test_output_hex_cap: usize = 16;
+pub const ra8_test_output_dec_base: usize = 10;
+pub const ra8_test_output_hex_base: usize = 16;
+pub const ra8_test_output_fixed_scale: usize = 100;
 
 pub const Ra8TestOutputStatus = u8;
-pub const k_ra8_test_output_ok: Ra8TestOutputStatus = 0;
-pub const k_ra8_test_output_invalid: Ra8TestOutputStatus = 1;
-pub const k_ra8_test_output_short: Ra8TestOutputStatus = 2;
-pub const k_ra8_test_output_error: Ra8TestOutputStatus = 3;
+pub const ra8_test_output_ok: Ra8TestOutputStatus = 0;
+pub const ra8_test_output_invalid: Ra8TestOutputStatus = 1;
+pub const ra8_test_output_short: Ra8TestOutputStatus = 2;
+pub const ra8_test_output_error: Ra8TestOutputStatus = 3;
 
 pub const Ra8TestOutputResult = extern struct {
-    status: Ra8TestOutputStatus = k_ra8_test_output_ok,
+    status: Ra8TestOutputStatus = ra8_test_output_ok,
     accepted: usize = 0,
     os_error: c_int = 0,
 };
@@ -671,7 +671,7 @@ pub const Ra8TestOutputWriteFn = ?*const fn (?*anyopaque, ?[*]const u8, usize) c
 pub const Ra8TestOutput = extern struct {
     write: Ra8TestOutputWriteFn = null,
     context: ?*anyopaque = null,
-    status: Ra8TestOutputStatus = k_ra8_test_output_ok,
+    status: Ra8TestOutputStatus = ra8_test_output_ok,
     os_error: c_int = 0,
 };
 
@@ -688,7 +688,7 @@ pub fn internal_test_output_init(
     if (write_fn == null or context == null) return false;
     out.write = write_fn;
     out.context = context;
-    out.status = k_ra8_test_output_ok;
+    out.status = ra8_test_output_ok;
     out.os_error = 0;
     return true;
 }
@@ -700,20 +700,20 @@ fn internalTestOutputFdWrite(
 ) callconv(.c) Ra8TestOutputResult {
     var result: Ra8TestOutputResult = .{};
     const ctx = context orelse {
-        result.status = k_ra8_test_output_invalid;
+        result.status = ra8_test_output_invalid;
         return result;
     };
     if (bytes == null and length != 0) {
-        result.status = k_ra8_test_output_invalid;
+        result.status = ra8_test_output_invalid;
         return result;
     }
     const state: *const Ra8TestOutputFd = @ptrCast(@alignCast(ctx));
     if (state.descriptor < 0) {
-        result.status = k_ra8_test_output_invalid;
+        result.status = ra8_test_output_invalid;
         return result;
     }
     if (length == 0) {
-        result.status = k_ra8_test_output_ok;
+        result.status = ra8_test_output_ok;
         return result;
     }
     var accepted: isize = -1;
@@ -722,15 +722,15 @@ fn internalTestOutputFdWrite(
         if (!(accepted < 0 and __errno_location().* == EINTR)) break;
     }
     if (accepted < 0) {
-        result.status = k_ra8_test_output_error;
+        result.status = ra8_test_output_error;
         result.os_error = __errno_location().*;
         return result;
     }
     if (accepted == 0) {
-        result.status = k_ra8_test_output_short;
+        result.status = ra8_test_output_short;
         return result;
     }
-    result.status = k_ra8_test_output_ok;
+    result.status = ra8_test_output_ok;
     result.accepted = @intCast(accepted);
     return result;
 }
@@ -751,8 +751,8 @@ fn internalTestOutputLatch(
     status: Ra8TestOutputStatus,
     os_error: c_int,
 ) Ra8TestOutputStatus {
-    const out = output orelse return k_ra8_test_output_invalid;
-    if (out.status == k_ra8_test_output_ok and status != k_ra8_test_output_ok) {
+    const out = output orelse return ra8_test_output_invalid;
+    if (out.status == ra8_test_output_ok and status != ra8_test_output_ok) {
         out.status = status;
         out.os_error = os_error;
     }
@@ -764,52 +764,52 @@ pub fn internal_test_output_write_all(
     bytes: ?[*]const u8,
     length: usize,
 ) Ra8TestOutputStatus {
-    const out = output orelse return k_ra8_test_output_invalid;
-    const write_fn = out.write orelse return internalTestOutputLatch(out, k_ra8_test_output_invalid, 0);
+    const out = output orelse return ra8_test_output_invalid;
+    const write_fn = out.write orelse return internalTestOutputLatch(out, ra8_test_output_invalid, 0);
     if (bytes == null and length != 0) {
-        return internalTestOutputLatch(out, k_ra8_test_output_invalid, 0);
+        return internalTestOutputLatch(out, ra8_test_output_invalid, 0);
     }
-    if (out.status != k_ra8_test_output_ok) return out.status;
+    if (out.status != ra8_test_output_ok) return out.status;
     var offset: usize = 0;
     while (offset < length) {
         const remaining = length - offset;
         const result = write_fn(out.context, bytes.? + offset, remaining);
         if (result.accepted > remaining) {
-            return internalTestOutputLatch(out, k_ra8_test_output_invalid, result.os_error);
+            return internalTestOutputLatch(out, ra8_test_output_invalid, result.os_error);
         }
-        if (result.status != k_ra8_test_output_ok) {
+        if (result.status != ra8_test_output_ok) {
             return internalTestOutputLatch(out, result.status, result.os_error);
         }
         if (result.accepted == 0) {
-            return internalTestOutputLatch(out, k_ra8_test_output_short, result.os_error);
+            return internalTestOutputLatch(out, ra8_test_output_short, result.os_error);
         }
         offset += result.accepted;
     }
-    return k_ra8_test_output_ok;
+    return ra8_test_output_ok;
 }
 
 pub fn internal_test_output_text(output: ?*Ra8TestOutput, text: ?[*:0]const u8) Ra8TestOutputStatus {
-    if (text == null) return internalTestOutputLatch(output, k_ra8_test_output_invalid, 0);
+    if (text == null) return internalTestOutputLatch(output, ra8_test_output_invalid, 0);
     var length: usize = 0;
-    while (length < k_ra8_test_output_text_cap) : (length += 1) {
+    while (length < ra8_test_output_text_cap) : (length += 1) {
         if (text.?[length] == 0) {
             return internal_test_output_write_all(output, text, length);
         }
     }
-    return internalTestOutputLatch(output, k_ra8_test_output_invalid, 0);
+    return internalTestOutputLatch(output, ra8_test_output_invalid, 0);
 }
 
 pub fn internal_test_output_u64(output: ?*Ra8TestOutput, value: u64) Ra8TestOutputStatus {
-    var reversed: [k_ra8_test_output_dec_cap]u8 = undefined;
+    var reversed: [ra8_test_output_dec_cap]u8 = undefined;
     var digits: usize = 0;
     var remaining = value;
     while (true) {
-        reversed[digits] = @intCast('0' + (remaining % k_ra8_test_output_dec_base));
-        remaining /= k_ra8_test_output_dec_base;
+        reversed[digits] = @intCast('0' + (remaining % ra8_test_output_dec_base));
+        remaining /= ra8_test_output_dec_base;
         digits += 1;
         if (remaining == 0) break;
     }
-    var rendered: [k_ra8_test_output_dec_cap]u8 = undefined;
+    var rendered: [ra8_test_output_dec_cap]u8 = undefined;
     for (0..digits) |i| {
         rendered[i] = reversed[digits - 1 - i];
     }
@@ -821,7 +821,7 @@ pub fn internal_test_output_i64(output: ?*Ra8TestOutput, value: i64) Ra8TestOutp
     if (value < 0) {
         const dash: [1]u8 = .{'-'};
         const st = internal_test_output_write_all(output, &dash, 1);
-        if (st != k_ra8_test_output_ok) return st;
+        if (st != ra8_test_output_ok) return st;
         magnitude = @as(u64, @intCast(-(value + 1))) + 1;
     }
     return internal_test_output_u64(output, magnitude);
@@ -833,23 +833,23 @@ pub fn internal_test_output_hex64(
     min_digits: u8,
     uppercase: bool,
 ) Ra8TestOutputStatus {
-    if (min_digits == 0 or min_digits > k_ra8_test_output_hex_cap) {
-        return internalTestOutputLatch(output, k_ra8_test_output_invalid, 0);
+    if (min_digits == 0 or min_digits > ra8_test_output_hex_cap) {
+        return internalTestOutputLatch(output, ra8_test_output_invalid, 0);
     }
     const digits_lut = if (uppercase) "0123456789ABCDEF" else "0123456789abcdef";
-    var reversed: [k_ra8_test_output_hex_cap]u8 = undefined;
+    var reversed: [ra8_test_output_hex_cap]u8 = undefined;
     var count: usize = 0;
     var remaining = value;
     while (true) {
-        reversed[count] = digits_lut[@intCast(remaining % k_ra8_test_output_hex_base)];
-        remaining /= k_ra8_test_output_hex_base;
+        reversed[count] = digits_lut[@intCast(remaining % ra8_test_output_hex_base)];
+        remaining /= ra8_test_output_hex_base;
         count += 1;
         if (remaining == 0) break;
     }
     while (count < min_digits) : (count += 1) {
         reversed[count] = '0';
     }
-    var rendered: [k_ra8_test_output_hex_cap]u8 = undefined;
+    var rendered: [ra8_test_output_hex_cap]u8 = undefined;
     for (0..count) |i| {
         rendered[i] = reversed[count - 1 - i];
     }
@@ -857,15 +857,15 @@ pub fn internal_test_output_hex64(
 }
 
 pub fn internal_test_output_fixed2(output: ?*Ra8TestOutput, hundredths: u64) Ra8TestOutputStatus {
-    var status = internal_test_output_u64(output, hundredths / k_ra8_test_output_fixed_scale);
-    if (status == k_ra8_test_output_ok) {
+    var status = internal_test_output_u64(output, hundredths / ra8_test_output_fixed_scale);
+    if (status == ra8_test_output_ok) {
         const dot: [1]u8 = .{'.'};
         status = internal_test_output_write_all(output, &dot, 1);
     }
-    if (status == k_ra8_test_output_ok) {
+    if (status == ra8_test_output_ok) {
         const fraction = [2]u8{
-            @intCast('0' + ((hundredths / k_ra8_test_output_dec_base) % k_ra8_test_output_dec_base)),
-            @intCast('0' + (hundredths % k_ra8_test_output_dec_base)),
+            @intCast('0' + ((hundredths / ra8_test_output_dec_base) % ra8_test_output_dec_base)),
+            @intCast('0' + (hundredths % ra8_test_output_dec_base)),
         };
         status = internal_test_output_write_all(output, &fraction, fraction.len);
     }
@@ -899,24 +899,24 @@ pub fn internal_test_fail(file: ?[*:0]const u8, line: c_int, detail: ?[*:0]const
 }
 
 // ---- Pure-Zig POSIX test file helpers --------------
-pub const k_ra8_test_file_path_cap: usize = 4096;
-pub const k_ra8_test_file_leaf_cap: usize = 240;
-pub const k_ra8_test_file_temp_cap: usize = 256;
-pub const k_ra8_test_file_retry_limit: usize = 16;
-pub const k_ra8_test_file_temp_attempts: usize = 16;
+pub const ra8_test_file_path_cap: usize = 4096;
+pub const ra8_test_file_leaf_cap: usize = 240;
+pub const ra8_test_file_temp_cap: usize = 256;
+pub const ra8_test_file_retry_limit: usize = 16;
+pub const ra8_test_file_temp_attempts: usize = 16;
 
 pub const Ra8TestFileStatus = u8;
-pub const k_ra8_test_file_ok: Ra8TestFileStatus = 0;
-pub const k_ra8_test_file_invalid: Ra8TestFileStatus = 1;
-pub const k_ra8_test_file_capacity: Ra8TestFileStatus = 2;
-pub const k_ra8_test_file_nonregular: Ra8TestFileStatus = 3;
-pub const k_ra8_test_file_short: Ra8TestFileStatus = 4;
-pub const k_ra8_test_file_changed: Ra8TestFileStatus = 5;
-pub const k_ra8_test_file_collision: Ra8TestFileStatus = 6;
-pub const k_ra8_test_file_error: Ra8TestFileStatus = 7;
+pub const ra8_test_file_ok: Ra8TestFileStatus = 0;
+pub const ra8_test_file_invalid: Ra8TestFileStatus = 1;
+pub const ra8_test_file_capacity: Ra8TestFileStatus = 2;
+pub const ra8_test_file_nonregular: Ra8TestFileStatus = 3;
+pub const ra8_test_file_short: Ra8TestFileStatus = 4;
+pub const ra8_test_file_changed: Ra8TestFileStatus = 5;
+pub const ra8_test_file_collision: Ra8TestFileStatus = 6;
+pub const ra8_test_file_error: Ra8TestFileStatus = 7;
 
 pub const Ra8TestFileResult = extern struct {
-    status: Ra8TestFileStatus = k_ra8_test_file_ok,
+    status: Ra8TestFileStatus = ra8_test_file_ok,
     required: usize = 0,
     supplied: usize = 0,
     transferred: usize = 0,
@@ -942,8 +942,8 @@ pub const Ra8TestFileOps = extern struct {
 fn tfPathLength(path: ?[*:0]const u8, length: *usize) bool {
     if (path == null) return false;
     var count: usize = 0;
-    while (count < k_ra8_test_file_path_cap and path.?[count] != 0) : (count += 1) {}
-    if (count == 0 or count == k_ra8_test_file_path_cap) return false;
+    while (count < ra8_test_file_path_cap and path.?[count] != 0) : (count += 1) {}
+    if (count == 0 or count == ra8_test_file_path_cap) return false;
     length.* = count;
     return true;
 }
@@ -957,7 +957,7 @@ fn tfOpsValid(ops_opt: ?*const Ra8TestFileOps) bool {
 }
 
 fn tfFail(result: *Ra8TestFileResult, status: Ra8TestFileStatus, os_error: c_int) void {
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         result.status = status;
         result.os_error = os_error;
     }
@@ -969,7 +969,7 @@ fn tfOpen(ops: *const Ra8TestFileOps, path: ?[*:0]const u8, flags: c_int, mode: 
         const r = ops.open_path.?(ops.context, path, flags, mode);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -979,7 +979,7 @@ fn tfOpenAt(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, fla
         const r = ops.open_at.?(ops.context, dir_fd, path, flags, mode);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -989,7 +989,7 @@ fn tfStat(ops: *const Ra8TestFileOps, descriptor: c_int, status: *struct_stat) c
         const r = ops.stat_fd.?(ops.context, descriptor, status);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -999,7 +999,7 @@ fn tfStatAt(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, sta
         const r = ops.stat_at.?(ops.context, dir_fd, path, status, flags);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -1009,7 +1009,7 @@ fn tfPread(ops: *const Ra8TestFileOps, descriptor: c_int, destination: ?*anyopaq
         const r = ops.read_at.?(ops.context, descriptor, destination, length, offset);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -1019,7 +1019,7 @@ fn tfPwrite(ops: *const Ra8TestFileOps, descriptor: c_int, source: ?*const anyop
         const r = ops.write_at.?(ops.context, descriptor, source, length, offset);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -1029,7 +1029,7 @@ fn tfSync(ops: *const Ra8TestFileOps, descriptor: c_int) c_int {
         const r = ops.sync_fd.?(ops.context, descriptor);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -1039,7 +1039,7 @@ fn tfRename(ops: *const Ra8TestFileOps, old_dir_fd: c_int, old_path: ?[*:0]const
         const r = ops.rename_at.?(ops.context, old_dir_fd, old_path, new_dir_fd, new_path);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
@@ -1049,14 +1049,14 @@ fn tfUnlink(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, fla
         const r = ops.unlink_at.?(ops.context, dir_fd, path, flags);
         if (!(r < 0 and __errno_location().* == EINTR)) return r;
         retries += 1;
-        if (retries > k_ra8_test_file_retry_limit) return r;
+        if (retries > ra8_test_file_retry_limit) return r;
     }
 }
 
 fn tfClose(ops: *const Ra8TestFileOps, descriptor: c_int, result: *Ra8TestFileResult) void {
     if (descriptor >= 0 and ops.close_fd.?(ops.context, descriptor) != 0) {
-        if (result.status == k_ra8_test_file_ok) {
-            result.status = k_ra8_test_file_error;
+        if (result.status == ra8_test_file_ok) {
+            result.status = ra8_test_file_error;
             result.os_error = __errno_location().*;
         } else if (result.cleanup_error == 0) {
             result.cleanup_error = __errno_location().*;
@@ -1094,7 +1094,7 @@ pub fn internal_ra8_test_file_temp_name(leaf: ?[*:0]const u8, attempt: usize, te
     const hex = "0123456789abcdef";
     const leaf_len = std.mem.len(@as([*:0]const u8, @ptrCast(leaf)));
     const total = 1 + leaf_len + suffix.len + 1;
-    if (attempt >= k_ra8_test_file_temp_attempts or total >= k_ra8_test_file_temp_cap) {
+    if (attempt >= ra8_test_file_temp_attempts or total >= ra8_test_file_temp_cap) {
         return false;
     }
     temporary.?[0] = '.';
@@ -1111,7 +1111,7 @@ fn tfSplit(path: ?[*:0]const u8, parent: [*]u8, leaf: [*]u8) bool {
     var slash = length;
     while (slash > 0 and path.?[slash - 1] != '/') : (slash -= 1) {}
     const leaf_length = length - slash;
-    if (leaf_length == 0 or leaf_length >= k_ra8_test_file_leaf_cap) return false;
+    if (leaf_length == 0 or leaf_length >= ra8_test_file_leaf_cap) return false;
     @memcpy(leaf[0..leaf_length], path.?[slash .. slash + leaf_length]);
     leaf[leaf_length] = 0;
     if (std.mem.eql(u8, leaf[0..leaf_length], ".") or std.mem.eql(u8, leaf[0..leaf_length], "..")) {
@@ -1136,78 +1136,78 @@ pub fn internal_test_file_read_with_ops(
     staging_capacity: usize,
 ) Ra8TestFileResult {
     var result: Ra8TestFileResult = .{
-        .status = k_ra8_test_file_invalid,
+        .status = ra8_test_file_invalid,
         .supplied = @min(destination_capacity, staging_capacity),
     };
     var path_length: usize = 0;
     if (!tfOpsValid(ops_opt) or !tfPathLength(path, &path_length)) return result;
     const ops = ops_opt.?;
-    result.status = k_ra8_test_file_ok;
+    result.status = ra8_test_file_ok;
 
     const descriptor = tfOpen(ops, path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0);
     if (descriptor < 0) {
-        tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        tfFail(&result, ra8_test_file_error, __errno_location().*);
         return result;
     }
 
     var before: struct_stat = .{};
     if (tfStat(ops, descriptor, &before) != 0) {
-        tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        tfFail(&result, ra8_test_file_error, __errno_location().*);
     } else if (!tfIsReg(before.st_mode)) {
-        tfFail(&result, k_ra8_test_file_nonregular, 0);
+        tfFail(&result, ra8_test_file_nonregular, 0);
     } else if (before.st_size < 0) {
-        tfFail(&result, k_ra8_test_file_invalid, 0);
+        tfFail(&result, ra8_test_file_invalid, 0);
     } else {
         result.required = @intCast(before.st_size);
     }
 
-    if (result.status == k_ra8_test_file_ok and result.required > result.supplied) {
-        tfFail(&result, k_ra8_test_file_capacity, 0);
+    if (result.status == ra8_test_file_ok and result.required > result.supplied) {
+        tfFail(&result, ra8_test_file_capacity, 0);
     }
-    if (result.status == k_ra8_test_file_ok and !tfSpansValid(destination, staging, result.required)) {
-        tfFail(&result, k_ra8_test_file_invalid, 0);
+    if (result.status == ra8_test_file_ok and !tfSpansValid(destination, staging, result.required)) {
+        tfFail(&result, ra8_test_file_invalid, 0);
     }
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         var offset: usize = 0;
-        while (offset < result.required and result.status == k_ra8_test_file_ok) {
+        while (offset < result.required and result.status == ra8_test_file_ok) {
             const remaining = result.required - offset;
             const got = tfPread(ops, descriptor, staging.? + offset, remaining, @intCast(offset));
             if (got < 0) {
-                tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+                tfFail(&result, ra8_test_file_error, __errno_location().*);
             } else if (got == 0) {
-                tfFail(&result, k_ra8_test_file_short, 0);
+                tfFail(&result, ra8_test_file_short, 0);
             } else if (@as(usize, @intCast(got)) > remaining) {
-                tfFail(&result, k_ra8_test_file_invalid, 0);
+                tfFail(&result, ra8_test_file_invalid, 0);
             } else {
                 offset += @intCast(got);
             }
         }
     }
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         var extra: u8 = 0;
         const got = tfPread(ops, descriptor, &extra, 1, @intCast(result.required));
         if (got < 0) {
-            tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+            tfFail(&result, ra8_test_file_error, __errno_location().*);
         } else if (got != 0) {
-            tfFail(&result, k_ra8_test_file_changed, 0);
+            tfFail(&result, ra8_test_file_changed, 0);
         }
     }
-    if (result.status == k_ra8_test_file_ok or result.status == k_ra8_test_file_capacity) {
+    if (result.status == ra8_test_file_ok or result.status == ra8_test_file_capacity) {
         var after: struct_stat = .{};
         if (tfStat(ops, descriptor, &after) != 0) {
-            result.status = k_ra8_test_file_error;
+            result.status = ra8_test_file_error;
             result.os_error = __errno_location().*;
         } else if (!tfSameStat(&before, &after)) {
-            result.status = k_ra8_test_file_changed;
+            result.status = ra8_test_file_changed;
             result.os_error = 0;
         }
     }
 
     tfClose(ops, descriptor, &result);
-    if (result.status == k_ra8_test_file_ok and result.required != 0 and destination == null) {
-        tfFail(&result, k_ra8_test_file_invalid, 0);
+    if (result.status == ra8_test_file_ok and result.required != 0 and destination == null) {
+        tfFail(&result, ra8_test_file_invalid, 0);
     }
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         if (result.required != 0) {
             @memcpy(destination.?[0..result.required], staging.?[0..result.required]);
         }
@@ -1223,12 +1223,12 @@ pub fn internal_test_file_replace_with_ops(
     length: usize,
 ) Ra8TestFileResult {
     var result: Ra8TestFileResult = .{
-        .status = k_ra8_test_file_invalid,
+        .status = ra8_test_file_invalid,
         .required = length,
         .supplied = length,
     };
-    var parent: [k_ra8_test_file_path_cap:0]u8 = @splat(0);
-    var leaf: [k_ra8_test_file_leaf_cap:0]u8 = @splat(0);
+    var parent: [ra8_test_file_path_cap:0]u8 = @splat(0);
+    var leaf: [ra8_test_file_leaf_cap:0]u8 = @splat(0);
     if (!tfOpsValid(ops_opt) or (source == null and length != 0) or
         length > @as(usize, @intCast(std.math.maxInt(i64))) or
         !tfSplit(path, &parent, &leaf))
@@ -1236,28 +1236,28 @@ pub fn internal_test_file_replace_with_ops(
         return result;
     }
     const ops = ops_opt.?;
-    result.status = k_ra8_test_file_ok;
+    result.status = ra8_test_file_ok;
 
     const parent_fd = tfOpen(ops, &parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW, 0);
     if (parent_fd < 0) {
-        tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        tfFail(&result, ra8_test_file_error, __errno_location().*);
         return result;
     }
 
     var dest: struct_stat = .{};
     if (tfStatAt(ops, parent_fd, &leaf, &dest, AT_SYMLINK_NOFOLLOW) == 0) {
         if (!tfIsReg(dest.st_mode)) {
-            tfFail(&result, k_ra8_test_file_nonregular, 0);
+            tfFail(&result, ra8_test_file_nonregular, 0);
         }
     } else if (__errno_location().* != ENOENT) {
-        tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        tfFail(&result, ra8_test_file_error, __errno_location().*);
     }
 
-    var temporary: [k_ra8_test_file_temp_cap:0]u8 = @splat(0);
+    var temporary: [ra8_test_file_temp_cap:0]u8 = @splat(0);
     var staged_fd: c_int = -1;
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         var attempt: usize = 0;
-        while (attempt < k_ra8_test_file_temp_attempts) : (attempt += 1) {
+        while (attempt < ra8_test_file_temp_attempts) : (attempt += 1) {
             if (!internal_ra8_test_file_temp_name(&leaf, attempt, &temporary)) break;
             const fd = tfOpenAt(
                 ops,
@@ -1271,47 +1271,47 @@ pub fn internal_test_file_replace_with_ops(
                 break;
             }
             if (__errno_location().* != EEXIST) {
-                tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+                tfFail(&result, ra8_test_file_error, __errno_location().*);
                 break;
             }
         }
-        if (staged_fd < 0 and result.status == k_ra8_test_file_ok) {
-            tfFail(&result, k_ra8_test_file_collision, EEXIST);
+        if (staged_fd < 0 and result.status == ra8_test_file_ok) {
+            tfFail(&result, ra8_test_file_collision, EEXIST);
         }
     }
 
     if (staged_fd >= 0) {
         var offset: usize = 0;
-        while (offset < length and result.status == k_ra8_test_file_ok) {
+        while (offset < length and result.status == ra8_test_file_ok) {
             const remaining = length - offset;
             const wrote = tfPwrite(ops, staged_fd, source.? + offset, remaining, @intCast(offset));
             if (wrote < 0) {
-                tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+                tfFail(&result, ra8_test_file_error, __errno_location().*);
             } else if (wrote == 0) {
-                tfFail(&result, k_ra8_test_file_short, 0);
+                tfFail(&result, ra8_test_file_short, 0);
             } else if (@as(usize, @intCast(wrote)) > remaining) {
-                tfFail(&result, k_ra8_test_file_invalid, 0);
+                tfFail(&result, ra8_test_file_invalid, 0);
             } else {
                 offset += @intCast(wrote);
             }
         }
         var staged: struct_stat = .{};
-        if (result.status == k_ra8_test_file_ok and tfStat(ops, staged_fd, &staged) != 0) {
-            tfFail(&result, k_ra8_test_file_error, __errno_location().*);
-        } else if (result.status == k_ra8_test_file_ok and
+        if (result.status == ra8_test_file_ok and tfStat(ops, staged_fd, &staged) != 0) {
+            tfFail(&result, ra8_test_file_error, __errno_location().*);
+        } else if (result.status == ra8_test_file_ok and
             (!tfIsReg(staged.st_mode) or staged.st_size < 0 or @as(usize, @intCast(staged.st_size)) != length))
         {
-            tfFail(&result, k_ra8_test_file_short, 0);
+            tfFail(&result, ra8_test_file_short, 0);
         }
-        if (result.status == k_ra8_test_file_ok and tfSync(ops, staged_fd) != 0) {
-            tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        if (result.status == ra8_test_file_ok and tfSync(ops, staged_fd) != 0) {
+            tfFail(&result, ra8_test_file_error, __errno_location().*);
         }
         tfClose(ops, staged_fd, &result);
     }
 
-    if (result.status == k_ra8_test_file_ok) {
+    if (result.status == ra8_test_file_ok) {
         if (tfRename(ops, parent_fd, &temporary, parent_fd, &leaf) != 0) {
-            tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+            tfFail(&result, ra8_test_file_error, __errno_location().*);
         } else {
             result.published = true;
             result.transferred = length;
@@ -1323,7 +1323,7 @@ pub fn internal_test_file_replace_with_ops(
             result.cleanup_error = __errno_location().*;
         }
     } else if (tfSync(ops, parent_fd) != 0) {
-        tfFail(&result, k_ra8_test_file_error, __errno_location().*);
+        tfFail(&result, ra8_test_file_error, __errno_location().*);
     }
 
     tfClose(ops, parent_fd, &result);

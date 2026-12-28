@@ -72,7 +72,7 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
 
 fn statAttr(h: ?*c.Ra8FsMount, name: [:0]const u8) !u8 {
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, name.ptr, &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, name.ptr, &st));
     return st.attr;
 }
 
@@ -81,62 +81,62 @@ fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [:0]const u8) !?*c.Ra8F
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = "ATTR";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
     return h;
 }
 
 fn assertReadonlyRefuses(h: ?*c.Ra8FsMount, name: [:0]const u8, other: [:0]const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_append, &f));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_unlink(h, name.ptr));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_rename(h, name.ptr, other.ptr));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_unlink(h, name.ptr));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_rename(h, name.ptr, other.ptr));
 
     var rd: [body.len]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &rd, rd.len, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &rd, rd.len, &got));
     try std.testing.expectEqual(@as(u32, body.len), got);
     try std.testing.expectEqualSlices(u8, &body, &rd);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 fn assertEachBitRoundTrips(h: ?*c.Ra8FsMount, name: [:0]const u8) !void {
     const bits = [_]u8{ at_attr_ro, at_attr_hid, at_attr_sys, at_attr_arc };
     for (bits) |b| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name.ptr, b, 0));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name.ptr, b, 0));
         try std.testing.expect(((try statAttr(h, name)) & b) != 0);
         try std.testing.expect(((try statAttr(h, name)) & at_attr_dir) == 0);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name.ptr, 0, b));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name.ptr, 0, b));
         try std.testing.expect(((try statAttr(h, name)) & b) == 0);
     }
 }
 
 test "fw_fs set_attr: FAT16 read-only honored on write/unlink/rename, read allowed" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "RO.BIN");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.k_ra8_fs_attr_read_only), 0));
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "RO.BIN");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.ra8_fs_attr_read_only), 0));
     try std.testing.expect(((try statAttr(h, "RO.BIN")) & at_attr_ro) != 0);
     try assertReadonlyRefuses(h, "RO.BIN", "RW.BIN");
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", 0, @intCast(c.k_ra8_fs_attr_read_only)));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "RO.BIN", 0, @intCast(c.ra8_fs_attr_read_only)));
     try std.testing.expect(((try statAttr(h, "RO.BIN")) & at_attr_ro) == 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "RO.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, "RO.BIN", "RW.BIN"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "RW.BIN"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "RO.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, "RO.BIN", "RW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, "RW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs set_attr: exFAT read-only honored on write/unlink/rename, read allowed" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "RO.BIN");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.k_ra8_fs_attr_read_only), 0));
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, "RO.BIN");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.ra8_fs_attr_read_only), 0));
     try std.testing.expect(((try statAttr(h, "RO.BIN")) & at_attr_ro) != 0);
 
     const off = try exfatFileOff(h.?);
@@ -145,41 +145,41 @@ test "fw_fs set_attr: exFAT read-only honored on write/unlink/rename, read allow
 
     try assertReadonlyRefuses(h, "RO.BIN", "RW.BIN");
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", 0, @intCast(c.k_ra8_fs_attr_read_only)));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "RO.BIN", 0, @intCast(c.ra8_fs_attr_read_only)));
     try std.testing.expect(((try statAttr(h, "RO.BIN")) & at_attr_ro) == 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "RO.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, "RO.BIN", "RW.BIN"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "RW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "RO.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, "RO.BIN", "RW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, "RW.BIN"));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     var h2: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h2));
 }
 
 test "fw_fs set_attr: FAT16 set/clear read-only/hidden/system/archive round-trip" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN");
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "A.BIN");
     try assertEachBitRoundTrips(h, "A.BIN");
 
-    const set_mask: u8 = @intCast(c.k_ra8_fs_attr_hidden | c.k_ra8_fs_attr_system);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "A.BIN", set_mask, 0));
+    const set_mask: u8 = @intCast(c.ra8_fs_attr_hidden | c.ra8_fs_attr_system);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "A.BIN", set_mask, 0));
     const raw = fmt_fix.disk.bytes[(try fatFileOff(h.?)) + at_dir_attr];
     try std.testing.expect((raw & at_attr_hid) != 0);
     try std.testing.expect((raw & at_attr_sys) != 0);
     try std.testing.expect((raw & at_attr_dir) == 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs set_attr: exFAT set/clear round-trip + checksum + remount" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "A.BIN");
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, "A.BIN");
     try assertEachBitRoundTrips(h, "A.BIN");
 
-    const set_mask: u8 = @intCast(c.k_ra8_fs_attr_hidden | c.k_ra8_fs_attr_system);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "A.BIN", set_mask, 0));
+    const set_mask: u8 = @intCast(c.ra8_fs_attr_hidden | c.ra8_fs_attr_system);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "A.BIN", set_mask, 0));
     const off = try exfatFileOff(h.?);
     const count: u32 = 1 + @as(u32, fmt_fix.disk.bytes[off + at_xf_secnt]);
     const raw = fmt_fix.disk.bytes[off + at_xf_attr];
@@ -188,74 +188,74 @@ test "fw_fs set_attr: exFAT set/clear round-trip + checksum + remount" {
     try std.testing.expect((raw & at_attr_dir) == 0);
     try std.testing.expectEqual(exfatImgSetcsum(off, count), imgRd16(off + at_xf_csum));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     var h2: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
     const got = try statAttr(h2, "A.BIN");
     try std.testing.expect((got & at_attr_hid) != 0);
     try std.testing.expect((got & at_attr_sys) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h2));
 }
 
 test "fw_fs set_attr: read-only is honored at open time, not per write" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "O.BIN");
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "O.BIN");
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "O.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "O.BIN", @intCast(c.k_ra8_fs_attr_read_only), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "O.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "O.BIN", @intCast(c.ra8_fs_attr_read_only), 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     try std.testing.expect(((try statAttr(h, "O.BIN")) & at_attr_ro) != 0);
     f = null;
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, "O.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, "O.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs set_attr: FAT16 archive bit re-set on content modification" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "M.BIN");
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "M.BIN");
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "M.BIN", 0, @intCast(c.k_ra8_fs_attr_archive)));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "M.BIN", 0, @intCast(c.ra8_fs_attr_archive)));
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) == 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "M.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "M.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs set_attr: exFAT archive bit re-set on content modification" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "M.BIN");
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_exfat), c.ra8_fs_type_exfat, "M.BIN");
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "M.BIN", 0, @intCast(c.k_ra8_fs_attr_archive)));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "M.BIN", 0, @intCast(c.ra8_fs_attr_archive)));
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) == 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "M.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "M.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try std.testing.expect(((try statAttr(h, "M.BIN")) & at_attr_arc) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs set_attr MC/DC: mask validation + null/root/missing/state" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "E.BIN");
-    const arch: u8 = @intCast(c.k_ra8_fs_attr_archive);
+    const h = try fmtMountFile(@intCast(fmt_fix.fmt_blocks_fat16), c.ra8_fs_type_fat16, "E.BIN");
+    const arch: u8 = @intCast(c.ra8_fs_attr_archive);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "E.BIN", arch, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", at_attr_dir, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", 0, at_attr_dir));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", arch, arch));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "E.BIN", arch, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", at_attr_dir, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", 0, at_attr_dir));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_attr(h, "E.BIN", arch, arch));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_set_attr(null, "E.BIN", arch, 0));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_set_attr(h, null, arch, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_attr(h, "/", arch, 0));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_set_attr(h, "NOPE.BIN", arch, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "E.BIN", 0, 0));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_set_attr(null, "E.BIN", arch, 0));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_set_attr(h, null, arch, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_attr(h, "/", arch, 0));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_set_attr(h, "NOPE.BIN", arch, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, "E.BIN", 0, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_set_attr(h, "E.BIN", arch, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_fs_set_attr(h, "E.BIN", arch, 0));
 }

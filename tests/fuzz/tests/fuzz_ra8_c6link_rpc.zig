@@ -10,8 +10,8 @@ const fuzz_common = @import("fuzz_common.zig");
 const c6_header: usize = 9;
 const mode_wrap: u8 = 0x01;
 const mode_armed: u8 = 0x02;
-const c6_arena_bytes: usize = c.k_ra8_c6link_arena_min;
-const c6_frame_bytes: usize = c.k_ra8_c6link_frame_bytes;
+const c6_arena_bytes: usize = c.ra8_c6link_arena_min;
+const c6_frame_bytes: usize = c.ra8_c6link_frame_bytes;
 
 var link: c.FwC6link = .{};
 var state_stats: c.FwC6linkStats = .{};
@@ -26,9 +26,9 @@ fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.FwC6linkEvent) callconv(.c) void {
 }
 
 fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) c.Ra8Err {
-    if (msg == null) return c.k_ra8_err_validation_failed;
+    if (msg == null) return c.validation_failed;
     const rpc: *const c.Rpc = @ptrCast(@alignCast(msg.?));
-    return if (rpc.msg_id != 0) c.k_ra8_ok else c.k_ra8_err_validation_failed;
+    return if (rpc.msg_id != 0) c.ok else c.validation_failed;
 }
 
 fn fuzzC6Reset() void {
@@ -44,7 +44,7 @@ fn fuzzC6Reset() void {
 fn fuzzC6Wrap(body: []const u8) u16 {
     if (body.len > std.math.maxInt(u16)) return 0;
     var at: u16 = 0;
-    if (c.c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.k_ra8_ok) {
+    if (c.c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.ok) {
         return 0;
     }
     if (@as(usize, at) + body.len > frame.len) return 0;

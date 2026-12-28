@@ -33,7 +33,7 @@ fn epRegionFits(x: u16, y: u16, w: u16, h: u16, pw: u16, ph: u16) bool {
 }
 
 fn epFlushOk(init_err: c.Ra8Err, full_err: c.Ra8Err, part_err: c.Ra8Err) bool {
-    return (init_err == c.k_ra8_ok) and (full_err == c.k_ra8_ok) and (part_err == c.k_ra8_ok);
+    return (init_err == c.ok) and (full_err == c.ok) and (part_err == c.ok);
 }
 
 fn epU32ToDec(buf: []u8, val: u32) usize {
@@ -81,10 +81,10 @@ test "epaper_refresh: region-fits MC/DC" {
 
 // MC/DC: `(init==ok) && (full==ok) && (part==ok)` (N+1 = 4 vectors for N=3).
 test "epaper_refresh: flush-ok verdict MC/DC" {
-    try std.testing.expect(epFlushOk(c.k_ra8_ok, c.k_ra8_ok, c.k_ra8_ok));
-    try std.testing.expect(!epFlushOk(c.k_ra8_err_invalid_arg, c.k_ra8_ok, c.k_ra8_ok));
-    try std.testing.expect(!epFlushOk(c.k_ra8_ok, c.k_ra8_err_invalid_arg, c.k_ra8_ok));
-    try std.testing.expect(!epFlushOk(c.k_ra8_ok, c.k_ra8_ok, c.k_ra8_err_invalid_arg));
+    try std.testing.expect(epFlushOk(c.ok, c.ok, c.ok));
+    try std.testing.expect(!epFlushOk(c.invalid_arg, c.ok, c.ok));
+    try std.testing.expect(!epFlushOk(c.ok, c.invalid_arg, c.ok));
+    try std.testing.expect(!epFlushOk(c.ok, c.ok, c.invalid_arg));
 }
 
 test "epaper_refresh: decimal formatter" {

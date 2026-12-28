@@ -25,12 +25,12 @@ fn prep() void {
 
 fn bringUpPort0() !void {
     const cfg: hal.etha.Config = .{
-        .initial_mode = soc.etha.k_ra8_etha_opc_config,
+        .initial_mode = soc.etha.ra8_etha_opc_config,
         .eaeie0_mask = 0,
         .eaeie1_mask = 0,
         .eaeie2_mask = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_init(soc.etha.ra8_etha_port_0, &cfg));
 }
 
 test "etha ring cfg: struct path lands the same stats as the scalar path" {
@@ -42,10 +42,10 @@ test "etha ring cfg: struct path lands the same stats as the scalar path" {
         .num_rx = ring_cfg_rx,
         .buffer_size = ring_cfg_buf,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, &cfg));
 
     var via_cfg: hal.etha.PortStats = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &via_cfg));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_get_stats(soc.etha.ra8_etha_port_0, &via_cfg));
     try std.testing.expectEqual(ring_cfg_tx, via_cfg.ring_tx);
     try std.testing.expectEqual(ring_cfg_rx, via_cfg.ring_rx);
     try std.testing.expectEqual(ring_cfg_buf, via_cfg.ring_buf);
@@ -53,11 +53,11 @@ test "etha ring cfg: struct path lands the same stats as the scalar path" {
     prep();
     try bringUpPort0();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.etha.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, ring_cfg_tx, ring_cfg_rx, ring_cfg_buf),
+        c.ok,
+        hal.etha.ra8_etha_descriptor_ring_init(soc.etha.ra8_etha_port_0, ring_cfg_tx, ring_cfg_rx, ring_cfg_buf),
     );
     var via_scalar: hal.etha.PortStats = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &via_scalar));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_get_stats(soc.etha.ra8_etha_port_0, &via_scalar));
     try std.testing.expectEqual(via_scalar.ring_tx, via_cfg.ring_tx);
     try std.testing.expectEqual(via_scalar.ring_rx, via_cfg.ring_rx);
     try std.testing.expectEqual(via_scalar.ring_buf, via_cfg.ring_buf);
@@ -72,17 +72,17 @@ test "etha ring cfg: a second accepted config replaces the first" {
         .num_rx = ring_cfg_rx,
         .buffer_size = ring_cfg_buf,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, &first));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, &first));
 
     const second: hal.etha.RingCfg = .{
         .num_tx = ring_cfg_tx_alt,
         .num_rx = ring_cfg_rx_alt,
         .buffer_size = ring_cfg_buf_alt,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, &second));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, &second));
 
     var stats: hal.etha.PortStats = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &stats));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_get_stats(soc.etha.ra8_etha_port_0, &stats));
     try std.testing.expectEqual(ring_cfg_tx_alt, stats.ring_tx);
     try std.testing.expectEqual(ring_cfg_rx_alt, stats.ring_rx);
     try std.testing.expectEqual(ring_cfg_buf_alt, stats.ring_buf);
@@ -97,7 +97,7 @@ test "etha ring cfg: out-of-range fields are rejected and change nothing" {
         .num_rx = ring_cfg_rx,
         .buffer_size = ring_cfg_buf,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, &good));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, &good));
 
     const bad = [_]hal.etha.RingCfg{
         .{ .num_tx = 0, .num_rx = ring_cfg_rx, .buffer_size = ring_cfg_buf },
@@ -109,18 +109,18 @@ test "etha ring cfg: out-of-range fields are rejected and change nothing" {
     };
     for (&bad) |*cfg| {
         try std.testing.expectEqual(
-            c.k_ra8_err_invalid_arg,
-            hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, cfg),
+            c.invalid_arg,
+            hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, cfg),
         );
     }
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_count, &good),
+        c.invalid_arg,
+        hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_count, &good),
     );
 
     var stats: hal.etha.PortStats = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &stats));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_get_stats(soc.etha.ra8_etha_port_0, &stats));
     try std.testing.expectEqual(ring_cfg_tx, stats.ring_tx);
     try std.testing.expectEqual(ring_cfg_rx, stats.ring_rx);
     try std.testing.expectEqual(ring_cfg_buf, stats.ring_buf);
@@ -129,6 +129,6 @@ test "etha ring cfg: out-of-range fields are rejected and change nothing" {
 test "etha ring cfg: null config returns null_ptr, not invalid_arg" {
     prep();
     try bringUpPort0();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_0, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.k_ra8_etha_port_count, null));
+    try std.testing.expectEqual(c.null_ptr, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_0, null));
+    try std.testing.expectEqual(c.null_ptr, hal.etha.ra8_etha_descriptor_ring_init_cfg(soc.etha.ra8_etha_port_count, null));
 }

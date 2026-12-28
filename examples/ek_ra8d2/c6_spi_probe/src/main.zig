@@ -13,9 +13,9 @@ const xfer = @import("c6_xfer.zig");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 const c6_probe_uart_baud: u32 = 115200;
 const c6_probe_sck_hz: u32 = 1_000_000;
 const c6_probe_boot_wait_ms: u32 = 1500;
@@ -32,15 +32,15 @@ fn c6ProbePanicHalt() noreturn {
 fn c6ProbeSetupOrHalt() void {
     const cfg = board.bringup.Cfg{};
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6ProbePanicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) c6ProbePanicHalt();
     c6_pclka_hz = out.pclka_hz;
-    if (board.console.init(c6_probe_uart_baud) != k_ra8_ok) c6ProbePanicHalt();
-    if (sb.c6_probe_sideband_init() != k_ra8_ok) {
+    if (board.console.init(c6_probe_uart_baud) != ok) c6ProbePanicHalt();
+    if (sb.c6_probe_sideband_init() != ok) {
         con.c6_probe_puts("c6_probe: side-band pin init failed\r\n");
         c6ProbePanicHalt();
     }
-    if (board.leds.init(k_ra8_board_led1) != k_ra8_ok) c6ProbePanicHalt();
-    if (board.leds.init(k_ra8_board_led2) != k_ra8_ok) c6ProbePanicHalt();
+    if (board.leds.init(ra8_board_led1) != ok) c6ProbePanicHalt();
+    if (board.leds.init(ra8_board_led2) != ok) c6ProbePanicHalt();
 }
 
 fn printMap(st: *const sb.C6ProbeStats, hs_idx: u8, dr_idx: u8) void {
@@ -93,14 +93,14 @@ fn c6ProbeRun() void {
         used = m;
         link_live = xfer.c6_probe_sweep_mode(used, c6_pclka_hz, &c6_stats, &hs_idx);
     }
-    if (sb.c6_probe_pull_contest(&c6_stats) != k_ra8_ok) {
+    if (sb.c6_probe_pull_contest(&c6_stats) != ok) {
         con.c6_probe_puts("c6_probe: pull-up contest failed; map falls back to votes\r\n");
     }
     var dr_idx: u8 = @intCast(sb.c6_sb_count);
     sb.c6_probe_resolve_map(&c6_stats, &hs_idx, &dr_idx);
     printMap(&c6_stats, hs_idx, dr_idx);
     printVerdict(&c6_stats, used, link_live);
-    if (!link_live) _ = board.leds.on(k_ra8_board_led2);
+    if (!link_live) _ = board.leds.on(ra8_board_led2);
 }
 
 pub fn main() void {
@@ -116,13 +116,13 @@ pub fn main() void {
     sb.c6_probe_wire_test();
     _ = sb.c6_probe_cs_hunt(&c6_stats);
 
-    if (xfer.c6_probe_spi_pins_init() != k_ra8_ok) {
+    if (xfer.c6_probe_spi_pins_init() != ok) {
         con.c6_probe_puts("c6_probe: spi pin routing failed\r\n");
         c6ProbePanicHalt();
     }
     c6ProbeRun();
     while (true) {
-        _ = board.leds.toggle(k_ra8_board_led1);
+        _ = board.leds.toggle(ra8_board_led1);
         core.time.delayMs(c6_probe_idle_ms);
     }
 }

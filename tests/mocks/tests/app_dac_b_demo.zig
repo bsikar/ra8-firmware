@@ -18,8 +18,8 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8DacBCfg {
     return .{
-        .vref = c.k_ra8_dac_b_vref_normal,
-        .data_format = c.k_ra8_dac_b_format_right,
+        .vref = c.ra8_dac_b_vref_normal,
+        .data_format = c.ra8_dac_b_format_right,
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
@@ -29,29 +29,29 @@ fn makeCfg() c.Ra8DacBCfg {
 test "dac_b_demo: configure + write mid-scale" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_output_enable(test_dac_b_channel, true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(test_dac_b_channel, test_dac_b_mid));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_set_output_enable(test_dac_b_channel, true));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_write(test_dac_b_channel, test_dac_b_mid));
 }
 
 // NULL cfg rejected by `ra8_dac_b_init_configured`.
 test "dac_b_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_dac_b_init_configured(null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_dac_b_init_configured(null) != c.ok);
 }
 
 // Out-of-12-bit-range value clamped by `ra8_dac_b_write`.
 test "dac_b_demo: out-of-range value clamps" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(test_dac_b_channel, test_dac_b_over));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_write(test_dac_b_channel, test_dac_b_over));
 }
 
 // Bad channel rejected by `ra8_dac_b_write`.
 test "dac_b_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expect(c.ra8_dac_b_write(test_dac_b_channel_bad, test_dac_b_mid) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expect(c.ra8_dac_b_write(test_dac_b_channel_bad, test_dac_b_mid) != c.ok);
 }

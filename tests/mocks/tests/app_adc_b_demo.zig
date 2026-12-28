@@ -16,8 +16,8 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8AdcCfg {
     return .{
-        .resolution = c.k_ra8_adc_res_12bit,
-        .trigger = c.k_ra8_adc_trig_software,
+        .resolution = c.ra8_adc_res_12bit,
+        .trigger = c.ra8_adc_trig_software,
         .right_aligned = true,
         .scan_mode = false,
     };
@@ -28,16 +28,16 @@ fn makeCfg() c.Ra8AdcCfg {
 test "adc_b_demo: configure + read channel" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_adc_init_configured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_read_channel(test_adc_b_channel, &raw));
+    try std.testing.expectEqual(c.ok, c.ra8_adc_read_channel(test_adc_b_channel, &raw));
 }
 
 // NULL cfg rejected by `ra8_adc_init_configured`.
 // MC/DC: `cfg == NULL` (1 condition x 2 vectors -- non-NULL above + NULL here).
 test "adc_b_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_adc_init_configured(null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_adc_init_configured(null) != c.ok);
 }
 
 // NULL `out_raw` rejected by `ra8_adc_read_channel`.
@@ -45,8 +45,8 @@ test "adc_b_demo: NULL cfg rejected" {
 test "adc_b_demo: NULL out_raw rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
-    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_adc_init_configured(&cfg));
+    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel, null) != c.ok);
 }
 
 // Out-of-range channel rejected by `ra8_adc_read_channel`.
@@ -54,7 +54,7 @@ test "adc_b_demo: NULL out_raw rejected" {
 test "adc_b_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_adc_init_configured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel_oor, &raw) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel_oor, &raw) != c.ok);
 }

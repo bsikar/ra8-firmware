@@ -3,7 +3,7 @@
 //!
 //! SCI8 (J-Link OB CDC) console formatters for the live-SD MSC device.
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
 const sdmsc_hex_chars_u32: u8 = 8;
 const sdmsc_dec_chars_u32: u8 = 10;
@@ -62,12 +62,12 @@ fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
 
 pub fn sdmsc_print_fail(what: []const u8, err: u16) u16 {
     var e = sdmsc_print("usb_msc_sdcard: FAIL ");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = sdmsc_print(what);
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = sdmsc_print(" err=0x");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = sdmsc_print_hex(err, sdmsc_hex_chars_u32);
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return sdmsc_print("\r\n");
 }

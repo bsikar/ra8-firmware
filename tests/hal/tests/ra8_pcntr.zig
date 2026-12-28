@@ -18,18 +18,18 @@ fn pdrMask(pin: u5) u32 {
 }
 
 fn podrMask(pin: u5) u32 {
-    return (@as(u32, 1) << pin) << @intCast(c.k_ra8_pcntr_high_half_shift);
+    return (@as(u32, 1) << pin) << @intCast(c.ra8_pcntr_high_half_shift);
 }
 
 test "pcntr set_output high" {
     c.ra8_fake_mmap_reset();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
-            c.k_ra8_level_high,
+            c.ra8_level_high,
         ),
     );
 
@@ -43,11 +43,11 @@ test "pcntr set_output low" {
     c.ra8_fake_mmap_reset();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
-            c.k_ra8_level_low,
+            c.ra8_level_low,
         ),
     );
 
@@ -62,11 +62,11 @@ test "pcntr set_output preserves sibling (high)" {
     reg.?.*.PCNTR1 = pdrMask(pcntr_test_sibling) | podrMask(pcntr_test_sibling);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
-            c.k_ra8_level_high,
+            c.ra8_level_high,
         ),
     );
 
@@ -87,11 +87,11 @@ test "pcntr set_output low clears only target" {
         podrMask(pcntr_test_pin);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
-            c.k_ra8_level_low,
+            c.ra8_level_low,
         ),
     );
 
@@ -104,11 +104,11 @@ test "pcntr set_output low clears only target" {
 test "pcntr set_output invalid port" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
-        c.k_ra8_err_gpio_invalid_port,
+        c.gpio_invalid_port,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_bad_port),
             @as(c.Ra8Pin, pcntr_test_pin),
-            c.k_ra8_level_high,
+            c.ra8_level_high,
         ),
     );
 }
@@ -116,11 +116,11 @@ test "pcntr set_output invalid port" {
 test "pcntr set_output invalid pin" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
-        c.k_ra8_err_gpio_invalid_pin,
+        c.gpio_invalid_pin,
         c.ra8_pcntr_set_output(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_bad_pin),
-            c.k_ra8_level_high,
+            c.ra8_level_high,
         ),
     );
 }
@@ -131,16 +131,16 @@ test "pcntr read high" {
     const reg = c.ra8_port(@as(c.Ra8Port, pcntr_test_port));
     reg.?.*.PCNTR2 = pdrMask(pcntr_test_pin);
 
-    var got: c.Ra8Level = c.k_ra8_level_low;
+    var got: c.Ra8Level = c.ra8_level_low;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_read(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
             &got,
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_level_high, got);
+    try std.testing.expectEqual(c.ra8_level_high, got);
 }
 
 test "pcntr read low" {
@@ -149,22 +149,22 @@ test "pcntr read low" {
     const reg = c.ra8_port(@as(c.Ra8Port, pcntr_test_port));
     reg.?.*.PCNTR2 = 0;
 
-    var got: c.Ra8Level = c.k_ra8_level_high;
+    var got: c.Ra8Level = c.ra8_level_high;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_pcntr_read(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
             &got,
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_level_low, got);
+    try std.testing.expectEqual(c.ra8_level_low, got);
 }
 
 test "pcntr read null out" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_pcntr_read(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_pin),
@@ -178,7 +178,7 @@ test "pcntr read invalid port" {
 
     var got: c.Ra8Level = @as(c.Ra8Level, pcntr_poison_level);
     try std.testing.expectEqual(
-        c.k_ra8_err_gpio_invalid_port,
+        c.gpio_invalid_port,
         c.ra8_pcntr_read(
             @as(c.Ra8Port, pcntr_test_bad_port),
             @as(c.Ra8Pin, pcntr_test_pin),
@@ -193,7 +193,7 @@ test "pcntr read invalid pin" {
 
     var got: c.Ra8Level = @as(c.Ra8Level, pcntr_poison_level);
     try std.testing.expectEqual(
-        c.k_ra8_err_gpio_invalid_pin,
+        c.gpio_invalid_pin,
         c.ra8_pcntr_read(
             @as(c.Ra8Port, pcntr_test_port),
             @as(c.Ra8Pin, pcntr_test_bad_pin),

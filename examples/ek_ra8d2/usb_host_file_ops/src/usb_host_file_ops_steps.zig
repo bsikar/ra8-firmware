@@ -8,11 +8,11 @@ const board = @import("ra8_board");
 const io = @import("ra8_io");
 const fs = @import("fw_fs");
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_err_invalid_size: u16 = 261;
-pub const k_ra8_err_invalid_state: u16 = 260;
-pub const k_ra8_err_not_found: u16 = 262;
-pub const k_ra8_err_exists: u16 = 268;
+pub const ok: u16 = 0;
+pub const invalid_size: u16 = 261;
+pub const invalid_state: u16 = 260;
+pub const not_found: u16 = 262;
+pub const exists: u16 = 268;
 
 pub const fileops_baud: u32 = 115200;
 pub const fileops_idle_ms: u32 = 50;
@@ -28,13 +28,13 @@ const fileops_probe_head_len: u32 = 64;
 const fileops_probe_row: u32 = 16;
 const fileops_probe_lba_max: u32 = 3;
 
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_fs_mode_read: u8 = 0;
-const k_ra8_fs_attr_directory: u8 = 16;
-const k_ra8_fs_type_fat12: u8 = 12;
-const k_ra8_fs_type_fat16: u8 = 16;
-const k_ra8_fs_type_fat32: u8 = 32;
-const k_ra8_fs_type_exfat: u8 = 64;
+const ra8_board_led2: u8 = 1;
+const ra8_fs_mode_read: u8 = 0;
+const ra8_fs_attr_directory: u8 = 16;
+const ra8_fs_type_fat12: u8 = 12;
+const ra8_fs_type_fat16: u8 = 16;
+const ra8_fs_type_fat32: u8 = 32;
+const ra8_fs_type_exfat: u8 = 64;
 
 const fileops_name_a = "USBTEST.TXT";
 const fileops_name_b = "USBDONE.TXT";
@@ -100,52 +100,52 @@ pub fn printHex(value: u32, digits: u8) u16 {
 
 pub fn printFail(what: []const u8, err: u16) u16 {
     var e = print("ra8d2 fileops: FAIL ");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = print(what);
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = print(" err=0x");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = printHex(err, fileops_hex_chars_u32);
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return print("\n");
 }
 
 fn fsTypeName(fs_type: u8) []const u8 {
     return switch (fs_type) {
-        k_ra8_fs_type_fat12 => "fat12",
-        k_ra8_fs_type_fat16 => "fat16",
-        k_ra8_fs_type_fat32 => "fat32",
-        k_ra8_fs_type_exfat => "exfat",
+        ra8_fs_type_fat12 => "fat12",
+        ra8_fs_type_fat16 => "fat16",
+        ra8_fs_type_fat32 => "fat32",
+        ra8_fs_type_exfat => "exfat",
         else => "unknown",
     };
 }
 
 pub fn mountVolume(out_mount: *?*Ra8FsMount) u16 {
     var err = io.abi.ra8_io_blockdev_usbmsc_init(&fileops_usb_dev, &fileops_usb_state, fileops_target_lun);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("blockdev", err);
         return err;
     }
     var backend = Ra8FsBackend{};
     err = io.abi.ra8_io_blockdev_as_fs_backend(&fileops_usb_dev, &backend);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("backend", err);
         return err;
     }
     err = fs.abi.ra8_fs_mount(&backend, out_mount);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("mount", err);
         return err;
     }
-    const mount = out_mount.* orelse return k_ra8_err_invalid_state;
+    const mount = out_mount.* orelse return invalid_state;
     err = print("ra8d2 fileops: mounted fs=");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = print(fsTypeName(mount.fs_type));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = print(" base_lba=");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = printDec(mount.partition_base_lba);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return print("\n");
 }
 
@@ -155,7 +155,7 @@ fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
     c.count +%= 1;
     _ = print("ra8d2 fileops:   - ");
     _ = print(name_slice);
-    if ((attr & k_ra8_fs_attr_directory) != 0) {
+    if ((attr & ra8_fs_attr_directory) != 0) {
         _ = print(" <dir>");
     } else {
         _ = print(" size=");
@@ -173,155 +173,155 @@ fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
 fn stepListdir(mount: *Ra8FsMount, want: ?[]const u8, avoid: ?[]const u8) u16 {
     var ctx = ListdirCtx{ .want = want, .avoid = avoid };
     var err = print("ra8d2 fileops: -- listdir / --\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fs.abi.ra8_fs_listdir(mount, "/", listdirCb, &ctx);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("listdir", err);
         return err;
     }
     err = print("ra8d2 fileops: entries=");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = printDec(ctx.count);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = print("\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (want != null and !ctx.found_want) {
-        _ = printFail("listdir expected-name missing", k_ra8_err_not_found);
-        return k_ra8_err_not_found;
+        _ = printFail("listdir expected-name missing", not_found);
+        return not_found;
     }
     if (avoid != null and ctx.found_avoid) {
-        _ = printFail("listdir stale-name present", k_ra8_err_exists);
-        return k_ra8_err_exists;
+        _ = printFail("listdir stale-name present", exists);
+        return exists;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn readBack(mount: *Ra8FsMount, path: [:0]const u8) u16 {
     var file: ?*fs.File = null;
-    var err = fs.abi.ra8_fs_open(mount, path.ptr, k_ra8_fs_mode_read, &file);
-    if (err != k_ra8_ok) {
+    var err = fs.abi.ra8_fs_open(mount, path.ptr, ra8_fs_mode_read, &file);
+    if (err != ok) {
         _ = printFail("open for read-back", err);
         return err;
     }
-    const fh = file orelse return k_ra8_err_invalid_state;
+    const fh = file orelse return invalid_state;
     var got: u32 = 0;
     err = fs.abi.ra8_fs_read(fh, &read_buf, read_buf.len, &got);
     _ = fs.abi.ra8_fs_close(fh);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("read", err);
         return err;
     }
     if (got != fileops_payload.len) {
-        _ = printFail("read-back length", k_ra8_err_invalid_size);
-        return k_ra8_err_invalid_size;
+        _ = printFail("read-back length", invalid_size);
+        return invalid_size;
     }
     for (fileops_payload, 0..) |expected, i| {
         if (read_buf[i] != expected) {
-            _ = printFail("read-back content", k_ra8_err_invalid_state);
-            return k_ra8_err_invalid_state;
+            _ = printFail("read-back content", invalid_state);
+            return invalid_state;
         }
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn expectAbsent(mount: *Ra8FsMount, path: [:0]const u8) u16 {
     var file: ?*fs.File = null;
-    const err = fs.abi.ra8_fs_open(mount, path.ptr, k_ra8_fs_mode_read, &file);
-    if (err == k_ra8_ok) {
+    const err = fs.abi.ra8_fs_open(mount, path.ptr, ra8_fs_mode_read, &file);
+    if (err == ok) {
         if (file) |fh| _ = fs.abi.ra8_fs_close(fh);
-        _ = printFail("name still present", k_ra8_err_exists);
-        return k_ra8_err_exists;
+        _ = printFail("name still present", exists);
+        return exists;
     }
-    if (err != k_ra8_err_not_found) {
+    if (err != not_found) {
         _ = printFail("absence lookup", err);
         return err;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn stepWrite(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [3/9] write USBTEST.TXT len=");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = printDec(fileops_payload.len);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = print("\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fs.abi.ra8_fs_write_file(mount, fileops_name_a, fileops_payload.ptr, fileops_payload.len);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("write", err);
         return err;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn suiteCreate(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [1/9] cleanup leftovers\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     _ = fs.abi.ra8_fs_unlink(mount, fileops_name_a);
     _ = fs.abi.ra8_fs_unlink(mount, fileops_name_b);
-    _ = board.leds.toggle(k_ra8_board_led2);
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [2/9] baseline root listing\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = stepListdir(mount, null, null);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = stepWrite(mount);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [4/9] read back + verify payload\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = readBack(mount, fileops_name_a);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [5/9] listdir must show USBTEST.TXT\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = stepListdir(mount, fileops_name_a, null);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
-    return k_ra8_ok;
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
+    return ok;
 }
 
 pub fn suiteMutate(mount: *Ra8FsMount) u16 {
     var err = print("ra8d2 fileops: [6/9] rename USBTEST.TXT -> USBDONE.TXT\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fs.abi.ra8_fs_rename(mount, fileops_name_a, fileops_name_b);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("rename", err);
         return err;
     }
-    _ = board.leds.toggle(k_ra8_board_led2);
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [7/9] old name gone, new name intact\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = expectAbsent(mount, fileops_name_a);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = readBack(mount, fileops_name_b);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [8/9] listdir must show USBDONE.TXT only\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = stepListdir(mount, fileops_name_b, fileops_name_a);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
 
     err = print("ra8d2 fileops: [9/9] unlink USBDONE.TXT\n");
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fs.abi.ra8_fs_unlink(mount, fileops_name_b);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = printFail("unlink", err);
         return err;
     }
     err = expectAbsent(mount, fileops_name_b);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = stepListdir(mount, null, fileops_name_b);
-    if (err != k_ra8_ok) return err;
-    _ = board.leds.toggle(k_ra8_board_led2);
-    return k_ra8_ok;
+    if (err != ok) return err;
+    _ = board.leds.toggle(ra8_board_led2);
+    return ok;
 }
 
 fn dumpRows(data: [*]const u8, offset: u32, len: u32) void {
@@ -343,7 +343,7 @@ fn dumpRows(data: [*]const u8, offset: u32, len: u32) void {
 pub fn probeLayout() void {
     var lba: u32 = 0;
     while (lba < fileops_probe_lba_max) : (lba += 1) {
-        if (io.abi.ra8_io_blockdev_read(&fileops_usb_dev, @intCast(lba), 1, &probe_buf) != k_ra8_ok) {
+        if (io.abi.ra8_io_blockdev_read(&fileops_usb_dev, @intCast(lba), 1, &probe_buf) != ok) {
             _ = print("ra8d2 fileops: probe read failed\n");
             return;
         }

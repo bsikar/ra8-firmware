@@ -22,11 +22,11 @@ fn tcPixelInBounds(v: i32, dim: i32) bool {
 }
 
 fn tcSampleUsable(rc: c.Ra8Err, got: u8) bool {
-    return (rc == c.k_ra8_ok) and (got >= 1);
+    return (rc == c.ok) and (got >= 1);
 }
 
 fn tcCalPass(run_rc: c.Ra8Err, maxerr: i32, tol: i32, blob_ok: bool) bool {
-    return (run_rc == c.k_ra8_ok) and (maxerr <= tol) and blob_ok;
+    return (run_rc == c.ok) and (maxerr <= tol) and blob_ok;
 }
 
 fn tcAxisErr(a: i32, b: i32) i32 {
@@ -61,18 +61,18 @@ test "touch_cal: pixel-in-bounds MC/DC" {
 
 // MC/DC: Decision `(rc == k_ra8_ok) && (got >= 1)` (3 vectors).
 test "touch_cal: sample-usable MC/DC" {
-    try std.testing.expect(tcSampleUsable(c.k_ra8_ok, 1));
-    try std.testing.expect(!tcSampleUsable(c.k_ra8_err_hw_error, 1));
-    try std.testing.expect(!tcSampleUsable(c.k_ra8_ok, 0));
+    try std.testing.expect(tcSampleUsable(c.ok, 1));
+    try std.testing.expect(!tcSampleUsable(c.hw_error, 1));
+    try std.testing.expect(!tcSampleUsable(c.ok, 0));
 }
 
 // MC/DC: Decision `(run_rc == ok) && (maxerr <= tol) && blob_ok` (4 vectors).
 test "touch_cal: cal-pass verdict MC/DC" {
     const tol: i32 = t_tc_verify_tol;
-    try std.testing.expect(tcCalPass(c.k_ra8_ok, 0, tol, true));
-    try std.testing.expect(!tcCalPass(c.k_ra8_err_hw_error, 0, tol, true));
-    try std.testing.expect(!tcCalPass(c.k_ra8_ok, 3, tol, true));
-    try std.testing.expect(!tcCalPass(c.k_ra8_ok, 0, tol, false));
+    try std.testing.expect(tcCalPass(c.ok, 0, tol, true));
+    try std.testing.expect(!tcCalPass(c.hw_error, 0, tol, true));
+    try std.testing.expect(!tcCalPass(c.ok, 3, tol, true));
+    try std.testing.expect(!tcCalPass(c.ok, 0, tol, false));
 }
 
 test "touch_cal: axis-error" {
@@ -99,14 +99,14 @@ test "touch_cal: end-to-end solve residual 0" {
 
     var m: c.FwTouchCalMatrix = .{};
     const rc = c.fw_touch_cal_compute(&raws, &targets, t_tc_n, &m);
-    try std.testing.expectEqual(c.k_ra8_ok, rc);
+    try std.testing.expectEqual(c.ok, rc);
 
-    var blob0: [c.k_ra8_touch_cal_blob_size]u8 = @splat(0);
-    var blob1: [c.k_ra8_touch_cal_blob_size]u8 = @splat(0);
+    var blob0: [c.ra8_touch_cal_blob_size]u8 = @splat(0);
+    var blob1: [c.ra8_touch_cal_blob_size]u8 = @splat(0);
     var back: c.FwTouchCalMatrix = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_save(&m, &blob0, blob0.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_load(&blob0, blob0.len, &back));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_touch_cal_save(&back, &blob1, blob1.len));
+    try std.testing.expectEqual(c.ok, c.fw_touch_cal_save(&m, &blob0, blob0.len));
+    try std.testing.expectEqual(c.ok, c.fw_touch_cal_load(&blob0, blob0.len, &back));
+    try std.testing.expectEqual(c.ok, c.fw_touch_cal_save(&back, &blob1, blob1.len));
     try std.testing.expectEqualSlices(u8, &blob0, &blob1);
 
     var worst: i32 = 0;
@@ -114,7 +114,7 @@ test "touch_cal: end-to-end solve residual 0" {
     while (i < t_tc_n) : (i += 1) {
         var screen: c.FwTouchCalPoint = .{};
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.fw_touch_cal_apply(raws[i], &back, t_tc_fb_w, t_tc_fb_h, &screen),
         );
         const ex = tcAxisErr(screen.x, targets[i].x);

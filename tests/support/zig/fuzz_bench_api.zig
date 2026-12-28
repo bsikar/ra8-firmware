@@ -17,24 +17,24 @@ const fw_c6link = @import("fw_c6link");
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_validation_failed = common.k_ra8_err_validation_failed;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-pub const k_ra8_err_decomp_output_cap = common.k_ra8_err_decomp_output_cap;
-pub const k_ra8_err_decomp_ratio = common.k_ra8_err_decomp_ratio;
-pub const k_ra8_err_decomp_entries = common.k_ra8_err_decomp_entries;
-pub const k_ra8_err_decomp_depth = common.k_ra8_err_decomp_depth;
-pub const k_ra8_err_decomp_iterations = common.k_ra8_err_decomp_iterations;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const no_data = common.no_data;
+pub const validation_failed = common.validation_failed;
+pub const null_ptr = common.null_ptr;
+pub const decomp_output_cap = common.decomp_output_cap;
+pub const decomp_ratio = common.decomp_ratio;
+pub const decomp_entries = common.decomp_entries;
+pub const decomp_depth = common.decomp_depth;
+pub const decomp_iterations = common.decomp_iterations;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_mstp_init = common.ra8_mstp_init;
@@ -46,18 +46,18 @@ pub const STDERR_FILENO: c_int = 2;
 
 // ---- tests/support/inc/ra8_test_output -----------------------------------
 pub const Ra8TestOutputLimit = usize;
-pub const k_ra8_test_output_text_cap: Ra8TestOutputLimit = 65535;
-pub const k_ra8_test_output_dec_cap: Ra8TestOutputLimit = 20;
-pub const k_ra8_test_output_hex_cap: Ra8TestOutputLimit = 16;
-pub const k_ra8_test_output_dec_base: Ra8TestOutputLimit = 10;
-pub const k_ra8_test_output_hex_base: Ra8TestOutputLimit = 16;
-pub const k_ra8_test_output_fixed_scale: Ra8TestOutputLimit = 100;
+pub const ra8_test_output_text_cap: Ra8TestOutputLimit = 65535;
+pub const ra8_test_output_dec_cap: Ra8TestOutputLimit = 20;
+pub const ra8_test_output_hex_cap: Ra8TestOutputLimit = 16;
+pub const ra8_test_output_dec_base: Ra8TestOutputLimit = 10;
+pub const ra8_test_output_hex_base: Ra8TestOutputLimit = 16;
+pub const ra8_test_output_fixed_scale: Ra8TestOutputLimit = 100;
 
 pub const Ra8TestOutputStatus = u8;
-pub const k_ra8_test_output_ok: Ra8TestOutputStatus = 0;
-pub const k_ra8_test_output_invalid: Ra8TestOutputStatus = 1;
-pub const k_ra8_test_output_short: Ra8TestOutputStatus = 2;
-pub const k_ra8_test_output_error: Ra8TestOutputStatus = 3;
+pub const ra8_test_output_ok: Ra8TestOutputStatus = 0;
+pub const ra8_test_output_invalid: Ra8TestOutputStatus = 1;
+pub const ra8_test_output_short: Ra8TestOutputStatus = 2;
+pub const ra8_test_output_error: Ra8TestOutputStatus = 3;
 
 pub const Ra8TestOutputResult = extern struct {
     status: Ra8TestOutputStatus = 0,
@@ -91,7 +91,7 @@ pub fn internal_test_output_init(
     if (write == null or context == null) return false;
     out.write = write;
     out.context = context;
-    out.status = k_ra8_test_output_ok;
+    out.status = ra8_test_output_ok;
     out.os_error = 0;
     return true;
 }
@@ -103,16 +103,16 @@ pub fn internal_test_output_fd_write(
 ) callconv(.c) Ra8TestOutputResult {
     var result: Ra8TestOutputResult = .{};
     if (context == null or (bytes == null and length != 0)) {
-        result.status = k_ra8_test_output_invalid;
+        result.status = ra8_test_output_invalid;
         return result;
     }
     const state: *const Ra8TestOutputFd = @ptrCast(@alignCast(context.?));
     if (state.descriptor < 0) {
-        result.status = k_ra8_test_output_invalid;
+        result.status = ra8_test_output_invalid;
         return result;
     }
     if (length == 0) {
-        result.status = k_ra8_test_output_ok;
+        result.status = ra8_test_output_ok;
         return result;
     }
     var rc: usize = 0;
@@ -125,15 +125,15 @@ pub fn internal_test_output_fd_write(
         }
     }
     if (err_code != .SUCCESS) {
-        result.status = k_ra8_test_output_error;
+        result.status = ra8_test_output_error;
         result.os_error = @intCast(@backingInt(err_code));
         return result;
     }
     if (rc == 0) {
-        result.status = k_ra8_test_output_short;
+        result.status = ra8_test_output_short;
         return result;
     }
-    result.status = k_ra8_test_output_ok;
+    result.status = ra8_test_output_ok;
     result.accepted = rc;
     return result;
 }
@@ -153,8 +153,8 @@ pub fn internal_test_output_latch(
     status: Ra8TestOutputStatus,
     os_error: c_int,
 ) Ra8TestOutputStatus {
-    const out = output orelse return k_ra8_test_output_invalid;
-    if (out.status == k_ra8_test_output_ok and status != k_ra8_test_output_ok) {
+    const out = output orelse return ra8_test_output_invalid;
+    if (out.status == ra8_test_output_ok and status != ra8_test_output_ok) {
         out.status = status;
         out.os_error = os_error;
     }
@@ -166,12 +166,12 @@ pub fn internal_test_output_write_all(
     bytes: ?[*]const u8,
     length: usize,
 ) Ra8TestOutputStatus {
-    const out = output orelse return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
-    const write_fn = out.write orelse return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
+    const out = output orelse return internal_test_output_latch(output, ra8_test_output_invalid, 0);
+    const write_fn = out.write orelse return internal_test_output_latch(output, ra8_test_output_invalid, 0);
     if (bytes == null and length != 0) {
-        return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
+        return internal_test_output_latch(output, ra8_test_output_invalid, 0);
     }
-    if (out.status != k_ra8_test_output_ok) {
+    if (out.status != ra8_test_output_ok) {
         return out.status;
     }
     var offset: usize = 0;
@@ -179,17 +179,17 @@ pub fn internal_test_output_write_all(
         const remaining = length - offset;
         const result = write_fn(out.context, bytes.? + offset, remaining);
         if (result.accepted > remaining) {
-            return internal_test_output_latch(output, k_ra8_test_output_invalid, result.os_error);
+            return internal_test_output_latch(output, ra8_test_output_invalid, result.os_error);
         }
-        if (result.status != k_ra8_test_output_ok) {
+        if (result.status != ra8_test_output_ok) {
             return internal_test_output_latch(output, result.status, result.os_error);
         }
         if (result.accepted == 0) {
-            return internal_test_output_latch(output, k_ra8_test_output_short, result.os_error);
+            return internal_test_output_latch(output, ra8_test_output_short, result.os_error);
         }
         offset += result.accepted;
     }
-    return k_ra8_test_output_ok;
+    return ra8_test_output_ok;
 }
 
 pub fn internal_test_output_text(
@@ -197,10 +197,10 @@ pub fn internal_test_output_text(
     text_opt: ?[]const u8,
 ) Ra8TestOutputStatus {
     const text = text_opt orelse {
-        return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
+        return internal_test_output_latch(output, ra8_test_output_invalid, 0);
     };
-    if (text.len >= k_ra8_test_output_text_cap) {
-        return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
+    if (text.len >= ra8_test_output_text_cap) {
+        return internal_test_output_latch(output, ra8_test_output_invalid, 0);
     }
     return internal_test_output_write_all(output, text.ptr, text.len);
 }
@@ -209,7 +209,7 @@ pub fn internal_test_output_fd_text(descriptor: c_int, text: ?[]const u8) Ra8Tes
     var output: Ra8TestOutput = .{};
     var state: Ra8TestOutputFd = .{};
     if (!internal_test_output_fd_init(&output, &state, descriptor)) {
-        return k_ra8_test_output_invalid;
+        return ra8_test_output_invalid;
     }
     return internal_test_output_text(&output, text);
 }
@@ -218,16 +218,16 @@ pub fn internal_test_output_u64(
     output: ?*Ra8TestOutput,
     value: u64,
 ) Ra8TestOutputStatus {
-    var reversed: [k_ra8_test_output_dec_cap]u8 = undefined;
+    var reversed: [ra8_test_output_dec_cap]u8 = undefined;
     var digits: usize = 0;
     var remaining = value;
     while (true) {
-        reversed[digits] = @intCast('0' + (remaining % k_ra8_test_output_dec_base));
-        remaining /= k_ra8_test_output_dec_base;
+        reversed[digits] = @intCast('0' + (remaining % ra8_test_output_dec_base));
+        remaining /= ra8_test_output_dec_base;
         digits += 1;
         if (remaining == 0) break;
     }
-    var rendered: [k_ra8_test_output_dec_cap]u8 = undefined;
+    var rendered: [ra8_test_output_dec_cap]u8 = undefined;
     for (0..digits) |index| {
         rendered[index] = reversed[digits - 1 - index];
     }
@@ -241,8 +241,8 @@ pub fn internal_test_output_i64(
     var magnitude: u64 = @bitCast(value);
     if (value < 0) {
         const dash = "-";
-        if (internal_test_output_write_all(output, dash.ptr, 1) != k_ra8_test_output_ok) {
-            return if (output) |out| out.status else k_ra8_test_output_invalid;
+        if (internal_test_output_write_all(output, dash.ptr, 1) != ra8_test_output_ok) {
+            return if (output) |out| out.status else ra8_test_output_invalid;
         }
         magnitude = @as(u64, @intCast(-(value + 1))) + 1;
     }
@@ -255,23 +255,23 @@ pub fn internal_test_output_hex64(
     min_digits: u8,
     uppercase: bool,
 ) Ra8TestOutputStatus {
-    if (min_digits == 0 or min_digits > k_ra8_test_output_hex_cap) {
-        return internal_test_output_latch(output, k_ra8_test_output_invalid, 0);
+    if (min_digits == 0 or min_digits > ra8_test_output_hex_cap) {
+        return internal_test_output_latch(output, ra8_test_output_invalid, 0);
     }
     const digits = if (uppercase) "0123456789ABCDEF" else "0123456789abcdef";
-    var reversed: [k_ra8_test_output_hex_cap]u8 = undefined;
+    var reversed: [ra8_test_output_hex_cap]u8 = undefined;
     var count: usize = 0;
     var remaining = value;
     while (true) {
-        reversed[count] = digits[@intCast(remaining % k_ra8_test_output_hex_base)];
-        remaining /= k_ra8_test_output_hex_base;
+        reversed[count] = digits[@intCast(remaining % ra8_test_output_hex_base)];
+        remaining /= ra8_test_output_hex_base;
         count += 1;
         if (remaining == 0) break;
     }
     while (count < min_digits) : (count += 1) {
         reversed[count] = '0';
     }
-    var rendered: [k_ra8_test_output_hex_cap]u8 = undefined;
+    var rendered: [ra8_test_output_hex_cap]u8 = undefined;
     for (0..count) |index| {
         rendered[index] = reversed[count - 1 - index];
     }
@@ -282,15 +282,15 @@ pub fn internal_test_output_fixed2(
     output: ?*Ra8TestOutput,
     hundredths: u64,
 ) Ra8TestOutputStatus {
-    var status = internal_test_output_u64(output, hundredths / k_ra8_test_output_fixed_scale);
-    if (status == k_ra8_test_output_ok) {
+    var status = internal_test_output_u64(output, hundredths / ra8_test_output_fixed_scale);
+    if (status == ra8_test_output_ok) {
         const dot = ".";
         status = internal_test_output_write_all(output, dot.ptr, 1);
     }
-    if (status == k_ra8_test_output_ok) {
+    if (status == ra8_test_output_ok) {
         const fraction = [_]u8{
-            @intCast('0' + ((hundredths / k_ra8_test_output_dec_base) % k_ra8_test_output_dec_base)),
-            @intCast('0' + (hundredths % k_ra8_test_output_dec_base)),
+            @intCast('0' + ((hundredths / ra8_test_output_dec_base) % ra8_test_output_dec_base)),
+            @intCast('0' + (hundredths % ra8_test_output_dec_base)),
         };
         status = internal_test_output_write_all(output, &fraction, fraction.len);
     }
@@ -299,21 +299,21 @@ pub fn internal_test_output_fixed2(
 
 // ---- tests/bench/inc/ra8_bench -------------------------------------------
 pub const Ra8BenchLimits = u32;
-pub const k_ra8_bench_min_iters: Ra8BenchLimits = 3;
-pub const k_ra8_bench_max_iters: Ra8BenchLimits = 10_000_000;
-pub const k_ra8_bench_calibrate_n: Ra8BenchLimits = 1;
-pub const k_ra8_bench_min_us: Ra8BenchLimits = 100_000;
-pub const k_ra8_bench_ns_per_us: Ra8BenchLimits = 1_000;
-pub const k_ra8_bench_ns_per_s: Ra8BenchLimits = 1_000_000_000;
-pub const k_ra8_bench_fixed_scale: Ra8BenchLimits = 100;
-pub const k_ra8_bench_mbps_scale: Ra8BenchLimits = 100_000;
+pub const ra8_bench_min_iters: Ra8BenchLimits = 3;
+pub const ra8_bench_max_iters: Ra8BenchLimits = 10_000_000;
+pub const ra8_bench_calibrate_n: Ra8BenchLimits = 1;
+pub const ra8_bench_min_us: Ra8BenchLimits = 100_000;
+pub const ra8_bench_ns_per_us: Ra8BenchLimits = 1_000;
+pub const ra8_bench_ns_per_s: Ra8BenchLimits = 1_000_000_000;
+pub const ra8_bench_fixed_scale: Ra8BenchLimits = 100;
+pub const ra8_bench_mbps_scale: Ra8BenchLimits = 100_000;
 
 pub fn internal_bench_now_ns() u64 {
     var ts: std.os.linux.timespec = .{ .sec = 0, .nsec = 0 };
     _ = std.os.linux.clock_gettime(.MONOTONIC, &ts);
     const sec: u64 = @bitCast(@as(i64, ts.sec));
     const nsec: u64 = @bitCast(@as(i64, ts.nsec));
-    return (sec *% @as(u64, k_ra8_bench_ns_per_s)) +% nsec;
+    return (sec *% @as(u64, ra8_bench_ns_per_s)) +% nsec;
 }
 
 pub fn internal_bench_print_header(
@@ -321,10 +321,10 @@ pub fn internal_bench_print_header(
     exe_name: ?[]const u8,
 ) Ra8TestOutputStatus {
     var status = internal_test_output_text(output, "# ra8_bench: ");
-    if (status == k_ra8_test_output_ok) {
+    if (status == ra8_test_output_ok) {
         status = internal_test_output_text(output, exe_name);
     }
-    if (status == k_ra8_test_output_ok) {
+    if (status == ra8_test_output_ok) {
         status = internal_test_output_text(output, "\nname,iterations,ns_per_op,MB_per_s\n");
     }
     return status;
@@ -348,23 +348,23 @@ pub fn internal_bench_report(
     elapsed_ns: u64,
     bytes_per_iter: u64,
 ) Ra8TestOutputStatus {
-    const ns_per_op = internal_bench_scaled_ratio(elapsed_ns, iters, k_ra8_bench_fixed_scale);
+    const ns_per_op = internal_bench_scaled_ratio(elapsed_ns, iters, ra8_bench_fixed_scale);
     var mb_per_s: u64 = 0;
     if (bytes_per_iter > 0 and elapsed_ns > 0 and iters <= (std.math.maxInt(u64) / bytes_per_iter)) {
         mb_per_s = internal_bench_scaled_ratio(
             iters * bytes_per_iter,
             elapsed_ns,
-            k_ra8_bench_mbps_scale,
+            ra8_bench_mbps_scale,
         );
     }
     var status = internal_test_output_text(output, name);
-    if (status == k_ra8_test_output_ok) status = internal_test_output_text(output, ",");
-    if (status == k_ra8_test_output_ok) status = internal_test_output_u64(output, iters);
-    if (status == k_ra8_test_output_ok) status = internal_test_output_text(output, ",");
-    if (status == k_ra8_test_output_ok) status = internal_test_output_fixed2(output, ns_per_op);
-    if (status == k_ra8_test_output_ok) status = internal_test_output_text(output, ",");
-    if (status == k_ra8_test_output_ok) status = internal_test_output_fixed2(output, mb_per_s);
-    if (status == k_ra8_test_output_ok) status = internal_test_output_text(output, "\n");
+    if (status == ra8_test_output_ok) status = internal_test_output_text(output, ",");
+    if (status == ra8_test_output_ok) status = internal_test_output_u64(output, iters);
+    if (status == ra8_test_output_ok) status = internal_test_output_text(output, ",");
+    if (status == ra8_test_output_ok) status = internal_test_output_fixed2(output, ns_per_op);
+    if (status == ra8_test_output_ok) status = internal_test_output_text(output, ",");
+    if (status == ra8_test_output_ok) status = internal_test_output_fixed2(output, mb_per_s);
+    if (status == ra8_test_output_ok) status = internal_test_output_text(output, "\n");
     return status;
 }
 
@@ -383,12 +383,12 @@ pub fn eff_parse_eth_header(
     out_src: ?[*]u8,
     out_etype: ?*u16,
 ) Ra8Err {
-    const f = frame orelse return k_ra8_err_null_ptr;
-    const dst = out_dst orelse return k_ra8_err_null_ptr;
-    const src = out_src orelse return k_ra8_err_null_ptr;
-    const etype = out_etype orelse return k_ra8_err_null_ptr;
+    const f = frame orelse return null_ptr;
+    const dst = out_dst orelse return null_ptr;
+    const src = out_src orelse return null_ptr;
+    const etype = out_etype orelse return null_ptr;
     if (frame_len < eff_hdr_bytes) {
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     for (0..eff_mac_bytes) |i| {
         dst[i] = f[i];
@@ -396,17 +396,17 @@ pub fn eff_parse_eth_header(
     }
     etype.* = (@as(u16, f[eff_etype_off_high]) << eff_byte_shift) |
         @as(u16, f[eff_etype_off_low]);
-    return k_ra8_ok;
+    return ok;
 }
 
 // ---- libs/hal/ra8_hal/src/crc.zig & libs/hal/ra8_hal/src/regs/crc.zig ---------------
 pub const Ra8CrcPoly = u8;
-pub const k_ra8_crc_poly_none: Ra8CrcPoly = 0;
-pub const k_ra8_crc_poly_8: Ra8CrcPoly = 1;
-pub const k_ra8_crc_poly_16: Ra8CrcPoly = 2;
-pub const k_ra8_crc_poly_16_ccitt: Ra8CrcPoly = 3;
-pub const k_ra8_crc_poly_32_ieee802_3: Ra8CrcPoly = 4;
-pub const k_ra8_crc_poly_32c_rev: Ra8CrcPoly = 5;
+pub const ra8_crc_poly_none: Ra8CrcPoly = 0;
+pub const ra8_crc_poly_8: Ra8CrcPoly = 1;
+pub const ra8_crc_poly_16: Ra8CrcPoly = 2;
+pub const ra8_crc_poly_16_ccitt: Ra8CrcPoly = 3;
+pub const ra8_crc_poly_32_ieee802_3: Ra8CrcPoly = 4;
+pub const ra8_crc_poly_32c_rev: Ra8CrcPoly = 5;
 
 pub extern fn ra8_crc_init(poly: Ra8CrcPoly) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_compute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) Ra8Err;
@@ -414,9 +414,9 @@ pub extern fn ra8_crc_reset() callconv(.c) void;
 
 // ---- libs/os/fw_gfx/inc/fw_gfx & fw_gfx_font ------------------------------
 pub const FwGfxFormat = u8;
-pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
-pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
-pub const k_ra8_gfx_format_argb8888: FwGfxFormat = 4;
+pub const ra8_gfx_format_rgb565: FwGfxFormat = 2;
+pub const ra8_gfx_format_rgb888: FwGfxFormat = 3;
+pub const ra8_gfx_format_argb8888: FwGfxFormat = 4;
 
 pub const FwGfxFont = extern struct {
     glyph_data: ?[*]const u8 = null,
@@ -482,18 +482,18 @@ pub fn fw_modem_at_send_cmd(
 
 // ---- libs/hal/ra8_hal/inc/ra8_usb_device & libs/drivers/ra8_usb_pal/inc/ra8_usb_pal
 pub const Ra8UsbSpeed = u8;
-pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
-pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
+pub const ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+pub const ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
 pub const Ra8UsbPalEpDir = u8;
-pub const k_ra8_usb_pal_ep_dir_out: Ra8UsbPalEpDir = 0;
-pub const k_ra8_usb_pal_ep_dir_in: Ra8UsbPalEpDir = 1;
+pub const ra8_usb_pal_ep_dir_out: Ra8UsbPalEpDir = 0;
+pub const ra8_usb_pal_ep_dir_in: Ra8UsbPalEpDir = 1;
 
 pub const Ra8UsbPalEpType = u8;
-pub const k_ra8_usb_pal_ep_type_control: Ra8UsbPalEpType = 0;
-pub const k_ra8_usb_pal_ep_type_iso: Ra8UsbPalEpType = 1;
-pub const k_ra8_usb_pal_ep_type_bulk: Ra8UsbPalEpType = 2;
-pub const k_ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
+pub const ra8_usb_pal_ep_type_control: Ra8UsbPalEpType = 0;
+pub const ra8_usb_pal_ep_type_iso: Ra8UsbPalEpType = 1;
+pub const ra8_usb_pal_ep_type_bulk: Ra8UsbPalEpType = 2;
+pub const ra8_usb_pal_ep_type_intr: Ra8UsbPalEpType = 3;
 
 pub const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 pub const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
@@ -506,10 +506,10 @@ pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;
 
 // ---- libs/security/fw_tls/inc/fw_tls ----------------------------------------------
 pub const FwTlsVerifyMode = u8;
-pub const k_ra8_tls_verify_default: FwTlsVerifyMode = 0;
-pub const k_ra8_tls_verify_none: FwTlsVerifyMode = 1;
-pub const k_ra8_tls_verify_optional: FwTlsVerifyMode = 2;
-pub const k_ra8_tls_verify_required: FwTlsVerifyMode = 3;
+pub const ra8_tls_verify_default: FwTlsVerifyMode = 0;
+pub const ra8_tls_verify_none: FwTlsVerifyMode = 1;
+pub const ra8_tls_verify_optional: FwTlsVerifyMode = 2;
+pub const ra8_tls_verify_required: FwTlsVerifyMode = 3;
 
 pub const fw_tls_transport_send_fn = ?*const fn (
     ctx: ?*anyopaque,
@@ -573,7 +573,7 @@ pub fn fw_tls_recv(
 }
 
 // ---- libs/hal/ra8_hal/inc/ra8_canfd ------------------------------------------
-pub const k_ra8_canfd_data_bytes_max: u8 = 64;
+pub const ra8_canfd_data_bytes_max: u8 = 64;
 
 pub const Ra8CanfdFrame = extern struct {
     id: u32 = 0,
@@ -581,7 +581,7 @@ pub const Ra8CanfdFrame = extern struct {
     is_extended: u8 = 0,
     is_fd: u8 = 0,
     is_brs: u8 = 0,
-    data: [k_ra8_canfd_data_bytes_max]u8 = @splat(0),
+    data: [ra8_canfd_data_bytes_max]u8 = @splat(0),
 };
 
 pub extern fn ra8_canfd_init(channel: u8) callconv(.c) Ra8Err;
@@ -613,9 +613,9 @@ pub const fw_rar_read_fn = ?*const fn (
 ) callconv(.c) usize;
 
 pub const FwRarVersion = u8;
-pub const k_ra8_rar_ver_none: FwRarVersion = 0;
-pub const k_ra8_rar_ver_4: FwRarVersion = 4;
-pub const k_ra8_rar_ver_5: FwRarVersion = 5;
+pub const ra8_rar_ver_none: FwRarVersion = 0;
+pub const ra8_rar_ver_4: FwRarVersion = 4;
+pub const ra8_rar_ver_5: FwRarVersion = 5;
 
 pub const FwRar = extern struct {
     read: fw_rar_read_fn = null,
@@ -636,16 +636,16 @@ pub const FwRarEntry = extern struct {
     is_dir: u8 = 0,
 };
 
-pub const k_ra8_rar5_nc: u16 = 306;
-pub const k_ra8_rar5_max_filters: u16 = 16;
-pub const k_ra8_rar5_refill_bytes: u16 = 512;
-pub const k_ra8_rar5_delta_scratch: u16 = 512;
-pub const k_ra8_rar5_old_dist: u16 = 4;
+pub const ra8_rar5_nc: u16 = 306;
+pub const ra8_rar5_max_filters: u16 = 16;
+pub const ra8_rar5_refill_bytes: u16 = 512;
+pub const ra8_rar5_delta_scratch: u16 = 512;
+pub const ra8_rar5_old_dist: u16 = 4;
 
 pub const FwRar5Dtab = extern struct {
     len: [16]u32 = @splat(0),
     pos: [16]u32 = @splat(0),
-    num: [k_ra8_rar5_nc]u16 = @splat(0),
+    num: [ra8_rar5_nc]u16 = @splat(0),
     max: u16 = 0,
 };
 
@@ -669,16 +669,16 @@ pub const FwRar5State = extern struct {
     consumed: u64 = 0,
     acc: u64 = 0,
     nbits: u32 = 0,
-    refill: [k_ra8_rar5_refill_bytes]u8 = @splat(0),
+    refill: [ra8_rar5_refill_bytes]u8 = @splat(0),
     refill_len: u32 = 0,
     refill_pos: u32 = 0,
     overrun: bool = false,
-    old_dist: [k_ra8_rar5_old_dist]u64 = @splat(0),
+    old_dist: [ra8_rar5_old_dist]u64 = @splat(0),
     last_length: u32 = 0,
     tables_ready: bool = false,
-    filters: [k_ra8_rar5_max_filters]FwRar5Filter = @splat(.{}),
+    filters: [ra8_rar5_max_filters]FwRar5Filter = @splat(.{}),
     filter_count: u16 = 0,
-    delta: [k_ra8_rar5_delta_scratch]u8 = @splat(0),
+    delta: [ra8_rar5_delta_scratch]u8 = @splat(0),
 };
 
 // ---- libs/core/fw_core/inc/ra8_decomp_limits ----------------------------------
@@ -720,13 +720,13 @@ pub extern fn ra8_decomp_check_declared(
 ) callconv(.c) Ra8Err;
 
 // ---- libs/net/fw_c6link/inc/fw_c6link & fw_c6link_internal -----------------
-pub const k_ra8_c6link_frame_bytes: u16 = 1600;
-pub const k_ra8_c6link_header_bytes: u16 = 12;
-pub const k_ra8_c6link_max_payload: u16 = 1588;
-pub const k_ra8_c6link_mac_bytes: u16 = 6;
-pub const k_ra8_c6link_ssid_max: u16 = 32;
-pub const k_ra8_c6link_dma_align: u16 = 64;
-pub const k_ra8_c6link_arena_min: u16 = 2048;
+pub const ra8_c6link_frame_bytes: u16 = 1600;
+pub const ra8_c6link_header_bytes: u16 = 12;
+pub const ra8_c6link_max_payload: u16 = 1588;
+pub const ra8_c6link_mac_bytes: u16 = 6;
+pub const ra8_c6link_ssid_max: u16 = 32;
+pub const ra8_c6link_dma_align: u16 = 64;
+pub const ra8_c6link_arena_min: u16 = 2048;
 
 pub const FwC6linkTransport = extern struct {
     transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) Ra8Err = null,
@@ -736,7 +736,7 @@ pub const FwC6linkTransport = extern struct {
 };
 
 pub const FwC6linkMac = extern struct {
-    octet: [k_ra8_c6link_mac_bytes]u8 = @splat(0),
+    octet: [ra8_c6link_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwC6linkEventKind = u8;
@@ -750,7 +750,7 @@ pub const FwC6linkEvent = extern struct {
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
     bssid: FwC6linkMac = .{},
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
 };
 
 pub const FwC6linkFault = extern struct {
@@ -799,8 +799,8 @@ pub const FwC6link = extern struct {
     wait: FwC6linkWait = .{},
     fault: FwC6linkFault = .{},
     stats: ?*FwC6linkStats = null,
-    tx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
-    rx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
+    tx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
+    rx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
     hci_rx_cb: FwC6linkRxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,

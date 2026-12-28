@@ -63,11 +63,11 @@ fn roundtripSaw(want: []const u8) bool {
 test "lx_fs_backend: bind precondition guards" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.lx_fs_backend_bind(null, &be));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.lx_fs_backend_bind(&nor_flash, null));
+    try std.testing.expectEqual(c.null_ptr, c.lx_fs_backend_bind(null, &be));
+    try std.testing.expectEqual(c.null_ptr, c.lx_fs_backend_bind(&nor_flash, null));
     var unopened: c.LX_NOR_FLASH = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.lx_fs_backend_bind(&unopened, &be));
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.not_initialized, c.lx_fs_backend_bind(&unopened, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     try std.testing.expect(be.read_block != null);
     try std.testing.expect(be.write_block != null);
     try std.testing.expect(be.get_capacity != null);
@@ -77,12 +77,12 @@ test "lx_fs_backend: bind precondition guards" {
 test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var block_count: u64 = 0;
     var block_size: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.get_capacity.?(be.ctx, null, &block_size));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.get_capacity.?(be.ctx, &block_count, null));
-    try std.testing.expectEqual(c.k_ra8_ok, be.get_capacity.?(be.ctx, &block_count, &block_size));
+    try std.testing.expectEqual(c.null_ptr, be.get_capacity.?(be.ctx, null, &block_size));
+    try std.testing.expectEqual(c.null_ptr, be.get_capacity.?(be.ctx, &block_count, null));
+    try std.testing.expectEqual(c.ok, be.get_capacity.?(be.ctx, &block_count, &block_size));
     try std.testing.expectEqual(expectedUsableSectors(), block_count);
     try std.testing.expect(block_count > 0);
     try std.testing.expectEqual(lxfsbe_sector_bytes, block_size);
@@ -91,15 +91,15 @@ test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
 test "lx_fs_backend: unmapped sector reads as erased space" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var buf: [lxfsbe_sector_bytes]u8 = @splat(0);
     // Branch 1: LevelX allocate-on-read path passes through as success.
-    try std.testing.expectEqual(c.k_ra8_ok, be.read_block.?(be.ctx, lxfsbe_probe_sector, 1, &buf));
+    try std.testing.expectEqual(c.ok, be.read_block.?(be.ctx, lxfsbe_probe_sector, 1, &buf));
     // Branch 2: full flash -> LX_SECTOR_NOT_FOUND -> shim's 0xFF fill.
     const saved_free = nor_flash.lx_nor_flash_free_physical_sectors;
     nor_flash.lx_nor_flash_free_physical_sectors = 0;
     @memset(&buf, 0);
-    try std.testing.expectEqual(c.k_ra8_ok, be.read_block.?(be.ctx, lxfsbe_probe_sector + 1, 1, &buf));
+    try std.testing.expectEqual(c.ok, be.read_block.?(be.ctx, lxfsbe_probe_sector + 1, 1, &buf));
     nor_flash.lx_nor_flash_free_physical_sectors = saved_free;
     for (buf) |b| {
         try std.testing.expectEqual(lxfsbe_erased_byte, b);
@@ -109,79 +109,79 @@ test "lx_fs_backend: unmapped sector reads as erased space" {
 test "lx_fs_backend: sector write/read roundtrip" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var wr: [lxfsbe_sector_bytes]u8 = undefined;
     var rd: [lxfsbe_sector_bytes]u8 = @splat(0);
     for (&wr, 0..) |*dst, i| {
         dst.* = @truncate((i + lxfsbe_pattern_seed) & lxfsbe_erased_byte);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, be.write_block.?(be.ctx, lxfsbe_probe_sector, 1, &wr));
-    try std.testing.expectEqual(c.k_ra8_ok, be.read_block.?(be.ctx, lxfsbe_probe_sector, 1, &rd));
+    try std.testing.expectEqual(c.ok, be.write_block.?(be.ctx, lxfsbe_probe_sector, 1, &wr));
+    try std.testing.expectEqual(c.ok, be.read_block.?(be.ctx, lxfsbe_probe_sector, 1, &rd));
     try std.testing.expectEqualSlices(u8, &wr, &rd);
 }
 
 test "lx_fs_backend: range guards + injected write fault" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var buf: [lxfsbe_sector_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.read_block.?(null, 0, 1, &buf));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.read_block.?(be.ctx, 0, 1, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.write_block.?(null, 0, 1, &buf));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, be.write_block.?(be.ctx, 0, 1, null));
+    try std.testing.expectEqual(c.null_ptr, be.read_block.?(null, 0, 1, &buf));
+    try std.testing.expectEqual(c.null_ptr, be.read_block.?(be.ctx, 0, 1, null));
+    try std.testing.expectEqual(c.null_ptr, be.write_block.?(null, 0, 1, &buf));
+    try std.testing.expectEqual(c.null_ptr, be.write_block.?(be.ctx, 0, 1, null));
     try std.testing.expectEqual(
-        c.k_ra8_err_out_of_range,
+        c.out_of_range,
         be.read_block.?(be.ctx, expectedUsableSectors(), 1, &buf),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_out_of_range,
+        c.out_of_range,
         be.write_block.?(be.ctx, expectedUsableSectors(), 1, &buf),
     );
     c.lx_nor_fake_ram_fail_writes(256);
     defer c.lx_nor_fake_ram_fail_writes(0);
-    try std.testing.expect(be.write_block.?(be.ctx, lxfsbe_probe_sector, 1, &buf) != c.k_ra8_ok);
+    try std.testing.expect(be.write_block.?(be.ctx, lxfsbe_probe_sector, 1, &buf) != c.ok);
 }
 
 test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     try resetLevelx();
     var be: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&nor_flash, &be));
+    try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
 
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat12;
+    opts.type = c.ra8_fs_type_fat12;
     opts.label = "LXFSBE";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&be, &opts));
 
     var mnt: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &mnt));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&be, &mnt));
 
     const payload = "fw_fs FAT on LevelX (host twin of the HIL demos)";
     const len: u32 = payload.len;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "/readme.txt", payload.ptr, len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "/scratch.txt", payload.ptr, len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt, "/readme.txt", payload.ptr, len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt, "/scratch.txt", payload.ptr, len));
 
     seen_count = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mnt, "/", roundtripListCb, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mnt, "/", roundtripListCb, null));
     try std.testing.expect(roundtripSaw("readme.txt"));
     try std.testing.expect(roundtripSaw("scratch.txt"));
 
     var file: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "/readme.txt", c.k_ra8_fs_mode_read, &file));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mnt, "/readme.txt", c.ra8_fs_mode_read, &file));
     var rd: [lxfsbe_sector_bytes]u8 = @splat(0);
     var off: u32 = 0;
     while (true) {
         var got: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(file, &rd[off], lxfsbe_read_chunk, &got));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_read(file, &rd[off], lxfsbe_read_chunk, &got));
         off += got;
         if (got == 0) break;
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(file));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(file));
     try std.testing.expectEqual(len, off);
     try std.testing.expectEqualSlices(u8, payload, rd[0..len]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mnt, "/scratch.txt"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mnt, "/scratch.txt"));
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(mnt, "/scratch.txt", &st));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(mnt, "/scratch.txt", &st));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mnt));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mnt));
 }

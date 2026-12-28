@@ -17,23 +17,23 @@ const t_mac_low: u8 = 0x2A;
 const t_rssi_dbm: i8 = -55;
 
 var link_up: bool = false;
-var ip_ret: c.Ra8Err = c.k_ra8_ok;
+var ip_ret: c.Ra8Err = c.ok;
 var ip_lease: c.FwWifiLease = .{};
 var join_invalidation_target: ?*c.FwWifi = null;
-var scan_ret: c.Ra8Err = c.k_ra8_ok;
+var scan_ret: c.Ra8Err = c.ok;
 var scan_fixture: [4]c.FwWifiAp = @splat(.{});
 var scan_fixture_count: u16 = 0;
 var close_calls: u32 = 0;
 
 fn mOk(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
     close_calls += 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c) c.Ra8Err {
@@ -43,13 +43,13 @@ fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c)
     if (join_invalidation_target) |target| {
         target.open = false;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mService(ctx: ?*anyopaque, out: ?*c.FwWifiLink) callconv(.c) c.Ra8Err {
     _ = ctx;
-    out.?.* = if (link_up) c.k_ra8_wifi_link_up else c.k_ra8_wifi_link_down;
-    return c.k_ra8_ok;
+    out.?.* = if (link_up) c.ra8_wifi_link_up else c.ra8_wifi_link_down;
+    return c.ok;
 }
 
 fn mGetMac(ctx: ?*anyopaque, out: ?*c.FwWifiMac) callconv(.c) c.Ra8Err {
@@ -57,7 +57,7 @@ fn mGetMac(ctx: ?*anyopaque, out: ?*c.FwWifiMac) callconv(.c) c.Ra8Err {
     out.?.* = .{};
     out.?.*.octet[0] = t_mac_first;
     out.?.*.octet[t_mac_last] = t_mac_low;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mGetAp(ctx: ?*anyopaque, out: ?*c.FwWifiAp) callconv(.c) c.Ra8Err {
@@ -65,12 +65,12 @@ fn mGetAp(ctx: ?*anyopaque, out: ?*c.FwWifiAp) callconv(.c) c.Ra8Err {
     out.?.* = .{};
     out.?.*.channel = t_channel;
     out.?.*.rssi = t_rssi_dbm;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mScan(ctx: ?*anyopaque, out: ?[*]c.FwWifiAp, max: u16, count: ?*u16) callconv(.c) c.Ra8Err {
     _ = ctx;
-    if (scan_ret != c.k_ra8_ok) {
+    if (scan_ret != c.ok) {
         count.?.* = 0;
         return scan_ret;
     }
@@ -80,7 +80,7 @@ fn mScan(ctx: ?*anyopaque, out: ?[*]c.FwWifiAp, max: u16, count: ?*u16) callconv
         out.?[i] = scan_fixture[i];
     }
     count.?.* = take;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
@@ -105,21 +105,21 @@ const mock: c.FwWifiBackend = .{
 fn mIpBind(ctx: ?*anyopaque, mac: ?*const c.FwWifiMac, out: ?*c.FwWifiLease) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = mac;
-    if (ip_ret != c.k_ra8_ok) {
+    if (ip_ret != c.ok) {
         return ip_ret;
     }
     out.?.* = ip_lease;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tReset() c.FwWifiCfg {
     link_up = true;
-    ip_ret = c.k_ra8_ok;
+    ip_ret = c.ok;
     ip_lease = .{};
     ip_lease.ip = t_ip;
     ip_lease.gateway = t_gw;
     join_invalidation_target = null;
-    scan_ret = c.k_ra8_ok;
+    scan_ret = c.ok;
     scan_fixture_count = 0;
     close_calls = 0;
     scan_fixture = @splat(.{});
@@ -157,7 +157,7 @@ test "wifi_hal_join reaches IP" {
     try std.testing.expectEqual(t_ip, res.lease.ip);
     try std.testing.expectEqual(t_channel, res.ap.channel);
 
-    const pass_line = std.mem.sliceTo(&wifi_hal.k_wifi_hal_pass_line, 0);
+    const pass_line = std.mem.sliceTo(&wifi_hal.wifi_hal_pass_line, 0);
     try std.testing.expectEqualStrings(
         "wifi_hal: PASS fw_wifi joined the bench Wi-Fi and DHCP leased an address\r\n",
         pass_line,
@@ -222,13 +222,13 @@ test "wifi_hal_join association fails" {
     try std.testing.expect(!res.associated);
     try std.testing.expect(!res.ip_bound);
     try std.testing.expect(!res.passed);
-    try std.testing.expectEqual(c.k_ra8_err_timeout, res.connect_err);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, res.ip_err);
+    try std.testing.expectEqual(c.timeout, res.connect_err);
+    try std.testing.expectEqual(c.not_initialized, res.ip_err);
 }
 
 test "wifi_hal_join dhcp fails" {
     const cfg = tReset();
-    ip_ret = c.k_ra8_err_timeout;
+    ip_ret = c.timeout;
     var wifi: c.FwWifi = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
@@ -237,9 +237,9 @@ test "wifi_hal_join dhcp fails" {
     try std.testing.expect(res.associated);
     try std.testing.expect(!res.ip_bound);
     try std.testing.expect(!res.passed);
-    try std.testing.expectEqual(c.k_ra8_ok, res.init_err);
-    try std.testing.expectEqual(c.k_ra8_ok, res.connect_err);
-    try std.testing.expectEqual(c.k_ra8_err_timeout, res.ip_err);
+    try std.testing.expectEqual(c.ok, res.init_err);
+    try std.testing.expectEqual(c.ok, res.connect_err);
+    try std.testing.expectEqual(c.timeout, res.ip_err);
 }
 
 test "wifi_hal_join null guards" {
@@ -288,7 +288,7 @@ test "wifi_hal_join scan runs through fw_wifi_scan and tears down" {
     try std.testing.expect(wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(sres.scan_ok);
-    try std.testing.expectEqual(c.k_ra8_ok, sres.scan_err);
+    try std.testing.expectEqual(c.ok, sres.scan_err);
     try std.testing.expectEqual(@as(u16, 2), sres.count);
     try std.testing.expectEqual(@as(u32, 1), close_calls);
     try std.testing.expectEqualStrings("bench-ap", aps[0].ssid[0..8]);
@@ -303,7 +303,7 @@ test "wifi_hal_join scan runs through fw_wifi_scan and tears down" {
 
 test "wifi_hal_join scan failure and guards" {
     const cfg = tReset();
-    scan_ret = c.k_ra8_err_timeout;
+    scan_ret = c.timeout;
     var wifi: c.FwWifi = .{};
     var aps: [2]c.FwWifiAp = @splat(.{});
 
@@ -317,7 +317,7 @@ test "wifi_hal_join scan failure and guards" {
     try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(!sres.scan_ok);
-    try std.testing.expectEqual(c.k_ra8_err_timeout, sres.scan_err);
+    try std.testing.expectEqual(c.timeout, sres.scan_err);
     try std.testing.expectEqual(@as(u16, 0), sres.count);
     try std.testing.expectEqual(@as(u32, 1), close_calls);
 

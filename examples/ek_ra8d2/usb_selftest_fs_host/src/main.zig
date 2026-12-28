@@ -34,18 +34,18 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = abi.baud_val,
-        .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
+        .leds_mask = abi.ra8_board_bringup_led1 | abi.ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbhs_pin_vbus, abi.k_ra8_psel_usb_hs, "selftest.hs_vbus") != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usbhs_pwr_set(false) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbfs_pin_vbus, abi.k_ra8_psel_usb_fs, "selftest.fs_vbus") != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbfs_pin_vbusen, abi.k_ra8_psel_usb_fs, "selftest.fs_vbusen") != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbfs_pin_dp, abi.k_ra8_psel_usb_fs, "selftest.fs_dp") != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbfs_pin_dm, abi.k_ra8_psel_usb_fs, "selftest.fs_dm") != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbfs_clock_enable() != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbhs_pll_enable() != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "selftest.hs_vbus") != abi.ok) panicHalt();
+    if (abi.ra8_board_usbhs_pwr_set(false) != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbfs_pin_vbus, abi.ra8_psel_usb_fs, "selftest.fs_vbus") != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbfs_pin_vbusen, abi.ra8_psel_usb_fs, "selftest.fs_vbusen") != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbfs_pin_dp, abi.ra8_psel_usb_fs, "selftest.fs_dp") != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbfs_pin_dm, abi.ra8_psel_usb_fs, "selftest.fs_dm") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
     abi._tx_initialize_kernel_enter();
     panicHalt();

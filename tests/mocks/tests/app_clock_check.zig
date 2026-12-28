@@ -21,53 +21,53 @@ fn resetWorld() void {
 // CGC init -- the first step main() runs.
 test "clock_check: ra8_cgc_init succeeds" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
 }
 
 // Read CPUCLK0 back -- the value the app feeds to ra8_time_init.
 // MC/DC: `ra8_cgc_get_clock_hz(...) != ok` + `hz != 0`.
 test "clock_check: get_clock_hz(CPUCLK0) returns non-zero" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_get_clock_hz(c.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expect(hz > 0);
 }
 
 // Programme SysTick at the readback clock -- third step.
 test "clock_check: ra8_time_init at post-PLL CPUCLK0" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, &hz));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(hz));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_get_clock_hz(c.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(hz));
 }
 
 // Pins-init + toggle-all loop body.
 // MC/DC: `init(LED1) || init(LED2) || init(LED3) != ok` (all-ok vector).
 test "clock_check: init + toggle all three LEDs" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led2));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(c.k_ra8_board_led3));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led1));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led2));
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(c.k_ra8_board_led3));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(c.ra8_board_led1));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(c.ra8_board_led2));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(c.ra8_board_led3));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(c.ra8_board_led1));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(c.ra8_board_led2));
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(c.ra8_board_led3));
 }
 
 // Out-of-range clock id is rejected by ra8_cgc_get_clock_hz.
 test "clock_check: get_clock_hz rejects bad id" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
     var hz: u32 = 0;
     try std.testing.expect(
-        c.ra8_cgc_get_clock_hz(@intCast(test_cc_clock_id_bad), &hz) != c.k_ra8_ok,
+        c.ra8_cgc_get_clock_hz(@intCast(test_cc_clock_id_bad), &hz) != c.ok,
     );
 }
 
 // NULL out-pointer is rejected by ra8_cgc_get_clock_hz.
 test "clock_check: get_clock_hz rejects NULL out" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expect(c.ra8_cgc_get_clock_hz(c.k_ra8_clock_id_cpuclk0, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
+    try std.testing.expect(c.ra8_cgc_get_clock_hz(c.ra8_clock_id_cpuclk0, null) != c.ok);
 }

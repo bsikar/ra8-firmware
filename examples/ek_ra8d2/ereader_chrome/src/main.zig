@@ -9,13 +9,13 @@ const hal = @import("ra8_hal");
 const gfx = @import("fw_gfx");
 const box = @import("fw_box");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_gfx_format_rgb565: u8 = 2;
-const k_ra8_box_stack_v: u8 = 0;
-const k_ra8_box_grid: u8 = 2;
-const k_ra8_box_leaf: u8 = 3;
-const k_ra8_box_none: i16 = -1;
-const k_ra8_box_no_colour: u32 = 0;
+const ok: u16 = 0;
+const ra8_gfx_format_rgb565: u8 = 2;
+const ra8_box_stack_v: u8 = 0;
+const ra8_box_grid: u8 = 2;
+const ra8_box_leaf: u8 = 3;
+const ra8_box_none: i16 = -1;
+const ra8_box_no_colour: u32 = 0;
 
 const ch_fb_w: u32 = 320;
 const ch_fb_h: u32 = 240;
@@ -169,12 +169,12 @@ fn chRender(tree: *const Ra8BoxTree) void {
     const nodes = tree.items();
     for (0..tree.count) |i| {
         const b = &nodes[i];
-        if (b.fill != k_ra8_box_no_colour) chFill(&b.rect, b.fill);
-        if (b.border != k_ra8_box_no_colour and b.border_w > 0) chBorder(&b.rect, b.border);
+        if (b.fill != ra8_box_no_colour) chFill(&b.rect, b.fill);
+        if (b.border != ra8_box_no_colour and b.border_w > 0) chBorder(&b.rect, b.border);
         if (i < label.len) {
             if (label[i]) |lbl| {
                 const fg = if (b.fill == ch_col_bar) ch_col_bar_tx else ch_col_ink;
-                const bg = if (b.fill != k_ra8_box_no_colour) b.fill else ch_col_page;
+                const bg = if (b.fill != ra8_box_no_colour) b.fill else ch_col_page;
                 _ = gfx.abi.fw_gfx_text_out(b.rect.x + ch_cell_pad, b.rect.y + ch_cell_pad, lbl.ptr, &fw_gfx_font_8x16, fg, bg);
             }
         }
@@ -194,7 +194,7 @@ fn framebufferHash() u32 {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = ch_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) chPanicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) chPanicHalt();
 }
 
 pub fn main() void {
@@ -202,7 +202,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     chPrint(msg_boot);
 
-    if (gfx.abi.fw_gfx_init(&framebuffer, @intCast(ch_fb_w), @intCast(ch_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (gfx.abi.fw_gfx_init(&framebuffer, @intCast(ch_fb_w), @intCast(ch_fb_h), ra8_gfx_format_rgb565) != ok) {
         chPanicHalt();
     }
     var tree = Ra8BoxTree{};

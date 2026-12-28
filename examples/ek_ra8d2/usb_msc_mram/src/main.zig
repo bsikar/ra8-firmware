@@ -151,19 +151,19 @@ comptime {
     if (@sizeOf(UxSlaveClassStorageParameter) != 164) @compileError("MSC param size");
 }
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_usb_port_fs: u8 = 0;
-const k_ra8_board_usb_role_device: u8 = 0;
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_device_port_fs: u8 = 0;
-const k_ra8_usb_class_msc: u8 = 3;
-const k_ra8_usb_desc_langid_en_us: u16 = 0x0409;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_usb_port_fs: u8 = 0;
+const ra8_board_usb_role_device: u8 = 0;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_device_port_fs: u8 = 0;
+const ra8_usb_class_msc: u8 = 3;
+const ra8_usb_desc_langid_en_us: u16 = 0x0409;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -210,9 +210,9 @@ var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "MRAM 1MiB (RO)  ".*;
 var msc_product_rev = "0001".*;
 
-var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
@@ -224,7 +224,7 @@ const demo_usb_device = Ra8UsbDescDevice{
     .manufacturer = "Brighton Sikarskie",
     .product = "EK-RA8D2 MRAM",
     .serial = "00000001",
-    .langid = k_ra8_usb_desc_langid_en_us,
+    .langid = ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
     .self_powered = false,
     .remote_wakeup = false,
@@ -242,7 +242,7 @@ fn senseStatus(key: u32, asc: u32, ascq: u32) u32 {
 
 fn demoUsbBuildFrameworks() u16 {
     const functions = [_]Ra8UsbClass{.{
-        .kind = k_ra8_usb_class_msc,
+        .kind = ra8_usb_class_msc,
         .payload = .{ .msc = demo_usb_msc },
     }};
     const cfg = Ra8UsbDeviceCfg{
@@ -259,11 +259,11 @@ fn demoUsbBuildFrameworks() u16 {
         .langid_cap = language_id_framework.len,
     };
     const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn demoMscRead(
@@ -286,7 +286,7 @@ fn demoMscRead(
         steps.demoFatFillSector(lba + i, dst);
     }
     media_status.* = 0;
-    _ = board.leds.toggle(k_ra8_board_led1);
+    _ = board.leds.toggle(ra8_board_led1);
     return UX_SUCCESS;
 }
 
@@ -317,7 +317,7 @@ fn demoMscStatus(storage: ?*anyopaque, lun: u32, media_id: u32, media_status: *u
 
 fn demoUsbOpen() u16 {
     const built = demoUsbBuildFrameworks();
-    if (built != k_ra8_ok) return built;
+    if (built != ok) return built;
     var msc_params = UxSlaveClassStorageParameter{
         .number_lun = 1,
         .lun = .{ .{
@@ -346,7 +346,7 @@ fn demoUsbOpen() u16 {
         .langid_len = language_id_framework_len,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
-        .port = k_ra8_usb_device_port_fs,
+        .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = demo_usbx_pool_bytes,
@@ -362,8 +362,8 @@ fn demoUsbOpen() u16 {
 
 fn demoWorker(arg: u32) callconv(.c) void {
     _ = arg;
-    if (demoUsbOpen() != k_ra8_ok) return;
-    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
+    if (demoUsbOpen() != ok) return;
+    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != ok) return;
     while (true) {
         _ = example_helpers.usb_api._tx_thread_sleep(demo_idle_ticks);
     }
@@ -394,11 +394,11 @@ fn demoPanicHalt() noreturn {
 }
 
 pub fn main() void {
-    const bringup_cfg = board.bringup.Cfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
     example_helpers.usb_api._tx_initialize_kernel_enter();
 }

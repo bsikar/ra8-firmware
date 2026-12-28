@@ -45,8 +45,8 @@ var cb_last_ctx: ?*anyopaque = null;
 
 fn primeIicB() void {
     const reg = c.i3c_i2c_regs(0);
-    reg.?.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.?.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    reg.?.*.NTST = c.ra8_i3c_i2c_msk_ntst_tdbef0 | c.ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.?.*.BCST = c.ra8_i3c_i2c_msk_bcst_bfref;
 }
 
 fn trampWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) c.Ra8Err {
@@ -60,7 +60,7 @@ fn trampRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) c.
 }
 
 fn trampDecodeReg(wr: ?[*]const u8, wr_len: u32) u16 {
-    if (wr == null or wr_len != c.k_ra8_touch_gt911_reg_ptr_bytes) {
+    if (wr == null or wr_len != c.ra8_touch_gt911_reg_ptr_bytes) {
         return 0;
     }
     return @intCast((@as(u32, wr.?[0]) << test_byte_shift) | @as(u32, wr.?[1]));
@@ -68,13 +68,13 @@ fn trampDecodeReg(wr: ?[*]const u8, wr_len: u32) u16 {
 
 fn trampFillRx(rd: ?[*]u8, rd_len: u32, byte0: u8) c.Ra8Err {
     if (rd == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     @memset(rd.?[0..rd_len], 0);
     if (rd_len > 0) {
         rd.?[0] = byte0;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn trampTransfer(
@@ -87,10 +87,10 @@ fn trampTransfer(
 ) callconv(.c) c.Ra8Err {
     const real: *const c.Ra8I2cBusOps = @ptrCast(@alignCast(ctx.?));
     const reg = trampDecodeReg(wr, wr_len);
-    if (script_pid_armed and reg == c.k_ra8_touch_gt911_reg_product) {
+    if (script_pid_armed and reg == c.ra8_touch_gt911_reg_product) {
         return trampFillRx(rd, rd_len, script_pid_byte0);
     }
-    if (script_status_armed and reg == c.k_ra8_touch_gt911_reg_status) {
+    if (script_status_armed and reg == c.ra8_touch_gt911_reg_status) {
         return trampFillRx(rd, rd_len, script_status_byte);
     }
     return real.transfer.?(real.ctx, addr, wr, wr_len, rd, rd_len);
@@ -100,13 +100,13 @@ fn prep() !void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     const iic_cfg: c.Ra8I3cCfg = .{
-        .mode = c.k_ra8_i3c_mode_i2c,
+        .mode = c.ra8_i3c_mode_i2c,
         .bus_hz = test_bus_hz,
         .pclka_hz = test_pclka_hz,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&state_bus), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&state_bus, &bus_ops));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(0, &iic_cfg));
+    try std.testing.expectEqual(c.ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&state_bus), 0));
+    try std.testing.expectEqual(c.ok, c.ra8_io_i2c_bus_as_ops(&state_bus, &bus_ops));
 
     script_pid_armed = true;
     script_pid_byte0 = test_pid_byte_match;
@@ -135,13 +135,13 @@ fn touchCb(ctx: ?*anyopaque) callconv(.c) void {
 test "ra8_touch_open / close happy path" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_open: NULL cfg rejected" {
     try prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_open(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_touch_open(null));
 }
 
 test "ra8_touch_open: bad target address rejected" {
@@ -149,67 +149,67 @@ test "ra8_touch_open: bad target address rejected" {
     primeIicB();
     var bad = cfg_default;
     bad.target_7b = test_addr_bad;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_open(&bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_touch_open(&bad));
 }
 
 test "ra8_touch_open: incomplete bus seam rejected" {
     try prep();
     primeIicB();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
     var bad = cfg_default;
     bad.bus.write = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_open(&bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_touch_open(&bad));
 
     bad = cfg_default;
     bad.bus.transfer = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_open(&bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_touch_open(&bad));
 }
 
 test "ra8_touch_open: already-open rejected" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_close: not-initialized rejected" {
     try prep();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_touch_close());
+    try std.testing.expectEqual(c.not_initialized, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: NULL args rejected" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_read(null, test_max_points_default, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_touch_read(&pt, test_max_points_default, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_read(&pt, 0, &got));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.null_ptr, c.ra8_touch_read(null, test_max_points_default, &got));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_touch_read(&pt, test_max_points_default, null));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_touch_read(&pt, 0, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: returns ok with primed I2C transport" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
 
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = t_got_seed_max;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
     try std.testing.expect(got <= test_max_points_default);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: not-initialized rejected" {
     try prep();
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.not_initialized, c.ra8_touch_read(&pt, test_max_points_default, &got));
 }
 
 test "ra8_touch_attach_handler + dispatch" {
@@ -219,24 +219,24 @@ test "ra8_touch_attach_handler + dispatch" {
     cb_last_ctx = null;
 
     const sentinel: ?*anyopaque = @ptrFromInt(0xCAFE);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_touch_attach_handler(touchCb, sentinel));
+    try std.testing.expectEqual(c.not_initialized, c.ra8_touch_attach_handler(touchCb, sentinel));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_attach_handler(touchCb, sentinel));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_attach_handler(touchCb, sentinel));
 
     c.ra8_touch_dispatch_irq();
     try std.testing.expectEqual(@as(i32, 1), cb_count);
     try std.testing.expectEqual(@as(usize, 0xCAFE), @intFromPtr(cb_last_ctx));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_attach_handler(null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_attach_handler(null, null));
     c.ra8_touch_dispatch_irq();
     try std.testing.expectEqual(@as(i32, 1), cb_count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_calibrate: no-op returns ok" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_calibrate());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_calibrate());
 }
 
 test "touch MC/DC: validate_cfg + stash_state 2-cond decisions" {
@@ -244,29 +244,29 @@ test "touch MC/DC: validate_cfg + stash_state 2-cond decisions" {
     primeIicB();
 
     var cfg = cfg_default;
-    cfg.target_7b = c.k_ra8_touch_gt911_addr_low;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    cfg.target_7b = c.ra8_touch_gt911_addr_low;
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
-    cfg.target_7b = c.k_ra8_touch_gt911_addr_high;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    cfg.target_7b = c.ra8_touch_gt911_addr_high;
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
     cfg.target_7b = t_i2c_addr_7b;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_touch_open(&cfg));
 
     cfg = cfg_default;
     cfg.max_points = t_point_cap;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
     cfg.max_points = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
     cfg.max_points = t_got_seed_max;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_open: in-range IRQ pin programs the ICU" {
@@ -274,8 +274,8 @@ test "ra8_touch_open: in-range IRQ pin programs the ICU" {
     primeIicB();
     var cfg = cfg_default;
     cfg.irq_pin = test_irq_pin_zero;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: status bit7 clear -> no frame, got=0" {
@@ -283,40 +283,40 @@ test "ra8_touch_read: status bit7 clear -> no frame, got=0" {
     primeIicB();
     var cfg = cfg_default;
     cfg.target_7b = test_addr_alt;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg));
 
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = t_got_seed_a;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: emit clamped to max_points (5)" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
 
     var pt: [test_max_count_wide]c.Ra8TouchPoint = undefined;
     var got: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, @intCast(test_max_count_wide), &got));
-    try std.testing.expectEqual(c.k_ra8_touch_max_points, got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_read(&pt, @intCast(test_max_count_wide), &got));
+    try std.testing.expectEqual(c.ra8_touch_max_points, got);
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: status-read transport error -> hw_error" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
 
     const reg = c.i3c_i2c_regs(0);
     reg.?.*.BCST = 0;
 
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = t_got_seed_b;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.hw_error, c.ra8_touch_read(&pt, test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_open: product-id read transport error -> hw_init_failed" {
@@ -325,23 +325,23 @@ test "ra8_touch_open: product-id read transport error -> hw_init_failed" {
     script_pid_armed = false;
     const reg = c.i3c_i2c_regs(0);
     reg.?.*.BCST = 0;
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.hw_init_failed, c.ra8_touch_open(&cfg_default));
 }
 
 test "ra8_touch_open: product-id VALUE match accepts, mismatch rejects" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 
     script_pid_byte0 = test_pid_byte_mismatch;
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.hw_init_failed, c.ra8_touch_open(&cfg_default));
 }
 
 test "ra8_touch_read: point-block transport error -> hw_error" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
 
     script_status_armed = true;
     script_status_byte = test_status_ready_one;
@@ -350,22 +350,22 @@ test "ra8_touch_read: point-block transport error -> hw_error" {
 
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = t_got_seed_b;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.hw_error, c.ra8_touch_read(&pt, test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }
 
 test "ra8_touch_read: ready frame with zero contacts -> ok, got=0" {
     try prep();
     primeIicB();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_open(&cfg_default));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_open(&cfg_default));
 
     script_status_armed = true;
     script_status_byte = test_status_ready_zero;
 
     var pt: [t_point_cap]c.Ra8TouchPoint = undefined;
     var got: u8 = t_got_seed_a;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_touch_read(&pt, test_max_points_default, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_touch_close());
+    try std.testing.expectEqual(c.ok, c.ra8_touch_close());
 }

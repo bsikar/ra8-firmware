@@ -21,10 +21,10 @@ fn resetPort() !void {
     }
     c.internal_ra8_esp_hosted_tx_shim_reset();
     funcs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind(&funcs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&funcs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_init());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&funcs));
     timer_hits = 0;
     thread_arg_seen = null;
 }
@@ -99,11 +99,11 @@ test "init rejects a second call; deinit rejects an uninitialised port" {
     cleanupPort();
     c.internal_ra8_esp_hosted_tx_shim_reset();
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.priv_ra8_esp_hosted_rtos_deinit());
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_init());
+    try std.testing.expectEqual(c.not_initialized, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_init());
     try std.testing.expect(c.priv_ra8_esp_hosted_rtos_is_ready());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.priv_ra8_esp_hosted_rtos_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.invalid_state, c.priv_ra8_esp_hosted_rtos_init());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
 }
 
@@ -111,29 +111,29 @@ test "init reports a refused byte pool" {
     defer cleanupPort();
     cleanupPort();
     c.internal_ra8_esp_hosted_tx_shim_reset();
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_pool, c.TX_NO_MEMORY);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_init());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_pool, c.TX_NO_MEMORY);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_init());
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
 }
 
 test "each binder fills its own rows and rejects a null table" {
     var table: c.HostedOsiFuncs = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind_pool(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_rtos_bind_sync(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_rtos_bind(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_rtos_bind_pool(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_rtos_bind_sync(null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind(&table));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind(&table));
     try std.testing.expect(table._h_thread_create != null);
     try std.testing.expect(table._h_get_time_ms != null);
     try std.testing.expect(table._h_malloc == null);
     try std.testing.expect(table._h_create_mutex == null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&table));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_pool(&table));
     try std.testing.expect(table._h_malloc != null);
     try std.testing.expect(table._h_create_queue != null);
     try std.testing.expect(table._h_create_mutex == null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&table));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_bind_sync(&table));
     try std.testing.expect(table._h_create_mutex != null);
     try std.testing.expect(table._h_post_semaphore_from_isr != null);
 }
@@ -169,7 +169,7 @@ test "thread create bounds, entry shim, cancel, fixed table" {
     try std.testing.expectEqual(c.RET_OK, funcs._h_thread_cancel.?(t3));
     try std.testing.expectEqual(c.RET_OK, funcs._h_thread_cancel.?(t4));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, c.DFLT_TASK_STACK_SIZE, threadBody, null) == null);
 }
 
@@ -202,14 +202,14 @@ test "one-shot timers stop after one expiry; periodic ones repeat" {
     try std.testing.expectEqual(c.RET_OK, funcs._h_timer_stop.?(one));
     try std.testing.expectEqual(c.RET_OK, funcs._h_timer_stop.?(rep));
     try std.testing.expectEqual(c.RET_INVALID, funcs._h_timer_stop.?(rep));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(funcs._h_timer_start.?("down", 50, c.H_TIMER_TYPE_ONESHOT, timerCb, null) == null);
 }
 
 test "timer table refuses beyond its budget and recovers on stop" {
     defer cleanupPort();
     try resetPort();
-    var timers: [c.k_ra8_esp_hosted_max_timers]?*anyopaque = @splat(null);
+    var timers: [c.ra8_esp_hosted_max_timers]?*anyopaque = @splat(null);
     for (&timers) |*slot| {
         slot.* = funcs._h_timer_start.?("t", t_rtos_exhaustion_period_ms, c.H_TIMER_TYPE_PERIODIC, timerCb, null);
         try std.testing.expect(slot.* != null);
@@ -242,7 +242,7 @@ test "get_time_ms extends across a 32-bit tick rollover" {
     c.internal_ra8_esp_hosted_tx_shim_set_ticks(0x00000020);
     try std.testing.expectEqual(@as(u64, 0x100000020), funcs._h_get_time_ms.?());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expectEqual(@as(u64, 0), funcs._h_get_time_ms.?());
 }
 
@@ -274,7 +274,7 @@ test "sleeps advance the kernel clock; usleep splits; delays spin" {
     try std.testing.expectEqual(@as(u32, 2_000_000), funcs._h_blocking_delay.?(2_000_000));
     try std.testing.expectEqual(@as(c.ULONG, 2009), c.g_ra8_esp_hosted_tx_shim.ticks);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expectEqual(@as(u32, 5), funcs._h_msleep.?(5));
     try std.testing.expectEqual(@as(c.ULONG, 2009), c.g_ra8_esp_hosted_tx_shim.ticks);
     funcs._h_thread_yield.?();
@@ -291,48 +291,48 @@ test "deinit releases every outstanding object" {
     try std.testing.expect(funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, c.DFLT_TASK_STACK_SIZE, threadBody, null) != null);
     try std.testing.expect(funcs._h_malloc.?(64) != null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_init());
-    for (0..c.k_ra8_esp_hosted_max_mutexes) |_| {
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_init());
+    for (0..c.ra8_esp_hosted_max_mutexes) |_| {
         try std.testing.expect(funcs._h_create_mutex.?() != null);
     }
-    for (0..c.k_ra8_esp_hosted_max_timers) |_| {
+    for (0..c.ra8_esp_hosted_max_timers) |_| {
         try std.testing.expect(funcs._h_timer_start.?("t", 10, c.H_TIMER_TYPE_PERIODIC, timerCb, null) != null);
     }
-    for (0..c.k_ra8_esp_hosted_max_threads) |_| {
+    for (0..c.ra8_esp_hosted_max_threads) |_| {
         try std.testing.expect(funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, c.DFLT_TASK_STACK_SIZE, threadBody, null) != null);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_rtos_deinit());
 }
 
 test "deinit reports a refused delete" {
     defer cleanupPort();
     try resetPort();
     try std.testing.expect(funcs._h_create_queue.?(4, 28) != null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_queue, c.TX_QUEUE_ERROR);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_queue, c.TX_QUEUE_ERROR);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
 
     try resetPort();
     try std.testing.expect(funcs._h_timer_start.?("t", 10, c.H_TIMER_TYPE_PERIODIC, timerCb, null) != null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_timer, c.TX_TIMER_ERROR);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_timer, c.TX_TIMER_ERROR);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, c.DFLT_TASK_STACK_SIZE, threadBody, null) != null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_thread, c.TX_THREAD_ERROR);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_thread, c.TX_THREAD_ERROR);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_create_semaphore.?(1) != null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_semaphore, c.TX_SEMAPHORE_ERROR);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_semaphore, c.TX_SEMAPHORE_ERROR);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_create_mutex.?() != null);
-    c.internal_ra8_esp_hosted_tx_shim_arm(c.k_ra8_esp_hosted_tx_shim_family_mutex, c.TX_MUTEX_ERROR);
-    try std.testing.expectEqual(c.k_ra8_err_rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
+    c.internal_ra8_esp_hosted_tx_shim_arm(c.ra8_esp_hosted_tx_shim_family_mutex, c.TX_MUTEX_ERROR);
+    try std.testing.expectEqual(c.rtos_error, c.priv_ra8_esp_hosted_rtos_deinit());
     try std.testing.expect(!c.priv_ra8_esp_hosted_rtos_is_ready());
 }

@@ -38,7 +38,7 @@ const usb_dev: abi.DescDevice = .{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 MULTILUN",
     .serial = "00000013",
-    .langid = abi.k_ra8_usb_desc_langid_en_us,
+    .langid = abi.ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
 };
 const usb_msc: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
@@ -50,7 +50,7 @@ var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc } }};
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_msc, .payload = .{ .msc = usb_msc } }};
     const cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
@@ -61,11 +61,11 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
@@ -78,7 +78,7 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     const bytes = number_blocks * app_cfg.microsd_block_size;
     @memcpy(data_pointer[0..bytes], s_usb_selftest_microsd_sd_snapshot[off..][0..bytes]);
     media_status.* = 0;
-    _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+    _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     return abi.ux_success;
 }
 
@@ -94,7 +94,7 @@ fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u3
 
 fn usbOpen() u32 {
     const built = buildFrameworks();
-    if (built != abi.k_ra8_ok) return built;
+    if (built != abi.ok) return built;
     var msc_params: abi.StorageParam = .{
         .number_lun = app_cfg.microsd_count,
         .vendor_id = &msc_vendor_id,
@@ -125,7 +125,7 @@ fn usbOpen() u32 {
         .langid_len = language_id_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_fs,
+        .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = app_cfg.microsd_usbx_pool_bytes,
@@ -140,19 +140,19 @@ fn usbOpen() u32 {
 
 pub fn microsdDeviceWorker(_: u32) callconv(.c) void {
     var e = usbOpen();
-    if (e != abi.k_ra8_ok) {
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_dcd;
-    e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
@@ -167,22 +167,22 @@ fn verifyOne(lun: u32) u32 {
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     var err = abi.ra8_usb_hmsc_read_capacity(@intCast(lun), &block_count, &block_size);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         con.printFail("read_capacity", err);
         return err;
     }
     if (block_count != app_cfg.microsd_sectors) {
-        con.printFail("capacity mismatch", abi.k_ra8_err_invalid_size);
-        return abi.k_ra8_err_invalid_size;
+        con.printFail("capacity mismatch", abi.invalid_size);
+        return abi.invalid_size;
     }
     if (@as(*volatile u32, &s_usb_selftest_microsd_dbg_bootsig).* == 0) {
-        con.printFail("no 0x55AA boot sig on SD LBA0", abi.k_ra8_err_invalid_state);
-        return abi.k_ra8_err_invalid_state;
+        con.printFail("no 0x55AA boot sig on SD LBA0", abi.invalid_state);
+        return abi.invalid_state;
     }
     var blk: u32 = 0;
     while (blk < app_cfg.microsd_sectors) : (blk += app_cfg.microsd_burst_blocks) {
         err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, app_cfg.microsd_burst_blocks, &burst);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             con.printFail("READ(10)", err);
             return err;
         }
@@ -190,79 +190,79 @@ fn verifyOne(lun: u32) u32 {
         for (burst, s_usb_selftest_microsd_sd_snapshot[off..][0..app_cfg.microsd_burst_bytes]) |g, w| {
             if (g != w) {
                 @as(*volatile u32, &dbg_mismatch).* = blk;
-                con.printFail("SD data mismatch vs snapshot", abi.k_ra8_err_invalid_state);
-                return abi.k_ra8_err_invalid_state;
+                con.printFail("SD data mismatch vs snapshot", abi.invalid_state);
+                return abi.invalid_state;
             }
         }
     }
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn printLunOk(lun: u32) u32 {
     var err = con.printStr("ra8d2 microsd: LUN ");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = con.printDec(lun);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     return con.printStr(" OK (64 sectors, SD vs snapshot)\r\n");
 }
 
 fn hostEnumerate(device: *abi.HmscDevice) u32 {
     @as(*volatile u32, &dbg_phase).* = phase_enum;
     var err: u32 = abi.ra8_usb_hmsc_enumerate(device);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         con.printFail("enumerate", err);
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
     @as(*volatile u32, &dbg_max_lun).* = device.max_lun;
     err = con.printStr("ra8d2 microsd: enumerated pid=0x");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = con.printHex(device.product_id, con.hex_chars_u16);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = con.printStr(", GET_MAX_LUN=");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = con.printDec(device.max_lun);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     return con.printStr("\r\n");
 }
 
 fn hostPass() u32 {
     @as(*volatile u32, &dbg_phase).* = phase_init;
     var err = con.printStr("ra8d2 microsd: host up on USB-HS, probing the loop...\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    err = abi.ra8_usb_hmsc_init(abi.k_ra8_usb_speed_hs);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) return err;
+    err = abi.ra8_usb_hmsc_init(abi.ra8_usb_speed_hs);
+    if (err != abi.ok) {
         con.printFail("host init", err);
         return err;
     }
     var device: abi.HmscDevice = .{};
     err = hostEnumerate(&device);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     @as(*volatile u32, &dbg_phase).* = phase_verify;
     @as(*volatile u32, &dbg_luns_ok).* = 0;
     for (0..app_cfg.microsd_count) |lun| {
         const l: u32 = @intCast(lun);
         err = verifyOne(l);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             _ = abi.ra8_usb_hmsc_close();
             return err;
         }
         @as(*volatile u32, &dbg_luns_ok).* += 1;
         err = printLunOk(l);
-        if (err != abi.k_ra8_ok) return err;
+        if (err != abi.ok) return err;
     }
     @as(*volatile u32, &dbg_phase).* = phase_pass;
     @as(*volatile u32, &dbg_pass_count).* += 1;
     err = con.printStr("ra8d2 microsd: USB SELFTEST MICROSD PASS\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    _ = abi.ra8_board_led_on(abi.k_ra8_board_led2);
-    return abi.k_ra8_ok;
+    if (err != abi.ok) return err;
+    _ = abi.ra8_board_led_on(abi.ra8_board_led2);
+    return abi.ok;
 }
 
 pub fn microsdHostWorker(_: u32) callconv(.c) void {
     _ = abi._tx_thread_sleep(app_cfg.microsd_boot_wait_ticks);
     while (true) {
-        if (hostPass() == abi.k_ra8_ok) break;
+        if (hostPass() == abi.ok) break;
         _ = abi._tx_thread_sleep(app_cfg.microsd_retry_ticks);
     }
     while (true) _ = abi._tx_thread_sleep(app_cfg.microsd_idle_ticks);

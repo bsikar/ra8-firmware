@@ -11,10 +11,10 @@ const t_msg_wdt = "wdt: boot reason=iwdt\r\n";
 const t_msg_other = "wdt: boot reason=other\r\n";
 
 fn bannerFor(cause: c.Ra8ResetCause) []const u8 {
-    if (cause == c.k_ra8_reset_cause_power_on) {
+    if (cause == c.ra8_reset_cause_power_on) {
         return t_msg_pwr;
     }
-    if (cause == c.k_ra8_reset_cause_iwdt) {
+    if (cause == c.ra8_reset_cause_iwdt) {
         return t_msg_wdt;
     }
     return t_msg_other;
@@ -27,34 +27,34 @@ fn resetWorld() void {
 
 // MC/DC: `cause == power_on || cause == iwdt` (3 vectors: power_on, iwdt, other).
 test "watchdog_demo: banner picks correct branch" {
-    try std.testing.expectEqualStrings(t_msg_pwr, bannerFor(c.k_ra8_reset_cause_power_on));
-    try std.testing.expectEqualStrings(t_msg_wdt, bannerFor(c.k_ra8_reset_cause_iwdt));
-    try std.testing.expectEqualStrings(t_msg_other, bannerFor(c.k_ra8_reset_cause_software));
+    try std.testing.expectEqualStrings(t_msg_pwr, bannerFor(c.ra8_reset_cause_power_on));
+    try std.testing.expectEqualStrings(t_msg_wdt, bannerFor(c.ra8_reset_cause_iwdt));
+    try std.testing.expectEqualStrings(t_msg_other, bannerFor(c.ra8_reset_cause_software));
 }
 
 // MC/DC: Decision `out == nullptr` (non-NULL vector).
 test "watchdog_demo: reset_init + get_cause" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_init());
-    var cause: c.Ra8ResetCause = c.k_ra8_reset_cause_unknown;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(c.ok, c.ra8_reset_init());
+    var cause: c.Ra8ResetCause = c.ra8_reset_cause_unknown;
+    try std.testing.expectEqual(c.ok, c.ra8_reset_get_cause(&cause));
 }
 
 // MC/DC: Decision `out == nullptr` (NULL vector).
 test "watchdog_demo: NULL get_cause rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_init());
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_reset_get_cause(null));
+    try std.testing.expectEqual(c.ok, c.ra8_reset_init());
+    try std.testing.expectEqual(c.null_ptr, c.ra8_reset_get_cause(null));
 }
 
 // MC/DC: Decision `ra8_iwdt_init != ok` (ok vector) + refresh loop.
 test "watchdog_demo: iwdt init + refresh loop" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_init());
+    try std.testing.expectEqual(c.ok, c.ra8_iwdt_init());
     var i: u8 = 0;
     while (i < 8) : (i += 1) {
         c.ra8_iwdt_refresh_deferred();
     }
     var status: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_get_status(&status));
+    try std.testing.expectEqual(c.ok, c.ra8_iwdt_get_status(&status));
 }

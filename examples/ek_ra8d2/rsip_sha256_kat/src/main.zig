@@ -9,15 +9,15 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_supported: u16 = 0x107;
-const k_ra8_err_null_ptr: u16 = 0x504;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led2: u32 = 2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_rsip_op_sha256: u8 = 1;
-const k_ra8_rsip_backend_hardware: u8 = 2;
+const ra8_ok: u16 = 0;
+const not_supported: u16 = 0x107;
+const null_ptr: u16 = 0x504;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led2: u32 = 2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_rsip_op_sha256: u8 = 1;
+const ra8_rsip_backend_hardware: u8 = 2;
 const kat_baud: u32 = 115200;
 const kat_period_ms: u32 = 1000;
 const kat_trng_bytes: usize = 32;
@@ -69,40 +69,40 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg: Ra8BoardBringupCfg = .{ .console_baud = kat_baud, .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2 };
+    const cfg: Ra8BoardBringupCfg = .{ .console_baud = kat_baud, .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2 };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 fn katOne(msg: ?[*]const u8, len: u32, expect: *const [digest_bytes]u8) bool {
     var digest: [digest_bytes]u8 = @splat(0);
-    if (ra8_rsip_sha256(msg, len, &digest) != k_ra8_ok) return false;
+    if (ra8_rsip_sha256(msg, len, &digest) != ra8_ok) return false;
     return std.mem.eql(u8, &digest, expect);
 }
 
 fn katTrngFailClosed() bool {
     var buf: [kat_trng_bytes]u8 = @splat(0);
-    if (ra8_rsip_trng_read(&buf, buf.len) != k_ra8_err_not_supported) return false;
+    if (ra8_rsip_trng_read(&buf, buf.len) != not_supported) return false;
     for (buf) |b| if (b != 0) return false;
     return true;
 }
 
 fn katReport(ok: bool, backend: u8) void {
-    if (backend == k_ra8_rsip_backend_hardware) {
+    if (backend == ra8_rsip_backend_hardware) {
         if (ok) {
             _ = ra8_board_uart_console_write(kat_msg_hw_ok, kat_msg_hw_ok.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = ra8_board_led_toggle(ra8_board_led1);
         } else {
             _ = ra8_board_uart_console_write(kat_msg_hw_fail, kat_msg_hw_fail.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = ra8_board_led_toggle(ra8_board_led2);
         }
     } else {
         if (ok) {
             _ = ra8_board_uart_console_write(kat_msg_sw_ok, kat_msg_sw_ok.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = ra8_board_led_toggle(ra8_board_led1);
         } else {
             _ = ra8_board_uart_console_write(kat_msg_sw_fail, kat_msg_sw_fail.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = ra8_board_led_toggle(ra8_board_led2);
         }
     }
 }
@@ -110,7 +110,7 @@ fn katReport(ok: bool, backend: u8) void {
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    const sha_backend = ra8_rsip_get_backend(k_ra8_rsip_op_sha256);
+    const sha_backend = ra8_rsip_get_backend(ra8_rsip_op_sha256);
     _ = ra8_board_uart_console_write(diag_backend_sw, diag_backend_sw.len);
     _ = ra8_board_uart_console_write(diag_hw_status, diag_hw_status.len);
 
@@ -121,8 +121,8 @@ pub fn main() void {
         if (!katOne(msg_abc.ptr, msg_abc.len, &exp_abc)) ok = false;
         if (!katOne(msg_two_block.ptr, msg_two_block.len, &exp_two_block)) ok = false;
         var dummy: [digest_bytes]u8 = @splat(0);
-        if (ra8_rsip_sha256(null, 4, &dummy) != k_ra8_err_null_ptr) ok = false;
-        if (ra8_rsip_sha256(msg_abc.ptr, 3, null) != k_ra8_err_null_ptr) ok = false;
+        if (ra8_rsip_sha256(null, 4, &dummy) != null_ptr) ok = false;
+        if (ra8_rsip_sha256(msg_abc.ptr, 3, null) != null_ptr) ok = false;
         katReport(ok, sha_backend);
         ra8_delay_ms(kat_period_ms);
     }

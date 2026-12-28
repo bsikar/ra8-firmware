@@ -9,9 +9,9 @@ const abi = @import("esp_hosted_types.zig");
 
 const digits_lower = "0123456789abcdef";
 const digits_upper = "0123456789ABCDEF";
-const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;
-const width_max: u16 = abi.k_ra8_esp_hosted_fmt_width_max;
-const spec_max: u8 = abi.k_ra8_esp_hosted_fmt_spec_max;
+const digits_max: usize = abi.ra8_esp_hosted_fmt_digits_max;
+const width_max: u16 = abi.ra8_esp_hosted_fmt_width_max;
+const spec_max: u8 = abi.ra8_esp_hosted_fmt_spec_max;
 
 const Cursor = struct {
     out: []u8,

@@ -4,9 +4,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
+const ok: u32 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
 const uart_hello_baud: u32 = 115200;
 const uart_hello_period_ms: u32 = 1000;
 const greeting = "hello, ra8d2!\r\n";
@@ -41,15 +41,15 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const cfg: BringupCfg = .{
         .console_baud = uart_hello_baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = ra8_board_bringup_led1,
     };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     while (true) {
         _ = ra8_board_uart_console_write(greeting.ptr, greeting.len);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         ra8_delay_ms(uart_hello_period_ms);
     }
     panicHalt();

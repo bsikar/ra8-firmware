@@ -2,9 +2,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_err_hw_error: u16 = 0x204;
-const k_ra8_err_no_data: u16 = 0x10A;
-const k_ra8_ctms_self_test_1: u8 = 3;
+const hw_error: u16 = 0x204;
+const no_data: u16 = 0x10A;
+const ra8_ctms_self_test_1: u8 = 3;
 
 const can_demo_period_ms: u32 = 1000;
 const can_demo_bitrate: u32 = 250000;
@@ -44,7 +44,7 @@ fn setupOrHalt() void {
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
     if (ra8_canfd_init(can_demo_channel) != core.err.ok) panicHalt();
     if (ra8_canfd_set_bitrate(can_demo_channel, can_demo_bitrate, 0) != core.err.ok) panicHalt();
-    if (ra8_canfd_set_test_mode(can_demo_channel, k_ra8_ctms_self_test_1) != core.err.ok) panicHalt();
+    if (ra8_canfd_set_test_mode(can_demo_channel, ra8_ctms_self_test_1) != core.err.ok) panicHalt();
 }
 
 fn oneRoundTrip(seq: u8) u16 {
@@ -64,9 +64,9 @@ fn oneRoundTrip(seq: u8) u16 {
     tx.data[6] = 0x30;
     tx.data[7] = 0x40;
 
-    if (ra8_canfd_transmit(can_demo_channel, &tx) != core.err.ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(can_demo_channel, &tx) != core.err.ok) return hw_error;
     var rx: Ra8CanfdFrame = .{};
-    if (ra8_canfd_receive(can_demo_channel, &rx) != core.err.ok) return k_ra8_err_no_data;
+    if (ra8_canfd_receive(can_demo_channel, &rx) != core.err.ok) return no_data;
     return core.err.ok;
 }
 

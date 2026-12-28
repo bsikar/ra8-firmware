@@ -7,7 +7,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const eop_uart_baud: u32 = 115_200;
 const eop_channel: u8 = 1;
 const eop_pad_bytes: usize = 393_168;
@@ -117,7 +117,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() u32 {
     const bringup_cfg = BringupCfg{ .console_baud = eop_uart_baud };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
     return bringup_out.cpuclk0_hz;
 }
 
@@ -126,7 +126,7 @@ fn runOnce() u16 {
     printStr(msg_board);
     printUint(board_rc);
     printStr(msg_newline);
-    if (board_rc != k_ra8_ok) return board_rc;
+    if (board_rc != ok) return board_rc;
 
     const cfg = EthCfg{
         .mac_address = .{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 },
@@ -138,13 +138,13 @@ fn runOnce() u16 {
 
     printStr(msg_opening);
     const open_rc = hal.abi.ra8_eth_open(&cfg);
-    if (open_rc == k_ra8_ok) {
+    if (open_rc == ok) {
         var rmac_st: RmacStatus = .{};
-        if (ra8_rmac_get_status(eop_channel, &rmac_st) == k_ra8_ok) {
+        if (ra8_rmac_get_status(eop_channel, &rmac_st) == ok) {
             @as(*volatile u32, &g_eop_rmac_err).* = rmac_st.err_status;
         }
         var phy_link: EtherPhyLink = .{};
-        if (ra8_ether_phy_link_status_get(&phy_link) == k_ra8_ok) {
+        if (ra8_ether_phy_link_status_get(&phy_link) == ok) {
             @as(*volatile u32, &g_eop_phy_up).* = phy_link.link_up;
         }
     }
@@ -168,7 +168,7 @@ pub fn main() void {
     printHex(@truncate(eop_pad_bytes));
     printStr(msg_newline);
 
-    if (runOnce() != k_ra8_ok) {
+    if (runOnce() != ok) {
         printStr(msg_fail);
     } else {
         printStr(msg_pass);

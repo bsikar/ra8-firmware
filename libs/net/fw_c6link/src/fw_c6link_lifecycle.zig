@@ -13,10 +13,10 @@ const header = @import("c6link_c.zig");
 const c = header.c;
 
 comptime {
-    if (Err.null_ptr != c.k_ra8_err_null_ptr) @compileError("k_ra8_err_null_ptr drifted");
-    if (Err.invalid_state != c.k_ra8_err_invalid_state) @compileError("k_ra8_err_invalid_state drifted");
-    if (Err.invalid_size != c.k_ra8_err_invalid_size) @compileError("k_ra8_err_invalid_size drifted");
-    if (Err.not_initialized != c.k_ra8_err_not_initialized) @compileError("k_ra8_err_not_initialized drifted");
+    if (Err.null_ptr != c.null_ptr) @compileError("k_ra8_err_null_ptr drifted");
+    if (Err.invalid_state != c.invalid_state) @compileError("k_ra8_err_invalid_state drifted");
+    if (Err.invalid_size != c.invalid_size) @compileError("k_ra8_err_invalid_size drifted");
+    if (Err.not_initialized != c.not_initialized) @compileError("k_ra8_err_not_initialized drifted");
 }
 
 /// The first reason `cfg` is unusable, or `ok`.
@@ -27,7 +27,7 @@ fn checkCfg(cfg: *const c.Cfg) u16 {
     const seam = cfg.transport;
     if (seam.transfer == null or seam.handshake_active == null or seam.delay_ms == null) return Err.null_ptr;
     if (cfg.arena == null) return Err.null_ptr;
-    if (cfg.arena_bytes < c.k_ra8_c6link_arena_min) return Err.invalid_size;
+    if (cfg.arena_bytes < c.ra8_c6link_arena_min) return Err.invalid_size;
     return Err.ok;
 }
 

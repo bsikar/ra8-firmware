@@ -33,39 +33,39 @@ var rd_remaining: i32 = rc_rd_never;
 
 fn rcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     if (rd_remaining == rc_rd_at_0) {
-        return c.k_ra8_err_out_of_range;
+        return c.out_of_range;
     }
     if (rd_remaining > rc_rd_at_0) {
         rd_remaining -= 1;
     }
     const d: *const RcDisk = @ptrCast(@alignCast(ctx));
     if (lba + count > d.block_count) {
-        return c.k_ra8_err_out_of_range;
+        return c.out_of_range;
     }
-    const bytes = d.bytes orelse return c.k_ra8_err_not_initialized;
+    const bytes = d.bytes orelse return c.not_initialized;
     const off: usize = @as(usize, @intCast(lba)) * rc_block_size;
     const n: usize = @as(usize, count) * rc_block_size;
     @memcpy(buf.?[0..n], bytes[off .. off + n]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn rcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *RcDisk = @ptrCast(@alignCast(ctx));
     if (lba + count > d.block_count) {
-        return c.k_ra8_err_out_of_range;
+        return c.out_of_range;
     }
-    const bytes = d.bytes orelse return c.k_ra8_err_not_initialized;
+    const bytes = d.bytes orelse return c.not_initialized;
     const off: usize = @as(usize, @intCast(lba)) * rc_block_size;
     const n: usize = @as(usize, count) * rc_block_size;
     @memcpy(bytes[off .. off + n], buf.?[0..n]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn rcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *const RcDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
     block_size.?.* = @intCast(rc_block_size);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const ctrl_backend: c.Ra8FsBackend = .{
@@ -91,8 +91,8 @@ fn buildExfatVolume() !void {
     disk.bytes = buf;
     disk.block_count = @intCast(rc_blocks_exfat);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_exfat;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_format(&ctrl_backend, &opts));
+    opts.type = c.ra8_fs_type_exfat;
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_format(&ctrl_backend, &opts));
 }
 
 fn partBaseLba() u32 {
@@ -131,14 +131,14 @@ test "exfat read cov: bad BPS shift -> error (line 98)" {
     const vbr_bps = (partBaseLba() * @as(u32, rc_block_size)) + rc_vbr_bps_off;
     disk.bytes.?[vbr_bps] = rc_bps_shift_bad;
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expect(c.ra8_fs_mount(&ctrl_backend, &h) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_mount(&ctrl_backend, &h) != c.ok);
 }
 
 test "exfat read cov: boundary FAT-read fail (lines 131-134)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const per_cluster: u32 = (h.?.sectors_per_cluster * @as(u32, rc_block_size)) / @as(u32, rc_entry_bytes);
@@ -146,14 +146,14 @@ test "exfat read cov: boundary FAT-read fail (lines 131-134)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_at_0;
-    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.k_ra8_ok);
+    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.ok);
 }
 
 test "exfat read cov: boundary EOC -> not_found (lines 131-132, 136-137)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const per_cluster: u32 = (h.?.sectors_per_cluster * @as(u32, rc_block_size)) / @as(u32, rc_entry_bytes);
@@ -161,14 +161,14 @@ test "exfat read cov: boundary EOC -> not_found (lines 131-132, 136-137)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_never;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), fs_int.exfatNextEntry(h, &cur, &buf));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_found), fs_int.exfatNextEntry(h, &cur, &buf));
 }
 
 test "exfat read cov: boundary chain-follow (lines 131-132, 139-141)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const next_clus = h.?.root_cluster + 1;
@@ -179,7 +179,7 @@ test "exfat read cov: boundary chain-follow (lines 131-132, 139-141)" {
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_never;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), fs_int.exfatNextEntry(h, &cur, &buf));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), fs_int.exfatNextEntry(h, &cur, &buf));
     try std.testing.expectEqual(next_clus, cur.cluster);
 }
 
@@ -187,14 +187,14 @@ test "exfat read cov: sector read fail (line 147)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var cur = c.ExfatCursor{ .cluster = h.?.root_cluster, .entry_in_cluster = 0, .scanned = 0 };
     var buf: [rc_entry_bytes]u8 = @splat(0);
 
     rd_remaining = rc_rd_at_0;
-    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.k_ra8_ok);
+    try std.testing.expect(fs_int.exfatNextEntry(h, &cur, &buf) != c.ok);
 }
 
 test "exfat read cov: name_chunk_eq full 15-char match (line 171)" {
@@ -210,113 +210,113 @@ test "exfat read cov: match_set stream I/O fail (lines 208, 266)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const data: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
 
     rd_remaining = rc_rd_at_4;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expect(c.ra8_fs_open(h, "A.TXT", c.k_ra8_fs_mode_read, &f) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_open(h, "A.TXT", c.ra8_fs_mode_read, &f) != c.ok);
 }
 
 test "exfat read cov: match_set wrong stream type (line 211)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const data: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
     disk.bytes.?[rootEntryOff(h.?, rc_root_strm_idx)] = rc_type_bogus;
 
     rd_remaining = rc_rd_never;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_open(h, "A.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_fs_open(h, "A.TXT", c.ra8_fs_mode_read, &f));
 }
 
 test "exfat read cov: match_set name I/O fail (lines 221, 266)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const data: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
 
     rd_remaining = rc_rd_at_5;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expect(c.ra8_fs_open(h, "A.TXT", c.k_ra8_fs_mode_read, &f) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_open(h, "A.TXT", c.ra8_fs_mode_read, &f) != c.ok);
 }
 
 test "exfat read cov: match_set wrong name type (line 224)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const data: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "A.TXT", @ptrCast(&data), 1));
     disk.bytes.?[rootEntryOff(h.?, rc_root_name_idx)] = rc_type_bogus;
 
     rd_remaining = rc_rd_never;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_open(h, "A.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_fs_open(h, "A.TXT", c.ra8_fs_mode_read, &f));
 }
 
 test "exfat read cov: find first read fail (line 253)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     rd_remaining = rc_rd_at_0;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expect(c.ra8_fs_open(h, "X.TXT", c.k_ra8_fs_mode_read, &f) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_open(h, "X.TXT", c.ra8_fs_mode_read, &f) != c.ok);
 }
 
 test "exfat read cov: write mode dispatches to the stream" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     rd_remaining = rc_rd_never;
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "X.TXT", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "X.TXT", c.ra8_fs_mode_write, &f));
     try std.testing.expect(f != null);
     var size: u64 = 1;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_size(f, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_size(f, &size));
     try std.testing.expectEqual(@as(u64, 0), size);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat read cov: file table full -> no_mem (line 288)" {
     try buildExfatVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const data: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "F.TXT", @ptrCast(&data), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "F.TXT", @ptrCast(&data), 1));
     rd_remaining = rc_rd_never;
 
     var slots: [rc_max_files]?*c.Ra8FsFile = @splat(null);
     for (&slots) |*slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "F.TXT", c.k_ra8_fs_mode_read, slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "F.TXT", c.ra8_fs_mode_read, slot));
     }
 
     var extra: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.ra8_fs_open(h, "F.TXT", c.k_ra8_fs_mode_read, &extra));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), c.ra8_fs_open(h, "F.TXT", c.ra8_fs_mode_read, &extra));
 
     for (slots) |slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(slot));
     }
 }

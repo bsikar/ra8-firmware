@@ -23,11 +23,11 @@ fn makeRegion(size: u32) c.Ra8MpuRegion {
     var region: c.Ra8MpuRegion = .{};
     region.base = @intFromPtr(&buf[0]);
     region.size = size;
-    region.priv = c.k_ra8_mpu_perm_ro;
-    region.unpriv = c.k_ra8_mpu_perm_ro;
+    region.priv = c.ra8_mpu_perm_ro;
+    region.unpriv = c.ra8_mpu_perm_ro;
     region.executable = false;
-    region.shareable = c.k_ra8_mpu_share_inner;
-    region.attr_idx = c.k_ra8_mpu_attr_idx_0;
+    region.shareable = c.ra8_mpu_share_inner;
+    region.attr_idx = c.ra8_mpu_attr_idx_0;
     return region;
 }
 
@@ -46,23 +46,23 @@ test "mpu_partition_simple: configure single RO region" {
     resetWorld();
     const region = makeRegion(test_mpu_simple_size);
     const cfg = makeCfg(&region);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_mpu_configure(&cfg));
 }
 
 test "mpu_partition_simple: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_mpu_configure(null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_mpu_configure(null) != c.ok);
 }
 
 test "mpu_partition_simple: non-power-of-two size rejected" {
     resetWorld();
     const region = makeRegion(test_mpu_simple_size_bad);
     const cfg = makeCfg(&region);
-    try std.testing.expect(c.ra8_mpu_configure(&cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_mpu_configure(&cfg) != c.ok);
 }
 
 test "mpu_partition_simple: enable/disable round-trip" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_disable());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_enable());
+    try std.testing.expectEqual(c.ok, c.ra8_mpu_disable());
+    try std.testing.expectEqual(c.ok, c.ra8_mpu_enable());
 }

@@ -4,10 +4,10 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_sdram_base_addr: usize = 0x68000000;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_sdram_base_addr: usize = 0x68000000;
 
 const sdram_demo_baud: u32 = 115200;
 const sdram_demo_period_ms: u32 = 1000;
@@ -45,10 +45,10 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = sdram_demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_sdramc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (ra8_sdramc_init() != ok) panicHalt();
+    if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
+    if (ra8_board_led_init(ra8_board_led2) != ok) panicHalt();
 }
 
 fn mbps(bytes: u32, ms: u32) u32 {
@@ -57,7 +57,7 @@ fn mbps(bytes: u32, ms: u32) u32 {
 }
 
 fn writePass(base: u32) u32 {
-    const mem: [*]volatile u32 = @ptrFromInt(k_ra8_sdram_base_addr);
+    const mem: [*]volatile u32 = @ptrFromInt(ra8_sdram_base_addr);
     const start_ms = ra8_time_ms();
     var i: u32 = 0;
     while (i < sdram_demo_block_words) : (i += 1) {
@@ -67,7 +67,7 @@ fn writePass(base: u32) u32 {
 }
 
 fn readCheck(base: u32, elapsed: *u32, diag: *SdramDiag) bool {
-    const mem: [*]const volatile u32 = @ptrFromInt(k_ra8_sdram_base_addr);
+    const mem: [*]const volatile u32 = @ptrFromInt(ra8_sdram_base_addr);
     const start_ms = ra8_time_ms();
     diag.count = 0;
     var i: u32 = 0;
@@ -162,14 +162,14 @@ pub fn main() void {
         var out: [64]u8 = @splat(0);
         const off = formatLine(&out, w_mbps, r_mbps);
         if (!match) {
-            _ = ra8_board_led_on(k_ra8_board_led2);
+            _ = ra8_board_led_on(ra8_board_led2);
             var fail: [96]u8 = @splat(0);
             const fail_off = formatFail(&fail, &diag);
             _ = ra8_board_uart_console_write(&fail, fail_off);
         }
-        if (ra8_board_uart_console_write(&out, off) != k_ra8_ok) break;
+        if (ra8_board_uart_console_write(&out, off) != ok) break;
         if (match) _ = ra8_board_uart_console_write(pass_msg.ptr, pass_msg.len);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         base +%= 1;
         ra8_delay_ms(sdram_demo_period_ms);
     }

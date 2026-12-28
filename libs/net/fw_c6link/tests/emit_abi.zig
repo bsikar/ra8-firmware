@@ -37,20 +37,20 @@ test "a boot announcement marks the handle, counts and reaches the callback" {
     link.event_cb = onEvent;
     link.cb_ctx = &marker;
     link.stats = &stats;
-    const ev = event(c.k_ra8_c6link_event_boot);
+    const ev = event(c.ra8_c6link_event_boot);
     emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(link.boot_seen);
     try std.testing.expectEqual(@as(u16, 1), stats.events);
     try std.testing.expectEqual(@as(usize, 1), seen.calls);
     try std.testing.expectEqual(@as(?*anyopaque, &marker), seen.ctx);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_c6link_event_boot), seen.kind);
+    try std.testing.expectEqual(@as(u32, c.ra8_c6link_event_boot), seen.kind);
 }
 
 test "another announcement leaves the boot flag alone" {
     seen = .{};
     var link: c.Link = .{};
     link.event_cb = onEvent;
-    const ev = event(c.k_ra8_c6link_event_boot + 1);
+    const ev = event(c.ra8_c6link_event_boot + 1);
     emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(!link.boot_seen);
     try std.testing.expectEqual(@as(usize, 1), seen.calls);
@@ -59,7 +59,7 @@ test "another announcement leaves the boot flag alone" {
 test "no callback, no pump, or a null argument is quiet" {
     seen = .{};
     var link: c.Link = .{};
-    const ev = event(c.k_ra8_c6link_event_boot);
+    const ev = event(c.ra8_c6link_event_boot);
     emit_abi.emitAbi(&link, &ev);
     try std.testing.expect(link.boot_seen);
 

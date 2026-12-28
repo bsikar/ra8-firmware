@@ -40,7 +40,7 @@ fn pumpHook(handle: *c.Link, max_transactions: u16, _: *c.Stats) u16 {
     script.staged_len = handle.tx_len;
     script.staged_if = handle.tx_if;
     script.staged_pkt_type = handle.tx_pkt_type;
-    const at = c.k_ra8_c6link_header_bytes;
+    const at = c.ra8_c6link_header_bytes;
     const copy_len = @min(script.staged.len, handle.tx_len);
     @memcpy(script.staged[0..copy_len], handle.tx[at .. at + copy_len]);
     if (script.drain) {
@@ -90,7 +90,7 @@ test "an H4 command stages pkt_type in handle and body after header" {
     var link = openLink();
     try std.testing.expectEqual(Code.ok, code(hci.fw_c6link_hci_send(&link, &hci_cmd, hci_cmd.len)));
     try std.testing.expectEqual(@as(usize, 1), script.pumps);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_c6link_hs_giveup), script.budget);
+    try std.testing.expectEqual(@as(u16, c.ra8_c6link_hs_giveup), script.budget);
     try std.testing.expectEqual(@as(u16, hci_cmd.len - 1), script.staged_len);
     try std.testing.expectEqual(@as(u8, 4), script.staged_if);
     try std.testing.expectEqual(@as(u8, 0x01), script.staged_pkt_type);
@@ -101,7 +101,7 @@ test "an H4 command stages pkt_type in handle and body after header" {
 
 test "ACL, SCO, ISO and max-length H4 packets are admitted" {
     var link = openLink();
-    var max_pkt: [c.k_ra8_c6link_hci_max_packet]u8 = @splat(0x5A);
+    var max_pkt: [c.ra8_c6link_hci_max_packet]u8 = @splat(0x5A);
     max_pkt[0] = 0x02;
 
     script = .{};
@@ -120,7 +120,7 @@ test "ACL, SCO, ISO and max-length H4 packets are admitted" {
 
     script = .{};
     try std.testing.expectEqual(Code.ok, code(hci.fw_c6link_hci_send(&link, &max_pkt, max_pkt.len)));
-    try std.testing.expectEqual(@as(u16, c.k_ra8_c6link_max_payload), script.staged_len);
+    try std.testing.expectEqual(@as(u16, c.ra8_c6link_max_payload), script.staged_len);
 }
 
 test "pump faults and unsent timeouts clear tx_len and tx_pkt_type" {
@@ -147,7 +147,7 @@ test "nulls, closed link, bad length, invalid H4 type and busy slot are refused 
     try std.testing.expectEqual(Code.invalid_size, code(hci.fw_c6link_hci_send(&link, &hci_cmd, 1)));
     try std.testing.expectEqual(
         Code.invalid_size,
-        code(hci.fw_c6link_hci_send(&link, &hci_cmd, c.k_ra8_c6link_hci_max_packet + 1)),
+        code(hci.fw_c6link_hci_send(&link, &hci_cmd, c.ra8_c6link_hci_max_packet + 1)),
     );
     try std.testing.expectEqual(Code.invalid_arg, code(hci.fw_c6link_hci_send(&link, &bad_evt, bad_evt.len)));
     try std.testing.expectEqual(Code.invalid_arg, code(hci.fw_c6link_hci_send(&link, &bad_zero, bad_zero.len)));

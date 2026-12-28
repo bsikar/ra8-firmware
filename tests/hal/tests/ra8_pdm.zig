@@ -135,21 +135,21 @@ fn openSource(
     makeSourceCfg(&cfg);
     cfg.irq_priority = priority;
     stageFifo(t_src_samples, t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_pdm_init(source, state, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_pdm_init(source, state, &cfg));
 }
 
 test "pdm init/deinit" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_deinit());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_deinit());
 }
 
 test "pdm configure" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
     var cfg: c.Ra8PdmChannelCfg = .{};
     makeCfg(&cfg);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_configure(test_ch, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_pdm_configure(test_ch, &cfg));
 
     const reg = c.ra8_pdm_ch(test_ch);
     try std.testing.expectEqual(@as(u32, 0x00000040), reg.*.PDMDSR);
@@ -161,104 +161,104 @@ test "pdm configure" {
     try std.testing.expectEqual(@as(u32, 0x00001FF8), reg.*.PDLFCH1R[19]);
     try std.testing.expectEqual(@as(u32, 0x00000004), reg.*.PDDBCR);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_pdm_configure(test_ch, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdm_configure(@intCast(c.k_ra8_pdm_ch_count), &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_pdm_configure(test_ch, null));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_pdm_configure(@intCast(c.ra8_pdm_ch_count), &cfg));
 }
 
 test "pdm start + read_enable" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_start(test_ch));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_start(test_ch));
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(test_ch)), c.ra8_pdm().*.PDCSTRTR);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_read_enable(test_ch));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_read_enable(test_ch));
     try std.testing.expectEqual(@as(u32, 0x1), c.ra8_pdm_ch(test_ch).*.PDDRCR);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.abi.ra8_pdm_start(@intCast(c.k_ra8_pdm_ch_count)));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.abi.ra8_pdm_read_enable(@intCast(c.k_ra8_pdm_ch_count)));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.ra8_pdm_start(@intCast(c.ra8_pdm_ch_count)));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.ra8_pdm_read_enable(@intCast(c.ra8_pdm_ch_count)));
 }
 
 test "pdm read samples" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
     const reg = c.ra8_pdm_ch(test_ch);
     var buf: [8]i32 = @splat(0);
     var got: u32 = 0;
 
     reg.*.PDDSR = 3;
     reg.*.PDDRR = t_sample_pos;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_read(test_ch, &buf, 8, &got));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_read(test_ch, &buf, 8, &got));
     try std.testing.expectEqual(@as(u32, 3), got);
     try std.testing.expectEqual(@as(i32, 0x12345), buf[0]);
 
     reg.*.PDDSR = 1;
     reg.*.PDDRR = t_sample_neg1;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_read(test_ch, &buf, 8, &got));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_read(test_ch, &buf, 8, &got));
     try std.testing.expectEqual(@as(u32, 1), got);
     try std.testing.expectEqual(@as(i32, -1), buf[0]);
 
     reg.*.PDDSR = t_fifo_over_cap;
     reg.*.PDDRR = t_sample_min;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_read(test_ch, &buf, 4, &got));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_read(test_ch, &buf, 4, &got));
     try std.testing.expectEqual(@as(u32, 4), got);
     try std.testing.expectEqual(@as(i32, -524288), buf[3]);
 }
 
 test "pdm read validation" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
     var buf: [4]i32 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.abi.ra8_pdm_read(test_ch, null, 4, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.abi.ra8_pdm_read(test_ch, &buf, 4, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.abi.ra8_pdm_read(@intCast(c.k_ra8_pdm_ch_count), &buf, 4, &got));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.abi.ra8_pdm_read(test_ch, &buf, 0, &got));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.ra8_pdm_read(test_ch, null, 4, &got));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.ra8_pdm_read(test_ch, &buf, 4, null));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.ra8_pdm_read(@intCast(c.ra8_pdm_ch_count), &buf, 4, &got));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.ra8_pdm_read(test_ch, &buf, 0, &got));
 }
 
 test "pdm stop" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
 
     c.ra8_pdm().*.PDCSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_stop(test_ch));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_stop(test_ch));
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(test_ch)), c.ra8_pdm().*.PDCSTPTR);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm_ch(test_ch).*.PDDRCR);
 
     c.ra8_pdm().*.PDCSR = @as(u32, 1) << @intCast(test_ch);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.abi.ra8_pdm_stop(test_ch));
+    try std.testing.expectEqual(c.hw_timeout, hal.abi.ra8_pdm_stop(test_ch));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.abi.ra8_pdm_stop(@intCast(c.k_ra8_pdm_ch_count)));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.ra8_pdm_stop(@intCast(c.ra8_pdm_ch_count)));
 }
 
 test "pdm interrupt stream" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_read_enable(test_ch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_pdm_stream_enable(test_ch, null, null, 5));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_read_enable(test_ch));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_pdm_stream_enable(test_ch, null, null, 5));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_pdm_stream_enable(test_ch, streamCallback, &stream_calls, std.math.maxInt(u8)),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_stream_enable(test_ch, streamCallback, &stream_calls, 5));
+    try std.testing.expectEqual(c.ok, c.ra8_pdm_stream_enable(test_ch, streamCallback, &stream_calls, 5));
     try std.testing.expectEqual(
-        @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
-        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
+        @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
+        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
     );
-    try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_pdm_stream_enable(test_ch, streamCallback, &stream_calls, 5));
+    try std.testing.expectEqual(c.exists, c.ra8_pdm_stream_enable(test_ch, streamCallback, &stream_calls, 5));
 
     c.ra8_pdm_ch(test_ch).*.PDDSR = 3;
     c.ra8_pdm_ch(test_ch).*.PDDRR = t_sample_neg1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_pdm_dat2));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_irq_fire(c.ra8_elc_event_pdm_dat2));
     try std.testing.expect(stream_ctx_ok);
     try std.testing.expectEqual(@as(u32, 1), stream_calls);
     try std.testing.expectEqual(@as(u32, 3), stream_samples);
     try std.testing.expectEqual(@as(i32, -1), stream_first);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_stream_disable(test_ch));
+    try std.testing.expectEqual(c.ok, c.ra8_pdm_stream_disable(test_ch));
     try std.testing.expectEqual(
         @as(u32, 0),
-        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
+        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
     );
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_pdm_stream_disable(test_ch));
+    try std.testing.expectEqual(c.not_initialized, c.ra8_pdm_stream_disable(test_ch));
 }
 
 test "pdm source config validation" {
@@ -267,26 +267,26 @@ test "pdm source config validation" {
     var state: c.FwAudioSourcePdmState = .{};
     var cfg: c.FwAudioSourcePdmCfg = .{};
     makeSourceCfg(&cfg);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_audio_source_pdm_init(&source, null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_audio_source_pdm_init(&source, &state, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_audio_source_pdm_init(&source, null, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_audio_source_pdm_init(&source, &state, null));
 
     cfg.sample_rate_hz = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.samples_per_frame = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.valid_bits = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.samples_per_frame = t_src_overflow;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_size, c.fw_audio_source_pdm_init(&source, &state, &cfg));
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm().*.PDCSTRTR);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.abi.ra8_pdm_deinit());
+    try std.testing.expectEqual(c.invalid_state, hal.abi.ra8_pdm_deinit());
 }
 
 test "pdm source init + info" {
@@ -296,21 +296,21 @@ test "pdm source init + info" {
     var cfg: c.FwAudioSourcePdmCfg = .{};
     makeSourceCfg(&cfg);
     stageFifo(t_src_samples, t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_pdm_init(&source, &state, &cfg));
 
     try std.testing.expectEqual(@as(u32, 0x00000040), c.ra8_pdm_ch(test_ch).*.PDMDSR);
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(test_ch)), c.ra8_pdm().*.PDCSTRTR);
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pdm_pddrcr_datre)), c.ra8_pdm_ch(test_ch).*.PDDRCR);
+    try std.testing.expectEqual(@as(u32, @intCast(c.ra8_pdm_pddrcr_datre)), c.ra8_pdm_ch(test_ch).*.PDDRCR);
 
     var info: c.FwAudioSourceInfo = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_get_info(&source, &info));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_get_info(&source, &info));
     try std.testing.expectEqual(t_src_bytes, info.frame_bytes);
     try std.testing.expectEqual(t_src_samples, info.samples_per_frame);
     try std.testing.expectEqual(t_src_rate_hz, info.sample_rate_hz);
     try std.testing.expectEqual(@as(u8, 1), info.channels);
     try std.testing.expectEqual(t_src_valid_bits, info.valid_bits);
-    try std.testing.expectEqual(c.k_ra8_audio_format_pcm_s32le, info.format);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ra8_audio_format_pcm_s32le, info.format);
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source capture" {
@@ -328,7 +328,7 @@ test "pdm source capture" {
     var frame: c.FwAudioFrame = .{};
     c.ra8_fake_time_advance_ms(t_src_ts_first);
     stageFifo(t_src_samples, t_sample_neg1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@intFromPtr(&pcm), @intFromPtr(frame.data));
     try std.testing.expectEqual(t_src_bytes, frame.bytes);
     try std.testing.expectEqual(t_src_samples, frame.sample_count);
@@ -336,10 +336,10 @@ test "pdm source capture" {
     try std.testing.expectEqual(t_src_ts_first, frame.timestamp_ms);
     try std.testing.expectEqual(@as(u8, 1), frame.channels);
     try std.testing.expectEqual(t_src_valid_bits, frame.valid_bits);
-    try std.testing.expectEqual(c.k_ra8_audio_format_pcm_s32le, frame.format);
+    try std.testing.expectEqual(c.ra8_audio_format_pcm_s32le, frame.format);
     try std.testing.expectEqual(@as(i32, -1), pcm[0]);
     try std.testing.expectEqual(@as(i32, -1), pcm[t_src_samples - 1]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source capture faults" {
@@ -359,17 +359,17 @@ test "pdm source capture faults" {
         .capacity = t_src_bytes,
     };
     var frame: c.FwAudioFrame = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_capture(&source, &misaligned, &frame));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_capture(&source, &misaligned, &frame));
 
     stageFifo(0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.hw_timeout, c.fw_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expect(frame.data == null);
 
     stageFifo(t_src_samples, t_sample_pos);
-    state.channel = @intCast(c.k_ra8_pdm_ch_count);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_capture(&source, &buffer, &frame));
+    state.channel = @intCast(c.ra8_pdm_ch_count);
+    try std.testing.expectEqual(c.invalid_arg, c.fw_audio_source_capture(&source, &buffer, &frame));
     state.channel = test_ch;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source stop paths" {
@@ -380,28 +380,28 @@ test "pdm source stop paths" {
     const bound = source;
 
     c.ra8_pdm().*.PDCSR = @as(u32, 1) << @intCast(test_ch);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.hw_timeout, c.fw_audio_source_stop(&source));
     try std.testing.expect(state.initialized);
 
     c.ra8_pdm().*.PDCSR = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_deinit());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_deinit());
+    try std.testing.expectEqual(c.invalid_state, c.fw_audio_source_stop(&source));
     try std.testing.expect(state.initialized);
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.abi.ra8_pdm_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, hal.abi.ra8_pdm_init());
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
     try std.testing.expect(!state.initialized);
     try std.testing.expect(source.iface == null);
 
     var info: c.FwAudioSourceInfo = .{};
     var bound_mut = bound;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_stop(&bound_mut));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_get_info(&bound_mut, &info));
+    try std.testing.expectEqual(c.not_initialized, c.fw_audio_source_stop(&bound_mut));
+    try std.testing.expectEqual(c.not_initialized, c.fw_audio_source_get_info(&bound_mut, &info));
 
     var detached = bound;
     detached.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_stop(&detached));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_get_info(&detached, &info));
+    try std.testing.expectEqual(c.not_initialized, c.fw_audio_source_stop(&detached));
+    try std.testing.expectEqual(c.not_initialized, c.fw_audio_source_get_info(&detached, &info));
 }
 
 test "pdm source stream delivery" {
@@ -418,21 +418,21 @@ test "pdm source stream delivery" {
     };
     frame_calls = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &frame_calls),
     );
     try std.testing.expectEqual(
-        @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
-        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
+        @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
+        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_exists,
+        c.exists,
         c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &frame_calls),
     );
 
     c.ra8_fake_time_advance_ms(t_src_ts_first);
     stageFifo(t_src_burst, t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_pdm_dat2));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_irq_fire(c.ra8_elc_event_pdm_dat2));
     try std.testing.expect(frame_ctx_ok);
     try std.testing.expectEqual(@as(u32, 1), frame_calls);
     try std.testing.expectEqual(t_src_bytes, frame_last.bytes);
@@ -442,7 +442,7 @@ test "pdm source stream delivery" {
 
     c.ra8_fake_time_advance_ms(t_src_ts_second);
     stageFifo(t_src_remainder, t_sample_neg1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_pdm_dat2));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_irq_fire(c.ra8_elc_event_pdm_dat2));
     try std.testing.expectEqual(@as(u32, 2), frame_calls);
     try std.testing.expectEqual(t_src_ts_first, frame_last.timestamp_ms);
     try std.testing.expectEqual(@as(i32, @intCast(t_sample_pos)), frame_samples[1]);
@@ -450,13 +450,13 @@ test "pdm source stream delivery" {
 
     state.streaming = false;
     stageFifo(t_src_burst, t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_pdm_dat2));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_irq_fire(c.ra8_elc_event_pdm_dat2));
     try std.testing.expectEqual(@as(u32, 2), frame_calls);
     state.streaming = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
     try std.testing.expectEqual(
         @as(u32, 0),
-        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
+        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
     );
 }
 
@@ -477,13 +477,13 @@ test "pdm source stream start faults" {
         .capacity = t_src_bytes,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_audio_source_stream_start(&source, &misaligned, frameCallback, &frame_calls),
     );
     try std.testing.expect(!state.streaming);
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &frame_calls),
     );
     try std.testing.expect(!state.streaming);
@@ -492,16 +492,16 @@ test "pdm source stream start faults" {
     try std.testing.expect(state.stream_ctx == null);
     try std.testing.expectEqual(
         @as(u32, 0),
-        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
+        c.ra8_pdm_ch(test_ch).*.PDICR & @as(u32, @intCast(c.ra8_pdm_pdicr_idre)),
     );
 
     state.irq_priority = t_src_priority;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &frame_calls),
     );
     try std.testing.expect(state.streaming);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
+    try std.testing.expectEqual(c.ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source prepare faults" {
@@ -511,8 +511,8 @@ test "pdm source prepare faults" {
     var cfg: c.FwAudioSourcePdmCfg = .{};
     makeSourceCfg(&cfg);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm_ch(test_ch).*.PDMDSR);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm().*.PDCSTRTR);
     try std.testing.expect(!state.initialized);
@@ -520,8 +520,8 @@ test "pdm source prepare faults" {
     c.ra8_fake_mmio_reset();
 
     stageFifo(0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(test_ch)), c.ra8_pdm().*.PDCSTPTR);
     try std.testing.expect(!state.initialized);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.abi.ra8_pdm_deinit());
+    try std.testing.expectEqual(c.invalid_state, hal.abi.ra8_pdm_deinit());
 }

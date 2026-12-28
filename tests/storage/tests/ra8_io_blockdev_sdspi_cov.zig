@@ -64,13 +64,13 @@ fn mockQueueIdle(count: u32) void {
 fn mockSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     mock.clock_hz = hz;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) c.Ra8Err {
     _ = ctx;
     mock.cs_asserted = asserted;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
@@ -86,7 +86,7 @@ fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.
             rx.?[i] = in;
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const mock_transport: c.Ra8SdmmcSpiTransport = .{
@@ -140,7 +140,7 @@ fn queueFullInitSdhc32Gib() void {
     queueCommandResponseR1(cov_r1_idle);
     queueCommandResponseR1(cov_r1_ready);
     queueCommandResponseR3OrR7(cov_r1_ready, cov_ocr_ccs_ready);
-    var csd: [c.k_ra8_sdmmc_spi_csd_response_len]u8 = @splat(0);
+    var csd: [c.ra8_sdmmc_spi_csd_response_len]u8 = @splat(0);
     buildCsdV232Gib(&csd);
     queueCsdRead(&csd);
     queueCommandResponseR1(cov_r1_ready);
@@ -148,7 +148,7 @@ fn queueFullInitSdhc32Gib() void {
 
 fn queueWriteBlockTail(data_response: u8, busy_bytes: u32) void {
     mockQueueIdle(1);
-    mockQueueIdle(c.k_ra8_sdmmc_spi_block_size);
+    mockQueueIdle(c.ra8_sdmmc_spi_block_size);
     mockQueueIdle(2);
     mockQueueByte(data_response);
     for (0..busy_bytes) |_| {
@@ -205,39 +205,39 @@ fn perTestSetup() void {
 fn fixtureCardUp(bd: *c.Ra8IoBlockdev) !void {
     perTestSetup();
     queueFullInitSdhc32Gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&mock_transport));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdspi_init(bd));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdspi_init(bd));
 }
 
 test "sdspi_init NULL guard + bind" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdspi_init(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_blockdev_sdspi_init(null));
 
     var bd: c.Ra8IoBlockdev = .{};
     try fixtureCardUp(&bd);
     var caps: c.Ra8IoBlockdevCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
 }
 
 test "sdspi_read CMD18 forward + driver error" {
     var bd: c.Ra8IoBlockdev = .{};
     try fixtureCardUp(&bd);
 
-    var block0: [c.k_ra8_sdmmc_spi_block_size]u8 = @splat(0);
-    var block1: [c.k_ra8_sdmmc_spi_block_size]u8 = @splat(0);
-    for (0..c.k_ra8_sdmmc_spi_block_size) |i| {
+    var block0: [c.ra8_sdmmc_spi_block_size]u8 = @splat(0);
+    var block1: [c.ra8_sdmmc_spi_block_size]u8 = @splat(0);
+    for (0..c.ra8_sdmmc_spi_block_size) |i| {
         block0[i] = @intCast((@as(u32, @intCast(i)) * 3) & byte_mask);
         block1[i] = @truncate((@as(u32, @intCast(i)) * sdspi_pattern_stride) + 1);
     }
     const blocks = [_][]const u8{ &block0, &block1 };
     queueMultiRead(&blocks);
 
-    var buf: [2 * c.k_ra8_sdmmc_spi_block_size]u8 = @splat(sdspi_cov_fill);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_read(&bd, 0, 2, &buf));
-    try std.testing.expectEqualSlices(u8, &block0, buf[0..c.k_ra8_sdmmc_spi_block_size]);
-    try std.testing.expectEqualSlices(u8, &block1, buf[c.k_ra8_sdmmc_spi_block_size..]);
+    var buf: [2 * c.ra8_sdmmc_spi_block_size]u8 = @splat(sdspi_cov_fill);
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_read(&bd, 0, 2, &buf));
+    try std.testing.expectEqualSlices(u8, &block0, buf[0..c.ra8_sdmmc_spi_block_size]);
+    try std.testing.expectEqualSlices(u8, &block1, buf[c.ra8_sdmmc_spi_block_size..]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_deinit());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_read(&bd, 0, 1, &buf));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_deinit());
+    try std.testing.expectEqual(c.invalid_state, c.ra8_io_blockdev_read(&bd, 0, 1, &buf));
 }
 
 test "sdspi_write forwards single block" {
@@ -247,22 +247,22 @@ test "sdspi_write forwards single block" {
     queueCommandResponseR1(cov_r1_ready);
     queueWriteBlockTail(cov_data_resp_accept, 1);
 
-    var buf: [c.k_ra8_sdmmc_spi_block_size]u8 = @splat(0);
+    var buf: [c.ra8_sdmmc_spi_block_size]u8 = @splat(0);
     for (0..buf.len) |i| {
         buf[i] = @intCast(i & byte_mask);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_write(&bd, 1, 1, &buf));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_write(&bd, 1, 1, &buf));
 }
 
 test "sdspi_erase forwards probe-and-verify" {
     var bd: c.Ra8IoBlockdev = .{};
     try fixtureCardUp(&bd);
 
-    const zeros: [c.k_ra8_sdmmc_spi_block_size]u8 = @splat(0);
+    const zeros: [c.ra8_sdmmc_spi_block_size]u8 = @splat(0);
     queueEraseBlocksOk();
     queueReadBack(&zeros);
     queueEraseBlocksOk();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_erase(&bd, 0, 64));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_erase(&bd, 0, 64));
 }
 
 test "sdspi_get_caps snapshot + driver error" {
@@ -270,20 +270,20 @@ test "sdspi_get_caps snapshot + driver error" {
     try fixtureCardUp(&bd);
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
     try std.testing.expect(cap > 0);
 
     var caps: c.Ra8IoBlockdevCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(cap, caps.block_count);
     try std.testing.expectEqual(@as(u32, 1), caps.erase_unit_blocks);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_io_block_size_bytes), caps.program_size_bytes);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_io_block_size_bytes), caps.logical_block_bytes);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_io_erase_value_zero), caps.erase_value);
+    try std.testing.expectEqual(@as(u32, c.ra8_io_block_size_bytes), caps.program_size_bytes);
+    try std.testing.expectEqual(@as(u16, c.ra8_io_block_size_bytes), caps.logical_block_bytes);
+    try std.testing.expectEqual(@as(u8, c.ra8_io_erase_value_zero), caps.erase_value);
     try std.testing.expect(!caps.must_erase_before_write);
     try std.testing.expect(!caps.read_only);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_deinit());
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_deinit());
     var caps2: c.Ra8IoBlockdevCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_get_caps(&bd, &caps2));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_io_blockdev_get_caps(&bd, &caps2));
 }

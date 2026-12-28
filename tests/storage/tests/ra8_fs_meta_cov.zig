@@ -16,10 +16,10 @@ fn fmtFaultMount(blocks: u32, fs_type: c.Ra8FsType) !*c.Ra8FsMount {
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = "COV";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     fmt_fix.faultReset();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &h));
     fmt_fix.faultReset();
     return h.?;
 }
@@ -39,44 +39,44 @@ test "fw_fs free_space cov: FAT scan + exFAT bitmap read errors" {
     defer fmt_fix.freeVolume();
     var sp: c.Ra8FsSpace = .{};
 
-    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
+    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16);
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_free_space(fat, &sp));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_free_space(fat, &sp));
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(fat));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(fat));
     fmt_fix.freeVolume();
 
-    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat);
+    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat);
     defer _ = c.ra8_fs_unmount(exf);
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_free_space(exf, &sp));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_free_space(exf, &sp));
     fmt_fix.faultReset();
     fmt_fix.fault_read_at = 2;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_free_space(exf, &sp));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_free_space(exf, &sp));
     fmt_fix.faultReset();
 }
 
 test "fw_fs label cov: FAT get/set read + write errors" {
     defer fmt_fix.freeVolume();
-    var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
+    var out: [c.ra8_fs_label_cap]u8 = @splat(0);
 
-    const h = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
+    const h = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16);
     defer _ = c.ra8_fs_unmount(h);
 
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_get_label(h, &out, out.len));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_get_label(h, &out, out.len));
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 2;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_get_label(h, &out, out.len));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_get_label(h, &out, out.len));
     fmt_fix.faultReset();
 
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "X"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "X"));
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 2;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "X"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "X"));
     fmt_fix.faultReset();
 }
 
@@ -85,12 +85,12 @@ test "fw_fs label cov: volume-label scan skips a long-name entry" {
     defer fmt_fix.freeVolume();
 
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "HASLFN";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -100,8 +100,8 @@ test "fw_fs label cov: volume-label scan skips a long-name entry" {
     disk[root + mc_attr_off] = mc_attr_lfn;
     @memset(disk[root + mc_entry_size .. root + (2 * mc_entry_size)], 0);
 
-    var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(mount, &out, out.len));
+    var out: [c.ra8_fs_label_cap]u8 = @splat(0);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_get_label(mount, &out, out.len));
     try std.testing.expectEqualStrings("HASLFN", cStrSlice(&out));
 }
 
@@ -110,12 +110,12 @@ test "fw_fs label cov: scans walk into the second root sector" {
     defer fmt_fix.freeVolume();
 
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "FULLSEC";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -125,89 +125,89 @@ test "fw_fs label cov: scans walk into the second root sector" {
         const s = try std.fmt.bufPrint(&name_buf, "F{d}.BIN", .{i});
         name_buf[s.len] = 0;
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.ra8_fs_write_file(mount, name_buf[0..s.len :0].ptr, &body, body.len),
         );
     }
 
-    var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(mount, &out, out.len));
+    var out: [c.ra8_fs_label_cap]u8 = @splat(0);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_get_label(mount, &out, out.len));
     try std.testing.expectEqualStrings("FULLSEC", cStrSlice(&out));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_label(mount, "WALKED"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(mount, &out, out.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_label(mount, "WALKED"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_get_label(mount, &out, out.len));
     try std.testing.expectEqualStrings("WALKED", cStrSlice(&out));
 }
 
 test "fw_fs label cov: set_label deep read errors (create + clear)" {
     defer fmt_fix.freeVolume();
 
-    const h = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
+    const h = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16);
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "X"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "X"));
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 3;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "X"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "X"));
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 4;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "X"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "X"));
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     fmt_fix.freeVolume();
 
     fmt_fix.allocGarbageCard(fmt_fix.fmt_blocks_fat16);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "HAVE";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
 
     var p: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &p));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_label(p.?, "HAVE"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(p.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &p));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_label(p.?, "HAVE"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(p.?));
     p = null;
     fmt_fix.faultReset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &p));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.fault_backend, &p));
     const pm = p.?;
     defer _ = c.ra8_fs_unmount(pm);
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 3;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(pm, "NEW"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(pm, "NEW"));
     fmt_fix.faultReset();
 
     fmt_fix.fault_read_at = 3;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(pm, null));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(pm, null));
     fmt_fix.faultReset();
 }
 
 test "fw_fs label cov: exFAT absent/over-long label + I/O errors" {
     defer fmt_fix.freeVolume();
-    var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
+    var out: [c.ra8_fs_label_cap]u8 = @splat(0);
 
-    const h = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat);
+    const h = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat);
     defer _ = c.ra8_fs_unmount(h);
     const root = exfatRootByte(h);
     const disk: [*]u8 = fmt_fix.disk.bytes.ptr;
 
     @memset(disk[root + mc_xf_lbl_off .. root + mc_xf_lbl_off + mc_entry_size], 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(h, &out, out.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_get_label(h, &out, out.len));
     try std.testing.expectEqualStrings("", cStrSlice(&out));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_label(h, "ABCDEFGHIJK"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_label(h, "ABCDEFGHIJK"));
     disk[root + mc_xf_lbl_off + mc_xf_lbl_cnt] = mc_bad_count;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_get_label(h, &out, out.len));
-    try std.testing.expectEqual(@as(usize, c.k_ra8_fs_label_cap - 1), cStrSlice(&out).len);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_get_label(h, &out, out.len));
+    try std.testing.expectEqual(@as(usize, c.ra8_fs_label_cap - 1), cStrSlice(&out).len);
 
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_get_label(h, &out, out.len));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_get_label(h, &out, out.len));
     fmt_fix.faultReset();
 
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_label(h, "Y"));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_label(h, "Y"));
     fmt_fix.faultReset();
 }
 
@@ -219,54 +219,54 @@ test "fw_fs utime cov: FAT + exFAT resolve/read/write errors" {
     when.month = 1;
     when.day = 1;
 
-    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(fat, "U.BIN", &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_utime(fat, "/NODIR/x", &when, null, null));
+    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(fat, "U.BIN", &body, body.len));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_utime(fat, "/NODIR/x", &when, null, null));
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_utime(fat, "U.BIN", &when, null, null));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_utime(fat, "U.BIN", &when, null, null));
     fmt_fix.faultReset();
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_utime(fat, "U.BIN", &when, null, null));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_utime(fat, "U.BIN", &when, null, null));
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(fat));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(fat));
     fmt_fix.freeVolume();
 
-    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat);
+    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat);
     defer _ = c.ra8_fs_unmount(exf);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(exf, "V.BIN", &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(exf, "V.BIN", &body, body.len));
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_utime(exf, "V.BIN", &when, null, null));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_utime(exf, "V.BIN", &when, null, null));
     fmt_fix.faultReset();
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_utime(exf, "V.BIN", &when, null, null));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_utime(exf, "V.BIN", &when, null, null));
     fmt_fix.faultReset();
 }
 
 test "fw_fs set_attr cov: FAT + exFAT resolve/read/write errors" {
     defer fmt_fix.freeVolume();
     const body = [_]u8{ 'x', 'y', 'z', 'w' };
-    const arc: u8 = @intCast(c.k_ra8_fs_attr_archive);
+    const arc: u8 = @intCast(c.ra8_fs_attr_archive);
 
-    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(fat, "U.BIN", &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_set_attr(fat, "/NODIR/x", arc, 0));
+    const fat = try fmtFaultMount(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(fat, "U.BIN", &body, body.len));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_set_attr(fat, "/NODIR/x", arc, 0));
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_attr(fat, "U.BIN", arc, 0));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_attr(fat, "U.BIN", arc, 0));
     fmt_fix.faultReset();
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_attr(fat, "U.BIN", arc, 0));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_attr(fat, "U.BIN", arc, 0));
     fmt_fix.faultReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(fat));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(fat));
     fmt_fix.freeVolume();
 
-    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat);
+    const exf = try fmtFaultMount(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat);
     defer _ = c.ra8_fs_unmount(exf);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(exf, "V.BIN", &body, body.len));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_set_attr(exf, "NOPE.BIN", arc, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(exf, "V.BIN", &body, body.len));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_set_attr(exf, "NOPE.BIN", arc, 0));
     fmt_fix.fault_read_at = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_attr(exf, "V.BIN", arc, 0));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_attr(exf, "V.BIN", arc, 0));
     fmt_fix.faultReset();
     fmt_fix.fault_write_all = true;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_set_attr(exf, "V.BIN", arc, 0));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_set_attr(exf, "V.BIN", arc, 0));
     fmt_fix.faultReset();
 }

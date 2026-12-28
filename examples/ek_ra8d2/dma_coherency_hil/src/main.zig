@@ -8,9 +8,8 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_hw_timeout: Ra8Err = 0x0203;
-const k_ra8_err_hw_error: Ra8Err = 0x0204;
+const hw_timeout: Ra8Err = 0x0203;
+const hw_error: Ra8Err = 0x0204;
 
 const dma_coh_baud: u32 = 115200;
 const dma_coh_buf_words: usize = 256;
@@ -20,11 +19,11 @@ const dma_coh_channel: u8 = 0;
 const dma_coh_byte_sh: u5 = 8;
 const dma_coh_align: usize = 32;
 
-const k_ra8_dmac0_base_addr: usize = 0x4000A000;
-const k_ra8_dmac_channel_stride: usize = 0x40;
-const k_ra8_dmac_width_word: u8 = 2;
-const k_ra8_dmreq_swreq_mask: u8 = 0x1;
-const k_ra8_dmsts_act_mask: u8 = 1 << 7;
+const ra8_dmac0_base_addr: usize = 0x4000A000;
+const ra8_dmac_channel_stride: usize = 0x40;
+const ra8_dmac_width_word: u8 = 2;
+const ra8_dmreq_swreq_mask: u8 = 0x1;
+const ra8_dmsts_act_mask: u8 = 1 << 7;
 
 const RDmacChannelRegs = extern struct {
     DMSAR: u32,
@@ -58,7 +57,7 @@ var src_state: [dma_coh_buf_words]u32 align(dma_coh_align) = @splat(0);
 var dst_state: [dma_coh_buf_words]u32 align(dma_coh_align) = @splat(0);
 
 fn ra8_dmac(channel: u8) *volatile RDmacChannelRegs {
-    return @ptrFromInt(k_ra8_dmac0_base_addr + @as(usize, channel) * k_ra8_dmac_channel_stride);
+    return @ptrFromInt(ra8_dmac0_base_addr + @as(usize, channel) * ra8_dmac_channel_stride);
 }
 
 fn park() noreturn {
@@ -73,7 +72,7 @@ fn setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         park();
     }
 }
@@ -94,8 +93,8 @@ fn verify() bool {
 }
 
 fn run_copy() Ra8Err {
-    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&src_state, @intCast(@sizeOf(@TypeOf(src_state)))) != k_ra8_ok) {
-        return k_ra8_err_hw_error;
+    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&src_state, @intCast(@sizeOf(@TypeOf(src_state)))) != core.err.ok) {
+        return hw_error;
     }
 
     const cfg = hal.dmac.Config{
@@ -103,32 +102,32 @@ fn run_copy() Ra8Err {
         .dst = @intCast(@intFromPtr(&dst_state[0])),
         .count = @intCast(dma_coh_buf_words),
         .block_count = 1,
-        .width = k_ra8_dmac_width_word,
+        .width = ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
     var err = hal.abi.ra8_dmac_start_block(dma_coh_channel, &cfg);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     const reg = ra8_dmac(dma_coh_channel);
-    reg.DMREQ = k_ra8_dmreq_swreq_mask;
+    reg.DMREQ = ra8_dmreq_swreq_mask;
 
     var done = false;
     var i: u32 = 0;
     while (i < dma_coh_poll_limit) : (i += 1) {
-        if ((reg.DMSTS & k_ra8_dmsts_act_mask) == 0) {
+        if ((reg.DMSTS & ra8_dmsts_act_mask) == 0) {
             done = true;
             break;
         }
     }
     err = hal.abi.ra8_dmac_stop(dma_coh_channel);
-    if (!done) return k_ra8_err_hw_timeout;
-    if (err != k_ra8_ok) return err;
+    if (!done) return hw_timeout;
+    if (err != core.err.ok) return err;
 
-    if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst_state, @intCast(@sizeOf(@TypeOf(dst_state)))) != k_ra8_ok) {
-        return k_ra8_err_hw_error;
+    if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst_state, @intCast(@sizeOf(@TypeOf(dst_state)))) != core.err.ok) {
+        return hw_error;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn report(ok: bool) void {
@@ -151,7 +150,7 @@ pub fn main() noreturn {
 
     fill_buffers();
     const err = run_copy();
-    const ok = err == k_ra8_ok and verify();
+    const ok = err == core.err.ok and verify();
     report(ok);
 
     park();

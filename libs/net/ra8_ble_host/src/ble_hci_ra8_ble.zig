@@ -42,27 +42,27 @@ pub const HalOps = struct {
 };
 
 fn defaultAttachEvent(fn_ptr: ?EventFn, ctx: ?*anyopaque) callconv(.c) abi.Ra8Err {
-    if (comptime !ble_opts.link_hal_externs) return abi.k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return abi.ok;
     return ra8_ble_attach_event_handler(fn_ptr, ctx);
 }
 
 fn defaultAttachAcl(fn_ptr: ?AclFn, ctx: ?*anyopaque) callconv(.c) abi.Ra8Err {
-    if (comptime !ble_opts.link_hal_externs) return abi.k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return abi.ok;
     return ra8_ble_attach_acl_handler(fn_ptr, ctx);
 }
 
 fn defaultDispatch() callconv(.c) abi.Ra8Err {
-    if (comptime !ble_opts.link_hal_externs) return abi.k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return abi.ok;
     return ra8_ble_dispatch();
 }
 
 fn defaultSendCommand(opcode: u16, params: ?[*]const u8, params_len: u8) callconv(.c) abi.Ra8Err {
-    if (comptime !ble_opts.link_hal_externs) return abi.k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return abi.ok;
     return ra8_ble_hci_send_command(opcode, params, params_len);
 }
 
 fn defaultSendAcl(handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) abi.Ra8Err {
-    if (comptime !ble_opts.link_hal_externs) return abi.k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return abi.ok;
     return ra8_ble_hci_send_acl_data(handle, payload, len);
 }
 
@@ -181,18 +181,18 @@ fn internalAclCb(
 pub fn ble_hci_ra8_ble_init() callconv(.c) abi.Ra8Err {
     if (is_freestanding and !hci_mtx_ready) {
         if (tx._tx_mutex_create(&hci_mtx, &mtx_name, tx.TX_INHERIT) != tx.TX_SUCCESS) {
-            return abi.k_ra8_err_not_initialized;
+            return abi.not_initialized;
         }
         hci_mtx_ready = true;
     }
-    if (hal_ops.attach_event_handler(internalEventCb, null) != abi.k_ra8_ok) {
-        return abi.k_ra8_err_not_initialized;
+    if (hal_ops.attach_event_handler(internalEventCb, null) != abi.ok) {
+        return abi.not_initialized;
     }
-    if (hal_ops.attach_acl_handler(internalAclCb, null) != abi.k_ra8_ok) {
-        return abi.k_ra8_err_not_initialized;
+    if (hal_ops.attach_acl_handler(internalAclCb, null) != abi.ok) {
+        return abi.not_initialized;
     }
     state = .running;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 /// Detach inbound callbacks from `ra8_ble`.
@@ -200,7 +200,7 @@ pub fn ble_hci_ra8_ble_deinit() callconv(.c) abi.Ra8Err {
     state = .idle;
     _ = hal_ops.attach_event_handler(null, null);
     _ = hal_ops.attach_acl_handler(null, null);
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 /// Poll and dispatch inbound HCI traffic under the adapter TX/RX lock.
@@ -230,7 +230,7 @@ pub fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) i32 {
     const err = hal_ops.send_command(opcode, params, params_len);
     unlockHci();
     hs_ops.free(ptr);
-    return if (err == abi.k_ra8_ok) 0 else -1;
+    return if (err == abi.ok) 0 else -1;
 }
 
 /// Forward an ACL mbuf chain from NimBLE host to `ra8_ble`.
@@ -261,7 +261,7 @@ pub fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i32 {
     lockHci();
     const err = hal_ops.send_acl_data(handle, payload, len);
     unlockHci();
-    return if (err == abi.k_ra8_ok) 0 else -1;
+    return if (err == abi.ok) 0 else -1;
 }
 
 /// Accept and free ISO mbuf chains until BLE Audio ISO is supported.

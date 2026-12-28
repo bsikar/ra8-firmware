@@ -28,19 +28,19 @@ fn resetState() void {
 
 fn bringConsoleUp() !void {
     soc.system.ra8_sys_oscsf().* = cs_oscsf_all_ready;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_uart_console_init(cs_console_baud));
+    try std.testing.expectEqual(c.ok, c.ra8_cgc_init());
+    try std.testing.expectEqual(c.ok, board.abi.ra8_board_uart_console_init(cs_console_baud));
 }
 
 test "board_console_stream: null handle rejected" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.console_stream.open(null));
+    try std.testing.expectEqual(c.null_ptr, board.console_stream.open(null));
 }
 
 test "board_console_stream: refuses to bind a console that is down" {
     resetState();
     var stream: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, board.console_stream.open(@ptrCast(&stream)));
+    try std.testing.expectEqual(c.not_initialized, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface == null);
 }
 
@@ -49,11 +49,11 @@ test "board_console_stream: bound sink reaches the console channel" {
     try bringConsoleUp();
 
     var stream: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, board.console_stream.open(@ptrCast(&stream)));
+    try std.testing.expectEqual(c.ok, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface != null);
 
-    const console = soc.sci.ra8_sci(c.k_ra8_board_uart_console_sci_channel).?;
+    const console = soc.sci.ra8_sci(c.ra8_board_uart_console_sci_channel).?;
     console.*.CSR = cs_csr_all_set;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_puts(&stream, cs_payload));
+    try std.testing.expectEqual(c.ok, c.ra8_io_stream_puts(&stream, cs_payload));
     try std.testing.expectEqual(cs_payload_last_byte, console.*.TDR & cs_tdr_data_mask);
 }

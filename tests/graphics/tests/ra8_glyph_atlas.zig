@@ -42,7 +42,7 @@ fn tRender(
     cell.?[2] = @truncate(key.?.*.mode);
     out_w.?.* = 4;
     out_h.?.* = 4;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tCfg() c.FwGlyphAtlasCfg {
@@ -76,26 +76,26 @@ test "glyph render-on-miss + hit" {
     render_calls = 0;
     var a: c.FwGlyphAtlas = .{};
     const cfg = tCfg();
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_init(&a, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_init(&a, &cfg));
 
     const k = tKey(ga_codepoint, 1, 16, 0);
     var g: c.Ra8Glyph = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k, &g));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k, &g));
     try std.testing.expectEqual(@as(u16, 4), g.width);
     try std.testing.expectEqual(@as(u16, 4), g.height);
     try std.testing.expectEqual(@as(u8, 0x41), g.bitmap.?[0]);
     try std.testing.expectEqual(@as(u32, 1), render_calls);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, g.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, g.bitmap));
 
     var g2: c.Ra8Glyph = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k, &g2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k, &g2));
     try std.testing.expect(g2.bitmap == g.bitmap);
     try std.testing.expectEqual(@as(u32, 1), render_calls);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, g2.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, g2.bitmap));
 
     var hits: u32 = 0;
     var miss: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_stats(&a, &hits, &miss, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_stats(&a, &hits, &miss, null));
     try std.testing.expectEqual(@as(u32, 1), hits);
     try std.testing.expectEqual(@as(u32, 1), miss);
 }
@@ -107,24 +107,24 @@ test "glyph LRU eviction" {
     render_calls = 0;
     var a: c.FwGlyphAtlas = .{};
     const cfg = tCfg();
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_init(&a, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_init(&a, &cfg));
 
     for (0..8) |i| {
         const k = tKey(@intCast(i), 1, 16, 0);
         var g: c.Ra8Glyph = .{};
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k, &g));
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, g.bitmap));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k, &g));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, g.bitmap));
     }
     var ev: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_stats(&a, null, null, &ev));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_stats(&a, null, null, &ev));
     try std.testing.expectEqual(@as(u32, 4), ev);
 
     const before = render_calls;
     const k0 = tKey(0, 1, 16, 0);
     var g0: c.Ra8Glyph = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k0, &g0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k0, &g0));
     try std.testing.expectEqual(before + 1, render_calls);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, g0.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, g0.bitmap));
 }
 
 test "glyph pin protection" {
@@ -133,23 +133,23 @@ test "glyph pin protection" {
 
     var a: c.FwGlyphAtlas = .{};
     const cfg = tCfg();
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_init(&a, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_init(&a, &cfg));
 
     var pins: [t_cells]?[*]const u8 = @splat(null);
     for (0..t_cells) |i| {
         const k = tKey(@intCast(i), 2, ga_pixel_size, 0);
         var g: c.Ra8Glyph = .{};
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k, &g));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k, &g));
         pins[i] = g.bitmap;
     }
     const kn = tKey(ga_codepoint_absent, 2, ga_pixel_size, 0);
     var gn: c.Ra8Glyph = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.fw_glyph_atlas_get(&a, &kn, &gn));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, pins[0]));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &kn, &gn));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, gn.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), c.fw_glyph_atlas_get(&a, &kn, &gn));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, pins[0]));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &kn, &gn));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, gn.bitmap));
     for (1..t_cells) |i| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, pins[i]));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, pins[i]));
     }
 }
 
@@ -161,19 +161,19 @@ test "glyph validation" {
     const cfg = tCfg();
     const k = tKey(1, 1, 16, 0);
     var g: c.Ra8Glyph = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_init(null, &cfg));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_init(&a, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_init(null, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_init(&a, null));
     var bad = tCfg();
     bad.cell_count = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.fw_glyph_atlas_init(&a, &bad));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.fw_glyph_atlas_init(&a, &bad));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_init(&a, &cfg));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_get(null, &k, &g));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_get(&a, null, &g));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_get(&a, &k, null));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_glyph_atlas_put(&a, null));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_glyph_atlas_put(&a, @ptrCast(&cells[1])));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_get(&a, &k, &g));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_glyph_atlas_put(&a, g.bitmap));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_glyph_atlas_put(&a, g.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_init(&a, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_get(null, &k, &g));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_get(&a, null, &g));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_get(&a, &k, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_glyph_atlas_put(&a, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.fw_glyph_atlas_put(&a, @ptrCast(&cells[1])));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_get(&a, &k, &g));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_glyph_atlas_put(&a, g.bitmap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.fw_glyph_atlas_put(&a, g.bitmap));
 }

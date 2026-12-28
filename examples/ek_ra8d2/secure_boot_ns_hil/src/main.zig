@@ -15,8 +15,7 @@ comptime {
 }
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_exists: Ra8Err = 268;
+const exists: Ra8Err = 268;
 
 const sbns_heap_bytes: usize = 0x10000;
 const sbns_uart_baud: u32 = 115200;
@@ -51,8 +50,8 @@ fn sbnsPark() noreturn {
 }
 
 fn sbnsConsoleBringup() void {
-    if (hal.abi.ra8_mstp_init() != k_ra8_ok) return;
-    if (board.console.init(sbns_uart_baud) != k_ra8_ok) return;
+    if (hal.abi.ra8_mstp_init() != core.err.ok) return;
+    if (board.console.init(sbns_uart_baud) != core.err.ok) return;
     sbns_console_up = true;
 }
 
@@ -83,7 +82,7 @@ fn sbnsConsoleSayReject(err: Ra8Err) void {
 pub fn main() void {
     fw_tls_mem_init(&sbns_heap, sbns_heap.len);
     const psa_err = crypto.abi.fw_crypto_init();
-    if (psa_err != k_ra8_ok and psa_err != k_ra8_err_exists) {
+    if (psa_err != core.err.ok and psa_err != exists) {
         setStep(sbns_step_psa_fail);
         sbnsPark();
     }

@@ -7,7 +7,7 @@ const wl_nor = @import("ra8_wear_level_nor");
 const lx_fs = @import("ra8_lx_fs_backend");
 const lx_xspi = @import("ra8_lx_xspi");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const lx_log_every_n: u32 = 100;
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 4096;
@@ -188,7 +188,7 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[lx] booting RTOS + wear-levelling...\r\n");
     example_helpers.usb_api._tx_initialize_kernel_enter();

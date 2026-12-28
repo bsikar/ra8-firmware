@@ -5,7 +5,7 @@ const example_helpers = @import("example_helpers");
 const hal = @import("ra8_hal");
 const nt = @import("net_types");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 8192;
@@ -297,8 +297,8 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_board_ethernet_init() != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (ra8_board_ethernet_init() != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[netx] booting RTOS + TCP/IP...\r\n");
     example_helpers.usb_api._tx_initialize_kernel_enter();

@@ -22,7 +22,7 @@ const Fault = struct {
 pub const PollHook = ?*const fn () callconv(.c) void;
 pub const WaitHook = ?*const fn (?*const volatile anyopaque, u32) callconv(.c) void;
 
-var s_faults: [c.k_ra8_fake_mmio_max_faults]Fault = @splat(.{});
+var s_faults: [c.ra8_fake_mmio_max_faults]Fault = @splat(.{});
 var s_poll_hook: PollHook = null;
 var s_wait_hook: WaitHook = null;
 
@@ -35,7 +35,7 @@ fn internalFind(addr: usize) ?*Fault {
 }
 
 fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.Ra8Err {
-    const p = reg orelse return c.k_ra8_err_null_ptr;
+    const p = reg orelse return c.null_ptr;
     const addr = @intFromPtr(p);
     var slot = internalFind(addr);
     if (slot == null) {
@@ -46,12 +46,12 @@ fn internalArm(reg: ?*const volatile anyopaque, mode: Mode, arg: u32) c.Ra8Err {
             }
         }
     }
-    const target = slot orelse return c.k_ra8_err_no_mem;
+    const target = slot orelse return c.no_mem;
     target.addr = addr;
     target.mode = mode;
     target.arg = arg;
     target.wait_seen = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn ra8_fake_mmio_reset() callconv(.c) void {

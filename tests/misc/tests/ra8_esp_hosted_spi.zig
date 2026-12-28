@@ -51,43 +51,43 @@ fn mockOutputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, init_level: c.Ra8Level) c
     _ = pin;
     _ = init_level;
     logEvent(.cs_init);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockWrite(ctx: ?*anyopaque, pin: c.Ra8PortPin, level: c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
-    logEvent(if (level == c.k_ra8_level_low) .cs_low else .cs_high);
-    return c.k_ra8_ok;
+    logEvent(if (level == c.ra8_level_low) .cs_low else .cs_high);
+    return c.ok;
 }
 
 fn mockRead(ctx: ?*anyopaque, pin: c.Ra8PortPin, out_level: ?*c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     if (out_level != null) {
-        out_level.?.* = c.k_ra8_level_high;
+        out_level.?.* = c.ra8_level_high;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockToggle(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockInputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, pull: c.Ra8PinPull) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     _ = pull;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockRelease(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = pin;
     logEvent(.cs_free);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const mock_pin_if: c.Ra8PinInterface = .{
@@ -106,7 +106,7 @@ fn mockXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) c.Ra8Err {
     if (rx != null) {
         rx.?.* = 0;
     }
-    return c.k_ra8_err_not_supported;
+    return c.not_supported;
 }
 
 fn mockWriteRead(
@@ -132,7 +132,7 @@ fn mockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) c.Ra8
     _ = ctx;
     _ = baud_hz;
     _ = pclk_hz;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockUsleep(usec: c_uint) callconv(.c) c_uint {
@@ -154,7 +154,7 @@ const mock_bus: c.Ra8IoSpiBus = .{
 
 fn boundVtable() !c.HostedOsiFuncs {
     var funcs: c.HostedOsiFuncs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     return funcs;
 }
 
@@ -178,7 +178,7 @@ fn resetState() void {
     seen_len = 0;
     seen_width = 0;
     seen_tx = null;
-    bus_result = c.k_ra8_ok;
+    bus_result = c.ok;
     @memset(&tx_frame, spi_test_tx_stamp);
     @memset(&rx_frame, 0);
     c.priv_ra8_esp_hosted_spi_set_pin_interface(&mock_pin_if);
@@ -187,10 +187,10 @@ fn resetState() void {
 
 test "esp_hosted spi: bind populates the three transport rows" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_spi_bind(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_spi_bind(null));
 
     var funcs: c.HostedOsiFuncs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_spi_bind(&funcs));
     try std.testing.expect(funcs._h_bus_init != null);
     try std.testing.expect(funcs._h_bus_deinit != null);
     try std.testing.expect(funcs._h_do_bus_transfer != null);
@@ -233,7 +233,7 @@ test "esp_hosted spi: a good frame is clocked between chip-select edges" {
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_high), events[2]);
 
     try std.testing.expectEqual(spi_test_frame_bytes, seen_len);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_spi_width_8), seen_width);
+    try std.testing.expectEqual(@as(u8, c.ra8_spi_width_8), seen_width);
     try std.testing.expect(@as(?*const anyopaque, &tx_frame) == seen_tx);
     try std.testing.expectEqual(spi_test_rx_stamp, rx_frame[0]);
     try std.testing.expectEqual(spi_test_rx_stamp, rx_frame[spi_test_frame_bytes - 1]);
@@ -249,7 +249,7 @@ test "esp_hosted spi: a backend error still releases the chip select" {
     const f = try boundVtable();
     var ctx = makeCtx(spi_test_frame_bytes);
 
-    bus_result = c.k_ra8_err_hw_timeout;
+    bus_result = c.hw_timeout;
     try std.testing.expectEqual(c.RET_FAIL, f._h_do_bus_transfer.?(&ctx));
     try std.testing.expectEqual(@as(u32, 3), event_count);
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_low), events[0]);
@@ -286,44 +286,44 @@ test "esp_hosted spi: bus deinit only accepts the handle it issued" {
 
 test "esp_hosted spi: open rejects dead clocks and the wrong connector" {
     resetState();
-    const channel: u8 = @intCast(c.k_ra8_board_pmod1_sci_channel);
+    const channel: u8 = @intCast(c.ra8_board_pmod1_sci_channel);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_spi_open(channel, 0, spi_test_sck_hz));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_spi_open(channel, spi_test_pclk_hz, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.priv_ra8_esp_hosted_spi_open(channel, 0, spi_test_sck_hz));
+    try std.testing.expectEqual(c.invalid_arg, c.priv_ra8_esp_hosted_spi_open(channel, spi_test_pclk_hz, 0));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.priv_ra8_esp_hosted_spi_open(spi_test_bad_channel, spi_test_pclk_hz, spi_test_sck_hz),
     );
     try std.testing.expect(!c.priv_ra8_esp_hosted_spi_is_open());
     try std.testing.expectEqual(@as(u32, 0), event_count);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.priv_ra8_esp_hosted_spi_close());
+    try std.testing.expectEqual(c.not_initialized, c.priv_ra8_esp_hosted_spi_close());
 }
 
 test "esp_hosted spi: open, refuse to re-open, close, refuse to re-close" {
     resetState();
-    const channel: u8 = @intCast(c.k_ra8_board_pmod1_sci_channel);
+    const channel: u8 = @intCast(c.ra8_board_pmod1_sci_channel);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.priv_ra8_esp_hosted_spi_open(channel, spi_test_pclk_hz, spi_test_sck_hz),
     );
     try std.testing.expect(c.priv_ra8_esp_hosted_spi_is_open());
     try std.testing.expectEqual(@as(u32, 1), event_count);
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_init), events[0]);
-    try std.testing.expect(fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
+    try std.testing.expect(fw_core.pin_validator.isClaimed(@intCast(c.ra8_board_pmod1_spi_sck)));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         c.priv_ra8_esp_hosted_spi_open(channel, spi_test_pclk_hz, spi_test_sck_hz),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_spi_close());
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_spi_close());
     try std.testing.expect(!c.priv_ra8_esp_hosted_spi_is_open());
     try std.testing.expectEqual(@as(u32, 2), event_count);
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_free), events[1]);
-    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
-    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_esp_hosted_pin_chip_select)));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.priv_ra8_esp_hosted_spi_close());
+    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.ra8_board_pmod1_spi_sck)));
+    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.ra8_esp_hosted_pin_chip_select)));
+    try std.testing.expectEqual(c.not_initialized, c.priv_ra8_esp_hosted_spi_close());
 }
 
 test "esp_hosted spi: the chip-select seam falls back on the HAL" {

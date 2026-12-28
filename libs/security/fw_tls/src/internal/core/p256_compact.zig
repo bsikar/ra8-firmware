@@ -8,19 +8,19 @@ const std = @import("std");
 
 pub const Limbs = [8]u32;
 
-const k_p: Limbs = .{ 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
-const k_n: Limbs = .{ 0xfc632551, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
-const k_r2_p: Limbs = .{ 0x00000003, 0x00000000, 0xffffffff, 0xfffffffb, 0xfffffffe, 0xffffffff, 0xfffffffd, 0x00000004 };
-const k_r2_n: Limbs = .{ 0xbe79eea2, 0x83244c95, 0x49bd6fa6, 0x4699799c, 0x2b6bec59, 0x2845b239, 0xf3d95620, 0x66e12d94 };
-const k_p_minus_2: Limbs = .{ 0xfffffffd, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
-const k_n_minus_2: Limbs = .{ 0xfc63254f, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
-const k_k0_p: u32 = 0x00000001;
-const k_k0_n: u32 = 0xee00bc4f;
+const p256_p: Limbs = .{ 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
+const p256_n: Limbs = .{ 0xfc632551, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
+const p256_r2_p: Limbs = .{ 0x00000003, 0x00000000, 0xffffffff, 0xfffffffb, 0xfffffffe, 0xffffffff, 0xfffffffd, 0x00000004 };
+const p256_r2_n: Limbs = .{ 0xbe79eea2, 0x83244c95, 0x49bd6fa6, 0x4699799c, 0x2b6bec59, 0x2845b239, 0xf3d95620, 0x66e12d94 };
+const p256_p_minus_2: Limbs = .{ 0xfffffffd, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
+const p256_n_minus_2: Limbs = .{ 0xfc63254f, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
+const p256_k0_p: u32 = 0x00000001;
+const p256_k0_n: u32 = 0xee00bc4f;
 
-const k_b: Limbs = .{ 0x27d2604b, 0x3bce3c3e, 0xcc53b0f6, 0x651d06b0, 0x769886bc, 0xb3ebbd55, 0xaa3a93e7, 0x5ac635d8 };
-const k_gx: Limbs = .{ 0xd898c296, 0xf4a13945, 0x2deb33a0, 0x77037d81, 0x63a440f2, 0xf8bce6e5, 0xe12c4247, 0x6b17d1f2 };
-const k_gy: Limbs = .{ 0x37bf51f5, 0xcbb64068, 0x6b315ece, 0x2bce3357, 0x7c0f9e16, 0x8ee7eb4a, 0xfe1a7f9b, 0x4fe342e2 };
-const k_one: Limbs = .{ 1, 0, 0, 0, 0, 0, 0, 0 };
+const p256_b: Limbs = .{ 0x27d2604b, 0x3bce3c3e, 0xcc53b0f6, 0x651d06b0, 0x769886bc, 0xb3ebbd55, 0xaa3a93e7, 0x5ac635d8 };
+const p256_gx: Limbs = .{ 0xd898c296, 0xf4a13945, 0x2deb33a0, 0x77037d81, 0x63a440f2, 0xf8bce6e5, 0xe12c4247, 0x6b17d1f2 };
+const p256_gy: Limbs = .{ 0x37bf51f5, 0xcbb64068, 0x6b315ece, 0x2bce3357, 0x7c0f9e16, 0x8ee7eb4a, 0xfe1a7f9b, 0x4fe342e2 };
+const p256_one: Limbs = .{ 1, 0, 0, 0, 0, 0, 0, 0 };
 
 fn limbsFromBe(bytes: *const [32]u8) Limbs {
     var out: Limbs = undefined;
@@ -154,11 +154,11 @@ fn ModField(comptime mod: Limbs, comptime k0: u32, comptime r2: Limbs) type {
         }
 
         pub fn fromMont(a: Limbs) Limbs {
-            return mul(a, k_one);
+            return mul(a, p256_one);
         }
 
         pub fn inv(a: Limbs, exp: Limbs) Limbs {
-            var res = toMont(k_one);
+            var res = toMont(p256_one);
             var bit: usize = 256;
             while (bit > 0) {
                 bit -= 1;
@@ -172,8 +172,8 @@ fn ModField(comptime mod: Limbs, comptime k0: u32, comptime r2: Limbs) type {
     };
 }
 
-const Fp = ModField(k_p, k_k0_p, k_r2_p);
-const Fn = ModField(k_n, k_k0_n, k_r2_n);
+const Fp = ModField(p256_p, p256_k0_p, p256_r2_p);
+const Fn = ModField(p256_n, p256_k0_n, p256_r2_n);
 
 const Point = struct {
     x: Limbs,
@@ -186,7 +186,7 @@ const Point = struct {
 };
 
 fn pointDouble(p1: Point) Point {
-    if (p1.isInf() or isZeroLimbs(p1.y)) return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    if (p1.isInf() or isZeroLimbs(p1.y)) return .{ .x = @splat(0), .y = Fp.toMont(p256_one), .z = @splat(0) };
     // Complete-for-nonzero Jacobian doubling with a = -3:
     // delta = Z^2, gamma = Y^2, beta = X*gamma, alpha = 3*(X-delta)*(X+delta)
     const delta = Fp.sq(p1.z);
@@ -229,7 +229,7 @@ fn pointAdd(p1: Point, p2: Point) Point {
     const r = Fp.sub(s2, s1);
     if (isZeroLimbs(h)) {
         if (isZeroLimbs(r)) return pointDouble(p1);
-        return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+        return .{ .x = @splat(0), .y = Fp.toMont(p256_one), .z = @splat(0) };
     }
 
     const h2 = Fp.sq(h);
@@ -250,7 +250,7 @@ fn ctSelectPoint(mask: u32, a: Point, b_v: Point) Point {
 }
 
 fn pointInf() Point {
-    return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    return .{ .x = @splat(0), .y = Fp.toMont(p256_one), .z = @splat(0) };
 }
 
 fn pointDoubleCt(p1: Point) Point {
@@ -329,12 +329,12 @@ fn scalarMul(k: Limbs, base: Point) Point {
 fn parseUncompressedPoint(pub64: *const [64]u8) ?Point {
     const x_raw = limbsFromBe(pub64[0..32]);
     const y_raw = limbsFromBe(pub64[32..64]);
-    if (cmpLimbs(x_raw, k_p) != .lt or cmpLimbs(y_raw, k_p) != .lt) return null;
+    if (cmpLimbs(x_raw, p256_p) != .lt or cmpLimbs(y_raw, p256_p) != .lt) return null;
 
     const x = Fp.toMont(x_raw);
     const y = Fp.toMont(y_raw);
-    const b_m = Fp.toMont(k_b);
-    const one_m = Fp.toMont(k_one);
+    const b_m = Fp.toMont(p256_b);
+    const one_m = Fp.toMont(p256_one);
     const three_x = Fp.add(Fp.add(x, x), x);
     // y^2 == x^3 - 3x + b (mod p)
     const lhs = Fp.sq(y);
@@ -349,20 +349,20 @@ pub fn verifyPrehashed(pub_sec1: []const u8, digest32: [32]u8, sig64: [64]u8) en
 
     const r = limbsFromBe(sig64[0..32]);
     const s = limbsFromBe(sig64[32..64]);
-    if (isZeroLimbs(r) or cmpLimbs(r, k_n) != .lt) return .invalid_sig;
-    if (isZeroLimbs(s) or cmpLimbs(s, k_n) != .lt) return .invalid_sig;
+    if (isZeroLimbs(r) or cmpLimbs(r, p256_n) != .lt) return .invalid_sig;
+    if (isZeroLimbs(s) or cmpLimbs(s, p256_n) != .lt) return .invalid_sig;
 
     var e = limbsFromBe(&digest32);
-    if (cmpLimbs(e, k_n) != .lt) e = subRaw(e, k_n).val;
+    if (cmpLimbs(e, p256_n) != .lt) e = subRaw(e, p256_n).val;
 
-    const s_inv = Fn.inv(Fn.toMont(s), k_n_minus_2);
+    const s_inv = Fn.inv(Fn.toMont(s), p256_n_minus_2);
     const uu1 = Fn.fromMont(Fn.mul(Fn.toMont(e), s_inv));
     const uu2 = Fn.fromMont(Fn.mul(Fn.toMont(r), s_inv));
 
-    const g = Point{ .x = Fp.toMont(k_gx), .y = Fp.toMont(k_gy), .z = Fp.toMont(k_one) };
+    const g = Point{ .x = Fp.toMont(p256_gx), .y = Fp.toMont(p256_gy), .z = Fp.toMont(p256_one) };
     // Double-and-add Shamir trick over (uu1, G) and (uu2, Q)
     const g_plus_q = pointAdd(g, q);
-    var acc = Point{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    var acc = Point{ .x = @splat(0), .y = Fp.toMont(p256_one), .z = @splat(0) };
     var bit: usize = 256;
     while (bit > 0) {
         bit -= 1;
@@ -379,22 +379,22 @@ pub fn verifyPrehashed(pub_sec1: []const u8, digest32: [32]u8, sig64: [64]u8) en
     }
     if (acc.isInf()) return .invalid_sig;
 
-    const z_inv = Fp.inv(acc.z, k_p_minus_2);
+    const z_inv = Fp.inv(acc.z, p256_p_minus_2);
     const z_inv2 = Fp.sq(z_inv);
     var x_aff = Fp.fromMont(Fp.mul(acc.x, z_inv2));
-    if (cmpLimbs(x_aff, k_n) != .lt) x_aff = subRaw(x_aff, k_n).val;
+    if (cmpLimbs(x_aff, p256_n) != .lt) x_aff = subRaw(x_aff, p256_n).val;
     return if (cmpLimbs(x_aff, r) == .eq) .ok else .invalid_sig;
 }
 
 pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { ok, invalid_priv, invalid_pub } {
     var d = limbsFromBe(&priv32);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&d));
-    if (isZeroLimbs(d) or cmpLimbs(d, k_n) != .lt) return .invalid_priv;
+    if (isZeroLimbs(d) or cmpLimbs(d, p256_n) != .lt) return .invalid_priv;
     const q = parseUncompressedPoint(pub64) orelse return .invalid_pub;
     var p_res = scalarMul(d, q);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&p_res));
     if (p_res.isInf()) return .invalid_pub;
-    var z_inv = Fp.inv(p_res.z, k_p_minus_2);
+    var z_inv = Fp.inv(p_res.z, p256_p_minus_2);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&z_inv));
     var z_inv2 = Fp.sq(z_inv);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&z_inv2));

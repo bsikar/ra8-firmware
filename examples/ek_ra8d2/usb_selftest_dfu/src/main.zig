@@ -97,7 +97,7 @@ fn dfuNotify(_: ?*anyopaque, _: u32) callconv(.c) u32 {
 }
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_dfu, .payload = .{ .dfu = demo_usb_dfu } }};
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_dfu, .payload = .{ .dfu = demo_usb_dfu } }};
     const cfg: abi.UsbDeviceCfg = .{ .desc = &demo_usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework,
@@ -108,15 +108,15 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     const composed = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (composed != abi.k_ra8_ok) return composed;
+    if (composed != abi.ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn usbOpen() u32 {
-    if (buildFrameworks() != abi.k_ra8_ok) return abi.k_ra8_err_invalid_arg;
+    if (buildFrameworks() != abi.ok) return abi.invalid_arg;
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework,
         .device_cap = device_framework.len,
@@ -141,7 +141,7 @@ fn usbOpen() u32 {
         .framework_length = device_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_fs,
+        .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = app_cfg.dfu_usbx_pool_bytes,
@@ -156,19 +156,19 @@ fn usbOpen() u32 {
 
 fn dfuDeviceWorker(_: u32) callconv(.c) void {
     var e = usbOpen();
-    if (e != abi.k_ra8_ok) {
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = 2;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = 3;
-    e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
         return;
     }
@@ -180,7 +180,7 @@ fn dfuHostWorker(_: u32) callconv(.c) void {
     _ = abi._tx_thread_sleep(app_cfg.dfu_boot_wait_ticks);
     while (true) {
         const err = steps.dfuHostPass();
-        if (err == abi.k_ra8_ok) break;
+        if (err == abi.ok) break;
         @as(*volatile u32, &dbg_host_err).* = err;
         _ = abi._tx_thread_sleep(app_cfg.dfu_retry_ticks);
     }
@@ -200,16 +200,16 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = app_cfg.dfu_baud,
-        .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
+        .leds_mask = abi.ra8_board_bringup_led1 | abi.ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usb_port_init(abi.k_ra8_board_usb_port_fs, abi.k_ra8_board_usb_role_device) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usbhs_pwr_set(true) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbhs_pin_vbus, abi.k_ra8_psel_usb_hs, "dfu.hs_vbus") != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbfs_clock_enable() != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbhs_pll_enable() != abi.ok) panicHalt();
+    if (abi.ra8_board_usb_port_init(abi.ra8_board_usb_port_fs, abi.ra8_board_usb_role_device) != abi.ok) panicHalt();
+    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.ok) panicHalt();
+    if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "dfu.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
     abi._tx_initialize_kernel_enter();
     panicHalt();

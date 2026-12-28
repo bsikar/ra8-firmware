@@ -8,11 +8,11 @@ const c = @import("mocks_src_api");
 const Region = struct {
     start: usize = 0,
     end: usize = 0,
-    attr: c.Ra8FakeWorldAttr = c.k_ra8_fake_world_attr_secure,
+    attr: c.Ra8FakeWorldAttr = c.ra8_fake_world_attr_secure,
     in_use: bool = false,
 };
 
-var s_regions: [c.k_ra8_fake_world_max_regions]Region = @splat(.{});
+var s_regions: [c.ra8_fake_world_max_regions]Region = @splat(.{});
 
 export fn ra8_fake_world_reset() callconv(.c) void {
     for (&s_regions) |*r| {
@@ -22,7 +22,7 @@ export fn ra8_fake_world_reset() callconv(.c) void {
 
 fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.Ra8FakeWorldAttr) c.Ra8Err {
     if (len == 0) {
-        return c.k_ra8_err_invalid_arg;
+        return c.invalid_arg;
     }
     const base = if (ptr) |p| @intFromPtr(p) else 0;
     for (&s_regions) |*r| {
@@ -31,18 +31,18 @@ fn internalMark(ptr: ?*const anyopaque, len: u32, attr: c.Ra8FakeWorldAttr) c.Ra
             r.end = base +% @as(usize, len);
             r.attr = attr;
             r.in_use = true;
-            return c.k_ra8_ok;
+            return c.ok;
         }
     }
-    return c.k_ra8_err_no_mem;
+    return c.no_mem;
 }
 
 export fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
-    return internalMark(ptr, len, c.k_ra8_fake_world_attr_ns);
+    return internalMark(ptr, len, c.ra8_fake_world_attr_ns);
 }
 
 export fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) c.Ra8Err {
-    return internalMark(ptr, len, c.k_ra8_fake_world_attr_secure);
+    return internalMark(ptr, len, c.ra8_fake_world_attr_secure);
 }
 
 export fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool {
@@ -56,10 +56,10 @@ export fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callco
     for (&s_regions) |*r| {
         if (!r.in_use) continue;
         const overlaps = (r.start < want_end) and (r.end > want_start);
-        if (overlaps and (r.attr == c.k_ra8_fake_world_attr_secure)) {
+        if (overlaps and (r.attr == c.ra8_fake_world_attr_secure)) {
             return false;
         }
-        if ((r.attr == c.k_ra8_fake_world_attr_ns) and (r.start <= want_start) and (r.end >= want_end)) {
+        if ((r.attr == c.ra8_fake_world_attr_ns) and (r.start <= want_start) and (r.end >= want_end)) {
             ns_covered = true;
         }
     }

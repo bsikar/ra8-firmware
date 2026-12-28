@@ -6,16 +6,13 @@ const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
 const net_types = @import("net_types");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
-
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_device_port_fs: u8 = 0;
-const k_ra8_usb_class_cdc_acm: u8 = 1;
-const k_ra8_usb_desc_langid_en_us: u16 = 0x0409;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_device_port_fs: u8 = 0;
+const ra8_usb_class_cdc_acm: u8 = 1;
+const ra8_usb_desc_langid_en_us: u16 = 0x0409;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
 
 const tz_usb_state_cdc_ready: u32 = 2;
 const tz_usb_state_dcd_ready: u32 = 3;
@@ -202,7 +199,7 @@ const ns_usb_device: Ra8UsbDescDevice = .{
     .manufacturer = "Brighton Sikarskie",
     .product = "EK-RA8D2 CDC Echo!",
     .serial = "00000001",
-    .langid = k_ra8_usb_desc_langid_en_us,
+    .langid = ra8_usb_desc_langid_en_us,
     .max_power_ma = ns_usb_max_power_ma,
     .self_powered = false,
     .remote_wakeup = false,
@@ -218,11 +215,11 @@ const ns_usb_cdc: Ra8UsbDescCdcAcm = .{
     .high_speed = false,
 };
 
-var ns_device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var ns_device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
 var ns_device_framework_fs_len: u32 = 0;
-var ns_string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var ns_string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var ns_string_framework_len: u32 = 0;
-var ns_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var ns_language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var ns_language_id_framework_len: u32 = 0;
 
 fn ns_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
@@ -236,7 +233,7 @@ const ns_cdc_acm_driver: Ra8UsbDeviceClassDriver = .{
 
 fn nsUsbBuildFrameworks() u16 {
     const function: [1]Ra8UsbClass = .{.{
-        .kind = k_ra8_usb_class_cdc_acm,
+        .kind = ra8_usb_class_cdc_acm,
         .payload = .{ .cdc_acm = ns_usb_cdc },
     }};
     const cfg: Ra8UsbDeviceCfg = .{
@@ -253,11 +250,11 @@ fn nsUsbBuildFrameworks() u16 {
         .langid_cap = ns_language_id_framework.len,
     };
     const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     ns_device_framework_fs_len = fw.device_len;
     ns_string_framework_len = fw.strings_len;
     ns_language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
@@ -276,7 +273,7 @@ fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
 }
 
 fn nsUsbOpen() u16 {
-    if (nsUsbBuildFrameworks() != k_ra8_ok) return k_ra8_err_invalid_arg;
+    if (nsUsbBuildFrameworks() != core.err.ok) return core.err.invalid_arg;
     var fw: Ra8UsbDeviceFrameworks = .{
         .device = &ns_device_framework_fs,
         .device_cap = ns_device_framework_fs.len,
@@ -294,7 +291,7 @@ fn nsUsbOpen() u16 {
         .parameter_change = null,
     };
     const cfg: Ra8UsbDeviceOpenCfg = .{
-        .port = k_ra8_usb_device_port_fs,
+        .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = ns_usb_pool_bytes,
@@ -315,19 +312,19 @@ fn ns_usb_worker(arg: u32) callconv(.c) void {
     const disp_p: *volatile u32 = &g_tz_usb_dispatch_count;
     const match_p: *volatile u32 = &g_tz_nsc_cgc_usb_match;
 
-    if (nsUsbOpen() != k_ra8_ok) return;
+    if (nsUsbOpen() != core.err.ok) return;
     state_p.* = tz_usb_state_cdc_ready;
 
-    if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs) != k_ra8_ok) return;
+    if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs) != core.err.ok) return;
     state_p.* = tz_usb_state_dcd_ready;
 
-    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
+    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != core.err.ok) return;
     state_p.* = tz_usb_state_attached;
 
     state_p.* = tz_usb_state_dispatched;
     while (true) {
-        hal.abi.ra8_usb_dispatch(k_ra8_usb_speed_fs);
-        intsts_p.* |= hal.abi.ra8_usb_intsts0_snapshot(k_ra8_usb_speed_fs);
+        hal.abi.ra8_usb_dispatch(ra8_usb_speed_fs);
+        intsts_p.* |= hal.abi.ra8_usb_intsts0_snapshot(ra8_usb_speed_fs);
         disp_p.* += 1;
         match_p.* += 1;
     }

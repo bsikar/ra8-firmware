@@ -11,15 +11,15 @@ extern fn SysTick_Handler() callconv(.c) void;
 const t_source_hz: u32 = 1000000;
 
 test "ra8_time_init rejects 0 Hz" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_time_init(0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_time_init(0));
 }
 
 test "ra8_time_init accepts sane cpu_hz" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(1000000));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(1000000));
 }
 
 test "tick counter advances on on_tick" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(t_source_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(t_source_hz));
     const start = c.ra8_time_ms();
     c.ra8_time_on_tick();
     c.ra8_time_on_tick();
@@ -28,17 +28,17 @@ test "tick counter advances on on_tick" {
 }
 
 test "short aliases forward to systick" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(t_source_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(t_source_hz));
     try std.testing.expectEqual(c.ra8_time_ms(), c.ra8_now_ms());
 }
 
 test "ra8_time_init rejects cpu_hz that yields reload=0" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_time_init(1001));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_time_init(1999));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_time_init(1001));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_time_init(1999));
 }
 
 test "SysTick_Handler increments tick counter" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(t_source_hz));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(t_source_hz));
     const before = c.ra8_time_ms();
     SysTick_Handler();
     SysTick_Handler();

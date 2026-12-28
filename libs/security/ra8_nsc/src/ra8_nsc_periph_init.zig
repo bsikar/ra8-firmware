@@ -8,8 +8,8 @@ const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag = "NSCPRH";
-const k_ra8_clock_id_cpuclk0: u8 = 0;
-const k_ra8_nsc_uart_log_baud: u32 = 115200;
+const ra8_clock_id_cpuclk0: u8 = 0;
+const ra8_nsc_uart_log_baud: u32 = 115200;
 
 extern fn ra8_mstp_init() callconv(.c) abi.Err;
 extern fn ra8_pwr_init() callconv(.c) abi.Err;
@@ -32,46 +32,46 @@ fn uartLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 }
 
 fn periphInit() callconv(.c) abi.Err {
-    if (s_initialized) return abi.k_ra8_ok;
+    if (s_initialized) return abi.ok;
 
     var err = ra8_mstp_init();
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         abi.ra8_log_emit_error_val(s_tag, "ra8_mstp_init", err);
-        return abi.k_ra8_err_hw_init_failed;
+        return abi.hw_init_failed;
     }
 
     err = ra8_pwr_init();
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         abi.ra8_log_emit_error_val(s_tag, "ra8_pwr_init", err);
-        return abi.k_ra8_err_hw_init_failed;
+        return abi.hw_init_failed;
     }
 
     err = ra8_isr_init();
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         abi.ra8_log_emit_error_val(s_tag, "ra8_isr_init", err);
-        return abi.k_ra8_err_hw_init_failed;
+        return abi.hw_init_failed;
     }
 
     err = ra8_dma_init();
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         abi.ra8_log_emit_error_val(s_tag, "ra8_dma_init", err);
-        return abi.k_ra8_err_hw_init_failed;
+        return abi.hw_init_failed;
     }
 
     var cpuclk0_hz: u32 = 0;
-    if (ra8_cgc_get_clock_hz(k_ra8_clock_id_cpuclk0, &cpuclk0_hz) == abi.k_ra8_ok and cpuclk0_hz > 0) {
+    if (ra8_cgc_get_clock_hz(ra8_clock_id_cpuclk0, &cpuclk0_hz) == abi.ok and cpuclk0_hz > 0) {
         _ = ra8_time_init(cpuclk0_hz);
     }
 
     if (nsc_options.app_uart_log) {
-        if (ra8_board_uart_console_init(k_ra8_nsc_uart_log_baud) == abi.k_ra8_ok) {
+        if (ra8_board_uart_console_init(ra8_nsc_uart_log_baud) == abi.ok) {
             ra8_log_set_byte_sink(&uartLogSink, null);
         }
     }
 
     s_initialized = true;
     abi.ra8_log_emit_info(s_tag, "secure substrate up");
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 comptime {

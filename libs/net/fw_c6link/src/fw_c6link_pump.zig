@@ -26,13 +26,13 @@ comptime {
             @compileError("Stats." ++ name ++ " offset drifted");
         }
     }
-    if (frame.Frame.bytes != c.k_ra8_c6link_frame_bytes) @compileError("frame size drifted");
-    if (pump.Timing.hs_wait_ms != c.k_ra8_c6link_hs_wait_ms) @compileError("hs_wait_ms drifted");
-    if (pump.Timing.hs_poll_ms != c.k_ra8_c6link_hs_poll_ms) @compileError("hs_poll_ms drifted");
-    if (pump.Timing.hs_giveup != c.k_ra8_c6link_hs_giveup) @compileError("hs_giveup drifted");
-    if (pump.Timing.gap_ms != c.k_ra8_c6link_gap_ms) @compileError("gap_ms drifted");
-    if (Err.spi_error != c.k_ra8_err_spi_error) @compileError("k_ra8_err_spi_error drifted");
-    if (Err.hw_timeout != c.k_ra8_err_hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
+    if (frame.Frame.bytes != c.ra8_c6link_frame_bytes) @compileError("frame size drifted");
+    if (pump.Timing.hs_wait_ms != c.ra8_c6link_hs_wait_ms) @compileError("hs_wait_ms drifted");
+    if (pump.Timing.hs_poll_ms != c.ra8_c6link_hs_poll_ms) @compileError("hs_poll_ms drifted");
+    if (pump.Timing.hs_giveup != c.ra8_c6link_hs_giveup) @compileError("hs_giveup drifted");
+    if (pump.Timing.gap_ms != c.ra8_c6link_gap_ms) @compileError("gap_ms drifted");
+    if (Err.spi_error != c.spi_error) @compileError("k_ra8_err_spi_error drifted");
+    if (Err.hw_timeout != c.hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
 }
 
 /// The open handle seen as a pump port.
@@ -71,7 +71,7 @@ const LinkPort = struct {
 
     pub fn transfer(self: LinkPort) bool {
         const clock = self.link.transport.transfer orelse return false;
-        return clock(self.link.transport.ctx, &self.link.tx, &self.link.rx, frame.Frame.bytes) == c.k_ra8_ok;
+        return clock(self.link.transport.ctx, &self.link.tx, &self.link.rx, frame.Frame.bytes) == c.ok;
     }
 
     pub fn dispatch(self: LinkPort, view: frame.View) bool {

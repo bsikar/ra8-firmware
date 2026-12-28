@@ -48,16 +48,16 @@ fn prep() !void {
     const spi_cfg: c.Ra8SpiCfg = .{
         .baud_hz = epaper_test_baud_hz,
         .pclka_hz = epaper_test_pclka_hz,
-        .mode = c.k_ra8_spi_mode_0,
+        .mode = c.ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &spi_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&state_bus), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_as_ops(&state_bus, &bus_ops));
+    try std.testing.expectEqual(c.ok, c.ra8_spi_init(0, &spi_cfg));
+    try std.testing.expectEqual(c.ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&state_bus), 0));
+    try std.testing.expectEqual(c.ok, c.ra8_io_spi_bus_as_ops(&state_bus, &bus_ops));
 }
 
 fn stageSpsrReady() void {
-    const both: u32 = @as(u32, soc.spi.k_ra8_spsr_mask_sptef) | @as(u32, soc.spi.k_ra8_spsr_mask_sprf);
+    const both: u32 = @as(u32, soc.spi.ra8_spsr_mask_sptef) | @as(u32, soc.spi.ra8_spsr_mask_sprf);
     for (0..2) |ch| {
         const reg = soc.spi.ra8_spi(@intCast(ch));
         if (reg != null) {
@@ -74,78 +74,78 @@ test "epaper write_cmd: second HRDY wait timeout re-raises" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_cmd_second));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_cmd_second));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_sleep());
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }
 
 test "epaper write_data16: first HRDY wait timeout re-raises" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_data_first));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_data_first));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
     try std.testing.expect(!hal.epaper.ra8_epaper_vcom_verified());
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
     try std.testing.expect(hal.epaper.ra8_epaper_vcom_verified());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }
 
 test "epaper write_data16: second HRDY wait timeout re-raises" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_data_second));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_data_second));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
     try std.testing.expect(!hal.epaper.ra8_epaper_vcom_verified());
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_set_vcom(epaper_test_vcom_loopback));
     try std.testing.expect(hal.epaper.ra8_epaper_vcom_verified());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }
 
 test "epaper read_data16: first HRDY wait timeout re-raises" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
 
     var mv: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_read_first));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_get_vcom(&mv));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_read_first));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_get_vcom(&mv));
     try std.testing.expectEqual(@as(u16, 0), mv);
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_get_vcom(&mv));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_get_vcom(&mv));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }
 
 test "epaper read_data16: second HRDY wait timeout re-raises" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
 
     var mv: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_read_second));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_get_vcom(&mv));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(hrdyKey(&cfg), epaper_wait_read_second));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_get_vcom(&mv));
     try std.testing.expectEqual(@as(u16, 0), mv);
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_get_vcom(&mv));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_get_vcom(&mv));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }
 
 test "epaper init: post-reset HRDY wait timeout re-raises" {
@@ -153,12 +153,12 @@ test "epaper init: post-reset HRDY wait timeout re-raises" {
     stageSpsrReady();
     const cfg = makeCfg();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(hrdyKey(&cfg)));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(hrdyKey(&cfg)));
+    try std.testing.expectEqual(c.hw_timeout, hal.epaper.ra8_epaper_init(&cfg));
     try std.testing.expect(!hal.epaper.ra8_epaper_vcom_verified());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.invalid_state, hal.epaper.ra8_epaper_sleep());
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_sleep());
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_init(&cfg));
+    try std.testing.expectEqual(c.ok, hal.epaper.ra8_epaper_sleep());
 }

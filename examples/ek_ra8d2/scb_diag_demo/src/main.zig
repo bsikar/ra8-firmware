@@ -7,9 +7,9 @@ const core = @import("fw_core");
 const baud: u32 = 115200;
 const period_ms: u32 = 1000;
 const hex_digits: u32 = 8;
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
 
 const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
@@ -77,17 +77,17 @@ fn probeAndReport() bool {
     writeStr(" sfar=");
     writeHex32(fs.sfar);
     writeStr("\r\n");
-    return err == k_ra8_ok and fs.cfsr == 0 and fs.hfsr == 0;
+    return err == ok and fs.cfsr == 0 and fs.hfsr == 0;
 }
 
 pub fn main() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = Ra8BoardBringupCfg{ .console_baud = baud, .leds_mask = ra8_board_bringup_led1 };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
+    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
     while (true) {
         writeStr(if (probeAndReport()) "scb: probe PASS\r\n" else "scb: probe FAIL\r\n");
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         ra8_delay_ms(period_ms);
     }
     while (true) asm volatile ("wfi");

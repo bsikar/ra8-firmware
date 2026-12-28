@@ -37,7 +37,7 @@ var read_fails: bool = false;
 var handler_calls: u32 = 0;
 var handler_arg: ?*anyopaque = null;
 var input_inits: u32 = 0;
-var last_pull: c.Ra8PinPull = c.k_ra8_pull_none;
+var last_pull: c.Ra8PinPull = c.ra8_pull_none;
 
 fn portPtr(port: u8) ?*anyopaque {
     return @ptrFromInt(@as(usize, port));
@@ -63,9 +63,9 @@ fn mockRow(pin: c.Ra8PortPin) ?*MockLevel {
 
 fn mockOutputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, init_level: c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
-    const row = mockRow(pin) orelse return c.k_ra8_err_no_mem;
+    const row = mockRow(pin) orelse return c.no_mem;
     row.level = init_level;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockWrite(ctx: ?*anyopaque, pin: c.Ra8PortPin, level: c.Ra8Level) callconv(.c) c.Ra8Err {
@@ -74,25 +74,25 @@ fn mockWrite(ctx: ?*anyopaque, pin: c.Ra8PortPin, level: c.Ra8Level) callconv(.c
 
 fn mockRead(ctx: ?*anyopaque, pin: c.Ra8PortPin, out_level: ?*c.Ra8Level) callconv(.c) c.Ra8Err {
     _ = ctx;
-    if (read_fails or out_level == null) return c.k_ra8_err_hw_timeout;
-    const row = mockRow(pin) orelse return c.k_ra8_err_no_mem;
-    out_level.?.* = if (row.level != 0) c.k_ra8_level_high else c.k_ra8_level_low;
-    return c.k_ra8_ok;
+    if (read_fails or out_level == null) return c.hw_timeout;
+    const row = mockRow(pin) orelse return c.no_mem;
+    out_level.?.* = if (row.level != 0) c.ra8_level_high else c.ra8_level_low;
+    return c.ok;
 }
 
 fn mockToggle(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     _ = ctx;
-    const row = mockRow(pin) orelse return c.k_ra8_err_no_mem;
+    const row = mockRow(pin) orelse return c.no_mem;
     row.level = if (row.level != gpio_test_level_low) gpio_test_level_low else gpio_test_level_high;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockInputInit(ctx: ?*anyopaque, pin: c.Ra8PortPin, pull: c.Ra8PinPull) callconv(.c) c.Ra8Err {
     _ = ctx;
-    _ = mockRow(pin) orelse return c.k_ra8_err_no_mem;
+    _ = mockRow(pin) orelse return c.no_mem;
     input_inits += 1;
     last_pull = pull;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn mockRelease(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
@@ -100,10 +100,10 @@ fn mockRelease(ctx: ?*anyopaque, pin: c.Ra8PortPin) callconv(.c) c.Ra8Err {
     for (&levels) |*row| {
         if (row.used and row.pin == pin) {
             row.used = false;
-            return c.k_ra8_ok;
+            return c.ok;
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const mock_pin_if: c.Ra8PinInterface = .{
@@ -133,7 +133,7 @@ fn getLevel(pin: c.Ra8PortPin) !u8 {
 
 fn boundVtable() !c.HostedOsiFuncs {
     var funcs: c.HostedOsiFuncs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     return funcs;
 }
 
@@ -148,13 +148,13 @@ fn resetState() void {
     handler_calls = 0;
     handler_arg = null;
     input_inits = 0;
-    last_pull = c.k_ra8_pull_none;
+    last_pull = c.ra8_pull_none;
     c.priv_ra8_esp_hosted_gpio_set_pin_interface(&mock_pin_if);
 }
 
 test "esp_hosted gpio: port/pin decode round trip and rejections" {
     resetState();
-    var pin: c.Ra8PortPin = c.k_ra8_pin_none;
+    var pin: c.Ra8PortPin = c.ra8_pin_none;
 
     // Port 0 encodes as a null pointer, which is valid rather than absent.
     try std.testing.expect(c.priv_ra8_esp_hosted_gpio_decode_pin(
@@ -196,10 +196,10 @@ test "esp_hosted gpio: port/pin decode round trip and rejections" {
 
 test "esp_hosted gpio: bind populates the eight GPIO rows" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_gpio_bind(null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_gpio_bind(null));
 
     var funcs: c.HostedOsiFuncs = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_gpio_bind(&funcs));
     try std.testing.expect(funcs._h_config_gpio != null);
     try std.testing.expect(funcs._h_config_gpio_as_interrupt != null);
     try std.testing.expect(funcs._h_teardown_gpio_interrupt != null);
@@ -223,7 +223,7 @@ test "esp_hosted gpio: config_gpio directions and refusals" {
 
     try std.testing.expectEqual(c.RET_OK, f._h_config_gpio.?(prt, num, c.H_GPIO_MODE_DEF_INPUT));
     try std.testing.expectEqual(@as(u32, 1), input_inits);
-    try std.testing.expectEqual(c.k_ra8_pull_none, last_pull);
+    try std.testing.expectEqual(c.ra8_pull_none, last_pull);
 
     try std.testing.expectEqual(c.RET_INVALID, f._h_config_gpio.?(prt, num, gpio_test_bad_mode));
     try std.testing.expectEqual(
@@ -275,11 +275,11 @@ test "esp_hosted gpio: pull-up is real, pull-down is refused" {
     );
     try std.testing.expectEqual(c.RET_OK, f._h_pull_gpio.?(prt, num, c.H_GPIO_PULL_UP, c.H_ENABLE));
     try std.testing.expectEqual(@as(u32, 1), input_inits);
-    try std.testing.expectEqual(c.k_ra8_pull_up, last_pull);
+    try std.testing.expectEqual(c.ra8_pull_up, last_pull);
 
     try std.testing.expectEqual(c.RET_OK, f._h_pull_gpio.?(prt, num, c.H_GPIO_PULL_UP, c.H_DISABLE));
     try std.testing.expectEqual(@as(u32, 2), input_inits);
-    try std.testing.expectEqual(c.k_ra8_pull_none, last_pull);
+    try std.testing.expectEqual(c.ra8_pull_none, last_pull);
 
     try std.testing.expectEqual(
         c.RET_INVALID,
@@ -303,7 +303,7 @@ test "esp_hosted gpio: hold refuses honestly, wakeup reason is real" {
     try std.testing.expectEqual(c.HOSTED_WAKEUP_NORMAL_REBOOT, f._h_get_host_wakeup_or_reboot_reason.?());
 
     // HUM Ch 6.2.2 "RSTSR0" p 257-258
-    soc.reset.ra8_reset_rstsr0().* = soc.reset.k_ra8_reset_rstsr0_dpsrstf_msk;
+    soc.reset.ra8_reset_rstsr0().* = soc.reset.ra8_reset_rstsr0_dpsrstf_msk;
     c.ra8_reset_test_only_reset_state();
     try std.testing.expectEqual(c.HOSTED_WAKEUP_DEEP_SLEEP, f._h_get_host_wakeup_or_reboot_reason.?());
 }
@@ -312,28 +312,28 @@ test "esp_hosted gpio: edge detection across every sense and pair" {
     resetState();
 
     // Falling: only 1 -> 0 counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.ra8_icu_irqmd_falling));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.ra8_icu_irqmd_falling));
 
     // Rising: only 0 -> 1 counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.ra8_icu_irqmd_rising));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.ra8_icu_irqmd_rising));
 
     // Both: any transition counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_both));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_both));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_both));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_both));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.ra8_icu_irqmd_both));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.ra8_icu_irqmd_both));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.ra8_icu_irqmd_both));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.ra8_icu_irqmd_both));
 
     // Low level: current sample alone decides.
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_low));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_low));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_low));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_low));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.ra8_icu_irqmd_low));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.ra8_icu_irqmd_low));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.ra8_icu_irqmd_low));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.ra8_icu_irqmd_low));
 
     // Out-of-range sense reports no event.
     try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, @intCast(gpio_test_bad_sense)));
@@ -342,14 +342,14 @@ test "esp_hosted gpio: edge detection across every sense and pair" {
 test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
     resetState();
     const f = try boundVtable();
-    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_handshake;
+    const pin: c.Ra8PortPin = c.ra8_esp_hosted_pin_handshake;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
-    const spare: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
+    const spare: c.Ra8PortPin = c.ra8_esp_hosted_pin_data_ready;
     const spare_prt = c.RA8_ESP_HOSTED_GPIO_PORT(spare);
     const spare_num = hostedGpioPin(spare);
 
-    try std.testing.expect(c.ra8_esp_hosted_pin_irq_num(pin) != c.k_ra8_esp_hosted_irq_none);
+    try std.testing.expect(c.ra8_esp_hosted_pin_irq_num(pin) != c.ra8_esp_hosted_irq_none);
     try std.testing.expectEqual(
         c.RET_OK,
         f._h_config_gpio_as_interrupt.?(prt, num, c.H_DR_INTR_EDGE, countHandler, &levels[0]),
@@ -371,7 +371,7 @@ test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
 test "esp_hosted gpio: interrupt configuration rejects bad arguments" {
     resetState();
     const f = try boundVtable();
-    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
+    const pin: c.Ra8PortPin = c.ra8_esp_hosted_pin_data_ready;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
 
@@ -406,14 +406,14 @@ test "esp_hosted gpio: interrupt configuration rejects bad arguments" {
 test "esp_hosted gpio: a pin with no ICU channel is sampled in software" {
     resetState();
     const f = try boundVtable();
-    const pin: c.Ra8PortPin = c.k_ra8_esp_hosted_pin_data_ready;
+    const pin: c.Ra8PortPin = c.ra8_esp_hosted_pin_data_ready;
     const prt = c.RA8_ESP_HOSTED_GPIO_PORT(pin);
     const num = hostedGpioPin(pin);
 
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_irq_none, c.ra8_esp_hosted_pin_irq_num(pin));
+    try std.testing.expectEqual(c.ra8_esp_hosted_irq_none, c.ra8_esp_hosted_pin_irq_num(pin));
     try setLevel(pin, c.H_DR_VAL_INACTIVE);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(gpio_test_poll_ms),
     );
     try std.testing.expectEqual(
@@ -444,48 +444,48 @@ test "esp_hosted gpio: a pin with no ICU channel is sampled in software" {
 
 test "esp_hosted gpio: the polled table fills up and then refuses" {
     resetState();
-    const sense: u8 = soc.icu.k_ra8_icu_irqmd_rising;
+    const sense: u8 = soc.icu.ra8_icu_irqmd_rising;
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.priv_ra8_esp_hosted_gpio_edge_register(c.RA8_PIN(c.k_ra8_port_4, c.k_ra8_pin_0), sense, null, null),
+        c.null_ptr,
+        c.priv_ra8_esp_hosted_gpio_edge_register(c.RA8_PIN(c.ra8_port_4, c.ra8_pin_0), sense, null, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.priv_ra8_esp_hosted_gpio_edge_register(
-            c.RA8_PIN(c.k_ra8_port_4, c.k_ra8_pin_0),
+            c.RA8_PIN(c.ra8_port_4, c.ra8_pin_0),
             @intCast(gpio_test_bad_sense),
             countHandler,
             null,
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(gpio_test_poll_ms));
+    try std.testing.expectEqual(c.invalid_arg, c.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(0));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(gpio_test_poll_ms));
 
-    for (0..c.k_ra8_esp_hosted_gpio_row_max) |i| {
-        const pin = c.RA8_PIN(c.k_ra8_port_4, @as(u8, @intCast(i)));
+    for (0..c.ra8_esp_hosted_gpio_row_max) |i| {
+        const pin = c.RA8_PIN(c.ra8_port_4, @as(u8, @intCast(i)));
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             c.priv_ra8_esp_hosted_gpio_edge_register(pin, sense, countHandler, null),
         );
         try std.testing.expectEqual(
-            c.k_ra8_err_exists,
+            c.exists,
             c.priv_ra8_esp_hosted_gpio_edge_register(pin, sense, countHandler, null),
         );
     }
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_gpio_row_max, c.priv_ra8_esp_hosted_gpio_edge_count());
+    try std.testing.expectEqual(c.ra8_esp_hosted_gpio_row_max, c.priv_ra8_esp_hosted_gpio_edge_count());
 
-    const overflow = c.RA8_PIN(c.k_ra8_port_4, c.k_ra8_esp_hosted_gpio_row_max);
+    const overflow = c.RA8_PIN(c.ra8_port_4, c.ra8_esp_hosted_gpio_row_max);
     try std.testing.expectEqual(
-        c.k_ra8_err_no_mem,
+        c.no_mem,
         c.priv_ra8_esp_hosted_gpio_edge_register(overflow, sense, countHandler, null),
     );
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.priv_ra8_esp_hosted_gpio_edge_unregister(overflow));
-    for (0..c.k_ra8_esp_hosted_gpio_row_max) |i| {
+    try std.testing.expectEqual(c.not_found, c.priv_ra8_esp_hosted_gpio_edge_unregister(overflow));
+    for (0..c.ra8_esp_hosted_gpio_row_max) |i| {
         try std.testing.expectEqual(
-            c.k_ra8_ok,
-            c.priv_ra8_esp_hosted_gpio_edge_unregister(c.RA8_PIN(c.k_ra8_port_4, @as(u8, @intCast(i)))),
+            c.ok,
+            c.priv_ra8_esp_hosted_gpio_edge_unregister(c.RA8_PIN(c.ra8_port_4, @as(u8, @intCast(i)))),
         );
     }
     try std.testing.expectEqual(@as(u8, 0), c.priv_ra8_esp_hosted_gpio_edge_count());

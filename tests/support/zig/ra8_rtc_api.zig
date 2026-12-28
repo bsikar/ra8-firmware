@@ -16,14 +16,14 @@ pub fn forC(comptime C: type) type {
         };
 
         pub const Ra8RtcClkSrc = u8;
-        pub const k_ra8_rtc_clk_subclock: Ra8RtcClkSrc = 0;
-        pub const k_ra8_rtc_clk_loco: Ra8RtcClkSrc = 1;
+        pub const ra8_rtc_clk_subclock: Ra8RtcClkSrc = 0;
+        pub const ra8_rtc_clk_loco: Ra8RtcClkSrc = 1;
 
         pub const Ra8RtcIrqMask = u8;
-        pub const k_ra8_rtc_irq_none: Ra8RtcIrqMask = 0x00;
-        pub const k_ra8_rtc_irq_alarm: Ra8RtcIrqMask = 0x01;
-        pub const k_ra8_rtc_irq_carry: Ra8RtcIrqMask = 0x02;
-        pub const k_ra8_rtc_irq_periodic: Ra8RtcIrqMask = 0x04;
+        pub const ra8_rtc_irq_none: Ra8RtcIrqMask = 0x00;
+        pub const ra8_rtc_irq_alarm: Ra8RtcIrqMask = 0x01;
+        pub const ra8_rtc_irq_carry: Ra8RtcIrqMask = 0x02;
+        pub const ra8_rtc_irq_periodic: Ra8RtcIrqMask = 0x04;
 
         pub const Ra8RtcEventFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 

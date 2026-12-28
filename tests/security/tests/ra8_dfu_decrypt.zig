@@ -31,17 +31,17 @@ const t_plain_bias: usize = 5;
 const t_unaligned_off: usize = 1;
 const t_overlap_off: usize = 16;
 
-const golden_d_dev = [c.k_ra8_dfu_enc_privkey_bytes]u8{
+const golden_d_dev = [c.ra8_dfu_enc_privkey_bytes]u8{
     0x3B, 0x11, 0x42, 0x55, 0x7A, 0x89, 0x01, 0xCE, 0x44, 0x22, 0x99,
     0x10, 0xAB, 0xCD, 0xEF, 0x01, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC,
     0xDE, 0xF0, 0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10,
 };
 
-const golden_fp = [c.k_ra8_dfu_enc_fingerprint_bytes]u8{
+const golden_fp = [c.ra8_dfu_enc_fingerprint_bytes]u8{
     0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xA9, 0xBA, 0xCB,
 };
 
-const golden_envelope = [c.k_ra8_dfu_enc_envelope_bytes]u8{
+const golden_envelope = [c.ra8_dfu_enc_envelope_bytes]u8{
     0x4E, 0x45, 0x38, 0x52, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00,
     0x04, 0x60, 0xFE, 0xD4, 0xBA, 0x25, 0x5A, 0x9D, 0x31, 0xC9, 0x61, 0xEB, 0x74, 0xC6, 0x35, 0x6D,
     0x68, 0xC0, 0x49, 0xB8, 0x92, 0x3B, 0x61, 0xFA, 0x6C, 0xE6, 0x69, 0x62, 0x2E, 0x60, 0xF2, 0x9F,
@@ -70,7 +70,7 @@ const golden_ciphertext = [t_golden_body_len]u8{
     0x4F, 0xB8, 0x04, 0x53, 0x32, 0x5E, 0xA7, 0xB1, 0x37, 0x18, 0xB2, 0x34,
 };
 
-const py256_envelope = [c.k_ra8_dfu_enc_envelope_bytes]u8{
+const py256_envelope = [c.ra8_dfu_enc_envelope_bytes]u8{
     0x4E, 0x45, 0x38, 0x52, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01,
     0x00, 0x00, 0x04, 0x3F, 0x2D, 0x6D, 0x0A, 0x38, 0x22, 0x57, 0x9F, 0x76, 0x20, 0xA0,
     0xA9, 0xCC, 0x89, 0x15, 0x7E, 0x44, 0x51, 0x25, 0x60, 0xE5, 0xEA, 0x2D, 0x51, 0xC8,
@@ -124,10 +124,10 @@ fn allBytesEq(buf: []const u8, value: u8) bool {
 
 fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.Ra8RotTrailer) !void {
     ensurePsaInit();
-    var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var digest: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
-        c.k_ra8_psa_alg_sha_256,
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_hash_compute(
+        c.ra8_psa_alg_sha_256,
         body.ptr,
         body.len,
         &digest,
@@ -137,25 +137,25 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.Ra8RotTrailer) !vo
 
     var rootkey: ?[*]const u8 = null;
     var rootlen: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
     var sattr: c.FwPsaKeyAttr = .{};
-    sattr.type = c.k_ra8_psa_key_type_ecc_p256_priv;
-    sattr.alg = c.k_ra8_psa_alg_ecdsa_sha_256;
-    sattr.usage = c.k_ra8_psa_usage_sign;
+    sattr.type = c.ra8_psa_key_type_ecc_p256_priv;
+    sattr.alg = c.ra8_psa_alg_ecdsa_sha_256;
+    sattr.usage = c.ra8_psa_usage_sign;
     var signer: c.FwPsaKey = null;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
 
-    var combined: [@sizeOf(u32) + c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var combined: [@sizeOf(u32) + c.ra8_rot_digest_bytes]u8 = @splat(0);
     for (0..@sizeOf(u32)) |i| {
         combined[i] = @truncate(img_ver >> @intCast(i * t_octet_bits));
     }
     @memcpy(combined[@sizeOf(u32)..], &digest);
 
-    var bound: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var bound: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var bound_len: usize = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
-        c.k_ra8_psa_alg_sha_256,
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_hash_compute(
+        c.ra8_psa_alg_sha_256,
         &combined,
         combined.len,
         &bound,
@@ -163,11 +163,11 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.Ra8RotTrailer) !vo
         &bound_len,
     ));
 
-    var sig: [c.k_ra8_rot_sig_bytes]u8 = @splat(0);
+    var sig: [c.ra8_rot_sig_bytes]u8 = @splat(0);
     var siglen: usize = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_sign_hash(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_sign_hash(
         signer,
-        c.k_ra8_psa_alg_ecdsa_sha_256,
+        c.ra8_psa_alg_ecdsa_sha_256,
         &bound,
         bound.len,
         &sig,
@@ -177,8 +177,8 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.Ra8RotTrailer) !vo
     _ = c.fw_psa_key_destroy(signer);
 
     out.* = c.Ra8RotTrailer{};
-    out.magic = @intCast(c.k_ra8_rot_trailer_magic);
-    out.version = @intCast(c.k_ra8_rot_version);
+    out.magic = @intCast(c.ra8_rot_trailer_magic);
+    out.version = @intCast(c.ra8_rot_version);
     out.img_version = img_ver;
     out.body_len = @intCast(body.len);
     out.sig_len = @intCast(siglen);
@@ -186,35 +186,35 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.Ra8RotTrailer) !vo
     @memcpy(out.sig[0..siglen], sig[0..siglen]);
 }
 
-fn provisionHostKey(scalar32: *const [c.k_ra8_dfu_enc_privkey_bytes]u8) !void {
+fn provisionHostKey(scalar32: *const [c.ra8_dfu_enc_privkey_bytes]u8) !void {
     c.ra8_dfu_enc_key_reset_host_otp();
     var rec: c.Ra8DfuEncKeyRecord = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_record_seal(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_enc_key_record_seal(
         t_key_id,
-        c.k_ra8_dfu_enc_flag_ecies_p256,
+        c.ra8_dfu_enc_flag_ecies_p256,
         scalar32,
         &golden_fp,
         &rec,
     ));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_key_provision_otp(&rec));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_enc_key_provision_otp(&rec));
     c.ra8_dfu_enc_key_record_zeroize(&rec);
 }
 
-const EncryptedSlotLen = t_golden_body_len + c.k_ra8_dfu_enc_envelope_bytes + @sizeOf(c.Ra8RotTrailer);
+const EncryptedSlotLen = t_golden_body_len + c.ra8_dfu_enc_envelope_bytes + @sizeOf(c.Ra8RotTrailer);
 
 fn buildGoldenEncryptedSlot(out_slot: *[EncryptedSlotLen]u8) !void {
     @memcpy(out_slot[0..t_golden_body_len], &golden_ciphertext);
-    @memcpy(out_slot[t_golden_body_len .. t_golden_body_len + c.k_ra8_dfu_enc_envelope_bytes], &golden_envelope);
+    @memcpy(out_slot[t_golden_body_len .. t_golden_body_len + c.ra8_dfu_enc_envelope_bytes], &golden_envelope);
     var trailer: c.Ra8RotTrailer = .{};
     try buildSignedTrailer(&golden_plaintext, t_img_version, &trailer);
-    @memcpy(out_slot[t_golden_body_len + c.k_ra8_dfu_enc_envelope_bytes ..], std.mem.asBytes(&trailer));
+    @memcpy(out_slot[t_golden_body_len + c.ra8_dfu_enc_envelope_bytes ..], std.mem.asBytes(&trailer));
 }
 
 fn readGoldenDevKey(out_record: ?*c.Ra8DfuEncKeyRecord) callconv(.c) c.Ra8Err {
-    if (out_record == null) return c.k_ra8_err_null_ptr;
+    if (out_record == null) return c.null_ptr;
     return c.ra8_dfu_enc_key_record_seal(
         t_key_id,
-        c.k_ra8_dfu_enc_flag_ecies_p256 | c.k_ra8_dfu_enc_flag_dev_only,
+        c.ra8_dfu_enc_flag_ecies_p256 | c.ra8_dfu_enc_flag_dev_only,
         &golden_d_dev,
         &golden_fp,
         out_record,
@@ -225,10 +225,10 @@ test "ra8_dfu_decrypt: golden ECIES-P256 + AES-128-CTR interop vector" {
     ensurePsaInit();
     var env: c.Ra8DfuEncEnvelope = .{};
     @memcpy(std.mem.asBytes(&env), &golden_envelope);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_envelope_validate(&env, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_enc_envelope_validate(&env, t_golden_body_len));
 
     var recovered: [t_golden_body_len]u8 = @splat(t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_body_with_key(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_body_with_key(
         &golden_ciphertext,
         t_golden_body_len,
         &env,
@@ -247,7 +247,7 @@ test "ra8_dfu_decrypt: good key decrypt-to-SRAM + ROT1 verify PASS" {
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = 0;
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -273,7 +273,7 @@ test "ra8_dfu_decrypt: wrong key -> HMAC fail + SRAM scrubbed" {
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = t_bad_magic;
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -296,7 +296,7 @@ test "ra8_dfu_decrypt: tampered ciphertext -> ROT1 fail + SRAM scrubbed" {
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = 0;
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -315,12 +315,12 @@ test "ra8_dfu_decrypt: tampered ROT1 sig / forged version -> SRAM scrubbed" {
     var slot: [EncryptedSlotLen]u8 align(4) = @splat(0);
     try buildGoldenEncryptedSlot(&slot);
 
-    const rot_off = t_golden_body_len + c.k_ra8_dfu_enc_envelope_bytes;
+    const rot_off = t_golden_body_len + c.ra8_dfu_enc_envelope_bytes;
     var sram_dst: [t_golden_body_len]u8 = undefined;
 
     slot[rot_off + @offsetOf(c.Ra8RotTrailer, "sig")] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.crc_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -333,7 +333,7 @@ test "ra8_dfu_decrypt: tampered ROT1 sig / forged version -> SRAM scrubbed" {
 
     slot[rot_off + @offsetOf(c.Ra8RotTrailer, "img_version")] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.crc_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -350,42 +350,42 @@ test "ra8_dfu_decrypt: tampered R8EN envelope + validation (MC/DC)" {
     try provisionHostKey(&golden_d_dev);
     var good_env: c.Ra8DfuEncEnvelope = .{};
     @memcpy(std.mem.asBytes(&good_env), &golden_envelope);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_enc_envelope_validate(null, t_golden_body_len));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_enc_envelope_validate(&good_env, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_enc_envelope_validate(null, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_enc_envelope_validate(&good_env, t_golden_body_len));
 
     var bad = good_env;
     bad.magic = t_bad_magic;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.version = t_bad_version;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.flags = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.flags = t_unknown_flags;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.body_len = t_half_body_len;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_dfu_enc_envelope_validate(&good_env, 0));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_dfu_enc_envelope_validate(&good_env, @as(u32, c.k_ra8_rot_body_max) + 1));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_dfu_enc_envelope_validate(&good_env, 0));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_dfu_enc_envelope_validate(&good_env, @as(u32, c.ra8_rot_body_max) + 1));
 
     bad = good_env;
     bad.ephem_pubkey[0] = t_bad_point_tag;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.reserved[0] = t_bit_flip;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     bad = good_env;
     bad.nonce_iv[t_last_iv_idx] = t_bit_flip;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_enc_envelope_validate(&bad, t_golden_body_len));
 
     var slot: [EncryptedSlotLen]u8 align(4) = @splat(0);
     var sram_dst: [t_golden_body_len]u8 = undefined;
@@ -393,19 +393,19 @@ test "ra8_dfu_decrypt: tampered R8EN envelope + validation (MC/DC)" {
     try buildGoldenEncryptedSlot(&slot);
     slot[t_golden_body_len + @offsetOf(c.Ra8DfuEncEnvelope, "ephem_pubkey") + t_last_pubkey_idx] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
     try testing.expect(allBytesEq(&sram_dst, t_zero));
 
     try buildGoldenEncryptedSlot(&slot);
     slot[t_golden_body_len + @offsetOf(c.Ra8DfuEncEnvelope, "wrapped_key")] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
     try testing.expect(allBytesEq(&sram_dst, t_zero));
 
     try buildGoldenEncryptedSlot(&slot);
     slot[t_golden_body_len + @offsetOf(c.Ra8DfuEncEnvelope, "mac_tag") + t_last_mac_idx] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &sram_dst, sram_dst.len, null, null));
     try testing.expect(allBytesEq(&sram_dst, t_zero));
 
     c.ra8_dfu_enc_key_reset_host_otp();
@@ -417,7 +417,7 @@ test "ra8_dfu_decrypt: unprovisioned key -> fail-closed + SRAM scrubbed" {
     try buildGoldenEncryptedSlot(&slot);
 
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -439,12 +439,12 @@ test "ra8_dfu_decrypt: unencrypted [plaintext][ROT1] backward compatibility" {
     try buildSignedTrailer(slot[0..t_golden_body_len], t_img_version, &trailer);
     @memcpy(slot[t_golden_body_len..], std.mem.asBytes(&trailer));
 
-    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.k_ra8_dfu_img_kind_plaintext), c.ra8_dfu_enc_classify_image(&slot, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.ra8_dfu_img_kind_plaintext), c.ra8_dfu_enc_classify_image(&slot, t_golden_body_len));
     try testing.expectEqual(@intFromPtr(&slot[t_golden_body_len]), @intFromPtr(c.ra8_dfu_enc_rot_trailer_after(&slot, t_golden_body_len)));
 
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -457,7 +457,7 @@ test "ra8_dfu_decrypt: unencrypted [plaintext][ROT1] backward compatibility" {
 
     slot[0] ^= t_bit_flip;
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -475,18 +475,18 @@ test "ra8_dfu_decrypt: Python dfu_image_encrypt.py 256-byte cross-round-trip" {
         b.* = @truncate((i * t_multi_stride) + t_multi_bias);
     }
 
-    const Slot256Len = t_multi_body_len + c.k_ra8_dfu_enc_envelope_bytes + @sizeOf(c.Ra8RotTrailer);
+    const Slot256Len = t_multi_body_len + c.ra8_dfu_enc_envelope_bytes + @sizeOf(c.Ra8RotTrailer);
     var slot: [Slot256Len]u8 align(4) = @splat(0);
     @memcpy(slot[0..t_multi_body_len], &py256_ciphertext);
-    @memcpy(slot[t_multi_body_len .. t_multi_body_len + c.k_ra8_dfu_enc_envelope_bytes], &py256_envelope);
+    @memcpy(slot[t_multi_body_len .. t_multi_body_len + c.ra8_dfu_enc_envelope_bytes], &py256_envelope);
 
     var trailer: c.Ra8RotTrailer = .{};
     try buildSignedTrailer(&expected_pt, t_img_version, &trailer);
-    @memcpy(slot[t_multi_body_len + c.k_ra8_dfu_enc_envelope_bytes ..], std.mem.asBytes(&trailer));
+    @memcpy(slot[t_multi_body_len + c.ra8_dfu_enc_envelope_bytes ..], std.mem.asBytes(&trailer));
 
     var sram_dst: [t_multi_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_multi_body_len,
         &sram_dst,
@@ -505,36 +505,36 @@ test "ra8_dfu_decrypt: guards, overlap, vtable, and helpers (MC/DC)" {
     try buildGoldenEncryptedSlot(&slot);
     var dst: [t_golden_body_len]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.k_ra8_dfu_img_kind_unknown), c.ra8_dfu_enc_classify_image(null, t_golden_body_len));
-    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.k_ra8_dfu_img_kind_unknown), c.ra8_dfu_enc_classify_image(&slot, 0));
-    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.k_ra8_dfu_img_kind_encrypted), c.ra8_dfu_enc_classify_image(&slot, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.ra8_dfu_img_kind_unknown), c.ra8_dfu_enc_classify_image(null, t_golden_body_len));
+    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.ra8_dfu_img_kind_unknown), c.ra8_dfu_enc_classify_image(&slot, 0));
+    try testing.expectEqual(@as(c.Ra8DfuEncImageKind, c.ra8_dfu_img_kind_encrypted), c.ra8_dfu_enc_classify_image(&slot, t_golden_body_len));
     try testing.expectEqual(@as(?*const c.Ra8DfuEncEnvelope, null), c.ra8_dfu_enc_envelope_after(null, t_golden_body_len));
     try testing.expectEqual(@as(?*const c.Ra8DfuEncEnvelope, null), c.ra8_dfu_enc_envelope_after(&slot, 0));
     try testing.expectEqual(@intFromPtr(&slot[t_golden_body_len]), @intFromPtr(c.ra8_dfu_enc_envelope_after(&slot, t_golden_body_len)));
-    try testing.expectEqual(@intFromPtr(&slot[t_golden_body_len + c.k_ra8_dfu_enc_envelope_bytes]), @intFromPtr(c.ra8_dfu_enc_rot_trailer_after(&slot, t_golden_body_len)));
+    try testing.expectEqual(@intFromPtr(&slot[t_golden_body_len + c.ra8_dfu_enc_envelope_bytes]), @intFromPtr(c.ra8_dfu_enc_rot_trailer_after(&slot, t_golden_body_len)));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_copy_and_verify(null, t_golden_body_len, &dst, dst.len, null, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, null, dst.len, null, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_dfu_decrypt_copy_and_verify(&slot, 0, &dst, dst.len, null, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &dst, t_half_body_len, null, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, @ptrCast(slot[t_overlap_off..].ptr), t_golden_body_len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_copy_and_verify(null, t_golden_body_len, &dst, dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, null, dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_dfu_decrypt_copy_and_verify(&slot, 0, &dst, dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, &dst, t_half_body_len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_dfu_decrypt_copy_and_verify(&slot, t_golden_body_len, @ptrCast(slot[t_overlap_off..].ptr), t_golden_body_len, null, null));
 
     const bad_slot: [t_golden_body_len + @sizeOf(u32)]u8 = @splat(0);
     @memset(&dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_dfu_decrypt_copy_and_verify(&bad_slot, t_golden_body_len, &dst, dst.len, null, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_dfu_decrypt_copy_and_verify(&bad_slot, t_golden_body_len, &dst, dst.len, null, null));
     try testing.expect(allBytesEq(&dst, t_zero));
 
     var env: c.Ra8DfuEncEnvelope = .{};
     @memcpy(std.mem.asBytes(&env), &golden_envelope);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_body_with_key(null, t_golden_body_len, &env, &golden_d_dev, &dst));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, null, &golden_d_dev, &dst));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, &env, null, &dst));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, &env, &golden_d_dev, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_dfu_decrypt_body_with_key(&slot, t_golden_body_len, &env, &golden_d_dev, &slot));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_body_with_key(null, t_golden_body_len, &env, &golden_d_dev, &dst));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, null, &golden_d_dev, &dst));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, &env, null, &dst));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_body_with_key(&golden_ciphertext, t_golden_body_len, &env, &golden_d_dev, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_dfu_decrypt_body_with_key(&slot, t_golden_body_len, &env, &golden_d_dev, &slot));
 
     const partial: c.Ra8DfuDecryptCrypto = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_dfu_decrypt_set_crypto(&partial));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_set_crypto(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_dfu_decrypt_set_crypto(&partial));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_set_crypto(null));
 
     try testing.expectEqual(@as(?*const c.Ra8DfuEncEnvelope, null), c.ra8_dfu_enc_envelope_after(&slot[t_unaligned_off], t_golden_body_len));
     c.ra8_dfu_decrypt_zeroize(null, t_golden_body_len);
@@ -557,11 +557,11 @@ test "ra8_dfu_decrypt: registered dev key provider opt-in + reset" {
     dev.read_dev = readGoldenDevKey;
     dev.allow_dev = 1;
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_set_key_provider(&dev));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_set_key_provider(&dev));
 
     var sram_dst: [t_golden_body_len]u8 = @splat(t_sentinel);
     var img_ver: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -572,9 +572,9 @@ test "ra8_dfu_decrypt: registered dev key provider opt-in + reset" {
     try testing.expectEqual(t_img_version, img_ver);
     try testing.expectEqualSlices(u8, &golden_plaintext, &sram_dst);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_set_key_provider(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_set_key_provider(null));
     @memset(&sram_dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_dfu_decrypt_copy_and_verify(
+    try testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_dfu_decrypt_copy_and_verify(
         &slot,
         t_golden_body_len,
         &sram_dst,
@@ -591,13 +591,13 @@ test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset t
 
         fn failEcdh(_: ?[*]const u8, _: ?[*]const u8, _: ?[*]u8) callconv(.c) c.Ra8Err {
             ecdh_calls += 1;
-            return c.k_ra8_err_hw_error;
+            return c.hw_error;
         }
         fn failAes(_: ?[*]const u8, _: ?[*]const u8, _: ?[*]const u8, _: ?[*]u8, _: u32) callconv(.c) c.Ra8Err {
-            return c.k_ra8_err_hw_error;
+            return c.hw_error;
         }
         fn failSha(_: ?[*]const u8, _: u32, _: ?[*]u8) callconv(.c) c.Ra8Err {
-            return c.k_ra8_err_hw_error;
+            return c.hw_error;
         }
     };
 
@@ -611,10 +611,10 @@ test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset t
         .sha256 = FaultVtable.failSha,
     };
     FaultVtable.ecdh_calls = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_set_crypto(&vtable));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_set_crypto(&vtable));
     defer _ = c.ra8_dfu_decrypt_set_crypto(null);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_dfu_decrypt_body_with_key(
+    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_dfu_decrypt_body_with_key(
         &golden_ciphertext,
         t_golden_body_len,
         &env,
@@ -625,9 +625,9 @@ test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset t
     try testing.expect(allBytesEq(&dst, t_zero));
 
     // Resetting to null restores the built-in backend and succeeds on golden vector.
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_set_crypto(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_set_crypto(null));
     @memset(&dst, t_sentinel);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_dfu_decrypt_body_with_key(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_dfu_decrypt_body_with_key(
         &golden_ciphertext,
         t_golden_body_len,
         &env,

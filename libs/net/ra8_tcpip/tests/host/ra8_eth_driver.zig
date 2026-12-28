@@ -94,32 +94,32 @@ export fn _tx_thread_sleep(_: nt.ULONG) callconv(.c) nt.UINT {
     return nt.TX_SUCCESS;
 }
 export fn ra8_eth_open(_: *const ra8_hal.eth.Cfg) callconv(.c) u16 {
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_close() callconv(.c) u16 {
     Mock.close_calls += 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_write(_: [*]const u8, _: u32) callconv(.c) u16 {
     Mock.tx_write_calls += 1;
     Mock.tx_write_locked = (Mock.active_mutexes == 1);
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_read(buf: [*]u8, max_len: u32, got: *u32) callconv(.c) u16 {
     Mock.rx_read_calls += 1;
     Mock.rx_read_locked = (Mock.active_mutexes == 1);
     if (!Mock.rx_pending or max_len < Mock.rx_frame.len) {
         got.* = 0;
-        return fw_core.err.k_ra8_err_no_data;
+        return fw_core.err.no_data;
     }
     Mock.rx_pending = false;
     @memcpy(buf[0..Mock.rx_frame.len], &Mock.rx_frame);
     got.* = Mock.rx_frame.len;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 export fn ra8_eth_link_status(out: *ra8_hal.eth.Link) callconv(.c) u16 {
     out.link_up = 1;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 var s_pool_mem: [16 * 2048]u8 align(8) = @splat(0);

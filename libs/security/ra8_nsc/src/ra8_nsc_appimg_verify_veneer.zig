@@ -11,8 +11,8 @@ const std = @import("std");
 const shared = @import("ra8_nsc_appimg_verify.zig");
 
 const WireMsg = shared.WireMsg;
-const k_err_invalid_arg = shared.k_err_invalid_arg;
-const k_err_null_ptr = shared.k_err_null_ptr;
+const err_invalid_arg = shared.err_invalid_arg;
+const err_null_ptr = shared.err_null_ptr;
 
 /// Test a [p, p+len) byte range as the Non-Secure state sees it,
 /// privileged (TTA, the CMSE_NONSECURE probe).
@@ -51,25 +51,25 @@ export fn ra8_nsc_appimg_ed25519_verify_body(
     signature: ?[*]const u8,
     public_key: ?[*]const u8,
 ) callconv(.c) u16 {
-    const msg_ptr = msg orelse return k_err_null_ptr;
-    const sig_ptr = signature orelse return k_err_null_ptr;
-    const key_ptr = public_key orelse return k_err_null_ptr;
+    const msg_ptr = msg orelse return err_null_ptr;
+    const sig_ptr = signature orelse return err_null_ptr;
+    const key_ptr = public_key orelse return err_null_ptr;
 
     const msg_addr: u32 = @intFromPtr(msg_ptr);
     const sig_addr: u32 = @intFromPtr(sig_ptr);
     const key_addr: u32 = @intFromPtr(key_ptr);
 
-    if (!ns_range_readable(msg_addr, @sizeOf(WireMsg))) return k_err_invalid_arg;
+    if (!ns_range_readable(msg_addr, @sizeOf(WireMsg))) return err_invalid_arg;
 
     // The two runs live in Non-Secure memory the struct describes;
     // the lengths are read only after the struct itself checked out.
     const wire = msg_ptr.*;
-    const head_addr: u32 = @intFromPtr(wire.head orelse return k_err_null_ptr);
-    const tail_addr: u32 = @intFromPtr(wire.tail orelse return k_err_null_ptr);
-    if (!ns_range_readable(head_addr, wire.head_len)) return k_err_invalid_arg;
-    if (!ns_range_readable(tail_addr, wire.tail_len)) return k_err_invalid_arg;
-    if (!ns_range_readable(sig_addr, 64)) return k_err_invalid_arg;
-    if (!ns_range_readable(key_addr, 32)) return k_err_invalid_arg;
+    const head_addr: u32 = @intFromPtr(wire.head orelse return err_null_ptr);
+    const tail_addr: u32 = @intFromPtr(wire.tail orelse return err_null_ptr);
+    if (!ns_range_readable(head_addr, wire.head_len)) return err_invalid_arg;
+    if (!ns_range_readable(tail_addr, wire.tail_len)) return err_invalid_arg;
+    if (!ns_range_readable(sig_addr, 64)) return err_invalid_arg;
+    if (!ns_range_readable(key_addr, 32)) return err_invalid_arg;
 
     // Copy signature and public key onto the Secure stack and forward &wire
     // (NOT the original NS pointer `msg`) to eliminate TOCTOU double-fetch.

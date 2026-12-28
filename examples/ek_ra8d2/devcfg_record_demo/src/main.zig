@@ -12,10 +12,6 @@ const devcfg = @import("ra8_devcfg");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_invalid_state: u16 = core.err.invalid_state;
-const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
-
 const uart_chan: u8 = 8;
 const console_baud_val: u32 = 115_200;
 const medium_bytes: usize = 448;
@@ -49,18 +45,18 @@ fn print(text: [:0]const u8) void {
 
 fn mediumRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
     if (offset > medium_bytes or len > (medium_bytes - offset)) {
-        return k_ra8_err_invalid_size;
+        return core.err.invalid_size;
     }
     @memcpy(dst[0..len], medium[offset .. offset + len]);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn mediumWrite(offset: u32, src: [*]const u8, len: u32) callconv(.c) u16 {
     if (offset > medium_bytes or len > (medium_bytes - offset)) {
-        return k_ra8_err_invalid_size;
+        return core.err.invalid_size;
     }
     @memcpy(medium[offset .. offset + len], src[0..len]);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 const ram_store = devcfg.Store{
@@ -101,49 +97,49 @@ fn roundTrip() u16 {
     @memset(&medium, blank_byte);
     devcfg.abi.ra8_devcfg_reset();
     _ = devcfg.abi.ra8_devcfg_load(&ram_store);
-    if (!devcfg.abi.ra8_devcfg_is_blank()) return k_ra8_err_invalid_state;
+    if (!devcfg.abi.ra8_devcfg_is_blank()) return core.err.invalid_state;
 
     var refused_mv: u16 = 0;
-    if (devcfg.abi.ra8_devcfg_get_vcom_mv(&refused_mv) == k_ra8_ok) return k_ra8_err_invalid_state;
+    if (devcfg.abi.ra8_devcfg_get_vcom_mv(&refused_mv) == core.err.ok) return core.err.invalid_state;
 
     const rec = makeRecord();
     var nonce: [16]u8 = @splat(0);
-    if (devcfg.abi.ra8_devcfg_get_provision_challenge(&nonce) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (devcfg.abi.ra8_devcfg_get_provision_challenge(&nonce) != core.err.ok) return core.err.invalid_state;
 
     devcfg.ra8_devcfg_set_token_pubkey_for_test(&demo_pubkey);
 
     var tok = devcfg.FactoryToken{};
-    if (devcfg.ra8_devcfg_build_token(&rec, &nonce, &demo_seed, &tok) != k_ra8_ok) {
-        return k_ra8_err_invalid_state;
+    if (devcfg.ra8_devcfg_build_token(&rec, &nonce, &demo_seed, &tok) != core.err.ok) {
+        return core.err.invalid_state;
     }
     const prov_err = devcfg.abi.ra8_devcfg_provision(&ram_store, &rec, &tok);
-    if (prov_err != k_ra8_ok) return prov_err;
+    if (prov_err != core.err.ok) return prov_err;
 
-    if (devcfg.abi.ra8_devcfg_provision(&ram_store, &rec, &tok) == k_ra8_ok) return k_ra8_err_invalid_state;
-    if (devcfg.abi.ra8_devcfg_get_provision_challenge(&nonce) == k_ra8_ok) return k_ra8_err_invalid_state;
+    if (devcfg.abi.ra8_devcfg_provision(&ram_store, &rec, &tok) == core.err.ok) return core.err.invalid_state;
+    if (devcfg.abi.ra8_devcfg_get_provision_challenge(&nonce) == core.err.ok) return core.err.invalid_state;
 
     devcfg.abi.ra8_devcfg_reset();
     const load_err = devcfg.abi.ra8_devcfg_load(&ram_store);
-    if (load_err != k_ra8_ok) return load_err;
-    if (devcfg.abi.ra8_devcfg_is_blank()) return k_ra8_err_invalid_state;
+    if (load_err != core.err.ok) return load_err;
+    if (devcfg.abi.ra8_devcfg_is_blank()) return core.err.invalid_state;
 
     var vcom_mv: u16 = 0;
     const vcom_err = devcfg.abi.ra8_devcfg_get_vcom_mv(&vcom_mv);
-    if (vcom_err != k_ra8_ok) return vcom_err;
+    if (vcom_err != core.err.ok) return vcom_err;
 
     var body_ptr: ?*const devcfg.Body = null;
     const body_err = devcfg.abi.ra8_devcfg_get_body(&body_ptr);
-    if (body_err != k_ra8_ok) return body_err;
-    const body = body_ptr orelse return k_ra8_err_invalid_state;
+    if (body_err != core.err.ok) return body_err;
+    const body = body_ptr orelse return core.err.invalid_state;
 
     if (vcom_mv != vcom_mv_val or
         !std.mem.eql(u8, &body.touch_cal, &rec.body.touch_cal) or
         !std.mem.eql(u8, &body.serial, &rec.body.serial) or
         body.device_key_id != key_id)
     {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn probeUnit() void {
@@ -155,7 +151,7 @@ fn probeUnit() void {
         return;
     }
     var unit_mv: u16 = 0;
-    if (devcfg.abi.ra8_devcfg_get_vcom_mv(&unit_mv) == k_ra8_ok) {
+    if (devcfg.abi.ra8_devcfg_get_vcom_mv(&unit_mv) == core.err.ok) {
         print("devcfg_record_demo: unit provisioned, vcom ");
         _ = io.abi.ra8_io_stream_put_u32(uartStream(), unit_mv);
         print(" mV\r\n");
@@ -172,13 +168,13 @@ pub fn main() void {
     _ = board.console_stream.open(&uart);
     _ = io.abi.ra8_io_log_attach(uartStream());
     print("devcfg_record_demo: boot\r\n");
-    if (bringup_err != k_ra8_ok) {
+    if (bringup_err != core.err.ok) {
         print("devcfg_record_demo: bringup FAIL\r\n");
         _ = hal.abi.ra8_sci_flush(uart_chan);
         while (true) {}
     }
 
-    if (roundTrip() == k_ra8_ok) {
+    if (roundTrip() == core.err.ok) {
         print("devcfg_record_demo: record round trip PASS\r\n");
     } else {
         print("devcfg_record_demo: record round trip FAIL\r\n");

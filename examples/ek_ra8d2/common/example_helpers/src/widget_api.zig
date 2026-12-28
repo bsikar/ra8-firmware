@@ -8,24 +8,24 @@ const core = @import("fw_core");
 const fw_widget = @import("fw_widget");
 const fw_app = @import("fw_app");
 
-pub const k_ra8_ok: u32 = 0;
-pub const k_ra8_err_null_ptr: u32 = 257;
-pub const k_ra8_err_invalid_arg: u32 = 259;
-pub const k_ra8_err_not_supported: u32 = 263;
+pub const ok: u32 = 0;
+pub const null_ptr: u32 = 257;
+pub const invalid_arg: u32 = 259;
+pub const not_supported: u32 = 263;
 
-pub const k_ra8_widget_ev_touch: u8 = 0;
-pub const k_ra8_widget_ev_button: u8 = 1;
-pub const k_ra8_widget_refresh_none: u8 = 0;
-pub const k_ra8_widget_refresh_fast: u8 = 1;
-pub const k_ra8_widget_refresh_quality: u8 = 2;
-pub const k_ra8_widget_axis_col: u8 = 0;
-pub const k_ra8_widget_axis_row: u8 = 1;
-pub const k_ra8_widget_align_left: u8 = 0;
-pub const k_ra8_widget_align_center: u8 = 1;
-pub const k_ra8_app_none: i16 = -1;
+pub const ra8_widget_ev_touch: u8 = 0;
+pub const ra8_widget_ev_button: u8 = 1;
+pub const ra8_widget_refresh_none: u8 = 0;
+pub const ra8_widget_refresh_fast: u8 = 1;
+pub const ra8_widget_refresh_quality: u8 = 2;
+pub const ra8_widget_axis_col: u8 = 0;
+pub const ra8_widget_axis_row: u8 = 1;
+pub const ra8_widget_align_left: u8 = 0;
+pub const ra8_widget_align_center: u8 = 1;
+pub const ra8_app_none: i16 = -1;
 
-pub const k_ra8_gfx_format_rgb565: u8 = 2;
-pub const k_ra8_gfx_format_rgb888: u8 = 3;
+pub const ra8_gfx_format_rgb565: u8 = 2;
+pub const ra8_gfx_format_rgb888: u8 = 3;
 pub const display_pixfmt_rgb565_val: u8 = 0;
 pub const display_pixfmt_rgb888: u8 = 1;
 pub const display_pixfmt_grey4: u8 = 2;
@@ -396,12 +396,12 @@ pub fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) u16 {
 }
 
 pub fn displayBindGfx(fb: *const DisplayFb) u32 {
-    if (fb.pixels == null) return k_ra8_err_null_ptr;
+    if (fb.pixels == null) return null_ptr;
     const gfx_fmt: u8 = switch (fb.pixfmt) {
-        display_pixfmt_rgb565_val => k_ra8_gfx_format_rgb565,
-        display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
-        display_pixfmt_grey4, display_pixfmt_grey1 => return k_ra8_err_not_supported,
-        else => return k_ra8_err_invalid_arg,
+        display_pixfmt_rgb565_val => ra8_gfx_format_rgb565,
+        display_pixfmt_rgb888 => ra8_gfx_format_rgb888,
+        display_pixfmt_grey4, display_pixfmt_grey1 => return not_supported,
+        else => return invalid_arg,
     };
     const surf: GfxSurface = .{
         .pixels = fb.pixels,

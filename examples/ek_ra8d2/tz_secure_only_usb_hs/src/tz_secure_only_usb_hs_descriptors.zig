@@ -5,13 +5,13 @@
 
 const usb_pal = @import("ra8_usb_pal");
 
-pub const k_ra8_ok: u16 = 0;
-pub const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-pub const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-pub const k_ra8_usb_desc_langid_bytes: usize = 2;
+pub const ok: u16 = 0;
+pub const ra8_usb_desc_framework_bytes_max: usize = 128;
+pub const ra8_usb_desc_strings_bytes_max: usize = 204;
+pub const ra8_usb_desc_langid_bytes: usize = 2;
 
-const k_ra8_usb_desc_langid_en_us: u16 = 0x0409;
-const k_ra8_usb_class_cdc_acm: u8 = 1;
+const ra8_usb_desc_langid_en_us: u16 = 0x0409;
+const ra8_usb_class_cdc_acm: u8 = 1;
 
 pub const Ra8UsbDescDevice = extern struct {
     vid: u16 = 0,
@@ -98,7 +98,7 @@ const demo_usb_device = Ra8UsbDescDevice{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 HS CDC Echo",
     .serial = "RA8D2-CDC-002",
-    .langid = k_ra8_usb_desc_langid_en_us,
+    .langid = ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
     .self_powered = false,
     .remote_wakeup = false,
@@ -124,18 +124,18 @@ const demo_usb_cdc_hs = Ra8UsbDescCdcAcm{
     .high_speed = true,
 };
 
-pub var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-pub var device_framework_hs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-pub var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-pub var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+pub var device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+pub var device_framework_hs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+pub var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+pub var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 pub var device_framework_fs_len: u32 = 0;
 pub var device_framework_hs_len: u32 = 0;
 pub var string_framework_len: u32 = 0;
 pub var language_id_framework_len: u32 = 0;
 
 pub fn buildFrameworks() u16 {
-    const cdc_fs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_fs } }};
-    const cdc_hs = [_]Ra8UsbClass{.{ .kind = k_ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_hs } }};
+    const cdc_fs = [_]Ra8UsbClass{.{ .kind = ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_fs } }};
+    const cdc_hs = [_]Ra8UsbClass{.{ .kind = ra8_usb_class_cdc_acm, .payload = .{ .cdc_acm = demo_usb_cdc_hs } }};
     var cfg = Ra8UsbDeviceCfg{
         .desc = &demo_usb_device,
         .classes = &cdc_fs,
@@ -150,16 +150,16 @@ pub fn buildFrameworks() u16 {
         .langid_cap = language_id_framework.len,
     };
     var err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     device_framework_fs_len = fw.device_len;
 
     cfg.classes = &cdc_hs;
     fw.device = &device_framework_hs;
     fw.device_cap = device_framework_hs.len;
     err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     device_framework_hs_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return ok;
 }

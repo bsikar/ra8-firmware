@@ -12,21 +12,19 @@ const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_invalid_size: Ra8Err = core.err.invalid_size;
-const k_ra8_err_checksum_mismatch: Ra8Err = 0x502;
-const k_ra8_fs_type_fat12: u8 = fs.fs_type_fat12;
-const k_ra8_io_block_size_bytes: usize = io.block_bytes;
-const k_ra8_compress_scratch_bytes: u32 = 319296;
-const k_ra8_port_13: u16 = 13;
-const k_ra8_pin_2: u16 = 2;
-const k_ra8_pin_3: u16 = 3;
-const k_ra8_psel_sci_async: u8 = 0x04;
-const k_ra8_sci_data_8: u8 = 8;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
+const checksum_mismatch: Ra8Err = 0x502;
+const ra8_fs_type_fat12: u8 = fs.fs_type_fat12;
+const ra8_io_block_size_bytes: usize = io.block_bytes;
+const ra8_compress_scratch_bytes: u32 = 319296;
+const ra8_port_13: u16 = 13;
+const ra8_pin_2: u16 = 2;
+const ra8_pin_3: u16 = 3;
+const ra8_psel_sci_async: u8 = 0x04;
+const ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_clock_uart_console: u8 = 3;
+const ra8_board_clock_uart_console: u8 = 3;
 
 const demo_uart_chan: u8 = 8;
 const demo_uart_baud: u32 = 115200;
@@ -37,10 +35,10 @@ const demo_pin_shift: u4 = 8;
 const demo_seed_mul: u32 = 31;
 const demo_pattern_mod: u32 = 7;
 
-const demo_txd: u16 = (k_ra8_port_13 << demo_pin_shift) | k_ra8_pin_2;
-const demo_rxd: u16 = (k_ra8_port_13 << demo_pin_shift) | k_ra8_pin_3;
+const demo_txd: u16 = (ra8_port_13 << demo_pin_shift) | ra8_pin_2;
+const demo_rxd: u16 = (ra8_port_13 << demo_pin_shift) | ra8_pin_3;
 
-var disk: [@as(usize, demo_disk_blocks) * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var disk: [@as(usize, demo_disk_blocks) * ra8_io_block_size_bytes]u8 = @splat(0);
 var bd_ram: io.Blockdev = .{ .iface = null, .ctx = null };
 var bstate_ram: io.BlockdevRamState = .{};
 var bd_dr: io.Blockdev = .{ .iface = null, .ctx = null };
@@ -52,7 +50,7 @@ var ust: io.StreamUartState = .{};
 var payload: [demo_payload]u8 = @splat(0);
 var blob: [demo_blob_cap]u8 = @splat(0);
 var restored: [demo_payload]u8 = @splat(0);
-var scratch: [k_ra8_compress_scratch_bytes]u8 = @splat(0);
+var scratch: [ra8_compress_scratch_bytes]u8 = @splat(0);
 
 fn demoPrint(msg: [:0]const u8) void {
     _ = io.abi.ra8_io_stream_puts(&uart, msg.ptr);
@@ -64,36 +62,36 @@ fn setupOrHalt() void {
     var bringup_out: board.bringup.Rates = .{};
     const uart_mod: if_api.clock.Module = .{
         .kind = fw_clock_module_uart,
-        .index = k_ra8_board_clock_uart_console,
+        .index = ra8_board_clock_uart_console,
     };
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok or
-        if_api.clock.rateFor(@ptrCast(board.clock.handle()), uart_mod, &pclka_hz) != k_ra8_ok or
-        hal.abi.ra8_pfs_route_peripheral(demo_txd, k_ra8_psel_sci_async, "demo.txd") != k_ra8_ok or
-        hal.abi.ra8_pfs_route_peripheral(demo_rxd, k_ra8_psel_sci_async, "demo.rxd") != k_ra8_ok)
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok or
+        if_api.clock.rateFor(@ptrCast(board.clock.handle()), uart_mod, &pclka_hz) != core.err.ok or
+        hal.abi.ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != core.err.ok or
+        hal.abi.ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != core.err.ok)
     {
         while (true) {}
     }
     const sci_cfg: hal.sci.Cfg = .{
         .baud = demo_uart_baud,
-        .data_bits = k_ra8_sci_data_8,
-        .parity = k_ra8_sci_parity_none,
-        .stop_bits = k_ra8_sci_stop_1,
+        .data_bits = ra8_sci_data_8,
+        .parity = ra8_sci_parity_none,
+        .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(demo_uart_chan, &sci_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_sci_init(demo_uart_chan, &sci_cfg) != core.err.ok) {
         while (true) {}
     }
 }
 
 fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [:0]const u8) Ra8Err {
     var err = io.blockdev.asFsBackend(bd, be);
-    if (err != k_ra8_ok) return err;
-    const opts: fs.FormatOpts = .{ .type = k_ra8_fs_type_fat12, .label = "RAIO" };
+    if (err != core.err.ok) return err;
+    const opts: fs.FormatOpts = .{ .type = ra8_fs_type_fat12, .label = "RAIO" };
     err = fs.format(be, &opts);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     var mnt: ?*fs.Mount = null;
     err = fs.mount(be, &mnt);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     const mount = mnt orelse return core.err.null_ptr;
     return io.vfs.mount(name, mount);
 }
@@ -101,22 +99,22 @@ fn demoMount(bd: *io.Blockdev, be: *fs.Backend, name: [:0]const u8) Ra8Err {
 fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) Ra8Err {
     var path: [32]u8 = @splat(0);
     const suffix = "STORY.RBK";
-    if (prefix.len >= path.len or suffix.len >= path.len - prefix.len) return k_ra8_err_invalid_size;
+    if (prefix.len >= path.len or suffix.len >= path.len - prefix.len) return core.err.invalid_size;
     @memcpy(path[0..prefix.len], prefix);
     @memcpy(path[prefix.len..][0..suffix.len], suffix);
     path[prefix.len + suffix.len] = 0;
 
     var blob_len: u32 = 0;
     var err = io.compress.write(@ptrCast(&path), &payload, &scratch, &blob, &blob_len);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     var out_len: u32 = 0;
     err = io.compress.read(@ptrCast(&path), &blob, &restored, &out_len);
-    if (err != k_ra8_ok) return err;
-    if (out_len != demo_payload) return k_ra8_err_invalid_size;
-    if (!std.mem.eql(u8, &restored, &payload)) return k_ra8_err_checksum_mismatch;
+    if (err != core.err.ok) return err;
+    if (out_len != demo_payload) return core.err.invalid_size;
+    if (!std.mem.eql(u8, &restored, &payload)) return checksum_mismatch;
     out_blob_len.* = blob_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn demoRun(out_blob_len: *u32) Ra8Err {
@@ -125,23 +123,23 @@ fn demoRun(out_blob_len: *u32) Ra8Err {
         payload[i] = @intCast((i * demo_seed_mul) % demo_pattern_mod);
     }
     var err = io.blockdev.ramInit(&bd_ram, &bstate_ram, &disk, demo_disk_blocks, false);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = demoMount(&bd_ram, &be_ram, "ram");
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     var ram_blob_len: u32 = 0;
     err = demoRoundtrip("ram:/", &ram_blob_len);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     err = io.abi.ra8_io_blockdev_sdram_init(&bd_dr, &bstate_dr, demo_disk_blocks);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = demoMount(&bd_dr, &be_dr, "dr");
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     var dr_blob_len: u32 = 0;
     err = demoRoundtrip("dr:/", &dr_blob_len);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     out_blob_len.* = ram_blob_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() void {
@@ -152,7 +150,7 @@ pub fn main() void {
     demoPrint("compress_demo: boot\r\n");
 
     var blob_len: u32 = 0;
-    if (demoRun(&blob_len) == k_ra8_ok) {
+    if (demoRun(&blob_len) == core.err.ok) {
         demoPrint("compress_demo: ram+dr 4096 -> ");
         _ = io.abi.ra8_io_stream_put_u32(&uart, blob_len);
         demoPrint(" bytes -> 4096 round-trip PASS\r\n");

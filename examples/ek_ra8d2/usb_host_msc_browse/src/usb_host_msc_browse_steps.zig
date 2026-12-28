@@ -95,7 +95,7 @@ pub fn mscRead(_: ?*anyopaque, _: u32, data: [*]u8, blocks: u32, lba: u32, media
         fillSector(lba + @as(u32, @intCast(i)), dst);
     }
     media_status.* = 0;
-    _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+    _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     return abi.ux_success;
 }
 

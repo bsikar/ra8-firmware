@@ -3,15 +3,15 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const fw_power_profile = @import("fw_power_profile");
 
-const k_ra8_ok: u32 = 0;
+const ok: u32 = 0;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
-const k_ra8_sleep_mode_sleep: u8 = 0;
-const k_ra8_lpm_ulpt_default_isr_prio: u8 = 4;
-const k_ra8_lpm_dcssmode_128us: u8 = 1;
-const k_ra8_lpm_ss2lp_default: u8 = 0;
+const ra8_sleep_mode_sleep: u8 = 0;
+const ra8_lpm_ulpt_default_isr_prio: u8 = 4;
+const ra8_lpm_dcssmode_128us: u8 = 1;
+const ra8_lpm_ss2lp_default: u8 = 0;
 
 const region_active: u8 = 0;
 const region_sleep: u8 = 1;
@@ -59,25 +59,25 @@ fn ppDemoNowUs() u64 {
 fn setupOrHalt() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = pp_demo_baud };
     var bout = Ra8BoardBringupOut{};
-    if (board.bringup.run(&bcfg, &bout) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bcfg, &bout) != ok) panicHalt();
 
     const lpm_cfg = Ra8LpmConfig{
         .io_port_keep = false,
         .opa_bus_keep = true,
         .sscr_fast_return = true,
-        .dcdc_softstart = k_ra8_lpm_dcssmode_128us,
-        .sscr_low_power = k_ra8_lpm_ss2lp_default,
+        .dcdc_softstart = ra8_lpm_dcssmode_128us,
+        .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
     const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != k_ra8_ok) panicHalt();
-    if (lpm_err != k_ra8_ok) panicHalt();
-    if (hal.isr.init() != k_ra8_ok) panicHalt();
-    if (hal.abi.ra8_lpm_ulpt_wake_prepare(null, null, k_ra8_lpm_ulpt_default_isr_prio) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (lpm_err != ok) panicHalt();
+    if (hal.isr.init() != ok) panicHalt();
+    if (hal.abi.ra8_lpm_ulpt_wake_prepare(null, null, ra8_lpm_ulpt_default_isr_prio) != ok) panicHalt();
 
     profiler.reset();
-    if (board.leds.init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
-    if (board.leds.init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
+    if (board.leds.init(ra8_board_led1) != ok) panicHalt();
+    if (board.leds.init(ra8_board_led2) != ok) panicHalt();
 }
 
 fn cycleModes() bool {
@@ -89,16 +89,16 @@ fn cycleModes() bool {
     if (profiler.markExit(region_active, ppDemoNowUs()) != .closed) return false;
 
     profiler.markEnter(region_sleep, ppDemoNowUs());
-    if (hal.abi.ra8_lpm_prcr_unlock() != k_ra8_ok) return false;
-    const sleep_err = hal.abi.ra8_lpm_enter_sleep(k_ra8_sleep_mode_sleep);
-    if (hal.abi.ra8_lpm_prcr_relock() != k_ra8_ok) return false;
-    if (sleep_err != k_ra8_ok) return false;
+    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return false;
+    const sleep_err = hal.abi.ra8_lpm_enter_sleep(ra8_sleep_mode_sleep);
+    if (hal.abi.ra8_lpm_prcr_relock() != ok) return false;
+    if (sleep_err != ok) return false;
     if (profiler.markExit(region_sleep, ppDemoNowUs()) != .closed) return false;
 
     profiler.markEnter(region_software_standby, ppDemoNowUs());
     const standby_err = ra8_lpm_ulpt_standby_ms(pp_demo_standby_ms);
     const st_exit_ok = profiler.markExit(region_software_standby, ppDemoNowUs()) == .closed;
-    if (standby_err != k_ra8_ok or !st_exit_ok) return false;
+    if (standby_err != ok or !st_exit_ok) return false;
 
     return true;
 }
@@ -159,17 +159,17 @@ pub fn main() void {
         var profile_ok = true;
         if (!cycleModes()) {
             profile_ok = false;
-            _ = board.leds.on(k_ra8_board_led2);
+            _ = board.leds.on(ra8_board_led2);
             const fail_banner = "pp: FAIL cycle_modes\r\n";
             _ = board.console.write(fail_banner);
         }
         var out: [pp_demo_print_buf]u8 = @splat(0);
         const off = formatLine(&out, &profiler.stats);
-        if (board.console.write(out[0..off]) != k_ra8_ok) break;
+        if (board.console.write(out[0..off]) != ok) break;
         if (profile_ok) {
             _ = board.console.write(pp_demo_pass_msg);
         }
-        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (board.leds.toggle(ra8_board_led1) != ok) break;
         core.time.delayMs(pp_demo_period_ms);
     }
     panicHalt();

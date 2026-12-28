@@ -4,10 +4,10 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_spi_mode_0: u8 = 0;
+const ra8_ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_spi_mode_0: u8 = 0;
 
 const spi_demo_baud: u32 = 115200;
 const spi_demo_period_ms: u32 = 1000;
@@ -53,18 +53,18 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{};
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(spi_demo_baud) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) panicHalt();
+    if (ra8_board_uart_console_init(spi_demo_baud) != ra8_ok) panicHalt();
     const spi_cfg = SpiCfg{
         .baud_hz = spi_demo_spi_baud_hz,
         .pclka_hz = bringup_out.pclka_hz,
-        .mode = k_ra8_spi_mode_0,
+        .mode = ra8_spi_mode_0,
         .lsb_first = false,
         .loopback = true,
     };
-    if (ra8_spi_init(spi_demo_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
+    if (ra8_spi_init(spi_demo_spi_channel, &spi_cfg) != ra8_ok) panicHalt();
+    if (ra8_board_led_init(ra8_board_led1) != ra8_ok) panicHalt();
+    if (ra8_board_led_init(ra8_board_led2) != ra8_ok) panicHalt();
 }
 
 fn roundTripOk() bool {
@@ -72,7 +72,7 @@ fn roundTripOk() bool {
     while (i < spi_demo_pattern_len) : (i += 1) {
         const tx = spi_demo_pattern_base + i;
         var rx: u8 = 0;
-        if (ra8_spi_xfer8(spi_demo_spi_channel, tx, &rx) != k_ra8_ok) return false;
+        if (ra8_spi_xfer8(spi_demo_spi_channel, tx, &rx) != ra8_ok) return false;
         if (rx != tx) return false;
     }
     return true;
@@ -84,9 +84,9 @@ pub fn main() void {
     while (true) {
         const ok = roundTripOk();
         const msg = if (ok) msg_pass else msg_fail;
-        if (!ok) _ = ra8_board_led_on(k_ra8_board_led2);
+        if (!ok) _ = ra8_board_led_on(ra8_board_led2);
         _ = ra8_board_uart_console_write(msg.ptr, msg.len);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ra8_ok) break;
         ra8_delay_ms(spi_demo_period_ms);
     }
     panicHalt();

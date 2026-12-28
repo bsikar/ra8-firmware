@@ -88,10 +88,10 @@ const Ra8C6linkCapture = extern struct {
     handshake: u8 = 0,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 259;
-const k_ra8_board_pmod1_sci_channel: u8 = 2;
-const k_ra8_c6link_announce_transfers: u16 = 8;
+const ok: u16 = 0;
+const not_initialized: u16 = 259;
+const ra8_board_pmod1_sci_channel: u8 = 2;
+const ra8_c6link_announce_transfers: u16 = 8;
 
 const c6_wifi_uart_baud: u32 = 115200;
 const c6_wifi_edge_poll_ms: u16 = 2;
@@ -158,7 +158,7 @@ fn fw_c6link_capture_bind(
 
 var c6_wifi_cpuclk_hz: u32 = 0;
 var c6_wifi_pclka_hz: u32 = 0;
-var c6_wifi_init_err: u16 = k_ra8_err_not_initialized;
+var c6_wifi_init_err: u16 = not_initialized;
 var c6_wifi_worker = TxThread{};
 var c6_wifi_worker_name = "c6_wifi_link".*;
 var c6_wifi_worker_stack_val: [c6_wifi_worker_stack]u8 align(8) = @splat(0);
@@ -179,7 +179,7 @@ fn c6WifiSetupOrHalt() void {
         .console_baud = c6_wifi_uart_baud,
     };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) {
         c6WifiPanicHalt();
     }
     c6_wifi_cpuclk_hz = bringup_out.cpuclk0_hz;
@@ -247,7 +247,7 @@ fn c6WifiPhaseIdentity(fw_in: *const Ra8C6linkFwVersion) bool {
 fn c6WifiPhaseScan() bool {
     var found: u16 = 0;
     const scanned = fw_c6link_wifi_scan(&c6_wifi_link, &c6_wifi_aps, c6_wifi_scan_max, &found);
-    if (scanned != k_ra8_ok) {
+    if (scanned != ok) {
         c6WifiReportFault("wifi_scan", scanned);
         return false;
     }
@@ -271,7 +271,7 @@ fn c6WifiPhaseScan() bool {
 
 fn c6WifiPhaseStation() bool {
     const started = fw_c6link_wifi_start(&c6_wifi_link);
-    if (started != k_ra8_ok) {
+    if (started != ok) {
         c6WifiReportFault("wifi_start", started);
         return false;
     }
@@ -283,7 +283,7 @@ fn c6WifiPhaseStation() bool {
 
     var mac = con.Ra8C6linkMac{};
     const readen = fw_c6link_wifi_mac(&c6_wifi_link, &mac);
-    if (readen != k_ra8_ok) {
+    if (readen != ok) {
         c6WifiReportFault("wifi_mac", readen);
         _ = fw_c6link_wifi_stop(&c6_wifi_link);
         return false;
@@ -294,7 +294,7 @@ fn c6WifiPhaseStation() bool {
 
     const scanned = c6WifiPhaseScan();
     const stopped = fw_c6link_wifi_stop(&c6_wifi_link);
-    if (stopped != k_ra8_ok) {
+    if (stopped != ok) {
         c6WifiReportFault("wifi_stop", stopped);
         return false;
     }
@@ -311,11 +311,11 @@ fn c6WifiCaptureSink(ctx: ?*anyopaque, text: [*]const u8, len: u16) callconv(.c)
 fn c6WifiOpenLink() u16 {
     var cfg = Ra8C6linkCfg{};
     const seam = ra8_esp_hosted_c6link_bind(&cfg.transport);
-    if (seam != k_ra8_ok) return seam;
+    if (seam != ok) return seam;
     if (enable_capture) {
         const port = cfg.transport;
         const bound = fw_c6link_capture_bind(&c6_wifi_capture, &port, c6WifiCaptureSink, null, &cfg.transport);
-        if (bound != k_ra8_ok) return bound;
+        if (bound != ok) return bound;
     }
     cfg.arena = &c6_wifi_arena;
     cfg.arena_bytes = c6_wifi_arena.len;
@@ -340,15 +340,15 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     con.c6_wifi_puts("c6_wifi: link_open=");
     con.c6_wifi_puts(core.err.toStr(opened));
     con.c6_wifi_puts("\r\n");
-    if (opened != k_ra8_ok) {
+    if (opened != ok) {
         con.c6_wifi_puts("c6_wifi: FAIL could not open the link\r\n");
         return false;
     }
-    const ready = fw_c6link_await_ready(&c6_wifi_link, k_ra8_c6link_announce_transfers, out);
+    const ready = fw_c6link_await_ready(&c6_wifi_link, ra8_c6link_announce_transfers, out);
     con.c6_wifi_puts("c6_wifi: await_ready=");
     con.c6_wifi_puts(core.err.toStr(ready));
     con.c6_wifi_puts("\r\n");
-    if (ready != k_ra8_ok) {
+    if (ready != ok) {
         c6WifiReportFault("await_ready", ready);
         con.c6_wifi_puts("c6_wifi: FAIL the coprocessor did not answer the readiness probe\r\n");
         return false;
@@ -361,7 +361,7 @@ fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
     con.c6_wifi_puts("c6_wifi: port_init=");
     con.c6_wifi_puts(core.err.toStr(c6_wifi_init_err));
     con.c6_wifi_puts("\r\n");
-    if (c6_wifi_init_err != k_ra8_ok) {
+    if (c6_wifi_init_err != ok) {
         con.c6_wifi_puts("c6_wifi: FAIL port init failed -- no transaction attempted\r\n");
         c6WifiHeartbeat(false);
     }
@@ -390,7 +390,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .pclk_hz = c6_wifi_pclka_hz,
         .sck_hz = con.c6_wifi_sck_hz,
         .edge_poll_ms = c6_wifi_edge_poll_ms,
-        .sci_channel = k_ra8_board_pmod1_sci_channel,
+        .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_wifi_init_err = ra8_esp_hosted_port_init(&cfg);
     if (example_helpers.usb_api._txe_thread_create(

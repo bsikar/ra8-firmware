@@ -21,7 +21,7 @@ const test_paud_ctl_iface_out: u8 = 0x21;
 const desc_blob = [test_paud_desc_len]u8{ 0x09, 0x04, 0x00, 0x00 };
 
 var cb_calls: i32 = 0;
-var cb_return: c.Ra8Err = c.k_ra8_ok;
+var cb_return: c.Ra8Err = c.ok;
 
 fn paudCovCb(ctx: ?*anyopaque, setup: ?*const c.Ra8UsbSetup) callconv(.c) c.Ra8Err {
     _ = ctx;
@@ -35,62 +35,62 @@ fn prep() void {
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_paud_close();
     cb_calls = 0;
-    cb_return = c.k_ra8_ok;
+    cb_return = c.ok;
 }
 
 test "ra8_usb_paud_set_descriptors stores a valid blob after init" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_init(c.ra8_usb_speed_fs));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_paud_set_descriptors(null, test_paud_desc_len));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_usb_paud_set_descriptors(null, test_paud_desc_len));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_paud_set_descriptors(&desc_blob, test_paud_desc_len_zero),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_paud_set_descriptors(&desc_blob, test_paud_desc_len),
     );
 }
 
 test "ra8_usb_paud_recv_frame drains a seeded iso-OUT FIFO" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_init(c.ra8_usb_speed_fs));
 
     var buf: [test_paud_recv_cap]u8 = @splat(0);
     var got: u16 = t_got_unset;
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_paud_recv_frame(&buf, 0, &got));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_usb_paud_recv_frame(&buf, 0, &got));
 
     const reg = soc.usb.ra8_usb_fs();
 
     reg.*.BRDYSTS = 0;
     got = t_got_unset;
-    try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_usb_paud_recv_frame(&buf, test_paud_recv_cap, &got));
+    try std.testing.expectEqual(c.no_data, c.ra8_usb_paud_recv_frame(&buf, test_paud_recv_cap, &got));
     try std.testing.expectEqual(@as(u16, 0), got);
 
     reg.*.BRDYSTS = test_paud_iso_out_bit;
-    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.k_ra8_fifoctr_frdy)) | test_paud_drain_len;
+    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.ra8_fifoctr_frdy)) | test_paud_drain_len;
     reg.*.CFIFO = test_paud_fifo_word;
     got = t_got_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_recv_frame(&buf, test_paud_recv_cap, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_recv_frame(&buf, test_paud_recv_cap, &got));
     try std.testing.expectEqual(test_paud_drain_len, got);
     try std.testing.expectEqual(test_paud_fifo_lsb, buf[0]);
 }
 
 test "ra8_usb_paud_handle_setup stalls EP0 when the callback rejects" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_attach_setup_handler(paudCovCb, null));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_attach_setup_handler(paudCovCb, null));
 
-    cb_return = c.k_ra8_err_not_supported;
+    cb_return = c.not_supported;
     var setup: c.Ra8UsbSetup = .{};
     setup.bm_request_type = test_paud_ctl_iface_out;
-    setup.b_request = @intCast(c.k_ra8_paud_req_set_cur);
+    setup.b_request = @intCast(c.ra8_paud_req_set_cur);
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_handle_setup(&setup));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_paud_handle_setup(&setup));
     try std.testing.expectEqual(@as(i32, 1), cb_calls);
 }

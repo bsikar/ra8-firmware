@@ -26,7 +26,7 @@ fn makeCfg() c.Ra8I3cPeripheralCfg {
 test "i3c_i2c_peripheral_demo: open rejects NULL cfg" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_i3c_peripheral_open(test_iic_peripheral_channel, null),
     );
 }
@@ -35,7 +35,7 @@ test "i3c_i2c_peripheral_demo: open rejects bad channel" {
     resetWorld();
     const cfg = makeCfg();
     try std.testing.expect(
-        c.ra8_i3c_peripheral_open(test_iic_peripheral_bad_chan, &cfg) != c.k_ra8_ok,
+        c.ra8_i3c_peripheral_open(test_iic_peripheral_bad_chan, &cfg) != c.ok,
     );
 }
 
@@ -43,7 +43,7 @@ test "i3c_i2c_peripheral_demo: open at addr 0x42 ok" {
     resetWorld();
     const cfg = makeCfg();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_i3c_peripheral_open(test_iic_peripheral_channel, &cfg),
     );
 }
@@ -53,7 +53,7 @@ test "i3c_i2c_peripheral_demo: status rejects NULL out_mask" {
     const cfg = makeCfg();
     _ = c.ra8_i3c_peripheral_open(test_iic_peripheral_channel, &cfg);
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_i3c_peripheral_status(test_iic_peripheral_channel, null),
     );
 }
@@ -64,7 +64,7 @@ test "i3c_i2c_peripheral_demo: status reports idle on fresh open" {
     _ = c.ra8_i3c_peripheral_open(test_iic_peripheral_channel, &cfg);
     var mask: u8 = i2c_mask_all;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_i3c_peripheral_status(test_iic_peripheral_channel, &mask),
     );
 }

@@ -10,11 +10,11 @@ const hal = @import("ra8_hal");
 const io = @import("ra8_io");
 const ftl = @import("fw_ftl");
 
-const k_ra8_flash_code_start: usize = 0x02000000;
-const k_ra8_flash_code_size: usize = 0x00100000;
-const k_ra8_io_mram_scratch_start: usize = 0x02080000;
+const ra8_flash_code_start: usize = 0x02000000;
+const ra8_flash_code_size: usize = 0x00100000;
+const ra8_io_mram_scratch_start: usize = 0x02080000;
 const demo_mram_window_bytes: usize = 0x00004000;
-const demo_mram_base: usize = (k_ra8_flash_code_start + k_ra8_flash_code_size) - demo_mram_window_bytes;
+const demo_mram_base: usize = (ra8_flash_code_start + ra8_flash_code_size) - demo_mram_window_bytes;
 
 const demo_uart_chan: u8 = 8;
 const demo_uart_baud: u32 = 115200;
@@ -32,30 +32,30 @@ const demo_seed_mul: u32 = 17;
 const demo_lbn_mul: u32 = 5;
 const demo_tag_base: u32 = 1;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_state: u16 = 260;
-const k_ra8_err_out_of_range: u16 = 520;
-const k_ra8_err_checksum_mismatch: u16 = 1282;
-const k_ra8_ftl_unmapped: u16 = 65535;
-const k_ra8_ftl_mount_cold: u8 = 0;
-const k_ra8_ftl_mount_resumed: u8 = 1;
-const k_ra8_io_erase_value_ones: u8 = 255;
+const ok: u16 = 0;
+const invalid_state: u16 = 260;
+const out_of_range: u16 = 520;
+const checksum_mismatch: u16 = 1282;
+const ra8_ftl_unmapped: u16 = 65535;
+const ra8_ftl_mount_cold: u8 = 0;
+const ra8_ftl_mount_resumed: u8 = 1;
+const ra8_io_erase_value_ones: u8 = 255;
 
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_clock_uart_console: u8 = 3;
-const k_ra8_psel_sci_async: u8 = 4;
-const k_ra8_sci_data_8: u8 = 8;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
-const k_ra8_port_13: u16 = 13;
-const k_ra8_pin_2: u16 = 2;
-const k_ra8_pin_3: u16 = 3;
-const demo_txd: u16 = (k_ra8_port_13 << demo_pin_shift) | k_ra8_pin_2;
-const demo_rxd: u16 = (k_ra8_port_13 << demo_pin_shift) | k_ra8_pin_3;
+const ra8_board_clock_uart_console: u8 = 3;
+const ra8_psel_sci_async: u8 = 4;
+const ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
+const ra8_port_13: u16 = 13;
+const ra8_pin_2: u16 = 2;
+const ra8_pin_3: u16 = 3;
+const demo_txd: u16 = (ra8_port_13 << demo_pin_shift) | ra8_pin_2;
+const demo_rxd: u16 = (ra8_port_13 << demo_pin_shift) | ra8_pin_3;
 
 comptime {
-    if (demo_mram_base < k_ra8_io_mram_scratch_start) @compileError("scratch base too low");
-    if ((demo_mram_base + demo_mram_window_bytes) > (k_ra8_flash_code_start + k_ra8_flash_code_size)) {
+    if (demo_mram_base < ra8_io_mram_scratch_start) @compileError("scratch base too low");
+    if ((demo_mram_base + demo_mram_window_bytes) > (ra8_flash_code_start + ra8_flash_code_size)) {
         @compileError("scratch exceeds Code MRAM");
     }
     if ((demo_total_blocks * demo_block) > demo_mram_window_bytes) {
@@ -225,7 +225,7 @@ fn demoReportMap(lbn: u32, phys: u16) void {
 }
 
 fn demoReportMount(state: u8) void {
-    if (state == k_ra8_ftl_mount_resumed) {
+    if (state == ra8_ftl_mount_resumed) {
         demoPrint("ra8_ftl_demo: mounted, checkpoint in the reserved tail resumed\r\n");
         return;
     }
@@ -238,23 +238,23 @@ fn demoSetupOrHalt() void {
     var bringup_out = BringupOut{};
     const clk_sci = FwClockModule{
         .kind = fw_clock_module_uart,
-        .index = k_ra8_board_clock_uart_console,
+        .index = ra8_board_clock_uart_console,
     };
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) or
-        (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok) or
-        (ra8_pfs_route_peripheral(demo_txd, k_ra8_psel_sci_async, "demo.txd") != k_ra8_ok) or
-        (ra8_pfs_route_peripheral(demo_rxd, k_ra8_psel_sci_async, "demo.rxd") != k_ra8_ok))
+    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) or
+        (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != ok) or
+        (ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != ok) or
+        (ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != ok))
     {
         while (true) {}
     }
     const sci_cfg = SciCfg{
         .baud = demo_uart_baud,
-        .data_bits = k_ra8_sci_data_8,
-        .parity = k_ra8_sci_parity_none,
-        .stop_bits = k_ra8_sci_stop_1,
+        .data_bits = ra8_sci_data_8,
+        .parity = ra8_sci_parity_none,
+        .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(demo_uart_chan, &sci_cfg) != k_ra8_ok) {
+    if (ra8_sci_init(demo_uart_chan, &sci_cfg) != ok) {
         while (true) {}
     }
 }
@@ -263,10 +263,10 @@ fn demoOpen() u16 {
     const etext_addr = @intFromPtr(&g_ra8_ls_etext);
     const sdata_addr = @intFromPtr(&g_ra8_ls_sdata);
     const edata_addr = @intFromPtr(&g_ra8_ls_edata);
-    if (edata_addr < sdata_addr) return k_ra8_err_invalid_state;
+    if (edata_addr < sdata_addr) return invalid_state;
     const idata_end = @intFromPtr(&g_ra8_ls_sidata) + (edata_addr - sdata_addr);
     const image_end = @max(idata_end, etext_addr);
-    if (demo_mram_base < image_end) return k_ra8_err_out_of_range;
+    if (demo_mram_base < image_end) return out_of_range;
 
     const fcfg = FlashCfg{
         .mrcfreq_mhz = demo_mrcfreq_mhz,
@@ -276,11 +276,11 @@ fn demoOpen() u16 {
         .ecc_decoder_enable = true,
     };
     var err = ra8_flash_init(&fcfg);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_flash_set_window(demo_mram_base, demo_mram_base + demo_mram_window_bytes);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_io_blockdev_mram_init(&bd_val, &mstate, demo_mram_base, @intCast(demo_total_blocks), false);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return ra8_io_blockdev_erase(&bd_val, 0, @intCast(demo_total_blocks));
 }
 
@@ -298,35 +298,35 @@ fn demoWriteVerify(lbn: u32, tag: u32, out_phys: *u16) u16 {
         blk[i] = @truncate((@as(u32, @intCast(i)) *% demo_seed_mul) +% (lbn *% demo_lbn_mul) +% tag);
     }
     var err = ra8_io_blockdev_write(&present, lbn, demo_one_block, &blk);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
     err = ra8_io_blockdev_read(&present, lbn, demo_one_block, &got);
-    if (err != k_ra8_ok) return err;
-    if (!bytesEqual(&got, &blk)) return k_ra8_err_checksum_mismatch;
+    if (err != ok) return err;
+    if (!bytesEqual(&got, &blk)) return checksum_mismatch;
     return ftl.fw_ftl_phys_of(@ptrCast(&ftl_val), lbn, out_phys);
 }
 
 fn demoWearPhase(migrations: *u32, last_phys: *u16) u16 {
-    var state: u8 = k_ra8_ftl_mount_cold;
+    var state: u8 = ra8_ftl_mount_cold;
     var err = ftl.fw_ftl_mount(@ptrCast(&ftl_val), @ptrCast(&demo_ftl_cfg), &state);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     demoReportMount(state);
     err = ftl.fw_ftl_as_blockdev(@ptrCast(&ftl_val), @ptrCast(&present));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
 
     var moves: u32 = 0;
-    var prev: u16 = k_ra8_ftl_unmapped;
+    var prev: u16 = ra8_ftl_unmapped;
     for (0..demo_writes) |k| {
         var cur: u16 = 0;
         const e = demoWriteVerify(demo_test_lbn, demo_tag_base + @as(u32, @intCast(k)), &cur);
-        if (e != k_ra8_ok) return e;
+        if (e != ok) return e;
         demoReportMap(demo_test_lbn, cur);
-        if (prev != k_ra8_ftl_unmapped and cur != prev) moves += 1;
+        if (prev != ra8_ftl_unmapped and cur != prev) moves += 1;
         prev = cur;
     }
     migrations.* = moves;
     last_phys.* = prev;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn demoReopenNaive() u16 {
@@ -343,16 +343,16 @@ fn demoReopenNaive() u16 {
         @intCast(demo_total_blocks - demo_tail_blocks),
         &scratch_val,
     );
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ftl.fw_ftl_as_blockdev(@ptrCast(&ftl_val), @ptrCast(&present));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
     err = ra8_io_blockdev_read(&present, demo_test_lbn, demo_one_block, &got);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     for (got) |b| {
-        if (b != k_ra8_io_erase_value_ones) return k_ra8_err_invalid_state;
+        if (b != ra8_io_erase_value_ones) return invalid_state;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn demoRestore(want_tag: u32, want_phys: u16) u16 {
@@ -360,13 +360,13 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
     map_val = @splat(0);
     pblocks_val = @splat(.{});
     present = .{};
-    var state: u8 = k_ra8_ftl_mount_cold;
+    var state: u8 = ra8_ftl_mount_cold;
     var err = ftl.fw_ftl_mount(@ptrCast(&ftl_val), @ptrCast(&demo_ftl_cfg), &state);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     demoReportMount(state);
-    if (state != k_ra8_ftl_mount_resumed) return k_ra8_err_invalid_state;
+    if (state != ra8_ftl_mount_resumed) return invalid_state;
     err = ftl.fw_ftl_as_blockdev(@ptrCast(&ftl_val), @ptrCast(&present));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
 
     var want: [demo_block]u8 = @splat(0);
     for (0..demo_block) |i| {
@@ -374,20 +374,20 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
     }
     var got: [demo_block]u8 = @splat(0);
     err = ra8_io_blockdev_read(&present, demo_test_lbn, demo_one_block, &got);
-    if (err != k_ra8_ok) return err;
-    if (!bytesEqual(&got, &want)) return k_ra8_err_checksum_mismatch;
+    if (err != ok) return err;
+    if (!bytesEqual(&got, &want)) return checksum_mismatch;
 
     var phys: u16 = 0;
     err = ftl.fw_ftl_phys_of(@ptrCast(&ftl_val), demo_test_lbn, &phys);
-    if (err != k_ra8_ok) return err;
-    if (phys != want_phys) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (err != ok) return err;
+    if (phys != want_phys) return invalid_state;
+    return ok;
 }
 
 fn demoReportWear() void {
     var hi: u32 = 0;
     var lo: u32 = 0;
-    if (ftl.fw_ftl_wear_stats(@ptrCast(&ftl_val), &hi, &lo) != k_ra8_ok) {
+    if (ftl.fw_ftl_wear_stats(@ptrCast(&ftl_val), &hi, &lo) != ok) {
         demoPrint("ra8_ftl_demo: wear stats unavailable\r\n");
         return;
     }
@@ -402,20 +402,20 @@ fn demoRun() u16 {
     var migrations: u32 = 0;
     var last_phys: u16 = 0;
     var err = demoWearPhase(&migrations, &last_phys);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     demoReportWear();
-    if (migrations == 0) return k_ra8_err_invalid_state;
+    if (migrations == 0) return invalid_state;
     err = ftl.fw_ftl_sync(@ptrCast(&ftl_val));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = demoReopenNaive();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     demoPrint("ra8_ftl_demo: naive re-open lost the mapping (reads erase value)\r\n");
     err = demoRestore(demo_tag_base + demo_writes - demo_one_block, last_phys);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ftl.fw_ftl_unmount(@ptrCast(&ftl_val));
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     demoPrint("ra8_ftl_demo: unmounted, medium left recoverable\r\n");
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
@@ -426,8 +426,8 @@ pub fn main() void {
     demoPrint("ra8_ftl_demo: boot\r\n");
 
     var e = demoOpen();
-    if (e == k_ra8_ok) e = demoRun();
-    if (e == k_ra8_ok) {
+    if (e == ok) e = demoRun();
+    if (e == ok) {
         demoPrint("ra8_ftl_demo: wear-level + power-cycle-survive on Code MRAM PASS\r\n");
     } else {
         demoPrint("ra8_ftl_demo: FAIL\r\n");

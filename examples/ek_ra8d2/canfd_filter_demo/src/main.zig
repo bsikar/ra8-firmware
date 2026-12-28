@@ -2,10 +2,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_hw_error: u16 = 0x204;
-const k_ra8_err_no_data: u16 = 0x10A;
-const k_ra8_ctms_self_test_1: u8 = 3;
+const hw_error: u16 = 0x204;
+const no_data: u16 = 0x10A;
+const ra8_ctms_self_test_1: u8 = 3;
 
 const canfd_filter_period_ms: u32 = 500;
 const canfd_filter_bitrate: u32 = 500000;
@@ -60,7 +59,7 @@ fn programSlots() u16 {
         canfd_filter_mask_full,
         canfd_filter_dlc,
     );
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return ra8_canfd_filter_set(
         canfd_filter_slot_b,
         canfd_filter_id_mask,
@@ -74,11 +73,11 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var bringup_out: board.bringup.Rates = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_init(canfd_filter_channel) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_set_bitrate(canfd_filter_channel, canfd_filter_bitrate, canfd_filter_bitrate) != k_ra8_ok) panicHalt();
-    if (programSlots() != k_ra8_ok) panicHalt();
-    if (ra8_canfd_set_test_mode(canfd_filter_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
+    if (ra8_canfd_init(canfd_filter_channel) != core.err.ok) panicHalt();
+    if (ra8_canfd_set_bitrate(canfd_filter_channel, canfd_filter_bitrate, canfd_filter_bitrate) != core.err.ok) panicHalt();
+    if (programSlots() != core.err.ok) panicHalt();
+    if (ra8_canfd_set_test_mode(canfd_filter_channel, ra8_ctms_self_test_1) != core.err.ok) panicHalt();
 }
 
 fn oneRound(id: u32) u16 {
@@ -98,13 +97,13 @@ fn oneRound(id: u32) u16 {
     tx.data[6] = 0xBE;
     tx.data[7] = 0xEF;
 
-    if (ra8_canfd_transmit(canfd_filter_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(canfd_filter_channel, &tx) != core.err.ok) return hw_error;
     var rx: Ra8CanfdFrame = .{};
     var i: u32 = 0;
     while (i < canfd_filter_rx_spin) : (i += 1) {
-        if (ra8_canfd_receive(canfd_filter_channel, &rx) == k_ra8_ok) return k_ra8_ok;
+        if (ra8_canfd_receive(canfd_filter_channel, &rx) == core.err.ok) return core.err.ok;
     }
-    return k_ra8_err_no_data;
+    return no_data;
 }
 
 pub fn main() void {
@@ -124,9 +123,9 @@ pub fn main() void {
         var scratch: Ra8CanfdFrame = .{};
         var i: u8 = 0;
         while (i < canfd_filter_drain_max) : (i += 1) {
-            if (ra8_canfd_receive(canfd_filter_channel, &scratch) != k_ra8_ok) break;
+            if (ra8_canfd_receive(canfd_filter_channel, &scratch) != core.err.ok) break;
         }
-        if (oneRound(canfd_filter_id_exact) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_exact) == core.err.ok) {
             _ = board.leds.toggle(board.leds.led1);
             em_p.* += 1;
             match_p.* += 1;
@@ -134,7 +133,7 @@ pub fn main() void {
             emm_p.* += 1;
             mismatch_p.* += 1;
         }
-        if (oneRound(canfd_filter_id_mask) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_mask) == core.err.ok) {
             _ = board.leds.toggle(board.leds.led1);
             mm_p.* += 1;
             match_p.* += 1;
@@ -142,7 +141,7 @@ pub fn main() void {
             mmm_p.* += 1;
             mismatch_p.* += 1;
         }
-        if (oneRound(canfd_filter_id_nomatch) == k_ra8_ok) {
+        if (oneRound(canfd_filter_id_nomatch) == core.err.ok) {
             _ = board.leds.toggle(board.leds.led2);
             nmm_p.* += 1;
             mismatch_p.* += 1;

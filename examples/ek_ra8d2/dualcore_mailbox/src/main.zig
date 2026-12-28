@@ -3,7 +3,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
 const dualcore_mailbox_hil_baud: u32 = 115200;
 const dualcore_mailbox_addr: usize = 0x22100000;
@@ -35,7 +34,7 @@ fn dualcore_mailbox() *volatile DualcoreMailbox {
 fn dualcore_mailbox_hil_console_init() bool {
     const cfg = board.bringup.Cfg{ .console_baud = dualcore_mailbox_hil_baud };
     var out = board.bringup.Rates{};
-    return board.bringup.run(&cfg, &out) == k_ra8_ok;
+    return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn dualcore_mailbox_hil_emit_pass() void {
@@ -126,7 +125,7 @@ pub fn main() noreturn {
     core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
     const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         core.log.emitInfo("M85", "release FAILED -- halting");
         park_forever();
     }

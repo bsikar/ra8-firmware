@@ -82,9 +82,9 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn spRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
-            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba >= d.block_count or count > (d.block_count - lba)) return C.k_ra8_err_out_of_range;
-            const b = buf orelse return C.k_ra8_err_null_ptr;
+            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba >= d.block_count or count > (d.block_count - lba)) return C.out_of_range;
+            const b = buf orelse return C.null_ptr;
             var k: u32 = 0;
             while (k < count) : (k += 1) {
                 spPeek(d, lba + k, b + (@as(usize, k) * d.bps));
@@ -92,13 +92,13 @@ pub fn forC(comptime C: type) type {
             if (count != 0 and (lba + count - 1) > d.max_read) {
                 d.max_read = lba + count - 1;
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn spWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba >= d.block_count or count > (d.block_count - lba)) return C.k_ra8_err_out_of_range;
-            const b = buf orelse return C.k_ra8_err_null_ptr;
+            const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba >= d.block_count or count > (d.block_count - lba)) return C.out_of_range;
+            const b = buf orelse return C.null_ptr;
             var k: u32 = 0;
             while (k < count) : (k += 1) {
                 spPoke(d, lba + k, b + (@as(usize, k) * d.bps));
@@ -106,14 +106,14 @@ pub fn forC(comptime C: type) type {
             if (count != 0 and (lba + count - 1) > d.max_written) {
                 d.max_written = lba + count - 1;
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn spCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const d: *const SparseDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = d.bps;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn spBackend(d: *SparseDisk) C.Ra8FsBackend {
@@ -127,22 +127,22 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn spwRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
-            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba >= w.count or count > (w.count - lba)) return C.k_ra8_err_out_of_range;
+            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba >= w.count or count > (w.count - lba)) return C.out_of_range;
             return spRead(w.disk, w.base + lba, count, buf);
         }
 
         pub fn spwWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba >= w.count or count > (w.count - lba)) return C.k_ra8_err_out_of_range;
+            const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba >= w.count or count > (w.count - lba)) return C.out_of_range;
             return spWrite(w.disk, w.base + lba, count, buf);
         }
 
         pub fn spwCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const w: *const SparseWindow = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const w: *const SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = w.count;
             block_size.?.* = w.disk.?.bps;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn spwBackend(w: *SparseWindow) C.Ra8FsBackend {

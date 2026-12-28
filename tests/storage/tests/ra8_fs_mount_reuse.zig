@@ -8,9 +8,9 @@ fn formatAndMount(fs_type: c.Ra8FsType, label: [*:0]const u8) !*c.Ra8FsMount {
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = label;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     try std.testing.expect(h != null);
     try std.testing.expectEqual(fs_type, h.?.type);
     return h.?;
@@ -20,13 +20,13 @@ test "fw_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
     fmt_fix.allocGarbageCard(@intCast(reuse_blocks));
     defer fmt_fix.freeVolume();
 
-    const fat = try formatAndMount(c.k_ra8_fs_type_fat16, "FIRSTFAT");
+    const fat = try formatAndMount(c.ra8_fs_type_fat16, "FIRSTFAT");
     try std.testing.expect(fat.root_entries != 0);
     try std.testing.expect(fat.first_root_lba != 0);
     try std.testing.expect(fat.total_sectors != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(fat));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(fat));
 
-    const exf = try formatAndMount(c.k_ra8_fs_type_exfat, "SECONDEXF");
+    const exf = try formatAndMount(c.ra8_fs_type_exfat, "SECONDEXF");
     defer _ = c.ra8_fs_unmount(exf);
     try std.testing.expectEqual(fat, exf);
     try std.testing.expectEqual(@as(u16, 0), exf.root_entries);
@@ -41,13 +41,13 @@ test "fw_fs mount reuse: exFAT slot reused for FAT16 keeps no stale field" {
     fmt_fix.allocGarbageCard(@intCast(reuse_blocks));
     defer fmt_fix.freeVolume();
 
-    const exf = try formatAndMount(c.k_ra8_fs_type_exfat, "EXFFIRST");
+    const exf = try formatAndMount(c.ra8_fs_type_exfat, "EXFFIRST");
     const exf_root = exf.root_cluster;
     try std.testing.expect(exf_root >= 2);
     try std.testing.expect(exf.partition_base_lba != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(exf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(exf));
 
-    const fat = try formatAndMount(c.k_ra8_fs_type_fat16, "FATSECOND");
+    const fat = try formatAndMount(c.ra8_fs_type_fat16, "FATSECOND");
     defer _ = c.ra8_fs_unmount(fat);
     try std.testing.expectEqual(exf, fat);
     try std.testing.expectEqual(@as(u64, 0), fat.partition_base_lba);

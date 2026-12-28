@@ -18,16 +18,16 @@ const MockDlmCtx = struct {
 
     fn read32(ctx: ?*anyopaque, addr: usize) callconv(.c) u32 {
         const self: *const MockDlmCtx = @ptrCast(@alignCast(ctx.?));
-        if (addr == c.k_ra8_dlmmon_addr) return self.dlmmon;
-        if (addr == c.k_ra8_cpu_dbg_dbgauth0_addr) return self.dbgauth0;
-        if (addr == c.k_ra8_cpu_dbg_dbgstr_addr) return self.dbgstr;
-        if (addr == c.k_ra8_cpu_dbg_alctrl_addr) return self.alctrl;
+        if (addr == c.ra8_dlmmon_addr) return self.dlmmon;
+        if (addr == c.ra8_cpu_dbg_dbgauth0_addr) return self.dbgauth0;
+        if (addr == c.ra8_cpu_dbg_dbgstr_addr) return self.dbgstr;
+        if (addr == c.ra8_cpu_dbg_alctrl_addr) return self.alctrl;
         return 0;
     }
 
     fn write32(ctx: ?*anyopaque, addr: usize, val: u32) callconv(.c) void {
         const self: *MockDlmCtx = @ptrCast(@alignCast(ctx.?));
-        if (addr == c.k_ra8_cpu_dbg_dbgauth0_addr) {
+        if (addr == c.ra8_cpu_dbg_dbgauth0_addr) {
             if (!self.write_fault) {
                 self.dbgauth0 = val;
             }
@@ -52,40 +52,40 @@ test "null guards reject invalid pointers" {
         .ctx = null,
     };
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(null, &status));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(&null_fn_hw, &status));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_get_status(null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(null, &status));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(&null_fn_hw, &status));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_get_status(null));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&null_fn_hw));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&null_fn_hw));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         hal.sys.dlm.ra8_dlm_transition_recoverable_hw(null, hal.sys.dlm.lifecycle_oem_auth),
     );
 
     var ctx: MockDlmCtx = .{};
     const valid_hw = ctx.hw();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(&valid_hw, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(null, &attached));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&null_fn_hw, &attached));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&valid_hw, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached(null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_get_status_hw(&valid_hw, null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(null, &attached));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&null_fn_hw, &attached));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&valid_hw, null));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.dlm.ra8_dlm_is_debugger_attached(null));
 }
 
 test "status queries decode register bitfields accurately" {
     var ctx: MockDlmCtx = .{
         .dlmmon = 0x00000002,
-        .dbgauth0 = c.k_ra8_dbgauth0_dbgen0 | c.k_ra8_dbgauth0_deviceen,
-        .dbgstr = c.k_ra8_dbgstr_cdbgpwrupreq,
-        .alctrl = c.k_ra8_alctrl_al1 | (@as(u32, 2) << c.k_ra8_alctrl_failcnt_shift),
+        .dbgauth0 = c.ra8_dbgauth0_dbgen0 | c.ra8_dbgauth0_deviceen,
+        .dbgstr = c.ra8_dbgstr_cdbgpwrupreq,
+        .alctrl = c.ra8_alctrl_al1 | (@as(u32, 2) << c.ra8_alctrl_failcnt_shift),
         .write_fault = false,
     };
     const hw = ctx.hw();
 
     var status: hal.sys.dlm.DlmStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
     try std.testing.expectEqual(hal.sys.dlm.lifecycle_oem_auth, status.lifecycle);
     try std.testing.expectEqual(hal.sys.dlm.al1_auth, status.auth_level);
     try std.testing.expectEqual(@as(u8, 2), status.fail_count);
@@ -94,16 +94,16 @@ test "status queries decode register bitfields accurately" {
     try std.testing.expectEqual(@as(u32, 0x00000002), status.raw_dlmmon);
 
     ctx.dlmmon = 0x00000001;
-    ctx.alctrl = c.k_ra8_alctrl_al2;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
+    ctx.alctrl = c.ra8_alctrl_al2;
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
     try std.testing.expectEqual(hal.sys.dlm.lifecycle_oem_open, status.lifecycle);
     try std.testing.expectEqual(hal.sys.dlm.al2_auth, status.auth_level);
 
     ctx.dlmmon = 0x00000003;
-    ctx.alctrl = c.k_ra8_alctrl_al0;
+    ctx.alctrl = c.ra8_alctrl_al0;
     ctx.dbgstr = 0;
     ctx.dbgauth0 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
     try std.testing.expectEqual(hal.sys.dlm.lifecycle_oem_locked, status.lifecycle);
     try std.testing.expectEqual(hal.sys.dlm.al0_locked, status.auth_level);
     try std.testing.expect(!status.debugger_attached);
@@ -111,48 +111,48 @@ test "status queries decode register bitfields accurately" {
 
     ctx.dlmmon = 0x00000004;
     ctx.alctrl = 0x12;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
     try std.testing.expectEqual(hal.sys.dlm.lifecycle_oem_default, status.lifecycle);
     try std.testing.expectEqual(hal.sys.dlm.al_other, status.auth_level);
 
     ctx.dlmmon = 0x00000009;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_get_status_hw(&hw, &status));
     try std.testing.expectEqual(hal.sys.dlm.lifecycle_unknown, status.lifecycle);
 }
 
 test "debugger attachment detection" {
     var ctx: MockDlmCtx = .{
-        .dbgstr = c.k_ra8_dbgstr_cdbgpwrupreq,
+        .dbgstr = c.ra8_dbgstr_cdbgpwrupreq,
     };
     const hw = ctx.hw();
 
     var attached: bool = false;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&hw, &attached));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&hw, &attached));
     try std.testing.expect(attached);
 
     ctx.dbgstr = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&hw, &attached));
+    try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_is_debugger_attached_hw(&hw, &attached));
     try std.testing.expect(!attached);
 }
 
 test "debug ports lockdown operation" {
     var ctx: MockDlmCtx = .{
-        .dbgauth0 = c.k_ra8_dbgauth0_all_enables,
+        .dbgauth0 = c.ra8_dbgauth0_all_enables,
         .write_fault = false,
     };
     const hw = ctx.hw();
 
     if (!hal.sys.dlm.ra8_dlm_is_opt_in_enabled()) {
-        try std.testing.expectEqual(c.k_ra8_err_not_supported, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
-        try std.testing.expectEqual(c.k_ra8_err_not_supported, hal.sys.dlm.ra8_dlm_lockdown_debug_ports());
-        try std.testing.expectEqual(c.k_ra8_dbgauth0_all_enables, ctx.dbgauth0);
+        try std.testing.expectEqual(c.not_supported, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
+        try std.testing.expectEqual(c.not_supported, hal.sys.dlm.ra8_dlm_lockdown_debug_ports());
+        try std.testing.expectEqual(c.ra8_dbgauth0_all_enables, ctx.dbgauth0);
     } else {
-        try std.testing.expectEqual(c.k_ra8_ok, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
+        try std.testing.expectEqual(c.ok, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
         try std.testing.expectEqual(@as(u32, 0), ctx.dbgauth0);
 
-        ctx.dbgauth0 = c.k_ra8_dbgauth0_dbgen0;
+        ctx.dbgauth0 = c.ra8_dbgauth0_dbgen0;
         ctx.write_fault = true;
-        try std.testing.expectEqual(c.k_ra8_fail, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
+        try std.testing.expectEqual(c.fail, hal.sys.dlm.ra8_dlm_lockdown_debug_ports_hw(&hw));
     }
 }
 
@@ -162,41 +162,41 @@ test "recoverable transition validation and safety checks" {
 
     if (!hal.sys.dlm.ra8_dlm_is_opt_in_enabled()) {
         try std.testing.expectEqual(
-            c.k_ra8_err_not_supported,
+            c.not_supported,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_oem_auth),
         );
         try std.testing.expectEqual(
-            c.k_ra8_err_not_supported,
+            c.not_supported,
             hal.sys.dlm.ra8_dlm_transition_recoverable(hal.sys.dlm.lifecycle_oem_auth),
         );
     } else {
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_oem_auth),
         );
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_oem_locked),
         );
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_oem_open),
         );
 
         try std.testing.expectEqual(
-            c.k_ra8_err_invalid_arg,
+            c.invalid_arg,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_unknown),
         );
         try std.testing.expectEqual(
-            c.k_ra8_err_invalid_arg,
+            c.invalid_arg,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, hal.sys.dlm.lifecycle_oem_default),
         );
         try std.testing.expectEqual(
-            c.k_ra8_err_invalid_arg,
+            c.invalid_arg,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, 0x05),
         );
         try std.testing.expectEqual(
-            c.k_ra8_err_invalid_arg,
+            c.invalid_arg,
             hal.sys.dlm.ra8_dlm_transition_recoverable_hw(&hw, 0xFF),
         );
     }

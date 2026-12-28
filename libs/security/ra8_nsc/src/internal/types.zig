@@ -8,13 +8,13 @@ const std = @import("std");
 
 pub const Err = u16;
 
-pub const k_ra8_ok: Err = 0x0;
-pub const k_ra8_err_invalid_arg: Err = 0x103;
-pub const k_ra8_err_not_supported: Err = 0x107;
-pub const k_ra8_err_busy: Err = 0x109;
-pub const k_ra8_err_not_initialized: Err = 0x10f;
-pub const k_ra8_err_hw_init_failed: Err = 0x201;
-pub const k_ra8_err_null_ptr: Err = 0x504;
+pub const ok: Err = 0x0;
+pub const invalid_arg: Err = 0x103;
+pub const not_supported: Err = 0x107;
+pub const busy: Err = 0x109;
+pub const not_initialized: Err = 0x10f;
+pub const hw_init_failed: Err = 0x201;
+pub const null_ptr: Err = 0x504;
 
 const core_log = @import("fw_core").log;
 pub const ra8_log_emit_info = core_log.emitInfo;
@@ -24,7 +24,7 @@ pub const ra8_log_emit_error_val = core_log.emitErrorVal;
 pub inline fn checkNullPtr(ptr: anytype, tag: [:0]const u8, msg: [:0]const u8) ?Err {
     if (ptr == null) {
         ra8_log_emit_error(tag.ptr, msg.ptr);
-        return k_ra8_err_null_ptr;
+        return null_ptr;
     }
     return null;
 }

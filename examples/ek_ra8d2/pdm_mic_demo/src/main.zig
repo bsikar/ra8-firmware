@@ -5,9 +5,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const fw_audio = @import("fw_audio");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_pdm_mic1: u8 = 0;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_pdm_mic1: u8 = 0;
 
 const pdm_demo_baud: u32 = 115200;
 const pdm_demo_decimal: i64 = 10;
@@ -254,7 +254,7 @@ fn publishMetrics(m: *const PdmMetrics, vary: i32, active: bool) void {
 fn runWindow(vary: i32, out_m: *PdmMetrics) bool {
     const buffer = AudioBuffer{ .data = @ptrCast(&pdm_demo_buf), .capacity = @sizeOf(@TypeOf(pdm_demo_buf)) };
     var frame = AudioFrame{};
-    if (fw_audio_source_capture(&pdm_demo_source, &buffer, &frame) != k_ra8_ok) {
+    if (fw_audio_source_capture(&pdm_demo_source, &buffer, &frame) != ok) {
         tx(banner_nodat);
         return false;
     }
@@ -269,14 +269,14 @@ fn runWindow(vary: i32, out_m: *PdmMetrics) bool {
 pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (board.pdm.micRoute() != k_ra8_ok) panicHalt();
-    if (board.console.init(pdm_demo_baud) != k_ra8_ok) panicHalt();
-    _ = board.leds.init(k_ra8_board_led1);
+    if (board.bringup.run(&cfg, &out) != ok) panicHalt();
+    if (board.pdm.micRoute() != ok) panicHalt();
+    if (board.console.init(pdm_demo_baud) != ok) panicHalt();
+    _ = board.leds.init(ra8_board_led1);
 
     tx(banner_init);
     var board_cfg: BoardPdmMicConfig = .{ .pdm = zero_pdm_channel_cfg, .sample_rate_hz = 0, .channel = 0, .valid_bits = 0 };
-    if (board.pdm.micGetConfig(k_ra8_board_pdm_mic1, &board_cfg) != k_ra8_ok) {
+    if (board.pdm.micGetConfig(ra8_board_pdm_mic1, &board_cfg) != ok) {
         tx(banner_fail);
         panicHalt();
     }
@@ -290,7 +290,7 @@ pub fn main() void {
         .channel = board_cfg.channel,
         .valid_bits = board_cfg.valid_bits,
     };
-    if (hal.abi.fw_audio_source_pdm_init(&pdm_demo_source, &pdm_demo_source_state, &source_cfg) != k_ra8_ok) {
+    if (hal.abi.fw_audio_source_pdm_init(&pdm_demo_source, &pdm_demo_source_state, &source_cfg) != ok) {
         tx(banner_fail);
         panicHalt();
     }

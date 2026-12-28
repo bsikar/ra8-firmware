@@ -26,16 +26,16 @@ const t_ez_rule_y: u32 = 8;
 const t_ez_burst_ms: u32 = 200;
 
 var state_fb: [@as(usize, t_ez_fb_h) * @as(usize, t_ez_fb_w)]u16 = @splat(0);
-var state_cell_mem: [@as(usize, ez.k_ez_cells) * @as(usize, ez.k_ez_cell_bytes)]u8 = @splat(0);
-var state_meta: [ez.k_ez_cells]c.FwKeycacheCell = @splat(.{});
-var state_keys: [ez.k_ez_cells]c.Ra8TileKey = @splat(.{});
-var state_dims: [ez.k_ez_cells]c.Ra8TileDims = @splat(.{});
-var state_buckets: [ez.k_ez_buckets]i32 = @splat(0);
-var state_row: [ez.k_ez_row_bytes]u8 = @splat(0);
-var state_strip: [ez.k_ez_strip_bytes]u8 = @splat(0);
-var packed_buf: [ez.k_ez_packed_bytes]u8 = @splat(0);
+var state_cell_mem: [@as(usize, ez.ez_cells) * @as(usize, ez.ez_cell_bytes)]u8 = @splat(0);
+var state_meta: [ez.ez_cells]c.FwKeycacheCell = @splat(.{});
+var state_keys: [ez.ez_cells]c.Ra8TileKey = @splat(.{});
+var state_dims: [ez.ez_cells]c.Ra8TileDims = @splat(.{});
+var state_buckets: [ez.ez_buckets]i32 = @splat(0);
+var state_row: [ez.ez_row_bytes]u8 = @splat(0);
+var state_strip: [ez.ez_strip_bytes]u8 = @splat(0);
+var packed_buf: [ez.ez_packed_bytes]u8 = @splat(0);
 var scene: ez.ez_scene_t = .{};
-var probe_cell: [ez.k_ez_cell_bytes]u8 = @splat(0);
+var probe_cell: [ez.ez_cell_bytes]u8 = @splat(0);
 
 fn tEzOpen() !void {
     state_fb = @splat(0);
@@ -91,7 +91,7 @@ test "page_sampler_is_pure_and_bounded" {
     try std.testing.expect(ez.ez_page_sample(0, 0) < ez.ez_page_sample(0, t_ez_rule_y));
 
     var key: ez.Ra8TileKey = .{
-        .image_id = ez.k_ez_image_id,
+        .image_id = ez.ez_image_id,
         .tile_x = t_ez_tile_x,
         .tile_y = t_ez_tile_y,
     };
@@ -109,10 +109,10 @@ test "page_sampler_is_pure_and_bounded" {
         c.ra8_ok,
         ez.ez_tile_decode(null, &key, &probe_cell, probe_cell.len, &tw, &th),
     );
-    try std.testing.expectEqual(@as(u16, ez.k_ez_tile_edge), tw);
-    try std.testing.expectEqual(@as(u16, ez.k_ez_tile_edge), th);
+    try std.testing.expectEqual(@as(u16, ez.ez_tile_edge), tw);
+    try std.testing.expectEqual(@as(u16, ez.ez_tile_edge), th);
     try std.testing.expectEqual(
-        ez.ez_page_sample(@as(u32, t_ez_tile_x) * ez.k_ez_tile_edge, @as(u32, t_ez_tile_y) * ez.k_ez_tile_edge),
+        ez.ez_page_sample(@as(u32, t_ez_tile_x) * ez.ez_tile_edge, @as(u32, t_ez_tile_y) * ez.ez_tile_edge),
         probe_cell[0],
     );
 
@@ -132,36 +132,36 @@ test "page_sampler_is_pure_and_bounded" {
 test "zones_route_taps" {
     try tEzOpen();
     const cont = scene.content;
-    try std.testing.expectEqual(ez.k_ez_zone_none, ez.ez_zone_hit(null, 0, 0));
-    try std.testing.expectEqual(ez.k_ez_zone_toggle, ez.ez_zone_hit(&scene, 10, 10));
+    try std.testing.expectEqual(ez.ez_zone_none, ez.ez_zone_hit(null, 0, 0));
+    try std.testing.expectEqual(ez.ez_zone_toggle, ez.ez_zone_hit(&scene, 10, 10));
     try std.testing.expectEqual(
-        ez.k_ez_zone_pan_left,
+        ez.ez_zone_pan_left,
         ez.ez_zone_hit(&scene, cont.x + 4, cont.y + @divTrunc(cont.h, 2)),
     );
     try std.testing.expectEqual(
-        ez.k_ez_zone_pan_right,
+        ez.ez_zone_pan_right,
         ez.ez_zone_hit(&scene, (cont.x + cont.w) - 4, cont.y + @divTrunc(cont.h, 2)),
     );
     try std.testing.expectEqual(
-        ez.k_ez_zone_pan_up,
+        ez.ez_zone_pan_up,
         ez.ez_zone_hit(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + 4),
     );
     try std.testing.expectEqual(
-        ez.k_ez_zone_pan_down,
+        ez.ez_zone_pan_down,
         ez.ez_zone_hit(&scene, cont.x + @divTrunc(cont.w, 2), (cont.y + cont.h) - 4),
     );
     try std.testing.expectEqual(
-        ez.k_ez_zone_zoom,
+        ez.ez_zone_zoom,
         ez.ez_zone_hit(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2)),
     );
     scene.lens_on = true;
     try std.testing.expectEqual(
-        ez.k_ez_zone_lens,
+        ez.ez_zone_lens,
         ez.ez_zone_hit(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2)),
     );
     scene.lens_on = false;
     try std.testing.expectEqual(
-        ez.k_ez_zone_none,
+        ez.ez_zone_none,
         ez.ez_zone_hit(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + cont.h + 10),
     );
 
@@ -170,14 +170,14 @@ test "zones_route_taps" {
     try std.testing.expect(ez.ez_scene_tap(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2), 1));
     try std.testing.expectEqual(@as(u8, 2), scene.page.scale);
     try std.testing.expect(ez.ez_scene_tap(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2), 2));
-    try std.testing.expectEqual(@as(u8, ez.k_ez_page_scale_max), scene.page.scale);
+    try std.testing.expectEqual(@as(u8, ez.ez_page_scale_max), scene.page.scale);
     try std.testing.expect(ez.ez_scene_tap(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2), 3));
     try std.testing.expectEqual(@as(u8, 1), scene.page.scale);
     try std.testing.expect(ez.ez_scene_tap(&scene, 10, 10, 4));
     try std.testing.expect(scene.lens_on);
-    try std.testing.expectEqual(@as(u8, ez.k_ez_lens_scale_min), scene.lens.scale);
+    try std.testing.expectEqual(@as(u8, ez.ez_lens_scale_min), scene.lens.scale);
     try std.testing.expect(ez.ez_scene_tap(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + @divTrunc(cont.h, 2), 5));
-    try std.testing.expectEqual(@as(u8, ez.k_ez_lens_scale_max), scene.lens.scale);
+    try std.testing.expectEqual(@as(u8, ez.ez_lens_scale_max), scene.lens.scale);
     try std.testing.expect(!ez.ez_scene_tap(&scene, cont.x + @divTrunc(cont.w, 2), cont.y + 4, 6));
 }
 
@@ -192,8 +192,8 @@ fn presentLensOnly(content: ez.Ra8UiRect) !void {
     try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_render(&scene));
     try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_present(&scene, &plan));
     try std.testing.expect(plan.present);
-    try std.testing.expectEqual(@as(i32, ez.k_ez_lens_edge), plan.rect.w);
-    try std.testing.expectEqual(@as(i32, ez.k_ez_lens_edge), plan.rect.h);
+    try std.testing.expectEqual(@as(i32, ez.ez_lens_edge), plan.rect.w);
+    try std.testing.expectEqual(@as(i32, ez.ez_lens_edge), plan.rect.h);
     try std.testing.expect(!plan.quality);
     try std.testing.expect(!ez.ez_scene_tick(null, 0));
     try std.testing.expect(ez.ez_scene_tick(&scene, t_ez_burst_ms + c.zoom_settle_ms_default));
@@ -296,20 +296,20 @@ test "selftest_matches_the_golden" {
     try std.testing.expect(st.crc_pan != st.crc_2x);
     try std.testing.expect(st.crc_2x != st.crc_lens);
 
-    const page_tiles: u32 = (ez.k_ez_page_w / ez.k_ez_tile_edge) * (ez.k_ez_page_h / ez.k_ez_tile_edge);
+    const page_tiles: u32 = (ez.ez_page_w / ez.ez_tile_edge) * (ez.ez_page_h / ez.ez_tile_edge);
     try std.testing.expect(st.misses < page_tiles);
-    try std.testing.expect(st.misses <= ez.k_ez_cells);
+    try std.testing.expect(st.misses <= ez.ez_cells);
     try std.testing.expectEqual(@as(u32, 0), st.evictions);
 }
 
 test "prefetch_is_bounded" {
     try tEzOpen();
     var warmed: u16 = 0;
-    try std.testing.expectEqual(c.ra8_err_null_ptr, ez.ez_scene_prefetch(null, ez.k_zoom_pan_right, &warmed));
-    try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_prefetch(&scene, ez.k_zoom_pan_none, &warmed));
+    try std.testing.expectEqual(c.ra8_err_null_ptr, ez.ez_scene_prefetch(null, ez.zoom_pan_right, &warmed));
+    try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_prefetch(&scene, ez.zoom_pan_none, &warmed));
     try std.testing.expectEqual(@as(u16, 0), warmed);
-    try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_prefetch(&scene, ez.k_zoom_pan_right, &warmed));
-    try std.testing.expect(warmed <= @as(u16, @intCast(ez.k_ez_prefetch_max)));
+    try std.testing.expectEqual(c.ra8_ok, ez.ez_scene_prefetch(&scene, ez.zoom_pan_right, &warmed));
+    try std.testing.expect(warmed <= @as(u16, @intCast(ez.ez_prefetch_max)));
 }
 
 test "fnv1a_matches_the_reference" {

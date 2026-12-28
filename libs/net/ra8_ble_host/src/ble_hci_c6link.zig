@@ -8,10 +8,10 @@ const fw_core = @import("fw_core");
 const fw_c6link = @import("fw_c6link");
 const ra8_c6proto = @import("ra8_c6proto");
 
-pub const k_ra8_ok: u16 = fw_core.err.k_ra8_ok;
-pub const k_ra8_err_not_initialized: u16 = fw_core.err.k_ra8_err_not_initialized;
-pub const k_ra8_err_hw_timeout: u16 = fw_core.err.k_ra8_err_hw_timeout;
-pub const k_ra8_err_null_ptr: u16 = fw_core.err.k_ra8_err_null_ptr;
+pub const ok: u16 = fw_core.err.ok;
+pub const not_initialized: u16 = fw_core.err.not_initialized;
+pub const hw_timeout: u16 = fw_core.err.hw_timeout;
+pub const null_ptr: u16 = fw_core.err.null_ptr;
 pub const poll_budget: u16 = 8;
 
 pub const C6LinkStats = fw_c6link.Stats;
@@ -71,17 +71,17 @@ fn defaultPoll(link: *anyopaque, max_transactions: u16, stats: ?*C6LinkStats) ca
 const ble_opts = @import("ble_host_options");
 
 fn defaultRxPush(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
-    if (comptime !ble_opts.link_hal_externs) return k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return ok;
     return ra8_ble_rx_push(h4_pkt, len);
 }
 
 fn defaultBindTransport(transport: *const BleTransport) callconv(.c) u16 {
-    if (comptime !ble_opts.link_hal_externs) return k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return ok;
     return ra8_ble_bind_transport(transport);
 }
 
 fn defaultUnbindTransport() callconv(.c) u16 {
-    if (comptime !ble_opts.link_hal_externs) return k_ra8_ok;
+    if (comptime !ble_opts.link_hal_externs) return ok;
     return ra8_ble_unbind_transport();
 }
 
@@ -114,30 +114,30 @@ var bound_c6link: ?*anyopaque = null;
 fn internalC6linkHciRx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
     if (frame == null or len == 0) return;
     const err = hal_ops.rx_push(frame, len);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         hal_ops.log_error_val("BLE", "c6link RX push failed", err);
     }
 }
 
 fn internalC6linkHciSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
-    const link = ctx orelse return k_ra8_err_null_ptr;
-    const pkt = h4_pkt orelse return k_ra8_err_null_ptr;
+    const link = ctx orelse return null_ptr;
+    const pkt = h4_pkt orelse return null_ptr;
     return link_ops.hci_send(link, pkt, len);
 }
 
 fn internalC6linkHciPoll(ctx: ?*anyopaque) callconv(.c) u16 {
-    const link = ctx orelse return k_ra8_err_null_ptr;
+    const link = ctx orelse return null_ptr;
     if (builtin.os.tag == .freestanding) {
-        if (!ra8_c6proto.esp_port.port.ra8_esp_hosted_port_rx_pending()) return k_ra8_ok;
+        if (!ra8_c6proto.esp_port.port.ra8_esp_hosted_port_rx_pending()) return ok;
     }
     var stats = C6LinkStats{};
     const err = link_ops.poll(link, poll_budget, &stats);
-    return if (err == k_ra8_err_hw_timeout) k_ra8_ok else err;
+    return if (err == hw_timeout) ok else err;
 }
 
 pub fn ble_hci_c6link_init(link_opt: ?*anyopaque) u16 {
-    const link = link_opt orelse return k_ra8_err_null_ptr;
-    if (!link_ops.is_open(link)) return k_ra8_err_not_initialized;
+    const link = link_opt orelse return null_ptr;
+    if (!link_ops.is_open(link)) return not_initialized;
     if (bound_c6link) |prev| {
         if (prev != link and link_ops.is_open(prev)) {
             _ = link_ops.set_hci_rx(prev, null, null);
@@ -145,9 +145,9 @@ pub fn ble_hci_c6link_init(link_opt: ?*anyopaque) u16 {
         }
     }
     const bt_err = link_ops.bt_start(link);
-    if (bt_err != k_ra8_ok) return bt_err;
+    if (bt_err != ok) return bt_err;
     const rx_err = link_ops.set_hci_rx(link, internalC6linkHciRx, link);
-    if (rx_err != k_ra8_ok) {
+    if (rx_err != ok) {
         _ = link_ops.bt_stop(link);
         return rx_err;
     }
@@ -157,13 +157,13 @@ pub fn ble_hci_c6link_init(link_opt: ?*anyopaque) u16 {
         .ctx = link,
     };
     const bind_err = hal_ops.bind_transport(&transport);
-    if (bind_err != k_ra8_ok) {
+    if (bind_err != ok) {
         _ = link_ops.set_hci_rx(link, null, null);
         _ = link_ops.bt_stop(link);
         return bind_err;
     }
     bound_c6link = link;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn ble_hci_c6link_deinit() u16 {

@@ -13,7 +13,7 @@ const tls = @import("fw_tls");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const baud: u32 = 115_200;
 const sessions: u32 = 1000;
 const PSA_SUCCESS: i32 = 0;
@@ -125,9 +125,9 @@ fn dwtEnable() void {
 }
 
 fn runTlsEndurance(cpu_hz: u32) bool {
-    if (tls.abi.fw_tls_global_init() != k_ra8_ok) return false;
+    if (tls.abi.fw_tls_global_init() != ok) return false;
     var mss: u16 = 0;
-    if (tls.abi.fw_tls_mss_clamp(1500, &mss) != k_ra8_ok or mss == 0) return false;
+    if (tls.abi.fw_tls_mss_clamp(1500, &mss) != ok or mss == 0) return false;
     if (fw_tls_crypto_init() != PSA_SUCCESS) return false;
 
     const key = [16]u8{
@@ -213,7 +213,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != ok) {
         emit("fw_tls_endurance_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

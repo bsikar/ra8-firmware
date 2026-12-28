@@ -36,14 +36,14 @@ fn hookReleaseSemAtNthPoll() callconv(.c) void {
 test "ipc semaphore accessor" {
     prep();
     const sem0 = c.ra8_ipc_sem(0);
-    const sem15 = c.ra8_ipc_sem(@intCast(c.k_ra8_ipc_sem_count - 1));
+    const sem15 = c.ra8_ipc_sem(@intCast(c.ra8_ipc_sem_count - 1));
     try std.testing.expect(sem0 != null);
     try std.testing.expect(sem15 != null);
     try std.testing.expectEqual(
-        @as(usize, c.k_ra8_ipc_sem_count - 1) * @sizeOf(u32),
+        @as(usize, c.ra8_ipc_sem_count - 1) * @sizeOf(u32),
         @intFromPtr(sem15) - @intFromPtr(sem0),
     );
-    try std.testing.expect(c.ra8_ipc_sem(@intCast(c.k_ra8_ipc_sem_count)) == null);
+    try std.testing.expect(c.ra8_ipc_sem(@intCast(c.ra8_ipc_sem_count)) == null);
 }
 
 test "ipc sem try_take / release" {
@@ -51,51 +51,51 @@ test "ipc sem try_take / release" {
     const sem = c.ra8_ipc_sem(3);
     try std.testing.expect(sem != null);
     sem.?.* = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_try_take(3));
-    try std.testing.expect((sem.?.* & @as(u32, c.k_ra8_ipc_sem_mask_lock)) != 0);
-    try std.testing.expectEqual(c.k_ra8_err_busy, hal.direct.ra8_ipc_sem_try_take(3));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_release(3));
-    try std.testing.expect((sem.?.* & @as(u32, c.k_ra8_ipc_sem_mask_lock)) == 0);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_try_take(3));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_release(3));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_try_take(3));
+    try std.testing.expect((sem.?.* & @as(u32, c.ra8_ipc_sem_mask_lock)) != 0);
+    try std.testing.expectEqual(c.busy, hal.direct.ra8_ipc_sem_try_take(3));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_release(3));
+    try std.testing.expect((sem.?.* & @as(u32, c.ra8_ipc_sem_mask_lock)) == 0);
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_try_take(3));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_release(3));
 
-    sem.?.* = c.k_ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(c.k_ra8_err_busy, hal.direct.ra8_ipc_sem_try_take(3));
+    sem.?.* = c.ra8_ipc_sem_mask_lock;
+    try std.testing.expectEqual(c.busy, hal.direct.ra8_ipc_sem_try_take(3));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ipc_sem_try_take(ra8_ipc_test_sem_bad));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ipc_sem_release(ra8_ipc_test_sem_bad));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_ipc_sem_try_take(ra8_ipc_test_sem_bad));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_ipc_sem_release(ra8_ipc_test_sem_bad));
 }
 
 test "ipc sem take_timeout succeeds" {
     prep();
     const sem = c.ra8_ipc_sem(ipc_sem_test_idx_b);
     sem.?.* = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_take_timeout(7, 16));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_take_timeout(7, 16));
 }
 
 test "ipc sem take_timeout spins then acquires" {
     prep();
     const sem = c.ra8_ipc_sem(ipc_sem_test_idx_a);
     try std.testing.expect(sem != null);
-    sem.?.* = c.k_ra8_ipc_sem_mask_lock;
+    sem.?.* = c.ra8_ipc_sem_mask_lock;
     sem_hook_polls = 0;
     sem_hook_target = sem;
     sem_hook_release_at = 3;
     c.ra8_fake_mmio_set_poll_hook(hookReleaseSemAtNthPoll);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_take_timeout(5, 8));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_take_timeout(5, 8));
     c.ra8_fake_mmio_set_poll_hook(null);
     sem_hook_target = null;
     try std.testing.expectEqual(@as(u32, 3), sem_hook_polls);
-    try std.testing.expect((sem.?.* & @as(u32, c.k_ra8_ipc_sem_mask_lock)) != 0);
+    try std.testing.expect((sem.?.* & @as(u32, c.ra8_ipc_sem_mask_lock)) != 0);
 }
 
 test "ipc sem take_timeout fails" {
     prep();
     const sem = c.ra8_ipc_sem(8);
-    sem.?.* = c.k_ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_ipc_sem_take_timeout(8, 4));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(8, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(ra8_ipc_test_sem_bad, 4));
+    sem.?.* = c.ra8_ipc_sem_mask_lock;
+    try std.testing.expectEqual(c.hw_timeout, hal.direct.ra8_ipc_sem_take_timeout(8, 4));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(8, 0));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(ra8_ipc_test_sem_bad, 4));
 }
 
 test "ipc sem is_locked" {
@@ -103,14 +103,14 @@ test "ipc sem is_locked" {
     const sem = c.ra8_ipc_sem(1);
     sem.?.* = 0;
     var locked: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
     try std.testing.expect(!locked);
     try std.testing.expectEqual(@as(u32, 0), sem.?.*);
 
-    sem.?.* = c.k_ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
+    sem.?.* = c.ra8_ipc_sem_mask_lock;
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
     try std.testing.expect(locked);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ipc_sem_is_locked(1, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ipc_sem_is_locked(ra8_ipc_test_sem_bad, &locked));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_ipc_sem_is_locked(1, null));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_ipc_sem_is_locked(ra8_ipc_test_sem_bad, &locked));
 }

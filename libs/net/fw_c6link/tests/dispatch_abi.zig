@@ -156,7 +156,7 @@ test "a valid ESP_PRIV_EVENT_INIT frame emits a boot event" {
     const view: RxView = .{ .offset = 12, .len = init_payload.len, .if_type = 5, .if_num = 1 };
     try std.testing.expect(!dispatch_abi.dispatchAbi(&link, &view));
     try std.testing.expectEqual(@as(usize, 1), seen.emitted_count);
-    try std.testing.expectEqual(c.k_ra8_c6link_event_boot, seen.emitted_kind);
+    try std.testing.expectEqual(c.ra8_c6link_event_boot, seen.emitted_kind);
     try std.testing.expectEqual(@as(u16, 0), stats.unrouted);
 }
 

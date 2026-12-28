@@ -7,8 +7,6 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u32 = core.err.ok;
-
 const magic_ping: u32 = 0x1234;
 const magic_pong: u32 = 0x4321;
 
@@ -85,7 +83,7 @@ const sau_cfg = Ra8SauCfg{
 };
 
 fn cpu1SauInit() void {
-    if (hal.abi.ra8_sau_configure(&sau_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_sau_configure(&sau_cfg) != core.err.ok) {
         return;
     }
     write32(probe_sau_addr, probe_sau_val);

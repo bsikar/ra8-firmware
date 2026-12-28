@@ -4,13 +4,13 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const kbd = @import("fw_keyboard");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_kbd_no_hit: u8 = 255;
-const k_ra8_kbd_key_char: u8 = 0;
-const k_ra8_kbd_key_space: u8 = 1;
-const k_ra8_kbd_key_enter: u8 = 3;
-const k_ra8_kbd_key_shift: u8 = 4;
-const k_ra8_kbd_key_layer: u8 = 5;
+const ok: u16 = 0;
+const ra8_kbd_no_hit: u8 = 255;
+const ra8_kbd_key_char: u8 = 0;
+const ra8_kbd_key_space: u8 = 1;
+const ra8_kbd_key_enter: u8 = 3;
+const ra8_kbd_key_shift: u8 = 4;
+const ra8_kbd_key_layer: u8 = 5;
 
 const kb_uart_baud: u32 = 115200;
 const kb_frame_x: i32 = 0;
@@ -70,9 +70,9 @@ fn kbPrintUint(value_in: u32) void {
 fn kbKeyOf(ch: u8) u8 {
     var i: u8 = 0;
     while (i < kb.count) : (i += 1) {
-        if (kb.keys[i].kind == k_ra8_kbd_key_char and kb.keys[i].ch_lower == ch) return i;
+        if (kb.keys[i].kind == ra8_kbd_key_char and kb.keys[i].ch_lower == ch) return i;
     }
-    return k_ra8_kbd_no_hit;
+    return ra8_kbd_no_hit;
 }
 
 fn kbKeyOfKind(kind: u8) u8 {
@@ -80,7 +80,7 @@ fn kbKeyOfKind(kind: u8) u8 {
     while (i < kb.count) : (i += 1) {
         if (kb.keys[i].kind == kind) return i;
     }
-    return k_ra8_kbd_no_hit;
+    return ra8_kbd_no_hit;
 }
 
 fn kbTap(t: *KbdText, idx: u8, taps: *u32) void {
@@ -96,7 +96,7 @@ fn kbTap(t: *KbdText, idx: u8, taps: *u32) void {
 fn kbSetupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = kb_uart_baud };
     var out = BringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) kbPanicHalt(msg_fail);
+    if (board.bringup.run(&cfg, &out) != ok) kbPanicHalt(msg_fail);
 }
 
 fn kbStreq(buf: []const u8, expected: []const u8) bool {
@@ -114,12 +114,12 @@ pub fn main() void {
     kbd.layoutInit(&kb, &frame) catch kbPanicHalt(msg_lay);
     var t = kbd.Text.init();
     var taps: u32 = 0;
-    kbTap(&t, kbKeyOfKind(k_ra8_kbd_key_shift), &taps);
+    kbTap(&t, kbKeyOfKind(ra8_kbd_key_shift), &taps);
     for (kb_word) |ch| kbTap(&t, kbKeyOf(ch), &taps);
-    kbTap(&t, kbKeyOfKind(k_ra8_kbd_key_space), &taps);
-    kbTap(&t, kbKeyOfKind(k_ra8_kbd_key_layer), &taps);
+    kbTap(&t, kbKeyOfKind(ra8_kbd_key_space), &taps);
+    kbTap(&t, kbKeyOfKind(ra8_kbd_key_layer), &taps);
     kbTap(&t, kbKeyOf('9'), &taps);
-    kbTap(&t, kbKeyOfKind(k_ra8_kbd_key_enter), &taps);
+    kbTap(&t, kbKeyOfKind(ra8_kbd_key_enter), &taps);
     if (!kbStreq(&t.buf, kb_expected) or !t.committed) kbPanicHalt(msg_miss);
     kbPrint(msg_pre);
     kbPrint(t.buf[0..t.len]);

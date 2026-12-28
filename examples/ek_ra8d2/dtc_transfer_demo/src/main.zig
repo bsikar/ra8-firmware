@@ -8,7 +8,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
 const dtc_demo_baud: u32 = 115200;
 const dtc_demo_period_ms: u32 = 1000;
@@ -58,12 +57,12 @@ fn dtc_demo_swevt_isr(ctx: ?*anyopaque) callconv(.c) void {
 fn dtc_demo_setup_or_halt() void {
     const cfg = board.bringup.Cfg{};
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) dtc_demo_panic_halt();
-    if (hal.isr.init() != k_ra8_ok) dtc_demo_panic_halt();
-    if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) dtc_demo_panic_halt();
-    if (board.console.init(dtc_demo_baud) != k_ra8_ok) dtc_demo_panic_halt();
-    if (board.leds.init(board.leds.led1) != k_ra8_ok) dtc_demo_panic_halt();
-    if (board.leds.init(board.leds.led2) != k_ra8_ok) dtc_demo_panic_halt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) dtc_demo_panic_halt();
+    if (hal.isr.init() != core.err.ok) dtc_demo_panic_halt();
+    if (hal.sys.elc.ra8_elc_init() != core.err.ok) dtc_demo_panic_halt();
+    if (board.console.init(dtc_demo_baud) != core.err.ok) dtc_demo_panic_halt();
+    if (board.leds.init(board.leds.led1) != core.err.ok) dtc_demo_panic_halt();
+    if (board.leds.init(board.leds.led2) != core.err.ok) dtc_demo_panic_halt();
 }
 
 fn dtc_demo_fill_buffers() void {
@@ -89,14 +88,14 @@ fn dtc_demo_bind_transfer() Ra8Err {
 }
 
 fn dtc_demo_bringup_or_halt() void {
-    if (hal.dtc.ra8_dtc_init(&dtc_vt) != k_ra8_ok) dtc_demo_panic_halt();
-    if (hal.dtc.ra8_dtc_attach_handler(&dtc_demo_complete_cb, null) != k_ra8_ok) dtc_demo_panic_halt();
-    if (hal.isr.register(dtc_demo_event_swevt0, @ptrCast(&dtc_demo_swevt_isr), null, dtc_demo_isr_prio, &dtc_slot) != k_ra8_ok) {
+    if (hal.dtc.ra8_dtc_init(&dtc_vt) != core.err.ok) dtc_demo_panic_halt();
+    if (hal.dtc.ra8_dtc_attach_handler(&dtc_demo_complete_cb, null) != core.err.ok) dtc_demo_panic_halt();
+    if (hal.isr.register(dtc_demo_event_swevt0, @ptrCast(&dtc_demo_swevt_isr), null, dtc_demo_isr_prio, &dtc_slot) != core.err.ok) {
         dtc_demo_panic_halt();
     }
     if (dtc_slot >= dtc_vt_entries) dtc_demo_panic_halt();
     dtc_vt[dtc_slot] = @intCast(@intFromPtr(&dtc_ti.ti));
-    if (hal.dtc.ra8_dtc_enable() != k_ra8_ok) dtc_demo_panic_halt();
+    if (hal.dtc.ra8_dtc_enable() != core.err.ok) dtc_demo_panic_halt();
 }
 
 fn dtc_demo_verify() bool {
@@ -108,9 +107,9 @@ fn dtc_demo_verify() bool {
 
 fn dtc_demo_run_once(out_ok: *bool) Ra8Err {
     const arm = dtc_demo_bind_transfer();
-    if (arm != k_ra8_ok) return arm;
+    if (arm != core.err.ok) return arm;
     const trig = hal.sys.elc.ra8_elc_software_trigger(dtc_demo_swevt_index);
-    if (trig != k_ra8_ok) return trig;
+    if (trig != core.err.ok) return trig;
     @as(*volatile u32, &g_dtc_activations).* +%= 1;
 
     const dst_last: *const volatile u32 = &dst_state[dtc_demo_buf_words - 1];
@@ -120,7 +119,7 @@ fn dtc_demo_run_once(out_ok: *bool) Ra8Err {
         if (dst_last.* == src_last.*) break;
     }
     out_ok.* = dtc_demo_verify();
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 pub fn main() noreturn {
@@ -131,7 +130,7 @@ pub fn main() noreturn {
         dtc_demo_fill_buffers();
         var ok = false;
         const err = dtc_demo_run_once(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == core.err.ok and ok;
         @as(*volatile u32, &g_dtc_match).* = if (good) 1 else 0;
         @as(*volatile u32, &g_dtc_bytes).* = if (good) dtc_demo_buf_bytes else 0;
         if (good) {

@@ -2,9 +2,8 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_dac_b_vref_normal: u8 = 0;
-const k_ra8_dac_b_format_right: u8 = 0;
+const ra8_dac_b_vref_normal: u8 = 0;
+const ra8_dac_b_format_right: u8 = 0;
 
 const dac_b_demo_full_scale: u16 = 4095;
 const dac_b_demo_step: u16 = 16;
@@ -33,13 +32,13 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg: board.bringup.Cfg = .{ .leds_mask = board.bringup.Leds.led1 };
     var bringup_out: board.bringup.Rates = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
 }
 
 fn arm() u16 {
     const cfg: Ra8DacBCfg = .{
-        .vref = k_ra8_dac_b_vref_normal,
-        .data_format = k_ra8_dac_b_format_right,
+        .vref = ra8_dac_b_vref_normal,
+        .data_format = ra8_dac_b_format_right,
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
@@ -49,14 +48,14 @@ fn arm() u16 {
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (arm() != k_ra8_ok) panicHalt();
-    if (ra8_dac_b_set_output_enable(dac_b_demo_channel, true) != k_ra8_ok) panicHalt();
+    if (arm() != core.err.ok) panicHalt();
+    if (ra8_dac_b_set_output_enable(dac_b_demo_channel, true) != core.err.ok) panicHalt();
 
     var code: u16 = 0;
     var up: bool = true;
     const tick: *volatile u32 = &g_dac_b_demo_tick;
     while (true) {
-        if (hal.abi.ra8_dac_b_write(dac_b_demo_channel, code) != k_ra8_ok) break;
+        if (hal.abi.ra8_dac_b_write(dac_b_demo_channel, code) != core.err.ok) break;
         tick.* += 1;
         if (up) {
             if (code +% dac_b_demo_step >= dac_b_demo_full_scale) {

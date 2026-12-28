@@ -5,7 +5,7 @@
 
 const rtos = @import("fw_rtos");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const ns_scb_vtor_addr: usize = 0xE000ED08;
 const ns_cpuclk_hz: u32 = 1_000_000_000;
 
@@ -86,7 +86,7 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
     const vtor: *volatile u32 = @ptrFromInt(ns_scb_vtor_addr);
     vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
 
-    if (ra8_nsc_periph_init() != k_ra8_ok) ns_nmi_halt();
+    if (ra8_nsc_periph_init() != ok) ns_nmi_halt();
     _ = ra8_nsc_log_emit("BOOT", "tz_rtos_demo: Non-Secure world online!");
 
     kernel = Kernel.init();

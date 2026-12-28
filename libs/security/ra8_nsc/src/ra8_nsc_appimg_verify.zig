@@ -88,8 +88,8 @@ comptime {
 
 // Shared error codes the veneer half answers with before the backend
 // ever runs. Same values the backend itself uses.
-pub const k_err_invalid_arg: u16 = 0x103;
-pub const k_err_null_ptr: u16 = 0x504;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_null_ptr: u16 = 0x504;
 
 const verify = @This();
 
@@ -122,8 +122,8 @@ test "WireMsg layout and shared veneer error codes match C ABI expectations" {
     try std.testing.expectEqual(@as(usize, @sizeOf(usize)), @offsetOf(verify.WireMsg, "tail"));
     try std.testing.expectEqual(@as(usize, 2 * @sizeOf(usize)), @offsetOf(verify.WireMsg, "head_len"));
     try std.testing.expectEqual(@as(usize, 2 * @sizeOf(usize) + 4), @offsetOf(verify.WireMsg, "tail_len"));
-    try std.testing.expectEqual(@as(u16, 0x103), verify.k_err_invalid_arg);
-    try std.testing.expectEqual(@as(u16, 0x504), verify.k_err_null_ptr);
+    try std.testing.expectEqual(@as(u16, 0x103), verify.err_invalid_arg);
+    try std.testing.expectEqual(@as(u16, 0x504), verify.err_null_ptr);
 }
 
 test "range_accepts handles top-of-u32 boundary and unaligned granule crossings" {

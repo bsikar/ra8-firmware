@@ -4,7 +4,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
+const ok: u32 = 0;
 
 const rcs_baud: u32 = 115200;
 const rcs_index_cap: u16 = 16;
@@ -50,7 +50,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = rcs_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
 }
 
 fn rcsPrint(s: []const u8) void {
@@ -75,7 +75,7 @@ fn rcsPrintU32(val_in: u32) void {
 }
 
 fn rcsReport(rc: u16, res: *const demo.CacheStoreDemoResult) void {
-    if (rc == k_ra8_ok and res.status == demo.status_ok) {
+    if (rc == ok and res.status == demo.status_ok) {
         rcsPrint("[rcs] cache_store demo PASS survivors=");
         rcsPrintU32(res.survivors);
         rcsPrint(" evicted_gone=");

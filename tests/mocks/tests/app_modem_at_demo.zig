@@ -38,8 +38,8 @@ fn modemSignalValid(rssi: u32) bool {
 }
 
 fn modemStepPassed(is_cme_probe: bool, err: c.Ra8Err) bool {
-    return (is_cme_probe and (err == c.k_ra8_err_hw_error)) or
-        ((!is_cme_probe) and (err == c.k_ra8_ok));
+    return (is_cme_probe and (err == c.hw_error)) or
+        ((!is_cme_probe) and (err == c.ok));
 }
 
 fn modemRunOk(sim_ready: bool, signal_ok: bool, registered: bool, attached: bool, cme_ok: bool) bool {
@@ -115,11 +115,11 @@ test "modem_at_demo: signal valid MC/DC" {
 
 // MC/DC: Decision `(P && (err==hw_error)) || (!P && (err==ok))` (4 vectors).
 test "modem_at_demo: step passed MC/DC" {
-    try std.testing.expect(modemStepPassed(true, c.k_ra8_err_hw_error));
-    try std.testing.expect(!modemStepPassed(true, c.k_ra8_ok));
-    try std.testing.expect(modemStepPassed(false, c.k_ra8_ok));
-    try std.testing.expect(!modemStepPassed(false, c.k_ra8_err_hw_error));
-    try std.testing.expect(!modemStepPassed(false, c.k_ra8_err_hw_timeout));
+    try std.testing.expect(modemStepPassed(true, c.hw_error));
+    try std.testing.expect(!modemStepPassed(true, c.ok));
+    try std.testing.expect(modemStepPassed(false, c.ok));
+    try std.testing.expect(!modemStepPassed(false, c.hw_error));
+    try std.testing.expect(!modemStepPassed(false, c.hw_timeout));
 }
 
 // MC/DC: Decision `sim_ready && signal_ok && registered && attached && cme_ok` (5 conditions, 6 vectors).
@@ -238,18 +238,18 @@ fn tTx(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
             mock_io.cmd_len += 1;
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tRx(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     _ = ctx;
     const f = &mock_io.modem_to_mcu;
     if (f.head >= f.tail) {
-        return c.k_ra8_err_no_data;
+        return c.no_data;
     }
     out.* = f.buf[f.head];
     f.head += 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tNow(ctx: ?*anyopaque) u32 {
@@ -268,13 +268,13 @@ fn tNowAdvancing(ctx: ?*anyopaque) u32 {
 fn tTxSilent(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
     _ = ctx;
     _ = byte;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tRxEmpty(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     _ = ctx;
     _ = out;
-    return c.k_ra8_err_no_data;
+    return c.no_data;
 }
 
 var e2e_creg_stat: u8 = 0;
@@ -303,26 +303,26 @@ test "modem_at_demo: end-to-end PASS" {
     cfg.io.ctx = null;
     cfg.line_buf = &e2e_line;
     cfg.default_timeout_ms = 2000;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_init(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_modem_at_register_unsolicited_handler("+CREG:", tOnCreg, null),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("ATE0", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CMEE=1", null, 0));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_send_cmd("AT", null, 0));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_send_cmd("ATE0", null, 0));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_send_cmd("AT+CMEE=1", null, 0));
 
     var cap: [modem_capture_cap]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap, 0),
     );
     const sim_ready = modemLineContains(std.mem.sliceTo(&cap, 0), "READY");
     try std.testing.expect(sim_ready);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap, 0),
     );
     var rssi: u32 = t_csq_unknown;
@@ -331,16 +331,16 @@ test "modem_at_demo: end-to-end PASS" {
     const signal_ok = modemSignalValid(rssi);
     try std.testing.expect(signal_ok);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG=1", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_poll());
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_send_cmd("AT+CREG=1", null, 0));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_poll());
     try std.testing.expect(e2e_creg_seen);
     try std.testing.expectEqual(@as(u8, @intCast(t_creg_home)), e2e_creg_stat);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG?", null, 0));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_send_cmd("AT+CREG?", null, 0));
     const registered = e2e_creg_seen and modemCregRegistered(e2e_creg_stat);
     try std.testing.expect(registered);
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap, 0),
     );
     var flag: u32 = t_cgatt_detached;
@@ -349,7 +349,7 @@ test "modem_at_demo: end-to-end PASS" {
     try std.testing.expect(attached);
 
     const cme_err = c.fw_modem_at_send_cmd("AT+NOSUCHCMD", null, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, cme_err);
+    try std.testing.expectEqual(c.hw_error, cme_err);
     const cme_ok = modemStepPassed(true, cme_err);
     try std.testing.expect(cme_ok);
 
@@ -366,8 +366,8 @@ test "modem_at_demo: no-modem timeout" {
     cfg.io.ctx = null;
     cfg.line_buf = &e2e_line;
     cfg.default_timeout_ms = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.fw_modem_at_init(&cfg));
     const err = c.fw_modem_at_send_cmd("AT", null, 1);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, err);
+    try std.testing.expectEqual(c.hw_timeout, err);
     try std.testing.expect(!modemStepPassed(false, err));
 }

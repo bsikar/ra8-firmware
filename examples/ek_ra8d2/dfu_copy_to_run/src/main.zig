@@ -1,6 +1,6 @@
 const dfu = @import("ra8_dfu");
 
-const k_ra8_dfu_run_base: u32 = 0x22020000;
+const ra8_dfu_run_base: u32 = 0x22020000;
 const dcr_sram_mask: u32 = 0xFF000000;
 const dcr_sram_base: u32 = 0x22000000;
 const dcr_thumb_bit: u32 = 0x00000001;
@@ -47,6 +47,6 @@ pub fn main() noreturn {
         dcr_panic_halt();
     }
 
-    dfu.launch.unverified(@intFromPtr(&payload_image[0]), @intCast(payload_image.len), k_ra8_dfu_run_base);
+    dfu.launch.unverified(@intFromPtr(&payload_image[0]), @intCast(payload_image.len), ra8_dfu_run_base);
     dcr_panic_halt();
 }

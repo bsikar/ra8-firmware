@@ -13,10 +13,10 @@ const mecc_t_bank_bit: u8 = 0x02;
 
 fn meccTestCfg() c.Ra8SramConfig {
     var cfg: c.Ra8SramConfig = .{};
-    cfg.banks[mecc_t_bank].ecc_mode = c.k_ra8_sram_ecc_with_chk;
-    cfg.banks[mecc_t_bank].on_error = c.k_ra8_sram_on_error_interrupt;
+    cfg.banks[mecc_t_bank].ecc_mode = c.ra8_sram_ecc_with_chk;
+    cfg.banks[mecc_t_bank].on_error = c.ra8_sram_on_error_interrupt;
     cfg.banks[mecc_t_bank].enable_1bit_latch = true;
-    cfg.banks[mecc_t_bank].eccrgn = c.k_ra8_sram_region_128kb;
+    cfg.banks[mecc_t_bank].eccrgn = c.ra8_sram_region_128kb;
     cfg.banks[mecc_t_bank].zero_init = false;
     return cfg;
 }
@@ -25,44 +25,44 @@ test "mem_ecc: 1-bit injection decodes as correctable" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     const cfg = meccTestCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
 
     const regs: *volatile soc.sram.RSramRegs = @ptrCast(soc.sram.ra8_sram_regs());
-    regs.SRAMESR = @intCast(soc.sram.k_ra8_sram_err_bank1_1bit);
+    regs.SRAMESR = @intCast(soc.sram.ra8_sram_err_bank1_1bit);
 
     var caught: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, false, &caught),
     );
     try std.testing.expect(caught);
 
     var st: c.Ra8SramStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_status(&st));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_get_status(&st));
     try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) != 0);
     try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) == 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_clear_status(st.raw_esr));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_clear_status(st.raw_esr));
 }
 
 test "mem_ecc: 2-bit injection decodes as uncorrectable" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     const cfg = meccTestCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
 
     const regs: *volatile soc.sram.RSramRegs = @ptrCast(soc.sram.ra8_sram_regs());
-    regs.SRAMESR = @intCast(soc.sram.k_ra8_sram_err_bank1_2bit);
+    regs.SRAMESR = @intCast(soc.sram.ra8_sram_err_bank1_2bit);
 
     var caught: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, true, &caught),
     );
     try std.testing.expect(caught);
 
     var st: c.Ra8SramStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_status(&st));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_get_status(&st));
     try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) != 0);
     try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) == 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_clear_status(st.raw_esr));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_clear_status(st.raw_esr));
 }

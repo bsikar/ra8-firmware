@@ -26,14 +26,14 @@ const dcov_wr_at_mark: i32 = 8;
 
 fn mountFixture() !?*c.Ra8FsMount {
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
-    try std.testing.expectEqual(c.k_ra8_fs_type_exfat, h.?.type);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ra8_fs_type_exfat, h.?.type);
     return h;
 }
 
 fn writeSmall(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
     const buf: [dcov_payload]u8 = @splat(dcov_seed);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path, &buf, buf.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path, &buf, buf.len));
 }
 
 fn buildTwoClusterDir(h: *const c.Ra8FsMount, tail_type: u8) !void {
@@ -50,7 +50,7 @@ fn buildTwoClusterDir(h: *const c.Ra8FsMount, tail_type: u8) !void {
     while (off < len) : (off += @intCast(mut_util.mut_entry_bytes)) {
         buf[off] = tail_type;
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(@constCast(h), "/BIG", buf.ptr, len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(@constCast(h), "/BIG", buf.ptr, len));
     mut_util.markFirstFileAsDirectory(h);
 }
 
@@ -59,7 +59,7 @@ test "exfat dirs cov: the scanner catches a hand-orphaned entry set" {
     mut_util.buildExfatVolume();
     const h = try mountFixture();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/D"));
     try writeSmall(h, "/D/F.BIN");
 
     var msg: [dir_util.chk_msg_cap]u8 = @splat(0);
@@ -72,7 +72,7 @@ test "exfat dirs cov: the scanner catches a hand-orphaned entry set" {
     const prefix = "a cluster is marked used";
     try std.testing.expectEqualStrings(prefix, msg[0..prefix.len]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: mkdir argument refusals" {
@@ -81,19 +81,19 @@ test "exfat dirs cov: mkdir argument refusals" {
     const h = try mountFixture();
     const before = mut_util.allocBitmapUsed(h);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, "/"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, ""));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, "/"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, ""));
 
     var over: [dcov_over_cap + 2]u8 = @splat(0);
     over[0] = '/';
     @memset(over[1 .. 1 + dcov_over_cap], 'X');
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&over)));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&over)));
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mkdir(h, "/NOPE/CHILD"));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mkdir(h, "/NOPE/CHILD"));
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
 
     dir_util.exfatVerify(h, "mkdir_argument_refusals");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a file is not a directory, and depth is bounded" {
@@ -104,11 +104,11 @@ test "exfat dirs cov: a file is not a directory, and depth is bounded" {
     try writeSmall(h, "/PLAIN.BIN");
     var mctx: mut_util.MutListCtx = .{};
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, "/PLAIN.BIN/CHILD"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rmdir(h, "/PLAIN.BIN/CHILD"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_listdir(h, "/PLAIN.BIN", mut_util.countCb, &mctx));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_stat(h, "/PLAIN.BIN/CHILD", &st));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_unlink(h, "/PLAIN.BIN/CHILD"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, "/PLAIN.BIN/CHILD"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rmdir(h, "/PLAIN.BIN/CHILD"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_listdir(h, "/PLAIN.BIN", mut_util.countCb, &mctx));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_stat(h, "/PLAIN.BIN/CHILD", &st));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_unlink(h, "/PLAIN.BIN/CHILD"));
 
     var deep: [dcov_path_cap]u8 = @splat(0);
     var at: usize = 0;
@@ -118,17 +118,17 @@ test "exfat dirs cov: a file is not a directory, and depth is bounded" {
         deep[at] = 'a';
         at += 1;
         deep[at] = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, @ptrCast(&deep)));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, @ptrCast(&deep)));
     }
     deep[at] = '/';
     at += 1;
     deep[at] = 'b';
     at += 1;
     deep[at] = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&deep)));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&deep)));
 
     dir_util.exfatVerify(h, "resolution_refusals");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: rmdir refusals" {
@@ -136,19 +136,19 @@ test "exfat dirs cov: rmdir refusals" {
     mut_util.buildExfatVolume();
     const h = try mountFixture();
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rmdir(h, "/"));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_rmdir(h, "/GONE"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rmdir(h, "/"));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_rmdir(h, "/GONE"));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/BROKEN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/BROKEN"));
     const before = mut_util.allocBitmapUsed(h);
     const strm_off = mut_util.rootByte(h, @intCast(mut_util.mut_root_strm0_idx));
     mut_util.diskSetU32le(strm_off + @as(u32, mut_util.mut_strm_off_clus), 0);
 
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_fs_rmdir(h, "/BROKEN"));
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_fs_mkdir(h, "/BROKEN/CHILD"));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_fs_rmdir(h, "/BROKEN"));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_fs_mkdir(h, "/BROKEN/CHILD"));
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: rename refuses the volume root" {
@@ -157,15 +157,15 @@ test "exfat dirs cov: rename refuses the volume root" {
     const h = try mountFixture();
 
     try writeSmall(h, "/A.BIN");
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rename(h, "/A.BIN", "/"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_rename(h, "/", "/B.BIN"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_unlink(h, "/"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rename(h, "/A.BIN", "/"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rename(h, "/", "/B.BIN"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_unlink(h, "/"));
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/A.BIN", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, "/A.BIN", &st));
 
     dir_util.exfatVerify(h, "rename_refusals");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a failed mkdir leaks no cluster" {
@@ -176,20 +176,20 @@ test "exfat dirs cov: a failed mkdir leaks no cluster" {
     var st: c.Ra8FsStat = .{};
 
     mut_util.mut_wr_fail_in = dcov_wr_zero;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/EARLY"));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mkdir(h, "/EARLY"));
     mut_util.mut_wr_fail_in = mut_util.mut_fault_never;
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/EARLY", &st));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/EARLY", &st));
     dir_util.exfatVerify(h, "mkdir_rollback_early");
 
     mut_util.mut_wr_fail_in = dcov_wr_after_9;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/LATE"));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mkdir(h, "/LATE"));
     mut_util.mut_wr_fail_in = mut_util.mut_fault_never;
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/LATE", &st));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/LATE", &st));
 
     dir_util.exfatVerify(h, "mkdir_rollback_late");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a read failure during mkdir propagates" {
@@ -199,12 +199,12 @@ test "exfat dirs cov: a read failure during mkdir propagates" {
     const before = mut_util.allocBitmapUsed(h);
 
     mut_util.mut_rd_fail_in = dcov_wr_zero;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/X"));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mkdir(h, "/X"));
     mut_util.mut_rd_fail_in = mut_util.mut_fault_never;
 
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
     dir_util.exfatVerify(h, "mkdir_read_failure");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a directory grows past one cluster via mkdir" {
@@ -212,21 +212,21 @@ test "exfat dirs cov: a directory grows past one cluster via mkdir" {
     mut_util.buildExfatVolume();
     const h = try mountFixture();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/FULL"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/FULL"));
     const fits = dir_util.entriesPerCluster(h) / dcov_set_entries;
     const total = fits + dcov_two;
     for (0..total) |i| {
         var path_buf: [dcov_path_cap]u8 = undefined;
         const path = try std.fmt.bufPrint(&path_buf, "/FULL/D{d}\x00", .{i});
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
     }
 
     var counted: mut_util.MutListCtx = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/FULL", mut_util.countCb, &counted));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, "/FULL", mut_util.countCb, &counted));
     try std.testing.expectEqual(total, counted.count);
 
     dir_util.exfatVerify(h, "mkdir_grows_a_directory");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a contiguous run walks into its second cluster" {
@@ -239,14 +239,14 @@ test "exfat dirs cov: a contiguous run walks into its second cluster" {
     try std.testing.expectEqual(baseline + dcov_two, mut_util.allocBitmapUsed(h));
 
     var counted: mut_util.MutListCtx = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/BIG", mut_util.countCb, &counted));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, "/BIG", mut_util.countCb, &counted));
     try std.testing.expectEqual(dcov_none, counted.count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/BIG"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rmdir(h, "/BIG"));
     try std.testing.expectEqual(baseline, mut_util.allocBitmapUsed(h));
 
     dir_util.exfatVerify(h, "contiguous_run_second_cluster");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a run that ends without a marker is empty" {
@@ -258,14 +258,14 @@ test "exfat dirs cov: a run that ends without a marker is empty" {
     try buildTwoClusterDir(h.?, dcov_remnant);
 
     var counted: mut_util.MutListCtx = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/BIG", mut_util.countCb, &counted));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, "/BIG", mut_util.countCb, &counted));
     try std.testing.expectEqual(dcov_none, counted.count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/BIG"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rmdir(h, "/BIG"));
     try std.testing.expectEqual(baseline, mut_util.allocBitmapUsed(h));
 
     dir_util.exfatVerify(h, "rmdir_run_to_its_end");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: trailing and doubled slashes resolve" {
@@ -273,7 +273,7 @@ test "exfat dirs cov: trailing and doubled slashes resolve" {
     mut_util.buildExfatVolume();
     const h = try mountFixture();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/D"));
     try writeSmall(h, "/D/F.BIN");
 
     var plain: list_util.NameCtx = .{};
@@ -282,14 +282,14 @@ test "exfat dirs cov: trailing and doubled slashes resolve" {
     try std.testing.expectEqual(dcov_one, list_util.listNames(h, "/D/", &slash));
     try std.testing.expectEqualStrings(std.mem.sliceTo(&plain.names[0], 0), std.mem.sliceTo(&slash.names[0], 0));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, "/D/"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, "/D/"));
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "//D//F.BIN", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, "//D//F.BIN", &st));
     try std.testing.expect(!st.is_directory);
 
     dir_util.exfatVerify(h, "trailing_slash_names_the_directory");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: resolution edges" {
@@ -297,21 +297,21 @@ test "exfat dirs cov: resolution edges" {
     mut_util.buildExfatVolume();
     const h = try mountFixture();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/D"));
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_open(h, "/", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_open(h, "/", c.ra8_fs_mode_read, &f));
     var mctx: mut_util.MutListCtx = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_listdir(h, "/NOPE/SUB", mut_util.countCb, &mctx));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_listdir(h, "/NOPE/SUB", mut_util.countCb, &mctx));
 
     var over: [dcov_path_cap]u8 = @splat(0);
     over[0] = '/';
     @memset(over[1 .. 1 + dcov_over_cap], 'X');
     over[1 + dcov_over_cap] = '/';
     over[2 + dcov_over_cap] = 'C';
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&over)));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mkdir(h, @ptrCast(&over)));
 
     dir_util.exfatVerify(h, "lookup_and_resolve_edges");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: a read fault during rmdir costs nothing" {
@@ -319,20 +319,20 @@ test "exfat dirs cov: a read fault during rmdir costs nothing" {
         defer mut_util.freeVolume();
         mut_util.buildExfatVolume();
         const h = try mountFixture();
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/D"));
         const before = mut_util.allocBitmapUsed(h);
 
         mut_util.mut_rd_fail_in = @intCast(n);
-        try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_rmdir(h, "/D"));
+        try std.testing.expectEqual(c.out_of_range, c.ra8_fs_rmdir(h, "/D"));
         mut_util.mut_rd_fail_in = mut_util.mut_fault_never;
 
         var st: c.Ra8FsStat = .{};
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/D", &st));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, "/D", &st));
         try std.testing.expect(st.is_directory);
         try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
         dir_util.exfatCheck(h, "rmdir_read_fault_sweep");
 
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     }
 }
 
@@ -340,20 +340,20 @@ test "exfat dirs cov: a write fault during rmdir frees nothing" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     const h = try mountFixture();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/D"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/D"));
     const before = mut_util.allocBitmapUsed(h);
 
     mut_util.mut_wr_fail_in = dcov_wr_zero;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_rmdir(h, "/D"));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_rmdir(h, "/D"));
     mut_util.mut_wr_fail_in = mut_util.mut_fault_never;
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, "/D", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, "/D", &st));
     try std.testing.expect(st.is_directory);
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
 
     dir_util.exfatVerify(h, "rmdir_write_fault");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat dirs cov: mkdir allocation failures" {
@@ -363,16 +363,16 @@ test "exfat dirs cov: mkdir allocation failures" {
     const before = mut_util.allocBitmapUsed(h);
 
     mut_util.mut_wr_fail_in = dcov_wr_at_mark;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mkdir(h, "/MARK"));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mkdir(h, "/MARK"));
     mut_util.mut_wr_fail_in = mut_util.mut_fault_never;
     try std.testing.expectEqual(before, mut_util.allocBitmapUsed(h));
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_stat(h, "/MARK", &st));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/MARK", &st));
     dir_util.exfatVerify(h, "mkdir_bitmap_mark_failure");
 
     const bmp_entry = mut_util.rootByte(h, @intCast(mut_util.mut_root_bitmap_idx));
     mut_util.disk.bytes[bmp_entry] = @intCast(mut_util.mut_type_bogus);
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mkdir(h, "/NOBMP"));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mkdir(h, "/NOBMP"));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }

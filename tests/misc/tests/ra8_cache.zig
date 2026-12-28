@@ -55,14 +55,14 @@ test "ra8_cache: clean of one aligned line hits that line" {
     c.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     reg(t_dccmvac).* = t_sentinel;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32));
+    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32));
     try std.testing.expectEqual(t_addr_a, reg(t_dccmvac).*);
 }
 
 test "ra8_cache: clean spanning a line boundary walks both lines" {
     c.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32 + 1));
+    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), t_line_32 + 1));
     try std.testing.expectEqual(t_addr_a + t_line_32, reg(t_dccmvac).*);
 }
 
@@ -70,7 +70,7 @@ test "ra8_cache: invalidate of an unaligned range covers the head line" {
     c.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(@ptrFromInt(t_addr_unaligned), t_line_32),
     );
     try std.testing.expectEqual(t_addr_a + t_line_32, reg(t_dcimvac).*);
@@ -81,7 +81,7 @@ test "ra8_cache: clean+invalidate writes DCCIMVAC" {
     seedLine(t_dmin_for_32);
     reg(t_dccimvac).* = t_sentinel;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(@ptrFromInt(t_addr_a), t_line_32),
     );
     try std.testing.expectEqual(t_addr_a, reg(t_dccimvac).*);
@@ -90,14 +90,14 @@ test "ra8_cache: clean+invalidate writes DCCIMVAC" {
 test "ra8_cache: NULL address is rejected" {
     c.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.sys.cache.ra8_cache_dcache_clean_by_addr(null, t_line_32));
+    try std.testing.expectEqual(c.null_ptr, hal.sys.cache.ra8_cache_dcache_clean_by_addr(null, t_line_32));
 }
 
 test "ra8_cache: zero size is a no-op success" {
     c.ra8_fake_mmap_reset();
     seedLine(t_dmin_for_32);
     reg(t_dccmvac).* = t_sentinel;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), 0));
+    try std.testing.expectEqual(c.ok, hal.sys.cache.ra8_cache_dcache_clean_by_addr(@ptrFromInt(t_addr_a), 0));
     try std.testing.expectEqual(t_sentinel, reg(t_dccmvac).*);
 }
 

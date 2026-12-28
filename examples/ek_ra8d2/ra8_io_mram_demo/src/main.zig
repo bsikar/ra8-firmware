@@ -8,12 +8,12 @@ const core = @import("fw_core");
 const io = @import("ra8_io");
 const hal = @import("ra8_hal");
 
-const k_ra8_flash_code_start: usize = 0x02000000;
-const k_ra8_flash_code_size: usize = 0x00100000;
-const k_ra8_mram_block_size_bytes: usize = 32;
-const k_ra8_io_mram_scratch_start: usize = 0x02080000;
+const ra8_flash_code_start: usize = 0x02000000;
+const ra8_flash_code_size: usize = 0x00100000;
+const ra8_mram_block_size_bytes: usize = 32;
+const ra8_io_mram_scratch_start: usize = 0x02080000;
 const demo_mram_window_bytes: usize = 0x00004000;
-const demo_mram_base: usize = (k_ra8_flash_code_start + k_ra8_flash_code_size) - demo_mram_window_bytes;
+const demo_mram_base: usize = (ra8_flash_code_start + ra8_flash_code_size) - demo_mram_window_bytes;
 
 const demo_uart_baud: u32 = 115200;
 const demo_disk_blocks: u32 = 32;
@@ -27,18 +27,18 @@ const demo_seed_add_b: u32 = 0x5A;
 const demo_mrcfreq_mhz: u16 = 250;
 const demo_mrefreq_mhz: u8 = 125;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_state: u16 = 260;
-const k_ra8_err_out_of_range: u16 = 520;
-const k_ra8_err_checksum_mismatch: u16 = 1282;
-const k_ra8_io_erase_value_ones: u8 = 255;
+const ok: u16 = 0;
+const invalid_state: u16 = 260;
+const out_of_range: u16 = 520;
+const checksum_mismatch: u16 = 1282;
+const ra8_io_erase_value_ones: u8 = 255;
 
 comptime {
-    if (demo_mram_base < k_ra8_io_mram_scratch_start) @compileError("scratch base too low");
-    if ((demo_mram_base + demo_mram_window_bytes) > (k_ra8_flash_code_start + k_ra8_flash_code_size)) {
+    if (demo_mram_base < ra8_io_mram_scratch_start) @compileError("scratch base too low");
+    if ((demo_mram_base + demo_mram_window_bytes) > (ra8_flash_code_start + ra8_flash_code_size)) {
         @compileError("scratch exceeds Code MRAM");
     }
-    if ((demo_mram_base % k_ra8_mram_block_size_bytes) != 0) @compileError("scratch base not 32-byte aligned");
+    if ((demo_mram_base % ra8_mram_block_size_bytes) != 0) @compileError("scratch base not 32-byte aligned");
     if ((demo_disk_blocks * demo_payload) != demo_mram_window_bytes) {
         @compileError("disk block count mismatch");
     }
@@ -124,8 +124,8 @@ fn demoPrint(msg: [:0]const u8) void {
 fn demoSetupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = demo_uart_baud };
     var bringup_out = BringupOut{};
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) or
-        (ra8_board_console_stream(&uart) != k_ra8_ok))
+    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) or
+        (ra8_board_console_stream(&uart) != ok))
     {
         while (true) {}
     }
@@ -135,16 +135,16 @@ fn demoVerifyScratchFence() u16 {
     const etext_addr = @intFromPtr(&g_ra8_ls_etext);
     const sdata_addr = @intFromPtr(&g_ra8_ls_sdata);
     const edata_addr = @intFromPtr(&g_ra8_ls_edata);
-    if (edata_addr < sdata_addr) return k_ra8_err_invalid_state;
+    if (edata_addr < sdata_addr) return invalid_state;
     const idata_end = @intFromPtr(&g_ra8_ls_sidata) + (edata_addr - sdata_addr);
     const image_end = @max(idata_end, etext_addr);
-    if (demo_mram_base < image_end) return k_ra8_err_out_of_range;
-    return k_ra8_ok;
+    if (demo_mram_base < image_end) return out_of_range;
+    return ok;
 }
 
 fn demoOpen() u16 {
     var err = demoVerifyScratchFence();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     const fcfg = FlashCfg{
         .mrcfreq_mhz = demo_mrcfreq_mhz,
         .mrefreq_mhz = demo_mrefreq_mhz,
@@ -153,9 +153,9 @@ fn demoOpen() u16 {
         .ecc_decoder_enable = true,
     };
     err = ra8_flash_init(&fcfg);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_flash_set_window(demo_mram_base, demo_mram_base + demo_mram_window_bytes);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return ra8_io_blockdev_mram_init(&bd_state, &mstate, demo_mram_base, demo_disk_blocks, false);
 }
 
@@ -169,28 +169,28 @@ fn bytesEqual(a: []const u8, b: []const u8) bool {
 
 fn demoPass(seed_mul: u32, seed_add: u32) u16 {
     var err = ra8_io_blockdev_erase(&bd_state, demo_test_lba, demo_block_count);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var got: [demo_payload]u8 = @splat(0);
     err = ra8_io_blockdev_read(&bd_state, demo_test_lba, demo_block_count, &got);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     for (got) |b| {
-        if (b != k_ra8_io_erase_value_ones) return k_ra8_err_checksum_mismatch;
+        if (b != ra8_io_erase_value_ones) return checksum_mismatch;
     }
     var data: [demo_payload]u8 = @splat(0);
     for (0..demo_payload) |i| {
         data[i] = @truncate((@as(u32, @intCast(i)) *% seed_mul) +% seed_add);
     }
     err = ra8_io_blockdev_write(&bd_state, demo_test_lba, demo_block_count, &data);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_io_blockdev_read(&bd_state, demo_test_lba, demo_block_count, &got);
-    if (err != k_ra8_ok) return err;
-    if (!bytesEqual(&got, &data)) return k_ra8_err_checksum_mismatch;
-    return k_ra8_ok;
+    if (err != ok) return err;
+    if (!bytesEqual(&got, &data)) return checksum_mismatch;
+    return ok;
 }
 
 fn demoRoundtrip() u16 {
     const err = demoPass(demo_seed_mul_a, demo_seed_add_a);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     return demoPass(demo_seed_mul_b, demo_seed_add_b);
 }
 
@@ -201,8 +201,8 @@ pub fn main() void {
     demoPrint("ra8_io_mram_demo: boot\r\n");
 
     var e = demoOpen();
-    if (e == k_ra8_ok) e = demoRoundtrip();
-    if (e == k_ra8_ok) {
+    if (e == ok) e = demoRoundtrip();
+    if (e == ok) {
         demoPrint("ra8_io_mram_demo: 512-byte block erase/program/read on Code MRAM PASS\r\n");
     } else {
         demoPrint("ra8_io_mram_demo: FAIL\r\n");

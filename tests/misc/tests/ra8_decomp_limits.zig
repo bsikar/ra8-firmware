@@ -32,29 +32,29 @@ fn tight() decomp.Limits {
 }
 
 fn budgetInit(b: ?*decomp.Budget, limits: ?*const decomp.Limits) c.Ra8Err {
-    const tracker = b orelse return c.k_ra8_err_null_ptr;
+    const tracker = b orelse return c.null_ptr;
     return decomp.budgetInit(tracker, limits);
 }
 
 fn budgetChargeOutput(b: ?*decomp.Budget, in_total: u64, out_delta: u64) c.Ra8Err {
-    const tracker = b orelse return c.k_ra8_err_null_ptr;
+    const tracker = b orelse return c.null_ptr;
     return decomp.budgetChargeOutput(tracker, in_total, out_delta);
 }
 
 fn budgetChargeEntry(b: ?*decomp.Budget) c.Ra8Err {
-    const tracker = b orelse return c.k_ra8_err_null_ptr;
+    const tracker = b orelse return c.null_ptr;
     return decomp.budgetChargeEntry(tracker);
 }
 
 fn budgetChargeIter(b: ?*decomp.Budget) c.Ra8Err {
-    const tracker = b orelse return c.k_ra8_err_null_ptr;
+    const tracker = b orelse return c.null_ptr;
     return decomp.budgetChargeIter(tracker);
 }
 
 fn budgetEnter(b: ?*decomp.Budget) c.Ra8Err {
-    const tracker = b orelse return c.k_ra8_err_null_ptr;
+    const tracker = b orelse return c.null_ptr;
     tracker.enter() catch |breach| return decomp.breachToCode(breach);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn budgetLeave(b: ?*decomp.Budget) void {
@@ -63,7 +63,7 @@ fn budgetLeave(b: ?*decomp.Budget) void {
 }
 
 fn checkDeclared(limits: ?*const decomp.Limits, comp_size: u64, out_size: u64) c.Ra8Err {
-    const lim = limits orelse return c.k_ra8_err_null_ptr;
+    const lim = limits orelse return c.null_ptr;
     return decomp.checkDeclaredCode(lim, comp_size, out_size);
 }
 
@@ -104,13 +104,13 @@ test "decomp: default policy populated + binds" {
     try std.testing.expectEqual(decomp.defaults.max_depth, lim.max_depth);
 
     var b: decomp.Budget = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
     try std.testing.expectEqual(@as(u32, 0), b.entries);
 
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, null));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, null));
     try std.testing.expectEqual(@as(u64, decomp.defaults.output_bytes), b.limits.max_output_bytes);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, budgetInit(null, &lim));
+    try std.testing.expectEqual(c.null_ptr, budgetInit(null, &lim));
 }
 
 test "decomp: zero-field policies rejected" {
@@ -118,43 +118,43 @@ test "decomp: zero-field policies rejected" {
 
     var lim = tight();
     lim.max_output_bytes = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 
     lim = tight();
     lim.max_ratio = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 
     lim = tight();
     lim.ratio_grace_bytes = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 
     lim = tight();
     lim.max_entries = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 
     lim = tight();
     lim.max_iterations = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 
     lim = tight();
     lim.max_depth = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.invalid_arg, budgetInit(&b, &lim));
 }
 
 test "decomp: output cap + ratio bound fire exactly" {
     const lim = tight();
     var b: decomp.Budget = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, budgetChargeOutput(null, 0, 0));
+    try std.testing.expectEqual(c.null_ptr, budgetChargeOutput(null, 0, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, budgetChargeOutput(&b, 100, 410));
-    try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, budgetChargeOutput(&b, 100, 1));
+    try std.testing.expectEqual(c.ok, budgetChargeOutput(&b, 100, 410));
+    try std.testing.expectEqual(c.decomp_ratio, budgetChargeOutput(&b, 100, 1));
 
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
-    try std.testing.expectEqual(c.k_ra8_ok, budgetChargeOutput(&b, 500, td_cap));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetChargeOutput(&b, 500, td_cap));
     try std.testing.expectEqual(
-        c.k_ra8_err_decomp_output_cap,
+        c.decomp_output_cap,
         budgetChargeOutput(&b, 500, 1),
     );
 }
@@ -163,24 +163,24 @@ test "decomp: hostile 64-bit values saturate, never wrap" {
     const lim = tight();
     var b: decomp.Budget = .{};
 
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
-    try std.testing.expectEqual(c.k_ra8_ok, budgetChargeOutput(&b, 8, 8));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetChargeOutput(&b, 8, 8));
     try std.testing.expectEqual(
-        c.k_ra8_err_decomp_output_cap,
+        c.decomp_output_cap,
         budgetChargeOutput(&b, 8, std.math.maxInt(u64) - 2),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         budgetChargeOutput(&b, std.math.maxInt(u64) / 2, td_cap),
     );
 
     var one = tight();
     one.max_ratio = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &one));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &one));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         budgetChargeOutput(&b, std.math.maxInt(u64) - 2, td_cap),
     );
 }
@@ -188,23 +188,23 @@ test "decomp: hostile 64-bit values saturate, never wrap" {
 test "decomp: entry / iteration / depth budgets fire" {
     const lim = tight();
     var b: decomp.Budget = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, budgetInit(&b, &lim));
+    try std.testing.expectEqual(c.ok, budgetInit(&b, &lim));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, budgetChargeEntry(null));
+    try std.testing.expectEqual(c.null_ptr, budgetChargeEntry(null));
     for (0..td_entries) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, budgetChargeEntry(&b));
+        try std.testing.expectEqual(c.ok, budgetChargeEntry(&b));
     }
-    try std.testing.expectEqual(c.k_ra8_err_decomp_entries, budgetChargeEntry(&b));
+    try std.testing.expectEqual(c.decomp_entries, budgetChargeEntry(&b));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, budgetChargeIter(null));
+    try std.testing.expectEqual(c.null_ptr, budgetChargeIter(null));
     for (0..td_iters) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, budgetChargeIter(&b));
+        try std.testing.expectEqual(c.ok, budgetChargeIter(&b));
     }
-    try std.testing.expectEqual(c.k_ra8_err_decomp_iterations, budgetChargeIter(&b));
+    try std.testing.expectEqual(c.decomp_iterations, budgetChargeIter(&b));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, budgetEnter(null));
-    try std.testing.expectEqual(c.k_ra8_ok, budgetEnter(&b));
-    try std.testing.expectEqual(c.k_ra8_err_decomp_depth, budgetEnter(&b));
+    try std.testing.expectEqual(c.null_ptr, budgetEnter(null));
+    try std.testing.expectEqual(c.ok, budgetEnter(&b));
+    try std.testing.expectEqual(c.decomp_depth, budgetEnter(&b));
     budgetLeave(&b);
     try std.testing.expectEqual(@as(u8, 0), b.depth);
     budgetLeave(&b);
@@ -215,13 +215,13 @@ test "decomp: entry / iteration / depth budgets fire" {
 test "decomp: declared-size header check" {
     const lim = tight();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, checkDeclared(null, 1, 1));
-    try std.testing.expectEqual(c.k_ra8_ok, checkDeclared(&lim, 100, 300));
+    try std.testing.expectEqual(c.null_ptr, checkDeclared(null, 1, 1));
+    try std.testing.expectEqual(c.ok, checkDeclared(&lim, 100, 300));
     try std.testing.expectEqual(
-        c.k_ra8_err_decomp_output_cap,
+        c.decomp_output_cap,
         checkDeclared(&lim, 100, @as(u64, td_cap) + 1),
     );
-    try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, checkDeclared(&lim, 10, 60));
+    try std.testing.expectEqual(c.decomp_ratio, checkDeclared(&lim, 10, 60));
 }
 
 test "decomp: ZIP entry preflight boundaries + fallback" {
@@ -230,41 +230,41 @@ test "decomp: ZIP entry preflight boundaries + fallback" {
     var source: TdZipSource = .{ .bytes = bytes[0..22], .short_read = false };
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         decomp.zipEntryPreflight(null, &source, 22),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         decomp.zipEntryPreflight(zipRead, &source, 21),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         decomp.zipEntryPreflight(zipRead, &source, 22),
     );
 
     buildEocd(bytes[0..22], @intCast(decomp.defaults.max_entries + 1), 0);
     try std.testing.expectEqual(
-        c.k_ra8_err_decomp_entries,
+        c.decomp_entries,
         decomp.zipEntryPreflight(zipRead, &source, 22),
     );
 
     buildEocd(bytes[0..22], std.math.maxInt(u16), 3);
     source.bytes = bytes[0..];
     try std.testing.expectEqual(
-        c.k_ra8_err_decomp_entries,
+        c.decomp_entries,
         decomp.zipEntryPreflight(zipRead, &source, bytes.len),
     );
 
     bytes[20] = 2;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         decomp.zipEntryPreflight(zipRead, &source, bytes.len),
     );
 
     bytes[20] = 3;
     source.short_read = true;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         decomp.zipEntryPreflight(zipRead, &source, bytes.len),
     );
 }

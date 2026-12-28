@@ -23,10 +23,10 @@ pub const priorityNormal: u8 = 2;
 pub const priorityHigh: u8 = 3;
 
 // Compatibility aliases for external test suites until final integration.
-pub const k_fw_os_priority_idle = priorityIdle;
-pub const k_fw_os_priority_low = priorityLow;
-pub const k_fw_os_priority_normal = priorityNormal;
-pub const k_fw_os_priority_high = priorityHigh;
+pub const fw_os_priority_idle = priorityIdle;
+pub const fw_os_priority_low = priorityLow;
+pub const fw_os_priority_normal = priorityNormal;
+pub const fw_os_priority_high = priorityHigh;
 
 pub const Priority = enum(u8) {
     idle = priorityIdle,

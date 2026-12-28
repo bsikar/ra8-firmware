@@ -21,8 +21,8 @@ const PosixTestWorkspace = extern union {
 };
 
 const PosixBindObservation = struct {
-    status: c.Ra8Err = c.k_ra8_ok,
-    cleanup: c.Ra8Err = c.k_ra8_ok,
+    status: c.Ra8Err = c.ok,
+    cleanup: c.Ra8Err = c.ok,
     attempted_initialized: bool = false,
     attempted_root_fd: c_int = -1,
     final_initialized: bool = false,
@@ -30,8 +30,8 @@ const PosixBindObservation = struct {
 };
 
 const PosixAliasOpenObservation = struct {
-    status: c.Ra8Err = c.k_ra8_ok,
-    cleanup: c.Ra8Err = c.k_ra8_ok,
+    status: c.Ra8Err = c.ok,
+    cleanup: c.Ra8Err = c.ok,
     published: bool = false,
     final_fd: c_int = -1,
     before_fd: c_int = -1,
@@ -53,77 +53,77 @@ const posix_alias_classifier_vectors = [_]PosixAliasClassifierVector{
         .component = "tmp",
         .target = "private/tmp",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_ok,
+        .expected_status = c.ok,
         .expected_alias = c.posix_root_alias_tmp,
     },
     .{
         .component = "var",
         .target = "private/var",
         .initial_alias = c.posix_root_alias_tmp,
-        .expected_status = c.k_ra8_ok,
+        .expected_status = c.ok,
         .expected_alias = c.posix_root_alias_var,
     },
     .{
         .component = "tmp",
         .target = "private/tm",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/va",
         .initial_alias = c.posix_root_alias_tmp,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "private/tmp/",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/var/",
         .initial_alias = c.posix_root_alias_tmp,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "/private/tmp",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "/private/var",
         .initial_alias = c.posix_root_alias_tmp,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "tmp",
         .target = "private/var",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "var",
         .target = "private/tmp",
         .initial_alias = c.posix_root_alias_tmp,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
     .{
         .component = "ordinary",
         .target = "private/tmp",
         .initial_alias = c.posix_root_alias_var,
-        .expected_status = c.k_ra8_err_access_denied,
+        .expected_status = c.access_denied,
         .expected_alias = c.posix_root_alias_none,
     },
 };
@@ -173,7 +173,7 @@ fn observeAliasOpen(root_fd: c_int, alias: c.PosixRootAlias) PosixAliasOpenObser
     var alias_fd: c_int = -1;
     var observation: PosixAliasOpenObservation = .{
         .status = c.priv_fs_posix_root_alias_open(root_fd, alias, &alias_fd),
-        .cleanup = c.k_ra8_ok,
+        .cleanup = c.ok,
         .before_fd = before_fd,
         .before_close = before_close,
     };
@@ -194,7 +194,7 @@ fn assertAliasResult(
 ) !void {
     try std.testing.expectEqual(expected, observation.status);
     try std.testing.expectEqual(expected_publication, observation.published);
-    try std.testing.expectEqual(c.k_ra8_ok, observation.cleanup);
+    try std.testing.expectEqual(c.ok, observation.cleanup);
     try std.testing.expectEqual(@as(c_int, -1), observation.final_fd);
     try std.testing.expect(observation.before_fd >= 0);
     try std.testing.expectEqual(@as(c_int, 0), observation.before_close);
@@ -204,10 +204,10 @@ fn assertAliasResult(
 
 fn assertAliasSymlinkRejected(observation: PosixAliasOpenObservation) !void {
     try std.testing.expect(
-        observation.status == c.k_ra8_err_access_denied or observation.status == c.k_ra8_err_not_found,
+        observation.status == c.access_denied or observation.status == c.not_found,
     );
     try std.testing.expect(!observation.published);
-    try std.testing.expectEqual(c.k_ra8_ok, observation.cleanup);
+    try std.testing.expectEqual(c.ok, observation.cleanup);
     try std.testing.expectEqual(@as(c_int, -1), observation.final_fd);
     try std.testing.expect(observation.before_fd >= 0);
     try std.testing.expectEqual(@as(c_int, 0), observation.before_close);
@@ -222,7 +222,7 @@ fn checkAliasParentFailures(root_fd: c_int) !void {
     const remove_private = c.unlinkat(root_fd, "private", 0);
 
     try std.testing.expectEqual(@as(c_int, 0), remove_private);
-    try assertAliasResult(missing, c.k_ra8_err_not_found, false);
+    try assertAliasResult(missing, c.not_found, false);
     try assertAliasSymlinkRejected(symlinked);
 }
 
@@ -240,8 +240,8 @@ fn checkAliasChildFailures(root_fd: c_int) !void {
 
     try std.testing.expectEqual(@as(c_int, 0), remove_var);
     try std.testing.expectEqual(@as(c_int, 0), remove_private);
-    try assertAliasResult(missing_tmp, c.k_ra8_err_not_found, false);
-    try assertAliasResult(missing_var, c.k_ra8_err_not_found, false);
+    try assertAliasResult(missing_tmp, c.not_found, false);
+    try assertAliasResult(missing_var, c.not_found, false);
     try assertAliasSymlinkRejected(symlinked_tmp);
     try assertAliasSymlinkRejected(symlinked_var);
 }
@@ -260,9 +260,9 @@ fn checkAliasSuccesses(root_fd: c_int) !void {
     try std.testing.expectEqual(@as(c_int, 0), remove_var);
     try std.testing.expectEqual(@as(c_int, 0), remove_tmp);
     try std.testing.expectEqual(@as(c_int, 0), remove_private);
-    try assertAliasResult(opened_tmp, c.k_ra8_ok, true);
-    try assertAliasResult(opened_var, c.k_ra8_ok, true);
-    try assertAliasResult(invalid, c.k_ra8_err_invalid_arg, false);
+    try assertAliasResult(opened_tmp, c.ok, true);
+    try assertAliasResult(opened_var, c.ok, true);
+    try assertAliasResult(invalid, c.invalid_arg, false);
 }
 
 fn observeBind(path: [*:0]const u8) PosixBindObservation {
@@ -272,7 +272,7 @@ fn observeBind(path: [*:0]const u8) PosixBindObservation {
     const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixBindObservation = .{
         .status = c.fw_fs_posix_init(&fs, &state, &cfg),
-        .cleanup = c.k_ra8_ok,
+        .cleanup = c.ok,
     };
     observation.attempted_initialized = state.initialized;
     observation.attempted_root_fd = state.root_fd;
@@ -288,7 +288,7 @@ fn observeBind(path: [*:0]const u8) PosixBindObservation {
 
 fn assertBindFailure(observation: PosixBindObservation, expected: c.Ra8Err) !void {
     try std.testing.expectEqual(expected, observation.status);
-    try std.testing.expectEqual(c.k_ra8_ok, observation.cleanup);
+    try std.testing.expectEqual(c.ok, observation.cleanup);
     try std.testing.expect(!observation.attempted_initialized);
     try std.testing.expectEqual(@as(c_int, -1), observation.attempted_root_fd);
     try std.testing.expect(!observation.final_initialized);
@@ -302,10 +302,10 @@ fn checkInitPointerGuards(root: [*:0]const u8) !void {
     const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = false };
     const null_root: c.FwFsPosixCfg = .{ .root_path = null, .removable_media = false };
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(null, &state, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(&fs, null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(&fs, &state, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_posix_init(&fs, &state, &null_root));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_posix_init(null, &state, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_posix_init(&fs, null, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_posix_init(&fs, &state, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_posix_init(&fs, &state, &null_root));
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 }
@@ -321,22 +321,22 @@ fn checkPublicLifecycle(root: [*:0]const u8) !void {
     const root_fd = state.root_fd;
     const caps_status = c.fw_fs_get_caps(&fs, &caps);
     const duplicate = c.fw_fs_posix_init(&fs, &state, &cfg);
-    var closed: c.Ra8Err = c.k_ra8_ok;
+    var closed: c.Ra8Err = c.ok;
     if (state.initialized) {
         closed = c.fw_fs_posix_deinit(&state);
     }
     const repeated_close = c.fw_fs_posix_deinit(&state);
     const null_close = c.fw_fs_posix_deinit(null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, opened);
+    try std.testing.expectEqual(c.ok, opened);
     try std.testing.expect(initialized);
     try std.testing.expect(root_fd >= 0);
-    try std.testing.expectEqual(c.k_ra8_ok, caps_status);
-    try std.testing.expect((caps.flags & @as(u32, c.k_fw_fs_cap_removable_media)) != 0);
-    try std.testing.expectEqual(c.k_ra8_err_exists, duplicate);
-    try std.testing.expectEqual(c.k_ra8_ok, closed);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, repeated_close);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, null_close);
+    try std.testing.expectEqual(c.ok, caps_status);
+    try std.testing.expect((caps.flags & @as(u32, c.fw_fs_cap_removable_media)) != 0);
+    try std.testing.expectEqual(c.exists, duplicate);
+    try std.testing.expectEqual(c.ok, closed);
+    try std.testing.expectEqual(c.not_initialized, repeated_close);
+    try std.testing.expectEqual(c.null_ptr, null_close);
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 }
@@ -357,11 +357,11 @@ fn checkPublicRootFailures(root: [*:0]const u8) !void {
     const regular = observeBind(&file_path);
     const removed = c.unlink(&file_path);
 
-    try assertBindFailure(missing, c.k_ra8_err_not_found);
+    try assertBindFailure(missing, c.not_found);
     try std.testing.expect(fd >= 0);
     try std.testing.expectEqual(@as(c_int, 0), close_result);
     try std.testing.expectEqual(@as(c_int, 0), removed);
-    try assertBindFailure(regular, c.k_ra8_err_not_found);
+    try assertBindFailure(regular, c.not_found);
 }
 
 fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
@@ -382,12 +382,12 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
             canonical_stat = c.stat(canonical, &canonical_meta);
         }
     }
-    var closed: c.Ra8Err = c.k_ra8_ok;
+    var closed: c.Ra8Err = c.ok;
     if (state.initialized) {
         closed = c.fw_fs_posix_deinit(&state);
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, opened);
+    try std.testing.expectEqual(c.ok, opened);
     try std.testing.expect(initialized);
     try std.testing.expect(opened_fd >= 0);
     if (comptime builtin.os.tag == .macos) {
@@ -396,7 +396,7 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
         try std.testing.expectEqual(canonical_meta.st_dev, opened_meta.st_dev);
         try std.testing.expectEqual(canonical_meta.st_ino, opened_meta.st_ino);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, closed);
+    try std.testing.expectEqual(c.ok, closed);
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 }
@@ -408,13 +408,13 @@ fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
         try formatPath(&link_path, root, vector.component_name);
         try std.testing.expectEqual(@as(c_int, 0), c.symlink(vector.symlink_target, &link_path));
         try std.testing.expectEqual(
-            c.k_ra8_err_access_denied,
+            c.access_denied,
             c.fw_fs_stat(&fs.names, vector.intermediate_path, &stat),
         );
         var directory: c.FwFsDir = .{};
         var directory_work: PosixTestWorkspace = .{ .bytes = @splat(0) };
         try std.testing.expectEqual(
-            c.k_ra8_err_access_denied,
+            c.access_denied,
             c.fw_fs_dir_open(
                 &fs.names,
                 vector.directory_path,
@@ -444,19 +444,19 @@ fn checkStageCollision(fs: *const c.FwFs, state: *c.FwFsPosixState) !void {
     var txn: c.FwFsTransaction = .{};
     state.transaction_id = posix_test_stage_seed;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_fs_transaction_begin(
             &fs.transactions,
             "/collision.bin",
-            c.k_fw_fs_txn_create_new,
+            c.fw_fs_txn_create_new,
             &txn,
             &work.bytes,
             work.bytes.len,
         ),
     );
     try std.testing.expectEqual(posix_test_stage_next, state.transaction_id);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_abort(&txn));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/TX000101.TMP"));
+    try std.testing.expectEqual(c.ok, c.fw_fs_transaction_abort(&txn));
+    try std.testing.expectEqual(c.ok, c.fw_fs_unlink(&fs.names, "/TX000101.TMP"));
 }
 
 fn checkSymlinks(fs: *const c.FwFs, root: [*:0]const u8) !void {
@@ -469,15 +469,15 @@ fn checkSymlinks(fs: *const c.FwFs, root: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.symlink("target", &link_path));
 
     var stat: c.FwFsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/link", &stat));
-    try std.testing.expect(stat.exists and stat.type == c.k_fw_fs_node_symlink);
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/link/file", &stat));
+    try std.testing.expectEqual(c.ok, c.fw_fs_stat(&fs.names, "/link", &stat));
+    try std.testing.expect(stat.exists and stat.type == c.fw_fs_node_symlink);
+    try std.testing.expectEqual(c.access_denied, c.fw_fs_stat(&fs.names, "/link/file", &stat));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };
     var file: c.FwFsFile = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_access_denied,
-        c.fw_fs_open(&fs.streams, "/link", c.k_fw_fs_open_read, &file, &work.bytes, work.bytes.len),
+        c.access_denied,
+        c.fw_fs_open(&fs.streams, "/link", c.fw_fs_open_read, &file, &work.bytes, work.bytes.len),
     );
     try checkIntermediateComponents(fs, root);
     try std.testing.expectEqual(@as(c_int, 0), c.unlink(&link_path));
@@ -510,7 +510,7 @@ test "fw_if_fs posix cases" {
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = &root, .removable_media = false };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_init(&fs, &state, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_fs_posix_init(&fs, &state, &cfg));
     defer _ = c.fw_fs_posix_deinit(&state);
 
     try runCases(&fs, &state, &root);

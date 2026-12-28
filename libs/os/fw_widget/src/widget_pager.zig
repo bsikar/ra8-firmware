@@ -41,14 +41,14 @@ const next_label: [:0]const u8 = "Next";
 /// Caller-owned page state. `page` is zero-based; the displayed label is
 /// one-based. A zero item count or zero capacity has zero pages.
 pub const Pager = extern struct {
-    paint: ?*const Paint,
-    item_count: u16,
-    page_capacity: u16,
-    page: u16,
+    paint: ?*const Paint = null,
+    item_count: u16 = 0,
+    page_capacity: u16 = 0,
+    page: u16 = 0,
     label_format: LabelFormat = .page,
-    bg: u32,
-    fg: u32,
-    fg_disabled: u32,
+    bg: u32 = 0,
+    fg: u32 = 0,
+    fg_disabled: u32 = 0,
     text_face: paint_abi.Face = .sans,
     text_weight: paint_abi.Weight = .regular,
     text_size: paint_abi.TextSize = .default,

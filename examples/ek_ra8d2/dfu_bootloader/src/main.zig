@@ -29,57 +29,54 @@ export fn mbedtls_ms_time() callconv(.c) u64 {
 }
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
-const k_ra8_err_not_found: Ra8Err = 0x0106;
-const k_ra8_err_null_ptr: Ra8Err = core.err.null_ptr;
+const not_found: Ra8Err = 0x0106;
 
 const Ra8DfuSlot = u8;
-const k_ra8_dfu_slot_a: Ra8DfuSlot = 0;
-const k_ra8_dfu_slot_b: Ra8DfuSlot = 1;
+const ra8_dfu_slot_a: Ra8DfuSlot = 0;
+const ra8_dfu_slot_b: Ra8DfuSlot = 1;
 
 const Ra8DfuAction = u8;
-const k_ra8_dfu_action_dfu: Ra8DfuAction = 0;
-const k_ra8_dfu_action_jump_a: Ra8DfuAction = 1;
-const k_ra8_dfu_action_jump_b: Ra8DfuAction = 2;
+const ra8_dfu_action_dfu: Ra8DfuAction = 0;
+const ra8_dfu_action_jump_a: Ra8DfuAction = 1;
+const ra8_dfu_action_jump_b: Ra8DfuAction = 2;
 
-const k_ra8_dfu_run_base: u32 = 0x22020000;
-const k_ra8_dfu_img_max: u32 = 0x6EFE0;
-const k_ra8_dfu_trigger_magic: u32 = 0xDF00B007;
-const k_ra8_dfu_boot_state_default_tries: u8 = 3;
-const k_ra8_dfu_enc_envelope_bytes: u32 = 148;
-const k_ra8_dfu_enc_backend_dev_key: u8 = 3;
-const k_ra8_dfu_img_kind_encrypted: u8 = 2;
+const ra8_dfu_run_base: u32 = 0x22020000;
+const ra8_dfu_img_max: u32 = 0x6EFE0;
+const ra8_dfu_trigger_magic: u32 = 0xDF00B007;
+const ra8_dfu_boot_state_default_tries: u8 = 3;
+const ra8_dfu_enc_envelope_bytes: u32 = 148;
+const ra8_dfu_enc_backend_dev_key: u8 = 3;
+const ra8_dfu_img_kind_encrypted: u8 = 2;
 
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
-const k_ra8_usb_class_dfu: u8 = 4;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_class_dfu: u8 = 4;
 
-const k_ra8_board_usb_port_fs: u32 = 0;
-const k_ra8_board_usb_role_device: u32 = 0;
-const k_ra8_board_uart_console_pin_txd: u16 = 0x0D02;
-const k_ra8_board_uart_console_pin_rxd: u16 = 0x0D03;
-const k_ra8_board_clock_uart_console: u8 = 3;
-const k_ra8_psel_sci_async: u8 = 0x04;
+const ra8_board_usb_port_fs: u32 = 0;
+const ra8_board_usb_role_device: u32 = 0;
+const ra8_board_uart_console_pin_txd: u16 = 0x0D02;
+const ra8_board_uart_console_pin_rxd: u16 = 0x0D03;
+const ra8_board_clock_uart_console: u8 = 3;
+const ra8_psel_sci_async: u8 = 0x04;
 
 const fw_clock_module_core: u8 = 1;
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_sci_parity_none: u8 = 0;
-const k_ra8_sci_stop_1: u8 = 0;
-const k_ra8_sci_data_8: u8 = 8;
+const ra8_sci_parity_none: u8 = 0;
+const ra8_sci_stop_1: u8 = 0;
+const ra8_sci_data_8: u8 = 8;
 
-const k_ra8_psa_key_type_ecc_p256_pub: u16 = 4;
-const k_ra8_psa_alg_ecdsa_sha_256: u16 = 3;
-const k_ra8_psa_usage_verify: u32 = 2;
+const ra8_psa_key_type_ecc_p256_pub: u16 = 4;
+const ra8_psa_alg_ecdsa_sha_256: u16 = 3;
+const ra8_psa_usage_verify: u32 = 2;
 
-const k_ra8_wdt_timeout_16384: u8 = 0x3;
-const k_ra8_wdt_clkdiv_8192: u8 = 0x8;
-const k_ra8_wdt_window_start_100: u8 = 0x3;
-const k_ra8_wdt_window_end_0: u8 = 0x3;
-const k_ra8_wdt_on_expiry_reset: u8 = 1;
-const k_ra8_wdt_sleep_keep_count: u8 = 0;
+const ra8_wdt_timeout_16384: u8 = 0x3;
+const ra8_wdt_clkdiv_8192: u8 = 0x8;
+const ra8_wdt_window_start_100: u8 = 0x3;
+const ra8_wdt_window_end_0: u8 = 0x3;
+const ra8_wdt_on_expiry_reset: u8 = 1;
+const ra8_wdt_sleep_keep_count: u8 = 0;
 
 const tx_thread_size: u32 = 176;
 const tx_no_time_slice_val: u32 = 0;
@@ -114,10 +111,10 @@ const Ra8FlashCfg = extern struct {
 };
 const Ra8WdtCfg = extern struct { timeout: u8, clock_div: u8, window_start: u8, window_end: u8, on_expiry: u8, stop_in_sleep: u8 };
 const Ra8DfuBootPlan = extern struct {
-    action: Ra8DfuAction = k_ra8_dfu_action_dfu,
+    action: Ra8DfuAction = ra8_dfu_action_dfu,
     is_trial: bool = false,
     next_tries: u8 = 0,
-    dfu_target: Ra8DfuSlot = k_ra8_dfu_slot_a,
+    dfu_target: Ra8DfuSlot = ra8_dfu_slot_a,
 };
 const Ra8DfuImgHdr = extern struct { magic: u32 = 0, seq: u32 = 0, img_len: u32 = 0, img_crc32: u32 = 0, entry: u32 = 0, rsv0: u32 = 0, rsv1: u32 = 0, rsv2: u32 = 0 };
 const Ra8DfuBootState = extern struct {
@@ -229,15 +226,15 @@ var tx_kernel_up: bool = false;
 var device_thread: [tx_thread_size]u8 align(4) = @splat(0);
 var device_stack: [blc_thread_stack]u8 align(8) = @splat(0);
 var usbx_pool: [blc_usbx_pool_bytes]u8 align(8) = @splat(0);
-var device_framework: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var device_framework: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
 var device_framework_len: u32 = 0;
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var string_framework_len: u32 = 0;
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var language_id_framework_len: u32 = 0;
 var dbg_action: u32 = blc_dbg_unset;
 var dbg_target: u32 = blc_dbg_unset;
-var dfu_target_val: Ra8DfuSlot = k_ra8_dfu_slot_a;
+var dfu_target_val: Ra8DfuSlot = ra8_dfu_slot_a;
 var dbg_dev_step: u32 = 0;
 var dbg_dev_err: u32 = 0;
 var dbg_enc_key_status: u32 = blc_dbg_unset;
@@ -281,57 +278,57 @@ fn blc_panic_halt() noreturn {
 }
 
 fn blc_route_usb_or_halt() void {
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) blc_panic_halt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != core.err.ok) blc_panic_halt();
 }
 
 fn blc_arm_trial_watchdog_or_halt() void {
-    const wdt_cfg = Ra8WdtCfg{ .timeout = k_ra8_wdt_timeout_16384, .clock_div = k_ra8_wdt_clkdiv_8192, .window_start = k_ra8_wdt_window_start_100, .window_end = k_ra8_wdt_window_end_0, .on_expiry = k_ra8_wdt_on_expiry_reset, .stop_in_sleep = k_ra8_wdt_sleep_keep_count };
-    if (hal.abi.ra8_wdt_init(&wdt_cfg) != k_ra8_ok) blc_panic_halt();
+    const wdt_cfg = Ra8WdtCfg{ .timeout = ra8_wdt_timeout_16384, .clock_div = ra8_wdt_clkdiv_8192, .window_start = ra8_wdt_window_start_100, .window_end = ra8_wdt_window_end_0, .on_expiry = ra8_wdt_on_expiry_reset, .stop_in_sleep = ra8_wdt_sleep_keep_count };
+    if (hal.abi.ra8_wdt_init(&wdt_cfg) != core.err.ok) blc_panic_halt();
 }
 
 fn blc_decide(out_plan: *Ra8DfuBootPlan, out_boot_seq: *u32) void {
     const trig_ptr: *volatile u32 = &dfu_trigger;
-    const trig = trig_ptr.* == k_ra8_dfu_trigger_magic;
+    const trig = trig_ptr.* == ra8_dfu_trigger_magic;
     trig_ptr.* = 0;
-    const a_valid = ra8_dfu_slot_valid(k_ra8_dfu_slot_a);
-    const b_valid = ra8_dfu_slot_valid(k_ra8_dfu_slot_b);
+    const a_valid = ra8_dfu_slot_valid(ra8_dfu_slot_a);
+    const b_valid = ra8_dfu_slot_valid(ra8_dfu_slot_b);
     var a_seq: u32 = 0;
     var b_seq: u32 = 0;
-    _ = dfu.slots.seq(k_ra8_dfu_slot_a, &a_seq);
-    _ = dfu.slots.seq(k_ra8_dfu_slot_b, &b_seq);
+    _ = dfu.slots.seq(ra8_dfu_slot_a, &a_seq);
+    _ = dfu.slots.seq(ra8_dfu_slot_b, &b_seq);
     var boot_state = Ra8DfuBootState{};
-    const st_ptr: ?*const Ra8DfuBootState = if (ra8_dfu_boot_state_read(&boot_state) == k_ra8_ok) &boot_state else null;
-    if (ra8_dfu_boot_decide_trial(trig, a_valid, a_seq, b_valid, b_seq, st_ptr, out_plan) != k_ra8_ok) {
+    const st_ptr: ?*const Ra8DfuBootState = if (ra8_dfu_boot_state_read(&boot_state) == core.err.ok) &boot_state else null;
+    if (ra8_dfu_boot_decide_trial(trig, a_valid, a_seq, b_valid, b_seq, st_ptr, out_plan) != core.err.ok) {
         out_plan.* = .{};
         out_boot_seq.* = 0;
         return;
     }
-    out_boot_seq.* = if (out_plan.action == k_ra8_dfu_action_jump_a) a_seq else if (out_plan.action == k_ra8_dfu_action_jump_b) b_seq else 0;
+    out_boot_seq.* = if (out_plan.action == ra8_dfu_action_jump_a) a_seq else if (out_plan.action == ra8_dfu_action_jump_b) b_seq else 0;
 }
 
 fn blc_boot_slot(slot: Ra8DfuSlot, is_trial: bool) void {
     var hdr = Ra8DfuImgHdr{};
-    if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok) return;
+    if (ra8_dfu_read_header(slot, &hdr) != core.err.ok) return;
     const base = dfu.slots.base(slot);
     if (is_trial) ra8_dfu_launch_trial(base, hdr.img_len, hdr.entry) else ra8_dfu_launch(base, hdr.img_len, hdr.entry);
 }
 
 fn blc_commit_confirmed_slot_floor() void {
     var boot_state = Ra8DfuBootState{};
-    if (ra8_dfu_boot_state_read(&boot_state) != k_ra8_ok or boot_state.confirmed == 0) return;
+    if (ra8_dfu_boot_state_read(&boot_state) != core.err.ok or boot_state.confirmed == 0) return;
     const slot = boot_state.trial_slot;
-    if ((slot != k_ra8_dfu_slot_a and slot != k_ra8_dfu_slot_b) or !ra8_dfu_slot_valid(slot)) return;
+    if ((slot != ra8_dfu_slot_a and slot != ra8_dfu_slot_b) or !ra8_dfu_slot_valid(slot)) return;
     var hdr = Ra8DfuImgHdr{};
-    if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok or !dfu.launch.isTargetValid(hdr.entry, hdr.img_len)) return;
+    if (ra8_dfu_read_header(slot, &hdr) != core.err.ok or !dfu.launch.isTargetValid(hdr.entry, hdr.img_len)) return;
     const base = dfu.slots.base(slot);
-    const enc_max = k_ra8_dfu_img_max - k_ra8_dfu_enc_envelope_bytes - @sizeOf(Ra8RotTrailer);
+    const enc_max = ra8_dfu_img_max - ra8_dfu_enc_envelope_bytes - @sizeOf(Ra8RotTrailer);
     const base_ptr: *const anyopaque = @ptrFromInt(base);
-    if (rot.abi.ra8_dfu_enc_classify_image(base_ptr, hdr.img_len) == k_ra8_dfu_img_kind_encrypted and hdr.img_len > enc_max) return;
-    const run_buf: [*]u8 = @ptrFromInt(k_ra8_dfu_run_base);
+    if (rot.abi.ra8_dfu_enc_classify_image(base_ptr, hdr.img_len) == ra8_dfu_img_kind_encrypted and hdr.img_len > enc_max) return;
+    const run_buf: [*]u8 = @ptrFromInt(ra8_dfu_run_base);
     var img_ver: u32 = 0;
     const dec_err = rot.abi.ra8_dfu_decrypt_copy_and_verify(base_ptr, hdr.img_len, run_buf, hdr.img_len, null, &img_ver);
     rot.abi.ra8_dfu_decrypt_zeroize(run_buf, hdr.img_len);
-    if (dec_err == k_ra8_ok) _ = rot.abi.ra8_rot_antirollback_verify(rot.abi.ra8_rot_antirollback_default_store(), img_ver);
+    if (dec_err == core.err.ok) _ = rot.abi.ra8_rot_antirollback_verify(rot.abi.ra8_rot_antirollback_default_store(), img_ver);
 }
 
 fn blc_system_reset() noreturn {
@@ -342,25 +339,25 @@ fn blc_system_reset() noreturn {
 }
 
 fn blc_usb_build_frameworks() Ra8Err {
-    const function = Ra8UsbClass{ .kind = k_ra8_usb_class_dfu, .dfu = demo_usb_dfu };
+    const function = Ra8UsbClass{ .kind = ra8_usb_class_dfu, .dfu = demo_usb_dfu };
     const cfg = Ra8UsbDeviceCfg{ .desc = &demo_usb_dev, .classes = &function, .class_count = 1 };
     var fw = Ra8UsbDeviceFrameworks{ .device = &device_framework, .device_cap = device_framework.len, .strings = &string_framework, .strings_cap = string_framework.len, .langid = &language_id_framework, .langid_cap = language_id_framework.len };
     const composed = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (composed != k_ra8_ok) return composed;
+    if (composed != core.err.ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn blc_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    if (blc_usb_build_frameworks() != k_ra8_ok) {
-        dbg_dev_err = k_ra8_err_invalid_arg;
+    if (blc_usb_build_frameworks() != core.err.ok) {
+        dbg_dev_err = core.err.invalid_arg;
         return;
     }
-    const e = ra8_dfu_device_start(k_ra8_usb_speed_fs, &usbx_pool, usbx_pool.len, &device_framework, device_framework_len, &string_framework, string_framework_len, &language_id_framework, language_id_framework_len);
-    if (e != k_ra8_ok) {
+    const e = ra8_dfu_device_start(ra8_usb_speed_fs, &usbx_pool, usbx_pool.len, &device_framework, device_framework_len, &string_framework, string_framework_len, &language_id_framework, language_id_framework_len);
+    if (e != core.err.ok) {
         dbg_dev_err = e;
         _ = blc_print("dfu-bootloader: FAIL device bring-up\r\n");
         return;
@@ -379,10 +376,10 @@ fn blc_device_worker(arg: u32) callconv(.c) void {
             _ = blc_print_hex(ra8_dfu_device_image_len());
             _ = blc_print("\r\n");
         }
-        if (ra8_dfu_device_committed() and ra8_dfu_device_last_error() == k_ra8_ok) {
+        if (ra8_dfu_device_committed() and ra8_dfu_device_last_error() == core.err.ok) {
             var new_seq: u32 = 0;
             _ = dfu.slots.seq(dfu_target_val, &new_seq);
-            if (ra8_dfu_boot_state_write(dfu_target_val, k_ra8_dfu_boot_state_default_tries, false, new_seq) != k_ra8_ok) {
+            if (ra8_dfu_boot_state_write(dfu_target_val, ra8_dfu_boot_state_default_tries, false, new_seq) != core.err.ok) {
                 _ = blc_print("dfu-bootloader: WARN trial state write failed\r\n");
             }
             _ = blc_print("dfu-bootloader: image committed -- resetting into new slot\r\n");
@@ -402,22 +399,22 @@ fn blc_setup_or_halt() void {
     var cpuclk0_hz: u32 = 0;
     var pclka_hz: u32 = 0;
     const core_module = if_api.clock.Module{ .kind = fw_clock_module_core, .index = 0 };
-    const console_uart_module = if_api.clock.Module{ .kind = fw_clock_module_uart, .index = k_ra8_board_clock_uart_console };
-    if (hal.abi.ra8_cgc_init() != k_ra8_ok) blc_panic_halt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) blc_panic_halt();
-    if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), core_module, &cpuclk0_hz) != k_ra8_ok) blc_panic_halt();
-    if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), console_uart_module, &pclka_hz) != k_ra8_ok) blc_panic_halt();
-    if (core.time.init(cpuclk0_hz) != k_ra8_ok) blc_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_uart_console_pin_txd, k_ra8_psel_sci_async, "blc.txd8") != k_ra8_ok) blc_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_uart_console_pin_rxd, k_ra8_psel_sci_async, "blc.rxd8") != k_ra8_ok) blc_panic_halt();
-    const sci_cfg = hal.sci.Cfg{ .baud = blc_baud, .data_bits = k_ra8_sci_data_8, .parity = k_ra8_sci_parity_none, .stop_bits = k_ra8_sci_stop_1, .pclk_hz = pclka_hz };
-    if (hal.abi.ra8_sci_init(blc_sci_channel, &sci_cfg) != k_ra8_ok) blc_panic_halt();
-    if (board.leds.init(board.leds.led1) != k_ra8_ok) blc_panic_halt();
+    const console_uart_module = if_api.clock.Module{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
+    if (hal.abi.ra8_cgc_init() != core.err.ok) blc_panic_halt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) blc_panic_halt();
+    if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), core_module, &cpuclk0_hz) != core.err.ok) blc_panic_halt();
+    if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), console_uart_module, &pclka_hz) != core.err.ok) blc_panic_halt();
+    if (core.time.init(cpuclk0_hz) != core.err.ok) blc_panic_halt();
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_uart_console_pin_txd, ra8_psel_sci_async, "blc.txd8") != core.err.ok) blc_panic_halt();
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_uart_console_pin_rxd, ra8_psel_sci_async, "blc.rxd8") != core.err.ok) blc_panic_halt();
+    const sci_cfg = hal.sci.Cfg{ .baud = blc_baud, .data_bits = ra8_sci_data_8, .parity = ra8_sci_parity_none, .stop_bits = ra8_sci_stop_1, .pclk_hz = pclka_hz };
+    if (hal.abi.ra8_sci_init(blc_sci_channel, &sci_cfg) != core.err.ok) blc_panic_halt();
+    if (board.leds.init(board.leds.led1) != core.err.ok) blc_panic_halt();
     const flash_cfg = Ra8FlashCfg{ .mrcfreq_mhz = blc_mrcfreq_mhz, .mrefreq_mhz = blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
-    if (hal.abi.ra8_flash_init(&flash_cfg) != k_ra8_ok) blc_panic_halt();
+    if (hal.abi.ra8_flash_init(&flash_cfg) != core.err.ok) blc_panic_halt();
     fw_tls_mem_init(&blc_psa_heap, blc_psa_heap.len);
-    if (crypto.abi.fw_crypto_init() != k_ra8_ok) blc_panic_halt();
-    if (decrypt.blc_decrypt_crypto_attach() != k_ra8_ok) blc_panic_halt();
+    if (crypto.abi.fw_crypto_init() != core.err.ok) blc_panic_halt();
+    if (decrypt.blc_decrypt_crypto_attach() != core.err.ok) blc_panic_halt();
     blc_route_usb_or_halt();
 }
 
@@ -439,25 +436,25 @@ fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]co
     var pub_bytes: [*]const u8 = undefined;
     var pub_len: u32 = 0;
     var e = ra8_rot_root_public_key(&pub_bytes, &pub_len);
-    if (e != k_ra8_ok) return e;
-    const attr = FwPsaKeyAttr{ .type = k_ra8_psa_key_type_ecc_p256_pub, .alg = k_ra8_psa_alg_ecdsa_sha_256, .usage = k_ra8_psa_usage_verify };
+    if (e != core.err.ok) return e;
+    const attr = FwPsaKeyAttr{ .type = ra8_psa_key_type_ecc_p256_pub, .alg = ra8_psa_alg_ecdsa_sha_256, .usage = ra8_psa_usage_verify };
     var key: ?*anyopaque = null;
     e = crypto.abi.fw_psa_key_import(&key, &attr, pub_bytes, pub_len);
-    if (e != k_ra8_ok) return e;
-    e = crypto.abi.fw_psa_verify_hash(key, @intCast(k_ra8_psa_alg_ecdsa_sha_256), digest32, 32, sig, sig_len);
+    if (e != core.err.ok) return e;
+    e = crypto.abi.fw_psa_verify_hash(key, @intCast(ra8_psa_alg_ecdsa_sha_256), digest32, 32, sig, sig_len);
     _ = crypto.abi.fw_psa_key_destroy(key);
     return e;
 }
 fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) Ra8Err {
     _ = ctx;
     const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
-    const read_fn = store.read orelse return k_ra8_err_null_ptr;
+    const read_fn = store.read orelse return core.err.null_ptr;
     return read_fn(out_floor);
 }
 fn blc_bundle_commit_floor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) Ra8Err {
     _ = ctx;
     const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
-    const commit_fn = store.commit orelse return k_ra8_err_null_ptr;
+    const commit_fn = store.commit orelse return core.err.null_ptr;
     return commit_fn(new_floor);
 }
 
@@ -465,7 +462,7 @@ const bundle_crypto = Ra8DfuBundleCrypto{ .sha256_init = &blc_bundle_sha_init, .
 const bundle_rollback = Ra8DfuBundleRollback{ .read_floor = &blc_bundle_read_floor, .commit_floor = &blc_bundle_commit_floor, .ctx = null };
 
 fn blc_attach_bundle_hooks() void {
-    if (ra8_dfu_set_bundle_hooks(&bundle_crypto, 1, &bundle_rollback) != k_ra8_ok) blc_panic_halt();
+    if (ra8_dfu_set_bundle_hooks(&bundle_crypto, 1, &bundle_rollback) != core.err.ok) blc_panic_halt();
 }
 
 fn blc_probe_decryption_key() void {
@@ -474,9 +471,9 @@ fn blc_probe_decryption_key() void {
     const backend = slot.backend;
     dbg_enc_key_status = err;
     rot.abi.ra8_dfu_enc_key_zeroize(&slot);
-    if (err == k_ra8_ok) {
-        _ = blc_print(if (backend == k_ra8_dfu_enc_backend_dev_key) "dfu-bootloader: enc-key provisioned (dev)\r\n" else "dfu-bootloader: enc-key provisioned\r\n");
-    } else if (err == k_ra8_err_not_found) {
+    if (err == core.err.ok) {
+        _ = blc_print(if (backend == ra8_dfu_enc_backend_dev_key) "dfu-bootloader: enc-key provisioned (dev)\r\n" else "dfu-bootloader: enc-key provisioned\r\n");
+    } else if (err == not_found) {
         _ = blc_print("dfu-bootloader: enc-key unprovisioned\r\n");
     } else {
         _ = blc_print("dfu-bootloader: WARN enc-key fault 0x");
@@ -496,17 +493,17 @@ pub fn main() noreturn {
     dbg_action = plan.action;
     dbg_target = plan.dfu_target;
     dfu_target_val = plan.dfu_target;
-    if (plan.action == k_ra8_dfu_action_jump_a or plan.action == k_ra8_dfu_action_jump_b) {
-        const boot_slot: Ra8DfuSlot = if (plan.action == k_ra8_dfu_action_jump_a) k_ra8_dfu_slot_a else k_ra8_dfu_slot_b;
+    if (plan.action == ra8_dfu_action_jump_a or plan.action == ra8_dfu_action_jump_b) {
+        const boot_slot: Ra8DfuSlot = if (plan.action == ra8_dfu_action_jump_a) ra8_dfu_slot_a else ra8_dfu_slot_b;
         var may_launch = true;
-        if (plan.is_trial and ra8_dfu_boot_state_write(boot_slot, plan.next_tries, false, boot_seq) != k_ra8_ok) {
+        if (plan.is_trial and ra8_dfu_boot_state_write(boot_slot, plan.next_tries, false, boot_seq) != core.err.ok) {
             _ = blc_print("dfu-bootloader: trial state write failed -- entering DFU\r\n");
             may_launch = false;
         }
         if (may_launch) {
-            _ = blc_print(if (boot_slot == k_ra8_dfu_slot_a) "dfu-bootloader: Slot A" else "dfu-bootloader: Slot B");
+            _ = blc_print(if (boot_slot == ra8_dfu_slot_a) "dfu-bootloader: Slot A" else "dfu-bootloader: Slot B");
             _ = blc_print(if (plan.is_trial) " (trial) -> copy-to-run @0x" else " -> copy-to-run @0x");
-            _ = blc_print_hex(k_ra8_dfu_run_base);
+            _ = blc_print_hex(ra8_dfu_run_base);
             _ = blc_print("\r\n");
             if (plan.is_trial) {
                 _ = blc_print("dfu-bootloader: arming trial watchdog\r\n");

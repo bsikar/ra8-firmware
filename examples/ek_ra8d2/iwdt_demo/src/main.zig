@@ -4,9 +4,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1 << 0;
 const iwdt_demo_baud: u32 = 115200;
 const iwdt_demo_poll_ms: u32 = 50;
 const iwdt_demo_window_low: u16 = 0x0400;
@@ -30,9 +30,9 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = iwdt_demo_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = iwdt_demo_baud, .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ok) panicHalt();
 }
 
 fn inWindow(counter: u16) bool {
@@ -43,15 +43,15 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     _ = board.console.write(msg_boot);
-    if (ra8_iwdt_init() != k_ra8_ok) panicHalt();
+    if (ra8_iwdt_init() != ok) panicHalt();
     while (true) {
         var counter: u16 = 0;
-        if (ra8_iwdt_get_counter(&counter) != k_ra8_ok) break;
+        if (ra8_iwdt_get_counter(&counter) != ok) break;
         if (inWindow(counter)) {
             ra8_iwdt_refresh_deferred();
-            if (ra8_iwdt_clear_status() != k_ra8_ok) break;
-            if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
-            if (board.console.write(msg_refresh) != k_ra8_ok) break;
+            if (ra8_iwdt_clear_status() != ok) break;
+            if (board.leds.toggle(ra8_board_led1) != ok) break;
+            if (board.console.write(msg_refresh) != ok) break;
         }
         core.time.delayMs(iwdt_demo_poll_ms);
     }

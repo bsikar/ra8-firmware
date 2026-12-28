@@ -11,13 +11,13 @@ const soc = state.soc;
 const ux = state.ux;
 
 pub fn mapDvsqToUxState(dvsq: u16) usize {
-    if ((dvsq & soc.usb.k_ra8_dvsq_suspend) != 0) {
+    if ((dvsq & soc.usb.ra8_dvsq_suspend) != 0) {
         return ux.UX_DEVICE_SUSPENDED;
     }
-    return switch (dvsq & soc.usb.k_ra8_intsts0_mask_dvsq) {
-        soc.usb.k_ra8_dvsq_default => ux.UX_DEVICE_ATTACHED,
-        soc.usb.k_ra8_dvsq_address => ux.UX_DEVICE_ADDRESSED,
-        soc.usb.k_ra8_dvsq_configured => ux.UX_DEVICE_CONFIGURED,
+    return switch (dvsq & soc.usb.ra8_intsts0_mask_dvsq) {
+        soc.usb.ra8_dvsq_default => ux.UX_DEVICE_ATTACHED,
+        soc.usb.ra8_dvsq_address => ux.UX_DEVICE_ADDRESSED,
+        soc.usb.ra8_dvsq_configured => ux.UX_DEVICE_CONFIGURED,
         else => ux.UX_DEVICE_ATTACHED,
     };
 }
@@ -44,7 +44,7 @@ pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: usize) b
     if (new_state > device.ux_slave_device_state) {
         return true;
     }
-    if (dvsq == soc.usb.k_ra8_dvsq_default) {
+    if (dvsq == soc.usb.ra8_dvsq_default) {
         _ = runtime_hooks.deviceStackDisconnect();
         return true;
     }
@@ -52,17 +52,17 @@ pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: usize) b
 }
 
 fn handleDvst(speed: u8, intsts0: u16) void {
-    const dvsq: u16 = intsts0 & soc.usb.k_ra8_intsts0_mask_dvsq;
+    const dvsq: u16 = intsts0 & soc.usb.ra8_intsts0_mask_dvsq;
     recordHistory(dvsq);
 
-    if (dvsq == soc.usb.k_ra8_dvsq_default) {
+    if (dvsq == soc.usb.ra8_dvsq_default) {
         dvst_default.dvstDefaultState(speed);
     }
 
     const slave = runtime_hooks.slave() orelse return;
     const device = &slave.ux_system_slave_device;
     const new_state = mapDvsqToUxState(dvsq);
-    if ((dvsq & soc.usb.k_ra8_dvsq_suspend) == 0) {
+    if ((dvsq & soc.usb.ra8_dvsq_suspend) == 0) {
         state.volWrite(u64, &state.last_dispatched_setup_fp, 0);
     }
     if (dvstPolicyApply(device, dvsq, new_state)) {

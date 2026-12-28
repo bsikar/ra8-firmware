@@ -99,36 +99,36 @@ fn blockRange(disk: *const MkDisk, lba: u64, count: u32, out_offset: *u64, out_b
 }
 
 fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.Err {
-    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
-    if (disk.io_failed) return err.k_ra8_err_out_of_range;
+    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
+    if (disk.io_failed) return err.out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
     if (!preadExact(disk.io, disk.file, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return err.k_ra8_fail;
+        return err.fail;
     }
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.Err {
-    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
-    if (disk.io_failed) return err.k_ra8_err_out_of_range;
+    const disk: *MkDisk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
+    if (disk.io_failed) return err.out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
     if (!pwriteExact(disk.io, disk.file, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return err.k_ra8_fail;
+        return err.fail;
     }
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.Err {
-    const disk: *const MkDisk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
+    const disk: *const MkDisk = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
     block_count.* = disk.block_count;
     block_size.* = disk.block_size;
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 const SplitPath = struct {
@@ -256,7 +256,7 @@ fn populate(io: std.Io, mount: *fw_fs.Mount) err.Err {
             fw_fs.abi.ra8_fs_mkdir(mount, entry.path.ptr)
         else
             fw_fs.abi.ra8_fs_write_file(mount, entry.path.ptr, &payload, mk_payload);
-        if (rc != err.k_ra8_ok) {
+        if (rc != err.ok) {
             logText(io, stderr, "exfat_mkimage: cannot create ");
             logText(io, stderr, entry.meaning);
             logText(io, stderr, " (error ");
@@ -270,7 +270,7 @@ fn populate(io: std.Io, mount: *fw_fs.Mount) err.Err {
         logText(io, stdout, entry.meaning);
         logText(io, stdout, "\n");
     }
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 pub fn main(init: std.process.Init) !u8 {
@@ -306,11 +306,11 @@ pub fn main(init: std.process.Init) !u8 {
     };
     var mount: ?*fw_fs.Mount = null;
     var rc = fw_fs.abi.ra8_fs_format(&backend, &options);
-    if (rc == err.k_ra8_ok) rc = fw_fs.abi.ra8_fs_mount(&backend, &mount);
-    if (rc == err.k_ra8_ok) rc = populate(io, mount.?);
-    if (mount != null and fw_fs.abi.ra8_fs_unmount(mount.?) != err.k_ra8_ok) rc = err.k_ra8_fail;
+    if (rc == err.ok) rc = fw_fs.abi.ra8_fs_mount(&backend, &mount);
+    if (rc == err.ok) rc = populate(io, mount.?);
+    if (mount != null and fw_fs.abi.ra8_fs_unmount(mount.?) != err.ok) rc = err.fail;
 
-    var ok = (rc == err.k_ra8_ok) and !disk.io_failed;
+    var ok = (rc == err.ok) and !disk.io_failed;
     if (ok) {
         ok = outputCommit(io, &output);
     } else {

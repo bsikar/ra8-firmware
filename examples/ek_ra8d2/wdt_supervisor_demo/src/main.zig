@@ -5,13 +5,13 @@ const hal = @import("ra8_hal");
 const wdt_sup = @import("fw_wdt_supervisor");
 const board = @import("ra8_board");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_wdt_timeout_1024: u8 = 0;
-const k_ra8_wdt_clkdiv_4: u8 = 1;
-const k_ra8_wdt_window_start_100: u8 = 3;
-const k_ra8_wdt_window_end_0: u8 = 3;
-const k_ra8_wdt_on_expiry_nmi: u8 = 0;
-const k_ra8_wdt_sleep_stop_count: u8 = 1;
+const ok: u32 = 0;
+const ra8_wdt_timeout_1024: u8 = 0;
+const ra8_wdt_clkdiv_4: u8 = 1;
+const ra8_wdt_window_start_100: u8 = 3;
+const ra8_wdt_window_end_0: u8 = 3;
+const ra8_wdt_on_expiry_nmi: u8 = 0;
+const ra8_wdt_sleep_stop_count: u8 = 1;
 
 const stack_bytes: u32 = 1024;
 const priority_val: rtos.Priority = 5;
@@ -79,19 +79,19 @@ fn halt() noreturn {
 
 fn bringUp() void {
     const wdt_cfg: WdtCfg = .{
-        .timeout = k_ra8_wdt_timeout_1024,
-        .clock_div = k_ra8_wdt_clkdiv_4,
-        .window_start = k_ra8_wdt_window_start_100,
-        .window_end = k_ra8_wdt_window_end_0,
-        .on_expiry = k_ra8_wdt_on_expiry_nmi,
-        .stop_in_sleep = k_ra8_wdt_sleep_stop_count,
+        .timeout = ra8_wdt_timeout_1024,
+        .clock_div = ra8_wdt_clkdiv_4,
+        .window_start = ra8_wdt_window_start_100,
+        .window_end = ra8_wdt_window_end_0,
+        .on_expiry = ra8_wdt_on_expiry_nmi,
+        .stop_in_sleep = ra8_wdt_sleep_stop_count,
     };
     const err_val: *volatile u32 = &g_wdt_supervisor_demo_last_err;
     const step: *volatile u32 = &g_wdt_supervisor_demo_step;
 
     const err = ra8_wdt_init(&wdt_cfg);
     err_val.* = err;
-    if (err != k_ra8_ok) halt();
+    if (err != ok) halt();
     step.* = step_wdt_init;
 
     const sup_cfg: wdt_sup.Cfg = .{
@@ -104,28 +104,28 @@ fn bringUp() void {
         err_val.* = 1;
         halt();
     };
-    err_val.* = k_ra8_ok;
+    err_val.* = ok;
     step.* = step_supervisor_init;
 
     handle_a = wdt_sup.registerThread("worker_a", worker_a_deadline_ms) catch {
         err_val.* = 1;
         halt();
     };
-    err_val.* = k_ra8_ok;
+    err_val.* = ok;
     step.* = step_worker_a_reg;
 
     handle_b = wdt_sup.registerThread("worker_b", worker_b_deadline_ms) catch {
         err_val.* = 1;
         halt();
     };
-    err_val.* = k_ra8_ok;
+    err_val.* = ok;
     step.* = step_worker_b_reg;
 
     wdt_sup.start() catch {
         err_val.* = 1;
         halt();
     };
-    err_val.* = k_ra8_ok;
+    err_val.* = ok;
     step.* = step_supervisor_started;
 }
 
@@ -151,7 +151,7 @@ fn workerB(_: usize) void {
 pub fn main() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) halt();
+    if (ra8_board_bringup(&bcfg, &bout) != ok) halt();
 
     kernel.initInPlace();
     Port.bind(&kernel);

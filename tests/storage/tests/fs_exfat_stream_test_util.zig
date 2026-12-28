@@ -47,7 +47,7 @@ pub fn forC(comptime C: type) type {
             while (done < total) {
                 const n = @min(total - done, chunk);
                 streamFillAt(&write_buf, n, base + done, seed);
-                if (C.ra8_fs_write(f, &write_buf, n) != C.k_ra8_ok) @panic("stream write failed");
+                if (C.ra8_fs_write(f, &write_buf, n) != C.ok) @panic("stream write failed");
                 done += n;
             }
         }
@@ -64,18 +64,18 @@ pub fn forC(comptime C: type) type {
 
         pub fn streamExpectContents(h: ?*C.Ra8FsMount, name: [*:0]const u8, total: u32, seed: u8) void {
             var f: ?*C.Ra8FsFile = null;
-            if (C.ra8_fs_open(h, name, C.k_ra8_fs_mode_read, &f) != C.k_ra8_ok) @panic("open read failed");
+            if (C.ra8_fs_open(h, name, C.ra8_fs_mode_read, &f) != C.ok) @panic("open read failed");
             var size: u64 = 0;
-            if (C.ra8_fs_size(f, &size) != C.k_ra8_ok or size != total) @panic("size mismatch");
+            if (C.ra8_fs_size(f, &size) != C.ok or size != total) @panic("size mismatch");
             var pos: u32 = 0;
             while (pos < total) {
                 const want = @min(total - pos, xs_big_chunk);
                 var got: u32 = 0;
-                if (C.ra8_fs_read(f, &read_buf, want, &got) != C.k_ra8_ok or got != want) @panic("read failed");
+                if (C.ra8_fs_read(f, &read_buf, want, &got) != C.ok or got != want) @panic("read failed");
                 streamExpectSpan(&read_buf, got, pos, seed);
                 pos += got;
             }
-            if (C.ra8_fs_close(f) != C.k_ra8_ok) @panic("close failed");
+            if (C.ra8_fs_close(f) != C.ok) @panic("close failed");
         }
 
         pub fn streamStrm0Off(h: ?*const C.Ra8FsMount) u32 {

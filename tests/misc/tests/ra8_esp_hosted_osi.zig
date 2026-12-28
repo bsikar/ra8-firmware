@@ -238,14 +238,14 @@ test "osi event handler registration" {
     defer logDeinit();
     var app_state: u8 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_esp_hosted_port_set_event_cb(null, &app_state));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_esp_hosted_port_set_event_cb(null, &app_state));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
 
     try std.testing.expectEqual(c.RET_FAIL, c.priv_ra8_esp_hosted_osi_dispatch_event("B", 1, null, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, null));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
 }
 
 test "osi event dispatch" {
@@ -261,7 +261,7 @@ test "osi event dispatch" {
     );
     try std.testing.expectEqual(@as(u32, 0), event.calls);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
 
     eventReset();
     try std.testing.expectEqual(
@@ -299,7 +299,7 @@ test "osi event dispatch" {
     try std.testing.expectEqual(@as(u32, 1), event.calls);
     try std.testing.expectEqualStrings("", eventBase());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
 }
 
 test "osi full binder and non-slice rows" {
@@ -309,14 +309,14 @@ test "osi full binder and non-slice rows" {
     var app_state: u8 = 0;
     var payload: [t_osi_payload_bytes]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_ra8_esp_hosted_osi_bind_all(null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_osi_bind_all(&table));
+    try std.testing.expectEqual(c.null_ptr, c.priv_ra8_esp_hosted_osi_bind_all(null));
+    try std.testing.expectEqual(c.ok, c.priv_ra8_esp_hosted_osi_bind_all(&table));
     try std.testing.expect(c.priv_ra8_esp_hosted_osi_is_complete(&table));
 
     try std.testing.expectEqual(c.RET_FAIL, table._h_event_post.?("TEST_EVENT", 1, &payload, payload.len, 0));
     try std.testing.expectEqual(c.RET_FAIL, table._h_event_wifi_post.?(1, &payload, payload.len, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(eventCb, &app_state));
     eventReset();
     try std.testing.expectEqual(c.RET_OK, table._h_event_wifi_post.?(2, &payload, payload.len, 0));
     try std.testing.expectEqual(@as(u32, 1), event.calls);
@@ -326,7 +326,7 @@ test "osi full binder and non-slice rows" {
     try std.testing.expectEqual(c.RET_OK, table._h_event_post.?("OTHER", 3, &payload, payload.len, 0));
     try std.testing.expectEqualStrings("OTHER", eventBase());
     try std.testing.expectEqual(@as(i32, 3), event.event_id);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_esp_hosted_port_set_event_cb(null, null));
 
     table._h_printf.?(1, "H_t", "row %d", t_osi_printf_arg);
     table._h_hosted_init_hook.?();
@@ -341,10 +341,10 @@ test "osi default spi configuration" {
     defer logDeinit();
     const cfg = c.esp_hosted_get_default_spi_config();
 
-    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.k_ra8_esp_hosted_pin_chip_select)), cfg.pin_cs.pin);
-    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.k_ra8_esp_hosted_pin_copi)), cfg.pin_mosi.pin);
-    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.k_ra8_esp_hosted_pin_cipo)), cfg.pin_miso.pin);
-    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.k_ra8_esp_hosted_pin_sck)), cfg.pin_sclk.pin);
+    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.ra8_esp_hosted_pin_chip_select)), cfg.pin_cs.pin);
+    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.ra8_esp_hosted_pin_copi)), cfg.pin_mosi.pin);
+    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.ra8_esp_hosted_pin_cipo)), cfg.pin_miso.pin);
+    try std.testing.expectEqual(@as(c_int, c.RA8_PIN_PIN(c.ra8_esp_hosted_pin_sck)), cfg.pin_sclk.pin);
 
     try std.testing.expectEqual(cfg.pin_sclk.port, cfg.pin_cs.port);
     try std.testing.expectEqual(cfg.pin_miso.port, cfg.pin_mosi.port);

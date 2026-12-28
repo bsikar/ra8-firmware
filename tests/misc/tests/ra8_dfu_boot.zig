@@ -26,7 +26,7 @@ fn mkHdr(magic: u32, seq: u32, len: u32, crc: u32) c.Ra8DfuImgHdr {
     h.seq = seq;
     h.img_len = len;
     h.img_crc32 = crc;
-    h.entry = @intCast(c.k_ra8_dfu_run_base);
+    h.entry = @intCast(c.ra8_dfu_run_base);
     return h;
 }
 
@@ -47,31 +47,31 @@ test "ra8_dfu: crc32 known vectors" {
 test "ra8_dfu: hdr_valid magic/len/crc (MC/DC)" {
     try std.testing.expect(!c.ra8_dfu_hdr_valid(null, test_crc_good));
 
-    const v1 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_good);
+    const v1 = mkHdr(c.ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_good);
     try std.testing.expect(c.ra8_dfu_hdr_valid(&v1, test_crc_good));
 
-    const v2 = mkHdr(c.k_ra8_dfu_hdr_magic + 1, 1, test_len_ok, test_crc_good);
+    const v2 = mkHdr(c.ra8_dfu_hdr_magic + 1, 1, test_len_ok, test_crc_good);
     try std.testing.expect(!c.ra8_dfu_hdr_valid(&v2, test_crc_good));
 
-    const v3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_unalign, test_crc_good);
+    const v3 = mkHdr(c.ra8_dfu_hdr_magic, 1, test_len_unalign, test_crc_good);
     try std.testing.expect(!c.ra8_dfu_hdr_valid(&v3, test_crc_good));
 
-    const v4 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_bad);
+    const v4 = mkHdr(c.ra8_dfu_hdr_magic, 1, test_len_ok, test_crc_bad);
     try std.testing.expect(!c.ra8_dfu_hdr_valid(&v4, test_crc_good));
 
-    const l2 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, 0, test_crc_good);
+    const l2 = mkHdr(c.ra8_dfu_hdr_magic, 1, 0, test_crc_good);
     try std.testing.expect(!c.ra8_dfu_hdr_valid(&l2, test_crc_good));
 
-    const l3 = mkHdr(c.k_ra8_dfu_hdr_magic, 1, test_len_toobig, test_crc_good);
+    const l3 = mkHdr(c.ra8_dfu_hdr_magic, 1, test_len_toobig, test_crc_good);
     try std.testing.expect(!c.ra8_dfu_hdr_valid(&l3, test_crc_good));
 
-    const lmax = mkHdr(c.k_ra8_dfu_hdr_magic, 1, c.k_ra8_dfu_img_max, test_crc_good);
+    const lmax = mkHdr(c.ra8_dfu_hdr_magic, 1, c.ra8_dfu_img_max, test_crc_good);
     try std.testing.expect(c.ra8_dfu_hdr_valid(&lmax, test_crc_good));
 }
 
 test "ra8_dfu: run_target_valid entry/len (MC/DC)" {
-    const run: u32 = c.k_ra8_dfu_run_base;
-    const bad_entry: u32 = c.k_ra8_dfu_slot_a_base;
+    const run: u32 = c.ra8_dfu_run_base;
+    const bad_entry: u32 = c.ra8_dfu_slot_a_base;
 
     try std.testing.expect(c.ra8_dfu_run_target_valid(run, test_len_ok));
     try std.testing.expect(!c.ra8_dfu_run_target_valid(bad_entry, test_len_ok));
@@ -79,27 +79,27 @@ test "ra8_dfu: run_target_valid entry/len (MC/DC)" {
 
     try std.testing.expect(!c.ra8_dfu_run_target_valid(run, test_len_toobig));
     try std.testing.expect(!c.ra8_dfu_run_target_valid(run, test_len_unalign));
-    try std.testing.expect(c.ra8_dfu_run_target_valid(run, c.k_ra8_dfu_img_max));
+    try std.testing.expect(c.ra8_dfu_run_target_valid(run, c.ra8_dfu_img_max));
 }
 
 test "ra8_dfu: select_slot A/B/none (MC/DC)" {
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_none, c.ra8_dfu_select_slot(false, 0, false, 0));
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 5, false, 0));
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_b, c.ra8_dfu_select_slot(false, 0, true, 5));
+    try std.testing.expectEqual(c.ra8_dfu_slot_none, c.ra8_dfu_select_slot(false, 0, false, 0));
+    try std.testing.expectEqual(c.ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 5, false, 0));
+    try std.testing.expectEqual(c.ra8_dfu_slot_b, c.ra8_dfu_select_slot(false, 0, true, 5));
 
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 9, true, 3));
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_b, c.ra8_dfu_select_slot(true, 3, true, 9));
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 4, true, 4));
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 1, false, 9));
+    try std.testing.expectEqual(c.ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 9, true, 3));
+    try std.testing.expectEqual(c.ra8_dfu_slot_b, c.ra8_dfu_select_slot(true, 3, true, 9));
+    try std.testing.expectEqual(c.ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 4, true, 4));
+    try std.testing.expectEqual(c.ra8_dfu_slot_a, c.ra8_dfu_select_slot(true, 1, false, 9));
 }
 
 test "ra8_dfu: boot_decide trigger + mapping (MC/DC)" {
-    try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, c.ra8_dfu_boot_decide(true, true, 5, false, 0));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, c.ra8_dfu_boot_decide(false, true, 5, false, 0));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, c.ra8_dfu_boot_decide(false, false, 0, true, 5));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, c.ra8_dfu_boot_decide(false, true, 3, true, 9));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, c.ra8_dfu_boot_decide(false, true, 9, true, 3));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, c.ra8_dfu_boot_decide(false, false, 0, false, 0));
+    try std.testing.expectEqual(c.ra8_dfu_action_dfu, c.ra8_dfu_boot_decide(true, true, 5, false, 0));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, c.ra8_dfu_boot_decide(false, true, 5, false, 0));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_b, c.ra8_dfu_boot_decide(false, false, 0, true, 5));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_b, c.ra8_dfu_boot_decide(false, true, 3, true, 9));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, c.ra8_dfu_boot_decide(false, true, 9, true, 3));
+    try std.testing.expectEqual(c.ra8_dfu_action_dfu, c.ra8_dfu_boot_decide(false, false, 0, false, 0));
 }
 
 test "ra8_dfu: boot_state_valid invariants + CRC (MC/DC)" {
@@ -107,10 +107,10 @@ test "ra8_dfu: boot_state_valid invariants + CRC (MC/DC)" {
 
     var good: c.Ra8DfuBootState = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_dfu_boot_state_prepare(
-            c.k_ra8_dfu_slot_b,
-            @intCast(c.k_ra8_dfu_boot_state_default_tries),
+            c.ra8_dfu_slot_b,
+            @intCast(c.ra8_dfu_boot_state_default_tries),
             false,
             7,
             1,
@@ -128,13 +128,13 @@ test "ra8_dfu: boot_state_valid invariants + CRC (MC/DC)" {
     try std.testing.expect(!c.ra8_dfu_boot_state_valid(&bad_seq));
 
     var bad_slot = good;
-    bad_slot.trial_slot = @as(u8, @intCast(c.k_ra8_dfu_slot_none)) + 1;
-    bad_slot.crc32 = c.ra8_dfu_crc32(@ptrCast(&bad_slot), c.k_ra8_dfu_boot_state_crc_span);
+    bad_slot.trial_slot = @as(u8, @intCast(c.ra8_dfu_slot_none)) + 1;
+    bad_slot.crc32 = c.ra8_dfu_crc32(@ptrCast(&bad_slot), c.ra8_dfu_boot_state_crc_span);
     try std.testing.expect(!c.ra8_dfu_boot_state_valid(&bad_slot));
 
     var bad_conf = good;
     bad_conf.confirmed = 2;
-    bad_conf.crc32 = c.ra8_dfu_crc32(@ptrCast(&bad_conf), c.k_ra8_dfu_boot_state_crc_span);
+    bad_conf.crc32 = c.ra8_dfu_crc32(@ptrCast(&bad_conf), c.ra8_dfu_boot_state_crc_span);
     try std.testing.expect(!c.ra8_dfu_boot_state_valid(&bad_conf));
 
     var bad_crc = good;
@@ -147,33 +147,33 @@ test "ra8_dfu: boot_state_pick arbitration + torn copies (MC/DC)" {
     @memset(std.mem.asBytes(&erased), 0xFF);
     var r1: c.Ra8DfuBootState = .{};
     var r2: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 3, false, 4, 1, &r1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 2, false, 5, 2, &r2));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_a, 3, false, 4, 1, &r1));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_b, 2, false, 5, 2, &r2));
 
     var out: c.Ra8DfuBootState = .{};
     var idx: u8 = 99;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_pick(null, &r1, &out, &idx));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_pick(&r1, null, &out, &idx));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_pick(&r1, &r2, null, &idx));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_dfu_boot_state_pick(null, &r1, &out, &idx));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_dfu_boot_state_pick(&r1, null, &out, &idx));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_dfu_boot_state_pick(&r1, &r2, null, &idx));
 
     out = r1;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_dfu_boot_state_pick(&erased, &erased, &out, &idx));
+    try std.testing.expectEqual(c.not_found, c.ra8_dfu_boot_state_pick(&erased, &erased, &out, &idx));
     try std.testing.expectEqual(@as(u32, 1), out.write_seq);
 
     var torn = r2;
     torn.crc32 ^= 0xA5;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_pick(&r1, &torn, &out, &idx));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_pick(&r1, &torn, &out, &idx));
     try std.testing.expectEqual(@as(u8, 0), idx);
     try std.testing.expectEqual(@as(u32, 1), out.write_seq);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_pick(&erased, &r2, &out, null));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_pick(&erased, &r2, &out, null));
     try std.testing.expectEqual(@as(u32, 2), out.write_seq);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_pick(&r1, &r2, &out, &idx));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_pick(&r1, &r2, &out, &idx));
     try std.testing.expectEqual(@as(u8, 1), idx);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_pick(&r2, &r1, &out, &idx));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_pick(&r2, &r1, &out, &idx));
     try std.testing.expectEqual(@as(u8, 0), idx);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_pick(&r2, &r2, &out, &idx));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_pick(&r2, &r2, &out, &idx));
     try std.testing.expectEqual(@as(u8, 0), idx);
 }
 
@@ -181,15 +181,15 @@ test "ra8_dfu: boot_state store read/write + torn/corrupt" {
     priv_dfu_boot_state_reset_store();
 
     var out: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_dfu_boot_state_read(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_dfu_boot_state_read(null));
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 1, false, 1, 1, null),
+        c.null_ptr,
+        c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_a, 1, false, 1, 1, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_dfu_boot_state_prepare(
-            @as(c.Ra8DfuSlot, @intCast(@as(u8, @intCast(c.k_ra8_dfu_slot_none)) + 1)),
+            @as(c.Ra8DfuSlot, @intCast(@as(u8, @intCast(c.ra8_dfu_slot_none)) + 1)),
             1,
             false,
             1,
@@ -198,143 +198,143 @@ test "ra8_dfu: boot_state store read/write + torn/corrupt" {
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 1, false, 1, 0, &out),
+        c.invalid_arg,
+        c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_a, 1, false, 1, 0, &out),
     );
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.not_found, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_dfu_boot_state_write(
-            @as(c.Ra8DfuSlot, @intCast(@as(u8, @intCast(c.k_ra8_dfu_slot_none)) + 1)),
+            @as(c.Ra8DfuSlot, @intCast(@as(u8, @intCast(c.ra8_dfu_slot_none)) + 1)),
             1,
             false,
             1,
         ),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 3, false, 10));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 3, false, 10));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 1), out.write_seq);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_dfu_slot_b)), out.trial_slot);
+    try std.testing.expectEqual(@as(u8, @intCast(c.ra8_dfu_slot_b)), out.trial_slot);
     try std.testing.expectEqual(@as(u8, 3), out.tries_left);
     try std.testing.expectEqual(@as(u8, 0), out.confirmed);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 2, false, 10));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 2, false, 10));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 2), out.write_seq);
     try std.testing.expectEqual(@as(u8, 2), out.tries_left);
 
     var erased: [@sizeOf(c.Ra8DfuBootState)]u8 = @splat(0xFF);
-    try std.testing.expectEqual(c.k_ra8_ok, priv_dfu_boot_state_corrupt_copy(1, &erased));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(1, &erased));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 1), out.write_seq);
     try std.testing.expectEqual(@as(u8, 3), out.tries_left);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 2, false, 10));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 2, true, 10));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 2, false, 10));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 2, true, 10));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 3), out.write_seq);
     try std.testing.expectEqual(@as(u8, 1), out.confirmed);
 
     var bad_bytes: [@sizeOf(c.Ra8DfuBootState)]u8 = undefined;
     @memcpy(&bad_bytes, std.mem.asBytes(&out));
     bad_bytes[0] ^= 0x55;
-    try std.testing.expectEqual(c.k_ra8_ok, priv_dfu_boot_state_corrupt_copy(0, &bad_bytes));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(0, &bad_bytes));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 2), out.write_seq);
     try std.testing.expectEqual(@as(u8, 0), out.confirmed);
 
-    try std.testing.expectEqual(c.k_ra8_ok, priv_dfu_boot_state_corrupt_copy(1, &bad_bytes));
+    try std.testing.expectEqual(c.ok, priv_dfu_boot_state_corrupt_copy(1, &bad_bytes));
     out.write_seq = 0xCAFEBABE;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.not_found, c.ra8_dfu_boot_state_read(&out));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), out.write_seq);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_a, 1, true, 1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_erase_all());
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_dfu_boot_state_read(&out));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_a, 1, true, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_erase_all());
+    try std.testing.expectEqual(c.not_found, c.ra8_dfu_boot_state_read(&out));
 }
 
 test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
     var plan: c.Ra8DfuBootPlan = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_dfu_boot_decide_trial(false, true, 1, false, 0, null, null),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, null, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, null, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_b, plan.action);
     try std.testing.expect(!plan.is_trial);
 
     const corrupt: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 2, &corrupt, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 2, &corrupt, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
     var st_b_3: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 3, false, 2, 1, &st_b_3));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(true, true, 1, true, 2, &st_b_3, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_b, 3, false, 2, 1, &st_b_3));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(true, true, 1, true, 2, &st_b_3, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_dfu, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, false, 0, false, 0, &st_b_3, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, plan.action);
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_a, plan.dfu_target);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, false, 0, false, 0, &st_b_3, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_dfu, plan.action);
+    try std.testing.expectEqual(c.ra8_dfu_slot_a, plan.dfu_target);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_3, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_3, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_b, plan.action);
     try std.testing.expect(plan.is_trial);
     try std.testing.expectEqual(@as(u8, 2), plan.next_tries);
 
     var st_a_1: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_a, 1, false, 5, 2, &st_a_1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st_a_1, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_a, 1, false, 5, 2, &st_a_1));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st_a_1, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(plan.is_trial);
     try std.testing.expectEqual(@as(u8, 0), plan.next_tries);
 
     var st_b_0: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 0, false, 2, 4, &st_b_0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_0, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_b, 0, false, 2, 4, &st_b_0));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_0, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, false, 0, true, 2, &st_b_0, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_dfu, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, false, 0, true, 2, &st_b_0, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_dfu, plan.action);
     try std.testing.expect(!plan.is_trial);
-    try std.testing.expectEqual(c.k_ra8_dfu_slot_b, plan.dfu_target);
+    try std.testing.expectEqual(c.ra8_dfu_slot_b, plan.dfu_target);
 
     var st_b_conf: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_prepare(c.k_ra8_dfu_slot_b, 0, true, 2, 5, &st_b_conf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_conf, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_prepare(c.ra8_dfu_slot_b, 0, true, 2, 5, &st_b_conf));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &st_b_conf, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_b, plan.action);
     try std.testing.expect(!plan.is_trial);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, false, 0, &st_b_3, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, false, 0, &st_b_3, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
     priv_dfu_boot_state_reset_store();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, @intCast(c.k_ra8_dfu_boot_state_default_tries), false, 2),
+        c.ok,
+        c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, @intCast(c.ra8_dfu_boot_state_default_tries), false, 2),
     );
-    var expected: u8 = @intCast(c.k_ra8_dfu_boot_state_default_tries);
+    var expected: u8 = @intCast(c.ra8_dfu_boot_state_default_tries);
     while (expected > 0) : (expected -= 1) {
         var cur: c.Ra8DfuBootState = .{};
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&cur));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &cur, &plan));
-        try std.testing.expectEqual(c.k_ra8_dfu_action_jump_b, plan.action);
+        try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&cur));
+        try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &cur, &plan));
+        try std.testing.expectEqual(c.ra8_dfu_action_jump_b, plan.action);
         try std.testing.expect(plan.is_trial);
         try std.testing.expectEqual(expected - 1, plan.next_tries);
         try std.testing.expectEqual(
-            c.k_ra8_ok,
-            c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, plan.next_tries, false, 2),
+            c.ok,
+            c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, plan.next_tries, false, 2),
         );
     }
     var exhausted: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&exhausted));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &exhausted, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&exhausted));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 1, true, 2, &exhausted, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
     priv_dfu_boot_state_reset_store();
@@ -343,36 +343,36 @@ test "ra8_dfu: boot_decide_trial trial + revert (MC/DC)" {
 test "ra8_dfu: ra8_dfu_confirm() + idempotency" {
     priv_dfu_boot_state_reset_store();
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_dfu_confirm());
+    try std.testing.expectEqual(c.not_found, c.ra8_dfu_confirm());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_none, 0, false, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_dfu_confirm());
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_none, 0, false, 0));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_dfu_confirm());
 
     priv_dfu_boot_state_reset_store();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_b, 2, false, 9));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_confirm());
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_b, 2, false, 9));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_confirm());
 
     var st: c.Ra8DfuBootState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&st));
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_dfu_slot_b)), st.trial_slot);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&st));
+    try std.testing.expectEqual(@as(u8, @intCast(c.ra8_dfu_slot_b)), st.trial_slot);
     try std.testing.expectEqual(@as(u8, 2), st.tries_left);
     try std.testing.expectEqual(@as(u8, 1), st.confirmed);
     try std.testing.expectEqual(@as(u32, 9), st.slot_seq);
     const seq_after_confirm = st.write_seq;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_confirm());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&st));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_confirm());
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&st));
     try std.testing.expectEqual(seq_after_confirm, st.write_seq);
 
     priv_dfu_boot_state_reset_store();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_write(c.k_ra8_dfu_slot_a, 0, false, 5));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_confirm());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_read(&st));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_write(c.ra8_dfu_slot_a, 0, false, 5));
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_confirm());
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_state_read(&st));
     try std.testing.expectEqual(@as(u8, 1), st.confirmed);
 
     var plan: c.Ra8DfuBootPlan = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st, &plan));
-    try std.testing.expectEqual(c.k_ra8_dfu_action_jump_a, plan.action);
+    try std.testing.expectEqual(c.ok, c.ra8_dfu_boot_decide_trial(false, true, 5, true, 3, &st, &plan));
+    try std.testing.expectEqual(c.ra8_dfu_action_jump_a, plan.action);
     try std.testing.expect(!plan.is_trial);
 
     priv_dfu_boot_state_reset_store();

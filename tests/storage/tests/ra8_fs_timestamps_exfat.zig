@@ -52,7 +52,7 @@ var state_now: c.Ra8FsDatetime = .{};
 fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) callconv(.c) c.Ra8Err {
     _ = ctx;
     out.?.* = state_now;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn setClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8, offmin: i16) !void {
@@ -65,7 +65,7 @@ fn setClock(y: u16, mo: u8, d: u8, h: u8, mi: u8, s: u8, offmin: i16) !void {
     state_now.second = s;
     state_now.utc_offset_min = offmin;
     const clk = c.Ra8FsClock{ .now = fakeNow, .ctx = null };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(&clk));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(&clk));
 }
 
 fn rootClusterByte(h: *const c.Ra8FsMount) usize {
@@ -120,15 +120,15 @@ fn recomputeSetChecksum(entry_byte: usize) u16 {
 fn makeExfatFile(name: [*:0]const u8) !*c.Ra8FsMount {
     fat_dir.buildExfatVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     const payload: [xts_payload]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, name, &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mount, name, &payload, payload.len));
     return mount;
 }
 
 test "exfat timestamps: no clock -> legal epoch, offset not valid" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(null));
     const mount = try makeExfatFile("EPOCH.BIN");
     defer fat_dir.freeVol();
     defer _ = c.ra8_fs_unmount(mount);
@@ -167,8 +167,8 @@ test "exfat timestamps: clock stamps create + 10ms + UtcOffset" {
     try std.testing.expectEqual(on_disk, recomputeSetChecksum(e));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "STAMP.BIN", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "STAMP.BIN", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 test "exfat timestamps: inexpressible UTC offset -> not valid" {
@@ -180,7 +180,7 @@ test "exfat timestamps: inexpressible UTC offset -> not valid" {
     var e = try findFileEntry(mount);
     try std.testing.expectEqual(xts_utc_unknown, fat_dir.disk.bytes[e + xts_off_cutc]);
     try expectLegalStamp(readStamp(e, xts_off_ctime));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
     fat_dir.freeVol();
 
     try setClock(xts_t1_year, xts_t1_month, xts_t1_day, xts_t1_hour, xts_t1_min, xts_t1_sec, xts_utc_odd);
@@ -188,17 +188,17 @@ test "exfat timestamps: inexpressible UTC offset -> not valid" {
     e = try findFileEntry(mount);
     try std.testing.expectEqual(xts_utc_unknown, fat_dir.disk.bytes[e + xts_off_cutc]);
     try std.testing.expectEqual(xts_utc_unknown, fat_dir.disk.bytes[e + xts_off_mutc]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
     fat_dir.freeVol();
 
     try setClock(xts_t1_year, xts_t1_month, xts_t1_day, xts_t1_hour, xts_t1_min, xts_t1_sec, -xts_utc_far);
     mount = try makeExfatFile("NEG.BIN");
     e = try findFileEntry(mount);
     try std.testing.expectEqual(xts_utc_unknown, fat_dir.disk.bytes[e + xts_off_cutc]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
     fat_dir.freeVol();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_clock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_clock(null));
 }
 
 test "exfat timestamps: rename moves atime only" {
@@ -210,7 +210,7 @@ test "exfat timestamps: rename moves atime only" {
     defer _ = c.ra8_fs_unmount(mount);
 
     try setClock(xts_t2_year, xts_t2_month, xts_t2_day, xts_t2_hour, xts_t2_min, xts_t2_sec, xts_utc_est);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(mount, "OLD.BIN", "NEW.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(mount, "OLD.BIN", "NEW.BIN"));
 
     const e = try findFileEntry(mount);
     try std.testing.expectEqual(xts_t1_stamp, readStamp(e, xts_off_ctime));
@@ -223,6 +223,6 @@ test "exfat timestamps: rename moves atime only" {
     try std.testing.expectEqual(on_disk, recomputeSetChecksum(e));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "NEW.BIN", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "NEW.BIN", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }

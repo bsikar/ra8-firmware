@@ -54,11 +54,11 @@ fn expectChainOver(h: *const c.Ra8FsMount, first: u32, total: u32, taken: u32) !
 
 fn expectPatchedHead(h: *c.Ra8FsMount, total: u32) !void {
     var r: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "SEEK.BIN", c.k_ra8_fs_mode_read, &r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "SEEK.BIN", c.ra8_fs_mode_read, &r));
     var got: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(r, &back, total, &got));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(r, &back, total, &got));
     try std.testing.expectEqual(total, got);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(r));
     stream_util.streamExpectSpan(&back, @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_b));
     stream_util.streamExpectSpan(
         @ptrCast(&back[@intCast(stream_util.xs_chunk)]),
@@ -72,25 +72,25 @@ test "exfat stream: blocked successor forces the FAT chain" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FIRST.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FIRST.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const strm = stream_util.streamStrm0Off(h);
     const first = mut_util.diskGetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_clus)));
     try std.testing.expectEqual(xsc_flag_contig, mut_util.disk.bytes[strm + @as(usize, @intCast(stream_util.xs_off_strm_flags))]);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "BLOCK.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "BLOCK.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
     const blk_strm = mut_util.rootByte(h, @as(u32, @intCast(mut_util.mut_root_strm0_idx)) + 3);
     try std.testing.expectEqual(first + 1, mut_util.diskGetU32le(blk_strm + @as(u32, @intCast(stream_util.xs_off_strm_clus))));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FIRST.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FIRST.BIN", c.ra8_fs_mode_append, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_multi_cluster), @intCast(stream_util.xs_chunk), @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_sub_sector)) + @as(u32, @intCast(stream_util.xs_multi_cluster));
     try std.testing.expectEqual(xsc_flag_chained, mut_util.disk.bytes[strm + @as(usize, @intCast(stream_util.xs_off_strm_flags))]);
@@ -101,7 +101,7 @@ test "exfat stream: blocked successor forces the FAT chain" {
     stream_util.streamExpectContents(h, "FIRST.BIN", total, @intCast(stream_util.xs_seed_a));
 
     var blk: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_stat(h, "BLOCK.BIN", &blk));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_stat(h, "BLOCK.BIN", &blk));
     try std.testing.expectEqual(@as(u64, @intCast(stream_util.xs_sub_sector)), blk.size_bytes);
     try std.testing.expectEqual(first + 1, blk.first_cluster);
 
@@ -112,20 +112,20 @@ test "exfat stream: a chained file frees every cluster" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
     const empty_used = mut_util.allocBitmapUsed(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FRAG.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FRAG.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_b));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FRAG.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FRAG.BIN", c.ra8_fs_mode_append, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_multi_cluster), @intCast(stream_util.xs_chunk), @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_seed_b));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_sub_sector)) + @as(u32, @intCast(stream_util.xs_multi_cluster));
     stream_util.streamExpectContents(h, "FRAG.BIN", total, @intCast(stream_util.xs_seed_b));
@@ -134,8 +134,8 @@ test "exfat stream: a chained file frees every cluster" {
 
     stream_util.streamDumpImage("stream_chained_before_unlink", h);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unlink(h, "FRAG.BIN"));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unlink(h, "PIN.BIN"));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unlink(h, "FRAG.BIN"));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unlink(h, "PIN.BIN"));
     try std.testing.expectEqual(empty_used, mut_util.allocBitmapUsed(h));
 
     stream_util.streamDumpImage("stream_chained_after_unlink", h);
@@ -145,13 +145,13 @@ test "exfat stream: a multi-cluster run is chained end to end" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "RUN.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "RUN.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_multi_cluster), @intCast(stream_util.xs_big_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const strm = stream_util.streamStrm0Off(h);
     const first = mut_util.diskGetU32le(strm + @as(u32, @intCast(stream_util.xs_off_strm_clus)));
@@ -159,11 +159,11 @@ test "exfat stream: a multi-cluster run is chained end to end" {
     const owned: u32 = (@as(u32, @intCast(stream_util.xs_multi_cluster)) + cbytes - 1) / cbytes;
     try std.testing.expect(owned >= xsc_min_chain);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "RUN.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "RUN.BIN", c.ra8_fs_mode_append, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_one_cluster), @intCast(stream_util.xs_chunk), @intCast(stream_util.xs_multi_cluster), @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_multi_cluster)) + @as(u32, @intCast(stream_util.xs_one_cluster));
     try std.testing.expectEqual(xsc_flag_chained, mut_util.disk.bytes[strm + @as(usize, @intCast(stream_util.xs_off_strm_flags))]);
@@ -177,21 +177,21 @@ test "exfat stream: backward seek on a chained file" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "SEEK.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "SEEK.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "PIN.BIN", &blocker, @intCast(stream_util.xs_sub_sector)));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "SEEK.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "SEEK.BIN", c.ra8_fs_mode_append, &f));
     stream_util.streamWritePattern(f, @intCast(stream_util.xs_multi_cluster), @intCast(stream_util.xs_chunk), @intCast(stream_util.xs_sub_sector), @intCast(stream_util.xs_seed_a));
     stream_util.streamFillAt(&patch_head, @intCast(stream_util.xs_chunk), 0, @intCast(stream_util.xs_seed_b));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_seek(f, 0));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, &patch_head, @intCast(stream_util.xs_chunk)));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_seek(f, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, &patch_head, @intCast(stream_util.xs_chunk)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const total: u32 = @as(u32, @intCast(stream_util.xs_sub_sector)) + @as(u32, @intCast(stream_util.xs_multi_cluster));
     const strm = stream_util.streamStrm0Off(h);
@@ -206,14 +206,14 @@ test "exfat stream: allocation crosses a bitmap sector" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
     const empty_used = mut_util.allocBitmapUsed(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "HUGE.BIN", c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, xsc_bitmap_span, @intCast(stream_util.xs_big_chunk), 0, @intCast(stream_util.xs_seed_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const cbytes: u32 = h.?.sectors_per_cluster * @as(u32, @intCast(mut_util.mut_block_size));
     const want: u32 = (xsc_bitmap_span + cbytes - 1) / cbytes;
@@ -224,17 +224,17 @@ test "exfat stream: allocation crosses a bitmap sector" {
     try std.testing.expectEqual(xsc_flag_contig, mut_util.disk.bytes[strm + @as(usize, @intCast(stream_util.xs_off_strm_flags))]);
 
     var r: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_read, &r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "HUGE.BIN", c.ra8_fs_mode_read, &r));
     const probe = [_]u32{ 0, xsc_probe_before, xsc_probe_after, xsc_probe_last };
     for (probe) |pos| {
         var one: u8 = 0;
         var got: u32 = 0;
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_seek(r, pos));
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(r, @ptrCast(&one), 1, &got));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_seek(r, pos));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(r, @ptrCast(&one), 1, &got));
         try std.testing.expectEqual(@as(u32, 1), got);
         try std.testing.expectEqual(stream_util.streamByteAt(pos, @intCast(stream_util.xs_seed_a)), one);
     }
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(r));
 
     stream_util.streamDumpImage("stream_crosses_bitmap_sector", h);
 }
@@ -243,40 +243,40 @@ test "exfat stream: a full volume reports no_mem, file stays honest" {
     mut_util.buildExfatVolume();
     defer mut_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&mut_util.backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FILL.BIN", c.k_ra8_fs_mode_write, &f));
-    var last: c.Ra8Err = c.k_ra8_ok;
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FILL.BIN", c.ra8_fs_mode_write, &f));
+    var last: c.Ra8Err = c.ok;
     var wrote: u32 = 0;
     const cap: u32 = h.?.count_of_clusters + 2;
     for (0..cap) |i| {
         @memset(&big_buf, @intCast(i & xsc_fill_step));
         last = c.ra8_fs_write(f, &big_buf, @intCast(stream_util.xs_big_chunk));
-        if (last != c.k_ra8_ok) {
+        if (last != c.ok) {
             break;
         }
         wrote += @intCast(stream_util.xs_big_chunk);
     }
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), last);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), last);
     try std.testing.expect(wrote > 0);
 
     var size: u64 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_size(f, &size));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_size(f, &size));
     try std.testing.expect(size >= wrote);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_stat(h, "FILL.BIN", &st));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_stat(h, "FILL.BIN", &st));
     try std.testing.expectEqual(size, st.size_bytes);
 
     var r: ?*c.Ra8FsFile = null;
     var got: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "FILL.BIN", c.k_ra8_fs_mode_read, &r));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(r, &big_buf, @intCast(stream_util.xs_big_chunk), &got));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "FILL.BIN", c.ra8_fs_mode_read, &r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(r, &big_buf, @intCast(stream_util.xs_big_chunk), &got));
     try std.testing.expectEqual(@as(u32, @intCast(stream_util.xs_big_chunk)), got);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(r));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(r));
 
     stream_util.streamDumpImage("stream_volume_full", h);
 }

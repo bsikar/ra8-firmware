@@ -16,10 +16,10 @@ const file_work: usize = 64;
 const txn_work: usize = 2048;
 const dir_work: usize = 1024;
 const list_cap: u32 = 8;
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_err_access_denied: u16 = 274;
-const k_ra8_fs_type_fat12: u8 = 12;
+const ok: u16 = 0;
+const invalid_arg: u16 = 259;
+const access_denied: u16 = 274;
+const ra8_fs_type_fat12: u8 = 12;
 const fw_fs_node_file: u8 = 1;
 const fw_fs_open_read: u8 = 0;
 const fw_fs_open_write_truncate: u8 = 1;
@@ -149,19 +149,19 @@ fn printStr(text: [:0]const u8) void {
 
 fn bindVolume() Ra8Err {
     var err = ra8_io_blockdev_ram_init(&blockdev, &ram_state, &disk, disk_blocks, false);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_io_blockdev_as_fs_backend(&blockdev, &backend_state);
-    if (err != k_ra8_ok) return err;
-    const fmt = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "PORT" };
+    if (err != ok) return err;
+    const fmt = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "PORT" };
     err = ra8_fs_format(&backend_state, &fmt);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_fs_mount(&backend_state, &mount_state);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_io_vfs_init();
-    if (err != k_ra8_ok) return err;
-    const m = mount_state orelse return k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    const m = mount_state orelse return invalid_arg;
     err = ra8_io_vfs_mount(mount_name_val, m);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     const cfg = FwFsRa8VfsCfg{ .mount_name = mount_name_val, .mount = m };
     return fw_fs_ra8_vfs_init(&fs_state, &adapter, &cfg);
 }
@@ -174,43 +174,43 @@ fn isAligned(work: [*]const u8, alignment: u8) bool {
 fn checkCaps() Ra8Err {
     var caps = FwFsCaps{};
     const err = fw_fs_get_caps(&fs_state, &caps);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     const required = fw_fs_cap_namespace | fw_fs_cap_stream | fw_fs_cap_transactions;
     const refused = fw_fs_cap_durable_file_sync | fw_fs_cap_durable_directory_sync | fw_fs_cap_atomic_replace | fw_fs_cap_symlinks;
     const honest = (caps.flags & required) == required and (caps.flags & refused) == 0;
     const fits = caps.file_workspace_bytes <= file_work and caps.transaction_workspace_bytes <= txn_work and caps.directory_workspace_bytes <= dir_work;
     const aligned = isAligned(&file_work_state, caps.file_workspace_align) and isAligned(&txn_work_state, caps.transaction_workspace_align) and isAligned(&dir_work_state, caps.directory_workspace_align);
-    return if (honest and fits and aligned) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (honest and fits and aligned) ok else invalid_arg;
 }
 
 fn roundTrip() Ra8Err {
     @memset(&file_work_state, 0);
     var err = fw_fs_mkdir(&fs_state.names, dir);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var file = FwFsFile{};
     err = fw_fs_open(&fs_state.streams, file_val, fw_fs_open_write_truncate, &file, &file_work_state, file_work_state.len);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var written: u32 = 0;
     err = fw_fs_write(&file, &payload, payload.len, &written);
     const closed = fw_fs_close(&file);
-    if (err != k_ra8_ok) return err;
-    if (closed != k_ra8_ok) return closed;
-    if (written != payload.len) return k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    if (closed != ok) return closed;
+    if (written != payload.len) return invalid_arg;
 
     err = fw_fs_open(&fs_state.streams, file_val, fw_fs_open_read, &file, &file_work_state, file_work_state.len);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var actual: [payload.len]u8 = @splat(0);
     var got: u32 = 0;
     err = fw_fs_read(&file, &actual, actual.len, &got);
     const reclosed = fw_fs_close(&file);
-    if (err != k_ra8_ok) return err;
-    if (reclosed != k_ra8_ok) return reclosed;
-    if (got != payload.len) return k_ra8_err_invalid_arg;
-    for (actual, payload) |a, b| if (a != b) return k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    if (reclosed != ok) return reclosed;
+    if (got != payload.len) return invalid_arg;
+    for (actual, payload) |a, b| if (a != b) return invalid_arg;
     var stat = FwFsStat{};
     err = fw_fs_stat(&fs_state.names, file_val, &stat);
-    if (err != k_ra8_ok) return err;
-    return if (stat.exists and stat.type == fw_fs_node_file and stat.size_bytes == payload.len) k_ra8_ok else k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    return if (stat.exists and stat.type == fw_fs_node_file and stat.size_bytes == payload.len) ok else invalid_arg;
 }
 
 fn cstrEq(buf: []const u8, literal: []const u8) bool {
@@ -221,79 +221,79 @@ fn walkDir() Ra8Err {
     @memset(&dir_work_state, 0);
     var cursor = FwFsDir{};
     var err = fw_fs_dir_open(&fs_state.names, dir, &cursor, &dir_work_state, dir_work_state.len);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var matched: u32 = 0;
     var seen: u32 = 0;
     while (seen < list_cap) : (seen += 1) {
         var entry = FwFsDirentValue{};
         var present = false;
         err = fw_fs_dir_next(&cursor, &entry, &present);
-        if (err != k_ra8_ok or !present) break;
+        if (err != ok or !present) break;
         if (cstrEq(&entry.name, leaf)) matched += 1;
     }
     const closed = fw_fs_dir_close(&cursor);
-    if (err != k_ra8_ok) return err;
-    if (closed != k_ra8_ok) return closed;
-    return if (matched == 1) k_ra8_ok else k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    if (closed != ok) return closed;
+    return if (matched == 1) ok else invalid_arg;
 }
 
 fn validateStage(_: ?*anyopaque, staged: *FwFsFile) callconv(.c) Ra8Err {
     var actual: [staged_val.len]u8 = @splat(0);
     var got: u32 = 0;
     const err = fw_fs_read(staged, &actual, actual.len, &got);
-    if (err != k_ra8_ok) return err;
-    if (got != staged_val.len) return k_ra8_err_invalid_arg;
-    for (actual, staged_val) |a, b| if (a != b) return k_ra8_err_invalid_arg;
-    return k_ra8_ok;
+    if (err != ok) return err;
+    if (got != staged_val.len) return invalid_arg;
+    for (actual, staged_val) |a, b| if (a != b) return invalid_arg;
+    return ok;
 }
 
 fn publishStaged() Ra8Err {
     @memset(&txn_work_state, 0);
     var txn = FwFsTransaction{};
     var err = fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &txn, &txn_work_state, txn_work_state.len);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var written: u32 = 0;
     err = fw_fs_transaction_write(&txn, &staged_val, staged_val.len, &written);
-    if (err != k_ra8_ok or written != staged_val.len) {
+    if (err != ok or written != staged_val.len) {
         _ = fw_fs_transaction_abort(&txn);
-        return if (err != k_ra8_ok) err else k_ra8_err_invalid_arg;
+        return if (err != ok) err else invalid_arg;
     }
     err = fw_fs_transaction_validate(&txn, validateStage, null);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = fw_fs_transaction_abort(&txn);
         return err;
     }
     var published = false;
     err = fw_fs_transaction_commit(&txn, &published);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = fw_fs_transaction_abort(&txn);
         return err;
     }
-    if (!published) return k_ra8_err_invalid_arg;
+    if (!published) return invalid_arg;
     var again = FwFsTransaction{};
-    if (fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &again, &txn_work_state, txn_work_state.len) == k_ra8_ok) {
+    if (fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &again, &txn_work_state, txn_work_state.len) == ok) {
         _ = fw_fs_transaction_abort(&again);
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     var stat = FwFsStat{};
     err = fw_fs_stat(&fs_state.names, published_val, &stat);
-    if (err != k_ra8_ok) return err;
-    return if (stat.exists and stat.size_bytes == staged_val.len) k_ra8_ok else k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    return if (stat.exists and stat.size_bytes == staged_val.len) ok else invalid_arg;
 }
 
 fn checkGuard() Ra8Err {
     var stat = FwFsStat{};
-    return if (fw_fs_stat(&fs_state.names, escape, &stat) == k_ra8_err_access_denied) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (fw_fs_stat(&fs_state.names, escape, &stat) == access_denied) ok else invalid_arg;
 }
 
 fn unwind() Ra8Err {
     var err = fw_fs_unlink(&fs_state.names, file_val);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fw_fs_unlink(&fs_state.names, published_val);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = ra8_io_vfs_unmount(mount_name_val);
-    if (err != k_ra8_ok) return err;
-    const m = mount_state orelse return k_ra8_err_invalid_arg;
+    if (err != ok) return err;
+    const m = mount_state orelse return invalid_arg;
     err = ra8_fs_unmount(m);
     mount_state = null;
     return err;
@@ -302,7 +302,7 @@ fn unwind() Ra8Err {
 fn reportVerdict(label: [:0]const u8, err: Ra8Err, pass: *bool) void {
     printStr("vfs_port_demo: ");
     printStr(label);
-    if (err == k_ra8_ok) {
+    if (err == ok) {
         printStr(" PASS\r\n");
         return;
     }
@@ -318,7 +318,7 @@ pub fn main() void {
     _ = ra8_board_console_stream(&uart);
     _ = ra8_io_log_attach(&uart);
     printStr("vfs_port_demo: boot\r\n");
-    if (bringup_err != k_ra8_ok) {
+    if (bringup_err != ok) {
         printStr("vfs_port_demo: bringup FAIL\r\n");
         _ = ra8_sci_flush(uart_chan);
         while (true) {}
@@ -326,7 +326,7 @@ pub fn main() void {
     var pass = true;
     const bound = bindVolume();
     reportVerdict("bind", bound, &pass);
-    if (bound == k_ra8_ok) {
+    if (bound == ok) {
         reportVerdict("caps", checkCaps(), &pass);
         reportVerdict("round-trip", roundTrip(), &pass);
         reportVerdict("listing", walkDir(), &pass);

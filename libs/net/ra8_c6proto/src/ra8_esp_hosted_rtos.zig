@@ -18,8 +18,8 @@ const delay_iters_max: u32 = 1000000;
 const default_cpu_hz: u32 = 1000000000;
 const thread_stack_bytes: usize = 5120;
 const name_max: usize = 16;
-const max_threads: usize = abi.k_ra8_esp_hosted_max_threads;
-const max_timers: usize = abi.k_ra8_esp_hosted_max_timers;
+const max_threads: usize = abi.ra8_esp_hosted_max_threads;
+const max_timers: usize = abi.ra8_esp_hosted_max_timers;
 
 const ThreadEntryFn = *const fn (?*const anyopaque) callconv(.c) void;
 const TimerCbFn = *const fn (?*anyopaque) callconv(.c) void;
@@ -312,50 +312,50 @@ pub fn rtosIsReady() callconv(.c) bool {
 pub fn rtosInit() callconv(.c) abi.Ra8Err {
     if (rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate already initialised");
-        return abi.k_ra8_err_invalid_state;
+        return abi.invalid_state;
     }
     rtos_state = .{};
     const pool_err = abi.rtosPoolInit();
-    if (pool_err != abi.k_ra8_ok) {
+    if (pool_err != abi.ok) {
         abi.ra8_log_emit_error_val(rtos_tag, "byte pools refused", pool_err);
         return pool_err;
     }
     const sync_err = abi.rtosSyncInit();
-    if (sync_err != abi.k_ra8_ok) {
+    if (sync_err != abi.ok) {
         abi.ra8_log_emit_error_val(rtos_tag, "sync tables refused", sync_err);
         return sync_err;
     }
     var cpu_hz: u32 = 0;
-    const core = abi.FwClockModule{ .kind = abi.k_fw_clock_module_core, .index = 0 };
-    if (abi.fw_clock_rate_for(abi.ra8_board_clock(), core, &cpu_hz) != abi.k_ra8_ok) {
+    const core = abi.FwClockModule{ .kind = abi.fw_clock_module_core, .index = 0 };
+    if (abi.fw_clock_rate_for(abi.ra8_board_clock(), core, &cpu_hz) != abi.ok) {
         cpu_hz = default_cpu_hz;
         abi.ra8_log_emit_warn(rtos_tag, "core rate query failed; usleep uses the fallback rate");
     }
     rtos_state.cpu_hz = cpu_hz;
     rtos_state.last_ticks = @truncate(tx.timeGet());
     rtos_state.ready = true;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn rtosDeinit() callconv(.c) abi.Ra8Err {
     if (!rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate not initialised");
-        return abi.k_ra8_err_not_initialized;
+        return abi.not_initialized;
     }
-    var worst: abi.Ra8Err = abi.k_ra8_ok;
+    var worst: abi.Ra8Err = abi.ok;
     for (0..max_timers) |i| {
         if (rtos_state.timer_used[i] and hTimerStop(&rtos_state.timers[i]) != abi.RET_OK) {
-            worst = abi.k_ra8_err_rtos_error;
+            worst = abi.rtos_error;
         }
     }
     for (0..max_threads) |i| {
         if (rtos_state.thread_used[i] and hThreadCancel(&rtos_state.threads[i]) != abi.RET_OK) {
-            worst = abi.k_ra8_err_rtos_error;
+            worst = abi.rtos_error;
         }
     }
-    if (abi.rtosSyncDeinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
-    if (abi.rtosPoolDeinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
-    if (worst == abi.k_ra8_ok) {
+    if (abi.rtosSyncDeinit() != abi.ok) worst = abi.rtos_error;
+    if (abi.rtosPoolDeinit() != abi.ok) worst = abi.rtos_error;
+    if (worst == abi.ok) {
         rtos_state = .{};
     } else {
         rtos_state.ready = false;
@@ -366,7 +366,7 @@ pub fn rtosDeinit() callconv(.c) abi.Ra8Err {
 pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(rtos_tag, "vtable is NULL");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     out._h_thread_create = hThreadCreate;
     out._h_thread_cancel = hThreadCancel;
@@ -378,7 +378,7 @@ pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_timer_start = hTimerStart;
     out._h_timer_stop = hTimerStop;
     out._h_get_time_ms = hGetTimeMs;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 // Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:

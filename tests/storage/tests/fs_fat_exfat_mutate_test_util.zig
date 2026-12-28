@@ -57,36 +57,36 @@ pub fn forC(comptime C: type) type {
         pub fn mutRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
             if (mut_rd_fail_in == 0) {
                 mut_rd_fail_in = mut_fault_never;
-                return C.k_ra8_err_out_of_range;
+                return C.out_of_range;
             }
             if (mut_rd_fail_in > 0) mut_rd_fail_in -= 1;
-            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * mut_block_size;
             const off: usize = @as(usize, @intCast(lba)) * mut_block_size;
-            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.k_ra8_ok;
+            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.ok;
         }
 
         pub fn mutWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             if (mut_wr_fail_in == 0) {
                 mut_wr_fail_in = mut_fault_never;
-                return C.k_ra8_err_out_of_range;
+                return C.out_of_range;
             }
             if (mut_wr_fail_in > 0) mut_wr_fail_in -= 1;
-            const d: *MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *MutDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * mut_block_size;
             const off: usize = @as(usize, @intCast(lba)) * mut_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
-            return C.k_ra8_ok;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
+            return C.ok;
         }
 
         pub fn mutCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const MutDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = mut_block_size;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const backend: C.Ra8FsBackend = .{
@@ -112,8 +112,8 @@ pub fn forC(comptime C: type) type {
             mut_rd_fail_in = mut_fault_never;
             mut_wr_fail_in = mut_fault_never;
             var opts: C.Ra8FsFormatOpts = .{};
-            opts.type = C.k_ra8_fs_type_exfat;
-            if (C.ra8_fs_format(&backend, &opts) != C.k_ra8_ok) @panic("format failed");
+            opts.type = C.ra8_fs_type_exfat;
+            if (C.ra8_fs_format(&backend, &opts) != C.ok) @panic("format failed");
         }
 
         pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {

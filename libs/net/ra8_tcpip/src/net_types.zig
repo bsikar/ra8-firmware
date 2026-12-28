@@ -183,8 +183,8 @@ pub const NxNetifBackendOps = extern struct {
     mtu: u16 = 0,
 };
 
-pub const k_ra8_ipif_name_max: usize = 32;
-pub const k_ra8_ipif_pkt_payload_min: u32 = 1520;
+pub const ra8_ipif_name_max: usize = 32;
+pub const ra8_ipif_pkt_payload_min: u32 = 1520;
 
 pub const Ra8IpifCfg = extern struct {
     name: ?[*:0]const u8 = null,
@@ -208,9 +208,9 @@ pub const Ra8Ipif = extern struct {
     pool: NxPacketPool = .{},
     ip: NxIp = .{},
     dhcp: NxDhcp = .{},
-    pool_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
-    ip_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
-    dhcp_name: [k_ra8_ipif_name_max]CHAR = @splat(0),
+    pool_name: [ra8_ipif_name_max]CHAR = @splat(0),
+    ip_name: [ra8_ipif_name_max]CHAR = @splat(0),
+    dhcp_name: [ra8_ipif_name_max]CHAR = @splat(0),
     dhcp_wait_ms: u32 = 0,
     up: bool = false,
     dhcp_started: bool = false,

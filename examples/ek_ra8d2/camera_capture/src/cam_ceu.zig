@@ -7,16 +7,15 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_null_ptr: u16 = 0x0504;
-const k_ra8_err_hw_error: u16 = 0x0204;
-const k_ra8_err_gpio_conflict: u16 = 0x0205;
+const null_ptr: u16 = 0x0504;
+const hw_error: u16 = 0x0204;
+const gpio_conflict: u16 = 0x0205;
 
-const k_ra8_port0_base_addr: usize = 0x40400000;
-const k_ra8_port_stride: usize = 0x20;
+const ra8_port0_base_addr: usize = 0x40400000;
+const ra8_port_stride: usize = 0x20;
 const port_pcntr2_off: usize = 0x04;
 
-const k_ra8_pull_none: u8 = 0;
+const ra8_pull_none: u8 = 0;
 
 const cam_sync_samples: u32 = 2000000;
 const cam_data_d2_pin_bit: u5 = 5;
@@ -101,7 +100,7 @@ inline fn ra8Pin(port: u8, pin: u8) u16 {
 }
 
 inline fn pcntr2Ptr(port: u8) *volatile u32 {
-    return @ptrFromInt(k_ra8_port0_base_addr + @as(usize, port) * k_ra8_port_stride + port_pcntr2_off);
+    return @ptrFromInt(ra8_port0_base_addr + @as(usize, port) * ra8_port_stride + port_pcntr2_off);
 }
 
 fn releaseProbePins(count: usize) void {
@@ -116,12 +115,12 @@ fn claimProbePins() u16 {
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..ceu_pins.len) |i| {
         const pin = ra8Pin(ceu_pins[i].port, ceu_pins[i].pin);
-        if (pins.input_init(pins.ctx, pin, k_ra8_pull_none) != k_ra8_ok) {
+        if (pins.input_init(pins.ctx, pin, ra8_pull_none) != core.err.ok) {
             releaseProbePins(i);
-            return k_ra8_err_gpio_conflict;
+            return gpio_conflict;
         }
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn getProbePorts() CamProbePorts {
@@ -267,14 +266,14 @@ fn measureLines(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncP
 }
 
 pub fn cam_probe_sync_activity(out_opt: ?*CamCeuSyncProbe) callconv(.c) u16 {
-    const out_probe = out_opt orelse return k_ra8_err_null_ptr;
+    const out_probe = out_opt orelse return null_ptr;
     out_probe.* = .{};
     const err = claimProbePins();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     const ports = getProbePorts();
     const sync_mask: u32 = (@as(u32, 1) << 2) | (@as(u32, 1) << 3) | (@as(u32, 1) << 4);
     measureSync(&ports, sync_mask, out_probe);
     measureLines(&ports, sync_mask, out_probe);
     releaseProbePins(ceu_pins.len);
-    return k_ra8_ok;
+    return core.err.ok;
 }

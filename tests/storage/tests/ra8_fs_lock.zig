@@ -31,30 +31,30 @@ const MemDisk = struct {
 var disk: MemDisk = .{};
 
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    const bytes = d.bytes orelse return c.k_ra8_err_null_ptr;
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
+    const bytes = d.bytes orelse return c.null_ptr;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
     const len: usize = @as(usize, count) * disk_block_size;
     @memcpy(buf.?[0..len], bytes[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    const bytes = d.bytes orelse return c.k_ra8_err_null_ptr;
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
+    const bytes = d.bytes orelse return c.null_ptr;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
     const len: usize = @as(usize, count) * disk_block_size;
     @memcpy(bytes[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
+    const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     block_count.?.* = d.block_count;
     block_size.?.* = disk_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const backend = c.Ra8FsBackend{
@@ -184,28 +184,28 @@ test "ra8_fs_set_lock MC/DC: a half-filled binding is refused" {
         .ctx = &fake,
     };
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_lock(&no_acquire));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_set_lock(&no_release));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_lock(&no_acquire));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_set_lock(&no_release));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
 
     resetCounts();
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_stat(null, "/", &st));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_stat(null, "/", &st));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "no binding installed -> no callback" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
     resetCounts();
     fake.wrong_ctx = 0;
 
     try buildVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
 
     try std.testing.expectEqual(@as(u32, 0), fake.acquired);
     try std.testing.expectEqual(@as(u32, 0), fake.released);
@@ -220,46 +220,46 @@ test "volume + directory calls are bracketed exactly once" {
 
     try buildVolume();
     defer freeVolume();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
-    const opts = c.Ra8FsFormatOpts{ .type = c.k_ra8_fs_type_fat16, .label = "LOCKED" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+    const opts = c.Ra8FsFormatOpts{ .type = c.ra8_fs_type_fat16, .label = "LOCKED" };
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
     try expectBrackets(expected_brackets);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     try expectBrackets(expected_brackets);
     const mount = h.?;
     errdefer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(mount, "/DIR"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(mount, "/DIR"));
     try expectBrackets(expected_brackets);
 
     var payload: [payload_bytes]u8 = @splat(0);
     fill(&payload);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/A.BIN", &payload, payload_bytes));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mount, "/A.BIN", &payload, payload_bytes));
     resetCounts();
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(mount, "/A.BIN", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(mount, "/A.BIN", &st));
     try expectBrackets(expected_brackets);
 
     var entries: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", countCb, &entries));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", countCb, &entries));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(mount, "/A.BIN", "/B.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(mount, "/A.BIN", "/B.BIN"));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/B.BIN"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mount, "/B.BIN"));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
     h = null;
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "file calls are bracketed exactly once" {
@@ -271,45 +271,45 @@ test "file calls are bracketed exactly once" {
 
     try buildVolume();
     defer freeVolume();
-    const opts = c.Ra8FsFormatOpts{ .type = c.k_ra8_fs_type_fat16, .label = "LOCKED" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
+    const opts = c.Ra8FsFormatOpts{ .type = c.ra8_fs_type_fat16, .label = "LOCKED" };
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
     var payload: [payload_bytes]u8 = @splat(0);
     fill(&payload);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/A.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "/A.BIN", c.ra8_fs_mode_write, &f));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, payload_bytes));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, payload_bytes));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_seek(f, 0));
     try expectBrackets(expected_brackets);
 
     var at: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_tell(f, &at));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_tell(f, &at));
     try expectBrackets(expected_brackets);
 
     var sz: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &sz));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_size(f, &sz));
     try expectBrackets(expected_brackets);
 
     var back: [payload_bytes]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, payload_bytes, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, payload_bytes, &got));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "write_file is one bracket, not four" {
@@ -322,19 +322,19 @@ test "write_file is one bracket, not four" {
     try buildVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
     var payload: [payload_bytes]u8 = @splat(0);
     fill(&payload);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "/WHOLE.BIN", &payload, payload_bytes));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mount, "/WHOLE.BIN", &payload, payload_bytes));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "volume-call error returns release the lock" {
@@ -347,41 +347,41 @@ test "volume-call error returns release the lock" {
     try buildVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_format(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_format(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mount(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_unmount(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_unmount(null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_write_file(null, null, null, 0));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_write_file(null, null, null, 0));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_listdir(null, null, null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_listdir(null, null, null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mkdir(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mkdir(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_unlink(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_unlink(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_rename(null, null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_rename(null, null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_stat(mount, null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_stat(mount, null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "file-call error returns release the lock" {
@@ -394,37 +394,37 @@ test "file-call error returns release the lock" {
     try buildVolume();
     defer freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(mount, "/MISSING.BIN", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(mount, "/MISSING.BIN", c.ra8_fs_mode_read, &f));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_close(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_close(null));
     try expectBrackets(expected_brackets);
 
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_read(null, null, 0, &got));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_read(null, null, 0, &got));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_write(null, null, 0));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_write(null, null, 0));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_seek(null, 0));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_seek(null, 0));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_tell(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_tell(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_size(null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_size(null, null));
     try expectBrackets(expected_brackets);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
 }
 
 test "set_lock(nullptr) removes the binding" {
@@ -436,16 +436,16 @@ test "set_lock(nullptr) removes the binding" {
 
     try buildVolume();
     defer freeVolume();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(&lock_binding));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(&lock_binding));
     resetCounts();
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     try std.testing.expectEqual(expected_brackets, fake.acquired);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_lock(null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_set_lock(null));
     resetCounts();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
     try std.testing.expectEqual(@as(u32, 0), fake.acquired);
     try std.testing.expectEqual(@as(u32, 0), fake.released);
 }

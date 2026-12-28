@@ -30,7 +30,7 @@ const mac_first: u8 = 1;
 var test_arena: [test_arena_bytes]u8 align(16) = @splat(0);
 var odd_arena: [test_arena_bytes + odd_extra]u8 = @splat(0);
 var link: c.FwC6link = .{};
-var frame: [c.k_ra8_c6link_frame_bytes]u8 = @splat(0);
+var frame: [c.ra8_c6link_frame_bytes]u8 = @splat(0);
 
 fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
@@ -41,7 +41,7 @@ fn noTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv
     _ = tx;
     _ = len;
     c.c6link_frame_filler(rx);
-    return errCode(c.k_ra8_ok);
+    return errCode(c.ok);
 }
 
 fn noHandshake(ctx: ?*anyopaque) callconv(.c) bool {
@@ -62,16 +62,16 @@ fn openTestLink() !void {
     cfg.transport.delay_ms = noDelay;
     cfg.arena = &test_arena;
     cfg.arena_bytes = @intCast(test_arena.len);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_open(&link, &cfg));
+    try std.testing.expectEqual(errCode(c.ok), c.fw_c6link_open(&link, &cfg));
 }
 
 fn consumeWrappedProto(body: []const u8) !bool {
     try openTestLink();
-    var env: [c.k_ra8_c6link_max_payload]u8 = @splat(0);
+    var env: [c.ra8_c6link_max_payload]u8 = @splat(0);
     var body_at: u16 = 0;
     const body_len: u16 = @intCast(body.len);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.c6link_tlv_open(&env, env.len, body_len, &body_at));
-    const val_off: usize = @intCast(c.k_ra8_c6link_tlv_value);
+    try std.testing.expectEqual(errCode(c.ok), c.c6link_tlv_open(&env, env.len, body_len, &body_at));
+    const val_off: usize = @intCast(c.ra8_c6link_tlv_value);
     @memcpy(env[val_off .. val_off + ep_len], "RPCEvt");
     @memcpy(env[body_at .. body_at + body.len], body);
     const full: u16 = body_at + body_len;
@@ -82,7 +82,7 @@ fn consumeWrappedProto(body: []const u8) !bool {
 
 fn stageIfnumDefect(if_type: u8, if_num: u8, payload: []const u8) void {
     frame = @splat(0);
-    const hdr_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    const hdr_bytes: usize = @intCast(c.ra8_c6link_header_bytes);
     @memcpy(frame[hdr_bytes .. hdr_bytes + payload.len], payload);
     c.c6link_frame_seal(&frame, if_type, 0, @intCast(payload.len));
     frame[0] = (if_type & 0x0F) | ((if_num & 0x0F) << 4);
@@ -115,7 +115,7 @@ test "c6link arena bump and exhaustion" {
     cfg.transport.delay_ms = noDelay;
     cfg.arena = &odd_arena;
     cfg.arena_bytes = @intCast(odd_arena.len);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_open(&odd, &cfg));
+    try std.testing.expectEqual(errCode(c.ok), c.fw_c6link_open(&odd, &cfg));
     try std.testing.expectEqual(@as(?*anyopaque, null), c.c6link_arena_alloc(&odd, odd_arena.len));
     try std.testing.expect(c.c6link_arena_alloc(&odd, odd_arena.len - odd_slack) != null);
 
@@ -159,7 +159,7 @@ test "c6link filler frame" {
 
     var view: c.FwC6linkRxView = .{};
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_idle)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_idle)),
         c.c6link_frame_classify(&frame, &view),
     );
 }
@@ -167,38 +167,38 @@ test "c6link filler frame" {
 // MC/DC: `(offset != header_bytes) || (len > max_payload)`.
 test "c6link frame classification" {
     var view: c.FwC6linkRxView = .{};
-    const hdr_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    const hdr_bytes: usize = @intCast(c.ra8_c6link_header_bytes);
 
     for (0..payload_len) |i| {
         frame[hdr_bytes + i] = @truncate(i + 1);
     }
     c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 0, payload_len);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_data)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_data)),
         c.c6link_frame_classify(&frame, &view),
     );
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_c6link_header_bytes)), view.offset);
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_c6link_header_bytes)), view.offset);
     try std.testing.expectEqual(payload_len, view.len);
     try std.testing.expectEqual(@as(u8, @intCast(c.ESP_SERIAL_IF)), view.if_type);
 
     frame[hdr_off_lo] = 8;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_malformed)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_malformed)),
         c.c6link_frame_classify(&frame, &view),
     );
-    frame[hdr_off_lo] = @intCast(c.k_ra8_c6link_header_bytes);
+    frame[hdr_off_lo] = @intCast(c.ra8_c6link_header_bytes);
 
     frame[hdr_len_lo] = big_len_lo;
     frame[hdr_len_lo + 1] = big_len_hi;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_malformed)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_malformed)),
         c.c6link_frame_classify(&frame, &view),
     );
 
     c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 0, payload_len);
     frame[hdr_bytes] +%= 1;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
@@ -208,7 +208,7 @@ test "c6link frame classification" {
     try std.testing.expectEqual(stated, after);
 
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_malformed)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_malformed)),
         c.c6link_frame_classify(null, &view),
     );
 }
@@ -217,23 +217,23 @@ test "c6link TLV round trip" {
     var buf: u8 = 0;
     var body_at: u16 = 0;
     try std.testing.expectEqual(
-        errCode(c.k_ra8_err_null_ptr),
+        errCode(c.null_ptr),
         c.c6link_tlv_open(null, 0, proto_len, &body_at),
     );
     try std.testing.expectEqual(
-        errCode(c.k_ra8_err_null_ptr),
+        errCode(c.null_ptr),
         c.c6link_tlv_open(@ptrCast(&buf), 0, proto_len, null),
     );
 
-    var env: [c.k_ra8_c6link_max_payload]u8 = @splat(0);
+    var env: [c.ra8_c6link_max_payload]u8 = @splat(0);
     try std.testing.expectEqual(
-        errCode(c.k_ra8_err_invalid_size),
+        errCode(c.invalid_size),
         c.c6link_tlv_open(&env, 1, proto_len, &body_at),
     );
     try std.testing.expectEqual(@as(u16, 0), body_at);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_c6link_tlv_overhead)), body_at);
+    try std.testing.expectEqual(errCode(c.ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_c6link_tlv_overhead)), body_at);
     for (0..proto_len) |i| {
         env[body_at + i] = @truncate(0x10 + i);
     }
@@ -246,37 +246,37 @@ test "c6link TLV round trip" {
 
 // MC/DC: `(len < overhead) || (payload[0] != epname_tag) || (payload[data_tag] != data_tag_type)`.
 test "c6link TLV rejection" {
-    var env: [c.k_ra8_c6link_max_payload]u8 = @splat(0);
+    var env: [c.ra8_c6link_max_payload]u8 = @splat(0);
     var body_at: u16 = 0;
     var got: u16 = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
+    try std.testing.expectEqual(errCode(c.ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
     const full: u16 = body_at + proto_len;
 
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(null, full, &got));
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full, null));
     try std.testing.expectEqual(
         @as(?[*]const u8, null),
-        c.c6link_tlv_body(&env, @as(u16, @intCast(c.k_ra8_c6link_tlv_overhead)) - 1, &got),
+        c.c6link_tlv_body(&env, @as(u16, @intCast(c.ra8_c6link_tlv_overhead)) - 1, &got),
     );
 
-    const type_idx: usize = @intCast(c.k_ra8_c6link_tlv_type);
+    const type_idx: usize = @intCast(c.ra8_c6link_tlv_type);
     env[type_idx] +%= 1;
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full, &got));
     env[type_idx] -%= 1;
 
-    const data_tag: usize = @as(usize, @intCast(c.k_ra8_c6link_tlv_value)) +
-        @as(usize, @intCast(c.k_ra8_c6link_tlv_ep_len));
+    const data_tag: usize = @as(usize, @intCast(c.ra8_c6link_tlv_value)) +
+        @as(usize, @intCast(c.ra8_c6link_tlv_ep_len));
     env[data_tag] +%= 1;
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full, &got));
     env[data_tag] -%= 1;
 
-    const len_lo: usize = @intCast(c.k_ra8_c6link_tlv_len_lo);
+    const len_lo: usize = @intCast(c.ra8_c6link_tlv_len_lo);
     env[len_lo] -%= 1;
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full, &got));
     env[len_lo] +%= 1;
 
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full - 1, &got));
-    const data_len_lo: usize = data_tag + @as(usize, @intCast(c.k_ra8_c6link_tlv_len_lo));
+    const data_len_lo: usize = data_tag + @as(usize, @intCast(c.ra8_c6link_tlv_len_lo));
     env[data_len_lo] = 0;
     try std.testing.expectEqual(@as(?[*]const u8, null), c.c6link_tlv_body(&env, full, &got));
 
@@ -286,7 +286,7 @@ test "c6link TLV rejection" {
 
 // MC/DC: `(src == nullptr) || (src->data == nullptr) || (src->len != 6)`.
 test "c6link binary-field copies" {
-    var raw: [c.k_ra8_c6link_mac_bytes]u8 = @splat(0);
+    var raw: [c.ra8_c6link_mac_bytes]u8 = @splat(0);
     for (&raw, 0..) |*b, i| {
         b.* = @truncate(mac_first + i);
     }
@@ -320,7 +320,7 @@ test "c6link binary-field copies" {
 
 test "c6link wire octets against protocol literals" {
     frame = @splat(0);
-    const hdr_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    const hdr_bytes: usize = @intCast(c.ra8_c6link_header_bytes);
     @memset(frame[hdr_bytes .. hdr_bytes + payload_len], 1);
     c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 1, payload_len);
 
@@ -329,30 +329,30 @@ test "c6link wire octets against protocol literals" {
     try std.testing.expectEqual(@as(u8, 0), frame[1]);
     try std.testing.expectEqual(@as(u8, payload_len), frame[hdr_len_lo]);
     try std.testing.expectEqual(@as(u8, 0), frame[hdr_len_lo + 1]);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_c6link_header_bytes)), frame[hdr_off_lo]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.ra8_c6link_header_bytes)), frame[hdr_off_lo]);
     try std.testing.expectEqual(@as(u8, 0), frame[hdr_off_lo + 1]);
 
     const expect: u16 = @as(u16, if_byte) + payload_len +
-        @as(u16, @intCast(c.k_ra8_c6link_header_bytes)) + payload_len;
+        @as(u16, @intCast(c.ra8_c6link_header_bytes)) + payload_len;
     try std.testing.expectEqual(@as(u8, @truncate(expect)), frame[hdr_csum_lo]);
     try std.testing.expectEqual(@as(u8, @truncate(expect >> 8)), frame[hdr_csum_lo + 1]);
     try std.testing.expectEqual(@as(u8, 0), frame[seq_lo]);
     try std.testing.expectEqual(@as(u8, 0), frame[seq_lo + 1]);
     try std.testing.expectEqual(@as(u8, 0), frame[pkt_type]);
 
-    var env: [c.k_ra8_c6link_max_payload]u8 = @splat(0);
+    var env: [c.ra8_c6link_max_payload]u8 = @splat(0);
     var body_at: u16 = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
-    const val_off: usize = @intCast(c.k_ra8_c6link_tlv_value);
+    try std.testing.expectEqual(errCode(c.ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
+    const val_off: usize = @intCast(c.ra8_c6link_tlv_value);
     const data_at: usize = val_off + ep_len;
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_c6link_tlv_t_epname)), env[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.ra8_c6link_tlv_t_epname)), env[0]);
     try std.testing.expectEqual(@as(u8, ep_len), env[1]);
     try std.testing.expectEqual(@as(u8, 0), env[2]);
     try std.testing.expectEqualStrings("RPCRsp", env[val_off .. val_off + ep_len]);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_c6link_tlv_t_data)), env[data_at]);
+    try std.testing.expectEqual(@as(u8, @intCast(c.ra8_c6link_tlv_t_data)), env[data_at]);
     try std.testing.expectEqual(@as(u8, proto_len), env[data_at + 1]);
     try std.testing.expectEqual(@as(u8, 0), env[data_at + 2]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_c6link_tlv_overhead)), body_at);
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_c6link_tlv_overhead)), body_at);
 }
 
 // MC/DC: `c6link_frame_seal`, `c6link_frame_classify`, and `RPCEvt` TLV naming.
@@ -364,30 +364,30 @@ test "c6link wire guard vectors" {
     try std.testing.expectEqual(@as(u8, @intCast(c.ESP_SERIAL_IF)), frame[0]);
     c.c6link_frame_seal(null, @intCast(c.ESP_SERIAL_IF), 0, payload_len);
     frame = @splat(0);
-    c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 0, @as(u16, @intCast(c.k_ra8_c6link_max_payload)) + 1);
+    c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 0, @as(u16, @intCast(c.ra8_c6link_max_payload)) + 1);
     try std.testing.expectEqual(@as(u8, 0), frame[0]);
     c.c6link_frame_filler(null);
 
     c.c6link_frame_seal(&frame, @intCast(c.ESP_SERIAL_IF), 0, payload_len);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_data)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_data)),
         c.c6link_frame_classify(&frame, &view),
     );
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_malformed)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_malformed)),
         c.c6link_frame_classify(null, &view),
     );
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_malformed)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_malformed)),
         c.c6link_frame_classify(&frame, null),
     );
 
-    var env: [c.k_ra8_c6link_max_payload]u8 = @splat(0);
+    var env: [c.ra8_c6link_max_payload]u8 = @splat(0);
     var body_at: u16 = 0;
     var got: u16 = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
+    try std.testing.expectEqual(errCode(c.ok), c.c6link_tlv_open(&env, env.len, proto_len, &body_at));
     const full: u16 = body_at + proto_len;
-    const val_off: usize = @intCast(c.k_ra8_c6link_tlv_value);
+    const val_off: usize = @intCast(c.ra8_c6link_tlv_value);
     @memcpy(env[val_off .. val_off + ep_len], "RPCEvt");
     try std.testing.expect(c.c6link_tlv_body(&env, full, &got) != null);
     try std.testing.expectEqual(proto_len, got);
@@ -401,7 +401,7 @@ test "c6link wire guard vectors" {
 // MC/DC: `(out == nullptr) || (cap < k_ra8_c6link_caps_bytes)` in `c6link_caps`.
 test "c6link caps guard vectors" {
     frame = @splat(0);
-    const caps_bytes: u8 = @intCast(c.k_ra8_c6link_caps_bytes);
+    const caps_bytes: u8 = @intCast(c.ra8_c6link_caps_bytes);
     try std.testing.expectEqual(caps_bytes, c.c6link_caps(&frame, caps_bytes));
     try std.testing.expectEqual(@as(u8, @intCast(c.ESP_PRIV_EVENT_INIT)), frame[0]);
     try std.testing.expectEqual(@as(u8, 0), c.c6link_caps(null, caps_bytes));
@@ -452,10 +452,10 @@ test "c6link RA8FW-276 PRIV INIT tolerance MC/DC" {
     stageIfnumDefect(@intCast(c.ESP_PRIV_IF), 1, &valid_init);
     const before = frame;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_data)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_data)),
         c.c6link_frame_classify(&frame, &view),
     );
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_c6link_header_bytes)), view.offset);
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_c6link_header_bytes)), view.offset);
     try std.testing.expectEqual(@as(u16, valid_init.len), view.len);
     try std.testing.expectEqual(@as(u8, @intCast(c.ESP_PRIV_IF)), view.if_type);
     try std.testing.expectEqual(@as(u8, 1), view.if_num);
@@ -463,28 +463,28 @@ test "c6link RA8FW-276 PRIV INIT tolerance MC/DC" {
 
     stageIfnumDefect(@intCast(c.ESP_SERIAL_IF), 1, &valid_init);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
     c.c6link_frame_seal(&frame, @intCast(c.ESP_PRIV_IF), 0, valid_init.len);
     frame[hdr_csum_lo] +%= 1;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
     const short_evt = [1]u8{@intCast(c.ESP_PRIV_EVENT_INIT)};
     stageIfnumDefect(@intCast(c.ESP_PRIV_IF), 1, &short_evt);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
     const bad_opcode = [2]u8{ 0x23, 0 };
     stageIfnumDefect(@intCast(c.ESP_PRIV_IF), 1, &bad_opcode);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
@@ -497,14 +497,14 @@ test "c6link RA8FW-276 PRIV INIT tolerance MC/DC" {
     };
     stageIfnumDefect(@intCast(c.ESP_PRIV_IF), 1, &trunc_tlv);
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 
     stageIfnumDefect(@intCast(c.ESP_PRIV_IF), 2, &valid_init);
-    frame[@as(usize, @intCast(c.k_ra8_c6link_header_bytes)) + 4] ^= 0x01;
+    frame[@as(usize, @intCast(c.ra8_c6link_header_bytes)) + 4] ^= 0x01;
     try std.testing.expectEqual(
-        @as(c.FwC6linkFrameClass, @intCast(c.k_ra8_c6link_frame_bad_checksum)),
+        @as(c.FwC6linkFrameClass, @intCast(c.ra8_c6link_frame_bad_checksum)),
         c.c6link_frame_classify(&frame, &view),
     );
 }

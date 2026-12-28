@@ -10,30 +10,30 @@ const fw_mem = @import("fw_mem");
 const Pages = fw_mem.vmem.Vmem(fw_mem.Engine);
 
 fn vmemInit(vm: ?*fw_mem.vmem.State, cfg: ?*const fw_mem.vmem.Cfg) c.Ra8Err {
-    const self = vm orelse return c.k_ra8_err_null_ptr;
-    const config = cfg orelse return c.k_ra8_err_null_ptr;
+    const self = vm orelse return c.null_ptr;
+    const config = cfg orelse return c.null_ptr;
     return Pages.init(self, config).code();
 }
 
 fn vmemGet(vm: ?*fw_mem.vmem.State, object_id: u32, offset: u64, out_page: ?*?*anyopaque) c.Ra8Err {
-    const self = vm orelse return c.k_ra8_err_null_ptr;
-    const dst = out_page orelse return c.k_ra8_err_null_ptr;
+    const self = vm orelse return c.null_ptr;
+    const dst = out_page orelse return c.null_ptr;
     return Pages.get(self, object_id, offset, dst).code();
 }
 
 fn vmemPut(vm: ?*fw_mem.vmem.State, page: ?*anyopaque) c.Ra8Err {
-    const self = vm orelse return c.k_ra8_err_null_ptr;
-    const frame = page orelse return c.k_ra8_err_null_ptr;
+    const self = vm orelse return c.null_ptr;
+    const frame = page orelse return c.null_ptr;
     return Pages.put(self, @ptrCast(frame)).code();
 }
 
 fn vmemPrefetch(vm: ?*fw_mem.vmem.State, object_id: u32, offset: u64) c.Ra8Err {
-    const self = vm orelse return c.k_ra8_err_null_ptr;
+    const self = vm orelse return c.null_ptr;
     return Pages.prefetch(self, object_id, offset).code();
 }
 
 fn vmemStats(vm: ?*const fw_mem.vmem.State, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) c.Ra8Err {
-    const self = vm orelse return c.k_ra8_err_null_ptr;
+    const self = vm orelse return c.null_ptr;
     return Pages.stats(self, out_hits, out_misses, out_evictions).code();
 }
 
@@ -74,7 +74,7 @@ fn testLoader(
     @memset(frame.?[0..frame_bytes], 0);
     frame.?[0] = @truncate(object_id);
     frame.?[1] = page;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
@@ -99,7 +99,7 @@ fn testCfg() fw_mem.vmem.Cfg {
 fn testGet(vm: *fw_mem.vmem.State, obj: u32, page: u32) !?*anyopaque {
     var p: ?*anyopaque = null;
     const e = vmemGet(vm, obj, @as(u64, page) * @as(u64, t_frame_bytes), &p);
-    try std.testing.expectEqual(c.k_ra8_ok, e);
+    try std.testing.expectEqual(c.ok, e);
     return p;
 }
 
@@ -107,22 +107,22 @@ fn splitHotSetSurvival(vm: *fw_mem.vmem.State) !u32 {
     for (0..t_split_passes) |_| {
         for (0..t_split_hot) |h| {
             const p = try testGet(vm, t_split_obj, @intCast(h));
-            try std.testing.expectEqual(c.k_ra8_ok, vmemPut(vm, p));
+            try std.testing.expectEqual(c.ok, vmemPut(vm, p));
         }
     }
     for (0..t_split_flood_n) |i| {
         const pg: u32 = t_split_flood0 + @as(u32, @intCast(i));
         const p = try testGet(vm, t_split_obj, pg);
-        try std.testing.expectEqual(c.k_ra8_ok, vmemPut(vm, p));
+        try std.testing.expectEqual(c.ok, vmemPut(vm, p));
     }
     var miss_before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(vm, null, &miss_before, null));
+    try std.testing.expectEqual(c.ok, vmemStats(vm, null, &miss_before, null));
     for (0..t_split_hot) |h| {
         const p = try testGet(vm, t_split_obj, @intCast(h));
-        try std.testing.expectEqual(c.k_ra8_ok, vmemPut(vm, p));
+        try std.testing.expectEqual(c.ok, vmemPut(vm, p));
     }
     var miss_after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(vm, null, &miss_after, null));
+    try std.testing.expectEqual(c.ok, vmemStats(vm, null, &miss_after, null));
     return miss_after - miss_before;
 }
 
@@ -136,22 +136,22 @@ test "vmem miss/hit + content" {
 
     var vm: fw_mem.vmem.State = .{};
     var cfg = testCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &cfg));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &cfg));
 
     const p = try testGet(&vm, 1, t_page_reuse);
     const bytes: [*]const u8 = @ptrCast(p.?);
     try std.testing.expectEqual(@as(u8, 1), bytes[0]);
     try std.testing.expectEqual(@as(u8, @truncate(t_page_reuse)), bytes[1]);
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, p));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, p));
 
     // Second get of the same page must be a hit -> same pointer.
     const q = try testGet(&vm, 1, t_page_reuse);
     try std.testing.expectEqual(p, q);
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, q));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, q));
 
     var hits: u32 = 0;
     var miss: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, &hits, &miss, null));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, &hits, &miss, null));
     try std.testing.expectEqual(@as(u32, 1), hits);
     try std.testing.expectEqual(@as(u32, 1), miss);
 }
@@ -165,23 +165,23 @@ test "vmem SLRU scan resistance" {
 
     var vm: fw_mem.vmem.State = .{};
     var cfg = testCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &cfg));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &cfg));
 
     // Promote a 2-page hot set into the protected segment (access each twice).
     for (0..2) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, try testGet(&vm, 1, 0)));
-        try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, try testGet(&vm, 1, 1)));
+        try std.testing.expectEqual(c.ok, vmemPut(&vm, try testGet(&vm, 1, 0)));
+        try std.testing.expectEqual(c.ok, vmemPut(&vm, try testGet(&vm, 1, 1)));
     }
     // Linear page-turn flood: 30 distinct probationary pages through 8 frames.
     for (t_page_lo..t_page_hi) |pg| {
         try std.testing.expectEqual(
-            c.k_ra8_ok,
+            c.ok,
             vmemPut(&vm, try testGet(&vm, 1, @intCast(pg))),
         );
     }
     // The hot set must have SURVIVED the flood (protected segment).
     var miss_before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, null, &miss_before, null));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, null, &miss_before, null));
     const h0 = try testGet(&vm, 1, 0);
     const h1 = try testGet(&vm, 1, 1);
     const h0_bytes: [*]const u8 = @ptrCast(h0.?);
@@ -190,10 +190,10 @@ test "vmem SLRU scan resistance" {
     try std.testing.expectEqual(@as(u8, 1), h1_bytes[1]);
 
     var miss_after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, null, &miss_after, null));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, null, &miss_after, null));
     try std.testing.expectEqual(miss_before, miss_after); // both were hits -> no new misses
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, h0));
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, h1));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, h0));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, h1));
 }
 
 // MC/DC:
@@ -205,7 +205,7 @@ test "vmem pin protection" {
 
     var vm: fw_mem.vmem.State = .{};
     var cfg = testCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &cfg));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &cfg));
 
     // Pin every frame (get and do NOT put).
     var pins: [t_frames]?*anyopaque = @splat(null);
@@ -215,18 +215,18 @@ test "vmem pin protection" {
     // A new distinct page cannot evict -> no_mem.
     var extra: ?*anyopaque = null;
     try std.testing.expectEqual(
-        c.k_ra8_err_no_mem,
+        c.no_mem,
         vmemGet(&vm, 2, @as(u64, t_frames) * @as(u64, t_frame_bytes), &extra),
     );
     // Release one pin; now the miss succeeds.
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, pins[0]));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, pins[0]));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         vmemGet(&vm, 2, @as(u64, t_frames) * @as(u64, t_frame_bytes), &extra),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, extra));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, extra));
     for (1..t_frames) |i| {
-        try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, pins[i]));
+        try std.testing.expectEqual(c.ok, vmemPut(&vm, pins[i]));
     }
 }
 
@@ -240,21 +240,21 @@ test "vmem validation" {
     var vm: fw_mem.vmem.State = .{};
     var cfg = testCfg();
     var p: ?*anyopaque = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemInit(null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemInit(&vm, null));
+    try std.testing.expectEqual(c.null_ptr, vmemInit(null, &cfg));
+    try std.testing.expectEqual(c.null_ptr, vmemInit(&vm, null));
     var bad = testCfg();
     bad.frame_count = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, vmemInit(&vm, &bad));
+    try std.testing.expectEqual(c.invalid_size, vmemInit(&vm, &bad));
 
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemGet(null, 0, 0, &p));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemGet(&vm, 0, 0, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemPut(&vm, null));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &cfg));
+    try std.testing.expectEqual(c.null_ptr, vmemGet(null, 0, 0, &p));
+    try std.testing.expectEqual(c.null_ptr, vmemGet(&vm, 0, 0, null));
+    try std.testing.expectEqual(c.null_ptr, vmemPut(&vm, null));
     // put of a non-frame pointer and of an unpinned frame
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, vmemPut(&vm, &frames[1]));
+    try std.testing.expectEqual(c.invalid_arg, vmemPut(&vm, &frames[1]));
     const fr = try testGet(&vm, t_obj_free, t_obj_free);
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, fr));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, vmemPut(&vm, fr));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, fr));
+    try std.testing.expectEqual(c.invalid_arg, vmemPut(&vm, fr));
 }
 
 // MC/DC:
@@ -267,13 +267,13 @@ test "vmem prefetch warms cache" {
 
     var vm: fw_mem.vmem.State = .{};
     var cfg = testCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &cfg));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &cfg));
 
     const off: u64 = 2 * @as(u64, t_frame_bytes);
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPrefetch(&vm, 7, off));
+    try std.testing.expectEqual(c.ok, vmemPrefetch(&vm, 7, off));
     var hits: u32 = 0;
     var miss: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, &hits, &miss, null));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, &hits, &miss, null));
     try std.testing.expectEqual(@as(u32, 0), hits);
     try std.testing.expectEqual(@as(u32, 1), miss);
 
@@ -281,18 +281,18 @@ test "vmem prefetch warms cache" {
     const bytes: [*]const u8 = @ptrCast(p.?);
     try std.testing.expectEqual(@as(u8, 7), bytes[0]);
     try std.testing.expectEqual(@as(u8, 2), bytes[1]);
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPut(&vm, p));
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, &hits, &miss, null));
+    try std.testing.expectEqual(c.ok, vmemPut(&vm, p));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, &hits, &miss, null));
     try std.testing.expectEqual(@as(u32, 1), hits);
     try std.testing.expectEqual(@as(u32, 1), miss);
 
     // Re-prefetching a resident page is a hit and leaves it unpinned.
-    try std.testing.expectEqual(c.k_ra8_ok, vmemPrefetch(&vm, 7, off));
-    try std.testing.expectEqual(c.k_ra8_ok, vmemStats(&vm, &hits, &miss, null));
+    try std.testing.expectEqual(c.ok, vmemPrefetch(&vm, 7, off));
+    try std.testing.expectEqual(c.ok, vmemStats(&vm, &hits, &miss, null));
     try std.testing.expectEqual(@as(u32, 2), hits);
 
     // Null guard.
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, vmemPrefetch(null, 0, 0));
+    try std.testing.expectEqual(c.null_ptr, vmemPrefetch(null, 0, 0));
 }
 
 // MC/DC:
@@ -308,13 +308,13 @@ test "vmem protected/probationary split knob" {
     // Reject an out-of-range split (guard: protected_pct > 100).
     var bad = testCfg();
     bad.protected_pct = t_pct_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, vmemInit(&vm, &bad));
+    try std.testing.expectEqual(c.invalid_arg, vmemInit(&vm, &bad));
 
     // A 50% split over 8 frames sizes a 4-frame protected segment: it holds the
     // whole 4-page hot set, so every hot page survives the flood.
     var wide = testCfg();
     wide.protected_pct = t_pct_wide;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &wide));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &wide));
     try std.testing.expectEqual(@as(u32, 4), vm.protected_cap);
     const wide_reread = try splitHotSetSurvival(&vm);
     try std.testing.expectEqual(@as(u32, 0), wide_reread);
@@ -323,7 +323,7 @@ test "vmem protected/probationary split knob" {
     // demoted to probation during warmup and then thrashed out by the flood.
     var narrow = testCfg();
     narrow.protected_pct = t_pct_narrow;
-    try std.testing.expectEqual(c.k_ra8_ok, vmemInit(&vm, &narrow));
+    try std.testing.expectEqual(c.ok, vmemInit(&vm, &narrow));
     try std.testing.expectEqual(@as(u32, 2), vm.protected_cap);
     const narrow_reread = try splitHotSetSurvival(&vm);
     try std.testing.expect(narrow_reread > wide_reread);

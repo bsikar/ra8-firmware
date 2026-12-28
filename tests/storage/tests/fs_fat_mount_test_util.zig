@@ -42,28 +42,28 @@ pub fn forC(comptime C: type) type {
         pub var disk: McDisk = .{};
 
         pub fn mcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
-            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * mc_blk;
             const off: usize = @as(usize, @intCast(lba)) * mc_blk;
-            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.k_ra8_ok;
+            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.ok;
         }
 
         pub fn mcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            const d: *McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *McDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * mc_blk;
             const off: usize = @as(usize, @intCast(lba)) * mc_blk;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
-            return C.k_ra8_ok;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
+            return C.ok;
         }
 
         pub fn mcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const McDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = mc_blk;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const backend: C.Ra8FsBackend = .{
@@ -78,7 +78,7 @@ pub fn forC(comptime C: type) type {
             _ = lba;
             _ = count;
             _ = buf;
-            return C.k_ra8_err_hw_error;
+            return C.hw_error;
         }
 
         pub fn dummyWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
@@ -86,28 +86,28 @@ pub fn forC(comptime C: type) type {
             _ = lba;
             _ = count;
             _ = buf;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn dummyCapacityOk(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = mc_fat16;
             block_size.?.* = mc_blk;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn failCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             _ = block_count;
             _ = block_size;
-            return C.k_ra8_err_hw_error;
+            return C.hw_error;
         }
 
         pub fn zeroCountCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = 0;
             block_size.?.* = mc_blk;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn put16(p: [*]u8, off: u32, v: u16) void {

@@ -13,10 +13,6 @@ const camera_io = @import("fw_camera_io");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_no_mem: u16 = core.err.no_mem;
-const k_ra8_err_invalid_state: u16 = core.err.invalid_state;
-const k_ra8_err_null_ptr: u16 = core.err.null_ptr;
 const camera_format_jpeg: u8 = 2;
 
 const uart_chan: u8 = 8;
@@ -86,70 +82,70 @@ fn captureLeg(out_frame: *CameraFrame) u16 {
     var source = CameraSource{};
     var state = CameraSourceMemoryState{};
     const bind_err = camera.fw_camera_source_memory_init(&source, &state, &replay);
-    if (bind_err != k_ra8_ok) return bind_err;
+    if (bind_err != core.err.ok) return bind_err;
 
     var info = CameraSourceInfo{};
     const info_err = camera.fw_camera_source_get_info(&source, &info);
-    if (info_err != k_ra8_ok) return info_err;
+    if (info_err != core.err.ok) return info_err;
     if (info.format != camera_format_jpeg or
         info.width != width_val or
         info.height != height_val or
         info.frame_bytes_max < frame_bytes)
     {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
 
     const capture = CameraBuffer{ .data = &capture_state, .capacity = frame_bytes };
     const capture_err = camera.fw_camera_source_capture(&source, &capture, out_frame);
-    if (capture_err != k_ra8_ok) return capture_err;
+    if (capture_err != core.err.ok) return capture_err;
     if (out_frame.data != @as(?[*]const u8, &capture_state) or
         out_frame.bytes != frame_bytes or
         !std.mem.eql(u8, &capture_state, &frame_store))
     {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn streamLeg(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     var sink = IoStream{ .iface = null, .ctx = null };
     var sink_state = IoStreamRamState{};
     const sink_err = io.abi.ra8_io_stream_ram_init(&sink, &sink_state, &sink_store, frame_bytes);
-    if (sink_err != k_ra8_ok) return sink_err;
+    if (sink_err != core.err.ok) return sink_err;
 
     const zero_copy = CameraBuffer{};
     var written: u32 = 0;
     const bridge_err = camera_io.fw_camera_codec_encode_to_stream(@ptrCast(codec), @ptrCast(frame), @ptrCast(&zero_copy), &sink, &written);
-    if (bridge_err != k_ra8_ok) return bridge_err;
+    if (bridge_err != core.err.ok) return bridge_err;
 
     var used: u32 = 0;
     const used_err = io.abi.ra8_io_stream_ram_used(&sink_state, &used);
-    if (used_err != k_ra8_ok) return used_err;
+    if (used_err != core.err.ok) return used_err;
     if (written != frame_bytes or used != frame_bytes or !std.mem.eql(u8, &sink_store, &frame_store)) {
-        return k_ra8_err_invalid_state;
+        return core.err.invalid_state;
     }
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn refusalLegs(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     const zero_copy = CameraBuffer{};
     var written: u32 = frame_bytes;
-    if (camera_io.fw_camera_codec_encode_to_stream(@ptrCast(codec), @ptrCast(frame), @ptrCast(&zero_copy), null, &written) != k_ra8_err_null_ptr) {
-        return k_ra8_err_invalid_state;
+    if (camera_io.fw_camera_codec_encode_to_stream(@ptrCast(codec), @ptrCast(frame), @ptrCast(&zero_copy), null, &written) != core.err.null_ptr) {
+        return core.err.invalid_state;
     }
 
     const short_cap = frame_bytes - marker_len;
     var sink = IoStream{ .iface = null, .ctx = null };
     var sink_state = IoStreamRamState{};
     const sink_err = io.abi.ra8_io_stream_ram_init(&sink, &sink_state, &sink_store, short_cap);
-    if (sink_err != k_ra8_ok) return sink_err;
+    if (sink_err != core.err.ok) return sink_err;
 
     written = 0;
-    if (camera_io.fw_camera_codec_encode_to_stream(@ptrCast(codec), @ptrCast(frame), @ptrCast(&zero_copy), &sink, &written) != k_ra8_err_no_mem) {
-        return k_ra8_err_invalid_state;
+    if (camera_io.fw_camera_codec_encode_to_stream(@ptrCast(codec), @ptrCast(frame), @ptrCast(&zero_copy), &sink, &written) != core.err.no_mem) {
+        return core.err.invalid_state;
     }
-    if (written != short_cap) return k_ra8_err_invalid_state;
-    return k_ra8_ok;
+    if (written != short_cap) return core.err.invalid_state;
+    return core.err.ok;
 }
 
 fn runDemo() u16 {
@@ -159,14 +155,14 @@ fn runDemo() u16 {
 
     var captured = CameraFrame{};
     const capture_err = captureLeg(&captured);
-    if (capture_err != k_ra8_ok) return capture_err;
+    if (capture_err != core.err.ok) return capture_err;
 
     var codec = CameraCodec{};
     const codec_err = camera.fw_camera_codec_passthrough_init(&codec);
-    if (codec_err != k_ra8_ok) return codec_err;
+    if (codec_err != core.err.ok) return codec_err;
 
     const stream_err = streamLeg(&codec, &captured);
-    if (stream_err != k_ra8_ok) return stream_err;
+    if (stream_err != core.err.ok) return stream_err;
     return refusalLegs(&codec, &captured);
 }
 
@@ -180,7 +176,7 @@ pub fn main() void {
     print("camera_io_stream_demo: boot\r\n");
 
     const err = runDemo();
-    if (err == k_ra8_ok) {
+    if (err == core.err.ok) {
         print("camera_io_stream_demo: bridge PASS\r\n");
     } else {
         print("camera_io_stream_demo: bridge FAIL err ");

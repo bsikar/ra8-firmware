@@ -302,14 +302,14 @@ test "successful staged reads retry and isolate independent bindings" {
     const a = c.internal_test_file_read_with_ops(&first_ops, "a", &first_out, 8, &first_tmp, 8);
     const b = c.internal_test_file_read_with_ops(&second_ops, "b", &second_out, 8, &second_tmp, 8);
 
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, a.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, a.status);
     try std.testing.expectEqual(@as(usize, 7), a.transferred);
     try std.testing.expectEqualStrings("fixture", first_out[0..7]);
     try std.testing.expectEqualStrings("second!", second_out[0..7]);
     try std.testing.expectEqual(@as(usize, 1), second.calls[@backingInt(MockOp.open_path)]);
     const expected_flags = c.O_CLOEXEC | c.O_NOFOLLOW | c.O_NONBLOCK;
     try std.testing.expectEqual(expected_flags, first.open_path_flags & expected_flags);
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, b.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, b.status);
 }
 
 test "capacity, zero progress, retry exhaustion, and close preserve output" {
@@ -321,7 +321,7 @@ test "capacity, zero progress, retry exhaustion, and close preserve output" {
     const ops = mockOps(&mock);
 
     var result = c.internal_test_file_read_with_ops(&ops, "x", &output, 6, &staging, 8);
-    try std.testing.expectEqual(c.k_ra8_test_file_capacity, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_capacity, result.status);
     try std.testing.expectEqual(@as(usize, 7), result.required);
     try std.testing.expectEqual(@as(usize, 6), result.supplied);
     try std.testing.expectEqualSlices(u8, &original, &output);
@@ -329,16 +329,16 @@ test "capacity, zero progress, retry exhaustion, and close preserve output" {
     mockInit(&mock);
     mock.read_zero = true;
     result = c.internal_test_file_read_with_ops(&ops, "x", &output, 8, &staging, 8);
-    try std.testing.expectEqual(c.k_ra8_test_file_short, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_short, result.status);
     try std.testing.expectEqualSlices(u8, &original, &output);
 
     mockInit(&mock);
-    mock.eintr_remaining[@backingInt(MockOp.read_at)] = c.k_ra8_test_file_retry_limit + 1;
+    mock.eintr_remaining[@backingInt(MockOp.read_at)] = c.ra8_test_file_retry_limit + 1;
     result = c.internal_test_file_read_with_ops(&ops, "x", &output, 8, &staging, 8);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
     try std.testing.expectEqual(@as(c_int, c.EINTR), result.os_error);
     try std.testing.expectEqual(
-        @as(usize, c.k_ra8_test_file_retry_limit + 1),
+        @as(usize, c.ra8_test_file_retry_limit + 1),
         mock.calls[@backingInt(MockOp.read_at)],
     );
     try std.testing.expectEqualSlices(u8, &original, &output);
@@ -354,21 +354,21 @@ test "same-second nanosecond mutation and close failure block commit" {
     const ops = mockOps(&mock);
 
     var result = c.internal_test_file_read_with_ops(&ops, "x", &output, output.len, &staging, staging.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_changed, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_changed, result.status);
     try std.testing.expectEqualSlices(u8, &original, &output);
 
     mockInit(&mock);
     mock.fail_call[@backingInt(MockOp.close_fd)] = 1;
     mock.fail_error[@backingInt(MockOp.close_fd)] = c.EIO;
     result = c.internal_test_file_read_with_ops(&ops, "x", &output, output.len, &staging, staging.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
     try std.testing.expectEqual(@as(c_int, c.EIO), result.os_error);
     try std.testing.expectEqualSlices(u8, &original, &output);
 
     mockInit(&mock);
     mock.extra_byte = true;
     result = c.internal_test_file_read_with_ops(&ops, "x", &output, output.len, &staging, staging.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_changed, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_changed, result.status);
 }
 
 test "successful replacement is exact, synchronized, and published once" {
@@ -380,7 +380,7 @@ test "successful replacement is exact, synchronized, and published once" {
     const payload = [_]u8{ 1, 2, 3, 4, 5 };
 
     const result = c.internal_test_file_replace_with_ops(&ops, "/tmp/out.img", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, result.status);
     try std.testing.expect(result.published);
     try std.testing.expectEqual(payload.len, result.transferred);
     try std.testing.expectEqualSlices(u8, &payload, mock.written[0..payload.len]);
@@ -399,33 +399,33 @@ test "prepublication failures preserve the old target and clean staging" {
     const payload = [_]u8{ 1, 2, 3 };
     var mock: MockFile = undefined;
     mockInit(&mock);
-    mock.collisions = c.k_ra8_test_file_temp_attempts;
+    mock.collisions = c.ra8_test_file_temp_attempts;
     const ops = mockOps(&mock);
 
     var result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_collision, result.status);
-    try std.testing.expectEqual(@as(usize, c.k_ra8_test_file_temp_attempts), mock.calls[@backingInt(MockOp.open_at)]);
+    try std.testing.expectEqual(c.ra8_test_file_collision, result.status);
+    try std.testing.expectEqual(@as(usize, c.ra8_test_file_temp_attempts), mock.calls[@backingInt(MockOp.open_at)]);
     try std.testing.expectEqual(@as(usize, 0), mock.calls[@backingInt(MockOp.unlink_at)]);
     try std.testing.expectEqual(@as(c_uint, 1), mock.generation);
 
     mockInit(&mock);
     mock.write_zero = true;
     result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_short, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_short, result.status);
     try std.testing.expect(mock.unlinked);
     try std.testing.expectEqual(@as(c_uint, 1), mock.generation);
 
     mockInit(&mock);
     mock.final_size_wrong = true;
     result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_short, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_short, result.status);
     try std.testing.expect(mock.unlinked);
 
     mockInit(&mock);
     mock.fail_call[@backingInt(MockOp.sync_fd)] = 1;
     mock.fail_error[@backingInt(MockOp.sync_fd)] = c.EIO;
     result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
     try std.testing.expect(!result.published and mock.unlinked);
 }
 
@@ -475,7 +475,7 @@ test "rename/cleanup and postpublication failures keep truthful precedence" {
     const ops = mockOps(&mock);
 
     var result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
     try std.testing.expectEqual(@as(c_int, c.EACCES), result.os_error);
     try std.testing.expectEqual(@as(c_int, c.EIO), result.cleanup_error);
     try std.testing.expect(!result.published);
@@ -487,7 +487,7 @@ test "rename/cleanup and postpublication failures keep truthful precedence" {
     mock.fail_call[@backingInt(MockOp.close_fd)] = 2;
     mock.fail_error[@backingInt(MockOp.close_fd)] = c.EIO;
     result = c.internal_test_file_replace_with_ops(&ops, "out", &payload, payload.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
     try std.testing.expectEqual(@as(c_int, c.ENOSPC), result.os_error);
     try std.testing.expectEqual(@as(c_int, c.EIO), result.cleanup_error);
     try std.testing.expect(result.published and mock.renamed);
@@ -512,37 +512,37 @@ test "real POSIX paths preserve targets, reject links/specials, and leave no sta
     var staging: [8]u8 = @splat(0);
 
     var result = c.internal_test_file_replace(&path, &old_data, old_data.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, result.status);
     try std.testing.expect(result.published);
 
     result = c.internal_test_file_replace(&path, &new_data, new_data.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, result.status);
     try std.testing.expect(result.published);
 
     result = c.internal_test_file_read(&path, &output, output.len, &staging, staging.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_ok, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_ok, result.status);
     try std.testing.expectEqual(new_data.len, result.transferred);
     try std.testing.expectEqualSlices(u8, &new_data, output[0..new_data.len]);
 
     output = @splat(0xA5);
     result = c.internal_test_file_read(&path, &output, 2, &staging, staging.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_capacity, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_capacity, result.status);
     try std.testing.expectEqual(new_data.len, result.required);
     try std.testing.expectEqual(@as(usize, 2), result.supplied);
     try std.testing.expectEqual(@as(u8, 0xA5), output[0]);
 
     try std.testing.expectEqual(@as(c_int, 0), c.symlink(&path, &link_path));
     try std.testing.expectEqual(
-        c.k_ra8_test_file_nonregular,
+        c.ra8_test_file_nonregular,
         c.internal_test_file_replace(&link_path, &old_data, old_data.len).status,
     );
     try std.testing.expectEqual(@as(c_int, 0), c.mkfifo(&fifo_path, @as(c.Mode, 0o600)));
     try std.testing.expectEqual(
-        c.k_ra8_test_file_nonregular,
+        c.ra8_test_file_nonregular,
         c.internal_test_file_read(&fifo_path, &output, output.len, &staging, staging.len).status,
     );
 
-    var temporary: [c.k_ra8_test_file_temp_cap]u8 = @splat(0);
+    var temporary: [c.ra8_test_file_temp_cap]u8 = @splat(0);
     try std.testing.expect(c.internal_ra8_test_file_temp_name("fixture.bin", 0, &temporary));
     var temp_path: [256:0]u8 = @splat(0);
     const temp_slice: [*:0]const u8 = @ptrCast(&temporary);
@@ -565,11 +565,11 @@ test "real temp collision and symlink-parent cases preserve unrelated nodes" {
     const old_data = [_]u8{1};
     const new_data = [_]u8{ 2, 3 };
     try std.testing.expectEqual(
-        c.k_ra8_test_file_ok,
+        c.ra8_test_file_ok,
         c.internal_test_file_replace(&path, &old_data, old_data.len).status,
     );
 
-    var candidate: [c.k_ra8_test_file_temp_cap]u8 = @splat(0);
+    var candidate: [c.ra8_test_file_temp_cap]u8 = @splat(0);
     try std.testing.expect(c.internal_ra8_test_file_temp_name("target", 0, &candidate));
     var candidate_path: [256:0]u8 = @splat(0);
     const cand0: [*:0]const u8 = @ptrCast(&candidate);
@@ -583,7 +583,7 @@ test "real temp collision and symlink-parent cases preserve unrelated nodes" {
     try std.testing.expectEqual(@as(c_int, 0), c.close(collision_fd));
 
     try std.testing.expectEqual(
-        c.k_ra8_test_file_ok,
+        c.ra8_test_file_ok,
         c.internal_test_file_replace(&path, &new_data, new_data.len).status,
     );
     try std.testing.expectEqual(@as(c_int, 0), c.access(&candidate_path, c.F_OK));
@@ -605,7 +605,7 @@ test "real temp collision and symlink-parent cases preserve unrelated nodes" {
     var through_link: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&through_link, &link_parent, "blocked"));
     const result = c.internal_test_file_replace(&through_link, &new_data, new_data.len);
-    try std.testing.expectEqual(c.k_ra8_test_file_error, result.status);
+    try std.testing.expectEqual(c.ra8_test_file_error, result.status);
 
     var blocked: [256:0]u8 = @splat(0);
     try std.testing.expect(joinPath(&blocked, &real_parent, "blocked"));

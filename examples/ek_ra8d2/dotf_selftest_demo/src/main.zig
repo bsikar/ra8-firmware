@@ -8,8 +8,6 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-
 const dotf_demo_baud: u32 = 115200;
 const dotf_demo_period_ms: u32 = 1000;
 const dotf_demo_ch0: u8 = 0;
@@ -38,11 +36,11 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
 }
 
 fn verdict(st0_err: u16, st1_err: u16, status_err: u16) bool {
-    return st0_err == k_ra8_ok and st1_err == k_ra8_ok and status_err == k_ra8_ok;
+    return st0_err == core.err.ok and st1_err == core.err.ok and status_err == core.err.ok;
 }
 
 fn sample(out_ok: *bool) u16 {
@@ -59,8 +57,8 @@ fn sample(out_ok: *bool) u16 {
     @as(*volatile u32, @ptrCast(&g_dotf_reg00)).* = reg00;
 
     out_ok.* = verdict(st0_err, st1_err, stat_err);
-    if (st0_err != k_ra8_ok) return st0_err;
-    if (st1_err != k_ra8_ok) return st1_err;
+    if (st0_err != core.err.ok) return st0_err;
+    if (st1_err != core.err.ok) return st1_err;
     return stat_err;
 }
 
@@ -70,12 +68,12 @@ pub fn main() void {
 
     const init_err = hal.dotf.ra8_dotf_init();
     @as(*volatile u32, @ptrCast(&g_dotf_init_err)).* = init_err;
-    if (init_err != k_ra8_ok) panicHalt();
+    if (init_err != core.err.ok) panicHalt();
 
     while (true) {
         var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == core.err.ok and ok;
         @as(*volatile u32, @ptrCast(&g_dotf_ok)).* = if (good) 1 else 0;
         if (good) {
             _ = board.console.write(dotf_demo_ok_msg);

@@ -9,10 +9,10 @@ const prng_seed: u32 = 0xC0FFEE11;
 const prng_mul: u32 = 1664525;
 const prng_add: u32 = 1013904223;
 const prng_byte_shift: u5 = 16;
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_out_of_range: u16 = 520;
-const k_ra8_err_checksum_mismatch: u16 = 1282;
-const k_ra8_sdhi_bus_width_4bit: u8 = 4;
+const ok: u16 = 0;
+const out_of_range: u16 = 520;
+const checksum_mismatch: u16 = 1282;
+const ra8_sdhi_bus_width_4bit: u8 = 4;
 
 const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
@@ -64,35 +64,35 @@ fn fillPayload() void {
 fn roundtrip() Ra8Err {
     var blocks: u32 = 0;
     var err = ra8_sdcard_get_capacity(&blocks);
-    if (err != k_ra8_ok) return err;
-    if (blocks <= test_lba) return k_ra8_err_out_of_range;
+    if (err != ok) return err;
+    if (blocks <= test_lba) return out_of_range;
     err = ra8_sdcard_write_blocks(test_lba, &payload, block_count);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     @memset(&readback, 0);
     err = ra8_sdcard_read_blocks(test_lba, &readback, block_count);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     for (payload, readback) |a, b| {
-        if (a != b) return k_ra8_err_checksum_mismatch;
+        if (a != b) return checksum_mismatch;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var bout = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
-    if (ra8_board_sdhi_pins_init() != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (ra8_board_sdhi_pins_init() != ok) panicHalt();
     ra8_isr_globals_enable();
     ra8_log_init();
     puts("ra8_sdhi_card_demo: boot\r\n");
-    const cfg = Ra8SdcardCfg{ .instance = instance_val, .bus_width = k_ra8_sdhi_bus_width_4bit };
-    if (ra8_sdcard_init(&cfg) != k_ra8_ok) {
+    const cfg = Ra8SdcardCfg{ .instance = instance_val, .bus_width = ra8_sdhi_bus_width_4bit };
+    if (ra8_sdcard_init(&cfg) != ok) {
         puts("ra8_sdhi_card_demo: FAIL init\r\n");
         panicHalt();
     }
     puts("ra8_sdhi_card_demo: card ready\r\n");
     fillPayload();
-    if (roundtrip() != k_ra8_ok) {
+    if (roundtrip() != ok) {
         puts("ra8_sdhi_card_demo: FAIL\r\n");
         panicHalt();
     }

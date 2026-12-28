@@ -7,9 +7,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
 const fw_timer_mode_one_shot: u8 = 2;
 
 const gpt_os_demo_period: u32 = 0x0000_FFFF;
@@ -38,9 +38,9 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
 }
 
 fn arm() u16 {
@@ -57,7 +57,7 @@ fn waitOvf() bool {
     var i: u32 = 0;
     while (i < poll_budget) : (i += 1) {
         var wrapped = false;
-        if (fw_timer_take_wrap(tmr, gpt_os_demo_timer, &wrapped) != k_ra8_ok) return false;
+        if (fw_timer_take_wrap(tmr, gpt_os_demo_timer, &wrapped) != ok) return false;
         if (wrapped) return true;
     }
     return false;
@@ -67,10 +67,10 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (arm() != k_ra8_ok) panicHalt();
+    if (arm() != ok) panicHalt();
 
     while (true) {
-        if (fw_timer_start(board.gpt_profile.timer(), gpt_os_demo_timer) != k_ra8_ok) {
+        if (fw_timer_start(board.gpt_profile.timer(), gpt_os_demo_timer) != ok) {
             const mp: *volatile u32 = &g_gpt_one_shot_mismatch;
             mp.* += 1;
             core.time.delayMs(gpt_os_demo_rearm_delay_ms);
@@ -79,7 +79,7 @@ pub fn main() void {
         if (waitOvf()) {
             const p: *volatile u32 = &g_gpt_one_shot_match;
             p.* += 1;
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             const mp: *volatile u32 = &g_gpt_one_shot_mismatch;
             mp.* += 1;

@@ -42,34 +42,34 @@ pub fn forC(comptime C: type) type {
 
         pub const ListCtx = extern struct {
             count: u32 = 0,
-            last: [C.k_ra8_fs_short_name_len]u8 = @splat(0),
+            last: [C.ra8_fs_short_name_len]u8 = @splat(0),
         };
 
         pub var disk: MemDisk = .{};
 
         pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * fmt_block_size;
             const off: usize = @as(usize, @intCast(lba)) * fmt_block_size;
-            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.k_ra8_ok;
+            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.ok;
         }
 
         pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * fmt_block_size;
             const off: usize = @as(usize, @intCast(lba)) * fmt_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
-            return C.k_ra8_ok;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
+            return C.ok;
         }
 
         pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = fmt_block_size;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const backend: C.Ra8FsBackend = .{
@@ -87,27 +87,27 @@ pub fn forC(comptime C: type) type {
             _ = ctx;
             _ = lba;
             const n: usize = @as(usize, count) * fmt_block_size;
-            @memset((buf orelse return C.k_ra8_err_null_ptr)[0..n], 0);
-            return C.k_ra8_ok;
+            @memset((buf orelse return C.null_ptr)[0..n], 0);
+            return C.ok;
         }
 
         pub fn sinkWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
             _ = ctx;
-            const b = buf orelse return C.k_ra8_err_null_ptr;
+            const b = buf orelse return C.null_ptr;
             if (lba == 0 and count >= 1) {
                 @memcpy(&sink_boot, b[0..fmt_block_size]);
             }
             if (lba == exfat_test_part_lba and count >= 1) {
                 @memcpy(&sink_vbr, b[0..fmt_block_size]);
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn sinkCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             block_count.?.* = sink_blocks;
             block_size.?.* = fmt_block_size;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const sink_backend: C.Ra8FsBackend = .{
@@ -126,15 +126,15 @@ pub fn forC(comptime C: type) type {
         pub var erase_calls: u32 = 0;
 
         pub fn memErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             erase_calls += 1;
-            if (erase_mode == erase_mode_unsupported) return C.k_ra8_err_not_supported;
-            if (erase_mode == erase_mode_error) return C.k_ra8_err_out_of_range;
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            if (erase_mode == erase_mode_unsupported) return C.not_supported;
+            if (erase_mode == erase_mode_error) return C.out_of_range;
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, @intCast(count)) * fmt_block_size;
             const off: usize = @as(usize, @intCast(lba)) * fmt_block_size;
             @memset(d.bytes[off..][0..n], 0);
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const backend_erase: C.Ra8FsBackend = .{
@@ -171,19 +171,19 @@ pub fn forC(comptime C: type) type {
             if (fault_lba_armed and lba == fault_read_lba) {
                 if (fault_lba_skip == 0) {
                     fault_lba_armed = false;
-                    return C.k_ra8_err_hw_error;
+                    return C.hw_error;
                 }
                 fault_lba_skip -= 1;
             }
             fault_read_seen += 1;
             if (fault_read_at != 0 and fault_read_seen >= fault_read_at) {
-                return C.k_ra8_err_hw_error;
+                return C.hw_error;
             }
             return memRead(ctx, lba, count, buf);
         }
 
         pub fn faultWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            if (fault_write_all) return C.k_ra8_err_hw_error;
+            if (fault_write_all) return C.hw_error;
             return memWrite(ctx, lba, count, buf);
         }
 

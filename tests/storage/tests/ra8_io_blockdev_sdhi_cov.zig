@@ -52,43 +52,43 @@ fn covCardUp() !void {
     const cfg: c.Ra8SdcardCfg = .{ .instance = cov_sdhi_inst };
     const err = c.ra8_sdcard_init(&cfg);
     covHookDisarm();
-    try std.testing.expectEqual(c.k_ra8_ok, err);
+    try std.testing.expectEqual(c.ok, err);
 }
 
 test "sdhi_init NULL guard + bind" {
     covPrep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_sdhi_init(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_io_blockdev_sdhi_init(null));
 
     var bd: c.Ra8IoBlockdev = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdhi_init(&bd));
     try std.testing.expect(bd.iface != null);
 }
 
 test "sdhi_read forwards to card driver" {
     covPrep();
     var bd: c.Ra8IoBlockdev = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
-    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_write);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_read(&bd, 0, 1, &buf));
+    var buf: [c.ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_write);
+    try std.testing.expectEqual(c.invalid_state, c.ra8_io_blockdev_read(&bd, 0, 1, &buf));
 }
 
 test "sdhi_write forwards to card driver" {
     covPrep();
     var bd: c.Ra8IoBlockdev = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
-    var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_readback);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_write(&bd, 0, 1, &buf));
+    var buf: [c.ra8_io_block_size_bytes]u8 = @splat(sdhi_cov_fill_readback);
+    try std.testing.expectEqual(c.invalid_state, c.ra8_io_blockdev_write(&bd, 0, 1, &buf));
 }
 
 test "sdhi_get_caps error leg" {
     covPrep();
     var bd: c.Ra8IoBlockdev = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
     var caps: c.Ra8IoBlockdevCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_get_caps(&bd, &caps));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_io_blockdev_get_caps(&bd, &caps));
 }
 
 test "sdhi_get_caps success snapshot" {
@@ -96,21 +96,21 @@ test "sdhi_get_caps success snapshot" {
     try covCardUp();
 
     var blocks: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_get_capacity(&blocks));
+    try std.testing.expectEqual(c.ok, c.ra8_sdcard_get_capacity(&blocks));
     try std.testing.expectEqual(cov_sdhi_expect_blocks, blocks);
 
     var bd: c.Ra8IoBlockdev = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sdhi_init(&bd));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_sdhi_init(&bd));
 
     var caps: c.Ra8IoBlockdevCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
+    try std.testing.expectEqual(c.ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(cov_sdhi_expect_blocks, caps.block_count);
     try std.testing.expectEqual(@as(u32, 1), caps.erase_unit_blocks);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_io_block_size_bytes), caps.program_size_bytes);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_io_block_size_bytes), caps.logical_block_bytes);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_io_erase_value_zero), caps.erase_value);
+    try std.testing.expectEqual(@as(u32, c.ra8_io_block_size_bytes), caps.program_size_bytes);
+    try std.testing.expectEqual(@as(u16, c.ra8_io_block_size_bytes), caps.logical_block_bytes);
+    try std.testing.expectEqual(@as(u8, c.ra8_io_erase_value_zero), caps.erase_value);
     try std.testing.expect(!caps.must_erase_before_write);
     try std.testing.expect(!caps.read_only);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdcard_deinit());
+    try std.testing.expectEqual(c.ok, c.ra8_sdcard_deinit());
 }

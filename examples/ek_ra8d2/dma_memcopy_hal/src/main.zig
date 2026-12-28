@@ -8,7 +8,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
 const dma_hal_baud: u32 = 115200;
 const dma_hal_period_ms: u32 = 1000;
@@ -17,7 +16,7 @@ const dma_hal_poll_limit: u32 = 100000;
 const dma_hal_channel: u8 = 0;
 const dma_hal_byte_sh: u5 = 8;
 
-const k_ra8_dmac_width_word: u8 = 2;
+const ra8_dmac_width_word: u8 = 2;
 
 const dma_hal_ok_msg = "dmahal: copied 1024B match=Y\r\n";
 const dma_hal_bad_msg = "dmahal: copied 1024B match=N\r\n";
@@ -37,7 +36,7 @@ fn setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         panic_halt();
     }
 }
@@ -63,22 +62,22 @@ fn run_copy() Ra8Err {
         .dst = @intCast(@intFromPtr(&dst_state[0])),
         .count = @intCast(dma_hal_buf_words),
         .block_count = 1,
-        .width = k_ra8_dmac_width_word,
+        .width = ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
     var err = hal.abi.ra8_dmac_start_block(dma_hal_channel, &cfg);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
 
     err = hal.abi.ra8_dmac_software_trigger(dma_hal_channel);
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         _ = hal.abi.ra8_dmac_stop(dma_hal_channel);
         return err;
     }
 
     err = hal.abi.ra8_dmac_wait_idle(dma_hal_channel, dma_hal_poll_limit);
     const stop_err = hal.abi.ra8_dmac_stop(dma_hal_channel);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return stop_err;
 }
 
@@ -89,7 +88,7 @@ pub fn main() noreturn {
     while (true) {
         fill_buffers();
         const err = run_copy();
-        const ok = err == k_ra8_ok and verify();
+        const ok = err == core.err.ok and verify();
         if (ok) {
             _ = board.console.write(dma_hal_ok_msg);
             _ = board.leds.toggle(board.leds.led1);

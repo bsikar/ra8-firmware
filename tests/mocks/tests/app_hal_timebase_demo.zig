@@ -44,13 +44,13 @@ fn demoMicros(cpuclk_hz: u32, cycles: u32) u32 {
 test "hal_timebase_demo: reload banner value" {
     c.ra8_fake_mmap_reset();
     var reload: u32 = t_sentinel;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_systick_reload_for(t_cpu_1ghz, t_tick_1khz, &reload));
+    try std.testing.expectEqual(c.ok, c.ra8_systick_reload_for(t_cpu_1ghz, t_tick_1khz, &reload));
     try std.testing.expectEqual(t_reload_1ghz, reload);
 }
 
 test "hal_timebase_demo: configure arms SysTick as the demo does" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_systick_configure(t_reload_1ghz, c.k_ra8_systick_clk_cpu, true));
+    try std.testing.expectEqual(c.ok, c.ra8_systick_configure(t_reload_1ghz, c.ra8_systick_clk_cpu, true));
     try std.testing.expectEqual(t_csr_all, reg(t_csr).*);
     try std.testing.expectEqual(t_reload_1ghz, reg(t_rvr).*);
     try std.testing.expectEqual(@as(u32, 0), reg(t_cvr).*);

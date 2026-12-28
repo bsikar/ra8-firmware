@@ -4,13 +4,13 @@ const rtos = @import("fw_rtos");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_no_data: u16 = 266;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
-const k_ra8_board_bringup_led2: u32 = 1 << 1;
-const k_ra8_ctms_self_test_1: u8 = 3;
+const ok: u16 = 0;
+const no_data: u16 = 266;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_board_bringup_led1: u32 = 1 << 0;
+const ra8_board_bringup_led2: u32 = 1 << 1;
+const ra8_ctms_self_test_1: u8 = 3;
 
 const canfd_thread_stack_bytes: usize = 1024;
 const canfd_thread_priority: rtos.Priority = 4;
@@ -79,8 +79,8 @@ fn threadTxEntry(_: usize) void {
         tx.data[5] = 0x56;
         tx.data[6] = 0x78;
         tx.data[7] = 0x9A;
-        if (ra8_canfd_transmit(canfd_demo_channel, &tx) == k_ra8_ok) {
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+        if (ra8_canfd_transmit(canfd_demo_channel, &tx) == ok) {
+            _ = ra8_board_led_toggle(ra8_board_led1);
             match_ptr.* += 1;
             seq +%= 1;
         } else {
@@ -96,10 +96,10 @@ fn threadRxEntry(_: usize) void {
     while (true) {
         var rx = CanfdFrame{};
         const err = ra8_canfd_receive(canfd_demo_channel, &rx);
-        if (err == k_ra8_ok) {
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+        if (err == ok) {
+            _ = ra8_board_led_toggle(ra8_board_led2);
             match_ptr.* += 1;
-        } else if (err != k_ra8_err_no_data) {
+        } else if (err != no_data) {
             mis_ptr.* += 1;
         }
         kernel.sleep(canfd_rx_poll_ticks) catch {};
@@ -107,12 +107,12 @@ fn threadRxEntry(_: usize) void {
 }
 
 pub fn main() void {
-    const cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2 };
+    const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_canfd_init(canfd_demo_channel) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_canfd_set_test_mode(canfd_demo_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) while (true) asm volatile ("wfi");
+    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
+    if (ra8_canfd_init(canfd_demo_channel) != ok) while (true) asm volatile ("wfi");
+    if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != ok) while (true) asm volatile ("wfi");
+    if (ra8_canfd_set_test_mode(canfd_demo_channel, ra8_ctms_self_test_1) != ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
 
     kernel.initInPlace();

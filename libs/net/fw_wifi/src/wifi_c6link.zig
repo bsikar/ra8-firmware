@@ -207,7 +207,7 @@ fn opIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
 /// `k_ra8_wifi_backend_c6link`: the vtable a board points `fw_wifi_cfg_t` at.
 /// Committed to rodata so the address stays valid for the program's life, the
 /// way the C's file-scope `const` did.
-pub const k_ra8_wifi_backend_c6link: types.Backend = .{
+pub const ra8_wifi_backend_c6link: types.Backend = .{
     .open = &opOpen,
     .close = &opClose,
     .radio_up = &opRadioUp,
@@ -234,7 +234,7 @@ pub fn fw_wifi_c6link_setup(
     if (implementation.arenaTooSmall(source.arena_bytes)) return err_invalid_size;
 
     implementation.applyCfg(handle, source);
-    sink.backend = &k_ra8_wifi_backend_c6link;
+    sink.backend = &ra8_wifi_backend_c6link;
     sink.backend_ctx = handle;
     return core.err_ok;
 }

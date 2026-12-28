@@ -27,7 +27,7 @@ fn expectFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err_code: u32) !v
 }
 
 test "ra8_fatal_error executes body then traps" {
-    try expectFatalTrap("TEST", "fatal message", @as(u32, c.k_ra8_err_hw_error));
+    try expectFatalTrap("TEST", "fatal message", @as(u32, c.hw_error));
 }
 
 test "ra8_fatal_error with err=0" {
@@ -45,7 +45,7 @@ test "RA8_BOOT_REQUIRE continues on success" {
 
     const boot_rc: c.Ra8Err = blk: {
         eval_count += 1;
-        break :blk c.k_ra8_ok;
+        break :blk c.ok;
     };
     if (c.ra8_err_is_error(boot_rc)) {
         c.ra8_fatal_error("BOOT", "healthy_step", @as(u32, boot_rc));
@@ -71,7 +71,7 @@ test "RA8_BOOT_REQUIRE halts on error" {
         var eval_count: i32 = 0;
         const boot_rc: c.Ra8Err = blk: {
             eval_count += 1;
-            break :blk c.k_ra8_err_hw_error;
+            break :blk c.hw_error;
         };
 
         const bytes = std.mem.asBytes(&eval_count);

@@ -17,14 +17,14 @@ const hci = @import("hci.zig");
 
 const is_64 = @sizeOf(usize) == 8;
 
-const k_mbuf_count: usize = 16;
-const k_mbuf_cap: usize = 288;
-const k_evt_buf_count: usize = 16;
-const k_evt_buf_cap: usize = 260;
-const k_rx_slots: usize = 16;
-const k_h4_cmd: u8 = 0x01;
-const k_h4_acl: u8 = 0x02;
-const k_h4_evt: u8 = 0x04;
+const mbuf_count: usize = 16;
+const mbuf_cap: usize = 288;
+const evt_buf_count: usize = 16;
+const evt_buf_cap: usize = 260;
+const rx_slots: usize = 16;
+const h4_cmd: u8 = 0x01;
+const h4_acl: u8 = 0x02;
+const h4_evt: u8 = 0x04;
 
 const OsMbufPkthdr = abi.OsMbufPkthdr;
 const OsMbuf = abi.OsMbuf;
@@ -32,7 +32,7 @@ const OsMbuf = abi.OsMbuf;
 const RxSlot = struct {
     in_use: bool = false,
     len: u16 = 0,
-    pkt: [k_evt_buf_cap]u8 = @splat(0),
+    pkt: [evt_buf_cap]u8 = @splat(0),
     ev: [32]u8 align(8) = @splat(0),
 };
 
@@ -118,13 +118,13 @@ pub var ble_hs_cfg: [if (is_64) 88 else 44]u8 align(@alignOf(usize)) = @splat(0)
 
 var s_dflt_eventq: [560]u8 align(8) = @splat(0);
 var s_sync_ev: [32]u8 align(8) = @splat(0);
-var s_rx_slots: [k_rx_slots]RxSlot = @splat(.{});
-var s_mbufs: [k_mbuf_count]OsMbuf = @splat(.{});
-var s_mbuf_hdrs: [k_mbuf_count]OsMbufPkthdr = @splat(.{});
-var s_mbuf_bufs: [k_mbuf_count][k_mbuf_cap]u8 = @splat(@splat(0));
-var s_mbuf_used: [k_mbuf_count]bool = @splat(false);
-var s_evt_bufs: [k_evt_buf_count][k_evt_buf_cap]u8 = @splat(@splat(0));
-var s_evt_used: [k_evt_buf_count]bool = @splat(false);
+var s_rx_slots: [rx_slots]RxSlot = @splat(.{});
+var s_mbufs: [mbuf_count]OsMbuf = @splat(.{});
+var s_mbuf_hdrs: [mbuf_count]OsMbufPkthdr = @splat(.{});
+var s_mbuf_bufs: [mbuf_count][mbuf_cap]u8 = @splat(@splat(0));
+var s_mbuf_used: [mbuf_count]bool = @splat(false);
+var s_evt_bufs: [evt_buf_count][evt_buf_cap]u8 = @splat(@splat(0));
+var s_evt_used: [evt_buf_count]bool = @splat(false);
 
 pub const CsPrngFn = *const fn (out: [*]u8, len: usize) callconv(.c) bool;
 var s_csprng_fn: ?CsPrngFn = null;
@@ -169,15 +169,15 @@ fn rngFill(_: ?*anyopaque, out: []u8) void {
 fn llTransportSend(_: ?*anyopaque, h4_pkt: []const u8) types.BleError!void {
     if (h4_pkt.len < 2) return error.InvalidLength;
     switch (h4_pkt[0]) {
-        k_h4_cmd => {
+        h4_cmd => {
             const payload = h4_pkt[1..];
-            if (payload.len > k_evt_buf_cap) return error.BufferTooSmall;
+            if (payload.len > evt_buf_cap) return error.BufferTooSmall;
             const buf = ble_transport_alloc_evt(0) orelse return error.OutOfResources;
             const dst: [*]u8 = @ptrCast(buf);
             @memcpy(dst[0..payload.len], payload);
             if (ble_transport_to_ll_cmd_impl(buf) != 0) return error.TransportFailed;
         },
-        k_h4_acl => {
+        h4_acl => {
             const payload = h4_pkt[1..];
             const om = ble_transport_alloc_acl_from_ll() orelse return error.OutOfResources;
             if (os_mbuf_append(om, payload.ptr, @intCast(payload.len)) != 0) {
@@ -190,10 +190,10 @@ fn llTransportSend(_: ?*anyopaque, h4_pkt: []const u8) types.BleError!void {
     }
 }
 
-const k_transport = types.Transport{ .ctx = null, .send_h4 = llTransportSend };
-const k_rng = types.Rng{ .ctx = null, .fill_bytes = rngFill };
+const transport = types.Transport{ .ctx = null, .send_h4 = llTransportSend };
+const rng = types.Rng{ .ctx = null, .fill_bytes = rngFill };
 
-var s_host: host.Host = host.Host.init(k_transport, k_rng);
+var s_host: host.Host = host.Host.init(transport, rng);
 
 fn readUsizeAt(bytes: []const u8, off: usize) usize {
     return std.mem.readInt(usize, bytes[off..][0..@sizeOf(usize)], .little);
@@ -278,13 +278,13 @@ fn rxEventCb(ev_opt: ?*anyopaque) callconv(.c) void {
     const cur = @intFromPtr(ev);
     if (cur < base) return;
     const idx = (cur - base) / @sizeOf(RxSlot);
-    if (idx >= k_rx_slots) return;
+    if (idx >= rx_slots) return;
 
-    var local: [k_evt_buf_cap]u8 = undefined;
+    var local: [evt_buf_cap]u8 = undefined;
     var n: usize = 0;
     const crit = ble_npl_hw_enter_critical();
     if (s_rx_slots[idx].in_use) {
-        n = @min(s_rx_slots[idx].len, k_evt_buf_cap);
+        n = @min(s_rx_slots[idx].len, evt_buf_cap);
         @memcpy(local[0..n], s_rx_slots[idx].pkt[0..n]);
         s_rx_slots[idx].in_use = false;
         s_rx_slots[idx].len = 0;
@@ -296,7 +296,7 @@ fn rxEventCb(ev_opt: ?*anyopaque) callconv(.c) void {
 }
 
 fn pushRxPacket(h4_pkt: []const u8) i32 {
-    if (h4_pkt.len == 0 or h4_pkt.len > k_evt_buf_cap) return -1;
+    if (h4_pkt.len == 0 or h4_pkt.len > evt_buf_cap) return -1;
     const crit = ble_npl_hw_enter_critical();
     var found: ?usize = null;
     for (&s_rx_slots, 0..) |*slot, i| {
@@ -377,7 +377,7 @@ pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) c
     if (len == 0) return 0;
     const data: [*]const u8 = @ptrCast(data_opt orelse return -1);
     const buf = om.om_data orelse return -1;
-    if (@as(usize, om.om_len) + @as(usize, len) > k_mbuf_cap) return -1;
+    if (@as(usize, om.om_len) + @as(usize, len) > mbuf_cap) return -1;
     @memcpy(buf[om.om_len .. om.om_len + len], data[0..len]);
     om.om_len += len;
     if (om.om_omp) |hdr| hdr.omp_len = om.om_len;
@@ -416,9 +416,9 @@ pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) callconv(.c) i32 {
     defer ble_transport_free(buf);
     const src: [*]const u8 = @ptrCast(buf);
     const params_len: usize = src[1];
-    if (2 + params_len >= k_evt_buf_cap) return -1;
-    var pkt: [k_evt_buf_cap]u8 = undefined;
-    pkt[0] = k_h4_evt;
+    if (2 + params_len >= evt_buf_cap) return -1;
+    var pkt: [evt_buf_cap]u8 = undefined;
+    pkt[0] = h4_evt;
     @memcpy(pkt[1 .. 3 + params_len], src[0 .. 2 + params_len]);
     return pushRxPacket(pkt[0 .. 3 + params_len]);
 }
@@ -427,9 +427,9 @@ pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     defer _ = os_mbuf_free_chain(om);
     const total: usize = om.om_len;
-    if (1 + total > k_evt_buf_cap) return -1;
-    var pkt: [k_evt_buf_cap]u8 = undefined;
-    pkt[0] = k_h4_acl;
+    if (1 + total > evt_buf_cap) return -1;
+    var pkt: [evt_buf_cap]u8 = undefined;
+    pkt[0] = h4_acl;
     if (total > 0) {
         if (os_mbuf_copydata(om, 0, @intCast(total), &pkt[1]) != 0) return -1;
     }
@@ -447,7 +447,7 @@ pub fn nimble_port_init() callconv(.c) void {
     s_gap_cb = null;
     s_gap_arg = null;
     s_services_inited = false;
-    s_host = host.Host.init(k_transport, k_rng);
+    s_host = host.Host.init(transport, rng);
     s_host.setEventCallback(onHostEvent, null);
     ble_npl_eventq_init(&s_dflt_eventq);
     ble_transport_ll_init();

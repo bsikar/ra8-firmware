@@ -134,21 +134,21 @@ const UxSlaveClassHidParameter = extern struct {
     ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) callconv(.c) u32 = null,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_err_invalid_state: u16 = 260;
+const ok: u16 = 0;
+const invalid_arg: u16 = 259;
+const invalid_state: u16 = 260;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_usb_port_fs: u8 = 0;
-const k_ra8_board_usb_role_device: u8 = 0;
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_device_port_fs: u8 = 0;
-const k_ra8_usb_class_hid: u8 = 2;
-const k_ra8_usb_desc_hid_protocol_mouse: u8 = 2;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_usb_port_fs: u8 = 0;
+const ra8_board_usb_role_device: u8 = 0;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_device_port_fs: u8 = 0;
+const ra8_usb_class_hid: u8 = 2;
+const ra8_usb_desc_hid_protocol_mouse: u8 = 2;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -205,11 +205,11 @@ var report_descriptor = [_]u8{
     0xC0, 0xC0,
 };
 
-var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
 var device_framework_len: u32 = 0;
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var string_framework_len: u32 = 0;
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var language_id_framework_len: u32 = 0;
 
 const demo_usb_dev = Ra8UsbDescDevice{
@@ -231,7 +231,7 @@ const demo_usb_hid = Ra8UsbDescHid{
     .poll_interval_ms = 10,
     .report_bytes = report_descriptor.len,
     .boot_interface = true,
-    .protocol = k_ra8_usb_desc_hid_protocol_mouse,
+    .protocol = ra8_usb_desc_hid_protocol_mouse,
 };
 
 fn demoHidActivate(hid_instance: ?*anyopaque) callconv(.c) void {
@@ -272,7 +272,7 @@ fn demoBuildJiggle(phase: DemoPhase, report: *[32]u8) void {
 
 fn demoUsbBuildFrameworks() u16 {
     const functions = [_]Ra8UsbClass{.{
-        .kind = k_ra8_usb_class_hid,
+        .kind = ra8_usb_class_hid,
         .payload = .{ .hid = demo_usb_hid },
     }};
     const cfg = Ra8UsbDeviceCfg{
@@ -289,15 +289,15 @@ fn demoUsbBuildFrameworks() u16 {
         .langid_cap = language_id_framework.len,
     };
     const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn demoUsbOpen() u16 {
-    if (demoUsbBuildFrameworks() != k_ra8_ok) return k_ra8_err_invalid_arg;
+    if (demoUsbBuildFrameworks() != ok) return invalid_arg;
     var fw = Ra8UsbDeviceFrameworks{
         .device = &device_framework_fs,
         .device_cap = device_framework_fs.len,
@@ -319,7 +319,7 @@ fn demoUsbOpen() u16 {
         .ux_device_class_hid_parameter_get_callback = demoHidGetCallback,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
-        .port = k_ra8_usb_device_port_fs,
+        .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = demo_usbx_pool_bytes,
@@ -344,9 +344,9 @@ fn demoJiggleSend(phase: *DemoPhase) void {
         .ux_device_class_hid_event_length = demo_hid_report_bytes,
     };
     demoBuildJiggle(phase.*, &hid_event.ux_device_class_hid_event_buffer);
-    const status: u16 = if (_ux_device_class_hid_event_set(hid, &hid_event) == UX_SUCCESS) k_ra8_ok else k_ra8_err_invalid_state;
-    if (status == k_ra8_ok) {
-        _ = board.leds.toggle(k_ra8_board_led1);
+    const status: u16 = if (_ux_device_class_hid_event_set(hid, &hid_event) == UX_SUCCESS) ok else invalid_state;
+    if (status == ok) {
+        _ = board.leds.toggle(ra8_board_led1);
         phase.* = @fromBackingInt(@intCast((@backingInt(phase.*) + 1) % 4));
         @as(*volatile u32, &g_usb_hid_match).* +%= 1;
     } else {
@@ -356,9 +356,9 @@ fn demoJiggleSend(phase: *DemoPhase) void {
 
 fn demoWorker(arg: u32) callconv(.c) void {
     _ = arg;
-    if (demoUsbOpen() != k_ra8_ok) return;
-    if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs) != k_ra8_ok) return;
-    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
+    if (demoUsbOpen() != ok) return;
+    if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs) != ok) return;
+    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != ok) return;
     var phase: DemoPhase = .right;
     while (true) {
         if (@as(*const volatile ?*anyopaque, &hid_class).* == null) {
@@ -395,11 +395,11 @@ fn demoPanicHalt() noreturn {
 }
 
 pub fn main() void {
-    const bringup_cfg = board.bringup.Cfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
     example_helpers.usb_api._tx_initialize_kernel_enter();
 }

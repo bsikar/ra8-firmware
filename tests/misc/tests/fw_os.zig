@@ -23,8 +23,8 @@ fn bodyHelper(arg: ?*anyopaque) callconv(.c) void {
 }
 
 const TestThreadPool = struct {
-    stacks: [c.k_fw_os_host_test_max_threads + 1][test_stack_bytes / @sizeOf(u64)]u64 = @splat(@splat(0)),
-    handles: [c.k_fw_os_host_test_max_threads + 1]c.FwOsThread = undefined,
+    stacks: [c.fw_os_host_test_max_threads + 1][test_stack_bytes / @sizeOf(u64)]u64 = @splat(@splat(0)),
+    handles: [c.fw_os_host_test_max_threads + 1]c.FwOsThread = undefined,
 };
 
 var pool: TestThreadPool = .{};
@@ -36,62 +36,62 @@ fn cfgFor(slot: usize) c.FwOsThreadCfg {
         .arg = @ptrCast(&body),
         .stack = @ptrCast(&pool.stacks[slot][0]),
         .stack_bytes = test_stack_bytes,
-        .priority = c.k_fw_os_priority_normal,
+        .priority = c.fw_os_priority_normal,
     };
 }
 
 test "fw_os mutex: lock, contention, ownership" {
     var mutex: c.FwOsMutex = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_mutex_init(null, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_mutex_init(null, false));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_init(&mutex, false));
 
     var raw: c.FwOsMutex = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_mutex_lock(&raw, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
+    try std.testing.expectEqual(c.invalid_state, c.fw_os_mutex_lock(&raw, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.access_denied, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_mutex_lock(&mutex, test_sleep_ms));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
+    try std.testing.expectEqual(c.would_block, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.timeout, c.fw_os_mutex_lock(&mutex, test_sleep_ms));
+    try std.testing.expectEqual(c.timeout, c.fw_os_mutex_lock(&mutex, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_os_mutex_deinit(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.busy, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_deinit(&mutex));
 }
 
 test "fw_os mutex: recursive depth" {
     var mutex: c.FwOsMutex = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, true));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_init(&mutex, true));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.busy, c.fw_os_mutex_deinit(&mutex));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.access_denied, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_deinit(&mutex));
 }
 
 test "fw_os semaphore: counts and empty waits" {
     var sem: c.FwOsSem = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_sem_take(null, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_init(&sem, test_sem_initial));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_sem_take(null, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_init(&sem, test_sem_initial));
 
     var raw: c.FwOsSem = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_sem_take(&raw, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.invalid_state, c.fw_os_sem_take(&raw, c.fw_os_no_wait));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_err_would_block, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_sem_take(&sem, test_sleep_ms));
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
+    try std.testing.expectEqual(c.would_block, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.timeout, c.fw_os_sem_take(&sem, test_sleep_ms));
+    try std.testing.expectEqual(c.timeout, c.fw_os_sem_take(&sem, c.fw_os_wait_forever));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_give(&sem));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_deinit(&sem));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_give(&sem));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_deinit(&sem));
 }
 
 test "fw_os threads: rejected requests" {
@@ -100,18 +100,18 @@ test "fw_os threads: rejected requests" {
     pool.handles = @splat(.{});
     const cfg = cfgFor(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(&pool.handles[0], null));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_create(null, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_create(&pool.handles[0], null));
 
     var broken = cfg;
     broken.entry = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
     broken = cfg;
     broken.stack = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
     broken = cfg;
     broken.stack_bytes = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_create(&pool.handles[0], &broken));
 
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_thread_count());
 }
@@ -121,30 +121,30 @@ test "fw_os threads: capacity, running, delete" {
     body = .{};
     pool.handles = @splat(.{});
 
-    for (0..c.k_fw_os_host_test_max_threads) |slot| {
+    for (0..c.fw_os_host_test_max_threads) |slot| {
         const cfg = cfgFor(slot);
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_thread_create(&pool.handles[slot], &cfg));
+        try std.testing.expectEqual(c.ok, c.fw_os_thread_create(&pool.handles[slot], &cfg));
     }
-    try std.testing.expectEqual(@as(u32, c.k_fw_os_host_test_max_threads), c.fw_os_host_test_thread_count());
+    try std.testing.expectEqual(@as(u32, c.fw_os_host_test_max_threads), c.fw_os_host_test_thread_count());
 
-    const spare: u32 = c.k_fw_os_host_test_max_threads;
+    const spare: u32 = c.fw_os_host_test_max_threads;
     const spare_cfg = cfgFor(spare);
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_os_thread_create(&pool.handles[spare], &spare_cfg));
+    try std.testing.expectEqual(c.no_mem, c.fw_os_thread_create(&pool.handles[spare], &spare_cfg));
 
     try std.testing.expectEqual(@as(u32, 0), body.calls);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_host_test_run_thread(0));
+    try std.testing.expectEqual(c.ok, c.fw_os_host_test_run_thread(0));
     try std.testing.expectEqual(@as(u32, 1), body.calls);
     try std.testing.expect(body.seen == @as(?*anyopaque, @ptrCast(&body)));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_os_host_test_run_thread(spare));
+    try std.testing.expectEqual(c.not_found, c.fw_os_host_test_run_thread(spare));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_thread_delete(&pool.handles[0]));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_os_thread_delete(&pool.handles[0]));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_os_thread_delete(null));
+    try std.testing.expectEqual(c.ok, c.fw_os_thread_delete(&pool.handles[0]));
+    try std.testing.expectEqual(c.invalid_state, c.fw_os_thread_delete(&pool.handles[0]));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_os_thread_delete(null));
 
     const reuse = cfgFor(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_thread_create(&pool.handles[0], &reuse));
-    for (0..c.k_fw_os_host_test_max_threads) |slot| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_thread_delete(&pool.handles[slot]));
+    try std.testing.expectEqual(c.ok, c.fw_os_thread_create(&pool.handles[0], &reuse));
+    for (0..c.fw_os_host_test_max_threads) |slot| {
+        try std.testing.expectEqual(c.ok, c.fw_os_thread_delete(&pool.handles[slot]));
     }
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_thread_count());
 }
@@ -177,9 +177,9 @@ test "fw_os host binding: reset" {
         .arg = null,
         .stack = @ptrCast(&stack[0]),
         .stack_bytes = test_stack_bytes,
-        .priority = c.k_fw_os_priority_low,
+        .priority = c.fw_os_priority_low,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_thread_create(&thread, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_os_thread_create(&thread, &cfg));
     c.fw_os_thread_sleep_ms(test_sleep_ms);
     c.fw_os_thread_yield();
 
@@ -240,15 +240,15 @@ test "fw_os host: a forced failure fires once and clears" {
     var mutex: c.FwOsMutex = .{};
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_os_host_test_fail_next(c.k_fw_os_host_test_call_mutex_init, c.k_ra8_err_rtos_mutex),
+        c.ok,
+        c.fw_os_host_test_fail_next(c.fw_os_host_test_call_mutex_init, c.rtos_mutex),
     );
     try std.testing.expect(c.fw_os_host_test_failure_armed());
 
-    try std.testing.expectEqual(c.k_ra8_err_rtos_mutex, c.fw_os_mutex_init(&mutex, false));
+    try std.testing.expectEqual(c.rtos_mutex, c.fw_os_mutex_init(&mutex, false));
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_init(&mutex, false));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_deinit(&mutex));
 }
 
 test "fw_os host: a forced failure hits only the call it names" {
@@ -257,21 +257,21 @@ test "fw_os host: a forced failure hits only the call it names" {
     var mutex: c.FwOsMutex = .{};
     var sem: c.FwOsSem = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_os_host_test_fail_next(c.k_fw_os_host_test_call_sem_take, c.k_ra8_err_rtos_semaphore),
+        c.ok,
+        c.fw_os_host_test_fail_next(c.fw_os_host_test_call_sem_take, c.rtos_semaphore),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_unlock(&mutex));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_init(&sem, 1));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_init(&mutex, false));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_lock(&mutex, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_unlock(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_init(&sem, 1));
     try std.testing.expect(c.fw_os_host_test_failure_armed());
 
-    try std.testing.expectEqual(c.k_ra8_err_rtos_semaphore, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.rtos_semaphore, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_take(&sem, c.fw_os_no_wait));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_sem_deinit(&sem));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_sem_deinit(&sem));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_deinit(&mutex));
 }
 
 test "fw_os host: a forced failure leaves state untouched" {
@@ -284,19 +284,19 @@ test "fw_os host: a forced failure leaves state untouched" {
         .arg = null,
         .stack = &stack,
         .stack_bytes = stack.len,
-        .priority = c.k_fw_os_priority_normal,
+        .priority = c.fw_os_priority_normal,
     };
     var thread: c.FwOsThread = .{};
 
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_thread_count());
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_os_host_test_fail_next(
-            c.k_fw_os_host_test_call_thread_create,
-            c.k_ra8_err_rtos_thread_create,
+            c.fw_os_host_test_call_thread_create,
+            c.rtos_thread_create,
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_err_rtos_thread_create, c.fw_os_thread_create(&thread, &cfg));
+    try std.testing.expectEqual(c.rtos_thread_create, c.fw_os_thread_create(&thread, &cfg));
     try std.testing.expectEqual(@as(u32, 0), c.fw_os_host_test_thread_count());
 }
 
@@ -304,15 +304,15 @@ test "fw_os host: arming refuses k_ra8_ok and an unknown call" {
     c.fw_os_host_test_reset();
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.fw_os_host_test_fail_next(c.k_fw_os_host_test_call_mutex_lock, c.k_ra8_ok),
+        c.invalid_arg,
+        c.fw_os_host_test_fail_next(c.fw_os_host_test_call_mutex_lock, c.ok),
     );
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
 
-    const past_end: c.FwOsHostTestCall = c.k_fw_os_host_test_call_sem_give + 1;
+    const past_end: c.FwOsHostTestCall = c.fw_os_host_test_call_sem_give + 1;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.fw_os_host_test_fail_next(past_end, c.k_ra8_err_rtos_error),
+        c.invalid_arg,
+        c.fw_os_host_test_fail_next(past_end, c.rtos_error),
     );
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
 }
@@ -321,13 +321,13 @@ test "fw_os host: reset disarms a forced failure" {
     c.fw_os_host_test_reset();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_os_host_test_fail_next(c.k_fw_os_host_test_call_mutex_init, c.k_ra8_err_rtos_mutex),
+        c.ok,
+        c.fw_os_host_test_fail_next(c.fw_os_host_test_call_mutex_init, c.rtos_mutex),
     );
     c.fw_os_host_test_reset();
     try std.testing.expect(!c.fw_os_host_test_failure_armed());
 
     var mutex: c.FwOsMutex = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_init(&mutex, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_os_mutex_deinit(&mutex));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_init(&mutex, false));
+    try std.testing.expectEqual(c.ok, c.fw_os_mutex_deinit(&mutex));
 }

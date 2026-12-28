@@ -23,7 +23,7 @@ fn usbfsClockEnable() callconv(.c) abi.Err {
 
 fn getClockHz(id: u8, hz_out: ?*u32) callconv(.c) abi.Err {
     if (abi.checkNullPtr(hz_out, s_tag, "cgc_get_clock_hz: hz_out")) |err| return err;
-    if (!cmse.nsRangeRW(hz_out, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(hz_out, @sizeOf(u32))) return abi.invalid_arg;
     return ra8_cgc_get_clock_hz(id, hz_out);
 }
 

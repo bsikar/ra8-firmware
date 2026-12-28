@@ -9,10 +9,10 @@ const lx_fs = @import("ra8_lx_fs_backend");
 const lx_xspi = @import("ra8_lx_xspi");
 const fs = @import("fw_fs");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_found: u16 = 262;
-const k_ra8_fs_mode_read: u8 = 0;
-const k_ra8_fs_type_fat12: u8 = 12;
+const ra8_ok: u16 = 0;
+const not_found: u16 = 262;
+const ra8_fs_mode_read: u8 = 0;
+const ra8_fs_type_fat12: u8 = 12;
 
 const TX_WAIT_FOREVER: u32 = 0xFFFFFFFF;
 const TX_NO_TIME_SLICE: u32 = 0;
@@ -140,16 +140,16 @@ fn lxOpen() bool {
 }
 
 fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
-    if (lx_fs_backend_bind(&nor_flash_val, out_backend) != k_ra8_ok) {
+    if (lx_fs_backend_bind(&nor_flash_val, out_backend) != ra8_ok) {
         demoPrint("[fs] lx_fs_backend_bind failed\r\n");
         return false;
     }
-    const opts = FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "RA8FS" };
-    if (ra8_fs_format(out_backend, &opts) != k_ra8_ok) {
+    const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RA8FS" };
+    if (ra8_fs_format(out_backend, &opts) != ra8_ok) {
         demoPrint("[fs] ra8_fs_format failed\r\n");
         return false;
     }
-    if (ra8_fs_mount(out_backend, out_mount) != k_ra8_ok) {
+    if (ra8_fs_mount(out_backend, out_mount) != ra8_ok) {
         demoPrint("[fs] ra8_fs_mount failed\r\n");
         return false;
     }
@@ -158,7 +158,7 @@ fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
 
 fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool {
     var file: ?*anyopaque = null;
-    if (ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
+    if (ra8_fs_open(mount, path, ra8_fs_mode_read, &file) != ra8_ok) {
         demoPrint("[fs] ra8_fs_open(read) failed\r\n");
         return false;
     }
@@ -167,7 +167,7 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
     var ok = true;
     while (true) {
         var got: u32 = 0;
-        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != k_ra8_ok) {
+        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != ra8_ok) {
             ok = false;
             break;
         }
@@ -194,16 +194,16 @@ fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
 }
 
 fn fileOps(mount: ?*anyopaque) void {
-    if (ra8_fs_write_file(mount, readme_path.ptr, readme_text.ptr, readme_text.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(mount, readme_path.ptr, readme_text.ptr, readme_text.len) != ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
-    if (ra8_fs_write_file(mount, scratch_path.ptr, readme_text.ptr, readme_text.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(mount, scratch_path.ptr, readme_text.ptr, readme_text.len) != ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
     demoPrint("[fs] root listing:\r\n");
-    if (ra8_fs_listdir(mount, "/", &listEntry, null) != k_ra8_ok) {
+    if (ra8_fs_listdir(mount, "/", &listEntry, null) != ra8_ok) {
         demoPrint("[fs] ra8_fs_listdir failed\r\n");
         return;
     }
@@ -212,12 +212,12 @@ fn fileOps(mount: ?*anyopaque) void {
         return;
     }
     demoPrint("[fs] readback verified\r\n");
-    if (ra8_fs_unlink(mount, scratch_path.ptr) != k_ra8_ok) {
+    if (ra8_fs_unlink(mount, scratch_path.ptr) != ra8_ok) {
         demoPrint("[fs] ra8_fs_unlink failed\r\n");
         return;
     }
     var st = FsStat{};
-    if (fs.abi.ra8_fs_stat(mount, scratch_path.ptr, @ptrCast(&st)) != k_ra8_err_not_found) {
+    if (fs.abi.ra8_fs_stat(mount, scratch_path.ptr, @ptrCast(&st)) != not_found) {
         demoPrint("[fs] delete did not remove the file\r\n");
         return;
     }
@@ -246,14 +246,14 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
     _ = fw_wl_nor_initialize();
     _ = example_helpers.usb_api._txe_mutex_create(&fs_mutex, &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != k_ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed\r\n");
+    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed\r\n");
     _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fs] booting RTOS + fw_fs on OSPI flash...\r\n");
     example_helpers.usb_api._tx_initialize_kernel_enter();

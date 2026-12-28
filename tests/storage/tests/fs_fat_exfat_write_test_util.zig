@@ -45,32 +45,32 @@ pub fn forC(comptime C: type) type {
         pub var wr_remaining: i32 = wc_wr_never;
 
         pub fn wcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
-            if (rd_remaining == 0) return C.k_ra8_err_out_of_range;
+            if (rd_remaining == 0) return C.out_of_range;
             if (rd_remaining > 0) rd_remaining -= 1;
-            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * wc_block_size;
             const off: usize = @as(usize, @intCast(lba)) * wc_block_size;
-            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.k_ra8_ok;
+            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.ok;
         }
 
         pub fn wcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
-            if (wr_remaining == 0) return C.k_ra8_err_out_of_range;
+            if (wr_remaining == 0) return C.out_of_range;
             if (wr_remaining > 0) wr_remaining -= 1;
-            const d: *WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
-            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const d: *WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
+            if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * wc_block_size;
             const off: usize = @as(usize, @intCast(lba)) * wc_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
-            return C.k_ra8_ok;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
+            return C.ok;
         }
 
         pub fn wcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
-            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = wc_block_size;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const ctrl_backend: C.Ra8FsBackend = .{
@@ -96,8 +96,8 @@ pub fn forC(comptime C: type) type {
             disk.block_count = wc_blocks_exfat;
             @memset(disk.bytes[0..total], @intCast(wc_fill_byte));
             var opts: C.Ra8FsFormatOpts = .{};
-            opts.type = C.k_ra8_fs_type_exfat;
-            if (C.ra8_fs_format(&ctrl_backend, &opts) != C.k_ra8_ok) @panic("format failed");
+            opts.type = C.ra8_fs_type_exfat;
+            if (C.ra8_fs_format(&ctrl_backend, &opts) != C.ok) @panic("format failed");
         }
 
         pub fn rootEntryOff(h_in: ?*const C.Ra8FsMount, idx: u32) u32 {

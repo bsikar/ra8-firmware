@@ -17,7 +17,7 @@ const c = header.c;
 /// receives it.
 /// Record and deliver one announcement directly without crossing the C ABI.
 pub fn emit(link: *c.Link, event: *const c.Event) void {
-    if (event.kind == c.k_ra8_c6link_event_boot) link.boot_seen = true;
+    if (event.kind == c.ra8_c6link_event_boot) link.boot_seen = true;
     if (link.stats) |stats| stats.*.events +%= 1;
     if (link.event_cb) |deliver| deliver(link.cb_ctx, event);
 }

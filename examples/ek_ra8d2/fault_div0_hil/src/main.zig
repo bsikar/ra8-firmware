@@ -7,7 +7,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const fd_uart_baud: u32 = 115_200;
 const fd_dividend: u32 = 100;
 const fd_divisor: u32 = 0;
@@ -71,7 +71,7 @@ fn printUint(value_in: u32) void {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = fd_uart_baud };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) {
         panicHalt(msg_fail);
     }
 }

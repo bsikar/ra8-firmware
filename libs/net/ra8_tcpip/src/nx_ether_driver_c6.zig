@@ -9,11 +9,11 @@ const ra8_c6proto = @import("ra8_c6proto");
 const nt = @import("net_types.zig");
 const common = @import("nx_ether_common.zig");
 
-const k_mtu: nt.ULONG = 1500;
-const k_worker_stack_bytes: usize = 4096;
-const k_worker_priority: nt.UINT = 4;
-const k_worker_period_ticks: nt.ULONG = 1;
-const k_poll_transactions: u16 = 1;
+const mtu: nt.ULONG = 1500;
+const worker_stack_bytes: usize = 4096;
+const worker_priority: nt.UINT = 4;
+const worker_period_ticks: nt.ULONG = 1;
+const poll_transactions: u16 = 1;
 
 const NxC6Diag = struct {
     tx_total: u32 = 0,
@@ -37,7 +37,7 @@ var s_rx_staging: [common.max_frame]u8 = @splat(0);
 var s_rx_ip: ?*nt.NxIp = null;
 var s_rx_iface: ?*nt.NxInterface = null;
 var s_rx_thread: nt.TxThread = .{};
-var s_rx_thread_stack: [k_worker_stack_bytes]u8 align(8) = @splat(0);
+var s_rx_thread_stack: [worker_stack_bytes]u8 align(8) = @splat(0);
 var rx_thread_made: bool = false;
 var s_mutex_name = [_]u8{ 'c', '6', '_', 'w', 'i', 'r', 'e', 0 };
 var s_rx_name = [_]u8{ 'c', '6', '_', 'n', 'x', '_', 'r', 'x', 0 };
@@ -127,11 +127,11 @@ fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
         if (pumpable) pumpable = ra8_c6proto.esp_port.port.ra8_esp_hosted_port_rx_pending();
         if (pumpable) {
             _ = nt._tx_mutex_get(&s_c6_mtx, nt.TX_WAIT_FOREVER);
-            _ = fw_c6link.abi.fw_c6link_poll(s_c6_link, k_poll_transactions, null);
+            _ = fw_c6link.abi.fw_c6link_poll(s_c6_link, poll_transactions, null);
             _ = nt._tx_mutex_put(&s_c6_mtx);
             s_nx_c6_diag.poll_total += 1;
         }
-        _ = nt._tx_thread_sleep(k_worker_period_ticks);
+        _ = nt._tx_thread_sleep(worker_period_ticks);
     }
 }
 
@@ -146,8 +146,8 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
         0,
         &s_rx_thread_stack[0],
         s_rx_thread_stack.len,
-        k_worker_priority,
-        k_worker_priority,
+        worker_priority,
+        worker_priority,
         nt.TX_NO_TIME_SLICE,
         nt.TX_AUTO_START,
     );
@@ -169,7 +169,7 @@ fn handleInit(req: *nt.NxIpDriver) void {
         common.unpackMac(iface, &s_local_mac);
     }
     common.stampMac(iface, &s_local_mac);
-    iface.nx_interface_ip_mtu_size = k_mtu;
+    iface.nx_interface_ip_mtu_size = mtu;
     iface.nx_interface_address_mapping_needed = nt.NX_TRUE;
     is_open = true;
     spawnRxWorker(req.nx_ip_driver_ptr, iface);
@@ -211,7 +211,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
     const err = fw_c6link.abi.fw_c6link_eth_send(s_c6_link, &s_tx_staging, @truncate(len));
     _ = nt._tx_mutex_put(&s_c6_mtx);
     common.packetTransmitRelease(pkt);
-    if (err == fw_core.err.k_ra8_ok) {
+    if (err == fw_core.err.ok) {
         _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_total), &s_nx_c6_diag.tx_total, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_SUCCESS;
     } else {

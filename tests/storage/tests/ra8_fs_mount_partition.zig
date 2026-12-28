@@ -29,22 +29,22 @@ const SubDev = struct {
 };
 
 fn subRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
-    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    if (lba + count > d.sectors) return c.k_ra8_err_out_of_range;
+    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
+    if (lba + count > d.sectors) return c.out_of_range;
     return fm_util.mcRead(@ptrCast(&fm_util.disk), lba + d.base, count, buf);
 }
 
 fn subWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
-    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    if (lba + count > d.sectors) return c.k_ra8_err_out_of_range;
+    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
+    if (lba + count > d.sectors) return c.out_of_range;
     return fm_util.mcWrite(@ptrCast(&fm_util.disk), lba + d.base, count, buf);
 }
 
 fn subCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
-    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
+    const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     block_count.?.* = d.sectors;
     block_size.?.* = fm_util.mc_blk;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const NamesT = struct {
@@ -77,29 +77,29 @@ fn seedPartition(base: u32, fname: [*:0]const u8, text: []const u8) !void {
         .ctx = &d,
     };
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be, &opts));
+    opts.type = c.ra8_fs_type_fat16;
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&be, &opts));
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&be, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, fname, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, text.ptr, @intCast(text.len)));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, fname, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, text.ptr, @intCast(text.len)));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 fn assertFileBytes(h: *c.Ra8FsMount, name: [*:0]const u8, expected: []const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name, c.ra8_fs_mode_read, &f));
     var buf: [mp_read_buf]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, @intCast(expected.len), &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &buf, @intCast(expected.len), &got));
     try std.testing.expectEqual(@as(u32, @intCast(expected.len)), got);
     try std.testing.expectEqualSlices(u8, expected, buf[0..expected.len]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 fn writeMbrEntry(mbr: [*]u8, idx: u8, ptype: u8, lba: u32) void {
@@ -134,21 +134,21 @@ test "ra8_fs_mount_partition: MBR selects partition 1 then 0" {
     writeMbrEntry(mbr, 1, mp_mbr_type_fat16, mp_base1);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
     try std.testing.expectEqual(@as(u64, mp_base1), h.?.partition_base_lba);
     var n1: NamesT = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
     try std.testing.expectEqual(@as(u32, 1), n1.count);
     try std.testing.expectEqual(@as(i32, 1), n1.saw_p1);
     try std.testing.expectEqual(@as(i32, 0), n1.saw_p0);
     try assertFileBytes(h.?, "P1.TXT", "partition-one");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
     try std.testing.expectEqual(@as(u64, mp_base0), h.?.partition_base_lba);
     try assertFileBytes(h.?, "P0.TXT", "partition-zero");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
 }
 
 test "ra8_fs_mount_partition: MBR index errors" {
@@ -161,9 +161,9 @@ test "ra8_fs_mount_partition: MBR index errors" {
     writeMbrEntry(mbr, 2, mp_mbr_type_fat16, 0);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 2, &h));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
+    try std.testing.expectEqual(c.validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 2, &h));
 }
 
 test "ra8_fs_mount_partition: GPT selects the second Basic Data volume" {
@@ -176,21 +176,21 @@ test "ra8_fs_mount_partition: GPT selects the second Basic Data volume" {
     writeGptBasicEntry(entries, 1, mp_base1);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
     try std.testing.expectEqual(@as(u64, mp_base1), h.?.partition_base_lba);
     var n1: NamesT = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
     try std.testing.expectEqual(@as(u32, 1), n1.count);
     try std.testing.expectEqual(@as(i32, 1), n1.saw_p1);
     try std.testing.expectEqual(@as(i32, 0), n1.saw_p0);
     try assertFileBytes(h.?, "G1.TXT", "gpt-one");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
     try std.testing.expectEqual(@as(u64, mp_base0), h.?.partition_base_lba);
     try assertFileBytes(h.?, "G0.TXT", "gpt-zero");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
 }
 
 test "ra8_fs_mount_partition: GPT index errors" {
@@ -204,10 +204,10 @@ test "ra8_fs_mount_partition: GPT index errors" {
     writeGptBasicEntry(entries, 3, 0);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 2, &h));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 3, &h));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&fm_util.backend, 1, &h));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 2, &h));
+    try std.testing.expectEqual(c.validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 3, &h));
 }
 
 test "ra8_fs_mount_partition: GPT header + entry-read faults" {
@@ -216,13 +216,13 @@ test "ra8_fs_mount_partition: GPT header + entry-read faults" {
 
     fm_util.allocDisk(mp_small_card);
     fm_util.writeProtectiveMbr(fm_util.disk.bytes.ptr, mp_gpt_hdr_lba);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.validation_failed, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
     fm_util.freeDisk();
 
     fm_util.allocDisk(3);
     fm_util.writeProtectiveMbr(fm_util.disk.bytes.ptr, mp_gpt_hdr_lba);
     fm_util.writeGptHeader(@ptrCast(&fm_util.disk.bytes[fm_util.mc_blk]), mp_gpt_hdr_lba, 0, 8, mp_gpt_entry_bytes);
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_mount_partition(&fm_util.backend, 4, &h));
 }
 
 test "ra8_fs_mount_partition: no partition table returns not_found" {
@@ -230,17 +230,17 @@ test "ra8_fs_mount_partition: no partition table returns not_found" {
     defer fm_util.freeDisk();
     var h: ?*c.Ra8FsMount = null;
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
     fm_util.disk.bytes[fm_util.bpb_off_sig0] = fm_util.bpb_sig0_val;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
 }
 
 test "ra8_fs_mount_partition: superfloppy still mounts via the default" {
     fm_util.buildFat16Volume();
     defer fm_util.freeDisk();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fm_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fm_util.backend, &h));
     try std.testing.expectEqual(@as(u64, 0), h.?.partition_base_lba);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h.?));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&fm_util.backend, 0, &h));
 }

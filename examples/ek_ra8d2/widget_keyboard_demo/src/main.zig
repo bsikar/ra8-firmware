@@ -30,29 +30,29 @@ const col_box_text: u32 = 0x0000FFCC;
 const col_pass_bg: u32 = 0x00103A20;
 const col_pass_brd: u32 = 0x0028A745;
 const col_pass_text: u32 = 0x004CD964;
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_err_not_supported: u16 = 263;
-const k_ra8_err_null_ptr: u16 = 1284;
+const ok: u16 = 0;
+const invalid_arg: u16 = 259;
+const not_supported: u16 = 263;
+const null_ptr: u16 = 1284;
 const display_pixfmt_rgb565: u8 = 0;
 const display_pixfmt_rgb888_val: u8 = 1;
 const display_pixfmt_grey4_val: u8 = 2;
 const display_pixfmt_grey1_val: u8 = 3;
 const display_refresh_quality_val: u8 = 1;
-const k_ra8_gfx_format_rgb565: u8 = 2;
-const k_ra8_gfx_format_rgb888: u8 = 3;
-const k_ra8_widget_ev_touch: u8 = 0;
-const k_ra8_widget_refresh_none: u8 = 0;
-const k_ra8_widget_refresh_quality: u8 = 2;
-const k_ra8_widget_axis_col: u8 = 0;
-const k_ra8_widget_key_no_hit: u8 = 255;
-const k_ra8_kbd_no_hit: u8 = 255;
-const k_ra8_kbd_key_char: u8 = 0;
-const k_ra8_kbd_key_space: u8 = 1;
-const k_ra8_kbd_key_backspace: u8 = 2;
-const k_ra8_kbd_key_enter: u8 = 3;
-const k_ra8_kbd_key_shift: u8 = 4;
-const k_ra8_kbd_key_layer: u8 = 5;
+const ra8_gfx_format_rgb565: u8 = 2;
+const ra8_gfx_format_rgb888: u8 = 3;
+const ra8_widget_ev_touch: u8 = 0;
+const ra8_widget_refresh_none: u8 = 0;
+const ra8_widget_refresh_quality: u8 = 2;
+const ra8_widget_axis_col: u8 = 0;
+const ra8_widget_key_no_hit: u8 = 255;
+const ra8_kbd_no_hit: u8 = 255;
+const ra8_kbd_key_char: u8 = 0;
+const ra8_kbd_key_space: u8 = 1;
+const ra8_kbd_key_backspace: u8 = 2;
+const ra8_kbd_key_enter: u8 = 3;
+const ra8_kbd_key_shift: u8 = 4;
+const ra8_kbd_key_layer: u8 = 5;
 
 const Ra8Err = u16;
 const DisplayHandle = opaque {};
@@ -172,22 +172,22 @@ inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const FwGfx
 }
 fn ra8_kbd_text_init(t: *Ra8KbdText) Ra8Err {
     kbd.textInit(t);
-    return k_ra8_ok;
+    return ok;
 }
 fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const FwUiRect) Ra8Err {
     const r: kbd.Rect = .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h };
     kbd.layoutInit(kb, &r) catch return 0x103;
-    return k_ra8_ok;
+    return ok;
 }
 fn ra8_kbd_hit(kb: *const Ra8KbdLayout, px: i32, py: i32) u8 {
-    return kbd.hit(kb, px, py) orelse k_ra8_kbd_no_hit;
+    return kbd.hit(kb, px, py) orelse ra8_kbd_no_hit;
 }
 fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) u8 {
     return kbd.keyGlyph(kb, key_idx);
 }
 fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) Ra8Err {
     kbd.apply(t, kb, key_idx);
-    return k_ra8_ok;
+    return ok;
 }
 fn fw_widget_keyboard_vtable() ?*const FwWidgetVtable {
     return @ptrCast(fw_widget.keyboard.fw_widget_keyboard_vtable());
@@ -263,11 +263,11 @@ fn wkdOpsCount(user: ?*anyopaque) u8 {
 
 fn wkdSpecialLabel(kind: u8) ?[*:0]const u8 {
     return switch (kind) {
-        k_ra8_kbd_key_space => "SPACE",
-        k_ra8_kbd_key_backspace => "DEL",
-        k_ra8_kbd_key_enter => "GO",
-        k_ra8_kbd_key_shift => "SHIFT",
-        k_ra8_kbd_key_layer => "123",
+        ra8_kbd_key_space => "SPACE",
+        ra8_kbd_key_backspace => "DEL",
+        ra8_kbd_key_enter => "GO",
+        ra8_kbd_key_shift => "SHIFT",
+        ra8_kbd_key_layer => "123",
         else => null,
     };
 }
@@ -285,9 +285,9 @@ fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*FwWidgetKeyInfo) void {
 }
 
 fn wkdOpsHit(user: ?*anyopaque, x: i32, y: i32) u8 {
-    const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return k_ra8_widget_key_no_hit));
+    const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return ra8_widget_key_no_hit));
     const hit = ra8_kbd_hit(kb, x, y);
-    return if (hit == k_ra8_kbd_no_hit) k_ra8_widget_key_no_hit else hit;
+    return if (hit == ra8_kbd_no_hit) ra8_widget_key_no_hit else hit;
 }
 
 fn wkdOpsApply(user: ?*anyopaque, idx: u8) bool {
@@ -301,7 +301,7 @@ fn wkdOnCommit(_: ?*FwWidget) void {
     commits += 1;
 }
 var kbd_val = FwWidgetKeyboard{ .paint = &wkd_paint, .ops = &ops_val, .on_commit = wkdOnCommit, .bg = bg_val, .key_face = key_face_val, .key_border = key_border_val, .key_fg = key_fg_val, .border_w = border_w_val };
-var root_panel = FwWidgetPanel{ .children = &kids, .box_scratch = &scratch, .count = kid_count, .box_cap = box_cap_val, .axis = k_ra8_widget_axis_col };
+var root_panel = FwWidgetPanel{ .children = &kids, .box_scratch = &scratch, .count = kid_count, .box_cap = box_cap_val, .axis = ra8_widget_axis_col };
 
 fn wkdCompose(dmg: *FwUiRect, hint: *u8, dirty: *u16) Ra8Err {
     const frame = FwUiRect{ .x = frame_x, .y = frame_y, .w = frame_w, .h = frame_h };
@@ -309,26 +309,26 @@ fn wkdCompose(dmg: *FwUiRect, hint: *u8, dirty: *u16) Ra8Err {
 }
 
 fn wkdKeyOfChar(ch: u8) u8 {
-    for (kb_val.keys[0..kb_val.count], 0..) |k, i| if (k.kind == k_ra8_kbd_key_char and k.ch_lower == ch) return @intCast(i);
-    return k_ra8_kbd_no_hit;
+    for (kb_val.keys[0..kb_val.count], 0..) |k, i| if (k.kind == ra8_kbd_key_char and k.ch_lower == ch) return @intCast(i);
+    return ra8_kbd_no_hit;
 }
 
 fn wkdKeyOfKind(kind: u8) u8 {
     for (kb_val.keys[0..kb_val.count], 0..) |k, i| if (k.kind == kind) return @intCast(i);
-    return k_ra8_kbd_no_hit;
+    return ra8_kbd_no_hit;
 }
 
 fn wkdTapRootKey(idx: u8) bool {
     if (idx >= kb_val.count) return false;
     const r = kb_val.keys[idx].rect;
-    const ev = FwWidgetEvent{ .kind = k_ra8_widget_ev_touch, .x = r.x + @divTrunc(r.w, 2), .y = r.y + @divTrunc(r.h, 2) };
+    const ev = FwWidgetEvent{ .kind = ra8_widget_ev_touch, .x = r.x + @divTrunc(r.w, 2), .y = r.y + @divTrunc(r.h, 2) };
     var handled = false;
-    if (fw_widget_dispatch(@ptrCast(&root), 1, &ev, &handled) != k_ra8_ok) return false;
+    if (fw_widget_dispatch(@ptrCast(&root), 1, &ev, &handled) != ok) return false;
     return handled;
 }
 
 fn wkdTapOffGrid(out_handled: *bool) Ra8Err {
-    const ev = FwWidgetEvent{ .kind = k_ra8_widget_ev_touch, .x = off_grid, .y = off_grid };
+    const ev = FwWidgetEvent{ .kind = ra8_widget_ev_touch, .x = off_grid, .y = off_grid };
     return fw_widget_dispatch(@ptrCast(&root), 1, &ev, out_handled);
 }
 
@@ -341,12 +341,12 @@ fn cstrEq(buf: []const u8, literal: []const u8) bool {
 }
 
 fn displayBindGfx(fb: *const DisplayFb) Ra8Err {
-    if (fb.pixels == null) return k_ra8_err_null_ptr;
+    if (fb.pixels == null) return null_ptr;
     const fmt: u8 = switch (fb.pixfmt) {
-        display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
-        display_pixfmt_rgb888_val => k_ra8_gfx_format_rgb888,
-        display_pixfmt_grey4_val, display_pixfmt_grey1_val => return k_ra8_err_not_supported,
-        else => return k_ra8_err_invalid_arg,
+        display_pixfmt_rgb565 => ra8_gfx_format_rgb565,
+        display_pixfmt_rgb888_val => ra8_gfx_format_rgb888,
+        display_pixfmt_grey4_val, display_pixfmt_grey1_val => return not_supported,
+        else => return invalid_arg,
     };
     const surface = FwGfxSurface{ .pixels = fb.pixels, .w = fb.width_px, .h = fb.height_px, .stride_bytes = fb.stride_bytes, .fmt = fmt };
     return fw_gfx_init_surface(&surface);
@@ -354,101 +354,101 @@ fn displayBindGfx(fb: *const DisplayFb) Ra8Err {
 
 fn runKeyboardLegs() Ra8Err {
     var err = ra8_kbd_text_init(&text_val);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     err = fw_widget_keyboard_init(&kids[0], &kbd_val);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     kids[0].flex = 1;
     err = fw_widget_panel_init(&root, &root_panel);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (kids[0].vt != fw_widget_keyboard_vtable() or kids[0].ctx != @as(*anyopaque, &kbd_val) or !kids[0].visible) {
         printStr("widget_keyboard_demo: leg 1 bind FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     var dmg = FwUiRect{};
-    var hint: u8 = k_ra8_widget_refresh_none;
+    var hint: u8 = ra8_widget_refresh_none;
     var dirty: u16 = 0;
-    err = fw_widget_invalidate(&kids[0], k_ra8_widget_refresh_quality);
-    if (err != k_ra8_ok) return err;
+    err = fw_widget_invalidate(&kids[0], ra8_widget_refresh_quality);
+    if (err != ok) return err;
     err = wkdCompose(&dmg, &hint, &dirty);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (dirty != 1 or dmg.w <= 0 or dmg.h <= 0) {
         printStr("widget_keyboard_demo: leg 2 layout FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     const kbd_rect = kids[0].rect;
     err = ra8_kbd_layout_init(&kb_val, &kbd_rect);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     fills = 0;
     texts = 0;
-    err = fw_widget_invalidate(&kids[0], k_ra8_widget_refresh_quality);
-    if (err != k_ra8_ok) return err;
+    err = fw_widget_invalidate(&kids[0], ra8_widget_refresh_quality);
+    if (err != ok) return err;
     err = wkdCompose(&dmg, &hint, &dirty);
-    if (err != k_ra8_ok) return err;
-    if (kb_val.count == 0 or fills < (@as(u32, kb_val.count) + 1) or texts == 0 or hint != k_ra8_widget_refresh_quality) {
+    if (err != ok) return err;
+    if (kb_val.count == 0 or fills < (@as(u32, kb_val.count) + 1) or texts == 0 or hint != ra8_widget_refresh_quality) {
         printStr("widget_keyboard_demo: leg 2 paint FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     const r_val = wkdKeyOfChar('r');
     const a_val = wkdKeyOfChar('a');
     const b_val = wkdKeyOfChar('b');
     if (r_val >= kb_val.count or a_val >= kb_val.count or b_val >= kb_val.count) {
         printStr("widget_keyboard_demo: leg 3 key lookup FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (!wkdTapRootKey(r_val) or !wkdTapRootKey(a_val)) {
         printStr("widget_keyboard_demo: leg 3 route FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (text_val.len != 2 or !cstrEq(&text_val.buf, "ra")) {
         printStr("widget_keyboard_demo: leg 3 text FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
-    const shift_val = wkdKeyOfKind(k_ra8_kbd_key_shift);
-    const del = wkdKeyOfKind(k_ra8_kbd_key_backspace);
+    const shift_val = wkdKeyOfKind(ra8_kbd_key_shift);
+    const del = wkdKeyOfKind(ra8_kbd_key_backspace);
     if (shift_val >= kb_val.count or del >= kb_val.count) {
         printStr("widget_keyboard_demo: leg 4 key lookup FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (!wkdTapRootKey(shift_val) or !kb_val.shift) {
         printStr("widget_keyboard_demo: leg 4 shift FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (!wkdTapRootKey(b_val) or !cstrEq(&text_val.buf, "raB") or kb_val.shift) {
         printStr("widget_keyboard_demo: leg 4 shifted char FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (!wkdTapRootKey(del) or !cstrEq(&text_val.buf, "ra")) {
         printStr("widget_keyboard_demo: leg 4 backspace FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     var handled = true;
     err = wkdTapOffGrid(&handled);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (handled or !cstrEq(&text_val.buf, "ra")) {
         printStr("widget_keyboard_demo: leg 5 off-grid FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
-    const enter = wkdKeyOfKind(k_ra8_kbd_key_enter);
+    const enter = wkdKeyOfKind(ra8_kbd_key_enter);
     if (enter >= kb_val.count) {
         printStr("widget_keyboard_demo: leg 6 key lookup FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     commits = 0;
     if (!wkdTapRootKey(enter) or !text_val.committed or commits != 1) {
         printStr("widget_keyboard_demo: leg 6 commit FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     if (!kids[0].dirty) {
         printStr("widget_keyboard_demo: leg 6 self-invalidate FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
     err = wkdCompose(&dmg, &hint, &dirty);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (dirty != 1 or dmg.x != kbd_rect.x or dmg.y != kbd_rect.y or dmg.w != kbd_rect.w or dmg.h != kbd_rect.h) {
         printStr("widget_keyboard_demo: leg 6 damage FAIL\r\n");
-        return k_ra8_err_invalid_arg;
+        return invalid_arg;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn drawChrome() void {
@@ -472,7 +472,7 @@ pub fn main() void {
     _ = ra8_board_console_stream(&uart);
     _ = ra8_io_log_attach(&uart);
     printStr("widget_keyboard_demo: boot\r\n");
-    if (bringup_err != k_ra8_ok) {
+    if (bringup_err != ok) {
         printStr("widget_keyboard_demo: bringup FAIL\r\n");
         _ = ra8_sci_flush(uart_chan);
         while (true) {}
@@ -480,7 +480,7 @@ pub fn main() void {
     ra8_delay_ms(settle_ms);
     _ = ra8_sdramc_init();
     const fb_cfg = DisplayFbCfg{ .pixels = &framebuffer, .bytes = @sizeOf(@TypeOf(framebuffer)), .width_px = panel_w_val, .height_px = panel_h, .pixfmt = display_pixfmt_rgb565 };
-    if (display_pal_bind_glcdc(&display, &fb_cfg, &panel_timing) != k_ra8_ok) {
+    if (display_pal_bind_glcdc(&display, &fb_cfg, &panel_timing) != ok) {
         printStr("widget_keyboard_demo: display FAIL\r\n");
         _ = ra8_sci_flush(uart_chan);
         while (true) {}
@@ -488,7 +488,7 @@ pub fn main() void {
     _ = display_get_framebuffer(display, &fb_val);
     _ = displayBindGfx(&fb_val);
     _ = fw_gfx_clear(bg_val);
-    if (runKeyboardLegs() == k_ra8_ok) {
+    if (runKeyboardLegs() == ok) {
         drawChrome();
         _ = display_flush(display, display_full_rect(display), display_refresh_quality_val);
         printStr("widget_keyboard_demo: PASS\r\n");

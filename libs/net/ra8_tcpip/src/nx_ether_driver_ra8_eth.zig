@@ -10,12 +10,12 @@ const nt = @import("net_types.zig");
 const common = @import("nx_ether_common.zig");
 
 /// IP payload MTU matching Ethernet capacity (`max_frame - hdr_bytes` = 1500) and TCP MSS 1460.
-const k_mtu: nt.ULONG = common.max_frame - common.hdr_bytes;
-const k_worker_stack_bytes: usize = 4096;
-const k_worker_priority: nt.UINT = 4;
-const k_worker_period_ticks: nt.ULONG = 1;
-const k_link_poll_period_ticks: u32 = 25;
-const k_max_rx_drain_burst: usize = 64;
+const mtu: nt.ULONG = common.max_frame - common.hdr_bytes;
+const worker_stack_bytes: usize = 4096;
+const worker_priority: nt.UINT = 4;
+const worker_period_ticks: nt.ULONG = 1;
+const link_poll_period_ticks: u32 = 25;
+const max_rx_drain_burst: usize = 64;
 
 pub const NxEtherDiag = extern struct {
     dispatch_total: u32 = 0,
@@ -50,7 +50,7 @@ var local_mac: [common.mac_len]u8 = @splat(0);
 var local_mac_user_set: bool = false;
 
 var rx_thread: nt.TxThread = .{};
-var rx_thread_stack: [k_worker_stack_bytes]u8 align(8) = @splat(0);
+var rx_thread_stack: [worker_stack_bytes]u8 align(8) = @splat(0);
 var rx_ip: ?*nt.NxIp = null;
 var rx_iface: ?*nt.NxInterface = null;
 var rx_thread_made: bool = false;
@@ -98,7 +98,7 @@ fn popRxPacket(pool: *nt.NxPacketPool, align_prepend: bool) PopRxResult {
     defer _ = nt._tx_mutex_put(&rx_mtx);
     if (!@atomicLoad(bool, &ra8_eth_open, .acquire)) return .empty;
     var got: u32 = 0;
-    if (ra8_hal.abi.ra8_eth_read(&rx_staging, rx_staging.len, &got) != fw_core.err.k_ra8_ok or got == 0 or got > rx_staging.len) {
+    if (ra8_hal.abi.ra8_eth_read(&rx_staging, rx_staging.len, &got) != fw_core.err.ok or got == 0 or got > rx_staging.len) {
         return .empty;
     }
     var pkt_opt: ?*nt.NxPacket = null;
@@ -123,7 +123,7 @@ fn popRxPacket(pool: *nt.NxPacketPool, align_prepend: bool) PopRxResult {
 
 fn drainRxRing(ip: *nt.NxIp, iface: ?*nt.NxInterface, align_prepend: bool, count_rx: bool) void {
     const pool = ip.nx_ip_default_packet_pool orelse return;
-    var budget: usize = k_max_rx_drain_burst;
+    var budget: usize = max_rx_drain_burst;
     while (budget > 0) : (budget -= 1) {
         const pkt = switch (popRxPacket(pool, align_prepend)) {
             .empty => break,
@@ -137,9 +137,9 @@ fn drainRxRing(ip: *nt.NxIp, iface: ?*nt.NxInterface, align_prepend: bool, count
 }
 
 fn pollLinkSync() void {
-    if ((rx_link_poll_cnt % k_link_poll_period_ticks) == 0) {
+    if ((rx_link_poll_cnt % link_poll_period_ticks) == 0) {
         var link: ra8_hal.eth.Link = .{};
-        if (ra8_hal.abi.ra8_eth_link_status(&link) == fw_core.err.k_ra8_ok and link.link_up != 0) {
+        if (ra8_hal.abi.ra8_eth_link_status(&link) == fw_core.err.ok and link.link_up != 0) {
             rx_link_synced = true;
         }
     }
@@ -156,7 +156,7 @@ fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
                 drainRxRing(ip, rx_iface, true, true);
             }
         }
-        _ = nt._tx_thread_sleep(k_worker_period_ticks);
+        _ = nt._tx_thread_sleep(worker_period_ticks);
     }
 }
 
@@ -171,8 +171,8 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
         0,
         &rx_thread_stack[0],
         rx_thread_stack.len,
-        k_worker_priority,
-        k_worker_priority,
+        worker_priority,
+        worker_priority,
         nt.TX_NO_TIME_SLICE,
         nt.TX_AUTO_START,
     );
@@ -202,14 +202,14 @@ fn handleInit(req: *nt.NxIpDriver) void {
     }
     const err = ra8_hal.abi.ra8_eth_open(&cfg);
     diag_state.init_ra8_eth_open_err = @intCast(err);
-    if (err != fw_core.err.k_ra8_ok) {
+    if (err != fw_core.err.ok) {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
     @atomicStore(bool, &ra8_eth_open, true, .release);
     rx_link_synced = false;
     rx_link_poll_cnt = 0;
-    iface.nx_interface_ip_mtu_size = k_mtu;
+    iface.nx_interface_ip_mtu_size = mtu;
     iface.nx_interface_address_mapping_needed = nt.NX_TRUE;
     spawnRxWorker(req.nx_ip_driver_ptr, iface);
     req.nx_ip_driver_status = nt.NX_SUCCESS;
@@ -246,7 +246,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
-    var err: u16 = fw_core.err.k_ra8_err_invalid_arg;
+    var err: u16 = fw_core.err.invalid_arg;
     var ok = false;
     {
         _ = nt._tx_mutex_get(&tx_mtx, nt.TX_WAIT_FOREVER);
@@ -259,7 +259,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
         }
     }
     common.packetTransmitRelease(pkt);
-    req.nx_ip_driver_status = if (ok and err == fw_core.err.k_ra8_ok) nt.NX_SUCCESS else nt.NX_NOT_SUCCESSFUL;
+    req.nx_ip_driver_status = if (ok and err == fw_core.err.ok) nt.NX_SUCCESS else nt.NX_NOT_SUCCESSFUL;
 }
 
 fn handleDeferredRx(req: *nt.NxIpDriver) void {
@@ -286,7 +286,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
         return;
     }
     var link: ra8_hal.eth.Link = .{};
-    if (ra8_hal.abi.ra8_eth_link_status(&link) != fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_eth_link_status(&link) != fw_core.err.ok) {
         ret.* = nt.NX_FALSE;
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
@@ -348,8 +348,8 @@ pub fn nx_ether_driver_ra8_eth(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
 }
 
 test "ra8_eth driver MTU matches Ethernet frame capacity and send guard checks mutex" {
-    try std.testing.expectEqual(@as(nt.ULONG, 1500), k_mtu);
-    try std.testing.expectEqual(@as(usize, common.max_frame), @as(usize, k_mtu) + common.hdr_bytes);
+    try std.testing.expectEqual(@as(nt.ULONG, 1500), mtu);
+    try std.testing.expectEqual(@as(usize, common.max_frame), @as(usize, mtu) + common.hdr_bytes);
     try std.testing.expect(!sendGuardBlocked(true, true, true, true));
     try std.testing.expect(sendGuardBlocked(false, true, true, true));
     try std.testing.expect(sendGuardBlocked(true, false, true, true));

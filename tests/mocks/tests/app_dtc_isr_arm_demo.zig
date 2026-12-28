@@ -122,22 +122,22 @@ test "dtc_isr_arm_demo MC/DC: armed_ok && disarmed_ok" {
 
 test "dtc_isr_arm_demo: ra8_isr_set_dtc arms + disarms the slot" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_init());
+    try std.testing.expectEqual(c.ok, c.ra8_isr_init());
 
     var slot: u16 = t_arm_slot_unset;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_isr_register(@intCast(t_arm_event), armStubHandler, null, 12, &slot),
     );
 
     const ielsr = c.ra8_icu_ielsr(slot);
     try std.testing.expect(ielsr != null);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, true));
-    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(c.ok, c.ra8_isr_set_dtc(slot, true));
+    try std.testing.expect((ielsr.?.* & @as(u32, c.ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.ra8_ielsr_iels_mask));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, false));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
-    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(c.ok, c.ra8_isr_set_dtc(slot, false));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.ra8_ielsr_dtce_mask));
+    try std.testing.expectEqual(t_arm_event, ielsr.?.* & @as(u32, c.ra8_ielsr_iels_mask));
 }

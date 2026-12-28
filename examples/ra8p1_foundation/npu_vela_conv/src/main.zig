@@ -41,8 +41,8 @@ pub const Arena = extern struct {
 };
 
 const ok: u16 = core.err.ok;
-const k_ra8_npu_event_irq: u16 = 0x067;
-const k_ra8_isr_prio_default: u8 = 8;
+const ra8_npu_event_irq: u16 = 0x067;
+const ra8_isr_prio_default: u8 = 8;
 const sckdivcr2_addr: usize = 0x4001_E024;
 
 extern fn ra8_cgc_npuclk_init() callconv(.c) u16;
@@ -102,7 +102,7 @@ fn runModel() bool {
     if (((sckdivcr2 >> 8) & 0xF) != 0x1) return false;
     if (hal.isr.init() != ok) return false;
     if (hal.abi.ra8_npu_init() != ok) return false;
-    if (hal.isr.register(k_ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, k_ra8_isr_prio_default, null) != ok) return false;
+    if (hal.isr.register(ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, ra8_isr_prio_default, null) != ok) return false;
     hal.isr.enableGlobals();
     var job = Job{};
     if (!load(&job)) return false;

@@ -41,17 +41,17 @@ fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
     fillPayload(&payload);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var back: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
     try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &payload, &back);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
 fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
@@ -84,10 +84,10 @@ fn createEmptyFiles(h: *c.Ra8FsMount, dir_path: []const u8, count: u32) !void {
 
         var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(
-            c.k_ra8_ok,
-            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.k_ra8_fs_mode_write, &f),
+            c.ok,
+            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.ra8_fs_mode_write, &f),
         );
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
 }
 
@@ -141,9 +141,9 @@ const StepFn = *const fn (*c.Ra8FsMount) anyerror!c.Ra8Err;
 
 fn stepCreateLong(h: *c.Ra8FsMount) !c.Ra8Err {
     var f: ?*c.Ra8FsFile = null;
-    const err = c.ra8_fs_open(h, "/A Long Enough Name.txt", c.k_ra8_fs_mode_write, &f);
-    if (err == c.k_ra8_ok) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    const err = c.ra8_fs_open(h, "/A Long Enough Name.txt", c.ra8_fs_mode_write, &f);
+    if (err == c.ok) {
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
     return err;
 }
@@ -158,9 +158,9 @@ fn stepRenameLong(h: *c.Ra8FsMount) !c.Ra8Err {
 
 fn stepCreateInFullSub(h: *c.Ra8FsMount) !c.Ra8Err {
     var f: ?*c.Ra8FsFile = null;
-    const err = c.ra8_fs_open(h, "/SUB/Spilling Over The Edge.txt", c.k_ra8_fs_mode_write, &f);
-    if (err == c.k_ra8_ok) {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    const err = c.ra8_fs_open(h, "/SUB/Spilling Over The Edge.txt", c.ra8_fs_mode_write, &f);
+    if (err == c.ok) {
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
     return err;
 }
@@ -168,19 +168,19 @@ fn stepCreateInFullSub(h: *c.Ra8FsMount) !c.Ra8Err {
 fn setupEmpty() !*c.Ra8FsMount {
     fat_dir.buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     return h.?;
 }
 
 fn setupWithLongFile() !*c.Ra8FsMount {
     const h = try setupEmpty();
-    try std.testing.expectEqual(c.k_ra8_ok, try stepCreateLong(h));
+    try std.testing.expectEqual(c.ok, try stepCreateLong(h));
     return h;
 }
 
 fn setupFullSub() !*c.Ra8FsMount {
     const h = try setupEmpty();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createEmptyFiles(h, "/SUB", lwc_sub_fill);
     return h;
 }
@@ -197,9 +197,9 @@ fn sweepIo(setup: SetupFn, step: StepFn, writes: bool) !u32 {
         }
         const err = try step(h);
         h.backend = saved;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
         fat_dir.freeVol();
-        if (err == c.k_ra8_ok) {
+        if (err == c.ok) {
             return budget;
         }
     }
@@ -231,10 +231,10 @@ test "lfn cov: directory-growth failure sweeps" {
 
     const h = try setupFullSub();
     defer _ = c.ra8_fs_unmount(h);
-    try std.testing.expectEqual(c.k_ra8_ok, try stepCreateInFullSub(h));
+    try std.testing.expectEqual(c.ok, try stepCreateInFullSub(h));
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/SUB", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, "/SUB", collectCb, &l));
     try std.testing.expectEqual(lwc_sub_fill + 1, l.count);
     try std.testing.expectEqualStrings("Spilling Over The Edge.txt", listNameAt(&l, lwc_sub_fill));
 }
@@ -243,7 +243,7 @@ test "lfn cov: a chain across a sector boundary" {
     try buildFat16BigRoot();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
     try std.testing.expectEqual(lwc_root_entries, mount.root_entries);
@@ -253,11 +253,11 @@ test "lfn cov: a chain across a sector boundary" {
     try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(mount));
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(lwc_root_fill + 1, l.count);
     try std.testing.expectEqualStrings("Straddling The Boundary.txt", listNameAt(&l, lwc_root_fill));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/Straddling The Boundary.txt"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mount, "/Straddling The Boundary.txt"));
     var r: lfn_util.ScanResult = .{};
     lfn_util.scanRootOf(mount, &r);
     try std.testing.expectEqual(lwc_root_fill, r.live);
@@ -269,33 +269,33 @@ test "lfn cov: a FAT32 root grows to fit a chain" {
     try buildFat32OneSectorRoot();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
-    try std.testing.expectEqual(c.k_ra8_fs_type_fat32, mount.type);
+    try std.testing.expectEqual(c.ra8_fs_type_fat32, mount.type);
 
     try createEmptyFiles(mount, "/", lwc_f32_fill);
     try writeAndVerify(mount, "/Grown Into A New Cluster.txt");
 
     var l: lfn_util.NameList = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(lwc_f32_fill + 1, l.count);
     try std.testing.expectEqualStrings("Grown Into A New Cluster.txt", listNameAt(&l, lwc_f32_fill));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/Grown Into A New Cluster.txt"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mount, "/Grown Into A New Cluster.txt"));
 }
 
 test "lfn cov: an over-long planted chain is capped" {
     try buildFat16BigRoot();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "/VICTIM.TXT", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, "/VICTIM.TXT", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var entry: [lfn_util.lw_entry]u8 = @splat(0);
     const slot0 = lfn_util.rootSlot(mount, 0);
@@ -317,7 +317,7 @@ test "lfn cov: an over-long planted chain is capped" {
     try std.testing.expectEqual(lwc_planted_lfn, before.lfn_slots);
     try std.testing.expectEqual(lwc_planted_lfn, before.chained);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/VICTIM.TXT"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mount, "/VICTIM.TXT"));
 
     var after: lfn_util.ScanResult = .{};
     lfn_util.scanRootOf(mount, &after);
@@ -329,7 +329,7 @@ test "lfn cov: a backend error during the alias probe" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -337,8 +337,8 @@ test "lfn cov: a backend error during the alias probe" {
     fat_dir.swapToInject(mount, 2, 0);
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_error,
-        c.ra8_fs_open(mount, "/A Long Enough Name.txt", c.k_ra8_fs_mode_write, &f),
+        c.hw_error,
+        c.ra8_fs_open(mount, "/A Long Enough Name.txt", c.ra8_fs_mode_write, &f),
     );
     mount.backend = saved;
 

@@ -93,40 +93,40 @@ fn blockRange(disk: *const Disk, lba: u64, count: u32, out_offset: *u64, out_byt
 }
 
 fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.Err {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
-    if (disk.io_failed) return err.k_ra8_err_out_of_range;
-    const io = disk.io orelse return err.k_ra8_err_out_of_range;
-    const file = disk.file orelse return err.k_ra8_err_out_of_range;
+    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
+    if (disk.io_failed) return err.out_of_range;
+    const io = disk.io orelse return err.out_of_range;
+    const file = disk.file orelse return err.out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
     if (!preadExact(io, file, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return err.k_ra8_fail;
+        return err.fail;
     }
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.Err {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
-    if (disk.io_failed) return err.k_ra8_err_out_of_range;
-    const io = disk.io orelse return err.k_ra8_err_out_of_range;
-    const file = disk.file orelse return err.k_ra8_err_out_of_range;
+    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.out_of_range));
+    if (disk.io_failed) return err.out_of_range;
+    const io = disk.io orelse return err.out_of_range;
+    const file = disk.file orelse return err.out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.out_of_range;
     if (!pwriteExact(io, file, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return err.k_ra8_fail;
+        return err.fail;
     }
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.Err {
-    const disk: *const Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
+    const disk: *const Disk = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
     block_count.* = disk.block_count;
     block_size.* = disk.block_size;
-    return err.k_ra8_ok;
+    return err.ok;
 }
 
 const SplitPath = struct {
@@ -269,7 +269,7 @@ fn writeToCard(
     const input_file = inputOpen(io, input_path, min_bytes, max_bytes, identity) orelse return false;
 
     var card: ?*fw_fs.File = null;
-    if (fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_write, &card) != err.k_ra8_ok) {
+    if (fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_write, &card) != err.ok) {
         input_file.close(io);
         return false;
     }
@@ -284,13 +284,13 @@ fn writeToCard(
     while (ok and offset < identity.size) {
         const take: usize = @intCast(@min(identity.size - offset, chunk.len));
         ok = preadExact(io, input_file, offset, &chunk, take) and
-            fw_fs.abi.ra8_fs_write(card_file, &chunk, @intCast(take)) == err.k_ra8_ok;
+            fw_fs.abi.ra8_fs_write(card_file, &chunk, @intCast(take)) == err.ok;
         offset += take;
     }
 
     if (!inputSame(io, identity, input_file)) ok = false;
     input_file.close(io);
-    if (fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) ok = false;
+    if (fw_fs.abi.ra8_fs_close(card_file) != err.ok) ok = false;
     return ok;
 }
 
@@ -311,14 +311,14 @@ fn verifyCard(
     }
     var card_size: u64 = 0;
     var card: ?*fw_fs.File = null;
-    var ok = fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_read, &card) == err.k_ra8_ok;
+    var ok = fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_read, &card) == err.ok;
     if (card) |card_file| {
         if (ok) {
-            ok = fw_fs.abi.ra8_fs_size(card_file, &card_size) == err.k_ra8_ok and
+            ok = fw_fs.abi.ra8_fs_size(card_file, &card_size) == err.ok and
                 card_size == identity.size;
         }
         if (ok) ok = verifyCardBytes(io, input_file, card_file, identity);
-        if (fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) ok = false;
+        if (fw_fs.abi.ra8_fs_close(card_file) != err.ok) ok = false;
     } else {
         ok = false;
     }
@@ -335,7 +335,7 @@ fn verifyCardBytes(io: std.Io, input_file: std.Io.File, card: *fw_fs.File, ident
         const take: u32 = @intCast(@min(identity.size - offset, source.len));
         var got: u32 = 0;
         ok = preadExact(io, input_file, offset, &source, take) and
-            fw_fs.abi.ra8_fs_read(card, &copied, take, &got) == err.k_ra8_ok and
+            fw_fs.abi.ra8_fs_read(card, &copied, take, &got) == err.ok and
             got == take and
             std.mem.eql(u8, source[0..take], copied[0..take]);
         offset += take;

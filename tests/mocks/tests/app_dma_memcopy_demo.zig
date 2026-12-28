@@ -71,11 +71,11 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
         .src = exp_src,
         .dst = exp_dst,
         .count = @intCast(t_dma_words),
-        .width = c.k_ra8_dmac_width_word,
+        .width = c.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_start(t_dma_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_dmac_start(t_dma_channel, &cfg));
     const reg = c.ra8_dmac(t_dma_channel);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(exp_src, reg.?.DMSAR);
@@ -91,9 +91,9 @@ test "dma_memcopy_demo: bad channel rejected" {
         .src = 0,
         .dst = 0,
         .count = 1,
-        .width = c.k_ra8_dmac_width_word,
+        .width = c.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expect(c.ra8_dmac_start(9, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_dmac_start(9, &cfg) != c.ok);
 }

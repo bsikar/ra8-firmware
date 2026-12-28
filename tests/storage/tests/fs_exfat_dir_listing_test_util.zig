@@ -33,7 +33,7 @@ pub fn forC(comptime C: type) type {
 
         pub fn listNames(h: ?*C.Ra8FsMount, path: [:0]const u8, out: *NameCtx) u32 {
             out.* = .{};
-            if (C.ra8_fs_listdir(h, path.ptr, @ptrCast(&nameCb), out) != C.k_ra8_ok) @panic("listdir failed");
+            if (C.ra8_fs_listdir(h, path.ptr, @ptrCast(&nameCb), out) != C.ok) @panic("listdir failed");
             return out.count;
         }
 

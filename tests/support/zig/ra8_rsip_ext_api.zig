@@ -9,23 +9,23 @@ pub fn forC(comptime C: type) type {
     const AesMode = if (@hasDecl(C, "Ra8RsipAesMode")) C.Ra8RsipAesMode else u32;
     return struct {
         pub const Ra8RsipWrappedKeyConst = u32;
-        pub const k_ra8_rsip_wrapped_type_bytes: Ra8RsipWrappedKeyConst = 4;
-        pub const k_ra8_rsip_wrapped_mgmt_info_bytes: Ra8RsipWrappedKeyConst = 16;
-        pub const k_ra8_rsip_wrapped_mac_bytes: Ra8RsipWrappedKeyConst = 16;
-        pub const k_ra8_rsip_wrapped_max_payload: Ra8RsipWrappedKeyConst = 600;
-        pub const k_ra8_rsip_wrapped_max_total: Ra8RsipWrappedKeyConst = 636;
+        pub const ra8_rsip_wrapped_type_bytes: Ra8RsipWrappedKeyConst = 4;
+        pub const ra8_rsip_wrapped_mgmt_info_bytes: Ra8RsipWrappedKeyConst = 16;
+        pub const ra8_rsip_wrapped_mac_bytes: Ra8RsipWrappedKeyConst = 16;
+        pub const ra8_rsip_wrapped_max_payload: Ra8RsipWrappedKeyConst = 600;
+        pub const ra8_rsip_wrapped_max_total: Ra8RsipWrappedKeyConst = 636;
 
         pub const Ra8RsipWrappedKeyType = u32;
-        pub const k_ra8_rsip_wrapped_type_aes: Ra8RsipWrappedKeyType = 0xD1D2D3D4;
-        pub const k_ra8_rsip_wrapped_type_rsa_pub: Ra8RsipWrappedKeyType = 0xE1E2E3E4;
-        pub const k_ra8_rsip_wrapped_type_rsa_priv: Ra8RsipWrappedKeyType = 0xE5E6E7E8;
-        pub const k_ra8_rsip_wrapped_type_ecc_pub: Ra8RsipWrappedKeyType = 0xF1F2F3F4;
-        pub const k_ra8_rsip_wrapped_type_ecc_priv: Ra8RsipWrappedKeyType = 0xF5F6F7F8;
+        pub const ra8_rsip_wrapped_type_aes: Ra8RsipWrappedKeyType = 0xD1D2D3D4;
+        pub const ra8_rsip_wrapped_type_rsa_pub: Ra8RsipWrappedKeyType = 0xE1E2E3E4;
+        pub const ra8_rsip_wrapped_type_rsa_priv: Ra8RsipWrappedKeyType = 0xE5E6E7E8;
+        pub const ra8_rsip_wrapped_type_ecc_pub: Ra8RsipWrappedKeyType = 0xF1F2F3F4;
+        pub const ra8_rsip_wrapped_type_ecc_priv: Ra8RsipWrappedKeyType = 0xF5F6F7F8;
 
         pub const Ra8RsipAesKeyBits = u16;
-        pub const k_ra8_rsip_aes_key_bits_128: Ra8RsipAesKeyBits = 128;
-        pub const k_ra8_rsip_aes_key_bits_192: Ra8RsipAesKeyBits = 192;
-        pub const k_ra8_rsip_aes_key_bits_256: Ra8RsipAesKeyBits = 256;
+        pub const ra8_rsip_aes_key_bits_128: Ra8RsipAesKeyBits = 128;
+        pub const ra8_rsip_aes_key_bits_192: Ra8RsipAesKeyBits = 192;
+        pub const ra8_rsip_aes_key_bits_256: Ra8RsipAesKeyBits = 256;
 
         pub extern fn ra8_rsip_key_inject_aes(
             installed_key_buf: ?[*]u8,

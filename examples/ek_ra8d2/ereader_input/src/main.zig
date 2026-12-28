@@ -8,7 +8,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const ui = @import("fw_ui");
 
-const k_ra8_ok: u16 = 0;
+const ra8_ok: u16 = 0;
 const iu_uart_baud: u32 = 115200;
 const iu_dec_ten: usize = 10;
 
@@ -114,7 +114,7 @@ fn iuNavCheck() bool {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = iu_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) iuPanicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) iuPanicHalt();
 }
 
 pub fn main() void {

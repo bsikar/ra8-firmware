@@ -16,8 +16,8 @@ const PosixFdProbe = struct {
 };
 
 const PosixRootObservation = struct {
-    status: c.Ra8Err = c.k_ra8_ok,
-    cleanup: c.Ra8Err = c.k_ra8_ok,
+    status: c.Ra8Err = c.ok,
+    cleanup: c.Ra8Err = c.ok,
     before: PosixFdProbe = .{},
     after: PosixFdProbe = .{},
     attempted_initialized: bool = false,
@@ -61,7 +61,7 @@ fn observeRoot(path: [*:0]const u8) PosixRootObservation {
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixRootObservation = .{
-        .cleanup = c.k_ra8_ok,
+        .cleanup = c.ok,
         .before = probeFd(),
     };
     observation.status = c.fw_fs_posix_init(&fs, &state, &cfg);
@@ -83,7 +83,7 @@ fn assertCommon(observation: PosixRootObservation) !void {
     try std.testing.expectEqual(@as(c_int, 0), observation.before.close_result);
     try std.testing.expectEqual(observation.before.descriptor, observation.after.descriptor);
     try std.testing.expectEqual(@as(c_int, 0), observation.after.close_result);
-    try std.testing.expectEqual(c.k_ra8_ok, observation.cleanup);
+    try std.testing.expectEqual(c.ok, observation.cleanup);
     try std.testing.expect(!observation.final_initialized);
     try std.testing.expectEqual(@as(c_int, -1), observation.final_root_fd);
 }
@@ -96,7 +96,7 @@ fn assertFailure(observation: PosixRootObservation, expected: c.Ra8Err) !void {
 }
 
 fn assertSuccess(observation: PosixRootObservation) !void {
-    try std.testing.expectEqual(c.k_ra8_ok, observation.status);
+    try std.testing.expectEqual(c.ok, observation.status);
     try std.testing.expect(observation.attempted_initialized);
     try std.testing.expect(observation.attempted_root_fd >= 0);
     try assertCommon(observation);
@@ -213,7 +213,7 @@ fn checkRelativePaths(root: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, 0), cwd_closed);
     try assertSuccess(dot_result);
     try assertSuccess(parent_result);
-    try assertFailure(link_result, c.k_ra8_err_access_denied);
+    try assertFailure(link_result, c.access_denied);
 }
 
 fn checkAbsoluteSymlink(root: [*:0]const u8) !void {
@@ -249,9 +249,9 @@ fn checkAbsoluteSymlink(root: [*:0]const u8) !void {
     try std.testing.expectEqual(@as(c_int, 0), removed_link);
     try std.testing.expectEqual(@as(c_int, 0), removed_child);
     try std.testing.expectEqual(@as(c_int, 0), removed_target);
-    try assertFailure(final_result, c.k_ra8_err_access_denied);
-    try assertFailure(trailing_result, c.k_ra8_err_access_denied);
-    try assertFailure(intermediate_result, c.k_ra8_err_access_denied);
+    try assertFailure(final_result, c.access_denied);
+    try assertFailure(trailing_result, c.access_denied);
+    try assertFailure(intermediate_result, c.access_denied);
 }
 
 fn checkInvalidIntermediate(root: [*:0]const u8) !void {
@@ -278,8 +278,8 @@ fn checkInvalidIntermediate(root: [*:0]const u8) !void {
     try std.testing.expect(file_fd >= 0);
     try std.testing.expectEqual(@as(c_int, 0), file_closed);
     try std.testing.expectEqual(@as(c_int, 0), removed_file);
-    try assertFailure(missing_result, c.k_ra8_err_not_found);
-    try assertFailure(file_result, c.k_ra8_err_not_found);
+    try assertFailure(missing_result, c.not_found);
+    try assertFailure(file_result, c.not_found);
 }
 
 fn checkZeroStateFailure(root: [*:0]const u8) !void {
@@ -292,7 +292,7 @@ fn checkZeroStateFailure(root: [*:0]const u8) !void {
     const status = c.fw_fs_posix_init(&fs, &state, &cfg);
     const after = probeFd();
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, status);
+    try std.testing.expectEqual(c.not_found, status);
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
     try std.testing.expectEqual(@as(u32, 0), state.transaction_id);
@@ -306,19 +306,19 @@ fn checkZeroStateFailure(root: [*:0]const u8) !void {
 
 fn checkRootBounds() !void {
     var overlong_component: [c.posix_component_cap + 1:0]u8 = @splat(0);
-    var overlong_path: [c.k_fw_fs_path_cap + 1:0]u8 = @splat(0);
+    var overlong_path: [c.fw_fs_path_cap + 1:0]u8 = @splat(0);
     @memset(overlong_component[0..c.posix_component_cap], 'a');
     overlong_component[c.posix_component_cap] = 0;
-    @memset(overlong_path[0..c.k_fw_fs_path_cap], '/');
-    overlong_path[c.k_fw_fs_path_cap] = 0;
+    @memset(overlong_path[0..c.fw_fs_path_cap], '/');
+    overlong_path[c.fw_fs_path_cap] = 0;
 
     const empty = observeRoot("");
     const component = observeRoot(&overlong_component);
     const path = observeRoot(&overlong_path);
 
-    try assertFailure(empty, c.k_ra8_err_invalid_arg);
-    try assertFailure(component, c.k_ra8_err_invalid_size);
-    try assertFailure(path, c.k_ra8_err_invalid_size);
+    try assertFailure(empty, c.invalid_arg);
+    try assertFailure(component, c.invalid_size);
+    try assertFailure(path, c.invalid_size);
 }
 
 pub fn runRoots(root: [*:0]const u8) !void {

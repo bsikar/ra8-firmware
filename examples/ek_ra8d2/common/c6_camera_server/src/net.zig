@@ -8,10 +8,10 @@ const console = @import("console_uart.zig");
 const http = @import("http");
 
 comptime {
-    if (c.c6_cam_net_pkt_payload < c.k_ra8_ipif_pkt_payload_min) {
+    if (c.c6_cam_net_pkt_payload < c.ra8_ipif_pkt_payload_min) {
         @compileError("packet payload too small for Ethernet frame");
     }
-    if (c.k_ra8_c6link_mac_bytes != c.k_ra8_wifi_mac_bytes) {
+    if (c.ra8_c6link_mac_bytes != c.ra8_wifi_mac_bytes) {
         @compileError("C6 and Wi-Fi MAC sizes differ");
     }
 }
@@ -47,9 +47,9 @@ pub export fn c6_cam_net_up(
     mac_opt: ?*const c.FwC6linkMac,
     out_opt: ?*c.C6CamLease,
 ) callconv(.c) c.Ra8Err {
-    const link = link_opt orelse return c.k_ra8_err_null_ptr;
-    const mac = mac_opt orelse return c.k_ra8_err_null_ptr;
-    const out = out_opt orelse return c.k_ra8_err_null_ptr;
+    const link = link_opt orelse return c.null_ptr;
+    const mac = mac_opt orelse return c.null_ptr;
+    const out = out_opt orelse return c.null_ptr;
     out.* = .{};
 
     _ = c.ra8_ipif_down(&ipif_state);
@@ -65,14 +65,14 @@ pub export fn c6_cam_net_up(
 
     var lease: c.FwWifiLease = .{};
     const err = c.ra8_ipif_wifi_bind(&bind, &station, &lease);
-    if (err != c.k_ra8_ok) return err;
+    if (err != c.ok) return err;
 
     out.ip = lease.ip;
     out.mask = lease.mask;
     out.gateway = lease.gateway;
     out.dhcp_server = lease.dhcp_server;
     out.bound = lease.bound;
-    return if (out.bound) c.k_ra8_ok else c.k_ra8_err_timeout;
+    return if (out.bound) c.ok else c.timeout;
 }
 
 fn httpSend(data: []const u8) c.UINT {
@@ -140,7 +140,7 @@ fn httpStream() c.UINT {
         var jpeg_bytes: u32 = 0;
         var timing: c.C6CamFrameTiming = .{};
         const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
-        if (err != c.k_ra8_ok) {
+        if (err != c.ok) {
             c.c6_cam_camera_report_last_error();
             return c.NX_NOT_SUCCESSFUL;
         }
@@ -166,7 +166,7 @@ fn httpFrame() void {
     var jpeg_bytes: u32 = 0;
     var timing: c.C6CamFrameTiming = .{};
     const err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg_ptr), &jpeg_bytes, &timing);
-    if (err == c.k_ra8_ok) {
+    if (err == c.ok) {
         const jpeg_slice = if (jpeg_ptr) |p| p[0..jpeg_bytes] else &[_]u8{};
         _ = httpResponse("image/jpeg", jpeg_slice, .{
             .timestamp_ms = timing.timestamp_ms,
@@ -189,7 +189,7 @@ fn httpAudio() void {
     var wav_bytes: u32 = 0;
     var timestamp_ms: u32 = 0;
     const err = c.c6_cam_audio_snapshot_wav(@ptrCast(&wav_ptr), &wav_bytes, &timestamp_ms);
-    if (err == c.k_ra8_ok) {
+    if (err == c.ok) {
         const wav_slice = if (wav_ptr) |p| p[0..wav_bytes] else &[_]u8{};
         _ = httpResponse("audio/wav", wav_slice, null, timestamp_ms);
         console.puts("c6_cam: audio wav_bytes=");

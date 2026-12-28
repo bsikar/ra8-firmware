@@ -25,7 +25,7 @@ var mock_sent_len: u16 = 0;
 var mock_sent_buf: [64]u8 = @splat(0);
 var mock_pushed_len: u16 = 0;
 var mock_pushed_buf: [64]u8 = @splat(0);
-var mock_poll_err: u16 = c6link.k_ra8_ok;
+var mock_poll_err: u16 = c6link.ok;
 var mock_poll_rx_frame: ?[]const u8 = null;
 
 fn resetMocks() void {
@@ -38,7 +38,7 @@ fn resetMocks() void {
     mock_transport = null;
     mock_sent_len = 0;
     mock_pushed_len = 0;
-    mock_poll_err = c6link.k_ra8_ok;
+    mock_poll_err = c6link.ok;
     mock_poll_rx_frame = null;
 }
 
@@ -47,24 +47,24 @@ fn mockIsOpen(_: *const anyopaque) callconv(.c) bool {
 }
 fn mockBtStart(_: *anyopaque) callconv(.c) u16 {
     mock_bt_started = true;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockBtStop(_: *anyopaque) callconv(.c) u16 {
     mock_bt_stop_calls += 1;
     mock_bt_started = false;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockSetHciRx(_: *anyopaque, cb: ?c6link.HciRxFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_rx_cb = cb;
     mock_rx_ctx = ctx;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockHciSend(_: *anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
-    const pkt = h4_pkt orelse return c6link.k_ra8_err_null_ptr;
+    const pkt = h4_pkt orelse return c6link.null_ptr;
     const n: usize = @min(len, mock_sent_buf.len);
     @memcpy(mock_sent_buf[0..n], pkt[0..n]);
     mock_sent_len = len;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16 {
     if (stats) |s| s.events += 1;
@@ -77,18 +77,18 @@ fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16
 }
 fn mockBindTransport(transport: *const c6link.BleTransport) callconv(.c) u16 {
     mock_transport = transport.*;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockUnbindTransport() callconv(.c) u16 {
     mock_transport = null;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockRxPush(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
-    const pkt = h4_pkt orelse return c6link.k_ra8_err_null_ptr;
+    const pkt = h4_pkt orelse return c6link.null_ptr;
     const n: usize = @min(len, mock_pushed_buf.len);
     @memcpy(mock_pushed_buf[0..n], pkt[0..n]);
     mock_pushed_len = len;
-    return c6link.k_ra8_ok;
+    return c6link.ok;
 }
 fn mockLogErrVal(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
 
@@ -150,33 +150,33 @@ test "ble_hci_c6link init, send, poll, and deinit lifecycle" {
     defer c6link.resetHalOps();
 
     try std.testing.expect(!c6link.ble_hci_c6link_is_bound());
-    try std.testing.expectEqual(c6link.k_ra8_err_null_ptr, c6link.ble_hci_c6link_init(null));
+    try std.testing.expectEqual(c6link.null_ptr, c6link.ble_hci_c6link_init(null));
 
     var dummy_link: u32 = 0x12345678;
     mock_c6_open = false;
-    try std.testing.expectEqual(c6link.k_ra8_err_not_initialized, c6link.ble_hci_c6link_init(&dummy_link));
+    try std.testing.expectEqual(c6link.not_initialized, c6link.ble_hci_c6link_init(&dummy_link));
     try std.testing.expect(!c6link.ble_hci_c6link_is_bound());
 
     mock_c6_open = true;
-    try std.testing.expectEqual(c6link.k_ra8_ok, c6link.ble_hci_c6link_init(&dummy_link));
+    try std.testing.expectEqual(c6link.ok, c6link.ble_hci_c6link_init(&dummy_link));
     try std.testing.expect(c6link.ble_hci_c6link_is_bound());
     try std.testing.expect(mock_bt_started);
     try std.testing.expect(mock_rx_cb != null);
     const tp = mock_transport orelse return error.NotBound;
 
     const hci_cmd = [_]u8{ 0x01, 0x03, 0x0C, 0x00 };
-    try std.testing.expectEqual(c6link.k_ra8_ok, tp.send(tp.ctx, &hci_cmd, hci_cmd.len));
+    try std.testing.expectEqual(c6link.ok, tp.send(tp.ctx, &hci_cmd, hci_cmd.len));
     try std.testing.expectEqual(@as(u16, hci_cmd.len), mock_sent_len);
     try std.testing.expectEqualSlices(u8, &hci_cmd, mock_sent_buf[0..hci_cmd.len]);
 
     const hci_evt = [_]u8{ 0x04, 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x00 };
     mock_poll_rx_frame = &hci_evt;
-    mock_poll_err = c6link.k_ra8_err_hw_timeout;
-    try std.testing.expectEqual(c6link.k_ra8_ok, tp.poll(tp.ctx));
+    mock_poll_err = c6link.hw_timeout;
+    try std.testing.expectEqual(c6link.ok, tp.poll(tp.ctx));
     try std.testing.expectEqual(@as(u16, hci_evt.len), mock_pushed_len);
     try std.testing.expectEqualSlices(u8, &hci_evt, mock_pushed_buf[0..hci_evt.len]);
 
-    try std.testing.expectEqual(c6link.k_ra8_ok, c6link.ble_hci_c6link_deinit());
+    try std.testing.expectEqual(c6link.ok, c6link.ble_hci_c6link_deinit());
     try std.testing.expect(!c6link.ble_hci_c6link_is_bound());
     try std.testing.expect(!mock_bt_started);
     try std.testing.expectEqual(@as(u32, 1), mock_bt_stop_calls);

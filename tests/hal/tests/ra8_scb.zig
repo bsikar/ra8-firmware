@@ -48,7 +48,7 @@ test "ra8_scb_read_fault_status maps every register" {
     scbTestReg(scb_sfar_addr).* = plant_sfar;
 
     var fs: c.Ra8ScbFaultStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_scb_read_fault_status(&fs));
+    try std.testing.expectEqual(c.ok, c.ra8_scb_read_fault_status(&fs));
 
     try std.testing.expectEqual(plant_cfsr, fs.cfsr);
     try std.testing.expectEqual(plant_hfsr, fs.hfsr);
@@ -62,7 +62,7 @@ test "ra8_scb_read_fault_status maps every register" {
 
 test "ra8_scb_read_fault_status rejects NULL" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_scb_read_fault_status(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_scb_read_fault_status(null));
 }
 
 test "ra8_scb_set_vtor / get_vtor round-trip" {

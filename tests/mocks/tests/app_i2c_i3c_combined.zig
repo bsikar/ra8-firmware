@@ -30,7 +30,7 @@ fn makeI2cCfg() c.Ra8I2cCfg {
 
 fn makeI3cCfg() c.Ra8I3cCfg {
     var cfg: c.Ra8I3cCfg = .{};
-    cfg.mode = c.k_ra8_i3c_mode_i2c;
+    cfg.mode = c.ra8_i3c_mode_i2c;
     cfg.bus_hz = combo_test_bus_hz;
     cfg.pclka_hz = combo_test_pclka_hz;
     return cfg;
@@ -40,18 +40,18 @@ fn makeI3cCfg() c.Ra8I3cCfg {
 test "i2c_i3c_combined: RIIC ch1 + I3C ch0 init ok" {
     resetWorld();
     const i2c_cfg = makeI2cCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
     const i3c_cfg = makeI3cCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
 }
 
 // MC/DC: Decision `out_acked == nullptr` in each scan.
 test "i2c_i3c_combined: both scans reject NULL out_acked" {
     resetWorld();
     const i2c_cfg = makeI2cCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
-    try std.testing.expect(c.ra8_i2c_scan(combo_test_i2c_ch, combo_test_probe, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
+    try std.testing.expect(c.ra8_i2c_scan(combo_test_i2c_ch, combo_test_probe, null) != c.ok);
     const i3c_cfg = makeI3cCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
-    try std.testing.expect(c.ra8_i3c_scan(combo_test_i3c_ch, combo_test_probe, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
+    try std.testing.expect(c.ra8_i3c_scan(combo_test_i3c_ch, combo_test_probe, null) != c.ok);
 }

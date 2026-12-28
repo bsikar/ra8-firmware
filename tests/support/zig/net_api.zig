@@ -12,25 +12,25 @@ const soc = @import("ra8_regs");
 
 // ---- Shared error codes, fake MMAP/MMIO/xSPI, MSTP -------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_no_data = common.k_ra8_err_no_data;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_hw_init_failed = common.k_ra8_err_hw_init_failed;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
-pub const k_ra8_err_protocol_error = common.k_ra8_err_protocol_error;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const no_data = common.no_data;
+pub const exists = common.exists;
+pub const not_initialized = common.not_initialized;
+pub const hw_init_failed = common.hw_init_failed;
+pub const hw_timeout = common.hw_timeout;
+pub const hw_error = common.hw_error;
+pub const out_of_range = common.out_of_range;
+pub const protocol_error = common.protocol_error;
+pub const null_ptr = common.null_ptr;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
@@ -51,59 +51,59 @@ pub const ra8_mstp_disable = common.ra8_mstp_disable;
 
 // ---- ra8_regs register structs, constants, and MMIO accessors ---------------
 pub const Ra8Level = soc.common.Ra8Level;
-pub const k_ra8_level_low = soc.common.k_ra8_level_low;
+pub const ra8_level_low = soc.common.ra8_level_low;
 
 pub const Ra8CrcPoly = soc.crc.Ra8CrcPoly;
-pub const k_ra8_crc_poly_16_ccitt = soc.crc.k_ra8_crc_poly_16_ccitt;
+pub const ra8_crc_poly_16_ccitt = soc.crc.ra8_crc_poly_16_ccitt;
 
 pub const Ra8DrwWriteformat = soc.drw.Ra8DrwWriteformat;
-pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
-pub const k_ra8_drw_off_size = soc.drw.k_ra8_drw_off_size;
-pub const k_ra8_drw_size_height_pos = soc.drw.k_ra8_drw_size_height_pos;
-pub const k_ra8_drw_writefmt_rgb565 = soc.drw.k_ra8_drw_writefmt_rgb565;
+pub const ra8_drw_off_color1 = soc.drw.ra8_drw_off_color1;
+pub const ra8_drw_off_size = soc.drw.ra8_drw_off_size;
+pub const ra8_drw_size_height_pos = soc.drw.ra8_drw_size_height_pos;
+pub const ra8_drw_writefmt_rgb565 = soc.drw.ra8_drw_writefmt_rgb565;
 pub const ra8_drw_reg32 = soc.drw.ra8_drw_reg32;
 
 pub const Ra8ElcEvent = soc.elc.Ra8ElcEvent;
-pub const k_ra8_elc_event_ulpt0_ulpti = soc.elc.k_ra8_elc_event_ulpt0_ulpti;
+pub const ra8_elc_event_ulpt0_ulpti = soc.elc.ra8_elc_event_ulpt0_ulpti;
 
 pub const Ra8GlcdcPixelFmt = soc.glcdc.Ra8GlcdcPixelFmt;
 
-pub const k_ra8_lpm_lococr_off = soc.lpm.k_ra8_lpm_lococr_off;
-pub const k_ra8_lpm_prcr_off = soc.lpm.k_ra8_lpm_prcr_off;
-pub const k_ra8_lpm_prcr_prc1_msk = soc.lpm.k_ra8_lpm_prcr_prc1_msk;
-pub const k_ra8_lpm_wupen1_off = soc.lpm.k_ra8_lpm_wupen1_off;
-pub const k_ra8_lpm_wupen1_ulpt0u = soc.lpm.k_ra8_lpm_wupen1_ulpt0u;
+pub const ra8_lpm_lococr_off = soc.lpm.ra8_lpm_lococr_off;
+pub const ra8_lpm_prcr_off = soc.lpm.ra8_lpm_prcr_off;
+pub const ra8_lpm_prcr_prc1_msk = soc.lpm.ra8_lpm_prcr_prc1_msk;
+pub const ra8_lpm_wupen1_off = soc.lpm.ra8_lpm_wupen1_off;
+pub const ra8_lpm_wupen1_ulpt0u = soc.lpm.ra8_lpm_wupen1_ulpt0u;
 pub const ra8_lpm_icu_reg32 = soc.lpm.ra8_lpm_icu_reg32;
 pub const ra8_lpm_sysc_reg16 = soc.lpm.ra8_lpm_sysc_reg16;
 pub const ra8_lpm_sysc_reg8 = soc.lpm.ra8_lpm_sysc_reg8;
 
 pub const Ra8XspiLioMode = soc.ospi.Ra8XspiLioMode;
-pub const k_ra8_xspi_lio_1s1s1s = soc.ospi.k_ra8_xspi_lio_1s1s1s;
+pub const ra8_xspi_lio_1s1s1s = soc.ospi.ra8_xspi_lio_1s1s1s;
 
 pub const RSciRegs = soc.sci.RSciRegs;
 pub const ra8_sci = soc.sci.ra8_sci;
-pub const k_ra8_sci_csr_bit_rdrf = soc.sci.k_ra8_sci_csr_bit_rdrf;
-pub const k_ra8_sci_csr_bit_tdre = soc.sci.k_ra8_sci_csr_bit_tdre;
+pub const ra8_sci_csr_bit_rdrf = soc.sci.ra8_sci_csr_bit_rdrf;
+pub const ra8_sci_csr_bit_tdre = soc.sci.ra8_sci_csr_bit_tdre;
 
 pub const RSpiRegs = soc.spi.RSpiRegs;
 pub const ra8_spi = soc.spi.ra8_spi;
-pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
-pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
+pub const ra8_spsr_mask_sprf = soc.spi.ra8_spsr_mask_sprf;
+pub const ra8_spsr_mask_sptef = soc.spi.ra8_spsr_mask_sptef;
 
 pub const RTsnCalRegs = soc.tsn.RTsnCalRegs;
 pub const RTsnCtrlRegs = soc.tsn.RTsnCtrlRegs;
 pub const ra8_tsn = soc.tsn.ra8_tsn;
-pub const k_ra8_tscr_mask_all = soc.tsn.k_ra8_tscr_mask_all;
-pub const k_ra8_tscr_mask_tsen = soc.tsn.k_ra8_tscr_mask_tsen;
-pub const k_ra8_tscr_mask_tsoe = soc.tsn.k_ra8_tscr_mask_tsoe;
-pub const k_ra8_tsn_cal_base_addr = soc.tsn.k_ra8_tsn_cal_base_addr;
+pub const ra8_tscr_mask_all = soc.tsn.ra8_tscr_mask_all;
+pub const ra8_tscr_mask_tsen = soc.tsn.ra8_tscr_mask_tsen;
+pub const ra8_tscr_mask_tsoe = soc.tsn.ra8_tscr_mask_tsoe;
+pub const ra8_tsn_cal_base_addr = soc.tsn.ra8_tsn_cal_base_addr;
 
 pub const RUlptRegs = soc.ulpt.RUlptRegs;
 pub const ra8_ulpt = soc.ulpt.ra8_ulpt;
 
 pub const RWdtRegs = soc.wdt.RWdtRegs;
 pub const ra8_wdt = soc.wdt.ra8_wdt;
-pub const k_ra8_wdt_refresh_b = soc.wdt.k_ra8_wdt_refresh_b;
+pub const ra8_wdt_refresh_b = soc.wdt.ra8_wdt_refresh_b;
 
 // ---- RMAC register constants & types (soc.rmac) ----------------------------
 pub const RRmacRegs = soc.rmac.RRmacRegs;
@@ -116,42 +116,42 @@ pub const Ra8RmacMrafc = soc.rmac.Ra8RmacMrafc;
 pub const Ra8RmacPauseMode = soc.rmac.Ra8RmacPauseMode;
 pub const Ra8RmacPfcGroup = soc.rmac.Ra8RmacPfcGroup;
 
-pub const k_ra8_rmac_port_0 = soc.rmac.k_ra8_rmac_port_0;
-pub const k_ra8_rmac_port_1 = soc.rmac.k_ra8_rmac_port_1;
-pub const k_ra8_rmac_port_count = soc.rmac.k_ra8_rmac_port_count;
-pub const k_ra8_rmac_mac_byte_count = soc.rmac.k_ra8_rmac_mac_byte_count;
-pub const k_ra8_rmac_duplex_full = soc.rmac.k_ra8_rmac_duplex_full;
-pub const k_ra8_rmac_duplex_half = soc.rmac.k_ra8_rmac_duplex_half;
-pub const k_ra8_rmac_lsc_1000mbit = soc.rmac.k_ra8_rmac_lsc_1000mbit;
-pub const k_ra8_rmac_lsc_100mbit = soc.rmac.k_ra8_rmac_lsc_100mbit;
-pub const k_ra8_rmac_lsc_10mbit = soc.rmac.k_ra8_rmac_lsc_10mbit;
-pub const k_ra8_rmac_lsc_count = soc.rmac.k_ra8_rmac_lsc_count;
-pub const k_ra8_rmac_pis_gmii = soc.rmac.k_ra8_rmac_pis_gmii;
-pub const k_ra8_rmac_pis_mii = soc.rmac.k_ra8_rmac_pis_mii;
-pub const k_ra8_rmac_mask_mpsm_data = soc.rmac.k_ra8_rmac_mask_mpsm_data;
-pub const k_ra8_rmac_mask_mpsm_op = soc.rmac.k_ra8_rmac_mask_mpsm_op;
-pub const k_ra8_rmac_mdio_op_c22_read = soc.rmac.k_ra8_rmac_mdio_op_c22_read;
-pub const k_ra8_rmac_mdio_op_c22_write = soc.rmac.k_ra8_rmac_mdio_op_c22_write;
-pub const k_ra8_rmac_meeec_lpitr = soc.rmac.k_ra8_rmac_meeec_lpitr;
-pub const k_ra8_rmac_mlbc_lbme = soc.rmac.k_ra8_rmac_mlbc_lbme;
-pub const k_ra8_rmac_mpim_pls = soc.rmac.k_ra8_rmac_mpim_pls;
-pub const k_ra8_rmac_mpsm_psme = soc.rmac.k_ra8_rmac_mpsm_psme;
-pub const k_ra8_rmac_mrafc_broadcast = soc.rmac.k_ra8_rmac_mrafc_broadcast;
-pub const k_ra8_rmac_mrafc_perfect_unicast = soc.rmac.k_ra8_rmac_mrafc_perfect_unicast;
-pub const k_ra8_rmac_mrafc_promiscuous = soc.rmac.k_ra8_rmac_mrafc_promiscuous;
-pub const k_ra8_rmac_mrafc_unicast_match = soc.rmac.k_ra8_rmac_mrafc_unicast_match;
-pub const k_ra8_rmac_mrgc_mpde = soc.rmac.k_ra8_rmac_mrgc_mpde;
-pub const k_ra8_rmac_mtffc_dpad = soc.rmac.k_ra8_rmac_mtffc_dpad;
-pub const k_ra8_rmac_mtffc_fcm = soc.rmac.k_ra8_rmac_mtffc_fcm;
-pub const k_ra8_rmac_pause_mode_802_3x = soc.rmac.k_ra8_rmac_pause_mode_802_3x;
-pub const k_ra8_rmac_pause_mode_pfc = soc.rmac.k_ra8_rmac_pause_mode_pfc;
-pub const k_ra8_rmac_pfc_group_0 = soc.rmac.k_ra8_rmac_pfc_group_0;
-pub const k_ra8_rmac_pfc_group_1 = soc.rmac.k_ra8_rmac_pfc_group_1;
-pub const k_ra8_rmac_pfc_group_count = soc.rmac.k_ra8_rmac_pfc_group_count;
-pub const k_ra8_rmac_pfc_rx_count = soc.rmac.k_ra8_rmac_pfc_rx_count;
-pub const k_ra8_rmac_ptp_filter_count = soc.rmac.k_ra8_rmac_ptp_filter_count;
-pub const k_ra8_rmac_shift_mpsm_pop = soc.rmac.k_ra8_rmac_shift_mpsm_pop;
-pub const k_ra8_rmac_shift_mpsm_prd = soc.rmac.k_ra8_rmac_shift_mpsm_prd;
+pub const ra8_rmac_port_0 = soc.rmac.ra8_rmac_port_0;
+pub const ra8_rmac_port_1 = soc.rmac.ra8_rmac_port_1;
+pub const ra8_rmac_port_count = soc.rmac.ra8_rmac_port_count;
+pub const ra8_rmac_mac_byte_count = soc.rmac.ra8_rmac_mac_byte_count;
+pub const ra8_rmac_duplex_full = soc.rmac.ra8_rmac_duplex_full;
+pub const ra8_rmac_duplex_half = soc.rmac.ra8_rmac_duplex_half;
+pub const ra8_rmac_lsc_1000mbit = soc.rmac.ra8_rmac_lsc_1000mbit;
+pub const ra8_rmac_lsc_100mbit = soc.rmac.ra8_rmac_lsc_100mbit;
+pub const ra8_rmac_lsc_10mbit = soc.rmac.ra8_rmac_lsc_10mbit;
+pub const ra8_rmac_lsc_count = soc.rmac.ra8_rmac_lsc_count;
+pub const ra8_rmac_pis_gmii = soc.rmac.ra8_rmac_pis_gmii;
+pub const ra8_rmac_pis_mii = soc.rmac.ra8_rmac_pis_mii;
+pub const ra8_rmac_mask_mpsm_data = soc.rmac.ra8_rmac_mask_mpsm_data;
+pub const ra8_rmac_mask_mpsm_op = soc.rmac.ra8_rmac_mask_mpsm_op;
+pub const ra8_rmac_mdio_op_c22_read = soc.rmac.ra8_rmac_mdio_op_c22_read;
+pub const ra8_rmac_mdio_op_c22_write = soc.rmac.ra8_rmac_mdio_op_c22_write;
+pub const ra8_rmac_meeec_lpitr = soc.rmac.ra8_rmac_meeec_lpitr;
+pub const ra8_rmac_mlbc_lbme = soc.rmac.ra8_rmac_mlbc_lbme;
+pub const ra8_rmac_mpim_pls = soc.rmac.ra8_rmac_mpim_pls;
+pub const ra8_rmac_mpsm_psme = soc.rmac.ra8_rmac_mpsm_psme;
+pub const ra8_rmac_mrafc_broadcast = soc.rmac.ra8_rmac_mrafc_broadcast;
+pub const ra8_rmac_mrafc_perfect_unicast = soc.rmac.ra8_rmac_mrafc_perfect_unicast;
+pub const ra8_rmac_mrafc_promiscuous = soc.rmac.ra8_rmac_mrafc_promiscuous;
+pub const ra8_rmac_mrafc_unicast_match = soc.rmac.ra8_rmac_mrafc_unicast_match;
+pub const ra8_rmac_mrgc_mpde = soc.rmac.ra8_rmac_mrgc_mpde;
+pub const ra8_rmac_mtffc_dpad = soc.rmac.ra8_rmac_mtffc_dpad;
+pub const ra8_rmac_mtffc_fcm = soc.rmac.ra8_rmac_mtffc_fcm;
+pub const ra8_rmac_pause_mode_802_3x = soc.rmac.ra8_rmac_pause_mode_802_3x;
+pub const ra8_rmac_pause_mode_pfc = soc.rmac.ra8_rmac_pause_mode_pfc;
+pub const ra8_rmac_pfc_group_0 = soc.rmac.ra8_rmac_pfc_group_0;
+pub const ra8_rmac_pfc_group_1 = soc.rmac.ra8_rmac_pfc_group_1;
+pub const ra8_rmac_pfc_group_count = soc.rmac.ra8_rmac_pfc_group_count;
+pub const ra8_rmac_pfc_rx_count = soc.rmac.ra8_rmac_pfc_rx_count;
+pub const ra8_rmac_ptp_filter_count = soc.rmac.ra8_rmac_ptp_filter_count;
+pub const ra8_rmac_shift_mpsm_pop = soc.rmac.ra8_rmac_shift_mpsm_pop;
+pub const ra8_rmac_shift_mpsm_prd = soc.rmac.ra8_rmac_shift_mpsm_prd;
 
 // ---- Layer 3 Switch --------------------------------------------------------
 pub const Ra8Layer3SwitchCfg = extern struct {
@@ -173,18 +173,18 @@ pub extern fn ra8_layer3_switch_status_get(out_open: ?*u8, out_promisc: ?*u8) ca
 pub extern fn ra8_layer3_switch_close() callconv(.c) Ra8Err;
 
 // ---- Network Provisioning --------------------------------------------------
-pub const k_ra8_net_provision_ssid_bytes_max: u16 = 32;
-pub const k_ra8_net_provision_psk_bytes_max: u16 = 64;
-pub const k_ra8_net_provision_url_bytes_max: u16 = 511;
-pub const k_ra8_net_provision_prefix_bytes: u16 = 8;
-pub const k_ra8_net_provision_line_bytes_max: u16 = 1225;
-pub const k_ra8_net_provision_timeout_ms: u16 = 30000;
-pub const k_ra8_net_provision_timeout_ms_max: u16 = 60000;
+pub const ra8_net_provision_ssid_bytes_max: u16 = 32;
+pub const ra8_net_provision_psk_bytes_max: u16 = 64;
+pub const ra8_net_provision_url_bytes_max: u16 = 511;
+pub const ra8_net_provision_prefix_bytes: u16 = 8;
+pub const ra8_net_provision_line_bytes_max: u16 = 1225;
+pub const ra8_net_provision_timeout_ms: u16 = 30000;
+pub const ra8_net_provision_timeout_ms_max: u16 = 60000;
 
 pub const Ra8NetCredentials = extern struct {
-    ssid: [k_ra8_net_provision_ssid_bytes_max + 1]u8 = @splat(0),
-    psk: [k_ra8_net_provision_psk_bytes_max + 1]u8 = @splat(0),
-    url: [k_ra8_net_provision_url_bytes_max + 1]u8 = @splat(0),
+    ssid: [ra8_net_provision_ssid_bytes_max + 1]u8 = @splat(0),
+    psk: [ra8_net_provision_psk_bytes_max + 1]u8 = @splat(0),
+    url: [ra8_net_provision_url_bytes_max + 1]u8 = @splat(0),
     url_len: u16 = 0,
     ssid_len: u8 = 0,
     psk_len: u8 = 0,
@@ -200,22 +200,22 @@ pub const Ra8NetProvisionUart = extern struct {
     wait_ms: ra8_net_provision_wait_fn = null,
 };
 
-pub extern const k_ra8_net_provision_ready_prompt: [29:0]u8;
+pub extern const ra8_net_provision_ready_prompt: [29:0]u8;
 pub extern fn ra8_net_provision_parse(line: ?[*]const u8, line_length: usize, out: ?*Ra8NetCredentials) callconv(.c) Ra8Err;
 pub extern fn ra8_net_provision_receive(uart: ?*const Ra8NetProvisionUart, timeout_ms: u32, out: ?*Ra8NetCredentials) callconv(.c) Ra8Err;
 pub extern fn ra8_net_provision_clear(credentials: ?*Ra8NetCredentials) callconv(.c) void;
 
 // ---- Net PAL & IO Netif ----------------------------------------------------
-pub const k_ra8_net_pal_mac_addr_len: u16 = 6;
-pub const k_ra8_net_pal_mtu: u16 = 1500;
-pub const k_ra8_net_pal_frame_max: u16 = 1518;
+pub const ra8_net_pal_mac_addr_len: u16 = 6;
+pub const ra8_net_pal_mtu: u16 = 1500;
+pub const ra8_net_pal_frame_max: u16 = 1518;
 
 pub const Ra8NetPalLinkState = u8;
-pub const k_ra8_net_pal_link_down: Ra8NetPalLinkState = 0;
-pub const k_ra8_net_pal_link_up: Ra8NetPalLinkState = 1;
+pub const ra8_net_pal_link_down: Ra8NetPalLinkState = 0;
+pub const ra8_net_pal_link_up: Ra8NetPalLinkState = 1;
 
 pub const Ra8NetPalMac = extern struct {
-    bytes: [k_ra8_net_pal_mac_addr_len]u8 = @splat(0),
+    bytes: [ra8_net_pal_mac_addr_len]u8 = @splat(0),
 };
 
 pub fn ra8_net_pal_init(mac: ?*const Ra8NetPalMac) Ra8Err {
@@ -277,11 +277,11 @@ pub const Ra8GlcdcConfig = extern struct {
 };
 
 pub const Ra8GptMode = u8;
-pub const k_ra8_gpt_mode_saw_pwm: Ra8GptMode = 0;
+pub const ra8_gpt_mode_saw_pwm: Ra8GptMode = 0;
 
 pub const Ra8GptPrescaler = u8;
-pub const k_ra8_gpt_ps_div_1: Ra8GptPrescaler = 0;
-pub const k_ra8_gpt_ps_div_4: Ra8GptPrescaler = 1;
+pub const ra8_gpt_ps_div_1: Ra8GptPrescaler = 0;
+pub const ra8_gpt_ps_div_4: Ra8GptPrescaler = 1;
 
 pub const Ra8GptCfg = extern struct {
     mode: Ra8GptMode = 0,
@@ -293,8 +293,8 @@ pub const Ra8GptCfg = extern struct {
 };
 
 pub const Ra8I3cMode = u8;
-pub const k_ra8_i3c_mode_native: Ra8I3cMode = 0;
-pub const k_ra8_i3c_mode_i2c: Ra8I3cMode = 1;
+pub const ra8_i3c_mode_native: Ra8I3cMode = 0;
+pub const ra8_i3c_mode_i2c: Ra8I3cMode = 1;
 
 pub const Ra8I3cCfg = extern struct {
     mode: Ra8I3cMode = 0,
@@ -302,7 +302,7 @@ pub const Ra8I3cCfg = extern struct {
     pclka_hz: u32 = 0,
 };
 
-pub const k_ra8_isr_slot_none: u16 = 0xFFFF;
+pub const ra8_isr_slot_none: u16 = 0xFFFF;
 pub extern fn ra8_isr_init() callconv(.c) Ra8Err;
 pub extern fn ra8_isr_lookup_slot(event: Ra8ElcEvent, out_slot: ?*u16) callconv(.c) Ra8Err;
 
@@ -311,20 +311,20 @@ pub extern fn ra8_ipc_dispatch(channel: u8) callconv(.c) void;
 pub extern fn ra8_ipc_uninstall_isr(unit: u8) callconv(.c) Ra8Err;
 
 pub const Ra8LpmClock = u8;
-pub const k_ra8_lpm_clock_moco: Ra8LpmClock = 0;
-pub const k_ra8_lpm_clock_hoco: Ra8LpmClock = 1;
-pub const k_ra8_lpm_clock_loco: Ra8LpmClock = 2;
-pub const k_ra8_lpm_clock_main: Ra8LpmClock = 3;
-pub const k_ra8_lpm_clock_sub: Ra8LpmClock = 4;
-pub const k_ra8_lpm_clock_count: Ra8LpmClock = 5;
+pub const ra8_lpm_clock_moco: Ra8LpmClock = 0;
+pub const ra8_lpm_clock_hoco: Ra8LpmClock = 1;
+pub const ra8_lpm_clock_loco: Ra8LpmClock = 2;
+pub const ra8_lpm_clock_main: Ra8LpmClock = 3;
+pub const ra8_lpm_clock_sub: Ra8LpmClock = 4;
+pub const ra8_lpm_clock_count: Ra8LpmClock = 5;
 pub extern fn ra8_lpm_get_clock_stop(clock: Ra8LpmClock, stop: ?*bool) callconv(.c) Ra8Err;
 
 pub const Ra8SciParity = u8;
-pub const k_ra8_sci_parity_none: Ra8SciParity = 0;
+pub const ra8_sci_parity_none: Ra8SciParity = 0;
 pub const Ra8SciStopBits = u8;
-pub const k_ra8_sci_stop_1: Ra8SciStopBits = 0;
+pub const ra8_sci_stop_1: Ra8SciStopBits = 0;
 pub const Ra8SciDataBits = u8;
-pub const k_ra8_sci_data_8: Ra8SciDataBits = 8;
+pub const ra8_sci_data_8: Ra8SciDataBits = 8;
 
 pub const Ra8SciCfg = extern struct {
     baud: u32 = 0,
@@ -335,11 +335,11 @@ pub const Ra8SciCfg = extern struct {
 };
 
 pub const Ra8SpiMode = u8;
-pub const k_ra8_spi_mode_0: Ra8SpiMode = 0;
+pub const ra8_spi_mode_0: Ra8SpiMode = 0;
 pub const Ra8SpiBitWidth = u8;
-pub const k_ra8_spi_width_8: Ra8SpiBitWidth = 7;
-pub const k_ra8_spi_width_16: Ra8SpiBitWidth = 15;
-pub const k_ra8_spi_width_32: Ra8SpiBitWidth = 31;
+pub const ra8_spi_width_8: Ra8SpiBitWidth = 7;
+pub const ra8_spi_width_16: Ra8SpiBitWidth = 15;
+pub const ra8_spi_width_32: Ra8SpiBitWidth = 31;
 
 pub const Ra8SpiCfg = extern struct {
     baud_hz: u32 = 0,
@@ -350,20 +350,20 @@ pub const Ra8SpiCfg = extern struct {
 };
 
 pub const Ra8UsbSpeed = u8;
-pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
-pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
+pub const ra8_usb_speed_fs: Ra8UsbSpeed = 0;
+pub const ra8_usb_speed_hs: Ra8UsbSpeed = 1;
 
 pub extern fn ra8_xspi_init(instance: u8, mode: Ra8XspiLioMode) callconv(.c) Ra8Err;
 
 pub const FwOtaBank = u8;
-pub const k_ra8_ota_bank_a: FwOtaBank = 0;
-pub const k_ra8_ota_bank_b: FwOtaBank = 1;
+pub const ra8_ota_bank_a: FwOtaBank = 0;
+pub const ra8_ota_bank_b: FwOtaBank = 1;
 pub const fw_ota_commit_reset = fw_secure_app.abi.fw_ota_commit_reset;
 
 // ---- NSC (ra8_nsc*.h) ------------------------------------------------------
-pub const k_ra8_nsc_xspi_max_read: u32 = 4096;
-pub const k_ra8_nsc_eth_frame_max: u32 = 1518;
-pub const k_ra8_nsc_log_msg_max_len: u32 = 128;
+pub const ra8_nsc_xspi_max_read: u32 = 4096;
+pub const ra8_nsc_eth_frame_max: u32 = 1518;
+pub const ra8_nsc_log_msg_max_len: u32 = 128;
 
 pub const Ra8NscBacklightCaps = extern struct {
     min_pct: u8 = 0,
@@ -470,12 +470,12 @@ pub const Ra8RmacConfig = extern struct {
 };
 
 pub const Ra8RmacPhySpeed = u8;
-pub const k_ra8_rmac_phy_speed_unknown: Ra8RmacPhySpeed = 0;
-pub const k_ra8_rmac_phy_speed_10_hd: Ra8RmacPhySpeed = 1;
-pub const k_ra8_rmac_phy_speed_10_fd: Ra8RmacPhySpeed = 2;
-pub const k_ra8_rmac_phy_speed_100_hd: Ra8RmacPhySpeed = 3;
-pub const k_ra8_rmac_phy_speed_100_fd: Ra8RmacPhySpeed = 4;
-pub const k_ra8_rmac_phy_speed_count: Ra8RmacPhySpeed = 5;
+pub const ra8_rmac_phy_speed_unknown: Ra8RmacPhySpeed = 0;
+pub const ra8_rmac_phy_speed_10_hd: Ra8RmacPhySpeed = 1;
+pub const ra8_rmac_phy_speed_10_fd: Ra8RmacPhySpeed = 2;
+pub const ra8_rmac_phy_speed_100_hd: Ra8RmacPhySpeed = 3;
+pub const ra8_rmac_phy_speed_100_fd: Ra8RmacPhySpeed = 4;
+pub const ra8_rmac_phy_speed_count: Ra8RmacPhySpeed = 5;
 
 pub const Ra8RmacPhyLink = extern struct {
     up: bool = false,
@@ -483,11 +483,11 @@ pub const Ra8RmacPhyLink = extern struct {
 };
 
 pub const Ra8RmacPhyAdvert = u16;
-pub const k_ra8_rmac_phy_advert_10_hd: Ra8RmacPhyAdvert = 0x0020;
-pub const k_ra8_rmac_phy_advert_10_fd: Ra8RmacPhyAdvert = 0x0040;
-pub const k_ra8_rmac_phy_advert_100_hd: Ra8RmacPhyAdvert = 0x0080;
-pub const k_ra8_rmac_phy_advert_100_fd: Ra8RmacPhyAdvert = 0x0100;
-pub const k_ra8_rmac_phy_advert_pause: Ra8RmacPhyAdvert = 0x0400;
+pub const ra8_rmac_phy_advert_10_hd: Ra8RmacPhyAdvert = 0x0020;
+pub const ra8_rmac_phy_advert_10_fd: Ra8RmacPhyAdvert = 0x0040;
+pub const ra8_rmac_phy_advert_100_hd: Ra8RmacPhyAdvert = 0x0080;
+pub const ra8_rmac_phy_advert_100_fd: Ra8RmacPhyAdvert = 0x0100;
+pub const ra8_rmac_phy_advert_pause: Ra8RmacPhyAdvert = 0x0400;
 
 pub const Ra8RmacStatus = extern struct {
     err_status: u32 = 0,
@@ -503,9 +503,9 @@ pub const Ra8RmacStats = extern struct {
     pause_rx: u32 = 0,
     false_carrier: u32 = 0,
     eee_count: u32 = 0,
-    pfc_tx_manual: [k_ra8_rmac_pfc_group_count]u32 = @splat(0),
-    pfc_tx_auto: [k_ra8_rmac_pfc_group_count]u32 = @splat(0),
-    pfc_rx: [k_ra8_rmac_pfc_rx_count]u32 = @splat(0),
+    pfc_tx_manual: [ra8_rmac_pfc_group_count]u32 = @splat(0),
+    pfc_tx_auto: [ra8_rmac_pfc_group_count]u32 = @splat(0),
+    pfc_rx: [ra8_rmac_pfc_rx_count]u32 = @splat(0),
     rx_overflow: u32 = 0,
     rx_hdr_crc_err: u32 = 0,
     rx_good_e: u32 = 0,
@@ -577,36 +577,36 @@ pub extern fn ra8_rmac_phy_link_status(port: Ra8RmacPort, phy_addr: u8, out_link
 pub const rmac_phy = struct {
     const Self = @This();
     pub const Ra8Err = common.Ra8Err;
-    pub const k_ra8_ok = common.k_ra8_ok;
-    pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-    pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-    pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-    pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-    pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-    pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-    pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-    pub const k_ra8_err_exists = common.k_ra8_err_exists;
+    pub const ok = common.ok;
+    pub const invalid_arg = common.invalid_arg;
+    pub const invalid_state = common.invalid_state;
+    pub const not_initialized = common.not_initialized;
+    pub const hw_timeout = common.hw_timeout;
+    pub const hw_error = common.hw_error;
+    pub const null_ptr = common.null_ptr;
+    pub const not_supported = common.not_supported;
+    pub const exists = common.exists;
     pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 
     pub const Ra8RmacPhyLsi = u8;
-    pub const k_ra8_rmac_phy_lsi_default: Self.Ra8RmacPhyLsi = 0;
-    pub const k_ra8_rmac_phy_lsi_ksz8091rnb: Self.Ra8RmacPhyLsi = 1;
-    pub const k_ra8_rmac_phy_lsi_ksz8041: Self.Ra8RmacPhyLsi = 2;
-    pub const k_ra8_rmac_phy_lsi_dp83620: Self.Ra8RmacPhyLsi = 3;
-    pub const k_ra8_rmac_phy_lsi_ics1894: Self.Ra8RmacPhyLsi = 4;
-    pub const k_ra8_rmac_phy_lsi_gpy111: Self.Ra8RmacPhyLsi = 5;
-    pub const k_ra8_rmac_phy_lsi_vsc8541: Self.Ra8RmacPhyLsi = 6;
-    pub const k_ra8_rmac_phy_lsi_custom: Self.Ra8RmacPhyLsi = 7;
-    pub const k_ra8_rmac_phy_lsi_count: Self.Ra8RmacPhyLsi = 8;
+    pub const ra8_rmac_phy_lsi_default: Self.Ra8RmacPhyLsi = 0;
+    pub const ra8_rmac_phy_lsi_ksz8091rnb: Self.Ra8RmacPhyLsi = 1;
+    pub const ra8_rmac_phy_lsi_ksz8041: Self.Ra8RmacPhyLsi = 2;
+    pub const ra8_rmac_phy_lsi_dp83620: Self.Ra8RmacPhyLsi = 3;
+    pub const ra8_rmac_phy_lsi_ics1894: Self.Ra8RmacPhyLsi = 4;
+    pub const ra8_rmac_phy_lsi_gpy111: Self.Ra8RmacPhyLsi = 5;
+    pub const ra8_rmac_phy_lsi_vsc8541: Self.Ra8RmacPhyLsi = 6;
+    pub const ra8_rmac_phy_lsi_custom: Self.Ra8RmacPhyLsi = 7;
+    pub const ra8_rmac_phy_lsi_count: Self.Ra8RmacPhyLsi = 8;
 
     pub const Ra8RmacPhySpeed = u8;
-    pub const k_ra8_rmac_phy_speed_no_link: Self.Ra8RmacPhySpeed = 0;
-    pub const k_ra8_rmac_phy_speed_10h: Self.Ra8RmacPhySpeed = 1;
-    pub const k_ra8_rmac_phy_speed_10f: Self.Ra8RmacPhySpeed = 2;
-    pub const k_ra8_rmac_phy_speed_100h: Self.Ra8RmacPhySpeed = 3;
-    pub const k_ra8_rmac_phy_speed_100f: Self.Ra8RmacPhySpeed = 4;
-    pub const k_ra8_rmac_phy_speed_1000h: Self.Ra8RmacPhySpeed = 5;
-    pub const k_ra8_rmac_phy_speed_1000f: Self.Ra8RmacPhySpeed = 6;
+    pub const ra8_rmac_phy_speed_no_link: Self.Ra8RmacPhySpeed = 0;
+    pub const ra8_rmac_phy_speed_10h: Self.Ra8RmacPhySpeed = 1;
+    pub const ra8_rmac_phy_speed_10f: Self.Ra8RmacPhySpeed = 2;
+    pub const ra8_rmac_phy_speed_100h: Self.Ra8RmacPhySpeed = 3;
+    pub const ra8_rmac_phy_speed_100f: Self.Ra8RmacPhySpeed = 4;
+    pub const ra8_rmac_phy_speed_1000h: Self.Ra8RmacPhySpeed = 5;
+    pub const ra8_rmac_phy_speed_1000f: Self.Ra8RmacPhySpeed = 6;
 
     pub const Ra8RmacPhyIo = extern struct {
         read: ?*const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) Self.Ra8Err = null,
@@ -642,9 +642,9 @@ pub const rmac_phy = struct {
 
 // ---- TSN (`ra8_tsn`) -----------------------------------------------------
 pub const Ra8TsnCalTemp = i16;
-pub const k_ra8_tsn_cal_temp_high_125: Ra8TsnCalTemp = 125;
-pub const k_ra8_tsn_cal_temp_high_105: Ra8TsnCalTemp = 105;
-pub const k_ra8_tsn_cal_temp_low_n40: Ra8TsnCalTemp = -40;
+pub const ra8_tsn_cal_temp_high_125: Ra8TsnCalTemp = 125;
+pub const ra8_tsn_cal_temp_high_105: Ra8TsnCalTemp = 105;
+pub const ra8_tsn_cal_temp_low_n40: Ra8TsnCalTemp = -40;
 
 pub const Ra8TsnConfig = extern struct {
     high_ref_degc: Ra8TsnCalTemp = 0,

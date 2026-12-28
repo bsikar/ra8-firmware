@@ -38,27 +38,27 @@ var disk: MemDisk = .{};
 
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
     const len: usize = @intCast(count * disk_block_size);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
     const len: usize = @intCast(count * disk_block_size);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = disk_block_size;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const backend: c.Ra8FsBackend = .{
@@ -108,15 +108,15 @@ fn fillPayload(buf: []u8) void {
 fn mountWithDataFile(out_h: *?*c.Ra8FsMount) !*c.Ra8FsFile {
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     var payload: [data_len]u8 = @splat(0);
     fillPayload(&payload);
     var wf: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "DATA.BIN", c.k_ra8_fs_mode_write, &wf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &payload, data_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "DATA.BIN", c.ra8_fs_mode_write, &wf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(wf, &payload, data_len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(wf));
     var rf: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "DATA.BIN", c.k_ra8_fs_mode_read, &rf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "DATA.BIN", c.ra8_fs_mode_read, &rf));
     out_h.* = h;
     return rf.?;
 }
@@ -134,56 +134,56 @@ test "fw_fs MC/DC: ra8_fs_mount null and ops guards" {
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(null, &h));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_mount(&backend, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mount(null, &h));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_mount(&backend, null));
 
     var no_read = backend;
     no_read.read_block = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&no_read, &h));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mount(&no_read, &h));
 
     var no_write = backend;
     no_write.write_block = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&no_write, &h));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mount(&no_write, &h));
 
     var no_cap = backend;
     no_cap.get_capacity = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&no_cap, &h));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_mount(&no_cap, &h));
 }
 
 test "fw_fs MC/DC: ra8_fs_open null guard" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     var f: ?*c.Ra8FsFile = null;
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "NONE.BIN", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_open(null, "A.BIN", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_open(h, null, c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_read, null));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, "NONE.BIN", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_open(null, "A.BIN", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_open(h, null, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_read, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
 
     var seen: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h, "/", countCb, &seen));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_listdir(null, "/", countCb, &seen));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_listdir(h, "/", null, &seen));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_listdir(h, null, countCb, &seen));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, "/", countCb, &seen));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_listdir(null, "/", countCb, &seen));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_listdir(h, "/", null, &seen));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_listdir(h, null, countCb, &seen));
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_unlink(h, "NONE.BIN"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_unlink(null, "A.BIN"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_unlink(h, null));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_unlink(h, "NONE.BIN"));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_unlink(null, "A.BIN"));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_unlink(h, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: ra8_fs_read pointer and short-read guards" {
@@ -193,55 +193,55 @@ test "fw_fs MC/DC: ra8_fs_read pointer and short-read guards" {
     var buf: [data_len]u8 = @splat(0);
     var got: u32 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, data_len, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_seek(f, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &buf, data_len, &got));
     try std.testing.expectEqual(data_len, got);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_read(null, &buf, data_len, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_read(f, null, data_len, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_read(f, &buf, data_len, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_read(null, &buf, data_len, &got));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_read(f, null, data_len, &got));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_read(f, &buf, data_len, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, data_len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_seek(f, data_len));
     got = poison;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, data_len, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &buf, data_len, &got));
     try std.testing.expectEqual(@as(u32, 0), got);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_seek(f, 0));
     got = poison;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, 0, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &buf, 0, &got));
     try std.testing.expectEqual(@as(u32, 0), got);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: ra8_fs_write pointer and state guards" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     var payload: [data_len]u8 = @splat(0);
     fillPayload(&payload);
 
     var wf: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WR.BIN", c.k_ra8_fs_mode_write, &wf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &payload, data_len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "WR.BIN", c.ra8_fs_mode_write, &wf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write(wf, &payload, data_len));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_write(null, &payload, data_len));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_write(wf, null, data_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_write(null, &payload, data_len));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_write(wf, null, data_len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(wf));
 
     var stale: c.Ra8FsFile = .{};
     stale.in_use = 0;
-    stale.mode = c.k_ra8_fs_mode_write;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_write(&stale, &payload, data_len));
+    stale.mode = c.ra8_fs_mode_write;
+    try std.testing.expectEqual(c.invalid_state, c.ra8_fs_write(&stale, &payload, data_len));
 
     var rf: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "WR.BIN", c.k_ra8_fs_mode_read, &rf));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_write(rf, &payload, data_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "WR.BIN", c.ra8_fs_mode_read, &rf));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_fs_write(rf, &payload, data_len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(rf));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
@@ -251,35 +251,35 @@ test "fw_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
     var pos: u64 = poison;
     var sz: u64 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_tell(f, &pos));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_tell(f, &pos));
     try std.testing.expectEqual(@as(u64, 0), pos);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_tell(null, &pos));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_tell(f, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_tell(null, &pos));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_tell(f, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &sz));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_size(f, &sz));
     try std.testing.expectEqual(@as(u64, data_len), sz);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_size(null, &sz));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_size(f, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_size(null, &sz));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_size(f, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs MC/DC: ra8_fs_format null and ops guards" {
     defer freeVolume();
     try buildFat16Volume();
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_format(null, &opts));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_format(&backend, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&backend, &opts));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_format(null, &opts));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_format(&backend, null));
 
     var no_write = backend;
     no_write.write_block = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_format(&no_write, &opts));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_format(&no_write, &opts));
 
     var no_cap = backend;
     no_cap.get_capacity = null;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_format(&no_cap, &opts));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_format(&no_cap, &opts));
 }

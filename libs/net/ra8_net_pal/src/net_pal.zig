@@ -15,13 +15,13 @@ pub const Mac = implementation.Mac;
 pub const LinkState = implementation.LinkState;
 const fw_err = @import("fw_core").err;
 pub const NetPalError = enum(u16) {
-    ok = fw_err.k_ra8_ok,
-    no_mem = fw_err.k_ra8_err_no_mem,
-    invalid_arg = fw_err.k_ra8_err_invalid_arg,
-    invalid_state = fw_err.k_ra8_err_invalid_state,
-    no_data = fw_err.k_ra8_err_no_data,
-    hw_init_failed = fw_err.k_ra8_err_hw_init_failed,
-    null_ptr = fw_err.k_ra8_err_null_ptr,
+    ok = fw_err.ok,
+    no_mem = fw_err.no_mem,
+    invalid_arg = fw_err.invalid_arg,
+    invalid_state = fw_err.invalid_state,
+    no_data = fw_err.no_data,
+    hw_init_failed = fw_err.hw_init_failed,
+    null_ptr = fw_err.null_ptr,
 };
 
 const tag: [:0]const u8 = "NET_PAL";

@@ -16,8 +16,8 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8IcuIrqCfg {
     var cfg: c.Ra8IcuIrqCfg = .{};
-    cfg.sense = c.k_ra8_icu_irqmd_falling;
-    cfg.filter_div = c.k_ra8_icu_fclksel_pclkb_64;
+    cfg.sense = c.ra8_icu_irqmd_falling;
+    cfg.filter_div = c.ra8_icu_fclksel_pclkb_64;
     cfg.filter_en = true;
     return cfg;
 }
@@ -25,18 +25,18 @@ fn makeCfg() c.Ra8IcuIrqCfg {
 // Golden bring-up: init + configure IRQ13 + readback IRQCR.
 test "icu_extint_demo: configure IRQ13 + readback" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
+    try std.testing.expectEqual(c.ok, c.ra8_icu_init());
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_configure_irq_pin(test_icu_extint_irq, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_icu_configure_irq_pin(test_icu_extint_irq, &cfg));
     var irqcr: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_read_irqcr(test_icu_extint_irq, &irqcr));
+    try std.testing.expectEqual(c.ok, c.ra8_icu_read_irqcr(test_icu_extint_irq, &irqcr));
 }
 
 // NULL cfg rejected by `ra8_icu_configure_irq_pin`.
 test "icu_extint_demo: NULL cfg rejected" {
     resetWorld();
     _ = c.ra8_icu_init();
-    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq, null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq, null) != c.ok);
 }
 
 // Out-of-range IRQ number rejected.
@@ -44,12 +44,12 @@ test "icu_extint_demo: out-of-range IRQ rejected" {
     resetWorld();
     _ = c.ra8_icu_init();
     const cfg = makeCfg();
-    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq_oor, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_icu_configure_irq_pin(test_icu_extint_irq_oor, &cfg) != c.ok);
 }
 
 // NULL `out_val` rejected by `ra8_icu_read_irqcr`.
 test "icu_extint_demo: NULL out_val rejected" {
     resetWorld();
     _ = c.ra8_icu_init();
-    try std.testing.expect(c.ra8_icu_read_irqcr(test_icu_extint_irq, null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_icu_read_irqcr(test_icu_extint_irq, null) != c.ok);
 }

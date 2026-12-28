@@ -212,9 +212,9 @@ test "Services defaults and comptime validation" {
 }
 
 test "fw_core facade routes DI, err, decomp, and native secure without C archive" {
-    try testing.expectEqual(fw_core.err.ok, fw_core.err.k_ra8_ok);
-    try testing.expectEqual(fw_core.err.invalid_arg, fw_core.err.k_ra8_err_invalid_arg);
-    try testing.expectEqual(fw_core.err.decomp_entries, fw_core.err.k_ra8_err_decomp_entries);
+    try testing.expectEqual(fw_core.err.ok, fw_core.err.ok);
+    try testing.expectEqual(fw_core.err.invalid_arg, fw_core.err.invalid_arg);
+    try testing.expectEqual(fw_core.err.decomp_entries, fw_core.err.decomp_entries);
 
     const lim = fw_core.decomp.defaultLimits();
     try testing.expect(lim.usable());

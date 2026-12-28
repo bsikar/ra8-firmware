@@ -24,8 +24,8 @@ test "fs alloc: an unbound mount gets the pre-allocation-hint behaviour" {
 
     fs_int.freeCountTook(&orphan, 1);
     fs_int.freeCountGave(&orphan, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fsinfoSeed(&orphan));
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.fsinfoFlush(&orphan));
+    try std.testing.expectEqual(c.ok, fs_int.fsinfoSeed(&orphan));
+    try std.testing.expectEqual(c.ok, fs_int.fsinfoFlush(&orphan));
 
     fs_int.allocStateRelease(&orphan);
     try std.testing.expectEqual(as_expect_hint, fs_int.allocHintGet(&orphan));

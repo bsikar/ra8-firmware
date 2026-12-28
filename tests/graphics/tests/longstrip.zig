@@ -169,7 +169,7 @@ fn tWtBlit(
     dst_y: i32,
 ) callconv(.c) c.Ra8Err {
     const b: *BlitCtx = @ptrCast(@alignCast(ctx.?));
-    if (bpp != t_wt_bpp or sw != t_wt_width) return c.k_ra8_fail;
+    if (bpp != t_wt_bpp or sw != t_wt_width) return c.fail;
 
     for (0..sh) |row_u| {
         const row: i32 = @intCast(row_u);
@@ -187,13 +187,13 @@ fn tWtBlit(
             const sp = px.?[soff .. soff + 3];
             var expect: [3]u8 = undefined;
             tWtPixel(@intCast(col), canvas_y, &expect);
-            if (!std.mem.eql(u8, &expect, sp)) return c.k_ra8_fail;
+            if (!std.mem.eql(u8, &expect, sp)) return c.fail;
             const doff = ((@as(usize, @intCast(fy)) * t_wt_view_w) + @as(usize, @intCast(fx))) * 3;
             @memcpy(view_fb[doff .. doff + 3], sp);
             b.px_checked += 1;
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tWtOpen(wt: *c.Longstrip) !void {
@@ -205,7 +205,7 @@ fn tWtOpen(wt: *c.Longstrip) !void {
         .scratch = null,
         .scratch_cap = 0,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.jof_parse(c.jof_memstore_pread, &store, total, &dctx.info));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.jof_parse(c.jof_memstore_pread, &store, total, &dctx.info));
 
     const ccfg = c.FwTileCacheCfg{
         .cell_mem = &cells,
@@ -219,7 +219,7 @@ fn tWtOpen(wt: *c.Longstrip) !void {
         .decode = c.longstrip_tile_decode,
         .decode_ctx = &dctx,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_init(&state_cache, &ccfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_init(&state_cache, &ccfg));
 
     const wcfg = c.LongstripCfg{
         .pread = c.jof_memstore_pread,
@@ -232,7 +232,7 @@ fn tWtOpen(wt: *c.Longstrip) !void {
         .blit = tWtBlit,
         .blit_ctx = &state_blit,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_open(wt, &wcfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_open(wt, &wcfg));
 }
 
 // MC/DC: Decision A `if (viewport_w == 0 || viewport_h == 0)` (2 conditions).
@@ -258,18 +258,18 @@ test "open_validates_inputs" {
     };
 
     cfg.viewport_w = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.longstrip_open(&wt, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.longstrip_open(&wt, &cfg));
     cfg.viewport_w = t_wt_view_w;
 
     cfg.viewport_h = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.longstrip_open(&wt, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.longstrip_open(&wt, &cfg));
     cfg.viewport_h = t_wt_view_h;
 
     var nn = cfg;
     nn.pread = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.longstrip_open(&wt, &nn));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.longstrip_open(null, &cfg));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.longstrip_open(&wt, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.longstrip_open(&wt, &nn));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.longstrip_open(null, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.longstrip_open(&wt, null));
 }
 
 test "open_rejects_non_band_atlas" {
@@ -290,7 +290,7 @@ test "open_rejects_non_band_atlas" {
         .blit_ctx = &state_blit,
     };
     var wt: c.Longstrip = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.longstrip_open(&wt, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_supported), c.longstrip_open(&wt, &cfg));
 }
 
 test "geometry_band_math" {
@@ -298,15 +298,15 @@ test "geometry_band_math" {
     try tWtOpen(&wt);
 
     var band: u16 = band_index_poison_wide;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_band_at_y(&wt, 0, &band));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_band_at_y(&wt, 0, &band));
     try std.testing.expectEqual(@as(u16, 0), band);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_band_at_y(&wt, 63, &band));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_band_at_y(&wt, 63, &band));
     try std.testing.expectEqual(@as(u16, 0), band);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_band_at_y(&wt, 64, &band));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_band_at_y(&wt, 64, &band));
     try std.testing.expectEqual(@as(u16, 1), band);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_band_at_y(&wt, 799, &band));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_band_at_y(&wt, 799, &band));
     try std.testing.expectEqual(@as(u16, 12), band);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_out_of_range), c.longstrip_band_at_y(&wt, 800, &band));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.out_of_range), c.longstrip_band_at_y(&wt, 800, &band));
 
     try std.testing.expectEqual(@as(i32, 0), c.longstrip_clamp_scroll(&wt, -100));
     try std.testing.expectEqual(t_wt_max_scroll, c.longstrip_clamp_scroll(&wt, 100000));
@@ -314,11 +314,11 @@ test "geometry_band_math" {
 
     var first: u16 = band_index_poison;
     var last: u16 = band_index_poison;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_visible_bands(&wt, 0, &first, &last));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_visible_bands(&wt, 0, &first, &last));
     try std.testing.expectEqual(@as(u16, 0), first);
     try std.testing.expectEqual(@as(u16, 3), last);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_visible_bands(&wt, t_wt_max_scroll, &first, &last));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_visible_bands(&wt, t_wt_max_scroll, &first, &last));
     try std.testing.expectEqual(@as(u16, 8), first);
     try std.testing.expectEqual(@as(u16, 12), last);
 }
@@ -341,7 +341,7 @@ test "scroll_zero_skip_full_traversal" {
         state_blit.px_checked = 0;
 
         var st: c.LongstripRenderStats = .{};
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &st));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &st));
         try std.testing.expectEqual(@as(u32, 0), st.skipped);
         const rem: u32 = t_wt_height - @as(u32, @intCast(wt.scroll_y));
         const expect_rows: u32 = @min(rem, @as(u32, t_wt_view_h));
@@ -360,18 +360,18 @@ test "scroll_by_end_pin" {
     var wt: c.Longstrip = .{};
     try tWtOpen(&wt);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, 7));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_scroll_by(&wt, 300));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, 7));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_scroll_by(&wt, 300));
     try std.testing.expectEqual(@as(i32, 300), wt.scroll_y);
     try std.testing.expectEqual(@as(i32, 7), wt.velocity);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, 9));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_scroll_by(&wt, 100000));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, 9));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_scroll_by(&wt, 100000));
     try std.testing.expectEqual(t_wt_max_scroll, wt.scroll_y);
     try std.testing.expectEqual(@as(i32, 0), wt.velocity);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, -9));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_scroll_by(&wt, -100000));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, -9));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_scroll_by(&wt, -100000));
     try std.testing.expectEqual(@as(i32, 0), wt.scroll_y);
     try std.testing.expectEqual(@as(i32, 0), wt.velocity);
 }
@@ -380,7 +380,7 @@ test "fling_converges_and_clamps" {
     var wt: c.Longstrip = .{};
     try tWtOpen(&wt);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, 200));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, 200));
     var ticks: i32 = 0;
     var moved_from_top = false;
     while (c.longstrip_tick(&wt)) {
@@ -394,7 +394,7 @@ test "fling_converges_and_clamps" {
 
     _ = c.longstrip_scroll_by(&wt, scroll_beyond_ends);
     try std.testing.expectEqual(t_wt_max_scroll, wt.scroll_y);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, -200));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, -200));
     ticks = 0;
     while (c.longstrip_tick(&wt)) {
         ticks += 1;
@@ -413,30 +413,30 @@ test "prefetch_bounded" {
 
     var hits0: u32 = 0;
     var miss0: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, &hits0, &miss0, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, &hits0, &miss0, null));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_prefetch(&wt, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_prefetch(&wt, 0));
     var miss1: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, null, &miss1, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, null, &miss1, null));
     try std.testing.expectEqual(miss0, miss1);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_fling(&wt, 5));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_prefetch(&wt, 2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_fling(&wt, 5));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_prefetch(&wt, 2));
     var miss2: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, null, &miss2, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, null, &miss2, null));
     try std.testing.expect(miss2 > miss1);
 
     state_blit.scroll_y = wt.scroll_y;
     state_blit.px_checked = 0;
     var st: c.LongstripRenderStats = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &st));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &st));
     try std.testing.expectEqual(@as(u32, 0), st.skipped);
 
     var small = wt;
     small.band_count = 1;
     small.scroll_y = 0;
     small.max_scroll = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_prefetch(&small, 2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_prefetch(&small, 2));
 }
 
 test "bounded_resident_memory" {
@@ -448,21 +448,21 @@ test "bounded_resident_memory" {
         _ = c.longstrip_scroll_by(&wt, target - wt.scroll_y);
         state_blit.scroll_y = wt.scroll_y;
         var st: c.LongstripRenderStats = .{};
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &st));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &st));
         try std.testing.expectEqual(@as(u32, 0), st.skipped);
     }
     var ev: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, null, null, &ev));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, null, null, &ev));
     try std.testing.expect(ev >= (t_wt_bands - t_wt_cells));
 
     var miss_before: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, null, &miss_before, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, null, &miss_before, null));
     _ = c.longstrip_scroll_by(&wt, -scroll_beyond_ends);
     state_blit.scroll_y = wt.scroll_y;
     var st: c.LongstripRenderStats = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &st));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &st));
     var miss_after: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_stats(&state_cache, null, &miss_after, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_stats(&state_cache, null, &miss_after, null));
     try std.testing.expect(miss_after > miss_before);
 }
 
@@ -471,14 +471,14 @@ test "set_viewport_validates" {
     var wt: c.Longstrip = .{};
     try tWtOpen(&wt);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_set_viewport(&wt, t_wt_view_w, t_wt_view_h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_set_viewport(&wt, t_wt_view_w, t_wt_view_h));
     try std.testing.expectEqual(t_wt_max_scroll, wt.max_scroll);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.longstrip_set_viewport(&wt, 0, t_wt_view_h));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.longstrip_set_viewport(&wt, t_wt_view_w, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.longstrip_set_viewport(&wt, 0, t_wt_view_h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.longstrip_set_viewport(&wt, t_wt_view_w, 0));
 
     try std.testing.expectEqual(t_wt_max_scroll, wt.max_scroll);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.longstrip_set_viewport(null, 1, 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.longstrip_set_viewport(null, 1, 1));
 }
 
 test "paginated_last_page_is_not_clamped" {
@@ -492,12 +492,12 @@ test "paginated_last_page_is_not_clamped" {
         const top: u32 = @as(u32, @intCast(p)) * page_h;
         const remain: u32 = t_wt_height - top;
         const content: u32 = @min(remain, page_h);
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_set_viewport(&wt, t_wt_view_w, @intCast(content)));
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_scroll_by(&wt, @as(i32, @intCast(top)) - wt.scroll_y));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_set_viewport(&wt, t_wt_view_w, @intCast(content)));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_scroll_by(&wt, @as(i32, @intCast(top)) - wt.scroll_y));
         try std.testing.expectEqual(@as(i32, @intCast(top)), wt.scroll_y);
         state_blit.scroll_y = wt.scroll_y;
         var st: c.LongstripRenderStats = .{};
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &st));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &st));
         try std.testing.expectEqual(content, st.covered_rows);
     }
     try std.testing.expectEqual(@as(i32, @intCast(t_wt_height - t_wt_last_band_h)), wt.scroll_y);

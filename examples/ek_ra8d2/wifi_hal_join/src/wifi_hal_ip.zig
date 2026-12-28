@@ -6,8 +6,8 @@
 const core = @import("wifi_hal_core.zig");
 const nt = @import("net_types");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_null_ptr: u16 = 1284;
+const ok: u16 = 0;
+const null_ptr: u16 = 1284;
 
 const wifi_hal_pkt_payload: u32 = 1568;
 const wifi_hal_pool_bytes: usize = 40960;
@@ -69,9 +69,9 @@ const ipif_cfg = Ra8IpifCfg{
 };
 
 pub fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, out_opt: ?*core.Ra8WifiLease) callconv(.c) u16 {
-    const ctx = ip_ctx orelse return k_ra8_err_null_ptr;
-    const mac = mac_opt orelse return k_ra8_err_null_ptr;
-    const out = out_opt orelse return k_ra8_err_null_ptr;
+    const ctx = ip_ctx orelse return null_ptr;
+    const mac = mac_opt orelse return null_ptr;
+    const out = out_opt orelse return null_ptr;
     bind = .{
         .ipif = &ipif_val,
         .cfg = &ipif_cfg,
@@ -79,7 +79,7 @@ pub fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, o
     };
     _ = ra8_ipif_down(&ipif_val);
     const leased = ra8_ipif_wifi_bind(&bind, mac, out);
-    if (leased != k_ra8_ok) return leased;
+    if (leased != ok) return leased;
     out.bound = (out.ip != 0);
-    return k_ra8_ok;
+    return ok;
 }

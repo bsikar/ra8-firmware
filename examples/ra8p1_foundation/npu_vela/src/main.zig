@@ -8,14 +8,13 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_no_mem: u16 = 258;
-const k_ra8_npu_region_1: usize = 1;
-const k_ra8_npu_region_2: usize = 2;
-const k_ra8_npu_region_count: usize = 8;
+const no_mem: u16 = 258;
+const ra8_npu_region_1: usize = 1;
+const ra8_npu_region_2: usize = 2;
+const ra8_npu_region_count: usize = 8;
 
-const k_ra8_npu_fake_word_count: usize = 3;
-const k_ra8_npu_fake_word_const: usize = 4;
+const ra8_npu_fake_word_count: usize = 3;
+const ra8_npu_fake_word_const: usize = 4;
 
 const npu_vela_baud: u32 = 115200;
 const npu_vela_arena: usize = 128;
@@ -50,7 +49,7 @@ const Ra8NpuJob = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
     region_count: u8 = 0,
-    region_base: [k_ra8_npu_region_count]u64 = @splat(0),
+    region_base: [ra8_npu_region_count]u64 = @splat(0),
 };
 
 const Ra8NpuArena = extern struct {
@@ -81,8 +80,8 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (board.console.init(npu_vela_baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (board.console.init(npu_vela_baud) != core.err.ok) panicHalt();
 }
 
 fn readCmdWord(stream: *const anyopaque, widx: usize) u32 {
@@ -93,10 +92,10 @@ fn readCmdWord(stream: *const anyopaque, widx: usize) u32 {
 
 fn verify(job: *const Ra8NpuJob, out_check: *u32) bool {
     const stream = job.cmd_stream orelse return false;
-    const input: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[k_ra8_npu_region_1])));
-    const output: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[k_ra8_npu_region_2])));
-    const konst = readCmdWord(stream, k_ra8_npu_fake_word_const);
-    const count = readCmdWord(stream, k_ra8_npu_fake_word_count);
+    const input: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[ra8_npu_region_1])));
+    const output: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[ra8_npu_region_2])));
+    const konst = readCmdWord(stream, ra8_npu_fake_word_const);
+    const count = readCmdWord(stream, ra8_npu_fake_word_count);
     var check = npu_vela_fnv_offset;
     var ok = true;
     for (0..count) |i| {
@@ -111,16 +110,16 @@ fn verify(job: *const Ra8NpuJob, out_check: *u32) bool {
 fn runJob(out_job: *Ra8NpuJob) u16 {
     var need: u32 = 0;
     var err = ra8_npu_arena_bytes(&addk_fake_data, addk_fake_data.len, &need);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     @as(*volatile u32, &g_npu_vela_arena_need).* = need;
-    if (need > npu_vela_arena) return k_ra8_err_no_mem;
+    if (need > npu_vela_arena) return no_mem;
     const arena = Ra8NpuArena{ .base = &npu_vela_arena_state, .bytes = npu_vela_arena };
     err = ra8_npu_load(&addk_fake_data, addk_fake_data.len, &arena, out_job);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.abi.ra8_npu_submit(out_job);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.abi.ra8_npu_run();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return hal.abi.ra8_npu_wait();
 }
 
@@ -161,13 +160,13 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (hal.abi.ra8_npu_init() == k_ra8_ok) {
+    if (hal.abi.ra8_npu_init() == core.err.ok) {
         _ = hal.abi.ra8_npu_read_id(&id);
         @as(*volatile u32, &g_npu_vela_id).* = id;
         var job = Ra8NpuJob{};
         const rc = runJob(&job);
         load_ok = (job.cmd_stream != null);
-        run_ok = (rc == k_ra8_ok);
+        run_ok = (rc == core.err.ok);
         const matched = run_ok and load_ok and verify(&job, &check);
         @as(*volatile u32, &g_npu_vela_check).* = check;
         pass = load_ok and run_ok and matched and (id != 0);

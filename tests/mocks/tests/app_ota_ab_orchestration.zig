@@ -12,10 +12,10 @@ const t_outcome_rolled_back: u8 = 1;
 const t_outcome_indeterminate: u8 = 2;
 
 fn tClassify(result: c.Ra8Err, state: c.FwOtaState) u8 {
-    if (result == c.k_ra8_ok and state == c.k_ra8_ota_state_done) {
+    if (result == c.ok and state == c.ra8_ota_state_done) {
         return t_outcome_committed;
     }
-    if (result != c.k_ra8_ok and state == c.k_ra8_ota_state_error) {
+    if (result != c.ok and state == c.ra8_ota_state_error) {
         return t_outcome_rolled_back;
     }
     return t_outcome_indeterminate;
@@ -55,14 +55,14 @@ var state_net: TNet = .{};
 var sha_ctx: c.Ra8RsipSha256Ctx = .{};
 var image_good: [t_image_bytes]u8 = @splat(0);
 var image_bad: [t_image_bytes]u8 = @splat(0);
-var good_digest: [c.k_ra8_ota_sha256_bytes]u8 = @splat(0);
+var good_digest: [c.ra8_ota_sha256_bytes]u8 = @splat(0);
 
 fn tNetOpen(ctx: ?*anyopaque, url: ?[*:0]const u8, out_len: ?*u32) callconv(.c) c.Ra8Err {
     _ = url;
     const n: *TNet = @ptrCast(@alignCast(ctx.?));
     n.pos = 0;
     out_len.?.* = n.len;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tNetRead(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, out_len: ?*u32) callconv(.c) c.Ra8Err {
@@ -74,12 +74,12 @@ fn tNetRead(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, out_len: ?*u32) callconv(.c
         n.pos += k;
     }
     out_len.?.* = k;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tNetClose(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = ctx;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tShaInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
@@ -105,27 +105,27 @@ fn tEcdsa(
     _ = bound;
     _ = sig;
     if (pubkey != t_demo_pubkey or sig_len != t_sig_bytes) {
-        return c.k_ra8_err_hw_error;
+        return c.hw_error;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tFlashErase(ctx: ?*anyopaque, addr: u32, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     @memset(state_flash.bank[addr .. addr + len], t_byte_all_ones);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tFlashProgram(ctx: ?*anyopaque, addr: u32, src: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     @memcpy(state_flash.bank[addr .. addr + len], src.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tFlashReadback(ctx: ?*anyopaque, addr: u32, dst: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
     @memcpy(dst.?[0..len], state_flash.bank[addr .. addr + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) callconv(.c) c.Ra8Err {
@@ -133,7 +133,7 @@ fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) callconv
     _ = persistent;
     state_flash.set_startup_called = true;
     state_flash.bootsel_bank = which_bank;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn tMakeCfg(cfg: *c.FwOtaCfg) void {
@@ -183,7 +183,7 @@ fn tPrepImages() !void {
     }
     image_bad[0] = image_good[0] ^ t_byte_all_ones;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_rsip_sha256(@ptrCast(&image_good[0]), t_image_bytes, @ptrCast(&good_digest)),
     );
 }
@@ -197,13 +197,13 @@ fn tRun(source: []const u8, m: *const c.FwOtaManifest) !u8 {
     var cfg: c.FwOtaCfg = .{};
     tMakeCfg(&cfg);
     _ = c.fw_ota_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.fw_ota_init(&cfg));
 
     var r = c.fw_ota_download_to_inactive_bank(m);
-    if (r == c.k_ra8_ok) {
+    if (r == c.ok) {
         r = c.fw_ota_verify_signature(m);
     }
-    if (r == c.k_ra8_ok) {
+    if (r == c.ok) {
         r = c.fw_ota_commit_and_reboot();
     }
     const st = c.fw_ota_get_state();
@@ -214,15 +214,15 @@ fn tRun(source: []const u8, m: *const c.FwOtaManifest) !u8 {
 // MC/DC: Decisions D1 `(result == ok) && (state == done)` and D2 `(result != ok) && (state == error)`.
 test "ota_ab: classify MC/DC" {
     _ = t_bank_a;
-    try std.testing.expectEqual(t_outcome_committed, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_done));
+    try std.testing.expectEqual(t_outcome_committed, tClassify(c.ok, c.ra8_ota_state_done));
     try std.testing.expectEqual(
         t_outcome_rolled_back,
-        tClassify(c.k_ra8_err_crc_mismatch, c.k_ra8_ota_state_error),
+        tClassify(c.crc_mismatch, c.ra8_ota_state_error),
     );
-    try std.testing.expectEqual(t_outcome_indeterminate, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_error));
+    try std.testing.expectEqual(t_outcome_indeterminate, tClassify(c.ok, c.ra8_ota_state_error));
     try std.testing.expectEqual(
         t_outcome_indeterminate,
-        tClassify(c.k_ra8_err_crc_mismatch, c.k_ra8_ota_state_done),
+        tClassify(c.crc_mismatch, c.ra8_ota_state_done),
     );
 }
 

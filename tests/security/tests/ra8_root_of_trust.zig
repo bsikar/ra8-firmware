@@ -48,10 +48,10 @@ fn writeU32Le(buf: []u8, off: usize, val: u32) void {
 
 fn buildSignedTrailer(body: []const u8, out: *c.Ra8RotTrailer) !void {
     ensurePsaInit();
-    var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var digest: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
-        c.k_ra8_psa_alg_sha_256,
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_hash_compute(
+        c.ra8_psa_alg_sha_256,
         body.ptr,
         body.len,
         &digest,
@@ -61,36 +61,36 @@ fn buildSignedTrailer(body: []const u8, out: *c.Ra8RotTrailer) !void {
 
     var rootkey: ?[*]const u8 = null;
     var rootlen: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
     var sattr: c.FwPsaKeyAttr = .{};
-    sattr.type = c.k_ra8_psa_key_type_ecc_p256_priv;
-    sattr.alg = c.k_ra8_psa_alg_ecdsa_sha_256;
-    sattr.usage = c.k_ra8_psa_usage_sign;
+    sattr.type = c.ra8_psa_key_type_ecc_p256_priv;
+    sattr.alg = c.ra8_psa_alg_ecdsa_sha_256;
+    sattr.usage = c.ra8_psa_usage_sign;
     var signer: c.FwPsaKey = null;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
 
-    var sig: [c.k_ra8_rot_sig_bytes]u8 = @splat(0);
+    var sig: [c.ra8_rot_sig_bytes]u8 = @splat(0);
     var siglen: usize = 0;
-    var combined: [@sizeOf(u32) + c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var combined: [@sizeOf(u32) + c.ra8_rot_digest_bytes]u8 = @splat(0);
     for (0..@sizeOf(u32)) |i| {
         combined[i] = @truncate(test_rot_img_ver >> @intCast(i * test_octet_bits));
     }
     @memcpy(combined[@sizeOf(u32)..], &digest);
 
-    var signed_material: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
+    var signed_material: [c.ra8_rot_digest_bytes]u8 = @splat(0);
     var bound_len: usize = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_hash_compute(
-        c.k_ra8_psa_alg_sha_256,
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_hash_compute(
+        c.ra8_psa_alg_sha_256,
         &combined,
         combined.len,
         &signed_material,
         signed_material.len,
         &bound_len,
     ));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_psa_sign_hash(
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_psa_sign_hash(
         signer,
-        c.k_ra8_psa_alg_ecdsa_sha_256,
+        c.ra8_psa_alg_ecdsa_sha_256,
         &signed_material,
         signed_material.len,
         &sig,
@@ -100,8 +100,8 @@ fn buildSignedTrailer(body: []const u8, out: *c.Ra8RotTrailer) !void {
     _ = c.fw_psa_key_destroy(signer);
 
     out.* = c.Ra8RotTrailer{};
-    out.magic = @intCast(c.k_ra8_rot_trailer_magic);
-    out.version = @intCast(c.k_ra8_rot_version);
+    out.magic = @intCast(c.ra8_rot_trailer_magic);
+    out.version = @intCast(c.ra8_rot_version);
     out.img_version = test_rot_img_ver;
     out.body_len = @intCast(body.len);
     out.sig_len = @intCast(siglen);
@@ -120,7 +120,7 @@ test "ra8_rot: valid signature -> launch allowed" {
     fillBody(&body);
     var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: invalid signature -> denied" {
@@ -129,7 +129,7 @@ test "ra8_rot: invalid signature -> denied" {
     var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     trailer.sig[0] ^= t_byte_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.crc_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: forged img_version -> denied" {
@@ -138,7 +138,7 @@ test "ra8_rot: forged img_version -> denied" {
     var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     trailer.img_version +%= 1;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_crc_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.crc_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: tampered body (hash mismatch) -> denied" {
@@ -147,7 +147,7 @@ test "ra8_rot: tampered body (hash mismatch) -> denied" {
     var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
     body[0] ^= t_tamper_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_rot_verify_image(&body, test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: missing trailer / body -> denied" {
@@ -155,8 +155,8 @@ test "ra8_rot: missing trailer / body -> denied" {
     fillBody(&body);
     var trailer: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &trailer);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(&body, test_rot_body_len, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_verify_image(null, test_rot_body_len, &trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rot_verify_image(&body, test_rot_body_len, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rot_verify_image(null, test_rot_body_len, &trailer));
 }
 
 test "ra8_rot: trailer magic/version (MC/DC)" {
@@ -164,15 +164,15 @@ test "ra8_rot: trailer magic/version (MC/DC)" {
     fillBody(&body);
     var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
 
     var bad_magic = good;
     bad_magic.magic = test_rot_bad_magic;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, test_rot_body_len, &bad_magic));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_rot_verify_image(&body, test_rot_body_len, &bad_magic));
 
     var bad_ver = good;
     bad_ver.version = test_rot_bad_ver;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&body, test_rot_body_len, &bad_ver));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_rot_verify_image(&body, test_rot_body_len, &bad_ver));
 }
 
 test "ra8_rot: body_len sanity/cross-check (MC/DC)" {
@@ -180,19 +180,19 @@ test "ra8_rot: body_len sanity/cross-check (MC/DC)" {
     fillBody(&body);
     var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
 
     var zero = good;
     zero.body_len = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, 0, &zero));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_rot_verify_image(&body, 0, &zero));
 
     var toobig = good;
-    toobig.body_len = @as(u32, c.k_ra8_rot_body_max) + 1;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, @as(u32, c.k_ra8_rot_body_max) + 1, &toobig));
+    toobig.body_len = @as(u32, c.ra8_rot_body_max) + 1;
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_rot_verify_image(&body, @as(u32, c.ra8_rot_body_max) + 1, &toobig));
 
     var mismatch = good;
     mismatch.body_len = test_rot_body_len / 2;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &mismatch));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &mismatch));
 }
 
 test "ra8_rot: sig_len sanity (MC/DC)" {
@@ -200,15 +200,15 @@ test "ra8_rot: sig_len sanity (MC/DC)" {
     fillBody(&body);
     var good: c.Ra8RotTrailer = undefined;
     try buildSignedTrailer(&body, &good);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_verify_image(&body, test_rot_body_len, &good));
 
     var zero = good;
     zero.sig_len = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &zero));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &zero));
 
     var toobig = good;
     toobig.sig_len = test_rot_siglen_hi;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &toobig));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_size), c.ra8_rot_verify_image(&body, test_rot_body_len, &toobig));
 }
 
 test "ra8_rot: trailer_after + root_public_key accessors" {
@@ -221,16 +221,16 @@ test "ra8_rot: trailer_after + root_public_key accessors" {
 
     try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(null, test_rot_body_len));
     try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(&image, 0));
-    try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(&image, @as(u32, c.k_ra8_rot_body_max) + 1));
+    try testing.expectEqual(@as(?*const c.Ra8RotTrailer, null), c.ra8_rot_trailer_after(&image, @as(u32, c.ra8_rot_body_max) + 1));
 
     var key: ?[*]const u8 = null;
     var len: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_root_public_key(&key, &len));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_root_public_key(&key, &len));
     try testing.expect(key != null);
-    try testing.expectEqual(@as(u32, c.k_ra8_rot_pubkey_bytes), len);
+    try testing.expectEqual(@as(u32, c.ra8_rot_pubkey_bytes), len);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(null, &len));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rot_root_public_key(&key, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rot_root_public_key(null, &len));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rot_root_public_key(&key, null));
 }
 
 test "ra8_rot: body_len-from-header path (genuine / tampered / lied len)" {
@@ -247,12 +247,12 @@ test "ra8_rot: body_len-from-header path (genuine / tampered / lied len)" {
     try testing.expectEqual(test_ns_body_len, len);
     const trailer = c.ra8_rot_trailer_after(&img, len);
     try testing.expectEqual(@intFromPtr(&img[test_ns_body_len]), @intFromPtr(trailer));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rot_verify_image(&img, len, trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rot_verify_image(&img, len, trailer));
 
     img[test_ns_tamper_off] ^= t_tamper_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_checksum_mismatch), c.ra8_rot_verify_image(&img, len, trailer));
+    try testing.expectEqual(@as(c.Ra8Err, c.checksum_mismatch), c.ra8_rot_verify_image(&img, len, trailer));
     img[test_ns_tamper_off] ^= t_tamper_mask;
 
     const wrong = c.ra8_rot_trailer_after(&img, test_ns_lied_len);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.ra8_rot_verify_image(&img, test_ns_lied_len, wrong));
+    try testing.expectEqual(@as(c.Ra8Err, c.validation_failed), c.ra8_rot_verify_image(&img, test_ns_lied_len, wrong));
 }

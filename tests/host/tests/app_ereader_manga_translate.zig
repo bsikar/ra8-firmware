@@ -15,7 +15,7 @@ const mt_tile_edge: u32 = 256;
 const mt_cap_edge: u32 = 2048;
 const mt_cell_bytes: u32 = 256 * 256;
 const mt_view_cols: u32 = ((mt_fb_w + mt_tile_edge - 1) / mt_tile_edge) + 1;
-const mt_view_rows: u32 = (((mt_fb_h - mg.k_mg_statusbar_h) + mt_tile_edge - 1) / mt_tile_edge) + 1;
+const mt_view_rows: u32 = (((mt_fb_h - mg.mg_statusbar_h) + mt_tile_edge - 1) / mt_tile_edge) + 1;
 const mt_cells: u32 = (mt_view_cols + 1) * (mt_view_rows + 1);
 const mt_buckets: u32 = 64;
 const mt_scratch: usize = 96 * 1024;
@@ -154,8 +154,8 @@ fn ensureOrigBaseline() !void {
 }
 
 fn mtContentMatchesOrig() bool {
-    const row_start: usize = mg.k_mg_statusbar_h;
-    const row_limit: usize = mt_fb_h - mg.k_mg_minimap_h - mg.k_mg_minimap_pad - 1;
+    const row_start: usize = mg.mg_statusbar_h;
+    const row_limit: usize = mt_fb_h - mg.mg_minimap_h - mg.mg_minimap_pad - 1;
     for (row_start..row_limit) |row| {
         const off = row * mt_fb_w;
         if (!std.mem.eql(u16, state_fb[off..][0..mt_fb_w], orig_fb[off..][0..mt_fb_w])) {
@@ -175,7 +175,7 @@ test "ereader_manga_translate: unbound baseline unchanged" {
     try std.testing.expectEqual(mt_golden_crc, mg.mg_fnv1a(&state_fb, @intCast(@sizeOf(@TypeOf(state_fb)))));
     @memcpy(&orig_fb, &state_fb);
     orig_fb_ready = true;
-    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&reader, mt_toggle_x, mt_bar_y));
+    try std.testing.expectEqual(mg.mg_zone_none, mg.mg_zone_hit(&reader, mt_toggle_x, mt_bar_y));
     var st: [mt_popup_hdr_w]u8 = @splat(0);
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_status(&reader, &st, @intCast(st.len)));
     try std.testing.expectEqualStrings("MANGA  1:1  x=0 y=0", std.mem.sliceTo(&st, 0));
@@ -191,11 +191,11 @@ test "ereader_manga_translate: per-title toggle and LRU isolation" {
     const ctrn = mg_fix.mg_translate_fixture_ctx();
     try std.testing.expect(ctrn != null);
     const trn: *mg_trn.mg_translate_ctx_t = @ptrCast(@alignCast(reader.trn.?));
-    try std.testing.expect(!mg_trn.mg_translate_get_title_mode(trn, mg_fix.k_mg_trn_fix_title_id));
+    try std.testing.expect(!mg_trn.mg_translate_get_title_mode(trn, mg_fix.mg_trn_fix_title_id));
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
     try std.testing.expect(mtContentMatchesOrig());
 
-    var mode_lbl: [mg_trn.k_mg_trn_label_cap]u8 = @splat(0);
+    var mode_lbl: [mg_trn.mg_trn_label_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.ra8_ok,
         mg_trn.mg_translate_format_mode_pill(trn, &mode_lbl, @intCast(mode_lbl.len)),
@@ -203,11 +203,11 @@ test "ereader_manga_translate: per-title toggle and LRU isolation" {
     try std.testing.expectEqualStrings("ORIG", std.mem.sliceTo(&mode_lbl, 0));
 
     try std.testing.expectEqual(
-        mg.k_mg_zone_trn_toggle,
+        mg.mg_zone_trn_toggle,
         mg.mg_zone_hit(&reader, mt_toggle_x, mt_bar_y),
     );
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_toggle_x, mt_bar_y));
-    try std.testing.expect(mg_trn.mg_translate_get_title_mode(trn, mg_fix.k_mg_trn_fix_title_id));
+    try std.testing.expect(mg_trn.mg_translate_get_title_mode(trn, mg_fix.mg_trn_fix_title_id));
     try std.testing.expect(mg_trn.mg_translate_overlays_active(trn));
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
     try std.testing.expect(!mtContentMatchesOrig());
@@ -225,7 +225,7 @@ test "ereader_manga_translate: per-title toggle and LRU isolation" {
         mg_trn.mg_translate_open_title(trn, mt_title_alt, @ptrCast(&alt), 1, 0),
     );
     try std.testing.expect(!mg_trn.mg_translate_get_title_mode(trn, mt_title_alt));
-    try std.testing.expect(mg_trn.mg_translate_get_title_mode(trn, mg_fix.k_mg_trn_fix_title_id));
+    try std.testing.expect(mg_trn.mg_translate_get_title_mode(trn, mg_fix.mg_trn_fix_title_id));
 
     var i: u32 = 0;
     while (i < mt_extra_titles) : (i += 1) {
@@ -252,13 +252,13 @@ test "ereader_manga_translate: bubble tap source + OCR confidence" {
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_b0_panel_x, mt_b0_panel_y));
     try std.testing.expect(trn.popup.open);
     try std.testing.expectEqual(@as(u16, 0), trn.popup.reading_order);
-    try std.testing.expectEqual(@as(u16, @intCast(mg_fix.k_mg_trn_fix_b0_conf_bps)), trn.popup.ocr_confidence_bps);
+    try std.testing.expectEqual(@as(u16, @intCast(mg_fix.mg_trn_fix_b0_conf_bps)), trn.popup.ocr_confidence_bps);
     try std.testing.expectEqualStrings(
         "\xE3\x81\x8A\xE3\x81\xAF\xE3\x82\x88\xE3\x81\x86!",
         std.mem.sliceTo(&trn.popup.source_utf8, 0),
     );
-    var hdr: [mg_trn.k_mg_trn_label_cap]u8 = @splat(0);
-    var body: [mg_trn.k_mg_trn_preview_cap]u8 = @splat(0);
+    var hdr: [mg_trn.mg_trn_label_cap]u8 = @splat(0);
+    var body: [mg_trn.mg_trn_preview_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.ra8_ok,
         mg_trn.mg_translate_format_popup_header(&trn.popup, &hdr, @intCast(hdr.len)),
@@ -275,7 +275,7 @@ test "ereader_manga_translate: bubble tap source + OCR confidence" {
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_b1_panel_x, mt_b1_panel_y));
     try std.testing.expect(trn.popup.open);
     try std.testing.expectEqual(@as(u16, 1), trn.popup.reading_order);
-    try std.testing.expectEqual(@as(u16, @intCast(mg_fix.k_mg_trn_fix_b1_conf_bps)), trn.popup.ocr_confidence_bps);
+    try std.testing.expectEqual(@as(u16, @intCast(mg_fix.mg_trn_fix_b1_conf_bps)), trn.popup.ocr_confidence_bps);
     try std.testing.expectEqual(
         c.ra8_ok,
         mg_trn.mg_translate_format_popup_header(&trn.popup, &hdr, @intCast(hdr.len)),
@@ -286,14 +286,14 @@ test "ereader_manga_translate: bubble tap source + OCR confidence" {
     try std.testing.expect(!trn.popup.open);
 
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_zoom_bg_x, mt_zoom_bg_y));
-    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_fit), reader.zoom);
+    try std.testing.expectEqual(@as(u8, mg.mg_zoom_fit), reader.zoom);
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_fit_b1_x, mt_fit_b1_y));
     try std.testing.expect(trn.popup.open);
     try std.testing.expectEqual(@as(u16, 1), trn.popup.reading_order);
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_zoom_bg_x, mt_zoom_bg_y));
     try std.testing.expect(!trn.popup.open);
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_zoom_bg_x, mt_zoom_bg_y));
-    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_full), reader.zoom);
+    try std.testing.expectEqual(@as(u8, mg.mg_zoom_full), reader.zoom);
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_pan_r_x, mt_pan_r_y));
     try std.testing.expectEqual(@as(i32, 256), reader.view_x);
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_b1_panel_x - 256, mt_b1_panel_y));
@@ -311,15 +311,15 @@ test "ereader_manga_translate: queued markers and missing/stale fallback" {
     const trn: *mg_trn.mg_translate_ctx_t = @ptrCast(@alignCast(reader.trn.?));
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_toggle_x, mt_bar_y));
 
-    var chap_lbl: [mg_trn.k_mg_trn_label_cap]u8 = @splat(0);
-    var mode_lbl: [mg_trn.k_mg_trn_label_cap]u8 = @splat(0);
-    try std.testing.expectEqual(mg_trn.k_mg_trn_job_none, mg_trn.mg_translate_query_chapter_marker(trn, 0));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_job_queued, mg_trn.mg_translate_query_chapter_marker(trn, 1));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_job_translating, mg_trn.mg_translate_query_chapter_marker(trn, 2));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_job_none, mg_trn.mg_translate_query_chapter_marker(trn, 3));
+    var chap_lbl: [mg_trn.mg_trn_label_cap]u8 = @splat(0);
+    var mode_lbl: [mg_trn.mg_trn_label_cap]u8 = @splat(0);
+    try std.testing.expectEqual(mg_trn.mg_trn_job_none, mg_trn.mg_translate_query_chapter_marker(trn, 0));
+    try std.testing.expectEqual(mg_trn.mg_trn_job_queued, mg_trn.mg_translate_query_chapter_marker(trn, 1));
+    try std.testing.expectEqual(mg_trn.mg_trn_job_translating, mg_trn.mg_translate_query_chapter_marker(trn, 2));
+    try std.testing.expectEqual(mg_trn.mg_trn_job_none, mg_trn.mg_translate_query_chapter_marker(trn, 3));
 
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_chap_x, mt_bar_y));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_sidecar_none, mg_trn.mg_translate_sidecar_state(trn));
+    try std.testing.expectEqual(mg_trn.mg_trn_sidecar_none, mg_trn.mg_translate_sidecar_state(trn));
     try std.testing.expect(mg_trn.mg_translate_is_fallback_active(trn));
     try std.testing.expect(!mg_trn.mg_translate_overlays_active(trn));
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
@@ -343,7 +343,7 @@ test "ereader_manga_translate: queued markers and missing/stale fallback" {
     try std.testing.expectEqualStrings("CH3:TRANS..", std.mem.sliceTo(&chap_lbl, 0));
 
     try std.testing.expect(mg.mg_reader_tap(&reader, mt_chap_x, mt_bar_y));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_sidecar_stale, mg_trn.mg_translate_sidecar_state(trn));
+    try std.testing.expectEqual(mg_trn.mg_trn_sidecar_stale, mg_trn.mg_translate_sidecar_state(trn));
     try std.testing.expect(mg_trn.mg_translate_is_fallback_active(trn));
     try std.testing.expectEqual(c.ra8_ok, mg.mg_reader_render(&reader));
     try std.testing.expect(mtContentMatchesOrig());
@@ -381,14 +381,14 @@ test "ereader_manga_translate: corrupt sidecar and defensive error guards" {
         .expected_key = src_ctx.chapters[0].expected_key,
         .sidecar_buf = &bad_buf,
         .sidecar_len = good_len,
-        .static_marker = mg_trn.k_mg_trn_job_paused,
+        .static_marker = mg_trn.mg_trn_job_paused,
     };
     try std.testing.expectEqual(c.ra8_ok, mg_trn.mg_translate_open_title(&local, 77, @ptrCast(&corrupt_ch), 1, 0));
     try std.testing.expectEqual(c.ra8_ok, mg_trn.mg_translate_set_title_mode(&local, 77, true));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_sidecar_corrupt, mg_trn.mg_translate_sidecar_state(&local));
+    try std.testing.expectEqual(mg_trn.mg_trn_sidecar_corrupt, mg_trn.mg_translate_sidecar_state(&local));
     try std.testing.expect(mg_trn.mg_translate_is_fallback_active(&local));
     try std.testing.expect(!mg_trn.mg_translate_overlays_active(&local));
-    var lbl: [mg_trn.k_mg_trn_label_cap]u8 = @splat(0);
+    var lbl: [mg_trn.mg_trn_label_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.ra8_ok,
         mg_trn.mg_translate_format_chapter_pill(&local, &lbl, @intCast(lbl.len)),
@@ -398,5 +398,5 @@ test "ereader_manga_translate: corrupt sidecar and defensive error guards" {
     var oob_page = src_ctx.chapters[0];
     oob_page.page_index = 99;
     try std.testing.expectEqual(c.ra8_ok, mg_trn.mg_translate_open_title(&local, 78, @ptrCast(&oob_page), 1, 0));
-    try std.testing.expectEqual(mg_trn.k_mg_trn_sidecar_stale, mg_trn.mg_translate_sidecar_state(&local));
+    try std.testing.expectEqual(mg_trn.mg_trn_sidecar_stale, mg_trn.mg_translate_sidecar_state(&local));
 }

@@ -32,7 +32,7 @@ fn cfgHelper(f: *c.LX_NOR_FLASH, format: bool) c.FwCacheStoreCfg {
         .staging_bytes = @intCast(state_staging.len),
         .logical_sectors = c.t_logical,
         .index_cap = @intCast(c.t_index_cap),
-        .overprovision_pct = @intCast(c.k_ra8_cache_store_overprov_pct),
+        .overprovision_pct = @intCast(c.ra8_cache_store_overprov_pct),
         .format = format,
     };
 }
@@ -51,9 +51,9 @@ fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
 fn plantSuper(st: *c.FwCacheStore, magic: u32, good_crc: bool) !void {
     var sb: c.Ra8CsSuper = .{
         .magic = magic,
-        .version = c.k_ra8_cs_format_version,
+        .version = c.ra8_cs_format_version,
         .seq = st.next_seq,
-        .clean = c.k_ra8_cs_clean,
+        .clean = c.ra8_cs_clean,
         .entry_count = 0,
         .live_sectors = 0,
         .next_seq = st.next_seq,
@@ -68,7 +68,7 @@ fn plantSuper(st: *c.FwCacheStore, magic: u32, good_crc: bool) !void {
         c.cs_super_crc_corrupt;
     var buf: [c.t_sector_bytes]u8 = @splat(0);
     @memcpy(buf[0..@sizeOf(c.Ra8CsSuper)], std.mem.asBytes(&sb));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(st, 0, &buf));
+    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(st, 0, &buf));
 }
 
 fn plantHdr(
@@ -79,7 +79,7 @@ fn plantHdr(
     good_crc: bool,
 ) !void {
     var h: c.Ra8CsEntryHdr = .{
-        .magic = c.k_ra8_cs_entry_magic,
+        .magic = c.ra8_cs_entry_magic,
         .seq = 1,
         .key = c.cs_plant_key_base + at_sector,
         .byte_len = 16,
@@ -94,7 +94,7 @@ fn plantHdr(
         c.cs_hdr_crc_corrupt;
     var buf: [c.t_sector_bytes]u8 = @splat(0);
     @memcpy(buf[0..@sizeOf(c.Ra8CsEntryHdr)], std.mem.asBytes(&h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(st, at_sector, &buf));
+    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(st, at_sector, &buf));
 }
 
 test "fw_cache_store put/get roundtrip" {
@@ -104,26 +104,26 @@ test "fw_cache_store put/get roundtrip" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var data: [c.cs_bytes_three_sector]u8 = undefined;
     fill(&data, c.cs_seed_roundtrip);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
 
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st, c.t_key_a, &rd));
     try std.testing.expectEqual(@as(u32, 1500), rd.byte_len);
 
     var out: [c.cs_bytes_three_sector]u8 = undefined;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_read(&rd, 0, &out, out.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_read(&rd, 0, &out, out.len));
     try std.testing.expectEqualSlices(u8, &data, &out);
 
     var slice: [c.cs_bytes_sub_sector]u8 = undefined;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_read(&rd, 400, &slice, slice.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_read(&rd, 400, &slice, slice.len));
     try std.testing.expectEqualSlices(u8, data[400 .. 400 + slice.len], &slice);
 
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.fw_cache_store_read(&rd, 1400, &out, 200));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.out_of_range, c.fw_cache_store_read(&rd, 1400, &out, 200));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store vsource integration" {
@@ -133,34 +133,34 @@ test "fw_cache_store vsource integration" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var data: [c.cs_bytes_three_sector]u8 = undefined;
     fill(&data, c.cs_seed_vsource);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st, c.t_key_a, &rd));
 
     var vs: c.Ra8Vsource = .{};
     var objs: [1]c.Ra8VsourceObj = .{c.Ra8VsourceObj{}};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &objs, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_vsource_init(&vs, &objs, 1));
     var id: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_vsource_add_paged(&vs, c.fw_cache_store_read, &rd, 0, rd.byte_len, &id),
     );
 
     var frame: [c.t_sector_bytes]u8 = undefined;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_loader(&vs, id, 0, &frame, frame.len));
+    try std.testing.expectEqual(c.ok, c.ra8_vsource_loader(&vs, id, 0, &frame, frame.len));
     try std.testing.expectEqualSlices(u8, data[0..frame.len], &frame);
 
     // Bytes 1024..1499 = 476 real bytes then zero padding.
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_loader(&vs, id, 1024, &frame, frame.len));
+    try std.testing.expectEqual(c.ok, c.ra8_vsource_loader(&vs, id, 1024, &frame, frame.len));
     try std.testing.expectEqualSlices(u8, data[1024 .. 1024 + 476], frame[0..476]);
     for (frame[c.cs_tail_frame_payload_bytes..]) |b| {
         try std.testing.expectEqual(@as(u8, 0), b);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store put edge cases" {
@@ -170,20 +170,20 @@ test "fw_cache_store put edge cases" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_get(&st, c.t_key_a, &rd));
 
     var data: [c.cs_bytes_two_sector]u8 = undefined;
     fill(&data, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
-    try std.testing.expectEqual(c.k_ra8_err_exists, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.exists, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_put(&st, c.t_key_b, null, 8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_cache_store_put(&st, c.t_key_b, &data, 0));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_put(null, c.t_key_b, &data, 8));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_put(&st, c.t_key_b, null, 8));
+    try std.testing.expectEqual(c.invalid_size, c.fw_cache_store_put(&st, c.t_key_b, &data, 0));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_put(null, c.t_key_b, &data, 8));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store evict + reuse" {
@@ -193,24 +193,24 @@ test "fw_cache_store evict + reuse" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var data: [c.cs_bytes_evict_reuse]u8 = undefined;
     fill(&data, c.cs_seed_evict_reuse);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
     const live_after_put = st.live_sectors;
     try std.testing.expect(live_after_put > 0);
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_evict(&st, c.t_key_b));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, c.t_key_a));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_evict(&st, c.t_key_b));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_evict(&st, c.t_key_a));
     try std.testing.expectEqual(@as(u32, 0), st.live_sectors);
 
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_get(&st, c.t_key_a, &rd));
     // Sectors reclaimed: a fresh put of the same size fits again.
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
     try std.testing.expectEqual(live_after_put, st.live_sectors);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store pin blocks evict" {
@@ -220,17 +220,17 @@ test "fw_cache_store pin blocks evict" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var data: [c.cs_bytes_sub_sector]u8 = undefined;
     fill(&data, c.cs_seed_pinned);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_pin(&st, c.t_key_a, true));
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_cache_store_evict(&st, c.t_key_a));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_pin(&st, c.t_key_a, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, c.t_key_a));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_pin(&st, c.t_key_b, true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &data, data.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_pin(&st, c.t_key_a, true));
+    try std.testing.expectEqual(c.busy, c.fw_cache_store_evict(&st, c.t_key_a));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_pin(&st, c.t_key_a, false));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_evict(&st, c.t_key_a));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_pin(&st, c.t_key_b, true));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store recovery: clean checkpoint" {
@@ -240,33 +240,33 @@ test "fw_cache_store recovery: clean checkpoint" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var a: [c.cs_bytes_entry_a]u8 = undefined;
     var b: [c.cs_bytes_checkpoint_b]u8 = undefined;
     fill(&a, c.cs_seed_checkpoint_a);
     fill(&b, c.cs_seed_checkpoint_b);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_pin(&st, c.t_key_a, true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_pin(&st, c.t_key_a, true));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 
     // Reboot: fresh control block over the same (persisted) backing.
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
 
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
     var out: [c.cs_bytes_entry_a]u8 = undefined;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_read(&rd, 0, &out, out.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_read(&rd, 0, &out, out.len));
     try std.testing.expectEqualSlices(u8, &a, &out);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
 
     // Pin survived the checkpoint.
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.fw_cache_store_evict(&st2, c.t_key_a));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st2, c.t_key_b));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.busy, c.fw_cache_store_evict(&st2, c.t_key_a));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_evict(&st2, c.t_key_b));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 }
 
 test "fw_cache_store checkpoint seq monotonic across mount" {
@@ -276,7 +276,7 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     // Format stamped one superblock, so the counter has already moved.
     try std.testing.expect(st.checkpoint_seq > 0);
@@ -284,8 +284,8 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
 
     var a: [c.cs_bytes_entry_a]u8 = undefined;
     fill(&a, c.cs_seed_checkpoint_a);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
     // Close checkpoints, so the counter is strictly ahead of format time.
     try std.testing.expect(st.checkpoint_seq > after_format);
     const at_reboot = st.checkpoint_seq;
@@ -296,10 +296,10 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
     // Reboot: the counter resumes from flash rather than restarting at zero.
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
     try std.testing.expect(st2.checkpoint_seq >= at_reboot);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
     try std.testing.expect(st2.checkpoint_seq > at_reboot);
 }
 
@@ -314,34 +314,34 @@ test "fw_cache_store checkpoint seq replay and corrupt" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
     const at_crash = st.checkpoint_seq;
     try std.testing.expect(at_crash > 0);
 
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
     try std.testing.expect(st2.checkpoint_seq >= at_crash);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 
     // Unparseable super: nothing on media is worth continuing, so start over.
     c.lx_nor_fake_ram_wipe();
     var st3: c.FwCacheStore = .{};
     const cfg3 = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st3, &cfg3));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st3, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st3, &cfg3));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st3, c.t_key_a, &a, a.len));
     try std.testing.expect(st3.checkpoint_seq > 0);
     try plantSuper(&st3, c.cs_super_magic_corrupt, true);
 
     var st4: c.FwCacheStore = .{};
     const cfg4 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st4, &cfg4));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st4, &cfg4));
     try std.testing.expectEqual(@as(u32, 0), st4.checkpoint_seq);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st4, c.t_key_a, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st4));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st4, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st4));
 }
 
 test "fw_cache_store recovery: crash replay" {
@@ -351,14 +351,14 @@ test "fw_cache_store recovery: crash replay" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var a: [c.cs_bytes_entry_a]u8 = undefined;
     var b: [c.cs_bytes_replay_b]u8 = undefined;
     fill(&a, c.cs_seed_replay_a);
     fill(&b, c.cs_seed_replay_b);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
     const live_committed = st.live_sectors;
 
     // Simulate a torn put: write a payload sector with NO header in front of it,
@@ -369,25 +369,25 @@ test "fw_cache_store recovery: crash replay" {
     const torn_header = st.index.?[sb_idx].start_sector + st.index.?[sb_idx].sector_count;
     var garbage: [c.t_sector_bytes]u8 = undefined;
     fill(&garbage, c.cs_seed_torn_tail);
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_cache_store_sector_write(&st, torn_header + 1, &garbage));
+    try std.testing.expectEqual(c.ok, c.priv_cache_store_sector_write(&st, torn_header + 1, &garbage));
 
     // Crash: no close. Reopen a fresh control block over the same backing.
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
 
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
     // The torn tail is not indexed: only A + B are live.
     try std.testing.expectEqual(live_committed, st2.live_sectors);
 
     // The store is fully usable after replay.
     var c_buf: [c.cs_bytes_post_replay]u8 = undefined;
     fill(&c_buf, c.cs_seed_post_replay);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st2, c.t_key_c, &c_buf, c_buf.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_c, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st2, c.t_key_c, &c_buf, c_buf.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_c, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 }
 
 test "fw_cache_store helper guards" {
@@ -407,10 +407,10 @@ test "fw_cache_store helper guards" {
     try std.testing.expectEqual(@as(i32, -1), c.priv_cache_store_index_add(&empty, 0, 0, 1, 0, false));
 
     var sect: [c.t_sector_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_cache_store_sector_read(null, 0, &sect));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_cache_store_sector_read(&empty, 0, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_cache_store_sector_write(null, 0, &sect));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_cache_store_sector_release(null, 0));
+    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_read(null, 0, &sect));
+    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_read(&empty, 0, null));
+    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_write(null, 0, &sect));
+    try std.testing.expectEqual(c.null_ptr, c.priv_cache_store_sector_release(null, 0));
 }
 
 test "fw_cache_store init validation" {
@@ -420,43 +420,43 @@ test "fw_cache_store init validation" {
     var st: c.FwCacheStore = .{};
     const base = cfgHelper(try nextFlash(), true);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(null, &base));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(&st, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(null, &base));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(&st, null));
 
     var cfg = base;
     cfg.nor_flash = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.nor_driver_init = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.index = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.staging = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.index_cap = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.invalid_size, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.staging_bytes = 8;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.invalid_size, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.overprovision_pct = c.cs_overprovision_pct_rejected;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_cache_store_init(&st, &cfg));
     cfg = base;
     cfg.logical_sectors = 3;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.invalid_size, c.fw_cache_store_init(&st, &cfg));
 
     // Uninitialised-store guards.
     var rd: c.FwCacheStoreReader = .{};
     var d: [4]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_put(&st, 1, &d, 4));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_get(&st, 1, &rd));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_evict(&st, 1));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_pin(&st, 1, true));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_cache_store_sync(&st));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_cache_store_read(null, 0, &d, 4));
+    try std.testing.expectEqual(c.not_initialized, c.fw_cache_store_put(&st, 1, &d, 4));
+    try std.testing.expectEqual(c.not_initialized, c.fw_cache_store_get(&st, 1, &rd));
+    try std.testing.expectEqual(c.not_initialized, c.fw_cache_store_evict(&st, 1));
+    try std.testing.expectEqual(c.not_initialized, c.fw_cache_store_pin(&st, 1, true));
+    try std.testing.expectEqual(c.not_initialized, c.fw_cache_store_sync(&st));
+    try std.testing.expectEqual(c.null_ptr, c.fw_cache_store_read(null, 0, &d, 4));
 }
 
 test "fw_cache_store limits + sync" {
@@ -466,37 +466,37 @@ test "fw_cache_store limits + sync" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var tiny: [c.cs_bytes_index_filler]u8 = undefined;
     fill(&tiny, 3);
     for (0..c.t_index_cap) |i| {
         const key: u32 = 1000 + @as(u32, @intCast(i));
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, key, &tiny, tiny.len));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, key, &tiny, tiny.len));
     }
     // Index full -> no_mem.
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_cache_store_put(&st, 9999, &tiny, tiny.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_sync(&st));
+    try std.testing.expectEqual(c.no_mem, c.fw_cache_store_put(&st, 9999, &tiny, tiny.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_sync(&st));
 
     // Free the index, then exhaust the sector budget with big entries.
     for (0..c.t_index_cap) |i| {
         const key: u32 = 1000 + @as(u32, @intCast(i));
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, key));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_evict(&st, key));
     }
     fill(&big, 4);
-    var rc: c.Ra8Err = c.k_ra8_ok;
+    var rc: c.Ra8Err = c.ok;
     var n: u32 = 0;
     for (0..c.cs_budget_put_attempts) |i| {
         const key: u32 = @as(u32, c.cs_key_budget_base) + @as(u32, @intCast(i));
         rc = c.fw_cache_store_put(&st, key, &big, big.len);
-        if (rc != c.k_ra8_ok) {
+        if (rc != c.ok) {
             break;
         }
         n += 1;
     }
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, rc);
+    try std.testing.expectEqual(c.no_mem, rc);
     try std.testing.expect(n > 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st));
 }
 
 test "fw_cache_store evict then crash" {
@@ -506,24 +506,24 @@ test "fw_cache_store evict then crash" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var a: [c.cs_bytes_entry_a]u8 = undefined;
     var b: [c.cs_bytes_survives_crash]u8 = undefined;
     fill(&a, c.cs_seed_evicted_before_crash);
     fill(&b, c.cs_seed_survives_crash);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_evict(&st, c.t_key_a));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_b, &b, b.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_evict(&st, c.t_key_a));
 
     // Crash (no close): released sectors must not resurrect on replay.
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_b, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 }
 
 test "fw_cache_store corrupt super replays" {
@@ -534,23 +534,23 @@ test "fw_cache_store corrupt super replays" {
         c.lx_nor_fake_ram_wipe();
         var st: c.FwCacheStore = .{};
         const cfg = cfgHelper(try nextFlash(), true);
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
         var a: [c.cs_bytes_two_sector]u8 = undefined;
         fill(&a, c.cs_seed_corrupt_super_base +% @as(u8, @intCast(variant)));
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
 
         if (variant == 0) {
-            try plantSuper(&st, c.k_ra8_cs_super_magic, false);
+            try plantSuper(&st, c.ra8_cs_super_magic, false);
         } else {
             try plantSuper(&st, c.cs_super_magic_corrupt, true);
         }
 
         var st2: c.FwCacheStore = .{};
         const cfg2 = cfgHelper(try nextFlash(), false);
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
         var rd: c.FwCacheStoreReader = .{};
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+        try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
     }
 }
 
@@ -561,10 +561,10 @@ test "fw_cache_store scan rejects bad headers" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
     var a: [c.cs_bytes_two_sector]u8 = undefined;
     fill(&a, c.cs_seed_bad_header_scan);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
 
     try plantHdr(&st, c.cs_plant_sector_bad_start, c.cs_plant_start_mismatch, 2, true);
     try plantHdr(&st, c.cs_plant_sector_zero_count, c.cs_plant_sector_zero_count, 0, true);
@@ -580,12 +580,12 @@ test "fw_cache_store scan rejects bad headers" {
     // Crash: leave st open (unclosed) and reopen a fresh block over the media.
     var st2: c.FwCacheStore = .{};
     const cfg2 = cfgHelper(try nextFlash(), false);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st2, &cfg2));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st2, &cfg2));
     var rd: c.FwCacheStoreReader = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_get(&st2, c.t_key_a, &rd));
     // None of the planted junk became a real entry.
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_cache_store_get(&st2, 0xDEAD0014, &rd));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_close(&st2));
+    try std.testing.expectEqual(c.not_found, c.fw_cache_store_get(&st2, 0xDEAD0014, &rd));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 }
 
 test "fw_cache_store write fault propagates" {
@@ -595,18 +595,18 @@ test "fw_cache_store write fault propagates" {
     c.lx_nor_fake_ram_wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_init(&st, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
 
     var a: [c.cs_bytes_sub_sector]u8 = undefined;
     fill(&a, 8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
+    try std.testing.expectEqual(c.ok, c.fw_cache_store_put(&st, c.t_key_a, &a, a.len));
 
     // Store is now dirty; the next put skips the mark-dirty write and fails on
     // the payload/header write instead.
     c.lx_nor_fake_ram_fail_writes(256);
     defer c.lx_nor_fake_ram_fail_writes(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_init_failed,
+        c.hw_init_failed,
         c.fw_cache_store_put(&st, c.t_key_b, &a, a.len),
     );
 }

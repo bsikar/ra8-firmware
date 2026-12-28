@@ -11,7 +11,7 @@ var init_slot_unmounts: u32 = 0;
 fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     _ = mount_ctx;
     init_slot_unmounts += 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const init_slot_ops: c.Ra8IoFsfmtOps = .{
@@ -30,7 +30,7 @@ test "vfs init_slot MC/DC" {
         .owned = true,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 1), init_slot_unmounts);
     try std.testing.expect(!slot.in_use);
 
@@ -40,7 +40,7 @@ test "vfs init_slot MC/DC" {
         .owned = true,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 0), init_slot_unmounts);
 
     slot = .{
@@ -49,6 +49,6 @@ test "vfs init_slot MC/DC" {
         .owned = false,
     };
     init_slot_unmounts = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init_slot_test(&slot));
+    try std.testing.expectEqual(c.ok, c.ra8_io_vfs_init_slot_test(&slot));
     try std.testing.expectEqual(@as(u32, 0), init_slot_unmounts);
 }

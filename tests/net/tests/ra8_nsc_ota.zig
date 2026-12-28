@@ -18,17 +18,17 @@ const c = @import("net_api");
 test "ra8_nsc_ota_commit MC/DC: target_bank != A && target_bank != B" {
     _ = c.fw_ota_commit_reset();
     // V1: target_bank == A -> C1=F. Decision F, forwards to swap_bank, ok.
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_ota_commit(@intCast(c.k_ra8_ota_bank_a)));
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_ota_commit(@intCast(c.ra8_ota_bank_a)));
 
     _ = c.fw_ota_commit_reset();
     // V2: target_bank == B -> C1=T, C2=F. Decision F, forwards, ok.
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_ota_commit(@intCast(c.k_ra8_ota_bank_b)));
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_ota_commit(@intCast(c.ra8_ota_bank_b)));
 
     _ = c.fw_ota_commit_reset();
     // V3: target_bank == 99 -> C1=T, C2=T. Decision T, invalid_arg.
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_ota_commit(99));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_ota_commit(99));
 }
 
 test "ra8_nsc_flash_bank_config forwards (no compound decisions)" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_flash_bank_config(0x0));
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_flash_bank_config(0x0));
 }

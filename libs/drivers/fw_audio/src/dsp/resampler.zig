@@ -93,24 +93,24 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
 
         pub const config = cfg;
 
-        src_rate_hz: u32,
-        dst_rate_hz: u32,
-        active_taps: usize,
-        half_taps: usize,
-        step_num: u64,
-        step_den: u64,
+        src_rate_hz: u32 = 0,
+        dst_rate_hz: u32 = 0,
+        active_taps: usize = 0,
+        half_taps: usize = 0,
+        step_num: u64 = 0,
+        step_den: u64 = 0,
         /// Exact rational phase remainder in `[0, step_den)`.
-        phase_rem: u64,
+        phase_rem: u64 = 0,
         /// Number of input samples still needed before next output sample.
-        skip_inputs: u64,
+        skip_inputs: u64 = 0,
         /// Linear-phase group delay in input samples (`half_taps - 1`).
-        latency_in_samples: usize,
+        latency_in_samples: usize = 0,
         /// Contiguous channel history buffers (double-length ring for zero-wrap dot).
-        hist_l: [cfg.max_taps * 2]f64,
-        hist_r: [cfg.max_taps * 2]f64,
-        hist_pos: usize,
+        hist_l: [cfg.max_taps * 2]f64 = @splat(0.0),
+        hist_r: [cfg.max_taps * 2]f64 = @splat(0.0),
+        hist_pos: usize = 0,
         /// Polyphase filter bank `[row][tap]` where `row = q + 1`, `q in [-1, P+1]`.
-        table: [total_rows][cfg.max_taps]f64,
+        table: [total_rows][cfg.max_taps]f64 = @splat(@splat(0.0)),
 
         pub fn init(src_rate_hz: u32, dst_rate_hz: u32) Error!Self {
             var self: Self = undefined;
@@ -430,7 +430,7 @@ test "192 kHz -> 44.1 kHz downsampling rejects 30 kHz alias tone by >120 dB" {
 }
 
 test "resampler rejects invalid rates and guards uninitialized state safely" {
-    var zeroed = std.mem.zeroes(CompactResampler);
+    var zeroed: CompactResampler = .{};
     const in_buf = [_][2]f64{ .{ 0.5, -0.5 }, .{ 0.25, -0.25 } };
     var out_buf: [4][2]f64 = @splat(.{ 0.0, 0.0 });
     const res = zeroed.processStereo(&in_buf, &out_buf);

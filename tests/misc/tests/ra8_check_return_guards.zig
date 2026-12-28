@@ -11,10 +11,10 @@ const guard_tail_unreached: u32 = 0;
 const guard_tail_reached: u32 = 0xA5A5A5A5;
 
 comptime {
-    if (c.k_ra8_err_timeout != 0x108) {
+    if (c.timeout != 0x108) {
         @compileError("timeout code pins the log fixtures");
     }
-    if (c.k_ra8_ok != 0) {
+    if (c.ok != 0) {
         @compileError("success must be the zero value");
     }
 }
@@ -78,17 +78,17 @@ fn factory(err: c.Ra8Err) ?*anyopaque {
 fn validateAlias(ptr: ?*const anyopaque) c.Ra8Err {
     if (ptr == null) {
         c.ra8_log_emit_error("ALIASG", "handle must not be nullptr");
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn validateReference(ptr: ?*const anyopaque) c.Ra8Err {
     if (ptr == null) {
         c.ra8_log_emit_error("ALIASG", "handle must not be nullptr");
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 test "void guard returns early and logs message plus value" {
@@ -96,14 +96,14 @@ test "void guard returns early and logs message plus value" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     reset();
-    voidHelper(c.k_ra8_ok);
+    voidHelper(c.ok);
     try std.testing.expectEqual(guard_tail_reached, void_tail);
     try std.testing.expectEqual(@as(u32, 1), err_evals);
     try std.testing.expectEqual(@as(u32, 0), log_len);
     try std.testing.expectEqual(@as(u32, 0), log_lines);
 
     reset();
-    voidHelper(c.k_ra8_err_timeout);
+    voidHelper(c.timeout);
     try std.testing.expectEqual(guard_tail_unreached, void_tail);
     try std.testing.expectEqual(@as(u32, 1), err_evals);
     try std.testing.expect(!log_overflow);
@@ -119,13 +119,13 @@ test "pointer guard yields nullptr only on the error arm" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     reset();
-    try std.testing.expectEqual(@as(?*anyopaque, &factory_obj), factory(c.k_ra8_ok));
+    try std.testing.expectEqual(@as(?*anyopaque, &factory_obj), factory(c.ok));
     try std.testing.expectEqual(@as(u32, 1), err_evals);
     try std.testing.expectEqual(@as(u32, 0), log_len);
     try std.testing.expectEqual(@as(u32, 0), log_lines);
 
     reset();
-    try std.testing.expectEqual(@as(?*anyopaque, null), factory(c.k_ra8_err_timeout));
+    try std.testing.expectEqual(@as(?*anyopaque, null), factory(c.timeout));
     try std.testing.expectEqual(@as(u32, 1), err_evals);
     try std.testing.expect(!log_overflow);
     try std.testing.expectEqual(@as(u32, 2), log_lines);
@@ -143,19 +143,19 @@ test "validate-ptr alias matches the null-ptr guard byte for byte" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     reset();
-    try std.testing.expectEqual(c.k_ra8_ok, validateAlias(&object));
+    try std.testing.expectEqual(c.ok, validateAlias(&object));
     try std.testing.expectEqual(@as(u32, 0), log_len);
     try std.testing.expectEqual(@as(u32, 0), log_lines);
 
     reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, validateAlias(null));
+    try std.testing.expectEqual(c.null_ptr, validateAlias(null));
     try std.testing.expectEqual(@as(u32, 1), log_lines);
     try std.testing.expect(!log_overflow);
     alias_len = log_len;
     @memcpy(alias_line[0..alias_len], log[0..alias_len]);
 
     reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, validateReference(null));
+    try std.testing.expectEqual(c.null_ptr, validateReference(null));
     try std.testing.expectEqual(@as(u32, 1), log_lines);
     try std.testing.expectEqualStrings(alias_line[0..alias_len], log[0..log_len]);
     try std.testing.expectEqualStrings(
@@ -169,12 +169,12 @@ test "static assert wrapper holds at block scope" {
         if (@sizeOf(c.Ra8Err) < 2) {
             @compileError("ra8_err_t holds the 0x5xx codes");
         }
-        if (c.k_ra8_err_null_ptr == c.k_ra8_ok) {
+        if (c.null_ptr == c.ok) {
             @compileError("null-ptr code is an error");
         }
     }
 
     try std.testing.expect(@sizeOf(c.Ra8Err) >= 2);
-    try std.testing.expect(c.ra8_err_is_error(c.k_ra8_err_null_ptr));
-    try std.testing.expect(!c.ra8_err_is_error(c.k_ra8_ok));
+    try std.testing.expect(c.ra8_err_is_error(c.null_ptr));
+    try std.testing.expect(!c.ra8_err_is_error(c.ok));
 }

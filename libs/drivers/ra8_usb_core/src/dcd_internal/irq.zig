@@ -15,9 +15,9 @@ const ux = state.ux;
 var dcd_auto_echo_buf: [state.ux_dcd_ra8_usb_auto_echo_max]u8 = @splat(0);
 
 fn recordSnapshot(intsts0: u16) void {
-    const ctrt_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_ctrt);
-    const dvst_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_dvst);
-    const valid_bit: u16 = soc.usb.k_ra8_intsts0_mask_valid;
+    const ctrt_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_ctrt);
+    const dvst_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_dvst);
+    const valid_bit: u16 = soc.usb.ra8_intsts0_mask_valid;
 
     if ((intsts0 & valid_bit) != 0) {
         state.volInc(u32, &state.intsts0_valid_count);
@@ -31,11 +31,11 @@ fn recordSnapshot(intsts0: u16) void {
         const snap_cnt = state.volRead(u32, &state.intsts0_snapshot_count);
         const slot: usize = @intCast(snap_cnt % state.ra8_usb_dcd_intsts0_hist_n);
         state.volWrite(u16, &state.intsts0_snapshot[slot], intsts0);
-        state.volWrite(u8, &state.ctsq_history[slot], @truncate(intsts0 & soc.usb.k_ra8_intsts0_mask_ctsq));
+        state.volWrite(u8, &state.ctsq_history[slot], @truncate(intsts0 & soc.usb.ra8_intsts0_mask_ctsq));
         state.volWrite(
             u8,
             &state.dvsq_history[slot],
-            @truncate((intsts0 & soc.usb.k_ra8_intsts0_mask_dvsq) >> state.ra8_int0_dvsq_shift),
+            @truncate((intsts0 & soc.usb.ra8_intsts0_mask_dvsq) >> state.ra8_int0_dvsq_shift),
         );
         state.volWrite(u32, &state.intsts0_snapshot_count, snap_cnt +% 1);
     }
@@ -51,11 +51,11 @@ fn irqAutoEcho(i: u8) void {
 
     var len: u16 = @intCast(state.ux_dcd_ra8_usb_auto_echo_max);
     const qo = ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &dcd_auto_echo_buf, &len, true);
-    if (qo == fw_core.err.k_ra8_ok and len > 0) {
+    if (qo == fw_core.err.ok and len > 0) {
         state.volInc(u32, &state.dcd_auto_echo_drain_ok);
         state.volWrite(u16, &state.dcd_auto_echo_last_len, len);
         const out_mps = state.dcd.pipes[i].max_pkt;
-        if (ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, len) == fw_core.err.k_ra8_ok) {
+        if (ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, len) == fw_core.err.ok) {
             state.volInc(u32, &state.dcd_auto_echo_tx_ok);
             if (out_mps != 0 and (len % out_mps) == 0) {
                 _ = ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, 0);
@@ -83,7 +83,7 @@ fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
         i,
         ptr + sent,
         chunk,
-    ) != fw_core.err.k_ra8_ok) {
+    ) != fw_core.err.ok) {
         state.volInc(u32, &state.diag.in_stage_fail);
         return false;
     }
@@ -97,10 +97,10 @@ fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.RUsbRe
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
     const ctr: u16 = reg.PIPECTR[i - 1];
-    if ((ctr & soc.usb.k_ra8_pipectr_pid_mask) != soc.usb.k_ra8_pid_nak) {
+    if ((ctr & soc.usb.ra8_pipectr_pid_mask) != soc.usb.ra8_pid_nak) {
         return false;
     }
-    if ((ctr & soc.usb.k_ra8_pipectr_inbufm) != 0) {
+    if ((ctr & soc.usb.ra8_pipectr_inbufm) != 0) {
         state.volInc(u32, &state.diag.in_rearm_nak);
         _ = ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, i);
         return true;
@@ -209,7 +209,7 @@ fn irqCompleteOut(tr: *ux.UxSlaveTransfer, i: u8) void {
             &len,
             false,
         );
-        if (qo_err != fw_core.err.k_ra8_ok) {
+        if (qo_err != fw_core.err.ok) {
             if (i == 2) {
                 state.volInc(u32, &state.diag.irq_walk_pipe2_no_data);
             }
@@ -237,7 +237,7 @@ fn irqDrainOrphanOut(i: u8) void {
     if (state.orphan_len != 0) return;
 
     var len: u16 = state.ra8_usb_orphan_bytes;
-    if (ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &state.orphan_buf, &len, false) == fw_core.err.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &state.orphan_buf, &len, false) == fw_core.err.ok) {
         if (len != 0) {
             state.orphan_pipe = i;
             state.orphan_len = len;
@@ -274,9 +274,9 @@ pub fn ux_dcd_ra8_usb_irq(speed: u8, intsts0: u16) callconv(.c) void {
     state.volOr(u16, &state.intsts0_observed_or, intsts0);
     recordSnapshot(intsts0);
 
-    const ctrt_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_ctrt);
-    const dvst_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_dvst);
-    const valid_bit: u16 = soc.usb.k_ra8_intsts0_mask_valid;
+    const ctrt_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_ctrt);
+    const dvst_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_dvst);
+    const valid_bit: u16 = soc.usb.ra8_intsts0_mask_valid;
 
     if ((intsts0 & dvst_bit) != 0) {
         dvst.irqDvstPrelude(speed, intsts0);

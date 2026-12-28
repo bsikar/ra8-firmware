@@ -3,60 +3,60 @@
 //! Pure-Zig RA8 `sdhi` peripheral register definitions and MMIO accessors.
 
 pub const Ra8SdhiAddr = usize;
-pub const k_ra8_sdhi0_base_addr: Ra8SdhiAddr = 0x40252000;
-pub const k_ra8_sdhi1_base_addr: Ra8SdhiAddr = 0x40252400;
-pub const k_ra8_sdhi_stride: Ra8SdhiAddr = 0x400;
+pub const ra8_sdhi0_base_addr: Ra8SdhiAddr = 0x40252000;
+pub const ra8_sdhi1_base_addr: Ra8SdhiAddr = 0x40252400;
+pub const ra8_sdhi_stride: Ra8SdhiAddr = 0x400;
 
 pub const Ra8SdhiLimits = u8;
-pub const k_ra8_sdhi_instance_count: Ra8SdhiLimits = 2;
+pub const ra8_sdhi_instance_count: Ra8SdhiLimits = 2;
 
 pub const Ra8SdhiXferBits = u32;
-pub const k_ra8_sdhi_info2_bre_mask: Ra8SdhiXferBits = 0x00000100;
-pub const k_ra8_sdhi_info2_bwe_mask: Ra8SdhiXferBits = 0x00000200;
-pub const k_ra8_sdhi_info2_brem_bwem: Ra8SdhiXferBits = 0x00000300;
-pub const k_ra8_sdhi_stop_seccnt_en: Ra8SdhiXferBits = 0x00000100;
-pub const k_ra8_sdhi_dmaen_set: Ra8SdhiXferBits = 0x00000002;
+pub const ra8_sdhi_info2_bre_mask: Ra8SdhiXferBits = 0x00000100;
+pub const ra8_sdhi_info2_bwe_mask: Ra8SdhiXferBits = 0x00000200;
+pub const ra8_sdhi_info2_brem_bwem: Ra8SdhiXferBits = 0x00000300;
+pub const ra8_sdhi_stop_seccnt_en: Ra8SdhiXferBits = 0x00000100;
+pub const ra8_sdhi_dmaen_set: Ra8SdhiXferBits = 0x00000002;
 
 pub const Ra8SdhiCmdId = u8;
-pub const k_ra8_sdhi_cmd_set_bus_width: Ra8SdhiCmdId = 6;
-pub const k_ra8_sdhi_cmd_emmc_switch: Ra8SdhiCmdId = 6;
-pub const k_ra8_sdhi_cmd_stop_transmission: Ra8SdhiCmdId = 12;
-pub const k_ra8_sdhi_cmd_read_single_block: Ra8SdhiCmdId = 17;
-pub const k_ra8_sdhi_cmd_read_multi_block: Ra8SdhiCmdId = 18;
-pub const k_ra8_sdhi_cmd_write_single_block: Ra8SdhiCmdId = 24;
-pub const k_ra8_sdhi_cmd_write_multi_block: Ra8SdhiCmdId = 25;
-pub const k_ra8_sdhi_cmd_app_cmd: Ra8SdhiCmdId = 55;
+pub const ra8_sdhi_cmd_set_bus_width: Ra8SdhiCmdId = 6;
+pub const ra8_sdhi_cmd_emmc_switch: Ra8SdhiCmdId = 6;
+pub const ra8_sdhi_cmd_stop_transmission: Ra8SdhiCmdId = 12;
+pub const ra8_sdhi_cmd_read_single_block: Ra8SdhiCmdId = 17;
+pub const ra8_sdhi_cmd_read_multi_block: Ra8SdhiCmdId = 18;
+pub const ra8_sdhi_cmd_write_single_block: Ra8SdhiCmdId = 24;
+pub const ra8_sdhi_cmd_write_multi_block: Ra8SdhiCmdId = 25;
+pub const ra8_sdhi_cmd_app_cmd: Ra8SdhiCmdId = 55;
 
 pub const Ra8SdhiGeometry = u32;
-pub const k_ra8_sdhi_block_bytes: Ra8SdhiGeometry = 512;
-pub const k_ra8_sdhi_fifo_word_bytes: Ra8SdhiGeometry = 4;
-pub const k_ra8_sdhi_words_per_block: Ra8SdhiGeometry = 128;
+pub const ra8_sdhi_block_bytes: Ra8SdhiGeometry = 512;
+pub const ra8_sdhi_fifo_word_bytes: Ra8SdhiGeometry = 4;
+pub const ra8_sdhi_words_per_block: Ra8SdhiGeometry = 128;
 
 pub const Ra8SdhiOptionBits = u32;
-pub const k_ra8_sdhi_option_top_default: Ra8SdhiOptionBits = 0x000000E0;
-pub const k_ra8_sdhi_option_rsvd_bit14: Ra8SdhiOptionBits = 0x00004000;
-pub const k_ra8_sdhi_option_width8_bit: Ra8SdhiOptionBits = 0x00002000;
-pub const k_ra8_sdhi_option_width_bit: Ra8SdhiOptionBits = 0x00008000;
-pub const k_ra8_sdhi_option_width_mask: Ra8SdhiOptionBits = k_ra8_sdhi_option_width_bit | k_ra8_sdhi_option_width8_bit;
-pub const k_ra8_sdhi_option_bus_1bit: Ra8SdhiOptionBits = k_ra8_sdhi_option_width_bit | k_ra8_sdhi_option_rsvd_bit14 | k_ra8_sdhi_option_top_default;
-pub const k_ra8_sdhi_option_bus_4bit: Ra8SdhiOptionBits = k_ra8_sdhi_option_rsvd_bit14 | k_ra8_sdhi_option_top_default;
-pub const k_ra8_sdhi_option_bus_8bit: Ra8SdhiOptionBits = k_ra8_sdhi_option_width8_bit | k_ra8_sdhi_option_rsvd_bit14 | k_ra8_sdhi_option_top_default;
+pub const ra8_sdhi_option_top_default: Ra8SdhiOptionBits = 0x000000E0;
+pub const ra8_sdhi_option_rsvd_bit14: Ra8SdhiOptionBits = 0x00004000;
+pub const ra8_sdhi_option_width8_bit: Ra8SdhiOptionBits = 0x00002000;
+pub const ra8_sdhi_option_width_bit: Ra8SdhiOptionBits = 0x00008000;
+pub const ra8_sdhi_option_width_mask: Ra8SdhiOptionBits = ra8_sdhi_option_width_bit | ra8_sdhi_option_width8_bit;
+pub const ra8_sdhi_option_bus_1bit: Ra8SdhiOptionBits = ra8_sdhi_option_width_bit | ra8_sdhi_option_rsvd_bit14 | ra8_sdhi_option_top_default;
+pub const ra8_sdhi_option_bus_4bit: Ra8SdhiOptionBits = ra8_sdhi_option_rsvd_bit14 | ra8_sdhi_option_top_default;
+pub const ra8_sdhi_option_bus_8bit: Ra8SdhiOptionBits = ra8_sdhi_option_width8_bit | ra8_sdhi_option_rsvd_bit14 | ra8_sdhi_option_top_default;
 
 pub const Ra8SdhiAcmd6Bits = u32;
-pub const k_ra8_sdhi_acmd6_arg_1bit: Ra8SdhiAcmd6Bits = 0x00000000;
-pub const k_ra8_sdhi_acmd6_arg_4bit: Ra8SdhiAcmd6Bits = 0x00000002;
-pub const k_ra8_sdhi_r1_app_cmd_mask: Ra8SdhiAcmd6Bits = 0x00000020;
-pub const k_ra8_sdhi_r1_illegal_command: Ra8SdhiAcmd6Bits = 0x00400000;
-pub const k_ra8_sdhi_r1_error_mask: Ra8SdhiAcmd6Bits = 0xFDF90008;
+pub const ra8_sdhi_acmd6_arg_1bit: Ra8SdhiAcmd6Bits = 0x00000000;
+pub const ra8_sdhi_acmd6_arg_4bit: Ra8SdhiAcmd6Bits = 0x00000002;
+pub const ra8_sdhi_r1_app_cmd_mask: Ra8SdhiAcmd6Bits = 0x00000020;
+pub const ra8_sdhi_r1_illegal_command: Ra8SdhiAcmd6Bits = 0x00400000;
+pub const ra8_sdhi_r1_error_mask: Ra8SdhiAcmd6Bits = 0xFDF90008;
 
 pub const Ra8SdhiCmd6SwitchBits = u32;
-pub const k_ra8_sdhi_switch_access_write_byte: Ra8SdhiCmd6SwitchBits = 0x03000000;
-pub const k_ra8_sdhi_switch_index_bus_width: Ra8SdhiCmd6SwitchBits = 0x00B70000;
-pub const k_ra8_sdhi_switch_value_8bit: Ra8SdhiCmd6SwitchBits = 0x00000200;
-pub const k_ra8_sdhi_cmd6_arg_8bit: Ra8SdhiCmd6SwitchBits = k_ra8_sdhi_switch_access_write_byte | k_ra8_sdhi_switch_index_bus_width | k_ra8_sdhi_switch_value_8bit;
+pub const ra8_sdhi_switch_access_write_byte: Ra8SdhiCmd6SwitchBits = 0x03000000;
+pub const ra8_sdhi_switch_index_bus_width: Ra8SdhiCmd6SwitchBits = 0x00B70000;
+pub const ra8_sdhi_switch_value_8bit: Ra8SdhiCmd6SwitchBits = 0x00000200;
+pub const ra8_sdhi_cmd6_arg_8bit: Ra8SdhiCmd6SwitchBits = ra8_sdhi_switch_access_write_byte | ra8_sdhi_switch_index_bus_width | ra8_sdhi_switch_value_8bit;
 
 pub const Ra8SdhiArgShift = u8;
-pub const k_ra8_sdhi_rca_arg_shift: Ra8SdhiArgShift = 16;
+pub const ra8_sdhi_rca_arg_shift: Ra8SdhiArgShift = 16;
 
 pub const RSdhiRegs = extern struct {
     SD_CMD: u32,
@@ -99,10 +99,10 @@ pub const RSdhiRegs = extern struct {
 };
 
 pub inline fn ra8_sdhi(instance: u8) ?*volatile RSdhiRegs {
-    if (@as(u32, @intCast(instance)) >= @as(u32, @intCast(k_ra8_sdhi_instance_count))) return null;
-    return @ptrFromInt((@as(usize, k_ra8_sdhi0_base_addr + (instance) * @as(usize, @intCast(k_ra8_sdhi_stride)))));
+    if (@as(u32, @intCast(instance)) >= @as(u32, @intCast(ra8_sdhi_instance_count))) return null;
+    return @ptrFromInt((@as(usize, ra8_sdhi0_base_addr + (instance) * @as(usize, @intCast(ra8_sdhi_stride)))));
 }
 
 // Non-Secure IDAU bit[28] alias bases (when targeting NS TrustZone world).
-pub const k_ra8_sdhi0_ns_base_addr: usize = 0x50252000;
-pub const k_ra8_sdhi1_ns_base_addr: usize = 0x50252400;
+pub const ra8_sdhi0_ns_base_addr: usize = 0x50252000;
+pub const ra8_sdhi1_ns_base_addr: usize = 0x50252400;

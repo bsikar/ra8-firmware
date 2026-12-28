@@ -22,10 +22,9 @@ comptime {
     _ = &cam_ceu.cam_probe_sync_activity;
 }
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_ov5640_mode_vga_uyvy: u8 = 0;
-const k_ra8_camera_format_uyvy422: u8 = 1;
-const k_ra8_board_camera_i2c_channel: u8 = 1;
+const ra8_ov5640_mode_vga_uyvy: u8 = 0;
+const ra8_camera_format_uyvy422: u8 = 1;
+const ra8_board_camera_i2c_channel: u8 = 1;
 
 const cam_baud: u32 = 115200;
 const cam_xclk_hz: u32 = 24000000;
@@ -237,7 +236,7 @@ fn camPutU32(value: u32) void {
 fn sensorBind() u16 {
     var ops = Ra8I2cBusOps{};
     const err = board.camera.i2cOps(&ops);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     return ov5640.bindI2c(@ptrCast(&camera_sensor), @ptrCast(&cam_sensor_i2c), @ptrCast(&ops), cameraDelayMs);
 }
 
@@ -260,7 +259,7 @@ fn captureSourceBind() u16 {
             .stride_bytes = cam_line_bytes,
             .width = cam_image.cam_image_width_px,
             .height = cam_image.cam_image_height_px,
-            .format = k_ra8_camera_format_uyvy422,
+            .format = ra8_camera_format_uyvy422,
         },
         .poll_interval_ms = cam_capture_poll_ms,
         .poll_attempts = cam_capture_tries,
@@ -272,7 +271,7 @@ fn frameIsPlausible(frame: *const Ra8CameraFrame) bool {
     const data = frame.data orelse return false;
     if (frame.bytes != cam_image.cam_uyvy_frame_bytes or frame.stride_bytes != cam_line_bytes) return false;
     if (frame.width != cam_image.cam_image_width_px or frame.height != cam_image.cam_image_height_px) return false;
-    if (frame.format != k_ra8_camera_format_uyvy422) return false;
+    if (frame.format != ra8_camera_format_uyvy422) return false;
 
     var lo: u32 = cam_byte_max;
     var hi: u32 = 0;
@@ -294,11 +293,11 @@ fn busScan() void {
     var a: u8 = cam_scan_lo;
     while (a <= cam_scan_hi) : (a += 1) {
         var acked = false;
-        if (ra8_i2c_scan(k_ra8_board_camera_i2c_channel, a, &acked) != k_ra8_ok or !acked) continue;
+        if (ra8_i2c_scan(ra8_board_camera_i2c_channel, a, &acked) != core.err.ok or !acked) continue;
         camPutHex(a, 2);
         const reg: u8 = 0;
         var v: u8 = 0;
-        if (ra8_i2c_transfer(k_ra8_board_camera_i2c_channel, a, @ptrCast(&reg), 1, @ptrCast(&v), 1) == k_ra8_ok) {
+        if (ra8_i2c_transfer(ra8_board_camera_i2c_channel, a, @ptrCast(&reg), 1, @ptrCast(&v), 1) == core.err.ok) {
             camPuts(":");
             camPutHex(v, 2);
         }
@@ -316,15 +315,15 @@ fn bringup() u16 {
     const bringup_cfg: board.bringup.Cfg = .{ .console_baud = cam_baud };
     var bringup_out: board.bringup.Rates = .{};
     var err = board.bringup.run(&bringup_cfg, &bringup_out);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = hal.abi.ra8_sdramc_init();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = board.camera.xclkStart(cam_xclk_hz);
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     err = board.camera.selectParallel();
-    if (err != k_ra8_ok) return err;
+    if (err != core.err.ok) return err;
     core.time.delayMs(cam_mode_settle_ms);
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn printHsyncProbe(probe: *const cam_ceu.CamCeuSyncProbe) void {
@@ -386,16 +385,16 @@ fn printSyncProbe(probe: *const cam_ceu.CamCeuSyncProbe) void {
 
 fn prepareCapture() u16 {
     camera_frame = .{};
-    var err = ov5640.abi.fw_ov5640_configure(&camera_sensor, k_ra8_ov5640_mode_vga_uyvy);
-    if (err == k_ra8_ok) {
+    var err = ov5640.abi.fw_ov5640_configure(&camera_sensor, ra8_ov5640_mode_vga_uyvy);
+    if (err == core.err.ok) {
         var sync_probe = cam_ceu.CamCeuSyncProbe{};
         err = cam_ceu.cam_probe_sync_activity(&sync_probe);
         printSyncProbe(&sync_probe);
     }
-    if (err == k_ra8_ok) err = board.camera.routeParallelPins();
-    if (err == k_ra8_ok) err = captureSourceBind();
+    if (err == core.err.ok) err = board.camera.routeParallelPins();
+    if (err == core.err.ok) err = captureSourceBind();
     camPuts(" ceu=");
-    camPuts(if (err == k_ra8_ok) "OK" else "ERR");
+    camPuts(if (err == core.err.ok) "OK" else "ERR");
     return err;
 }
 
@@ -406,7 +405,7 @@ fn captureFrameAndReport(ready: bool) bool {
             .data = &camera_capture,
             .capacity = camera_capture.len,
         };
-        frame_ok = camera.fw_camera_source_capture(@ptrCast(&camera_source), @ptrCast(&capture), @ptrCast(&camera_frame)) == k_ra8_ok;
+        frame_ok = camera.fw_camera_source_capture(@ptrCast(&camera_source), @ptrCast(&capture), @ptrCast(&camera_frame)) == core.err.ok;
     }
     @as(*volatile u32, @ptrCast(&g_cam_frame_ok)).* = if (frame_ok) 1 else 0;
     camPuts(" bytes=");
@@ -427,7 +426,7 @@ fn finishVerdict(frame_ok: bool) void {
     if (frame_ok) {
         plausible = frameIsPlausible(&camera_frame);
         if (plausible) {
-            rgb_ok = cam_image.cam_image_generate(camera_frame.data, camera_frame.bytes) == k_ra8_ok;
+            rgb_ok = cam_image.cam_image_generate(camera_frame.data, camera_frame.bytes) == core.err.ok;
         }
     }
     camPuts(" min=");
@@ -464,14 +463,14 @@ pub export var g_cam_vin_status: u32 = 0;
 
 fn captureAndVerdict() void {
     const prep_err = prepareCapture();
-    const frame_ok = captureFrameAndReport(prep_err == k_ra8_ok);
+    const frame_ok = captureFrameAndReport(prep_err == core.err.ok);
     var ceu_mask: u32 = 0;
-    if (ra8_ceu_get_status(&ceu_mask) == k_ra8_ok) {
+    if (ra8_ceu_get_status(&ceu_mask) == core.err.ok) {
         @as(*volatile u32, &g_cam_ceu_status).* = ceu_mask;
     }
-    if (ra8_vin_exit_stop() == k_ra8_ok) {
+    if (ra8_vin_exit_stop() == core.err.ok) {
         var vin_st: VinModuleStatus = .{};
-        if (ra8_vin_get_module_status(&vin_st) == k_ra8_ok) {
+        if (ra8_vin_get_module_status(&vin_st) == core.err.ok) {
             @as(*volatile u32, &g_cam_vin_status).* = vin_st.frame_buffer_id;
         }
         _ = ra8_vin_enter_stop();
@@ -497,19 +496,19 @@ fn runCamera() void {
     camPuts(if (gpt_running) "RUN" else "DEAD");
 
     var rst_err = board.camera.reset();
-    if (rst_err == k_ra8_ok) {
+    if (rst_err == core.err.ok) {
         rst_err = sensorBind();
     }
 
     busScan();
 
     var chip: u16 = 0;
-    const id_ok = rst_err == k_ra8_ok and ov5640.abi.fw_ov5640_probe(&camera_sensor, &chip) == k_ra8_ok;
+    const id_ok = rst_err == core.err.ok and ov5640.abi.fw_ov5640_probe(&camera_sensor, &chip) == core.err.ok;
     @as(*volatile u32, @ptrCast(&g_cam_chipid)).* = chip;
     camPuts(" chipid=");
     camPutHex(chip, 4);
     camPuts(" xclk=OK rst=");
-    camPuts(if (rst_err == k_ra8_ok) "OK" else "ERR");
+    camPuts(if (rst_err == core.err.ok) "OK" else "ERR");
     camPuts(" sccb=");
     camPuts(if (id_ok) "OK" else "ERR");
 
@@ -522,7 +521,7 @@ fn runCamera() void {
 }
 
 pub fn main() void {
-    if (bringup() != k_ra8_ok) {
+    if (bringup() != core.err.ok) {
         camPuts("cam: bringup ERROR verdict=FAIL\r\n");
         park();
     }

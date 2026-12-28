@@ -4,7 +4,7 @@ const rtos = @import("fw_rtos");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const ipc_demo_baud: u32 = 115200;
 const ipc_demo_period_ticks: u32 = 1000;
 const ipc_demo_thread_stack: usize = 2048;
@@ -85,7 +85,7 @@ fn consumerEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = ipc_demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     kernel.initInPlace();

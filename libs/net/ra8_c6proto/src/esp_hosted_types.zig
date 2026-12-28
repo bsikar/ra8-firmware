@@ -9,24 +9,24 @@ const ra8_regs = @import("ra8_regs");
 pub const va = @import("esp_hosted_valist.zig");
 
 pub const Ra8Err = err_mod.Err;
-pub const k_ra8_ok = err_mod.k_ra8_ok;
-pub const k_ra8_err_no_mem = err_mod.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = err_mod.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = err_mod.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = err_mod.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = err_mod.k_ra8_err_not_found;
-pub const k_ra8_err_exists = err_mod.k_ra8_err_exists;
-pub const k_ra8_err_not_initialized = err_mod.k_ra8_err_not_initialized;
-pub const k_ra8_err_gpio_conflict = err_mod.k_ra8_err_gpio_conflict;
-pub const k_ra8_err_rtos_error = err_mod.k_ra8_err_rtos_error;
-pub const k_ra8_err_spi_error = err_mod.k_ra8_err_spi_error;
-pub const k_ra8_err_null_ptr = err_mod.k_ra8_err_null_ptr;
+pub const ok = err_mod.ok;
+pub const no_mem = err_mod.no_mem;
+pub const invalid_arg = err_mod.invalid_arg;
+pub const invalid_state = err_mod.invalid_state;
+pub const invalid_size = err_mod.invalid_size;
+pub const not_found = err_mod.not_found;
+pub const exists = err_mod.exists;
+pub const not_initialized = err_mod.not_initialized;
+pub const gpio_conflict = err_mod.gpio_conflict;
+pub const rtos_error = err_mod.rtos_error;
+pub const spi_error = err_mod.spi_error;
+pub const null_ptr = err_mod.null_ptr;
 
-pub const k_ra8_icu_irqmd_falling = ra8_regs.icu.k_ra8_icu_irqmd_falling;
-pub const k_ra8_icu_irqmd_rising = ra8_regs.icu.k_ra8_icu_irqmd_rising;
-pub const k_ra8_icu_irqmd_both = ra8_regs.icu.k_ra8_icu_irqmd_both;
-pub const k_ra8_icu_irqmd_low = ra8_regs.icu.k_ra8_icu_irqmd_low;
-pub const k_ra8_icu_fclksel_pclkb = ra8_regs.icu.k_ra8_icu_fclksel_pclkb;
+pub const ra8_icu_irqmd_falling = ra8_regs.icu.ra8_icu_irqmd_falling;
+pub const ra8_icu_irqmd_rising = ra8_regs.icu.ra8_icu_irqmd_rising;
+pub const ra8_icu_irqmd_both = ra8_regs.icu.ra8_icu_irqmd_both;
+pub const ra8_icu_irqmd_low = ra8_regs.icu.ra8_icu_irqmd_low;
+pub const ra8_icu_fclksel_pclkb = ra8_regs.icu.ra8_icu_fclksel_pclkb;
 
 pub const PortPin = u16;
 pub const Level = u8;
@@ -34,51 +34,51 @@ pub const PinPull = u8;
 pub const ResetCause = u8;
 pub const EspEventBase = ?[*:0]const u8;
 
-pub const k_ra8_port_max: u16 = 14;
-pub const k_ra8_pin_max: u16 = 15;
-pub const k_ra8_level_low: Level = 0;
-pub const k_ra8_level_high: Level = 1;
-pub const k_ra8_pull_none: PinPull = 0;
-pub const k_ra8_pull_up: PinPull = 1;
-pub const k_ra8_psel_sci_async: u8 = 0x04;
-pub const k_ra8_spi_mode_3: u8 = 3;
-pub const k_ra8_spi_width_8: u8 = 7;
+pub const ra8_port_max: u16 = 14;
+pub const ra8_pin_max: u16 = 15;
+pub const ra8_level_low: Level = 0;
+pub const ra8_level_high: Level = 1;
+pub const ra8_pull_none: PinPull = 0;
+pub const ra8_pull_up: PinPull = 1;
+pub const ra8_psel_sci_async: u8 = 0x04;
+pub const ra8_spi_mode_3: u8 = 3;
+pub const ra8_spi_width_8: u8 = 7;
 
-pub const k_ra8_reset_cause_unknown: ResetCause = 0;
-pub const k_ra8_reset_cause_deep_sw_standby: ResetCause = 7;
+pub const ra8_reset_cause_unknown: ResetCause = 0;
+pub const ra8_reset_cause_deep_sw_standby: ResetCause = 7;
 
-pub const k_ra8_board_pmod1_spi_cs: u16 = 0x0804;
-pub const k_ra8_board_pmod1_spi_copi: u16 = 0x0801;
-pub const k_ra8_board_pmod1_spi_cipo: u16 = 0x0802;
-pub const k_ra8_board_pmod1_spi_sck: u16 = 0x0803;
-pub const k_ra8_board_pmod1_irq: u16 = 0x0006;
-pub const k_ra8_board_pmod1_reset: u16 = 0x0402;
-pub const k_ra8_board_pmod1_gpio_a: u16 = 0x040C;
-pub const k_ra8_board_pmod1_gpio_b: u16 = 0x040D;
-pub const k_ra8_board_pmod1_sci_channel: u8 = 2;
+pub const ra8_board_pmod1_spi_cs: u16 = 0x0804;
+pub const ra8_board_pmod1_spi_copi: u16 = 0x0801;
+pub const ra8_board_pmod1_spi_cipo: u16 = 0x0802;
+pub const ra8_board_pmod1_spi_sck: u16 = 0x0803;
+pub const ra8_board_pmod1_irq: u16 = 0x0006;
+pub const ra8_board_pmod1_reset: u16 = 0x0402;
+pub const ra8_board_pmod1_gpio_a: u16 = 0x040C;
+pub const ra8_board_pmod1_gpio_b: u16 = 0x040D;
+pub const ra8_board_pmod1_sci_channel: u8 = 2;
 
-pub const k_ra8_esp_hosted_pin_chip_select: u16 = k_ra8_board_pmod1_spi_cs;
-pub const k_ra8_esp_hosted_pin_copi: u16 = k_ra8_board_pmod1_spi_copi;
-pub const k_ra8_esp_hosted_pin_cipo: u16 = k_ra8_board_pmod1_spi_cipo;
-pub const k_ra8_esp_hosted_pin_sck: u16 = k_ra8_board_pmod1_spi_sck;
-pub const k_ra8_esp_hosted_pin_handshake: u16 = k_ra8_board_pmod1_irq;
-pub const k_ra8_esp_hosted_pin_data_ready: u16 = k_ra8_board_pmod1_reset;
-pub const k_ra8_esp_hosted_pin_reset: ?u16 = null;
-pub const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
+pub const ra8_esp_hosted_pin_chip_select: u16 = ra8_board_pmod1_spi_cs;
+pub const ra8_esp_hosted_pin_copi: u16 = ra8_board_pmod1_spi_copi;
+pub const ra8_esp_hosted_pin_cipo: u16 = ra8_board_pmod1_spi_cipo;
+pub const ra8_esp_hosted_pin_sck: u16 = ra8_board_pmod1_spi_sck;
+pub const ra8_esp_hosted_pin_handshake: u16 = ra8_board_pmod1_irq;
+pub const ra8_esp_hosted_pin_data_ready: u16 = ra8_board_pmod1_reset;
+pub const ra8_esp_hosted_pin_reset: ?u16 = null;
+pub const ra8_esp_hosted_irq_none: u8 = 0xFF;
 
-pub const k_ra8_c6link_frame_bytes: usize = 1600;
-pub const k_ra8_c6link_dma_align: usize = 64;
+pub const ra8_c6link_frame_bytes: usize = 1600;
+pub const ra8_c6link_dma_align: usize = 64;
 
-pub const k_fw_clock_module_core: u8 = 1;
+pub const fw_clock_module_core: u8 = 1;
 
 pub const FwClockModule = extern struct {
     kind: u8,
     index: u8,
 };
 
-pub const k_ra8_esp_hosted_fmt_digits_max: usize = 20;
-pub const k_ra8_esp_hosted_fmt_width_max: u16 = 64;
-pub const k_ra8_esp_hosted_fmt_spec_max: u8 = 12;
+pub const ra8_esp_hosted_fmt_digits_max: usize = 20;
+pub const ra8_esp_hosted_fmt_width_max: u16 = 64;
+pub const ra8_esp_hosted_fmt_spec_max: u8 = 12;
 
 pub const FmtLen = enum(u8) {
     int = 0,
@@ -96,8 +96,8 @@ pub const FmtSpec = extern struct {
     left_justify: bool = false,
 };
 
-pub const k_ra8_esp_hosted_log_dump_radix: u8 = 16;
-pub const k_ra8_esp_hosted_log_dump_nibbles: u8 = 2;
+pub const ra8_esp_hosted_log_dump_radix: u8 = 16;
+pub const ra8_esp_hosted_log_dump_nibbles: u8 = 2;
 
 pub const RA8_LOG_LEVEL_NONE: u8 = 0;
 pub const RA8_LOG_LEVEL_ERROR: u8 = 1;
@@ -140,18 +140,18 @@ pub const HOSTED_WAKEUP_UNDEFINED: i32 = 0;
 pub const HOSTED_WAKEUP_NORMAL_REBOOT: i32 = 1;
 pub const HOSTED_WAKEUP_DEEP_SLEEP: i32 = 2;
 
-pub const k_ra8_esp_hosted_gpio_row_max: usize = 4;
-pub const k_ra8_esp_hosted_gpio_poll_ms_default: u16 = 2;
-pub const k_ra8_esp_hosted_gpio_irq_priority: u8 = 6;
+pub const ra8_esp_hosted_gpio_row_max: usize = 4;
+pub const ra8_esp_hosted_gpio_poll_ms_default: u16 = 2;
+pub const ra8_esp_hosted_gpio_irq_priority: u8 = 6;
 
-pub const k_ra8_esp_hosted_max_queues: usize = 8;
-pub const k_ra8_esp_hosted_max_semaphores: usize = 8;
-pub const k_ra8_esp_hosted_max_mutexes: usize = 4;
-pub const k_ra8_esp_hosted_max_threads: usize = 4;
-pub const k_ra8_esp_hosted_max_timers: usize = 4;
-pub const k_ra8_esp_hosted_queue_pool_bytes: usize = 8192;
-pub const k_ra8_esp_hosted_pool_bytes: usize = 65536;
-pub const k_ra8_esp_hosted_spi_mode: u8 = 3;
+pub const ra8_esp_hosted_max_queues: usize = 8;
+pub const ra8_esp_hosted_max_semaphores: usize = 8;
+pub const ra8_esp_hosted_max_mutexes: usize = 4;
+pub const ra8_esp_hosted_max_threads: usize = 4;
+pub const ra8_esp_hosted_max_timers: usize = 4;
+pub const ra8_esp_hosted_queue_pool_bytes: usize = 8192;
+pub const ra8_esp_hosted_pool_bytes: usize = 65536;
+pub const ra8_esp_hosted_spi_mode: u8 = 3;
 
 pub const Ra8PinInterface = extern struct {
     output_init: ?*const fn (?*anyopaque, PortPin, Level) callconv(.c) Ra8Err = null,
@@ -337,18 +337,18 @@ pub const ra8_esp_hosted_port_is_ready = @import("ra8_esp_hosted_port.zig").ra8_
 const irq_kmod_sideband: u8 = 11;
 const irq_kmod_cs: u8 = 14;
 const irq_map = [_]struct { pin: u16, irq: u8 }{
-    .{ .pin = k_ra8_board_pmod1_irq, .irq = irq_kmod_sideband },
-    .{ .pin = k_ra8_board_pmod1_spi_cs, .irq = irq_kmod_cs },
-    .{ .pin = k_ra8_board_pmod1_reset, .irq = k_ra8_esp_hosted_irq_none },
-    .{ .pin = k_ra8_board_pmod1_gpio_a, .irq = k_ra8_esp_hosted_irq_none },
-    .{ .pin = k_ra8_board_pmod1_gpio_b, .irq = k_ra8_esp_hosted_irq_none },
+    .{ .pin = ra8_board_pmod1_irq, .irq = irq_kmod_sideband },
+    .{ .pin = ra8_board_pmod1_spi_cs, .irq = irq_kmod_cs },
+    .{ .pin = ra8_board_pmod1_reset, .irq = ra8_esp_hosted_irq_none },
+    .{ .pin = ra8_board_pmod1_gpio_a, .irq = ra8_esp_hosted_irq_none },
+    .{ .pin = ra8_board_pmod1_gpio_b, .irq = ra8_esp_hosted_irq_none },
 };
 
 pub fn pinIrqNum(pin: PortPin) u8 {
     for (irq_map) |row| {
         if (row.pin == pin) return row.irq;
     }
-    return k_ra8_esp_hosted_irq_none;
+    return ra8_esp_hosted_irq_none;
 }
 pub const ra8_esp_hosted_log_write = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_log_write;
 pub const ra8_esp_hosted_mem_dump = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_mem_dump;

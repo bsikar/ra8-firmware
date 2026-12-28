@@ -19,8 +19,8 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8GptCfg {
     var cfg: c.Ra8GptCfg = .{};
-    cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
-    cfg.prescaler = c.k_ra8_gpt_ps_div_4;
+    cfg.mode = c.ra8_gpt_mode_saw_pwm;
+    cfg.prescaler = c.ra8_gpt_ps_div_4;
     cfg.period = test_gpt_pwm_period;
     cfg.duty_a = 0;
     cfg.duty_b = 0;
@@ -34,23 +34,23 @@ test "gpt_pwm_demo: arm + duty sweep" {
     _ = test_gpt_pwm_step_pct;
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(test_gpt_pwm_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_gpt_init(test_gpt_pwm_channel, &cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_gpt_set_duty(test_gpt_pwm_channel, c.k_ra8_gpt_ccr_a, test_gpt_pwm_mid_duty),
+        c.ok,
+        c.ra8_gpt_set_duty(test_gpt_pwm_channel, c.ra8_gpt_ccr_a, test_gpt_pwm_mid_duty),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_stop(test_gpt_pwm_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_gpt_stop(test_gpt_pwm_channel));
 }
 
 // NULL cfg rejected by `ra8_gpt_init`.
 test "gpt_pwm_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_gpt_init(test_gpt_pwm_channel, null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_gpt_init(test_gpt_pwm_channel, null) != c.ok);
 }
 
 // Bad channel rejected by `ra8_gpt_init`.
 test "gpt_pwm_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expect(c.ra8_gpt_init(test_gpt_pwm_channel_bad, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_gpt_init(test_gpt_pwm_channel_bad, &cfg) != c.ok);
 }

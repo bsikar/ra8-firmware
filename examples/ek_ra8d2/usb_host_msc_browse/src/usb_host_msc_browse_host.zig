@@ -55,13 +55,13 @@ fn printHex(value: u32, digits: u8) u32 {
 
 fn printFail(what: []const u8, err: u32) u32 {
     var e = print("ra8d2 selftest: FAIL ");
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = print(what);
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = print(" err=0x");
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     e = printHex(err, 8);
-    if (e != abi.k_ra8_ok) return e;
+    if (e != abi.ok) return e;
     return print("\r\n");
 }
 
@@ -77,23 +77,23 @@ fn fsTypeName(fs_type: u8) []const u8 {
 
 fn mountVolume(out_mount: *?*abi.FsMountHeader) u32 {
     var err = abi.ra8_io_blockdev_usbmsc_init(&usb_dev, &usb_state, target_lun);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = printFail("blockdev", err);
         return err;
     }
     var backend: abi.FsBackend = .{};
     err = abi.ra8_io_blockdev_as_fs_backend(&usb_dev, &backend);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = printFail("backend", err);
         return err;
     }
     err = abi.ra8_fs_mount(&backend, out_mount);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = printFail("mount", err);
         return err;
     }
     _ = print("ra8d2 selftest: mounted fs=");
-    const m = out_mount.* orelse return abi.k_ra8_err_invalid_state;
+    const m = out_mount.* orelse return abi.invalid_state;
     _ = print(fsTypeName(m.type));
     return print("\r\n");
 }
@@ -108,7 +108,7 @@ fn verifyMramRaw() u32 {
     while (blk < abi.fat_mram_clusters) : (blk += burst_blocks) {
         const lba = abi.fat_data_lba_val + blk;
         const err = abi.ra8_usb_hmsc_read10(target_lun, lba, @intCast(burst_blocks), &burst);
-        if (err != abi.k_ra8_ok) {
+        if (err != abi.ok) {
             _ = printFail("READ(10) burst", err);
             return err;
         }
@@ -117,13 +117,13 @@ fn verifyMramRaw() u32 {
         if (!std.mem.eql(u8, &burst, mram[0..burst_bytes])) {
             mm_ptr.* = off;
             _ = printFail("content mismatch at 0x", off);
-            return abi.k_ra8_err_invalid_state;
+            return abi.invalid_state;
         }
         ver_ptr.* = off + burst_bytes;
     }
     const ms_ptr: *volatile u32 = &dbg_verify_ms;
     ms_ptr.* = abi.ra8_time_ms() - t0;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn printVerifyVerdict() u32 {
@@ -143,11 +143,11 @@ fn printVerifyVerdict() u32 {
 
 fn writeProtectProbe() u32 {
     const err = print("ra8d2 selftest: WRITE(10) into RO LUN must be rejected...\r\n");
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     const wr = abi.ra8_usb_hmsc_write10(target_lun, wp_probe_lba, 1, &wp_buf);
-    if (wr == abi.k_ra8_ok) {
-        _ = printFail("write unexpectedly accepted", abi.k_ra8_err_invalid_state);
-        return abi.k_ra8_err_invalid_state;
+    if (wr == abi.ok) {
+        _ = printFail("write unexpectedly accepted", abi.invalid_state);
+        return abi.invalid_state;
     }
     _ = print("ra8d2 selftest: write rejected (code 0x");
     _ = printHex(wr, 8);
@@ -158,15 +158,15 @@ fn hostEnumerate(out_dev: *abi.HmscDevice) u32 {
     const phase_ptr: *volatile u32 = &dbg_phase;
     phase_ptr.* = 1;
     var err = print("ra8d2 selftest: host up on USB-HS, probing the loop...\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    err = abi.ra8_usb_hmsc_init(abi.k_ra8_usb_speed_hs);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) return err;
+    err = abi.ra8_usb_hmsc_init(abi.ra8_usb_speed_hs);
+    if (err != abi.ok) {
         _ = printFail("host init", err);
         return err;
     }
     phase_ptr.* = 2;
     err = abi.ra8_usb_hmsc_enumerate(out_dev);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = printFail("enumerate", err);
         _ = abi.ra8_usb_hmsc_close();
         return err;
@@ -180,7 +180,7 @@ fn hostEnumerate(out_dev: *abi.HmscDevice) u32 {
 
 fn browseRoot() u32 {
     const err = abi.ra8_usb_hmsc_read10(target_lun, abi.fat_root_lba_val, 1, &dir);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = printFail("READ(10) root dir", err);
         return err;
     }
@@ -199,30 +199,30 @@ fn browseRoot() u32 {
 pub fn hostPass() u32 {
     var dev: abi.HmscDevice = .{};
     var err = hostEnumerate(&dev);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     const phase_ptr: *volatile u32 = &dbg_phase;
     phase_ptr.* = 3;
     var mount: ?*abi.FsMountHeader = null;
     err = mountVolume(&mount);
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
     _ = abi.ra8_fs_unmount(mount);
 
     err = browseRoot();
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
     phase_ptr.* = 4;
     err = verifyMramRaw();
-    if (err == abi.k_ra8_ok) err = printVerifyVerdict();
-    if (err == abi.k_ra8_ok) {
+    if (err == abi.ok) err = printVerifyVerdict();
+    if (err == abi.ok) {
         phase_ptr.* = 5;
         err = writeProtectProbe();
     }
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
@@ -230,7 +230,7 @@ pub fn hostPass() u32 {
     const pass_ptr: *volatile u32 = &dbg_pass_count;
     pass_ptr.* += 1;
     err = print("ra8d2 host: USB HOST MSC BROWSE PASS\r\n");
-    if (err != abi.k_ra8_ok) return err;
-    _ = abi.ra8_board_led_on(abi.k_ra8_board_led2);
-    return abi.k_ra8_ok;
+    if (err != abi.ok) return err;
+    _ = abi.ra8_board_led_on(abi.ra8_board_led2);
+    return abi.ok;
 }

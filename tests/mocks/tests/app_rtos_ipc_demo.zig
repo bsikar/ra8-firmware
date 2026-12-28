@@ -24,12 +24,12 @@ test "ipc_demo: resolve M85 send + recv channel ids" {
     var send_ch: u8 = ipc_ch_unset;
     var recv_ch: u8 = ipc_ch_unset;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_send(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_recv(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
     try std.testing.expect(send_ch < 4);
     try std.testing.expect(recv_ch < 4);
@@ -41,28 +41,28 @@ test "ipc_demo: init send + recv channels" {
     var send_ch: u8 = 0;
     var recv_ch: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_send(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_recv(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
 
     const cfg_send: c.Ra8IpcConfig = .{
         .channel = send_ch,
         .reset_fifo = true,
         .clear_status = true,
-        .event_mask = @as(u32, c.k_ra8_ipc_event_msg_ready),
+        .event_mask = @as(u32, c.ra8_ipc_event_msg_ready),
     };
     const cfg_recv: c.Ra8IpcConfig = .{
         .channel = recv_ch,
         .reset_fifo = true,
         .clear_status = true,
-        .event_mask = @as(u32, c.k_ra8_ipc_event_msg_ready),
+        .event_mask = @as(u32, c.ra8_ipc_event_msg_ready),
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg_send));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg_recv));
+    try std.testing.expectEqual(c.ok, c.ra8_ipc_init(&cfg_send));
+    try std.testing.expectEqual(c.ok, c.ra8_ipc_init(&cfg_recv));
 }
 
 // MC/DC: Decision `ra8_ipc_send_message_retry` exit vector.
@@ -70,8 +70,8 @@ test "ipc_demo: send_message_retry(ping)" {
     resetWorld();
     var send_ch: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_send(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     const cfg: c.Ra8IpcConfig = .{
         .channel = send_ch,
@@ -79,10 +79,10 @@ test "ipc_demo: send_message_retry(ping)" {
         .clear_status = true,
         .event_mask = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_ipc_init(&cfg));
 
     const err = c.ra8_ipc_send_message_retry(send_ch, test_ipc_ping_word, test_ipc_retry_max);
-    try std.testing.expect(err == c.k_ra8_ok or err == c.k_ra8_err_hw_timeout);
+    try std.testing.expect(err == c.ok or err == c.hw_timeout);
 }
 
 // MC/DC: Empty-FIFO branch in ra8_ipc_recv_message.
@@ -90,8 +90,8 @@ test "ipc_demo: recv on empty channel returns no_data" {
     resetWorld();
     var recv_ch: u8 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        c.ok,
+        c.ra8_ipc_channel_for_recv(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
     const cfg: c.Ra8IpcConfig = .{
         .channel = recv_ch,
@@ -99,19 +99,19 @@ test "ipc_demo: recv on empty channel returns no_data" {
         .clear_status = true,
         .event_mask = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_ipc_init(&cfg));
 
     var msg: u32 = 0;
     const err = c.ra8_ipc_recv_message(recv_ch, &msg);
-    try std.testing.expect(err == c.k_ra8_err_no_data or err == c.k_ra8_ok);
+    try std.testing.expect(err == c.no_data or err == c.ok);
 }
 
 // MC/DC: Decision `out_channel == NULL` (NULL vector).
 test "ipc_demo: channel_for_send rejects NULL out" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_ipc_channel_for_send(c.k_ra8_ipc_core_cpu0, test_ipc_pair_zero, null),
+        c.null_ptr,
+        c.ra8_ipc_channel_for_send(c.ra8_ipc_core_cpu0, test_ipc_pair_zero, null),
     );
 }
 
@@ -120,6 +120,6 @@ test "ipc_demo: channel_for_recv rejects bad pair" {
     resetWorld();
     var out: u8 = 0;
     try std.testing.expect(
-        c.ra8_ipc_channel_for_recv(c.k_ra8_ipc_core_cpu0, test_ipc_bad_pair, &out) != c.k_ra8_ok,
+        c.ra8_ipc_channel_for_recv(c.ra8_ipc_core_cpu0, test_ipc_bad_pair, &out) != c.ok,
     );
 }

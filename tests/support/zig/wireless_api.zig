@@ -15,39 +15,39 @@ const c6proto = @import("ra8_c6proto");
 
 // ---- Shared error codes & fake MMAP ----------------------------------------
 pub const Ra8Err = common.Ra8Err;
-pub const k_ra8_ok = common.k_ra8_ok;
-pub const k_ra8_fail = common.k_ra8_fail;
-pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
-pub const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
-pub const k_ra8_err_invalid_size = common.k_ra8_err_invalid_size;
-pub const k_ra8_err_not_found = common.k_ra8_err_not_found;
-pub const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
-pub const k_ra8_err_timeout = common.k_ra8_err_timeout;
-pub const k_ra8_err_busy = common.k_ra8_err_busy;
-pub const k_ra8_err_exists = common.k_ra8_err_exists;
-pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-pub const k_ra8_err_access_denied = common.k_ra8_err_access_denied;
-pub const k_ra8_err_hw_timeout = common.k_ra8_err_hw_timeout;
-pub const k_ra8_err_hw_error = common.k_ra8_err_hw_error;
-pub const k_ra8_err_spi_error = common.k_ra8_err_spi_error;
-pub const k_ra8_err_protocol_error = common.k_ra8_err_protocol_error;
-pub const k_ra8_err_checksum_mismatch = common.k_ra8_err_checksum_mismatch;
-pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
+pub const ok = common.ok;
+pub const fail = common.fail;
+pub const no_mem = common.no_mem;
+pub const invalid_arg = common.invalid_arg;
+pub const invalid_state = common.invalid_state;
+pub const invalid_size = common.invalid_size;
+pub const not_found = common.not_found;
+pub const not_supported = common.not_supported;
+pub const timeout = common.timeout;
+pub const busy = common.busy;
+pub const exists = common.exists;
+pub const not_initialized = common.not_initialized;
+pub const access_denied = common.access_denied;
+pub const hw_timeout = common.hw_timeout;
+pub const hw_error = common.hw_error;
+pub const spi_error = common.spi_error;
+pub const protocol_error = common.protocol_error;
+pub const checksum_mismatch = common.checksum_mismatch;
+pub const null_ptr = common.null_ptr;
 
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 
 // ---- Net PAL (`ra8_net_pal`) ---------------------------------------------
-pub const k_ra8_net_pal_mac_addr_len: u16 = 6;
-pub const k_ra8_net_pal_mtu: u16 = 1500;
-pub const k_ra8_net_pal_frame_max: u16 = 1518;
+pub const ra8_net_pal_mac_addr_len: u16 = 6;
+pub const ra8_net_pal_mtu: u16 = 1500;
+pub const ra8_net_pal_frame_max: u16 = 1518;
 
 pub const Ra8NetPalLinkState = u8;
-pub const k_ra8_net_pal_link_down: Ra8NetPalLinkState = 0;
-pub const k_ra8_net_pal_link_up: Ra8NetPalLinkState = 1;
+pub const ra8_net_pal_link_down: Ra8NetPalLinkState = 0;
+pub const ra8_net_pal_link_up: Ra8NetPalLinkState = 1;
 
 pub const Ra8NetPalMac = extern struct {
-    bytes: [k_ra8_net_pal_mac_addr_len]u8 = @splat(0),
+    bytes: [ra8_net_pal_mac_addr_len]u8 = @splat(0),
 };
 
 pub fn ra8_net_pal_init(mac: ?*const Ra8NetPalMac) Ra8Err {
@@ -68,18 +68,18 @@ pub fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) Ra8Err {
 }
 
 // ---- TLS (`fw_tls`) ------------------------------------------------------
-pub const k_ra8_tls_max_sessions: u8 = 4;
-pub const k_ra8_tls_cipher_name_cap: u8 = 48;
-pub const k_ra8_tls_ipv4_hdr_bytes: u16 = 20;
-pub const k_ra8_tls_tcp_hdr_bytes: u16 = 20;
-pub const k_ra8_tls_mtu_min: u16 = 128;
-pub const k_ra8_tls_mss_min: u16 = 64;
+pub const ra8_tls_max_sessions: u8 = 4;
+pub const ra8_tls_cipher_name_cap: u8 = 48;
+pub const ra8_tls_ipv4_hdr_bytes: u16 = 20;
+pub const ra8_tls_tcp_hdr_bytes: u16 = 20;
+pub const ra8_tls_mtu_min: u16 = 128;
+pub const ra8_tls_mss_min: u16 = 64;
 
 pub const FwTlsVerifyMode = u8;
-pub const k_ra8_tls_verify_default: FwTlsVerifyMode = 0;
-pub const k_ra8_tls_verify_none: FwTlsVerifyMode = 1;
-pub const k_ra8_tls_verify_optional: FwTlsVerifyMode = 2;
-pub const k_ra8_tls_verify_required: FwTlsVerifyMode = 3;
+pub const ra8_tls_verify_default: FwTlsVerifyMode = 0;
+pub const ra8_tls_verify_none: FwTlsVerifyMode = 1;
+pub const ra8_tls_verify_optional: FwTlsVerifyMode = 2;
+pub const ra8_tls_verify_required: FwTlsVerifyMode = 3;
 
 pub const fw_tls_transport_send_fn = ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) Ra8Err;
 pub const fw_tls_transport_recv_fn = ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err;
@@ -239,49 +239,49 @@ pub const Rpc = extern struct {
 };
 
 // ---- fw_c6link (`fw_c6link`, `fw_c6link_wifi`, `fw_c6link_internal`) --
-pub const k_ra8_c6link_frame_bytes: u16 = 1600;
-pub const k_ra8_c6link_header_bytes: u16 = 12;
-pub const k_ra8_c6link_max_payload: u16 = 1588;
-pub const k_ra8_c6link_hci_max_packet: u16 = k_ra8_c6link_max_payload + 1;
-pub const k_ra8_c6link_mac_bytes: u16 = 6;
-pub const k_ra8_c6link_ssid_max: u16 = 32;
-pub const k_ra8_c6link_dma_align: u16 = 64;
-pub const k_ra8_c6link_arena_min: u16 = 2048;
+pub const ra8_c6link_frame_bytes: u16 = 1600;
+pub const ra8_c6link_header_bytes: u16 = 12;
+pub const ra8_c6link_max_payload: u16 = 1588;
+pub const ra8_c6link_hci_max_packet: u16 = ra8_c6link_max_payload + 1;
+pub const ra8_c6link_mac_bytes: u16 = 6;
+pub const ra8_c6link_ssid_max: u16 = 32;
+pub const ra8_c6link_dma_align: u16 = 64;
+pub const ra8_c6link_arena_min: u16 = 2048;
 
-pub const k_ra8_c6link_hs_wait_ms: u16 = 200;
-pub const k_ra8_c6link_hs_poll_ms: u16 = 1;
-pub const k_ra8_c6link_hs_giveup: u16 = 3;
-pub const k_ra8_c6link_gap_ms: u16 = 2;
-pub const k_ra8_c6link_rpc_transfers: u16 = 64;
-pub const k_ra8_c6link_announce_transfers: u16 = 8;
-pub const k_ra8_c6link_ready_attempts: u16 = 2;
+pub const ra8_c6link_hs_wait_ms: u16 = 200;
+pub const ra8_c6link_hs_poll_ms: u16 = 1;
+pub const ra8_c6link_hs_giveup: u16 = 3;
+pub const ra8_c6link_gap_ms: u16 = 2;
+pub const ra8_c6link_rpc_transfers: u16 = 64;
+pub const ra8_c6link_announce_transfers: u16 = 8;
+pub const ra8_c6link_ready_attempts: u16 = 2;
 
-pub const k_ra8_c6link_pass_max: u8 = 64;
-pub const k_ra8_c6link_channel_max: u8 = 14;
+pub const ra8_c6link_pass_max: u8 = 64;
+pub const ra8_c6link_channel_max: u8 = 14;
 
-pub const k_ra8_c6link_caps_bytes: u8 = 17;
+pub const ra8_c6link_caps_bytes: u8 = 17;
 
-pub const k_ra8_c6link_tlv_t_epname: u16 = 0x01;
-pub const k_ra8_c6link_tlv_t_data: u16 = 0x02;
-pub const k_ra8_c6link_tlv_type: u16 = 0;
-pub const k_ra8_c6link_tlv_len_lo: u16 = 1;
-pub const k_ra8_c6link_tlv_len_hi: u16 = 2;
-pub const k_ra8_c6link_tlv_value: u16 = 3;
-pub const k_ra8_c6link_tlv_ep_len: u16 = c6proto.SerialTlv.ep_len;
-pub const k_ra8_c6link_tlv_overhead: u16 = c6proto.SerialTlv.overhead;
+pub const ra8_c6link_tlv_t_epname: u16 = 0x01;
+pub const ra8_c6link_tlv_t_data: u16 = 0x02;
+pub const ra8_c6link_tlv_type: u16 = 0;
+pub const ra8_c6link_tlv_len_lo: u16 = 1;
+pub const ra8_c6link_tlv_len_hi: u16 = 2;
+pub const ra8_c6link_tlv_value: u16 = 3;
+pub const ra8_c6link_tlv_ep_len: u16 = c6proto.SerialTlv.ep_len;
+pub const ra8_c6link_tlv_overhead: u16 = c6proto.SerialTlv.overhead;
 
 pub const FwC6linkEventKind = u8;
-pub const k_ra8_c6link_event_boot: FwC6linkEventKind = 0;
-pub const k_ra8_c6link_event_sta_connected: FwC6linkEventKind = 1;
-pub const k_ra8_c6link_event_sta_disconnected: FwC6linkEventKind = 2;
-pub const k_ra8_c6link_event_wifi: FwC6linkEventKind = 3;
-pub const k_ra8_c6link_event_scan_done: FwC6linkEventKind = 4;
+pub const ra8_c6link_event_boot: FwC6linkEventKind = 0;
+pub const ra8_c6link_event_sta_connected: FwC6linkEventKind = 1;
+pub const ra8_c6link_event_sta_disconnected: FwC6linkEventKind = 2;
+pub const ra8_c6link_event_wifi: FwC6linkEventKind = 3;
+pub const ra8_c6link_event_scan_done: FwC6linkEventKind = 4;
 
 pub const FwC6linkFrameClass = u8;
-pub const k_ra8_c6link_frame_data: FwC6linkFrameClass = 0;
-pub const k_ra8_c6link_frame_idle: FwC6linkFrameClass = 1;
-pub const k_ra8_c6link_frame_malformed: FwC6linkFrameClass = 2;
-pub const k_ra8_c6link_frame_bad_checksum: FwC6linkFrameClass = 3;
+pub const ra8_c6link_frame_data: FwC6linkFrameClass = 0;
+pub const ra8_c6link_frame_idle: FwC6linkFrameClass = 1;
+pub const ra8_c6link_frame_malformed: FwC6linkFrameClass = 2;
+pub const ra8_c6link_frame_bad_checksum: FwC6linkFrameClass = 3;
 
 pub const FwC6linkTransport = extern struct {
     transfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) Ra8Err = null,
@@ -291,7 +291,7 @@ pub const FwC6linkTransport = extern struct {
 };
 
 pub const FwC6linkMac = extern struct {
-    octet: [k_ra8_c6link_mac_bytes]u8 = @splat(0),
+    octet: [ra8_c6link_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwC6linkFwVersion = extern struct {
@@ -312,7 +312,7 @@ pub const FwC6linkEvent = extern struct {
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
     bssid: FwC6linkMac = .{},
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
 };
 
 pub const FwC6linkFault = extern struct {
@@ -358,7 +358,7 @@ pub const FwC6linkWait = extern struct {
 };
 
 pub const FwC6link = extern struct {
-    transport: FwC6linkTransport align(k_ra8_c6link_dma_align) = .{},
+    transport: FwC6linkTransport align(ra8_c6link_dma_align) = .{},
     event_cb: FwC6linkEventCb = null,
     rx_cb: FwC6linkRxCb = null,
     cb_ctx: ?*anyopaque = null,
@@ -370,8 +370,8 @@ pub const FwC6link = extern struct {
     wait: FwC6linkWait = .{},
     fault: FwC6linkFault = .{},
     stats: ?*FwC6linkStats = null,
-    tx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
-    rx: [k_ra8_c6link_frame_bytes]u8 align(k_ra8_c6link_dma_align) = @splat(0),
+    tx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
+    rx: [ra8_c6link_frame_bytes]u8 align(ra8_c6link_dma_align) = @splat(0),
     hci_rx_cb: FwC6linkRxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,
@@ -383,8 +383,8 @@ pub const FwC6link = extern struct {
 };
 
 pub const FwC6linkStaCfg = extern struct {
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
-    pass: [k_ra8_c6link_pass_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    pass: [ra8_c6link_pass_max + 1]u8 = @splat(0),
     bssid: FwC6linkMac = .{},
     ssid_len: u8 = 0,
     pass_len: u8 = 0,
@@ -394,7 +394,7 @@ pub const FwC6linkStaCfg = extern struct {
 
 pub const FwC6linkApInfo = extern struct {
     bssid: FwC6linkMac = .{},
-    ssid: [k_ra8_c6link_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_c6link_ssid_max + 1]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
     rssi: i8 = 0,
@@ -514,23 +514,23 @@ pub fn c6link_copy_mac(dst: ?*FwC6linkMac, src: ?*const ProtobufCBinaryData) boo
 }
 
 // ---- fw_wifi (`fw_wifi`, `fw_wifi_backend`, `fw_wifi_c6link`) --------
-pub const k_ra8_wifi_mac_bytes: u8 = 6;
-pub const k_ra8_wifi_ssid_max: u8 = 32;
-pub const k_ra8_wifi_join_polls: u16 = 200;
-pub const k_ra8_wifi_poll_gap_ms: u16 = 50;
+pub const ra8_wifi_mac_bytes: u8 = 6;
+pub const ra8_wifi_ssid_max: u8 = 32;
+pub const ra8_wifi_join_polls: u16 = 200;
+pub const ra8_wifi_poll_gap_ms: u16 = 50;
 
 pub const FwWifiState = u8;
-pub const k_ra8_wifi_state_down: FwWifiState = 0;
-pub const k_ra8_wifi_state_associating: FwWifiState = 1;
-pub const k_ra8_wifi_state_associated: FwWifiState = 2;
-pub const k_ra8_wifi_state_ip_bound: FwWifiState = 3;
+pub const ra8_wifi_state_down: FwWifiState = 0;
+pub const ra8_wifi_state_associating: FwWifiState = 1;
+pub const ra8_wifi_state_associated: FwWifiState = 2;
+pub const ra8_wifi_state_ip_bound: FwWifiState = 3;
 
 pub const FwWifiLink = u8;
-pub const k_ra8_wifi_link_down: FwWifiLink = 0;
-pub const k_ra8_wifi_link_up: FwWifiLink = 1;
+pub const ra8_wifi_link_down: FwWifiLink = 0;
+pub const ra8_wifi_link_up: FwWifiLink = 1;
 
 pub const FwWifiMac = extern struct {
-    octet: [k_ra8_wifi_mac_bytes]u8 = @splat(0),
+    octet: [ra8_wifi_mac_bytes]u8 = @splat(0),
 };
 
 pub const FwWifiLease = extern struct {
@@ -543,7 +543,7 @@ pub const FwWifiLease = extern struct {
 
 pub const FwWifiAp = extern struct {
     bssid: FwWifiMac = .{},
-    ssid: [k_ra8_wifi_ssid_max + 1]u8 = @splat(0),
+    ssid: [ra8_wifi_ssid_max + 1]u8 = @splat(0),
     ssid_len: u8 = 0,
     channel: u8 = 0,
     rssi: i8 = 0,
@@ -614,7 +614,7 @@ pub const FwWifiC6link = extern struct {
     reason: u16 = 0,
 };
 
-pub const k_ra8_wifi_backend_c6link: *const FwWifiBackend = @ptrCast(@alignCast(&fw_wifi.c6link.k_ra8_wifi_backend_c6link));
+pub const ra8_wifi_backend_c6link: *const FwWifiBackend = @ptrCast(@alignCast(&fw_wifi.c6link.ra8_wifi_backend_c6link));
 pub fn fw_wifi_c6link_setup(self: ?*FwWifiC6link, cfg: ?*const FwWifiC6linkCfg, out_wcfg: ?*FwWifiCfg) Ra8Err {
     return fw_wifi.abi.fw_wifi_c6link_setup(self, cfg, out_wcfg);
 }

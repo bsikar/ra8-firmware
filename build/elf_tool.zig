@@ -524,7 +524,22 @@ pub fn packBinaryAsElf32Object(
     const shstr_off: u32 = data_off + @as(u32, @intCast(bin_bytes.len));
     const aligned_shoff: u32 = std.mem.alignForward(u32, shstr_off + @as(u32, @intCast(shstrtab.items.len)), 4);
 
-    var ehdr = std.mem.zeroes(elf.Elf32_Ehdr);
+    var ehdr: elf.Elf32_Ehdr = .{
+        .e_ident = @splat(0),
+        .e_type = .NONE,
+        .e_machine = .NONE,
+        .e_version = 0,
+        .e_entry = 0,
+        .e_phoff = 0,
+        .e_shoff = 0,
+        .e_flags = 0,
+        .e_ehsize = 0,
+        .e_phentsize = 0,
+        .e_phnum = 0,
+        .e_shentsize = 0,
+        .e_shnum = 0,
+        .e_shstrndx = 0,
+    };
     @memcpy(ehdr.e_ident[0..4], elf.MAGIC);
     ehdr.e_ident[elf.EI_CLASS] = elf.ELFCLASS32;
     ehdr.e_ident[elf.EI_DATA] = elf.ELFDATA2LSB;
@@ -540,7 +555,19 @@ pub fn packBinaryAsElf32Object(
     ehdr.e_shnum = 3;
     ehdr.e_shstrndx = 2;
 
-    var shdrs: [3]elf.Elf32_Shdr = .{ std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr) };
+    const empty_shdr: elf.Elf32_Shdr = elf.Elf32_Shdr{
+        .sh_name = 0,
+        .sh_type = elf.SHT_NULL,
+        .sh_flags = 0,
+        .sh_addr = 0,
+        .sh_offset = 0,
+        .sh_size = 0,
+        .sh_link = 0,
+        .sh_info = 0,
+        .sh_addralign = 0,
+        .sh_entsize = 0,
+    };
+    var shdrs: [3]elf.Elf32_Shdr = @splat(empty_shdr);
     shdrs[1].sh_name = shstr_sec;
     shdrs[1].sh_type = elf.SHT_PROGBITS;
     shdrs[1].sh_flags = elf.SHF_ALLOC;
@@ -580,8 +607,18 @@ pub fn stripElf32ObjectSections(
         if (idx == 0) continue;
         const name = cStrAt(info.shstrtab, sh.sh_name);
         if (!matchesAny(removes, name)) continue;
-        var cleared = std.mem.zeroes(elf.Elf32_Shdr);
-        cleared.sh_type = elf.SHT_NULL;
+        const cleared: elf.Elf32_Shdr = elf.Elf32_Shdr{
+            .sh_name = 0,
+            .sh_type = elf.SHT_NULL,
+            .sh_flags = 0,
+            .sh_addr = 0,
+            .sh_offset = 0,
+            .sh_size = 0,
+            .sh_link = 0,
+            .sh_info = 0,
+            .sh_addralign = 0,
+            .sh_entsize = 0,
+        };
         const off = info.ehdr.e_shoff + idx * @sizeOf(elf.Elf32_Shdr);
         @memcpy(out[off..][0..@sizeOf(elf.Elf32_Shdr)], std.mem.asBytes(&cleared));
     }
@@ -604,8 +641,18 @@ pub fn stripEmptyOptionSettingLoads(allocator: std.mem.Allocator, elf_bytes: []c
         if (idx == 0) continue;
         const name = cStrAt(info.shstrtab, sh.sh_name);
         if (sh.sh_size == 0 and std.mem.startsWith(u8, name, ".option_setting")) {
-            var cleared = std.mem.zeroes(elf.Elf32_Shdr);
-            cleared.sh_type = elf.SHT_NULL;
+            const cleared: elf.Elf32_Shdr = elf.Elf32_Shdr{
+                .sh_name = 0,
+                .sh_type = elf.SHT_NULL,
+                .sh_flags = 0,
+                .sh_addr = 0,
+                .sh_offset = 0,
+                .sh_size = 0,
+                .sh_link = 0,
+                .sh_info = 0,
+                .sh_addralign = 0,
+                .sh_entsize = 0,
+            };
             const off = info.ehdr.e_shoff + idx * @sizeOf(elf.Elf32_Shdr);
             @memcpy(out[off..][0..@sizeOf(elf.Elf32_Shdr)], std.mem.asBytes(&cleared));
         }

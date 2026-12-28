@@ -2,7 +2,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_agt_agtcr_tundf_msk: u8 = 0x20;
+const ra8_agt_agtcr_tundf_msk: u8 = 0x20;
 
 const agt_pulse_baud: u32 = 115200;
 const agt_pulse_poll_ms: u32 = 10;
@@ -63,7 +63,7 @@ pub fn main() void {
     while (true) {
         var status: u8 = 0;
         if (hal.sys.agt.ra8_agt_get_status(agt_pulse_channel, &status) != core.err.ok) break;
-        if ((status & k_ra8_agt_agtcr_tundf_msk) != 0) {
+        if ((status & ra8_agt_agtcr_tundf_msk) != 0) {
             if (board.leds.toggle(board.leds.led1) != core.err.ok) break;
             tick +%= 1;
             if (emitTick(tick) != core.err.ok) break;

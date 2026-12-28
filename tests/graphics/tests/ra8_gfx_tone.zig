@@ -39,46 +39,46 @@ fn legacyQuantise(gray8: u8, thr: u8) u8 {
 }
 
 test "tone curve contract" {
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_lut_validate(&c.k_ra8_gfx_tone_lut_nominal));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_lut_validate(&tt_uneven_val));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_tone_lut_validate(null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_lut_validate(&c.ra8_gfx_tone_lut_nominal));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_lut_validate(&tt_uneven_val));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_gfx_tone_lut_validate(null));
 
-    var bad = c.k_ra8_gfx_tone_lut_nominal;
+    var bad = c.ra8_gfx_tone_lut_nominal;
     bad.level_gray8[0] = 1;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
 
-    bad = c.k_ra8_gfx_tone_lut_nominal;
+    bad = c.ra8_gfx_tone_lut_nominal;
     bad.level_gray8[tt_max_level] = 254;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
 
-    bad = c.k_ra8_gfx_tone_lut_nominal;
+    bad = c.ra8_gfx_tone_lut_nominal;
     bad.level_gray8[5] = bad.level_gray8[4];
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
 
-    bad = c.k_ra8_gfx_tone_lut_nominal;
+    bad = c.ra8_gfx_tone_lut_nominal;
     bad.level_gray8[9] = bad.level_gray8[8] - 1;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.range_check_failed), c.fw_gfx_tone_lut_validate(&bad));
 }
 
 test "tone prepare guards" {
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_tone_prepare(&c.k_ra8_gfx_tone_lut_nominal, null));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_gfx_tone_prepare(null, &tt_nominal));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_gfx_tone_prepare(&c.ra8_gfx_tone_lut_nominal, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.fw_gfx_tone_prepare(null, &tt_nominal));
 
     var scratch: c.FwGfxToneMap = undefined;
     @memset(std.mem.asBytes(&scratch), 0xA5);
-    var bad = c.k_ra8_gfx_tone_lut_nominal;
+    var bad = c.ra8_gfx_tone_lut_nominal;
     bad.level_gray8[3] = bad.level_gray8[2];
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_range_check_failed), c.fw_gfx_tone_prepare(&bad, &scratch));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.range_check_failed), c.fw_gfx_tone_prepare(&bad, &scratch));
     try std.testing.expectEqual(@as(u8, 0xA5), scratch.level[0]);
     try std.testing.expectEqual(@as(u8, 0xA5), scratch.level[tt_domain - 1]);
 }
 
 test "prepared map invariants" {
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_prepare(&c.k_ra8_gfx_tone_lut_nominal, &tt_nominal));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_prepare(&tt_uneven_val, &tt_uneven));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_prepare(&c.ra8_gfx_tone_lut_nominal, &tt_nominal));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_prepare(&tt_uneven_val, &tt_uneven));
 
     const maps = [_]*const c.FwGfxToneMap{ &tt_nominal, &tt_uneven };
-    const luts = [_]*const c.FwGfxToneLut{ &c.k_ra8_gfx_tone_lut_nominal, &tt_uneven_val };
+    const luts = [_]*const c.FwGfxToneLut{ &c.ra8_gfx_tone_lut_nominal, &tt_uneven_val };
     for (0..2) |m| {
         const map = maps[m];
         const lut = luts[m];
@@ -102,7 +102,7 @@ test "prepared map invariants" {
 }
 
 test "nominal curve == closed-form rule" {
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_prepare(&c.k_ra8_gfx_tone_lut_nominal, &tt_nominal));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_prepare(&c.ra8_gfx_tone_lut_nominal, &tt_nominal));
     for (0..tt_domain) |v| {
         for (0..tt_domain) |t| {
             try std.testing.expectEqual(
@@ -128,8 +128,8 @@ test "NULL tone map == nominal dither" {
     }
     var size_a: u32 = 0;
     var size_b: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_dither_gray8_to_gray4(&tt_src, tt_tile_w, tt_tile_h, 7, 9, &tt_pack_a, tt_pack_a.len, &size_a));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_dither_gray8_to_gray4_tone(null, &tt_src, tt_tile_w, tt_tile_h, 7, 9, &tt_pack_b, tt_pack_b.len, &size_b));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_dither_gray8_to_gray4(&tt_src, tt_tile_w, tt_tile_h, 7, 9, &tt_pack_a, tt_pack_a.len, &size_a));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_dither_gray8_to_gray4_tone(null, &tt_src, tt_tile_w, tt_tile_h, 7, 9, &tt_pack_b, tt_pack_b.len, &size_b));
     try std.testing.expectEqual(size_a, size_b);
     try std.testing.expectEqualSlices(u8, tt_pack_a[0..size_a], tt_pack_b[0..size_a]);
 
@@ -137,18 +137,18 @@ test "NULL tone map == nominal dither" {
         tt_src[i] = @truncate(i * 7);
     }
     tt_fb_a = @splat(0);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&tt_fb_a, tt_fb_w, tt_fb_h, c.k_ra8_gfx_format_argb8888));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither(&tt_src, tt_fb_w, tt_fb_h, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_init(&tt_fb_a, tt_fb_w, tt_fb_h, c.ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_blit_gray8_dither(&tt_src, tt_fb_w, tt_fb_h, 0, 0));
 
     tt_fb_b = @splat(0);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_init(&tt_fb_b, tt_fb_w, tt_fb_h, c.k_ra8_gfx_format_argb8888));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_blit_gray8_dither_tone(null, &tt_src, tt_fb_w, tt_fb_h, 0, 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_init(&tt_fb_b, tt_fb_w, tt_fb_h, c.ra8_gfx_format_argb8888));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_blit_gray8_dither_tone(null, &tt_src, tt_fb_w, tt_fb_h, 0, 0));
     try std.testing.expectEqualSlices(u8, &tt_fb_a, &tt_fb_b);
 }
 
 test "uneven curve remaps tone, unbiased" {
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_prepare(&tt_uneven_val, &tt_uneven));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_tone_prepare(&c.k_ra8_gfx_tone_lut_nominal, &tt_nominal));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_prepare(&tt_uneven_val, &tt_uneven));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_gfx_tone_prepare(&c.ra8_gfx_tone_lut_nominal, &tt_nominal));
 
     var differences: u32 = 0;
     for (0..tt_domain) |v| {

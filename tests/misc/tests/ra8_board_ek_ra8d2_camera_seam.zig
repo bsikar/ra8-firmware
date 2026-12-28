@@ -22,7 +22,7 @@ var seam_trace: [seam_trace_cap]u8 = @splat(0);
 var seam_trace_len: u8 = 0;
 
 fn seamTraceHook() callconv(.c) void {
-    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    const reg = soc.i2c.ra8_i2c_regs(c.ra8_board_camera_i2c_channel);
     if (reg == null) return;
     if (seam_trace_len >= seam_trace_cap) return;
     const byte = reg.?.ICDRT;
@@ -43,33 +43,33 @@ fn seamPrep() void {
 
 fn seamBusUp() !void {
     const cfg: c.Ra8I2cCfg = .{
-        .bus_hz = c.k_ra8_i2c_speed_standard,
+        .bus_hz = c.ra8_i2c_speed_standard,
         .pclkb_hz = seam_pclkb_hz,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(c.k_ra8_board_camera_i2c_channel, &cfg));
-    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    try std.testing.expectEqual(c.ok, c.ra8_i2c_init(c.ra8_board_camera_i2c_channel, &cfg));
+    const reg = soc.i2c.ra8_i2c_regs(c.ra8_board_camera_i2c_channel);
     reg.?.ICSR2 =
-        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tdre)) |
-        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tend)) |
-        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf));
+        @as(u8, @intCast(soc.i2c.ra8_i2c_msk_icsr2_tdre)) |
+        @as(u8, @intCast(soc.i2c.ra8_i2c_msk_icsr2_tend)) |
+        @as(u8, @intCast(soc.i2c.ra8_i2c_msk_icsr2_rdrf));
 }
 
 fn seamBind(dev: *c.FwOv5640, ctx: *c.FwOv5640I2cCtx) !void {
     var ops: c.Ra8I2cBusOps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&ops));
+    try std.testing.expectEqual(c.ok, c.ra8_board_camera_i2c_ops(&ops));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_ov5640_bind_i2c(dev, ctx, &ops, c.ra8_board_camera_delay_ms),
     );
 }
 
 test "board.camera: i2c_ops rejects a null destination" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_camera_i2c_ops(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_board_camera_i2c_ops(null));
 }
 
 test "board.camera: i2c_ops publishes a complete seam" {
     var ops: c.Ra8I2cBusOps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&ops));
+    try std.testing.expectEqual(c.ok, c.ra8_board_camera_i2c_ops(&ops));
     try std.testing.expect(ops.write != null);
     try std.testing.expect(ops.read != null);
     try std.testing.expect(ops.transfer != null);
@@ -79,8 +79,8 @@ test "board.camera: i2c_ops publishes a complete seam" {
 test "board.camera: i2c_ops republishes the same bus" {
     var first: c.Ra8I2cBusOps = .{};
     var second: c.Ra8I2cBusOps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&first));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&second));
+    try std.testing.expectEqual(c.ok, c.ra8_board_camera_i2c_ops(&first));
+    try std.testing.expectEqual(c.ok, c.ra8_board_camera_i2c_ops(&second));
     try std.testing.expectEqual(first.ctx, second.ctx);
     try std.testing.expectEqual(first.transfer, second.transfer);
 }
@@ -94,10 +94,10 @@ test "board.camera: a seam write emits the SCCB byte sequence" {
     try seamBind(&dev, &ctx);
 
     c.ra8_fake_mmio_set_poll_hook(seamTraceHook);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ov5640_write_reg(&dev, seam_reg, seam_value));
+    try std.testing.expectEqual(c.ok, c.fw_ov5640_write_reg(&dev, seam_reg, seam_value));
     c.ra8_fake_mmio_set_poll_hook(null);
 
-    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    const reg = soc.i2c.ra8_i2c_regs(c.ra8_board_camera_i2c_channel);
     try std.testing.expect(seam_trace_len >= seam_trace_min);
     try std.testing.expectEqual(seam_addr_wr, seam_trace[1]);
     try std.testing.expectEqual(seam_reg_hi, seam_trace[2]);
@@ -113,12 +113,12 @@ test "board.camera: a seam read repeats the SCCB pointer bytes" {
     var ctx: c.FwOv5640I2cCtx = .{};
     try seamBind(&dev, &ctx);
 
-    const rx = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel).?;
+    const rx = soc.i2c.ra8_i2c_regs(c.ra8_board_camera_i2c_channel).?;
     rx.*.ICDRR = seam_rx_byte;
 
     var value: u8 = 0;
     c.ra8_fake_mmio_set_poll_hook(seamTraceHook);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ov5640_read_reg(&dev, seam_reg, &value));
+    try std.testing.expectEqual(c.ok, c.fw_ov5640_read_reg(&dev, seam_reg, &value));
     c.ra8_fake_mmio_set_poll_hook(null);
 
     try std.testing.expectEqual(seam_rx_byte, value);

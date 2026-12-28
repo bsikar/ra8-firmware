@@ -83,9 +83,9 @@ fn setupLargeMedia() !void {
 
     const wbe = sp_util.spwBackend(&win);
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_exfat;
+    opts.type = c.ra8_fs_type_exfat;
     opts.label = "TBVOL";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&wbe, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&wbe, &opts));
     try std.testing.expect(sp.max_written >= lm_window_base);
     lmWriteGpt();
 }
@@ -95,17 +95,17 @@ test "large media: exFAT volume at 2 TiB mounts through its GPT entry" {
 
     const be = sp_util.spBackend(&sp);
     var m: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
-    try std.testing.expectEqual(c.k_ra8_fs_type_exfat, m.?.type);
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&be, &m));
+    try std.testing.expectEqual(c.ra8_fs_type_exfat, m.?.type);
     try std.testing.expectEqual(lm_volume_lba, m.?.partition_base_lba);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(m));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&be, 0, &m));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount_partition(&be, 0, &m));
     try std.testing.expectEqual(lm_volume_lba, m.?.partition_base_lba);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(m));
 
     var none: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&be, 1, &none));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_mount_partition(&be, 1, &none));
 }
 
 test "large media: files round-trip through absolute LBAs past 2^32" {
@@ -113,26 +113,26 @@ test "large media: files round-trip through absolute LBAs past 2^32" {
 
     const be = sp_util.spBackend(&sp);
     var m: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&be, &m));
 
     var out: [lm_payload]u8 = @splat(0);
     var in: [lm_payload]u8 = @splat(0);
     lmPattern(&out, lm_seed);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(m, "/logs"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(m, "/logs/run.bin", &out, out.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(m, "/logs"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(m, "/logs/run.bin", &out, out.len));
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(m, "/logs/run.bin", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(m, "/logs/run.bin", &st));
     try std.testing.expectEqual(@as(u64, lm_payload), st.size_bytes);
 
     var f: ?*c.Ra8FsFile = null;
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(m, "/logs/run.bin", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &in, in.len, &got));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(m, "/logs/run.bin", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &in, in.len, &got));
     try std.testing.expectEqual(@as(u32, lm_payload), got);
     try std.testing.expectEqualSlices(u8, &out, &in);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(m));
 
     try std.testing.expect(sp.max_written > lm_volume_lba);
     try std.testing.expect(sp.max_read > lm_volume_lba);

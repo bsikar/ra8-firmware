@@ -23,74 +23,74 @@ fn resetWorld() void {
 test "eth_loopback: bring-up + account + stats" {
     resetWorld();
     const cfg: hal.etha.Config = .{
-        .initial_mode = c.k_ra8_etha_opc_config,
+        .initial_mode = c.ra8_etha_opc_config,
         .eaeie0_mask = 0,
         .eaeie1_mask = 0,
         .eaeie2_mask = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_init(c.ra8_etha_port_0, &cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.etha.ra8_etha_descriptor_ring_init(
-            c.k_ra8_etha_port_0,
+            c.ra8_etha_port_0,
             test_eth_app_ring_tx,
             test_eth_app_ring_rx,
             test_eth_app_buffer_size,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.etha.ra8_etha_set_mode(c.k_ra8_etha_port_0, c.k_ra8_etha_opc_operation),
+        c.ok,
+        hal.etha.ra8_etha_set_mode(c.ra8_etha_port_0, c.ra8_etha_opc_operation),
     );
     var i: u32 = 0;
     while (i < test_eth_app_burst) : (i += 1) {
         try std.testing.expectEqual(
-            c.k_ra8_ok,
-            hal.etha.ra8_etha_account_traffic(c.k_ra8_etha_port_0, 1, 0, 1, 0, 0),
+            c.ok,
+            hal.etha.ra8_etha_account_traffic(c.ra8_etha_port_0, 1, 0, 1, 0, 0),
         );
     }
     var stats: hal.etha.PortStats = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(c.k_ra8_etha_port_0, &stats));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_get_stats(c.ra8_etha_port_0, &stats));
     try std.testing.expectEqual(test_eth_app_burst, stats.tx_ok);
     try std.testing.expectEqual(test_eth_app_burst, stats.rx_ok);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_deinit(c.k_ra8_etha_port_0));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_deinit(c.ra8_etha_port_0));
 }
 
 test "eth_loopback: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.etha.ra8_etha_init(c.k_ra8_etha_port_0, null));
+    try std.testing.expectEqual(c.null_ptr, hal.etha.ra8_etha_init(c.ra8_etha_port_0, null));
 }
 
 test "eth_loopback: bad port rejected" {
     resetWorld();
     const cfg: hal.etha.Config = .{
-        .initial_mode = c.k_ra8_etha_opc_config,
+        .initial_mode = c.ra8_etha_opc_config,
         .eaeie0_mask = 0,
         .eaeie1_mask = 0,
         .eaeie2_mask = 0,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        hal.etha.ra8_etha_init(@intCast(c.k_ra8_etha_port_count), &cfg),
+        c.invalid_arg,
+        hal.etha.ra8_etha_init(@intCast(c.ra8_etha_port_count), &cfg),
     );
 }
 
 test "eth_loopback: set_mode bad port rejected" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        hal.etha.ra8_etha_set_mode(@intCast(c.k_ra8_etha_port_count), c.k_ra8_etha_opc_reset),
+        c.invalid_arg,
+        hal.etha.ra8_etha_set_mode(@intCast(c.ra8_etha_port_count), c.ra8_etha_opc_reset),
     );
 }
 
 test "eth_loopback: get_stats NULL rejected" {
     resetWorld();
     const cfg: hal.etha.Config = .{
-        .initial_mode = c.k_ra8_etha_opc_config,
+        .initial_mode = c.ra8_etha_opc_config,
         .eaeie0_mask = 0,
         .eaeie1_mask = 0,
         .eaeie2_mask = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.etha.ra8_etha_get_stats(c.k_ra8_etha_port_0, null));
+    try std.testing.expectEqual(c.ok, hal.etha.ra8_etha_init(c.ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.null_ptr, hal.etha.ra8_etha_get_stats(c.ra8_etha_port_0, null));
 }

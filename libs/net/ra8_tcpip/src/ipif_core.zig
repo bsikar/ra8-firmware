@@ -8,13 +8,13 @@ const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types.zig");
 
-const k_unbound_ip: u32 = 0;
-const k_default_name = "ra8_ipif";
-const k_pool_suffix = "_pool";
-const k_ip_suffix = "_ip";
-const k_dhcp_suffix = "_dhcp";
+const unbound_ip: u32 = 0;
+const default_name = "ra8_ipif";
+const pool_suffix = "_pool";
+const ip_suffix = "_ip";
+const dhcp_suffix = "_dhcp";
 
-fn composeName(dst: *[nt.k_ra8_ipif_name_max]nt.CHAR, base: []const u8, suffix: []const u8) void {
+fn composeName(dst: *[nt.ra8_ipif_name_max]nt.CHAR, base: []const u8, suffix: []const u8) void {
     const out: []u8 = @ptrCast(dst);
     if (suffix.len + 1 > out.len) {
         out[0] = 0;
@@ -29,18 +29,18 @@ fn composeName(dst: *[nt.k_ra8_ipif_name_max]nt.CHAR, base: []const u8, suffix: 
 
 fn checkCfg(cfg: *const nt.Ra8IpifCfg) u16 {
     if (cfg.driver == null or cfg.pool_mem == null or cfg.ip_stack == null or cfg.arp_cache == null) {
-        return fw_core.err.k_ra8_err_null_ptr;
+        return fw_core.err.null_ptr;
     }
     if (cfg.pool_bytes == 0 or cfg.ip_stack_bytes == 0 or cfg.arp_bytes == 0) {
-        return fw_core.err.k_ra8_err_invalid_size;
+        return fw_core.err.invalid_size;
     }
-    if (cfg.pkt_payload < nt.k_ra8_ipif_pkt_payload_min) {
-        return fw_core.err.k_ra8_err_invalid_size;
+    if (cfg.pkt_payload < nt.ra8_ipif_pkt_payload_min) {
+        return fw_core.err.invalid_size;
     }
-    if (cfg.ip_address != k_unbound_ip and cfg.ip_netmask == k_unbound_ip) {
-        return fw_core.err.k_ra8_err_invalid_arg;
+    if (cfg.ip_address != unbound_ip and cfg.ip_netmask == unbound_ip) {
+        return fw_core.err.invalid_arg;
     }
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 fn enableProtocols(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) nt.UINT {
@@ -88,41 +88,41 @@ fn createPoolAndIp(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) bool {
 }
 
 pub fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg) callconv(.c) u16 {
-    const ipif = ipif_opt orelse return fw_core.err.k_ra8_err_null_ptr;
-    const cfg = cfg_opt orelse return fw_core.err.k_ra8_err_null_ptr;
-    if (ipif.up) return fw_core.err.k_ra8_err_invalid_state;
+    const ipif = ipif_opt orelse return fw_core.err.null_ptr;
+    const cfg = cfg_opt orelse return fw_core.err.null_ptr;
+    if (ipif.up) return fw_core.err.invalid_state;
 
     const checked = checkCfg(cfg);
-    if (checked != fw_core.err.k_ra8_ok) return checked;
+    if (checked != fw_core.err.ok) return checked;
 
-    const base: []const u8 = if (cfg.name) |n| std.mem.sliceTo(n, 0) else k_default_name;
-    composeName(&ipif.pool_name, base, k_pool_suffix);
-    composeName(&ipif.ip_name, base, k_ip_suffix);
-    composeName(&ipif.dhcp_name, base, k_dhcp_suffix);
+    const base: []const u8 = if (cfg.name) |n| std.mem.sliceTo(n, 0) else default_name;
+    composeName(&ipif.pool_name, base, pool_suffix);
+    composeName(&ipif.ip_name, base, ip_suffix);
+    composeName(&ipif.dhcp_name, base, dhcp_suffix);
     ipif.dhcp_wait_ms = cfg.dhcp_wait_ms;
 
     nt.nx_system_initialize();
-    if (!createPoolAndIp(ipif, cfg)) return fw_core.err.k_ra8_err_not_initialized;
+    if (!createPoolAndIp(ipif, cfg)) return fw_core.err.not_initialized;
 
     if (enableProtocols(ipif, cfg) != nt.NX_SUCCESS) {
         _ = nt.nx_ip_delete(&ipif.ip);
         _ = nt.nx_packet_pool_delete(&ipif.pool);
-        return fw_core.err.k_ra8_err_not_initialized;
+        return fw_core.err.not_initialized;
     }
 
     ipif.up = true;
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) callconv(.c) u16 {
-    const ipif = ipif_opt orelse return fw_core.err.k_ra8_err_null_ptr;
-    const out = out_opt orelse return fw_core.err.k_ra8_err_null_ptr;
+    const ipif = ipif_opt orelse return fw_core.err.null_ptr;
+    const out = out_opt orelse return fw_core.err.null_ptr;
     out.* = .{};
-    if (!ipif.up) return fw_core.err.k_ra8_err_not_initialized;
-    if (ipif.dhcp_started) return fw_core.err.k_ra8_err_invalid_state;
+    if (!ipif.up) return fw_core.err.not_initialized;
+    if (ipif.dhcp_started) return fw_core.err.invalid_state;
 
     if (nt.nx_dhcp_create(&ipif.dhcp, &ipif.ip, @ptrCast(&ipif.dhcp_name)) != nt.NX_SUCCESS) {
-        return fw_core.err.k_ra8_err_timeout;
+        return fw_core.err.timeout;
     }
     ipif.dhcp_started = true;
 
@@ -132,7 +132,7 @@ pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) callconv(
     {
         _ = nt.nx_dhcp_delete(&ipif.dhcp);
         ipif.dhcp_started = false;
-        return fw_core.err.k_ra8_err_timeout;
+        return fw_core.err.timeout;
     }
 
     var ip: nt.ULONG = 0;
@@ -152,13 +152,13 @@ pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) callconv(
         out.* = .{};
         _ = nt.nx_dhcp_delete(&ipif.dhcp);
         ipif.dhcp_started = false;
-        return fw_core.err.k_ra8_err_timeout;
+        return fw_core.err.timeout;
     }
-    return fw_core.err.k_ra8_ok;
+    return fw_core.err.ok;
 }
 
 pub fn ra8_ipif_down(ipif_opt: ?*nt.Ra8Ipif) callconv(.c) u16 {
-    const ipif = ipif_opt orelse return fw_core.err.k_ra8_err_null_ptr;
+    const ipif = ipif_opt orelse return fw_core.err.null_ptr;
     var refused = false;
     if (ipif.dhcp_started) {
         if (nt.nx_dhcp_delete(&ipif.dhcp) != nt.NX_SUCCESS) refused = true;
@@ -169,5 +169,5 @@ pub fn ra8_ipif_down(ipif_opt: ?*nt.Ra8Ipif) callconv(.c) u16 {
         if (nt.nx_packet_pool_delete(&ipif.pool) != nt.NX_SUCCESS) refused = true;
         ipif.up = false;
     }
-    return if (refused) fw_core.err.k_ra8_err_busy else fw_core.err.k_ra8_ok;
+    return if (refused) fw_core.err.busy else fw_core.err.ok;
 }

@@ -37,7 +37,7 @@ fn pumpHook(handle: *c.Link, max_transactions: u16, _: *c.Stats) u16 {
     script.budget = max_transactions;
     script.staged_len = handle.tx_len;
     script.staged_if = handle.tx_if;
-    const at = c.k_ra8_c6link_header_bytes;
+    const at = c.ra8_c6link_header_bytes;
     @memcpy(&script.staged, handle.tx[at .. at + 4]);
     if (script.drain) handle.tx_len = 0;
     return script.verdict;
@@ -61,7 +61,7 @@ test "a frame is staged after the header on the station interface and sent" {
     var link = openLink();
     try std.testing.expectEqual(Code.ok, code(eth.fw_c6link_eth_send(&link, &payload, payload.len)));
     try std.testing.expectEqual(@as(usize, 1), script.pumps);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_c6link_hs_giveup), script.budget);
+    try std.testing.expectEqual(@as(u16, c.ra8_c6link_hs_giveup), script.budget);
     try std.testing.expectEqual(@as(u16, payload.len), script.staged_len);
     try std.testing.expectEqual(@as(u8, 1), script.staged_if);
     try std.testing.expectEqualSlices(u8, &payload, &script.staged);
@@ -88,7 +88,7 @@ test "nulls, a closed link, a bad length and a busy slot are refused before the 
     try std.testing.expectEqual(Code.null_ptr, code(eth.fw_c6link_eth_send(null, &payload, payload.len)));
     try std.testing.expectEqual(Code.null_ptr, code(eth.fw_c6link_eth_send(&link, null, payload.len)));
     try std.testing.expectEqual(Code.invalid_size, code(eth.fw_c6link_eth_send(&link, &payload, 0)));
-    try std.testing.expectEqual(Code.invalid_size, code(eth.fw_c6link_eth_send(&link, &payload, c.k_ra8_c6link_max_payload + 1)));
+    try std.testing.expectEqual(Code.invalid_size, code(eth.fw_c6link_eth_send(&link, &payload, c.ra8_c6link_max_payload + 1)));
     link.tx_len = 9;
     try std.testing.expectEqual(Code.busy, code(eth.fw_c6link_eth_send(&link, &payload, payload.len)));
     try std.testing.expectEqual(@as(u16, 9), link.tx_len);

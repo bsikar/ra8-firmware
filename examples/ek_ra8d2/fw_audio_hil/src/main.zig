@@ -12,7 +12,7 @@ const fw_audio = @import("fw_audio");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const baud: u32 = 115_200;
 const pcm_s16le: u8 = 0;
 const channels_val: u8 = 2;
@@ -110,10 +110,10 @@ fn runAudioBench(cpu_hz: u32) bool {
     if (fw_audio.validateFrame(&seed_frame) != .ok) return false;
 
     var src: AudioSource = .{};
-    if (fw_audio_source_memory_init(&src, &mem_state, &seed_frame) != k_ra8_ok) return false;
+    if (fw_audio_source_memory_init(&src, &mem_state, &seed_frame) != ok) return false;
 
     var info: AudioSourceInfo = .{};
-    if (fw_audio_source_get_info(&src, &info) != k_ra8_ok) return false;
+    if (fw_audio_source_get_info(&src, &info) != ok) return false;
     if (info.sample_rate_hz != rate_hz or info.channels != channels_val or info.frame_bytes != frame_bytes_val) {
         return false;
     }
@@ -125,13 +125,13 @@ fn runAudioBench(cpu_hz: u32) bool {
     var iter: u32 = 0;
     while (iter < iters) : (iter += 1) {
         var frame: AudioFrame = .{};
-        if (fw_audio_source_capture(&src, &dst_buf, &frame) != k_ra8_ok) return false;
+        if (fw_audio_source_capture(&src, &dst_buf, &frame) != ok) return false;
         if (fw_audio.validateFrame(&frame) != .ok) return false;
         if (frame.bytes != frame_bytes_val) return false;
         acc += dst_pcm[iter & (pcm_words - 1)];
     }
     const cyc = dwt_cyccnt.* -% t0;
-    if (fw_audio_source_stop(&src) != k_ra8_ok) return false;
+    if (fw_audio_source_stop(&src) != ok) return false;
 
     emit("AUDIO_METRIC|cpu_hz=");
     emitU32(cpu_hz);
@@ -153,7 +153,7 @@ fn runAudioBench(cpu_hz: u32) bool {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != ok) {
         emit("fw_audio_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

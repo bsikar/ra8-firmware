@@ -224,7 +224,7 @@ pub fn ra8_dfu_enc_key_load(
 
     // 1. Primary: RSIP hardware key-slot backend.
     if (p.read_rsip) |read_rsip| {
-        var rsip_slot: enc.Slot = std.mem.zeroes(enc.Slot);
+        var rsip_slot: enc.Slot = .{};
         defer zeroizeSlot(&rsip_slot);
         const rsip_err = read_rsip(slot_id, &rsip_slot);
         if (rsip_err == Err.ok) {
@@ -244,7 +244,7 @@ pub fn ra8_dfu_enc_key_load(
 
     // 2. Secondary: Extra-MRAM / OTP sealed record.
     if (p.read_otp) |read_otp| {
-        var rec: enc.Record = std.mem.zeroes(enc.Record);
+        var rec: enc.Record = .{};
         defer zeroizeRecord(&rec);
         const otp_err = read_otp(&rec);
         if (otp_err == Err.ok) {
@@ -270,7 +270,7 @@ pub fn ra8_dfu_enc_key_load(
     // 3. Tertiary: opt-in development fallback (only if allow_dev == 1).
     if (allow_dev) {
         if (p.read_dev) |read_dev| {
-            var dev_rec: enc.Record = std.mem.zeroes(enc.Record);
+            var dev_rec: enc.Record = .{};
             defer zeroizeRecord(&dev_rec);
             const dev_err = read_dev(&dev_rec);
             if (dev_err != Err.ok) {

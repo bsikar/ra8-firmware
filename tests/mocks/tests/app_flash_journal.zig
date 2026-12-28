@@ -19,7 +19,7 @@ fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     c.ra8_fake_xspi_flash_install();
-    _ = c.ra8_xspi_init(test_flash_instance, c.k_ra8_xspi_lio_1s1s1s);
+    _ = c.ra8_xspi_init(test_flash_instance, c.ra8_xspi_lio_1s1s1s);
 }
 
 fn flashJournalPack(counter: u32, rec: []u8) void {
@@ -57,11 +57,11 @@ test "flash_journal: erase + program + read sequence ok" {
     var rec: [test_flash_record_bytes]u8 = undefined;
     flashJournalPack(journal_seq_small, &rec);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_xspi_flash_erase_sector(test_flash_instance, test_flash_record_addr),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_xspi_flash_program(
             test_flash_instance,
             test_flash_record_addr,
@@ -71,7 +71,7 @@ test "flash_journal: erase + program + read sequence ok" {
     );
     var back: [test_flash_record_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_xspi_flash_read(
             test_flash_instance,
             test_flash_record_addr,
@@ -85,13 +85,13 @@ test "flash_journal: program rejects bad instance" {
     resetWorld();
     var rec: [test_flash_record_bytes]u8 = @splat(0);
     try std.testing.expect(
-        c.ra8_xspi_flash_program(99, 0, &rec, test_flash_record_bytes) != c.k_ra8_ok,
+        c.ra8_xspi_flash_program(99, 0, &rec, test_flash_record_bytes) != c.ok,
     );
 }
 
 test "flash_journal: read rejects NULL buf" {
     resetWorld();
     try std.testing.expect(
-        c.ra8_xspi_flash_read(test_flash_instance, 0, null, test_flash_record_bytes) != c.k_ra8_ok,
+        c.ra8_xspi_flash_read(test_flash_instance, 0, null, test_flash_record_bytes) != c.ok,
     );
 }

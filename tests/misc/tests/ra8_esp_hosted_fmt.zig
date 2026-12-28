@@ -123,29 +123,29 @@ test "fmt parse width and length" {
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("d", &spec));
     try std.testing.expectEqual(@as(u16, 0), spec.width);
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_fmt_len_int, spec.len);
+    try std.testing.expectEqual(c.ra8_esp_hosted_fmt_len_int, spec.len);
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("8d", &spec));
     try std.testing.expectEqual(@as(u16, 8), spec.width);
     try std.testing.expectEqual(@as(u8, 2), spec.consumed);
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("999d", &spec));
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_fmt_width_max, spec.width);
+    try std.testing.expectEqual(c.ra8_esp_hosted_fmt_width_max, spec.width);
     try std.testing.expectEqual(@as(u8, 4), spec.consumed);
 
     // '.' < '0' stops the width scan and makes the conversion unsupported.
     try std.testing.expect(!c.priv_ra8_esp_hosted_fmt_parse(".5d", &spec));
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("ld", &spec));
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_fmt_len_long, spec.len);
+    try std.testing.expectEqual(c.ra8_esp_hosted_fmt_len_long, spec.len);
     try std.testing.expectEqual(@as(u8, 2), spec.consumed);
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("lld", &spec));
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_fmt_len_llong, spec.len);
+    try std.testing.expectEqual(c.ra8_esp_hosted_fmt_len_llong, spec.len);
     try std.testing.expectEqual(@as(u8, 3), spec.consumed);
 
     try std.testing.expect(c.priv_ra8_esp_hosted_fmt_parse("zu", &spec));
-    try std.testing.expectEqual(c.k_ra8_esp_hosted_fmt_len_size, spec.len);
+    try std.testing.expectEqual(c.ra8_esp_hosted_fmt_len_size, spec.len);
     try std.testing.expectEqual(@as(u8, 2), spec.consumed);
 
     // 13 flag chars: flag scanner stops at 12, width scanner reads 13th '0' as width 0.
@@ -306,7 +306,7 @@ test "fmt vformat bounded string" {
     @memset(long_text[0..t_fmt_long_str], 'a');
 
     const written = format(&line, line.len, "%s", @as(?[*]const u8, &long_text));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_esp_hosted_fmt_width_max), written);
-    try std.testing.expectEqual(@as(usize, c.k_ra8_esp_hosted_fmt_width_max), std.mem.sliceTo(&line, 0).len);
+    try std.testing.expectEqual(@as(u32, c.ra8_esp_hosted_fmt_width_max), written);
+    try std.testing.expectEqual(@as(usize, c.ra8_esp_hosted_fmt_width_max), std.mem.sliceTo(&line, 0).len);
     try std.testing.expectEqual(@as(u8, 'a'), line[0]);
 }

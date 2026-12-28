@@ -27,12 +27,12 @@ test "gpt capture_configure A -> GTICASR" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.ok,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
     );
     const reg = c.ra8_gpt(ch_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.?.*.GTICASR);
+    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cap_src_ioca_rising), reg.?.*.GTICASR);
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICBSR);
     try std.testing.expectEqual(gtwp_lock, reg.?.*.GTWP);
 }
@@ -40,10 +40,10 @@ test "gpt capture_configure A -> GTICASR" {
 test "gpt capture_configure B -> GTICBSR" {
     prepCapture();
 
-    const mask: u32 = @as(u32, c.k_ra8_gpt_cap_src_iocb_falling) | @as(u32, c.k_ra8_gpt_cap_src_elc_a);
+    const mask: u32 = @as(u32, c.ra8_gpt_cap_src_iocb_falling) | @as(u32, c.ra8_gpt_cap_src_elc_a);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_gpt_capture_configure(ch_last, c.k_ra8_gpt_ccr_b, mask),
+        c.ok,
+        hal.direct.ra8_gpt_capture_configure(ch_last, c.ra8_gpt_ccr_b, mask),
     );
     const reg = c.ra8_gpt(ch_last);
     try std.testing.expectEqual(mask, reg.?.*.GTICBSR);
@@ -54,12 +54,12 @@ test "gpt capture_configure none clears GTICASR" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.ok,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_none),
+        c.ok,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_none),
     );
     const reg = c.ra8_gpt(ch_valid);
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICASR);
@@ -69,8 +69,8 @@ test "gpt capture_configure bad channel" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        hal.direct.ra8_gpt_capture_configure(ch_bad, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.null_ptr,
+        hal.direct.ra8_gpt_capture_configure(ch_bad, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
     );
 }
 
@@ -83,8 +83,8 @@ test "gpt capture_read A/B returns latched GTCNT" {
 
     var value_a: u32 = 0;
     var value_b: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_capture_read(ch_valid, c.k_ra8_gpt_ccr_a, &value_a));
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_capture_read(ch_valid, c.k_ra8_gpt_ccr_b, &value_b));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_gpt_capture_read(ch_valid, c.ra8_gpt_ccr_a, &value_a));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_gpt_capture_read(ch_valid, c.ra8_gpt_ccr_b, &value_b));
     try std.testing.expectEqual(latched_a, value_a);
     try std.testing.expectEqual(latched_b, value_b);
 }
@@ -94,15 +94,15 @@ test "gpt capture_read arg guards" {
 
     var value: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        hal.direct.ra8_gpt_capture_read(ch_valid, c.k_ra8_gpt_ccr_a, null),
+        c.null_ptr,
+        hal.direct.ra8_gpt_capture_read(ch_valid, c.ra8_gpt_ccr_a, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        hal.direct.ra8_gpt_capture_read(ch_huge, c.k_ra8_gpt_ccr_a, &value),
+        c.null_ptr,
+        hal.direct.ra8_gpt_capture_read(ch_huge, c.ra8_gpt_ccr_a, &value),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.direct.ra8_gpt_capture_read(ch_valid, bad_select, &value),
     );
 }
@@ -111,16 +111,16 @@ test "gpt event_count_configure -> GTUPSR/GTDNSR" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
-            c.k_ra8_gpt_cnt_src_ioca_rising,
-            c.k_ra8_gpt_cnt_src_ioca_falling,
+            c.ra8_gpt_cnt_src_ioca_rising,
+            c.ra8_gpt_cnt_src_ioca_falling,
         ),
     );
     const reg = c.ra8_gpt(ch_valid);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.?.*.GTUPSR);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_falling), reg.?.*.GTDNSR);
+    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cnt_src_ioca_rising), reg.?.*.GTUPSR);
+    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cnt_src_ioca_falling), reg.?.*.GTDNSR);
     try std.testing.expectEqual(gtwp_lock, reg.?.*.GTWP);
 }
 
@@ -128,19 +128,19 @@ test "gpt event_count_configure none clears GTUPSR/GTDNSR" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
-            c.k_ra8_gpt_cnt_src_gtetrga_rising,
-            c.k_ra8_gpt_cnt_src_gtetrgb_falling,
+            c.ra8_gpt_cnt_src_gtetrga_rising,
+            c.ra8_gpt_cnt_src_gtetrgb_falling,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
-            c.k_ra8_gpt_cnt_src_none,
-            c.k_ra8_gpt_cnt_src_none,
+            c.ra8_gpt_cnt_src_none,
+            c.ra8_gpt_cnt_src_none,
         ),
     );
     const reg = c.ra8_gpt(ch_valid);
@@ -152,11 +152,11 @@ test "gpt event_count_configure bad channel" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         hal.direct.ra8_gpt_event_count_configure(
             ch_bad,
-            c.k_ra8_gpt_cnt_src_gtetrga_rising,
-            c.k_ra8_gpt_cnt_src_none,
+            c.ra8_gpt_cnt_src_gtetrga_rising,
+            c.ra8_gpt_cnt_src_none,
         ),
     );
 }
@@ -165,16 +165,16 @@ test "gpt capture_configure MC/DC: which>B || mask&~valid" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.ok,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, bad_select, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.invalid_arg,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, bad_select, c.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, c.k_ra8_gpt_ccr_a, reserved),
+        c.invalid_arg,
+        hal.direct.ra8_gpt_capture_configure(ch_valid, c.ra8_gpt_ccr_a, reserved),
     );
 }
 
@@ -182,26 +182,26 @@ test "gpt event_count_configure MC/DC: up&~valid || down&~valid" {
     prepCapture();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
-            c.k_ra8_gpt_cnt_src_ioca_rising,
-            c.k_ra8_gpt_cnt_src_ioca_falling,
+            c.ra8_gpt_cnt_src_ioca_rising,
+            c.ra8_gpt_cnt_src_ioca_falling,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
             reserved,
-            c.k_ra8_gpt_cnt_src_ioca_falling,
+            c.ra8_gpt_cnt_src_ioca_falling,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         hal.direct.ra8_gpt_event_count_configure(
             ch_valid,
-            c.k_ra8_gpt_cnt_src_ioca_rising,
+            c.ra8_gpt_cnt_src_ioca_rising,
             reserved,
         ),
     );

@@ -61,7 +61,7 @@ test "cache_hal_enable_demo: cacheable-SRAM round-trip matches" {
     }
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&buf, @intCast(buf.len)),
     );
     try std.testing.expect(reg(a_dccimvac).* != a_sentinel);

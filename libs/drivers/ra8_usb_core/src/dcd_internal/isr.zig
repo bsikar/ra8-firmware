@@ -12,37 +12,37 @@ const soc = state.soc;
 pub const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
 
 fn isrBumpCounts(intsts0: u16) void {
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_dvst))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_dvst))) != 0) {
         state.volInc(u32, &state.isr_dvst_count);
     }
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_ctrt))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_ctrt))) != 0) {
         state.volInc(u32, &state.isr_ctrt_count);
     }
-    if ((intsts0 & soc.usb.k_ra8_intsts0_mask_valid) != 0) {
+    if ((intsts0 & soc.usb.ra8_intsts0_mask_valid) != 0) {
         state.volInc(u32, &state.isr_valid_count);
     }
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_brdy))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_brdy))) != 0) {
         state.volInc(u32, &state.isr_brdy_count);
     }
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_bemp))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_bemp))) != 0) {
         state.volInc(u32, &state.isr_bemp_count);
     }
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_nrdy))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_nrdy))) != 0) {
         state.volInc(u32, &state.isr_nrdy_count);
     }
-    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_sofr))) != 0) {
+    if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_sofr))) != 0) {
         state.volInc(u32, &state.isr_sofr_count);
     }
 }
 
 fn eventMask() u16 {
-    return (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_brdy)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_nrdy)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_bemp)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_ctrt)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_dvst)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_vbse)) |
-        soc.usb.k_ra8_intsts0_mask_valid;
+    return (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_brdy)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_nrdy)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_bemp)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_ctrt)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_dvst)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_vbse)) |
+        soc.usb.ra8_intsts0_mask_valid;
 }
 
 pub fn usbfsIsr(ctx: ?*anyopaque) callconv(.c) void {
@@ -69,16 +69,16 @@ pub fn usbfsIsr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn ackSpurious(speed: u8, intsts0: u16) void {
-    const stuck_mask: u16 = (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_rsme)) |
-        (@as(u16, 1) << @intCast(soc.usb.k_ra8_int0_bit_sofr));
+    const stuck_mask: u16 = (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_rsme)) |
+        (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_sofr));
     if ((intsts0 & stuck_mask) != 0) {
         _ = ra8_hal.abi.ra8_usb_clear_status(speed, intsts0 & stuck_mask);
     }
     if (speed == ra8_hal.usb.speed_hs) {
         if (state.regBlock(ra8_hal.usb.speed_hs)) |reg| {
-            const int1_mask: u16 = (@as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_bchg)) |
-                (@as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_dtch)) |
-                (@as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_attch));
+            const int1_mask: u16 = (@as(u16, 1) << @intCast(soc.usb.ra8_int1_bit_bchg)) |
+                (@as(u16, 1) << @intCast(soc.usb.ra8_int1_bit_dtch)) |
+                (@as(u16, 1) << @intCast(soc.usb.ra8_int1_bit_attch));
             reg.INTSTS1 = ~int1_mask;
         }
     }
@@ -110,9 +110,9 @@ pub fn usbhsIsr(ctx: ?*anyopaque) callconv(.c) void {
 
 pub fn pickEvent(speed: u8) u16 {
     return if (speed == ra8_hal.usb.speed_hs)
-        soc.elc.k_ra8_elc_event_usbhs_int_resume
+        soc.elc.ra8_elc_event_usbhs_int_resume
     else
-        soc.elc.k_ra8_elc_event_usbfs_int;
+        soc.elc.ra8_elc_event_usbfs_int;
 }
 
 pub fn pickIsr(speed: u8) IsrHandler {

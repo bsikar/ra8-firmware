@@ -26,9 +26,9 @@ fn resetWorld() void {
 // MC/DC: `ra8_canfd_init != ok || ra8_canfd_set_bitrate != ok` (3 vectors).
 test "can_classic_loopback: init + classic bitrate ok" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_can_classic_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_can_classic_channel));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_set_bitrate(test_can_classic_channel, test_can_classic_bitrate, 0),
     );
 }
@@ -37,13 +37,13 @@ test "can_classic_loopback: init + classic bitrate ok" {
 // MC/DC: `reg == nullptr` (valid channel here + bad channel below).
 test "can_classic_loopback: CTME / CTMS bits stamped" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_can_classic_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_can_classic_channel));
     const reg = c.ra8_canfd(test_can_classic_channel);
     try std.testing.expect(reg != null);
     reg.?.CFDC[0].STS = can_sts_all_ones;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_canfd_set_test_mode(test_can_classic_channel, c.k_ra8_ctms_self_test_1),
+        c.ok,
+        c.ra8_canfd_set_test_mode(test_can_classic_channel, c.ra8_ctms_self_test_1),
     );
     const actual = reg.?.CFDC[0].CTR;
     try std.testing.expect((actual & test_can_classic_ctme_mask) != 0);
@@ -57,9 +57,9 @@ test "can_classic_loopback: CTME / CTMS bits stamped" {
 // MC/DC: `transmit != ok || receive != ok`.
 test "can_classic_loopback: TX classic frame" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_can_classic_channel));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_can_classic_channel));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_canfd_set_bitrate(test_can_classic_channel, test_can_classic_bitrate, 0),
     );
     var tx: c.Ra8CanfdFrame = .{
@@ -72,23 +72,23 @@ test "can_classic_loopback: TX classic frame" {
     const payload = [_]u8{ 0x01, 0xC1, 0xA5, 0x5C, 0x10, 0x20, 0x30, 0x40 };
     @memcpy(tx.data[0..payload.len], &payload);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(test_can_classic_channel, &tx));
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_transmit(test_can_classic_channel, &tx));
     var rx: c.Ra8CanfdFrame = .{};
     const r = c.ra8_canfd_receive(test_can_classic_channel, &rx);
-    try std.testing.expect(r == c.k_ra8_ok or r == c.k_ra8_err_no_data);
+    try std.testing.expect(r == c.ok or r == c.no_data);
 }
 
 // Bad channel rejected by ra8_canfd_init.
 // MC/DC: `channel < max_channel`.
 test "can_classic_loopback: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_canfd_init(test_can_classic_bad_chan) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_canfd_init(test_can_classic_bad_chan) != c.ok);
 }
 
 // Zero nominal bitrate rejected.
 // MC/DC: `bitrate_bps == 0`.
 test "can_classic_loopback: zero bitrate rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(test_can_classic_channel));
-    try std.testing.expect(c.ra8_canfd_set_bitrate(test_can_classic_channel, 0, 0) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.ok, c.ra8_canfd_init(test_can_classic_channel));
+    try std.testing.expect(c.ra8_canfd_set_bitrate(test_can_classic_channel, 0, 0) != c.ok);
 }

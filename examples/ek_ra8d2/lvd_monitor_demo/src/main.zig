@@ -8,24 +8,24 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const ra8_ok: Ra8Err = 0;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
 
-const k_ra8_prcr_addr: usize = 0x4001_E3FA;
-const k_ra8_prcr_unlock_pvd: u16 = 0xA508;
-const k_ra8_prcr_lock_all: u16 = 0xA500;
+const ra8_prcr_addr: usize = 0x4001_E3FA;
+const ra8_prcr_unlock_pvd: u16 = 0xA508;
+const ra8_prcr_lock_all: u16 = 0xA500;
 
-const k_ra8_lvd_ch1: u8 = 1;
-const k_ra8_lvd_pvdlvl_2_80v: u8 = 9;
-const k_ra8_lvd_edge_both: u8 = 2;
-const k_ra8_lvd_irq_maskable: u8 = 1;
-const k_ra8_lvd_response_none: u8 = 0;
-const k_ra8_lvd_negate_after_voltage: u8 = 0;
-const k_ra8_lvd_hysteresis_lvd: u8 = 0;
-const k_ra8_lvd_loco_div_8: u8 = 2;
+const ra8_lvd_ch1: u8 = 1;
+const ra8_lvd_pvdlvl_2_80v: u8 = 9;
+const ra8_lvd_edge_both: u8 = 2;
+const ra8_lvd_irq_maskable: u8 = 1;
+const ra8_lvd_response_none: u8 = 0;
+const ra8_lvd_negate_after_voltage: u8 = 0;
+const ra8_lvd_hysteresis_lvd: u8 = 0;
+const ra8_lvd_loco_div_8: u8 = 2;
 
 const lvd_demo_baud: u32 = 115200;
 const lvd_demo_period_ms: u32 = 1000;
@@ -85,70 +85,70 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{
         .console_baud = lvd_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 fn configure() Ra8Err {
     const cfg: Ra8LvdCfg = .{
-        .threshold = k_ra8_lvd_pvdlvl_2_80v,
-        .edge = k_ra8_lvd_edge_both,
-        .irq_type = k_ra8_lvd_irq_maskable,
-        .response = k_ra8_lvd_response_none,
-        .negate = k_ra8_lvd_negate_after_voltage,
-        .hysteresis = k_ra8_lvd_hysteresis_lvd,
-        .filter_div = k_ra8_lvd_loco_div_8,
+        .threshold = ra8_lvd_pvdlvl_2_80v,
+        .edge = ra8_lvd_edge_both,
+        .irq_type = ra8_lvd_irq_maskable,
+        .response = ra8_lvd_response_none,
+        .negate = ra8_lvd_negate_after_voltage,
+        .hysteresis = ra8_lvd_hysteresis_lvd,
+        .filter_div = ra8_lvd_loco_div_8,
         .filter_en = false,
         .irq_enable = false,
         .clear_status = true,
     };
-    const prcr: *volatile u16 = @ptrFromInt(k_ra8_prcr_addr);
-    prcr.* = k_ra8_prcr_unlock_pvd;
-    const err = ra8_lvd_channel_init(k_ra8_lvd_ch1, &cfg);
-    prcr.* = k_ra8_prcr_lock_all;
-    writeVol(&g_lvd_cfg_err, if (err == k_ra8_ok) 0 else err);
+    const prcr: *volatile u16 = @ptrFromInt(ra8_prcr_addr);
+    prcr.* = ra8_prcr_unlock_pvd;
+    const err = ra8_lvd_channel_init(ra8_lvd_ch1, &cfg);
+    prcr.* = ra8_prcr_lock_all;
+    writeVol(&g_lvd_cfg_err, if (err == ra8_ok) 0 else err);
     return err;
 }
 
 fn clearStartupDet() Ra8Err {
-    const prcr: *volatile u16 = @ptrFromInt(k_ra8_prcr_addr);
-    prcr.* = k_ra8_prcr_unlock_pvd;
-    const err = ra8_lvd_clear_status(k_ra8_lvd_ch1);
-    prcr.* = k_ra8_prcr_lock_all;
+    const prcr: *volatile u16 = @ptrFromInt(ra8_prcr_addr);
+    prcr.* = ra8_prcr_unlock_pvd;
+    const err = ra8_lvd_clear_status(ra8_lvd_ch1);
+    prcr.* = ra8_prcr_lock_all;
     asm volatile ("dsb 0xf" ::: .{ .memory = true });
     return err;
 }
 
 fn sample(out_ok: *bool) Ra8Err {
     var st: Ra8LvdStatus = .{};
-    const err = ra8_lvd_get_status(k_ra8_lvd_ch1, &st);
-    if (err != k_ra8_ok) return err;
+    const err = ra8_lvd_get_status(ra8_lvd_ch1, &st);
+    if (err != ra8_ok) return err;
     writeVol(&g_lvd_mon_above, if (st.above) 1 else 0);
     writeVol(&g_lvd_det, if (st.crossed) 1 else 0);
     out_ok.* = st.above and !st.crossed;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (configure() != k_ra8_ok) panicHalt();
+    if (configure() != ra8_ok) panicHalt();
     core.time.delayMs(lvd_demo_stab_ms);
-    if (clearStartupDet() != k_ra8_ok) panicHalt();
+    if (clearStartupDet() != ra8_ok) panicHalt();
 
     while (true) {
         var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == ra8_ok and ok;
         writeVol(&g_lvd_ok, if (good) 1 else 0);
         if (good) {
             _ = board.console.write(lvd_demo_ok_msg);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             _ = board.console.write(lvd_demo_bad_msg);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
         }
         writeVol(&g_lvd_heartbeat, readVol(&g_lvd_heartbeat) + 1);
         core.time.delayMs(lvd_demo_period_ms);

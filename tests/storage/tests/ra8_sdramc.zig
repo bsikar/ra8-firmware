@@ -22,7 +22,7 @@ fn resetWorld() void {
 
 test "ra8_sdramc_init programs the IS42S32160F register image" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_init());
 
     const reg = c.ra8_sdramc();
     try std.testing.expectEqual(test_sdccr_enabled, reg.*.SDCCR);
@@ -40,8 +40,8 @@ test "ra8_sdramc_init programs the IS42S32160F register image" {
 
 test "sdramc deinit" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_deinit());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_deinit());
     const reg = c.ra8_sdramc();
     try std.testing.expectEqual(@as(u8, 0), reg.*.SDRFEN);
     try std.testing.expectEqual(@as(u8, 0), reg.*.SDCCR);
@@ -49,25 +49,25 @@ test "sdramc deinit" {
 
 test "sdramc set_refresh_interval" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_set_refresh_interval(0x00AB));
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_set_refresh_interval(0x00AB));
     try std.testing.expectEqual(@as(u16, 0x00AB), c.ra8_sdramc().*.SDRFCR);
 }
 
 test "sdramc get_status" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_init());
 
     var enabled: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_get_status(&enabled));
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_get_status(&enabled));
     try std.testing.expectEqual(@as(u8, 1), enabled);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sdramc_get_status(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sdramc_get_status(null));
 }
 
 test "sdramc power transition" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_enter_stop());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_init());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_enter_stop());
     try std.testing.expectEqual(@as(u8, 0), c.ra8_sdramc().*.SDRFEN);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_exit_stop());
+    try std.testing.expectEqual(c.ok, c.ra8_sdramc_exit_stop());
     try std.testing.expectEqual(@as(u8, 1), c.ra8_sdramc().*.SDRFEN);
 }

@@ -26,12 +26,12 @@ test "native codec_rpc get_coprocessor_fw_version round-trip" {
 
 test "native codec_rpc malformed varint and empty payload regressions" {
     // Truncated 5-byte varint tag must fail cleanly instead of UB/panic.
-    const k_tag5_cont = [_]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
-    try std.testing.expectError(error.UnexpectedEof, codec_rpc.decodeRpc(&k_tag5_cont));
+    const tag5_cont = [_]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
+    try std.testing.expectError(error.UnexpectedEof, codec_rpc.decodeRpc(&tag5_cont));
 
     // Oversized 5-byte varint tag (> u32 max) is rejected cleanly.
-    const k_tag5_fin = [_]u8{ 0x88, 0x80, 0x80, 0x80, 0x40, 0x00 };
-    try std.testing.expectError(error.InvalidFieldNumber, codec_rpc.decodeRpc(&k_tag5_fin));
+    const tag5_fin = [_]u8{ 0x88, 0x80, 0x80, 0x80, 0x40, 0x00 };
+    try std.testing.expectError(error.InvalidFieldNumber, codec_rpc.decodeRpc(&tag5_fin));
 
     // Empty message decodes to default RpcMessage.
     const empty = try codec_rpc.decodeRpc(&.{});

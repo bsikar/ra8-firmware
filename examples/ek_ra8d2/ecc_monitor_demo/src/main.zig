@@ -8,15 +8,15 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 0x0501;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_sram_ecc_with_chk: u8 = 2;
-const k_ra8_sram_on_error_interrupt: u8 = 0;
-const k_ra8_sram_region_128kb: u8 = 1;
+const ra8_ok: u16 = 0;
+const not_initialized: u16 = 0x0501;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_board_bringup_led1: u32 = 0x1;
+const ra8_board_bringup_led2: u32 = 0x2;
+const ra8_sram_ecc_with_chk: u8 = 2;
+const ra8_sram_on_error_interrupt: u8 = 0;
+const ra8_sram_region_128kb: u8 = 1;
 
 const ecc_demo_baud: u32 = 115200;
 const ecc_demo_period_ms: u32 = 1000;
@@ -98,32 +98,32 @@ fn pattern(i: u32) u32 {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{
         .console_baud = ecc_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 fn configure() u16 {
     var cfg = Ra8SramConfig{};
-    cfg.banks[ecc_demo_bank].ecc_mode = k_ra8_sram_ecc_with_chk;
-    cfg.banks[ecc_demo_bank].on_error = k_ra8_sram_on_error_interrupt;
+    cfg.banks[ecc_demo_bank].ecc_mode = ra8_sram_ecc_with_chk;
+    cfg.banks[ecc_demo_bank].on_error = ra8_sram_on_error_interrupt;
     cfg.banks[ecc_demo_bank].enable_1bit_latch = true;
-    cfg.banks[ecc_demo_bank].eccrgn = k_ra8_sram_region_128kb;
+    cfg.banks[ecc_demo_bank].eccrgn = ra8_sram_region_128kb;
     cfg.banks[ecc_demo_bank].zero_init = true;
 
     const ierr = ra8_sram_init(&cfg);
-    if (ierr != k_ra8_ok) return ierr;
+    if (ierr != ra8_ok) return ierr;
 
     var info = Ra8SramBankInfo{};
     const berr = ra8_sram_get_bank_info(@intCast(ecc_demo_bank), &info);
-    if (berr != k_ra8_ok) return berr;
+    if (berr != ra8_ok) return berr;
     ecc_buf = @ptrFromInt(info.data_base);
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 fn sample(out_ok: *bool) u16 {
-    const buf = ecc_buf orelse return k_ra8_err_not_initialized;
+    const buf = ecc_buf orelse return not_initialized;
     for (0..ecc_demo_test_words) |i| {
         buf[i] = pattern(@intCast(i));
     }
@@ -135,31 +135,31 @@ fn sample(out_ok: *bool) u16 {
 
     var st = Ra8SramStatus{};
     const err = ra8_sram_get_status(&st);
-    if (err != k_ra8_ok) return err;
+    if (err != ra8_ok) return err;
 
     @as(*volatile u32, @ptrCast(&g_ecc_esr)).* = st.raw_esr;
     @as(*volatile u32, @ptrCast(&g_ecc_1bit)).* = st.one_bit_mask;
     @as(*volatile u32, @ptrCast(&g_ecc_2bit)).* = st.two_bit_mask;
     out_ok.* = rw;
-    return k_ra8_ok;
+    return ra8_ok;
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
-    if (configure() != k_ra8_ok) panicHalt();
+    if (configure() != ra8_ok) panicHalt();
 
     while (true) {
         var ok = false;
         const err = sample(&ok);
-        const good = err == k_ra8_ok and ok;
+        const good = err == ra8_ok and ok;
         @as(*volatile u32, @ptrCast(&g_ecc_ok)).* = if (good) 1 else 0;
         if (good) {
             _ = board.console.write(ecc_demo_ok_msg);
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             _ = board.console.write(ecc_demo_bad_msg);
-            _ = board.leds.toggle(k_ra8_board_led2);
+            _ = board.leds.toggle(ra8_board_led2);
         }
         const hb: *volatile u32 = @ptrCast(&g_ecc_heartbeat);
         hb.* +%= 1;

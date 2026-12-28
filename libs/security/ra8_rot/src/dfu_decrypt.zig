@@ -34,14 +34,14 @@ const Err = struct {
 
 /// Mirrors `ra8_dfu_enc_key_slot_t` in `ra8_rot` (56 bytes).
 const EncKeySlot = extern struct {
-    backend: u8,
-    reserved0: u8,
-    reserved1: u8,
-    reserved2: u8,
-    key_id: u32,
-    flags: u32,
-    priv_scalar: [dec.Size.privkey_bytes]u8,
-    pub_fingerprint: [12]u8,
+    backend: u8 = 0,
+    reserved0: u8 = 0,
+    reserved1: u8 = 0,
+    reserved2: u8 = 0,
+    key_id: u32 = 0,
+    flags: u32 = 0,
+    priv_scalar: [dec.Size.privkey_bytes]u8 = @splat(0),
+    pub_fingerprint: [12]u8 = @splat(0),
 };
 
 comptime {
@@ -568,7 +568,7 @@ pub fn ra8_dfu_decrypt_copy_and_verify(
 
         // Load device decryption key from provider (explicit -> registered -> production default).
         const provider = key_provider orelse registered_key_provider orelse ra8_dfu_enc_key_default_provider();
-        var key_slot: EncKeySlot = std.mem.zeroes(EncKeySlot);
+        var key_slot: EncKeySlot = .{};
         defer ra8_dfu_enc_key_zeroize(&key_slot);
 
         const key_err = ra8_dfu_enc_key_load(provider, 0, &key_slot);
@@ -817,7 +817,7 @@ test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles
 test "alignment guards reject misaligned provider/slot/trailer and safely zeroize unaligned slot" {
     var raw_prov: [64]u8 align(8) = @splat(0xAA);
     var raw_slot: [@sizeOf(EncKeySlot) + 4]u8 align(8) = @splat(0xCC);
-    var aligned_slot: EncKeySlot = std.mem.zeroes(EncKeySlot);
+    var aligned_slot: EncKeySlot = .{};
 
     // Misaligned provider pointer fails closed without @alignCast UB.
     const bad_prov: *const anyopaque = @ptrCast(&raw_prov[1]);

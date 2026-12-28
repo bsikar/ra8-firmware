@@ -9,12 +9,11 @@ const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
-const k_ra8_err_hw_error: Ra8Err = 0x204;
+const hw_error: Ra8Err = 0x204;
 
-const k_ra8_mpu_perm_ro: u8 = 1;
-const k_ra8_mpu_share_inner: u8 = 3;
-const k_ra8_mpu_attr_idx_0: u8 = 0;
+const ra8_mpu_perm_ro: u8 = 1;
+const ra8_mpu_share_inner: u8 = 3;
+const ra8_mpu_attr_idx_0: u8 = 0;
 
 const thumb_hi5_shift: u4 = 11;
 const thumb_hi5_mask: u16 = 0x1F;
@@ -49,14 +48,14 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.all,
     };
     var out: board.bringup.Rates = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != core.err.ok) panicHalt();
 }
 
 fn probe() Ra8Err {
     const p: *volatile u8 = @ptrCast(&ro_buffer[0]);
     p.* = mpu_simple_probe_byte;
-    if (p.* == mpu_simple_probe_byte) return k_ra8_ok;
-    return k_ra8_err_hw_error;
+    if (p.* == mpu_simple_probe_byte) return core.err.ok;
+    return hw_error;
 }
 
 export fn internal_mpu_simple_fault_recover(frame: [*]u32) callconv(.c) void {
@@ -92,11 +91,11 @@ pub fn main() void {
     const regions = [_]mpu.Region{.{
         .base = @intFromPtr(&ro_buffer),
         .size = mpu_simple_region_size,
-        .priv = k_ra8_mpu_perm_ro,
-        .unpriv = k_ra8_mpu_perm_ro,
+        .priv = ra8_mpu_perm_ro,
+        .unpriv = ra8_mpu_perm_ro,
         .executable = false,
-        .shareable = k_ra8_mpu_share_inner,
-        .attr_idx = k_ra8_mpu_attr_idx_0,
+        .shareable = ra8_mpu_share_inner,
+        .attr_idx = ra8_mpu_attr_idx_0,
     }};
     const cfg: mpu.Config = .{
         .regions = &regions,
@@ -107,9 +106,9 @@ pub fn main() void {
         .hfnmiena = false,
     };
 
-    if (mpu.abi.ra8_mpu_configure(&cfg) != k_ra8_ok) panicHalt();
+    if (mpu.abi.ra8_mpu_configure(&cfg) != core.err.ok) panicHalt();
 
-    if (probe() == k_ra8_ok) {
+    if (probe() == core.err.ok) {
         _ = board.leds.on(board.leds.led3);
     } else {
         _ = board.leds.on(board.leds.led1);

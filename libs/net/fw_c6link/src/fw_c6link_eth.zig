@@ -16,7 +16,7 @@ const header = @import("c6link_c.zig");
 const c = header.c;
 
 comptime {
-    if (tx_admit.Bound.max != c.k_ra8_c6link_max_payload) @compileError("max_payload drifted");
+    if (tx_admit.Bound.max != c.ra8_c6link_max_payload) @compileError("max_payload drifted");
 }
 
 /// Station traffic goes out on `ESP_STA_IF`.
@@ -43,13 +43,13 @@ pub fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) callcon
     const verdict = admitted(handle.open, len, handle.tx_len);
     if (verdict != Err.ok) return verdict;
 
-    const at = c.k_ra8_c6link_header_bytes;
+    const at = c.ra8_c6link_header_bytes;
     @memcpy(handle.tx[at .. at + len], bytes[0..len]);
     handle.tx_len = len;
     handle.tx_if = send_if;
 
     var local: c.Stats = .{};
-    const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
+    const pumped = pump_mod.runPump(handle, c.ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;
     if (pumped != Err.ok) return pumped;

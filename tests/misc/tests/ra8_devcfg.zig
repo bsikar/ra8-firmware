@@ -34,32 +34,32 @@ fn dcMockBlank() void {
 
 fn dcMockRead(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     if (dst == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     if ((@as(u64, offset) + len) > state_mem.len) {
-        return c.k_ra8_err_out_of_range;
+        return c.out_of_range;
     }
     const dst_slice: [*]u8 = @ptrCast(dst);
     @memcpy(dst_slice[0..len], state_mem[offset..][0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn dcMockWrite(offset: u32, src: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
     if (src == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     if ((@as(u64, offset) + len) > state_mem.len) {
-        return c.k_ra8_err_out_of_range;
+        return c.out_of_range;
     }
     if (write_budget == 0) {
-        return c.k_ra8_err_hw_error;
+        return c.hw_error;
     }
     if (write_budget > 0) {
         write_budget -= 1;
     }
     const src_slice: [*]const u8 = @ptrCast(src);
     @memcpy(state_mem[offset..][0..len], src_slice[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const mock: ra8_devcfg.Store = .{
@@ -94,11 +94,11 @@ test "devcfg: commit/load round-trip" {
         dc_good_mv,
         ra8_devcfg.flag_provisioned | ra8_devcfg.flag_vcom_valid | ra8_devcfg.flag_touch_valid,
     );
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
 
     var body: ?*const ra8_devcfg.Body = null;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_body(&body));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_body(&body));
     const body_ptr = body orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualSlices(u8, &rec.body.serial, &body_ptr.serial);
     try std.testing.expectEqualSlices(u8, &rec.body.panel_serial, &body_ptr.panel_serial);
@@ -115,17 +115,17 @@ test "devcfg MC/DC: validation 4-gate chain" {
     const rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_vcom_valid);
 
     dcMockBlank();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
 
     ra8_devcfg.ra8_devcfg_reset();
     dcPokeCopy0(ra8_devcfg.constants.off_magic, state_mem[ra8_devcfg.constants.copy0_off] ^ dc_bit_flip);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
 
     dcMockBlank();
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
     dcPokeCopy0(ra8_devcfg.constants.off_schema, dc_bad_schema);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
 
     dcMockBlank();
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
@@ -133,7 +133,7 @@ test "devcfg MC/DC: validation 4-gate chain" {
         ra8_devcfg.constants.off_reclen,
         state_mem[ra8_devcfg.constants.copy0_off + ra8_devcfg.constants.off_reclen] ^ dc_bit_flip,
     );
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
 
     dcMockBlank();
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
@@ -141,7 +141,7 @@ test "devcfg MC/DC: validation 4-gate chain" {
         ra8_devcfg.constants.off_serial,
         state_mem[ra8_devcfg.constants.copy0_off + ra8_devcfg.constants.off_serial] ^ dc_bit_flip,
     );
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
     try std.testing.expect(ra8_devcfg.ra8_devcfg_is_blank());
 }
 
@@ -151,33 +151,33 @@ test "devcfg MC/DC: two-copy resolution" {
     var mv: u16 = 0;
 
     dcMockBlank();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r0));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r1));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r0));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r1));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_other_mv, mv);
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r0));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &r0));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_good_mv, mv);
 
     dcMockBlank();
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &r0);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &r1);
     @memset(state_mem[ra8_devcfg.constants.copy0_off..][0..ra8_devcfg.constants.slot_bytes], dc_blank_byte);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_other_mv, mv);
 
     dcMockBlank();
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &r0);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_good_mv, mv);
 
     dcMockBlank();
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
 }
 
 test "devcfg: torn-write recovery" {
@@ -185,15 +185,15 @@ test "devcfg: torn-write recovery" {
     const next = dcMakeRec(dc_other_mv, ra8_devcfg.flag_vcom_valid);
 
     dcMockBlank();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(&mock, &good));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(&mock, &good));
 
     write_budget = 1;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, ra8_devcfg.ra8_devcfg_commit(&mock, &next));
+    try std.testing.expectEqual(c.hw_error, ra8_devcfg.ra8_devcfg_commit(&mock, &next));
 
     write_budget = -1;
     var mv: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_good_mv, mv);
 }
 
@@ -201,53 +201,53 @@ test "devcfg: body write fault propagates" {
     const rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_vcom_valid);
     dcMockBlank();
     write_budget = 0;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
+    try std.testing.expectEqual(c.hw_error, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
     write_budget = -1;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(&mock));
 }
 
 test "devcfg MC/DC: VCOM validity + range" {
     var mv: u16 = 0;
 
     ra8_devcfg.ra8_devcfg_reset();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.not_initialized, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 
     dcMockBlank();
     var rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_vcom_valid);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_good_mv, mv);
 
     dcMockBlank();
     rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_provisioned);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 
     dcMockBlank();
     rec = dcMakeRec(dc_low_mv, ra8_devcfg.flag_vcom_valid);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
     _ = ra8_devcfg.ra8_devcfg_load(&mock);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 
     dcMockBlank();
     rec = dcMakeRec(dc_high_mv, ra8_devcfg.flag_vcom_valid);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
     _ = ra8_devcfg.ra8_devcfg_load(&mock);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 
     dcMockBlank();
     rec = dcMakeRec(dc_zero_mv, ra8_devcfg.flag_vcom_valid);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
     _ = ra8_devcfg.ra8_devcfg_load(&mock);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 
     dcMockBlank();
     rec = dcMakeRec(dc_blank_mv, ra8_devcfg.flag_vcom_valid);
     _ = ra8_devcfg.ra8_devcfg_commit(&mock, &rec);
     _ = ra8_devcfg.ra8_devcfg_load(&mock);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
 }
 
 test "devcfg: null-argument guards" {
@@ -256,17 +256,17 @@ test "devcfg: null-argument guards" {
     const rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_vcom_valid);
     var body: ?*const ra8_devcfg.Body = null;
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_load(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_load(&no_read));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_get_vcom_mv(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_get_body(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_commit(null, &rec));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_commit(&no_read, &rec));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_commit(&no_write, &rec));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_commit(&mock, null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_load(null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_load(&no_read));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_get_vcom_mv(null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_get_body(null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_commit(null, &rec));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_commit(&no_read, &rec));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_commit(&no_write, &rec));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_commit(&mock, null));
 
     ra8_devcfg.ra8_devcfg_reset();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, ra8_devcfg.ra8_devcfg_get_body(&body));
+    try std.testing.expectEqual(c.not_initialized, ra8_devcfg.ra8_devcfg_get_body(&body));
 }
 
 test "devcfg: extra-MRAM default store" {
@@ -276,30 +276,30 @@ test "devcfg: extra-MRAM default store" {
     try std.testing.expect(ds.*.write != null);
 
     ra8_devcfg.ra8_devcfg_reset();
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_load(ds));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_load(ds));
     try std.testing.expect(ra8_devcfg.ra8_devcfg_is_blank());
 
     const rec = dcMakeRec(dc_good_mv, ra8_devcfg.flag_vcom_valid);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_commit(ds, &rec));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(ds));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_commit(ds, &rec));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(ds));
     var mv: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&mv));
     try std.testing.expectEqual(dc_good_mv, mv);
 
     var scratch: [dc_scratch_len]u8 = @splat(0);
     const past: u32 = ra8_devcfg.constants.copy1_off + ra8_devcfg.constants.slot_bytes;
     try std.testing.expectEqual(
-        c.k_ra8_err_out_of_range,
+        c.out_of_range,
         ds.*.read.?(past, &scratch, dc_scratch_len),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_out_of_range,
+        c.out_of_range,
         ds.*.write.?(past, &scratch, dc_scratch_len),
     );
     const raw_read: *const fn (u32, ?[*]u8, u32) callconv(.c) ra8_devcfg.RawErr = @ptrCast(ds.read.?);
     const raw_write: *const fn (u32, ?[*]const u8, u32) callconv(.c) ra8_devcfg.RawErr = @ptrCast(ds.write.?);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, raw_read(0, null, dc_scratch_len));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, raw_write(0, null, dc_scratch_len));
+    try std.testing.expectEqual(c.null_ptr, raw_read(0, null, dc_scratch_len));
+    try std.testing.expectEqual(c.null_ptr, raw_write(0, null, dc_scratch_len));
 }
 
 test "devcfg: factory-token provisioning gate (RA8FW-266)" {
@@ -319,75 +319,75 @@ test "devcfg: factory-token provisioning gate (RA8FW-266)" {
     var tok: ra8_devcfg.FactoryToken = .{};
     var nonce: [ra8_devcfg.constants.token_nonce_len]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_get_provision_challenge(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_provision(null, &rec, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_provision(&mock, null, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_build_token(null, &nonce, &test_seed, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, null, &test_seed, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, null, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_get_provision_challenge(null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_provision(null, &rec, &tok));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_provision(&mock, null, &tok));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, null));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_build_token(null, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, null, &test_seed, &tok));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, null, &tok));
+    try std.testing.expectEqual(c.null_ptr, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, null));
 
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     tok.magic = 0xBAD1;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     tok.version = 99;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     tok.flags = 0;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     var tampered_vcom = rec;
     tampered_vcom.body.panel_vcom_mv = dc_other_mv;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &tampered_vcom, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &tampered_vcom, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     var tampered_serial = rec;
     tampered_serial.body.serial[0] = 'Z';
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &tampered_serial, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &tampered_serial, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     tok.nonce[0] ^= 0xFF;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
     tok.signature[0] ^= 0x01;
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.validation_failed, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_build_token(&rec, &nonce, &test_seed, &tok));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
 
     try std.testing.expect(!ra8_devcfg.ra8_devcfg_is_blank());
     var read_vcom: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&read_vcom));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_get_vcom_mv(&read_vcom));
     try std.testing.expectEqual(dc_good_mv, read_vcom);
 
     const sig_offset: usize = ra8_devcfg.constants.copy0_off + ra8_devcfg.constants.record_len;
     try std.testing.expectEqualSlices(u8, &tok.signature, state_mem[sig_offset..][0..tok.signature.len]);
 
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
 
     ra8_devcfg.ra8_devcfg_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_devcfg.ra8_devcfg_load(&mock));
+    try std.testing.expectEqual(c.ok, ra8_devcfg.ra8_devcfg_load(&mock));
     try std.testing.expect(!ra8_devcfg.ra8_devcfg_is_blank());
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_get_provision_challenge(&nonce));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_provision(&mock, &rec, &tok));
+    try std.testing.expectEqual(c.access_denied, ra8_devcfg.ra8_devcfg_commit(&mock, &rec));
 }

@@ -7,8 +7,8 @@ const std = @import("std");
 const c = @import("graphics_api");
 const hal = @import("ra8_hal");
 
-const parity_fb_addr: usize = c.k_ra8_board_sdram_base;
-const parity_tex_addr: u32 = @intCast(c.k_ra8_board_sdram_base + 0x100000);
+const parity_fb_addr: usize = c.ra8_board_sdram_base;
+const parity_tex_addr: u32 = @intCast(c.ra8_board_sdram_base + 0x100000);
 const parity_width: u32 = 32;
 const parity_height: u32 = 96;
 const parity_band_h: u32 = 32;
@@ -131,21 +131,21 @@ fn hwBlitAdapter(
         .poll_budget = parity_budget,
     };
     const rc = hal.drw.ra8_drw_mve_blit_band(&job);
-    if (rc != c.k_ra8_ok) return rc;
+    if (rc != c.ok) return rc;
 
     var clip: c.LongstripClipRect = .{};
-    if (c.longstrip_clip_band(dst_x, dst_y, src_w, src_h, view_w, view_h, &clip) == c.k_ra8_ok and clip.visible) {
+    if (c.longstrip_clip_band(dst_x, dst_y, src_w, src_h, view_w, view_h, &clip) == c.ok and clip.visible) {
         ctx.hw_blits += 1;
-        if (c.ra8_drw_reg32(c.k_ra8_drw_off_lvyaddi).* != clip.width) return c.k_ra8_fail;
-        if (c.ra8_drw_reg32(c.k_ra8_drw_off_lustart).* != 0) return c.k_ra8_fail;
-        if (c.ra8_drw_reg32(c.k_ra8_drw_off_lvstarti).* != 0) return c.k_ra8_fail;
+        if (c.ra8_drw_reg32(c.ra8_drw_off_lvyaddi).* != clip.width) return c.fail;
+        if (c.ra8_drw_reg32(c.ra8_drw_off_lustart).* != 0) return c.fail;
+        if (c.ra8_drw_reg32(c.ra8_drw_off_lvstarti).* != 0) return c.fail;
         for (0..clip.height) |r| {
             const soff = r * clip.width;
             const doff = (@as(usize, @intCast(clip.dst_y + @as(i32, @intCast(r)))) * ctx.pitch) + @as(usize, @intCast(clip.dst_x));
             @memcpy(hw_mirror[doff .. doff + clip.width], ctx.stage_565[soff .. soff + clip.width]);
         }
     }
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn hwFillAdapter(
@@ -165,7 +165,7 @@ fn hwFillAdapter(
         .color_argb8888 = argb,
     };
     const rc = c.ra8_drw_fill_rect(&rect);
-    if (rc == c.k_ra8_ok) {
+    if (rc == c.ok) {
         ctx.hw_fills += 1;
     }
     return rc;
@@ -181,7 +181,7 @@ fn openParityStrip(
     const total = buildRgb888Atlas();
     store.* = .{ .buf = &atlas, .cap = parity_atlas, .len = total };
     dctx.* = .{ .pread = c.jof_memstore_pread, .pread_ctx = store };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.jof_parse(c.jof_memstore_pread, store, total, &dctx.info));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.jof_parse(c.jof_memstore_pread, store, total, &dctx.info));
 
     const ccfg = c.FwTileCacheCfg{
         .cell_mem = &cells,
@@ -195,7 +195,7 @@ fn openParityStrip(
         .decode = c.longstrip_tile_decode,
         .decode_ctx = dctx,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_tile_cache_init(cache, &ccfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_tile_cache_init(cache, &ccfg));
 
     const cfg = c.LongstripCfg{
         .pread = c.jof_memstore_pread,
@@ -208,7 +208,7 @@ fn openParityStrip(
         .blit = c.longstrip_target_blit,
         .blit_ctx = tgt,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_open(wt, &cfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_open(wt, &cfg));
 }
 
 test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
@@ -217,9 +217,9 @@ test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
     const dcfg = c.Ra8DrwConfig{
         .framebuffer_addr = parity_fb_addr,
         .pitch_px = parity_view_w,
-        .format = c.k_ra8_drw_writefmt_rgb565,
+        .format = c.ra8_drw_writefmt_rgb565,
     };
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_drw_init(&dcfg));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_drw_init(&dcfg));
 
     var pctx = ParityCtx{
         .sw_fb = &state_sw_fb,
@@ -245,22 +245,22 @@ test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
     var store: c.JofMemstore = .{};
     var dctx: c.LongstripDecodeCtx = .{};
     try openParityStrip(&wt, &cache, &tgt, &store, &dctx);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_scroll_by(&wt, 20));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_scroll_by(&wt, 20));
 
     state_sw_fb = @splat(0);
     hw_mirror = @splat(0);
     tgt.prefer_hw = false;
     var s1: c.LongstripRenderStats = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &s1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &s1));
     try std.testing.expectEqual(@as(u32, 3), s1.bands_drawn);
 
     tgt.prefer_hw = true;
     var s2: c.LongstripRenderStats = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_render(&wt, &s2));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_render(&wt, &s2));
     try std.testing.expectEqual(@as(u32, 3), pctx.hw_blits);
     try std.testing.expectEqualSlices(u16, &state_sw_fb, &hw_mirror);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.longstrip_target_fill(&tgt, -4, 4, 16, 8, 0xFFAA5500));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.longstrip_target_fill(&tgt, -4, 4, 16, 8, 0xFFAA5500));
     try std.testing.expectEqual(@as(u32, 1), pctx.hw_fills);
-    try std.testing.expectEqual(@as(u32, 0xFFAA5500), c.ra8_drw_reg32(c.k_ra8_drw_off_color1).*);
+    try std.testing.expectEqual(@as(u32, 0xFFAA5500), c.ra8_drw_reg32(c.ra8_drw_off_color1).*);
 }

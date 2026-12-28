@@ -28,14 +28,14 @@ const ThreadSlot = struct {
 };
 
 const State = struct {
-    threads: [c.k_fw_os_host_test_max_threads]ThreadSlot = @splat(.{}),
+    threads: [c.fw_os_host_test_max_threads]ThreadSlot = @splat(.{}),
     uptime_ms: u32 = 0,
     yields: u32 = 0,
     irq_mask: c.FwOsIrqKey = 0,
     irq_locks: u32 = 0,
     irq_unlocks: u32 = 0,
-    forced_call: c.FwOsHostTestCall = c.k_fw_os_host_test_call_none,
-    forced_err: c.Ra8Err = c.k_ra8_ok,
+    forced_call: c.FwOsHostTestCall = c.fw_os_host_test_call_none,
+    forced_err: c.Ra8Err = c.ok,
 };
 
 var s_state: State = .{};
@@ -65,13 +65,13 @@ fn semBlock(sem: *c.FwOsSem) *SemBlock {
 
 fn internalForced(call: c.FwOsHostTestCall, out_err: *c.Ra8Err) bool {
     if (s_state.forced_call != call) return false;
-    s_state.forced_call = c.k_fw_os_host_test_call_none;
+    s_state.forced_call = c.fw_os_host_test_call_none;
     out_err.* = s_state.forced_err;
     return true;
 }
 
 fn internalWaitFailed(timeout_ms: u32) c.Ra8Err {
-    return if (timeout_ms == c.fw_os_no_wait) c.k_ra8_err_would_block else c.k_ra8_err_timeout;
+    return if (timeout_ms == c.fw_os_no_wait) c.would_block else c.timeout;
 }
 
 export fn fw_os_host_test_reset() callconv(.c) void {
@@ -79,24 +79,24 @@ export fn fw_os_host_test_reset() callconv(.c) void {
 }
 
 export fn fw_os_host_test_fail_next(call: c.FwOsHostTestCall, err: c.Ra8Err) callconv(.c) c.Ra8Err {
-    if (err == c.k_ra8_ok) return c.k_ra8_err_invalid_arg;
-    if (call > c.k_fw_os_host_test_call_sem_give) return c.k_ra8_err_invalid_arg;
+    if (err == c.ok) return c.invalid_arg;
+    if (call > c.fw_os_host_test_call_sem_give) return c.invalid_arg;
     s_state.forced_call = call;
     s_state.forced_err = err;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_host_test_failure_armed() callconv(.c) bool {
-    return s_state.forced_call != c.k_fw_os_host_test_call_none;
+    return s_state.forced_call != c.fw_os_host_test_call_none;
 }
 
 export fn fw_os_host_test_run_thread(index: u32) callconv(.c) c.Ra8Err {
-    if (index >= c.k_fw_os_host_test_max_threads or !s_state.threads[index].live) {
-        return c.k_ra8_err_not_found;
+    if (index >= c.fw_os_host_test_max_threads or !s_state.threads[index].live) {
+        return c.not_found;
     }
     const entry = s_state.threads[index].entry.?;
     entry(s_state.threads[index].arg);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_host_test_thread_count() callconv(.c) u32 {
@@ -124,13 +124,13 @@ export fn fw_os_host_test_irq_unlock_count() callconv(.c) u32 {
 }
 
 export fn fw_os_thread_create(thread: ?*c.FwOsThread, cfg: ?*const c.FwOsThreadCfg) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_thread_create, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_thread_create, &forced)) return forced;
 
-    const t = thread orelse return c.k_ra8_err_invalid_arg;
-    const conf = cfg orelse return c.k_ra8_err_invalid_arg;
+    const t = thread orelse return c.invalid_arg;
+    const conf = cfg orelse return c.invalid_arg;
     if (conf.entry == null or conf.stack == null or conf.stack_bytes == 0) {
-        return c.k_ra8_err_invalid_arg;
+        return c.invalid_arg;
     }
     for (&s_state.threads, 0..) |*slot, idx| {
         if (slot.live) continue;
@@ -138,27 +138,27 @@ export fn fw_os_thread_create(thread: ?*c.FwOsThread, cfg: ?*const c.FwOsThreadC
         slot.arg = conf.arg;
         slot.live = true;
         t.storage[0] = @as(u64, idx) + 1;
-        return c.k_ra8_ok;
+        return c.ok;
     }
-    return c.k_ra8_err_no_mem;
+    return c.no_mem;
 }
 
 export fn fw_os_thread_delete(thread: ?*c.FwOsThread) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_thread_delete, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_thread_delete, &forced)) return forced;
 
-    const t = thread orelse return c.k_ra8_err_invalid_arg;
+    const t = thread orelse return c.invalid_arg;
     const handle = t.storage[0];
-    if (handle == 0 or handle > c.k_fw_os_host_test_max_threads) {
-        return c.k_ra8_err_invalid_state;
+    if (handle == 0 or handle > c.fw_os_host_test_max_threads) {
+        return c.invalid_state;
     }
     const slot_idx: usize = @intCast(handle - 1);
     if (!s_state.threads[slot_idx].live) {
-        return c.k_ra8_err_invalid_state;
+        return c.invalid_state;
     }
     s_state.threads[slot_idx] = .{};
     t.storage[0] = 0;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_thread_sleep_ms(ms: u32) callconv(.c) void {
@@ -170,91 +170,91 @@ export fn fw_os_thread_yield() callconv(.c) void {
 }
 
 export fn fw_os_mutex_init(mutex: ?*c.FwOsMutex, recursive: bool) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_mutex_init, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_mutex_init, &forced)) return forced;
 
-    const m = mutex orelse return c.k_ra8_err_invalid_arg;
+    const m = mutex orelse return c.invalid_arg;
     mutexBlock(m).* = .{ .magic = mutex_magic, .depth = 0, .recursive = recursive };
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_mutex_deinit(mutex: ?*c.FwOsMutex) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_mutex_deinit, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_mutex_deinit, &forced)) return forced;
 
-    const m = mutex orelse return c.k_ra8_err_invalid_arg;
+    const m = mutex orelse return c.invalid_arg;
     const block = mutexBlock(m);
-    if (block.magic != mutex_magic) return c.k_ra8_err_invalid_state;
-    if (block.depth != 0) return c.k_ra8_err_busy;
+    if (block.magic != mutex_magic) return c.invalid_state;
+    if (block.depth != 0) return c.busy;
     block.* = .{ .magic = 0, .depth = 0, .recursive = false };
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_mutex_lock(mutex: ?*c.FwOsMutex, timeout_ms: u32) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_mutex_lock, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_mutex_lock, &forced)) return forced;
 
-    const m = mutex orelse return c.k_ra8_err_invalid_arg;
+    const m = mutex orelse return c.invalid_arg;
     const block = mutexBlock(m);
-    if (block.magic != mutex_magic) return c.k_ra8_err_invalid_state;
+    if (block.magic != mutex_magic) return c.invalid_state;
     if (block.depth != 0 and !block.recursive) return internalWaitFailed(timeout_ms);
     block.depth += 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_mutex_unlock(mutex: ?*c.FwOsMutex) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_mutex_unlock, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_mutex_unlock, &forced)) return forced;
 
-    const m = mutex orelse return c.k_ra8_err_invalid_arg;
+    const m = mutex orelse return c.invalid_arg;
     const block = mutexBlock(m);
-    if (block.magic != mutex_magic) return c.k_ra8_err_invalid_state;
-    if (block.depth == 0) return c.k_ra8_err_access_denied;
+    if (block.magic != mutex_magic) return c.invalid_state;
+    if (block.depth == 0) return c.access_denied;
     block.depth -= 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_sem_init(sem: ?*c.FwOsSem, initial_count: u32) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_sem_init, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_sem_init, &forced)) return forced;
 
-    const s = sem orelse return c.k_ra8_err_invalid_arg;
+    const s = sem orelse return c.invalid_arg;
     semBlock(s).* = .{ .magic = sem_magic, .count = initial_count };
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_sem_deinit(sem: ?*c.FwOsSem) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_sem_deinit, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_sem_deinit, &forced)) return forced;
 
-    const s = sem orelse return c.k_ra8_err_invalid_arg;
+    const s = sem orelse return c.invalid_arg;
     const block = semBlock(s);
-    if (block.magic != sem_magic) return c.k_ra8_err_invalid_state;
+    if (block.magic != sem_magic) return c.invalid_state;
     block.* = .{ .magic = 0, .count = 0 };
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_sem_take(sem: ?*c.FwOsSem, timeout_ms: u32) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_sem_take, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_sem_take, &forced)) return forced;
 
-    const s = sem orelse return c.k_ra8_err_invalid_arg;
+    const s = sem orelse return c.invalid_arg;
     const block = semBlock(s);
-    if (block.magic != sem_magic) return c.k_ra8_err_invalid_state;
+    if (block.magic != sem_magic) return c.invalid_state;
     if (block.count == 0) return internalWaitFailed(timeout_ms);
     block.count -= 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_sem_give(sem: ?*c.FwOsSem) callconv(.c) c.Ra8Err {
-    var forced: c.Ra8Err = c.k_ra8_ok;
-    if (internalForced(c.k_fw_os_host_test_call_sem_give, &forced)) return forced;
+    var forced: c.Ra8Err = c.ok;
+    if (internalForced(c.fw_os_host_test_call_sem_give, &forced)) return forced;
 
-    const s = sem orelse return c.k_ra8_err_invalid_arg;
+    const s = sem orelse return c.invalid_arg;
     const block = semBlock(s);
-    if (block.magic != sem_magic) return c.k_ra8_err_invalid_state;
+    if (block.magic != sem_magic) return c.invalid_state;
     block.count += 1;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 export fn fw_os_uptime_ms() callconv(.c) u32 {

@@ -17,8 +17,8 @@ var complete_last_ctx: i32 = 0;
 
 fn resetState() !void {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_init());
     complete_count = 0;
     complete_last_ctx = 0;
 }
@@ -35,9 +35,9 @@ test "ra8_dma_init: all channels free" {
     try resetState();
 
     var ch: u8 = 0;
-    while (ch < @as(u8, @intCast(c.k_ra8_dma_channel_count))) : (ch += 1) {
+    while (ch < @as(u8, @intCast(c.ra8_dma_channel_count))) : (ch += 1) {
         var busy: bool = true;
-        try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
+        try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
         try std.testing.expect(!busy);
     }
 }
@@ -52,20 +52,20 @@ test "ra8_dma_request: first allocation gets channel 0" {
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 4,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
         .src_inc = true,
         .dst_inc = true,
-        .trigger = c.k_ra8_elc_event_none,
+        .trigger = c.ra8_elc_event_none,
         .on_complete = null,
         .ctx = null,
     };
 
     var ch: u8 = dma_ch_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
     try std.testing.expectEqual(@as(u8, 0), ch);
 
     var busy: bool = false;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
     try std.testing.expect(busy);
 }
 
@@ -77,26 +77,26 @@ test "ra8_dma_request: zero count rejected" {
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 0,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_dma_request(&req, &ch));
 }
 
 test "ra8_dma_request: null pointers rejected" {
     try resetState();
 
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_dma_request(null, &ch));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_dma_request(null, &ch));
 
     var buf: [4]u8 = @splat(0);
     const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
     };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_dma_request(&req, null));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_dma_request(&req, null));
 }
 
 test "ra8_dma_release: channel returns to free pool" {
@@ -107,23 +107,23 @@ test "ra8_dma_release: channel returns to free pool" {
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 4,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_release(ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_release(ch));
 
     var busy: bool = true;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
     try std.testing.expect(!busy);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_dma_release(ch));
+    try std.testing.expectEqual(c.invalid_state, hal.direct.ra8_dma_release(ch));
 }
 
 test "ra8_dma_release: out-of-range rejected" {
     try resetState();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_dma_release(99));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_dma_release(99));
 }
 
 test "ra8_dma_request: no-mem when all channels busy" {
@@ -134,16 +134,16 @@ test "ra8_dma_request: no-mem when all channels busy" {
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
     };
 
     var i: u8 = 0;
-    while (i < @as(u8, @intCast(c.k_ra8_dma_channel_count))) : (i += 1) {
+    while (i < @as(u8, @intCast(c.ra8_dma_channel_count))) : (i += 1) {
         var ch: u8 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
+        try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
     }
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.no_mem, hal.direct.ra8_dma_request(&req, &ch));
 }
 
 test "ra8_fake_dma_memcpy: byte transfer" {
@@ -155,13 +155,13 @@ test "ra8_fake_dma_memcpy: byte transfer" {
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 6,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
         .src_inc = true,
         .dst_inc = true,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.ok, fake_dma.ra8_fake_dma_memcpy(ch));
 
     try std.testing.expectEqual(@as(u8, 0x10), dst[0]);
     try std.testing.expectEqual(@as(u8, 0x60), dst[5]);
@@ -176,13 +176,13 @@ test "ra8_fake_dma_memcpy: word transfer" {
         .src_addr = @intFromPtr(&src),
         .dst_addr = @intFromPtr(&dst),
         .count = 3,
-        .width = c.k_ra8_dmac_width_word,
+        .width = c.ra8_dmac_width_word,
         .src_inc = true,
         .dst_inc = true,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.ok, fake_dma.ra8_fake_dma_memcpy(ch));
 
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), dst[0]);
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), dst[1]);
@@ -198,40 +198,40 @@ test "ra8_fake_dma_complete: callback invoked with ctx" {
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
         .on_complete = stubComplete,
         .ctx = &ctx_val,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(ch));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.ok, fake_dma.ra8_fake_dma_complete(ch));
     try std.testing.expectEqual(@as(i32, 1), complete_count);
     try std.testing.expectEqual(@as(i32, 0xABCD), complete_last_ctx);
 }
 
 test "ra8_dma_request: not-initialized rejected" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_deinit());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_init());
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_dma_deinit());
 
     var buf: [4]u8 = @splat(0);
     const req: c.Ra8DmaRequest = .{
         .src_addr = @intFromPtr(&buf),
         .dst_addr = @intFromPtr(&buf),
         .count = 1,
-        .width = c.k_ra8_dmac_width_byte,
+        .width = c.ra8_dmac_width_byte,
     };
     var ch: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(c.not_initialized, hal.direct.ra8_dma_request(&req, &ch));
 }
 
 test "ra8_dma_channel_is_busy: bad inputs" {
     try resetState();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_dma_channel_is_busy(0, null));
+    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_dma_channel_is_busy(0, null));
     var busy: bool = false;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_dma_channel_is_busy(99, &busy));
+    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_dma_channel_is_busy(99, &busy));
 }
 
 test "ra8_dma_dispatch_complete: out-of-range is no-op" {

@@ -6,37 +6,37 @@ test "exfat write cov: empty path -> invalid_arg (line 548)" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const dummy: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_write_file(h, "/", @ptrCast(&dummy), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_fs_write_file(h, "/", @ptrCast(&dummy), 1));
 }
 
 test "exfat write cov: 65-char name -> invalid_arg (line 551)" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const long_name = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const dummy: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_fs_write_file(h, long_name, @ptrCast(&dummy), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_fs_write_file(h, long_name, @ptrCast(&dummy), 1));
 }
 
 test "exfat write cov: len=0 creates an empty file" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     const dummy: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 0));
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_stat(h, "X.TXT", &st));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_stat(h, "X.TXT", &st));
     try std.testing.expectEqual(@as(u64, 0), st.size_bytes);
 }
 
@@ -44,12 +44,12 @@ test "exfat write cov: W1 write fail in write_data (lines 240,494,561)" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.wr_remaining = wc_util.wc_wr_at_w1;
     const dummy: u8 = 'X';
-    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.ok);
     wc_util.wr_remaining = wc_util.wc_wr_never;
 }
 
@@ -57,12 +57,12 @@ test "exfat write cov: R4 read fail -> lines 273,341,531" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.rd_remaining = wc_util.wc_rd_at_r4;
     const dummy: u8 = 'X';
-    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.ok);
     wc_util.rd_remaining = wc_util.wc_rd_never;
 }
 
@@ -70,25 +70,25 @@ test "exfat write cov: a full root grows on the FAT-EOC arm" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.patchRootFull(h, @intCast(wc_util.wc_patch_start));
     const dummy: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1));
 }
 
 test "exfat write cov: R132 fat_get fail -> line 359" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.patchRootFull(h, @intCast(wc_util.wc_patch_start));
     wc_util.rd_remaining = wc_util.wc_rd_fat_get;
     const dummy: u8 = 'X';
-    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.ok);
     wc_util.rd_remaining = wc_util.wc_rd_never;
 }
 
@@ -96,7 +96,7 @@ test "exfat write cov: FAT chain to cluster cluster_g -> lines 364,365" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.patchRootFull(h, @intCast(wc_util.wc_patch_start));
@@ -113,19 +113,19 @@ test "exfat write cov: FAT chain to cluster cluster_g -> lines 364,365" {
     wc_util.diskSetU32le(wc_util.fatEntryOff(h, cluster_g), @intCast(wc_util.wc_fat_eoc));
 
     const dummy: u8 = 'X';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1));
 }
 
 test "exfat write cov: R10 write_dir_set read fail -> line 441" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.rd_remaining = wc_util.wc_rd_at_r10;
     const dummy: u8 = 'X';
-    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.ok);
     wc_util.rd_remaining = wc_util.wc_rd_never;
 }
 
@@ -133,11 +133,11 @@ test "exfat write cov: W3 write_dir_set write fail -> line 448" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mount(&wc_util.ctrl_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     wc_util.wr_remaining = wc_util.wc_wr_at_w3;
     const dummy: u8 = 'X';
-    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_write_file(h, "X.TXT", @ptrCast(&dummy), 1) != c.ok);
     wc_util.wr_remaining = wc_util.wc_wr_never;
 }

@@ -40,7 +40,7 @@ const guard_none: u32 = 0;
 const guard_short_path: u16 = 1;
 const guard_tiny_path: u16 = 4;
 const guard_name_cap: u16 = 8;
-const guard_over_path_cap: u16 = c.k_fw_fs_path_cap + 1;
+const guard_over_path_cap: u16 = c.fw_fs_path_cap + 1;
 
 const ReaderStep = struct {
     bytes: ?[*]const u8 = null,
@@ -62,11 +62,11 @@ const PosixFixture = struct {
 
 const ListCapture = struct {
     names: [test_capture_entries][c.posix_component_cap:0]u8 = @splat(@splat(0)),
-    types: [test_capture_entries]c.FwFsNodeType = @splat(c.k_fw_fs_node_none),
+    types: [test_capture_entries]c.FwFsNodeType = @splat(c.fw_fs_node_none),
     sizes: [test_capture_entries]u64 = @splat(0),
     count: u32 = 0,
     stop_after: u32 = 0,
-    forced_error: c.Ra8Err = c.k_ra8_ok,
+    forced_error: c.Ra8Err = c.ok,
 };
 
 const file_bytes = [_]u8{ 'r', 'a', '8' };
@@ -168,7 +168,7 @@ fn fixtureInit(fixture: *PosixFixture) !void {
     try std.testing.expect(c.mkdtemp(&fixture.root) != null);
     fixture.state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = &fixture.root, .removable_media = false };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_init(&fixture.fs, &fixture.state, &cfg));
+    try std.testing.expectEqual(c.ok, c.fw_fs_posix_init(&fixture.fs, &fixture.state, &cfg));
     try createFile(fixture.state.root_fd, "alpha");
     try createFile(fixture.state.root_fd, "beta");
     try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(fixture.state.root_fd, "shelf", test_directory_mode));
@@ -181,7 +181,7 @@ fn fixtureDeinit(fixture: *PosixFixture) !void {
     try std.testing.expectEqual(@as(c_int, 0), c.unlinkat(fixture.state.root_fd, "beta", 0));
     try std.testing.expectEqual(@as(c_int, 0), c.unlinkat(fixture.state.root_fd, "link", 0));
     try std.testing.expectEqual(@as(c_int, 0), c.unlinkat(fixture.state.root_fd, "shelf", c.AT_REMOVEDIR));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_deinit(&fixture.state));
+    try std.testing.expectEqual(c.ok, c.fw_fs_posix_deinit(&fixture.state));
     try std.testing.expectEqual(@as(c_int, 0), c.rmdir(&fixture.root));
 }
 
@@ -191,11 +191,11 @@ fn captureHelper(
     out_continue: ?*bool,
 ) callconv(.c) c.Ra8Err {
     if (ctx == null or entry == null or out_continue == null) {
-        return c.k_ra8_err_null_ptr;
+        return c.null_ptr;
     }
     const capture: *ListCapture = @ptrCast(@alignCast(ctx.?));
     if (capture.count >= test_capture_entries or entry.?.*.name_bytes >= c.posix_component_cap) {
-        return c.k_ra8_err_invalid_size;
+        return c.invalid_size;
     }
     const index: usize = capture.count;
     capture.count += 1;
@@ -226,7 +226,7 @@ fn listScript(
     out_complete: *bool,
 ) !c.Ra8Err {
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_fs_posix_test_set_directory_reader(scriptRead, script),
     );
     return c.fw_fs_listdir(
@@ -259,7 +259,7 @@ fn expectReadError(
 fn guardValidator(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = staged;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 fn testWorkspaceGuards(fs: *const c.FwFs) !void {
     var work: [guard_work_bytes]u8 align(8) = @splat(0);
@@ -268,27 +268,27 @@ fn testWorkspaceGuards(fs: *const c.FwFs) !void {
     port.caps.file_workspace_bytes = guard_need_bytes;
     port.caps.file_workspace_align = guard_good_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.fw_fs_open(&port, "/alpha", c.k_fw_fs_open_read, &file, null, guard_need_bytes),
+        c.null_ptr,
+        c.fw_fs_open(&port, "/alpha", c.fw_fs_open_read, &file, null, guard_need_bytes),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_no_mem,
-        c.fw_fs_open(&port, "/alpha", c.k_fw_fs_open_read, &file, &work, guard_none),
+        c.no_mem,
+        c.fw_fs_open(&port, "/alpha", c.fw_fs_open_read, &file, &work, guard_none),
     );
     port.caps.file_workspace_align = guard_no_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
-        c.fw_fs_open(&port, "/alpha", c.k_fw_fs_open_read, &file, &work, guard_need_bytes),
+        c.invalid_state,
+        c.fw_fs_open(&port, "/alpha", c.fw_fs_open_read, &file, &work, guard_need_bytes),
     );
     port.caps.file_workspace_align = guard_odd_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
-        c.fw_fs_open(&port, "/alpha", c.k_fw_fs_open_read, &file, &work, guard_need_bytes),
+        c.invalid_state,
+        c.fw_fs_open(&port, "/alpha", c.fw_fs_open_read, &file, &work, guard_need_bytes),
     );
     port.caps.file_workspace_align = guard_good_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.fw_fs_open(&port, "/alpha", c.k_fw_fs_open_read, &file, &work[guard_skew], guard_need_bytes),
+        c.invalid_arg,
+        c.fw_fs_open(&port, "/alpha", c.fw_fs_open_read, &file, &work[guard_skew], guard_need_bytes),
     );
 }
 
@@ -301,40 +301,40 @@ fn testOpenGuards(fs: *const c.FwFs) !void {
     var count: u32 = 0;
     var complete: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
-        c.fw_fs_open(&unbound, "/alpha", c.k_fw_fs_open_read, &file, &work, guard_work_bytes),
+        c.not_initialized,
+        c.fw_fs_open(&unbound, "/alpha", c.fw_fs_open_read, &file, &work, guard_work_bytes),
     );
     file.is_open = true;
     try std.testing.expectEqual(
-        c.k_ra8_err_busy,
-        c.fw_fs_open(&fs.streams, "/alpha", c.k_fw_fs_open_read, &file, &work, guard_work_bytes),
+        c.busy,
+        c.fw_fs_open(&fs.streams, "/alpha", c.fw_fs_open_read, &file, &work, guard_work_bytes),
     );
     file.is_open = false;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_open(&fs.streams, "/alpha", guard_bad_mode, &file, &work, guard_work_bytes),
     );
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_get_caps(null, &caps));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_fs_get_caps(&blank, &caps));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_get_caps(null, &caps));
+    try std.testing.expectEqual(c.not_initialized, c.fw_fs_get_caps(&blank, &caps));
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_fs_listdir(&fs.names, "/alpha", guard_one, captureHelper, null, &count, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_fs_listdir(&fs.names, "/alpha", guard_one, null, null, &count, &complete),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_listdir(&fs.names, "/", guard_none, captureHelper, null, &count, &complete),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_listdir(&fs.names, "relative", guard_one, captureHelper, null, &count, &complete),
     );
     file = .{ .iface = fs.streams.iface, .ctx = fs.streams.ctx, .is_open = true };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_tell(&file, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_file_size(&file, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_tell(&file, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_file_size(&file, null));
 }
 
 fn testNamespacePolicyGuards(fs: *const c.FwFs) !void {
@@ -344,51 +344,51 @@ fn testNamespacePolicyGuards(fs: *const c.FwFs) !void {
     iface.mkdir = null;
     iface.space = null;
     port.iface = &iface;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_fs_mkdir(&port, "/x"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_mkdir(&fs.names, "relative"));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_mkdir(&fs.names, "/"));
-    port.caps.flags |= @as(u32, c.k_fw_fs_cap_space_query);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_fs_space(&port, &space));
+    try std.testing.expectEqual(c.not_supported, c.fw_fs_mkdir(&port, "/x"));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_fs_mkdir(&fs.names, "relative"));
+    try std.testing.expectEqual(c.access_denied, c.fw_fs_mkdir(&fs.names, "/"));
+    port.caps.flags |= @as(u32, c.fw_fs_cap_space_query);
+    try std.testing.expectEqual(c.not_supported, c.fw_fs_space(&port, &space));
     port.iface = fs.names.iface;
-    port.caps.flags &= ~@as(u32, c.k_fw_fs_cap_space_query);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_fs_space(&port, &space));
-    port.caps.flags &= ~@as(u32, c.k_fw_fs_cap_atomic_replace);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_fs_rename(&port, "/a", "/b", true));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_rename(&fs.names, "relative", "/b", false));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_rename(&fs.names, "/a", "relative", false));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_space(&fs.names, null));
+    port.caps.flags &= ~@as(u32, c.fw_fs_cap_space_query);
+    try std.testing.expectEqual(c.not_supported, c.fw_fs_space(&port, &space));
+    port.caps.flags &= ~@as(u32, c.fw_fs_cap_atomic_replace);
+    try std.testing.expectEqual(c.not_supported, c.fw_fs_rename(&port, "/a", "/b", true));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_fs_rename(&fs.names, "relative", "/b", false));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_fs_rename(&fs.names, "/a", "relative", false));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_space(&fs.names, null));
 }
 
 fn testTransactionBeginGuards(fs: *const c.FwFs) !void {
     var work: [guard_work_bytes]u8 align(8) = @splat(0);
     var port = fs.transactions;
     var txn: c.FwFsTransaction = .{};
-    port.caps.flags &= ~@as(u32, c.k_fw_fs_cap_transactions);
+    port.caps.flags &= ~@as(u32, c.fw_fs_cap_transactions);
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
-        c.fw_fs_transaction_begin(&port, "/stage.bin", c.k_fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
+        c.not_supported,
+        c.fw_fs_transaction_begin(&port, "/stage.bin", c.fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
     );
     txn.active = true;
     try std.testing.expectEqual(
-        c.k_ra8_err_busy,
-        c.fw_fs_transaction_begin(&fs.transactions, "/stage.bin", c.k_fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
+        c.busy,
+        c.fw_fs_transaction_begin(&fs.transactions, "/stage.bin", c.fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
     );
     txn.active = false;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_transaction_begin(&fs.transactions, "/stage.bin", guard_bad_policy, &txn, &work, guard_work_bytes),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.fw_fs_transaction_begin(&fs.transactions, "relative", c.k_fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
+        c.invalid_arg,
+        c.fw_fs_transaction_begin(&fs.transactions, "relative", c.fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.fw_fs_transaction_begin(&fs.transactions, "/", c.k_fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
+        c.invalid_arg,
+        c.fw_fs_transaction_begin(&fs.transactions, "/", c.fw_fs_txn_create_new, &txn, &work, guard_work_bytes),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.fw_fs_transaction_begin(&fs.transactions, "/stage.bin", c.k_fw_fs_txn_create_new, &txn, null, guard_work_bytes),
+        c.null_ptr,
+        c.fw_fs_transaction_begin(&fs.transactions, "/stage.bin", c.fw_fs_txn_create_new, &txn, null, guard_work_bytes),
     );
 }
 
@@ -399,12 +399,12 @@ fn testTransactionStateGuards(fs: *const c.FwFs) !void {
         .active = true,
     };
     var published: bool = false;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_transaction_validate(&txn, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_transaction_commit(&txn, &published));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_transaction_commit(&txn, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_transaction_validate(&txn, null, null));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_transaction_commit(&txn, &published));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_transaction_commit(&txn, null));
     txn.validated = true;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         c.fw_fs_transaction_validate(&txn, guardValidator, null),
     );
 }
@@ -412,9 +412,9 @@ fn testTransactionStateGuards(fs: *const c.FwFs) !void {
 fn testBindGuards(fs: *const c.FwFs) !void {
     var bound: c.FwFs = .{};
     var caps = fs.caps;
-    caps.flags &= ~@as(u32, c.k_fw_fs_cap_namespace | c.k_fw_fs_cap_stream);
+    caps.flags &= ~@as(u32, c.fw_fs_cap_namespace | c.fw_fs_cap_stream);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_bind(
             &bound,
             fs.names.iface,
@@ -427,7 +427,7 @@ fn testBindGuards(fs: *const c.FwFs) !void {
     caps = fs.caps;
     caps.file_workspace_align = guard_no_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_bind(
             &bound,
             fs.names.iface,
@@ -440,7 +440,7 @@ fn testBindGuards(fs: *const c.FwFs) !void {
     caps = fs.caps;
     caps.transaction_workspace_align = guard_odd_align;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.fw_fs_bind(
             &bound,
             fs.names.iface,
@@ -453,7 +453,7 @@ fn testBindGuards(fs: *const c.FwFs) !void {
     caps = fs.caps;
     caps.path_max_bytes = guard_short_path;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         c.fw_fs_bind(
             &bound,
             fs.names.iface,
@@ -467,11 +467,11 @@ fn testBindGuards(fs: *const c.FwFs) !void {
 fn wrapCase0() !void {
     if (comptime !has_raw_support) return;
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_fs_posix_test_set_directory_reader(null, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.ra8_fs_posix_test_set_directory_reader(scriptRead, null),
     );
 }
@@ -479,23 +479,23 @@ fn wrapCase0() !void {
 fn wrapCase1() !void {
     if (comptime !has_raw_support) return;
     var caps: c.FwFsCaps = .{
-        .path_max_bytes = c.k_fw_fs_path_cap,
+        .path_max_bytes = c.fw_fs_path_cap,
         .name_max_bytes = guard_name_cap,
     };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_path_validate(null, "/"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_path_validate(&caps, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_path_validate(&caps, "/a\x01"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_fs_path_validate(&caps, "/a\x7f"));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_fs_path_validate(&caps, "/abcdefghi"));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_path_validate(null, "/"));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_path_validate(&caps, null));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_fs_path_validate(&caps, "/a\x01"));
+    try std.testing.expectEqual(c.invalid_arg, c.fw_fs_path_validate(&caps, "/a\x7f"));
+    try std.testing.expectEqual(c.invalid_size, c.fw_fs_path_validate(&caps, "/abcdefghi"));
     caps.path_max_bytes = guard_tiny_path;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_fs_path_validate(&caps, "/abcdef"));
+    try std.testing.expectEqual(c.invalid_size, c.fw_fs_path_validate(&caps, "/abcdef"));
     caps.path_max_bytes = guard_short_path;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_path_validate(&caps, "/"));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_path_validate(&caps, "/"));
     caps.path_max_bytes = guard_over_path_cap;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_path_validate(&caps, "/"));
-    caps.path_max_bytes = c.k_fw_fs_path_cap;
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_path_validate(&caps, "/"));
+    caps.path_max_bytes = c.fw_fs_path_cap;
     caps.name_max_bytes = @intCast(guard_none);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_path_validate(&caps, "/"));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_path_validate(&caps, "/"));
 }
 
 fn wrapCase2() !void {
@@ -505,17 +505,17 @@ fn wrapCase2() !void {
     var space: c.FwFsSpace = .{};
     var count: u32 = 0;
     var complete: bool = false;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_stat(null, "/", &stat));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_fs_stat(&unbound, "/", &stat));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_stat(null, "/", &stat));
+    try std.testing.expectEqual(c.not_initialized, c.fw_fs_stat(&unbound, "/", &stat));
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_fs_listdir(null, "/", guard_one, captureHelper, null, &count, &complete),
     );
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_mkdir(null, "/x"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_unlink(null, "/x"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_rmdir(null, "/x"));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_rename(null, "/a", "/b", false));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_space(null, &space));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_mkdir(null, "/x"));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_unlink(null, "/x"));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_rmdir(null, "/x"));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_rename(null, "/a", "/b", false));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_space(null, &space));
 }
 
 fn wrapCase3() !void {
@@ -525,15 +525,15 @@ fn wrapCase3() !void {
     var byte: u8 = 0;
     var moved: u32 = 0;
     var scalar: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_fs_read(null, @ptrCast(&byte), guard_one, &moved));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_read(&closed, @ptrCast(&byte), guard_one, &moved));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_fs_read(&unbound, @ptrCast(&byte), guard_one, &moved));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_write(&closed, @ptrCast(&byte), guard_one, &moved));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_seek(&closed, guard_none));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_tell(&closed, &scalar));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_file_size(&closed, &scalar));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_sync(&closed));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_close(&closed));
+    try std.testing.expectEqual(c.null_ptr, c.fw_fs_read(null, @ptrCast(&byte), guard_one, &moved));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_read(&closed, @ptrCast(&byte), guard_one, &moved));
+    try std.testing.expectEqual(c.not_initialized, c.fw_fs_read(&unbound, @ptrCast(&byte), guard_one, &moved));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_write(&closed, @ptrCast(&byte), guard_one, &moved));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_seek(&closed, guard_none));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_tell(&closed, &scalar));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_file_size(&closed, &scalar));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_sync(&closed));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_close(&closed));
 }
 
 fn wrapCase4() !void {
@@ -544,24 +544,24 @@ fn wrapCase4() !void {
     var written: u32 = 0;
     var published: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         c.fw_fs_transaction_write(null, @ptrCast(&byte), guard_one, &written),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         c.fw_fs_transaction_write(&inactive, @ptrCast(&byte), guard_one, &written),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_not_initialized,
+        c.not_initialized,
         c.fw_fs_transaction_write(&unbound, @ptrCast(&byte), guard_one, &written),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_transaction_seek(&inactive, guard_none));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_transaction_seek(&inactive, guard_none));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
+        c.invalid_state,
         c.fw_fs_transaction_validate(&inactive, guardValidator, null),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_transaction_commit(&inactive, &published));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_fs_transaction_abort(&inactive));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_transaction_commit(&inactive, &published));
+    try std.testing.expectEqual(c.invalid_state, c.fw_fs_transaction_abort(&inactive));
 }
 
 fn wrapCase5() !void {
@@ -585,7 +585,7 @@ fn wrapCase6() !void {
     var count: u32 = 0;
     var complete: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.fw_fs_listdir(&fixture.fs.names, "/", 8, captureHelper, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 4), count);
@@ -598,11 +598,11 @@ fn wrapCase6() !void {
     try std.testing.expect(beta < test_capture_entries);
     try std.testing.expect(shelf < test_capture_entries);
     try std.testing.expect(link < test_capture_entries);
-    try std.testing.expectEqual(c.k_fw_fs_node_file, capture.types[alpha]);
+    try std.testing.expectEqual(c.fw_fs_node_file, capture.types[alpha]);
     try std.testing.expectEqual(@as(u64, file_bytes.len), capture.sizes[alpha]);
-    try std.testing.expectEqual(c.k_fw_fs_node_directory, capture.types[shelf]);
+    try std.testing.expectEqual(c.fw_fs_node_directory, capture.types[shelf]);
     try std.testing.expectEqual(@as(u64, 0), capture.sizes[shelf]);
-    try std.testing.expectEqual(c.k_fw_fs_node_symlink, capture.types[link]);
+    try std.testing.expectEqual(c.fw_fs_node_symlink, capture.types[link]);
     try fixtureDeinit(&fixture);
 }
 
@@ -622,7 +622,7 @@ fn wrapCase7() !void {
     var count: u32 = std.math.maxInt(u32);
     var complete: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         try listScript(&fixture, &empty, 8, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 0), count);
@@ -640,16 +640,16 @@ fn wrapCase7() !void {
     count = 0;
     complete = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         try listScript(&fixture, &mixed, 8, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 3), count);
     try std.testing.expect(complete);
     try std.testing.expectEqual(@as(u16, 3), mixed.next_step);
     try std.testing.expectEqualStrings("alpha", std.mem.sliceTo(&capture.names[0], 0));
-    try std.testing.expectEqual(c.k_fw_fs_node_file, capture.types[0]);
-    try std.testing.expectEqual(c.k_fw_fs_node_directory, capture.types[1]);
-    try std.testing.expectEqual(c.k_fw_fs_node_symlink, capture.types[2]);
+    try std.testing.expectEqual(c.fw_fs_node_file, capture.types[0]);
+    try std.testing.expectEqual(c.fw_fs_node_directory, capture.types[1]);
+    try std.testing.expectEqual(c.fw_fs_node_symlink, capture.types[2]);
     try fixtureDeinit(&fixture);
 }
 
@@ -669,7 +669,7 @@ fn wrapCase8() !void {
     var count: u32 = 0;
     var complete: bool = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         try listScript(&fixture, &script, 8, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 1), count);
@@ -677,10 +677,10 @@ fn wrapCase8() !void {
 
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = &records, .result = cursor, .err = 0 };
-    capture = .{ .forced_error = c.k_ra8_fail };
+    capture = .{ .forced_error = c.fail };
     count = 0;
     try std.testing.expectEqual(
-        c.k_ra8_fail,
+        c.fail,
         try listScript(&fixture, &script, 8, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 1), count);
@@ -691,7 +691,7 @@ fn wrapCase8() !void {
     capture = .{};
     count = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         try listScript(&fixture, &script, 2, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 2), count);
@@ -704,7 +704,7 @@ fn wrapCase8() !void {
     count = 0;
     complete = false;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         try listScript(&fixture, &script, 3, &capture, &count, &complete),
     );
     try std.testing.expectEqual(@as(u32, 3), count);
@@ -719,26 +719,26 @@ fn wrapCase9() !void {
 
     var script: ReaderScript = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = null, .result = -1, .err = c.EIO };
-    try expectReadError(&fixture, &script, c.k_ra8_fail);
+    try expectReadError(&fixture, &script, c.fail);
 
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = null, .result = -1, .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = null, .result = test_reader_capacity + 1, .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     var malformed: [test_record_bytes]u8 = @splat(0);
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = &malformed, .result = @intCast(test_name_offset), .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     var record_bytes: u16 = 0;
     std.mem.writeInt(u16, malformed[test_reclen_offset..][0..2], record_bytes, .little);
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = &malformed, .result = @intCast(recordAlign(32)), .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     record_bytes = recordAlign(32);
     std.mem.writeInt(u16, malformed[test_reclen_offset..][0..2], record_bytes, .little);
@@ -748,20 +748,20 @@ fn wrapCase9() !void {
     @memset(malformed[test_name_offset..][0 .. @as(usize, record_bytes) - test_name_offset], 'x');
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = &malformed, .result = record_bytes, .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     @memset(&malformed, 0);
     record_bytes = recordAlign(@intCast(test_name_offset + 1));
     std.mem.writeInt(u16, malformed[test_reclen_offset..][0..2], record_bytes, .little);
     script = .{ .step_count = 1 };
     script.steps[0] = .{ .bytes = &malformed, .result = record_bytes, .err = 0 };
-    try expectReadError(&fixture, &script, c.k_ra8_err_invalid_state);
+    try expectReadError(&fixture, &script, c.invalid_state);
 
     var interrupted: ReaderScript = .{ .step_count = test_interrupted_reads };
     for (0..test_interrupted_reads) |i| {
         interrupted.steps[i] = .{ .bytes = null, .result = -1, .err = c.EINTR };
     }
-    try expectReadError(&fixture, &interrupted, c.k_ra8_err_busy);
+    try expectReadError(&fixture, &interrupted, c.busy);
     try fixtureDeinit(&fixture);
 }
 
@@ -795,7 +795,7 @@ fn wrapCase10() !void {
     try std.testing.expect(before_second >= 0);
     try std.testing.expectEqual(@as(c_int, 0), closed_first);
     try std.testing.expectEqual(@as(c_int, 0), closed_second);
-    try std.testing.expectEqual(c.k_ra8_fail, status);
+    try std.testing.expectEqual(c.fail, status);
     try std.testing.expectEqual(@as(c_int, -1), alias_fd);
     try std.testing.expectEqual(@as(c_int, -1), fault_selection);
     try std.testing.expectEqual(before_first, after_first);
@@ -811,8 +811,8 @@ fn wrapCase11() !void {
     var primary_fd = c.open("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     try std.testing.expect(primary_fd >= 0);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.priv_fs_posix_close_fd_preserve(&primary_fd, c.k_ra8_err_invalid_arg),
+        c.invalid_arg,
+        c.priv_fs_posix_close_fd_preserve(&primary_fd, c.invalid_arg),
     );
     try std.testing.expectEqual(@as(c_int, -1), primary_fd);
 
@@ -820,8 +820,8 @@ fn wrapCase11() !void {
     try std.testing.expect(dual_failure_fd >= 0);
     close_failure_fd = dual_failure_fd;
     try std.testing.expectEqual(
-        c.k_ra8_err_busy,
-        c.priv_fs_posix_close_fd_preserve(&dual_failure_fd, c.k_ra8_err_busy),
+        c.busy,
+        c.priv_fs_posix_close_fd_preserve(&dual_failure_fd, c.busy),
     );
     try std.testing.expectEqual(@as(c_int, -1), dual_failure_fd);
     try std.testing.expectEqual(@as(c_int, -1), close_failure_fd);
@@ -830,8 +830,8 @@ fn wrapCase11() !void {
     try std.testing.expect(cleanup_failure_fd >= 0);
     close_failure_fd = cleanup_failure_fd;
     try std.testing.expectEqual(
-        c.k_ra8_fail,
-        c.priv_fs_posix_close_fd_preserve(&cleanup_failure_fd, c.k_ra8_ok),
+        c.fail,
+        c.priv_fs_posix_close_fd_preserve(&cleanup_failure_fd, c.ok),
     );
     try std.testing.expectEqual(@as(c_int, -1), cleanup_failure_fd);
     try std.testing.expectEqual(@as(c_int, -1), close_failure_fd);

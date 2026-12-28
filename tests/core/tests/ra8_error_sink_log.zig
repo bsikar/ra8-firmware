@@ -55,7 +55,7 @@ test "sink renders a report as an ERROR line" {
         fw_core.error_interface.g_ra8_error_sink_log.ctx,
         "UNIT",
         "degraded sensor",
-        c.k_ra8_err_timeout,
+        c.timeout,
     );
     try expectCapture("[UNIT] ERROR: degraded sensor=264\r\n");
 }
@@ -65,7 +65,7 @@ test "sink substitutes a NULL tag and message" {
     defer c.ra8_log_set_byte_sink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.k_ra8_err_null_ptr);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.null_ptr);
     try expectCapture("[ERR_SINK] ERROR: (no message)=1284\r\n");
 }
 
@@ -74,7 +74,7 @@ test "sink substitutes only the NULL argument" {
     defer c.ra8_log_set_byte_sink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.k_ra8_err_timeout);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.timeout);
     try expectCapture("[RETRY] ERROR: (no message)=264\r\n");
 }
 
@@ -83,7 +83,7 @@ test "sink drops a report when no backend sink is installed" {
     c.ra8_log_set_byte_sink(null, null);
     captureReset();
 
-    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.k_ra8_err_crc_mismatch);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.crc_mismatch);
 
     try std.testing.expectEqual(@as(u32, 0), capture.len);
     try std.testing.expectEqual(@as(u32, 0), capture.dropped);

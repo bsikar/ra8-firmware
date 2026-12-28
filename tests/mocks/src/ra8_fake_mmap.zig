@@ -27,36 +27,36 @@ const fake_sdram_size: usize = 0x0010_0000;
 const fake_code_mram_size: usize = 0x0010_0000;
 const fake_extra_mram_size: usize = 0x0001_1000;
 
-const fake_peri_base: usize = c.k_ra8_periph_bus_base_addr;
-const fake_core_base: usize = c.k_ra8_core_ppb_base_addr;
+const fake_peri_base: usize = c.ra8_periph_bus_base_addr;
+const fake_core_base: usize = c.ra8_core_ppb_base_addr;
 const fake_mram_base: usize = 0x02C0_0000;
-const fake_sram_base: usize = c.k_ra8_board_sram_base;
-const fake_sdram_base: usize = c.k_ra8_board_sdram_base;
-const fake_code_mram_base: usize = c.k_ra8_board_mram_base;
-const fake_extra_mram_base: usize = c.k_ra8_board_ofs_otp_base;
-const fake_peri_ns_base: usize = c.k_ra8_periph_bus_ns_base_addr;
+const fake_sram_base: usize = c.ra8_board_sram_base;
+const fake_sdram_base: usize = c.ra8_board_sdram_base;
+const fake_code_mram_base: usize = c.ra8_board_mram_base;
+const fake_extra_mram_base: usize = c.ra8_board_ofs_otp_base;
+const fake_peri_ns_base: usize = c.ra8_periph_bus_ns_base_addr;
 
 fn dealiasNs(addr: usize) usize {
     return addr & ~(@as(usize, 1) << 28);
 }
 
 comptime {
-    if (fake_sram_size < c.k_ra8_board_sram_size + c.k_ra8_board_noinit_size) {
+    if (fake_sram_size < c.ra8_board_sram_size + c.ra8_board_noinit_size) {
         @compileError("SRAM window must cover the board SRAM region and its NOINIT tail");
     }
-    if (dealiasNs(c.k_ra8_board_ns_sram_base) + c.k_ra8_board_ns_sram_size > fake_sram_base + fake_sram_size) {
+    if (dealiasNs(c.ra8_board_ns_sram_base) + c.ra8_board_ns_sram_size > fake_sram_base + fake_sram_size) {
         @compileError("SRAM window must cover the Non-Secure SRAM placeholder");
     }
-    if (fake_code_mram_size < c.k_ra8_board_mram_size) {
+    if (fake_code_mram_size < c.ra8_board_mram_size) {
         @compileError("Code-MRAM window must cover the board MRAM region");
     }
-    if (dealiasNs(c.k_ra8_board_ns_mram_base) + c.k_ra8_board_ns_mram_size > fake_code_mram_base + fake_code_mram_size) {
+    if (dealiasNs(c.ra8_board_ns_mram_base) + c.ra8_board_ns_mram_size > fake_code_mram_base + fake_code_mram_size) {
         @compileError("Code-MRAM window must cover the Non-Secure MRAM placeholder");
     }
-    if (fake_extra_mram_size < c.k_ra8_board_ofs_otp_size) {
+    if (fake_extra_mram_size < c.ra8_board_ofs_otp_size) {
         @compileError("Extra-MRAM window must cover the board OFS/OTP region");
     }
-    if (fake_sdram_size > c.k_ra8_board_sdram_size) {
+    if (fake_sdram_size > c.ra8_board_sdram_size) {
         @compileError("SDRAM window must be a head of the board SDRAM region, not larger than it");
     }
 }

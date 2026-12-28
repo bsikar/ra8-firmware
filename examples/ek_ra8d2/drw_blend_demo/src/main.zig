@@ -3,9 +3,8 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const k_ra8_ok: Ra8Err = core.err.ok;
 
-const k_ra8_drw_writefmt_argb8888: u8 = 2;
+const ra8_drw_writefmt_argb8888: u8 = 2;
 
 const drw_blend_baud: u32 = 115200;
 const drw_blend_period_ms: u32 = 1000;
@@ -92,7 +91,7 @@ fn drw_blend_setup_or_halt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var out = board.bringup.Rates{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != core.err.ok) {
         drw_blend_panic_halt();
     }
 }
@@ -101,7 +100,7 @@ fn drw_blend_configure() Ra8Err {
     const cfg = Ra8DrwConfig{
         .framebuffer_addr = @intFromPtr(&g_drw_blend_fb[0]),
         .pitch_px = drw_blend_fb_dim,
-        .format = k_ra8_drw_writefmt_argb8888,
+        .format = ra8_drw_writefmt_argb8888,
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
@@ -117,7 +116,7 @@ fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) Ra8Err {
         .color_argb8888 = argb,
     };
     const ferr = hal.abi.ra8_drw_fill_rect(&rect);
-    if (ferr != k_ra8_ok) {
+    if (ferr != core.err.ok) {
         return ferr;
     }
     return hal.abi.ra8_drw_wait_idle(drw_blend_idle_budget);
@@ -129,7 +128,7 @@ fn drw_blend_arm() Ra8Err {
         .color2_argb8888 = drw_blend_bg_argb,
     };
     const gerr = ra8_drw_set_gradient(&grad);
-    if (gerr != k_ra8_ok) {
+    if (gerr != core.err.ok) {
         return gerr;
     }
     const blend = Ra8DrwBlend{
@@ -171,7 +170,7 @@ fn drw_blend_render(out_crc: *u32) Ra8Err {
         drw_blend_fb_dim,
         drw_blend_bg_argb,
     );
-    if (bg != k_ra8_ok) {
+    if (bg != core.err.ok) {
         g_drw_blend_err = bg;
         return bg;
     }
@@ -182,12 +181,12 @@ fn drw_blend_render(out_crc: *u32) Ra8Err {
         drw_blend_sp_wh,
         drw_blend_sp_argb,
     );
-    if (sp != k_ra8_ok) {
+    if (sp != core.err.ok) {
         g_drw_blend_err = sp;
         return sp;
     }
     const armed = drw_blend_arm();
-    if (armed != k_ra8_ok) {
+    if (armed != core.err.ok) {
         g_drw_blend_err = armed;
         return armed;
     }
@@ -198,13 +197,13 @@ fn drw_blend_render(out_crc: *u32) Ra8Err {
         drw_blend_fg_wh,
         drw_blend_fg_a80,
     );
-    if (fg != k_ra8_ok) {
+    if (fg != core.err.ok) {
         g_drw_blend_err = fg;
         return fg;
     }
     g_drw_blend_err = 0;
     out_crc.* = drw_blend_framebuffer_hash();
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn drw_blend_print_hex(value: u32) void {
@@ -228,14 +227,14 @@ pub fn main() noreturn {
     drw_blend_setup_or_halt();
     hal.isr.enableGlobals();
 
-    if (drw_blend_configure() != k_ra8_ok) {
+    if (drw_blend_configure() != core.err.ok) {
         drw_blend_panic_halt();
     }
 
     while (true) {
         var crc: u32 = 0;
         const err = drw_blend_render(&crc);
-        if (err == k_ra8_ok) {
+        if (err == core.err.ok) {
             g_drw_blend_crc = crc;
             drw_blend_print_pass(crc);
             _ = board.leds.toggle(board.leds.led1);

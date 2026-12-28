@@ -25,7 +25,7 @@ const VerifySpy = struct {
     tail_len: u32 = 0,
     first_byte: u8 = 0,
     key_byte: u8 = 0,
-    answer: c.Ra8Err = c.k_ra8_ok,
+    answer: c.Ra8Err = c.ok,
 };
 
 fn zeroAppImgHeader() fw_app.AppImgHeader {
@@ -111,7 +111,7 @@ test "valid image admitted" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0xA5;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -120,7 +120,7 @@ test "valid image admitted" {
     };
 
     var out = zeroAppImgHeader();
-    try std.testing.expectEqual(c.k_ra8_ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
+    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
     try std.testing.expectEqual(verify_test_code, out.code_size);
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
@@ -134,7 +134,7 @@ test "message is two runs" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x11;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -143,7 +143,7 @@ test "message is two runs" {
     };
 
     var out = zeroAppImgHeader();
-    try std.testing.expectEqual(c.k_ra8_ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
+    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
     try std.testing.expectEqual(@as(u32, @offsetOf(fw_app.AppImgHeader, "signature")), spy.head_len);
     try std.testing.expectEqual(verify_test_code + verify_test_data, spy.tail_len);
     try std.testing.expectEqual(
@@ -160,7 +160,7 @@ test "unsigned image refused" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x22;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -170,7 +170,7 @@ test "unsigned image refused" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -184,7 +184,7 @@ test "tampered image refused" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x33;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_err_validation_failed };
+    var spy: VerifySpy = .{ .answer = c.validation_failed };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -195,7 +195,7 @@ test "tampered image refused" {
     // Backend signature rejection reaches the spy and reports crc_mismatch.
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
@@ -204,7 +204,7 @@ test "tampered image refused" {
     // Payload tamper fails SHA-256 integrity before consulting the backend.
     image[@sizeOf(fw_app.AppImgHeader) + 4] ^= 0xFF;
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 1), spy.calls);
@@ -219,7 +219,7 @@ test "withheld capability refused first" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x44;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -229,7 +229,7 @@ test "withheld capability refused first" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.k_ra8_err_access_denied,
+        c.access_denied,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -243,7 +243,7 @@ test "malformed container refused first" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x55;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -253,7 +253,7 @@ test "malformed container refused first" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -266,7 +266,7 @@ test "absent backend reported" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x66;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_err_not_supported };
+    var spy: VerifySpy = .{ .answer = c.not_supported };
     const gate: fw_app.AppImgVerifier = .{
         .verify = @ptrCast(&spyVerify),
         .verify_ctx = &spy,
@@ -276,7 +276,7 @@ test "absent backend reported" {
 
     var out = zeroAppImgHeader();
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), out.magic);
@@ -289,7 +289,7 @@ test "incomplete verifier refused" {
 
     var key: [fw_app.appimg_verify.pubkey_bytes]u8 = @splat(0);
     key[0] = 0x77;
-    var spy: VerifySpy = .{ .answer = c.k_ra8_ok };
+    var spy: VerifySpy = .{ .answer = c.ok };
     var out = zeroAppImgHeader();
 
     const no_backend: fw_app.AppImgVerifier = .{
@@ -299,7 +299,7 @@ test "incomplete verifier refused" {
         .granted = 0,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         fw_app.ra8_appimg_verify(&no_backend, &image, image.len, &out),
     );
 
@@ -310,7 +310,7 @@ test "incomplete verifier refused" {
         .granted = 0,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         fw_app.ra8_appimg_verify(&no_key, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), spy.calls);
@@ -323,19 +323,19 @@ test "signed message truncated" {
 
     var msg: fw_app.AppImgMsg = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        c.invalid_size,
         fw_app.ra8_appimg_signed_message(&hdr, &image, @sizeOf(fw_app.AppImgHeader), &msg),
     );
     try std.testing.expect(msg.head == null);
     try std.testing.expectEqual(@as(u32, 0), msg.tail_len);
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        c.null_ptr,
         fw_app.ra8_appimg_signed_message(&hdr, null, image.len, &msg),
     );
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         fw_app.ra8_appimg_signed_message(&hdr, &image, image.len, &msg),
     );
     try std.testing.expect(msg.head != null);
@@ -367,12 +367,12 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
         .granted = fw_app.appimg.Capability.display,
     };
     var out = zeroAppImgHeader();
-    try std.testing.expectEqual(c.k_ra8_ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
+    try std.testing.expectEqual(c.ok, fw_app.ra8_appimg_verify(&gate, &image, image.len, &out));
     try std.testing.expectEqual(@as(u32, fw_app.appimg.Format.magic), out.magic);
 
     image[image.len - 1] ^= 0x01;
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
     try std.testing.expectEqual(@as(u32, 0), out.magic);
@@ -387,13 +387,13 @@ test "production Ed25519 backend admits valid and refuses tampered/unsigned/wron
         .granted = fw_app.appimg.Capability.display,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_crc_mismatch,
+        c.crc_mismatch,
         fw_app.ra8_appimg_verify(&wrong_gate, &image, image.len, &out),
     );
 
     @memset(image[sig_off..][0..fw_app.appimg.Width.signature], 0);
     try std.testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        c.validation_failed,
         fw_app.ra8_appimg_verify(&gate, &image, image.len, &out),
     );
 }

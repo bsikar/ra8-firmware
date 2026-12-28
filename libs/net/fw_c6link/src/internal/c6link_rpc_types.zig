@@ -16,14 +16,14 @@ pub const Stats = c6.Stats;
 pub const Wait = c6.Wait;
 pub const TakeFn = c6.TakeFn;
 
-pub const k_ra8_c6link_event_boot = c6.k_ra8_c6link_event_boot;
-pub const k_ra8_c6link_event_sta_connected = c6.k_ra8_c6link_event_sta_connected;
-pub const k_ra8_c6link_event_sta_disconnected = c6.k_ra8_c6link_event_sta_disconnected;
-pub const k_ra8_c6link_event_wifi = c6.k_ra8_c6link_event_wifi;
-pub const k_ra8_c6link_event_scan_done = c6.k_ra8_c6link_event_scan_done;
-pub const k_ra8_c6link_header_bytes = c6.k_ra8_c6link_header_bytes;
-pub const k_ra8_c6link_max_payload = c6.k_ra8_c6link_max_payload;
-pub const k_ra8_c6link_rpc_transfers = c6.k_ra8_c6link_rpc_transfers;
+pub const ra8_c6link_event_boot = c6.ra8_c6link_event_boot;
+pub const ra8_c6link_event_sta_connected = c6.ra8_c6link_event_sta_connected;
+pub const ra8_c6link_event_sta_disconnected = c6.ra8_c6link_event_sta_disconnected;
+pub const ra8_c6link_event_wifi = c6.ra8_c6link_event_wifi;
+pub const ra8_c6link_event_scan_done = c6.ra8_c6link_event_scan_done;
+pub const ra8_c6link_header_bytes = c6.ra8_c6link_header_bytes;
+pub const ra8_c6link_max_payload = c6.ra8_c6link_max_payload;
+pub const ra8_c6link_rpc_transfers = c6.ra8_c6link_rpc_transfers;
 
 pub const ESP_SERIAL_IF: i32 = 3;
 pub const WIFI_CONFIG__U_STA: i32 = 2;

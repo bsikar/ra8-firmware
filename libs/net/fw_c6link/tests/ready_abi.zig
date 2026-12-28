@@ -103,7 +103,7 @@ test "await_ready retries a quiet co-processor and gives up after the attempts" 
 
     script = .{ .verdicts = .{ Code.hw_timeout, Code.hw_timeout, Code.hw_timeout, Code.hw_timeout } };
     try std.testing.expectEqual(Code.hw_timeout, code(ready.fw_c6link_await_ready(&link, 5, &version)));
-    try std.testing.expectEqual(@as(usize, c.k_ra8_c6link_ready_attempts), script.pumps);
+    try std.testing.expectEqual(@as(usize, c.ra8_c6link_ready_attempts), script.pumps);
     try std.testing.expectEqual(@as(usize, 0), script.fw_calls);
     try std.testing.expectEqual(@as(u16, 0), link.tx_len);
 }

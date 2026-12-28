@@ -9,8 +9,8 @@ const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
 const baud: u32 = 115200;
-const k_ra8_ok_u16: u16 = 0;
-const k_ra8_ok_u32: u32 = 0;
+const ra8_ok_u16: u16 = 0;
+const ra8_ok_u32: u32 = 0;
 const xspi_inst: u8 = 0;
 const xspi_lio_1s1s1s: u16 = 0;
 const board_led1: u8 = 0;
@@ -157,7 +157,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     buildExpectedImage(&expected);
 
     const r_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
-    if (r_err != k_ra8_ok_u16) {
+    if (r_err != ra8_ok_u16) {
         failMsg("flash_read", r_err);
         return false;
     }
@@ -168,17 +168,17 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     cold_out.* = 0;
 
     const e_err = hal.abi.ra8_xspi_flash_erase_sector(xspi_inst, xip_flash_off);
-    if (e_err != k_ra8_ok_u16) {
+    if (e_err != ra8_ok_u16) {
         failMsg("flash_erase", e_err);
         return false;
     }
     const err = hal.abi.ra8_xspi_flash_program(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
-    if (err != k_ra8_ok_u16) {
+    if (err != ra8_ok_u16) {
         failMsg("flash_program", err);
         return false;
     }
     const v_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
-    if (v_err != k_ra8_ok_u16 or !std.mem.eql(u8, &flash_buf, &expected)) {
+    if (v_err != ra8_ok_u16 or !std.mem.eql(u8, &flash_buf, &expected)) {
         failMsg("flash_verify", v_err);
         return false;
     }
@@ -187,7 +187,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
 
 fn configureMpuForOspiXip() bool {
     const boot_err = mpu.abi.ra8_mpu_apply_boot_map();
-    if (boot_err != k_ra8_ok_u16) {
+    if (boot_err != ra8_ok_u16) {
         failMsg("mpu_boot", boot_err);
         return false;
     }
@@ -201,7 +201,7 @@ fn configureMpuForOspiXip() bool {
         .attr_idx = mpu_attr_normal_wb,
     };
     const set_err = mpu.abi.ra8_mpu_set_region(mpu_region_ospi, &region);
-    if (set_err != k_ra8_ok_u16) {
+    if (set_err != ra8_ok_u16) {
         failMsg("mpu_ospi", set_err);
         return false;
     }
@@ -281,23 +281,23 @@ fn runXipChecks(report: *RunReport) bool {
 fn initBoardAndOspi() bool {
     const cfg = BringupCfg{ .console_baud = baud, .leds_mask = bringup_led1 };
     var rates = BringupOut{};
-    if (board.bringup.run(&cfg, &rates) != k_ra8_ok_u32) return false;
+    if (board.bringup.run(&cfg, &rates) != ra8_ok_u32) return false;
     ra8_dwt_cyccnt_enable();
     _ = board.io_expander.setOctospiActive();
 
     const pin_err = board.pins.xspiInit();
-    if (pin_err != k_ra8_ok_u32) {
+    if (pin_err != ra8_ok_u32) {
         failMsg("xspi_pins", pin_err);
         return false;
     }
     const init_err = hal.abi.ra8_xspi_init(xspi_inst, xspi_lio_1s1s1s);
-    if (init_err != k_ra8_ok_u16) {
+    if (init_err != ra8_ok_u16) {
         failMsg("xspi_init", init_err);
         return false;
     }
     var jedec_id: u32 = 0;
     const id_err = hal.abi.ra8_xspi_flash_read_id(xspi_inst, &jedec_id);
-    if (id_err != k_ra8_ok_u16 or jedec_id == 0 or jedec_id == 0x00FF_FFFF) {
+    if (id_err != ra8_ok_u16 or jedec_id == 0 or jedec_id == 0x00FF_FFFF) {
         failMsg("jedec_id", jedec_id);
         return false;
     }

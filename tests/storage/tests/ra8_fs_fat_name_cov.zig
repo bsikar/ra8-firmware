@@ -38,27 +38,27 @@ var inject: InjectDisk = .{};
 
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ncov_blk_sz);
     const len: usize = @intCast(count * ncov_blk_sz);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ncov_blk_sz);
     const len: usize = @intCast(count * ncov_blk_sz);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = ncov_blk_sz;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 const state_backend: c.Ra8FsBackend = .{
@@ -70,29 +70,29 @@ const state_backend: c.Ra8FsBackend = .{
 
 fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.reads_left == 0) return c.k_ra8_err_hw_error;
+    if (d.reads_left == 0) return c.hw_error;
     if (d.reads_left != ncov_reads_inf) d.reads_left -= 1;
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ncov_blk_sz);
     const len: usize = @intCast(count * ncov_blk_sz);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ncov_blk_sz);
     const len: usize = @intCast(count * ncov_blk_sz);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = ncov_blk_sz;
-    return c.k_ra8_ok;
+    return c.ok;
 }
 
 fn put16(p: []u8, off: usize, v: u16) void {
@@ -146,8 +146,8 @@ fn createFilesInSub(h: *c.Ra8FsMount, count: u32) !void {
         const s = try std.fmt.bufPrint(&buf, "/SUB/G{d:0>2}.TXT", .{i});
         buf[s.len] = 0;
         var f: ?*c.Ra8FsFile = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, &buf, c.k_ra8_fs_mode_write, &f));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, &buf, c.ra8_fs_mode_write, &f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
 }
 
@@ -195,7 +195,7 @@ test "dir_walk_next_sector: fixed-root EOD" {
     w.is_root_fixed = 1;
     w.fixed_remaining = 1;
     w.cur_lba = ncov_walk_lba_root;
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
+    try std.testing.expectEqual(c.ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 1), eod);
 }
 
@@ -207,7 +207,7 @@ test "dir_walk_next_sector: fixed-root advance" {
     w.fixed_remaining = 3;
     w.cur_lba = ncov_walk_lba_root;
     w.entry_idx = ncov_walk_entry_idx;
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
+    try std.testing.expectEqual(c.ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 0), eod);
     try std.testing.expectEqual(@as(u32, 2), w.fixed_remaining);
     try std.testing.expectEqual(@as(u64, 101), w.cur_lba);
@@ -223,7 +223,7 @@ test "dir_walk_next_sector: within-cluster else" {
     w.sector_in_cluster = 0;
     w.cur_lba = ncov_walk_lba_sub;
     w.entry_idx = ncov_walk_entry_idx;
-    try std.testing.expectEqual(c.k_ra8_ok, fs_int.dirWalkNextSector(&m, &w, &eod));
+    try std.testing.expectEqual(c.ok, fs_int.dirWalkNextSector(&m, &w, &eod));
     try std.testing.expectEqual(@as(u8, 0), eod);
     try std.testing.expectEqual(@as(u32, 1), w.sector_in_cluster);
     try std.testing.expectEqual(@as(u64, 51), w.cur_lba);
@@ -234,27 +234,27 @@ test "dir_find: cluster-chain EOC -> not_found" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&state_backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesInSub(h.?, ncov_files_per_sub);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "dir_walk_next_sector: FAT read failure" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&state_backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, "/SUB"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/SUB"));
     try createFilesInSub(h.?, ncov_files_per_sub);
     const saved = h.?.backend;
     swapToInject(h.?, 2);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_open(h, "/SUB/NOTHERE.TXT", c.ra8_fs_mode_read, &f));
     h.?.backend = saved;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "dir_walk_next_sector: cycle guard" {
@@ -263,7 +263,7 @@ test "dir_walk_next_sector: cycle guard" {
     disk.bytes.?[ncov_fat1_byte_off + 4] = 0x03;
     disk.bytes.?[ncov_fat1_byte_off + ncov_fat16_ent2_hi] = 0x00;
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
     const saved_coc = h.?.count_of_clusters;
     h.?.count_of_clusters = 0;
     var w: c.DirWalk = .{};
@@ -272,20 +272,20 @@ test "dir_walk_next_sector: cycle guard" {
     w.sector_in_cluster = 0;
     w.cluster_hops = 0;
     var eod: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs_int.dirWalkNextSector(h, &w, &eod));
+    try std.testing.expectEqual(c.protocol_error, fs_int.dirWalkNextSector(h, &w, &eod));
     h.?.count_of_clusters = saved_coc;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "dir_find: initial read failure" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&state_backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
     const saved = h.?.backend;
     swapToInject(h.?, 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_open(h, "/ANYFILE.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.hw_error, c.ra8_fs_open(h, "/ANYFILE.TXT", c.ra8_fs_mode_read, &f));
     h.?.backend = saved;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }

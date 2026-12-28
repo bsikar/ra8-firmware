@@ -23,10 +23,10 @@ pub fn ra8_esp_hosted_port_set_event_cb(
     cb: abi.Ra8EspHostedEventCb,
     ctx: ?*anyopaque,
 ) callconv(.c) abi.Ra8Err {
-    if (cb == null and ctx != null) return abi.k_ra8_err_invalid_arg;
+    if (cb == null and ctx != null) return abi.invalid_arg;
     event_cb = cb;
     event_ctx = ctx;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn osiDispatchEvent(
@@ -128,16 +128,16 @@ pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
 pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(osi_tag, "vtable");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     out.* = .{};
 
     var err = abi.rtosBind(out);
-    if (err == abi.k_ra8_ok) err = abi.rtosBindPool(out);
-    if (err == abi.k_ra8_ok) err = abi.rtosBindSync(out);
-    if (err == abi.k_ra8_ok) err = abi.gpioBind(out);
-    if (err == abi.k_ra8_ok) err = abi.spiBind(out);
-    if (err != abi.k_ra8_ok) return err;
+    if (err == abi.ok) err = abi.rtosBindPool(out);
+    if (err == abi.ok) err = abi.rtosBindSync(out);
+    if (err == abi.ok) err = abi.gpioBind(out);
+    if (err == abi.ok) err = abi.spiBind(out);
+    if (err != abi.ok) return err;
 
     abi.osiBindAbsent(out);
 
@@ -149,8 +149,8 @@ pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_config_host_power_save_hal_impl = hConfigHostPowerSave;
     out._h_start_host_power_save_hal_impl = hStartHostPowerSave;
 
-    if (!osiIsComplete(out)) return abi.k_ra8_err_invalid_state;
-    return abi.k_ra8_ok;
+    if (!osiIsComplete(out)) return abi.invalid_state;
+    return abi.ok;
 }
 
 fn gpioPinFromCode(pin_opt: ?u16) abi.GpioPin {
@@ -163,13 +163,13 @@ fn gpioPinFromCode(pin_opt: ?u16) abi.GpioPin {
 
 pub fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
     var cfg = abi.EspHostedSpiConfig{};
-    cfg.pin_mosi = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_copi);
-    cfg.pin_miso = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_cipo);
-    cfg.pin_sclk = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_sck);
-    cfg.pin_cs = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_chip_select);
-    cfg.pin_handshake = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_handshake);
-    cfg.pin_data_ready = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_data_ready);
-    cfg.pin_reset = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_reset);
+    cfg.pin_mosi = gpioPinFromCode(abi.ra8_esp_hosted_pin_copi);
+    cfg.pin_miso = gpioPinFromCode(abi.ra8_esp_hosted_pin_cipo);
+    cfg.pin_sclk = gpioPinFromCode(abi.ra8_esp_hosted_pin_sck);
+    cfg.pin_cs = gpioPinFromCode(abi.ra8_esp_hosted_pin_chip_select);
+    cfg.pin_handshake = gpioPinFromCode(abi.ra8_esp_hosted_pin_handshake);
+    cfg.pin_data_ready = gpioPinFromCode(abi.ra8_esp_hosted_pin_data_ready);
+    cfg.pin_reset = gpioPinFromCode(abi.ra8_esp_hosted_pin_reset);
 
     cfg.tx_queue_size = queue_depth;
     cfg.rx_queue_size = queue_depth;

@@ -21,11 +21,11 @@ fn prep() void {
 
 fn makeDefaultCfg() c.Ra8SramConfig {
     var cfg: c.Ra8SramConfig = .{};
-    for (0..c.k_ra8_sram_bank_count) |i| {
-        cfg.banks[i].ecc_mode = c.k_ra8_sram_ecc_disabled;
-        cfg.banks[i].on_error = c.k_ra8_sram_on_error_interrupt;
+    for (0..c.ra8_sram_bank_count) |i| {
+        cfg.banks[i].ecc_mode = c.ra8_sram_ecc_disabled;
+        cfg.banks[i].on_error = c.ra8_sram_on_error_interrupt;
         cfg.banks[i].enable_1bit_latch = false;
-        cfg.banks[i].eccrgn = c.k_ra8_sram_region_off;
+        cfg.banks[i].eccrgn = c.ra8_sram_region_off;
         cfg.banks[i].zero_init = false;
     }
     cfg.apply_security = false;
@@ -34,16 +34,16 @@ fn makeDefaultCfg() c.Ra8SramConfig {
 
 test "sram init null cfg" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sram_init(null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_sram_init(null));
 }
 
 test "sram init happy (all banks disabled)" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
 
     const regs = c.ra8_sram_regs();
-    for (0..c.k_ra8_sram_bank_count) |bank| {
+    for (0..c.ra8_sram_bank_count) |bank| {
         try std.testing.expectEqual(@as(u8, 0), c.ra8_sram_cr_ptr(regs, @intCast(bank)).*);
         try std.testing.expectEqual(@as(u8, 0), c.ra8_sram_eccrgn_ptr(regs, @intCast(bank)).*);
     }
@@ -53,48 +53,48 @@ test "sram init happy (all banks disabled)" {
 test "sram init with ECC checking on bank 0" {
     prep();
     var cfg = makeDefaultCfg();
-    cfg.banks[ra8_sram_test_bank_first].ecc_mode = c.k_ra8_sram_ecc_with_chk;
-    cfg.banks[ra8_sram_test_bank_first].on_error = c.k_ra8_sram_on_error_interrupt;
+    cfg.banks[ra8_sram_test_bank_first].ecc_mode = c.ra8_sram_ecc_with_chk;
+    cfg.banks[ra8_sram_test_bank_first].on_error = c.ra8_sram_on_error_interrupt;
     cfg.banks[ra8_sram_test_bank_first].enable_1bit_latch = true;
-    cfg.banks[ra8_sram_test_bank_first].eccrgn = c.k_ra8_sram_region_512kb;
+    cfg.banks[ra8_sram_test_bank_first].eccrgn = c.ra8_sram_region_512kb;
     cfg.banks[ra8_sram_test_bank_first].zero_init = true;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
 
     const regs = c.ra8_sram_regs();
     const cr = c.ra8_sram_cr_ptr(regs, ra8_sram_test_bank_first).*;
-    const expect: u8 = c.k_ra8_sram_eccmod_with_chk | c.k_ra8_sram_cr_mask_e1stsen;
+    const expect: u8 = c.ra8_sram_eccmod_with_chk | c.ra8_sram_cr_mask_e1stsen;
     try std.testing.expectEqual(expect, cr);
     try std.testing.expectEqual(
-        @as(u8, c.k_ra8_sram_eccrgn_512kb),
+        @as(u8, c.ra8_sram_eccrgn_512kb),
         c.ra8_sram_eccrgn_ptr(regs, ra8_sram_test_bank_first).*,
     );
     try std.testing.expectEqual(@as(u8, 0), c.ra8_sram_cr_ptr(regs, ra8_sram_test_bank_mid).*);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_sram_prcr_lock), regs.*.SRAMPRCR_S);
+    try std.testing.expectEqual(@as(u16, c.ra8_sram_prcr_lock), regs.*.SRAMPRCR_S);
 }
 
 test "sram init invalid ecc_mode" {
     prep();
     var cfg = makeDefaultCfg();
     cfg.banks[ra8_sram_test_bank_first].ecc_mode = t_ecc_mode_bad;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sram_init(&cfg));
 }
 
 test "sram init bank3 cannot exceed 128 KB region" {
     prep();
     var cfg = makeDefaultCfg();
-    cfg.banks[ra8_sram_test_bank_last].eccrgn = c.k_ra8_sram_region_256kb;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sram_init(&cfg));
+    cfg.banks[ra8_sram_test_bank_last].eccrgn = c.ra8_sram_region_256kb;
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sram_init(&cfg));
 }
 
 test "sram init preserves the wait state cgc_init set" {
     prep();
     const regs = c.ra8_sram_regs();
-    regs.*.SRAMWTSC = c.k_ra8_sram_wtsc_wten;
+    regs.*.SRAMWTSC = c.ra8_sram_wtsc_wten;
 
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_sram_wtsc_wten), regs.*.SRAMWTSC);
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(@as(u8, c.ra8_sram_wtsc_wten), regs.*.SRAMWTSC);
 }
 
 test "sram init applies SRAMSAR / SRAMESAR / SRAMSABARn" {
@@ -108,25 +108,25 @@ test "sram init applies SRAMSAR / SRAMESAR / SRAMSABARn" {
     cfg.security.boundary_offset[ra8_sram_test_bank_one] = ra8_sram_test_sabar_off;
     cfg.security.boundary_offset[ra8_sram_test_bank_mid] = 0;
     cfg.security.boundary_offset[ra8_sram_test_bank_last] = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
 
     const cpscu = c.ra8_sram_cpscu_regs();
-    const expected_sar: u32 = c.k_ra8_sram_sar_bit_sa1 | c.k_ra8_sram_sar_bit_wtsa;
+    const expected_sar: u32 = c.ra8_sram_sar_bit_sa1 | c.ra8_sram_sar_bit_wtsa;
     try std.testing.expectEqual(expected_sar, cpscu.*.SRAMSAR);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_sram_esar_bit_esa), cpscu.*.SRAMESAR);
+    try std.testing.expectEqual(@as(u32, c.ra8_sram_esar_bit_esa), cpscu.*.SRAMESAR);
     try std.testing.expectEqual(ra8_sram_test_sabar_off, cpscu.*.SRAMSABAR[ra8_sram_test_bank_one]);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_prcr_lock_all), c.ra8_sys_prcr().*);
+    try std.testing.expectEqual(@as(u16, c.ra8_prcr_lock_all), c.ra8_sys_prcr().*);
 }
 
 test "sram deinit clears SRAMCRn" {
     prep();
     var cfg = makeDefaultCfg();
-    cfg.banks[ra8_sram_test_bank_first].ecc_mode = c.k_ra8_sram_ecc_no_check;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_deinit());
+    cfg.banks[ra8_sram_test_bank_first].ecc_mode = c.ra8_sram_ecc_no_check;
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_deinit());
 
     const regs = c.ra8_sram_regs();
-    for (0..c.k_ra8_sram_bank_count) |bank| {
+    for (0..c.ra8_sram_bank_count) |bank| {
         try std.testing.expectEqual(@as(u8, 0), c.ra8_sram_cr_ptr(regs, @intCast(bank)).*);
         try std.testing.expectEqual(@as(u8, 0), c.ra8_sram_eccrgn_ptr(regs, @intCast(bank)).*);
     }
@@ -136,10 +136,10 @@ test "sram deinit clears SRAMCRn" {
 test "sram enter_stop / exit_stop ok" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_enter_stop(ra8_sram_test_bank_mid));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_exit_stop(ra8_sram_test_bank_mid));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_enter_stop(ra8_sram_test_bank_mid));
+    try std.testing.expectEqual(c.ok, c.ra8_sram_exit_stop(ra8_sram_test_bank_mid));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sram_enter_stop(ra8_sram_test_bank_bad));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sram_exit_stop(ra8_sram_test_bank_bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sram_enter_stop(ra8_sram_test_bank_bad));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sram_exit_stop(ra8_sram_test_bank_bad));
 }

@@ -81,7 +81,7 @@ comptime {
 pub const ready_prompt_bytes = "ra8_net_provision: READY v1\r\n";
 
 /// Exported NUL-terminated prompt matching `extern const char k_ra8_net_provision_ready_prompt[]`.
-pub export const k_ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u8 =
+pub export const ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u8 =
     (ready_prompt_bytes ++ "\x00").*;
 
 /// Erase `bytes` using volatile writes so the compiler cannot elide dead stores.
@@ -254,7 +254,7 @@ pub fn receive(uart: ?*const Uart, timeout_ms: u32, out: *Credentials) u16 {
     if (err != @backingInt(Err.ok)) return err;
 
     const u = uart.?;
-    err = u.write.?(&k_ra8_net_provision_ready_prompt, ready_prompt_bytes.len);
+    err = u.write.?(&ra8_net_provision_ready_prompt, ready_prompt_bytes.len);
 
     var line: [line_bytes_max]u8 = @splat(0);
     defer secureZeroBytes(&line);

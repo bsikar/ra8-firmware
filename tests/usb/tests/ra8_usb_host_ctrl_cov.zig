@@ -19,9 +19,9 @@ const t_short_b2: u8 = 0xC3;
 const t_rx_poison: u16 = 0xFFFF;
 
 const thc_speed_bogus: u16 = 9;
-const thc_sack_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_sack);
-const thc_sign_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_sign);
-const thc_sureq_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_dcpctr_bit_sureq);
+const thc_sack_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int1_bit_sack);
+const thc_sign_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int1_bit_sign);
+const thc_sureq_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_dcpctr_bit_sureq);
 const thc_dcp_bit: u16 = hal.usb.dcp_pipe0_bit;
 const thc_dir_in: u8 = hal.usb.setup_dir_in;
 const thc_dir_out: u8 = 0;
@@ -56,11 +56,11 @@ test "control_xfer rejects NULL setup and a bogus speed" {
     var rx: u16 = 0;
 
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, null, &buf, thc_buf_in, &rx),
+        c.null_ptr,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, null, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_host_control_xfer(@intCast(thc_speed_bogus), &setup, &buf, thc_buf_in, &rx),
     );
 }
@@ -75,19 +75,19 @@ test "control_xfer surfaces the SETUP SIGN error and timeout legs" {
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = thc_sign_bit;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_error,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
+        c.hw_error,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(thc_stage_begin, c.ra8_usb_host_ctrl_stage());
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
 }
 
@@ -102,15 +102,15 @@ test "control_xfer aborts busy when DCPCTR.SUREQ is already set (FS + HS)" {
     prep();
     soc.usb.ra8_usb_fs().*.DCPCTR = thc_sureq_bit;
     try std.testing.expectEqual(
-        c.k_ra8_err_busy,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
+        c.busy,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
 
     prep();
     soc.usb.ra8_usb_hs().*.DCPCTR = thc_sureq_bit;
     try std.testing.expectEqual(
-        c.k_ra8_err_busy,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_hs, &setup, &buf, thc_buf_in, &rx),
+        c.busy,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_hs, &setup, &buf, thc_buf_in, &rx),
     );
 }
 
@@ -124,8 +124,8 @@ fn thcVectorWriteData(data: [*]u8) !void {
     wr.w_length = thc_wlen_out;
     var rx: u16 = t_rx_poison;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &wr, data, thc_wlen_out, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &wr, data, thc_wlen_out, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
     try std.testing.expectEqual(thc_stage_status, c.ra8_usb_host_ctrl_stage());
@@ -143,8 +143,8 @@ fn thcVectorRead() !void {
     var inbuf: [thc_buf_in]u8 = @splat(0);
     var rx: u16 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &rd, &inbuf, thc_buf_in, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &rd, &inbuf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(thc_stage_data_in, c.ra8_usb_host_ctrl_stage());
 }
@@ -162,8 +162,8 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
     nd.b_request = thc_breq_in;
     nd.w_length = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &nd, &data, 0, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &nd, &data, 0, &rx),
     );
     try std.testing.expectEqual(thc_stage_status, c.ra8_usb_host_ctrl_stage());
 
@@ -176,8 +176,8 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
     wn.b_request = thc_breq_out;
     wn.w_length = thc_wlen_out;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &wn, null, 0, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &wn, null, 0, &rx),
     );
     try std.testing.expectEqual(thc_stage_status, c.ra8_usb_host_ctrl_stage());
 }
@@ -195,8 +195,8 @@ test "control_xfer DATA-OUT falls back to step==1 when DCPMAXP.MXPS is 0" {
     var data = [thc_wlen_step1]u8{ t_short_b0, t_short_b1, t_short_b2 };
     var rx: u16 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &wr, &data, thc_wlen_step1, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &wr, &data, thc_wlen_step1, &rx),
     );
 }
 
@@ -214,8 +214,8 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     rd.w_length = thc_buf_in;
     rx = t_rx_poison;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &rd, &buf, thc_buf_in, &rx),
+        c.ok,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &rd, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
     try std.testing.expectEqual(thc_stage_done, c.ra8_usb_host_ctrl_stage());
@@ -230,8 +230,8 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     rd0.w_length = thc_buf_in;
     rx = t_rx_poison;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &rd0, &buf, 0, &rx),
+        c.ok,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &rd0, &buf, 0, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
     try std.testing.expectEqual(thc_stage_done, c.ra8_usb_host_ctrl_stage());
@@ -245,37 +245,37 @@ test "control_xfer DATA-IN drain surfaces the FRDY timeout leg" {
     soc.usb.ra8_usb_fs().*.INTSTS1 = thc_sack_bit;
     soc.usb.ra8_usb_fs().*.BRDYSTS = thc_dcp_bit;
     soc.usb.ra8_usb_fs().*.DCPMAXP = thc_mps_dcp;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
 
     var rd: c.Ra8UsbSetup = .{};
     rd.bm_request_type = thc_dir_in;
     rd.b_request = thc_breq_in;
     rd.w_length = thc_buf_in;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_host_control_xfer(c.k_ra8_usb_speed_fs, &rd, &buf, thc_buf_in, &rx),
+        c.hw_timeout,
+        c.ra8_usb_host_control_xfer(c.ra8_usb_speed_fs, &rd, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(thc_stage_data_pkt, c.ra8_usb_host_ctrl_stage());
     try std.testing.expectEqual(
-        @as(u16, @intCast(soc.usb.k_ra8_pid_nak)),
-        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)),
+        @as(u16, @intCast(soc.usb.ra8_pid_nak)),
+        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.ra8_pid_mask)),
     );
 }
 
 test "dcp_out_arm rejects a bad speed and arms the DCP on FS + HS" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_dcp_out_arm(@intCast(thc_speed_bogus)));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_usb_dcp_out_arm(@intCast(thc_speed_bogus)));
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_out_arm(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_dcp_out_arm(c.ra8_usb_speed_fs));
     try std.testing.expect((soc.usb.ra8_usb_fs().*.BRDYENB & thc_dcp_bit) != 0);
     try std.testing.expectEqual(
-        @as(u16, @intCast(soc.usb.k_ra8_pid_buf)),
-        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)),
+        @as(u16, @intCast(soc.usb.ra8_pid_buf)),
+        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.ra8_pid_mask)),
     );
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_out_arm(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_dcp_out_arm(c.ra8_usb_speed_hs));
     try std.testing.expect((soc.usb.ra8_usb_hs().*.BRDYENB & thc_dcp_bit) != 0);
 }
 
@@ -285,28 +285,28 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
 
     prep();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_dcp_out_read(@intCast(thc_speed_bogus), &buf, thc_cap, &rx),
     );
 
     prep();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, null, thc_cap, &rx),
+        c.invalid_arg,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, null, thc_cap, &rx),
     );
 
     prep();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, &buf, thc_cap, null),
+        c.invalid_arg,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, &buf, thc_cap, null),
     );
 
     prep();
     soc.usb.ra8_usb_fs().*.BRDYSTS = 0;
     rx = t_rx_poison;
     try std.testing.expectEqual(
-        c.k_ra8_err_no_data,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, &buf, thc_cap, &rx),
+        c.no_data,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
 
@@ -315,8 +315,8 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     soc.usb.ra8_usb_fs().*.CFIFOCTR = 0;
     rx = t_rx_poison;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, &buf, thc_cap, &rx),
+        c.ok,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
 
@@ -326,8 +326,8 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     soc.usb.ra8_usb_fs().*.CFIFO = thc_cfifo_seed;
     rx = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, &buf, thc_cap, &rx),
+        c.ok,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(thc_dtln, rx);
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.BRDYSTS & thc_dcp_bit);
@@ -339,15 +339,15 @@ test "dcp_out_read surfaces the FRDY timeout leg" {
     var buf: [thc_cap]u8 = @splat(0);
     var rx: u16 = t_rx_poison;
     soc.usb.ra8_usb_fs().*.BRDYSTS = thc_dcp_bit;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_usb_dcp_out_read(c.k_ra8_usb_speed_fs, &buf, thc_cap, &rx),
+        c.hw_timeout,
+        c.ra8_usb_dcp_out_read(c.ra8_usb_speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
     try std.testing.expectEqual(
-        @as(u16, @intCast(soc.usb.k_ra8_pid_nak)),
-        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)),
+        @as(u16, @intCast(soc.usb.ra8_pid_nak)),
+        soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.ra8_pid_mask)),
     );
 }

@@ -18,13 +18,13 @@ const HostedConfig = extern struct {
     funcs: [*]const u8,
 };
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 0x103;
-const k_ra8_err_invalid_size: u16 = 0x105;
-const k_ra8_err_not_initialized: u16 = 0x10F;
-const k_ra8_err_hw_timeout: u16 = 0x203;
-const k_ra8_err_spi_error: u16 = 0x402;
-const k_ra8_err_null_ptr: u16 = 0x504;
+const ok: u16 = 0;
+const invalid_arg: u16 = 0x103;
+const invalid_size: u16 = 0x105;
+const not_initialized: u16 = 0x10F;
+const hw_timeout: u16 = 0x203;
+const spi_error: u16 = 0x402;
+const null_ptr: u16 = 0x504;
 
 const ESP_MAX_IF: u8 = 8;
 const ESP_PRIV_IF: u8 = 5;
@@ -198,11 +198,11 @@ pub fn c6_fwver_link_pump(
     sink: ?C6FwverSink,
     stats_opt: ?*con.C6FwverPumpStats,
 ) callconv(.c) u16 {
-    const stats = stats_opt orelse return k_ra8_err_null_ptr;
-    if (payload_len != 0 and payload_opt == null) return k_ra8_err_null_ptr;
-    if (max_transfers == 0) return k_ra8_err_invalid_arg;
-    if (payload_len > c6_fwver_tx_max) return k_ra8_err_invalid_size;
-    if (!ra8_esp_hosted_port_is_ready()) return k_ra8_err_not_initialized;
+    const stats = stats_opt orelse return null_ptr;
+    if (payload_len != 0 and payload_opt == null) return null_ptr;
+    if (max_transfers == 0) return invalid_arg;
+    if (payload_len > c6_fwver_tx_max) return invalid_size;
+    if (!ra8_esp_hosted_port_is_ready()) return not_initialized;
 
     stats.* = .{};
     var tx_pending = payload_len != 0;
@@ -221,7 +221,7 @@ pub fn c6_fwver_link_pump(
         }
         timeouts = 0;
         if (tx_pending) {
-            const payload = payload_opt orelse return k_ra8_err_null_ptr;
+            const payload = payload_opt orelse return null_ptr;
             txFrame(if_type, if_num, payload, payload_len);
             tx_pending = false;
         } else {
@@ -229,14 +229,14 @@ pub fn c6_fwver_link_pump(
         }
         if (doBusTransferVtable(&ctx) != RET_OK) {
             stats.bus_error = true;
-            return k_ra8_err_spi_error;
+            return spi_error;
         }
         stats.transfers += 1;
         if (rxDispatch(sink, stats)) {
             stats.sink_stopped = true;
-            return k_ra8_ok;
+            return ok;
         }
         msleepVtable(c6_fwver_gap_ms);
     }
-    return if (stats.transfers == 0) k_ra8_err_hw_timeout else k_ra8_ok;
+    return if (stats.transfers == 0) hw_timeout else ok;
 }

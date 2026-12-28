@@ -32,38 +32,38 @@ fn prep() void {
 
 test "mcdc: check_ep_args pipe_num decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_lo_bad),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_hi_bad),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
@@ -71,38 +71,38 @@ test "mcdc: check_ep_args pipe_num decision" {
 
 test "mcdc: check_ep_args ep_addr decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_lo_bad),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_hi_bad),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
@@ -110,38 +110,38 @@ test "mcdc: check_ep_args ep_addr decision" {
 
 test "mcdc: check_ep_args dir decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_out,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_out,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
             @intCast(9),
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
@@ -149,38 +149,38 @@ test "mcdc: check_ep_args dir decision" {
 
 test "mcdc: check_ep_args max_packet decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_ok,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_lo_bad,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_configure_endpoint(
-            c.k_ra8_usb_speed_fs,
+            c.ra8_usb_speed_fs,
             @intCast(mcdc_usb_pipe_ok),
             @intCast(mcdc_usb_ep_ok),
-            c.k_ra8_usb_ep_dir_in,
-            c.k_ra8_usb_ep_type_bulk,
+            c.ra8_usb_ep_dir_in,
+            c.ra8_usb_ep_type_bulk,
             mcdc_usb_mp_hi_bad,
         ),
     );
@@ -188,158 +188,158 @@ test "mcdc: check_ep_args max_packet decision" {
 
 test "mcdc: queue_in pipe_num decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var buf: [4]u8 = @splat(0);
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_ok),
+        c.ok,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_ok),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_lo_bad), &buf, mcdc_usb_len_ok),
+        c.invalid_arg,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_lo_bad), &buf, mcdc_usb_len_ok),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_hi_bad), &buf, mcdc_usb_len_ok),
+        c.invalid_arg,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_hi_bad), &buf, mcdc_usb_len_ok),
     );
 }
 
 test "mcdc: queue_in (len/data) compound decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var buf: [4]u8 = @splat(0);
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_ok),
+        c.ok,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_ok),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_too_big),
+        c.invalid_arg,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, mcdc_usb_len_too_big),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, mcdc_usb_len_ok),
+        c.invalid_arg,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, mcdc_usb_len_ok),
     );
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, mcdc_usb_len_zero),
+        c.ok,
+        c.ra8_usb_queue_in(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, mcdc_usb_len_zero),
     );
 }
 
 test "mcdc: queue_out NULL-arg decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_err_no_data,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
+        c.no_data,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
     );
     len = 8;
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, &len, true),
+        c.null_ptr,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), null, &len, true),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, null, true),
+        c.null_ptr,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, null, true),
     );
 }
 
 test "mcdc: queue_out pipe_num decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_err_no_data,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
+        c.no_data,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
     );
     len = 8;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_lo_bad), &buf, &len, true),
+        c.invalid_arg,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_lo_bad), &buf, &len, true),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_hi_bad), &buf, &len, true),
+        c.invalid_arg,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_hi_bad), &buf, &len, true),
     );
 }
 
 test "mcdc: queue_out *inout_len decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var len: u16 = mcdc_usb_len_ok + 4;
 
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
     try std.testing.expectEqual(
-        c.k_ra8_err_no_data,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
+        c.no_data,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &len, true),
     );
     var zero: u16 = mcdc_usb_len_zero;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &zero, true),
+        c.invalid_arg,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &zero, true),
     );
     var big: u16 = mcdc_usb_len_too_big;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &big, true),
+        c.invalid_arg,
+        c.ra8_usb_queue_out(c.ra8_usb_speed_fs, @intCast(mcdc_usb_pipe_ok), &buf, &big, true),
     );
 }
 
 test "mcdc: enter_stop speed decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_enter_stop(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_enter_stop(c.ra8_usb_speed_fs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_hs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_enter_stop(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_enter_stop(c.ra8_usb_speed_hs));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_enter_stop(@intCast(mcdc_usb_speed_bogus)),
     );
 }
 
 test "mcdc: exit_stop speed decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
-    _ = c.ra8_usb_enter_stop(c.k_ra8_usb_speed_fs);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_exit_stop(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
+    _ = c.ra8_usb_enter_stop(c.ra8_usb_speed_fs);
+    try std.testing.expectEqual(c.ok, c.ra8_usb_exit_stop(c.ra8_usb_speed_fs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_hs));
-    _ = c.ra8_usb_enter_stop(c.k_ra8_usb_speed_hs);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_exit_stop(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_hs));
+    _ = c.ra8_usb_enter_stop(c.ra8_usb_speed_hs);
+    try std.testing.expectEqual(c.ok, c.ra8_usb_exit_stop(c.ra8_usb_speed_hs));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_exit_stop(@intCast(mcdc_usb_speed_bogus)),
     );
 }
 
 test "mcdc: dcp_in_data (len/data) compound decision" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_device_init(c.ra8_usb_speed_fs));
 
     var big_buf: [t_oversize_buf]u8 = @splat(0);
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, &big_buf, 4));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, null, 4));
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, null, 0));
-    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, &big_buf, 64));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_dcp_in_data(c.ra8_usb_speed_fs, &big_buf, 4));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_usb_dcp_in_data(c.ra8_usb_speed_fs, null, 4));
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
+    try std.testing.expectEqual(c.ok, c.ra8_usb_dcp_in_data(c.ra8_usb_speed_fs, null, 0));
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.ra8_fifoctr_frdy);
+    try std.testing.expectEqual(c.ok, c.ra8_usb_dcp_in_data(c.ra8_usb_speed_fs, &big_buf, 64));
 }

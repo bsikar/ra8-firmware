@@ -6,26 +6,26 @@
 pub fn forC(comptime C: type) type {
     return struct {
         pub const Ra8VregMode = u8;
-        pub const k_ra8_vreg_mode_ldo: Ra8VregMode = 0;
-        pub const k_ra8_vreg_mode_dcdc: Ra8VregMode = 1;
+        pub const ra8_vreg_mode_ldo: Ra8VregMode = 0;
+        pub const ra8_vreg_mode_dcdc: Ra8VregMode = 1;
 
         pub const Ra8VregLvProfile = u8;
-        pub const k_ra8_vreg_lv_off: Ra8VregLvProfile = 0;
-        pub const k_ra8_vreg_lv_p0: Ra8VregLvProfile = 1;
-        pub const k_ra8_vreg_lv_p1: Ra8VregLvProfile = 2;
+        pub const ra8_vreg_lv_off: Ra8VregLvProfile = 0;
+        pub const ra8_vreg_lv_p0: Ra8VregLvProfile = 1;
+        pub const ra8_vreg_lv_p1: Ra8VregLvProfile = 2;
 
         pub const Ra8VregStandby = u8;
-        pub const k_ra8_vreg_standby_software: Ra8VregStandby = 0;
-        pub const k_ra8_vreg_standby_deep_software1: Ra8VregStandby = 1;
-        pub const k_ra8_vreg_standby_deep_software2: Ra8VregStandby = 2;
-        pub const k_ra8_vreg_standby_deep_software3: Ra8VregStandby = 3;
-        pub const k_ra8_vreg_standby_battery_backup: Ra8VregStandby = 4;
+        pub const ra8_vreg_standby_software: Ra8VregStandby = 0;
+        pub const ra8_vreg_standby_deep_software1: Ra8VregStandby = 1;
+        pub const ra8_vreg_standby_deep_software2: Ra8VregStandby = 2;
+        pub const ra8_vreg_standby_deep_software3: Ra8VregStandby = 3;
+        pub const ra8_vreg_standby_battery_backup: Ra8VregStandby = 4;
 
         pub const Ra8VregOcp = u8;
-        pub const k_ra8_vreg_ocp_off: Ra8VregOcp = 0;
-        pub const k_ra8_vreg_ocp_normal: Ra8VregOcp = 1;
-        pub const k_ra8_vreg_ocp_low: Ra8VregOcp = 2;
-        pub const k_ra8_vreg_ocp_high: Ra8VregOcp = 3;
+        pub const ra8_vreg_ocp_off: Ra8VregOcp = 0;
+        pub const ra8_vreg_ocp_normal: Ra8VregOcp = 1;
+        pub const ra8_vreg_ocp_low: Ra8VregOcp = 2;
+        pub const ra8_vreg_ocp_high: Ra8VregOcp = 3;
 
         pub const Ra8VregCfg = extern struct {
             mode: Ra8VregMode = 0,

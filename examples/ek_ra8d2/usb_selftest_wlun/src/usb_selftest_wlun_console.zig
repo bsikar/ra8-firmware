@@ -1,8 +1,6 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 
-const k_ra8_ok: u16 = core.err.ok;
-
 const wlun_block_size: u32 = 512;
 const wlun_pat_lun_mul: u32 = 97;
 const wlun_pat_lba_mul: u32 = 7;
@@ -75,12 +73,12 @@ pub fn wlun_print_hex(value: u32, digits: u8) callconv(.c) u16 {
 
 pub fn wlun_print_fail(what: []const u8, err: u16) u16 {
     var e = wlun_print("ra8d2 wlun: FAIL ");
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = wlun_print(what);
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = wlun_print(" err=0x");
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     e = wlun_print_hex(err, wlun_hex_chars_u32);
-    if (e != k_ra8_ok) return e;
+    if (e != core.err.ok) return e;
     return wlun_print("\r\n");
 }

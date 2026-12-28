@@ -32,7 +32,7 @@ const usb_dev: abi.DescDevice = .{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 MULTILUN",
     .serial = "00000013",
-    .langid = abi.k_ra8_usb_desc_langid_en_us,
+    .langid = abi.ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
 };
 const usb_msc: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = false };
@@ -62,12 +62,12 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     }
     const addr = app_cfg.ospirw_offset + (lba * app_cfg.ospirw_block_size);
     const bytes = number_blocks * app_cfg.ospirw_block_size;
-    if (abi.ra8_xspi_flash_read(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
+    if (abi.ra8_xspi_flash_read(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.ux_error;
     }
     media_status.* = 0;
-    _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+    _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     return abi.ux_success;
 }
 
@@ -79,13 +79,13 @@ fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba
     }
     const addr = app_cfg.ospirw_offset + (lba * app_cfg.ospirw_block_size);
     const bytes = number_blocks * app_cfg.ospirw_block_size;
-    if (abi.ra8_xspi_flash_program(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
+    if (abi.ra8_xspi_flash_program(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.ux_error;
     }
     @as(*volatile u32, &dbg_write_blocks).* += number_blocks;
     media_status.* = 0;
-    _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led2);
+    _ = abi.ra8_board_led_toggle(abi.ra8_board_led2);
     return abi.ux_success;
 }
 
@@ -95,7 +95,7 @@ fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u3
 }
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc } }};
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_msc, .payload = .{ .msc = usb_msc } }};
     const cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
@@ -106,16 +106,16 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn usbOpen() u32 {
     const built = buildFrameworks();
-    if (built != abi.k_ra8_ok) return built;
+    if (built != abi.ok) return built;
     var msc_params: abi.StorageParam = .{
         .number_lun = app_cfg.ospirw_count,
         .vendor_id = &msc_vendor_id,
@@ -146,7 +146,7 @@ fn usbOpen() u32 {
         .langid_len = language_id_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_fs,
+        .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = app_cfg.ospirw_usbx_pool_bytes,
@@ -160,21 +160,21 @@ fn usbOpen() u32 {
 }
 
 fn ospirwDeviceWorker(_: u32) callconv(.c) void {
-    if (ospi_dev.ospiProvision() != abi.k_ra8_ok_u16) return;
+    if (ospi_dev.ospiProvision() != abi.ra8_ok_u16) return;
     var e = usbOpen();
-    if (e != abi.k_ra8_ok) {
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_dcd;
-    e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
@@ -198,16 +198,16 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = app_cfg.ospirw_baud,
-        .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
+        .leds_mask = abi.ra8_board_bringup_led1 | abi.ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usb_port_init(abi.k_ra8_board_usb_port_fs, abi.k_ra8_board_usb_role_device) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usbhs_pwr_set(true) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbhs_pin_vbus, abi.k_ra8_psel_usb_hs, "ospirw.hs_vbus") != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbfs_clock_enable() != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbhs_pll_enable() != abi.ok) panicHalt();
+    if (abi.ra8_board_usb_port_init(abi.ra8_board_usb_port_fs, abi.ra8_board_usb_role_device) != abi.ok) panicHalt();
+    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.ok) panicHalt();
+    if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "ospirw.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
     abi._tx_initialize_kernel_enter();
     panicHalt();

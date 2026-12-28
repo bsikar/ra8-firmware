@@ -6,16 +6,16 @@
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
-const k_ra8_ota_bank_a: u8 = 0;
-const k_ra8_ota_bank_b: u8 = 1;
+const ra8_ota_bank_a: u8 = 0;
+const ra8_ota_bank_b: u8 = 1;
 
 const sa_abi = @import("fw_secure_app").abi;
 const fw_ota_commit_swap_bank = sa_abi.fw_ota_commit_swap_bank;
 const fw_ota_commit_set_bank_config = sa_abi.fw_ota_commit_set_bank_config;
 
 fn otaCommit(target_bank: u8) callconv(.c) abi.Err {
-    if (target_bank != k_ra8_ota_bank_a and target_bank != k_ra8_ota_bank_b) {
-        return abi.k_ra8_err_invalid_arg;
+    if (target_bank != ra8_ota_bank_a and target_bank != ra8_ota_bank_b) {
+        return abi.invalid_arg;
     }
     return fw_ota_commit_swap_bank(target_bank);
 }

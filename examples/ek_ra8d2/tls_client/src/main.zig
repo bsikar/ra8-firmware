@@ -11,11 +11,11 @@ const tls = @import("fw_tls");
 const net_types = @import("net_types");
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_err_invalid_arg: Ra8Err = 259;
-const k_ra8_err_timeout: Ra8Err = 264;
-const k_ra8_err_would_block: Ra8Err = 267;
-const k_ra8_err_comm_error: Ra8Err = 1025;
+const ok: Ra8Err = 0;
+const invalid_arg: Ra8Err = 259;
+const timeout: Ra8Err = 264;
+const would_block: Ra8Err = 267;
+const comm_error: Ra8Err = 1025;
 
 const PsaStatus = i32;
 const PSA_SUCCESS: PsaStatus = 0;
@@ -37,8 +37,8 @@ const NX_IP_NORMAL: u32 = 0;
 const NX_FRAGMENT_OKAY: u32 = 0;
 const NX_ANY_PORT: u32 = 0;
 
-const k_ra8_tls_cipher_name_cap: usize = 48;
-const k_ra8_tls_verify_optional: u8 = 2;
+const ra8_tls_cipher_name_cap: usize = 48;
+const ra8_tls_verify_optional: u8 = 2;
 
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 16384;
@@ -292,10 +292,10 @@ fn demoPanicHalt() noreturn {
 fn demoSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
-    if (ra8_board_ethernet_init() != k_ra8_ok) demoPanicHalt();
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
+    if (ra8_board_ethernet_init() != ok) demoPanicHalt();
     const rsip_cfg = Ra8RsipConfig{ .run_bist = true };
-    if (ra8_rsip_init(&rsip_cfg) != k_ra8_ok) demoPanicHalt();
+    if (ra8_rsip_init(&rsip_cfg) != ok) demoPanicHalt();
 }
 
 fn demoPrint(s: []const u8) void {
@@ -323,7 +323,7 @@ fn fw_tls_external_get_random(
 ) PsaStatus {
     const output = output_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
     const output_length = output_length_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
-    if (ra8_rsip_trng_read(output, @intCast(output_size)) != k_ra8_ok) {
+    if (ra8_rsip_trng_read(output, @intCast(output_size)) != ok) {
         return PSA_ERROR_HARDWARE_FAILURE;
     }
     output_length.* = output_size;
@@ -338,62 +338,62 @@ fn tlsTransportReset() void {
 }
 
 fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) Ra8Err {
-    const out_sent = out_sent_opt orelse return k_ra8_err_invalid_arg;
+    const out_sent = out_sent_opt orelse return invalid_arg;
     out_sent.* = 0;
-    const buf = buf_opt orelse return k_ra8_ok;
-    if (len == 0) return k_ra8_ok;
-    if (len > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
+    const buf = buf_opt orelse return ok;
+    if (len == 0) return ok;
+    if (len > std.math.maxInt(u32)) return invalid_arg;
 
     var pkt_opt: ?*NX_PACKET = null;
     var s = _nxe_packet_allocate(&packet_pool, &pkt_opt, NX_TCP_PACKET, NX_WAIT_FOREVER);
-    if (s != NX_SUCCESS) return k_ra8_err_comm_error;
-    const pkt = pkt_opt orelse return k_ra8_err_comm_error;
+    if (s != NX_SUCCESS) return comm_error;
+    const pkt = pkt_opt orelse return comm_error;
 
     s = _nxe_packet_data_append(pkt, buf, @intCast(len), &packet_pool, NX_WAIT_FOREVER);
     if (s != NX_SUCCESS) {
         _ = _nxe_packet_release(&pkt_opt);
-        return k_ra8_err_comm_error;
+        return comm_error;
     }
     s = _nxe_tcp_socket_send(&tls_socket, &pkt_opt, demo_recv_timeout);
     if (s != NX_SUCCESS) {
         _ = _nxe_packet_release(&pkt_opt);
-        return if (s == NX_NO_PACKET or s == NX_WINDOW_OVERFLOW) k_ra8_err_would_block else k_ra8_err_comm_error;
+        return if (s == NX_NO_PACKET or s == NX_WINDOW_OVERFLOW) would_block else comm_error;
     }
     out_sent.* = len;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_opt: ?*usize) callconv(.c) Ra8Err {
-    const out_received = out_received_opt orelse return k_ra8_err_invalid_arg;
+    const out_received = out_received_opt orelse return invalid_arg;
     out_received.* = 0;
-    const buf = buf_opt orelse return k_ra8_ok;
-    if (len == 0) return k_ra8_ok;
+    const buf = buf_opt orelse return ok;
+    if (len == 0) return ok;
 
     if (rx_pkt == null) {
         const s = _nxe_tcp_socket_receive(&tls_socket, &rx_pkt, demo_recv_timeout);
-        if (s == NX_NO_PACKET) return k_ra8_err_would_block;
-        if (s != NX_SUCCESS or rx_pkt == null) return k_ra8_err_comm_error;
+        if (s == NX_NO_PACKET) return would_block;
+        if (s != NX_SUCCESS or rx_pkt == null) return comm_error;
         rx_off = 0;
     }
 
-    const pkt = rx_pkt orelse return k_ra8_err_comm_error;
+    const pkt = rx_pkt orelse return comm_error;
     var pkt_len: usize = 0;
     if (nx_packet_length_get(pkt, &pkt_len) != NX_SUCCESS) {
         tlsTransportReset();
-        return k_ra8_err_comm_error;
+        return comm_error;
     }
 
     var copied: usize = 0;
     if (nx_packet_data_extract_offset(pkt, rx_off, buf, len, &copied) != NX_SUCCESS) {
         tlsTransportReset();
-        return k_ra8_err_comm_error;
+        return comm_error;
     }
     rx_off += copied;
     if (rx_off >= pkt_len) {
         tlsTransportReset();
     }
     out_received.* = copied;
-    return k_ra8_ok;
+    return ok;
 }
 
 fn demoNetxBringUp() u32 {
@@ -429,23 +429,23 @@ fn demoTcpConnect() u32 {
 fn demoHandshake(session: FwTlsSession) Ra8Err {
     for (0..demo_handshake_max) |_| {
         const err = fw_tls_handshake(session);
-        if (err != k_ra8_err_would_block) return err;
+        if (err != would_block) return err;
     }
-    return k_ra8_err_timeout;
+    return timeout;
 }
 
 fn demoExchange(session: FwTlsSession, got: []u8) Ra8Err {
     var sent: usize = 0;
-    var err: Ra8Err = k_ra8_err_would_block;
+    var err: Ra8Err = would_block;
     var i: u32 = 0;
-    while (i < demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
+    while (i < demo_io_max and err == would_block) : (i += 1) {
         err = fw_tls_send(session, demo_record.ptr, demo_record.len, &sent);
     }
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     var got_n: usize = 0;
-    err = k_ra8_err_would_block;
+    err = would_block;
     i = 0;
-    while (i < demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
+    while (i < demo_io_max and err == would_block) : (i += 1) {
         err = fw_tls_recv(session, got.ptr, got.len, &got_n);
     }
     return err;
@@ -453,7 +453,7 @@ fn demoExchange(session: FwTlsSession, got: []u8) Ra8Err {
 
 fn demoReport(session: FwTlsSession) void {
     var id: u16 = 0;
-    var name: [k_ra8_tls_cipher_name_cap]u8 = @splat(0);
+    var name: [ra8_tls_cipher_name_cap]u8 = @splat(0);
     var flags: u32 = demo_verify_unset;
     _ = fw_tls_get_cipher_suite(session, &id, &name, name.len);
     _ = fw_tls_get_verify_result(session, &flags);
@@ -464,25 +464,25 @@ fn demoReport(session: FwTlsSession) void {
 
 fn demoRunTls() Ra8Err {
     var mss: u16 = 0;
-    if (fw_tls_mss_clamp(demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
+    if (fw_tls_mss_clamp(demo_mtu, &mss) != ok) return invalid_arg;
     demoPrint("[tls] MSS clamp applied\r\n");
 
     var err = fw_tls_global_init();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
 
     const cfg = FwTlsSessionCfg{
         .transport = .{ .send = tlsTransportSend, .recv = tlsTransportRecv, .ctx = &tls_socket },
         .server_name = demo_server_name.ptr,
-        .verify_mode = k_ra8_tls_verify_optional,
+        .verify_mode = ra8_tls_verify_optional,
     };
     var session: FwTlsSession = null;
     err = fw_tls_session_open(&session, &cfg);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = fw_tls_global_deinit();
         return err;
     }
     err = demoHandshake(session);
-    if (err == k_ra8_ok) {
+    if (err == ok) {
         var got: [demo_record_cap]u8 = @splat(0);
         err = demoExchange(session, &got);
         demoReport(session);
@@ -508,7 +508,7 @@ fn demoThreadEntry(_: u32) callconv(.c) void {
         demoPrint("[tls] TCP connect failed\r\n");
         return;
     }
-    if (demoRunTls() != k_ra8_ok) demoPrint("[tls] session failed\r\n");
+    if (demoRunTls() != ok) demoPrint("[tls] session failed\r\n");
     demoPrint("[tls] done\r\n");
 }
 

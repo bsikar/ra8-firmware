@@ -13,10 +13,10 @@ const mpu_boot_shram_base: usize = 0x22100000;
 const mpu_boot_shram_size: u32 = 0x000A0000;
 const mpu_boot_idx_shram: usize = 4;
 
-const k_ra8_mpu_boot_region_count: u8 = 5;
-const k_ra8_mpu_attr_idx_1: u8 = 1;
-const k_ra8_ok: u16 = 0;
-const k_ra8_sys_sckdivcr_addr: usize = 0x4001E020;
+const ra8_mpu_boot_region_count: u8 = 5;
+const ra8_mpu_attr_idx_1: u8 = 1;
+const ok: u16 = 0;
+const ra8_sys_sckdivcr_addr: usize = 0x4001E020;
 
 const MpuBootResult = enum(u8) {
     pass = 0,
@@ -50,16 +50,16 @@ fn mpuBootTestEnabled() bool {
 fn mpuBootTestMap() bool {
     var count: u8 = 0;
     const map = mpu.abi.ra8_mpu_boot_map(&count) orelse return false;
-    if (count != k_ra8_mpu_boot_region_count) return false;
+    if (count != ra8_mpu_boot_region_count) return false;
     const shram = &map[mpu_boot_idx_shram];
     if (shram.base != mpu_boot_shram_base) return false;
     if (shram.size != mpu_boot_shram_size) return false;
-    if (shram.attr_idx != k_ra8_mpu_attr_idx_1) return false;
+    if (shram.attr_idx != ra8_mpu_attr_idx_1) return false;
     return true;
 }
 
 fn mpuBootTestDeviceMmio() bool {
-    const sckdivcr_reg: *const volatile u32 = @ptrFromInt(k_ra8_sys_sckdivcr_addr);
+    const sckdivcr_reg: *const volatile u32 = @ptrFromInt(ra8_sys_sckdivcr_addr);
     const sckdivcr = sckdivcr_reg.*;
     if (sckdivcr == 0) return false;
     if (sckdivcr != mpu_boot_sckdivcr_exp) return false;
@@ -76,7 +76,7 @@ fn mpuBootRunSelftest() MpuBootResult {
 fn mpuBootSetup() bool {
     const bringup_cfg = BringupCfg{ .console_baud = mpu_boot_baud };
     var bringup_out = BringupOut{};
-    return board.bringup.run(&bringup_cfg, &bringup_out) == k_ra8_ok;
+    return board.bringup.run(&bringup_cfg, &bringup_out) == ok;
 }
 
 fn mpuBootEmit(line: []const u8) void {

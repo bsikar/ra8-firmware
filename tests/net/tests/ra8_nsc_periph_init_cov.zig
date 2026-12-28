@@ -21,15 +21,15 @@ extern "c" fn __real_ra8_isr_init() c.Ra8Err;
 extern "c" fn __real_ra8_dma_init() c.Ra8Err;
 
 export fn __wrap_ra8_pwr_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .pwr) c.k_ra8_err_hw_timeout else __real_ra8_pwr_init();
+    return if (dep_fault == .pwr) c.hw_timeout else __real_ra8_pwr_init();
 }
 
 export fn __wrap_ra8_isr_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .isr) c.k_ra8_err_hw_timeout else __real_ra8_isr_init();
+    return if (dep_fault == .isr) c.hw_timeout else __real_ra8_isr_init();
 }
 
 export fn __wrap_ra8_dma_init() callconv(.c) c.Ra8Err {
-    return if (dep_fault == .dma) c.k_ra8_err_hw_timeout else __real_ra8_dma_init();
+    return if (dep_fault == .dma) c.hw_timeout else __real_ra8_dma_init();
 }
 
 fn prep() void {
@@ -40,8 +40,8 @@ fn prep() void {
 
 fn testMstpFaultFirstCall() !void {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRA));
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRA));
+    try std.testing.expectEqual(c.hw_init_failed, c.ra8_nsc_periph_init());
     c.ra8_fake_mmio_reset();
 }
 
@@ -50,18 +50,18 @@ fn testDepFaults() !void {
     for (faults) |fault| {
         prep();
         dep_fault = fault;
-        try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_nsc_periph_init());
+        try std.testing.expectEqual(c.hw_init_failed, c.ra8_nsc_periph_init());
         dep_fault = .none;
     }
 }
 
 fn testSuccessAndIdempotency() !void {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_periph_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_periph_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_periph_init());
+    try std.testing.expectEqual(c.ok, c.ra8_nsc_periph_init());
 }
 
 pub fn main() u8 {

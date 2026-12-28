@@ -83,26 +83,26 @@ fn mockMbufFreeChain(_: ?*abi.OsMbuf) callconv(.c) i32 {
 fn mockAttachEvent(fn_ptr: ?hci_ra8.EventFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_evt_cb = fn_ptr;
     mock_evt_ctx = ctx;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 fn mockAttachAcl(fn_ptr: ?hci_ra8.AclFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_acl_cb = fn_ptr;
     mock_acl_ctx = ctx;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 fn mockDispatch() callconv(.c) u16 {
     mock_dispatch_calls += 1;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 fn mockSendCmd(opcode: u16, _: ?[*]const u8, params_len: u8) callconv(.c) u16 {
     mock_sent_opcode = opcode;
     mock_sent_cmd_len = params_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 fn mockSendAcl(handle: u16, _: ?[*]const u8, len: u16) callconv(.c) u16 {
     mock_sent_acl_handle = handle;
     mock_sent_acl_len = len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
@@ -128,7 +128,7 @@ test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
     });
     defer hci_ra8.resetHalOps();
 
-    try std.testing.expectEqual(abi.k_ra8_ok, hci_ra8.ble_hci_ra8_ble_init());
+    try std.testing.expectEqual(abi.ok, hci_ra8.ble_hci_ra8_ble_init());
     try std.testing.expect(mock_evt_cb != null);
     try std.testing.expect(mock_acl_cb != null);
 
@@ -151,10 +151,10 @@ test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
     try std.testing.expectEqual(@as(u16, 0x0042), mock_sent_acl_handle);
     try std.testing.expectEqual(@as(u16, 2), mock_sent_acl_len);
 
-    try std.testing.expectEqual(abi.k_ra8_ok, hci_ra8.ble_hci_ra8_ble_dispatch());
+    try std.testing.expectEqual(abi.ok, hci_ra8.ble_hci_ra8_ble_dispatch());
     try std.testing.expectEqual(@as(u32, 1), mock_dispatch_calls);
 
-    try std.testing.expectEqual(abi.k_ra8_ok, hci_ra8.ble_hci_ra8_ble_deinit());
+    try std.testing.expectEqual(abi.ok, hci_ra8.ble_hci_ra8_ble_deinit());
     try std.testing.expect(mock_evt_cb == null);
     try std.testing.expect(mock_acl_cb == null);
 }

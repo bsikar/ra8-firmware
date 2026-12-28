@@ -6,7 +6,7 @@ const sdmmc = @import("ra8_sdmmc_spi");
 const fs = @import("fw_fs");
 const board = @import("ra8_board");
 
-const k_ra8_ok: u32 = 0;
+const ok: u32 = 0;
 const sd_decimal_base: u32 = 10;
 const sd_prng_byte_shift: u5 = 16;
 const sd_byte_mask: u32 = 0xFF;
@@ -19,10 +19,10 @@ const sd_demo_prng_add: u32 = 1013904223;
 const sd_demo_blocks_per_mib: u32 = 2048;
 
 const fw_clock_module_uart: u8 = 2;
-const k_ra8_board_clock_uart_pmod2: u8 = 0;
-const k_ra8_sdmmc_spi_clock_init_hz: u32 = 400000;
-const k_ra8_spi_mode_0: u8 = 0;
-const k_ra8_fs_mode_read: u8 = 0;
+const ra8_board_clock_uart_pmod2: u8 = 0;
+const ra8_sdmmc_spi_clock_init_hz: u32 = 400000;
+const ra8_spi_mode_0: u8 = 0;
+const ra8_fs_mode_read: u8 = 0;
 
 const msg_boot = "sd: boot\r\n";
 const msg_init_ok = "sd: card ready\r\n";
@@ -157,7 +157,7 @@ fn fillPayload(buf: *[sd_demo_payload_bytes]u8) void {
 
 fn writePayload(mount: ?*anyopaque, payload: []const u8) u32 {
     var existing: ?*anyopaque = null;
-    if (ra8_fs_open(mount, "TEST.TXT", k_ra8_fs_mode_read, &existing) == k_ra8_ok) {
+    if (ra8_fs_open(mount, "TEST.TXT", ra8_fs_mode_read, &existing) == ok) {
         return ra8_fs_close(existing);
     }
     return ra8_fs_write_file(mount, "TEST.TXT", payload.ptr, @intCast(payload.len));
@@ -165,10 +165,10 @@ fn writePayload(mount: ?*anyopaque, payload: []const u8) u32 {
 
 fn readPayload(mount: ?*anyopaque, buf: []u8, out_len: *u32) u32 {
     var f: ?*anyopaque = null;
-    var err = ra8_fs_open(mount, "TEST.TXT", k_ra8_fs_mode_read, &f);
-    if (err != k_ra8_ok) return err;
+    var err = ra8_fs_open(mount, "TEST.TXT", ra8_fs_mode_read, &f);
+    if (err != ok) return err;
     err = ra8_fs_read(f, buf.ptr, @intCast(buf.len), out_len);
-    if (err != k_ra8_ok) {
+    if (err != ok) {
         _ = ra8_fs_close(f);
         return err;
     }
@@ -179,20 +179,20 @@ pub fn main() void {
     var pclka_hz: u32 = 0;
     const bcfg: BringupCfg = .{ .console_baud = sd_demo_uart_baud };
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
     const clk_spi: ClockMod = .{
         .kind = fw_clock_module_uart,
-        .index = k_ra8_board_clock_uart_pmod2,
+        .index = ra8_board_clock_uart_pmod2,
     };
-    if (fw_clock_rate_for(ra8_board_clock(), clk_spi, &pclka_hz) != k_ra8_ok) panicHalt();
-    if (ra8_board_pmod2_spi_bus_init() != k_ra8_ok) panicHalt();
+    if (fw_clock_rate_for(ra8_board_clock(), clk_spi, &pclka_hz) != ok) panicHalt();
+    if (ra8_board_pmod2_spi_bus_init() != ok) panicHalt();
     const spi_cfg: SciSpiCfg = .{
-        .baud_hz = k_ra8_sdmmc_spi_clock_init_hz,
+        .baud_hz = ra8_sdmmc_spi_clock_init_hz,
         .pclk_hz = pclka_hz,
-        .mode = k_ra8_spi_mode_0,
+        .mode = ra8_spi_mode_0,
         .lsb_first = false,
     };
-    if (ra8_sci_spi_init(sd_demo_spi_channel, &spi_cfg) != k_ra8_ok) panicHalt();
+    if (ra8_sci_spi_init(sd_demo_spi_channel, &spi_cfg) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     print(msg_boot);
@@ -202,7 +202,7 @@ pub fn main() void {
         .xfer = spiXfer,
         .ctx = &pclka_hz,
     };
-    if (ra8_sdmmc_spi_init(&transport) != k_ra8_ok) {
+    if (ra8_sdmmc_spi_init(&transport) != ok) {
         print(msg_init_fail);
         panicHalt();
     }
@@ -214,24 +214,24 @@ pub fn main() void {
     print(msg_mb_suf);
 
     var backend: FsBackend = .{};
-    if (ra8_sdmmc_spi_bind_fs_backend(&backend) != k_ra8_ok) {
+    if (ra8_sdmmc_spi_bind_fs_backend(&backend) != ok) {
         print(msg_mount_fail);
         panicHalt();
     }
     var mount: ?*anyopaque = null;
-    if (ra8_fs_mount(&backend, &mount) != k_ra8_ok) {
+    if (ra8_fs_mount(&backend, &mount) != ok) {
         print(msg_mount_fail);
         panicHalt();
     }
     print(msg_mount_ok);
 
     fillPayload(&payload_val);
-    if (writePayload(mount, &payload_val) != k_ra8_ok) {
+    if (writePayload(mount, &payload_val) != ok) {
         print(msg_write_fail);
         panicHalt();
     }
     var got: u32 = 0;
-    if (readPayload(mount, &readback, &got) != k_ra8_ok) {
+    if (readPayload(mount, &readback, &got) != ok) {
         print(msg_read_fail);
         panicHalt();
     }

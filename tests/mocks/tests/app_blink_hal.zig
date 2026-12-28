@@ -20,7 +20,7 @@ fn resetWorld() void {
 // Bring up SysTick at the reset-default MOCO clock.
 test "blink_hal: ra8_time_init at MOCO" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(test_blink_hal_cpu_hz_reset));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(test_blink_hal_cpu_hz_reset));
 }
 
 // Init every user LED -- the loop body main() runs.
@@ -28,8 +28,8 @@ test "blink_hal: ra8_time_init at MOCO" {
 test "blink_hal: init LED1 + LED2 + LED3" {
     resetWorld();
     var i: u8 = 0;
-    while (i < c.k_ra8_board_led_count) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(@intCast(i)));
+    while (i < c.ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(@intCast(i)));
     }
 }
 
@@ -38,14 +38,14 @@ test "blink_hal: init LED1 + LED2 + LED3" {
 test "blink_hal: toggle LED1+LED2+LED3 loop" {
     resetWorld();
     var i: u8 = 0;
-    while (i < c.k_ra8_board_led_count) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(@intCast(i)));
+    while (i < c.ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(@intCast(i)));
     }
     var k: u8 = 0;
     while (k < test_blink_hal_iters) : (k += 1) {
         i = 0;
-        while (i < c.k_ra8_board_led_count) : (i += 1) {
-            try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(@intCast(i)));
+        while (i < c.ra8_board_led_count) : (i += 1) {
+            try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(@intCast(i)));
         }
     }
 }
@@ -55,8 +55,8 @@ test "blink_hal: toggle LED1+LED2+LED3 loop" {
 test "blink_hal: init rejects out-of-range LED id" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        board.abi.ra8_board_led_init(c.k_ra8_board_led_count),
+        c.invalid_arg,
+        board.abi.ra8_board_led_init(c.ra8_board_led_count),
     );
 }
 
@@ -65,21 +65,21 @@ test "blink_hal: init rejects out-of-range LED id" {
 test "blink_hal: toggle rejects out-of-range LED id" {
     resetWorld();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        board.abi.ra8_board_led_toggle(c.k_ra8_board_led_count),
+        c.invalid_arg,
+        board.abi.ra8_board_led_toggle(c.ra8_board_led_count),
     );
 }
 
 // Full bring-up sequence end-to-end (the exact main() flow).
 test "blink_hal: full main() sequence" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(test_blink_hal_cpu_hz_reset));
+    try std.testing.expectEqual(c.ok, c.ra8_time_init(test_blink_hal_cpu_hz_reset));
     var i: u8 = 0;
-    while (i < c.k_ra8_board_led_count) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_init(@intCast(i)));
+    while (i < c.ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_init(@intCast(i)));
     }
     i = 0;
-    while (i < c.k_ra8_board_led_count) : (i += 1) {
-        try std.testing.expectEqual(c.k_ra8_ok, board.abi.ra8_board_led_toggle(@intCast(i)));
+    while (i < c.ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.ok, board.abi.ra8_board_led_toggle(@intCast(i)));
     }
 }

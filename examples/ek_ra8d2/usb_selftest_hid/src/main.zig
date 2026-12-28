@@ -55,7 +55,7 @@ const demo_usb_hid: abi.DescHid = .{
     .poll_interval_ms = 1,
     .report_bytes = report_descriptor.len,
     .boot_interface = false,
-    .protocol = abi.k_ra8_usb_desc_hid_protocol_none,
+    .protocol = abi.ra8_usb_desc_hid_protocol_none,
 };
 
 export fn SysTick_Handler() callconv(.c) void {
@@ -86,7 +86,7 @@ fn hidGetCallback(_: ?*anyopaque, hid_event: *abi.HidEvent) callconv(.c) u32 {
 }
 
 fn buildFrameworks() u32 {
-    const funcs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_hid, .payload = .{ .hid = demo_usb_hid } }};
+    const funcs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_hid, .payload = .{ .hid = demo_usb_hid } }};
     const cfg: abi.UsbDeviceCfg = .{ .desc = &demo_usb_dev, .classes = &funcs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
@@ -97,15 +97,15 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     const composed = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (composed != abi.k_ra8_ok) return composed;
+    if (composed != abi.ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn usbOpen() u32 {
-    if (buildFrameworks() != abi.k_ra8_ok) return abi.k_ra8_err_invalid_arg;
+    if (buildFrameworks() != abi.ok) return abi.invalid_arg;
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
         .device_cap = device_framework_fs.len,
@@ -127,7 +127,7 @@ fn usbOpen() u32 {
         .get_callback = hidGetCallback,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_fs,
+        .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = abi.hid_usbx_pool_bytes,
@@ -152,26 +152,26 @@ fn sendIter(hid: ?*anyopaque, seq: *u32) void {
     if (abi._ux_device_class_hid_event_set(hid, &ev) == abi.ux_success) {
         seq.* += 1;
         @as(*volatile u32, &dbg_dev_sent).* += 1;
-        _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+        _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     }
     _ = abi._tx_thread_sleep(1);
 }
 
 fn hidDeviceWorker(_: u32) callconv(.c) void {
     var e = usbOpen();
-    if (e != abi.k_ra8_ok) {
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_dcd;
-    e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true);
+    if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
@@ -202,16 +202,16 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = abi.hid_baud,
-        .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
+        .leds_mask = abi.ra8_board_bringup_led1 | abi.ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
-    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbfs_clock_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_cgc_usbhs_pll_enable() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usb_port_init(abi.k_ra8_board_usb_port_fs, abi.k_ra8_board_usb_role_device) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_board_usbhs_pwr_set(true) != abi.k_ra8_ok) panicHalt();
-    if (abi.ra8_pfs_route_peripheral(abi.k_ra8_board_usbhs_pin_vbus, abi.k_ra8_psel_usb_hs, "hid.hs_vbus") != abi.k_ra8_ok) panicHalt();
+    if (abi.ra8_board_bringup(&bcfg, &bout) != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbfs_clock_enable() != abi.ok) panicHalt();
+    if (abi.ra8_cgc_usbhs_pll_enable() != abi.ok) panicHalt();
+    if (abi.ra8_board_usb_port_init(abi.ra8_board_usb_port_fs, abi.ra8_board_usb_role_device) != abi.ok) panicHalt();
+    if (abi.ra8_board_io_expander_set_usbhs_host_mode() != abi.ok) panicHalt();
+    if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
+    if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
     abi._tx_initialize_kernel_enter();
     panicHalt();

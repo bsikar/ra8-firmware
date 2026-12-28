@@ -34,7 +34,7 @@ var script: Script = .{};
 
 fn pumpHook(h: *c.Link, _: u16, _: *c.Stats) u16 {
     script.pumps += 1;
-    const hdr: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    const hdr: usize = @intCast(c.ra8_c6link_header_bytes);
     if (lib.tlv.body(h.tx[hdr..][0..h.tx_len])) |body| {
         if (codec_rpc.decodeRpc(body)) |msg| {
             script.decoded_id = msg.msg_id;

@@ -88,9 +88,9 @@ const board_mcu: [*:0]const u8 = identity.Board.mcu;
 // `k_` constants carry their own leading `k_`, so both spellings rename
 // together.
 comptime {
-    @export(&board_name, .{ .name = "k_" ++ options.abi_prefix ++ "board_name", .linkage = .strong });
-    @export(&board_doc_rev, .{ .name = "k_" ++ options.abi_prefix ++ "board_doc_rev", .linkage = .strong });
-    @export(&board_mcu, .{ .name = "k_" ++ options.abi_prefix ++ "board_mcu", .linkage = .strong });
+    @export(&board_name, .{ .name = options.abi_prefix ++ "board_name", .linkage = .strong });
+    @export(&board_doc_rev, .{ .name = options.abi_prefix ++ "board_doc_rev", .linkage = .strong });
+    @export(&board_mcu, .{ .name = options.abi_prefix ++ "board_mcu", .linkage = .strong });
 
     const entries = .{
         .{ "board_get_info", &getInfo },

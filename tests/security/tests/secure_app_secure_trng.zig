@@ -16,15 +16,15 @@ const test_trng_len_max: u32 = 256;
 const test_trng_len_too_big: u32 = 257;
 
 test "secure_trng: reset returns ok and reseeds" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
 }
 
 test "secure_trng: read fills buffer" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
 
     var buf: [test_trng_buf_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&buf, test_trng_len_max));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&buf, test_trng_len_max));
 
     var any_nonzero = false;
     for (buf[0..8]) |byte| {
@@ -37,35 +37,35 @@ test "secure_trng: read fills buffer" {
 }
 
 test "secure_trng: read arg validation" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
 
     var buf: [test_trng_buf_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_secure_trng_read(null, test_trng_len_one));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_secure_trng_read(&buf, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_secure_trng_read(&buf, test_trng_len_too_big));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_secure_trng_read(null, test_trng_len_one));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_secure_trng_read(&buf, 0));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_secure_trng_read(&buf, test_trng_len_too_big));
 }
 
 test "secure_trng MC/DC: len==0 || len>max" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
     var buf: [test_trng_buf_bytes]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&buf, test_trng_len_one));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_secure_trng_read(&buf, test_trng_len_too_big));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_secure_trng_read(&buf, 0));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&buf, test_trng_len_one));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_secure_trng_read(&buf, test_trng_len_too_big));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_secure_trng_read(&buf, 0));
 }
 
 test "secure_trng MC/DC: inner-loop b<8 && written<len" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_reset());
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_reset());
 
     var buf: [test_trng_buf_bytes]u8 = @splat(t_prefill);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&buf, test_trng_len_one));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&buf, test_trng_len_one));
     try std.testing.expectEqual(t_prefill, buf[1]);
 
     @memset(&buf, t_prefill);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&buf, test_trng_len_seven));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&buf, test_trng_len_seven));
     try std.testing.expectEqual(t_prefill, buf[7]);
 
     @memset(&buf, t_prefill);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_secure_trng_read(&buf, test_trng_len_eight));
+    try std.testing.expectEqual(c.ok, c.ra8_secure_trng_read(&buf, test_trng_len_eight));
     try std.testing.expectEqual(t_prefill, buf[8]);
 }

@@ -85,10 +85,10 @@ pub const active_policy: KeyPolicy = .{
     .configured_pubkey_hex = opts.configured_pubkey_hex,
 };
 
-pub export const k_ra8_nsc_appimg_pubkey linksection(".ra8_nsc_appimg_pubkey") = resolveInitialKey(active_policy);
+pub export const ra8_nsc_appimg_pubkey linksection(".ra8_nsc_appimg_pubkey") = resolveInitialKey(active_policy);
 
 pub fn pinned() *const [pubkey_bytes]u8 {
-    return &k_ra8_nsc_appimg_pubkey;
+    return &ra8_nsc_appimg_pubkey;
 }
 
 /// Fail-closed accessor: returns the pinned verification key iff provisioned
@@ -106,7 +106,7 @@ test "dev policy resolves dev_test_key and activeKey returns flash section" {
     const resolved = comptime resolveInitialKey(dev_policy);
     try std.testing.expectEqualSlices(u8, &pubkey.dev_test_key, &resolved);
     try std.testing.expect(isValidForPolicy(&resolved, dev_policy));
-    try std.testing.expectEqual(@intFromPtr(&pubkey.k_ra8_nsc_appimg_pubkey), @intFromPtr(pubkey.pinned()));
+    try std.testing.expectEqual(@intFromPtr(&pubkey.ra8_nsc_appimg_pubkey), @intFromPtr(pubkey.pinned()));
     try std.testing.expectEqual(pubkey.pubkey_bytes, pubkey.pinned().len);
     if (!active_policy.production_build and active_policy.allow_test_key and active_policy.configured_pubkey_hex == null) {
         try std.testing.expectEqual(@intFromPtr(pubkey.pinned()), @intFromPtr(pubkey.activeKey().?));

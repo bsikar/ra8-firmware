@@ -4,16 +4,16 @@ const rtos = @import("fw_rtos");
 const board = @import("ra8_board");
 const mpu = @import("ra8_mpu");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_mpu_perm_none: u8 = 0;
-const k_ra8_mpu_perm_ro: u8 = 1;
-const k_ra8_mpu_perm_rw: u8 = 2;
-const k_ra8_mpu_share_non: u8 = 0;
-const k_ra8_mpu_share_outer: u8 = 2;
-const k_ra8_mpu_share_inner: u8 = 3;
-const k_ra8_mpu_attr_idx_0: u8 = 0;
-const k_ra8_mpu_attr_idx_1: u8 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_mpu_perm_none: u8 = 0;
+const ra8_mpu_perm_ro: u8 = 1;
+const ra8_mpu_perm_rw: u8 = 2;
+const ra8_mpu_share_non: u8 = 0;
+const ra8_mpu_share_outer: u8 = 2;
+const ra8_mpu_share_inner: u8 = 3;
+const ra8_mpu_attr_idx_0: u8 = 0;
+const ra8_mpu_attr_idx_1: u8 = 1;
 
 const mpu_thread_stack_bytes: usize = 1024;
 const mpu_thread_priority: rtos.Priority = 4;
@@ -64,9 +64,9 @@ const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 
 const mpu_regions = [3]MpuRegion{
-    .{ .base = mpu_region_mram_base, .size = mpu_region_mram_size, .priv = k_ra8_mpu_perm_ro, .unpriv = k_ra8_mpu_perm_ro, .executable = true, .shareable = k_ra8_mpu_share_non, .attr_idx = k_ra8_mpu_attr_idx_0 },
-    .{ .base = mpu_region_sram_base, .size = mpu_region_sram_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_rw, .executable = false, .shareable = k_ra8_mpu_share_inner, .attr_idx = k_ra8_mpu_attr_idx_0 },
-    .{ .base = mpu_region_peri_base, .size = mpu_region_peri_size, .priv = k_ra8_mpu_perm_rw, .unpriv = k_ra8_mpu_perm_none, .executable = false, .shareable = k_ra8_mpu_share_outer, .attr_idx = k_ra8_mpu_attr_idx_1 },
+    .{ .base = mpu_region_mram_base, .size = mpu_region_mram_size, .priv = ra8_mpu_perm_ro, .unpriv = ra8_mpu_perm_ro, .executable = true, .shareable = ra8_mpu_share_non, .attr_idx = ra8_mpu_attr_idx_0 },
+    .{ .base = mpu_region_sram_base, .size = mpu_region_sram_size, .priv = ra8_mpu_perm_rw, .unpriv = ra8_mpu_perm_rw, .executable = false, .shareable = ra8_mpu_share_inner, .attr_idx = ra8_mpu_attr_idx_0 },
+    .{ .base = mpu_region_peri_base, .size = mpu_region_peri_size, .priv = ra8_mpu_perm_rw, .unpriv = ra8_mpu_perm_none, .executable = false, .shareable = ra8_mpu_share_outer, .attr_idx = ra8_mpu_attr_idx_1 },
 };
 
 const mpu_cfg = MpuCfg{ .regions = &mpu_regions, .region_count = mpu_regions.len, .mair0 = mpu_mair0_word, .mair1 = 0, .privdefena = true, .hfnmiena = false };
@@ -79,7 +79,7 @@ export var g_rtos_mpu_partition_match: u32 = 0;
 fn threadEntry(_: usize) void {
     const match_ptr: *volatile u32 = &g_rtos_mpu_partition_match;
     while (true) {
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        _ = ra8_board_led_toggle(ra8_board_led1);
         match_ptr.* += 1;
         kernel.sleep(mpu_blink_ticks) catch {};
     }
@@ -88,9 +88,9 @@ fn threadEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_mpu_configure(&mpu_cfg) != k_ra8_ok) while (true) asm volatile ("wfi");
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) while (true) asm volatile ("wfi");
+    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
+    if (ra8_mpu_configure(&mpu_cfg) != ok) while (true) asm volatile ("wfi");
+    if (ra8_board_led_init(ra8_board_led1) != ok) while (true) asm volatile ("wfi");
 
     kernel.initInPlace();
     Port.bind(&kernel);

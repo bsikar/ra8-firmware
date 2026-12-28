@@ -19,13 +19,13 @@ fn peekBit(id: c.Ra8Mstp) bool {
 }
 
 fn psarbPtr() *volatile u32 {
-    return @ptrFromInt(@as(usize, @intCast(c.k_ra8_pscu_psarb_addr)));
+    return @ptrFromInt(@as(usize, @intCast(c.ra8_pscu_psarb_addr)));
 }
 
 test "ra8_mstp_init -> all stopped, zero refcounts" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     const mstp = c.ra8_mstp();
     try std.testing.expectEqual(@as(u32, 0xFFFFFFF0), mstp.*.MSTPCRA);
@@ -35,106 +35,106 @@ test "ra8_mstp_init -> all stopped, zero refcounts" {
     try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), mstp.*.MSTPCRE);
 
     var ref: u8 = t_ref_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_dmac0_dtc0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_dmac0_dtc0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
 }
 
 test "ra8_mstp_enable: first request clears bit" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expect(peekBit(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expect(peekBit(c.ra8_mstp_sci0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sci0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sci0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_sci0));
 
     var ref: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, &ref));
     try std.testing.expectEqual(@as(u8, 1), ref);
 }
 
 test "ra8_mstp_enable: second request increments refcount only" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_dmac0_dtc0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_dmac0_dtc0));
 
     var ref: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_dmac0_dtc0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_dmac0_dtc0, &ref));
     try std.testing.expectEqual(@as(u8, 2), ref);
 }
 
 test "ra8_mstp_disable: bit stays clear until refcount hits 0" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_disable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_disable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_dmac0_dtc0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_disable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expect(peekBit(c.k_ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_disable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expect(peekBit(c.ra8_mstp_dmac0_dtc0));
 
     var ref: u8 = t_ref_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_dmac0_dtc0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_dmac0_dtc0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
 }
 
 test "ra8_mstp_disable: underflow rejected" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_mstp_disable(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.invalid_state, c.ra8_mstp_disable(c.ra8_mstp_sci0));
 }
 
 test "ra8_mstp_enable / disable / get_refcount: invalid id" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     const bogus: c.Ra8Mstp = @as(c.Ra8Mstp, (7 << 8) | 0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_enable(bogus));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_disable(bogus));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mstp_enable(bogus));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mstp_disable(bogus));
 
     var ref: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_get_refcount(bogus, &ref));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mstp_get_refcount(bogus, &ref));
 
     const bogus2: c.Ra8Mstp = @as(c.Ra8Mstp, (0 << 8) | 33);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_enable(bogus2));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mstp_enable(bogus2));
 }
 
 test "ra8_mstp_get_refcount: NULL out_ref" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, null));
 }
 
 test "ra8_mstp_is_stopped: tracks live bit" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     var stopped: bool = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_is_stopped(c.k_ra8_mstp_iic0, &stopped));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_is_stopped(c.ra8_mstp_iic0, &stopped));
     try std.testing.expect(stopped);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_iic0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_is_stopped(c.k_ra8_mstp_iic0, &stopped));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_iic0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_is_stopped(c.ra8_mstp_iic0, &stopped));
     try std.testing.expect(!stopped);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mstp_is_stopped(c.k_ra8_mstp_iic0, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_mstp_is_stopped(c.ra8_mstp_iic0, null));
 }
 
 test "ra8_mstp_enable: neighbor bits unchanged" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     const before: u32 = c.ra8_mstp().*.MSTPCRB;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sci3));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sci3));
 
     const after: u32 = c.ra8_mstp().*.MSTPCRB;
     const expected: u32 = before & ~(@as(u32, 1) << 28);
@@ -143,61 +143,61 @@ test "ra8_mstp_enable: neighbor bits unchanged" {
 
 test "ra8_mstp_enable: covers MSTPCRA..MSTPCRE" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sram0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sci0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_crc));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_adc16h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_gpt0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sram0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_crc));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_adc16h));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_gpt0));
 
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_sram0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_sci0));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_crc));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_adc16h));
-    try std.testing.expect(!peekBit(c.k_ra8_mstp_gpt0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_sram0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_sci0));
+    try std.testing.expect(!peekBit(c.ra8_mstp_crc));
+    try std.testing.expect(!peekBit(c.ra8_mstp_adc16h));
+    try std.testing.expect(!peekBit(c.ra8_mstp_gpt0));
 }
 
 test "ra8_mstp_enable: refcount saturation rejected" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     for (0..t_module_sweep) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
+        try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
     }
     var ref: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_dmac0_dtc0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_dmac0_dtc0, &ref));
     try std.testing.expectEqual(@as(u8, 255), ref);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_mstp_enable(c.k_ra8_mstp_dmac0_dtc0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_dmac0_dtc0, &ref));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_mstp_enable(c.ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_dmac0_dtc0, &ref));
     try std.testing.expectEqual(@as(u8, 255), ref);
 }
 
 test "ra8_mstp_is_stopped: invalid id rejected" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     var stopped: bool = false;
     const bogus: c.Ra8Mstp = @as(c.Ra8Mstp, (9 << 8) | 0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mstp_is_stopped(bogus, &stopped));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_mstp_is_stopped(bogus, &stopped));
 }
 
 test "ra8_mstp_enable: readback timeout rolls the refcount back" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mstp_enable(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_mstp_enable(c.ra8_mstp_sci0));
     var ref: u8 = t_ref_unset;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&c.ra8_mstp().*.MSTPCRB, 2));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sci0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(&c.ra8_mstp().*.MSTPCRB, 2));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, &ref));
     try std.testing.expectEqual(@as(u8, 1), ref);
 
     c.ra8_fake_mmio_reset();
@@ -206,13 +206,13 @@ test "ra8_mstp_enable: readback timeout rolls the refcount back" {
 test "ra8_mstp_disable: readback timeout keeps the module owned" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_enable(c.ra8_mstp_sci0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mstp_disable(c.k_ra8_mstp_sci0));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_mstp_disable(c.ra8_mstp_sci0));
     var ref: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci0, &ref));
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_get_refcount(c.ra8_mstp_sci0, &ref));
     try std.testing.expectEqual(@as(u8, 1), ref);
 
     c.ra8_fake_mmio_reset();
@@ -222,8 +222,8 @@ test "ra8_mstp_init: readback timeout on the last register surfaces" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRE));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRE));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_mstp_init());
 
     c.ra8_fake_mmio_reset();
 }
@@ -231,13 +231,13 @@ test "ra8_mstp_init: readback timeout on the last register surfaces" {
 test "mstp nsMask: reads PSAR, 0 for MSTPCRA" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_a)));
+    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.ra8_mstp_reg_a)));
 
     psarbPtr().* = t_psarb_usb_ns;
-    try std.testing.expectEqual(t_psarb_usb_ns, hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_b)));
+    try std.testing.expectEqual(t_psarb_usb_ns, hal.helpers.mstp.nsMask(@intCast(c.ra8_mstp_reg_b)));
 
     psarbPtr().* = 0;
-    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_b)));
+    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.ra8_mstp_reg_b)));
 }
 
 test "ra8_mstp_init: succeeds with USB delegated Non-secure" {
@@ -245,7 +245,7 @@ test "ra8_mstp_init: succeeds with USB delegated Non-secure" {
     c.ra8_fake_mmio_reset();
 
     psarbPtr().* = t_psarb_usb_ns;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
 
     psarbPtr().* = 0;
 }

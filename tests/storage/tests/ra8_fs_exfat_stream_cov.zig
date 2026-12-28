@@ -51,11 +51,11 @@ fn dropFatCache(other: *c.Ra8FsMount, deep: u32) !void {
     var ef: ?*c.Ra8FsFile = null;
     var one: u8 = 0;
     var got: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(other, "A.BIN", c.k_ra8_fs_mode_read, &ef));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_seek(ef, deep));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_read(ef, @ptrCast(&one), 1, &got));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(other, "A.BIN", c.ra8_fs_mode_read, &ef));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_seek(ef, deep));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_read(ef, @ptrCast(&one), 1, &got));
     try std.testing.expectEqual(@as(u32, 1), got);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(ef));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(ef));
 }
 
 test "exfat stream cov: bitmap lookup read failure" {
@@ -66,11 +66,11 @@ test "exfat stream cov: bitmap lookup read failure" {
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "X.BIN", c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "X.BIN", c.ra8_fs_mode_write, &f));
     const one: u8 = 'x';
     flt_util.fltArmRead(flt_util.flt_region_dir);
-    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: contiguity probe read failure" {
@@ -82,11 +82,11 @@ test "exfat stream cov: contiguity probe read failure" {
     flt_util.fltMakeFile(h, "A.BIN", @intCast(flt_util.flt_small));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     @memset(&payload, xsf_fill_a);
     flt_util.fltArmRead(flt_util.flt_region_bitmap);
-    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: bitmap mark write failure" {
@@ -98,11 +98,11 @@ test "exfat stream cov: bitmap mark write failure" {
     flt_util.fltMakeFile(h, "A.BIN", @intCast(flt_util.flt_small));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     @memset(&payload, xsf_fill_a);
     flt_util.fltArmWrite(flt_util.flt_region_bitmap);
-    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: FAT write failure during the transition" {
@@ -114,11 +114,11 @@ test "exfat stream cov: FAT write failure during the transition" {
     _ = makeAdjacentPair(h.?);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     @memset(&payload, xsf_fill_b);
     flt_util.fltArmWrite(flt_util.flt_region_fat);
-    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, &payload, xsf_cross_len) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: data sector read and write failures" {
@@ -132,15 +132,15 @@ test "exfat stream cov: data sector read and write failures" {
     @memset(&payload, xsf_fill_c);
     var f: ?*c.Ra8FsFile = null;
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     flt_util.fltArmRead(flt_util.flt_region_data);
-    try std.testing.expect(c.ra8_fs_write(f, &payload, @intCast(flt_util.flt_small)) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, &payload, @intCast(flt_util.flt_small)) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     flt_util.fltArmWrite(flt_util.flt_region_data);
-    try std.testing.expect(c.ra8_fs_write(f, &payload, @intCast(flt_util.flt_small)) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, &payload, @intCast(flt_util.flt_small)) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: entry-set flush read and write failures" {
@@ -154,15 +154,15 @@ test "exfat stream cov: entry-set flush read and write failures" {
     const one: u8 = 'q';
     var f: ?*c.Ra8FsFile = null;
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     flt_util.fltArmRead(flt_util.flt_region_dir);
-    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     flt_util.fltArmWrite(flt_util.flt_region_dir);
-    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: open lookup read failure" {
@@ -175,10 +175,10 @@ test "exfat stream cov: open lookup read failure" {
 
     var f: ?*c.Ra8FsFile = null;
     flt_util.fltArmRead(flt_util.flt_region_dir);
-    try std.testing.expect(c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_write, &f) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_write, &f) != c.ok);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: truncate bitmap write failure" {
@@ -191,14 +191,14 @@ test "exfat stream cov: truncate bitmap write failure" {
 
     var f: ?*c.Ra8FsFile = null;
     flt_util.fltArmWrite(flt_util.flt_region_bitmap);
-    try std.testing.expect(c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_write, &f) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_write, &f) != c.ok);
 
     var held: [xsf_slots]?*c.Ra8FsFile = @splat(null);
     for (&held) |*slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_read, slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_read, slot));
     }
     for (held) |slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(slot));
     }
 }
 
@@ -212,16 +212,16 @@ test "exfat stream cov: create with a full file table" {
 
     var held: [xsf_slots]?*c.Ra8FsFile = @splat(null);
     for (&held) |*slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_read, slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_read, slot));
     }
     var extra: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_no_mem), c.ra8_fs_open(h, "NEW.BIN", c.k_ra8_fs_mode_write, &extra));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.no_mem), c.ra8_fs_open(h, "NEW.BIN", c.ra8_fs_mode_write, &extra));
     for (held) |slot| {
-        try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(slot));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(slot));
     }
 
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_found), c.ra8_fs_stat(h, "NEW.BIN", &st));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.not_found), c.ra8_fs_stat(h, "NEW.BIN", &st));
 }
 
 test "exfat stream cov: a full root grows to hold a create" {
@@ -236,8 +236,8 @@ test "exfat stream cov: a full root grows to hold a create" {
     }
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "NEW.BIN", c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "NEW.BIN", c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 test "exfat stream cov: survey refuses a chain below cluster 2" {
@@ -248,16 +248,16 @@ test "exfat stream cov: survey refuses a chain below cluster 2" {
     const first = makeAdjacentPair(h.?);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     @memset(&payload, xsf_fill_d);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, &payload, xsf_cross_len));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, &payload, xsf_cross_len));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
     poke32(fatAt(first), xsf_bad_cluster);
     flt_util.fltMount(&h);
     defer _ = c.ra8_fs_unmount(h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_protocol_error), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.protocol_error), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
 }
 
 test "exfat stream cov: zero length with a cluster still recorded" {
@@ -273,13 +273,13 @@ test "exfat stream cov: zero length with a cluster still recorded" {
     try std.testing.expect(peek32(strm + xsf_off_clus) >= 2);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     var at: u64 = 1;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_tell(f, &at));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_tell(f, &at));
     try std.testing.expectEqual(@as(u64, 0), at);
     const one: u8 = 'z';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     try std.testing.expectEqual(@as(u32, 1), peek32(strm + xsf_off_dlen));
 }
@@ -292,20 +292,20 @@ test "exfat stream cov: a length with no cluster is surveyed empty" {
     defer _ = c.ra8_fs_unmount(h);
 
     const nothing: u8 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write_file(h, "E.BIN", @ptrCast(&nothing), 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write_file(h, "E.BIN", @ptrCast(&nothing), 0));
 
     const strm = rootAt(xsf_root_strm);
     try std.testing.expectEqual(@as(u32, 0), peek32(strm + xsf_off_clus));
     poke32(strm + xsf_off_dlen, @intCast(flt_util.flt_small));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "E.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "E.BIN", c.ra8_fs_mode_append, &f));
     var at: u64 = 1;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_tell(f, &at));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_tell(f, &at));
     try std.testing.expectEqual(@as(u64, @intCast(flt_util.flt_small)), at);
     const one: u8 = 'y';
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     try std.testing.expectEqual(@as(u32, @intCast(flt_util.flt_small)) + 1, peek32(strm + xsf_off_dlen));
     try std.testing.expect(peek32(strm + xsf_off_clus) >= 2);
@@ -320,10 +320,10 @@ test "exfat stream cov: the chain ends before the file does" {
     const first = makeAdjacentPair(h.?);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     @memset(&payload, xsf_fill_e);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_write(f, &payload, xsf_cross_len));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_write(f, &payload, xsf_cross_len));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
     const one: u8 = 'e';
     const deep: u32 = xsf_cross_len;
@@ -331,17 +331,17 @@ test "exfat stream cov: the chain ends before the file does" {
     flt_util.fltMount(&evict);
     defer _ = c.ra8_fs_unmount(evict);
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     try dropFatCache(evict.?, deep);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_seek(f, deep));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_seek(f, deep));
     flt_util.fltArmRead(flt_util.flt_region_fat);
-    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.k_ra8_ok);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expect(c.ra8_fs_write(f, @ptrCast(&one), 1) != c.ok);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_open(h, "A.BIN", c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, "A.BIN", c.ra8_fs_mode_append, &f));
     try dropFatCache(evict.?, deep);
     poke32(fatAt(first), xsf_fat_eoc);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_seek(f, deep));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_state), c.ra8_fs_write(f, @ptrCast(&one), 1));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_seek(f, deep));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.invalid_state), c.ra8_fs_write(f, @ptrCast(&one), 1));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }

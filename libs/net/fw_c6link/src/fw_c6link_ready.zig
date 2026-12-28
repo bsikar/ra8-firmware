@@ -19,10 +19,10 @@ const header = @import("c6link_c.zig");
 const c = header.c;
 
 comptime {
-    if (Err.invalid_arg != c.k_ra8_err_invalid_arg) @compileError("k_ra8_err_invalid_arg drifted");
-    if (Err.busy != c.k_ra8_err_busy) @compileError("k_ra8_err_busy drifted");
-    if (Err.hw_timeout != c.k_ra8_err_hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
-    if (frame.Frame.bytes != c.k_ra8_c6link_frame_bytes) @compileError("frame size drifted");
+    if (Err.invalid_arg != c.invalid_arg) @compileError("k_ra8_err_invalid_arg drifted");
+    if (Err.busy != c.busy) @compileError("k_ra8_err_busy drifted");
+    if (Err.hw_timeout != c.hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
+    if (frame.Frame.bytes != c.ra8_c6link_frame_bytes) @compileError("frame size drifted");
 }
 
 /// The announcement goes out on `ESP_PRIV_IF`.
@@ -53,8 +53,8 @@ pub fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) c
 fn announce(link: *c.Link, max_transactions: u16) u16 {
     var verdict: u16 = Err.hw_timeout;
     var attempt: u16 = 0;
-    while (attempt < c.k_ra8_c6link_ready_attempts) : (attempt += 1) {
-        const payload = link.tx[c.k_ra8_c6link_header_bytes..];
+    while (attempt < c.ra8_c6link_ready_attempts) : (attempt += 1) {
+        const payload = link.tx[c.ra8_c6link_header_bytes..];
         const len = caps.write(payload) orelse return Err.invalid_size;
         link.tx_len = len;
         link.tx_if = announce_if;

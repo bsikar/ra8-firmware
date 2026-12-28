@@ -7,7 +7,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 pub const nt = @import("net_types.zig");
 
-const k_headroom: usize = 32;
+const headroom: usize = 32;
 const is_arm_freestanding = builtin.os.tag == .freestanding and
     (builtin.cpu.arch == .thumb or builtin.cpu.arch == .arm);
 
@@ -63,7 +63,7 @@ pub fn _nx_packet_pool_create(
     if (base_addr >= end_addr) return nt.NX_SIZE_ERROR;
 
     const pkt_hdr_sz = alignUpChecked(@sizeOf(nt.NxPacket), 8) orelse return nt.NX_SIZE_ERROR;
-    const payload_with_headroom = std.math.add(usize, payload_size, k_headroom) catch return nt.NX_SIZE_ERROR;
+    const payload_with_headroom = std.math.add(usize, payload_size, headroom) catch return nt.NX_SIZE_ERROR;
     const data_stride = alignUpChecked(payload_with_headroom, 8) orelse return nt.NX_SIZE_ERROR;
     const slot_stride = std.math.add(usize, pkt_hdr_sz, data_stride) catch return nt.NX_SIZE_ERROR;
     if (slot_stride == 0 or end_addr - base_addr < slot_stride) return nt.NX_SIZE_ERROR;
@@ -91,8 +91,8 @@ pub fn _nx_packet_pool_create(
             .nx_packet_queue_next = head,
             .nx_packet_data_start = data_ptr,
             .nx_packet_data_end = data_ptr + data_stride,
-            .nx_packet_prepend_ptr = data_ptr + k_headroom,
-            .nx_packet_append_ptr = data_ptr + k_headroom,
+            .nx_packet_prepend_ptr = data_ptr + headroom,
+            .nx_packet_append_ptr = data_ptr + headroom,
         };
         head = pkt;
     }
@@ -156,8 +156,8 @@ pub fn nx_packet_allocate(
     pkt.nx_packet_next = null;
     pkt.nx_packet_last = null;
     if (pkt.nx_packet_data_start) |ds| {
-        pkt.nx_packet_prepend_ptr = ds + k_headroom;
-        pkt.nx_packet_append_ptr = ds + k_headroom;
+        pkt.nx_packet_prepend_ptr = ds + headroom;
+        pkt.nx_packet_append_ptr = ds + headroom;
     }
     pkt.nx_packet_length = 0;
     pkt.nx_packet_address.nx_packet_interface_ptr = null;
@@ -380,7 +380,7 @@ test "net_pool rejects alignUp overflow payload size and corrupted packet length
     var pool: nt.NxPacketPool = .{};
     try std.testing.expectEqual(
         nt.NX_SIZE_ERROR,
-        _nx_packet_pool_create(&pool, null, std.math.maxInt(usize) - k_headroom, &mem, mem.len),
+        _nx_packet_pool_create(&pool, null, std.math.maxInt(usize) - headroom, &mem, mem.len),
     );
     try std.testing.expectEqual(nt.NX_SUCCESS, _nx_packet_pool_create(&pool, null, 64, &mem, mem.len));
     var pkt_opt: ?*nt.NxPacket = null;

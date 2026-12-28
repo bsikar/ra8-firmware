@@ -106,18 +106,18 @@ fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [*:0]const u8) !?*c.Ra8
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = "UTIME";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     const body = [_]u8{ 'd', 'a', 't', 'a' };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name, &body, body.len));
     return h;
 }
 
 test "fw_fs utime: FAT16 create/modify/access on-disk decode" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "LOG.BIN");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", &create, &modify, &access));
+    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16, "LOG.BIN");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "LOG.BIN", &create, &modify, &access));
 
     var off = try fatFileOff(h);
     try std.testing.expectEqual(fatDate(2020, 1, 2), imgRd16(off + ut_dir_crtd));
@@ -127,20 +127,20 @@ test "fw_fs utime: FAT16 create/modify/access on-disk decode" {
     try std.testing.expectEqual(fatDate(2022, 11, 12), imgRd16(off + ut_dir_accd));
 
     const m2: c.Ra8FsDatetime = .{ .year = 2019, .month = 3, .day = 4 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", null, &m2, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "LOG.BIN", null, &m2, null));
     off = try fatFileOff(h);
     try std.testing.expectEqual(fatDate(2020, 1, 2), imgRd16(off + ut_dir_crtd));
     try std.testing.expectEqual(fatDate(2019, 3, 4), imgRd16(off + ut_dir_wrtd));
     try std.testing.expectEqual(fatDate(2022, 11, 12), imgRd16(off + ut_dir_accd));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", null, null, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "LOG.BIN", null, null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs utime: exFAT create/modify/access + checksum integrity" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "REC.BIN");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "REC.BIN", &create, &modify, &access));
+    const h = try fmtMountFile(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat, "REC.BIN");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "REC.BIN", &create, &modify, &access));
 
     const off = try exfatFileOff(h);
     const count: u32 = 1 + @as(u32, fmt_fix.disk.bytes[off + ut_xf_secnt]);
@@ -155,20 +155,20 @@ test "fw_fs utime: exFAT create/modify/access + checksum integrity" {
     try std.testing.expectEqual((adate << ut_xf_dshf) | atime, imgRd32(off + ut_xf_atime));
 
     try std.testing.expectEqual(exfatImgSetcsum(off, count), imgRd16(off + ut_xf_csum));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 
     var h2: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h2));
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h2, "REC.BIN", &st));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h2, "REC.BIN", &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h2));
 }
 
 test "fw_fs utime: out-of-range reading is clamped, never rejected" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "C.BIN");
+    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16, "C.BIN");
     const bad: c.Ra8FsDatetime = .{ .year = 1900, .month = 13, .day = 40, .hour = 30 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "C.BIN", &bad, null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "C.BIN", &bad, null, null));
 
     const off = try fatFileOff(h);
     const date = imgRd16(off + ut_dir_crtd);
@@ -176,17 +176,17 @@ test "fw_fs utime: out-of-range reading is clamped, never rejected" {
     const day: u32 = date & 0x1F;
     try std.testing.expect(mo >= 1 and mo <= 12);
     try std.testing.expect(day >= 1 and day <= 31);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "fw_fs utime MC/DC: (handle||path) NULL pair + root/missing/state" {
     defer fmt_fix.freeVolume();
-    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "E.BIN");
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "E.BIN", &create, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_utime(null, "E.BIN", &create, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_utime(h, null, &create, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_utime(h, "/", &create, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_utime(h, "NOPE.BIN", &create, null, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_utime(h, "E.BIN", &create, null, null));
+    const h = try fmtMountFile(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16, "E.BIN");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_utime(h, "E.BIN", &create, null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_utime(null, "E.BIN", &create, null, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_utime(h, null, &create, null, null));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_utime(h, "/", &create, null, null));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_utime(h, "NOPE.BIN", &create, null, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_fs_utime(h, "E.BIN", &create, null, null));
 }

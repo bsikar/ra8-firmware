@@ -7,14 +7,14 @@ const std = @import("std");
 const c = @import("hal_part2_api");
 
 comptime {
-    if (c.k_ra8_mstp_base_addr == 0) @compileError("umbrella lost the MSTP window");
-    if (c.k_ra8_vreg_sysc_base_addr == 0) @compileError("umbrella lost the VREG window");
-    if (c.k_ra8_ulpt0_base_addr == c.k_ra8_ulpt1_base_addr) @compileError("ULPT bases collided");
-    if (c.k_ra8_i2c0_base_addr == 0) @compileError("umbrella lost the IIC window");
-    if (c.k_ra8_ssie0_base_addr == c.k_ra8_ssie1_base_addr) @compileError("SSIE bases collided");
-    if (c.k_ra8_acmphs0_base_addr == 0) @compileError("umbrella lost the ACMPHS window");
-    if (c.k_ra8_sdhi0_base_addr == c.k_ra8_sdhi1_base_addr) @compileError("SDHI bases collided");
-    if (c.k_ra8_drw_base_addr == c.k_ra8_drw_ns_base_addr) @compileError("DRW S/NS aliases collided");
+    if (c.ra8_mstp_base_addr == 0) @compileError("umbrella lost the MSTP window");
+    if (c.ra8_vreg_sysc_base_addr == 0) @compileError("umbrella lost the VREG window");
+    if (c.ra8_ulpt0_base_addr == c.ra8_ulpt1_base_addr) @compileError("ULPT bases collided");
+    if (c.ra8_i2c0_base_addr == 0) @compileError("umbrella lost the IIC window");
+    if (c.ra8_ssie0_base_addr == c.ra8_ssie1_base_addr) @compileError("SSIE bases collided");
+    if (c.ra8_acmphs0_base_addr == 0) @compileError("umbrella lost the ACMPHS window");
+    if (c.ra8_sdhi0_base_addr == c.ra8_sdhi1_base_addr) @compileError("SDHI bases collided");
+    if (c.ra8_drw_base_addr == c.ra8_drw_ns_base_addr) @compileError("DRW S/NS aliases collided");
 
     if (@sizeOf(c.RI2cRegs) == 0) @compileError("IIC window is empty");
     if (@sizeOf(c.RSdhiRegs) == 0) @compileError("SDHI window is empty");

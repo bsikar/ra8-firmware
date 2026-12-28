@@ -7,11 +7,11 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_gpt_mode_saw_pwm: u8 = 0;
-const k_ra8_gpt_ps_div_4: u8 = 1;
+const ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_gpt_mode_saw_pwm: u8 = 0;
+const ra8_gpt_ps_div_4: u8 = 1;
 
 const gpt_duty_advance: u32 = 0x200;
 const gpt_3p_demo_period: u32 = 0x0000_FFFF;
@@ -48,16 +48,16 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
 }
 
 fn arm() u16 {
     const cfg = ThreePhaseCfg{
         .channels = .{ gpt_3p_demo_ch_u, gpt_3p_demo_ch_v, gpt_3p_demo_ch_w },
-        .mode = k_ra8_gpt_mode_saw_pwm,
-        .prescaler = k_ra8_gpt_ps_div_4,
+        .mode = ra8_gpt_mode_saw_pwm,
+        .prescaler = ra8_gpt_ps_div_4,
         .period_counts = gpt_3p_demo_period,
         .initial_duty_u = gpt_3p_demo_duty_u,
         .initial_duty_v = gpt_3p_demo_duty_v,
@@ -70,7 +70,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (arm() != k_ra8_ok) panicHalt();
+    if (arm() != ok) panicHalt();
 
     var duty_offset: u32 = 0;
     while (true) {
@@ -78,10 +78,10 @@ pub fn main() void {
         const u_duty = (gpt_3p_demo_duty_u + duty_offset) & period;
         const v_duty = (gpt_3p_demo_duty_v + duty_offset) & period;
         const w_duty = (gpt_3p_demo_duty_w + duty_offset) & period;
-        if (ra8_gpt_three_phase_set_duty(u_duty, v_duty, w_duty) == k_ra8_ok) {
+        if (ra8_gpt_three_phase_set_duty(u_duty, v_duty, w_duty) == ok) {
             const p: *volatile u32 = &g_gpt_three_phase_match;
             p.* += 1;
-            _ = board.leds.toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(ra8_board_led1);
         } else {
             const mp: *volatile u32 = &g_gpt_three_phase_mismatch;
             mp.* += 1;

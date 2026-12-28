@@ -10,7 +10,7 @@ const spi_tag: [:0]const u8 = "eh_spi";
 const cs_setup_us: u32 = 25;
 
 comptime {
-    std.debug.assert(abi.k_ra8_esp_hosted_spi_mode == abi.k_ra8_spi_mode_3);
+    std.debug.assert(abi.ra8_esp_hosted_spi_mode == abi.ra8_spi_mode_3);
     std.debug.assert(abi.MAX_TRANSPORT_BUFFER_SIZE == 1600);
 }
 
@@ -31,31 +31,31 @@ fn activeBus() ?*const abi.Ra8IoSpiBus {
 
 fn routeDataPins() abi.Ra8Err {
     var err = abi.ra8_pfs_route_peripheral(
-        abi.k_ra8_board_pmod1_spi_sck,
-        abi.k_ra8_psel_sci_async,
+        abi.ra8_board_pmod1_spi_sck,
+        abi.ra8_psel_sci_async,
         spi_tag,
     );
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     err = abi.ra8_pfs_route_peripheral(
-        abi.k_ra8_board_pmod1_spi_copi,
-        abi.k_ra8_psel_sci_async,
+        abi.ra8_board_pmod1_spi_copi,
+        abi.ra8_psel_sci_async,
         spi_tag,
     );
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     return abi.ra8_pfs_route_peripheral(
-        abi.k_ra8_board_pmod1_spi_cipo,
-        abi.k_ra8_psel_sci_async,
+        abi.ra8_board_pmod1_spi_cipo,
+        abi.ra8_psel_sci_async,
         spi_tag,
     );
 }
 
 fn releasePins() void {
-    _ = abi.ra8_gpio_release(abi.k_ra8_board_pmod1_spi_sck);
-    _ = abi.ra8_gpio_release(abi.k_ra8_board_pmod1_spi_copi);
-    _ = abi.ra8_gpio_release(abi.k_ra8_board_pmod1_spi_cipo);
+    _ = abi.ra8_gpio_release(abi.ra8_board_pmod1_spi_sck);
+    _ = abi.ra8_gpio_release(abi.ra8_board_pmod1_spi_copi);
+    _ = abi.ra8_gpio_release(abi.ra8_board_pmod1_spi_cipo);
     const pif = activePinIf();
     if (pif.release) |rel| {
-        _ = rel(pif.ctx, abi.k_ra8_esp_hosted_pin_chip_select);
+        _ = rel(pif.ctx, abi.ra8_esp_hosted_pin_chip_select);
     }
 }
 
@@ -64,21 +64,21 @@ pub fn spiOpen(
     pclk_hz: u32,
     sck_hz: u32,
 ) callconv(.c) abi.Ra8Err {
-    if (is_open) return abi.k_ra8_err_invalid_state;
-    if (pclk_hz == 0 or sck_hz == 0 or sci_channel != abi.k_ra8_board_pmod1_sci_channel) {
-        return abi.k_ra8_err_invalid_arg;
+    if (is_open) return abi.invalid_state;
+    if (pclk_hz == 0 or sck_hz == 0 or sci_channel != abi.ra8_board_pmod1_sci_channel) {
+        return abi.invalid_arg;
     }
 
     var err = routeDataPins();
-    if (err == abi.k_ra8_ok) {
+    if (err == abi.ok) {
         const pif = activePinIf();
         if (pif.output_init) |init_fn| {
-            err = init_fn(pif.ctx, abi.k_ra8_esp_hosted_pin_chip_select, abi.k_ra8_level_high);
+            err = init_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_high);
         } else {
-            err = abi.k_ra8_err_invalid_state;
+            err = abi.invalid_state;
         }
     }
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         releasePins();
         abi.ra8_log_emit_error_val(spi_tag, "pin setup failed", err);
         return err;
@@ -87,34 +87,34 @@ pub fn spiOpen(
     const cfg: abi.Ra8SciSpiCfg = .{
         .baud_hz = sck_hz,
         .pclk_hz = pclk_hz,
-        .mode = abi.k_ra8_esp_hosted_spi_mode,
+        .mode = abi.ra8_esp_hosted_spi_mode,
         .lsb_first = false,
     };
     err = abi.ra8_sci_spi_init(sci_channel, &cfg);
-    if (err == abi.k_ra8_ok) {
+    if (err == abi.ok) {
         err = abi.ra8_io_spi_bus_bind_sci_spi(&spi_bus, sci_channel);
     }
-    if (err != abi.k_ra8_ok) {
+    if (err != abi.ok) {
         _ = abi.ra8_sci_spi_deinit(sci_channel);
         releasePins();
         spi_bus = .{};
         abi.ra8_log_emit_error_val(spi_tag, "sci simple-spi open failed", err);
-        return abi.k_ra8_err_spi_error;
+        return abi.spi_error;
     }
 
     open_channel = sci_channel;
     is_open = true;
     abi.ra8_log_emit_info_val(spi_tag, "bus open on sci channel", sci_channel);
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 pub fn spiClose() callconv(.c) abi.Ra8Err {
-    if (!is_open) return abi.k_ra8_err_not_initialized;
+    if (!is_open) return abi.not_initialized;
     const err = abi.ra8_sci_spi_deinit(open_channel);
     releasePins();
     spi_bus = .{};
     is_open = false;
-    return if (err == abi.k_ra8_ok) abi.k_ra8_ok else abi.k_ra8_err_spi_error;
+    return if (err == abi.ok) abi.ok else abi.spi_error;
 }
 
 pub fn spiIsOpen() callconv(.c) bool {
@@ -141,7 +141,7 @@ fn busDeinit(bus_handle: ?*anyopaque) callconv(.c) i32 {
     if (bus_handle == null or bus_handle != @as(?*anyopaque, @ptrCast(&spi_bus))) {
         return abi.RET_INVALID;
     }
-    return if (spiClose() == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
+    return if (spiClose() == abi.ok) abi.RET_OK else abi.RET_FAIL;
 }
 
 fn csSetupDelay() void {
@@ -164,28 +164,28 @@ fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
 
     const pif = activePinIf();
     const write_fn = pif.write orelse return abi.RET_FAIL;
-    if (write_fn(pif.ctx, abi.k_ra8_esp_hosted_pin_chip_select, abi.k_ra8_level_low) != abi.k_ra8_ok) {
+    if (write_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_low) != abi.ok) {
         return abi.RET_FAIL;
     }
     csSetupDelay();
-    const err = abi.ra8_io_spi_bus_write_read(bus, ctx.tx_buf, ctx.rx_buf, ctx.tx_buf_size, abi.k_ra8_spi_width_8);
-    const cs_err = write_fn(pif.ctx, abi.k_ra8_esp_hosted_pin_chip_select, abi.k_ra8_level_high);
-    if (err != abi.k_ra8_ok) {
+    const err = abi.ra8_io_spi_bus_write_read(bus, ctx.tx_buf, ctx.rx_buf, ctx.tx_buf_size, abi.ra8_spi_width_8);
+    const cs_err = write_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_high);
+    if (err != abi.ok) {
         abi.ra8_log_emit_error_val(spi_tag, "frame transfer failed", err);
         return abi.RET_FAIL;
     }
-    return if (cs_err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
+    return if (cs_err == abi.ok) abi.RET_OK else abi.RET_FAIL;
 }
 
 pub fn spiBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(spi_tag, "vtable must not be nullptr");
-        return abi.k_ra8_err_null_ptr;
+        return abi.null_ptr;
     };
     out._h_bus_init = busInit;
     out._h_bus_deinit = busDeinit;
     out._h_do_bus_transfer = doBusTransfer;
-    return if (out._h_do_bus_transfer != null) abi.k_ra8_ok else abi.k_ra8_err_invalid_state;
+    return if (out._h_do_bus_transfer != null) abi.ok else abi.invalid_state;
 }
 
 // Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:

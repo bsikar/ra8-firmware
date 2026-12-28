@@ -21,8 +21,8 @@ var recv_buf: [recv_cap]u8 = undefined;
 fn fuzzPalSetup() bool {
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_pal_deinit();
-    if (c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs) != c.k_ra8_ok) return false;
-    if (c.ra8_usb_pal_attach(true) != c.k_ra8_ok) return false;
+    if (c.ra8_usb_pal_init(c.ra8_usb_speed_fs) != c.ok) return false;
+    if (c.ra8_usb_pal_attach(true) != c.ok) return false;
     return true;
 }
 
@@ -38,9 +38,9 @@ fn fuzzOne(data: []const u8) void {
     const ep_addr = raw_desc & ep_addr_mask;
     const dir_bit = raw_desc & ep_dir_bit;
     const dir: c.Ra8UsbPalEpDir = if (dir_bit != 0)
-        c.k_ra8_usb_pal_ep_dir_in
+        c.ra8_usb_pal_ep_dir_in
     else
-        c.k_ra8_usb_pal_ep_dir_out;
+        c.ra8_usb_pal_ep_dir_out;
     const ep_type: c.Ra8UsbPalEpType = @intCast(data[1] % ep_type_mod);
     const max_packet: u16 = @as(u16, data[2]) | (@as(u16, data[3]) << 8);
 

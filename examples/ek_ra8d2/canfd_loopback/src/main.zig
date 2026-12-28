@@ -2,11 +2,10 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_hw_error: u16 = 0x204;
-const k_ra8_err_no_data: u16 = 0x10A;
-const k_ra8_ctms_self_test_1: u8 = 3;
-const k_ra8_canfd0_base_addr: usize = 0x40380000;
+const hw_error: u16 = 0x204;
+const no_data: u16 = 0x10A;
+const ra8_ctms_self_test_1: u8 = 3;
+const ra8_canfd0_base_addr: usize = 0x40380000;
 
 const canfd_demo_period_ms: u32 = 1000;
 const canfd_demo_bitrate: u32 = 500000;
@@ -46,19 +45,19 @@ fn setupOrHalt() void {
         .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
     var bringup_out: board.bringup.Rates = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_canfd_init(canfd_demo_channel) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
+    if (ra8_canfd_init(canfd_demo_channel) != core.err.ok) panicHalt();
 
     const step_p: *volatile u32 = &g_canfd_init_step;
     step_p.* = 1;
-    if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != core.err.ok) panicHalt();
     step_p.* = 2;
 
-    const ncfg_reg: *const volatile u32 = @ptrFromInt(k_ra8_canfd0_base_addr);
+    const ncfg_reg: *const volatile u32 = @ptrFromInt(ra8_canfd0_base_addr);
     const ncfg_p: *volatile u32 = &g_canfd_ncfg_after_setbitrate;
     ncfg_p.* = ncfg_reg.*;
 
-    if (ra8_canfd_set_test_mode(canfd_demo_channel, k_ra8_ctms_self_test_1) != k_ra8_ok) panicHalt();
+    if (ra8_canfd_set_test_mode(canfd_demo_channel, ra8_ctms_self_test_1) != core.err.ok) panicHalt();
     step_p.* = 3;
 }
 
@@ -79,13 +78,13 @@ fn oneRoundTrip(seq: u8) u16 {
     tx.data[6] = 0xAD;
     tx.data[7] = 0xBE;
 
-    if (ra8_canfd_transmit(canfd_demo_channel, &tx) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (ra8_canfd_transmit(canfd_demo_channel, &tx) != core.err.ok) return hw_error;
     var rx: Ra8CanfdFrame = .{};
     var i: u32 = 0;
     while (i < canfd_demo_rx_spin) : (i += 1) {
-        if (ra8_canfd_receive(canfd_demo_channel, &rx) == k_ra8_ok) return k_ra8_ok;
+        if (ra8_canfd_receive(canfd_demo_channel, &rx) == core.err.ok) return core.err.ok;
     }
-    return k_ra8_err_no_data;
+    return no_data;
 }
 
 pub fn main() void {
@@ -96,7 +95,7 @@ pub fn main() void {
     const mismatch_p: *volatile u32 = &g_canfd_mismatch;
     var seq: u8 = 0;
     while (true) {
-        if (oneRoundTrip(seq) == k_ra8_ok) {
+        if (oneRoundTrip(seq) == core.err.ok) {
             _ = board.leds.toggle(board.leds.led1);
             match_p.* += 1;
         } else {

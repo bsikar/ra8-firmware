@@ -79,15 +79,15 @@ pub const Vtable = extern struct {
 
 /// Widget instance of the published ABI (`fw_widget_t`).
 pub const Widget = extern struct {
-    vt: ?*const Vtable,
-    ctx: ?*anyopaque,
-    rect: Rect,
-    fixed: i16,
-    flex: u16,
-    action_id: u16,
-    refresh: u8,
-    visible: bool,
-    dirty: bool,
+    vt: ?*const Vtable = null,
+    ctx: ?*anyopaque = null,
+    rect: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+    fixed: i16 = 0,
+    flex: u16 = 0,
+    action_id: u16 = 0,
+    refresh: u8 = 0,
+    visible: bool = false,
+    dirty: bool = false,
 };
 
 /// Test-only observer hook for unit tests that assert invalidation counts/order.

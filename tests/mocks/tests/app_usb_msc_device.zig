@@ -15,9 +15,9 @@ const test_msc_max_packet: u16 = 64;
 const test_msc_block_size: u32 = 512;
 const test_msc_block_count: u32 = 8;
 
-const test_msc_pin_vbus: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_7);
-const test_msc_pin_dp: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_14);
-const test_msc_pin_dm: c.Ra8PortPin = (@as(u16, c.k_ra8_port_8) << 8) | @as(u16, c.k_ra8_pin_15);
+const test_msc_pin_vbus: c.Ra8PortPin = (@as(u16, c.ra8_port_4) << 8) | @as(u16, c.ra8_pin_7);
+const test_msc_pin_dp: c.Ra8PortPin = (@as(u16, c.ra8_port_8) << 8) | @as(u16, c.ra8_pin_14);
+const test_msc_pin_dm: c.Ra8PortPin = (@as(u16, c.ra8_port_8) << 8) | @as(u16, c.ra8_pin_15);
 
 var test_msc_ramdisk: [test_msc_block_count * test_msc_block_size]u8 = @splat(0);
 
@@ -35,31 +35,31 @@ fn testMscLbaInRange(lba: u32, blocks: u32) bool {
 // MC/DC: Chained `!= ok` early-return guards in demo_pins_init (all-ok vector).
 test "usb_msc_device: PFS routes USB-FS pins" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_msc_pin_vbus, c.k_ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_msc_pin_dp, c.k_ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(test_msc_pin_dm, c.k_ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(c.ok, c.ra8_pfs_route_peripheral(test_msc_pin_vbus, c.ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(c.ok, c.ra8_pfs_route_peripheral(test_msc_pin_dp, c.ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(c.ok, c.ra8_pfs_route_peripheral(test_msc_pin_dm, c.ra8_psel_usb_fs, "test.dm"));
 }
 
 // MC/DC: Decision `ep_open != ok` for both directions (all-valid vector).
 test "usb_msc_device: open bulk EP1 IN + EP2 OUT" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pal_attach(true));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_pal_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_pal_attach(true));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_pal_ep_open(
             test_msc_ep_bulk_in,
-            c.k_ra8_usb_pal_ep_dir_in,
-            c.k_ra8_usb_pal_ep_type_bulk,
+            c.ra8_usb_pal_ep_dir_in,
+            c.ra8_usb_pal_ep_type_bulk,
             test_msc_max_packet,
         ),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_usb_pal_ep_open(
             test_msc_ep_bulk_out,
-            c.k_ra8_usb_pal_ep_dir_out,
-            c.k_ra8_usb_pal_ep_type_bulk,
+            c.ra8_usb_pal_ep_dir_out,
+            c.ra8_usb_pal_ep_type_bulk,
             test_msc_max_packet,
         ),
     );
@@ -87,8 +87,8 @@ test "usb_msc_device: SCSI WRITE last block fits" {
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_msc_device: PFS rejects out-of-range port" {
     resetWorld();
-    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.k_ra8_pin_0);
-    try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.k_ra8_psel_usb_fs, "test.bad") != c.k_ra8_ok);
+    const bad_pin: c.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, c.ra8_pin_0);
+    try std.testing.expect(c.ra8_pfs_route_peripheral(bad_pin, c.ra8_psel_usb_fs, "test.bad") != c.ok);
 }
 
 // MC/DC: Out-of-range vector for `(lba + number_blocks) > N`.
@@ -103,9 +103,9 @@ test "usb_msc_device: ep_open before init rejected" {
     resetWorld();
     const err = c.ra8_usb_pal_ep_open(
         test_msc_ep_bulk_in,
-        c.k_ra8_usb_pal_ep_dir_in,
-        c.k_ra8_usb_pal_ep_type_bulk,
+        c.ra8_usb_pal_ep_dir_in,
+        c.ra8_usb_pal_ep_type_bulk,
         test_msc_max_packet,
     );
-    try std.testing.expect(err != c.k_ra8_ok);
+    try std.testing.expect(err != c.ok);
 }

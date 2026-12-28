@@ -14,8 +14,8 @@ const test_i3c_app_channel: u8 = 0;
 const test_i3c_app_probe_addr: u8 = 0x43;
 const test_i3c_app_bad_channel: u8 = 99;
 
-const test_i3c_app_pin_scl: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_0);
-const test_i3c_app_pin_sda: c.Ra8PortPin = (@as(u16, c.k_ra8_port_4) << 8) | @as(u16, c.k_ra8_pin_1);
+const test_i3c_app_pin_scl: c.Ra8PortPin = (@as(u16, c.ra8_port_4) << 8) | @as(u16, c.ra8_pin_0);
+const test_i3c_app_pin_sda: c.Ra8PortPin = (@as(u16, c.ra8_port_4) << 8) | @as(u16, c.ra8_pin_1);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -24,7 +24,7 @@ fn resetWorld() void {
 
 fn makeCfg() c.Ra8I3cCfg {
     var cfg: c.Ra8I3cCfg = .{};
-    cfg.mode = c.k_ra8_i3c_mode_i2c;
+    cfg.mode = c.ra8_i3c_mode_i2c;
     cfg.bus_hz = test_i3c_app_bus_hz;
     cfg.pclka_hz = test_i3c_app_pclka_hz;
     return cfg;
@@ -33,38 +33,38 @@ fn makeCfg() c.Ra8I3cCfg {
 // Golden-path bring-up replays main.zig i2c_demo_setup_or_halt.
 test "i3c_loopback: PFS + iic_b_init ok" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
+    try std.testing.expectEqual(c.ok, c.ra8_mstp_init());
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_pfs_route_peripheral(test_i3c_app_pin_scl, c.k_ra8_psel_iic, "test.scl0"),
+        c.ok,
+        c.ra8_pfs_route_peripheral(test_i3c_app_pin_scl, c.ra8_psel_iic, "test.scl0"),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_pfs_route_peripheral(test_i3c_app_pin_sda, c.k_ra8_psel_iic, "test.sda0"),
+        c.ok,
+        c.ra8_pfs_route_peripheral(test_i3c_app_pin_sda, c.ra8_psel_iic, "test.sda0"),
     );
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(test_i3c_app_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(test_i3c_app_channel, &cfg));
 }
 
 // NULL config rejected by ra8_i3c_init.
 test "i3c_loopback: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_init(test_i3c_app_channel, null));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_i3c_init(test_i3c_app_channel, null));
 }
 
 // Bad channel rejected by ra8_i3c_init.
 test "i3c_loopback: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expect(c.ra8_i3c_init(test_i3c_app_bad_channel, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_i3c_init(test_i3c_app_bad_channel, &cfg) != c.ok);
 }
 
 // ra8_i3c_scan with NULL out_acked is rejected.
 test "i3c_loopback: scan rejects NULL out_acked" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(test_i3c_app_channel, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_i3c_init(test_i3c_app_channel, &cfg));
     try std.testing.expect(
-        c.ra8_i3c_scan(test_i3c_app_channel, test_i3c_app_probe_addr, null) != c.k_ra8_ok,
+        c.ra8_i3c_scan(test_i3c_app_channel, test_i3c_app_probe_addr, null) != c.ok,
     );
 }

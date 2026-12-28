@@ -8,8 +8,8 @@ const fw_core = @import("fw_core");
 const tx = @import("tx_types");
 
 pub const Ra8Err = u16;
-pub const k_ra8_ok: Ra8Err = fw_core.err.k_ra8_ok;
-pub const k_ra8_err_not_initialized: Ra8Err = fw_core.err.k_ra8_err_not_initialized;
+pub const ok: Ra8Err = fw_core.err.ok;
+pub const not_initialized: Ra8Err = fw_core.err.not_initialized;
 
 pub const evt_buf_max: usize = 257;
 pub const acl_buf_max: usize = 255;

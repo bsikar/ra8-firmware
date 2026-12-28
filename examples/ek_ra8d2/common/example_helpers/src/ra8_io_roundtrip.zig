@@ -3,11 +3,11 @@ const io = @import("ra8_io");
 const fs = @import("fw_fs");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_err_invalid_size: u32 = 0x105;
-const k_ra8_err_checksum_mismatch: u32 = 0x502;
-const k_ra8_fs_mode_read: u8 = 0;
-const k_ra8_fs_mode_write: u8 = 1;
+const ok: u32 = 0;
+const invalid_size: u32 = 0x105;
+const checksum_mismatch: u32 = 0x502;
+const ra8_fs_mode_read: u8 = 0;
+const ra8_fs_mode_write: u8 = 1;
 
 const max_payload: usize = 512;
 const seed_mul: u32 = 7;
@@ -62,7 +62,7 @@ var payload: [max_payload]u8 = @splat(0);
 var readback: [max_payload]u8 = @splat(0);
 
 pub fn check(e: u32, tag: [:0]const u8, msg: [:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(tag.ptr, msg.ptr, e);
+    if (e != ok) ra8_log_emit_error_val(tag.ptr, msg.ptr, e);
     return e;
 }
 
@@ -80,54 +80,54 @@ fn fillAlpha(len: u32) void {
 
 fn readVerify(path: [:0]const u8, len: u32, tag: [:0]const u8) u32 {
     var rf: ?*anyopaque = null;
-    const e = check(ra8_io_vfs_open(path.ptr, k_ra8_fs_mode_read, &rf), tag, "open r");
-    if (e != k_ra8_ok) return e;
+    const e = check(ra8_io_vfs_open(path.ptr, ra8_fs_mode_read, &rf), tag, "open r");
+    if (e != ok) return e;
     readback = @splat(0);
     var got: u32 = 0;
     const err = ra8_fs_read(rf, &readback, len, &got);
     _ = ra8_fs_close(rf);
-    if (err != k_ra8_ok) return err;
-    if (got != len) return k_ra8_err_invalid_size;
-    if (!std.mem.eql(u8, payload[0..len], readback[0..len])) return k_ra8_err_checksum_mismatch;
-    return k_ra8_ok;
+    if (err != ok) return err;
+    if (got != len) return invalid_size;
+    if (!std.mem.eql(u8, payload[0..len], readback[0..len])) return checksum_mismatch;
+    return ok;
 }
 
 pub fn roundtripMount(bd: *anyopaque, p: *const RoundtripParams, be: *anyopaque, out_mount: *?*anyopaque) u32 {
     out_mount.* = null;
     var e = check(ra8_io_blockdev_as_fs_backend(bd, be), p.log_tag, "fs bridge");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     const opts = Ra8FsFormatOpts{ .type = p.fat_type, .label = p.volume_label.ptr };
     e = check(ra8_fs_format(be, &opts), p.log_tag, "format");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     var mnt: ?*anyopaque = null;
     e = check(ra8_fs_mount(be, &mnt), p.log_tag, "mount");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = check(ra8_io_vfs_mount(p.vfs_prefix.ptr, mnt), p.log_tag, "vfs mount");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     out_mount.* = mnt;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn roundtripRootFile(mnt: ?*anyopaque, p: *const RoundtripParams) u32 {
-    if (p.root_bytes > max_payload) return k_ra8_err_invalid_size;
+    if (p.root_bytes > max_payload) return invalid_size;
     fillLinear(p.root_bytes);
     const e = check(ra8_fs_write_file(mnt, p.root_file, &payload, p.root_bytes), p.log_tag, "write");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return readVerify(p.root_path, p.root_bytes, p.log_tag);
 }
 
 pub fn roundtripSubdirFile(p: *const RoundtripParams) u32 {
-    if (p.subdir_bytes > max_payload) return k_ra8_err_invalid_size;
+    if (p.subdir_bytes > max_payload) return invalid_size;
     var e = check(ra8_io_vfs_mkdir(p.subdir_path.ptr), p.log_tag, "mkdir");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     fillAlpha(p.subdir_bytes);
     var wf: ?*anyopaque = null;
-    e = check(ra8_io_vfs_open(p.subdir_file.ptr, k_ra8_fs_mode_write, &wf), p.log_tag, "open w");
-    if (e != k_ra8_ok) return e;
+    e = check(ra8_io_vfs_open(p.subdir_file.ptr, ra8_fs_mode_write, &wf), p.log_tag, "open w");
+    if (e != ok) return e;
     const werr = ra8_fs_write(wf, &payload, p.subdir_bytes);
     e = check(ra8_fs_close(wf), p.log_tag, "close w");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = check(werr, p.log_tag, "write");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return readVerify(p.subdir_file, p.subdir_bytes, p.log_tag);
 }

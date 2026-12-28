@@ -6,9 +6,9 @@
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_mstp_eswm: u16 = 542;
-const k_ra8_eth_mii_port_1: u8 = 1;
+const ok: u16 = 0;
+const ra8_mstp_eswm: u16 = 542;
+const ra8_eth_mii_port_1: u8 = 1;
 const ehb_baud: u32 = 115_200;
 
 const msg_boot = "eth-hal: boot\r\n";
@@ -57,26 +57,26 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = ehb_baud };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
 }
 
 fn runOnce() u16 {
     var rc = hal.abi.ra8_cgc_eswclk_init();
     writeStr(msg_eswclk);
     writeU32Line(rc);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_mstp_enable(k_ra8_mstp_eswm);
+    rc = hal.abi.ra8_mstp_enable(ra8_mstp_eswm);
     writeStr(msg_mstp);
     writeU32Line(rc);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
 
     rc = hal.abi.ra8_eth_coma_bringup();
     writeStr(msg_coma);
     writeU32Line(rc);
-    if (rc != k_ra8_ok) return rc;
+    if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_eth_rgmii_select(k_ra8_eth_mii_port_1);
+    rc = hal.abi.ra8_eth_rgmii_select(ra8_eth_mii_port_1);
     writeStr(msg_rgmii);
     writeU32Line(rc);
     return rc;
@@ -87,7 +87,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     writeStr(msg_boot);
 
-    if (runOnce() != k_ra8_ok) {
+    if (runOnce() != ok) {
         writeStr(msg_fail);
     } else {
         writeStr(msg_pass);

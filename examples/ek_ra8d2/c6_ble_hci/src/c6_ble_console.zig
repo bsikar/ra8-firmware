@@ -7,13 +7,13 @@ const board = @import("ra8_board");
 
 const c6_ble_uart_baud: u32 = 115200;
 const c6_ble_sck_hz: u32 = 5000000;
-const k_ra8_board_pmod1_sci_channel: u32 = 2;
+const ra8_board_pmod1_sci_channel: u32 = 2;
 
 const c6_ble_str_max: usize = 256;
 const c6_ble_dec_digits: usize = 10;
 const c6_ble_hex_digits: usize = 8;
 const c6_ble_text_max: usize = 32;
-const k_ra8_ble_addr_bytes: usize = 6;
+const ra8_ble_addr_bytes: usize = 6;
 
 pub fn c6_ble_puts(text: []const u8) void {
     const len = @min(text.len, c6_ble_str_max);
@@ -50,9 +50,9 @@ pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
 
 pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
     const addr = bd_addr orelse return;
-    for (0..k_ra8_ble_addr_bytes) |i| {
+    for (0..ra8_ble_addr_bytes) |i| {
         if (i != 0) c6_ble_puts(":");
-        c6_ble_put_hex(addr[k_ra8_ble_addr_bytes - 1 - i], 2);
+        c6_ble_put_hex(addr[ra8_ble_addr_bytes - 1 - i], 2);
     }
 }
 
@@ -64,7 +64,7 @@ pub fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_ble_put_u32(pclka_hz);
     c6_ble_puts("\r\n");
     c6_ble_puts("c6_ble: spi sci=");
-    c6_ble_put_u32(k_ra8_board_pmod1_sci_channel);
+    c6_ble_put_u32(ra8_board_pmod1_sci_channel);
     c6_ble_puts(" sck_hz=");
     c6_ble_put_u32(c6_ble_sck_hz);
     c6_ble_puts(" format=esp-hosted-8B-header+H4-HCI\r\n");

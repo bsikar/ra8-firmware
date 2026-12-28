@@ -7,7 +7,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const display_pal = @import("ra8_display_pal");
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const display_pixfmt_rgb565: u8 = 0;
 const gh_fb_w: u16 = 512;
 const gh_fb_h: u16 = 512;
@@ -151,13 +151,13 @@ fn glcdcProgrammed() bool {
         .panel_timing = @ptrCast(&panel_timing_val),
     };
     var d: ?*DisplayHandle = null;
-    if (display_pal.abi.display_init(&cfg, &d) != k_ra8_ok) return false;
+    if (display_pal.abi.display_init(&cfg, &d) != ok) return false;
     const disp = d orelse return false;
     var fb = DisplayFb{};
-    if (display_pal.abi.display_get_framebuffer(disp, &fb) != k_ra8_ok) return false;
+    if (display_pal.abi.display_get_framebuffer(disp, &fb) != ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&framebuffer_val))) return false;
     var status_mask: u32 = 0;
-    if (ra8_glcdc_get_status(&status_mask) != k_ra8_ok) return false;
+    if (ra8_glcdc_get_status(&status_mask) != ok) return false;
     @as(*volatile u32, &g_glcdc_hil_status).* = status_mask;
     return true;
 }
@@ -165,7 +165,7 @@ fn glcdcProgrammed() bool {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = gh_uart_baud };
     var bringup_out = BringupOut{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
 }
 
 pub fn main() void {

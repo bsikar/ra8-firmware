@@ -23,12 +23,12 @@ test "spi_b_target_cov: mode 1 -> SPCMD[0] has CPHA set" {
     const cfg: c.Ra8SpiCfg = .{
         .baud_hz = 0,
         .pclka_hz = 0,
-        .mode = c.k_ra8_spi_mode_1,
+        .mode = c.ra8_spi_mode_1,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
     try std.testing.expectEqual(cov_spcmd_mode1, c.ra8_spi(cov_channel_0).?.*.SPCMD[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_deinit(cov_channel_0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_deinit(cov_channel_0));
 }
 
 test "spi_b_target_cov: mode 2 -> SPCMD[0] has CPOL set" {
@@ -36,12 +36,12 @@ test "spi_b_target_cov: mode 2 -> SPCMD[0] has CPOL set" {
     const cfg: c.Ra8SpiCfg = .{
         .baud_hz = 0,
         .pclka_hz = 0,
-        .mode = c.k_ra8_spi_mode_2,
+        .mode = c.ra8_spi_mode_2,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
     try std.testing.expectEqual(cov_spcmd_mode2, c.ra8_spi(cov_channel_0).?.*.SPCMD[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_deinit(cov_channel_0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_deinit(cov_channel_0));
 }
 
 test "spi_b_target_cov: mode 3 -> SPCMD[0] has CPHA and CPOL set" {
@@ -49,12 +49,12 @@ test "spi_b_target_cov: mode 3 -> SPCMD[0] has CPHA and CPOL set" {
     const cfg: c.Ra8SpiCfg = .{
         .baud_hz = 0,
         .pclka_hz = 0,
-        .mode = c.k_ra8_spi_mode_3,
+        .mode = c.ra8_spi_mode_3,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
     try std.testing.expectEqual(cov_spcmd_mode3, c.ra8_spi(cov_channel_0).?.*.SPCMD[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_deinit(cov_channel_0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_deinit(cov_channel_0));
 }
 
 test "spi_b_target_cov: lsb_first=true -> SPCMD[0] has LSBF set" {
@@ -62,10 +62,10 @@ test "spi_b_target_cov: lsb_first=true -> SPCMD[0] has LSBF set" {
     const cfg: c.Ra8SpiCfg = .{
         .baud_hz = 0,
         .pclka_hz = 0,
-        .mode = c.k_ra8_spi_mode_0,
+        .mode = c.ra8_spi_mode_0,
         .lsb_first = true,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_b_target_init(cov_channel_0, &cfg));
     try std.testing.expectEqual(cov_spcmd_mode0_lsbf, c.ra8_spi(cov_channel_0).?.*.SPCMD[0]);
-    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_spi_deinit(cov_channel_0));
+    try std.testing.expectEqual(c.ok, hal.direct.ra8_spi_deinit(cov_channel_0));
 }

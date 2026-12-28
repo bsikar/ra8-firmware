@@ -26,7 +26,7 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
         .len = size,
     };
     var t: unarch.Tar = .{};
-    if (ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, @intCast(size), null) != fw_core.err.k_ra8_ok) {
+    if (ua.unarch_tar_open(&t, ua.unarch_mem_read, &mem, @intCast(size), null) != fw_core.err.ok) {
         return;
     }
     var off: u64 = 0;
@@ -34,7 +34,7 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
     var n: u32 = 0;
     while (n < unarch_tar_n_4096 and walk) : (n += 1) {
         var ent: unarch.TarEntry = .{};
-        if (ua.unarch_tar_next(&t, off, &s_name, @intCast(s_name.len), &ent) != fw_core.err.k_ra8_ok) {
+        if (ua.unarch_tar_next(&t, off, &s_name, @intCast(s_name.len), &ent) != fw_core.err.ok) {
             walk = false;
         } else {
             if (ent.is_file != 0 and ent.size <= s_out.len) {

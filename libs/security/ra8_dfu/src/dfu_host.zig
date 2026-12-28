@@ -18,10 +18,10 @@ const session = @import("session");
 
 /// Mirrors `ra8_dfu_host_result_t`.
 pub const Result = extern struct {
-    pid: u32,
-    blocks_ok: u32,
-    mismatch: u32,
-    last_err: u16,
+    pid: u32 = 0,
+    blocks_ok: u32 = 0,
+    mismatch: u32 = 0,
+    last_err: u16 = 0,
 };
 
 comptime {

@@ -41,7 +41,7 @@ pub fn openLink() c.Link {
 fn pumpHook(h: *c.Link, _: u16, _: *c.Stats) u16 {
     const idx = state.calls;
     state.calls += 1;
-    const hdr: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    const hdr: usize = @intCast(c.ra8_c6link_header_bytes);
     const body = lib.tlv.body(h.tx[hdr..][0..h.tx_len]) orelse return 0x406;
     const decoded = codec_rpc.decodeRpc(body) catch return 0x406;
     state.last_req = decoded;

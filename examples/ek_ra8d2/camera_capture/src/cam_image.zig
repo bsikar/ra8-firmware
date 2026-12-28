@@ -14,10 +14,6 @@ pub const cam_image_cache_line_bytes: u32 = 32;
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = core.err.ok;
-const k_ra8_err_null_ptr: u16 = core.err.null_ptr;
-const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
-
 const cam_yuv_luma_black: i32 = 16;
 const cam_yuv_chroma_mid: i32 = 128;
 const cam_yuv_luma_scale: i32 = 298;
@@ -99,17 +95,17 @@ fn convert(uyvy: [*]const u8) void {
 
 fn cleanOutputs() u16 {
     const e0 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, cam_rgb_frame_bytes);
-    if (e0 != k_ra8_ok) return e0;
+    if (e0 != core.err.ok) return e0;
     const e90 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, cam_rgb_frame_bytes);
-    if (e90 != k_ra8_ok) return e90;
+    if (e90 != core.err.ok) return e90;
     const e180 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, cam_rgb_frame_bytes);
-    if (e180 != k_ra8_ok) return e180;
+    if (e180 != core.err.ok) return e180;
     return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, cam_rgb_frame_bytes);
 }
 
 pub fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) callconv(.c) u16 {
-    const uyvy = uyvy_opt orelse return k_ra8_err_null_ptr;
-    if (source_bytes != cam_uyvy_frame_bytes) return k_ra8_err_invalid_arg;
+    const uyvy = uyvy_opt orelse return core.err.null_ptr;
+    if (source_bytes != cam_uyvy_frame_bytes) return core.err.invalid_arg;
     convert(uyvy);
     return cleanOutputs();
 }

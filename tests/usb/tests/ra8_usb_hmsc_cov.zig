@@ -24,53 +24,53 @@ fn markAttached() void {
 
 test "inquiry (attached) builds CDB + pushes CBW, bulk-OUT wait times out" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_fs));
     markAttached();
 
     var resp: c.Ra8UsbHmscInquiryResponse = .{};
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_usb_hmsc_inquiry(test_lun_ok, &resp));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_usb_hmsc_inquiry(test_lun_ok, &resp));
 }
 
 test "read_capacity (attached) builds CDB + pushes CBW, bulk-OUT wait times out" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_fs));
     markAttached();
 
     var block_count: u32 = 0;
     var block_size: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
+        c.hw_timeout,
         c.ra8_usb_hmsc_read_capacity(test_lun_ok, &block_count, &block_size),
     );
 }
 
 test "read10 (attached) builds READ(10) CDB + pushes CBW, bulk-OUT wait times out" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_fs));
     markAttached();
 
     var buf: [test_scratch_len]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
+        c.hw_timeout,
         c.ra8_usb_hmsc_read10(test_lun_ok, 0, test_block_count, &buf),
     );
 }
 
 test "write10 (attached) builds WRITE(10) CDB + pushes CBW, bulk-OUT wait times out" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_fs));
     markAttached();
 
     var buf: [test_scratch_len]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
+        c.hw_timeout,
         c.ra8_usb_hmsc_write10(test_lun_ok, 0, test_block_count, &buf),
     );
 }
 
 test "attached SCSI ops reject an out-of-range LUN via internal_check_ready" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.ok, c.ra8_usb_hmsc_init(c.ra8_usb_speed_fs));
     markAttached();
 
     var resp: c.Ra8UsbHmscInquiryResponse = .{};
@@ -78,17 +78,17 @@ test "attached SCSI ops reject an out-of-range LUN via internal_check_ready" {
     var block_size: u32 = 0;
     var buf: [test_scratch_len]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hmsc_inquiry(test_lun_bad, &resp));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_usb_hmsc_inquiry(test_lun_bad, &resp));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_hmsc_read_capacity(test_lun_bad, &block_count, &block_size),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_hmsc_read10(test_lun_bad, 0, test_block_count, &buf),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_usb_hmsc_write10(test_lun_bad, 0, test_block_count, &buf),
     );
 }

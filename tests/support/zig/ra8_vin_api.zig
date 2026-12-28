@@ -6,15 +6,15 @@
 pub fn forC(comptime C: type) type {
     return struct {
         pub const Ra8VinInputFmt = u8;
-        pub const k_ra8_vin_input_ycbcr422_8: Ra8VinInputFmt = 1;
-        pub const k_ra8_vin_input_ycbcr422_10: Ra8VinInputFmt = 3;
-        pub const k_ra8_vin_input_raw8: Ra8VinInputFmt = 4;
-        pub const k_ra8_vin_input_rgb888: Ra8VinInputFmt = 6;
+        pub const ra8_vin_input_ycbcr422_8: Ra8VinInputFmt = 1;
+        pub const ra8_vin_input_ycbcr422_10: Ra8VinInputFmt = 3;
+        pub const ra8_vin_input_raw8: Ra8VinInputFmt = 4;
+        pub const ra8_vin_input_rgb888: Ra8VinInputFmt = 6;
 
         pub const Ra8VinCaptureMode = u8;
-        pub const k_ra8_vin_capture_single: Ra8VinCaptureMode = 0;
-        pub const k_ra8_vin_capture_continuous: Ra8VinCaptureMode = 1;
-        pub const k_ra8_vin_capture_continuous_field_skip: Ra8VinCaptureMode = 2;
+        pub const ra8_vin_capture_single: Ra8VinCaptureMode = 0;
+        pub const ra8_vin_capture_continuous: Ra8VinCaptureMode = 1;
+        pub const ra8_vin_capture_continuous_field_skip: Ra8VinCaptureMode = 2;
 
         pub const Ra8VinConfig = extern struct {
             input_fmt: Ra8VinInputFmt = 0,

@@ -43,18 +43,18 @@ test "gpt_ecc period_valid MC/DC: delta>=min && delta<=max" {
 test "gpt_ecc input-capture driver sequence" {
     prepEcc();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_gpt_capture_configure(test_gpt_ecc_capture_channel, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_ioca_rising),
+        c.ok,
+        c.ra8_gpt_capture_configure(test_gpt_ecc_capture_channel, c.ra8_gpt_ccr_a, c.ra8_gpt_cap_src_ioca_rising),
     );
     const reg = c.ra8_gpt(test_gpt_ecc_capture_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.?.GTICASR);
+    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cap_src_ioca_rising), reg.?.GTICASR);
 
     reg.?.GTCCR[0] = test_gpt_ecc_latch;
     var latch: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_gpt_capture_read(test_gpt_ecc_capture_channel, c.k_ra8_gpt_ccr_a, &latch),
+        c.ok,
+        c.ra8_gpt_capture_read(test_gpt_ecc_capture_channel, c.ra8_gpt_ccr_a, &latch),
     );
     try std.testing.expectEqual(test_gpt_ecc_latch, latch);
 }
@@ -62,16 +62,16 @@ test "gpt_ecc input-capture driver sequence" {
 test "gpt_ecc event-count driver sequence" {
     prepEcc();
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_gpt_event_count_configure(test_gpt_ecc_count_channel, c.k_ra8_gpt_cnt_src_ioca_rising, c.k_ra8_gpt_cnt_src_none),
+        c.ok,
+        c.ra8_gpt_event_count_configure(test_gpt_ecc_count_channel, c.ra8_gpt_cnt_src_ioca_rising, c.ra8_gpt_cnt_src_none),
     );
     const reg = c.ra8_gpt(test_gpt_ecc_count_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.?.GTUPSR);
+    try std.testing.expectEqual(@as(u32, c.ra8_gpt_cnt_src_ioca_rising), reg.?.GTUPSR);
     try std.testing.expectEqual(@as(u32, 0), reg.?.GTDNSR);
 
     reg.?.GTCNT = test_gpt_ecc_pulses;
     var pulses: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_read(test_gpt_ecc_count_channel, &pulses));
+    try std.testing.expectEqual(c.ok, c.ra8_gpt_read(test_gpt_ecc_count_channel, &pulses));
     try std.testing.expectEqual(test_gpt_ecc_pulses, pulses);
 }

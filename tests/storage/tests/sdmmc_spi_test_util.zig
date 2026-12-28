@@ -72,7 +72,7 @@ pub fn forC(comptime C: type) type {
         pub fn mock_set_clock(ctx: ?*anyopaque, hz: u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             mock.clock_hz = hz;
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn mock_cs(ctx: ?*anyopaque, asserted: bool) callconv(.c) C.Ra8Err {
@@ -81,14 +81,14 @@ pub fn forC(comptime C: type) type {
             if (asserted) {
                 mock.cs_assert_count += 1;
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn mock_xfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
             _ = ctx;
             mock.xfer_calls += 1;
             if (mock.xfer_fail_at != 0 and mock.xfer_calls >= mock.xfer_fail_at) {
-                return C.k_ra8_err_hw_timeout;
+                return C.hw_timeout;
             }
             var i: u32 = 0;
             while (i < len) : (i += 1) {
@@ -106,12 +106,12 @@ pub fn forC(comptime C: type) type {
                     r[i] = in;
                 }
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub fn mock_xfer_no_bulk(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
             if (len >= mock_bulk_min_len) {
-                return C.k_ra8_err_not_supported;
+                return C.not_supported;
             }
             return mock_xfer(ctx, tx, rx, len);
         }
@@ -121,9 +121,9 @@ pub fn forC(comptime C: type) type {
             mock.clock_hz = hz;
             setclk_calls += 1;
             if (setclk_calls >= 2) {
-                return C.k_ra8_err_hw_timeout;
+                return C.hw_timeout;
             }
-            return C.k_ra8_ok;
+            return C.ok;
         }
 
         pub const mock_transport: C.Ra8SdmmcSpiTransport = .{
@@ -171,7 +171,7 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn build_csd_v2_32gib(out: [*]u8) void {
-            @memset(out[0..C.k_ra8_sdmmc_spi_csd_response_len], 0);
+            @memset(out[0..C.ra8_sdmmc_spi_csd_response_len], 0);
             out[0] = sdmmc_spi_test_util_out_40;
             out[sdmmc_spi_test_util_csd_off_csize_hi] = 0x00;
             out[8] = sdmmc_spi_test_util_byte_mask;
@@ -184,7 +184,7 @@ pub fn forC(comptime C: type) type {
             mock_queue_byte(test_r1_ready);
             mock_queue_byte(test_data_token_start);
             var i: usize = 0;
-            while (i < C.k_ra8_sdmmc_spi_csd_response_len) : (i += 1) {
+            while (i < C.ra8_sdmmc_spi_csd_response_len) : (i += 1) {
                 mock_queue_byte(csd[i]);
             }
             mock_queue_byte(0);
@@ -199,7 +199,7 @@ pub fn forC(comptime C: type) type {
             queue_command_response_r1(test_r1_idle);
             queue_command_response_r1(test_r1_ready);
             queue_command_response_r3_or_r7(test_r1_ready, test_ocr_ccs_ready);
-            var csd: [C.k_ra8_sdmmc_spi_csd_response_len]u8 = undefined;
+            var csd: [C.ra8_sdmmc_spi_csd_response_len]u8 = undefined;
             build_csd_v2_32gib(&csd);
             queue_csd_read(&csd);
             queue_command_response_r1(test_r1_ready);
@@ -212,7 +212,7 @@ pub fn forC(comptime C: type) type {
 
         pub fn queue_write_block_tail(data_response: u8, busy_bytes: u32) void {
             mock_queue_idle(1);
-            mock_queue_idle(C.k_ra8_sdmmc_spi_block_size);
+            mock_queue_idle(C.ra8_sdmmc_spi_block_size);
             mock_queue_idle(2);
             mock_queue_byte(data_response);
             var i: u32 = 0;
@@ -227,8 +227,8 @@ pub fn forC(comptime C: type) type {
             mock_queue_idle(test_cmd_frame_bytes);
             mock_queue_byte(test_r1_ready);
             mock_queue_byte(test_data_token_start);
-            mock_queue_bytes(block, C.k_ra8_sdmmc_spi_block_size);
-            const crc: u16 = C.ra8_sdmmc_spi_crc16(block, C.k_ra8_sdmmc_spi_block_size);
+            mock_queue_bytes(block, C.ra8_sdmmc_spi_block_size);
+            const crc: u16 = C.ra8_sdmmc_spi_crc16(block, C.ra8_sdmmc_spi_block_size);
             mock_queue_byte(@intCast((crc >> 8) & sdmmc_spi_test_util_byte_mask));
             mock_queue_byte(@intCast(crc & sdmmc_spi_test_util_byte_mask));
             mock_queue_idle(1);
@@ -237,7 +237,7 @@ pub fn forC(comptime C: type) type {
         pub fn init_sdhc_ok() void {
             per_test_setup();
             queue_full_init_sdhc_32gib();
-            if (C.ra8_sdmmc_spi_init(&mock_transport) != C.k_ra8_ok) {
+            if (C.ra8_sdmmc_spi_init(&mock_transport) != C.ok) {
                 @panic("ra8_sdmmc_spi_init failed");
             }
         }

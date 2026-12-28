@@ -10,7 +10,7 @@ const console = @import("console_uart.zig");
 
 var cpuclk_hz: u32 = 0;
 var pclka_hz_state: u32 = 0;
-var port_err: c.Ra8Err = c.k_ra8_err_not_initialized;
+var port_err: c.Ra8Err = c.not_initialized;
 var worker: c.TX_THREAD = .{};
 var worker_name = "c6_cam_stream".*;
 var worker_stack: [c.c6_cam_worker_stack]u8 align(8) = @splat(0);
@@ -49,7 +49,7 @@ fn setupOrHalt() void {
     var bringup_cfg: c.Ra8BoardBringupCfg = .{ .console_baud = 0, .leds_mask = 0, .enable_interrupts = false };
     bringup_cfg.console_baud = c.c6_cam_uart_baud;
     var bringup_out: c.Ra8BoardBringupOut = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
-    if (c.ra8_board_bringup(&bringup_cfg, &bringup_out) != c.k_ra8_ok or c.ra8_isr_init() != c.k_ra8_ok) {
+    if (c.ra8_board_bringup(&bringup_cfg, &bringup_out) != c.ok or c.ra8_isr_init() != c.ok) {
         halt();
     }
     cpuclk_hz = bringup_out.cpuclk0_hz;
@@ -61,9 +61,9 @@ fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c.FwC6linkEvent) callconv(.c) vo
     _ = ctx;
     const event = event_opt orelse return;
     _ = @atomicRmw(u32, &events, .Add, 1, .monotonic);
-    if (event.kind == c.k_ra8_c6link_event_sta_connected) {
+    if (event.kind == c.ra8_c6link_event_sta_connected) {
         @atomicStore(bool, &connected, true, .monotonic);
-    } else if (event.kind == c.k_ra8_c6link_event_sta_disconnected) {
+    } else if (event.kind == c.ra8_c6link_event_sta_disconnected) {
         @atomicStore(bool, &disconnected, true, .monotonic);
         @atomicStore(u16, &disconnect_reason, event.reason, .monotonic);
     }
@@ -80,7 +80,7 @@ fn reportFault(stage: [:0]const u8, err: c.Ra8Err) void {
 fn openLink() c.Ra8Err {
     var cfg: c.FwC6linkCfg = .{};
     const err = c.ra8_esp_hosted_c6link_bind(&cfg.transport);
-    if (err != c.k_ra8_ok) return err;
+    if (err != c.ok) return err;
     cfg.arena = &arena_state;
     cfg.arena_bytes = arena_state.len;
     cfg.event_cb = onEvent;
@@ -91,7 +91,7 @@ fn openLink() c.Ra8Err {
 
 fn waitConnected() bool {
     for (0..c.c6_cam_assoc_polls) |_| {
-        _ = c.fw_c6link_poll(&link, c.k_ra8_c6link_announce_transfers, null);
+        _ = c.fw_c6link_poll(&link, c.ra8_c6link_announce_transfers, null);
         if (@atomicLoad(bool, &connected, .monotonic)) return true;
         if (@atomicLoad(bool, &disconnected, .monotonic)) return false;
         _ = c.tx_thread_sleep(c.c6_cam_assoc_gap_ms);
@@ -104,11 +104,11 @@ fn prepareLink() bool {
     console.puts("c6_cam: link_open=");
     console.puts(c.ra8_err_to_str(err_open));
     console.puts("\r\n");
-    if (err_open != c.k_ra8_ok) return false;
+    if (err_open != c.ok) return false;
 
     var version: c.FwC6linkFwVersion = .{};
-    const err_ready = c.fw_c6link_await_ready(&link, c.k_ra8_c6link_announce_transfers, &version);
-    if (err_ready != c.k_ra8_ok) {
+    const err_ready = c.fw_c6link_await_ready(&link, c.ra8_c6link_announce_transfers, &version);
+    if (err_ready != c.ok) {
         reportFault("await_ready", err_ready);
         return false;
     }
@@ -124,18 +124,18 @@ fn prepareLink() bool {
 
 fn associate(mac: *c.FwC6linkMac, credentials: *const np.Credentials) bool {
     var err = c.fw_c6link_wifi_start(&link);
-    if (err != c.k_ra8_ok) {
+    if (err != c.ok) {
         reportFault("wifi_start", err);
         return false;
     }
     err = c.fw_c6link_wifi_mac(&link, mac);
-    if (err != c.k_ra8_ok) {
+    if (err != c.ok) {
         reportFault("wifi_mac", err);
         return false;
     }
     var station: c.FwC6linkStaCfg = .{};
     err = c.fw_c6link_sta_cfg_set(&station, @ptrCast(&credentials.ssid), @ptrCast(&credentials.psk));
-    if (err != c.k_ra8_ok) {
+    if (err != c.ok) {
         fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
         reportFault("sta_cfg_set", err);
         return false;
@@ -145,7 +145,7 @@ fn associate(mac: *c.FwC6linkMac, credentials: *const np.Credentials) bool {
     @atomicStore(u16, &disconnect_reason, 0, .monotonic);
     err = c.fw_c6link_wifi_join(&link, &station);
     fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
-    if (err != c.k_ra8_ok) {
+    if (err != c.ok) {
         reportFault("wifi_join", err);
         return false;
     }
@@ -167,7 +167,7 @@ fn join(lease: *c.C6CamLease, credentials: *const np.Credentials) bool {
     var mac: c.FwC6linkMac = .{};
     if (!associate(&mac, credentials)) return false;
     const err = c.c6_cam_net_up(&link, &mac, lease);
-    if (err != c.k_ra8_ok or !lease.bound) {
+    if (err != c.ok or !lease.bound) {
         console.puts("c6_cam: FAIL DHCP err=");
         console.puts(c.ra8_err_to_str(err));
         console.puts("\r\n");
@@ -178,7 +178,7 @@ fn join(lease: *c.C6CamLease, credentials: *const np.Credentials) bool {
 
 fn prepareCamera() bool {
     const cam_err = c.c6_cam_camera_init();
-    if (cam_err != c.k_ra8_ok) {
+    if (cam_err != c.ok) {
         console.puts("c6_cam: FAIL camera init err=");
         console.puts(c.ra8_err_to_str(cam_err));
         c.c6_cam_camera_report_last_error();
@@ -189,7 +189,7 @@ fn prepareCamera() bool {
     var jpeg_bytes: u32 = 0;
     var timing: c.C6CamFrameTiming = .{};
     const cap_err = c.c6_cam_camera_capture_jpeg(@ptrCast(&jpeg), &jpeg_bytes, &timing);
-    if (cap_err != c.k_ra8_ok) {
+    if (cap_err != c.ok) {
         console.puts("c6_cam: FAIL camera selftest err=");
         console.puts(c.ra8_err_to_str(cap_err));
         c.c6_cam_camera_report_last_error();
@@ -208,13 +208,13 @@ fn prepareCamera() bool {
 }
 
 fn prepareMedia() bool {
-    if (c.ra8_sdramc_init() != c.k_ra8_ok) {
+    if (c.ra8_sdramc_init() != c.ok) {
         console.puts("c6_cam: FAIL SDRAM init\r\n");
         return false;
     }
     console.puts("c6_cam: sdram=PASS\r\n");
     const audio_err = c.c6_cam_audio_start();
-    if (audio_err != c.k_ra8_ok) {
+    if (audio_err != c.ok) {
         console.puts("c6_cam: FAIL audio init err=");
         console.puts(c.ra8_err_to_str(audio_err));
         console.puts("\r\n");
@@ -226,7 +226,7 @@ fn prepareMedia() bool {
 
 fn workerEntry(input: c.ULONG) callconv(.c) void {
     _ = input;
-    if (port_err != c.k_ra8_ok) {
+    if (port_err != c.ok) {
         console.puts("c6_cam: FAIL esp-hosted port init err=");
         console.puts(c.ra8_err_to_str(port_err));
         console.puts("\r\n");
@@ -237,7 +237,7 @@ fn workerEntry(input: c.ULONG) callconv(.c) void {
     defer credentials.clear();
 
     const provisioned = np.receive(&provision_uart, np.timeout_ms_default, &credentials);
-    if (provisioned != c.k_ra8_ok) {
+    if (provisioned != c.ok) {
         reportFault("runtime provisioning", provisioned);
         halt();
     }
@@ -263,7 +263,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         .pclk_hz = pclka_hz_state,
         .sck_hz = c.c6_cam_sck_hz,
         .edge_poll_ms = c.c6_cam_edge_poll_ms,
-        .sci_channel = c.k_ra8_board_pmod1_sci_channel,
+        .sci_channel = c.ra8_board_pmod1_sci_channel,
     };
     port_err = c.ra8_esp_hosted_port_init(&cfg);
     if (c.tx_thread_create(

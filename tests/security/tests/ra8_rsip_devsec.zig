@@ -10,9 +10,9 @@ const t_sig_cap: usize = 256;
 const t_rsa_key_bits: usize = 4096;
 const t_poison_word: u32 = 0xFF;
 const t_body_fill: u32 = 0xA5A5A5A5;
-const k_ra8_rsip_test_kv_fill: u8 = 0x7C;
-const k_ra8_rsip_test_kv_fill_w: u32 = 0x7C7C7C7C;
-const k_ra8_rsip_test_kv_tail_w: u32 = 0x3F3E3D3C;
+const ra8_rsip_test_kv_fill: u8 = 0x7C;
+const ra8_rsip_test_kv_fill_w: u32 = 0x7C7C7C7C;
+const ra8_rsip_test_kv_tail_w: u32 = 0x3F3E3D3C;
 
 fn internalPrep() void {
     c.ra8_fake_mmap_reset();
@@ -23,7 +23,7 @@ fn internalPrep() void {
 fn internalPrepRunning() !void {
     internalPrep();
     const cfg = c.Ra8RsipConfig{ .run_bist = true };
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_init(&cfg));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_init(&cfg));
 }
 
 fn internalKdfVec(op: c.Ra8RsipKdfOp, ikm: ?*const c.Ra8RsipKeyHandle, out: *c.Ra8RsipKeyHandle) c.Ra8Err {
@@ -34,66 +34,66 @@ fn internalKdfVec(op: c.Ra8RsipKdfOp, ikm: ?*const c.Ra8RsipKeyHandle, out: *c.R
 test "rsip rsa sign+verify" {
     try internalPrepRunning();
     var key: c.Ra8RsipKeyHandle = .{};
-    key.alg = @intCast(c.k_ra8_rsip_oem_cmd_rsa2048_priv);
-    key.body_words = c.k_ra8_rsip_handle_words_rsa2048_priv;
+    key.alg = @intCast(c.ra8_rsip_oem_cmd_rsa2048_priv);
+    key.body_words = c.ra8_rsip_handle_words_rsa2048_priv;
     const digest: [32]u8 = @splat(0);
     var sig: [t_sig_cap]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_rsa_sign(&key, 5, &digest, digest.len, &sig));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_2048, &digest, digest.len, &sig));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_rsa_verify(&key, c.ra8_rsip_rsa_2048, &digest, digest.len, &sig));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_rsa_sign(&key, 5, &digest, digest.len, &sig));
 }
 
 test "rsip rsa sign/encrypt/decrypt forward engine error" {
     try internalPrepRunning();
     var key: c.Ra8RsipKeyHandle = .{};
-    key.alg = @intCast(c.k_ra8_rsip_oem_cmd_rsa2048_priv);
-    key.body_words = c.k_ra8_rsip_handle_words_rsa2048_priv;
+    key.alg = @intCast(c.ra8_rsip_oem_cmd_rsa2048_priv);
+    key.body_words = c.ra8_rsip_handle_words_rsa2048_priv;
     const digest: [32]u8 = @splat(0);
     var sig: [t_sig_cap]u8 = @splat(0);
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_mbox_ret).* = 1;
+    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_2048, &digest, digest.len, &sig));
 
     const pt: [256]u8 = @splat(0);
     var ct: [t_sig_cap]u8 = @splat(0);
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_encrypt(&key, c.k_ra8_rsip_rsa_2048, c.k_ra8_rsip_rsa_pad_oaep, &pt, pt.len, &ct));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_mbox_ret).* = 1;
+    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_rsip_rsa_encrypt(&key, c.ra8_rsip_rsa_2048, c.ra8_rsip_rsa_pad_oaep, &pt, pt.len, &ct));
 
     var recovered: [t_sig_cap]u8 = @splat(0);
     var recovered_len: u32 = 0;
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_decrypt(&key, c.k_ra8_rsip_rsa_2048, c.k_ra8_rsip_rsa_pad_oaep, &ct, &recovered, recovered.len, &recovered_len));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_mbox_ret).* = 1;
+    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_rsip_rsa_decrypt(&key, c.ra8_rsip_rsa_2048, c.ra8_rsip_rsa_pad_oaep, &ct, &recovered, recovered.len, &recovered_len));
 }
 
 test "rsip ecdsa + ecdh" {
     try internalPrepRunning();
     var key: c.Ra8RsipKeyHandle = .{};
-    key.alg = @intCast(c.k_ra8_rsip_oem_cmd_ecc_secp256r1_priv);
-    key.body_words = c.k_ra8_rsip_handle_words_ecc256_priv;
+    key.alg = @intCast(c.ra8_rsip_oem_cmd_ecc_secp256r1_priv);
+    key.body_words = c.ra8_rsip_handle_words_ecc256_priv;
     const digest: [32]u8 = @splat(0);
     var sig: [t_blob_cap]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdsa_sign(&key, c.k_ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdsa_verify(&key, c.k_ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_ecdsa_sign(&key, c.ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_ecdsa_verify(&key, c.ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
 
     const peer_x: [32]u8 = @splat(0);
     const peer_y: [32]u8 = @splat(0);
     var shared: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdh_compute(&key, c.k_ra8_rsip_curve_secp256r1, &peer_x, &peer_y, &shared));
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_hmac_sha256), shared.alg);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_ecdh_compute(&key, c.ra8_rsip_curve_secp256r1, &peer_x, &peer_y, &shared));
+    try testing.expectEqual(@as(u32, c.ra8_rsip_oem_cmd_hmac_sha256), shared.alg);
 }
 
 test "rsip oem bl version" {
     try internalPrepRunning();
     var v0: u32 = t_poison_word;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_get(&v0));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_increment());
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_oem_bl_version_get(&v0));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_oem_bl_version_increment());
     var v1: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_get(&v1));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_oem_bl_version_get(&v1));
     try testing.expectEqual(v0 + 1, v1);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_lock());
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_state), c.ra8_rsip_oem_bl_version_increment());
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_oem_bl_version_lock());
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), c.ra8_rsip_oem_bl_version_increment());
 }
 
 test "rsip kv read/write/erase/count" {
@@ -102,40 +102,40 @@ test "rsip kv read/write/erase/count" {
     for (&blob, 0..) |*b, i| {
         b.* = @truncate(i);
     }
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kv_write(3, &blob));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kv_write(3, &blob));
 
-    try testing.expectEqual(k_ra8_rsip_test_kv_tail_w, c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_data).*);
-    try testing.expectEqual(@as(u32, 3), c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_slot).*);
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_write), c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_ctrl).*);
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_write), c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_op).*);
+    try testing.expectEqual(ra8_rsip_test_kv_tail_w, c.ra8_rsip_reg32(c.ra8_rsip_off_kv_data).*);
+    try testing.expectEqual(@as(u32, 3), c.ra8_rsip_reg32(c.ra8_rsip_off_kv_slot).*);
+    try testing.expectEqual(@as(u32, c.ra8_rsip_kv_op_write), c.ra8_rsip_reg32(c.ra8_rsip_off_kv_ctrl).*);
+    try testing.expectEqual(@as(u32, c.ra8_rsip_kv_op_write), c.ra8_rsip_reg32(c.ra8_rsip_off_mbox_op).*);
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_data).* = k_ra8_rsip_test_kv_fill_w;
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kv_data).* = ra8_rsip_test_kv_fill_w;
     var back: [t_blob_cap]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kv_read(3, &back));
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_read), c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_ctrl).*);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kv_read(3, &back));
+    try testing.expectEqual(@as(u32, c.ra8_rsip_kv_op_read), c.ra8_rsip_reg32(c.ra8_rsip_off_kv_ctrl).*);
     for (back) |b| {
-        try testing.expectEqual(k_ra8_rsip_test_kv_fill, b);
+        try testing.expectEqual(ra8_rsip_test_kv_fill, b);
     }
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kv_erase(3));
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_erase), c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_ctrl).*);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kv_erase(3));
+    try testing.expectEqual(@as(u32, c.ra8_rsip_kv_op_erase), c.ra8_rsip_reg32(c.ra8_rsip_off_kv_ctrl).*);
 
     var count: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kv_count(&count));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kv_count(&count));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_kv_read(99, &back));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_kv_write(99, &blob));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_kv_erase(99));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_kv_read(3, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_kv_write(3, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_kv_count(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_kv_read(99, &back));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_kv_write(99, &blob));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_kv_erase(99));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_kv_read(3, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_kv_write(3, null));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_kv_count(null));
 }
 
 test "rsip kv engine error" {
     try internalPrepRunning();
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
+    c.ra8_rsip_reg32(c.ra8_rsip_off_mbox_ret).* = 1;
     var back: [t_blob_cap]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_kv_read(3, &back));
+    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), c.ra8_rsip_kv_read(3, &back));
     try testing.expectEqual(@as(u8, 0x00), back[0]);
 }
 
@@ -143,139 +143,139 @@ test "rsip key wrap/unwrap" {
     try internalPrepRunning();
     const kek_bytes: [16]u8 = @splat(0);
     var kek: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&kek_bytes, &kek));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_aes128_install_plain(&kek_bytes, &kek));
 
     var src: c.Ra8RsipKeyHandle = .{};
-    src.alg = @intCast(c.k_ra8_rsip_oem_cmd_aes128);
-    src.body_words = c.k_ra8_rsip_handle_words_aes128;
+    src.alg = @intCast(c.ra8_rsip_oem_cmd_aes128);
+    src.body_words = c.ra8_rsip_handle_words_aes128;
     for (0..src.body_words) |i| {
         src.body[i] = t_body_fill ^ @as(u32, @intCast(i));
     }
 
     const iv: [16]u8 = @splat(0);
     var blob: [t_blob_cap]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_key_wrap(&kek, &iv, &src, &blob));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_key_wrap(&kek, &iv, &src, &blob));
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kw_handle).* = @intCast(c.k_ra8_rsip_oem_cmd_aes128);
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kw_handle).* = @intCast(c.ra8_rsip_oem_cmd_aes128);
     var dest: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_key_unwrap(&kek, &iv, &blob, &dest));
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes128), dest.alg);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_key_unwrap(&kek, &iv, &blob, &dest));
+    try testing.expectEqual(@as(u32, c.ra8_rsip_oem_cmd_aes128), dest.alg);
 
     var bad_kek = src;
-    bad_kek.alg = @intCast(c.k_ra8_rsip_oem_cmd_chacha20);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_key_wrap(&bad_kek, &iv, &src, &blob));
+    bad_kek.alg = @intCast(c.ra8_rsip_oem_cmd_chacha20);
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_key_wrap(&bad_kek, &iv, &src, &blob));
 }
 
 test "rsip kdf" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
     var ikm: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &key, key.len, &ikm));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_hmac_install_plain(c.ra8_rsip_oem_cmd_hmac_sha256, &key, key.len, &ikm));
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kdf_out).* = @intCast(c.k_ra8_rsip_oem_cmd_hmac_sha256);
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kdf_out).* = @intCast(c.ra8_rsip_oem_cmd_hmac_sha256);
     const label = [8]u8{ 'l', 'a', 'b', 'e', 'l', 0, 0, 0 };
     var out: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kdf(c.k_ra8_rsip_kdf_op_hkdf_sha256, &ikm, &label, label.len, null, 0, 32, &out));
-    try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_hmac_sha256), out.alg);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kdf(c.ra8_rsip_kdf_op_hkdf_sha256, &ikm, &label, label.len, null, 0, 32, &out));
+    try testing.expectEqual(@as(u32, c.ra8_rsip_oem_cmd_hmac_sha256), out.alg);
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kdf_out).* = @intCast(c.k_ra8_rsip_oem_cmd_hmac_sha256);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kdf(c.k_ra8_rsip_kdf_op_huk_label, null, &label, label.len, null, 0, 32, &out));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kdf_out).* = @intCast(c.ra8_rsip_oem_cmd_hmac_sha256);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_kdf(c.ra8_rsip_kdf_op_huk_label, null, &label, label.len, null, 0, 32, &out));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_kdf(c.k_ra8_rsip_kdf_op_hkdf_sha256, null, &label, label.len, null, 0, 32, &out));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_kdf(c.k_ra8_rsip_kdf_op_hkdf_sha256, &ikm, &label, label.len, null, 0, 0, &out));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_kdf(c.ra8_rsip_kdf_op_hkdf_sha256, null, &label, label.len, null, 0, 32, &out));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_kdf(c.ra8_rsip_kdf_op_hkdf_sha256, &ikm, &label, label.len, null, 0, 0, &out));
 }
 
 test "rsip life" {
     try internalPrepRunning();
-    var st: c.Ra8RsipLifeState = c.k_ra8_rsip_life_cm;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_life_get(&st));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_life_advance(c.k_ra8_rsip_life_dpl));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_life_get(&st));
-    try testing.expectEqual(@as(c.Ra8RsipLifeState, c.k_ra8_rsip_life_dpl), st);
+    var st: c.Ra8RsipLifeState = c.ra8_rsip_life_cm;
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_life_get(&st));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_life_advance(c.ra8_rsip_life_dpl));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_life_get(&st));
+    try testing.expectEqual(@as(c.Ra8RsipLifeState, c.ra8_rsip_life_dpl), st);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_state), c.ra8_rsip_life_advance(c.k_ra8_rsip_life_cm));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_life_advance(99));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_life_get(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), c.ra8_rsip_life_advance(c.ra8_rsip_life_cm));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_life_advance(99));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_life_get(null));
 }
 
 test "rsip debug level" {
     try internalPrepRunning();
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_debug_level_set(c.k_ra8_rsip_debug_al1));
-    var out: c.Ra8RsipDebugLevel = c.k_ra8_rsip_debug_al0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_debug_level_get(&out));
-    try testing.expectEqual(@as(c.Ra8RsipDebugLevel, c.k_ra8_rsip_debug_al1), out);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_debug_level_set(99));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_debug_level_get(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_debug_level_set(c.ra8_rsip_debug_al1));
+    var out: c.Ra8RsipDebugLevel = c.ra8_rsip_debug_al0;
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_debug_level_get(&out));
+    try testing.expectEqual(@as(c.Ra8RsipDebugLevel, c.ra8_rsip_debug_al1), out);
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_debug_level_set(99));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_debug_level_get(null));
 }
 
 test "rsip tamper + dpa" {
     try internalPrepRunning();
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_tamper_enable(@as(u32, c.k_ra8_rsip_tamper_src_ext0) | @as(u32, c.k_ra8_rsip_tamper_src_volt)));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_tamper_enable(@as(u32, c.ra8_rsip_tamper_src_ext0) | @as(u32, c.ra8_rsip_tamper_src_volt)));
     var flags: u32 = 0;
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_tamper_status(&flags));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_tamper_ack(c.k_ra8_rsip_tamper_src_ext0));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_tamper_status(&flags));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_tamper_ack(c.ra8_rsip_tamper_src_ext0));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_tamper_enable(0xFFFFFFFF));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_tamper_ack(0));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_tamper_ack(0xFFFFFFFF));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_tamper_status(null));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_tamper_enable(0xFFFFFFFF));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_tamper_ack(0));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_tamper_ack(0xFFFFFFFF));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), c.ra8_rsip_tamper_status(null));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_dpa_arm(true));
-    try testing.expect((c.ra8_rsip_reg32(c.k_ra8_rsip_off_ctrl).* & @as(u32, c.k_ra8_rsip_mask_ctrl_dpa_arm)) != 0);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_dpa_arm(false));
-    try testing.expect((c.ra8_rsip_reg32(c.k_ra8_rsip_off_ctrl).* & @as(u32, c.k_ra8_rsip_mask_ctrl_dpa_arm)) == 0);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_dpa_arm(true));
+    try testing.expect((c.ra8_rsip_reg32(c.ra8_rsip_off_ctrl).* & @as(u32, c.ra8_rsip_mask_ctrl_dpa_arm)) != 0);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_dpa_arm(false));
+    try testing.expect((c.ra8_rsip_reg32(c.ra8_rsip_off_ctrl).* & @as(u32, c.ra8_rsip_mask_ctrl_dpa_arm)) == 0);
 }
 
 test "rsip dotf route" {
     try internalPrepRunning();
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_dotf_route(0, 5, true));
-    try testing.expect((c.ra8_rsip_reg32(c.k_ra8_rsip_off_dotf0_ctrl).* & @as(u32, c.k_ra8_rsip_dotf_on)) != 0);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_dotf_route(1, 0, false));
-    try testing.expectEqual(@as(u32, 0), c.ra8_rsip_reg32(c.k_ra8_rsip_off_dotf1_ctrl).*);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_dotf_route(2, 0, true));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_dotf_route(0, 99, true));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_dotf_route(0, 5, true));
+    try testing.expect((c.ra8_rsip_reg32(c.ra8_rsip_off_dotf0_ctrl).* & @as(u32, c.ra8_rsip_dotf_on)) != 0);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_dotf_route(1, 0, false));
+    try testing.expectEqual(@as(u32, 0), c.ra8_rsip_reg32(c.ra8_rsip_off_dotf1_ctrl).*);
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_dotf_route(2, 0, true));
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_dotf_route(0, 99, true));
 }
 
 test "rsip rsa_sign MC/DC: 4-cond size selector" {
     try internalPrepRunning();
     var key: c.Ra8RsipKeyHandle = .{};
-    key.alg = @intCast(c.k_ra8_rsip_sym_alg_aes128);
+    key.alg = @intCast(c.ra8_rsip_sym_alg_aes128);
     const digest: [64]u8 = @splat(0);
     var sig: [t_rsa_key_bits / 8]u8 = @splat(0);
-    _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_1024, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_3072, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_4096, &digest, digest.len, &sig);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_rsa_sign(&key, 999, &digest, digest.len, &sig));
+    _ = c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_1024, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_2048, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_3072, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_sign(&key, c.ra8_rsip_rsa_4096, &digest, digest.len, &sig);
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_rsa_sign(&key, 999, &digest, digest.len, &sig));
 }
 
 test "rsip rsa_verify MC/DC: 4-cond size selector" {
     try internalPrepRunning();
     var key: c.Ra8RsipKeyHandle = .{};
-    key.alg = @intCast(c.k_ra8_rsip_sym_alg_aes128);
+    key.alg = @intCast(c.ra8_rsip_sym_alg_aes128);
     const digest: [64]u8 = @splat(0);
     var sig: [t_rsa_key_bits / 8]u8 = @splat(0);
-    _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_1024, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_3072, &digest, digest.len, &sig);
-    _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_4096, &digest, digest.len, &sig);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_rsa_verify(&key, 999, &digest, digest.len, &sig));
+    _ = c.ra8_rsip_rsa_verify(&key, c.ra8_rsip_rsa_1024, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_verify(&key, c.ra8_rsip_rsa_2048, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_verify(&key, c.ra8_rsip_rsa_3072, &digest, digest.len, &sig);
+    _ = c.ra8_rsip_rsa_verify(&key, c.ra8_rsip_rsa_4096, &digest, digest.len, &sig);
+    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), c.ra8_rsip_rsa_verify(&key, 999, &digest, digest.len, &sig));
 }
 
 test "rsip kdf MC/DC: (HKDF256||HKDF384||HKDF512) && ikm==NULL" {
     try internalPrepRunning();
     const hmac_key: [32]u8 = @splat(0);
     var ikm: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &hmac_key, hmac_key.len, &ikm));
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_hmac_install_plain(c.ra8_rsip_oem_cmd_hmac_sha256, &hmac_key, hmac_key.len, &ikm));
 
     var out: c.Ra8RsipKeyHandle = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha256, null, &out));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha384, null, &out));
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha512, null, &out));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), internalKdfVec(c.ra8_rsip_kdf_op_hkdf_sha256, null, &out));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), internalKdfVec(c.ra8_rsip_kdf_op_hkdf_sha384, null, &out));
+    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), internalKdfVec(c.ra8_rsip_kdf_op_hkdf_sha512, null, &out));
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kdf_out).* = @intCast(c.k_ra8_rsip_oem_cmd_hmac_sha256);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), internalKdfVec(c.k_ra8_rsip_kdf_op_huk_label, null, &out));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kdf_out).* = @intCast(c.ra8_rsip_oem_cmd_hmac_sha256);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), internalKdfVec(c.ra8_rsip_kdf_op_huk_label, null, &out));
 
-    c.ra8_rsip_reg32(c.k_ra8_rsip_off_kdf_out).* = @intCast(c.k_ra8_rsip_oem_cmd_hmac_sha256);
-    try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha256, &ikm, &out));
+    c.ra8_rsip_reg32(c.ra8_rsip_off_kdf_out).* = @intCast(c.ra8_rsip_oem_cmd_hmac_sha256);
+    try testing.expectEqual(@as(c.Ra8Err, c.ok), internalKdfVec(c.ra8_rsip_kdf_op_hkdf_sha256, &ikm, &out));
 }

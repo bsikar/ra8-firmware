@@ -14,12 +14,12 @@ test "ra8_stack_canary_check returns ok on host" {
     c.ra8_fake_mmap_reset();
     // On the host the canary range is compiled out via
     // RA8_OFF_TARGET and the function always reports success.
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), fw_core.infrastructure.stackCanaryCheck());
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), fw_core.infrastructure.stackCanaryCheck());
 }
 
 test "ra8_infrastructure_init is safe to call twice" {
     c.ra8_fake_mmap_reset();
     fw_core.infrastructure.init();
     fw_core.infrastructure.init();
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), fw_core.infrastructure.stackCanaryCheck());
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), fw_core.infrastructure.stackCanaryCheck());
 }

@@ -12,7 +12,7 @@ const sdmmc_spi_write_lit_xd: u8 = 0x0D;
 const sdmmc_spi_write_lit_5: u32 = 5;
 const sdmmc_spi_write_lit_11: u32 = 11;
 
-const block_size: usize = c.k_ra8_sdmmc_spi_block_size;
+const block_size: usize = c.ra8_sdmmc_spi_block_size;
 
 fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
 
@@ -39,7 +39,7 @@ fn queueMultiWriteLead(cmd25_r1: u8) void {
 fn queueMultiDataBlock(data_response: u8) void {
     sd_util.mock_queue_idle(1);
     sd_util.mock_queue_idle(1);
-    sd_util.mock_queue_idle(c.k_ra8_sdmmc_spi_block_size);
+    sd_util.mock_queue_idle(c.ra8_sdmmc_spi_block_size);
     sd_util.mock_queue_idle(2);
     sd_util.mock_queue_byte(data_response);
     sd_util.mock_queue_byte(sd_util.mock_xfer_byte_idle);
@@ -69,7 +69,7 @@ test "sdmmc spi write block happy path" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
 
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_write_block_tail(sd_util.test_data_response_accept, 1);
@@ -78,7 +78,7 @@ test "sdmmc spi write block happy path" {
     for (0..block_size) |i| {
         buf[i] = @truncate(@as(u32, @intCast(i)) & sdmmc_spi_write_lit_xff);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_write_block(1, &buf));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_write_block(1, &buf));
 }
 
 test "sdmmc spi write block detects write error" {
@@ -90,13 +90,13 @@ test "sdmmc spi write block detects write error" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
 
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_write_block_tail(sdmmc_spi_write_lit_xd, 0);
 
     const buf: [block_size]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_write_block(2, &buf));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_write_block(2, &buf));
 }
 
 test "sdmmc spi erase blocks verifies zero" {
@@ -107,30 +107,30 @@ test "sdmmc spi erase blocks verifies zero" {
     }
 
     sd_util.per_test_setup();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_erase_blocks(0, 64));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_erase_blocks(0, 64));
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sdmmc_spi_erase_blocks(0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_sdmmc_spi_erase_blocks(cap, 1));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_sdmmc_spi_erase_blocks(cap - 1, 2));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_sdmmc_spi_erase_blocks(0, 0));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_sdmmc_spi_erase_blocks(cap, 1));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_sdmmc_spi_erase_blocks(cap - 1, 2));
 
     queueEraseBlocksOk();
     const zeros: [block_size]u8 = @splat(0);
     sd_util.queue_read_back(&zeros);
     queueEraseBlocksOk();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_erase_blocks(0, 64));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_erase_blocks(0, 64));
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport));
     queueEraseBlocksOk();
     const ones: [block_size]u8 = @splat(sdspi_wr_idle_byte);
     sd_util.queue_read_back(&ones);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_sdmmc_spi_erase_blocks(0, 64));
+    try std.testing.expectEqual(c.not_supported, c.ra8_sdmmc_spi_erase_blocks(0, 64));
 }
 
 test "sdmmc spi write block rejects uninit and oor" {
@@ -143,12 +143,12 @@ test "sdmmc spi write block rejects uninit and oor" {
     const buf: [block_size]u8 = @splat(0);
 
     sd_util.per_test_setup();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_sdmmc_spi_write_block(0, &buf));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_sdmmc_spi_write_block(0, &buf));
 
     sd_util.init_sdhc_ok();
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_sdmmc_spi_write_block(cap, &buf));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_sdmmc_spi_write_block(cap, &buf));
 }
 
 test "sdmmc spi write block command errors" {
@@ -162,11 +162,11 @@ test "sdmmc spi write block command errors" {
 
     sd_util.init_sdhc_ok();
     sd_util.queue_command_response_r1(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_write_block(1, &buf));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_write_block(1, &buf));
 
     sd_util.init_sdhc_ok();
     sd_util.mock_arm_xfer_fail(2);
-    try std.testing.expect(c.ra8_sdmmc_spi_write_block(1, &buf) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_sdmmc_spi_write_block(1, &buf) != c.ok);
 }
 
 test "sdmmc spi write block per byte fallback" {
@@ -178,7 +178,7 @@ test "sdmmc spi write block per byte fallback" {
 
     sd_util.per_test_setup();
     sd_util.queue_full_init_sdhc_32gib();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport_no_bulk));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_init(&sd_util.mock_transport_no_bulk));
 
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_write_block_tail(sd_util.test_data_response_accept, 1);
@@ -187,7 +187,7 @@ test "sdmmc spi write block per byte fallback" {
     for (0..block_size) |i| {
         buf[i] = @truncate((@as(u32, @intCast(i)) * sdmmc_spi_write_lit_5) & sdmmc_spi_write_lit_xff);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_write_block(1, &buf));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_write_block(1, &buf));
 }
 
 test "sdmmc spi write blocks arg guards" {
@@ -201,15 +201,15 @@ test "sdmmc spi write blocks arg guards" {
 
     sd_util.init_sdhc_ok();
     var cap: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_get_capacity(&cap));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_get_capacity(&cap));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_write_blocks(0, &buf, 0));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_sdmmc_spi_write_blocks(cap, &buf, 1));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_sdmmc_spi_write_blocks(cap - 1, &buf, 2));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_write_blocks(0, &buf, 0));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_sdmmc_spi_write_blocks(cap, &buf, 1));
+    try std.testing.expectEqual(c.out_of_range, c.ra8_sdmmc_spi_write_blocks(cap - 1, &buf, 2));
 
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_write_block_tail(sd_util.test_data_response_accept, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_write_blocks(5, &buf, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_write_blocks(5, &buf, 1));
 }
 
 test "sdmmc spi write blocks multi happy" {
@@ -230,7 +230,7 @@ test "sdmmc spi write blocks multi happy" {
     for (0..(block_size * 2)) |i| {
         buf[i] = @truncate((@as(u32, @intCast(i)) * sdmmc_spi_write_lit_11) & sdmmc_spi_write_lit_xff);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
+    try std.testing.expectEqual(c.ok, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
 }
 
 test "sdmmc spi write blocks cmd25 rejected" {
@@ -244,11 +244,11 @@ test "sdmmc spi write blocks cmd25 rejected" {
 
     sd_util.init_sdhc_ok();
     queueMultiWriteLead(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
 
     sd_util.init_sdhc_ok();
     sd_util.mock_arm_xfer_fail(2);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_sdmmc_spi_write_blocks(2, &buf, 2));
 }
 
 test "sdmmc spi erase blocks error legs" {
@@ -260,18 +260,18 @@ test "sdmmc spi erase blocks error legs" {
 
     sd_util.init_sdhc_ok();
     sd_util.queue_command_response_r1(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
 
     sd_util.init_sdhc_ok();
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_command_response_r1(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
 
     sd_util.init_sdhc_ok();
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);
     queueCmd38R1Error(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
 
     sd_util.init_sdhc_ok();
     queueEraseBlocksOk();
@@ -279,12 +279,12 @@ test "sdmmc spi erase blocks error legs" {
     sd_util.mock_queue_idle(sd_util.test_cmd_frame_bytes);
     sd_util.mock_queue_byte(sd_util.test_r1_illegal_cmd);
     sd_util.mock_queue_idle(1);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
 
     sd_util.init_sdhc_ok();
     queueEraseBlocksOk();
     const zeros: [block_size]u8 = @splat(0);
     sd_util.queue_read_back(&zeros);
     sd_util.queue_command_response_r1(sd_util.test_r1_illegal_cmd);
-    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
+    try std.testing.expectEqual(c.protocol_error, c.ra8_sdmmc_spi_erase_blocks(0, 4));
 }

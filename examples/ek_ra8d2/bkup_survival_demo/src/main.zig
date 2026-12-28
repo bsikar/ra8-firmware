@@ -8,7 +8,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_reset_rstsr1_swrf_msk: u32 = 0x00000004;
+const ra8_reset_rstsr1_swrf_msk: u32 = 0x00000004;
 
 const bkup_demo_baud: u32 = 115200;
 const bkup_demo_period_ms: u32 = 1000;
@@ -152,7 +152,7 @@ fn emitStatus(good: bool) void {
 }
 
 fn isBoot2(rstsr1: u32, sentinel: u32, prev_boot: u32) bool {
-    if ((rstsr1 & k_ra8_reset_rstsr1_swrf_msk) == 0) return false;
+    if ((rstsr1 & ra8_reset_rstsr1_swrf_msk) == 0) return false;
     return sentinel == bkup_demo_sentinel and prev_boot == 1;
 }
 

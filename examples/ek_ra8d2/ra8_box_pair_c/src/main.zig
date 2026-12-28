@@ -6,9 +6,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_bringup_led1: u32 = 1 << 0;
+const ra8_ok: u16 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_bringup_led1: u32 = 1 << 0;
 const pair_baud: u32 = 115200;
 const pair_period_ms: u32 = 1000;
 const pair_banner_bytes: usize = 96;
@@ -88,9 +88,9 @@ fn emitBanner(ok: bool, res: *const BoxPairResult) void {
 }
 
 fn setupOrHalt() void {
-    const cfg = BringupCfg{ .console_baud = pair_baud, .leds_mask = k_ra8_board_bringup_led1 };
+    const cfg = BringupCfg{ .console_baud = pair_baud, .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
 }
 
 pub fn main() void {
@@ -107,7 +107,7 @@ pub fn main() void {
     pass_latch.* = 1;
     while (true) {
         emitBanner(true, &result);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        if (ra8_board_led_toggle(ra8_board_led1) != ra8_ok) break;
         ra8_delay_ms(pair_period_ms);
     }
     panicHalt();

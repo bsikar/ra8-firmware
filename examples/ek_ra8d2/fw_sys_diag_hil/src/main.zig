@@ -15,7 +15,7 @@ const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
+const ok: u16 = 0;
 const baud: u32 = 115_200;
 
 extern fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) callconv(.c) f64;
@@ -139,7 +139,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
 
     // 5. Silicon register + DLM + binary64 FPU sanity probes
     var dlm_st: hal.sys.dlm.DlmStatus = .{};
-    if (hal.sys.dlm.ra8_dlm_get_status(&dlm_st) == k_ra8_ok) {
+    if (hal.sys.dlm.ra8_dlm_get_status(&dlm_st) == ok) {
         @as(*volatile u32, &g_sysdiag_dlm_lifecycle).* = dlm_st.lifecycle;
     }
     const mrcpfb = hal.regs.mrms.ra8_mrms_mrcpfb().*;
@@ -168,7 +168,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = baud };
     var out: BringupOut = .{};
-    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != ok) {
         emit("fw_sys_diag_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

@@ -15,10 +15,10 @@ const ra8_prcr_test_prc4_msk: u16 = 0x0010;
 const ra8_prcr_test_prc5_msk: u16 = 0x0020;
 
 test "prcr unlock-cgc constant matches FSP key|PRC0" {
-    try std.testing.expectEqual(ra8_prcr_test_key_only, @as(u16, @intCast(c.k_ra8_prcr_lock_all)));
+    try std.testing.expectEqual(ra8_prcr_test_key_only, @as(u16, @intCast(c.ra8_prcr_lock_all)));
     try std.testing.expectEqual(
         ra8_prcr_test_key_only | ra8_prcr_test_prc0_msk,
-        @as(u16, @intCast(c.k_ra8_prcr_unlock_cgc)),
+        @as(u16, @intCast(c.ra8_prcr_unlock_cgc)),
     );
 }
 
@@ -28,7 +28,7 @@ test "ra8_prot_scope_begin unlocks for body and ra8_prot_scope_end relocks after
     try std.testing.expectEqual(@as(u16, 0), c.ra8_sys_prcr().*);
 
     var observed_during_body: u16 = 0;
-    var once: u32 = c.ra8_prot_scope_begin(@intCast(c.k_ra8_prcr_unlock_cgc));
+    var once: u32 = c.ra8_prot_scope_begin(@intCast(c.ra8_prcr_unlock_cgc));
     while (once != 0) : (once = c.ra8_prot_scope_end()) {
         observed_during_body = c.ra8_sys_prcr().*;
     }
@@ -45,7 +45,7 @@ test "ra8_prot_scope_begin leaves unlocked on break until explicit ra8_sys_prcr_
     c.ra8_fake_mmap_reset();
 
     var observed_during_body: u16 = 0;
-    var once: u32 = c.ra8_prot_scope_begin(@intCast(c.k_ra8_prcr_unlock_cgc));
+    var once: u32 = c.ra8_prot_scope_begin(@intCast(c.ra8_prcr_unlock_cgc));
     while (once != 0) : (once = c.ra8_prot_scope_end()) {
         observed_during_body = c.ra8_sys_prcr().*;
         break;
@@ -53,7 +53,7 @@ test "ra8_prot_scope_begin leaves unlocked on break until explicit ra8_sys_prcr_
 
     try std.testing.expect((observed_during_body & ra8_prcr_test_prc0_msk) != 0);
     const after: u16 = c.ra8_sys_prcr().*;
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_prcr_unlock_cgc)), after);
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_prcr_unlock_cgc)), after);
 
     c.ra8_sys_prcr_lock_all();
     try std.testing.expectEqual(ra8_prcr_test_key_only, c.ra8_sys_prcr().*);
@@ -63,7 +63,7 @@ test "ra8_sys_prcr_unlock_cgc and lock_all helpers" {
     c.ra8_fake_mmap_reset();
 
     c.ra8_sys_prcr_unlock_cgc();
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_prcr_unlock_cgc)), c.ra8_sys_prcr().*);
+    try std.testing.expectEqual(@as(u16, @intCast(c.ra8_prcr_unlock_cgc)), c.ra8_sys_prcr().*);
 
     c.ra8_sys_prcr_lock_all();
     try std.testing.expectEqual(ra8_prcr_test_key_only, c.ra8_sys_prcr().*);
@@ -76,6 +76,6 @@ test "PRCR class-to-bit mapping cross-verified against FSP" {
     try std.testing.expectEqual(@as(u16, 0x0010), ra8_prcr_test_prc4_msk);
     try std.testing.expectEqual(@as(u16, 0x0020), ra8_prcr_test_prc5_msk);
 
-    try std.testing.expectEqual(ra8_prcr_test_prc0_msk, @as(u16, @intCast(c.k_ra8_prcr_grp0_cgc)));
-    try std.testing.expectEqual(ra8_prcr_test_prc1_msk, @as(u16, @intCast(c.k_ra8_prcr_grp1_lpm)));
+    try std.testing.expectEqual(ra8_prcr_test_prc0_msk, @as(u16, @intCast(c.ra8_prcr_grp0_cgc)));
+    try std.testing.expectEqual(ra8_prcr_test_prc1_msk, @as(u16, @intCast(c.ra8_prcr_grp1_lpm)));
 }

@@ -21,9 +21,9 @@ fn fillBuf() void {
 
 fn runOne(output: *c.Ra8TestOutput, errors: *c.Ra8TestOutput, name: []const u8, len: u32) void {
     var crc: u32 = 0;
-    var iters: u64 = c.k_ra8_bench_min_iters;
+    var iters: u64 = c.ra8_bench_min_iters;
     var ns: u64 = 0;
-    while (iters <= c.k_ra8_bench_max_iters) : (iters *= 2) {
+    while (iters <= c.ra8_bench_max_iters) : (iters *= 2) {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
@@ -32,7 +32,7 @@ fn runOne(output: *c.Ra8TestOutput, errors: *c.Ra8TestOutput, name: []const u8, 
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;
-        if ((ns / c.k_ra8_bench_ns_per_us) >= c.k_ra8_bench_min_us) break;
+        if ((ns / c.ra8_bench_ns_per_us) >= c.ra8_bench_min_us) break;
     }
     _ = c.internal_bench_report(output, name, iters, ns, len);
     if (crc == crc_impossible_result) {
@@ -52,7 +52,7 @@ pub fn main() u8 {
     }
     _ = c.internal_bench_print_header(&output, "bench_ra8_crc");
     fillBuf();
-    if (c.ra8_crc_init(c.k_ra8_crc_poly_32_ieee802_3) != c.k_ra8_ok) {
+    if (c.ra8_crc_init(c.ra8_crc_poly_32_ieee802_3) != c.ok) {
         _ = c.internal_test_output_text(&errors, "ra8_crc_init failed\n");
         return 1;
     }

@@ -4,14 +4,14 @@ const fs = @import("fw_fs");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_err_invalid_size: u32 = 0x105;
-const k_ra8_err_checksum_mismatch: u32 = 0x502;
-const k_ra8_err_null_ptr: u32 = 0x504;
+const ok: u32 = 0;
+const invalid_size: u32 = 0x105;
+const checksum_mismatch: u32 = 0x502;
+const null_ptr: u32 = 0x504;
 
-const k_ra8_fs_mode_read: u8 = 0;
-const k_ra8_fs_type_fat12: u8 = 12;
-const k_ra8_io_block_size_bytes: usize = 512;
+const ra8_fs_mode_read: u8 = 0;
+const ra8_fs_type_fat12: u8 = 12;
+const ra8_io_block_size_bytes: usize = 512;
 
 const demo_uart_baud: u32 = 115200;
 const demo_disk_blocks: u32 = 512;
@@ -113,18 +113,18 @@ inline fn ra8_fs_close(f: ?*anyopaque) u32 {
 
 const tag = "ra8_io_cache_demo";
 
-var disk: [demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var disk: [demo_disk_blocks * ra8_io_block_size_bytes]u8 = @splat(0);
 var under_state = Ra8IoBlockdev{};
 var ustate = Ra8IoBlockdevRamState{};
 var cached = Ra8IoBlockdev{};
 var cstate = Ra8IoBlockdevCacheState{};
-var cache_data: [demo_cache_slots * k_ra8_io_block_size_bytes]u8 = @splat(0);
+var cache_data: [demo_cache_slots * ra8_io_block_size_bytes]u8 = @splat(0);
 var cache_slots: [demo_cache_slots]Ra8IoBlockdevCacheSlot = @splat(Ra8IoBlockdevCacheSlot{});
 var be_state = Ra8FsBackend{};
 var uart = Ra8IoStream{};
 
 fn checkErr(e: u32, msg: [:0]const u8) u32 {
-    if (e != k_ra8_ok) ra8_log_emit_error_val(tag, msg.ptr, e);
+    if (e != ok) ra8_log_emit_error_val(tag, msg.ptr, e);
     return e;
 }
 
@@ -135,63 +135,63 @@ fn demoPrint(msg: [:0]const u8) void {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = demo_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok or ra8_board_console_stream(&uart) != k_ra8_ok) {
+    if (ra8_board_bringup(&cfg, &out) != ok or ra8_board_console_stream(&uart) != ok) {
         while (true) {}
     }
 }
 
 fn demoMount(out_mnt: *?*anyopaque) u32 {
     var e = checkErr(ra8_io_blockdev_ram_init(&under_state, &ustate, &disk, demo_disk_blocks, false), "blockdev init");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = checkErr(ra8_io_blockdev_cache_init(&cached, &cstate, &under_state, &cache_data, &cache_slots, demo_cache_slots), "cache init");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = checkErr(ra8_io_blockdev_as_fs_backend(&cached, &be_state), "fs bridge");
-    if (e != k_ra8_ok) return e;
-    const opts = Ra8FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "RAIO" };
+    if (e != ok) return e;
+    const opts = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RAIO" };
     e = checkErr(ra8_fs_format(&be_state, &opts), "format");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     e = checkErr(ra8_fs_mount(&be_state, out_mnt), "mount");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
     return checkErr(ra8_io_vfs_mount("ram", out_mnt.*), "vfs mount");
 }
 
 fn readOnce(expect: [*]const u8) u32 {
     var f: ?*anyopaque = null;
-    const e = checkErr(ra8_io_vfs_open("ram:/HELLO.TXT", k_ra8_fs_mode_read, &f), "open");
-    if (e != k_ra8_ok) return e;
+    const e = checkErr(ra8_io_vfs_open("ram:/HELLO.TXT", ra8_fs_mode_read, &f), "open");
+    if (e != ok) return e;
     var got: [demo_payload]u8 = @splat(0);
     var got_len: u32 = 0;
     const read_err = checkErr(ra8_fs_read(f, &got, demo_payload, &got_len), "read");
     const close_err = checkErr(ra8_fs_close(f), "close");
-    if (read_err != k_ra8_ok) return read_err;
-    if (close_err != k_ra8_ok) return close_err;
-    if (got_len != demo_payload) return k_ra8_err_invalid_size;
-    if (!std.mem.eql(u8, &got, expect[0..demo_payload])) return k_ra8_err_checksum_mismatch;
-    return k_ra8_ok;
+    if (read_err != ok) return read_err;
+    if (close_err != ok) return close_err;
+    if (got_len != demo_payload) return invalid_size;
+    if (!std.mem.eql(u8, &got, expect[0..demo_payload])) return checksum_mismatch;
+    return ok;
 }
 
 fn demoRun(out_hits: *u32, out_misses: *u32) u32 {
     var mnt: ?*anyopaque = null;
     var e = checkErr(demoMount(&mnt), "mount stage");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
 
     var data: [demo_payload]u8 = undefined;
     for (0..demo_payload) |i| {
         data[i] = @truncate(i * demo_seed_mul + 1);
     }
     e = checkErr(ra8_fs_write_file(mnt, "HELLO.TXT", &data, demo_payload), "write");
-    if (e != k_ra8_ok) return e;
+    if (e != ok) return e;
 
     var pass: u32 = 0;
     while (pass < demo_reads) : (pass += 1) {
         e = checkErr(readOnce(&data), "reread");
-        if (e != k_ra8_ok) return e;
+        if (e != ok) return e;
     }
 
     e = checkErr(ra8_io_blockdev_cache_stats(&cstate, out_hits, out_misses), "stats");
-    if (e != k_ra8_ok) return e;
-    if (out_hits.* == 0) return k_ra8_err_checksum_mismatch;
-    return k_ra8_ok;
+    if (e != ok) return e;
+    if (out_hits.* == 0) return checksum_mismatch;
+    return ok;
 }
 
 pub fn main() void {
@@ -202,7 +202,7 @@ pub fn main() void {
 
     var hits: u32 = 0;
     var misses: u32 = 0;
-    if (demoRun(&hits, &misses) == k_ra8_ok) {
+    if (demoRun(&hits, &misses) == ok) {
         demoPrint("ra8_io_cache_demo: re-read x8 hits=");
         _ = ra8_io_stream_put_u32(&uart, hits);
         demoPrint(" misses=");

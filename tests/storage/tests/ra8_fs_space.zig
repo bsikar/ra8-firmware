@@ -23,13 +23,13 @@ fn diskRd32(byte_off: usize) u32 {
 
 fn indepFatFree(h: *const c.Ra8FsMount) u32 {
     const fat_byte: usize = @intCast((h.partition_base_lba + h.first_fat_lba) * @as(u64, fmt_fix.fmt_block_size));
-    const width: usize = if (h.type == c.k_ra8_fs_type_fat32) sp_fat32_ent else sp_fat16_ent;
+    const width: usize = if (h.type == c.ra8_fs_type_fat32) sp_fat32_ent else sp_fat16_ent;
     const disk: [*]const u8 = fmt_fix.disk.bytes.ptr;
     var free_cnt: u32 = 0;
     var cl: u32 = sp_first_clus;
     while (cl < sp_first_clus + h.count_of_clusters) : (cl += 1) {
         const off = fat_byte + (@as(usize, cl) * width);
-        const v: u32 = if (h.type == c.k_ra8_fs_type_fat32)
+        const v: u32 = if (h.type == c.ra8_fs_type_fat32)
             diskRd32(off) & sp_fat32_mask
         else
             @as(u32, disk[off]) | (@as(u32, disk[off + 1]) << 8);
@@ -71,7 +71,7 @@ fn indepExfatFree(h: *const c.Ra8FsMount) !u32 {
 }
 
 fn indepFree(h: *const c.Ra8FsMount) !u32 {
-    if (h.type == c.k_ra8_fs_type_exfat) {
+    if (h.type == c.ra8_fs_type_exfat) {
         return indepExfatFree(h);
     }
     return indepFatFree(h);
@@ -93,21 +93,21 @@ fn spaceCycle(blocks: u32, fs_type: c.Ra8FsType, label: [*:0]const u8) !void {
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = label;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     var before: c.Ra8FsSpace = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(mount, &before));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_free_space(mount, &before));
     try checkInvariants(mount, &before);
     try std.testing.expectEqual(@as(u64, try indepFree(mount)), before.free_clusters);
     try std.testing.expect(before.free_clusters > 0);
 
     var again: c.Ra8FsSpace = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(mount, &again));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_free_space(mount, &again));
     try std.testing.expectEqual(before.free_clusters, again.free_clusters);
 
     var payload: [sp_payload]u8 = @splat(0);
@@ -115,25 +115,25 @@ fn spaceCycle(blocks: u32, fs_type: c.Ra8FsType, label: [*:0]const u8) !void {
         const v: u32 = @as(u32, @intCast(i)) *% fmt_fix.fs_pattern_stride +% fmt_fix.fs_pattern_bias;
         b.* = @truncate(v);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "DATA.BIN", &payload, payload.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mount, "DATA.BIN", &payload, payload.len));
 
     var after: c.Ra8FsSpace = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(mount, &after));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_free_space(mount, &after));
     try checkInvariants(mount, &after);
     try std.testing.expect(after.free_clusters < before.free_clusters);
     try std.testing.expectEqual(@as(u64, try indepFree(mount)), after.free_clusters);
 }
 
 test "fw_fs free_space: FAT16 vs an independent FAT scan" {
-    try spaceCycle(fmt_fix.fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "SPACE16");
+    try spaceCycle(fmt_fix.fmt_blocks_fat16, c.ra8_fs_type_fat16, "SPACE16");
 }
 
 test "fw_fs free_space: FAT32 (FSInfo cache) vs an independent FAT scan" {
-    try spaceCycle(fmt_fix.fmt_blocks_fat32, c.k_ra8_fs_type_fat32, "SPACE32");
+    try spaceCycle(fmt_fix.fmt_blocks_fat32, c.ra8_fs_type_fat32, "SPACE32");
 }
 
 test "fw_fs free_space: exFAT vs an independent bitmap popcount" {
-    try spaceCycle(fmt_fix.fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "SPACEXF");
+    try spaceCycle(fmt_fix.fmt_blocks_exfat, c.ra8_fs_type_exfat, "SPACEXF");
 }
 
 test "fw_fs free_space MC/DC: (handle||out) NULL pair + invalid_state" {
@@ -141,19 +141,19 @@ test "fw_fs free_space MC/DC: (handle||out) NULL pair + invalid_state" {
     defer fmt_fix.freeVolume();
 
     var opts: c.Ra8FsFormatOpts = .{};
-    opts.type = c.k_ra8_fs_type_fat16;
+    opts.type = c.ra8_fs_type_fat16;
     opts.label = "GUARD";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
     const mount = h.?;
 
     var sp: c.Ra8FsSpace = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_free_space(mount, &sp));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_free_space(null, &sp));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_free_space(mount, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_free_space(mount, &sp));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_free_space(null, &sp));
+    try std.testing.expectEqual(c.null_ptr, c.ra8_fs_free_space(mount, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_free_space(mount, &sp));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mount));
+    try std.testing.expectEqual(c.invalid_state, c.ra8_fs_free_space(mount, &sp));
 }

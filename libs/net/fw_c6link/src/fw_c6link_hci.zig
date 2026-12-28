@@ -15,7 +15,7 @@ const header = @import("c6link_c.zig");
 const c = header.c;
 
 comptime {
-    if (tx_admit.HciBound.max != c.k_ra8_c6link_hci_max_packet) {
+    if (tx_admit.HciBound.max != c.ra8_c6link_hci_max_packet) {
         @compileError("hci_max_packet drifted");
     }
 }
@@ -64,7 +64,7 @@ pub fn fw_c6link_hci_send(
     const verdict = admitted(handle, bytes[0..len]);
     if (verdict != Err.ok) return verdict;
 
-    const at = c.k_ra8_c6link_header_bytes;
+    const at = c.ra8_c6link_header_bytes;
     const body_len: u16 = len - 1;
     @memcpy(handle.tx[at .. at + body_len], bytes[1..len]);
     handle.tx_len = body_len;
@@ -72,7 +72,7 @@ pub fn fw_c6link_hci_send(
     handle.tx_pkt_type = bytes[0];
 
     var local: c.Stats = .{};
-    const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
+    const pumped = pump_mod.runPump(handle, c.ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;
     handle.tx_pkt_type = 0;

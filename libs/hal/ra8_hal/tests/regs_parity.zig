@@ -117,44 +117,44 @@ test "crc anonymous union and gwca descriptor field offsets match ABI" {
 }
 
 test "multi-arg MMIO pointer addresses match hardware register map" {
-    try std.testing.expectEqual(@as(usize, soc.gpt.k_ra8_gpt0_base_addr), @intFromPtr(soc.gpt.ra8_gpt(0).?));
+    try std.testing.expectEqual(@as(usize, soc.gpt.ra8_gpt0_base_addr), @intFromPtr(soc.gpt.ra8_gpt(0).?));
     try std.testing.expectEqual(
-        @as(usize, soc.gpt.k_ra8_gpt0_base_addr + soc.gpt.k_ra8_gpt_channel_stride),
+        @as(usize, soc.gpt.ra8_gpt0_base_addr + soc.gpt.ra8_gpt_channel_stride),
         @intFromPtr(soc.gpt.ra8_gpt(1).?),
     );
-    try std.testing.expectEqual(@as(usize, soc.sci.k_ra8_sci0_base_addr), @intFromPtr(soc.sci.ra8_sci(0).?));
-    try std.testing.expectEqual(@as(usize, soc.dmac.k_ra8_dmac0_base_addr), @intFromPtr(soc.dmac.ra8_dmac(0).?));
-    try std.testing.expectEqual(@as(usize, soc.port.k_ra8_port0_base_addr), @intFromPtr(soc.port.ra8_port(0).?));
+    try std.testing.expectEqual(@as(usize, soc.sci.ra8_sci0_base_addr), @intFromPtr(soc.sci.ra8_sci(0).?));
+    try std.testing.expectEqual(@as(usize, soc.dmac.ra8_dmac0_base_addr), @intFromPtr(soc.dmac.ra8_dmac(0).?));
+    try std.testing.expectEqual(@as(usize, soc.port.ra8_port0_base_addr), @intFromPtr(soc.port.ra8_port(0).?));
     try std.testing.expectEqual(
-        @as(usize, soc.pfs.k_ra8_pfs_base_addr + ((1 * @as(usize, soc.common.k_ra8_pin_count) + 2) * @sizeOf(u32))),
+        @as(usize, soc.pfs.ra8_pfs_base_addr + ((1 * @as(usize, soc.common.ra8_pin_count) + 2) * @sizeOf(u32))),
         @intFromPtr(soc.pfs.ra8_pfs_pmn(1, 2).?),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.icu.k_ra8_icu_base_addr + soc.icu.k_ra8_icu_off_irqcra0),
+        @as(usize, soc.icu.ra8_icu_base_addr + soc.icu.ra8_icu_off_irqcra0),
         @intFromPtr(soc.icu.ra8_icu_irqcr(0).?),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.icu.k_ra8_icu_base_addr + soc.icu.k_ra8_icu_off_irqcra0 + 16 + soc.icu.k_ra8_icu_irqcrb_offset),
+        @as(usize, soc.icu.ra8_icu_base_addr + soc.icu.ra8_icu_off_irqcra0 + 16 + soc.icu.ra8_icu_irqcrb_offset),
         @intFromPtr(soc.icu.ra8_icu_irqcr(16).?),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.glcdc.k_ra8_glcdc_base_addr + soc.glcdc.k_ra8_glcdc_off_gam1),
+        @as(usize, soc.glcdc.ra8_glcdc_base_addr + soc.glcdc.ra8_glcdc_off_gam1),
         @intFromPtr(soc.glcdc.ra8_glcdc_gam_regs(1)),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.ether.k_ra8_etha1_base_addr),
-        @intFromPtr(soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_1)),
+        @as(usize, soc.ether.ra8_etha1_base_addr),
+        @intFromPtr(soc.etha.ra8_etha(soc.etha.ra8_etha_port_1)),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.ether.k_ra8_rmac1_base_addr),
-        @intFromPtr(soc.rmac.ra8_rmac(soc.rmac.k_ra8_rmac_port_1)),
+        @as(usize, soc.ether.ra8_rmac1_base_addr),
+        @intFromPtr(soc.rmac.ra8_rmac(soc.rmac.ra8_rmac_port_1)),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.ether.k_ra8_gwca0_base_addr + soc.ether.k_ra8_gwca_off_gwdcc_base + 5 * @sizeOf(u32)),
+        @as(usize, soc.ether.ra8_gwca0_base_addr + soc.ether.ra8_gwca_off_gwdcc_base + 5 * @sizeOf(u32)),
         @intFromPtr(soc.ether.ra8_gwca_gwdcc(5).?),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.rsip.offsets.k_ra8_rsip_base_addr + soc.rsip.offsets.k_ra8_rsip_off_ctrl),
-        @intFromPtr(soc.rsip.fields.ra8_rsip_reg32(soc.rsip.offsets.k_ra8_rsip_off_ctrl)),
+        @as(usize, soc.rsip.offsets.ra8_rsip_base_addr + soc.rsip.offsets.ra8_rsip_off_ctrl),
+        @intFromPtr(soc.rsip.fields.ra8_rsip_reg32(soc.rsip.offsets.ra8_rsip_off_ctrl)),
     );
 }

@@ -29,7 +29,7 @@ const usb_dev: abi.DescDevice = .{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 SELFTEST",
     .serial = "00000006",
-    .langid = abi.k_ra8_usb_desc_langid_en_us,
+    .langid = abi.ra8_usb_desc_langid_en_us,
     .max_power_ma = 100,
 };
 const usb_msc_hs: abi.DescMsc = .{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 512, .high_speed = true };
@@ -139,7 +139,7 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
         fatFillSector(lba + idx, data_pointer[idx * abi.block_size_val ..][0..abi.block_size_val]);
     }
     media_status.* = 0;
-    _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+    _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
     return abi.ux_success;
 }
 
@@ -154,8 +154,8 @@ fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u3
 }
 
 fn buildFrameworks() u32 {
-    const hs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc_hs } }};
-    const fs = [_]abi.UsbClass{.{ .kind = abi.k_ra8_usb_class_msc, .payload = .{ .msc = usb_msc_fs } }};
+    const hs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_msc, .payload = .{ .msc = usb_msc_hs } }};
+    const fs = [_]abi.UsbClass{.{ .kind = abi.ra8_usb_class_msc, .payload = .{ .msc = usb_msc_fs } }};
     var cfg: abi.UsbDeviceCfg = .{ .desc = &usb_dev, .classes = &hs, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_hs,
@@ -166,22 +166,22 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     var err = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     device_framework_hs_len = fw.device_len;
     cfg.classes = &fs;
     fw.device = &device_framework_fs;
     fw.device_cap = device_framework_fs.len;
     err = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     device_framework_fs_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn usbOpen() u32 {
     const built = buildFrameworks();
-    if (built != abi.k_ra8_ok) return built;
+    if (built != abi.ok) return built;
     var msc_params: abi.StorageParam = .{
         .number_lun = 1,
         .vendor_id = &msc_vendor_id,
@@ -210,7 +210,7 @@ fn usbOpen() u32 {
         .langid_len = language_id_framework_len,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_hs,
+        .port = abi.ra8_usb_device_port_hs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = abi.usbx_pool_bytes,
@@ -226,8 +226,8 @@ fn usbOpen() u32 {
 }
 
 pub fn selftestDeviceWorker(_: u32) callconv(.c) void {
-    if (usbOpen() != abi.k_ra8_ok) return;
-    if (abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_hs, true) != abi.k_ra8_ok) return;
+    if (usbOpen() != abi.ok) return;
+    if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_hs, true) != abi.ok) return;
     @as(*volatile u32, &dbg_fw_fs_addr).* = @intFromPtr(&device_framework_fs);
     @as(*volatile u32, &dbg_fw_hs_addr).* = @intFromPtr(&device_framework_hs);
     while (true) {

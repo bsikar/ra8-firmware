@@ -41,20 +41,20 @@ test "PNG geometry comes from a checked IHDR" {
     var got: c.FwImgdecGeom = .{};
 
     makePng(&buf, "IHDR", 1280, 800);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, png_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_png, got.format);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_png, got.format);
     try std.testing.expectEqual(@as(u32, 1280), got.width_px);
     try std.testing.expectEqual(@as(u32, 800), got.height_px);
 
     // A first chunk that is not IHDR is refused, not read as a size.
     makePng(&buf, "sRGB", 1280, 800);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, png_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got.format);
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_none, got.format);
     try std.testing.expectEqual(@as(u32, 0), got.width_px);
 
     // One byte short of the height field.
     makePng(&buf, "IHDR", 4, 4);
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, png_bytes - 1, &got));
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_dims(&buf, png_bytes - 1, &got));
 }
 
 test "GIF and BMP geometry" {
@@ -66,8 +66,8 @@ test "GIF and BMP geometry" {
     buf[7] = 0x01;
     buf[8] = 0xF0;
     buf[9] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, gif_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_gif, got.format);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, gif_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_gif, got.format);
     try std.testing.expectEqual(@as(u32, 320), got.width_px);
     try std.testing.expectEqual(@as(u32, 240), got.height_px);
 
@@ -80,8 +80,8 @@ test "GIF and BMP geometry" {
     buf[23] = 0xFF;
     buf[24] = 0xFF;
     buf[25] = 0xFF;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, bmp_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_bmp, got.format);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, bmp_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_bmp, got.format);
     try std.testing.expectEqual(@as(u32, 100), got.width_px);
     try std.testing.expectEqual(@as(u32, 100), got.height_px);
 
@@ -93,7 +93,7 @@ test "GIF and BMP geometry" {
     buf[19] = 0x00;
     buf[20] = 0x10;
     buf[21] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, 22, &got));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, 22, &got));
     try std.testing.expectEqual(@as(u32, 32), got.width_px);
     try std.testing.expectEqual(@as(u32, 16), got.height_px);
 }
@@ -111,15 +111,15 @@ test "WebP geometry from VP8, VP8L and VP8X" {
     buf[27] = 0x01;
     buf[28] = 0xF0;
     buf[29] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, got.format);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_webp, got.format);
     try std.testing.expectEqual(@as(u32, 320), got.width_px);
     try std.testing.expectEqual(@as(u32, 240), got.height_px);
 
     // High two scale bits are not part of the size.
     buf[27] = 0x01 | 0xC0;
     buf[29] = 0x00 | 0xC0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
     try std.testing.expectEqual(@as(u32, 320), got.width_px);
     try std.testing.expectEqual(@as(u32, 240), got.height_px);
 
@@ -131,13 +131,13 @@ test "WebP geometry from VP8, VP8L and VP8X" {
     buf[22] = @truncate(packed_dims >> 8);
     buf[23] = @truncate(packed_dims >> 16);
     buf[24] = @truncate(packed_dims >> 24);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, 25, &got));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, 25, &got));
     try std.testing.expectEqual(@as(u32, 320), got.width_px);
     try std.testing.expectEqual(@as(u32, 240), got.height_px);
 
     // A VP8L payload whose signature byte is wrong is refused.
     buf[20] = 0x2E;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, 25, &got));
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_dims(&buf, 25, &got));
 
     // Extended VP8X: 24-bit canvas minus one, width then height.
     makeWebp(&buf, "VP8X");
@@ -147,7 +147,7 @@ test "WebP geometry from VP8, VP8L and VP8X" {
     buf[27] = 0xEF;
     buf[28] = 0x00;
     buf[29] = 0x00;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, webp_bytes, &got));
     try std.testing.expectEqual(@as(u32, 320), got.width_px);
     try std.testing.expectEqual(@as(u32, 240), got.height_px);
 }
@@ -157,12 +157,12 @@ test "a recognised WebP with an unreadable first chunk is refused" {
     var got: c.FwImgdecGeom = .{};
 
     makeWebp(&buf, "ALPH");
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, webp_bytes, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got.format);
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_dims(&buf, webp_bytes, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_none, got.format);
 
-    var fmt: c.FwImgdecFormat = c.k_ra8_imgdec_format_none;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_sniff(&buf, webp_bytes, &fmt));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_webp, fmt);
+    var fmt: c.FwImgdecFormat = c.ra8_imgdec_format_none;
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_sniff(&buf, webp_bytes, &fmt));
+    try std.testing.expectEqual(c.ra8_imgdec_format_webp, fmt);
 }
 
 test "JPEG geometry comes from the first real SOF" {
@@ -211,8 +211,8 @@ test "JPEG geometry comes from the first real SOF" {
     buf[at] = 0x80;
     at += 1;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, at, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_jpeg, got.format);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, at, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_jpeg, got.format);
     try std.testing.expectEqual(@as(u32, 640), got.width_px);
     try std.testing.expectEqual(@as(u32, 480), got.height_px);
 }
@@ -228,29 +228,29 @@ test "a JPEG whose scan starts before any SOF is refused" {
     buf[4] = 0x00;
     buf[5] = 0x08;
 
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.fw_imgdec_dims(&buf, 12, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got.format);
+    try std.testing.expectEqual(c.not_supported, c.fw_imgdec_dims(&buf, 12, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_none, got.format);
     try std.testing.expectEqual(@as(u32, 0), got.width_px);
 }
 
 test "null, empty and unrecognised inputs" {
     var buf: [buf_bytes]u8 = @splat(0);
     var got: c.FwImgdecGeom = .{
-        .format = c.k_ra8_imgdec_format_png,
+        .format = c.ra8_imgdec_format_png,
         .width_px = 7,
         .height_px = 7,
     };
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_imgdec_dims(null, 8, &got));
-    try std.testing.expectEqual(c.k_ra8_imgdec_format_none, got.format);
+    try std.testing.expectEqual(c.null_ptr, c.fw_imgdec_dims(null, 8, &got));
+    try std.testing.expectEqual(c.ra8_imgdec_format_none, got.format);
     try std.testing.expectEqual(@as(u32, 0), got.width_px);
     try std.testing.expectEqual(@as(u32, 0), got.height_px);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_imgdec_dims(&buf, 8, null));
+    try std.testing.expectEqual(c.null_ptr, c.fw_imgdec_dims(&buf, 8, null));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_dims(&buf, 0, &got));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_dims(&buf, 0, &got));
     @memcpy(buf[0..12], "not an image");
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.fw_imgdec_dims(&buf, 12, &got));
+    try std.testing.expectEqual(c.not_found, c.fw_imgdec_dims(&buf, 12, &got));
 }
 
 test "a declared dimension outside the fabric's bounds is refused" {
@@ -258,24 +258,24 @@ test "a declared dimension outside the fabric's bounds is refused" {
     var got: c.FwImgdecGeom = .{};
 
     makePng(&buf, "IHDR", 0, 480);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
 
     makePng(&buf, "IHDR", 640, 0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
 
-    makePng(&buf, "IHDR", c.k_ra8_imgdec_dim_max + 1, 480);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    makePng(&buf, "IHDR", c.ra8_imgdec_dim_max + 1, 480);
+    try std.testing.expectEqual(c.invalid_size, c.fw_imgdec_dims(&buf, png_bytes, &got));
     try std.testing.expectEqual(@as(u32, 0), got.width_px);
 
-    makePng(&buf, "IHDR", c.k_ra8_imgdec_dim_max, 1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, png_bytes, &got));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_dim_max), got.width_px);
+    makePng(&buf, "IHDR", c.ra8_imgdec_dim_max, 1);
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, png_bytes, &got));
+    try std.testing.expectEqual(@as(u32, c.ra8_imgdec_dim_max), got.width_px);
 }
 
 test "the published read window covers every fixed-offset container" {
-    try std.testing.expectEqual(@as(u32, 30), c.k_ra8_imgdec_dims_bytes);
+    try std.testing.expectEqual(@as(u32, 30), c.ra8_imgdec_dims_bytes);
 
-    var buf: [c.k_ra8_imgdec_dims_bytes]u8 = @splat(0);
+    var buf: [c.ra8_imgdec_dims_bytes]u8 = @splat(0);
     var got: c.FwImgdecGeom = .{};
 
     @memcpy(buf[0..4], "RIFF");
@@ -287,7 +287,7 @@ test "the published read window covers every fixed-offset container" {
     buf[26] = 0x01;
     buf[28] = 0x01;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_dims(&buf, c.k_ra8_imgdec_dims_bytes, &got));
+    try std.testing.expectEqual(c.ok, c.fw_imgdec_dims(&buf, c.ra8_imgdec_dims_bytes, &got));
     try std.testing.expectEqual(@as(u32, 1), got.width_px);
     try std.testing.expectEqual(@as(u32, 1), got.height_px);
 }

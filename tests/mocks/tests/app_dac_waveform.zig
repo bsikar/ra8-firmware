@@ -22,46 +22,46 @@ fn resetWorld() void {
 test "dac_waveform: init + triangle write loop" {
     resetWorld();
     const cfg: c.Ra8DacBCfg = .{
-        .vref = c.k_ra8_dac_b_vref_normal,
-        .data_format = c.k_ra8_dac_b_format_right,
+        .vref = c.ra8_dac_b_vref_normal,
+        .data_format = c.ra8_dac_b_format_right,
         .internal_output_enabled = false,
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_init_configured(&cfg));
     const step: u16 = @intCast(@as(u32, test_dac_app_max_code) / @as(u32, test_dac_app_steps));
     var i: u16 = 0;
     while (i < test_dac_app_steps) : (i += 1) {
         const code: u16 = i * step;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(test_dac_app_channel, code));
+        try std.testing.expectEqual(c.ok, c.ra8_dac_b_write(test_dac_app_channel, code));
     }
 }
 
 // NULL cfg pointer is rejected by ra8_dac_b_init_configured.
 test "dac_waveform: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_dac_b_init_configured(null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_dac_b_init_configured(null) != c.ok);
 }
 
 // Invalid channel index is rejected by ra8_dac_b_write.
 test "dac_waveform: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(c.ra8_dac_b_write(test_dac_app_bad_chan, 0) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_dac_b_write(test_dac_app_bad_chan, 0) != c.ok);
 }
 
 // Oversize value is silently clamped to 12-bit max.
 test "dac_waveform: oversize value clamps OK" {
     resetWorld();
     const cfg: c.Ra8DacBCfg = .{
-        .vref = c.k_ra8_dac_b_vref_normal,
-        .data_format = c.k_ra8_dac_b_format_right,
+        .vref = c.ra8_dac_b_vref_normal,
+        .data_format = c.ra8_dac_b_format_right,
         .internal_output_enabled = false,
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_dac_b_init_configured(&cfg));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        c.ok,
         c.ra8_dac_b_write(test_dac_app_channel, test_dac_app_oversize),
     );
 }

@@ -19,32 +19,32 @@ fn resetState() void {
 
 fn pselOf(pin: c.Ra8PortPin) u32 {
     const pfs = soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?;
-    return (pfs.* & @as(u32, soc.pfs.k_ra8_pfs_mask_psel)) >> test_usbport_psel_off;
+    return (pfs.* & @as(u32, soc.pfs.ra8_pfs_mask_psel)) >> test_usbport_psel_off;
 }
 
 fn latchHigh(pin: c.Ra8PortPin) bool {
     const pfs = soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?;
-    return (pfs.* & @as(u32, soc.pfs.k_ra8_pfs_mask_podr)) != 0;
+    return (pfs.* & @as(u32, soc.pfs.ra8_pfs_mask_podr)) != 0;
 }
 
 fn isOutput(pin: c.Ra8PortPin) bool {
     const pfs = soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?;
-    return (pfs.* & @as(u32, soc.pfs.k_ra8_pfs_mask_pdr)) != 0;
+    return (pfs.* & @as(u32, soc.pfs.ra8_pfs_mask_pdr)) != 0;
 }
 
 test "usb_port_init(fs, device) routes the bus pins and straps VBUSEN low" {
     resetState();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, c.k_ra8_board_usb_role_device),
+        c.ok,
+        c.ra8_board_usb_port_init(c.ra8_board_usb_port_fs, c.ra8_board_usb_role_device),
     );
 
-    try std.testing.expectEqual(@as(u32, c.k_ra8_psel_usb_fs), pselOf(@intCast(c.k_ra8_board_usbfs_pin_vbus)));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_psel_usb_fs), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_psel_usb_fs), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dm)));
+    try std.testing.expectEqual(@as(u32, c.ra8_psel_usb_fs), pselOf(@intCast(c.ra8_board_usbfs_pin_vbus)));
+    try std.testing.expectEqual(@as(u32, c.ra8_psel_usb_fs), pselOf(@intCast(c.ra8_board_usbfs_pin_dp)));
+    try std.testing.expectEqual(@as(u32, c.ra8_psel_usb_fs), pselOf(@intCast(c.ra8_board_usbfs_pin_dm)));
 
-    const vbusen: c.Ra8PortPin = @intCast(c.k_ra8_board_usbfs_pin_vbusen);
+    const vbusen: c.Ra8PortPin = @intCast(c.ra8_board_usbfs_pin_vbusen);
     try std.testing.expectEqual(@as(u32, 0), pselOf(vbusen));
     try std.testing.expect(isOutput(vbusen));
     try std.testing.expect(!latchHigh(vbusen));
@@ -54,12 +54,12 @@ test "usb_port_init(fs, host) drives VBUSEN high" {
     resetState();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, c.k_ra8_board_usb_role_host),
+        c.ok,
+        c.ra8_board_usb_port_init(c.ra8_board_usb_port_fs, c.ra8_board_usb_role_host),
     );
 
-    const vbusen: c.Ra8PortPin = @intCast(c.k_ra8_board_usbfs_pin_vbusen);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_psel_usb_fs), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
+    const vbusen: c.Ra8PortPin = @intCast(c.ra8_board_usbfs_pin_vbusen);
+    try std.testing.expectEqual(@as(u32, c.ra8_psel_usb_fs), pselOf(@intCast(c.ra8_board_usbfs_pin_dp)));
     try std.testing.expect(isOutput(vbusen));
     try std.testing.expect(latchHigh(vbusen));
 }
@@ -68,26 +68,26 @@ test "usb_port_init refuses a port or role it does not define" {
     resetState();
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, test_usbport_bad_role),
+        c.invalid_arg,
+        c.ra8_board_usb_port_init(c.ra8_board_usb_port_fs, test_usbport_bad_role),
     );
-    try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
+    try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.ra8_board_usbfs_pin_dp)));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_board_usb_port_init(test_usbport_bad_port, c.k_ra8_board_usb_role_device),
+        c.invalid_arg,
+        c.ra8_board_usb_port_init(test_usbport_bad_port, c.ra8_board_usb_role_device),
     );
-    try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.k_ra8_board_usbfs_pin_dp)));
+    try std.testing.expectEqual(@as(u32, 0), pselOf(@intCast(c.ra8_board_usbfs_pin_dp)));
 }
 
 test "usb_port_init propagates a pin already owned by another driver" {
     resetState();
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_gpio_output_init(@intCast(c.k_ra8_board_usbfs_pin_vbus), c.k_ra8_level_low),
+        c.ok,
+        c.ra8_gpio_output_init(@intCast(c.ra8_board_usbfs_pin_vbus), c.ra8_level_low),
     );
 
-    const err = c.ra8_board_usb_port_init(c.k_ra8_board_usb_port_fs, c.k_ra8_board_usb_role_device);
-    try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, err);
+    const err = c.ra8_board_usb_port_init(c.ra8_board_usb_port_fs, c.ra8_board_usb_role_device);
+    try std.testing.expectEqual(c.gpio_conflict, err);
 }

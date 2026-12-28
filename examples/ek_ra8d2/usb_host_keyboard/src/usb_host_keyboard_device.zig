@@ -50,7 +50,7 @@ const demo_usb_hid: abi.DescHid = .{
     .poll_interval_ms = 1,
     .report_bytes = report_descriptor.len,
     .boot_interface = true,
-    .protocol = abi.k_ra8_usb_desc_hid_protocol_keyboard,
+    .protocol = abi.ra8_usb_desc_hid_protocol_keyboard,
 };
 
 pub fn fillReportBody(out: []u8) void {
@@ -89,7 +89,7 @@ fn hidGetCallback(_: ?*anyopaque, ev: *abi.HidEvent) callconv(.c) u32 {
 }
 
 fn buildFrameworks() u32 {
-    const func: [1]abi.UsbClass = .{.{ .kind = abi.k_ra8_usb_class_hid, .payload = .{ .hid = demo_usb_hid } }};
+    const func: [1]abi.UsbClass = .{.{ .kind = abi.ra8_usb_class_hid, .payload = .{ .hid = demo_usb_hid } }};
     const cfg: abi.UsbDeviceCfg = .{ .desc = &demo_usb_dev, .classes = &func, .class_count = 1 };
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
@@ -100,15 +100,15 @@ fn buildFrameworks() u32 {
         .langid_cap = language_id_framework.len,
     };
     const err = abi.ra8_usb_device_compose(&cfg, &fw);
-    if (err != abi.k_ra8_ok) return err;
+    if (err != abi.ok) return err;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return abi.k_ra8_ok;
+    return abi.ok;
 }
 
 fn hidUsbOpen() u32 {
-    if (buildFrameworks() != abi.k_ra8_ok) return abi.k_ra8_err_invalid_arg;
+    if (buildFrameworks() != abi.ok) return abi.invalid_arg;
     var fw: abi.UsbFrameworks = .{
         .device = &device_framework_fs,
         .device_cap = device_framework_fs.len,
@@ -128,7 +128,7 @@ fn hidUsbOpen() u32 {
         .get_callback = hidGetCallback,
     };
     const cfg: abi.DeviceOpenCfg = .{
-        .port = abi.k_ra8_usb_device_port_fs,
+        .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = abi.hid_usbx_pool_bytes,
@@ -156,7 +156,7 @@ fn sendIter(seq: *u32) void {
             seq.* += 1;
             const sent: *volatile u32 = &dbg_dev_sent;
             sent.* += 1;
-            _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
+            _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
         }
     }
     _ = abi._tx_thread_sleep(1);
@@ -166,19 +166,19 @@ fn deviceWorker(_: u32) callconv(.c) void {
     const err_val: *volatile u32 = &dbg_dev_err;
     const step: *volatile u32 = &dbg_dev_step;
     var e = hidUsbOpen();
-    if (e != abi.k_ra8_ok) {
+    if (e != abi.ok) {
         err_val.* = e;
         return;
     }
     step.* = 2;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.k_ra8_usb_speed_fs);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    if (e != abi.ok) {
         err_val.* = e;
         return;
     }
     step.* = 3;
-    e = abi.ra8_usb_device_attach(abi.k_ra8_usb_speed_fs, true);
-    if (e != abi.k_ra8_ok) {
+    e = abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true);
+    if (e != abi.ok) {
         err_val.* = e;
         return;
     }

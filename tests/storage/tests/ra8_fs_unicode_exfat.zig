@@ -86,7 +86,7 @@ fn seenCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(
 
 fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {
     var probe: ?[*:0]const u8 = want;
-    if (c.ra8_fs_listdir(h, "/", seenCb, @ptrCast(&probe)) != c.k_ra8_ok) {
+    if (c.ra8_fs_listdir(h, "/", seenCb, @ptrCast(&probe)) != c.ok) {
         return false;
     }
     return probe == null;
@@ -96,7 +96,7 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     const names = [_][*:0]const u8{
         @ptrCast(&ux_util.acc_u8),
@@ -115,39 +115,39 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
     }
 
     for (names, tags) |name, tag| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &payload, ux_util.ux_payload));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name, &payload, ux_util.ux_payload));
         try std.testing.expect(listingHolds(h, name));
         ux_util.unicodeDumpImage(tag, @intCast(h.?.partition_base_lba));
 
         var f: ?*c.Ra8FsFile = null;
         var back: [ux_util.ux_payload]u8 = @splat(0);
         var got: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, ux_util.ux_payload, &got));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name, c.ra8_fs_mode_read, &f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, ux_util.ux_payload, &got));
         try std.testing.expectEqual(@as(u32, ux_util.ux_payload), got);
         try std.testing.expectEqualSlices(u8, &payload, &back);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
         var renamed_buf: [ux_util.ux_path_cap]u8 = @splat(0);
         const renamed = try std.mem.printSentinel(&renamed_buf, "x{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, name, renamed.ptr));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, name, renamed.ptr));
         try std.testing.expect(!listingHolds(h, name));
         try std.testing.expect(listingHolds(h, renamed.ptr));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, renamed.ptr));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, renamed.ptr));
         try std.testing.expect(!listingHolds(h, renamed.ptr));
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: Name entries hold units, NameLength counts units" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     const payload: [1]u8 = .{'x'};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, @ptrCast(&ux_util.acc_u8), &payload, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, @ptrCast(&ux_util.acc_u8), &payload, 1));
 
     const strm = mut_util.rootByte(h, mut_util.mut_root_strm0_idx);
     const name = mut_util.rootByte(h, mut_util.mut_root_name0_idx);
@@ -161,18 +161,18 @@ test "exfat unicode: Name entries hold units, NameLength counts units" {
     try std.testing.expectEqual(@as(u32, 0), ux_util.diskRd16(name + ux_util.ux_name_off + (want * 2)));
 
     ux_util.unicodeDumpImage("unicode_name_units", @intCast(h.?.partition_base_lba));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: the stored NameHash is the one a host recomputes" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     var stored_csum: u32 = 0;
     try loadVolumeUpcase(h, &stored_csum);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 
     const names = [_][*:0]const u8{
         @ptrCast(&ux_util.acc_u8),
@@ -188,31 +188,31 @@ test "exfat unicode: the stored NameHash is the one a host recomputes" {
     const payload: [1]u8 = .{'x'};
     for (names, unit_slices) |name, units| {
         mut_util.buildExfatVolume();
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
         try loadVolumeUpcase(h, &stored_csum);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &payload, 1));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name, &payload, 1));
 
         const strm = mut_util.rootByte(h, mut_util.mut_root_strm0_idx);
         try std.testing.expectEqual(@as(u8, @intCast(units.len)), mut_util.disk.bytes[strm + ux_util.ux_strm_off_len]);
         try std.testing.expectEqual(expectedNameHash(units), ux_util.diskRd16(strm + ux_util.ux_strm_off_hsh));
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     }
 
     mut_util.buildExfatVolume();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
     try loadVolumeUpcase(h, &stored_csum);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "PLAIN.TXT", &payload, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, "PLAIN.TXT", &payload, 1));
     const plain_units = [_]u16{ 'P', 'L', 'A', 'I', 'N', '.', 'T', 'X', 'T' };
     const strm = mut_util.rootByte(h, mut_util.mut_root_strm0_idx);
     try std.testing.expectEqual(expectedNameHash(&plain_units), ux_util.diskRd16(strm + ux_util.ux_strm_off_hsh));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: the fold agrees with the volume's own table" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     var stored_csum: u32 = 0;
     try loadVolumeUpcase(h, &stored_csum);
@@ -236,26 +236,26 @@ test "exfat unicode: the fold agrees with the volume's own table" {
     }
     try std.testing.expect(mapped > ux_util.ux_mapped_floor);
     try std.testing.expectEqual(@as(u16, 0x00C9), volume_upcase[0x00E9]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: an upper-case spelling opens an accented name" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     const payload: [1]u8 = .{'x'};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, @ptrCast(&ux_util.acc_u8), &payload, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, @ptrCast(&ux_util.acc_u8), &payload, 1));
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, @ptrCast(&ux_util.acc_upper_u8), c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, "CAFE.TXT", c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, @ptrCast(&ux_util.acc_upper_u8), c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, "CAFE.TXT", c.ra8_fs_mode_read, &f));
 
     try std.testing.expect(listingHolds(h, @ptrCast(&ux_util.acc_u8)));
     ux_util.unicodeDumpImage("unicode_mixed_case", @intCast(h.?.partition_base_lba));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
 test "exfat unicode: a foreign up-case table refuses non-ASCII, loudly" {
@@ -263,31 +263,31 @@ test "exfat unicode: a foreign up-case table refuses non-ASCII, loudly" {
     mut_util.buildExfatVolume();
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
     const upc = mut_util.rootByte(h, mut_util.mut_root_upcase_idx);
     try std.testing.expectEqual(@as(u8, ux_util.ux_type_upcase), mut_util.disk.bytes[upc]);
     try std.testing.expectEqual(@as(u8, 1), h.?.exfat_upcase_ok);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     mut_util.disk.bytes[upc + ux_util.ux_upc_off_csum] ^= 1;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mut_util.backend, &h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
     try std.testing.expectEqual(@as(u8, 0), h.?.exfat_upcase_ok);
 
     const payload: [1]u8 = .{'x'};
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        c.not_supported,
         c.ra8_fs_write_file(h, @ptrCast(&ux_util.acc_u8), &payload, 1),
     );
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(
-        c.k_ra8_err_not_supported,
-        c.ra8_fs_open(h, @ptrCast(&ux_util.acc_u8), c.k_ra8_fs_mode_read, &f),
+        c.not_supported,
+        c.ra8_fs_open(h, @ptrCast(&ux_util.acc_u8), c.ra8_fs_mode_read, &f),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "PLAIN.TXT", &payload, 1));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, "PLAIN.TXT", &payload, 1));
     try std.testing.expect(listingHolds(h, "PLAIN.TXT"));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "PLAIN.TXT", c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "PLAIN.TXT", c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }

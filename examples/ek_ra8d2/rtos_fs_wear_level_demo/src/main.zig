@@ -8,9 +8,9 @@ const lx_fs = @import("ra8_lx_fs_backend");
 const lx_xspi = @import("ra8_lx_xspi");
 const fs = @import("fw_fs");
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_fs_mode_read: u8 = 0;
-const k_ra8_fs_type_fat12: u8 = 12;
+const ok: u16 = 0;
+const ra8_fs_mode_read: u8 = 0;
+const ra8_fs_type_fat12: u8 = 12;
 
 const TX_WAIT_FOREVER: u32 = 0xFFFFFFFF;
 const TX_NO_TIME_SLICE: u32 = 0;
@@ -134,23 +134,23 @@ fn lxOpenOrPanic() void {
 }
 
 fn fsFormatOrPanic() void {
-    if (lx_fs_backend_bind(&nor_flash_val, &fs_backend) != k_ra8_ok) {
+    if (lx_fs_backend_bind(&nor_flash_val, &fs_backend) != ok) {
         demoPrint("[fslx] lx_fs_backend_bind failed\r\n");
         panicHalt();
     }
-    const opts = FsFormatOpts{ .type = k_ra8_fs_type_fat12, .label = "FSLX" };
-    if (ra8_fs_format(&fs_backend, &opts) != k_ra8_ok) {
+    const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "FSLX" };
+    if (ra8_fs_format(&fs_backend, &opts) != ok) {
         demoPrint("[fslx] ra8_fs_format failed\r\n");
         panicHalt();
     }
-    if (ra8_fs_mount(&fs_backend, &fs_mount) != k_ra8_ok) {
+    if (ra8_fs_mount(&fs_backend, &fs_mount) != ok) {
         demoPrint("[fslx] ra8_fs_mount failed\r\n");
         panicHalt();
     }
 }
 
 fn writeTestFile() void {
-    if (ra8_fs_write_file(fs_mount, file_path, test_msg.ptr, test_msg.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(fs_mount, file_path, test_msg.ptr, test_msg.len) != ok) {
         demoPrint("[fslx] ra8_fs_write_file failed\r\n");
         return;
     }
@@ -161,7 +161,7 @@ fn writeTestFile() void {
 
 fn readTestFile() void {
     var file: ?*anyopaque = null;
-    if (ra8_fs_open(fs_mount, file_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
+    if (ra8_fs_open(fs_mount, file_path, ra8_fs_mode_read, &file) != ok) {
         demoPrint("[fslx] ra8_fs_open(read) failed\r\n");
         return;
     }
@@ -169,7 +169,7 @@ fn readTestFile() void {
     var buf: [demo_file_chunk]u8 = undefined;
     while (true) {
         var got: u32 = 0;
-        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != k_ra8_ok) break;
+        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != ok) break;
         if (got == 0) break;
         const n: usize = @min(@as(usize, got), buf.len);
         _ = ra8_board_uart_console_write(&buf, n);
@@ -197,14 +197,14 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
     _ = fw_wl_nor_initialize();
     _ = example_helpers.usb_api._txe_mutex_create(&fs_mutex, &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != k_ra8_ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
+    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
     _ = example_helpers.usb_api._txe_thread_create(&demo_thread, &thread_name, &threadEntry, 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fslx] booting RTOS + fw_fs wear-levelling...\r\n");
     example_helpers.usb_api._tx_initialize_kernel_enter();

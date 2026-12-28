@@ -62,25 +62,25 @@ pub const p256_order_be = [Size.privkey_bytes]u8{
 /// 64-byte sealed Extra-MRAM / OTP decryption key record matching
 /// `ra8_dfu_enc_key_record_t` wire layout.
 pub const Record = extern struct {
-    magic: u32,
-    version: u32,
-    flags: u32,
-    key_id: u32,
-    priv_scalar: [Size.privkey_bytes]u8,
-    pub_fingerprint: [Size.fingerprint_bytes]u8,
-    crc32: u32,
+    magic: u32 = 0,
+    version: u32 = 0,
+    flags: u32 = 0,
+    key_id: u32 = 0,
+    priv_scalar: [Size.privkey_bytes]u8 = @splat(0),
+    pub_fingerprint: [Size.fingerprint_bytes]u8 = @splat(0),
+    crc32: u32 = 0,
 };
 
 /// 56-byte transient Secure-RAM key slot matching `ra8_dfu_enc_key_slot_t`.
 pub const Slot = extern struct {
-    backend: u8,
-    reserved0: u8,
-    reserved1: u8,
-    reserved2: u8,
-    key_id: u32,
-    flags: u32,
-    priv_scalar: [Size.privkey_bytes]u8,
-    pub_fingerprint: [Size.fingerprint_bytes]u8,
+    backend: u8 = 0,
+    reserved0: u8 = 0,
+    reserved1: u8 = 0,
+    reserved2: u8 = 0,
+    key_id: u32 = 0,
+    flags: u32 = 0,
+    priv_scalar: [Size.privkey_bytes]u8 = @splat(0),
+    pub_fingerprint: [Size.fingerprint_bytes]u8 = @splat(0),
 };
 
 comptime {

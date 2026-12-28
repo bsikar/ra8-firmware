@@ -9,7 +9,7 @@ const lib = @import("c6link_lib");
 const pump_abi = lib.pump;
 
 const c = @import("c6link_h");
-const frame_bytes: u16 = c.k_ra8_c6link_frame_bytes;
+const frame_bytes: u16 = c.ra8_c6link_frame_bytes;
 
 /// What the stand-in transport and dispatcher saw.
 const Bench = struct {
@@ -25,9 +25,9 @@ var bench: Bench = .{};
 fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = tx;
-    if (bench.fail) return @intCast(c.k_ra8_err_spi_error);
+    if (bench.fail) return @intCast(c.spi_error);
     @memcpy(rx.?[0..len], bench.reply[0..len]);
-    return @intCast(c.k_ra8_ok);
+    return @intCast(c.ok);
 }
 
 fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {

@@ -5,23 +5,23 @@
 
 const c6link = @import("fw_c6link");
 const ble = @import("ra8_ble_host");
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_initialized: u16 = 271;
-const k_ra8_err_protocol_error: u16 = 1030;
-const k_ra8_err_timeout: u16 = 264;
-const k_ra8_c6link_announce_transfers: u16 = 8;
+const ok: u16 = 0;
+const not_initialized: u16 = 271;
+const protocol_error: u16 = 1030;
+const timeout: u16 = 264;
+const ra8_c6link_announce_transfers: u16 = 8;
 
 const c6_ble_cmd_poll_ms: u32 = 5;
 const c6_ble_cmd_poll_budget: u16 = 200;
 const c6_ble_evt_cap_bytes: usize = 64;
-const k_ra8_ble_addr_bytes: usize = 6;
+const ra8_ble_addr_bytes: usize = 6;
 
-pub const k_c6_ble_op_reset: u16 = 0x0C03;
-pub const k_c6_ble_op_read_bd_addr: u16 = 0x1009;
-pub const k_c6_ble_op_le_adv_params: u16 = 0x2006;
-pub const k_c6_ble_op_le_adv_data: u16 = 0x2008;
-pub const k_c6_ble_op_le_adv_enable: u16 = 0x200A;
-pub const k_c6_ble_evt_cmd_complete: u8 = 0x0E;
+pub const c6_ble_op_reset: u16 = 0x0C03;
+pub const c6_ble_op_read_bd_addr: u16 = 0x1009;
+pub const c6_ble_op_le_adv_params: u16 = 0x2006;
+pub const c6_ble_op_le_adv_data: u16 = 0x2008;
+pub const c6_ble_op_le_adv_enable: u16 = 0x200A;
+pub const c6_ble_evt_cmd_complete: u8 = 0x0E;
 const c6_ble_adv_interval_slot: u16 = 0x00A0;
 const c6_ble_cmd_complete_min: usize = 4;
 const c6_ble_adv_all_channels: u8 = 0x07;
@@ -69,7 +69,7 @@ pub const C6BleResult = extern struct {
     adv_enable_ok: bool = false,
     passed: bool = false,
     fw: Ra8C6linkFwVersion = .{},
-    bd_addr: [k_ra8_ble_addr_bytes]u8 = @splat(0),
+    bd_addr: [ra8_ble_addr_bytes]u8 = @splat(0),
     open_err: u16 = 0,
     ready_err: u16 = 0,
     cmd_err: u16 = 0,
@@ -119,7 +119,7 @@ fn onHciEvent(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, params_len: 
     const wait: *C6BleEvtWait = @ptrCast(@alignCast(ctx orelse return));
     wait.events_seen +%= 1;
     const p = params orelse return;
-    if (evt_code != k_c6_ble_evt_cmd_complete or params_len < c6_ble_cmd_complete_min) return;
+    if (evt_code != c6_ble_evt_cmd_complete or params_len < c6_ble_cmd_complete_min) return;
     const opcode: u16 = @as(u16, p[1]) | (@as(u16, p[2]) << 8);
     if (opcode != wait.expected_opcode) return;
     wait.status = p[3];
@@ -133,7 +133,7 @@ fn onHciEvent(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, params_len: 
 }
 
 fn awaitCmd(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, opcode: u16, send_err: u16, out: *C6BleResult) bool {
-    if (send_err != k_ra8_ok) {
+    if (send_err != ok) {
         out.cmd_err = send_err;
         return false;
     }
@@ -145,24 +145,24 @@ fn awaitCmd(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, opcode: u16, send_err:
     const budget: u16 = if (cfg.poll_budget > 0) cfg.poll_budget else c6_ble_cmd_poll_budget;
     for (0..budget) |_| {
         const poll_err = ra8_ble_dispatch();
-        if (poll_err != k_ra8_ok) {
+        if (poll_err != ok) {
             out.cmd_err = poll_err;
             return false;
         }
         if (wait.done) {
             out.hci_status = wait.status;
             if (wait.status != 0x00) {
-                out.cmd_err = k_ra8_err_protocol_error;
+                out.cmd_err = protocol_error;
                 return false;
             }
-            out.cmd_err = k_ra8_ok;
+            out.cmd_err = ok;
             return true;
         }
         if (cfg.wait_ms) |wait_fn| {
             wait_fn(cfg.wait_ctx, c6_ble_cmd_poll_ms);
         }
     }
-    out.cmd_err = k_ra8_err_timeout;
+    out.cmd_err = timeout;
     return false;
 }
 
@@ -173,23 +173,23 @@ fn setupLinkAndBle(cfg: *const C6BleRunCfg, link: *anyopaque, wait: *C6BleEvtWai
         .arena_bytes = cfg.arena_bytes,
     };
     out.open_err = fw_c6link_open(link, &lcfg);
-    if (out.open_err != k_ra8_ok) return false;
+    if (out.open_err != ok) return false;
     out.link_opened = true;
 
-    out.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &out.fw);
-    if (out.ready_err != k_ra8_ok) return false;
+    out.ready_err = fw_c6link_await_ready(link, ra8_c6link_announce_transfers, &out.fw);
+    if (out.ready_err != ok) return false;
     out.ready_ok = true;
 
     const bcfg = Ra8BleConfig{};
     out.cmd_err = ra8_ble_open(&bcfg);
-    if (out.cmd_err != k_ra8_ok) return false;
+    if (out.cmd_err != ok) return false;
     out.ble_opened = true;
 
     out.cmd_err = ra8_ble_attach_event_handler(onHciEvent, wait);
-    if (out.cmd_err != k_ra8_ok) return false;
+    if (out.cmd_err != ok) return false;
 
     out.cmd_err = ble_hci_c6link_init(link);
-    if (out.cmd_err != k_ra8_ok) return false;
+    if (out.cmd_err != ok) return false;
     out.hci_bound = true;
     return true;
 }
@@ -203,17 +203,17 @@ fn runAdvSequence(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, out: *C6BleResul
         0,      0,                       0,      0,
         0,      c6_ble_adv_all_channels, 0,
     };
-    const err = ra8_ble_hci_send_command(k_c6_ble_op_le_adv_params, &adv_params, adv_params.len);
-    if (!awaitCmd(cfg, wait, k_c6_ble_op_le_adv_params, err, out)) return false;
+    const err = ra8_ble_hci_send_command(c6_ble_op_le_adv_params, &adv_params, adv_params.len);
+    if (!awaitCmd(cfg, wait, c6_ble_op_le_adv_params, err, out)) return false;
     out.adv_params_ok = true;
 
     const adv_data = [_]u8{ 0x02, 0x01, 0x06, 0x07, 0x09, 'R', 'A', '8', '-', 'C', '6' };
     const d_err = ra8_ble_set_advertising_data(&adv_data, adv_data.len);
-    if (!awaitCmd(cfg, wait, k_c6_ble_op_le_adv_data, d_err, out)) return false;
+    if (!awaitCmd(cfg, wait, c6_ble_op_le_adv_data, d_err, out)) return false;
     out.adv_data_ok = true;
 
     const e_err = ra8_ble_set_advertising_enable(1);
-    if (!awaitCmd(cfg, wait, k_c6_ble_op_le_adv_enable, e_err, out)) return false;
+    if (!awaitCmd(cfg, wait, c6_ble_op_le_adv_enable, e_err, out)) return false;
     out.adv_enable_ok = true;
     return true;
 }
@@ -221,9 +221,9 @@ fn runAdvSequence(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, out: *C6BleResul
 pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResult) callconv(.c) bool {
     const out = out_opt orelse return false;
     out.* = .{};
-    out.open_err = k_ra8_err_not_initialized;
-    out.ready_err = k_ra8_err_not_initialized;
-    out.cmd_err = k_ra8_err_not_initialized;
+    out.open_err = not_initialized;
+    out.ready_err = not_initialized;
+    out.cmd_err = not_initialized;
     out.hci_status = c6_ble_status_not_issued;
 
     const cfg = cfg_opt orelse return false;
@@ -244,16 +244,16 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
 
     if (!setupLinkAndBle(cfg, link, &wait, out)) return false;
 
-    const rst_err = ra8_ble_hci_send_command(k_c6_ble_op_reset, null, 0);
-    if (!awaitCmd(cfg, &wait, k_c6_ble_op_reset, rst_err, out)) return false;
+    const rst_err = ra8_ble_hci_send_command(c6_ble_op_reset, null, 0);
+    if (!awaitCmd(cfg, &wait, c6_ble_op_reset, rst_err, out)) return false;
     out.reset_ok = true;
 
-    const addr_err = ra8_ble_hci_send_command(k_c6_ble_op_read_bd_addr, null, 0);
-    if (!awaitCmd(cfg, &wait, k_c6_ble_op_read_bd_addr, addr_err, out) or wait.ret_len < k_ra8_ble_addr_bytes) {
-        if (out.cmd_err == k_ra8_ok) out.cmd_err = k_ra8_err_protocol_error;
+    const addr_err = ra8_ble_hci_send_command(c6_ble_op_read_bd_addr, null, 0);
+    if (!awaitCmd(cfg, &wait, c6_ble_op_read_bd_addr, addr_err, out) or wait.ret_len < ra8_ble_addr_bytes) {
+        if (out.cmd_err == ok) out.cmd_err = protocol_error;
         return false;
     }
-    @memcpy(&out.bd_addr, wait.ret_params[0..k_ra8_ble_addr_bytes]);
+    @memcpy(&out.bd_addr, wait.ret_params[0..ra8_ble_addr_bytes]);
     out.bd_addr_ok = true;
 
     if (runAdvSequence(cfg, &wait, out)) {

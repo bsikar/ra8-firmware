@@ -23,7 +23,7 @@ fn resetState() void {
 }
 
 fn pfsD6() u32 {
-    const pin: c.Ra8PortPin = @intCast(c.k_ra8_board_arduino_d6);
+    const pin: c.Ra8PortPin = @intCast(c.ra8_board_arduino_d6);
     return soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?.*;
 }
 
@@ -32,31 +32,31 @@ test "lookups: PWM 1,2,8; timers 0,3,4,5,6,7,9; past the end not found" {
     const timer_val = [_]u8{ 0, 3, 4, 5, 6, 7, 9 };
     var chip: u8 = 0;
     for (0..board.gpt_profile.pwm_count) |i| {
-        try std.testing.expectEqual(c.k_ra8_ok, board.gpt_profile.pwmToChip(@intCast(i), &chip));
+        try std.testing.expectEqual(c.ok, board.gpt_profile.pwmToChip(@intCast(i), &chip));
         try std.testing.expectEqual(pwm_val[i], chip);
     }
     for (0..board.gpt_profile.timer_count) |i| {
-        try std.testing.expectEqual(c.k_ra8_ok, board.gpt_profile.timerToChip(@intCast(i), &chip));
+        try std.testing.expectEqual(c.ok, board.gpt_profile.timerToChip(@intCast(i), &chip));
         try std.testing.expectEqual(timer_val[i], chip);
     }
-    try std.testing.expectEqual(c.k_ra8_err_not_found, board.gpt_profile.pwmToChip(board.gpt_profile.pwm_count, &chip));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, board.gpt_profile.timerToChip(board.gpt_profile.timer_count, &chip));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.gpt_profile.pwmToChip(0, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.gpt_profile.timerToChip(0, null));
+    try std.testing.expectEqual(c.not_found, board.gpt_profile.pwmToChip(board.gpt_profile.pwm_count, &chip));
+    try std.testing.expectEqual(c.not_found, board.gpt_profile.timerToChip(board.gpt_profile.timer_count, &chip));
+    try std.testing.expectEqual(c.invalid_arg, board.gpt_profile.pwmToChip(0, null));
+    try std.testing.expectEqual(c.invalid_arg, board.gpt_profile.timerToChip(0, null));
 }
 
 test "profile bind entry points reject null handles with invalid_arg" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.gpt_profile.timerProfileBind(null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, board.gpt_profile.pwmProfileBind(null));
+    try std.testing.expectEqual(c.invalid_arg, board.gpt_profile.timerProfileBind(null));
+    try std.testing.expectEqual(c.invalid_arg, board.gpt_profile.pwmProfileBind(null));
 }
 
 test "no GPT channel is both a board timer and a board PWM output" {
     for (0..board.gpt_profile.timer_count) |t| {
         var tc: u8 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, board.gpt_profile.timerToChip(@intCast(t), &tc));
+        try std.testing.expectEqual(c.ok, board.gpt_profile.timerToChip(@intCast(t), &tc));
         for (0..board.gpt_profile.pwm_count) |p| {
             var pc: u8 = 0;
-            try std.testing.expectEqual(c.k_ra8_ok, board.gpt_profile.pwmToChip(@intCast(p), &pc));
+            try std.testing.expectEqual(c.ok, board.gpt_profile.pwmToChip(@intCast(p), &pc));
             try std.testing.expect(tc != pc);
         }
     }
@@ -65,10 +65,10 @@ test "no GPT channel is both a board timer and a board PWM output" {
 test "board handles report board counts and the chip's limits" {
     var tc: c.FwTimerCaps = .{};
     var pc: c.FwPwmCaps = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_get_caps(@as(?*const c.FwTimer, @ptrCast(board.gpt_profile.timer())), &tc));
+    try std.testing.expectEqual(c.ok, c.fw_timer_get_caps(@as(?*const c.FwTimer, @ptrCast(board.gpt_profile.timer())), &tc));
     try std.testing.expectEqual(@as(u8, board.gpt_profile.timer_count), tc.channel_count);
     try std.testing.expectEqual(std.math.maxInt(u32), tc.counter_max);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_get_caps(@as(?*const c.FwPwm, @ptrCast(board.gpt_profile.pwm())), &pc));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_get_caps(@as(?*const c.FwPwm, @ptrCast(board.gpt_profile.pwm())), &pc));
     try std.testing.expectEqual(@as(u8, board.gpt_profile.pwm_count), pc.channel_count);
     try std.testing.expectEqual(std.math.maxInt(u32) - 1, pc.period_max);
 }
@@ -77,17 +77,17 @@ test "board timer 1 starts GPT3, and only GPT3" {
     resetState();
     const tmr = @as(?*const c.FwTimer, @ptrCast(board.gpt_profile.timer()));
     const t1: c.FwTimerCh = .{ .index = 1 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_open(tmr, t1, c.k_fw_timer_mode_free_run, test_period));
+    try std.testing.expectEqual(c.ok, c.fw_timer_open(tmr, t1, c.fw_timer_mode_free_run, test_period));
     try std.testing.expectEqual(test_period, soc.gpt.ra8_gpt(test_ch3).?.GTPR);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_start(tmr, t1));
+    try std.testing.expectEqual(c.ok, c.fw_timer_start(tmr, t1));
     try std.testing.expectEqual(test_ch3_bit, soc.gpt.ra8_gpt(test_ch3).?.GTSTR);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_close(tmr, t1));
+    try std.testing.expectEqual(c.ok, c.fw_timer_close(tmr, t1));
     try std.testing.expectEqual(
-        c.k_ra8_err_not_found,
+        c.not_found,
         c.fw_timer_open(
             tmr,
             .{ .index = board.gpt_profile.timer_count },
-            c.k_fw_timer_mode_free_run,
+            c.fw_timer_mode_free_run,
             test_period,
         ),
     );
@@ -97,28 +97,28 @@ test "board PWM 0 routes D6 to GPT1, claims it, releases on close" {
     resetState();
     const pwm = @as(?*const c.FwPwm, @ptrCast(board.gpt_profile.pwm()));
     const p0: c.FwPwmCh = .{ .index = board.gpt_profile.pwm_arduino_d6 };
-    const d6: c.Ra8PortPin = @intCast(c.k_ra8_board_arduino_d6);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, test_period, c.k_fw_pwm_pol_active_high));
+    const d6: c.Ra8PortPin = @intCast(c.ra8_board_arduino_d6);
+    try std.testing.expectEqual(c.ok, c.fw_pwm_open(pwm, p0, test_period, c.fw_pwm_pol_active_high));
     try std.testing.expectEqual(test_pfs_gpt, pfsD6() & test_pfs_mask);
     try std.testing.expect(fw_core.pin_validator.isClaimed(d6));
     try std.testing.expectEqual(test_period, soc.gpt.ra8_gpt(test_ch1).?.GTPR);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_start(pwm, p0));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_start(pwm, p0));
     try std.testing.expectEqual(test_ch1_bit, soc.gpt.ra8_gpt(test_ch1).?.GTSTR);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_close(pwm, p0));
     try std.testing.expect(!fw_core.pin_validator.isClaimed(d6));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, test_period, c.k_fw_pwm_pol_active_high));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_open(pwm, p0, test_period, c.fw_pwm_pol_active_high));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_close(pwm, p0));
 }
 
 test "a D6 held by another driver fails the open and leaves GPT1 free" {
     resetState();
     const pwm = @as(?*const c.FwPwm, @ptrCast(board.gpt_profile.pwm()));
     const p0: c.FwPwmCh = .{ .index = board.gpt_profile.pwm_arduino_d6 };
-    const d6: c.Ra8PortPin = @intCast(c.k_ra8_board_arduino_d6);
-    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(d6, "test.other"));
-    try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.fw_pwm_open(pwm, p0, test_period, c.k_fw_pwm_pol_active_high));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_pwm_close(pwm, p0));
-    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.release(d6));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, test_period, c.k_fw_pwm_pol_active_high));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
+    const d6: c.Ra8PortPin = @intCast(c.ra8_board_arduino_d6);
+    try std.testing.expectEqual(c.ok, fw_core.pin_validator.claim(d6, "test.other"));
+    try std.testing.expectEqual(c.gpio_conflict, c.fw_pwm_open(pwm, p0, test_period, c.fw_pwm_pol_active_high));
+    try std.testing.expectEqual(c.invalid_state, c.fw_pwm_close(pwm, p0));
+    try std.testing.expectEqual(c.ok, fw_core.pin_validator.release(d6));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_open(pwm, p0, test_period, c.fw_pwm_pol_active_high));
+    try std.testing.expectEqual(c.ok, c.fw_pwm_close(pwm, p0));
 }

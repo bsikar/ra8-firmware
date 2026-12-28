@@ -296,15 +296,15 @@ pub fn forC(comptime C: type) type {
             var opts: C.Ra8FsFormatOpts = .{};
             opts.type = t;
             opts.label = "CHK";
-            if (C.ra8_fs_format(&fmt.backend, &opts) != C.k_ra8_ok) @panic("format failed");
+            if (C.ra8_fs_format(&fmt.backend, &opts) != C.ok) @panic("format failed");
             var h: ?*C.Ra8FsMount = null;
-            if (C.ra8_fs_mount(&fmt.backend, &h) != C.k_ra8_ok) @panic("mount failed");
+            if (C.ra8_fs_mount(&fmt.backend, &h) != C.ok) @panic("mount failed");
             if (name) |nm| {
                 var i: u32 = 0;
                 while (i < len) : (i += 1) {
                     chk_payload[i] = @truncate((i * chk_pattern_stride) + chk_pattern_bias);
                 }
-                if (C.ra8_fs_write_file(h, nm, &chk_payload, len) != C.k_ra8_ok) @panic("write_file failed");
+                if (C.ra8_fs_write_file(h, nm, &chk_payload, len) != C.ok) @panic("write_file failed");
             }
             return h.?;
         }
@@ -315,7 +315,7 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn chkTeardown(h: ?*C.Ra8FsMount) void {
-            if (C.ra8_fs_unmount(h) != C.k_ra8_ok) @panic("unmount failed");
+            if (C.ra8_fs_unmount(h) != C.ok) @panic("unmount failed");
             fmt.freeVolume();
         }
 
@@ -324,16 +324,16 @@ pub fn forC(comptime C: type) type {
             while (i < chk_cluster_ex) : (i += 1) {
                 chk_payload[i] = @truncate(i);
             }
-            if (C.ra8_fs_write_file(h, "T.BIN", &chk_payload, chk_small) != C.k_ra8_ok) @panic("write T.BIN");
-            if (C.ra8_fs_mkdir(h, "/SUB") != C.k_ra8_ok) @panic("mkdir SUB");
+            if (C.ra8_fs_write_file(h, "T.BIN", &chk_payload, chk_small) != C.ok) @panic("write T.BIN");
+            if (C.ra8_fs_mkdir(h, "/SUB") != C.ok) @panic("mkdir SUB");
             var fa: ?*C.Ra8FsFile = null;
-            if (C.ra8_fs_open(h, "A.BIN", C.k_ra8_fs_mode_write, &fa) != C.k_ra8_ok) @panic("open A.BIN");
-            if (C.ra8_fs_write(fa, &chk_payload, chk_cluster_ex) != C.k_ra8_ok) @panic("write A.BIN");
-            if (C.ra8_fs_close(fa) != C.k_ra8_ok) @panic("close A.BIN");
-            if (C.ra8_fs_write_file(h, "B.BIN", &chk_payload, chk_small) != C.k_ra8_ok) @panic("write B.BIN");
-            if (C.ra8_fs_open(h, "A.BIN", C.k_ra8_fs_mode_append, &fa) != C.k_ra8_ok) @panic("append A.BIN");
-            if (C.ra8_fs_write(fa, &chk_payload, chk_cluster_ex) != C.k_ra8_ok) @panic("write append A.BIN");
-            if (C.ra8_fs_close(fa) != C.k_ra8_ok) @panic("close append A.BIN");
+            if (C.ra8_fs_open(h, "A.BIN", C.ra8_fs_mode_write, &fa) != C.ok) @panic("open A.BIN");
+            if (C.ra8_fs_write(fa, &chk_payload, chk_cluster_ex) != C.ok) @panic("write A.BIN");
+            if (C.ra8_fs_close(fa) != C.ok) @panic("close A.BIN");
+            if (C.ra8_fs_write_file(h, "B.BIN", &chk_payload, chk_small) != C.ok) @panic("write B.BIN");
+            if (C.ra8_fs_open(h, "A.BIN", C.ra8_fs_mode_append, &fa) != C.ok) @panic("append A.BIN");
+            if (C.ra8_fs_write(fa, &chk_payload, chk_cluster_ex) != C.ok) @panic("write append A.BIN");
+            if (C.ra8_fs_close(fa) != C.ok) @panic("close append A.BIN");
         }
     };
 }

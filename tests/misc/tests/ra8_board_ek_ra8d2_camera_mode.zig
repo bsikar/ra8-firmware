@@ -11,8 +11,8 @@ const camera_jpeg_bytes: u32 = 512 * 1024;
 
 test "camera mode: null out rejected" {
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, null),
+        c.null_ptr,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, null),
     );
 }
 
@@ -20,9 +20,9 @@ test "camera mode: unknown mode rejected" {
     var cfg: c.Ra8BoardCameraCeuConfig = .{};
     cfg.frame_bytes_max = 0xDEAD;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        c.invalid_arg,
         c.ra8_board_camera_get_ceu_config(
-            c.k_ra8_board_camera_mode_count,
+            c.ra8_board_camera_mode_count,
             camera_uyvy_bytes,
             &cfg,
         ),
@@ -33,32 +33,32 @@ test "camera mode: unknown mode rejected" {
 test "camera mode: zero capacity rejected" {
     var cfg: c.Ra8BoardCameraCeuConfig = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_jpeg, 0, &cfg),
+        c.invalid_size,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_jpeg, 0, &cfg),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, 0, &cfg),
+        c.invalid_size,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, 0, &cfg),
     );
 }
 
 test "camera mode: short packed buffer rejected" {
     var cfg: c.Ra8BoardCameraCeuConfig = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes - 1, &cfg),
+        c.invalid_size,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes - 1, &cfg),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &cfg),
+        c.ok,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &cfg),
     );
 }
 
 test "camera mode: packed UYVY descriptor" {
     var cfg: c.Ra8BoardCameraCeuConfig = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &cfg),
+        c.ok,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &cfg),
     );
     try std.testing.expectEqual(@as(u16, 640), cfg.ceu.width_px);
     try std.testing.expectEqual(@as(u16, 480), cfg.ceu.height_px);
@@ -66,20 +66,20 @@ test "camera mode: packed UYVY descriptor" {
     try std.testing.expectEqual(@as(u16, 480), cfg.ceu.y_capture_lines);
     try std.testing.expectEqual(@as(u16, 1280), cfg.ceu.dst_stride);
     try std.testing.expectEqual(@as(u8, 2), cfg.ceu.bytes_per_pixel);
-    try std.testing.expectEqual(c.k_ra8_ceu_fmt_data_synchronous, cfg.ceu.capture_format);
-    try std.testing.expectEqual(c.k_ra8_ceu_capture_single, cfg.ceu.capture_mode);
-    try std.testing.expectEqual(c.k_ra8_ceu_bus_8_bit, cfg.ceu.data_bus);
-    try std.testing.expectEqual(c.k_ra8_ceu_pol_high_active, cfg.ceu.hsync_polarity);
-    try std.testing.expectEqual(c.k_ra8_ceu_pol_high_active, cfg.ceu.vsync_polarity);
-    try std.testing.expectEqual(c.k_ra8_ceu_pol_high_active, cfg.ceu.field_polarity);
-    try std.testing.expectEqual(c.k_ra8_ceu_input_cb0_y0_cr0_y1, cfg.ceu.input_order);
-    try std.testing.expectEqual(c.k_ra8_ceu_output_ycbcr_422, cfg.ceu.output_format);
-    try std.testing.expectEqual(c.k_ra8_ceu_burst_32, cfg.ceu.burst_mode);
-    try std.testing.expectEqual(c.k_ra8_ceu_field_immediate, cfg.ceu.first_field);
-    try std.testing.expectEqual(c.k_ra8_ceu_edge_rising, cfg.ceu.edge.data);
-    try std.testing.expectEqual(c.k_ra8_ceu_edge_rising, cfg.ceu.edge.hsync);
-    try std.testing.expectEqual(c.k_ra8_ceu_edge_rising, cfg.ceu.edge.vsync);
-    try std.testing.expectEqual(c.k_ra8_ceu_edge_rising, cfg.ceu.edge.field);
+    try std.testing.expectEqual(c.ra8_ceu_fmt_data_synchronous, cfg.ceu.capture_format);
+    try std.testing.expectEqual(c.ra8_ceu_capture_single, cfg.ceu.capture_mode);
+    try std.testing.expectEqual(c.ra8_ceu_bus_8_bit, cfg.ceu.data_bus);
+    try std.testing.expectEqual(c.ra8_ceu_pol_high_active, cfg.ceu.hsync_polarity);
+    try std.testing.expectEqual(c.ra8_ceu_pol_high_active, cfg.ceu.vsync_polarity);
+    try std.testing.expectEqual(c.ra8_ceu_pol_high_active, cfg.ceu.field_polarity);
+    try std.testing.expectEqual(c.ra8_ceu_input_cb0_y0_cr0_y1, cfg.ceu.input_order);
+    try std.testing.expectEqual(c.ra8_ceu_output_ycbcr_422, cfg.ceu.output_format);
+    try std.testing.expectEqual(c.ra8_ceu_burst_32, cfg.ceu.burst_mode);
+    try std.testing.expectEqual(c.ra8_ceu_field_immediate, cfg.ceu.first_field);
+    try std.testing.expectEqual(c.ra8_ceu_edge_rising, cfg.ceu.edge.data);
+    try std.testing.expectEqual(c.ra8_ceu_edge_rising, cfg.ceu.edge.hsync);
+    try std.testing.expectEqual(c.ra8_ceu_edge_rising, cfg.ceu.edge.vsync);
+    try std.testing.expectEqual(c.ra8_ceu_edge_rising, cfg.ceu.edge.field);
     try std.testing.expect(!cfg.ceu.byte_swap.swap_8_bit);
     try std.testing.expect(cfg.ceu.byte_swap.swap_16_bit);
     try std.testing.expect(cfg.ceu.byte_swap.swap_32_bit);
@@ -93,11 +93,11 @@ test "camera mode: packed UYVY descriptor" {
 test "camera mode: sensor JPEG descriptor" {
     var cfg: c.Ra8BoardCameraCeuConfig = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_jpeg, camera_jpeg_bytes, &cfg),
+        c.ok,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_jpeg, camera_jpeg_bytes, &cfg),
     );
-    try std.testing.expectEqual(c.k_ra8_ceu_fmt_data_enable, cfg.ceu.capture_format);
-    try std.testing.expectEqual(c.k_ra8_ceu_burst_256, cfg.ceu.burst_mode);
+    try std.testing.expectEqual(c.ra8_ceu_fmt_data_enable, cfg.ceu.capture_format);
+    try std.testing.expectEqual(c.ra8_ceu_burst_256, cfg.ceu.burst_mode);
     try std.testing.expectEqual(@as(u8, 1), cfg.ceu.bytes_per_pixel);
     try std.testing.expectEqual(@as(u16, 640), cfg.ceu.dst_stride);
     try std.testing.expect(cfg.ceu.byte_swap.swap_8_bit);
@@ -113,12 +113,12 @@ test "camera mode: shared sensor timing" {
     var packed_cfg: c.Ra8BoardCameraCeuConfig = .{};
     var gated_cfg: c.Ra8BoardCameraCeuConfig = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &packed_cfg),
+        c.ok,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_uyvy, camera_uyvy_bytes, &packed_cfg),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_board_camera_get_ceu_config(c.k_ra8_board_camera_mode_vga_jpeg, camera_jpeg_bytes, &gated_cfg),
+        c.ok,
+        c.ra8_board_camera_get_ceu_config(c.ra8_board_camera_mode_vga_jpeg, camera_jpeg_bytes, &gated_cfg),
     );
     try std.testing.expectEqual(@as(u32, 24000000), packed_cfg.xclk_hz);
     try std.testing.expectEqual(packed_cfg.xclk_hz, gated_cfg.xclk_hz);

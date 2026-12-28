@@ -15,8 +15,6 @@ comptime {
     _ = host;
 }
 
-const k_ra8_ok: u16 = core.err.ok;
-
 const wlun_thread_stack: u32 = 4096;
 const wlun_host_stack: u32 = 8192;
 const wlun_usbx_pool_bytes: u32 = 32768;
@@ -45,13 +43,13 @@ const ux_media_fat_disk_val: u32 = 0;
 const ux_media_is_removable_val: u32 = 0x100;
 const ux_sense_lba_oob: u32 = 0x2105;
 
-const k_ra8_usb_speed_fs: u8 = 0;
-const k_ra8_usb_device_port_fs: u8 = 0;
-const k_ra8_usb_class_msc: u8 = 3;
-const k_ra8_usb_desc_langid_en_us: u16 = 0x0409;
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_speed_fs: u8 = 0;
+const ra8_usb_device_port_fs: u8 = 0;
+const ra8_usb_class_msc: u8 = 3;
+const ra8_usb_desc_langid_en_us: u16 = 0x0409;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
 
 const demo_usb_vid: u16 = 0x1209;
 const demo_usb_pid: u16 = 0x0014;
@@ -62,14 +60,14 @@ const demo_usb_out_ep: u8 = 0x02;
 const demo_usb_data_bytes: u16 = 64;
 const demo_usb_functions: u8 = 1;
 
-const k_ra8_board_usb_port_fs: u8 = 0;
-const k_ra8_board_usb_role_device: u8 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led2: u32 = 2;
-const k_ra8_board_usbhs_pin_vbus: u16 = (4 << 8) | 8;
-const k_ra8_psel_usb_hs: u8 = 0x14;
+const ra8_board_usb_port_fs: u8 = 0;
+const ra8_board_usb_role_device: u8 = 0;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led2: u32 = 2;
+const ra8_board_usbhs_pin_vbus: u16 = (4 << 8) | 8;
+const ra8_psel_usb_hs: u8 = 0x14;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -249,7 +247,7 @@ const demo_usb_device: Ra8UsbDescDevice = .{
     .manufacturer = "Brighton Sikarskie",
     .product = "RA8D2 MULTILUN",
     .serial = "00000013",
-    .langid = k_ra8_usb_desc_langid_en_us,
+    .langid = ra8_usb_desc_langid_en_us,
     .max_power_ma = demo_usb_max_power_ma,
     .self_powered = false,
     .remote_wakeup = false,
@@ -262,9 +260,9 @@ const demo_usb_msc: Ra8UsbDescMsc = .{
     .high_speed = false,
 };
 
-var device_framework_fs: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var device_framework_fs: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
@@ -289,7 +287,7 @@ pub export fn SysTick_Handler() callconv(.c) void {
 
 fn demoUsbBuildFrameworks() u16 {
     const function: [1]Ra8UsbClass = .{.{
-        .kind = k_ra8_usb_class_msc,
+        .kind = ra8_usb_class_msc,
         .payload = .{ .msc = demo_usb_msc },
     }};
     const cfg: Ra8UsbDeviceCfg = .{
@@ -306,11 +304,11 @@ fn demoUsbBuildFrameworks() u16 {
         .langid_cap = language_id_framework.len,
     };
     const composed = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
-    if (composed != k_ra8_ok) return composed;
+    if (composed != core.err.ok) return composed;
     device_framework_len = fw.device_len;
     string_framework_len = fw.strings_len;
     language_id_framework_len = fw.langid_len;
-    return k_ra8_ok;
+    return core.err.ok;
 }
 
 fn wlun_msc_read(
@@ -333,7 +331,7 @@ fn wlun_msc_read(
     const len = number_blocks * wlun_block_size;
     @memcpy(data_pointer[0..len], disk[offset .. offset + len]);
     media_status.* = 0;
-    _ = board.leds.toggle(k_ra8_board_led1);
+    _ = board.leds.toggle(ra8_board_led1);
     return ux_success_val;
 }
 
@@ -359,7 +357,7 @@ fn wlun_msc_write(
     const wb: *volatile u32 = &s_dbg_write_blocks;
     wb.* += number_blocks;
     media_status.* = 0;
-    _ = board.leds.toggle(k_ra8_board_led2);
+    _ = board.leds.toggle(ra8_board_led2);
     return ux_success_val;
 }
 
@@ -389,7 +387,7 @@ fn wlunFillLun(p: *UxSlaveClassStorageParameter, idx: u32) void {
 
 fn wlunUsbOpen() u16 {
     const built = demoUsbBuildFrameworks();
-    if (built != k_ra8_ok) return built;
+    if (built != core.err.ok) return built;
 
     var msc_params: UxSlaveClassStorageParameter = .{};
     msc_params.number_lun = wlun_count;
@@ -413,7 +411,7 @@ fn wlunUsbOpen() u16 {
         .langid_len = language_id_framework_len,
     };
     const cfg: Ra8UsbDeviceOpenCfg = .{
-        .port = k_ra8_usb_device_port_fs,
+        .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
         .pool_bytes = wlun_usbx_pool_bytes,
@@ -430,22 +428,22 @@ fn wlunUsbOpen() u16 {
 fn wlun_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
     var e = wlunUsbOpen();
-    if (e != k_ra8_ok) {
+    if (e != core.err.ok) {
         const ep: *volatile u32 = &s_dbg_dev_err;
         ep.* = e;
         return;
     }
     const ds: *volatile u32 = &s_dbg_dev_step;
     ds.* = wlun_dev_step_class;
-    e = ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs);
-    if (e != k_ra8_ok) {
+    e = ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs);
+    if (e != core.err.ok) {
         const ep: *volatile u32 = &s_dbg_dev_err;
         ep.* = e;
         return;
     }
     ds.* = wlun_dev_step_dcd;
-    e = hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true);
-    if (e != k_ra8_ok) {
+    e = hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true);
+    if (e != core.err.ok) {
         const ep: *volatile u32 = &s_dbg_dev_err;
         ep.* = e;
         return;
@@ -496,16 +494,16 @@ fn wlunPanicHalt() noreturn {
 }
 
 fn wlunRouteUsbOrHalt() void {
-    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) {
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != core.err.ok) {
         wlunPanicHalt();
     }
-    if (board.io_expander.setUsbhsHostMode() != k_ra8_ok) {
+    if (board.io_expander.setUsbhsHostMode() != core.err.ok) {
         wlunPanicHalt();
     }
-    if (board.usb.hsPowerSet(true) != k_ra8_ok) {
+    if (board.usb.hsPowerSet(true) != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_usbhs_pin_vbus, k_ra8_psel_usb_hs, "wlun.hs_vbus") != k_ra8_ok) {
+    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "wlun.hs_vbus") != core.err.ok) {
         wlunPanicHalt();
     }
 }
@@ -513,16 +511,16 @@ fn wlunRouteUsbOrHalt() void {
 fn wlunSetupOrHalt() void {
     const bringup_cfg: Ra8BoardBringupCfg = .{
         .console_baud = wlun_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) {
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != k_ra8_ok) {
+    if (hal.abi.ra8_cgc_usbhs_pll_enable() != core.err.ok) {
         wlunPanicHalt();
     }
     wlunRouteUsbOrHalt();

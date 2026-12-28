@@ -26,15 +26,15 @@ var mdio_response_index: u8 = 0;
 var mdio_response_repeat: bool = false;
 
 fn scriptedMdioReadComplete(reg: ?*const volatile anyopaque, iter: u32) callconv(.c) void {
-    const mpsm: *volatile u32 = &@as(*volatile c.RRmacRegs, @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0))).MPSM;
+    const mpsm: *volatile u32 = &@as(*volatile c.RRmacRegs, @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0))).MPSM;
     if (reg != @as(?*const volatile anyopaque, @ptrCast(mpsm))) return;
     if (iter != 0) return;
 
     const current = mpsm.*;
-    if ((current & @as(u32, c.k_ra8_rmac_mpsm_psme)) == 0) return;
+    if ((current & @as(u32, c.ra8_rmac_mpsm_psme)) == 0) return;
 
-    const op = (current >> @intCast(c.k_ra8_rmac_shift_mpsm_pop)) & @as(u32, c.k_ra8_rmac_mask_mpsm_op);
-    if (op != @as(u32, c.k_ra8_rmac_mdio_op_c22_read)) return;
+    const op = (current >> @intCast(c.ra8_rmac_shift_mpsm_pop)) & @as(u32, c.ra8_rmac_mask_mpsm_op);
+    if (op != @as(u32, c.ra8_rmac_mdio_op_c22_read)) return;
 
     if (mdio_response_count == 0) return;
     if (mdio_response_index >= mdio_response_count) {
@@ -43,9 +43,9 @@ fn scriptedMdioReadComplete(reg: ?*const volatile anyopaque, iter: u32) callconv
     }
 
     const response = mdio_responses[mdio_response_index];
-    const retained = current & ~(@as(u32, c.k_ra8_rmac_mask_mpsm_data) << @intCast(c.k_ra8_rmac_shift_mpsm_prd));
-    mpsm.* = retained | (@as(u32, response) << @intCast(c.k_ra8_rmac_shift_mpsm_prd));
-    mpsm.* &= ~@as(u32, c.k_ra8_rmac_mpsm_psme);
+    const retained = current & ~(@as(u32, c.ra8_rmac_mask_mpsm_data) << @intCast(c.ra8_rmac_shift_mpsm_prd));
+    mpsm.* = retained | (@as(u32, response) << @intCast(c.ra8_rmac_shift_mpsm_prd));
+    mpsm.* &= ~@as(u32, c.ra8_rmac_mpsm_psme);
 
     if (mdio_response_index < mdio_response_count - 1) {
         mdio_response_index += 1;
@@ -76,130 +76,130 @@ fn prep() void {
 
 fn defaultCfg() c.Ra8RmacConfig {
     var cfg: c.Ra8RmacConfig = .{};
-    cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match;
+    cfg.rx_filter = c.ra8_rmac_mrafc_unicast_match;
     cfg.err_irq_enable = t_err_irq_pattern;
     cfg.mon0_irq_enable = t_mon0_irq_all;
     cfg.mon1_irq_enable = t_mon1_irq_all;
     cfg.mon2_irq_enable = t_mon2_irq_all;
-    cfg.phy_interface = c.k_ra8_rmac_pis_gmii;
-    cfg.link_speed = c.k_ra8_rmac_lsc_1000mbit;
-    cfg.duplex = c.k_ra8_rmac_duplex_full;
+    cfg.phy_interface = c.ra8_rmac_pis_gmii;
+    cfg.link_speed = c.ra8_rmac_lsc_1000mbit;
+    cfg.duplex = c.ra8_rmac_duplex_full;
     return cfg;
 }
 
 test "rmac_get_status rejects out-of-range port" {
     prep();
     var snap: c.Ra8RmacStatus = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_rmac_get_status(c.k_ra8_rmac_port_count, &snap));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_rmac_get_status(c.ra8_rmac_port_count, &snap));
 }
 
 test "rmac_clear_status rejects out-of-range port" {
     prep();
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.ra8_rmac_clear_status(c.k_ra8_rmac_port_count, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
+        c.invalid_arg,
+        c.ra8_rmac_clear_status(c.ra8_rmac_port_count, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
     );
 }
 
 test "rmac_phy_auto_neg_wait clamps wrapped poll budget to 1" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
 
     var link: c.Ra8RmacPhyLink = .{};
-    const r = c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, test_phy_addr, test_cap_wrap_ms, &link);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, r);
+    const r = c.ra8_rmac_phy_auto_neg_wait(c.ra8_rmac_port_0, test_phy_addr, test_cap_wrap_ms, &link);
+    try std.testing.expectEqual(c.hw_timeout, r);
     try std.testing.expect(!link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_unknown, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_unknown, link.speed);
 }
 
 test "rmac_phy_reset surfaces the BMCR write- and read-error legs" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const mpsm: *volatile u32 = &@as(*volatile c.RRmacRegs, @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0))).MPSM;
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
+    const mpsm: *volatile u32 = &@as(*volatile c.RRmacRegs, @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0))).MPSM;
 
     // Write leg: BMCR write's drain (wait-loop 0) times out.
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(mpsm, 0));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_rmac_phy_reset(c.k_ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(mpsm, 0));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_rmac_phy_reset(c.ra8_rmac_port_0, test_phy_addr));
 
     // Read leg: write completes (loops 0-1), first BMCR read's drain (wait-loop 2) times out.
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(mpsm, 2));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_rmac_phy_reset(c.k_ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(mpsm, 2));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_rmac_phy_reset(c.ra8_rmac_port_0, test_phy_addr));
 }
 
 test "rmac_phy_reset times out while BMCR.RESET remains asserted" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmcr_reset}, true);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_rmac_phy_reset(c.k_ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(c.hw_timeout, c.ra8_rmac_phy_reset(c.ra8_rmac_port_0, test_phy_addr));
 }
 
 test "rmac_phy_auto_neg_wait propagates an MDIO read error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
     var link: c.Ra8RmacPhyLink = .{
         .up = true,
-        .speed = c.k_ra8_rmac_phy_speed_100_fd,
+        .speed = c.ra8_rmac_phy_speed_100_fd,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, test_phy_addr, 1, &link),
+        c.hw_timeout,
+        c.ra8_rmac_phy_auto_neg_wait(c.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
     try std.testing.expect(!link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_unknown, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_unknown, link.speed);
 }
 
 test "rmac_phy_auto_neg_wait decodes scripted BMSR and ANLPAR" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{ test_bmsr_ready, test_anlpar_100_fd }, false);
     var link: c.Ra8RmacPhyLink = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, test_phy_addr, 1, &link),
+        c.ok,
+        c.ra8_rmac_phy_auto_neg_wait(c.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
     try std.testing.expect(link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_100_fd, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_100_fd, link.speed);
 }
 
 test "rmac_phy_auto_neg_wait propagates the ANLPAR MDIO error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmsr_ready}, false);
-    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
     var link: c.Ra8RmacPhyLink = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, test_phy_addr, 1, &link),
+        c.hw_timeout,
+        c.ra8_rmac_phy_auto_neg_wait(c.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
 }
 
 test "rmac_phy_link_status propagates an MDIO read error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
-    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
     var link: c.Ra8RmacPhyLink = .{
         .up = true,
-        .speed = c.k_ra8_rmac_phy_speed_100_fd,
+        .speed = c.ra8_rmac_phy_speed_100_fd,
     };
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_rmac_phy_link_status(c.k_ra8_rmac_port_0, test_phy_addr, &link),
+        c.hw_timeout,
+        c.ra8_rmac_phy_link_status(c.ra8_rmac_port_0, test_phy_addr, &link),
     );
     try std.testing.expect(!link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_unknown, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_unknown, link.speed);
 }
 
 // MC/DC:
@@ -208,26 +208,26 @@ test "rmac_phy_link_status propagates an MDIO read error" {
 test "rmac_phy_link_status decodes scripted BMSR and ANLPAR" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{ test_bmsr_ready, test_anlpar_100_fd }, false);
     var link: c.Ra8RmacPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_phy_link_status(c.k_ra8_rmac_port_0, test_phy_addr, &link));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_phy_link_status(c.ra8_rmac_port_0, test_phy_addr, &link));
     try std.testing.expect(link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_100_fd, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_100_fd, link.speed);
 }
 
 test "rmac_phy_link_status propagates the ANLPAR MDIO error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(c.ok, c.ra8_rmac_init(c.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmsr_ready}, false);
-    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
+    const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.ra8_rmac_port_0));
+    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
     var link: c.Ra8RmacPhyLink = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.ra8_rmac_phy_link_status(c.k_ra8_rmac_port_0, test_phy_addr, &link),
+        c.hw_timeout,
+        c.ra8_rmac_phy_link_status(c.ra8_rmac_port_0, test_phy_addr, &link),
     );
     try std.testing.expect(link.up);
-    try std.testing.expectEqual(c.k_ra8_rmac_phy_speed_unknown, link.speed);
+    try std.testing.expectEqual(c.ra8_rmac_phy_speed_unknown, link.speed);
 }

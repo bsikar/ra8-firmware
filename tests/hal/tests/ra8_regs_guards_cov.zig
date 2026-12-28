@@ -25,7 +25,7 @@ test "dotf guard" {
 
 test "port guard" {
     try std.testing.expect(c.ra8_port(@as(c.Ra8Port, t_oor_index)) == null);
-    try std.testing.expect(c.ra8_port(c.k_ra8_port_0) != null);
+    try std.testing.expect(c.ra8_port(c.ra8_port_0) != null);
 }
 
 test "ssie guard" {

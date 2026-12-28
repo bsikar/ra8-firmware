@@ -15,18 +15,18 @@ comptime {
 }
 
 const Ra8Err = u16;
-const k_ra8_ok: Ra8Err = 0;
-const k_ra8_err_invalid_state: Ra8Err = 260;
+const ok: Ra8Err = 0;
+const invalid_state: Ra8Err = 260;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_board_bringup_led1: u32 = 1;
-const k_ra8_board_bringup_led2: u32 = 2;
+const ra8_board_led1: u8 = 0;
+const ra8_board_led2: u8 = 1;
+const ra8_board_bringup_led1: u32 = 1;
+const ra8_board_bringup_led2: u32 = 2;
 
-const k_ra8_usb_desc_framework_bytes_max: usize = 128;
-const k_ra8_usb_desc_strings_bytes_max: usize = 204;
-const k_ra8_usb_desc_langid_bytes: usize = 2;
-const k_ra8_usb_class_dfu: u8 = 4;
+const ra8_usb_desc_framework_bytes_max: usize = 128;
+const ra8_usb_desc_strings_bytes_max: usize = 204;
+const ra8_usb_desc_langid_bytes: usize = 2;
+const ra8_usb_class_dfu: u8 = 4;
 const ux_success_val: u32 = 0;
 
 const phase_boot: u32 = 0;
@@ -155,9 +155,9 @@ const _ux_system_initialize = usb_rt.system._ux_system_initialize;
 const _ux_device_stack_initialize = usb_rt.device._ux_device_stack_initialize;
 
 var usbx_pool: [32768]u8 = @splat(0);
-var device_framework: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
-var string_framework: [k_ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
-var langid_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
+var device_framework: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
+var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
+var langid_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var dbg_flip_state: u32 = phase_boot;
 var dbg_pass_count: u32 = 0;
 
@@ -179,7 +179,7 @@ const flip_usb_dfu = Ra8UsbDescDfu{
 
 fn flipInitUsbxStack() Ra8Err {
     const function = Ra8UsbClass{
-        .kind = k_ra8_usb_class_dfu,
+        .kind = ra8_usb_class_dfu,
         .payload = .{ .dfu = flip_usb_dfu },
     };
     const cfg = Ra8UsbDeviceCfg{
@@ -196,9 +196,9 @@ fn flipInitUsbxStack() Ra8Err {
         .langid_cap = @intCast(langid_framework.len),
     };
     const err = ra8_usb_device_compose(&cfg, &fw);
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     if (_ux_system_initialize(&usbx_pool, @intCast(usbx_pool.len), null, 0) != ux_success_val) {
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
     if (_ux_device_stack_initialize(
         &device_framework,
@@ -211,9 +211,9 @@ fn flipInitUsbxStack() Ra8Err {
         fw.langid_len,
         null,
     ) != ux_success_val) {
-        return k_ra8_err_invalid_state;
+        return invalid_state;
     }
-    return k_ra8_ok;
+    return ok;
 }
 
 fn flipLog(msg: []const u8) void {
@@ -222,7 +222,7 @@ fn flipLog(msg: []const u8) void {
 
 fn flipPanicHalt() noreturn {
     flipLog("usb_role_flip: role swap failed!\r\n");
-    _ = ra8_board_led_on(k_ra8_board_led1);
+    _ = ra8_board_led_on(ra8_board_led1);
     while (true) {
         asm volatile ("wfi");
     }
@@ -231,13 +231,13 @@ fn flipPanicHalt() noreturn {
 fn flipSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{
         .console_baud = flip_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) flipPanicHalt();
-    if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) flipPanicHalt();
-    if (ra8_cgc_usbhs_pll_enable() != k_ra8_ok) flipPanicHalt();
-    if (flipInitUsbxStack() != k_ra8_ok) flipPanicHalt();
+    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) flipPanicHalt();
+    if (ra8_cgc_usbfs_clock_enable() != ok) flipPanicHalt();
+    if (ra8_cgc_usbhs_pll_enable() != ok) flipPanicHalt();
+    if (flipInitUsbxStack() != ok) flipPanicHalt();
 }
 
 fn setFlipState(v: u32) void {
@@ -247,36 +247,36 @@ fn setFlipState(v: u32) void {
 fn flipExecuteLadder() Ra8Err {
     setFlipState(phase_cfg_a);
     var err = steps.usb_role_flip_setup_cfg_a();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     ra8_delay_ms(flip_settle_ms);
 
     setFlipState(phase_teardown1);
     err = steps.usb_role_flip_teardown_cfg_a();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     ra8_delay_ms(flip_settle_ms);
 
     setFlipState(phase_cfg_b);
     err = steps.usb_role_flip_setup_cfg_b();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     ra8_delay_ms(flip_settle_ms);
 
     setFlipState(phase_teardown2);
     err = steps.usb_role_flip_teardown_cfg_b();
-    if (err != k_ra8_ok) return err;
+    if (err != ok) return err;
     ra8_delay_ms(flip_settle_ms);
 
     setFlipState(phase_pass);
     const p = @as(*volatile u32, &dbg_pass_count);
     p.* = p.* + 1;
-    return k_ra8_ok;
+    return ok;
 }
 
 pub fn main() void {
     flipSetupOrHalt();
     ra8_isr_globals_enable();
     flipLog("usb_role_flip: starting runtime USB role swap selftest...\r\n");
-    if (flipExecuteLadder() != k_ra8_ok) flipPanicHalt();
-    _ = ra8_board_led_on(k_ra8_board_led2);
+    if (flipExecuteLadder() != ok) flipPanicHalt();
+    _ = ra8_board_led_on(ra8_board_led2);
     flipLog("USB SELFTEST ROLE-FLIP PASS\r\n");
     while (true) {
         asm volatile ("wfi");

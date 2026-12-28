@@ -4,7 +4,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const k_ra8_ok: u32 = 0;
+const ok: u32 = 0;
 const ulpt_demo_baud: u32 = 115200;
 const ulpt_demo_poll_ms: u32 = 10;
 const ulpt_demo_period_ticks: u32 = 0x8000;
@@ -45,19 +45,19 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = ulpt_demo_baud };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_ulpt_init() != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (ra8_ulpt_init() != ok) panicHalt();
     ra8_isr_globals_enable();
 
-    if (ra8_ulpt_start(ulpt_demo_channel, ulpt_demo_period_ticks) != k_ra8_ok) panicHalt();
+    if (ra8_ulpt_start(ulpt_demo_channel, ulpt_demo_period_ticks) != ok) panicHalt();
 
     while (true) {
         var status: u8 = 0;
-        if (ra8_ulpt_get_status(ulpt_demo_channel, &status) != k_ra8_ok) break;
+        if (ra8_ulpt_get_status(ulpt_demo_channel, &status) != ok) break;
         if ((status & ulpt_demo_undf_bit) != 0) {
-            if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != k_ra8_ok) break;
-            if (ra8_ulpt_stop(ulpt_demo_channel) != k_ra8_ok) break;
-            if (ra8_ulpt_start(ulpt_demo_channel, ulpt_demo_period_ticks) != k_ra8_ok) break;
+            if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) break;
+            if (ra8_ulpt_stop(ulpt_demo_channel) != ok) break;
+            if (ra8_ulpt_start(ulpt_demo_channel, ulpt_demo_period_ticks) != ok) break;
         }
         ra8_delay_ms(ulpt_demo_poll_ms);
     }

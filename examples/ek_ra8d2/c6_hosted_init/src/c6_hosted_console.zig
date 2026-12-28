@@ -12,7 +12,7 @@ const c6_hosted_hex_digits: u8 = 8;
 const c6_hosted_hex_bits: u3 = 4;
 const c6_hosted_hex_mask: u32 = 0x0F;
 const c6_hosted_hex_alpha: u8 = 10;
-const k_ra8_pin_none: u16 = 0xFFFF;
+const ra8_pin_none: u16 = 0xFFFF;
 
 pub fn c6_hosted_puts(text: []const u8) void {
     const len = @min(text.len, c6_hosted_str_max);
@@ -68,7 +68,7 @@ pub fn c6_hosted_print_gpio(label: []const u8, gpio_port: ?*const anyopaque, gpi
 }
 
 pub fn c6_hosted_print_pin(label: []const u8, pin: u16) void {
-    const wired = (pin != k_ra8_pin_none);
+    const wired = (pin != ra8_pin_none);
     const port: ?*const anyopaque = @ptrFromInt((pin >> 8) & 0xFF);
     const pnum: i32 = if (wired) @as(i32, pin & 0xFF) else -1;
     c6_hosted_print_gpio(label, port, pnum);

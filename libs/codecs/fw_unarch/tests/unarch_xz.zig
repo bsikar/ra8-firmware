@@ -74,12 +74,12 @@ test "xz pool: install/alloc/reset edges" {
     try testing.expectEqual(@as(u32, 0), ua.unarch_xz_pool_used());
     try testing.expect(ua.unarch_xz_pool_alloc(16) == null);
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_pool_install(null, 64));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_xz_pool_install(&s_scratch, 0));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), ua.unarch_xz_pool_install(&s_scratch[1], 64));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.null_ptr), ua.unarch_xz_pool_install(null, 64));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.invalid_size), ua.unarch_xz_pool_install(&s_scratch, 0));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.invalid_size), ua.unarch_xz_pool_install(&s_scratch[1], 64));
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), ua.unarch_xz_pool_install(&s_scratch, 64));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_busy), ua.unarch_xz_pool_install(&s_scratch, 64));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ua.unarch_xz_pool_install(&s_scratch, 64));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.busy), ua.unarch_xz_pool_install(&s_scratch, 64));
 
     try testing.expect(ua.unarch_xz_pool_alloc(0) == null);
     const a = ua.unarch_xz_pool_alloc(3);
@@ -124,14 +124,14 @@ test "xz: magic probe" {
 
 test "xz: session guards" {
     var xs: unarch.XzStream = .{};
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_stream_begin(null, &s_scratch, 1));
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_stream_begin(&xs, null, 1));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.null_ptr), ua.unarch_xz_stream_begin(null, &s_scratch, 1));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.null_ptr), ua.unarch_xz_stream_begin(&xs, null, 1));
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_xz_stream_begin(&xs, &s_scratch, @intCast(unarch.xz_state_reserve)),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_xz_stream_begin(&xs, &s_scratch[1], @intCast(s_scratch.len - 1)),
     );
 
@@ -140,31 +140,31 @@ test "xz: session guards" {
     var end = false;
     var outb: [8]u8 = @splat(0);
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(null, null, 0, &iu, &outb, 8, &ou, &end),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(&xs, null, 0, null, &outb, 8, &ou, &end),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(&xs, null, 0, &iu, null, 8, &ou, &end),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(&xs, null, 0, &iu, &outb, 8, null, &end),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(&xs, null, 0, &iu, &outb, 8, &ou, null),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_stream_run(&xs, null, 4, &iu, &outb, 8, &ou, &end),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_state),
+        @as(fw_core.err.Err, fw_core.err.invalid_state),
         ua.unarch_xz_stream_run(&xs, &outb, 0, &iu, &outb, 8, &ou, &end),
     );
 
@@ -172,13 +172,13 @@ test "xz: session guards" {
     ua.unarch_xz_stream_end(&xs);
 
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
+        @as(fw_core.err.Err, fw_core.err.ok),
         ua.unarch_xz_stream_begin(&xs, &s_scratch, @intCast(s_scratch.len)),
     );
     try testing.expect(ua.unarch_xz_pool_used() > 0);
     var xs2: unarch.XzStream = .{};
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_busy),
+        @as(fw_core.err.Err, fw_core.err.busy),
         ua.unarch_xz_stream_begin(&xs2, &s_scratch, @intCast(s_scratch.len)),
     );
     ua.unarch_xz_stream_end(&xs);
@@ -189,26 +189,26 @@ test "xz: unwrap argument guards" {
     var got: usize = 1;
     var mem: unarch.Mem = .{ .base = fx.crc32.ptr, .len = fx.crc32.len };
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_unwrap(null, &mem, 8, &s_arena, 8, &s_scratch, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_unwrap(ua.unarch_mem_read, &mem, 8, null, 8, &s_scratch, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_unwrap(ua.unarch_mem_read, &mem, 8, &s_arena, 8, null, 8, null, &got),
     );
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr),
+        @as(fw_core.err.Err, fw_core.err.null_ptr),
         ua.unarch_xz_unwrap(ua.unarch_mem_read, &mem, 8, &s_arena, 8, &s_scratch, 8, null, null),
     );
 
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size), txUnwrap(fx.crc32.ptr[0..0], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.invalid_size), txUnwrap(fx.crc32.ptr[0..0], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_xz_unwrap(
             ua.unarch_mem_read,
             &mem,
@@ -225,12 +225,12 @@ test "xz: unwrap argument guards" {
     var bad = fw_core.decomp.defaultLimits();
     bad.max_ratio = 0;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_arg),
+        @as(fw_core.err.Err, fw_core.err.invalid_arg),
         txUnwrap(fx.crc32, &bad, &got),
     );
 
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_invalid_size),
+        @as(fw_core.err.Err, fw_core.err.invalid_size),
         ua.unarch_xz_unwrap(
             ua.unarch_mem_read,
             &mem,
@@ -247,13 +247,13 @@ test "xz: unwrap argument guards" {
 
 test "xz: honest CRC64 + CRC32 streams decode" {
     var got: usize = 0;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), txUnwrap(fx.crc64_4k, null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), txUnwrap(fx.crc64_4k, null, &got));
     try testing.expectEqual(tx_payload_4k, got);
     txLcgFill(s_expect[0..tx_payload_4k]);
     try testing.expectEqualSlices(u8, s_expect[0..tx_payload_4k], s_arena[0..tx_payload_4k]);
 
     got = 0;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), txUnwrap(fx.crc32, null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), txUnwrap(fx.crc32, null, &got));
     const small_len = txSmallFill(&s_expect);
     try testing.expectEqual(small_len, got);
     try testing.expectEqualSlices(u8, s_expect[0..small_len], s_arena[0..small_len]);
@@ -269,7 +269,7 @@ test "xz: over-reporting reader is clamped" {
     var mem: unarch.Mem = .{ .base = fx.crc32.ptr, .len = fx.crc32.len };
     var got: usize = 0;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_ok),
+        @as(fw_core.err.Err, fw_core.err.ok),
         ua.unarch_xz_unwrap(
             txReadOverreport,
             &mem,
@@ -293,14 +293,14 @@ test "xz: hostile stream shapes rejected" {
     var got: usize = 1;
 
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported),
+        @as(fw_core.err.Err, fw_core.err.not_supported),
         txUnwrap(fx.sha256, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem),
+        @as(fw_core.err.Err, fw_core.err.no_mem),
         txUnwrap(fx.bigdict, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -311,21 +311,21 @@ test "xz: hostile stream shapes rejected" {
     junk[1] = 0x4B;
     junk[2] = 0x03;
     junk[3] = 0x04;
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_not_supported), txUnwrap(&junk, null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.not_supported), txUnwrap(&junk, null, &got));
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     @memcpy(s_mut[0..fx.crc64_4k.len], fx.crc64_4k);
     s_mut[fx.crc64_4k.len / 2] ^= t_corrupt_mask;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
+        @as(fw_core.err.Err, fw_core.err.validation_failed),
         txUnwrap(s_mut[0..fx.crc64_4k.len], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
+        @as(fw_core.err.Err, fw_core.err.validation_failed),
         txUnwrap(fx.crc64_4k.ptr[0 .. fx.crc64_4k.len - tx_truncate_by], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -333,7 +333,7 @@ test "xz: hostile stream shapes rejected" {
     got = 1;
     @memcpy(s_mut[0..fx.crc64_4k.len], fx.crc64_4k);
     @memset(s_mut[fx.crc64_4k.len..][0..tx_trailing], tx_fill_trailing);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), txUnwrap(s_mut[0 .. fx.crc64_4k.len + tx_trailing], null, &got));
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.validation_failed), txUnwrap(s_mut[0 .. fx.crc64_4k.len + tx_trailing], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
 }
 
@@ -355,7 +355,7 @@ test "xz: policy bounds fire" {
     var got: usize = 1;
 
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_ratio),
+        @as(fw_core.err.Err, fw_core.err.decomp_ratio),
         txUnwrap(fx.bomb_1m, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -364,7 +364,7 @@ test "xz: policy bounds fire" {
     var lim = fw_core.decomp.defaultLimits();
     lim.max_output_bytes = tx_small_out;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_output_cap),
+        @as(fw_core.err.Err, fw_core.err.decomp_output_cap),
         txUnwrap(fx.crc64_4k, &lim, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -373,7 +373,7 @@ test "xz: policy bounds fire" {
     lim = fw_core.decomp.defaultLimits();
     lim.max_iterations = 1;
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_iterations),
+        @as(fw_core.err.Err, fw_core.err.decomp_iterations),
         txUnwrap(fx.crc64_4k, &lim, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -381,7 +381,7 @@ test "xz: policy bounds fire" {
     got = 1;
     var mem: unarch.Mem = .{ .base = fx.crc64_4k.ptr, .len = fx.crc64_4k.len };
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem),
+        @as(fw_core.err.Err, fw_core.err.no_mem),
         txUnwrapArena(&mem, fx.crc64_4k.len, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
@@ -391,7 +391,7 @@ test "xz: policy bounds fire" {
     loose.max_ratio = t_ratio_loose;
     var bomb: unarch.Mem = .{ .base = fx.bomb_1m.ptr, .len = fx.bomb_1m.len };
     try testing.expectEqual(
-        @as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem),
+        @as(fw_core.err.Err, fw_core.err.no_mem),
         txUnwrapArena(&bomb, fx.bomb_1m.len, &loose, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);

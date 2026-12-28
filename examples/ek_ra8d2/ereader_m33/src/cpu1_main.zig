@@ -42,8 +42,8 @@ const book_node_text: u8 = 1;
 const crc32_init: u32 = 0xFFFF_FFFF;
 const crc32_poly: u32 = 0xEDB8_8320;
 const cpu1_ipc_wake_channel: u8 = 0;
-const k_ra8_ipc_irq_event_0: u8 = 0;
-const k_ra8_ok: i32 = 0;
+const ra8_ipc_irq_event_0: u8 = 0;
+const ok: i32 = 0;
 
 const Erm33Mailbox = extern struct {
     magic: u32,
@@ -167,8 +167,8 @@ fn collectChapterText(base: [*]const u8, root: u32, node_count: u32, out: *[erm3
 }
 
 fn renderPage(text: *const [erm33_page_chars]u8, len: usize) bool {
-    if (fw_gfx_init(&framebuffer, erm33_fb_width, erm33_fb_height, erm33_fb_format_rgb565) != k_ra8_ok) return false;
-    if (fw_gfx_clear(erm33_paper) != k_ra8_ok) return false;
+    if (fw_gfx_init(&framebuffer, erm33_fb_width, erm33_fb_height, erm33_fb_format_rgb565) != ok) return false;
+    if (fw_gfx_clear(erm33_paper) != ok) return false;
     for (0..erm33_fb_rows) |row| {
         var line: [erm33_fb_cols + 1]u8 = @splat(0);
         var cols: usize = 0;
@@ -181,7 +181,7 @@ fn renderPage(text: *const [erm33_page_chars]u8, len: usize) bool {
         line[cols] = 0;
         if (cols == 0) continue;
         const y: i32 = @intCast(row * erm33_glyph_h);
-        if (fw_gfx_text_out(0, y, @ptrCast(&line), &fw_gfx_font_8x16, erm33_ink, erm33_paper) != k_ra8_ok) return false;
+        if (fw_gfx_text_out(0, y, @ptrCast(&line), &fw_gfx_font_8x16, erm33_ink, erm33_paper) != ok) return false;
     }
     return true;
 }
@@ -240,7 +240,7 @@ fn runPageTurns(mb: *volatile Erm33Mailbox, base: [*]const u8) void {
         }
         mb.turn_req = turn;
         asm volatile ("dsb" ::: .{ .memory = true });
-        _ = ra8_ipc_send_event(cpu1_ipc_wake_channel, k_ra8_ipc_irq_event_0);
+        _ = ra8_ipc_send_event(cpu1_ipc_wake_channel, ra8_ipc_irq_event_0);
         var wait: u32 = 0;
         while (wait < m33_ack_budget) : (wait += 1) {
             if (mb.turn_ack >= turn) break;

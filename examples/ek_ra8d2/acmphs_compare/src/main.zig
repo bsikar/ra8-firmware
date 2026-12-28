@@ -2,9 +2,9 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_ra8_level_low: u8 = 0;
-const k_ra8_level_high: u8 = 1;
-const k_ra8_acmphs_edge_none: u8 = 0;
+const ra8_level_low: u8 = 0;
+const ra8_level_high: u8 = 1;
+const ra8_acmphs_edge_none: u8 = 0;
 const acmphs_demo_period_ms: u32 = 1000;
 const acmphs_demo_channel: u8 = 0;
 const acmphs_demo_ivpsel: u8 = 0;
@@ -38,7 +38,7 @@ fn setup() u16 {
     const cfg: AcmphsCfg = .{
         .ivpsel = acmphs_demo_ivpsel,
         .ivrefsel = acmphs_demo_ivrefsel,
-        .edge = k_ra8_acmphs_edge_none,
+        .edge = ra8_acmphs_edge_none,
         .filter_en = false,
         .invert_out = false,
     };
@@ -46,10 +46,10 @@ fn setup() u16 {
 }
 
 fn oneIter() u16 {
-    var lv: u8 = k_ra8_level_low;
+    var lv: u8 = ra8_level_low;
     const err = hal.abi.ra8_acmphs_read_output(acmphs_demo_channel, &lv);
     if (err != core.err.ok) return err;
-    if (lv == k_ra8_level_high) {
+    if (lv == ra8_level_high) {
         return board.leds.toggle(board.leds.led1);
     }
     return board.leds.toggle(board.leds.led2);

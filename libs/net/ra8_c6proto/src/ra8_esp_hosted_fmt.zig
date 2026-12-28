@@ -14,7 +14,7 @@ pub fn fmtUtoa(
     upper: bool,
 ) callconv(.c) u8 {
     const buf = buf_opt orelse return 0;
-    return core.utoa(buf[0 .. abi.k_ra8_esp_hosted_fmt_digits_max + 1], value, base, upper);
+    return core.utoa(buf[0 .. abi.ra8_esp_hosted_fmt_digits_max + 1], value, base, upper);
 }
 
 pub fn fmtParse(
