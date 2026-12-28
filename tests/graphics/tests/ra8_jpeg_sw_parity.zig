@@ -4,7 +4,9 @@
 //! Host unit tests.
 
 const std = @import("std");
-const c = @import("graphics_api");
+const fw_core = @import("fw_core");
+const fw_jpeg = @import("fw_jpeg");
+const fw_err = fw_core.err;
 
 const byte_mask: u32 = 0xFF;
 
@@ -92,8 +94,8 @@ fn internalPtEncode(g: PtGolden) !u32 {
     internalPtFillGradient(g.w, g.h);
     var len: u32 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_encode(&pt_rgb, g.w, g.h, g.quality, &pt_jpeg, pt_jpeg.len, &len),
+        fw_err.ok,
+        fw_jpeg.encodeCode(&pt_rgb, g.w, g.h, g.quality, &pt_jpeg, pt_jpeg.len, &len),
     );
     return len;
 }
@@ -108,14 +110,14 @@ const PtSink = struct {
     rows: u32 = 0,
 };
 
-fn internalPtPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Err {
+fn internalPtPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) fw_err.Err {
     const p: *PtPullCtx = @ptrCast(@alignCast(ctx.?));
     const left: usize = @intCast(p.len - p.pos);
     const n: usize = @min(left, cap);
     @memcpy(buf[0..n], pt_jpeg[p.pos..][0..n]);
     p.pos += @intCast(n);
     got.* = n;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalPtOnGeom(
@@ -126,7 +128,7 @@ fn internalPtOnGeom(
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) c.Ra8Err {
+) fw_err.Err {
     _ = ctx;
     _ = width;
     _ = height;
@@ -134,7 +136,7 @@ fn internalPtOnGeom(
     _ = stripe_rows;
     out_stripe.* = &pt_stripe;
     out_stripe_cap.* = @intCast(pt_stripe.len);
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalPtOnRows(
@@ -144,17 +146,16 @@ fn internalPtOnRows(
     y0: u16,
     nrows: u16,
     channels: u8,
-) c.Ra8Err {
+) fw_err.Err {
     _ = y0;
     const s: *PtSink = @ptrCast(@alignCast(ctx.?));
     const nbytes: usize = @as(usize, width) * nrows * channels;
     s.hash = internalPtFnv1a32(s.hash, px[0..nbytes]);
     s.rows += nrows;
-    return c.ok;
+    return fw_err.ok;
 }
 
 test "jpeg_sw parity: encoder byte stream matches goldens" {
-    c.ra8_fake_mmap_reset();
     for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         try std.testing.expectEqual(g.enc_len, len);
@@ -163,19 +164,18 @@ test "jpeg_sw parity: encoder byte stream matches goldens" {
 }
 
 test "jpeg_sw parity: decoder RGB output matches goldens" {
-    c.ra8_fake_mmap_reset();
     for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         var dw: u16 = 0;
         var dh: u16 = 0;
-        try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&pt_jpeg, len, &dw, &dh));
+        try std.testing.expectEqual(fw_err.ok, fw_jpeg.getDimensionsCode(&pt_jpeg, len, &dw, &dh));
         try std.testing.expectEqual(g.w, dw);
         try std.testing.expectEqual(g.h, dh);
 
         @memset(&pt_dec, 0);
         try std.testing.expectEqual(
-            c.ok,
-            c.fw_jpeg_sw_decode(&pt_jpeg, len, &pt_dec, pt_dec.len, &dw, &dh),
+            fw_err.ok,
+            fw_jpeg.decodeCode(&pt_jpeg, len, &pt_dec, pt_dec.len, &dw, &dh),
         );
         const nbytes: usize = @as(usize, dw) * dh * 3;
         try std.testing.expectEqual(g.dec_fnv, internalPtFnv1a32(pt_fnv_offset, pt_dec[0..nbytes]));
@@ -183,14 +183,13 @@ test "jpeg_sw parity: decoder RGB output matches goldens" {
 }
 
 test "jpeg_sw parity: streaming decode matches whole-buffer goldens" {
-    c.ra8_fake_mmap_reset();
     for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         var pc: PtPullCtx = .{ .len = len };
         var sk: PtSink = .{};
         try std.testing.expectEqual(
-            c.ok,
-            c.fw_jpeg_sw_decode_stripes(
+            fw_err.ok,
+            fw_jpeg.decodeStripesCode(
                 internalPtPull,
                 &pc,
                 &pt_window,

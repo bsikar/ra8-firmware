@@ -4,7 +4,11 @@
 //! Unit tests for `ra8_jpeg_sw_seg_mcdc`.
 
 const std = @import("std");
-const c = @import("graphics_api");
+const fw_core = @import("fw_core");
+const fw_jpeg = @import("fw_jpeg");
+const fw_err = fw_core.err;
+const jpeg_quality_min: u8 = 1;
+const jpeg_quality_high: u8 = 90;
 
 const jpeg_out_small: usize = 64;
 const byte_mask: u32 = 0xFF;
@@ -79,25 +83,24 @@ const dri_jpeg = [_]u8{ 0xFF, 0xD8, 0xFF, 0xDD, 0x00, 0x04, 0x00, 0x10, 0xFF, 0x
 const eoi_only = [_]u8{ 0xFF, 0xD8, 0xFF, 0xD9 };
 
 test "jpeg_sw MC/DC get_dimensions: pad+marker+seg+wh decisions" {
-    c.ra8_fake_mmap_reset();
     var w: u16 = 0;
     var h: u16 = 0;
-    try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&pad_jpeg, pad_jpeg.len, &w, &h));
+    try std.testing.expectEqual(fw_err.ok, fw_jpeg.getDimensionsCode(&pad_jpeg, pad_jpeg.len, &w, &h));
     try std.testing.expectEqual(@as(u16, 16), w);
 
     w = 0;
     h = 0;
-    try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(&soi_eoi_jpeg, soi_eoi_jpeg.len, &w, &h));
+    try std.testing.expectEqual(fw_err.ok, fw_jpeg.getDimensionsCode(&soi_eoi_jpeg, soi_eoi_jpeg.len, &w, &h));
     try std.testing.expectEqual(@as(u16, 16), w);
     try std.testing.expectEqual(@as(u16, 32), h);
 
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&bad_seg_jpeg, bad_seg_jpeg.len, &w, &h) != c.ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&over_seg_jpeg, over_seg_jpeg.len, &w, &h) != c.ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&w0_jpeg, w0_jpeg.len, &w, &h) != c.ok);
-    try std.testing.expect(c.fw_jpeg_sw_get_dimensions(&h0_jpeg, h0_jpeg.len, &w, &h) != c.ok);
+    try std.testing.expect(fw_jpeg.getDimensionsCode(&bad_seg_jpeg, bad_seg_jpeg.len, &w, &h) != fw_err.ok);
+    try std.testing.expect(fw_jpeg.getDimensionsCode(&over_seg_jpeg, over_seg_jpeg.len, &w, &h) != fw_err.ok);
+    try std.testing.expect(fw_jpeg.getDimensionsCode(&w0_jpeg, w0_jpeg.len, &w, &h) != fw_err.ok);
+    try std.testing.expect(fw_jpeg.getDimensionsCode(&h0_jpeg, h0_jpeg.len, &w, &h) != fw_err.ok);
     try std.testing.expectEqual(
-        c.not_supported,
-        c.fw_jpeg_sw_get_dimensions(&sof2_jpeg, sof2_jpeg.len, &w, &h),
+        fw_err.not_supported,
+        fw_jpeg.getDimensionsCode(&sof2_jpeg, sof2_jpeg.len, &w, &h),
     );
 
     const ok_cases = [_][]const u8{
@@ -109,28 +112,27 @@ test "jpeg_sw MC/DC get_dimensions: pad+marker+seg+wh decisions" {
     for (ok_cases) |case| {
         w = 0;
         h = 0;
-        try std.testing.expectEqual(c.ok, c.fw_jpeg_sw_get_dimensions(case.ptr, @intCast(case.len), &w, &h));
+        try std.testing.expectEqual(fw_err.ok, fw_jpeg.getDimensionsCode(case.ptr, @intCast(case.len), &w, &h));
         try std.testing.expectEqual(@as(u16, 16), w);
         try std.testing.expectEqual(@as(u16, 16), h);
     }
 }
 
 test "jpeg_sw MC/DC decode: pad-skip + sof unsupported + RST marker" {
-    c.ra8_fake_mmap_reset();
     var rgb_in: [jt_rgb_bytes]u8 = @splat(0);
     var rgb_out: [jt_rgb_bytes]u8 = @splat(0);
     var jpeg: [jt_jpeg_cap]u8 = @splat(0);
     fillGradient(&rgb_in, jt_w, jt_h);
     var produced: u32 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
+        fw_err.ok,
+        fw_jpeg.encodeCode(&rgb_in, jt_w, jt_h, jpeg_quality_high, &jpeg, jt_jpeg_cap, &produced),
     );
     var dw: u16 = 0;
     var dh: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
     const prog_jpeg = [_]u8{
@@ -141,12 +143,11 @@ test "jpeg_sw MC/DC decode: pad-skip + sof unsupported + RST marker" {
     var dw2: u16 = 0;
     var dh2: u16 = 0;
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&prog_jpeg, prog_jpeg.len, &out_buf, out_buf.len, &dw2, &dh2) != c.ok,
+        fw_jpeg.decodeCode(&prog_jpeg, prog_jpeg.len, &out_buf, out_buf.len, &dw2, &dh2) != fw_err.ok,
     );
 }
 
 test "jpeg_sw MC/DC dec_parse_dqt + dec_parse_dht guards" {
-    c.ra8_fake_mmap_reset();
     var out: [jpeg_out_large]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
@@ -159,13 +160,12 @@ test "jpeg_sw MC/DC dec_parse_dqt + dec_parse_dht guards" {
     };
     for (cases) |case| {
         try std.testing.expect(
-            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.ok,
+            fw_jpeg.decodeCode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != fw_err.ok,
         );
     }
 }
 
 test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
-    c.ra8_fake_mmap_reset();
     var rgb_in: [jt_rgb_bytes]u8 = @splat(0);
     var rgb_out: [jt_rgb_bytes]u8 = @splat(0);
     var jpeg: [jt_jpeg_cap]u8 = @splat(0);
@@ -173,24 +173,24 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
 
     var produced: u32 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_high, &jpeg, jt_jpeg_cap, &produced),
+        fw_err.ok,
+        fw_jpeg.encodeCode(&rgb_in, jt_w, jt_h, jpeg_quality_high, &jpeg, jt_jpeg_cap, &produced),
     );
     var dw: u16 = 0;
     var dh: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
     produced = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, c.ra8_jpeg_sw_quality_min, &jpeg, jt_jpeg_cap, &produced),
+        fw_err.ok,
+        fw_jpeg.encodeCode(&rgb_in, jt_w, jt_h, jpeg_quality_min, &jpeg, jt_jpeg_cap, &produced),
     );
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
+        fw_err.ok,
+        fw_jpeg.decodeCode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh),
     );
 
     const sof0_ncomp2 = [_]u8{
@@ -199,7 +199,7 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
     };
     var out_buf: [jpeg_out_small]u8 = @splat(0);
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&sof0_ncomp2, sof0_ncomp2.len, &out_buf, out_buf.len, &dw, &dh) != c.ok,
+        fw_jpeg.decodeCode(&sof0_ncomp2, sof0_ncomp2.len, &out_buf, out_buf.len, &dw, &dh) != fw_err.ok,
     );
 
     const sof0_bad_subsamp = [_]u8{
@@ -207,27 +207,25 @@ test "jpeg_sw MC/DC dec_parse_sof0: ncomp + 4:4:4/4:2:0 disambig" {
         0x01, 0x21, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9,
     };
     try std.testing.expect(
-        c.fw_jpeg_sw_decode(&sof0_bad_subsamp, sof0_bad_subsamp.len, &out_buf, out_buf.len, &dw, &dh) != c.ok,
+        fw_jpeg.decodeCode(&sof0_bad_subsamp, sof0_bad_subsamp.len, &out_buf, out_buf.len, &dw, &dh) != fw_err.ok,
     );
 }
 
 test "jpeg_sw MC/DC dec_skip_segment + decode SOF-range" {
-    c.ra8_fake_mmap_reset();
     var out: [jpeg_out_large]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
 
-    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_short, app1_short.len, &out, out.len, &dw, &dh) != c.ok);
-    try std.testing.expect(c.fw_jpeg_sw_decode(&app1_overrun, app1_overrun.len, &out, out.len, &dw, &dh) != c.ok);
+    try std.testing.expect(fw_jpeg.decodeCode(&app1_short, app1_short.len, &out, out.len, &dw, &dh) != fw_err.ok);
+    try std.testing.expect(fw_jpeg.decodeCode(&app1_overrun, app1_overrun.len, &out, out.len, &dw, &dh) != fw_err.ok);
     try std.testing.expectEqual(
-        c.not_supported,
-        c.fw_jpeg_sw_decode(&sof1_jpeg, sof1_jpeg.len, &out, out.len, &dw, &dh),
+        fw_err.not_supported,
+        fw_jpeg.decodeCode(&sof1_jpeg, sof1_jpeg.len, &out, out.len, &dw, &dh),
     );
-    try std.testing.expect(c.fw_jpeg_sw_decode(&dac_then_short, dac_then_short.len, &out, out.len, &dw, &dh) != c.ok);
+    try std.testing.expect(fw_jpeg.decodeCode(&dac_then_short, dac_then_short.len, &out, out.len, &dw, &dh) != fw_err.ok);
 }
 
 test "jpeg_sw MC/DC decode: RST in marker chain" {
-    c.ra8_fake_mmap_reset();
     var out: [jpeg_out_large]u8 = @splat(0);
     var dw: u16 = 0;
     var dh: u16 = 0;
@@ -240,7 +238,7 @@ test "jpeg_sw MC/DC decode: RST in marker chain" {
     };
     for (cases) |case| {
         try std.testing.expect(
-            c.fw_jpeg_sw_decode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != c.ok,
+            fw_jpeg.decodeCode(case.ptr, @intCast(case.len), &out, out.len, &dw, &dh) != fw_err.ok,
         );
     }
 }

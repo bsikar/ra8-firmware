@@ -4,7 +4,9 @@
 //! Host unit tests.
 
 const std = @import("std");
-const c = @import("graphics_api");
+const fw_core = @import("fw_core");
+const fw_jpeg = @import("fw_jpeg");
+const fw_err = fw_core.err;
 
 const cc_a_w: u16 = 64;
 const cc_a_h: u16 = 48;
@@ -58,7 +60,7 @@ fn internalCcGradient(dst: []u8, w: u16, h: u16, seed: u8) void {
 
 fn internalCcEncode(rgb: []const u8, w: u16, h: u16, dst: []u8, out_len: *u32) !u32 {
     var produced: u32 = 0;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_jpeg_sw_encode(rgb.ptr, w, h, cc_quality, dst.ptr, @intCast(dst.len), &produced));
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), fw_jpeg.encodeCode(rgb.ptr, w, h, cc_quality, dst.ptr, @intCast(dst.len), &produced));
     out_len.* = produced;
     return internalCcFnv(dst[0..produced]);
 }
@@ -67,13 +69,12 @@ fn internalCcDecode(jpeg: []const u8, len: u32) !u32 {
     var dw: u16 = 0;
     var dh: u16 = 0;
     cc_dec = @splat(0);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_jpeg_sw_decode(jpeg.ptr, len, &cc_dec, cc_dec.len, &dw, &dh));
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), fw_jpeg.decodeCode(jpeg.ptr, len, &cc_dec, cc_dec.len, &dw, &dh));
     return internalCcFnv(cc_dec[0 .. @as(usize, dw) * @as(usize, dh) * 3]);
 }
 
 fn ensureFixtures() !void {
     if (fixtures_ready) return;
-    c.ra8_fake_mmap_reset();
     internalCcGradient(&cc_rgb_a, cc_a_w, cc_a_h, 0);
     internalCcGradient(&cc_rgb_b, cc_b_w, cc_b_h, 129);
     _ = try internalCcEncode(&cc_rgb_a, cc_a_w, cc_a_h, &cc_jpeg_a, &cc_len_a);
@@ -93,14 +94,14 @@ const CcSink = struct {
     rows: u32 = 0,
 };
 
-fn internalCcPull(ctx: ?*anyopaque, out_buf: [*]u8, want: usize, out_got: *usize) c.Ra8Err {
+fn internalCcPull(ctx: ?*anyopaque, out_buf: [*]u8, want: usize, out_got: *usize) fw_err.Err {
     const pc: *CcPullCtx = @ptrCast(@alignCast(ctx.?));
 
     var pw: u16 = 0;
     var ph: u16 = 0;
-    const pe = c.fw_jpeg_sw_get_dimensions(&cc_jpeg_b, cc_len_b, &pw, &ph);
+    const pe = fw_jpeg.getDimensionsCode(&cc_jpeg_b, cc_len_b, &pw, &ph);
     pc.probes += 1;
-    if (pe != c.ok or pw != cc_b_w or ph != cc_b_h) {
+    if (pe != fw_err.ok or pw != cc_b_w or ph != cc_b_h) {
         pc.probe_fail += 1;
     }
 
@@ -111,7 +112,7 @@ fn internalCcPull(ctx: ?*anyopaque, out_buf: [*]u8, want: usize, out_got: *usize
         pc.pos += @intCast(give);
     }
     out_got.* = give;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalCcOnGeom(
@@ -122,14 +123,14 @@ fn internalCcOnGeom(
     stripe_rows: u16,
     out_stripe: *?[*]u8,
     out_stripe_cap: *u32,
-) c.Ra8Err {
+) fw_err.Err {
     _ = ctx;
     _ = height;
     const need: u32 = @as(u32, stripe_rows) * @as(u32, width) * @as(u32, channels);
-    if (need > cc_stripe.len) return c.invalid_size;
+    if (need > cc_stripe.len) return fw_err.invalid_size;
     out_stripe.* = &cc_stripe;
     out_stripe_cap.* = cc_stripe.len;
-    return c.ok;
+    return fw_err.ok;
 }
 
 fn internalCcOnRows(
@@ -139,7 +140,7 @@ fn internalCcOnRows(
     y0: u16,
     nrows: u16,
     channels: u8,
-) c.Ra8Err {
+) fw_err.Err {
     _ = y0;
     const sk: *CcSink = @ptrCast(@alignCast(ctx.?));
     const nbytes: usize = @as(usize, nrows) * @as(usize, width) * @as(usize, channels);
@@ -150,7 +151,7 @@ fn internalCcOnRows(
     }
     sk.hash = h;
     sk.rows += nrows;
-    return c.ok;
+    return fw_err.ok;
 }
 
 test "jpeg_sw contract: sequential reuse leaks no state between calls" {
@@ -179,7 +180,7 @@ test "jpeg_sw contract: get_dimensions is re-entrant inside a live stream" {
     var pc = CcPullCtx{ .len = cc_len_a };
     var sk = CcSink{};
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.fw_jpeg_sw_decode_stripes(
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), fw_jpeg.decodeStripesCode(
         internalCcPull,
         &pc,
         &cc_window,
