@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for ra8_cgc.c (Clock Generation Circuit).
+//! Unit tests for ra8_cgc (Clock Generation Circuit).
 
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_cgc_ctx_token: i32 = 0xCAFE;
-const k_ra8_cgc_test_all_oscsf: u8 = 0xFF;
-const k_ra8_cgc_test_mrcfreq_fast: u32 = 200;
-const k_ra8_cgc_test_satisfy_iter: u32 = 2;
+const cgc_ctx_token: i32 = 0xCAFE;
+const ra8_cgc_test_all_oscsf: u8 = 0xFF;
+const ra8_cgc_test_mrcfreq_fast: u32 = 200;
+const ra8_cgc_test_satisfy_iter: u32 = 2;
 
-var s_ostd_count: i32 = 0;
-var s_ostd_last_val: i32 = 0;
+var ostd_count: i32 = 0;
+var ostd_last_val: i32 = 0;
 
 fn cgcTestReset() void {
     c.ra8_fake_mmap_reset();
@@ -20,10 +20,10 @@ fn cgcTestReset() void {
 }
 
 fn stubOstdHandler(ctx: ?*anyopaque) callconv(.c) void {
-    s_ostd_count += 1;
+    ostd_count += 1;
     if (ctx) |ptr| {
         const val_ptr: *const i32 = @ptrCast(@alignCast(ptr));
-        s_ostd_last_val = val_ptr.*;
+        ostd_last_val = val_ptr.*;
     }
 }
 
@@ -62,7 +62,7 @@ test "cgc get_clock_hz out of range" {
 
 test "cgc init happy (oscsf preseeded)" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
 
@@ -73,7 +73,7 @@ test "cgc init happy (oscsf preseeded)" {
 
 test "cgc init programs SRAMWTSC.WTEN" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
 
     const sram = c.ra8_sram_regs();
     sram.*.SRAMWTSC = 0;
@@ -90,57 +90,57 @@ test "cgc init main-osc timeout" {
 
 test "cgc init oscsf wait succeeds after N polls" {
     cgcTestReset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_oscsf(), k_ra8_cgc_test_satisfy_iter));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_oscsf(), ra8_cgc_test_satisfy_iter));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
 }
 
 test "cgc init VSCMTSF timeout" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_sys_vscr()));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cgc_init());
 }
 
 test "cgc init MRCFREQ/MREFREQ latch timeout" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_mrms_mrcfreq()));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cgc_init());
 
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_mrms_mrefreq()));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cgc_init());
 }
 
 test "cgc init SCICKCR handshake timeout legs" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(c.ra8_sys_scickcr(), 0));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cgc_init());
 
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(c.ra8_sys_scickcr(), 1));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cgc_init());
 }
 
 test "cgc init PFB threshold arms" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
-    c.ra8_mrms_mrcfreq().* = k_ra8_cgc_test_mrcfreq_fast;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
+    c.ra8_mrms_mrcfreq().* = ra8_cgc_test_mrcfreq_fast;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
     try std.testing.expectEqual(@as(u32, c.k_ra8_mrcpfb_enable), c.ra8_mrms_mrcpfb().*);
 
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
     try std.testing.expectEqual(@as(u32, c.k_ra8_mrcpfb_disable), c.ra8_mrms_mrcpfb().*);
 }
 
 test "cgc use_hoco happy (oscsf preseeded)" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_use_hoco());
 }
 
@@ -152,7 +152,7 @@ test "cgc use_hoco timeout" {
 
 test "cgc switch_pll1_target: updates cpuclk0 reading" {
     cgcTestReset();
-    c.ra8_sys_oscsf().* = k_ra8_cgc_test_all_oscsf;
+    c.ra8_sys_oscsf().* = ra8_cgc_test_all_oscsf;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_switch_pll1_target(500000000));
@@ -165,20 +165,20 @@ test "cgc switch_pll1_target: updates cpuclk0 reading" {
 
 test "cgc stop detection: handler fires via fake trigger" {
     cgcTestReset();
-    s_ostd_count = 0;
-    s_ostd_last_val = 0;
+    ostd_count = 0;
+    ostd_last_val = 0;
 
-    var ctx_val: i32 = k_cgc_ctx_token;
+    var ctx_val: i32 = cgc_ctx_token;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_cgc_enable_stop_detection(null, &ctx_val));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_enable_stop_detection(stubOstdHandler, &ctx_val));
 
     c.ra8_cgc_fake_trigger_stop_detection();
-    try std.testing.expectEqual(@as(i32, 1), s_ostd_count);
-    try std.testing.expectEqual(@as(i32, 0xCAFE), s_ostd_last_val);
+    try std.testing.expectEqual(@as(i32, 1), ostd_count);
+    try std.testing.expectEqual(@as(i32, 0xCAFE), ostd_last_val);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_disable_stop_detection());
     c.ra8_cgc_fake_trigger_stop_detection();
-    try std.testing.expectEqual(@as(i32, 1), s_ostd_count);
+    try std.testing.expectEqual(@as(i32, 1), ostd_count);
 }
 
 test "cgc MC/DC: PDCTRESWM power-on decision" {

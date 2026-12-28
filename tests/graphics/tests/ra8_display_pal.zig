@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_display_pal.c`.
+//! Unit tests for `ra8_display_pal`.
 
 const std = @import("std");
 const c = @import("graphics_api");
@@ -9,36 +9,36 @@ const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
 const hal = @import("ra8_hal");
 
-const k_fb_alignment_bytes: usize = 64;
-const k_pal_width_over_max: u16 = 4097;
-const k_test_fb_width: u16 = 64;
-const k_test_fb_height: u16 = 32;
-const k_test_fb_pixels: usize = @as(usize, k_test_fb_width) * @as(usize, k_test_fb_height);
-const k_test_fb_bytes: u32 = @intCast(k_test_fb_pixels * 2);
+const fb_alignment_bytes: usize = 64;
+const pal_width_over_max: u16 = 4097;
+const test_fb_width: u16 = 64;
+const test_fb_height: u16 = 32;
+const test_fb_pixels: usize = @as(usize, test_fb_width) * @as(usize, test_fb_height);
+const test_fb_bytes: u32 = @intCast(test_fb_pixels * 2);
 
-const k_eink_spi_baud_hz: u32 = 12000000;
-const k_eink_pclka_hz: u32 = 100000000;
-const k_eink_vcom_loopback: u16 = 0xFFFF;
+const eink_spi_baud_hz: u32 = 12000000;
+const eink_pclka_hz: u32 = 100000000;
+const eink_vcom_loopback: u16 = 0xFFFF;
 
-var s_test_fb: [k_test_fb_pixels]u16 align(k_fb_alignment_bytes) = @splat(0);
-var s_eink_bus: c.Ra8IoSpiBus = .{};
+var test_fb: [test_fb_pixels]u16 align(fb_alignment_bytes) = @splat(0);
+var eink_bus: c.Ra8IoSpiBus = .{};
 
-var s_eink_panel_cfg = hal.epaper.Cfg{
+var eink_panel_cfg = hal.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
     .busy_pin = 0,
-    .panel_width = k_test_fb_width,
-    .panel_height = k_test_fb_height,
+    .panel_width = test_fb_width,
+    .panel_height = test_fb_height,
 };
 
-var s_eink_panel_cfg_bad = hal.epaper.Cfg{
+var eink_panel_cfg_bad = hal.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
     .busy_pin = 0,
     .panel_width = 0,
-    .panel_height = k_test_fb_height,
+    .panel_height = test_fb_height,
 };
 
 fn harnessResetWorld() !void {
@@ -46,27 +46,27 @@ fn harnessResetWorld() !void {
     c.ra8_fake_mmio_reset();
     fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
-    s_test_fb = @splat(0);
+    test_fb = @splat(0);
     c.ra8_spi(0).?.*.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
     const spi_cfg = c.Ra8SpiCfg{
-        .baud_hz = k_eink_spi_baud_hz,
-        .pclka_hz = k_eink_pclka_hz,
+        .baud_hz = eink_spi_baud_hz,
+        .pclka_hz = eink_pclka_hz,
         .mode = c.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_spi_init(0, &spi_cfg));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&s_eink_bus), 0));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, @ptrCast(&s_eink_panel_cfg.bus)));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, @ptrCast(&s_eink_panel_cfg_bad.bus)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&eink_bus), 0));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&eink_bus, @ptrCast(&eink_panel_cfg.bus)));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&eink_bus, @ptrCast(&eink_panel_cfg_bad.bus)));
 }
 
 fn makeLcdCfg() c.DisplayCfg {
     return .{
         .iface = &c.k_display_backend_lcd_ra8_glcdc,
-        .framebuffer = &s_test_fb,
-        .framebuffer_bytes = k_test_fb_bytes,
-        .width_px = k_test_fb_width,
-        .height_px = k_test_fb_height,
+        .framebuffer = &test_fb,
+        .framebuffer_bytes = test_fb_bytes,
+        .width_px = test_fb_width,
+        .height_px = test_fb_height,
         .pixfmt = c.k_display_pixfmt_rgb565,
         .panel_timing = &c.s_ra8_panel_ek_ra8d2_timing,
     };
@@ -75,12 +75,12 @@ fn makeLcdCfg() c.DisplayCfg {
 fn makeEinkCfg() c.DisplayCfg {
     return .{
         .iface = &c.k_display_backend_eink_it8951,
-        .framebuffer = &s_test_fb,
-        .framebuffer_bytes = k_test_fb_bytes,
-        .width_px = k_test_fb_width,
-        .height_px = k_test_fb_height,
+        .framebuffer = &test_fb,
+        .framebuffer_bytes = test_fb_bytes,
+        .width_px = test_fb_width,
+        .height_px = test_fb_height,
         .pixfmt = c.k_display_pixfmt_rgb565,
-        .panel_timing = &s_eink_panel_cfg,
+        .panel_timing = &eink_panel_cfg,
     };
 }
 
@@ -135,7 +135,7 @@ test "LCD backend rejects framebuffer too small" {
     try harnessResetWorld();
     var d: ?*c.DisplayHandle = null;
     var cfg = makeLcdCfg();
-    cfg.framebuffer_bytes = k_test_fb_bytes - 1;
+    cfg.framebuffer_bytes = test_fb_bytes - 1;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_init(&cfg, &d));
 }
 
@@ -148,30 +148,30 @@ test "LCD backend init -> caps -> fb -> clear -> flush -> deinit" {
 
     var caps: c.DisplayCaps = .{};
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_get_caps(d, &caps));
-    try std.testing.expectEqual(k_test_fb_width, caps.width_px);
-    try std.testing.expectEqual(k_test_fb_height, caps.height_px);
+    try std.testing.expectEqual(test_fb_width, caps.width_px);
+    try std.testing.expectEqual(test_fb_height, caps.height_px);
     try std.testing.expectEqual(@as(u8, c.k_display_pixfmt_rgb565), caps.pixfmt);
-    try std.testing.expectEqual(@as(u32, k_test_fb_width * 2), caps.stride_bytes);
+    try std.testing.expectEqual(@as(u32, test_fb_width * 2), caps.stride_bytes);
     try std.testing.expectEqual(@as(u32, 0), caps.refresh_latency_us_typ);
     try std.testing.expect(caps.continuous_refresh);
     try std.testing.expect(caps.supports_partial_update);
 
     var fb: c.DisplayFb = .{};
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_get_framebuffer(d, &fb));
-    try std.testing.expectEqual(@intFromPtr(&s_test_fb), @intFromPtr(fb.pixels.?));
-    try std.testing.expectEqual(k_test_fb_width, fb.width_px);
-    try std.testing.expectEqual(k_test_fb_height, fb.height_px);
+    try std.testing.expectEqual(@intFromPtr(&test_fb), @intFromPtr(fb.pixels.?));
+    try std.testing.expectEqual(test_fb_width, fb.width_px);
+    try std.testing.expectEqual(test_fb_height, fb.height_px);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_clear(d, 0xFFFF));
     const fb_px: [*]const u16 = @ptrCast(@alignCast(fb.pixels.?));
     try std.testing.expectEqual(@as(u16, 0xFFFF), fb_px[0]);
-    try std.testing.expectEqual(@as(u16, 0xFFFF), fb_px[k_test_fb_pixels - 1]);
+    try std.testing.expectEqual(@as(u16, 0xFFFF), fb_px[test_fb_pixels - 1]);
 
     const r = c.display_full_rect(d);
     try std.testing.expectEqual(@as(u16, 0), r.x);
     try std.testing.expectEqual(@as(u16, 0), r.y);
-    try std.testing.expectEqual(k_test_fb_width, r.w);
-    try std.testing.expectEqual(k_test_fb_height, r.h);
+    try std.testing.expectEqual(test_fb_width, r.w);
+    try std.testing.expectEqual(test_fb_height, r.h);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(d, r, c.k_display_refresh_quality));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(d, r, c.k_display_refresh_fast));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(d, r, c.k_display_refresh_init));
@@ -185,16 +185,16 @@ test "LCD backend flush rejects rects outside the framebuffer" {
     const cfg = makeLcdCfg();
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_init(&cfg, &d));
 
-    const bad_x = c.DisplayRect{ .x = k_test_fb_width + 1, .y = 0, .w = 1, .h = 1 };
+    const bad_x = c.DisplayRect{ .x = test_fb_width + 1, .y = 0, .w = 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_flush(d, bad_x, c.k_display_refresh_quality));
 
-    const bad_y = c.DisplayRect{ .x = 0, .y = k_test_fb_height + 1, .w = 1, .h = 1 };
+    const bad_y = c.DisplayRect{ .x = 0, .y = test_fb_height + 1, .w = 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_flush(d, bad_y, c.k_display_refresh_quality));
 
-    const bad_w = c.DisplayRect{ .x = 0, .y = 0, .w = k_test_fb_width + 1, .h = 1 };
+    const bad_w = c.DisplayRect{ .x = 0, .y = 0, .w = test_fb_width + 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_flush(d, bad_w, c.k_display_refresh_quality));
 
-    const bad_h = c.DisplayRect{ .x = 0, .y = 0, .w = 1, .h = k_test_fb_height + 1 };
+    const bad_h = c.DisplayRect{ .x = 0, .y = 0, .w = 1, .h = test_fb_height + 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_flush(d, bad_h, c.k_display_refresh_quality));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_deinit(d));
@@ -204,10 +204,10 @@ test "display_pal_bind_glcdc rejects each null argument alone" {
     try harnessResetWorld();
     var d: ?*c.DisplayHandle = null;
     const fb = c.DisplayFbCfg{
-        .pixels = &s_test_fb,
-        .bytes = k_test_fb_bytes,
-        .width_px = k_test_fb_width,
-        .height_px = k_test_fb_height,
+        .pixels = &test_fb,
+        .bytes = test_fb_bytes,
+        .width_px = test_fb_width,
+        .height_px = test_fb_height,
         .pixfmt = c.k_display_pixfmt_rgb565,
     };
 
@@ -239,10 +239,10 @@ test "display_pal_bind_glcdc binds the same state as a hand-filled cfg" {
     try harnessResetWorld();
     var d_bound: ?*c.DisplayHandle = null;
     const fb_cfg = c.DisplayFbCfg{
-        .pixels = &s_test_fb,
-        .bytes = k_test_fb_bytes,
-        .width_px = k_test_fb_width,
-        .height_px = k_test_fb_height,
+        .pixels = &test_fb,
+        .bytes = test_fb_bytes,
+        .width_px = test_fb_width,
+        .height_px = test_fb_height,
         .pixfmt = c.k_display_pixfmt_rgb565,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_pal_bind_glcdc(&d_bound, &fb_cfg, &c.s_ra8_panel_ek_ra8d2_timing));
@@ -328,7 +328,7 @@ test "e-ink: init + get_caps succeed" {
 
     var caps: c.DisplayCaps = .{};
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_get_caps(d, &caps));
-    try std.testing.expectEqual(k_test_fb_width, caps.width_px);
+    try std.testing.expectEqual(test_fb_width, caps.width_px);
     try std.testing.expect(caps.refresh_latency_us_typ > 0);
     try std.testing.expect(!caps.continuous_refresh);
     try std.testing.expect(caps.supports_partial_update);
@@ -344,20 +344,20 @@ test "e-ink: get_fb + clear + flush succeed" {
 
     var fb: c.DisplayFb = .{};
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_get_framebuffer(d, &fb));
-    try std.testing.expectEqual(@intFromPtr(&s_test_fb), @intFromPtr(fb.pixels.?));
-    try std.testing.expectEqual(k_test_fb_width, fb.width_px);
+    try std.testing.expectEqual(@intFromPtr(&test_fb), @intFromPtr(fb.pixels.?));
+    try std.testing.expectEqual(test_fb_width, fb.width_px);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_clear(d, 0x8410));
-    try std.testing.expectEqual(@as(u16, 0x8410), s_test_fb[0]);
-    try std.testing.expectEqual(@as(u16, 0x8410), s_test_fb[k_test_fb_pixels - 1]);
+    try std.testing.expectEqual(@as(u16, 0x8410), test_fb[0]);
+    try std.testing.expectEqual(@as(u16, 0x8410), test_fb[test_fb_pixels - 1]);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_validation_failed), c.display_flush(d, c.display_full_rect(d), c.k_display_refresh_quality));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(k_eink_vcom_loopback));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(d, c.display_full_rect(d), c.k_display_refresh_quality));
     const part = c.DisplayRect{ .x = 0, .y = 0, .w = 8, .h = 8 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(d, part, c.k_display_refresh_fast));
-    const oob = c.DisplayRect{ .x = 0, .y = 0, .w = k_test_fb_width + 1, .h = 1 };
+    const oob = c.DisplayRect{ .x = 0, .y = 0, .w = test_fb_width + 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_flush(d, oob, c.k_display_refresh_quality));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_deinit(d));
@@ -376,7 +376,7 @@ test "e-ink: refresh policy sequence drives the fake backend" {
     var d: ?*c.DisplayHandle = null;
     const cfg = makeEinkCfg();
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_init(&cfg, &d));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(k_eink_vcom_loopback));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
 
     var p: c.DisplayPolicy = .{};
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_policy_init(&p, c.k_display_policy_fast_clean, 4));
@@ -415,7 +415,7 @@ test "e-ink backend init rejects invalid cfg fields" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.k_display_backend_eink_it8951.init.?(&cfg_fmt, &ctx));
 
     var cfg_wide = makeEinkCfg();
-    cfg_wide.width_px = k_pal_width_over_max;
+    cfg_wide.width_px = pal_width_over_max;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.init.?(&cfg_wide, &ctx));
 
     var cfg_no_desc = makeEinkCfg();
@@ -423,7 +423,7 @@ test "e-ink backend init rejects invalid cfg fields" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.init.?(&cfg_no_desc, &ctx));
 
     var cfg_small = makeEinkCfg();
-    cfg_small.framebuffer_bytes = k_test_fb_bytes - 1;
+    cfg_small.framebuffer_bytes = test_fb_bytes - 1;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.init.?(&cfg_small, &ctx));
 }
 
@@ -434,13 +434,13 @@ test "e-ink backend flush rejects out-of-bounds rects" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.k_display_backend_eink_it8951.init.?(&cfg, &ctx));
     try std.testing.expect(ctx != null);
 
-    const bad_x = c.DisplayRect{ .x = k_test_fb_width + 1, .y = 0, .w = 1, .h = 1 };
+    const bad_x = c.DisplayRect{ .x = test_fb_width + 1, .y = 0, .w = 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.flush.?(ctx, bad_x, c.k_display_refresh_quality));
 
-    const bad_y = c.DisplayRect{ .x = 0, .y = k_test_fb_height + 1, .w = 1, .h = 1 };
+    const bad_y = c.DisplayRect{ .x = 0, .y = test_fb_height + 1, .w = 1, .h = 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.flush.?(ctx, bad_y, c.k_display_refresh_quality));
 
-    const bad_h = c.DisplayRect{ .x = 0, .y = 0, .w = 1, .h = k_test_fb_height + 1 };
+    const bad_h = c.DisplayRect{ .x = 0, .y = 0, .w = 1, .h = test_fb_height + 1 };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.flush.?(ctx, bad_h, c.k_display_refresh_quality));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.k_display_backend_eink_it8951.deinit.?(ctx));
@@ -450,7 +450,7 @@ test "e-ink backend init forwards ra8_epaper_init failure" {
     try harnessResetWorld();
     var ctx: ?*anyopaque = null;
     var cfg = makeEinkCfg();
-    cfg.panel_timing = &s_eink_panel_cfg_bad;
+    cfg.panel_timing = &eink_panel_cfg_bad;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.k_display_backend_eink_it8951.init.?(&cfg, &ctx));
 }
 
@@ -473,7 +473,7 @@ test "e-ink backend flush forwards a row-load failure" {
     c.ra8_spi(0).?.*.SPSR = 0;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_fake_mmio_fail_wait(@ptrCast(@volatileCast(&c.ra8_spi(0).?.*.SPSR))));
 
-    const full = c.DisplayRect{ .x = 0, .y = 0, .w = k_test_fb_width, .h = k_test_fb_height };
+    const full = c.DisplayRect{ .x = 0, .y = 0, .w = test_fb_width, .h = test_fb_height };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_timeout), c.k_display_backend_eink_it8951.flush.?(ctx, full, c.k_display_refresh_quality));
 
     c.ra8_fake_mmio_reset();

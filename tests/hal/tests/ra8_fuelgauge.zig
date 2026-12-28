@@ -6,18 +6,18 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_fg_version_live: u16 = 0x0012;
-const k_fg_version_dead: u16 = 0x0000;
-const k_fg_version_float: u16 = 0xFFFF;
-const k_fg_soc_57pct: u16 = 0x3980;
-const k_fg_vcell_3v7: u16 = 0xBC00;
-const k_fg_vcell_3v7_mv: u16 = 3760;
-const k_fg_crate_charge: u16 = 0x0064;
-const k_fg_crate_dischg: u16 = 0xFF9C;
-const k_fg_crate_zero: u16 = 0x0000;
+const fg_version_live: u16 = 0x0012;
+const fg_version_dead: u16 = 0x0000;
+const fg_version_float: u16 = 0xFFFF;
+const fg_soc_57pct: u16 = 0x3980;
+const fg_vcell_3v7: u16 = 0xBC00;
+const fg_vcell_3v7_mv: u16 = 3760;
+const fg_crate_charge: u16 = 0x0064;
+const fg_crate_dischg: u16 = 0xFF9C;
+const fg_crate_zero: u16 = 0x0000;
 
-const k_fg_soc_expected_pct: u8 = 0x39;
-const k_fg_addr_alt_7b: u8 = 0x2A;
+const fg_soc_expected_pct: u8 = 0x39;
+const fg_addr_alt_7b: u8 = 0x2A;
 
 const FakeBus = struct {
     version: u16 = 0,
@@ -30,7 +30,7 @@ const FakeBus = struct {
     transfers: u32 = 0,
 };
 
-var s_bus: FakeBus = .{};
+var state_bus: FakeBus = .{};
 
 fn fakeTransfer(
     ctx: ?*anyopaque,
@@ -70,60 +70,60 @@ fn fakeTransfer(
     return c.k_ra8_ok;
 }
 
-fn internalPrep() void {
-    s_bus = .{
-        .version = k_fg_version_live,
-        .vcell = k_fg_vcell_3v7,
-        .soc = k_fg_soc_57pct,
-        .crate = k_fg_crate_charge,
+fn prep() void {
+    state_bus = .{
+        .version = fg_version_live,
+        .vcell = fg_vcell_3v7,
+        .soc = fg_soc_57pct,
+        .crate = fg_crate_charge,
     };
 }
 
-fn internalCfg(addr_7b: u8) c.Ra8FuelgaugeCfg {
+fn cfgHelper(addr_7b: u8) c.Ra8FuelgaugeCfg {
     return .{
         .bus = .{
             .write = null,
             .read = null,
             .transfer = fakeTransfer,
-            .ctx = &s_bus,
+            .ctx = &state_bus,
         },
         .target_7b = addr_7b,
     };
 }
 
 test "ra8_fuelgauge_open: probes VERSION at the bound address" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(k_fg_addr_alt_7b);
+    const cfg = cfgHelper(fg_addr_alt_7b);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_open(&fg, &cfg));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_fuelgauge_max17048_reg_version), s_bus.last_reg);
-    try std.testing.expectEqual(k_fg_addr_alt_7b, s_bus.last_addr);
-    try std.testing.expectEqual(@as(u32, 1), s_bus.transfers);
+    try std.testing.expectEqual(@as(u8, c.k_ra8_fuelgauge_max17048_reg_version), state_bus.last_reg);
+    try std.testing.expectEqual(fg_addr_alt_7b, state_bus.last_addr);
+    try std.testing.expectEqual(@as(u32, 1), state_bus.transfers);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_close(&fg));
 }
 
 test "ra8_fuelgauge_open: bad inputs rejected" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fuelgauge_open(null, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fuelgauge_open(&fg, null));
 
     var unfilled = cfg;
     unfilled.bus.transfer = null;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fuelgauge_open(&fg, &unfilled));
-    try std.testing.expectEqual(@as(u32, 0), s_bus.transfers);
+    try std.testing.expectEqual(@as(u32, 0), state_bus.transfers);
 }
 
 test "ra8_fuelgauge_open: dead segment rejected" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
 
-    s_bus.version = k_fg_version_dead;
+    state_bus.version = fg_version_dead;
     try std.testing.expectEqual(c.k_ra8_err_hw_not_ready, c.ra8_fuelgauge_open(&fg, &cfg));
 
-    s_bus.version = k_fg_version_float;
+    state_bus.version = fg_version_float;
     try std.testing.expectEqual(c.k_ra8_err_hw_not_ready, c.ra8_fuelgauge_open(&fg, &cfg));
 
     var st: c.Ra8FuelgaugeState = .{};
@@ -131,41 +131,41 @@ test "ra8_fuelgauge_open: dead segment rejected" {
 }
 
 test "ra8_fuelgauge_open: transport error forwarded" {
-    internalPrep();
-    s_bus.fail_with = c.k_ra8_err_nack;
+    prep();
+    state_bus.fail_with = c.k_ra8_err_nack;
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
     try std.testing.expectEqual(c.k_ra8_err_nack, c.ra8_fuelgauge_open(&fg, &cfg));
 }
 
 test "ra8_fuelgauge_read: decodes SOC, VCELL and CRATE" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_open(&fg, &cfg));
 
     var st: c.Ra8FuelgaugeState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_read(&fg, &st));
-    try std.testing.expectEqual(k_fg_soc_expected_pct, st.soc_pct);
-    try std.testing.expectEqual(k_fg_vcell_3v7_mv, st.vcell_mv);
-    try std.testing.expectEqual(@as(i16, @bitCast(k_fg_crate_charge)), st.crate_raw);
+    try std.testing.expectEqual(fg_soc_expected_pct, st.soc_pct);
+    try std.testing.expectEqual(fg_vcell_3v7_mv, st.vcell_mv);
+    try std.testing.expectEqual(@as(i16, @bitCast(fg_crate_charge)), st.crate_raw);
     try std.testing.expect(st.charging);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_close(&fg));
 }
 
 test "ra8_fuelgauge_read: charging is the CRATE sign" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_open(&fg, &cfg));
 
     var st: c.Ra8FuelgaugeState = .{};
-    s_bus.crate = k_fg_crate_dischg;
+    state_bus.crate = fg_crate_dischg;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_read(&fg, &st));
     try std.testing.expect(!st.charging);
     try std.testing.expect(st.crate_raw < 0);
 
-    s_bus.crate = k_fg_crate_zero;
+    state_bus.crate = fg_crate_zero;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_read(&fg, &st));
     try std.testing.expect(st.charging);
     try std.testing.expectEqual(@as(i16, 0), st.crate_raw);
@@ -173,9 +173,9 @@ test "ra8_fuelgauge_read: charging is the CRATE sign" {
 }
 
 test "ra8_fuelgauge_read: bad inputs and failures" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
     var st: c.Ra8FuelgaugeState = .{};
 
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_fuelgauge_read(&fg, &st));
@@ -183,17 +183,17 @@ test "ra8_fuelgauge_read: bad inputs and failures" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fuelgauge_read(null, &st));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fuelgauge_read(&fg, null));
 
-    st.soc_pct = k_fg_soc_expected_pct;
-    s_bus.fail_with = c.k_ra8_err_hw_timeout;
+    st.soc_pct = fg_soc_expected_pct;
+    state_bus.fail_with = c.k_ra8_err_hw_timeout;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_fuelgauge_read(&fg, &st));
-    try std.testing.expectEqual(k_fg_soc_expected_pct, st.soc_pct);
+    try std.testing.expectEqual(fg_soc_expected_pct, st.soc_pct);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fuelgauge_close(&fg));
 }
 
 test "ra8_fuelgauge_close: clears the handle" {
-    internalPrep();
+    prep();
     var fg: c.Ra8Fuelgauge = .{};
-    const cfg = internalCfg(c.k_ra8_fuelgauge_default_addr_7b);
+    const cfg = cfgHelper(c.k_ra8_fuelgauge_default_addr_7b);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fuelgauge_close(null));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_fuelgauge_close(&fg));

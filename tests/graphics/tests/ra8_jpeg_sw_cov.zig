@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_cov.c`.
+//! Unit tests for `ra8_jpeg_sw_cov`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 
-const k_jpeg_huff_symbol: u8 = 0x42;
+const jpeg_huff_symbol: u8 = 0x42;
 
 test "jpeg_sw_cov br_fill: empty buffer sets had_eoi" {
     c.ra8_fake_mmap_reset();
@@ -51,7 +51,7 @@ test "jpeg_sw_cov htab_decode: j >= total -> return -1 (line 276)" {
     c.ra8_fake_mmap_reset();
     var h: c.FwJpegHtab = .{};
     h.bits[0] = 1;
-    h.vals[0] = k_jpeg_huff_symbol;
+    h.vals[0] = jpeg_huff_symbol;
     c.priv_jpeg_sw_htab_build(&h);
     h.total = 0;
 

@@ -6,15 +6,15 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_t_wdtrr_sentinel: u8 = 0x42;
+const t_wdtrr_sentinel: u8 = 0x42;
 
-var s_wdt_cb_count: u32 = 0;
-var s_wdt_cb_last_mask: u16 = 0;
+var wdt_cb_count: u32 = 0;
+var wdt_cb_last_mask: u16 = 0;
 
 fn stubWdtCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
     _ = ctx;
-    s_wdt_cb_count += 1;
-    s_wdt_cb_last_mask = mask;
+    wdt_cb_count += 1;
+    wdt_cb_last_mask = mask;
 }
 
 test "ra8_wdt_init returns ok" {
@@ -33,7 +33,7 @@ test "ra8_wdt_init returns ok" {
 test "ra8_wdt_refresh_deferred writes 0xFF to WDTRR" {
     c.ra8_fake_mmap_reset();
     const reg = c.ra8_wdt();
-    reg.*.WDTRR = k_t_wdtrr_sentinel;
+    reg.*.WDTRR = t_wdtrr_sentinel;
     c.ra8_wdt_refresh_deferred();
     try std.testing.expectEqual(@as(u8, c.k_ra8_wdt_refresh_b), reg.*.WDTRR);
 }
@@ -65,17 +65,17 @@ test "wdt clear_status" {
 
 test "wdt attach + dispatch" {
     c.ra8_fake_mmap_reset();
-    s_wdt_cb_count = 0;
-    s_wdt_cb_last_mask = 0;
+    wdt_cb_count = 0;
+    wdt_cb_last_mask = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_attach_handler(stubWdtCb, @ptrFromInt(0x99)));
     c.ra8_wdt().*.WDTSR = @as(u16, c.k_ra8_wdt_status_underflow);
     c.ra8_wdt_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_wdt_cb_count);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_wdt_status_underflow), s_wdt_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), wdt_cb_count);
+    try std.testing.expectEqual(@as(u16, c.k_ra8_wdt_status_underflow), wdt_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_attach_handler(null, null));
     c.ra8_wdt().*.WDTSR = @as(u16, c.k_ra8_wdt_status_refresh);
     c.ra8_wdt_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_wdt_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), wdt_cb_count);
 }

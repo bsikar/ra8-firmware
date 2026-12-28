@@ -1,32 +1,32 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_eth_coma.c`.
+//! Unit tests for `ra8_eth_coma`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_coma_probe_sts_a: u32 = 0x1234;
-const k_coma_probe_sts_b: u32 = 0x5678;
-const k_coma_probe_sts_wide: u32 = 0xC0FFEE00;
+const coma_probe_sts_a: u32 = 0x1234;
+const coma_probe_sts_b: u32 = 0x5678;
+const coma_probe_sts_wide: u32 = 0xC0FFEE00;
 
-var s_coma_cb_count: u32 = 0;
-var s_coma_cb_last_mask: u32 = 0;
+var coma_cb_count: u32 = 0;
+var coma_cb_last_mask: u32 = 0;
 
 fn stubComaCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_coma_cb_count += 1;
-    s_coma_cb_last_mask = mask;
+    coma_cb_count += 1;
+    coma_cb_last_mask = mask;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     _ = c.ra8_mstp_init();
-    s_coma_cb_count = 0;
-    s_coma_cb_last_mask = 0;
+    coma_cb_count = 0;
+    coma_cb_last_mask = 0;
 }
 
 test "coma init" {
@@ -42,7 +42,7 @@ test "coma deinit" {
 
 test "coma status read + clear" {
     prep();
-    soc.ether.ra8_coma().*.COMA_STS = k_coma_probe_sts_wide;
+    soc.ether.ra8_coma().*.COMA_STS = coma_probe_sts_wide;
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth.coma.ra8_eth_coma_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xC0FFEE00), mask);
@@ -56,15 +56,15 @@ test "coma attach + dispatch" {
         c.k_ra8_ok,
         hal.eth.coma.ra8_eth_coma_attach_handler(stubComaCb, @ptrFromInt(0xC0)),
     );
-    soc.ether.ra8_coma().*.COMA_STS = k_coma_probe_sts_a;
+    soc.ether.ra8_coma().*.COMA_STS = coma_probe_sts_a;
     hal.eth.coma.ra8_eth_coma_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_coma_cb_count);
-    try std.testing.expectEqual(@as(u32, 0x1234), s_coma_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), coma_cb_count);
+    try std.testing.expectEqual(@as(u32, 0x1234), coma_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth.coma.ra8_eth_coma_attach_handler(null, null));
-    soc.ether.ra8_coma().*.COMA_STS = k_coma_probe_sts_b;
+    soc.ether.ra8_coma().*.COMA_STS = coma_probe_sts_b;
     hal.eth.coma.ra8_eth_coma_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_coma_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), coma_cb_count);
 }
 
 test "coma power transition" {

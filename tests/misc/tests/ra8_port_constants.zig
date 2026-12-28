@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_port_constants.c`.
+//! Unit tests for `ra8_port_constants`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");

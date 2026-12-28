@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_dfu_program.c`.
+//! Unit tests for `ra8_dfu_program`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
@@ -10,17 +10,17 @@ const dfu_boot = @import("ra8_dfu_boot");
 const fw_bundle = @import("fw_bundle");
 const ra8_upd_pl = @import("fw_update_pipeline");
 
-const k_dfu_pattern_stride: u8 = 7;
-const k_dfu_image_bytes: usize = 64;
-const k_dfu_flip_mask: u8 = 0xFF;
+const dfu_pattern_stride: u8 = 7;
+const dfu_image_bytes: usize = 64;
+const dfu_flip_mask: u8 = 0xFF;
 
-const k_test_img_len: u32 = 0x00000100;
-const k_test_seq: u32 = 0x00000005;
-const k_test_off_bad: u32 = 0x00000001;
+const test_img_len: u32 = 0x00000100;
+const test_seq: u32 = 0x00000005;
+const test_off_bad: u32 = 0x00000001;
 
 fn fillPattern(buf: []u8) void {
     for (buf, 0..) |*byte, i| {
-        byte.* = @truncate((i * k_dfu_pattern_stride) + 3);
+        byte.* = @truncate((i * dfu_pattern_stride) + 3);
     }
 }
 
@@ -38,41 +38,41 @@ test "ra8_dfu: slot addressing" {
 }
 
 test "ra8_dfu: program round-trip + verify" {
-    var img: [k_test_img_len]u8 = undefined;
+    var img: [test_img_len]u8 = undefined;
     fillPattern(&img);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_prepare(c.k_ra8_dfu_slot_b));
     fakeMarkProgramReady();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_image(c.k_ra8_dfu_slot_b, 0, &img, k_test_img_len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_image(c.k_ra8_dfu_slot_b, 0, &img, test_img_len));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_b, k_test_img_len, k_test_seq),
+        c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_b, test_img_len, test_seq),
     );
 
     try std.testing.expect(c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_b));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_verify(c.k_ra8_dfu_slot_b));
 
     const mut: [*]u8 = @ptrFromInt(c.k_ra8_dfu_slot_b_base);
-    try std.testing.expectEqualSlices(u8, &img, mut[0..k_test_img_len]);
+    try std.testing.expectEqualSlices(u8, &img, mut[0..test_img_len]);
 
-    var h = std.mem.zeroes(c.Ra8DfuImgHdr);
+    var h: c.Ra8DfuImgHdr = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_read_header(c.k_ra8_dfu_slot_b, &h));
     try std.testing.expectEqual(@as(u32, c.k_ra8_dfu_hdr_magic), h.magic);
-    try std.testing.expectEqual(k_test_seq, h.seq);
-    try std.testing.expectEqual(k_test_img_len, h.img_len);
+    try std.testing.expectEqual(test_seq, h.seq);
+    try std.testing.expectEqual(test_img_len, h.img_len);
     try std.testing.expectEqual(@as(u32, c.k_ra8_dfu_run_base), h.entry);
 
     var seq: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_slot_seq(c.k_ra8_dfu_slot_b, &seq));
-    try std.testing.expectEqual(k_test_seq, seq);
+    try std.testing.expectEqual(test_seq, seq);
 
-    mut[0] ^= k_dfu_flip_mask;
+    mut[0] ^= dfu_flip_mask;
     try std.testing.expectEqual(c.k_ra8_err_crc_mismatch, c.ra8_dfu_program_verify(c.k_ra8_dfu_slot_b));
     try std.testing.expect(!c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_b));
 }
 
 test "ra8_dfu: program guards (MC/DC)" {
-    var buf: [k_dfu_image_bytes]u8 = undefined;
+    var buf: [dfu_image_bytes]u8 = undefined;
     fillPattern(&buf);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_prepare(c.k_ra8_dfu_slot_a));
     fakeMarkProgramReady();
@@ -88,7 +88,7 @@ test "ra8_dfu: program guards (MC/DC)" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_dfu_program_image(c.k_ra8_dfu_slot_a, k_test_off_bad, &buf, c.k_ra8_dfu_page_size),
+        c.ra8_dfu_program_image(c.k_ra8_dfu_slot_a, test_off_bad, &buf, c.k_ra8_dfu_page_size),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -133,15 +133,15 @@ test "ra8_dfu: internal_write_secure arg guard (MC/DC)" {
 test "ra8_dfu: slot_valid length-bound (MC/DC)" {
     const base: usize = c.k_ra8_dfu_slot_a_base;
 
-    var img: [k_test_img_len]u8 = undefined;
+    var img: [test_img_len]u8 = undefined;
     fillPattern(&img);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_prepare(c.k_ra8_dfu_slot_a));
     fakeMarkProgramReady();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_image(c.k_ra8_dfu_slot_a, 0, &img, k_test_img_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_a, k_test_img_len, k_test_seq));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_image(c.k_ra8_dfu_slot_a, 0, &img, test_img_len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_commit(c.k_ra8_dfu_slot_a, test_img_len, test_seq));
     try std.testing.expect(c.ra8_dfu_slot_valid(c.k_ra8_dfu_slot_a));
 
-    var hdr = std.mem.zeroes(c.Ra8DfuImgHdr);
+    var hdr: c.Ra8DfuImgHdr = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_read_header(c.k_ra8_dfu_slot_a, &hdr));
     const hdr_dst: [*]u8 = @ptrFromInt(base + @as(usize, c.k_ra8_dfu_hdr_offset));
 
@@ -228,12 +228,12 @@ fn testDfuCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) c.Ra8Err {
 }
 
 test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
-    var payload: [k_test_img_len]u8 = undefined;
+    var payload: [test_img_len]u8 = undefined;
     fillPattern(&payload);
 
     const pay_off: u32 = fw_bundle.header_bytes + fw_bundle.desc_bytes + fw_bundle.sig_slot_bytes;
-    const total: u32 = pay_off + k_test_img_len;
-    var container: [pay_off + k_test_img_len]u8 = @splat(0);
+    const total: u32 = pay_off + test_img_len;
+    var container: [pay_off + test_img_len]u8 = @splat(0);
 
     var bctx: TestDfuBundleCtx = .{ .floor = 1 };
     const hdr: fw_bundle.Header = .{
@@ -256,12 +256,12 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
         .image_version = 5,
         .compat_proto_ver = 1,
         .offset = pay_off,
-        .size = k_test_img_len,
+        .size = test_img_len,
         .reserved0 = 0,
         .reserved1 = 0,
     };
     _ = testDfuShaInit(&bctx);
-    _ = testDfuShaUpdate(&bctx, &payload, k_test_img_len);
+    _ = testDfuShaUpdate(&bctx, &payload, test_img_len);
     _ = testDfuShaFinal(&bctx, &desc.sha256);
 
     @memcpy(container[0..@sizeOf(fw_bundle.Header)], std.mem.asBytes(&hdr));
@@ -273,7 +273,7 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
         container[fw_bundle.header_bytes + fw_bundle.desc_bytes ..][0..fw_bundle.sig_slot_bytes],
         0x5A,
     );
-    @memcpy(container[pay_off..][0..k_test_img_len], &payload);
+    @memcpy(container[pay_off..][0..test_img_len], &payload);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_set_bundle_hooks(null, 0, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_prepare(c.k_ra8_dfu_slot_b));
@@ -314,7 +314,7 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_program_verify(c.k_ra8_dfu_slot_b));
 
     const slot_b_bytes: [*]const u8 = @ptrFromInt(c.k_ra8_dfu_slot_b_base);
-    try std.testing.expectEqualSlices(u8, &payload, slot_b_bytes[0..k_test_img_len]);
+    try std.testing.expectEqualSlices(u8, &payload, slot_b_bytes[0..test_img_len]);
     try std.testing.expectEqual(@as(u32, 0), bctx.floor_commits);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dfu_boot_state_erase_all());

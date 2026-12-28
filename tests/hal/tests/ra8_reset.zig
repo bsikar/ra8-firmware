@@ -6,11 +6,11 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_test_aircr_zero: u32 = 0;
-const k_test_attribution_v: u32 = 0x0000001F;
-const k_test_clear_all_r0: u32 = 0x000000FF;
-const k_test_clear_swrf: u32 = 0x00000004 << 8;
-const k_test_clear_cwsf: u32 = 0x80000000;
+const test_aircr_zero: u32 = 0;
+const test_attribution_v: u32 = 0x0000001F;
+const test_clear_all_r0: u32 = 0x000000FF;
+const test_clear_swrf: u32 = 0x00000004 << 8;
+const test_clear_cwsf: u32 = 0x80000000;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -96,7 +96,7 @@ test "reset get_raw returns register words" {
     c.ra8_reset_rstsr2().* = @as(u8, c.k_ra8_reset_rstsr2_cwsf_msk);
     c.ra8_reset_rstsr3().* = @as(u8, c.k_ra8_reset_rstsr3_cvmrf_msk);
 
-    var raw: c.Ra8ResetRaw = std.mem.zeroes(c.Ra8ResetRaw);
+    var raw: c.Ra8ResetRaw = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_raw(&raw));
     try std.testing.expectEqual(@as(u8, c.k_ra8_reset_rstsr0_lvd1rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, c.k_ra8_reset_rstsr1_wdt1rf_msk), raw.rstsr1);
@@ -112,14 +112,14 @@ test "reset get_raw null out" {
 test "reset clear_cause clears RSTSR0 bits" {
     prep();
     c.ra8_reset_rstsr0().* = @as(u8, c.k_ra8_reset_rstsr0_porf_msk) | @as(u8, c.k_ra8_reset_rstsr0_lvd1rf_msk);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(k_test_clear_all_r0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(test_clear_all_r0));
     try std.testing.expectEqual(@as(u8, 0), c.ra8_reset_rstsr0().*);
 }
 
 test "reset clear_cause clears RSTSR1.SWRF only" {
     prep();
     c.ra8_reset_rstsr1().* = @as(u32, c.k_ra8_reset_rstsr1_swrf_msk) | @as(u32, c.k_ra8_reset_rstsr1_iwdtrf_msk);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(k_test_clear_swrf));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(test_clear_swrf));
     try std.testing.expectEqual(@as(u32, c.k_ra8_reset_rstsr1_iwdtrf_msk), c.ra8_reset_rstsr1().*);
 }
 
@@ -132,10 +132,10 @@ test "reset clear_cause zero mask is a no-op" {
 
 test "reset get_attribution returns RSTSAR" {
     prep();
-    c.ra8_reset_rstsar().* = k_test_attribution_v;
+    c.ra8_reset_rstsar().* = test_attribution_v;
     var value: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_attribution(&value));
-    try std.testing.expectEqual(k_test_attribution_v, value);
+    try std.testing.expectEqual(test_attribution_v, value);
 }
 
 test "reset get_attribution null out" {
@@ -145,7 +145,7 @@ test "reset get_attribution null out" {
 
 test "reset software_reset writes AIRCR with VECTKEY+SYSRESETREQ" {
     prep();
-    c.ra8_reset_aircr().* = k_test_aircr_zero;
+    c.ra8_reset_aircr().* = test_aircr_zero;
     c.ra8_reset_software_reset();
 
     const expected: u32 = (@as(u32, c.k_ra8_reset_aircr_vectkey_value) << @intCast(c.k_ra8_reset_aircr_vectkey_pos)) |
@@ -267,7 +267,7 @@ test "reset get_raw returns cached snapshot" {
     c.ra8_reset_rstsr0().* = 0;
     c.ra8_reset_rstsr1().* = 0;
 
-    var raw: c.Ra8ResetRaw = std.mem.zeroes(c.Ra8ResetRaw);
+    var raw: c.Ra8ResetRaw = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_raw(&raw));
     try std.testing.expectEqual(@as(u8, c.k_ra8_reset_rstsr0_lvd2rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, c.k_ra8_reset_rstsr1_swrf_msk), raw.rstsr1);
@@ -275,7 +275,7 @@ test "reset get_raw returns cached snapshot" {
 
 test "reset clear_cause RSTSR2 CWSF write path" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(k_test_clear_cwsf));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(test_clear_cwsf));
     try std.testing.expectEqual(@as(u8, c.k_ra8_reset_rstsr2_cwsf_msk), c.ra8_reset_rstsr2().*);
 }
 
@@ -288,7 +288,7 @@ test "reset clear_cause refreshes cached snapshot when initialized" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_software, cause);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(k_test_clear_swrf));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_clear_cause(test_clear_swrf));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(c.k_ra8_reset_cause_unknown, cause);
 }

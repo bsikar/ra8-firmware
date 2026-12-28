@@ -2,23 +2,23 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: IWDT window-mode refresh demo.
-//! Mirrors examples/ek_ra8d2/iwdt_demo/src/main.c bring-up.
+//! Mirrors examples/ek_ra8d2/iwdt_demo/src/main bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_test_iwdt_window_low: u16 = 0x0400;
-const k_test_iwdt_window_high: u16 = 0x0C00;
-const k_test_iwdt_below: u16 = 0x0100;
-const k_test_iwdt_inside: u16 = 0x0800;
-const k_test_iwdt_above: u16 = 0x1000;
+const test_iwdt_window_low: u16 = 0x0400;
+const test_iwdt_window_high: u16 = 0x0C00;
+const test_iwdt_below: u16 = 0x0100;
+const test_iwdt_inside: u16 = 0x0800;
+const test_iwdt_above: u16 = 0x1000;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
 }
 
 fn inWindow(counter: u16) bool {
-    return (counter >= k_test_iwdt_window_low) and (counter <= k_test_iwdt_window_high);
+    return (counter >= test_iwdt_window_low) and (counter <= test_iwdt_window_high);
 }
 
 // Golden bring-up: init + counter read + refresh + status clear.
@@ -41,7 +41,7 @@ test "iwdt_demo: NULL counter pointer rejected" {
 // Window-membership predicate -- MC/DC for `counter >= window_low && counter <= window_high`.
 test "iwdt_demo: window predicate MC/DC" {
     resetWorld();
-    try std.testing.expect(inWindow(k_test_iwdt_inside));
-    try std.testing.expect(!inWindow(k_test_iwdt_below));
-    try std.testing.expect(!inWindow(k_test_iwdt_above));
+    try std.testing.expect(inWindow(test_iwdt_inside));
+    try std.testing.expect(!inWindow(test_iwdt_below));
+    try std.testing.expect(!inWindow(test_iwdt_above));
 }

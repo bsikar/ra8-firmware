@@ -6,15 +6,15 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_hw_probe_byte_top_bit: u8 = 0x80;
-const k_hw_probe_byte: u8 = 0xAA;
-const k_hw_probe_all_but_lsb: u32 = 0xFE;
-const k_hw_probe_word_top_bit: u32 = 0x80000000;
-const k_hw_probe_word_all_ones: u32 = 0xFFFFFFFF;
+const hw_probe_byte_top_bit: u8 = 0x80;
+const hw_probe_byte: u8 = 0xAA;
+const hw_probe_all_but_lsb: u32 = 0xFE;
+const hw_probe_word_top_bit: u32 = 0x80000000;
+const hw_probe_word_all_ones: u32 = 0xFFFFFFFF;
 
 test "ra8_hw_wait_flag_set8: pre-set returns ok" {
     c.ra8_fake_mmio_reset();
-    var r: u8 = k_hw_probe_byte_top_bit;
+    var r: u8 = hw_probe_byte_top_bit;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_hw_wait_flag_set8(&r, 0x80, c.k_ra8_hw_budget_short));
 }
 
@@ -36,7 +36,7 @@ test "ra8_hw_wait_flag_clear8: pre-clear returns ok" {
 
 test "ra8_hw_wait_flag_clear8: stuck-set bit times out" {
     c.ra8_fake_mmio_reset();
-    var r: u8 = k_hw_probe_byte;
+    var r: u8 = hw_probe_byte;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&r));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
@@ -46,7 +46,7 @@ test "ra8_hw_wait_flag_clear8: stuck-set bit times out" {
 
 test "ra8_hw_wait_flag_set32: pre-set returns ok" {
     c.ra8_fake_mmio_reset();
-    var r: u32 = k_hw_probe_word_top_bit;
+    var r: u32 = hw_probe_word_top_bit;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_hw_wait_flag_set32(&r, 0x80000000, c.k_ra8_hw_budget_short),
@@ -65,7 +65,7 @@ test "ra8_hw_wait_flag_set32: cleared register times out" {
 
 test "ra8_hw_wait_flag_clear32: pre-clear returns ok" {
     c.ra8_fake_mmio_reset();
-    var r: u32 = k_hw_probe_all_but_lsb;
+    var r: u32 = hw_probe_all_but_lsb;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_hw_wait_flag_clear32(&r, 0x01, c.k_ra8_hw_budget_short),
@@ -74,7 +74,7 @@ test "ra8_hw_wait_flag_clear32: pre-clear returns ok" {
 
 test "ra8_hw_wait_flag_clear32: stuck-set bit times out" {
     c.ra8_fake_mmio_reset();
-    var r: u32 = k_hw_probe_word_all_ones;
+    var r: u32 = hw_probe_word_all_ones;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&r));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
@@ -104,6 +104,6 @@ test "ra8_hw_wait_flag_*: NULL register rejected" {
 
 test "ra8_hw_wait_flag_*: zero budget times out without polling" {
     c.ra8_fake_mmio_reset();
-    var r: u8 = k_hw_probe_byte_top_bit;
+    var r: u8 = hw_probe_byte_top_bit;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_hw_wait_flag_set8(&r, 0x80, 0));
 }

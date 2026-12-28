@@ -4,14 +4,14 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_byte_mask: u32 = 0xFF;
-const k_t_ram_cap: u32 = 64;
-const k_t_bd_blocks: u32 = 4;
-const k_t_stream_bytes: u32 = 600;
-const k_t_log_cap: u32 = 256;
-const k_t_first_chunk: usize = 512;
-const k_t_tail_chunk: usize = 88;
-const k_t_puts_bound: usize = 65535;
+const byte_mask: u32 = 0xFF;
+const t_ram_cap: u32 = 64;
+const t_bd_blocks: u32 = 4;
+const t_stream_bytes: u32 = 600;
+const t_log_cap: u32 = 256;
+const t_first_chunk: usize = 512;
+const t_tail_chunk: usize = 88;
+const t_puts_bound: usize = 65535;
 
 const StreamProbeMode = enum(u8) {
     exact = 0,
@@ -25,9 +25,9 @@ const StreamProbe = struct {
     calls: u32 = 0,
 };
 
-var s_overlong: [k_t_puts_bound]u8 = @splat(0);
+var overlong: [t_puts_bound]u8 = @splat(0);
 
-fn internalProbeWrite(
+fn probeWrite(
     context: ?*anyopaque,
     bytes: ?[*]const u8,
     length: u32,
@@ -56,26 +56,26 @@ fn internalProbeWrite(
     }
 }
 
-const s_probe_iface: c.Ra8IoStreamIface = .{
-    .write = internalProbeWrite,
+const probe_iface: c.Ra8IoStreamIface = .{
+    .write = probeWrite,
     .flush = null,
 };
 
-const s_missing_write_iface: c.Ra8IoStreamIface = .{
+const missing_write_iface: c.Ra8IoStreamIface = .{
     .write = null,
     .flush = null,
 };
 
-fn internalLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = context;
     _ = byte;
 }
 
 test "ram sink" {
-    var buf: [k_t_ram_cap]u8 = @splat(0);
+    var buf: [t_ram_cap]u8 = @splat(0);
     var st: c.Ra8IoStreamRamState = .{};
     var s: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, k_t_ram_cap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, t_ram_cap));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_puts(&s, "n="));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_put_u32(&s, 42));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_putc(&s, '\n'));
@@ -97,10 +97,10 @@ test "ram sink full" {
 }
 
 test "formatting" {
-    var buf: [k_t_ram_cap]u8 = @splat(0);
+    var buf: [t_ram_cap]u8 = @splat(0);
     var st: c.Ra8IoStreamRamState = .{};
     var s: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, k_t_ram_cap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, t_ram_cap));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_put_u32(&s, 0));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_putc(&s, ' '));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_put_u32(&s, 4294967295));
@@ -124,12 +124,12 @@ test "formatting" {
 }
 
 test "blockdev sink" {
-    var disk: [k_t_bd_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+    var disk: [t_bd_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     var bstate: c.Ra8IoBlockdevRamState = .{};
     var bd: c.Ra8IoBlockdev = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, k_t_bd_blocks, false),
+        c.ra8_io_blockdev_ram_init(&bd, &bstate, &disk, t_bd_blocks, false),
     );
 
     var sstate: c.Ra8IoStreamBlockdevState = .{};
@@ -139,38 +139,38 @@ test "blockdev sink" {
         c.ra8_io_stream_blockdev_init(&s, &sstate, &bd, 0),
     );
 
-    var payload: [k_t_stream_bytes]u8 = undefined;
-    for (0..k_t_stream_bytes) |i| {
-        payload[i] = @intCast(((i * 3) + 1) & k_byte_mask);
+    var payload: [t_stream_bytes]u8 = undefined;
+    for (0..t_stream_bytes) |i| {
+        payload[i] = @intCast(((i * 3) + 1) & byte_mask);
     }
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_write(&s, &payload, k_t_stream_bytes, null),
+        c.ra8_io_stream_write(&s, &payload, t_stream_bytes, null),
     );
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_flush(&s));
 
     var blk0: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_blockdev_read(&bd, 0, 1, &blk0));
-    try std.testing.expectEqualSlices(u8, payload[0..k_t_first_chunk], blk0[0..k_t_first_chunk]);
+    try std.testing.expectEqualSlices(u8, payload[0..t_first_chunk], blk0[0..t_first_chunk]);
 
     var blk1: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_blockdev_read(&bd, 1, 1, &blk1));
     try std.testing.expectEqualSlices(
         u8,
-        payload[k_t_first_chunk .. k_t_first_chunk + k_t_tail_chunk],
-        blk1[0..k_t_tail_chunk],
+        payload[t_first_chunk .. t_first_chunk + t_tail_chunk],
+        blk1[0..t_tail_chunk],
     );
     // tail of the second sector is zero-padded
-    for (k_t_tail_chunk..c.k_ra8_io_block_size_bytes) |i| {
+    for (t_tail_chunk..c.k_ra8_io_block_size_bytes) |i| {
         try std.testing.expectEqual(@as(u8, 0), blk1[i]);
     }
 }
 
 test "one call, two targets" {
-    var rbuf: [k_t_ram_cap]u8 = @splat(0);
+    var rbuf: [t_ram_cap]u8 = @splat(0);
     var rst: c.Ra8IoStreamRamState = .{};
     var a: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&a, &rst, &rbuf, k_t_ram_cap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&a, &rst, &rbuf, t_ram_cap));
 
     var disk: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     var bstate: c.Ra8IoBlockdevRamState = .{};
@@ -204,7 +204,7 @@ test "uart/usbcdc bind" {
 }
 
 test "stream validation" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    c.ra8_log_set_byte_sink(logSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     var unbound: c.Ra8IoStream = .{}; // iface == null
@@ -214,29 +214,29 @@ test "stream validation" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.ra8_io_stream_putc(&unbound, 'y'));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_write(null, @ptrCast(&b), 1, null));
 
-    var buf: [k_t_ram_cap]u8 = @splat(0);
+    var buf: [t_ram_cap]u8 = @splat(0);
     var st: c.Ra8IoStreamRamState = .{};
     var s: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, k_t_ram_cap));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_ram_init(&s, &st, &buf, t_ram_cap));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_write(&s, null, 1, null));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_puts(&s, null));
 }
 
 test "backend contract" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    c.ra8_log_set_byte_sink(logSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
     var probe: StreamProbe = .{};
     var stream: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_bind(null, &s_probe_iface, &probe));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_bind(null, &probe_iface, &probe));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_bind(&stream, null, &probe));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_bind(&stream, &s_probe_iface, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_stream_bind(&stream, &probe_iface, null));
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_err_invalid_arg),
-        c.ra8_io_stream_bind(&stream, &s_missing_write_iface, &probe),
+        c.ra8_io_stream_bind(&stream, &missing_write_iface, &probe),
     );
     try std.testing.expect(stream.iface == null);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_bind(&stream, &s_probe_iface, &probe));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_bind(&stream, &probe_iface, &probe));
 
     const bytes = [_]u8{ 1, 2 };
     var written: u32 = 0;
@@ -268,30 +268,30 @@ test "backend contract" {
 }
 
 test "puts bound" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    c.ra8_log_set_byte_sink(logSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    @memset(&s_overlong, 'x');
+    @memset(&overlong, 'x');
     var probe: StreamProbe = .{};
     var stream: c.Ra8IoStream = .{};
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_bind(&stream, &s_probe_iface, &probe));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_stream_bind(&stream, &probe_iface, &probe));
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_err_invalid_size),
-        c.ra8_io_stream_puts(&stream, @ptrCast(&s_overlong)),
+        c.ra8_io_stream_puts(&stream, @ptrCast(&overlong)),
     );
     try std.testing.expectEqual(@as(u32, 0), probe.calls);
 }
 
 test "ra8_log redirect" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    c.ra8_log_set_byte_sink(logSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var buffer: [k_t_log_cap]u8 = @splat(0);
+    var buffer: [t_log_cap]u8 = @splat(0);
     var st: c.Ra8IoStreamRamState = .{};
     var s: c.Ra8IoStream = .{};
     try std.testing.expectEqual(
         @as(c.Ra8Err, c.k_ra8_ok),
-        c.ra8_io_stream_ram_init(&s, &st, &buffer, k_t_log_cap - 1),
+        c.ra8_io_stream_ram_init(&s, &st, &buffer, t_log_cap - 1),
     );
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_io_log_attach(null));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_io_log_attach(&s));

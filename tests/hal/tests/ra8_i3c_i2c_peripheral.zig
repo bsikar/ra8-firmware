@@ -6,110 +6,110 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_test_ch0: u8 = 0;
-const k_test_ch_oor: u8 = 9;
-const k_test_addr_7b: u8 = 0x42;
-const k_test_byte_a: u8 = 0xA5;
-const k_test_byte_b: u8 = 0x5A;
-const k_test_ntst_tdbef0: u32 = 0x01;
-const k_test_ntst_rdbff0: u32 = 0x02;
+const test_ch0: u8 = 0;
+const test_ch_oor: u8 = 9;
+const test_addr_7b: u8 = 0x42;
+const test_byte_a: u8 = 0xA5;
+const test_byte_b: u8 = 0x5A;
+const test_ntst_tdbef0: u32 = 0x01;
+const test_ntst_rdbff0: u32 = 0x02;
 
-const s_cfg: c.Ra8I3cI2cPeripheralCfg = .{
-    .peripheral_addr_7b = k_test_addr_7b,
+const cfg: c.Ra8I3cI2cPeripheralCfg = .{
+    .peripheral_addr_7b = test_addr_7b,
     .general_call = 1,
 };
 
 fn prearm(reg: ?*volatile c.RI3cI2cRegs) void {
-    reg.?.*.NTST = k_test_ntst_tdbef0 | k_test_ntst_rdbff0;
+    reg.?.*.NTST = test_ntst_tdbef0 | test_ntst_rdbff0;
 }
 
 test "ra8_i3c_i2c_peripheral_open null cfg" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_open(k_test_ch0, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_open(test_ch0, null));
 }
 
 test "ra8_i3c_i2c_peripheral_open oor channel" {
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_peripheral_open(k_test_ch_oor, &s_cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_peripheral_open(test_ch_oor, &cfg));
 }
 
 test "ra8_i3c_i2c_peripheral_open + close happy" {
     c.ra8_fake_mmap_reset();
-    const reg = c.i3c_i2c_regs(k_test_ch0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(k_test_ch0, &s_cfg));
-    try std.testing.expectEqual(@as(u32, k_test_addr_7b) << 1, reg.?.*.MSDVAD);
+    const reg = c.i3c_i2c_regs(test_ch0);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(test_ch0, &cfg));
+    try std.testing.expectEqual(@as(u32, test_addr_7b) << 1, reg.?.*.MSDVAD);
     try std.testing.expect((reg.?.*.BCTL & @as(u32, c.k_ra8_i3c_i2c_msk_bctl_buse)) != 0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_close(k_test_ch0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_close(test_ch0));
 }
 
 test "ra8_i3c_i2c_peripheral_open MSTP timeout" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    const reg = c.i3c_i2c_regs(k_test_ch0);
+    const reg = c.i3c_i2c_regs(test_ch0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_i3c_i2c_peripheral_open(k_test_ch0, &s_cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_i3c_i2c_peripheral_open(test_ch0, &cfg));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.BCTL);
     var ref: u8 = std.math.maxInt(u8);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_i3c, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
 
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(k_test_ch0, &s_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_close(k_test_ch0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(test_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_close(test_ch0));
 }
 
 test "ra8_i3c_i2c_peripheral_send ok" {
     c.ra8_fake_mmap_reset();
-    const reg = c.i3c_i2c_regs(k_test_ch0);
+    const reg = c.i3c_i2c_regs(test_ch0);
     prearm(reg);
-    const data = [_]u8{k_test_byte_a};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(k_test_ch0, &data, 1));
-    try std.testing.expectEqual(@as(u32, k_test_byte_a), reg.?.*.NTDTBP0 & 0xFF);
+    const data = [_]u8{test_byte_a};
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(test_ch0, &data, 1));
+    try std.testing.expectEqual(@as(u32, test_byte_a), reg.?.*.NTDTBP0 & 0xFF);
 }
 
 test "ra8_i3c_i2c_peripheral_send null" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_send(k_test_ch0, null, 1));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_send(test_ch0, null, 1));
 }
 
 test "ra8_i3c_i2c_peripheral_receive ok" {
     c.ra8_fake_mmap_reset();
-    const reg = c.i3c_i2c_regs(k_test_ch0);
+    const reg = c.i3c_i2c_regs(test_ch0);
     prearm(reg);
-    reg.?.*.NTDTBP0 = k_test_byte_b;
+    reg.?.*.NTDTBP0 = test_byte_b;
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(k_test_ch0, &buf, 1));
-    try std.testing.expectEqual(k_test_byte_b, buf[0]);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(test_ch0, &buf, 1));
+    try std.testing.expectEqual(test_byte_b, buf[0]);
 }
 
 test "ra8_i3c_i2c_peripheral_status reflects flags" {
     c.ra8_fake_mmap_reset();
-    const reg = c.i3c_i2c_regs(k_test_ch0);
-    reg.?.*.NTST = k_test_ntst_tdbef0 | k_test_ntst_rdbff0;
+    const reg = c.i3c_i2c_regs(test_ch0);
+    reg.?.*.NTST = test_ntst_tdbef0 | test_ntst_rdbff0;
     reg.?.*.BST = @as(u32, c.k_ra8_i3c_i2c_msk_bst_nackdf);
     var mask: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_status(k_test_ch0, &mask));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_status(test_ch0, &mask));
     try std.testing.expect((mask & @as(u8, c.k_ra8_i3c_i2c_peripheral_status_tx_empty)) != 0);
     try std.testing.expect((mask & @as(u8, c.k_ra8_i3c_i2c_peripheral_status_rx_full)) != 0);
     try std.testing.expect((mask & @as(u8, c.k_ra8_i3c_i2c_peripheral_status_nack)) != 0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_status(k_test_ch0, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_status(test_ch0, null));
 }
 
 test "iic_b_peripheral MC/DC: send/receive 2-cond null+len" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(k_test_ch0, &s_cfg));
-    const reg = c.i3c_i2c_regs(k_test_ch0);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_open(test_ch0, &cfg));
+    const reg = c.i3c_i2c_regs(test_ch0);
     prearm(reg);
-    const data = [_]u8{k_test_byte_a};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(k_test_ch0, null, 0));
+    const data = [_]u8{test_byte_a};
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(test_ch0, null, 0));
     prearm(reg);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(k_test_ch0, &data, 1));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_send(k_test_ch0, null, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_send(test_ch0, &data, 1));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_send(test_ch0, null, 1));
 
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(k_test_ch0, null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(test_ch0, null, 0));
     prearm(reg);
-    reg.?.*.NTDTBP0 = k_test_byte_b;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(k_test_ch0, &buf, 1));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_receive(k_test_ch0, null, 1));
-    _ = c.ra8_i3c_i2c_peripheral_close(k_test_ch0);
+    reg.?.*.NTDTBP0 = test_byte_b;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_receive(test_ch0, &buf, 1));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_peripheral_receive(test_ch0, null, 1));
+    _ = c.ra8_i3c_i2c_peripheral_close(test_ch0);
 }

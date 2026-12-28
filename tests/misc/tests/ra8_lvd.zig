@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_lvd.c`.
+//! Unit tests for `ra8_lvd`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 
-const k_lvd_probe_cr1: u8 = 0xA5;
-const k_ra8_lvd_test_bogus_ch: u8 = 99;
+const lvd_probe_cr1: u8 = 0xA5;
+const ra8_lvd_test_bogus_ch: u8 = 99;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -56,7 +56,7 @@ test "lvd init happy ch1" {
 test "lvd init n-channel: no CR1 / SR write" {
     prep();
 
-    soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).* = k_lvd_probe_cr1;
+    soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).* = lvd_probe_cr1;
 
     var cfg = makeCfg();
     cfg.response = c.k_ra8_lvd_response_reset;
@@ -65,7 +65,7 @@ test "lvd init n-channel: no CR1 / SR write" {
 
     const cmpcr = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cmpcr_off).*;
     try std.testing.expect((cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvde) != 0);
-    try std.testing.expectEqual(k_lvd_probe_cr1, soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).*);
+    try std.testing.expectEqual(lvd_probe_cr1, soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).*);
 
     const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cr0_off).*;
     try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_n_bit6) != 0);
@@ -91,7 +91,7 @@ test "lvd init null cfg" {
 test "lvd init bad channel" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_channel_init(k_ra8_lvd_test_bogus_ch, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_channel_init(ra8_lvd_test_bogus_ch, &cfg));
 }
 
 test "lvd init bad threshold" {
@@ -184,7 +184,7 @@ test "lvd deinit clears regs" {
     try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_sr_off).*);
     try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_fcr_off).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_channel_deinit(k_ra8_lvd_test_bogus_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_channel_deinit(ra8_lvd_test_bogus_ch));
 }
 
 test "lvd set_threshold preserves PVDE" {
@@ -201,7 +201,7 @@ test "lvd set_threshold preserves PVDE" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_set_threshold(c.k_ra8_lvd_ch1, 0x20));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_lvd_set_threshold(k_ra8_lvd_test_bogus_ch, c.k_ra8_lvd_pvdlvl_2_85v),
+        c.ra8_lvd_set_threshold(ra8_lvd_test_bogus_ch, c.k_ra8_lvd_pvdlvl_2_85v),
     );
 }
 
@@ -256,8 +256,8 @@ test "lvd enable_irq / disable_irq" {
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_enable_irq(c.k_ra8_lvd_ch4));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_disable_irq(c.k_ra8_lvd_ch5));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_enable_irq(k_ra8_lvd_test_bogus_ch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_disable_irq(k_ra8_lvd_test_bogus_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_enable_irq(ra8_lvd_test_bogus_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_disable_irq(ra8_lvd_test_bogus_ch));
 }
 
 test "lvd enable_reset / disable_reset (m channel)" {
@@ -312,6 +312,6 @@ test "lvd enable_cmpe / disable_cmpe" {
     cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
     try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) != 0);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_enable_cmpe(k_ra8_lvd_test_bogus_ch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_disable_cmpe(k_ra8_lvd_test_bogus_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_enable_cmpe(ra8_lvd_test_bogus_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_disable_cmpe(ra8_lvd_test_bogus_ch));
 }

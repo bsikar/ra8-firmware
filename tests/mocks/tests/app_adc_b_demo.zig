@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_adc_b_demo`.
-//! Mirrors `examples/ek_ra8d2/adc_b_demo/src/main.c` bring-up.
+//! Mirrors `examples/ek_ra8d2/adc_b_demo/src/main` bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_test_adc_b_channel: u8 = 0;
-const k_test_adc_b_channel_oor: u8 = 200;
+const test_adc_b_channel: u8 = 0;
+const test_adc_b_channel_oor: u8 = 200;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -30,7 +30,7 @@ test "adc_b_demo: configure + read channel" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_read_channel(k_test_adc_b_channel, &raw));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_read_channel(test_adc_b_channel, &raw));
 }
 
 // NULL cfg rejected by `ra8_adc_init_configured`.
@@ -46,7 +46,7 @@ test "adc_b_demo: NULL out_raw rejected" {
     resetWorld();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
-    try std.testing.expect(c.ra8_adc_read_channel(k_test_adc_b_channel, null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel, null) != c.k_ra8_ok);
 }
 
 // Out-of-range channel rejected by `ra8_adc_read_channel`.
@@ -56,5 +56,5 @@ test "adc_b_demo: bad channel rejected" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init_configured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expect(c.ra8_adc_read_channel(k_test_adc_b_channel_oor, &raw) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_adc_read_channel(test_adc_b_channel_oor, &raw) != c.k_ra8_ok);
 }

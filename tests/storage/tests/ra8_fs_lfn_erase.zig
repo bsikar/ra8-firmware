@@ -5,25 +5,25 @@ const lfn_util = @import("fs_lfn_write_test_util.zig").forC(c);
 
 fn fillPayload(buf: []u8) void {
     for (buf, 0..) |*b, i| {
-        const v: u32 = @as(u32, @intCast(i)) *% lfn_util.k_lw_stride +% lfn_util.k_lw_seed;
+        const v: u32 = @as(u32, @intCast(i)) *% lfn_util.lw_stride +% lfn_util.lw_seed;
         b.* = @truncate(v);
     }
 }
 
 fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
-    var payload: [lfn_util.k_lw_payload]u8 = @splat(0);
+    var payload: [lfn_util.lw_payload]u8 = @splat(0);
     fillPayload(&payload);
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, lfn_util.k_lw_payload));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
-    var back: [lfn_util.k_lw_payload]u8 = @splat(0);
+    var back: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.k_lw_payload, &got));
-    try std.testing.expectEqual(@as(u32, lfn_util.k_lw_payload), got);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
+    try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &payload, &back);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
@@ -32,18 +32,18 @@ fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callco
     _ = attr;
     _ = size;
     const list: *lfn_util.NameList = @ptrCast(@alignCast(ctx orelse return));
-    if (list.count < lfn_util.k_lw_names_cap) {
+    if (list.count < lfn_util.lw_names_cap) {
         const src = std.mem.sliceTo(name.?, 0);
         const dst = &list.name[list.count];
         @memset(dst, 0);
-        const copy_len = @min(src.len, lfn_util.k_lw_name_cap - 1);
+        const copy_len = @min(src.len, lfn_util.lw_name_cap - 1);
         @memcpy(dst[0..copy_len], src[0..copy_len]);
         list.count += 1;
     }
 }
 
 fn listdirIsExactly(h: *c.Ra8FsMount, path: [:0]const u8, want: []const u8) !bool {
-    var l: lfn_util.NameList = std.mem.zeroes(lfn_util.NameList);
+    var l: lfn_util.NameList = .{};
     if (c.ra8_fs_listdir(h, path.ptr, collectCb, &l) != c.k_ra8_ok) {
         return false;
     }
@@ -56,71 +56,71 @@ fn listdirIsExactly(h: *c.Ra8FsMount, path: [:0]const u8, want: []const u8) !boo
 
 fn maybeDumpImage(tag: []const u8) void {
     const base = std.testing.environ.getPosix("RA8_FS600_DUMP") orelse return;
-    if (fat_dir.s_disk.bytes.len == 0) return;
-    var path_buf: [lfn_util.k_lw_path_cap]u8 = @splat(0);
+    if (fat_dir.disk.bytes.len == 0) return;
+    var path_buf: [lfn_util.lw_path_cap]u8 = @splat(0);
     const path = std.fmt.bufPrint(&path_buf, "{s}.{s}", .{ base, tag }) catch return;
     std.Io.Dir.cwd().writeFile(std.testing.io, .{
         .sub_path = path,
-        .data = fat_dir.s_disk.bytes[0..fat_dir.s_disk.byte_count],
+        .data = fat_dir.disk.bytes[0..fat_dir.disk.byte_count],
     }) catch {};
 }
 
 fn buildFormattedFat16() !void {
-    fat_dir.internal_free_vol();
-    fat_dir.s_disk.byte_count = lfn_util.k_lw_fmt_blocks * fat_dir.k_geo_blk_sz;
-    fat_dir.s_disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.s_disk.byte_count);
-    @memset(fat_dir.s_disk.bytes, 0);
-    fat_dir.s_disk.block_count = lfn_util.k_lw_fmt_blocks;
+    fat_dir.freeVol();
+    fat_dir.disk.byte_count = lfn_util.lw_fmt_blocks * fat_dir.geo_blk_sz;
+    fat_dir.disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.disk.byte_count);
+    @memset(fat_dir.disk.bytes, 0);
+    fat_dir.disk.block_count = lfn_util.lw_fmt_blocks;
 
-    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fat_dir.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fat_dir.state_backend, &opts));
 }
 
 test "lfn erase: unlink removes the whole chain" {
-    fat_dir.internal_build_fat16_vol();
-    defer fat_dir.internal_free_vol();
+    fat_dir.buildFat16Vol();
+    defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     try writeAndVerify(mount, "/Quarterly Report 2026.pdf");
-    var before: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(mount, &before);
+    var before: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(mount, &before);
     try std.testing.expectEqual(@as(u32, 1), before.live);
     try std.testing.expectEqual(@as(u32, 2), before.lfn_slots);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/Quarterly Report 2026.pdf"));
 
-    var after: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(mount, &after);
+    var after: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(mount, &after);
     try std.testing.expectEqual(@as(u32, 0), after.live);
     try std.testing.expectEqual(@as(u32, 0), after.lfn_slots);
     try std.testing.expectEqual(@as(u32, 0), after.orphans);
 
-    var l: lfn_util.NameList = std.mem.zeroes(lfn_util.NameList);
+    var l: lfn_util.NameList = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(mount, "/", collectCb, &l));
     try std.testing.expectEqual(@as(u32, 0), l.count);
 }
 
 test "lfn erase: the orphan scanner fires on the pre-fix deletion" {
-    fat_dir.internal_build_fat16_vol();
-    defer fat_dir.internal_free_vol();
+    fat_dir.buildFat16Vol();
+    defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
     try writeAndVerify(mount, "/Quarterly Report 2026.pdf");
-    try std.testing.expectEqual(@as(u32, 0), lfn_util.internal_count_orphan_slots(mount));
+    try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(mount));
 
-    const ent83 = lfn_util.internal_root_slot(mount, 2);
-    try std.testing.expect(ent83[lfn_util.k_lw_off_attr] != lfn_util.k_lw_attr_lfn);
-    ent83[lfn_util.k_lw_off_name] = lfn_util.k_lw_free_used;
+    const ent83 = lfn_util.rootSlot(mount, 2);
+    try std.testing.expect(ent83[lfn_util.lw_off_attr] != lfn_util.lw_attr_lfn);
+    ent83[lfn_util.lw_off_name] = lfn_util.lw_free_used;
 
-    var r: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(mount, &r);
+    var r: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(mount, &r);
     try std.testing.expectEqual(@as(u32, 0), r.live);
     try std.testing.expectEqual(@as(u32, 2), r.lfn_slots);
     try std.testing.expectEqual(@as(u32, 2), r.orphans);
@@ -128,10 +128,10 @@ test "lfn erase: the orphan scanner fires on the pre-fix deletion" {
 }
 
 test "lfn erase: rename rebuilds the chain" {
-    fat_dir.internal_build_fat16_vol();
-    defer fat_dir.internal_free_vol();
+    fat_dir.buildFat16Vol();
+    defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -148,10 +148,10 @@ test "lfn erase: rename rebuilds the chain" {
         c.ra8_fs_rename(mount, "/Draft Chapter One.txt", "/Final Chapter One Revised.txt"),
     );
     try std.testing.expect(try listdirIsExactly(mount, "/", "Final Chapter One Revised.txt"));
-    try std.testing.expectEqual(@as(u32, 0), lfn_util.internal_count_orphan_slots(mount));
+    try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(mount));
 
-    var back: [lfn_util.k_lw_payload]u8 = @splat(0);
-    var want: [lfn_util.k_lw_payload]u8 = @splat(0);
+    var back: [lfn_util.lw_payload]u8 = @splat(0);
+    var want: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
     fillPayload(&want);
     var f: ?*c.Ra8FsFile = null;
@@ -159,8 +159,8 @@ test "lfn erase: rename rebuilds the chain" {
         c.k_ra8_ok,
         c.ra8_fs_open(mount, "/Final Chapter One Revised.txt", c.k_ra8_fs_mode_read, &f),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.k_lw_payload, &got));
-    try std.testing.expectEqual(@as(u32, lfn_util.k_lw_payload), got);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
+    try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &want, &back);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
@@ -168,8 +168,8 @@ test "lfn erase: rename rebuilds the chain" {
         c.k_ra8_ok,
         c.ra8_fs_rename(mount, "/Final Chapter One Revised.txt", "/CH1.TXT"),
     );
-    var r: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(mount, &r);
+    var r: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(mount, &r);
     try std.testing.expectEqual(@as(u32, 1), r.live);
     try std.testing.expectEqual(@as(u32, 0), r.lfn_slots);
     try std.testing.expectEqual(@as(u32, 0), r.orphans);
@@ -177,10 +177,10 @@ test "lfn erase: rename rebuilds the chain" {
 }
 
 test "lfn erase: a long-named directory, and paths through it" {
-    fat_dir.internal_build_fat16_vol();
-    defer fat_dir.internal_free_vol();
+    fat_dir.buildFat16Vol();
+    defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -191,7 +191,7 @@ test "lfn erase: a long-named directory, and paths through it" {
     try writeAndVerify(mount, "/Reading List/Chapter One.txt");
     try std.testing.expect(try listdirIsExactly(mount, "/Reading List", "Chapter One.txt"));
 
-    var st: c.Ra8FsStat = std.mem.zeroes(c.Ra8FsStat);
+    var st: c.Ra8FsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(mount, "/Reading List", &st));
     try std.testing.expect(st.is_directory);
 
@@ -199,8 +199,8 @@ test "lfn erase: a long-named directory, and paths through it" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(mount, "/Reading List/Chapter One.txt"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(mount, "/Reading List"));
 
-    var r: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(mount, &r);
+    var r: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(mount, &r);
     try std.testing.expectEqual(@as(u32, 0), r.live);
     try std.testing.expectEqual(@as(u32, 0), r.lfn_slots);
     try std.testing.expectEqual(@as(u32, 0), r.orphans);
@@ -208,9 +208,9 @@ test "lfn erase: a long-named directory, and paths through it" {
 
 test "lfn erase: formatted-volume images for fsck.fat" {
     try buildFormattedFat16();
-    defer fat_dir.internal_free_vol();
+    defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     errdefer if (h) |m| {
         _ = c.ra8_fs_unmount(m);
     };
@@ -221,25 +221,25 @@ test "lfn erase: formatted-volume images for fsck.fat" {
     try writeAndVerify(m1, "/Meeting Notes 2026-08-04.md");
     maybeDumpImage("populated");
 
-    var r: lfn_util.ScanResult = std.mem.zeroes(lfn_util.ScanResult);
-    lfn_util.internal_scan_root_of(m1, &r);
+    var r: lfn_util.ScanResult = .{};
+    lfn_util.scanRootOf(m1, &r);
     try std.testing.expectEqual(@as(u32, 2), r.live);
     try std.testing.expectEqual(@as(u32, 0), r.orphans);
     const chain_len: u32 = 2;
-    lfn_util.internal_root_slot(m1, chain_len)[lfn_util.k_lw_off_name] = lfn_util.k_lw_free_used;
-    lfn_util.internal_scan_root_of(m1, &r);
+    lfn_util.rootSlot(m1, chain_len)[lfn_util.lw_off_name] = lfn_util.lw_free_used;
+    lfn_util.scanRootOf(m1, &r);
     try std.testing.expectEqual(chain_len, r.orphans);
     maybeDumpImage("orphan_control");
 
     try buildFormattedFat16();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m1));
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
     const m2 = h.?;
     try writeAndVerify(m2, "/Quarterly Report 2026.pdf");
     try writeAndVerify(m2, "/Meeting Notes 2026-08-04.md");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(m2, "/Quarterly Report 2026.pdf"));
-    lfn_util.internal_scan_root_of(m2, &r);
+    lfn_util.scanRootOf(m2, &r);
     try std.testing.expectEqual(@as(u32, 1), r.live);
     try std.testing.expectEqual(@as(u32, 0), r.orphans);
     maybeDumpImage("after_unlink");

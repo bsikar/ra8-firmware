@@ -1,97 +1,97 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_mcdc_hal.c`.
+//! Unit tests for `mcdc_hal`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 
-const k_gfx_dim: i32 = 64;
-const k_gfx_src_dim: i32 = 8;
-const k_gfx_on: i32 = 3;
-const k_gfx_off: i32 = 100;
-const k_gfx_bad_span: i32 = 0;
-const k_gfx_gray: u8 = 0xD0;
-const k_gfx_bg: u32 = 0x000000FF;
+const gfx_dim: i32 = 64;
+const gfx_src_dim: i32 = 8;
+const gfx_on: i32 = 3;
+const gfx_off: i32 = 100;
+const gfx_bad_span: i32 = 0;
+const gfx_gray: u8 = 0xD0;
+const gfx_bg: u32 = 0x000000FF;
 
-var s_gfx_fb: [@as(usize, k_gfx_dim) * @as(usize, k_gfx_dim) * 2]u8 = @splat(0);
-var s_gfx_gray: [@as(usize, k_gfx_src_dim) * @as(usize, k_gfx_src_dim)]u8 = @splat(0);
+var gfx_fb: [@as(usize, gfx_dim) * @as(usize, gfx_dim) * 2]u8 = @splat(0);
+var state_gfx_gray: [@as(usize, gfx_src_dim) * @as(usize, gfx_src_dim)]u8 = @splat(0);
 
 test "fw_gfx_blit_gray8 MC/DC: (src==null)||(w<=0)||(h<=0)" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&gfx_fb, @intCast(gfx_dim), @intCast(gfx_dim), c.k_ra8_gfx_format_rgb565),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_reset_clip());
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
-    @memset(&s_gfx_gray, k_gfx_gray);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(gfx_bg));
+    @memset(&state_gfx_gray, gfx_gray);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_src_dim, gfx_src_dim, gfx_on, gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.fw_gfx_blit_gray8(null, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(null, gfx_src_dim, gfx_src_dim, gfx_on, gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_bad_span, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_bad_span, gfx_src_dim, gfx_on, gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_bad_span, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_src_dim, gfx_bad_span, gfx_on, gfx_on),
     );
 }
 
 test "fw_gfx_blit_gray8 MC/DC: (x0<x1) && (y0<y1)" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&gfx_fb, @intCast(gfx_dim), @intCast(gfx_dim), c.k_ra8_gfx_format_rgb565),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_reset_clip());
-    @memset(&s_gfx_gray, k_gfx_gray);
+    @memset(&state_gfx_gray, gfx_gray);
 
-    const probe_idx: usize = ((@as(usize, k_gfx_on) * @as(usize, k_gfx_dim)) + @as(usize, k_gfx_on)) * 2;
+    const probe_idx: usize = ((@as(usize, gfx_on) * @as(usize, gfx_dim)) + @as(usize, gfx_on)) * 2;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
-    const base_v1 = s_gfx_fb[probe_idx];
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(gfx_bg));
+    const base_v1 = gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_src_dim, gfx_src_dim, gfx_on, gfx_on),
     );
-    try std.testing.expect(s_gfx_fb[probe_idx] != base_v1);
+    try std.testing.expect(gfx_fb[probe_idx] != base_v1);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
-    const base_v2 = s_gfx_fb[probe_idx];
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(gfx_bg));
+    const base_v2 = gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_off, k_gfx_on),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_src_dim, gfx_src_dim, gfx_off, gfx_on),
     );
-    try std.testing.expectEqual(base_v2, s_gfx_fb[probe_idx]);
+    try std.testing.expectEqual(base_v2, gfx_fb[probe_idx]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
-    const base_v3 = s_gfx_fb[probe_idx];
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(gfx_bg));
+    const base_v3 = gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_off),
+        c.fw_gfx_blit_gray8(&state_gfx_gray, gfx_src_dim, gfx_src_dim, gfx_on, gfx_off),
     );
-    try std.testing.expectEqual(base_v3, s_gfx_fb[probe_idx]);
+    try std.testing.expectEqual(base_v3, gfx_fb[probe_idx]);
 }
 
-const k_i2c_ch: u8 = 0;
-const k_i2c_periph: u8 = 0x50;
-const k_i2c_pclkb_hz: u32 = 50_000_000;
+const i2c_ch: u8 = 0;
+const i2c_periph: u8 = 0x50;
+const i2c_pclkb_hz: u32 = 50_000_000;
 
-const s_i2c_cfg: c.Ra8I2cCfg = .{
+const i2c_cfg: c.Ra8I2cCfg = .{
     .bus_hz = c.k_ra8_i2c_speed_standard,
-    .pclkb_hz = k_i2c_pclkb_hz,
+    .pclkb_hz = i2c_pclkb_hz,
 };
 
-const s_i2c_payload = [_]u8{0xA5};
+const i2c_payload = [_]u8{0xA5};
 
-fn internalI2cPrimeAll(channel: u8) void {
+fn i2cPrimeAll(channel: u8) void {
     const reg: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(channel).?);
     reg.ICSR2 = @intCast(
         soc.i2c.k_ra8_i2c_msk_icsr2_tdre | soc.i2c.k_ra8_i2c_msk_icsr2_tend | soc.i2c.k_ra8_i2c_msk_icsr2_rdrf,
@@ -101,46 +101,46 @@ fn internalI2cPrimeAll(channel: u8) void {
 test "i2c MC/DC: internal_i2c_finish_tx (err!=ok) || send_stop" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_i2c_ch, &s_i2c_cfg));
-    internalI2cPrimeAll(k_i2c_ch);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    i2cPrimeAll(i2c_ch);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i2c_write(k_i2c_ch, k_i2c_periph, &s_i2c_payload, s_i2c_payload.len, false),
+        c.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
     );
 
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_i2c_ch, &s_i2c_cfg));
-    internalI2cPrimeAll(k_i2c_ch);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    i2cPrimeAll(i2c_ch);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i2c_write(k_i2c_ch, k_i2c_periph, &s_i2c_payload, s_i2c_payload.len, true),
+        c.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, true),
     );
-    const reg2: *const volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_i2c_ch).?);
+    const reg2: *const volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(i2c_ch).?);
     try std.testing.expect((reg2.ICCR2 & @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_iccr2_sp))) != 0);
 
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_i2c_ch, &s_i2c_cfg));
-    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_i2c_ch).?);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(i2c_ch).?);
     reg3.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tdre);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
-        c.ra8_i2c_write(k_i2c_ch, k_i2c_periph, &s_i2c_payload, s_i2c_payload.len, false),
+        c.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
     );
     try std.testing.expect((reg3.ICCR2 & @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_iccr2_sp))) != 0);
 }
 
-const k_tgt_ch: u8 = 0;
-const k_tgt_addr: u8 = 0x42;
-const k_tgt_byte: u8 = 0xAB;
-const k_tgt_cap: u32 = 3;
-const k_tgt_cap_big: u32 = 8;
-const k_tgt_buf: usize = 8;
+const tgt_ch: u8 = 0;
+const tgt_addr: u8 = 0x42;
+const tgt_byte: u8 = 0xAB;
+const tgt_cap: u32 = 3;
+const tgt_cap_big: u32 = 8;
+const tgt_buf: usize = 8;
 
-fn internalTgtMakeCfg() c.Ra8I2cPeripheralCfg {
+fn tgtMakeCfg() c.Ra8I2cPeripheralCfg {
     return .{
-        .own_addr_7b = k_tgt_addr,
+        .own_addr_7b = tgt_addr,
         .slot = c.k_ra8_i2c_peripheral_slot_0,
         .general_call = false,
         .clock_stretch = false,
@@ -148,75 +148,75 @@ fn internalTgtMakeCfg() c.Ra8I2cPeripheralCfg {
     };
 }
 
-fn internalTgtPrep() void {
+fn tgtPrep() void {
     c.ra8_fake_mmap_reset();
-    _ = c.ra8_i2c_peripheral_deinit(k_tgt_ch);
+    _ = c.ra8_i2c_peripheral_deinit(tgt_ch);
 }
 
 test "i2c-target MC/DC: drain (rdrf) && (count<capacity)" {
-    var buf: [k_tgt_buf]u8 = @splat(0);
+    var buf: [tgt_buf]u8 = @splat(0);
     var got: u32 = 0;
-    const cfg = internalTgtMakeCfg();
+    const cfg = tgtMakeCfg();
 
-    internalTgtPrep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg1: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    tgtPrep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    const reg1: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg1.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf | soc.i2c.k_ra8_i2c_msk_icsr2_stop);
-    reg1.ICDRR = k_tgt_byte;
+    reg1.ICDRR = tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg1), &buf, k_tgt_cap_big, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg1), &buf, tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 1), got);
-    try std.testing.expectEqual(k_tgt_byte, buf[0]);
+    try std.testing.expectEqual(tgt_byte, buf[0]);
 
-    internalTgtPrep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg2: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    tgtPrep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    const reg2: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg2.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_stop);
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg2), &buf, k_tgt_cap_big, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg2), &buf, tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 0), got);
 
-    internalTgtPrep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    tgtPrep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg3.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf);
-    reg3.ICDRR = k_tgt_byte;
+    reg3.ICDRR = tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg3), &buf, k_tgt_cap, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg3), &buf, tgt_cap, &got),
     );
-    try std.testing.expectEqual(k_tgt_cap, got);
+    try std.testing.expectEqual(tgt_cap, got);
 }
 
-const k_jpeg_out_len: usize = 64;
-const k_jm_sof2: u8 = 0xC2;
-const k_jm_lo: u8 = 0xBF;
-const k_jm_hi: u8 = 0xD0;
-const k_jm_dht: u8 = 0xC4;
-const k_jm_jpg: u8 = 0xC8;
+const jpeg_out_len: usize = 64;
+const jm_sof2: u8 = 0xC2;
+const jm_lo: u8 = 0xBF;
+const jm_hi: u8 = 0xD0;
+const jm_dht: u8 = 0xC4;
+const jm_jpg: u8 = 0xC8;
 
-var s_jpeg_out: [k_jpeg_out_len]u8 = @splat(0);
+var jpeg_out: [jpeg_out_len]u8 = @splat(0);
 
-fn internalJpegDecodeMarker(marker_lo: u8) c.Ra8Err {
+fn jpegDecodeMarker(marker_lo: u8) c.Ra8Err {
     const stream = [_]u8{ 0xFF, 0xD8, 0xFF, marker_lo, 0x00, 0x00, 0x00, 0x00 };
     var w: u16 = 0;
     var h: u16 = 0;
-    return c.fw_jpeg_sw_decode(&stream, stream.len, &s_jpeg_out, k_jpeg_out_len, &w, &h);
+    return c.fw_jpeg_sw_decode(&stream, stream.len, &jpeg_out, jpeg_out_len, &w, &h);
 }
 
 test "jpeg MC/DC: unsupported-SOFn 4-condition classifier" {
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, internalJpegDecodeMarker(k_jm_sof2));
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_lo) != c.k_ra8_ok);
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_lo) != c.k_ra8_err_not_supported);
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_hi) != c.k_ra8_ok);
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_hi) != c.k_ra8_err_not_supported);
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_dht) != c.k_ra8_err_not_supported);
-    try std.testing.expect(internalJpegDecodeMarker(k_jm_jpg) != c.k_ra8_err_not_supported);
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, jpegDecodeMarker(jm_sof2));
+    try std.testing.expect(jpegDecodeMarker(jm_lo) != c.k_ra8_ok);
+    try std.testing.expect(jpegDecodeMarker(jm_lo) != c.k_ra8_err_not_supported);
+    try std.testing.expect(jpegDecodeMarker(jm_hi) != c.k_ra8_ok);
+    try std.testing.expect(jpegDecodeMarker(jm_hi) != c.k_ra8_err_not_supported);
+    try std.testing.expect(jpegDecodeMarker(jm_dht) != c.k_ra8_err_not_supported);
+    try std.testing.expect(jpegDecodeMarker(jm_jpg) != c.k_ra8_err_not_supported);
 }

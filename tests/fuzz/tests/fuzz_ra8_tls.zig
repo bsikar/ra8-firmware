@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_tls.c`.
+//! Fuzz tests for `fuzz_ra8_tls`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -20,15 +20,15 @@ const LoopCtx = struct {
     feed_pos: usize = 0,
 };
 
-var s_loop: LoopCtx = .{};
-var s_initialized: bool = false;
+var loop: LoopCtx = .{};
+var initialized: bool = false;
 
 fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) c.Ra8Err {
     var written: usize = 0;
-    while (written < len and s_loop.count < loop_cap) {
-        s_loop.buf[s_loop.head] = buf.?[written];
-        s_loop.head = @intCast((@as(usize, s_loop.head) + 1) % loop_cap);
-        s_loop.count += 1;
+    while (written < len and loop.count < loop_cap) {
+        loop.buf[loop.head] = buf.?[written];
+        loop.head = @intCast((@as(usize, loop.head) + 1) % loop_cap);
+        loop.count += 1;
         written += 1;
     }
     if (out_sent) |ptr| ptr.* = written;
@@ -37,15 +37,15 @@ fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) ca
 
 fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) c.Ra8Err {
     var produced: usize = 0;
-    while (produced < len and s_loop.feed_pos < s_loop.feed_data.len) {
-        buf.?[produced] = s_loop.feed_data[s_loop.feed_pos];
-        s_loop.feed_pos += 1;
+    while (produced < len and loop.feed_pos < loop.feed_data.len) {
+        buf.?[produced] = loop.feed_data[loop.feed_pos];
+        loop.feed_pos += 1;
         produced += 1;
     }
-    while (produced < len and s_loop.count > 0) {
-        buf.?[produced] = s_loop.buf[s_loop.tail];
-        s_loop.tail = @intCast((@as(usize, s_loop.tail) + 1) % loop_cap);
-        s_loop.count -= 1;
+    while (produced < len and loop.count > 0) {
+        buf.?[produced] = loop.buf[loop.tail];
+        loop.tail = @intCast((@as(usize, loop.tail) + 1) % loop_cap);
+        loop.count -= 1;
         produced += 1;
     }
     if (out_received) |ptr| ptr.* = produced;
@@ -55,12 +55,12 @@ fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) call
 fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
-    if (!s_initialized) {
+    if (!initialized) {
         if (c.fw_tls_global_init() != c.k_ra8_ok) return;
-        s_initialized = true;
+        initialized = true;
     }
 
-    s_loop = .{ .feed_data = data };
+    loop = .{ .feed_data = data };
 
     var cfg: c.FwTlsSessionCfg = .{};
     cfg.transport.send = loopSend;

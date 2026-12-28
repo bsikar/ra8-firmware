@@ -12,8 +12,8 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = c6.spi_frame.Frame.bytes;
-var s_in_buf: [max_input]u8 = undefined;
-var s_reenc_buf: [1024]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var reenc_buf: [1024]u8 = undefined;
 
 fn fuzzWireWalk(data: []const u8) void {
     var dec = c6.wire.Decoder.init(data);
@@ -30,7 +30,7 @@ fn fuzzRpcAndFrames(data: []const u8) void {
     _ = c6.spi_frame.PrivInit.decodeCapabilities(data);
 
     if (c6.decodeRpc(data)) |msg| {
-        _ = c6.encodeRpc(&msg, &s_reenc_buf) catch {};
+        _ = c6.encodeRpc(&msg, &reenc_buf) catch {};
     } else |_| {}
 
     _ = c6.decodeRpcSpiFrame(data) catch {};
@@ -68,7 +68,7 @@ test "ra8_c6proto corpus seeds replay safely across SPI framing, TLV, and protob
 test "fuzz: ra8_c6proto spi frame, tlv, protobuf3 wire, and rpc codec" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.ra8_c6proto);

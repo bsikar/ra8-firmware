@@ -7,64 +7,64 @@ const std = @import("std");
 const c = @import("storage_api");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
-const k_ap_f32_blocks: u32 = 81920;
-const k_ap_chunk: u32 = 65536;
-const k_ap_small_clus: u32 = 64;
-const k_ap_large_clus: u32 = 128;
-const k_ap_clus_bytes: u32 = 512;
-const k_ap_fill_cap: u32 = 512;
-const k_ap_growth_cap: u32 = 3;
-const k_ap_read_budget: u32 = 600;
-const k_ap_span_clus: u32 = 300;
-const k_ap_far_index: u64 = 260;
+const ap_f32_blocks: u32 = 81920;
+const ap_chunk: u32 = 65536;
+const ap_small_clus: u32 = 64;
+const ap_large_clus: u32 = 128;
+const ap_clus_bytes: u32 = 512;
+const ap_fill_cap: u32 = 512;
+const ap_growth_cap: u32 = 3;
+const ap_read_budget: u32 = 600;
+const ap_span_clus: u32 = 300;
+const ap_far_index: u64 = 260;
 
-const k_ap_fsi_lba: u32 = 1;
-const k_ap_fsi_off_lead: u32 = 0;
-const k_ap_fsi_off_struc: u32 = 484;
-const k_ap_fsi_off_free: u32 = 488;
-const k_ap_fsi_off_next: u32 = 492;
-const k_ap_fsi_off_trail: u32 = 508;
-const k_ap_fsi_unknown: u32 = 0xFFFFFFFF;
-const k_ap_first_cluster: u32 = 2;
-const k_ap_fat32_ent: u32 = 4;
-const k_ap_fat32_mask: u32 = 0x0FFFFFFF;
-const k_ap_shift_byte: u5 = 8;
-const k_ap_shift_two: u5 = 16;
-const k_ap_shift_three: u5 = 24;
-const k_ap_corrupt_sig: u32 = 0xDEADBEEF;
-const k_ap_byte_mask: u32 = 0xFF;
+const ap_fsi_lba: u32 = 1;
+const ap_fsi_off_lead: u32 = 0;
+const ap_fsi_off_struc: u32 = 484;
+const ap_fsi_off_free: u32 = 488;
+const ap_fsi_off_next: u32 = 492;
+const ap_fsi_off_trail: u32 = 508;
+const ap_fsi_unknown: u32 = 0xFFFFFFFF;
+const ap_first_cluster: u32 = 2;
+const ap_fat32_ent: u32 = 4;
+const ap_fat32_mask: u32 = 0x0FFFFFFF;
+const ap_shift_byte: u5 = 8;
+const ap_shift_two: u5 = 16;
+const ap_shift_three: u5 = 24;
+const ap_corrupt_sig: u32 = 0xDEADBEEF;
+const ap_byte_mask: u32 = 0xFF;
 
-var s_reads: u32 = 0;
-var s_writes: u32 = 0;
+var reads: u32 = 0;
+var writes: u32 = 0;
 
 fn cntRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
-    s_reads += 1;
-    if (lba + count > fat_dir.s_disk.block_count) return c.k_ra8_err_out_of_range;
-    const off: usize = @as(usize, @intCast(lba)) * @as(usize, fat_dir.k_geo_blk_sz);
-    const len: usize = @as(usize, count) * @as(usize, fat_dir.k_geo_blk_sz);
-    @memcpy(buf.?[0..len], fat_dir.s_disk.bytes[off..][0..len]);
+    reads += 1;
+    if (lba + count > fat_dir.disk.block_count) return c.k_ra8_err_out_of_range;
+    const off: usize = @as(usize, @intCast(lba)) * @as(usize, fat_dir.geo_blk_sz);
+    const len: usize = @as(usize, count) * @as(usize, fat_dir.geo_blk_sz);
+    @memcpy(buf.?[0..len], fat_dir.disk.bytes[off..][0..len]);
     return c.k_ra8_ok;
 }
 
 fn cntWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     _ = ctx;
-    s_writes += 1;
-    if (lba + count > fat_dir.s_disk.block_count) return c.k_ra8_err_out_of_range;
-    const off: usize = @as(usize, @intCast(lba)) * @as(usize, fat_dir.k_geo_blk_sz);
-    const len: usize = @as(usize, count) * @as(usize, fat_dir.k_geo_blk_sz);
-    @memcpy(fat_dir.s_disk.bytes[off..][0..len], buf.?[0..len]);
+    writes += 1;
+    if (lba + count > fat_dir.disk.block_count) return c.k_ra8_err_out_of_range;
+    const off: usize = @as(usize, @intCast(lba)) * @as(usize, fat_dir.geo_blk_sz);
+    const len: usize = @as(usize, count) * @as(usize, fat_dir.geo_blk_sz);
+    @memcpy(fat_dir.disk.bytes[off..][0..len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
 
 fn cntCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    block_count.?.* = fat_dir.s_disk.block_count;
-    block_size.?.* = @intCast(fat_dir.k_geo_blk_sz);
+    block_count.?.* = fat_dir.disk.block_count;
+    block_size.?.* = @intCast(fat_dir.geo_blk_sz);
     return c.k_ra8_ok;
 }
 
-const s_cnt_backend = c.Ra8FsBackend{
+const cnt_backend = c.Ra8FsBackend{
     .read_block = cntRead,
     .write_block = cntWrite,
     .get_capacity = cntCapacity,
@@ -73,54 +73,54 @@ const s_cnt_backend = c.Ra8FsBackend{
 };
 
 fn resetCounters() void {
-    s_reads = 0;
-    s_writes = 0;
+    reads = 0;
+    writes = 0;
 }
 
 fn buildFat32Vol() !void {
-    fat_dir.internal_free_vol();
-    fat_dir.s_disk.block_count = k_ap_f32_blocks;
-    fat_dir.s_disk.byte_count = k_ap_f32_blocks * @as(u32, fat_dir.k_geo_blk_sz);
-    fat_dir.s_disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.s_disk.byte_count);
-    @memset(fat_dir.s_disk.bytes, 0);
-    var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
+    fat_dir.freeVol();
+    fat_dir.disk.block_count = ap_f32_blocks;
+    fat_dir.disk.byte_count = ap_f32_blocks * @as(u32, fat_dir.geo_blk_sz);
+    fat_dir.disk.bytes = try std.testing.allocator.alloc(u8, fat_dir.disk.byte_count);
+    @memset(fat_dir.disk.bytes, 0);
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat32;
     opts.label = "PERF";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_cnt_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&cnt_backend, &opts));
 }
 
 fn readFsinfo(off: u32) u32 {
-    const at: usize = (k_ap_fsi_lba * @as(usize, fat_dir.k_geo_blk_sz)) + off;
-    return @as(u32, fat_dir.s_disk.bytes[at]) |
-        (@as(u32, fat_dir.s_disk.bytes[at + 1]) << k_ap_shift_byte) |
-        (@as(u32, fat_dir.s_disk.bytes[at + 2]) << k_ap_shift_two) |
-        (@as(u32, fat_dir.s_disk.bytes[at + 3]) << k_ap_shift_three);
+    const at: usize = (ap_fsi_lba * @as(usize, fat_dir.geo_blk_sz)) + off;
+    return @as(u32, fat_dir.disk.bytes[at]) |
+        (@as(u32, fat_dir.disk.bytes[at + 1]) << ap_shift_byte) |
+        (@as(u32, fat_dir.disk.bytes[at + 2]) << ap_shift_two) |
+        (@as(u32, fat_dir.disk.bytes[at + 3]) << ap_shift_three);
 }
 
 fn pokeFsinfo(off: u32, v: u32) void {
-    const at: usize = (k_ap_fsi_lba * @as(usize, fat_dir.k_geo_blk_sz)) + off;
-    fat_dir.s_disk.bytes[at] = @intCast(v & k_ap_byte_mask);
-    fat_dir.s_disk.bytes[at + 1] = @intCast((v >> k_ap_shift_byte) & k_ap_byte_mask);
-    fat_dir.s_disk.bytes[at + 2] = @intCast((v >> k_ap_shift_two) & k_ap_byte_mask);
-    fat_dir.s_disk.bytes[at + 3] = @intCast((v >> k_ap_shift_three) & k_ap_byte_mask);
+    const at: usize = (ap_fsi_lba * @as(usize, fat_dir.geo_blk_sz)) + off;
+    fat_dir.disk.bytes[at] = @intCast(v & ap_byte_mask);
+    fat_dir.disk.bytes[at + 1] = @intCast((v >> ap_shift_byte) & ap_byte_mask);
+    fat_dir.disk.bytes[at + 2] = @intCast((v >> ap_shift_two) & ap_byte_mask);
+    fat_dir.disk.bytes[at + 3] = @intCast((v >> ap_shift_three) & ap_byte_mask);
 }
 
 fn trueFreeCount(h: *const c.Ra8FsMount) u32 {
-    const base: usize = @as(usize, h.partition_base_lba + h.first_fat_lba) * @as(usize, fat_dir.k_geo_blk_sz);
+    const base: usize = @as(usize, h.partition_base_lba + h.first_fat_lba) * @as(usize, fat_dir.geo_blk_sz);
     var free_clusters: u32 = 0;
     for (0..h.count_of_clusters) |clus| {
-        const at = base + ((k_ap_first_cluster + clus) * k_ap_fat32_ent);
-        const v = (@as(u32, fat_dir.s_disk.bytes[at]) |
-            (@as(u32, fat_dir.s_disk.bytes[at + 1]) << k_ap_shift_byte) |
-            (@as(u32, fat_dir.s_disk.bytes[at + 2]) << k_ap_shift_two) |
-            (@as(u32, fat_dir.s_disk.bytes[at + 3]) << k_ap_shift_three)) & k_ap_fat32_mask;
+        const at = base + ((ap_first_cluster + clus) * ap_fat32_ent);
+        const v = (@as(u32, fat_dir.disk.bytes[at]) |
+            (@as(u32, fat_dir.disk.bytes[at + 1]) << ap_shift_byte) |
+            (@as(u32, fat_dir.disk.bytes[at + 2]) << ap_shift_two) |
+            (@as(u32, fat_dir.disk.bytes[at + 3]) << ap_shift_three)) & ap_fat32_mask;
         if (v == 0) free_clusters += 1;
     }
     return free_clusters;
 }
 
 fn writeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void {
-    const len: u32 = clusters * k_ap_clus_bytes;
+    const len: u32 = clusters * ap_clus_bytes;
     const data = try std.testing.allocator.alloc(u8, len);
     @memset(data, 0);
     defer std.testing.allocator.free(data);
@@ -131,116 +131,116 @@ fn writeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void {
 }
 
 fn readOneClusterCost(f: ?*c.Ra8FsFile) !u32 {
-    var buf: [k_ap_clus_bytes]u8 = @splat(0);
+    var buf: [ap_clus_bytes]u8 = @splat(0);
     var got: u32 = 0;
     resetCounters();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, buf.len, &got));
-    try std.testing.expectEqual(k_ap_clus_bytes, got);
-    return s_reads;
+    try std.testing.expectEqual(ap_clus_bytes, got);
+    return reads;
 }
 
 test "fs alloc: sequential allocation is amortised constant" {
-    defer fat_dir.internal_free_vol();
-    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.freeVol();
+    fat_dir.buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
 
     resetCounters();
-    try writeClusters(h, "SMALL.BIN", k_ap_small_clus);
-    const small_reads = s_reads;
+    try writeClusters(h, "SMALL.BIN", ap_small_clus);
+    const small_reads = reads;
 
     resetCounters();
-    try writeClusters(h, "LARGE.BIN", k_ap_large_clus);
-    const large_reads = s_reads;
+    try writeClusters(h, "LARGE.BIN", ap_large_clus);
+    const large_reads = reads;
 
-    try std.testing.expect(small_reads <= k_ap_read_budget);
-    try std.testing.expect(large_reads <= small_reads * k_ap_growth_cap);
+    try std.testing.expect(small_reads <= ap_read_budget);
+    try std.testing.expect(large_reads <= small_reads * ap_growth_cap);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: FSInfo free count matches the FAT" {
-    defer fat_dir.internal_free_vol();
+    defer fat_dir.freeVol();
     try buildFat32Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
     const before = trueFreeCount(h.?);
-    try std.testing.expect(before > k_ap_large_clus);
+    try std.testing.expect(before > ap_large_clus);
 
-    try writeClusters(h, "DATA.BIN", k_ap_large_clus);
-    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(k_ap_fsi_off_free));
-    try std.testing.expectEqual(before - k_ap_large_clus, readFsinfo(k_ap_fsi_off_free));
-    try std.testing.expect(readFsinfo(k_ap_fsi_off_next) > k_ap_first_cluster);
+    try writeClusters(h, "DATA.BIN", ap_large_clus);
+    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(ap_fsi_off_free));
+    try std.testing.expectEqual(before - ap_large_clus, readFsinfo(ap_fsi_off_free));
+    try std.testing.expect(readFsinfo(ap_fsi_off_next) > ap_first_cluster);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "DATA.BIN"));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
-    try std.testing.expectEqual(before, readFsinfo(k_ap_fsi_off_free));
+    try std.testing.expectEqual(before, readFsinfo(ap_fsi_off_free));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
-    try writeClusters(h, "AGAIN.BIN", k_ap_large_clus);
-    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(k_ap_fsi_off_free));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
+    try writeClusters(h, "AGAIN.BIN", ap_large_clus);
+    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(ap_fsi_off_free));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: unvalidated FSInfo is never written back" {
-    const offs = [_]u32{ k_ap_fsi_off_lead, k_ap_fsi_off_struc, k_ap_fsi_off_trail };
+    const offs = [_]u32{ ap_fsi_off_lead, ap_fsi_off_struc, ap_fsi_off_trail };
     for (offs) |off| {
-        defer fat_dir.internal_free_vol();
+        defer fat_dir.freeVol();
         try buildFat32Vol();
-        pokeFsinfo(off, k_ap_corrupt_sig);
-        const free_before = readFsinfo(k_ap_fsi_off_free);
+        pokeFsinfo(off, ap_corrupt_sig);
+        const free_before = readFsinfo(ap_fsi_off_free);
 
         var h: ?*c.Ra8FsMount = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
-        try writeClusters(h, "DATA.BIN", k_ap_small_clus);
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
+        try writeClusters(h, "DATA.BIN", ap_small_clus);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 
-        try std.testing.expectEqual(k_ap_corrupt_sig, readFsinfo(off));
-        try std.testing.expectEqual(free_before, readFsinfo(k_ap_fsi_off_free));
+        try std.testing.expectEqual(ap_corrupt_sig, readFsinfo(off));
+        try std.testing.expectEqual(free_before, readFsinfo(ap_fsi_off_free));
     }
 }
 
 test "fs alloc: an untrusted free count is written as unknown" {
-    defer fat_dir.internal_free_vol();
+    defer fat_dir.freeVol();
     try buildFat32Vol();
-    pokeFsinfo(k_ap_fsi_off_free, k_ap_fsi_unknown);
+    pokeFsinfo(ap_fsi_off_free, ap_fsi_unknown);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
-    try writeClusters(h, "DATA.BIN", k_ap_small_clus);
-    try std.testing.expectEqual(k_ap_fsi_unknown, readFsinfo(k_ap_fsi_off_free));
-    try std.testing.expect(readFsinfo(k_ap_fsi_off_next) > k_ap_first_cluster);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
+    try writeClusters(h, "DATA.BIN", ap_small_clus);
+    try std.testing.expectEqual(ap_fsi_unknown, readFsinfo(ap_fsi_off_free));
+    try std.testing.expect(readFsinfo(ap_fsi_off_next) > ap_first_cluster);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: an out-of-range FSInfo hint is ignored" {
-    defer fat_dir.internal_free_vol();
+    defer fat_dir.freeVol();
     try buildFat32Vol();
-    pokeFsinfo(k_ap_fsi_off_next, k_ap_fsi_unknown);
+    pokeFsinfo(ap_fsi_off_next, ap_fsi_unknown);
 
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
-    try writeClusters(h, "DATA.BIN", k_ap_small_clus);
-    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(k_ap_fsi_off_free));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
+    try writeClusters(h, "DATA.BIN", ap_small_clus);
+    try std.testing.expectEqual(trueFreeCount(h.?), readFsinfo(ap_fsi_off_free));
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "DATA.BIN", c.k_ra8_fs_mode_read, &f));
     var got: u32 = 0;
-    var buf: [k_ap_clus_bytes]u8 = @splat(0);
+    var buf: [ap_clus_bytes]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &buf, buf.len, &got));
-    try std.testing.expectEqual(k_ap_clus_bytes, got);
+    try std.testing.expectEqual(ap_clus_bytes, got);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: freed clusters are reused before later ones" {
-    defer fat_dir.internal_free_vol();
-    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.freeVol();
+    fat_dir.buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
 
-    try writeClusters(h, "FIRST.BIN", k_ap_small_clus);
-    try writeClusters(h, "SECOND.BIN", k_ap_small_clus);
+    try writeClusters(h, "FIRST.BIN", ap_small_clus);
+    try writeClusters(h, "SECOND.BIN", ap_small_clus);
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "FIRST.BIN", c.k_ra8_fs_mode_read, &f));
@@ -248,48 +248,48 @@ test "fs alloc: freed clusters are reused before later ones" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "FIRST.BIN"));
-    try writeClusters(h, "THIRD.BIN", k_ap_small_clus);
+    try writeClusters(h, "THIRD.BIN", ap_small_clus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "THIRD.BIN", c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(first_head, f.?.first_cluster);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-var s_chunk: [k_ap_chunk]u8 = @splat(0);
+var chunk: [ap_chunk]u8 = @splat(0);
 
 test "fs alloc: a full volume wraps once, then reports full" {
-    defer fat_dir.internal_free_vol();
-    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.freeVol();
+    fat_dir.buildFat16Vol();
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &h));
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, "FILL.BIN", c.k_ra8_fs_mode_write, &f));
     var e: c.Ra8Err = c.k_ra8_ok;
     var rounds: u32 = 0;
-    while (e == c.k_ra8_ok and rounds < k_ap_fill_cap) : (rounds += 1) {
-        e = c.ra8_fs_write(f, &s_chunk, k_ap_chunk);
+    while (e == c.k_ra8_ok and rounds < ap_fill_cap) : (rounds += 1) {
+        e = c.ra8_fs_write(f, &chunk, ap_chunk);
     }
     try std.testing.expectEqual(c.k_ra8_err_no_mem, e);
-    try std.testing.expect(rounds < k_ap_fill_cap);
+    try std.testing.expect(rounds < ap_fill_cap);
 
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_fs_write(f, &s_chunk, k_ap_clus_bytes));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_fs_write(f, &chunk, ap_clus_bytes));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unlink(h, "FILL.BIN"));
-    try writeClusters(h, "AFTER.BIN", k_ap_small_clus);
+    try writeClusters(h, "AFTER.BIN", ap_small_clus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
 test "fs alloc: the FAT sector cache hits only on the same mount+sector" {
-    defer fat_dir.internal_free_vol();
-    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.freeVol();
+    fat_dir.buildFat16Vol();
     var a: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &a));
-    try writeClusters(a, "SPAN.BIN", k_ap_span_clus);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &a));
+    try writeClusters(a, "SPAN.BIN", ap_span_clus);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(a));
     a = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &a));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &a));
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(a, "SPAN.BIN", c.k_ra8_fs_mode_read, &f));
@@ -299,13 +299,13 @@ test "fs alloc: the FAT sector cache hits only on the same mount+sector" {
     const hit = try readOneClusterCost(f);
     try std.testing.expectEqual(miss - 1, hit);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, k_ap_far_index * k_ap_clus_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, ap_far_index * ap_clus_bytes));
     try std.testing.expect((try readOneClusterCost(f)) > hit);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, k_ap_clus_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_seek(f, ap_clus_bytes));
     try std.testing.expect((try readOneClusterCost(f)) > hit);
 
     var b: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_cnt_backend, &b));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&cnt_backend, &b));
     var g: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(b, "SPAN.BIN", c.k_ra8_fs_mode_read, &g));
     _ = try readOneClusterCost(g);

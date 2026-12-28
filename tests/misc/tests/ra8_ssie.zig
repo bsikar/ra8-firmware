@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_ssie.c`.
+//! Unit tests for `ra8_ssie`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 
-const k_ssie_cfg_tx_threshold: u8 = 7;
-const k_ssie_cfg_tx_threshold2: u8 = 0x40;
-const k_ssie_cfg_rx_threshold: u8 = 0x40;
+const ssie_cfg_tx_threshold: u8 = 7;
+const ssie_cfg_tx_threshold2: u8 = 0x40;
+const ssie_cfg_rx_threshold: u8 = 0x40;
 
 fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
@@ -221,7 +221,7 @@ test "ssie init exposes every polarity flag" {
     cfg.spdp_high = true;
     cfg.byte_swap = true;
     cfg.enable_aucke = true;
-    cfg.tx_threshold = k_ssie_cfg_tx_threshold;
+    cfg.tx_threshold = ssie_cfg_tx_threshold;
     cfg.rx_threshold = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
@@ -273,10 +273,10 @@ test "ssie init bad channel" {
 test "ssie init rejects threshold > 0x1F" {
     prep();
     var cfg = makeControllerI2sCfg();
-    cfg.tx_threshold = k_ssie_cfg_tx_threshold2;
+    cfg.tx_threshold = ssie_cfg_tx_threshold2;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     cfg = makeControllerI2sCfg();
-    cfg.rx_threshold = k_ssie_cfg_rx_threshold;
+    cfg.rx_threshold = ssie_cfg_rx_threshold;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 }
 

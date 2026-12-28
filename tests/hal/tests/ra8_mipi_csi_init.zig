@@ -6,18 +6,18 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_t_spacer_long: u16 = 0x100;
-const k_t_spacer_short: u16 = 0x200;
-const k_t_spacer_over: u16 = 0x8000;
-const k_t_all_ones: u32 = 0xFFFFFFFF;
+const t_spacer_long: u16 = 0x100;
+const t_spacer_short: u16 = 0x200;
+const t_spacer_over: u16 = 0x8000;
+const t_all_ones: u32 = 0xFFFFFFFF;
 
-const k_ra8_mipi_csi_test_frrclk: u16 = 3;
-const k_ra8_mipi_csi_test_frrskw: u16 = 5;
-const k_ra8_mipi_csi_test_ractdet_marker: u32 = 0x00020000;
-const k_ra8_mipi_csi_test_mcg_value: u32 = 0x00100A02;
-const k_ra8_mipi_csi_test_dt_low_value: u32 = 0xC0008010;
-const k_ra8_mipi_csi_test_dt_high_value: u32 = 0x00000010;
-const k_ra8_mipi_csi_test_threshold: u8 = 7;
+const ra8_mipi_csi_test_frrclk: u16 = 3;
+const ra8_mipi_csi_test_frrskw: u16 = 5;
+const ra8_mipi_csi_test_ractdet_marker: u32 = 0x00020000;
+const ra8_mipi_csi_test_mcg_value: u32 = 0x00100A02;
+const ra8_mipi_csi_test_dt_low_value: u32 = 0xC0008010;
+const ra8_mipi_csi_test_dt_high_value: u32 = 0x00000010;
+const ra8_mipi_csi_test_threshold: u8 = 7;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -33,8 +33,8 @@ fn makeCfg() c.Ra8MipiCsiConfig {
         .zlmd = false,
         .edmd = false,
         .rvmd = false,
-        .frrclk = k_ra8_mipi_csi_test_frrclk,
-        .frrskw = k_ra8_mipi_csi_test_frrskw,
+        .frrclk = ra8_mipi_csi_test_frrclk,
+        .frrskw = ra8_mipi_csi_test_frrskw,
         .epd_enable = false,
         .epd_option_2 = false,
         .epd_long_spacer = 0,
@@ -64,8 +64,8 @@ test "mipi_csi init happy" {
     try std.testing.expect((mct0 & @as(u32, c.k_ra8_mipi_csi_mct0_grmd_mask)) != 0);
 
     const mct2: u32 = c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mct2).*;
-    const expected: u32 = ((@as(u32, k_ra8_mipi_csi_test_frrskw) & 0x1FF) << 16) |
-        (@as(u32, k_ra8_mipi_csi_test_frrclk) & 0x1FF);
+    const expected: u32 = ((@as(u32, ra8_mipi_csi_test_frrskw) & 0x1FF) << 16) |
+        (@as(u32, ra8_mipi_csi_test_frrclk) & 0x1FF);
     try std.testing.expectEqual(expected, mct2);
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mct3).*);
@@ -116,17 +116,17 @@ test "mipi_csi init dt filter + short packet" {
     prep();
 
     var cfg = makeCfg();
-    cfg.dt_low_mask = k_ra8_mipi_csi_test_dt_low_value;
-    cfg.dt_high_mask = k_ra8_mipi_csi_test_dt_high_value;
-    cfg.short_threshold = k_ra8_mipi_csi_test_threshold;
+    cfg.dt_low_mask = ra8_mipi_csi_test_dt_low_value;
+    cfg.dt_high_mask = ra8_mipi_csi_test_dt_high_value;
+    cfg.short_threshold = ra8_mipi_csi_test_threshold;
     cfg.short_store_enable = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_dt_low_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dtel).*);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_dt_high_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dteh).*);
+    try std.testing.expectEqual(ra8_mipi_csi_test_dt_low_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dtel).*);
+    try std.testing.expectEqual(ra8_mipi_csi_test_dt_high_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dteh).*);
 
     const gsct: u32 = c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsct).*;
-    try std.testing.expectEqual(@as(u32, k_ra8_mipi_csi_test_threshold), gsct & @as(u32, c.k_ra8_mipi_csi_gsct_shth_mask));
+    try std.testing.expectEqual(@as(u32, ra8_mipi_csi_test_threshold), gsct & @as(u32, c.k_ra8_mipi_csi_gsct_shth_mask));
     try std.testing.expect((gsct & @as(u32, c.k_ra8_mipi_csi_gsct_gfif_mask)) != 0);
 }
 
@@ -136,8 +136,8 @@ test "mipi_csi init epct + emct" {
     var cfg = makeCfg();
     cfg.epd_enable = true;
     cfg.epd_option_2 = true;
-    cfg.epd_long_spacer = k_t_spacer_long;
-    cfg.epd_short_spacer = k_t_spacer_short;
+    cfg.epd_long_spacer = t_spacer_long;
+    cfg.epd_short_spacer = t_spacer_short;
     cfg.vlsien = c.k_ra8_mipi_csi_vlsien_x2;
     cfg.eotp_enable = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
@@ -205,11 +205,11 @@ test "mipi_csi init misc bad args" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 
     cfg = makeCfg();
-    cfg.epd_long_spacer = k_t_spacer_over;
+    cfg.epd_long_spacer = t_spacer_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 
     cfg = makeCfg();
-    cfg.epd_short_spacer = k_t_spacer_over;
+    cfg.epd_short_spacer = t_spacer_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_csi_init(&cfg));
 
     cfg = makeCfg();
@@ -266,11 +266,11 @@ test "mipi_csi status get + clear" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxst).* = k_ra8_mipi_csi_test_ractdet_marker;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxst).* = ra8_mipi_csi_test_ractdet_marker;
 
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_get_status(&mask));
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_ractdet_marker, mask);
+    try std.testing.expectEqual(ra8_mipi_csi_test_ractdet_marker, mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_clear_status(c.k_ra8_mipi_csi_rxsc_ractdetc_mask));
     try std.testing.expectEqual(
@@ -313,14 +313,14 @@ test "mipi_csi get module info" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mcg).* = k_ra8_mipi_csi_test_mcg_value;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mcg).* = ra8_mipi_csi_test_mcg_value;
 
     var info: c.Ra8MipiCsiModuleInfo = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_get_module_info(&info));
     try std.testing.expectEqual(@as(u8, 2), info.version);
     try std.testing.expectEqual(@as(u8, 0xA), info.lanes_max);
     try std.testing.expectEqual(@as(u16, 0x10), info.fifo_stages);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_mcg_value, info.raw);
+    try std.testing.expectEqual(ra8_mipi_csi_test_mcg_value, info.raw);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_csi_get_module_info(null));
 }
@@ -332,10 +332,10 @@ test "mipi_csi set data type filter" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_mipi_csi_set_data_type_filter(k_ra8_mipi_csi_test_dt_low_value, k_ra8_mipi_csi_test_dt_high_value),
+        c.ra8_mipi_csi_set_data_type_filter(ra8_mipi_csi_test_dt_low_value, ra8_mipi_csi_test_dt_high_value),
     );
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_dt_low_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dtel).*);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_dt_high_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dteh).*);
+    try std.testing.expectEqual(ra8_mipi_csi_test_dt_low_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dtel).*);
+    try std.testing.expectEqual(ra8_mipi_csi_test_dt_high_value, c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dteh).*);
 }
 
 test "mipi_csi set ecc mode" {
@@ -424,13 +424,13 @@ test "mipi_csi deinit" {
 
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxie).* = k_t_all_ones;
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dlie0).* = k_t_all_ones;
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmie).* = k_t_all_ones;
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsie).* = k_t_all_ones;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxie).* = t_all_ones;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dlie0).* = t_all_ones;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmie).* = t_all_ones;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsie).* = t_all_ones;
     for (0..16) |vc| {
         const off = c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcie0, @intCast(vc));
-        c.ra8_mipi_csi_reg32(off).* = k_t_all_ones;
+        c.ra8_mipi_csi_reg32(off).* = t_all_ones;
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_deinit());

@@ -7,25 +7,25 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_test_usb_ep_hid_in: u8 = 0x81;
-const k_test_usb_hid_max_packet: u16 = 8;
-const k_test_usb_report_len: u16 = 8;
+const test_usb_ep_hid_in: u8 = 0x81;
+const test_usb_hid_max_packet: u16 = 8;
+const test_usb_report_len: u16 = 8;
 
-var s_last_event_mask: u16 = 0;
-var s_last_event_speed: c.Ra8UsbSpeed = c.k_ra8_usb_speed_fs;
+var last_event_mask: u16 = 0;
+var last_event_speed: c.Ra8UsbSpeed = c.k_ra8_usb_speed_fs;
 
 fn testUsbEventCb(ctx: ?*anyopaque, speed: c.Ra8UsbSpeed, event_mask: u16) callconv(.c) void {
     _ = ctx;
-    s_last_event_speed = speed;
-    s_last_event_mask |= event_mask;
+    last_event_speed = speed;
+    last_event_mask |= event_mask;
 }
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
     _ = c.ra8_usb_pal_deinit();
-    s_last_event_mask = 0;
-    s_last_event_speed = c.k_ra8_usb_speed_fs;
+    last_event_mask = 0;
+    last_event_speed = c.k_ra8_usb_speed_fs;
 }
 
 // MC/DC: Decision `ra8_usb_pal_init() != ok` (speed=fs vector).
@@ -57,10 +57,10 @@ test "usb_hid: open EP1 IN intr, max_packet=8" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_usb_ep_hid_in,
+            test_usb_ep_hid_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_intr,
-            k_test_usb_hid_max_packet,
+            test_usb_hid_max_packet,
         ),
     );
 }
@@ -73,14 +73,14 @@ test "usb_hid: ep_send 8-byte HID report" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_usb_ep_hid_in,
+            test_usb_ep_hid_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_intr,
-            k_test_usb_hid_max_packet,
+            test_usb_hid_max_packet,
         ),
     );
-    const report: [k_test_usb_report_len]u8 = @splat(0);
-    const err = c.ra8_usb_pal_ep_send(k_test_usb_ep_hid_in, &report, k_test_usb_report_len);
+    const report: [test_usb_report_len]u8 = @splat(0);
+    const err = c.ra8_usb_pal_ep_send(test_usb_ep_hid_in, &report, test_usb_report_len);
     try std.testing.expect(
         err == c.k_ra8_ok or
             err == c.k_ra8_err_no_mem or
@@ -119,13 +119,13 @@ test "usb_hid: ep_send rejects NULL data" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_pal_ep_open(
-            k_test_usb_ep_hid_in,
+            test_usb_ep_hid_in,
             c.k_ra8_usb_pal_ep_dir_in,
             c.k_ra8_usb_pal_ep_type_intr,
-            k_test_usb_hid_max_packet,
+            test_usb_hid_max_packet,
         ),
     );
-    const err = c.ra8_usb_pal_ep_send(k_test_usb_ep_hid_in, null, 4);
+    const err = c.ra8_usb_pal_ep_send(test_usb_ep_hid_in, null, 4);
     try std.testing.expect(err != c.k_ra8_ok);
 }
 
@@ -133,10 +133,10 @@ test "usb_hid: ep_send rejects NULL data" {
 test "usb_hid: ep_open before init rejected" {
     resetWorld();
     const err = c.ra8_usb_pal_ep_open(
-        k_test_usb_ep_hid_in,
+        test_usb_ep_hid_in,
         c.k_ra8_usb_pal_ep_dir_in,
         c.k_ra8_usb_pal_ep_type_intr,
-        k_test_usb_hid_max_packet,
+        test_usb_hid_max_packet,
     );
     try std.testing.expect(err != c.k_ra8_ok);
 }

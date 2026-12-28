@@ -2,14 +2,14 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_acmphs_compare`.
-//! Mirrors `examples/ek_ra8d2/acmphs_compare/src/main.c` bring-up:
+//! Mirrors `examples/ek_ra8d2/acmphs_compare/src/main` bring-up:
 //! `ra8_acmphs_init -> ra8_acmphs_channel_init(channel 0) -> ra8_acmphs_read_output`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_test_acmphs_app_channel: u8 = 0;
-const k_test_acmphs_app_bad_ch: u8 = 9;
+const test_acmphs_app_channel: u8 = 0;
+const test_acmphs_app_bad_ch: u8 = 9;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -28,7 +28,7 @@ test "acmphs_compare: bring-up ok" {
         .filter_en = false,
         .invert_out = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(k_test_acmphs_app_channel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(test_acmphs_app_channel, &cfg));
 }
 
 // read_output returns one of the legal levels.
@@ -43,9 +43,9 @@ test "acmphs_compare: read_output returns legal value" {
         .filter_en = false,
         .invert_out = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(k_test_acmphs_app_channel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_channel_init(test_acmphs_app_channel, &cfg));
     var lv: c.Ra8Level = c.k_ra8_level_low;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_read_output(k_test_acmphs_app_channel, &lv));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_read_output(test_acmphs_app_channel, &lv));
     try std.testing.expect(lv == c.k_ra8_level_low or lv == c.k_ra8_level_high);
 }
 
@@ -54,7 +54,7 @@ test "acmphs_compare: read_output returns legal value" {
 test "acmphs_compare: null cfg rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
-    try std.testing.expect(c.ra8_acmphs_channel_init(k_test_acmphs_app_channel, null) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_acmphs_channel_init(test_acmphs_app_channel, null) != c.k_ra8_ok);
 }
 
 // Out-of-range channel rejected by read_output.
@@ -63,5 +63,5 @@ test "acmphs_compare: bad channel rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_acmphs_init());
     var lv: c.Ra8Level = c.k_ra8_level_low;
-    try std.testing.expect(c.ra8_acmphs_read_output(k_test_acmphs_app_bad_ch, &lv) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_acmphs_read_output(test_acmphs_app_bad_ch, &lv) != c.k_ra8_ok);
 }

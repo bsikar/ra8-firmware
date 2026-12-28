@@ -6,14 +6,14 @@
 const std = @import("std");
 const c = @import("storage_api");
 
-const k_disk_block_size: u32 = 512;
-const k_disk_blocks_fat16: u32 = 8 * 1024;
-const k_tiny_total_sectors: u32 = 100;
-const k_tiny_overhead_secs: u32 = 1;
-const k_clear_lba: u64 = 0;
-const k_clear_count: u64 = 1;
-const k_bad_bytes_per_sector: u16 = 1024;
-const k_fmt_byte_mask: u16 = 0xFF;
+const disk_block_size: u32 = 512;
+const disk_blocks_fat16: u32 = 8 * 1024;
+const tiny_total_sectors: u32 = 100;
+const tiny_overhead_secs: u32 = 1;
+const clear_lba: u64 = 0;
+const clear_count: u64 = 1;
+const bad_bytes_per_sector: u16 = 1024;
+const fmt_byte_mask: u16 = 0xFF;
 
 const ClrCtx = struct {
     erase_calls: u32 = 0,
@@ -26,11 +26,11 @@ const MemDisk = struct {
     block_count: u32 = 0,
 };
 
-var s_disk: MemDisk = .{};
+var disk: MemDisk = .{};
 
 fn scratchPut16(off: usize, v: u16) void {
-    c.g_fs_scratch[off] = @intCast(v & k_fmt_byte_mask);
-    c.g_fs_scratch[off + 1] = @intCast((v >> 8) & k_fmt_byte_mask);
+    c.g_fs_scratch[off] = @intCast(v & fmt_byte_mask);
+    c.g_fs_scratch[off + 1] = @intCast((v >> 8) & fmt_byte_mask);
 }
 
 fn seedValidBpb() void {
@@ -64,8 +64,8 @@ fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
 fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
-    const off: usize = @intCast(lba * k_disk_block_size);
-    const len: usize = @intCast(count * k_disk_block_size);
+    const off: usize = @intCast(lba * disk_block_size);
+    const len: usize = @intCast(count * disk_block_size);
     @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
     return c.k_ra8_ok;
 }
@@ -73,8 +73,8 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
 fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.k_ra8_err_out_of_range;
-    const off: usize = @intCast(lba * k_disk_block_size);
-    const len: usize = @intCast(count * k_disk_block_size);
+    const off: usize = @intCast(lba * disk_block_size);
+    const len: usize = @intCast(count * disk_block_size);
     @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
@@ -82,35 +82,35 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
 fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
-    block_size.?.* = k_disk_block_size;
+    block_size.?.* = disk_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.Ra8FsBackend = .{
+const backend: c.Ra8FsBackend = .{
     .read_block = memRead,
     .write_block = memWrite,
     .get_capacity = memCapacity,
-    .ctx = &s_disk,
+    .ctx = &disk,
 };
 
 fn freeVolume() void {
-    if (s_disk.bytes) |buf| {
+    if (disk.bytes) |buf| {
         std.testing.allocator.free(buf);
-        s_disk.bytes = null;
+        disk.bytes = null;
     }
 }
 
 fn allocCard(blocks: u32) !void {
     freeVolume();
-    s_disk.block_count = blocks;
-    const total: usize = @as(usize, blocks) * @as(usize, k_disk_block_size);
+    disk.block_count = blocks;
+    const total: usize = @as(usize, blocks) * @as(usize, disk_block_size);
     const buf = try std.testing.allocator.alloc(u8, total);
     @memset(buf, 0);
-    s_disk.bytes = buf;
+    disk.bytes = buf;
 }
 
 test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
-    var m: c.Ra8FsMount = std.mem.zeroes(c.Ra8FsMount);
+    var m: c.Ra8FsMount = .{};
     m.bytes_per_sector = @intCast(c.k_ra8_fs_sector_min);
 
     seedValidBpb();
@@ -125,7 +125,7 @@ test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
-    scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), k_bad_bytes_per_sector);
+    scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), bad_bytes_per_sector);
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 
     seedValidBpb();
@@ -138,11 +138,11 @@ test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
 }
 
 test "fw_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
-    var g: c.Ra8FsFmtGeom = std.mem.zeroes(c.Ra8FsFmtGeom);
+    var g: c.Ra8FsFmtGeom = .{};
     g.type = c.k_ra8_fs_type_fat16;
-    g.total_sectors = k_tiny_total_sectors;
-    g.reserved_sectors = k_tiny_overhead_secs;
-    g.root_sectors = k_tiny_overhead_secs;
+    g.total_sectors = tiny_total_sectors;
+    g.reserved_sectors = tiny_overhead_secs;
+    g.root_sectors = tiny_overhead_secs;
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.priv_fmt_choose_geometry(&g, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.priv_fmt_choose_geometry(&g, 1));
@@ -158,7 +158,7 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = clrErase;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, k_clear_lba, k_clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 1), clr.erase_calls);
     try std.testing.expectEqual(@as(u32, 0), clr.write_calls);
@@ -167,7 +167,7 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, k_clear_lba, k_clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 0), clr.erase_calls);
     try std.testing.expect(clr.write_calls >= 1);
@@ -176,7 +176,7 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     b.erase_blocks = clrErase;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_clear_region(&b, k_clear_lba, k_clear_count, @intCast(c.k_ra8_fs_sector_min)),
+        c.priv_fmt_clear_region(&b, clear_lba, clear_count, @intCast(c.k_ra8_fs_sector_min)),
     );
     try std.testing.expectEqual(@as(u32, 1), clr.erase_calls);
     try std.testing.expect(clr.write_calls >= 1);
@@ -184,23 +184,23 @@ test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
 
 test "fw_fs MC/DC: priv_fmt_label_field copy/pad" {
     defer freeVolume();
-    var opts: c.Ra8FsFormatOpts = std.mem.zeroes(c.Ra8FsFormatOpts);
+    var opts: c.Ra8FsFormatOpts = .{};
     opts.type = c.k_ra8_fs_type_fat16;
 
-    try allocCard(k_disk_blocks_fat16);
+    try allocCard(disk_blocks_fat16);
     opts.label = "AB";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, h.?.type);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     freeVolume();
 
-    try allocCard(k_disk_blocks_fat16);
+    try allocCard(disk_blocks_fat16);
     opts.label = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, h.?.type);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
     freeVolume();

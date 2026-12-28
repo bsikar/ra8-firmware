@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_drw.c`.
+//! Unit tests for `ra8_drw`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 
-const k_drw_probe_irqctl: u16 = 0xABCD;
-const k_drw_probe_perfcount2: u32 = 0xCAFEBABE;
-const k_drw_probe_perfcount1: u32 = 0xDEADBEEF;
+const drw_probe_irqctl: u16 = 0xABCD;
+const drw_probe_perfcount2: u32 = 0xCAFEBABE;
+const drw_probe_perfcount1: u32 = 0xDEADBEEF;
 
-const k_ra8_drw_test_fb_addr_lo: u32 = c.k_ra8_board_sdram_base;
-const k_ra8_drw_test_pitch_px: u16 = 1024;
-const k_ra8_drw_test_rect_color: u32 = 0xFFAA5500;
-const k_ra8_drw_test_color2: u32 = 0x80112233;
-const k_ra8_drw_test_status_seed: u32 = 0x000000FF;
-const k_ra8_drw_test_cb_ctx_val: u32 = 0xCAFE;
-const k_ra8_drw_test_color_key: u32 = 0x0000FF00;
-const k_ra8_drw_test_pattern: u8 = 0xA5;
-const k_ra8_drw_test_perf_budget: u32 = 256;
-const k_ra8_drw_test_global_alpha: u8 = 0x80;
+const ra8_drw_test_fb_addr_lo: u32 = c.k_ra8_board_sdram_base;
+const ra8_drw_test_pitch_px: u16 = 1024;
+const ra8_drw_test_rect_color: u32 = 0xFFAA5500;
+const ra8_drw_test_color2: u32 = 0x80112233;
+const ra8_drw_test_status_seed: u32 = 0x000000FF;
+const ra8_drw_test_cb_ctx_val: u32 = 0xCAFE;
+const ra8_drw_test_color_key: u32 = 0x0000FF00;
+const ra8_drw_test_pattern: u8 = 0xA5;
+const ra8_drw_test_perf_budget: u32 = 256;
+const ra8_drw_test_global_alpha: u8 = 0x80;
 
 fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
     return @ptrCast(soc.drw.ra8_drw_reg32(off));
@@ -33,8 +33,8 @@ fn prep() void {
 
 fn makeCfg() c.Ra8DrwConfig {
     return .{
-        .framebuffer_addr = k_ra8_drw_test_fb_addr_lo,
-        .pitch_px = k_ra8_drw_test_pitch_px,
+        .framebuffer_addr = ra8_drw_test_fb_addr_lo,
+        .pitch_px = ra8_drw_test_pitch_px,
         .format = soc.drw.k_ra8_drw_writefmt_argb8888,
         .enable_caches = true,
         .enable_buffered_writes = true,
@@ -82,7 +82,7 @@ test "drw deinit clears IRQs + callback" {
 
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
-    reg32(soc.drw.k_ra8_drw_off_irqctl).* = k_drw_probe_irqctl;
+    reg32(soc.drw.k_ra8_drw_off_irqctl).* = drw_probe_irqctl;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_deinit());
     try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_irqctl_all_clr), reg32(soc.drw.k_ra8_drw_off_irqctl).*);
@@ -92,11 +92,11 @@ test "drw deinit clears IRQs + callback" {
 
 test "drw get_status reads seed" {
     prep();
-    reg32(soc.drw.k_ra8_drw_off_status).* = k_ra8_drw_test_status_seed;
+    reg32(soc.drw.k_ra8_drw_off_status).* = ra8_drw_test_status_seed;
 
     var status: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_get_status(&status));
-    try std.testing.expectEqual(k_ra8_drw_test_status_seed, status);
+    try std.testing.expectEqual(ra8_drw_test_status_seed, status);
 }
 
 test "drw get_status null out" {
@@ -126,42 +126,42 @@ test "drw set_irq_enables ORs W1C" {
     try std.testing.expectEqual(expected, reg32(soc.drw.k_ra8_drw_off_irqctl).*);
 }
 
-var s_drw_cb_count: u32 = 0;
-var s_drw_cb_last_status: u32 = 0;
-var s_drw_cb_last_ctx: ?*anyopaque = null;
+var drw_cb_count: u32 = 0;
+var drw_cb_last_status: u32 = 0;
+var drw_cb_last_ctx: ?*anyopaque = null;
 
 fn stubDrwCb(ctx: ?*anyopaque, status: u32) callconv(.c) void {
-    s_drw_cb_count += 1;
-    s_drw_cb_last_status = status;
-    s_drw_cb_last_ctx = ctx;
+    drw_cb_count += 1;
+    drw_cb_last_status = status;
+    drw_cb_last_ctx = ctx;
 }
 
 test "drw attach + dispatch" {
     prep();
-    s_drw_cb_count = 0;
-    s_drw_cb_last_status = 0;
-    s_drw_cb_last_ctx = null;
+    drw_cb_count = 0;
+    drw_cb_last_status = 0;
+    drw_cb_last_ctx = null;
 
-    const ctx: ?*anyopaque = @ptrFromInt(k_ra8_drw_test_cb_ctx_val);
+    const ctx: ?*anyopaque = @ptrFromInt(ra8_drw_test_cb_ctx_val);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_attach_handler(stubDrwCb, ctx));
 
     reg32(soc.drw.k_ra8_drw_off_status).* = soc.drw.k_ra8_drw_status_dlistirq;
 
     c.ra8_drw_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_drw_cb_count);
-    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_status_dlistirq), s_drw_cb_last_status);
-    try std.testing.expectEqual(ctx, s_drw_cb_last_ctx);
+    try std.testing.expectEqual(@as(u32, 1), drw_cb_count);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_status_dlistirq), drw_cb_last_status);
+    try std.testing.expectEqual(ctx, drw_cb_last_ctx);
     try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_irqctl_all_clr), reg32(soc.drw.k_ra8_drw_off_irqctl).*);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_attach_handler(null, null));
     c.ra8_drw_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_drw_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), drw_cb_count);
 }
 
 test "drw wait_idle happy + timeout + zero budget" {
     prep();
     reg32(soc.drw.k_ra8_drw_off_status).* = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_wait_idle(k_ra8_drw_test_perf_budget));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_wait_idle(ra8_drw_test_perf_budget));
 
     reg32(soc.drw.k_ra8_drw_off_status).* = soc.drw.k_ra8_drw_status_busyenum;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_drw_wait_idle(2));
@@ -179,8 +179,8 @@ test "drw power transition" {
 
 test "drw reset clears perf counters" {
     prep();
-    reg32(soc.drw.k_ra8_drw_off_perfcount1).* = k_drw_probe_perfcount1;
-    reg32(soc.drw.k_ra8_drw_off_perfcount2).* = k_drw_probe_perfcount2;
+    reg32(soc.drw.k_ra8_drw_off_perfcount1).* = drw_probe_perfcount1;
+    reg32(soc.drw.k_ra8_drw_off_perfcount2).* = drw_probe_perfcount2;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_reset());
     try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_perfcount1).*);
     try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_perfcount2).*);
@@ -199,19 +199,19 @@ test "drw cache_flush sets bits" {
 test "drw set_gradient writes COLOR1+COLOR2" {
     prep();
     const g: c.Ra8DrwGradient = .{
-        .color1_argb8888 = k_ra8_drw_test_rect_color,
-        .color2_argb8888 = k_ra8_drw_test_color2,
+        .color1_argb8888 = ra8_drw_test_rect_color,
+        .color2_argb8888 = ra8_drw_test_color2,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_gradient(&g));
-    try std.testing.expectEqual(k_ra8_drw_test_rect_color, reg32(soc.drw.k_ra8_drw_off_color1).*);
-    try std.testing.expectEqual(k_ra8_drw_test_color2, reg32(soc.drw.k_ra8_drw_off_color2).*);
+    try std.testing.expectEqual(ra8_drw_test_rect_color, reg32(soc.drw.k_ra8_drw_off_color1).*);
+    try std.testing.expectEqual(ra8_drw_test_color2, reg32(soc.drw.k_ra8_drw_off_color2).*);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_set_gradient(null));
 }
 
 test "drw set_pattern + enable bits" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_pattern(k_ra8_drw_test_pattern));
-    try std.testing.expectEqual(@as(u32, k_ra8_drw_test_pattern), reg32(soc.drw.k_ra8_drw_off_pattern).*);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_pattern(ra8_drw_test_pattern));
+    try std.testing.expectEqual(@as(u32, ra8_drw_test_pattern), reg32(soc.drw.k_ra8_drw_off_pattern).*);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_pattern_enable(true, true));
     const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
     try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_patternenable)) != 0);
@@ -241,7 +241,7 @@ test "drw set_blend full source-over" {
         .src_invert_alpha = false,
         .dst_invert_alpha = true,
         .use_color2_dst = true,
-        .global_alpha = k_ra8_drw_test_global_alpha,
+        .global_alpha = ra8_drw_test_global_alpha,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_blend(&b));
     const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
@@ -252,7 +252,7 @@ test "drw set_blend full source-over" {
     try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_bc2)) != 0);
 
     const color1 = reg32(soc.drw.k_ra8_drw_off_color1).*;
-    const expected: u32 = (@as(u32, k_ra8_drw_test_global_alpha) << 24) | 0x00112233;
+    const expected: u32 = (@as(u32, ra8_drw_test_global_alpha) << 24) | 0x00112233;
     try std.testing.expectEqual(expected, color1);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_set_blend(null));
@@ -260,8 +260,8 @@ test "drw set_blend full source-over" {
 
 test "drw set_color_key writes COLKEY + bit" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_color_key(k_ra8_drw_test_color_key, true));
-    try std.testing.expectEqual(k_ra8_drw_test_color_key, reg32(soc.drw.k_ra8_drw_off_colkey).*);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_color_key(ra8_drw_test_color_key, true));
+    try std.testing.expectEqual(ra8_drw_test_color_key, reg32(soc.drw.k_ra8_drw_off_colkey).*);
     const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
     try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_colkeyenable)) != 0);
 

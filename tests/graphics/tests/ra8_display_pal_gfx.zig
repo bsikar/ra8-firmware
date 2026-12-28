@@ -1,34 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_display_pal_gfx.c`.
+//! Unit tests for `ra8_display_pal_gfx`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 const fw_core = @import("fw_core");
 
-const k_pg_fb_align: usize = 64;
-const k_pg_lcd_w: u16 = 64;
-const k_pg_lcd_h: u16 = 32;
-const k_pg_lcd_pixels: usize = @as(usize, k_pg_lcd_w) * @as(usize, k_pg_lcd_h);
-const k_pg_surf_w: u16 = 4;
-const k_pg_surf_h: u16 = 3;
-const k_pg_rgb565_bpp: u32 = 2;
-const k_pg_rgb888_bpp: u32 = 3;
-const k_pg_row_pad: u32 = 4;
-const k_pg_canary: u8 = 0x5A;
-const k_pg_white_xrgb: u32 = 0x00FFFFFF;
-const k_pg_rgb565_max: u16 = 0xFFFF;
-const k_pg_bad_pixfmt: u8 = 99;
-const k_pg_bad_stride: u32 = 2;
-const k_pg_rect_w: i32 = 4;
-const k_pg_rect_h: i32 = 2;
+const pg_fb_align: usize = 64;
+const pg_lcd_w: u16 = 64;
+const pg_lcd_h: u16 = 32;
+const pg_lcd_pixels: usize = @as(usize, pg_lcd_w) * @as(usize, pg_lcd_h);
+const pg_surf_w: u16 = 4;
+const pg_surf_h: u16 = 3;
+const pg_rgb565_bpp: u32 = 2;
+const pg_rgb888_bpp: u32 = 3;
+const pg_row_pad: u32 = 4;
+const pg_canary: u8 = 0x5A;
+const pg_white_xrgb: u32 = 0x00FFFFFF;
+const pg_rgb565_max: u16 = 0xFFFF;
+const pg_bad_pixfmt: u8 = 99;
+const pg_bad_stride: u32 = 2;
+const pg_rect_w: i32 = 4;
+const pg_rect_h: i32 = 2;
 
-const k_pg_rgb565_sby: u32 = (@as(u32, k_pg_surf_w) * k_pg_rgb565_bpp) + k_pg_row_pad;
-const k_pg_rgb888_sby: u32 = (@as(u32, k_pg_surf_w) * k_pg_rgb888_bpp) + k_pg_row_pad;
+const pg_rgb565_sby: u32 = (@as(u32, pg_surf_w) * pg_rgb565_bpp) + pg_row_pad;
+const pg_rgb888_sby: u32 = (@as(u32, pg_surf_w) * pg_rgb888_bpp) + pg_row_pad;
 
-var s_lcd_fb: [k_pg_lcd_pixels]u16 align(k_pg_fb_align) = @splat(0);
-var s_raw_fb: [k_pg_rgb888_sby * k_pg_surf_h]u8 = @splat(0);
+var lcd_fb: [pg_lcd_pixels]u16 align(pg_fb_align) = @splat(0);
+var raw_fb: [pg_rgb888_sby * pg_surf_h]u8 = @splat(0);
 
 fn resetHostWorld() !void {
     _ = c.fw_gfx_deinit();
@@ -46,75 +46,75 @@ test "display_bind_gfx MC/DC: rejects null descriptor and null pixels" {
 
     const null_pixels = c.DisplayFb{
         .pixels = null,
-        .width_px = k_pg_surf_w,
-        .height_px = k_pg_surf_h,
-        .stride_bytes = k_pg_rgb565_sby,
+        .width_px = pg_surf_w,
+        .height_px = pg_surf_h,
+        .stride_bytes = pg_rgb565_sby,
         .pixfmt = c.k_display_pixfmt_rgb565,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.display_bind_gfx(&null_pixels));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, k_pg_white_xrgb));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, pg_white_xrgb));
 }
 
 test "display_bind_gfx translates RGB565 stride and fw_gfx_deinit unbinds" {
     try resetHostWorld();
     defer _ = c.fw_gfx_deinit();
-    s_raw_fb = @splat(k_pg_canary);
+    raw_fb = @splat(pg_canary);
 
     const fb = c.DisplayFb{
-        .pixels = &s_raw_fb,
-        .width_px = k_pg_surf_w,
-        .height_px = k_pg_surf_h,
-        .stride_bytes = k_pg_rgb565_sby,
+        .pixels = &raw_fb,
+        .width_px = pg_surf_w,
+        .height_px = pg_surf_h,
+        .stride_bytes = pg_rgb565_sby,
         .pixfmt = c.k_display_pixfmt_rgb565,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_bind_gfx(&fb));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_clear(0));
 
-    const active_row_bytes: u32 = @as(u32, k_pg_surf_w) * k_pg_rgb565_bpp;
-    for (0..k_pg_surf_h) |row| {
-        const row_pad_off = (@as(u32, @intCast(row)) * k_pg_rgb565_sby) + active_row_bytes;
-        for (0..k_pg_row_pad) |pad| {
-            try std.testing.expectEqual(k_pg_canary, s_raw_fb[row_pad_off + pad]);
+    const active_row_bytes: u32 = @as(u32, pg_surf_w) * pg_rgb565_bpp;
+    for (0..pg_surf_h) |row| {
+        const row_pad_off = (@as(u32, @intCast(row)) * pg_rgb565_sby) + active_row_bytes;
+        for (0..pg_row_pad) |pad| {
+            try std.testing.expectEqual(pg_canary, raw_fb[row_pad_off + pad]);
         }
     }
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_pixel(2, 1, k_pg_white_xrgb));
-    const px_off: u32 = (1 * k_pg_rgb565_sby) + (2 * k_pg_rgb565_bpp);
-    try std.testing.expectEqual(@as(u8, 0xFF), s_raw_fb[px_off]);
-    try std.testing.expectEqual(@as(u8, 0xFF), s_raw_fb[px_off + 1]);
-    try std.testing.expectEqual(@as(u8, 0x00), s_raw_fb[px_off - 1]);
-    try std.testing.expectEqual(@as(u8, 0x00), s_raw_fb[px_off + 2]);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_pixel(2, 1, pg_white_xrgb));
+    const px_off: u32 = (1 * pg_rgb565_sby) + (2 * pg_rgb565_bpp);
+    try std.testing.expectEqual(@as(u8, 0xFF), raw_fb[px_off]);
+    try std.testing.expectEqual(@as(u8, 0xFF), raw_fb[px_off + 1]);
+    try std.testing.expectEqual(@as(u8, 0x00), raw_fb[px_off - 1]);
+    try std.testing.expectEqual(@as(u8, 0x00), raw_fb[px_off + 2]);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_deinit());
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, k_pg_white_xrgb));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, pg_white_xrgb));
 }
 
 test "display_bind_gfx translates RGB888 format and 3-bpp layout" {
     try resetHostWorld();
     defer _ = c.fw_gfx_deinit();
-    s_raw_fb = @splat(k_pg_canary);
+    raw_fb = @splat(pg_canary);
 
     const fb = c.DisplayFb{
-        .pixels = &s_raw_fb,
-        .width_px = k_pg_surf_w,
-        .height_px = k_pg_surf_h,
-        .stride_bytes = k_pg_rgb888_sby,
+        .pixels = &raw_fb,
+        .width_px = pg_surf_w,
+        .height_px = pg_surf_h,
+        .stride_bytes = pg_rgb888_sby,
         .pixfmt = c.k_display_pixfmt_rgb888,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_bind_gfx(&fb));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_clear(0));
 
-    const active_row_bytes: u32 = @as(u32, k_pg_surf_w) * k_pg_rgb888_bpp;
-    for (0..k_pg_row_pad) |pad| {
-        try std.testing.expectEqual(k_pg_canary, s_raw_fb[active_row_bytes + pad]);
+    const active_row_bytes: u32 = @as(u32, pg_surf_w) * pg_rgb888_bpp;
+    for (0..pg_row_pad) |pad| {
+        try std.testing.expectEqual(pg_canary, raw_fb[active_row_bytes + pad]);
     }
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_pixel(1, 0, k_pg_white_xrgb));
-    try std.testing.expectEqual(@as(u8, 0x00), s_raw_fb[2]);
-    try std.testing.expectEqual(@as(u8, 0xFF), s_raw_fb[3]);
-    try std.testing.expectEqual(@as(u8, 0xFF), s_raw_fb[4]);
-    try std.testing.expectEqual(@as(u8, 0xFF), s_raw_fb[5]);
-    try std.testing.expectEqual(@as(u8, 0x00), s_raw_fb[6]);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_pixel(1, 0, pg_white_xrgb));
+    try std.testing.expectEqual(@as(u8, 0x00), raw_fb[2]);
+    try std.testing.expectEqual(@as(u8, 0xFF), raw_fb[3]);
+    try std.testing.expectEqual(@as(u8, 0xFF), raw_fb[4]);
+    try std.testing.expectEqual(@as(u8, 0xFF), raw_fb[5]);
+    try std.testing.expectEqual(@as(u8, 0x00), raw_fb[6]);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_deinit());
 }
@@ -123,10 +123,10 @@ test "display_bind_gfx rejects grey4, grey1, invalid pixfmt, and bad geometry" {
     try resetHostWorld();
 
     var fb = c.DisplayFb{
-        .pixels = &s_raw_fb,
-        .width_px = k_pg_surf_w,
-        .height_px = k_pg_surf_h,
-        .stride_bytes = k_pg_rgb565_sby,
+        .pixels = &raw_fb,
+        .width_px = pg_surf_w,
+        .height_px = pg_surf_h,
+        .stride_bytes = pg_rgb565_sby,
         .pixfmt = c.k_display_pixfmt_grey4,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.display_bind_gfx(&fb));
@@ -134,31 +134,31 @@ test "display_bind_gfx rejects grey4, grey1, invalid pixfmt, and bad geometry" {
     fb.pixfmt = c.k_display_pixfmt_grey1;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.display_bind_gfx(&fb));
 
-    fb.pixfmt = k_pg_bad_pixfmt;
+    fb.pixfmt = pg_bad_pixfmt;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_bind_gfx(&fb));
 
     fb.pixfmt = c.k_display_pixfmt_rgb565;
     fb.width_px = 0;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_bind_gfx(&fb));
 
-    fb.width_px = k_pg_surf_w;
-    fb.stride_bytes = k_pg_bad_stride;
+    fb.width_px = pg_surf_w;
+    fb.stride_bytes = pg_bad_stride;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.display_bind_gfx(&fb));
 
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, k_pg_white_xrgb));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_initialized), c.fw_gfx_pixel(0, 0, pg_white_xrgb));
 }
 
 test "LCD PAL bind -> get_framebuffer -> display_bind_gfx -> draw -> deinit" {
     try resetHostWorld();
     defer _ = c.fw_gfx_deinit();
-    @memset(std.mem.sliceAsBytes(&s_lcd_fb), k_pg_canary);
+    @memset(std.mem.sliceAsBytes(&lcd_fb), pg_canary);
 
     var disp: ?*c.DisplayHandle = null;
     const fb_cfg = c.DisplayFbCfg{
-        .pixels = &s_lcd_fb,
-        .bytes = @sizeOf(@TypeOf(s_lcd_fb)),
-        .width_px = k_pg_lcd_w,
-        .height_px = k_pg_lcd_h,
+        .pixels = &lcd_fb,
+        .bytes = @sizeOf(@TypeOf(lcd_fb)),
+        .width_px = pg_lcd_w,
+        .height_px = pg_lcd_h,
         .pixfmt = c.k_display_pixfmt_rgb565,
     };
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_pal_bind_glcdc(&disp, &fb_cfg, &c.s_ra8_panel_ek_ra8d2_timing));
@@ -171,10 +171,10 @@ test "LCD PAL bind -> get_framebuffer -> display_bind_gfx -> draw -> deinit" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_bind_gfx(&fb));
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_clear(0));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_rect(0, 0, k_pg_rect_w, k_pg_rect_h, k_pg_white_xrgb, true));
-    try std.testing.expectEqual(k_pg_rgb565_max, s_lcd_fb[0]);
-    try std.testing.expectEqual(k_pg_rgb565_max, s_lcd_fb[@as(usize, k_pg_lcd_w) + @as(usize, @intCast(k_pg_rect_w - 1))]);
-    try std.testing.expectEqual(@as(u16, 0), s_lcd_fb[(@as(usize, @intCast(k_pg_rect_h)) * k_pg_lcd_w) + @as(usize, @intCast(k_pg_rect_w))]);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_rect(0, 0, pg_rect_w, pg_rect_h, pg_white_xrgb, true));
+    try std.testing.expectEqual(pg_rgb565_max, lcd_fb[0]);
+    try std.testing.expectEqual(pg_rgb565_max, lcd_fb[@as(usize, pg_lcd_w) + @as(usize, @intCast(pg_rect_w - 1))]);
+    try std.testing.expectEqual(@as(u16, 0), lcd_fb[(@as(usize, @intCast(pg_rect_h)) * pg_lcd_w) + @as(usize, @intCast(pg_rect_w))]);
 
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.display_flush(disp, c.display_full_rect(disp), c.k_display_refresh_quality));
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_gfx_deinit());

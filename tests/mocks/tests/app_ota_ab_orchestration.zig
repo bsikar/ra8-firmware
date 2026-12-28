@@ -2,44 +2,44 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: A/B OTA orchestration demo logic + fw_ota flow.
-//! Mirrors examples/ek_ra8d2/ota_ab_orchestration/src/main.c.
+//! Mirrors examples/ek_ra8d2/ota_ab_orchestration/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_t_outcome_committed: u8 = 0;
-const k_t_outcome_rolled_back: u8 = 1;
-const k_t_outcome_indeterminate: u8 = 2;
+const t_outcome_committed: u8 = 0;
+const t_outcome_rolled_back: u8 = 1;
+const t_outcome_indeterminate: u8 = 2;
 
 fn tClassify(result: c.Ra8Err, state: c.FwOtaState) u8 {
     if (result == c.k_ra8_ok and state == c.k_ra8_ota_state_done) {
-        return k_t_outcome_committed;
+        return t_outcome_committed;
     }
     if (result != c.k_ra8_ok and state == c.k_ra8_ota_state_error) {
-        return k_t_outcome_rolled_back;
+        return t_outcome_rolled_back;
     }
-    return k_t_outcome_indeterminate;
+    return t_outcome_indeterminate;
 }
 
 fn tOk(committed: bool, rolled_back: bool) bool {
     return committed and rolled_back;
 }
 
-const k_t_image_bytes: u32 = 256;
-const k_t_bank_size: u32 = 4096;
-const k_t_demo_pubkey: u32 = 0x0A8D_2C0D;
+const t_image_bytes: u32 = 256;
+const t_bank_size: u32 = 4096;
+const t_demo_pubkey: u32 = 0x0A8D_2C0D;
 
-const k_t_bank_a: u8 = 0;
-const k_t_bank_b: u8 = 1;
-const k_t_sig_bytes: u8 = 32;
+const t_bank_a: u8 = 0;
+const t_bank_b: u8 = 1;
+const t_sig_bytes: u8 = 32;
 
-const k_t_img_seed_mul: u32 = 7;
-const k_t_img_seed_add: u32 = 3;
-const k_t_sig_tag_base: u8 = 0xA5;
-const k_t_byte_all_ones: u8 = 0xFF;
+const t_img_seed_mul: u32 = 7;
+const t_img_seed_add: u32 = 3;
+const t_sig_tag_base: u8 = 0xA5;
+const t_byte_all_ones: u8 = 0xFF;
 
 const TFlash = struct {
-    bank: [k_t_image_bytes]u8 = @splat(0),
+    bank: [t_image_bytes]u8 = @splat(0),
     bootsel_bank: u8 = 0,
     set_startup_called: bool = false,
 };
@@ -50,12 +50,12 @@ const TNet = struct {
     pos: u32 = 0,
 };
 
-var s_flash: TFlash = .{};
-var s_net: TNet = .{};
-var s_sha_ctx: c.Ra8RsipSha256Ctx = std.mem.zeroes(c.Ra8RsipSha256Ctx);
-var s_image_good: [k_t_image_bytes]u8 = @splat(0);
-var s_image_bad: [k_t_image_bytes]u8 = @splat(0);
-var s_good_digest: [c.k_ra8_ota_sha256_bytes]u8 = @splat(0);
+var state_flash: TFlash = .{};
+var state_net: TNet = .{};
+var sha_ctx: c.Ra8RsipSha256Ctx = .{};
+var image_good: [t_image_bytes]u8 = @splat(0);
+var image_bad: [t_image_bytes]u8 = @splat(0);
+var good_digest: [c.k_ra8_ota_sha256_bytes]u8 = @splat(0);
 
 fn tNetOpen(ctx: ?*anyopaque, url: ?[*:0]const u8, out_len: ?*u32) callconv(.c) c.Ra8Err {
     _ = url;
@@ -104,7 +104,7 @@ fn tEcdsa(
     _ = ctx;
     _ = bound;
     _ = sig;
-    if (pubkey != k_t_demo_pubkey or sig_len != k_t_sig_bytes) {
+    if (pubkey != t_demo_pubkey or sig_len != t_sig_bytes) {
         return c.k_ra8_err_hw_error;
     }
     return c.k_ra8_ok;
@@ -112,89 +112,89 @@ fn tEcdsa(
 
 fn tFlashErase(ctx: ?*anyopaque, addr: u32, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    @memset(s_flash.bank[addr .. addr + len], k_t_byte_all_ones);
+    @memset(state_flash.bank[addr .. addr + len], t_byte_all_ones);
     return c.k_ra8_ok;
 }
 
 fn tFlashProgram(ctx: ?*anyopaque, addr: u32, src: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    @memcpy(s_flash.bank[addr .. addr + len], src.?[0..len]);
+    @memcpy(state_flash.bank[addr .. addr + len], src.?[0..len]);
     return c.k_ra8_ok;
 }
 
 fn tFlashReadback(ctx: ?*anyopaque, addr: u32, dst: ?[*]u8, len: u32) callconv(.c) c.Ra8Err {
     _ = ctx;
-    @memcpy(dst.?[0..len], s_flash.bank[addr .. addr + len]);
+    @memcpy(dst.?[0..len], state_flash.bank[addr .. addr + len]);
     return c.k_ra8_ok;
 }
 
 fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) callconv(.c) c.Ra8Err {
     _ = ctx;
     _ = persistent;
-    s_flash.set_startup_called = true;
-    s_flash.bootsel_bank = which_bank;
+    state_flash.set_startup_called = true;
+    state_flash.bootsel_bank = which_bank;
     return c.k_ra8_ok;
 }
 
 fn tMakeCfg(cfg: *c.FwOtaCfg) void {
-    cfg.* = std.mem.zeroes(c.FwOtaCfg);
+    cfg.* = .{};
     const url = "local://demo";
     @memcpy(cfg.manifest_url[0..url.len], url);
-    cfg.pubkey_handle = k_t_demo_pubkey;
+    cfg.pubkey_handle = t_demo_pubkey;
     cfg.net.open = tNetOpen;
     cfg.net.read = tNetRead;
     cfg.net.close = tNetClose;
-    cfg.net.ctx = &s_net;
+    cfg.net.ctx = &state_net;
     cfg.crypto.sha256_init = tShaInit;
     cfg.crypto.sha256_update = tShaUpdate;
     cfg.crypto.sha256_final = tShaFinal;
     cfg.crypto.ecdsa_verify = tEcdsa;
-    cfg.crypto.ctx = &s_sha_ctx;
+    cfg.crypto.ctx = &sha_ctx;
     cfg.flash.erase = tFlashErase;
     cfg.flash.program = tFlashProgram;
     cfg.flash.set_startup = tFlashSetStartup;
     cfg.flash.readback = tFlashReadback;
     cfg.flash.inactive_bank_addr = 0;
-    cfg.flash.bank_size_bytes = k_t_bank_size;
-    cfg.flash.inactive_bank_index = k_t_bank_b;
+    cfg.flash.bank_size_bytes = t_bank_size;
+    cfg.flash.inactive_bank_index = t_bank_b;
     cfg.flash.ctx = null;
 }
 
 fn tMakeManifest(m: *c.FwOtaManifest) void {
-    m.* = std.mem.zeroes(c.FwOtaManifest);
+    m.* = .{};
     const ver = "1.0.1";
     const img_url = "local://demo/app.bin";
     @memcpy(m.version[0..ver.len], ver);
     @memcpy(m.image_url[0..img_url.len], img_url);
-    m.image_size_bytes = k_t_image_bytes;
-    @memcpy(&m.image_sha256, &s_good_digest);
+    m.image_size_bytes = t_image_bytes;
+    @memcpy(&m.image_sha256, &good_digest);
     var i: u8 = 0;
-    while (i < k_t_sig_bytes) : (i += 1) {
-        m.signature[i] = k_t_sig_tag_base ^ i;
+    while (i < t_sig_bytes) : (i += 1) {
+        m.signature[i] = t_sig_tag_base ^ i;
     }
-    m.signature_len = k_t_sig_bytes;
+    m.signature_len = t_sig_bytes;
 }
 
 fn tPrepImages() !void {
     var i: u32 = 0;
-    while (i < k_t_image_bytes) : (i += 1) {
-        s_image_good[i] = @truncate((i *% k_t_img_seed_mul) +% k_t_img_seed_add);
-        s_image_bad[i] = s_image_good[i];
+    while (i < t_image_bytes) : (i += 1) {
+        image_good[i] = @truncate((i *% t_img_seed_mul) +% t_img_seed_add);
+        image_bad[i] = image_good[i];
     }
-    s_image_bad[0] = s_image_good[0] ^ k_t_byte_all_ones;
+    image_bad[0] = image_good[0] ^ t_byte_all_ones;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_rsip_sha256(@ptrCast(&s_image_good[0]), k_t_image_bytes, @ptrCast(&s_good_digest)),
+        c.ra8_rsip_sha256(@ptrCast(&image_good[0]), t_image_bytes, @ptrCast(&good_digest)),
     );
 }
 
 fn tRun(source: []const u8, m: *const c.FwOtaManifest) !u8 {
-    s_flash = .{};
-    s_net.data = source.ptr;
-    s_net.len = k_t_image_bytes;
-    s_net.pos = 0;
+    state_flash = .{};
+    state_net.data = source.ptr;
+    state_net.len = t_image_bytes;
+    state_net.pos = 0;
 
-    var cfg = std.mem.zeroes(c.FwOtaCfg);
+    var cfg: c.FwOtaCfg = .{};
     tMakeCfg(&cfg);
     _ = c.fw_ota_deinit();
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_init(&cfg));
@@ -213,15 +213,15 @@ fn tRun(source: []const u8, m: *const c.FwOtaManifest) !u8 {
 
 // MC/DC: Decisions D1 `(result == ok) && (state == done)` and D2 `(result != ok) && (state == error)`.
 test "ota_ab: classify MC/DC" {
-    _ = k_t_bank_a;
-    try std.testing.expectEqual(k_t_outcome_committed, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_done));
+    _ = t_bank_a;
+    try std.testing.expectEqual(t_outcome_committed, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_done));
     try std.testing.expectEqual(
-        k_t_outcome_rolled_back,
+        t_outcome_rolled_back,
         tClassify(c.k_ra8_err_crc_mismatch, c.k_ra8_ota_state_error),
     );
-    try std.testing.expectEqual(k_t_outcome_indeterminate, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_error));
+    try std.testing.expectEqual(t_outcome_indeterminate, tClassify(c.k_ra8_ok, c.k_ra8_ota_state_error));
     try std.testing.expectEqual(
-        k_t_outcome_indeterminate,
+        t_outcome_indeterminate,
         tClassify(c.k_ra8_err_crc_mismatch, c.k_ra8_ota_state_done),
     );
 }
@@ -235,31 +235,31 @@ test "ota_ab: verdict MC/DC" {
 
 test "ota_ab: commit path" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.FwOtaManifest);
+    var m: c.FwOtaManifest = .{};
     tMakeManifest(&m);
 
-    const out = try tRun(&s_image_good, &m);
-    try std.testing.expectEqual(k_t_outcome_committed, out);
-    try std.testing.expect(s_flash.set_startup_called);
-    try std.testing.expectEqual(k_t_bank_b, s_flash.bootsel_bank);
+    const out = try tRun(&image_good, &m);
+    try std.testing.expectEqual(t_outcome_committed, out);
+    try std.testing.expect(state_flash.set_startup_called);
+    try std.testing.expectEqual(t_bank_b, state_flash.bootsel_bank);
 }
 
 test "ota_ab: rollback path" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.FwOtaManifest);
+    var m: c.FwOtaManifest = .{};
     tMakeManifest(&m);
 
-    const out = try tRun(&s_image_bad, &m);
-    try std.testing.expectEqual(k_t_outcome_rolled_back, out);
-    try std.testing.expect(!s_flash.set_startup_called);
+    const out = try tRun(&image_bad, &m);
+    try std.testing.expectEqual(t_outcome_rolled_back, out);
+    try std.testing.expect(!state_flash.set_startup_called);
 }
 
 test "ota_ab: full verdict" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.FwOtaManifest);
+    var m: c.FwOtaManifest = .{};
     tMakeManifest(&m);
 
-    const committed = (try tRun(&s_image_good, &m)) == k_t_outcome_committed;
-    const rolled_back = (try tRun(&s_image_bad, &m)) == k_t_outcome_rolled_back;
+    const committed = (try tRun(&image_good, &m)) == t_outcome_committed;
+    const rolled_back = (try tRun(&image_bad, &m)) == t_outcome_rolled_back;
     try std.testing.expect(tOk(committed, rolled_back));
 }

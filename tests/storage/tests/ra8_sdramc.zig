@@ -1,19 +1,19 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the SDRAMC driver (ra8_sdramc.c).
+//! Unit tests for the SDRAMC driver (ra8_sdramc).
 
 const std = @import("std");
 const c = @import("storage_api");
 const fw_core = @import("fw_core");
 
-const k_test_sdccr_enabled: u8 = 0x11;
-const k_test_sdamod_be: u8 = 0x01;
-const k_test_sdadr_mxc: u8 = 0x01;
-const k_test_sdir: u16 = 0x0088;
-const k_test_sdmod: u16 = 0x0230;
-const k_test_sdrfcr: u16 = 0xB383;
-const k_test_sdtr: u32 = 0x00053703;
+const test_sdccr_enabled: u8 = 0x11;
+const test_sdamod_be: u8 = 0x01;
+const test_sdadr_mxc: u8 = 0x01;
+const test_sdir: u16 = 0x0088;
+const test_sdmod: u16 = 0x0230;
+const test_sdrfcr: u16 = 0xB383;
+const test_sdtr: u32 = 0x00053703;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -25,14 +25,14 @@ test "ra8_sdramc_init programs the IS42S32160F register image" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
 
     const reg = c.ra8_sdramc();
-    try std.testing.expectEqual(k_test_sdccr_enabled, reg.*.SDCCR);
+    try std.testing.expectEqual(test_sdccr_enabled, reg.*.SDCCR);
     try std.testing.expectEqual(@as(u8, 0), reg.*.SDCMOD);
-    try std.testing.expectEqual(k_test_sdamod_be, reg.*.SDAMOD);
-    try std.testing.expectEqual(k_test_sdir, reg.*.SDIR);
-    try std.testing.expectEqual(k_test_sdmod, reg.*.SDMOD);
-    try std.testing.expectEqual(k_test_sdtr, reg.*.SDTR);
-    try std.testing.expectEqual(k_test_sdadr_mxc, reg.*.SDADR);
-    try std.testing.expectEqual(k_test_sdrfcr, reg.*.SDRFCR);
+    try std.testing.expectEqual(test_sdamod_be, reg.*.SDAMOD);
+    try std.testing.expectEqual(test_sdir, reg.*.SDIR);
+    try std.testing.expectEqual(test_sdmod, reg.*.SDMOD);
+    try std.testing.expectEqual(test_sdtr, reg.*.SDTR);
+    try std.testing.expectEqual(test_sdadr_mxc, reg.*.SDADR);
+    try std.testing.expectEqual(test_sdrfcr, reg.*.SDRFCR);
     try std.testing.expectEqual(@as(u8, 1), reg.*.SDRFEN);
     try std.testing.expectEqual(@as(u8, 1), reg.*.SDICR);
     try std.testing.expectEqual(@as(u8, 1), c.ra8_sdramc_sdckocr().*);

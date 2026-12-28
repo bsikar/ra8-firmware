@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_clock_profile.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_clock_profile`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 
 fn chipIndexOf(kind: c.FwClockModuleKind, index: u8) !u8 {
-    var chip = std.mem.zeroes(c.FwClockModule);
+    var chip: c.FwClockModule = .{};
     const module: c.FwClockModule = .{ .kind = kind, .index = index };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_to_chip(module, &chip));
     try std.testing.expectEqual(kind, chip.kind);
@@ -15,7 +15,7 @@ fn chipIndexOf(kind: c.FwClockModuleKind, index: u8) !u8 {
 }
 
 fn assertUnwired(kind: c.FwClockModuleKind, index: u8) !void {
-    var chip = std.mem.zeroes(c.FwClockModule);
+    var chip: c.FwClockModule = .{};
     const module: c.FwClockModule = .{ .kind = kind, .index = index };
     try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_board_clock_profile_to_chip(module, &chip));
 }
@@ -79,7 +79,7 @@ test "board clock profile: count agrees with translation" {
         const count = c.ra8_board_clock_profile_count(kind);
         var i: u8 = 0;
         while (i < count) : (i += 1) {
-            var chip = std.mem.zeroes(c.FwClockModule);
+            var chip: c.FwClockModule = .{};
             const module: c.FwClockModule = .{ .kind = kind, .index = i };
             try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_to_chip(module, &chip));
         }
@@ -104,7 +104,7 @@ test "board clock profile: null output is refused" {
 
 test "board clock profile: bind" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_clock_profile_bind(null));
-    var clk = std.mem.zeroes(c.FwClock);
+    var clk: c.FwClock = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_bind(&clk));
     var present: bool = false;
     const console: c.FwClockModule = .{ .kind = c.k_fw_clock_module_uart, .index = 3 };
@@ -116,7 +116,7 @@ test "board clock profile: bind" {
 }
 
 test "board clock profile: shared handle matches a hand-bound one" {
-    var mine = std.mem.zeroes(c.FwClock);
+    var mine: c.FwClock = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clock_profile_bind(&mine));
 
     const shared = c.ra8_board_clock();

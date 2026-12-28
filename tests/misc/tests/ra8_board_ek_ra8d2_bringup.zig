@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_bringup.c`.
+//! Unit tests for `ra8_board_ek_ra8d2_bringup`.
 //!
 //! Test ordering is significant: the console-skipped case must run before any
 //! successful console init in this binary, because the console's "is it up"
@@ -12,9 +12,9 @@ const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_bringup_oscsf_all_ready: u8 = 0xFF;
-const k_bringup_console_baud: u32 = 115200;
-const k_bringup_poison_hz: u32 = 0xDEAD;
+const bringup_oscsf_all_ready: u8 = 0xFF;
+const bringup_console_baud: u32 = 115200;
+const bringup_poison_hz: u32 = 0xDEAD;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -23,47 +23,47 @@ fn resetState() void {
 }
 
 fn oscsfPreseed() void {
-    soc.system.ra8_sys_oscsf().* = k_bringup_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = bringup_oscsf_all_ready;
 }
 
 test "bringup: null cfg rejected" {
     resetState();
-    var out = std.mem.zeroes(c.Ra8BoardBringupOut);
+    var out: c.Ra8BoardBringupOut = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_bringup(null, &out));
 }
 
 test "bringup: null out rejected" {
     resetState();
-    const cfg = std.mem.zeroes(c.Ra8BoardBringupCfg);
+    const cfg: c.Ra8BoardBringupCfg = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_bringup(&cfg, null));
 }
 
 test "bringup: unknown leds_mask bit rejected" {
     resetState();
-    var cfg = std.mem.zeroes(c.Ra8BoardBringupCfg);
+    var cfg: c.Ra8BoardBringupCfg = .{};
     cfg.leds_mask = @as(u32, c.k_ra8_board_bringup_leds_all) + 1;
-    var out = std.mem.zeroes(c.Ra8BoardBringupOut);
+    var out: c.Ra8BoardBringupOut = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_board_bringup(&cfg, &out));
 }
 
 test "bringup: clock failure propagated, out untouched" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
-    const cfg = std.mem.zeroes(c.Ra8BoardBringupCfg);
+    const cfg: c.Ra8BoardBringupCfg = .{};
     var out: c.Ra8BoardBringupOut = .{
-        .cpuclk0_hz = k_bringup_poison_hz,
-        .pclka_hz = k_bringup_poison_hz,
+        .cpuclk0_hz = bringup_poison_hz,
+        .pclka_hz = bringup_poison_hz,
     };
     try std.testing.expect(c.ra8_board_bringup(&cfg, &out) != c.k_ra8_ok);
-    try std.testing.expectEqual(k_bringup_poison_hz, out.cpuclk0_hz);
-    try std.testing.expectEqual(k_bringup_poison_hz, out.pclka_hz);
+    try std.testing.expectEqual(bringup_poison_hz, out.cpuclk0_hz);
+    try std.testing.expectEqual(bringup_poison_hz, out.pclka_hz);
 }
 
 test "bringup: zero baud skips the console" {
     resetState();
     oscsfPreseed();
-    const cfg = std.mem.zeroes(c.Ra8BoardBringupCfg);
-    var out = std.mem.zeroes(c.Ra8BoardBringupOut);
+    const cfg: c.Ra8BoardBringupCfg = .{};
+    var out: c.Ra8BoardBringupOut = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_bringup(&cfg, &out));
     try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), out.cpuclk0_hz);
     try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), out.pclka_hz);
@@ -80,9 +80,9 @@ test "bringup: LED pin conflict propagated" {
     var led1_pin: c.Ra8PortPin = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(c.k_ra8_board_led1, &led1_pin));
     try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(led1_pin, "test.led1.conflict"));
-    var cfg = std.mem.zeroes(c.Ra8BoardBringupCfg);
+    var cfg: c.Ra8BoardBringupCfg = .{};
     cfg.leds_mask = c.k_ra8_board_bringup_led1;
-    var out = std.mem.zeroes(c.Ra8BoardBringupOut);
+    var out: c.Ra8BoardBringupOut = .{};
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.ra8_board_bringup(&cfg, &out));
 }
 
@@ -90,11 +90,11 @@ test "bringup: full prologue, console + LEDs + interrupts" {
     resetState();
     oscsfPreseed();
     const cfg: c.Ra8BoardBringupCfg = .{
-        .console_baud = k_bringup_console_baud,
+        .console_baud = bringup_console_baud,
         .leds_mask = c.k_ra8_board_bringup_leds_all,
         .enable_interrupts = true,
     };
-    var out = std.mem.zeroes(c.Ra8BoardBringupOut);
+    var out: c.Ra8BoardBringupOut = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_bringup(&cfg, &out));
     try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), out.cpuclk0_hz);
     try std.testing.expectEqual(@as(u32, c.k_ra8_pclka_hz), out.pclka_hz);

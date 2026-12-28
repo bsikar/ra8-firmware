@@ -1,16 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the Armv8-M SAU partition helper (ra8_sau.c).
+//! Unit tests for the Armv8-M SAU partition helper (ra8_sau).
 
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_test_sau_region_base: u32 = 0x22100000;
-const k_test_sau_region_size: u32 = 0x00001000;
-const k_test_sau_region_limit: u32 = 0x22100FE0;
-const k_test_sau_sregion_count: u8 = 8;
-const k_test_sau_probe_index: u8 = 5;
+const test_sau_region_base: u32 = 0x22100000;
+const test_sau_region_size: u32 = 0x00001000;
+const test_sau_region_limit: u32 = 0x22100FE0;
+const test_sau_sregion_count: u8 = 8;
+const test_sau_probe_index: u8 = 5;
 
 fn setSregion(n: u8) void {
     c.ra8_sau_regs().*.TYPE = @as(u32, n);
@@ -19,13 +19,13 @@ fn setSregion(n: u8) void {
 fn setup() void {
     c.ra8_fake_mmap_reset();
     c.ra8_sau_regs().* = std.mem.zeroes(c.RSauRegs);
-    setSregion(k_test_sau_sregion_count);
+    setSregion(test_sau_sregion_count);
 }
 
 fn makeRegion(attr: c.Ra8SauAttr) c.Ra8SauRegion {
     return .{
-        .base = k_test_sau_region_base,
-        .size = k_test_sau_region_size,
+        .base = test_sau_region_base,
+        .size = test_sau_region_size,
         .attr = attr,
     };
 }
@@ -67,7 +67,7 @@ test "ra8_sau_configure rejects region_count > SREGION" {
 }
 
 test "ra8_sau_configure rejects every malformed region shape" {
-    const idx = k_test_sau_probe_index;
+    const idx = test_sau_probe_index;
     var bad = makeRegion(c.k_ra8_sau_attr_ns);
 
     setup();
@@ -84,11 +84,11 @@ test "ra8_sau_configure rejects every malformed region shape" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sau_set_region(idx, &bad));
 
     bad = makeRegion(c.k_ra8_sau_attr_ns);
-    bad.size = k_test_sau_region_size + 8;
+    bad.size = test_sau_region_size + 8;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sau_set_region(idx, &bad));
 
     bad = makeRegion(c.k_ra8_sau_attr_ns);
-    bad.base = k_test_sau_region_base + 8;
+    bad.base = test_sau_region_base + 8;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sau_set_region(idx, &bad));
 
     bad = makeRegion(c.k_ra8_sau_attr_ns);
@@ -104,7 +104,7 @@ test "ra8_sau_configure rejects every malformed region shape" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sau_set_region(idx, &top));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_sau_set_region(idx, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sau_set_region(k_test_sau_sregion_count, &top));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sau_set_region(test_sau_sregion_count, &top));
 }
 
 test "the driver derives the limit and the ENABLE / NSC bits" {
@@ -112,9 +112,9 @@ test "the driver derives the limit and the ENABLE / NSC bits" {
 
     const ns = makeRegion(c.k_ra8_sau_attr_ns);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sau_set_region(0, &ns));
-    try std.testing.expectEqual(k_test_sau_region_base, c.ra8_sau_regs().*.RBAR);
+    try std.testing.expectEqual(test_sau_region_base, c.ra8_sau_regs().*.RBAR);
     try std.testing.expectEqual(
-        k_test_sau_region_limit | @as(u32, c.k_ra8_sau_rlar_enable),
+        test_sau_region_limit | @as(u32, c.k_ra8_sau_rlar_enable),
         c.ra8_sau_regs().*.RLAR,
     );
     try std.testing.expectEqual(@as(u32, 0), c.ra8_sau_regs().*.RLAR & @as(u32, c.k_ra8_sau_rlar_nsc));
@@ -123,7 +123,7 @@ test "the driver derives the limit and the ENABLE / NSC bits" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sau_set_region(1, &nsc));
     try std.testing.expectEqual(@as(u32, 1), c.ra8_sau_regs().*.RNR);
     try std.testing.expectEqual(
-        k_test_sau_region_limit | @as(u32, c.k_ra8_sau_rlar_enable) | @as(u32, c.k_ra8_sau_rlar_nsc),
+        test_sau_region_limit | @as(u32, c.k_ra8_sau_rlar_enable) | @as(u32, c.k_ra8_sau_rlar_nsc),
         c.ra8_sau_regs().*.RLAR,
     );
 }
@@ -139,7 +139,7 @@ test "ra8_sau_configure clears stale regions and honours all_ns" {
     const cfg: c.Ra8SauCfg = .{ .regions = @ptrCast(&one), .region_count = 1, .all_ns = false };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sau_configure(&cfg));
 
-    try std.testing.expectEqual(@as(u32, k_test_sau_sregion_count - 1), c.ra8_sau_regs().*.RNR);
+    try std.testing.expectEqual(@as(u32, test_sau_sregion_count - 1), c.ra8_sau_regs().*.RNR);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_sau_regs().*.RLAR);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_sau_regs().*.RBAR);
     try std.testing.expectEqual(@as(u32, c.k_ra8_sau_ctrl_enable), c.ra8_sau_regs().*.CTRL);
@@ -167,7 +167,7 @@ test "enable / disable toggle ENABLE and preserve ALLNS" {
     try std.testing.expect(!c.ra8_sau_is_enabled());
     try std.testing.expectEqual(@as(u32, c.k_ra8_sau_ctrl_allns), c.ra8_sau_regs().*.CTRL);
 
-    try std.testing.expectEqual(k_test_sau_sregion_count, c.ra8_sau_region_count());
+    try std.testing.expectEqual(test_sau_sregion_count, c.ra8_sau_region_count());
 }
 
 test "the boot partition matches the in-tree board partition" {

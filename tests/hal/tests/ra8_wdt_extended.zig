@@ -6,11 +6,11 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_t_u8_unset: u8 = 0xFF;
-const k_t_count_unset: u16 = 0xFFFF;
-const k_t_wdtsr_refresh: u16 = 0x0100;
+const t_u8_unset: u8 = 0xFF;
+const t_count_unset: u16 = 0xFFFF;
+const t_wdtsr_refresh: u16 = 0x0100;
 
-const k_valid_cfg: c.Ra8WdtCfg = .{
+const valid_cfg: c.Ra8WdtCfg = .{
     .timeout = c.k_ra8_wdt_timeout_16384,
     .clock_div = c.k_ra8_wdt_clkdiv_8192,
     .window_start = c.k_ra8_wdt_window_start_100,
@@ -19,12 +19,12 @@ const k_valid_cfg: c.Ra8WdtCfg = .{
     .stop_in_sleep = c.k_ra8_wdt_sleep_keep_count,
 };
 
-var s_sub_count: u32 = 0;
+var sub_count: u32 = 0;
 
 fn stubSub(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
     _ = ctx;
     _ = mask;
-    s_sub_count += 1;
+    sub_count += 1;
 }
 
 test "ra8_wdt_init null cfg rejected" {
@@ -34,35 +34,35 @@ test "ra8_wdt_init null cfg rejected" {
 
 test "ra8_wdt_init bad clock_div rejected" {
     c.ra8_fake_mmap_reset();
-    var cfg = k_valid_cfg;
+    var cfg = valid_cfg;
     cfg.clock_div = @as(c.Ra8WdtClockDiv, 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_wdt_init(&cfg));
 }
 
 test "ra8_wdt_init bad timeout rejected" {
     c.ra8_fake_mmap_reset();
-    var cfg = k_valid_cfg;
-    cfg.timeout = @as(c.Ra8WdtTimeoutSel, k_t_u8_unset);
+    var cfg = valid_cfg;
+    cfg.timeout = @as(c.Ra8WdtTimeoutSel, t_u8_unset);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_wdt_init(&cfg));
 }
 
 test "ra8_wdt_init with on_expiry=nmi ok" {
     c.ra8_fake_mmap_reset();
-    var cfg = k_valid_cfg;
+    var cfg = valid_cfg;
     cfg.on_expiry = c.k_ra8_wdt_on_expiry_nmi;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_init(&cfg));
 }
 
 test "ra8_wdt_init stop_in_sleep variant ok" {
     c.ra8_fake_mmap_reset();
-    var cfg = k_valid_cfg;
+    var cfg = valid_cfg;
     cfg.stop_in_sleep = c.k_ra8_wdt_sleep_stop_count;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_init(&cfg));
 }
 
 test "ra8_wdt_deinit ok" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_init(&k_valid_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_init(&valid_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_deinit());
 }
 
@@ -86,8 +86,8 @@ test "ra8_wdt_get_counter null rejected" {
 
 test "ra8_wdt_get_counter reads CNTVAL field" {
     c.ra8_fake_mmap_reset();
-    c.ra8_wdt().*.WDTSR = k_t_wdtsr_refresh;
-    var cnt: u16 = k_t_count_unset;
+    c.ra8_wdt().*.WDTSR = t_wdtsr_refresh;
+    var cnt: u16 = t_count_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_get_counter(&cnt));
     try std.testing.expectEqual(@as(u16, 0x0100) & @as(u16, c.k_ra8_wdt_sr_cnt_mask), cnt);
 }
@@ -212,17 +212,17 @@ test "ra8_wdt_total_pclkb_cycles bad div propagated" {
 test "ra8_wdt_subscribe null fn rejected" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_wdt_deinit();
-    var slot: u8 = k_t_u8_unset;
+    var slot: u8 = t_u8_unset;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_wdt_subscribe(null, null, &slot));
 }
 
 test "ra8_wdt_subscribe and subscriber_count" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_wdt_deinit();
-    s_sub_count = 0;
+    sub_count = 0;
 
-    var slot1: u8 = k_t_u8_unset;
-    var slot2: u8 = k_t_u8_unset;
+    var slot1: u8 = t_u8_unset;
+    var slot2: u8 = t_u8_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_subscribe(stubSub, null, &slot1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_subscribe(stubSub, null, &slot2));
     try std.testing.expect(slot1 != slot2);
@@ -243,7 +243,7 @@ test "ra8_wdt_subscribe/unsubscribe round-trip" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_wdt_deinit();
 
-    var slot: u8 = k_t_u8_unset;
+    var slot: u8 = t_u8_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_subscribe(stubSub, null, &slot));
     try std.testing.expect(slot < @as(u8, c.k_ra8_wdt_max_subs));
 
@@ -257,11 +257,11 @@ test "ra8_wdt_subscribe table full returns no_mem" {
 
     const non_legacy: usize = @as(usize, c.k_ra8_wdt_max_subs) - 1;
     for (0..non_legacy) |_| {
-        var slot: u8 = k_t_u8_unset;
+        var slot: u8 = t_u8_unset;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_wdt_subscribe(stubSub, null, &slot));
     }
 
-    var overflow: u8 = k_t_u8_unset;
+    var overflow: u8 = t_u8_unset;
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_wdt_subscribe(stubSub, null, &overflow));
 }
 

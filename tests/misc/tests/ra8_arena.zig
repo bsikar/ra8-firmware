@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_arena.c`.
+//! Unit tests for `ra8_arena`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-const k_t_region_bytes: u32 = 4096;
+const t_region_bytes: u32 = 4096;
 
-var s_region: [k_t_region_bytes]u8 align(16) = @splat(0);
+var state_region: [t_region_bytes]u8 align(16) = @splat(0);
 
 fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = context;
@@ -19,11 +19,11 @@ test "arena carve / align / remaining" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.FwArena);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
+    var a: c.FwArena = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &state_region, t_region_bytes));
     var rem: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem));
-    try std.testing.expectEqual(k_t_region_bytes, rem);
+    try std.testing.expectEqual(t_region_bytes, rem);
 
     var p1: ?*anyopaque = null;
     var p2: ?*anyopaque = null;
@@ -34,12 +34,12 @@ test "arena carve / align / remaining" {
     try std.testing.expect(@intFromPtr(p2.?) >= @intFromPtr(p1.?) + 100);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem));
-    try std.testing.expect(rem < k_t_region_bytes);
+    try std.testing.expect(rem < t_region_bytes);
 
     var rem_before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem_before));
     var big: ?*anyopaque = null;
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_arena_carve(&a, k_t_region_bytes, 4, &big));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_arena_carve(&a, t_region_bytes, 4, &big));
     var rem_after: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem_after));
     try std.testing.expectEqual(rem_before, rem_after);
@@ -49,13 +49,13 @@ test "arena validation" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.FwArena);
+    var a: c.FwArena = .{};
     var ptr: ?*anyopaque = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(null, &s_region, k_t_region_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(&a, null, k_t_region_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_arena_init(&a, &s_region, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(null, &state_region, t_region_bytes));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_init(&a, null, t_region_bytes));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_arena_init(&a, &state_region, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &state_region, t_region_bytes));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_carve(null, 8, 8, &ptr));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_arena_carve(&a, 8, 8, null));
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_arena_carve(&a, 0, 8, &ptr));
@@ -70,8 +70,8 @@ test "arena carve_all fills a workspace" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.FwArena);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
+    var a: c.FwArena = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &state_region, t_region_bytes));
 
     var records: ?*anyopaque = null;
     var tile: ?*anyopaque = null;
@@ -94,15 +94,15 @@ test "arena carve_all fills a workspace" {
 
     var rem: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem));
-    try std.testing.expect(rem < k_t_region_bytes);
+    try std.testing.expect(rem < t_region_bytes);
 }
 
 test "arena carve_all is all-or-nothing" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.FwArena);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
+    var a: c.FwArena = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &state_region, t_region_bytes));
     var before: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &before));
 
@@ -110,7 +110,7 @@ test "arena carve_all is all-or-nothing" {
     var second: ?*anyopaque = null;
     const too_big = [_]c.FwArenaSlot{
         .{ .bytes = 64, .@"align" = 8, .out_ptr = &first },
-        .{ .bytes = k_t_region_bytes, .@"align" = 8, .out_ptr = &second },
+        .{ .bytes = t_region_bytes, .@"align" = 8, .out_ptr = &second },
     };
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.fw_arena_carve_all(&a, &too_big, too_big.len));
     try std.testing.expect(first == null);
@@ -159,8 +159,8 @@ test "arena high water across reset" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var a = std.mem.zeroes(c.FwArena);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &s_region, k_t_region_bytes));
+    var a: c.FwArena = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(&a, &state_region, t_region_bytes));
     var peak: u32 = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_high_water(&a, &peak));
     try std.testing.expectEqual(@as(u32, 0), peak);
@@ -173,7 +173,7 @@ test "arena high water across reset" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_reset(&a));
     var rem: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&a, &rem));
-    try std.testing.expectEqual(k_t_region_bytes, rem);
+    try std.testing.expectEqual(t_region_bytes, rem);
 
     var small: ?*anyopaque = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_carve(&a, 8, 8, &small));
@@ -191,7 +191,7 @@ test "arena carve_remaining takes the tail" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     var region: [256]u8 align(16) = @splat(0);
-    var a = std.mem.zeroes(c.FwArena);
+    var a: c.FwArena = .{};
     var tail: ?*anyopaque = null;
     var bytes: u32 = 0;
     var remaining: u32 = 1;

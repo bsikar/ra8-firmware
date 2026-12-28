@@ -7,21 +7,21 @@
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_test_filter_id_exact: u32 = 0x100;
-const k_test_filter_id_mask: u32 = 0x110;
-const k_test_filter_mask_low4: u32 = 0x7F0;
-const k_test_filter_mask_full: u32 = 0x7FF;
-const k_test_filter_bitrate: u32 = 500000;
+const test_filter_id_exact: u32 = 0x100;
+const test_filter_id_mask: u32 = 0x110;
+const test_filter_mask_low4: u32 = 0x7F0;
+const test_filter_mask_full: u32 = 0x7FF;
+const test_filter_bitrate: u32 = 500000;
 
-const k_test_filter_channel: u8 = 0;
-const k_test_filter_slot_a: u16 = 0;
-const k_test_filter_slot_b: u16 = 1;
-const k_test_filter_dlc: u8 = 8;
+const test_filter_channel: u8 = 0;
+const test_filter_slot_a: u16 = 0;
+const test_filter_slot_b: u16 = 1;
+const test_filter_dlc: u8 = 8;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    _ = c.ra8_canfd_init(k_test_filter_channel);
-    _ = c.ra8_canfd_set_bitrate(k_test_filter_channel, k_test_filter_bitrate, k_test_filter_bitrate);
+    _ = c.ra8_canfd_init(test_filter_channel);
+    _ = c.ra8_canfd_set_bitrate(test_filter_channel, test_filter_bitrate, test_filter_bitrate);
 }
 
 // MC/DC: `slot_a != ok || slot_b != ok` (both ok vector).
@@ -30,19 +30,19 @@ test "canfd_filter_demo: program two slots ok" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_canfd_filter_set(
-            k_test_filter_slot_a,
-            k_test_filter_id_exact,
-            k_test_filter_mask_full,
-            k_test_filter_dlc,
+            test_filter_slot_a,
+            test_filter_id_exact,
+            test_filter_mask_full,
+            test_filter_dlc,
         ),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_canfd_filter_set(
-            k_test_filter_slot_b,
-            k_test_filter_id_mask,
-            k_test_filter_mask_low4,
-            k_test_filter_dlc,
+            test_filter_slot_b,
+            test_filter_id_mask,
+            test_filter_mask_low4,
+            test_filter_dlc,
         ),
     );
 }
@@ -53,9 +53,9 @@ test "canfd_filter_demo: filter_set rejects out-of-range slot" {
     try std.testing.expect(
         c.ra8_canfd_filter_set(
             0xFFFF,
-            k_test_filter_id_exact,
-            k_test_filter_mask_full,
-            k_test_filter_dlc,
+            test_filter_id_exact,
+            test_filter_mask_full,
+            test_filter_dlc,
         ) != c.k_ra8_ok,
     );
 }
@@ -65,9 +65,9 @@ test "canfd_filter_demo: filter_set rejects bad dlc" {
     resetWorld();
     try std.testing.expect(
         c.ra8_canfd_filter_set(
-            k_test_filter_slot_a,
-            k_test_filter_id_exact,
-            k_test_filter_mask_full,
+            test_filter_slot_a,
+            test_filter_id_exact,
+            test_filter_mask_full,
             99,
         ) != c.k_ra8_ok,
     );

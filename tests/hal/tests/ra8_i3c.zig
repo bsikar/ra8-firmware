@@ -6,23 +6,23 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_dynamic_addr: u8 = 0x11;
-const k_payload_byte: u8 = 0xA5;
-const k_ibi_id: u32 = 0x84;
+const dynamic_addr: u8 = 0x11;
+const payload_byte: u8 = 0xA5;
+const ibi_id: u32 = 0x84;
 
-const k_probe_inst_b: u32 = 0xBEEF;
-const k_probe_inst_a: u32 = 0xCAFE;
-const k_probe_half_word: u32 = 0x0000BEEF;
+const probe_inst_b: u32 = 0xBEEF;
+const probe_inst_a: u32 = 0xCAFE;
+const probe_half_word: u32 = 0x0000BEEF;
 
-const k_probe_word: u32 = 0xDEADBEEF;
-const k_probe_word_alt: u32 = 0xCAFEBABE;
-const k_probe_ascending: u32 = 0x11223344;
-const k_probe_descending: u32 = 0x44332211;
+const probe_word: u32 = 0xDEADBEEF;
+const probe_word_alt: u32 = 0xCAFEBABE;
+const probe_ascending: u32 = 0x11223344;
+const probe_descending: u32 = 0x44332211;
 
-var s_i3c_cb_count: u32 = 0;
-var s_i3c_cb_last_mask: u32 = 0;
+var i3c_cb_count: u32 = 0;
+var i3c_cb_last_mask: u32 = 0;
 
-const s_native_cfg: c.Ra8I3cCfg = .{
+const native_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_native,
     .bus_hz = 0,
     .pclka_hz = 0,
@@ -30,34 +30,34 @@ const s_native_cfg: c.Ra8I3cCfg = .{
 
 fn stubI3cCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_i3c_cb_count += 1;
-    s_i3c_cb_last_mask = mask;
+    i3c_cb_count += 1;
+    i3c_cb_last_mask = mask;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_i3c_cb_count = 0;
-    s_i3c_cb_last_mask = 0;
+    i3c_cb_count = 0;
+    i3c_cb_last_mask = 0;
 }
 
 test "i3c init" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     try std.testing.expectEqual(@as(u32, 1), c.ra8_i3c().*.CECTL & 0x1);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_i3c().*.RSTCTL);
 }
 
 test "i3c deinit" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_deinit(0));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_i3c().*.CECTL & 0x1);
 }
 
 test "i3c status read + clear" {
     prep();
-    c.ra8_i3c().*.INST = k_probe_word;
+    c.ra8_i3c().*.INST = probe_word;
 
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_get_status(&mask));
@@ -73,20 +73,20 @@ test "i3c attach + dispatch" {
         c.k_ra8_ok,
         c.ra8_i3c_attach_handler(0, stubI3cCb, @as(?*anyopaque, @ptrFromInt(0x13))),
     );
-    c.ra8_i3c().*.INST = k_probe_inst_a;
+    c.ra8_i3c().*.INST = probe_inst_a;
     c.ra8_i3c_dispatch(0);
-    try std.testing.expectEqual(@as(u32, 1), s_i3c_cb_count);
-    try std.testing.expectEqual(@as(u32, 0xCAFE), s_i3c_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), i3c_cb_count);
+    try std.testing.expectEqual(@as(u32, 0xCAFE), i3c_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_attach_handler(0, null, null));
-    c.ra8_i3c().*.INST = k_probe_inst_b;
+    c.ra8_i3c().*.INST = probe_inst_b;
     c.ra8_i3c_dispatch(0);
-    try std.testing.expectEqual(@as(u32, 1), s_i3c_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), i3c_cb_count);
 }
 
 test "i3c set address" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_set_address(0x42));
     const expect: u32 = (@as(u32, 0x42) << 16) | 0x80000000;
     try std.testing.expectEqual(expect, c.ra8_i3c().*.MSDVAD);
@@ -95,7 +95,7 @@ test "i3c set address" {
 
 test "i3c bus enable" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_bus_enable(true));
     try std.testing.expectEqual(@as(u32, 1), (c.ra8_i3c().*.BCTL >> 31) & 0x1);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_bus_enable(false));
@@ -104,20 +104,20 @@ test "i3c bus enable" {
 
 test "i3c power transition" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_enter_stop());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_exit_stop());
 }
 
 test "i3c dynamic_address_assign (ENTDAA)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
-    c.ra8_i3c().*.NTDTBP0 = k_probe_descending;
+    c.ra8_i3c().*.NTDTBP0 = probe_descending;
 
     var targets = [_]c.Ra8I3cDaaTarget{
         .{ .dynamic_address = 0x10 },
-        .{ .dynamic_address = k_dynamic_addr },
+        .{ .dynamic_address = dynamic_addr },
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_dynamic_address_assign(&targets, 2));
 
@@ -135,7 +135,7 @@ test "i3c dynamic_address_assign (ENTDAA)" {
 
 test "i3c set_dynamic_address (SETDASA)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_set_dynamic_address(0x12, 0x34));
     try std.testing.expectEqual(@as(u32, 0x34), c.ra8_i3c().*.NCMDQP);
@@ -145,23 +145,23 @@ test "i3c set_dynamic_address (SETDASA)" {
 
 test "i3c reset_dynamic_addresses (RSTDAA)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
-    c.ra8_i3c().*.NCMDQP = k_probe_word;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
+    c.ra8_i3c().*.NCMDQP = probe_word;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_reset_dynamic_addresses());
     try std.testing.expectEqual(@as(u32, 0), c.ra8_i3c().*.NCMDQP);
 }
 
 test "i3c send_ccc broadcast" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
-    c.ra8_i3c().*.NCMDQP = k_probe_word_alt;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
+    c.ra8_i3c().*.NCMDQP = probe_word_alt;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_send_ccc(0x00, 0, null, 0));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_i3c().*.NCMDQP);
 }
 
 test "i3c send_ccc directed with payload" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     const payload = [_]u8{ 0xAA, 0xBB, 0xCC };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_send_ccc(0x80, 0x42, &payload, 3));
     const expect_data: u32 = 0x00CCBBAA;
@@ -172,8 +172,8 @@ test "i3c send_ccc directed with payload" {
 
 test "i3c recv_ccc directed" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
-    c.ra8_i3c().*.NTDTBP0 = k_probe_ascending;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
+    c.ra8_i3c().*.NTDTBP0 = probe_ascending;
 
     var buf: [4]u8 = @splat(0);
     var got_len: u8 = 0;
@@ -190,7 +190,7 @@ test "i3c recv_ccc directed" {
 
 test "i3c write (immediate-data)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     const data = [_]u8{ 0xDE, 0xAD };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_write(0, 0x55, &data, 2, false));
     try std.testing.expectEqual(@as(u32, 0x0000ADDE), c.ra8_i3c().*.NCMDQP);
@@ -200,7 +200,7 @@ test "i3c write (immediate-data)" {
 
 test "i3c write (regular FIFO)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     const data = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_write(0, 0x55, &data, data.len, false));
     try std.testing.expectEqual(@as(u32, 0x08070605), c.ra8_i3c().*.NTDTBP0);
@@ -208,8 +208,8 @@ test "i3c write (regular FIFO)" {
 
 test "i3c read (happy path)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
-    c.ra8_i3c().*.NTDTBP0 = k_probe_word_alt;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
+    c.ra8_i3c().*.NTDTBP0 = probe_word_alt;
     var buf: [4]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_read(0, 0x12, &buf, 4, false));
     try std.testing.expectEqual(@as(u8, 0xBE), buf[0]);
@@ -223,7 +223,7 @@ test "i3c read (happy path)" {
 
 test "i3c ibi_read empty queue" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_i3c_ibi_read(&ibi));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_ibi_read(null));
@@ -231,12 +231,12 @@ test "i3c ibi_read empty queue" {
 
 test "i3c ibi_read one IBI" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
-    const ibi_status: u32 = (@as(u32, 2) << 0) | (k_ibi_id << 8);
+    const ibi_status: u32 = (@as(u32, 2) << 0) | (ibi_id << 8);
     c.ra8_i3c().*.NIBIQP = ibi_status;
-    c.ra8_i3c().*.NTDTBP0 = k_probe_half_word;
+    c.ra8_i3c().*.NTDTBP0 = probe_half_word;
 
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_read(&ibi));
@@ -249,7 +249,7 @@ test "i3c ibi_read one IBI" {
 
 test "i3c set_hdr_mode DDR encodes [27:26]=01" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_set_hdr_mode(0x42, c.k_ra8_i3c_hdr_mode_ddr));
     const ncmdqp = c.ra8_i3c().*.NCMDQP;
@@ -259,7 +259,7 @@ test "i3c set_hdr_mode DDR encodes [27:26]=01" {
 
 test "i3c set_hdr_mode TS + validation" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_set_hdr_mode(0x10, c.k_ra8_i3c_hdr_mode_ts));
     try std.testing.expectEqual(@as(u32, 2), (c.ra8_i3c().*.NCMDQP >> 26) & 0x3);
@@ -273,7 +273,7 @@ test "i3c set_hdr_mode TS + validation" {
 
 test "i3c ibi_enable writes NTIBIVCTL.VLCNT=1" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_enable(0x55));
     try std.testing.expectEqual(@as(u32, 1), c.ra8_i3c().*.NTIBIVCTL & 0xFF);
@@ -282,14 +282,14 @@ test "i3c ibi_enable writes NTIBIVCTL.VLCNT=1" {
 
 test "i3c ibi_drain mirrors ibi_read semantics" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     var ibi: c.Ra8I3cIbi = .{};
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_i3c_ibi_drain(&ibi));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_ibi_drain(null));
 
     c.ra8_i3c().*.NTST = c.k_ra8_i3c_ntst_ibiqeff_mask;
-    c.ra8_i3c().*.NIBIQP = k_ibi_id << 8;
+    c.ra8_i3c().*.NIBIQP = ibi_id << 8;
     c.ra8_i3c().*.NTDTBP0 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_ibi_drain(&ibi));
     try std.testing.expectEqual(@as(u8, 0x42), ibi.address);
@@ -297,7 +297,7 @@ test "i3c ibi_drain mirrors ibi_read semantics" {
 
 test "i3c target_open sets BCTL.SLVE and NSDVAD" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_target_open(0x33));
     try std.testing.expectEqual(@as(u32, 1), (c.ra8_i3c().*.BCTL >> 16) & 0x1);
@@ -309,7 +309,7 @@ test "i3c target_open sets BCTL.SLVE and NSDVAD" {
 
 test "i3c MC/DC: three 2-cond arg decisions" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
 
     var one: c.Ra8I3cDaaTarget = .{};
     var many: [9]c.Ra8I3cDaaTarget = @splat(.{});
@@ -321,7 +321,7 @@ test "i3c MC/DC: three 2-cond arg decisions" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_set_dynamic_address(0x80, 0x44));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_set_dynamic_address(0x33, 0x80));
 
-    const payload = [_]u8{k_payload_byte};
+    const payload = [_]u8{payload_byte};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_send_ccc(0x00, 0x33, null, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_send_ccc(0x00, 0x33, &payload, 1));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_send_ccc(0x00, 0x33, null, 1));
@@ -329,7 +329,7 @@ test "i3c MC/DC: three 2-cond arg decisions" {
 
 test "i3c MC/DC: write+read len/ptr pairs" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &s_native_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &native_cfg));
     const data = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
     var buf: [8]u8 = @splat(0);
 

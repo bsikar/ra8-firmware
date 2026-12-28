@@ -1,81 +1,81 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_vfs_port_demo_consumer.c`.
+//! Unit tests for `vfs_port_demo_consumer`.
 
 const std = @import("std");
 const c = @import("special_host_api");
 
-const k_consumer_disk_blocks: u32 = 512;
-const k_consumer_file_work: usize = 64;
-const k_consumer_txn_work: usize = 2048;
-const k_consumer_dir_work: usize = 1024;
+const consumer_disk_blocks: u32 = 512;
+const consumer_file_work: usize = 64;
+const consumer_txn_work: usize = 2048;
+const consumer_dir_work: usize = 1024;
 
-const k_consumer_payload = [_]u8{ 0x52, 0x41, 0x38, 0x44, 0x32, 0x21 };
-const k_consumer_staged = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
+const consumer_payload = [_]u8{ 0x52, 0x41, 0x38, 0x44, 0x32, 0x21 };
+const consumer_staged = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
 
-const k_consumer_dir: [:0]const u8 = "/books";
-const k_consumer_file: [:0]const u8 = "/books/a.bin";
-const k_consumer_leaf: []const u8 = "a.bin";
-const k_consumer_published: [:0]const u8 = "/books/staged.bin";
-const k_consumer_escape: [:0]const u8 = "/../escape";
-const k_consumer_mount_name: [:0]const u8 = "ram";
+const consumer_dir: [:0]const u8 = "/books";
+const consumer_file: [:0]const u8 = "/books/a.bin";
+const consumer_leaf: []const u8 = "a.bin";
+const consumer_published: [:0]const u8 = "/books/staged.bin";
+const consumer_escape: [:0]const u8 = "/../escape";
+const consumer_mount_name: [:0]const u8 = "ram";
 
-var s_disk: [k_consumer_disk_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var disk: [consumer_disk_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
 
-var s_file_work: [k_consumer_file_work]u8 align(16) = @splat(0);
-var s_dir_work: [k_consumer_dir_work]u8 align(16) = @splat(0);
-var s_txn_work: [k_consumer_txn_work]u8 align(16) = @splat(0);
+var file_work: [consumer_file_work]u8 align(16) = @splat(0);
+var dir_work: [consumer_dir_work]u8 align(16) = @splat(0);
+var txn_work: [consumer_txn_work]u8 align(16) = @splat(0);
 
-var s_blockdev: c.Ra8IoBlockdev = std.mem.zeroes(c.Ra8IoBlockdev);
-var s_ram_state: c.Ra8IoBlockdevRamState = std.mem.zeroes(c.Ra8IoBlockdevRamState);
-var s_backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
-var s_mount: ?*c.Ra8FsMount = null;
-var s_fs: c.FwFs = std.mem.zeroes(c.FwFs);
-var s_adapter: c.FwFsRa8VfsState = std.mem.zeroes(c.FwFsRa8VfsState);
+var blockdev: c.Ra8IoBlockdev = .{};
+var ram_state: c.Ra8IoBlockdevRamState = .{};
+var backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
+var state_mount: ?*c.Ra8FsMount = null;
+var fs: c.FwFs = .{};
+var adapter: c.FwFsRa8VfsState = .{};
 
-fn internalBind() !void {
+fn bind() !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_io_blockdev_ram_init(&s_blockdev, &s_ram_state, &s_disk, k_consumer_disk_blocks, false),
+        c.ra8_io_blockdev_ram_init(&blockdev, &ram_state, &disk, consumer_disk_blocks, false),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&s_blockdev, &s_backend));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&blockdev, &backend));
 
     const format: c.Ra8FsFormatOpts = .{
         .type = c.k_ra8_fs_type_fat12,
         .label = "PORT",
         .sectors_per_cluster = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &format));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &s_mount));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &format));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &state_mount));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount(k_consumer_mount_name.ptr, s_mount));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount(consumer_mount_name.ptr, state_mount));
 
     const cfg: c.FwFsRa8VfsCfg = .{
-        .mount_name = k_consumer_mount_name.ptr,
-        .mount = s_mount,
+        .mount_name = consumer_mount_name.ptr,
+        .mount = state_mount,
         .removable_media = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_ra8_vfs_init(&s_fs, &s_adapter, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_ra8_vfs_init(&fs, &adapter, &cfg));
 }
 
-fn internalValidateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
+fn validateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
     _ = ctx;
-    var actual: [k_consumer_staged.len]u8 = @splat(0);
+    var actual: [consumer_staged.len]u8 = @splat(0);
     var got: u32 = 0;
     const err = c.fw_fs_read(staged, &actual, @intCast(actual.len), &got);
     if (err != c.k_ra8_ok) {
         return err;
     }
-    const exact = (got == k_consumer_staged.len) and std.mem.eql(u8, &actual, &k_consumer_staged);
+    const exact = (got == consumer_staged.len) and std.mem.eql(u8, &actual, &consumer_staged);
     return if (exact) c.k_ra8_ok else c.k_ra8_err_invalid_arg;
 }
 
 test "vfs_port_demo consumer: caps honest, workspaces fit and aligned" {
-    try internalBind();
+    try bind();
 
-    var caps: c.FwFsCaps = std.mem.zeroes(c.FwFsCaps);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_get_caps(&s_fs, &caps));
+    var caps: c.FwFsCaps = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_get_caps(&fs, &caps));
 
     const required: u32 = @as(u32, c.k_fw_fs_cap_namespace) |
         @as(u32, c.k_fw_fs_cap_stream) |
@@ -87,76 +87,76 @@ test "vfs_port_demo consumer: caps honest, workspaces fit and aligned" {
 
     try std.testing.expectEqual(required, caps.flags & required);
     try std.testing.expectEqual(@as(u32, 0), caps.flags & refused);
-    try std.testing.expect(caps.file_workspace_bytes <= k_consumer_file_work);
-    try std.testing.expect(caps.transaction_workspace_bytes <= k_consumer_txn_work);
-    try std.testing.expect(caps.directory_workspace_bytes <= k_consumer_dir_work);
-    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&s_file_work) % caps.file_workspace_align);
-    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&s_txn_work) % caps.transaction_workspace_align);
-    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&s_dir_work) % caps.directory_workspace_align);
+    try std.testing.expect(caps.file_workspace_bytes <= consumer_file_work);
+    try std.testing.expect(caps.transaction_workspace_bytes <= consumer_txn_work);
+    try std.testing.expect(caps.directory_workspace_bytes <= consumer_dir_work);
+    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&file_work) % caps.file_workspace_align);
+    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&txn_work) % caps.transaction_workspace_align);
+    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(&dir_work) % caps.directory_workspace_align);
 }
 
 test "vfs_port_demo consumer: write/read round trip byte-exact" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&s_fs.names, k_consumer_dir.ptr));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_mkdir(&fs.names, consumer_dir.ptr));
 
-    var file: c.FwFsFile = std.mem.zeroes(c.FwFsFile);
+    var file: c.FwFsFile = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
-            &s_fs.streams,
-            k_consumer_file.ptr,
+            &fs.streams,
+            consumer_file.ptr,
             c.k_fw_fs_open_write_truncate,
             &file,
-            &s_file_work,
-            @intCast(s_file_work.len),
+            &file_work,
+            @intCast(file_work.len),
         ),
     );
     var written: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_write(&file, &k_consumer_payload, @intCast(k_consumer_payload.len), &written),
+        c.fw_fs_write(&file, &consumer_payload, @intCast(consumer_payload.len), &written),
     );
-    try std.testing.expectEqual(@as(u32, k_consumer_payload.len), written);
+    try std.testing.expectEqual(@as(u32, consumer_payload.len), written);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
-            &s_fs.streams,
-            k_consumer_file.ptr,
+            &fs.streams,
+            consumer_file.ptr,
             c.k_fw_fs_open_read,
             &file,
-            &s_file_work,
-            @intCast(s_file_work.len),
+            &file_work,
+            @intCast(file_work.len),
         ),
     );
-    var actual: [k_consumer_payload.len]u8 = @splat(0);
+    var actual: [consumer_payload.len]u8 = @splat(0);
     var got: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_read(&file, &actual, @intCast(actual.len), &got),
     );
-    try std.testing.expectEqual(@as(u32, k_consumer_payload.len), got);
-    try std.testing.expectEqualSlices(u8, &k_consumer_payload, &actual);
+    try std.testing.expectEqual(@as(u32, consumer_payload.len), got);
+    try std.testing.expectEqualSlices(u8, &consumer_payload, &actual);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_close(&file));
 
-    var stat: c.FwFsStat = std.mem.zeroes(c.FwFsStat);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&s_fs.names, k_consumer_file.ptr, &stat));
+    var stat: c.FwFsStat = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, consumer_file.ptr, &stat));
     try std.testing.expect(stat.exists);
     try std.testing.expectEqual(c.k_fw_fs_node_file, stat.type);
-    try std.testing.expectEqual(@as(u64, k_consumer_payload.len), stat.size_bytes);
+    try std.testing.expectEqual(@as(u64, consumer_payload.len), stat.size_bytes);
 }
 
 test "vfs_port_demo consumer: directory cursor finds the leaf once" {
-    var cursor: c.FwFsDir = std.mem.zeroes(c.FwFsDir);
+    var cursor: c.FwFsDir = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_dir_open(&s_fs.names, k_consumer_dir.ptr, &cursor, &s_dir_work, @intCast(s_dir_work.len)),
+        c.fw_fs_dir_open(&fs.names, consumer_dir.ptr, &cursor, &dir_work, @intCast(dir_work.len)),
     );
 
     var matched: u32 = 0;
     var seen: u32 = 0;
     while (true) {
-        var entry: c.FwFsDirentValue = std.mem.zeroes(c.FwFsDirentValue);
+        var entry: c.FwFsDirentValue = .{};
         var present = false;
         const err = c.fw_fs_dir_next(&cursor, &entry, &present);
         try std.testing.expectEqual(c.k_ra8_ok, err);
@@ -164,7 +164,7 @@ test "vfs_port_demo consumer: directory cursor finds the leaf once" {
             break;
         }
         seen += 1;
-        if (std.mem.eql(u8, std.mem.sliceTo(&entry.name, 0), k_consumer_leaf)) {
+        if (std.mem.eql(u8, std.mem.sliceTo(&entry.name, 0), consumer_leaf)) {
             matched += 1;
         }
     }
@@ -174,67 +174,67 @@ test "vfs_port_demo consumer: directory cursor finds the leaf once" {
 }
 
 test "vfs_port_demo consumer: staged publish, second create_new refused" {
-    var txn: c.FwFsTransaction = std.mem.zeroes(c.FwFsTransaction);
-    @memset(&s_txn_work, 0);
+    var txn: c.FwFsTransaction = .{};
+    @memset(&txn_work, 0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
-            &s_fs.transactions,
-            k_consumer_published.ptr,
+            &fs.transactions,
+            consumer_published.ptr,
             c.k_fw_fs_txn_create_new,
             &txn,
-            &s_txn_work,
-            @intCast(s_txn_work.len),
+            &txn_work,
+            @intCast(txn_work.len),
         ),
     );
 
     var written: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_transaction_write(&txn, &k_consumer_staged, @intCast(k_consumer_staged.len), &written),
+        c.fw_fs_transaction_write(&txn, &consumer_staged, @intCast(consumer_staged.len), &written),
     );
-    try std.testing.expectEqual(@as(u32, k_consumer_staged.len), written);
+    try std.testing.expectEqual(@as(u32, consumer_staged.len), written);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_transaction_validate(&txn, internalValidateStage, null),
+        c.fw_fs_transaction_validate(&txn, validateStage, null),
     );
 
     var published = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_commit(&txn, &published));
     try std.testing.expect(published);
 
-    var again: c.FwFsTransaction = std.mem.zeroes(c.FwFsTransaction);
+    var again: c.FwFsTransaction = .{};
     const denied = c.fw_fs_transaction_begin(
-        &s_fs.transactions,
-        k_consumer_published.ptr,
+        &fs.transactions,
+        consumer_published.ptr,
         c.k_fw_fs_txn_create_new,
         &again,
-        &s_txn_work,
-        @intCast(s_txn_work.len),
+        &txn_work,
+        @intCast(txn_work.len),
     );
     try std.testing.expect(c.k_ra8_ok != denied);
     if (c.k_ra8_ok == denied) {
         _ = c.fw_fs_transaction_abort(&again);
     }
 
-    var stat: c.FwFsStat = std.mem.zeroes(c.FwFsStat);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&s_fs.names, k_consumer_published.ptr, &stat));
+    var stat: c.FwFsStat = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, consumer_published.ptr, &stat));
     try std.testing.expect(stat.exists);
-    try std.testing.expectEqual(@as(u64, k_consumer_staged.len), stat.size_bytes);
+    try std.testing.expectEqual(@as(u64, consumer_staged.len), stat.size_bytes);
 }
 
 test "vfs_port_demo consumer: /../escape refused access-denied" {
-    var stat: c.FwFsStat = std.mem.zeroes(c.FwFsStat);
+    var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_access_denied,
-        c.fw_fs_stat(&s_fs.names, k_consumer_escape.ptr, &stat),
+        c.fw_fs_stat(&fs.names, consumer_escape.ptr, &stat),
     );
 }
 
 test "vfs_port_demo consumer: unlink, release mount, unmount volume" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&s_fs.names, k_consumer_file.ptr));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&s_fs.names, k_consumer_published.ptr));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_unmount(k_consumer_mount_name.ptr));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(s_mount));
-    s_mount = null;
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, consumer_file.ptr));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, consumer_published.ptr));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_unmount(consumer_mount_name.ptr));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(state_mount));
+    state_mount = null;
 }

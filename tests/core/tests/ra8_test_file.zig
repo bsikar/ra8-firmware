@@ -6,10 +6,10 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_mock_read_fd: c_int = 40;
-const k_mock_parent_fd: c_int = 41;
-const k_mock_temp_fd: c_int = 42;
-const k_mock_data_cap: usize = 32;
+const mock_read_fd: c_int = 40;
+const mock_parent_fd: c_int = 41;
+const mock_temp_fd: c_int = 42;
+const mock_data_cap: usize = 32;
 
 const MockOp = enum(usize) {
     open_path = 0,
@@ -24,18 +24,18 @@ const MockOp = enum(usize) {
     close_fd,
     op_count,
 };
-const k_mock_op_count: usize = @backingInt(MockOp.op_count);
+const mock_op_count: usize = @backingInt(MockOp.op_count);
 
 const MockFile = struct {
-    calls: [k_mock_op_count]usize = @splat(0),
-    eintr_remaining: [k_mock_op_count]usize = @splat(0),
-    fail_call: [k_mock_op_count]usize = @splat(0),
-    fail_error: [k_mock_op_count]c_int = @splat(0),
-    before: c.struct_stat = std.mem.zeroes(c.struct_stat),
-    after: c.struct_stat = std.mem.zeroes(c.struct_stat),
-    source: [k_mock_data_cap]u8 = @splat(0),
+    calls: [mock_op_count]usize = @splat(0),
+    eintr_remaining: [mock_op_count]usize = @splat(0),
+    fail_call: [mock_op_count]usize = @splat(0),
+    fail_error: [mock_op_count]c_int = @splat(0),
+    before: c.struct_stat = .{},
+    after: c.struct_stat = .{},
+    source: [mock_data_cap]u8 = @splat(0),
     source_length: usize = 0,
-    written: [k_mock_data_cap]u8 = @splat(0),
+    written: [mock_data_cap]u8 = @splat(0),
     written_length: usize = 0,
     read_chunk: usize = 0,
     write_chunk: usize = 0,
@@ -102,7 +102,7 @@ fn mockOpenPath(context: ?*anyopaque, path: ?[*:0]const u8, flags: c_int, mode: 
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     mock.open_path_flags = flags;
     if (!mockGate(mock, .open_path)) return -1;
-    return if ((flags & c.O_DIRECTORY) != 0) k_mock_parent_fd else k_mock_read_fd;
+    return if ((flags & c.O_DIRECTORY) != 0) mock_parent_fd else mock_read_fd;
 }
 
 fn mockOpenAt(
@@ -123,18 +123,18 @@ fn mockOpenAt(
         c.__errno_location().* = c.EEXIST;
         return -1;
     }
-    return k_mock_temp_fd;
+    return mock_temp_fd;
 }
 
 fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) callconv(.c) c_int {
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .stat_fd)) return -1;
-    if (descriptor == k_mock_read_fd) {
+    if (descriptor == mock_read_fd) {
         const idx = mock.read_stat_calls;
         mock.read_stat_calls += 1;
         status.?.* = if (idx == 0) mock.before else mock.after;
     } else {
-        status.?.* = std.mem.zeroes(c.struct_stat);
+        status.?.* = .{};
         status.?.*.st_mode = c.S_IFREG | @as(c.Mode, 0o600);
         const extra: usize = if (mock.final_size_wrong) 1 else 0;
         status.?.*.st_size = @intCast(mock.written_length + extra);
@@ -158,7 +158,7 @@ fn mockStatAt(
         c.__errno_location().* = c.ENOENT;
         return -1;
     }
-    status.?.* = std.mem.zeroes(c.struct_stat);
+    status.?.* = .{};
     status.?.*.st_mode = mock.destination_mode;
     return 0;
 }

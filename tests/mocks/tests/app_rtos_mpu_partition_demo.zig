@@ -7,30 +7,30 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_test_mpu_mram_base: usize = c.k_ra8_board_mram_base;
-const k_test_mpu_sram_base: usize = c.k_ra8_board_sram_base;
-const k_test_mpu_peri_base: usize = c.k_ra8_periph_bus_base_addr;
+const test_mpu_mram_base: usize = c.k_ra8_board_mram_base;
+const test_mpu_sram_base: usize = c.k_ra8_board_sram_base;
+const test_mpu_peri_base: usize = c.k_ra8_periph_bus_base_addr;
 
-const k_test_mpu_mram_size: u32 = c.k_ra8_board_mram_size;
-const k_test_mpu_sram_size: u32 = c.k_ra8_board_sram_size + c.k_ra8_board_noinit_size;
-const k_test_mpu_peri_size: u32 = 0x1000_0000;
-const k_test_mpu_dregion16: u32 = 0x0000_1000;
+const test_mpu_mram_size: u32 = c.k_ra8_board_mram_size;
+const test_mpu_sram_size: u32 = c.k_ra8_board_sram_size + c.k_ra8_board_noinit_size;
+const test_mpu_peri_size: u32 = 0x1000_0000;
+const test_mpu_dregion16: u32 = 0x0000_1000;
 
-const k_test_mpu_mair0_normal: u8 = 0xFF;
-const k_test_mpu_mair0_device: u8 = 0x04;
-const k_test_mpu_blink_iters: u8 = 4;
-const k_test_mpu_mair0_word: u32 = (@as(u32, k_test_mpu_mair0_device) << 8) | @as(u32, k_test_mpu_mair0_normal);
+const test_mpu_mair0_normal: u8 = 0xFF;
+const test_mpu_mair0_device: u8 = 0x04;
+const test_mpu_blink_iters: u8 = 4;
+const test_mpu_mair0_word: u32 = (@as(u32, test_mpu_mair0_device) << 8) | @as(u32, test_mpu_mair0_normal);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    c.ra8_mpu_regs().*.TYPE = k_test_mpu_dregion16;
+    c.ra8_mpu_regs().*.TYPE = test_mpu_dregion16;
 }
 
-const s_mpu_test_regions = [3]c.Ra8MpuRegion{
+const mpu_test_regions = [3]c.Ra8MpuRegion{
     .{
-        .base = k_test_mpu_mram_base,
-        .size = k_test_mpu_mram_size,
+        .base = test_mpu_mram_base,
+        .size = test_mpu_mram_size,
         .priv = c.k_ra8_mpu_perm_ro,
         .unpriv = c.k_ra8_mpu_perm_ro,
         .executable = true,
@@ -38,8 +38,8 @@ const s_mpu_test_regions = [3]c.Ra8MpuRegion{
         .attr_idx = c.k_ra8_mpu_attr_idx_0,
     },
     .{
-        .base = k_test_mpu_sram_base,
-        .size = k_test_mpu_sram_size,
+        .base = test_mpu_sram_base,
+        .size = test_mpu_sram_size,
         .priv = c.k_ra8_mpu_perm_rw,
         .unpriv = c.k_ra8_mpu_perm_rw,
         .executable = false,
@@ -47,8 +47,8 @@ const s_mpu_test_regions = [3]c.Ra8MpuRegion{
         .attr_idx = c.k_ra8_mpu_attr_idx_0,
     },
     .{
-        .base = k_test_mpu_peri_base,
-        .size = k_test_mpu_peri_size,
+        .base = test_mpu_peri_base,
+        .size = test_mpu_peri_size,
         .priv = c.k_ra8_mpu_perm_rw,
         .unpriv = c.k_ra8_mpu_perm_none,
         .executable = false,
@@ -59,9 +59,9 @@ const s_mpu_test_regions = [3]c.Ra8MpuRegion{
 
 fn makeDemoCfg() c.Ra8MpuCfg {
     return .{
-        .regions = &s_mpu_test_regions,
-        .region_count = s_mpu_test_regions.len,
-        .mair0 = k_test_mpu_mair0_word,
+        .regions = &mpu_test_regions,
+        .region_count = mpu_test_regions.len,
+        .mair0 = test_mpu_mair0_word,
         .mair1 = 0,
         .privdefena = true,
         .hfnmiena = false,
@@ -90,7 +90,7 @@ test "mpu_demo: thread_entry blink loop N iterations" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_configure(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(c.k_ra8_board_led1));
     var i: u8 = 0;
-    while (i < k_test_mpu_blink_iters) : (i += 1) {
+    while (i < test_mpu_blink_iters) : (i += 1) {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(c.k_ra8_board_led1));
     }
 }
@@ -105,7 +105,7 @@ test "mpu_demo: configure(NULL) rejected" {
 test "mpu_demo: configure rejects non-power-of-two region size" {
     resetWorld();
     const bad: c.Ra8MpuRegion = .{
-        .base = k_test_mpu_sram_base,
+        .base = test_mpu_sram_base,
         .size = 0x0001_2345,
         .priv = c.k_ra8_mpu_perm_rw,
         .unpriv = c.k_ra8_mpu_perm_rw,
@@ -116,7 +116,7 @@ test "mpu_demo: configure rejects non-power-of-two region size" {
     const cfg: c.Ra8MpuCfg = .{
         .regions = @ptrCast(&bad),
         .region_count = 1,
-        .mair0 = k_test_mpu_mair0_word,
+        .mair0 = test_mpu_mair0_word,
         .mair1 = 0,
         .privdefena = true,
         .hfnmiena = false,

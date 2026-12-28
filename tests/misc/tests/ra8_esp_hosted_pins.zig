@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_esp_hosted_pins.c`.
+//! Unit tests for `ra8_esp_hosted_pins`.
 
 const std = @import("std");
 const c = @import("misc_esp_api");
 
-const k_t_pins_irq_sideband: u8 = 11;
-const k_t_pins_irq_chip_select: u8 = 14;
+const t_pins_irq_sideband: u8 = 11;
+const t_pins_irq_chip_select: u8 = 14;
 
 fn expectPinLegal(pin: u16) !void {
     const unwired = pin == c.k_ra8_pin_none;
@@ -18,16 +18,16 @@ fn expectPinLegal(pin: u16) !void {
 
 test "pins routed irq channels" {
     try std.testing.expectEqual(
-        k_t_pins_irq_sideband,
+        t_pins_irq_sideband,
         c.ra8_esp_hosted_pin_irq_num(@intCast(c.k_ra8_board_pmod1_irq)),
     );
     try std.testing.expectEqual(
-        k_t_pins_irq_chip_select,
+        t_pins_irq_chip_select,
         c.ra8_esp_hosted_pin_irq_num(@intCast(c.k_ra8_board_pmod1_spi_cs)),
     );
 
     try std.testing.expectEqual(
-        k_t_pins_irq_sideband,
+        t_pins_irq_sideband,
         c.ra8_esp_hosted_pin_irq_num(@intCast(c.k_ra8_esp_hosted_pin_handshake)),
     );
     try std.testing.expectEqual(
@@ -35,7 +35,7 @@ test "pins routed irq channels" {
         c.ra8_esp_hosted_pin_irq_num(@intCast(c.k_ra8_esp_hosted_pin_data_ready)),
     );
     try std.testing.expectEqual(
-        k_t_pins_irq_chip_select,
+        t_pins_irq_chip_select,
         c.ra8_esp_hosted_pin_irq_num(@intCast(c.k_ra8_esp_hosted_pin_chip_select)),
     );
 }
@@ -103,5 +103,5 @@ test "pins map invariants" {
     try std.testing.expect(@as(u16, @intCast(c.k_ra8_esp_hosted_pin_cipo)) != @as(u16, @intCast(c.k_ra8_esp_hosted_pin_sck)));
     try std.testing.expect(@as(u16, @intCast(c.k_ra8_esp_hosted_pin_sck)) != chip_select);
 
-    try std.testing.expect(c.k_ra8_esp_hosted_irq_none > k_t_pins_irq_chip_select);
+    try std.testing.expect(c.k_ra8_esp_hosted_irq_none > t_pins_irq_chip_select);
 }

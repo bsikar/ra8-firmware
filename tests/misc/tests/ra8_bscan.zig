@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_bscan.c`.
+//! Unit tests for `ra8_bscan`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_ra8_bscan_test_idcode_expected: u32 = 0x085DA447;
-const k_ra8_bscan_test_bad_mask: u32 = 0xDEADBEEF;
-const k_ra8_bscan_test_instr_reserved_2: u8 = 0x2;
-const k_ra8_bscan_test_instr_reserved_4: u8 = 0x4;
-const k_ra8_bscan_test_instr_reserved_a: u8 = 0xA;
+const ra8_bscan_test_idcode_expected: u32 = 0x085DA447;
+const ra8_bscan_test_bad_mask: u32 = 0xDEADBEEF;
+const ra8_bscan_test_instr_reserved_2: u8 = 0x2;
+const ra8_bscan_test_instr_reserved_4: u8 = 0x4;
+const ra8_bscan_test_instr_reserved_a: u8 = 0xA;
 
 test "bscan init happy" {
     c.ra8_fake_mmap_reset();
@@ -28,7 +28,7 @@ test "bscan init happy" {
     try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_status(&status));
     try std.testing.expect(status.initialized);
     try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
-    try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, status.expected_idcode);
+    try std.testing.expectEqual(ra8_bscan_test_idcode_expected, status.expected_idcode);
 }
 
 test "bscan get_idcode happy" {
@@ -38,7 +38,7 @@ test "bscan get_idcode happy" {
 
     var idcode: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal.bscan.ra8_bscan_get_idcode(&idcode));
-    try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, idcode);
+    try std.testing.expectEqual(ra8_bscan_test_idcode_expected, idcode);
 }
 
 test "bscan get_idcode null" {
@@ -85,15 +85,15 @@ test "bscan set_instruction reserved" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        hal.bscan.ra8_bscan_set_instruction(k_ra8_bscan_test_instr_reserved_2),
+        hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_2),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        hal.bscan.ra8_bscan_set_instruction(k_ra8_bscan_test_instr_reserved_4),
+        hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_4),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        hal.bscan.ra8_bscan_set_instruction(k_ra8_bscan_test_instr_reserved_a),
+        hal.bscan.ra8_bscan_set_instruction(ra8_bscan_test_instr_reserved_a),
     );
 }
 
@@ -126,7 +126,7 @@ test "bscan clear_status bad mask" {
     c.ra8_fake_mmap_reset();
     _ = hal.bscan.ra8_bscan_init();
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.bscan.ra8_bscan_clear_status(k_ra8_bscan_test_bad_mask));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.bscan.ra8_bscan_clear_status(ra8_bscan_test_bad_mask));
 }
 
 test "bscan clear_status not initialized" {
@@ -153,5 +153,5 @@ test "bscan deinit idempotent" {
 }
 
 test "bscan idcode constant matches header" {
-    try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, @as(u32, soc.bscan.k_ra8_bscan_jtidr_reset));
+    try std.testing.expectEqual(ra8_bscan_test_idcode_expected, @as(u32, soc.bscan.k_ra8_bscan_jtidr_reset));
 }

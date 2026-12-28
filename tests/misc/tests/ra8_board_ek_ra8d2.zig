@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2.c`.
+//! Unit tests for `ra8_board_ek_ra8d2`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 
-const k_board_poison_len: usize = 0xAA;
+const board_poison_len: usize = 0xAA;
 
 fn resetBoardHalState() void {
     c.ra8_fake_mmap_reset();
@@ -21,7 +21,7 @@ fn dummySwIrqCb(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 test "board_get_info populates strings" {
-    var info = std.mem.zeroes(c.Ra8BoardInfo);
+    var info: c.Ra8BoardInfo = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_get_info(&info));
     try std.testing.expect(info.name != null);
     try std.testing.expect(info.doc_rev != null);
@@ -220,12 +220,12 @@ test "uart_console_write validates args + state" {
 
 test "uart_console_read validates args + state" {
     var buf: [4]u8 = @splat(0);
-    var out_len: usize = k_board_poison_len;
+    var out_len: usize = board_poison_len;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_board_uart_console_read(&buf, buf.len, null),
     );
-    out_len = k_board_poison_len;
+    out_len = board_poison_len;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_read(null, 0, &out_len));
     try std.testing.expectEqual(@as(usize, 0), out_len);
     out_len = 0;

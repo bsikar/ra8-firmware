@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_mem_ecc.c`.
+//! Unit tests for `mem_ecc`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const soc = @import("ra8_regs");
 
-const k_mecc_t_bank: u8 = 1;
-const k_mecc_t_probe: u32 = 0x100;
-const k_mecc_t_bank_bit: u8 = 0x02;
+const mecc_t_bank: u8 = 1;
+const mecc_t_probe: u32 = 0x100;
+const mecc_t_bank_bit: u8 = 0x02;
 
 fn meccTestCfg() c.Ra8SramConfig {
-    var cfg = std.mem.zeroes(c.Ra8SramConfig);
-    cfg.banks[k_mecc_t_bank].ecc_mode = c.k_ra8_sram_ecc_with_chk;
-    cfg.banks[k_mecc_t_bank].on_error = c.k_ra8_sram_on_error_interrupt;
-    cfg.banks[k_mecc_t_bank].enable_1bit_latch = true;
-    cfg.banks[k_mecc_t_bank].eccrgn = c.k_ra8_sram_region_128kb;
-    cfg.banks[k_mecc_t_bank].zero_init = false;
+    var cfg: c.Ra8SramConfig = .{};
+    cfg.banks[mecc_t_bank].ecc_mode = c.k_ra8_sram_ecc_with_chk;
+    cfg.banks[mecc_t_bank].on_error = c.k_ra8_sram_on_error_interrupt;
+    cfg.banks[mecc_t_bank].enable_1bit_latch = true;
+    cfg.banks[mecc_t_bank].eccrgn = c.k_ra8_sram_region_128kb;
+    cfg.banks[mecc_t_bank].zero_init = false;
     return cfg;
 }
 
@@ -33,14 +33,14 @@ test "mem_ecc: 1-bit injection decodes as correctable" {
     var caught: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_sram_self_test(k_mecc_t_bank, k_mecc_t_probe, false, &caught),
+        c.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, false, &caught),
     );
     try std.testing.expect(caught);
 
-    var st = std.mem.zeroes(c.Ra8SramStatus);
+    var st: c.Ra8SramStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_status(&st));
-    try std.testing.expect((st.one_bit_mask & k_mecc_t_bank_bit) != 0);
-    try std.testing.expect((st.two_bit_mask & k_mecc_t_bank_bit) == 0);
+    try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) != 0);
+    try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) == 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_clear_status(st.raw_esr));
 }
 
@@ -56,13 +56,13 @@ test "mem_ecc: 2-bit injection decodes as uncorrectable" {
     var caught: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_sram_self_test(k_mecc_t_bank, k_mecc_t_probe, true, &caught),
+        c.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, true, &caught),
     );
     try std.testing.expect(caught);
 
-    var st = std.mem.zeroes(c.Ra8SramStatus);
+    var st: c.Ra8SramStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_get_status(&st));
-    try std.testing.expect((st.two_bit_mask & k_mecc_t_bank_bit) != 0);
-    try std.testing.expect((st.one_bit_mask & k_mecc_t_bank_bit) == 0);
+    try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) != 0);
+    try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) == 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_clear_status(st.raw_esr));
 }

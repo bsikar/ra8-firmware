@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_camera_stop.c`.
+//! Unit tests for `ra8_camera_stop`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const cam = @import("fw_camera");
 
-const k_stop_width: u16 = 16;
-const k_stop_height: u16 = 16;
-const k_stop_stride: u32 = 32;
-const k_stop_frame_bytes: u32 = 512;
-const k_stop_poll_ms: u32 = 1;
-const k_stop_poll_attempts: u32 = 3;
+const stop_width: u16 = 16;
+const stop_height: u16 = 16;
+const stop_stride: u32 = 32;
+const stop_frame_bytes: u32 = 512;
+const stop_poll_ms: u32 = 1;
+const stop_poll_attempts: u32 = 3;
 
 const TestStopCtx = struct {
     result: c.Ra8Err = 0,
@@ -22,10 +22,10 @@ const TestStopCtx = struct {
 fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.Ra8Err {
     _ = ctx;
     out_info.?.* = .{
-        .frame_bytes_max = k_stop_frame_bytes,
-        .stride_bytes = k_stop_stride,
-        .width = k_stop_width,
-        .height = k_stop_height,
+        .frame_bytes_max = stop_frame_bytes,
+        .stride_bytes = stop_stride,
+        .width = stop_width,
+        .height = stop_height,
         .format = cam.core.format.uyvy422,
     };
     return c.k_ra8_ok;
@@ -48,13 +48,13 @@ fn testStopStop(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
     return fixture.result;
 }
 
-const s_stop_iface: cam.SourceIface = .{
+const stop_iface: cam.SourceIface = .{
     .get_info = testStopGetInfo,
     .capture = testStopCapture,
     .stop = testStopStop,
 };
 
-const s_no_stop_iface: cam.SourceIface = .{
+const no_stop_iface: cam.SourceIface = .{
     .get_info = testStopGetInfo,
     .capture = testStopCapture,
     .stop = null,
@@ -67,12 +67,12 @@ fn testStopPrep() void {
 }
 
 fn testStopMakeCfg() c.FwCameraSourceCeuCfg {
-    var ceu = std.mem.zeroes(c.Ra8CeuConfig);
-    ceu.width_px = k_stop_width;
-    ceu.height_px = k_stop_height;
-    ceu.x_capture_px = @intCast(k_stop_stride);
-    ceu.y_capture_lines = k_stop_height;
-    ceu.dst_stride = @intCast(k_stop_stride);
+    var ceu: c.Ra8CeuConfig = .{};
+    ceu.width_px = stop_width;
+    ceu.height_px = stop_height;
+    ceu.x_capture_px = @intCast(stop_stride);
+    ceu.y_capture_lines = stop_height;
+    ceu.dst_stride = @intCast(stop_stride);
     ceu.bytes_per_pixel = 2;
     ceu.capture_format = c.k_ra8_ceu_fmt_data_synchronous;
     ceu.capture_mode = c.k_ra8_ceu_capture_single;
@@ -100,45 +100,45 @@ fn testStopMakeCfg() c.FwCameraSourceCeuCfg {
         .h_fraction = 0,
         .v_mantissa = 0,
         .v_fraction = 0,
-        .h_output_clip = k_stop_width,
-        .v_output_clip = k_stop_height,
+        .h_output_clip = stop_width,
+        .v_output_clip = stop_height,
     };
 
     return .{
         .ceu = ceu,
         .output = .{
-            .frame_bytes_max = k_stop_frame_bytes,
-            .stride_bytes = k_stop_stride,
-            .width = k_stop_width,
-            .height = k_stop_height,
+            .frame_bytes_max = stop_frame_bytes,
+            .stride_bytes = stop_stride,
+            .width = stop_width,
+            .height = stop_height,
             .format = cam.core.format.uyvy422,
         },
-        .poll_interval_ms = k_stop_poll_ms,
-        .poll_attempts = k_stop_poll_attempts,
+        .poll_interval_ms = stop_poll_ms,
+        .poll_attempts = stop_poll_attempts,
     };
 }
 
 test "camera stop: facade guards" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_stop(null));
 
-    var unbound = std.mem.zeroes(cam.Source);
+    var unbound: cam.Source = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_stop(&unbound));
 
     var no_row_ctx: TestStopCtx = .{};
-    var no_row: cam.Source = .{ .iface = &s_no_stop_iface, .ctx = &no_row_ctx };
+    var no_row: cam.Source = .{ .iface = &no_stop_iface, .ctx = &no_row_ctx };
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_stop(&no_row));
     try std.testing.expectEqual(@as(u32, 0), no_row_ctx.calls);
     try std.testing.expect(no_row.iface != null);
 
     var refuse_ctx: TestStopCtx = .{ .result = c.k_ra8_err_hw_error, .calls = 0 };
-    var refused: cam.Source = .{ .iface = &s_stop_iface, .ctx = &refuse_ctx };
+    var refused: cam.Source = .{ .iface = &stop_iface, .ctx = &refuse_ctx };
     try std.testing.expectEqual(c.k_ra8_err_hw_error, cam.fw_camera_source_stop(&refused));
     try std.testing.expectEqual(@as(u32, 1), refuse_ctx.calls);
     try std.testing.expect(refused.iface != null);
     try std.testing.expectEqual(@as(?*anyopaque, &refuse_ctx), refused.ctx);
 
     var ok_ctx: TestStopCtx = .{};
-    var released: cam.Source = .{ .iface = &s_stop_iface, .ctx = &ok_ctx };
+    var released: cam.Source = .{ .iface = &stop_iface, .ctx = &ok_ctx };
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_stop(&released));
     try std.testing.expectEqual(@as(u32, 1), ok_ctx.calls);
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), released.iface);
@@ -147,31 +147,31 @@ test "camera stop: facade guards" {
 }
 
 test "camera stop: fixed-frame backend" {
-    var pixels: [k_stop_stride]u8 = @splat(0);
+    var pixels: [stop_stride]u8 = @splat(0);
     const frame: cam.Frame = .{
         .data = &pixels,
         .bytes = pixels.len,
         .stride_bytes = pixels.len,
-        .width = k_stop_width,
+        .width = stop_width,
         .height = 1,
         .format = cam.core.format.uyvy422,
     };
 
-    var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(cam.MemorySourceState);
+    var source: cam.Source = .{};
+    var state: cam.MemorySourceState = .{};
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_memory_init(&source, &state, &frame));
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_stop(&source));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expectEqual(@as(?[*]const u8, null), state.frame.data);
 
-    var info = std.mem.zeroes(cam.Info);
+    var info: cam.Info = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&source, &info));
 }
 
 test "camera stop: ceu backend releases the peripheral" {
     testStopPrep();
-    var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.FwCameraSourceCeuState);
+    var source: cam.Source = .{};
+    var state: c.FwCameraSourceCeuState = .{};
     const cfg = testStopMakeCfg();
 
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
@@ -191,11 +191,11 @@ test "camera stop: ceu backend releases the peripheral" {
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(u32, 0), state.info.frame_bytes_max);
 
-    var info = std.mem.zeroes(cam.Info);
+    var info: cam.Info = .{};
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&source, &info));
 
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_get_info(&source, &info));
-    try std.testing.expectEqual(k_stop_frame_bytes, info.frame_bytes_max);
+    try std.testing.expectEqual(stop_frame_bytes, info.frame_bytes_max);
     try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_stop(&source));
 }

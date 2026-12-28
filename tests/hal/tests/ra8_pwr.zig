@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the LPM + clock-domain wrapper (ra8_pwr.c).
+//! Unit tests for the LPM + clock-domain wrapper (ra8_pwr).
 
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_t_wupen0_pattern: u32 = 0xDEADBEEF;
-const k_t_wupen1_pattern: u32 = 0xCAFEBABE;
+const t_wupen0_pattern: u32 = 0xDEADBEEF;
+const t_wupen1_pattern: u32 = 0xCAFEBABE;
 
 fn wupen0Ptr() *volatile u32 {
     return @ptrFromInt(@as(usize, @intCast(c.k_ra8_system_base_addr)) + @as(usize, @intCast(c.k_ra8_lpm_wupen0_off)));
@@ -20,8 +20,8 @@ fn wupen1Ptr() *volatile u32 {
 test "ra8_pwr_init: WUPEN0/1 cleared, MSTP table reset" {
     c.ra8_fake_mmap_reset();
 
-    wupen0Ptr().* = k_t_wupen0_pattern;
-    wupen1Ptr().* = k_t_wupen1_pattern;
+    wupen0Ptr().* = t_wupen0_pattern;
+    wupen1Ptr().* = t_wupen1_pattern;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pwr_init());
     try std.testing.expectEqual(@as(u32, 0), wupen0Ptr().*);

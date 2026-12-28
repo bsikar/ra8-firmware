@@ -7,9 +7,9 @@ const std = @import("std");
 const c = @import("core_if_api");
 const hal_vreg = @import("ra8_hal_ext").vreg(c);
 
-const k_t_vccsel_over: u8 = 0x07;
-const k_t_ocp_over: u8 = 0x55;
-const k_t_mode_over: u8 = 0xAA;
+const t_vccsel_over: u8 = 0x07;
+const t_ocp_over: u8 = 0x55;
+const t_mode_over: u8 = 0xAA;
 
 fn makeCfgDcdc() hal_vreg.Ra8VregCfg {
     return .{
@@ -39,19 +39,19 @@ fn makeCfgLdo() hal_vreg.Ra8VregCfg {
     };
 }
 
-var s_vreg_cb_count: u32 = 0;
-var s_vreg_cb_last_word: u8 = 0;
+var vreg_cb_count: u32 = 0;
+var vreg_cb_last_word: u8 = 0;
 
 fn stubVregCb(ctx: ?*anyopaque, word: u8) callconv(.c) void {
     _ = ctx;
-    s_vreg_cb_count += 1;
-    s_vreg_cb_last_word = word;
+    vreg_cb_count += 1;
+    vreg_cb_last_word = word;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
-    s_vreg_cb_count = 0;
-    s_vreg_cb_last_word = 0;
+    vreg_cb_count = 0;
+    vreg_cb_last_word = 0;
     _ = hal_vreg.ra8_vreg_attach_handler(null, null);
     _ = hal_vreg.ra8_vreg_deinit();
 }
@@ -97,28 +97,28 @@ test "vreg init null cfg" {
 test "vreg init bad vccsel" {
     prep();
     var cfg = makeCfgDcdc();
-    cfg.vccsel = k_t_vccsel_over;
+    cfg.vccsel = t_vccsel_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_init(&cfg));
 }
 
 test "vreg init bad mode" {
     prep();
     var cfg = makeCfgDcdc();
-    cfg.mode = k_t_mode_over;
+    cfg.mode = t_mode_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_init(&cfg));
 }
 
 test "vreg init bad ocp" {
     prep();
     var cfg = makeCfgDcdc();
-    cfg.ocp = k_t_ocp_over;
+    cfg.ocp = t_ocp_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_init(&cfg));
 }
 
 test "vreg init bad lv profile" {
     prep();
     var cfg = makeCfgLdo();
-    cfg.lv_profile = k_t_ocp_over;
+    cfg.lv_profile = t_ocp_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_init(&cfg));
 }
 
@@ -221,7 +221,7 @@ test "vreg get_status decoded" {
     const cfg = makeCfgDcdc();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_init(&cfg));
 
-    var st = std.mem.zeroes(hal_vreg.Ra8VregStatus);
+    var st: hal_vreg.Ra8VregStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&st));
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_mode_dcdc, st.mode);
     try std.testing.expectEqual(c.k_ra8_vreg_vccsel_3v0_to_3v6, st.vccsel_dec);
@@ -240,7 +240,7 @@ test "vreg get_status decoded (LDO + LV)" {
     const cfg = makeCfgLdo();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_init(&cfg));
 
-    var st = std.mem.zeroes(hal_vreg.Ra8VregStatus);
+    var st: hal_vreg.Ra8VregStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&st));
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_mode_ldo, st.mode);
     try std.testing.expectEqual(hal_vreg.k_ra8_vreg_lv_p0, st.lv_profile);
@@ -324,12 +324,12 @@ test "vreg attach + dispatch" {
 
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_attach_handler(stubVregCb, @ptrFromInt(0xCAFE)));
     hal_vreg.ra8_vreg_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_vreg_cb_count);
-    try std.testing.expectEqual(live, s_vreg_cb_last_word);
+    try std.testing.expectEqual(@as(u32, 1), vreg_cb_count);
+    try std.testing.expectEqual(live, vreg_cb_last_word);
 
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_attach_handler(null, null));
     hal_vreg.ra8_vreg_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_vreg_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), vreg_cb_count);
 }
 
 test "vreg deinit clears regs" {
@@ -362,7 +362,7 @@ test "vreg MC/DC: set_mode + get_status 2-cond decisions" {
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_set_mode(hal_vreg.k_ra8_vreg_mode_dcdc));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vreg.ra8_vreg_set_mode(99));
 
-    var out = std.mem.zeroes(hal_vreg.Ra8VregStatus);
+    var out: hal_vreg.Ra8VregStatus = .{};
     c.ra8_vreg_dcdcctl().* = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal_vreg.ra8_vreg_get_status(&out));
     try std.testing.expect(!out.dcdc_ready);

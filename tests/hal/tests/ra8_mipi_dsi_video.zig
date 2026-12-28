@@ -6,28 +6,28 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_test_max_return_pkt: u16 = 64;
-const k_test_param0: u8 = 0xAA;
-const k_test_param1: u8 = 0x55;
-const k_test_bad_vc: u8 = 9;
-const k_test_video_h_act: u16 = 1024;
-const k_test_video_v_act: u16 = 600;
-const k_test_video_hsa: u16 = 12;
-const k_test_video_hbp: u16 = 64;
-const k_test_video_hfp: u16 = 32;
-const k_test_video_vsa: u16 = 4;
-const k_test_video_vbp: u16 = 8;
-const k_test_video_vfp: u16 = 6;
-const k_test_ulps_wkup: u8 = 0x40;
-const k_test_rx_payload_w0: u32 = 0xDEADBEEF;
-const k_test_rx_payload_w1: u32 = 0xCAFEBABE;
-const k_test_rx_payload_w2: u32 = 0x12345678;
-const k_test_rx_payload_w3: u32 = 0x90ABCDEF;
+const test_max_return_pkt: u16 = 64;
+const test_param0: u8 = 0xAA;
+const test_param1: u8 = 0x55;
+const test_bad_vc: u8 = 9;
+const test_video_h_act: u16 = 1024;
+const test_video_v_act: u16 = 600;
+const test_video_hsa: u16 = 12;
+const test_video_hbp: u16 = 64;
+const test_video_hfp: u16 = 32;
+const test_video_vsa: u16 = 4;
+const test_video_vbp: u16 = 8;
+const test_video_vfp: u16 = 6;
+const test_ulps_wkup: u8 = 0x40;
+const test_rx_payload_w0: u32 = 0xDEADBEEF;
+const test_rx_payload_w1: u32 = 0xCAFEBABE;
+const test_rx_payload_w2: u32 = 0x12345678;
+const test_rx_payload_w3: u32 = 0x90ABCDEF;
 
-const k_t_rx_payload_b0: u32 = 0x12;
-const k_t_rx_payload_b1: u32 = 0x34;
-const k_t_ack_err_word: u32 = 0x0001A55A;
-const k_t_timing_over: u16 = 0xFFFF;
+const t_rx_payload_b0: u32 = 0x12;
+const t_rx_payload_b1: u32 = 0x34;
+const t_ack_err_word: u32 = 0x0001A55A;
+const t_timing_over: u16 = 0xFFFF;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -38,8 +38,8 @@ fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
         .lane_count = c.k_ra8_mipi_dsi_lanes_2,
         .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
-        .max_return_packet_size = k_test_max_return_pkt,
-        .ulps_wakeup_period = k_test_ulps_wkup,
+        .max_return_packet_size = test_max_return_pkt,
+        .ulps_wakeup_period = test_ulps_wkup,
         .ecc_check_enable = true,
         .eotp_enable = true,
         .scramble_enable = false,
@@ -70,14 +70,14 @@ fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
 
 fn makeTiming() c.Ra8MipiDsiVideoTiming {
     return .{
-        .horizontal_sync = k_test_video_hsa,
-        .horizontal_back_porch = k_test_video_hbp,
-        .horizontal_active = k_test_video_h_act,
-        .horizontal_front_porch = k_test_video_hfp,
-        .vertical_sync = k_test_video_vsa,
-        .vertical_back_porch = k_test_video_vbp,
-        .vertical_active = k_test_video_v_act,
-        .vertical_front_porch = k_test_video_vfp,
+        .horizontal_sync = test_video_hsa,
+        .horizontal_back_porch = test_video_hbp,
+        .horizontal_active = test_video_h_act,
+        .horizontal_front_porch = test_video_hfp,
+        .vertical_sync = test_video_vsa,
+        .vertical_back_porch = test_video_vbp,
+        .vertical_active = test_video_v_act,
+        .vertical_front_porch = test_video_vfp,
     };
 }
 
@@ -91,14 +91,14 @@ fn makeVideoCfg() c.Ra8MipiDsiVideoCfg {
         .hfp_no_lp = false,
         .vsync_active_high = true,
         .hsync_active_high = true,
-        .vertical_sync_lines = k_test_video_vsa,
-        .vertical_active_lines = k_test_video_v_act,
-        .vertical_back_porch = k_test_video_vbp,
-        .vertical_front_porch = k_test_video_vfp,
-        .horizontal_sync_lines = k_test_video_hsa,
-        .horizontal_active_pixels = k_test_video_h_act,
-        .horizontal_back_porch = k_test_video_hbp,
-        .horizontal_front_porch = k_test_video_hfp,
+        .vertical_sync_lines = test_video_vsa,
+        .vertical_active_lines = test_video_v_act,
+        .vertical_back_porch = test_video_vbp,
+        .vertical_front_porch = test_video_vfp,
+        .horizontal_sync_lines = test_video_hsa,
+        .horizontal_active_pixels = test_video_h_act,
+        .horizontal_back_porch = test_video_hbp,
+        .horizontal_front_porch = test_video_hfp,
         .video_mode_delay = 0x40,
     };
 }
@@ -115,12 +115,12 @@ test "mipi_dsi video configure" {
     const reg = c.ra8_mipi_dsi();
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_dsi_dt_pixel_rgb888), (reg.*.VMPPSETR >> 16) & 0x3F);
     try std.testing.expect((reg.*.VMPPSETR & @as(u32, c.k_ra8_mipi_dsi_vmpp_txesync)) != 0);
-    try std.testing.expectEqual(@as(u32, k_test_video_vsa), reg.*.VMVSSETR & 0xFFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_v_act), (reg.*.VMVSSETR >> 16) & 0x7FFF);
+    try std.testing.expectEqual(@as(u32, test_video_vsa), reg.*.VMVSSETR & 0xFFF);
+    try std.testing.expectEqual(@as(u32, test_video_v_act), (reg.*.VMVSSETR >> 16) & 0x7FFF);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_dsi_video_configure(null));
     var bad = v;
-    bad.virtual_channel = @as(c.Ra8MipiDsiVc, k_test_bad_vc);
+    bad.virtual_channel = @as(c.Ra8MipiDsiVc, test_bad_vc);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_video_configure(&bad));
 }
 
@@ -214,7 +214,7 @@ test "mipi_dsi ack/error get" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
     const reg = c.ra8_mipi_dsi();
-    reg.*.AKEPACMSR = k_t_ack_err_word;
+    reg.*.AKEPACMSR = t_ack_err_word;
 
     var e: c.Ra8MipiDsiAckError = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_ack_error_get(&e));
@@ -232,7 +232,7 @@ test "mipi_dsi rx result decode" {
 
     const reg = c.ra8_mipi_dsi();
     reg.*.RXRSSR = c.k_ra8_mipi_dsi_rxrssr_slt0vld;
-    reg.*.RXRSS0R = k_t_rx_payload_b0 | (k_t_rx_payload_b1 << 8) | (0x06 << 16) |
+    reg.*.RXRSS0R = t_rx_payload_b0 | (t_rx_payload_b1 << 8) | (0x06 << 16) |
         @as(u32, c.k_ra8_mipi_dsi_rxrss_rxsuc);
 
     var r: c.Ra8MipiDsiRxResult = .{};
@@ -256,10 +256,10 @@ test "mipi_dsi rx payload read" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
     const reg = c.ra8_mipi_dsi();
-    reg.*.RXPPD0R = k_test_rx_payload_w0;
-    reg.*.RXPPD1R = k_test_rx_payload_w1;
-    reg.*.RXPPD2R = k_test_rx_payload_w2;
-    reg.*.RXPPD3R = k_test_rx_payload_w3;
+    reg.*.RXPPD0R = test_rx_payload_w0;
+    reg.*.RXPPD1R = test_rx_payload_w1;
+    reg.*.RXPPD2R = test_rx_payload_w2;
+    reg.*.RXPPD3R = test_rx_payload_w3;
 
     var dst: [c.k_ra8_mipi_dsi_payload_max]u8 = @splat(0);
     var got: u16 = 0;
@@ -353,14 +353,14 @@ test "mipi_dsi set_video_timing programmes VM* timing block" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_set_video_timing(&t));
 
     const reg = c.ra8_mipi_dsi();
-    try std.testing.expectEqual(@as(u32, k_test_video_vsa), reg.*.VMVSSETR & 0xFFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_v_act), (reg.*.VMVSSETR >> 16) & 0x7FFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_vbp), reg.*.VMVPSETR & 0x1FFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_vfp), (reg.*.VMVPSETR >> 16) & 0x1FFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_hsa), reg.*.VMHSSETR & 0xFFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_h_act), (reg.*.VMHSSETR >> 16) & 0x7FFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_hbp), reg.*.VMHPSETR & 0x1FFF);
-    try std.testing.expectEqual(@as(u32, k_test_video_hfp), (reg.*.VMHPSETR >> 16) & 0x1FFF);
+    try std.testing.expectEqual(@as(u32, test_video_vsa), reg.*.VMVSSETR & 0xFFF);
+    try std.testing.expectEqual(@as(u32, test_video_v_act), (reg.*.VMVSSETR >> 16) & 0x7FFF);
+    try std.testing.expectEqual(@as(u32, test_video_vbp), reg.*.VMVPSETR & 0x1FFF);
+    try std.testing.expectEqual(@as(u32, test_video_vfp), (reg.*.VMVPSETR >> 16) & 0x1FFF);
+    try std.testing.expectEqual(@as(u32, test_video_hsa), reg.*.VMHSSETR & 0xFFF);
+    try std.testing.expectEqual(@as(u32, test_video_h_act), (reg.*.VMHSSETR >> 16) & 0x7FFF);
+    try std.testing.expectEqual(@as(u32, test_video_hbp), reg.*.VMHPSETR & 0x1FFF);
+    try std.testing.expectEqual(@as(u32, test_video_hfp), (reg.*.VMHPSETR >> 16) & 0x1FFF);
 
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_dsi_dt_pixel_rgb888), (reg.*.VMPPSETR >> 16) & 0x3F);
 }
@@ -372,7 +372,7 @@ test "mipi_dsi set_video_timing rejects nullptr" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_dsi_set_video_timing(null));
 
     var bad = makeTiming();
-    bad.horizontal_active = k_t_timing_over;
+    bad.horizontal_active = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&bad));
 }
 
@@ -381,7 +381,7 @@ test "mipi_dsi send_command_short stages on VC0/LP" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
-    const params = [2]u8{ k_test_param0, k_test_param1 };
+    const params = [2]u8{ test_param0, test_param1 };
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_dsi_send_command_short(c.k_ra8_mipi_dsi_dt_dcs_short_write_1, &params),
@@ -466,15 +466,15 @@ test "mipi_dsi set_video_timing rejects every field overflow" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
 
     var t = makeTiming();
-    t.vertical_sync = k_t_timing_over;
+    t.vertical_sync = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
 
     t = makeTiming();
-    t.horizontal_back_porch = k_t_timing_over;
+    t.horizontal_back_porch = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
 
     t = makeTiming();
-    t.vertical_active = k_t_timing_over;
+    t.vertical_active = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
 }
 

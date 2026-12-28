@@ -6,11 +6,11 @@
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_t_rx_unset: u8 = 0xEE;
-const k_test_channel_0: u8 = 0;
-const k_test_channel_oor: u8 = 2;
-const k_test_tx_byte: u8 = 0xA5;
-const k_test_tx_alt: u8 = 0x5A;
+const t_rx_unset: u8 = 0xEE;
+const test_channel_0: u8 = 0;
+const test_channel_oor: u8 = 2;
+const test_tx_byte: u8 = 0xA5;
+const test_tx_alt: u8 = 0x5A;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -25,39 +25,39 @@ fn initTargetCh0() !void {
         .mode = c.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_init(k_test_channel_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_init(test_channel_0, &cfg));
 }
 
 test "spi_b_target: SPCR register image after init" {
     prep();
     try initTargetCh0();
 
-    const spcr = c.ra8_spi(k_test_channel_0).?.*.SPCR;
+    const spcr = c.ra8_spi(test_channel_0).?.*.SPCR;
     try std.testing.expect((spcr & @as(u32, c.k_ra8_spcr_mask_spe)) != 0);
     try std.testing.expect((spcr & @as(u32, c.k_ra8_spcr_mask_modfen)) != 0);
     try std.testing.expectEqual(@as(u32, 0), spcr & @as(u32, c.k_ra8_spcr_mask_mstr));
     try std.testing.expectEqual(@as(u32, 0), spcr & @as(u32, c.k_ra8_spcr_mask_sckase));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_channel_0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_channel_0));
 }
 
 test "spi_b_target: xfer roundtrip -- SPSR pre-staged" {
     prep();
     try initTargetCh0();
 
-    c.ra8_spi(k_test_channel_0).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
+    c.ra8_spi(test_channel_0).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
 
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_xfer(k_test_channel_0, k_test_tx_byte, &rx));
-    try std.testing.expectEqual(@as(u32, k_test_tx_byte), c.ra8_spi(k_test_channel_0).?.*.SPDR);
-    try std.testing.expectEqual(k_test_tx_byte, rx);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_xfer(test_channel_0, test_tx_byte, &rx));
+    try std.testing.expectEqual(@as(u32, test_tx_byte), c.ra8_spi(test_channel_0).?.*.SPDR);
+    try std.testing.expectEqual(test_tx_byte, rx);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_channel_0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_channel_0));
 }
 
 test "spi_b_target: init null cfg -> k_ra8_err_null_ptr" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_spi_b_target_init(k_test_channel_0, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_spi_b_target_init(test_channel_0, null));
 }
 
 test "spi_b_target: init OOR channel -> k_ra8_err_invalid_arg" {
@@ -68,41 +68,41 @@ test "spi_b_target: init OOR channel -> k_ra8_err_invalid_arg" {
         .mode = c.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_b_target_init(k_test_channel_oor, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_spi_b_target_init(test_channel_oor, &cfg));
 }
 
 test "spi_b_target: xfer OOR channel -> k_ra8_err_null_ptr" {
     prep();
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_spi_b_target_xfer(k_test_channel_oor, k_test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_spi_b_target_xfer(test_channel_oor, test_tx_byte, &rx));
 }
 
 test "spi_b_target: xfer null rx -> k_ra8_ok (discard)" {
     prep();
     try initTargetCh0();
 
-    c.ra8_spi(k_test_channel_0).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_xfer(k_test_channel_0, k_test_tx_alt, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_channel_0));
+    c.ra8_spi(test_channel_0).?.*.SPSR = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_b_target_xfer(test_channel_0, test_tx_alt, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_channel_0));
 }
 
 test "spi_b_target: SPSR wait armed to fail -> timeout on SPTEF" {
     prep();
     try initTargetCh0();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(k_test_channel_0).?.*.SPSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(test_channel_0).?.*.SPSR));
 
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_b_target_xfer(k_test_channel_0, k_test_tx_byte, &rx));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_channel_0));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_b_target_xfer(test_channel_0, test_tx_byte, &rx));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_channel_0));
 }
 
 test "spi_b_target: SPSR wait armed to fail -> timeout, rx untouched" {
     prep();
     try initTargetCh0();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(k_test_channel_0).?.*.SPSR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_spi(test_channel_0).?.*.SPSR));
 
-    var rx: u8 = k_t_rx_unset;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_b_target_xfer(k_test_channel_0, k_test_tx_byte, &rx));
+    var rx: u8 = t_rx_unset;
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_spi_b_target_xfer(test_channel_0, test_tx_byte, &rx));
     try std.testing.expectEqual(@as(u8, 0xEE), rx);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(k_test_channel_0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_deinit(test_channel_0));
 }

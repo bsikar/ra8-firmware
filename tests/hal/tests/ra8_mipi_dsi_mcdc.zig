@@ -1,33 +1,33 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC vectors for the ra8_mipi_dsi.c compound decisions.
+//! MC/DC vectors for the ra8_mipi_dsi compound decisions.
 
 const std = @import("std");
 const c = @import("hal_part2_api");
 
-const k_test_max_return_pkt: u16 = 64;
-const k_test_video_h_act: u16 = 1024;
-const k_test_video_v_act: u16 = 600;
-const k_test_video_hsa: u16 = 12;
-const k_test_video_hbp: u16 = 64;
-const k_test_video_hfp: u16 = 32;
-const k_test_video_vsa: u16 = 4;
-const k_test_video_vbp: u16 = 8;
-const k_test_video_vfp: u16 = 6;
-const k_test_ulps_wkup: u8 = 0x40;
+const test_max_return_pkt: u16 = 64;
+const test_video_h_act: u16 = 1024;
+const test_video_v_act: u16 = 600;
+const test_video_hsa: u16 = 12;
+const test_video_hbp: u16 = 64;
+const test_video_hfp: u16 = 32;
+const test_video_vsa: u16 = 4;
+const test_video_vbp: u16 = 8;
+const test_video_vfp: u16 = 6;
+const test_ulps_wkup: u8 = 0x40;
 
-const k_t_lp_buf_cap: usize = 128;
-const k_t_hs_buf_cap: usize = 1024;
-const k_t_over_cap: usize = 1100;
-const k_t_payload_b0: u8 = 0xAA;
-const k_t_payload_b1: u8 = 0xBB;
-const k_t_timing_over: u16 = 0xFFFF;
+const t_lp_buf_cap: usize = 128;
+const t_hs_buf_cap: usize = 1024;
+const t_over_cap: usize = 1100;
+const t_payload_b0: u8 = 0xAA;
+const t_payload_b1: u8 = 0xBB;
+const t_timing_over: u16 = 0xFFFF;
 
-const k_mcdc_dsi_lane_bad_5: u8 = 5;
-const k_mcdc_dsi_lp_over: u16 = 200;
-const k_mcdc_dsi_hs_over: u16 = 1100;
-const k_mcdc_dsi_long_len: u16 = 4;
+const mcdc_dsi_lane_bad_5: u8 = 5;
+const mcdc_dsi_lp_over: u16 = 200;
+const mcdc_dsi_hs_over: u16 = 1100;
+const mcdc_dsi_long_len: u16 = 4;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -38,8 +38,8 @@ fn makeCfg() c.Ra8MipiDsiConfig {
     return .{
         .lane_count = c.k_ra8_mipi_dsi_lanes_2,
         .clock_mode = c.k_ra8_mipi_dsi_clock_continuous,
-        .max_return_packet_size = k_test_max_return_pkt,
-        .ulps_wakeup_period = k_test_ulps_wkup,
+        .max_return_packet_size = test_max_return_pkt,
+        .ulps_wakeup_period = test_ulps_wkup,
         .ecc_check_enable = true,
         .eotp_enable = true,
         .scramble_enable = false,
@@ -70,14 +70,14 @@ fn makeCfgNonContinuous() c.Ra8MipiDsiConfig {
 
 fn makeTiming() c.Ra8MipiDsiVideoTiming {
     return .{
-        .horizontal_sync = k_test_video_hsa,
-        .horizontal_back_porch = k_test_video_hbp,
-        .horizontal_active = k_test_video_h_act,
-        .horizontal_front_porch = k_test_video_hfp,
-        .vertical_sync = k_test_video_vsa,
-        .vertical_back_porch = k_test_video_vbp,
-        .vertical_active = k_test_video_v_act,
-        .vertical_front_porch = k_test_video_vfp,
+        .horizontal_sync = test_video_hsa,
+        .horizontal_back_porch = test_video_hbp,
+        .horizontal_active = test_video_h_act,
+        .horizontal_front_porch = test_video_hfp,
+        .vertical_sync = test_video_vsa,
+        .vertical_back_porch = test_video_vbp,
+        .vertical_active = test_video_v_act,
+        .vertical_front_porch = test_video_vfp,
     };
 }
 
@@ -93,7 +93,7 @@ test "mipi_dsi MC/DC validate_cfg: lc!=1 && lc!=2" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_init(&cfg));
     prep();
     cfg = makeCfg();
-    cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, k_mcdc_dsi_lane_bad_5);
+    cfg.lane_count = @as(c.Ra8MipiDsiLaneCount, mcdc_dsi_lane_bad_5);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_init(&cfg));
 }
 
@@ -106,14 +106,14 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
         c.k_ra8_ok,
         c.ra8_mipi_dsi_send_long_packet(c.k_ra8_mipi_dsi_dt_null_packet, c.k_ra8_mipi_dsi_vc0, null, 0, false),
     );
-    const four = [k_mcdc_dsi_long_len]u8{ 0x01, 0x02, 0x03, 0x04 };
+    const four = [mcdc_dsi_long_len]u8{ 0x01, 0x02, 0x03, 0x04 };
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_dsi_send_long_packet(
             c.k_ra8_mipi_dsi_dt_dcs_long_write,
             c.k_ra8_mipi_dsi_vc0,
             &four,
-            k_mcdc_dsi_long_len,
+            mcdc_dsi_long_len,
             false,
         ),
     );
@@ -123,11 +123,11 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
             c.k_ra8_mipi_dsi_dt_dcs_long_write,
             c.k_ra8_mipi_dsi_vc0,
             null,
-            k_mcdc_dsi_long_len,
+            mcdc_dsi_long_len,
             false,
         ),
     );
-    var lp_buf: [k_t_lp_buf_cap]u8 = @splat(0);
+    var lp_buf: [t_lp_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_dsi_send_long_packet(
@@ -138,7 +138,7 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
             true,
         ),
     );
-    var hs_buf: [k_t_hs_buf_cap]u8 = @splat(0);
+    var hs_buf: [t_hs_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mipi_dsi_send_long_packet(
@@ -155,18 +155,18 @@ test "mipi_dsi MC/DC validate_cmd: null/LP/HS guards" {
             c.k_ra8_mipi_dsi_dt_dcs_long_write,
             c.k_ra8_mipi_dsi_vc0,
             &hs_buf,
-            k_mcdc_dsi_lp_over,
+            mcdc_dsi_lp_over,
             true,
         ),
     );
-    var big_buf: [k_t_over_cap]u8 = @splat(0);
+    var big_buf: [t_over_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_mipi_dsi_send_long_packet(
             c.k_ra8_mipi_dsi_dt_dcs_long_write,
             c.k_ra8_mipi_dsi_vc0,
             &big_buf,
-            k_mcdc_dsi_hs_over,
+            mcdc_dsi_hs_over,
             false,
         ),
     );
@@ -393,28 +393,28 @@ test "mipi_dsi MC/DC set_video_timing: sync+porch+active overflow" {
     var t = makeTiming();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.horizontal_sync = k_t_timing_over;
+    t.horizontal_sync = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.vertical_sync = k_t_timing_over;
+    t.vertical_sync = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.horizontal_back_porch = k_t_timing_over;
+    t.horizontal_back_porch = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.horizontal_front_porch = k_t_timing_over;
+    t.horizontal_front_porch = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.vertical_back_porch = k_t_timing_over;
+    t.vertical_back_porch = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.vertical_front_porch = k_t_timing_over;
+    t.vertical_front_porch = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.horizontal_active = k_t_timing_over;
+    t.horizontal_active = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
     t = makeTiming();
-    t.vertical_active = k_t_timing_over;
+    t.vertical_active = t_timing_over;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_dsi_set_video_timing(&t));
 }
 
@@ -486,7 +486,7 @@ test "mipi_dsi MC/DC program_descriptor: bta==read || p_rx!=NULL" {
     reg = c.ra8_mipi_dsi();
     reg.*.LINKSR = 0;
     var rx_only: [4]u8 = @splat(0);
-    const tx_buf = [2]u8{ k_t_payload_b0, k_t_payload_b1 };
+    const tx_buf = [2]u8{ t_payload_b0, t_payload_b1 };
     const cmd: c.Ra8MipiDsiCommand = .{
         .cmd_id = c.k_ra8_mipi_dsi_dt_dcs_short_write_1,
         .virtual_channel = c.k_ra8_mipi_dsi_vc0,

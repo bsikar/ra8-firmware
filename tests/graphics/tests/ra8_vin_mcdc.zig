@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_vin_mcdc.c`.
+//! Unit tests for `ra8_vin_mcdc`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 const hal_vin = @import("ra8_hal_ext").vin(c);
 const vin_util = @import("vin_test_util.zig").forC(c);
 
-const k_t_capture_cap: usize = 1024;
-const k_t_capture_align: usize = 128;
-const k_t_field_bad: u8 = 99;
+const t_capture_cap: usize = 1024;
+const t_capture_align: usize = 128;
+const t_field_bad: u8 = 99;
 
-var s_mcdc_capture_buf: [k_t_capture_cap]u8 align(k_t_capture_align) = @splat(0);
+var mcdc_capture_buf: [t_capture_cap]u8 align(t_capture_align) = @splat(0);
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -45,9 +45,9 @@ test "vin set_framebuffers MC/DC: mb1==0 && mb2==0 && mb3==0" {
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_framebuffers(0, 0, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(vin_util.k_ra8_vin_test_fb1, 0, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(0, vin_util.k_ra8_vin_test_fb2, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(0, 0, vin_util.k_ra8_vin_test_fb3));
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(vin_util.ra8_vin_test_fb1, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(0, vin_util.ra8_vin_test_fb2, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_framebuffers(0, 0, vin_util.ra8_vin_test_fb3));
 }
 
 test "vin capture_arm MC/DC: mode != {single, cont, cont_field_skip}" {
@@ -147,11 +147,11 @@ test "vin capture_start MC/DC: 4-cond OR geometry" {
     const cfg = vin_util.makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_capture_start(&s_mcdc_capture_buf, 640, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&s_mcdc_capture_buf, 0, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&s_mcdc_capture_buf, 640, 0, hal_vin.k_ra8_vin_input_ycbcr422_8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&s_mcdc_capture_buf, 4097, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&s_mcdc_capture_buf, 640, 4097, hal_vin.k_ra8_vin_input_ycbcr422_8));
+    try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_capture_start(&mcdc_capture_buf, 640, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&mcdc_capture_buf, 0, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&mcdc_capture_buf, 640, 0, hal_vin.k_ra8_vin_input_ycbcr422_8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&mcdc_capture_buf, 4097, 480, hal_vin.k_ra8_vin_input_ycbcr422_8));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_capture_start(&mcdc_capture_buf, 640, 4097, hal_vin.k_ra8_vin_input_ycbcr422_8));
 }
 
 test "vin set_uds_passband MC/DC: v||h > max_bw" {
@@ -172,12 +172,12 @@ test "vin set_data_mode MC/DC: conv||y > max" {
     var m: hal_vin.Ra8VinDataMode = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_data_mode(&m));
 
-    m.conv_mode = k_t_field_bad;
+    m.conv_mode = t_field_bad;
     m.y_mode = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_data_mode(&m));
 
     m.conv_mode = 0;
-    m.y_mode = k_t_field_bad;
+    m.y_mode = t_field_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_data_mode(&m));
 }
 
@@ -189,12 +189,12 @@ test "vin set_csi_input MC/DC: vc||dt > max" {
     var in: hal_vin.Ra8VinCsiInput = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal_vin.ra8_vin_set_csi_input(&in));
 
-    in.virtual_channel = k_t_field_bad;
+    in.virtual_channel = t_field_bad;
     in.data_type = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_csi_input(&in));
 
     in.virtual_channel = 0;
-    in.data_type = k_t_field_bad;
+    in.data_type = t_field_bad;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_vin.ra8_vin_set_csi_input(&in));
 }
 

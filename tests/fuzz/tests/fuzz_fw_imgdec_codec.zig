@@ -13,9 +13,9 @@ const fuzz_common = @import("fuzz_common.zig");
 const max_input: usize = 16384;
 const max_dim: u32 = 64;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_scratch_buf: [256 * 1024]u8 align(16) = undefined;
-var s_dst_buf: [max_dim * max_dim * 4]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var scratch_buf: [256 * 1024]u8 align(16) = undefined;
+var dst_buf: [max_dim * max_dim * 4]u8 = undefined;
 
 fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
@@ -24,8 +24,8 @@ fn fuzzOne(data: []const u8) void {
 
     const px_formats = [_]imgdec.PixelFormat{ .gray8, .rgb565, .rgb888, .rgba8888 };
     const px = px_formats[data[0] % px_formats.len];
-    var scratch = imgdec.ScratchArena.init(&s_scratch_buf);
-    _ = imgdec.decode(data, &scratch, &s_dst_buf, .{
+    var scratch = imgdec.ScratchArena.init(&scratch_buf);
+    _ = imgdec.decode(data, &scratch, &dst_buf, .{
         .pixel_format = px,
         .max_width = max_dim,
         .max_height = max_dim,
@@ -56,7 +56,7 @@ test "fw_imgdec_codec corpus seeds replay safely across png, jpeg, bmp, and gif"
 test "fuzz: fw_imgdec_codec png, jpeg, bmp, and gif decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_imgdec_codec);

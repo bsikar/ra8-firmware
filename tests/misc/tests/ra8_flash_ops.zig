@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_flash_ops.c`.
+//! Unit tests for `ra8_flash_ops`.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 const soc = @import("ra8_regs");
 
-const k_flash_ops_stamp_mrcrtea: u32 = 0xC0DECAFE;
-const k_flash_ops_stamp_mrcpea: u32 = 0x42424242;
-const k_flash_ops_lit_xff: u8 = 0xFF;
-const k_flash_ops_lit_64: usize = 64;
+const flash_ops_stamp_mrcrtea: u32 = 0xC0DECAFE;
+const flash_ops_stamp_mrcpea: u32 = 0x42424242;
+const flash_ops_lit_xff: u8 = 0xFF;
+const flash_ops_lit_64: usize = 64;
 
-var s_cb_invocations: u32 = 0;
-var s_cb_last_src: c.Ra8FlashIrqSrc = 0;
-var s_cb_last_addr: u32 = 0;
-var s_cb_last_status: u32 = 0;
-var s_cb_last_ctx: ?*anyopaque = null;
+var cb_invocations: u32 = 0;
+var cb_last_src: c.Ra8FlashIrqSrc = 0;
+var cb_last_addr: u32 = 0;
+var cb_last_status: u32 = 0;
+var cb_last_ctx: ?*anyopaque = null;
 
-fn internalTestCallback(ev: ?*const c.Ra8FlashIsrEvent) callconv(.c) void {
-    s_cb_invocations += 1;
-    s_cb_last_src = ev.?.*.src;
-    s_cb_last_addr = ev.?.*.fault_addr;
-    s_cb_last_status = ev.?.*.status_word;
-    s_cb_last_ctx = ev.?.*.user_ctx;
+fn testCallback(ev: ?*const c.Ra8FlashIsrEvent) callconv(.c) void {
+    cb_invocations += 1;
+    cb_last_src = ev.?.*.src;
+    cb_last_addr = ev.?.*.fault_addr;
+    cb_last_status = ev.?.*.status_word;
+    cb_last_ctx = ev.?.*.user_ctx;
 }
 
 test "flash set_irq_enable" {
@@ -88,27 +88,27 @@ test "flash set_irq_enable" {
 
 test "flash dispatch_isr" {
     c.ra8_fake_mmap_reset();
-    s_cb_invocations = 0;
+    cb_invocations = 0;
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcraes)).* = @intCast(soc.flash.k_ra8_mrcraes_mask_any);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(null, null));
     _ = c.ra8_flash_dispatch_isr();
-    try std.testing.expectEqual(@as(u32, 0), s_cb_invocations);
+    try std.testing.expectEqual(@as(u32, 0), cb_invocations);
     try std.testing.expectEqual(@as(u8, 0), soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcraes)).*);
 
     const sentinel: *anyopaque = @ptrFromInt(0xDEADBEEF);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(internalTestCallback, sentinel));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(testCallback, sentinel));
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcraes)).* = @intCast(soc.flash.k_ra8_mrcraes_mask_tederrc);
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrtea)).* = k_flash_ops_stamp_mrcrtea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcrtea)).* = flash_ops_stamp_mrcrtea;
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_prgerrc);
-    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcpea)).* = k_flash_ops_stamp_mrcpea;
+    soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mrcpea)).* = flash_ops_stamp_mrcpea;
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.k_ra8_mram_off_mstatr)).* = @intCast(soc.flash.k_ra8_mstatr_mask_mrdy);
 
     const n = c.ra8_flash_dispatch_isr();
     try std.testing.expectEqual(@as(u32, 3), n);
-    try std.testing.expectEqual(@as(u32, 3), s_cb_invocations);
-    try std.testing.expectEqual(c.k_ra8_flash_irq_extra_ready, s_cb_last_src);
-    try std.testing.expectEqual(@as(usize, 0xDEADBEEF), @intFromPtr(s_cb_last_ctx));
+    try std.testing.expectEqual(@as(u32, 3), cb_invocations);
+    try std.testing.expectEqual(c.k_ra8_flash_irq_extra_ready, cb_last_src);
+    try std.testing.expectEqual(@as(usize, 0xDEADBEEF), @intFromPtr(cb_last_ctx));
     try std.testing.expectEqual(@as(u8, 0), soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcraes)).*);
     try std.testing.expectEqual(
         @as(u8, 0),
@@ -118,7 +118,7 @@ test "flash dispatch_isr" {
 
 test "flash callback_set idempotent" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(internalTestCallback, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(testCallback, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(null, null));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_flash_dispatch_isr());
 }
@@ -197,7 +197,7 @@ test "flash blank_check paths" {
 
     const ofs_ptr: [*]volatile u8 = @ptrFromInt(c.k_test_addr_extra_in);
     for (0..16) |i| {
-        ofs_ptr[i] = k_flash_ops_lit_xff;
+        ofs_ptr[i] = flash_ops_lit_xff;
     }
     blank = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_blank_check(c.k_test_addr_extra_in, 16, &blank));
@@ -226,7 +226,7 @@ test "flash status decoder" {
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = @intCast(soc.flash.k_ra8_mrcbprot0_key_lock);
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = @intCast(soc.flash.k_ra8_mrcbprot1_key_unlock);
 
-    var s = std.mem.zeroes(c.Ra8FlashStatus);
+    var s: c.Ra8FlashStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_status(&s));
     try std.testing.expect(s.programming_busy);
     try std.testing.expect(s.erase_busy);
@@ -245,7 +245,7 @@ test "flash status clean" {
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = @intCast(soc.flash.k_ra8_mrcbprot0_key_unlock);
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = @intCast(soc.flash.k_ra8_mrcbprot1_key_unlock);
 
-    var s = std.mem.zeroes(c.Ra8FlashStatus);
+    var s: c.Ra8FlashStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_status(&s));
     try std.testing.expect(!s.programming_busy);
     try std.testing.expect(!s.illegal_command);
@@ -282,10 +282,10 @@ test "flash lock_set programs MRCBPROT0 for NS addresses" {
 test "flash lock_set programs MRCBPROT1 for S addresses" {
     c.ra8_fake_mmap_reset();
 
-    const s_addr: usize = soc.flash.k_ra8_flash_code_start + 0x80000;
+    const addr: usize = soc.flash.k_ra8_flash_code_start + 0x80000;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_flash_lock_set(s_addr, @intCast(soc.flash.k_ra8_mrcbprot1_key_lock)),
+        c.ra8_flash_lock_set(addr, @intCast(soc.flash.k_ra8_mrcbprot1_key_lock)),
     );
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.flash.k_ra8_mrcbprot1_key_lock)),
@@ -338,7 +338,7 @@ test "flash write MC/DC: len==0 || (len % page) != 0" {
     const cfg = c.make_cfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    const buf: [k_flash_ops_lit_64]u8 = @splat(0);
+    const buf: [flash_ops_lit_64]u8 = @splat(0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(soc.flash.k_ra8_flash_code_start, &buf, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_flash_write(soc.flash.k_ra8_flash_code_start, &buf, 33));
@@ -372,7 +372,7 @@ test "flash blank_check MC/DC: in_code window AND (both bounds)" {
 
 test "flash status MC/DC: OR pairs in busy/illegal/protected" {
     c.ra8_fake_mmap_reset();
-    var s = std.mem.zeroes(c.Ra8FlashStatus);
+    var s: c.Ra8FlashStatus = .{};
 
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot0)).* = 0x0001;
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.k_ra8_mram_off_mrcbprot1)).* = 0x0001;

@@ -1,22 +1,22 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the IWDT driver (ra8_iwdt.c).
+//! Unit tests for the IWDT driver (ra8_iwdt).
 
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_iwdt_refresh_rounds: u8 = 5;
-const k_iwdt_refresh_second: u8 = 0x5A;
-const k_iwdt_status_counter: u16 = 0x1234;
+const iwdt_refresh_rounds: u8 = 5;
+const iwdt_refresh_second: u8 = 0x5A;
+const iwdt_status_counter: u16 = 0x1234;
 
-var s_iwdt_cb_count: u32 = 0;
-var s_iwdt_cb_last_mask: u16 = 0;
+var iwdt_cb_count: u32 = 0;
+var iwdt_cb_last_mask: u16 = 0;
 
 fn stubIwdtCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
     _ = ctx;
-    s_iwdt_cb_count += 1;
-    s_iwdt_cb_last_mask = mask;
+    iwdt_cb_count += 1;
+    iwdt_cb_last_mask = mask;
 }
 
 test "ra8_iwdt_init returns ok" {
@@ -37,14 +37,14 @@ test "ra8_iwdt_refresh_deferred writes 0x00,0xFF to IWDTRR" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_iwdt();
-    reg.*.IWDTRR = k_iwdt_refresh_second;
+    reg.*.IWDTRR = iwdt_refresh_second;
     c.ra8_iwdt_refresh_deferred();
     try std.testing.expectEqual(@as(u8, c.k_ra8_iwdt_refresh_b), reg.*.IWDTRR);
 }
 
 test "ra8_iwdt_refresh_deferred multiple calls" {
     c.ra8_fake_mmap_reset();
-    for (0..k_iwdt_refresh_rounds) |_| {
+    for (0..iwdt_refresh_rounds) |_| {
         c.ra8_iwdt_refresh_deferred();
     }
     try std.testing.expectEqual(@as(u8, c.k_ra8_iwdt_refresh_b), c.ra8_iwdt().*.IWDTRR);
@@ -65,7 +65,7 @@ test "iwdt get_status" {
 
 test "iwdt get_status masks out CNTVAL[13:0]" {
     c.ra8_fake_mmap_reset();
-    c.ra8_iwdt().*.IWDTSR = k_iwdt_status_counter | @as(u16, c.k_ra8_iwdt_status_underflow);
+    c.ra8_iwdt().*.IWDTSR = iwdt_status_counter | @as(u16, c.k_ra8_iwdt_status_underflow);
 
     var mask: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_get_status(&mask));
@@ -74,7 +74,7 @@ test "iwdt get_status masks out CNTVAL[13:0]" {
 
 test "iwdt get_counter mirrors FSP R_IWDT_CounterGet" {
     c.ra8_fake_mmap_reset();
-    c.ra8_iwdt().*.IWDTSR = k_iwdt_status_counter | @as(u16, c.k_ra8_iwdt_status_underflow);
+    c.ra8_iwdt().*.IWDTSR = iwdt_status_counter | @as(u16, c.k_ra8_iwdt_status_underflow);
 
     var cnt: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_get_counter(&cnt));
@@ -91,17 +91,17 @@ test "iwdt clear_status" {
 
 test "iwdt attach + dispatch" {
     c.ra8_fake_mmap_reset();
-    s_iwdt_cb_count = 0;
-    s_iwdt_cb_last_mask = 0;
+    iwdt_cb_count = 0;
+    iwdt_cb_last_mask = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_attach_handler(stubIwdtCb, @ptrFromInt(0x55)));
     c.ra8_iwdt().*.IWDTSR = @as(u16, c.k_ra8_iwdt_status_underflow);
     c.ra8_iwdt_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_iwdt_cb_count);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_iwdt_status_underflow), s_iwdt_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), iwdt_cb_count);
+    try std.testing.expectEqual(@as(u16, c.k_ra8_iwdt_status_underflow), iwdt_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_iwdt_attach_handler(null, null));
     c.ra8_iwdt().*.IWDTSR = @as(u16, c.k_ra8_iwdt_status_refresh);
     c.ra8_iwdt_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_iwdt_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), iwdt_cb_count);
 }

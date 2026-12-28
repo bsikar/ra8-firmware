@@ -12,7 +12,7 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 16384;
-var s_in_buf: [max_input]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
 
 fn walkSubgraph(sg: npu.tflite.SubGraph) void {
     _ = sg.name() catch {};
@@ -115,7 +115,7 @@ test "fw_npu corpus seeds replay safely across FlatBuffer, TFLite, and Vela pars
 test "fuzz: fw_npu flatbuffer, tflite model, and vela command-stream parsers" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_npu);

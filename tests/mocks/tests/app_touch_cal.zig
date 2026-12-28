@@ -6,16 +6,16 @@
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_t_tc_fb_w: u16 = 512;
-const k_t_tc_fb_h: u16 = 512;
-const k_t_tc_inset_px: i32 = 40;
-const k_t_tc_verify_tol: i32 = 2;
+const t_tc_fb_w: u16 = 512;
+const t_tc_fb_h: u16 = 512;
+const t_tc_inset_px: i32 = 40;
+const t_tc_verify_tol: i32 = 2;
 
-const k_t_tc_gain: i32 = 8;
-const k_t_tc_off_x: i32 = 100;
-const k_t_tc_off_y: i32 = 200;
+const t_tc_gain: i32 = 8;
+const t_tc_off_x: i32 = 100;
+const t_tc_off_y: i32 = 200;
 
-const k_t_tc_n: usize = 5;
+const t_tc_n: usize = 5;
 
 fn tcPixelInBounds(v: i32, dim: i32) bool {
     return (v >= 0) and (v < dim);
@@ -34,10 +34,10 @@ fn tcAxisErr(a: i32, b: i32) i32 {
     return if (d < 0) -d else d;
 }
 
-fn tcBuildTargets(t: *[k_t_tc_n]c.FwTouchCalPoint) void {
-    const w: i32 = k_t_tc_fb_w;
-    const h: i32 = k_t_tc_fb_h;
-    const ins: i32 = k_t_tc_inset_px;
+fn tcBuildTargets(t: *[t_tc_n]c.FwTouchCalPoint) void {
+    const w: i32 = t_tc_fb_w;
+    const h: i32 = t_tc_fb_h;
+    const ins: i32 = t_tc_inset_px;
     t[0] = .{ .x = ins, .y = ins };
     t[1] = .{ .x = w - 1 - ins, .y = ins };
     t[2] = .{ .x = w - 1 - ins, .y = h - 1 - ins };
@@ -47,16 +47,16 @@ fn tcBuildTargets(t: *[k_t_tc_n]c.FwTouchCalPoint) void {
 
 fn tcSynthRaw(screen: c.FwTouchCalPoint) c.FwTouchCalPoint {
     return .{
-        .x = (screen.x * k_t_tc_gain) + k_t_tc_off_x,
-        .y = (screen.y * k_t_tc_gain) + k_t_tc_off_y,
+        .x = (screen.x * t_tc_gain) + t_tc_off_x,
+        .y = (screen.y * t_tc_gain) + t_tc_off_y,
     };
 }
 
 // MC/DC: Decision `(v >= 0) && (v < dim)` (3 vectors).
 test "touch_cal: pixel-in-bounds MC/DC" {
-    try std.testing.expect(tcPixelInBounds(100, k_t_tc_fb_w));
-    try std.testing.expect(!tcPixelInBounds(-1, k_t_tc_fb_w));
-    try std.testing.expect(!tcPixelInBounds(512, k_t_tc_fb_w));
+    try std.testing.expect(tcPixelInBounds(100, t_tc_fb_w));
+    try std.testing.expect(!tcPixelInBounds(-1, t_tc_fb_w));
+    try std.testing.expect(!tcPixelInBounds(512, t_tc_fb_w));
 }
 
 // MC/DC: Decision `(rc == k_ra8_ok) && (got >= 1)` (3 vectors).
@@ -68,7 +68,7 @@ test "touch_cal: sample-usable MC/DC" {
 
 // MC/DC: Decision `(run_rc == ok) && (maxerr <= tol) && blob_ok` (4 vectors).
 test "touch_cal: cal-pass verdict MC/DC" {
-    const tol: i32 = k_t_tc_verify_tol;
+    const tol: i32 = t_tc_verify_tol;
     try std.testing.expect(tcCalPass(c.k_ra8_ok, 0, tol, true));
     try std.testing.expect(!tcCalPass(c.k_ra8_err_hw_error, 0, tol, true));
     try std.testing.expect(!tcCalPass(c.k_ra8_ok, 3, tol, true));
@@ -82,11 +82,11 @@ test "touch_cal: axis-error" {
 }
 
 test "touch_cal: end-to-end solve residual 0" {
-    var targets: [k_t_tc_n]c.FwTouchCalPoint = @splat(.{});
-    var raws: [k_t_tc_n]c.FwTouchCalPoint = @splat(.{});
+    var targets: [t_tc_n]c.FwTouchCalPoint = @splat(.{});
+    var raws: [t_tc_n]c.FwTouchCalPoint = @splat(.{});
     tcBuildTargets(&targets);
     var i: usize = 0;
-    while (i < k_t_tc_n) : (i += 1) {
+    while (i < t_tc_n) : (i += 1) {
         raws[i] = tcSynthRaw(targets[i]);
     }
 
@@ -98,7 +98,7 @@ test "touch_cal: end-to-end solve residual 0" {
     try std.testing.expectEqual(@as(i32, 2248), raws[4].y);
 
     var m: c.FwTouchCalMatrix = .{};
-    const rc = c.fw_touch_cal_compute(&raws, &targets, k_t_tc_n, &m);
+    const rc = c.fw_touch_cal_compute(&raws, &targets, t_tc_n, &m);
     try std.testing.expectEqual(c.k_ra8_ok, rc);
 
     var blob0: [c.k_ra8_touch_cal_blob_size]u8 = @splat(0);
@@ -111,16 +111,16 @@ test "touch_cal: end-to-end solve residual 0" {
 
     var worst: i32 = 0;
     i = 0;
-    while (i < k_t_tc_n) : (i += 1) {
+    while (i < t_tc_n) : (i += 1) {
         var screen: c.FwTouchCalPoint = .{};
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.fw_touch_cal_apply(raws[i], &back, k_t_tc_fb_w, k_t_tc_fb_h, &screen),
+            c.fw_touch_cal_apply(raws[i], &back, t_tc_fb_w, t_tc_fb_h, &screen),
         );
         const ex = tcAxisErr(screen.x, targets[i].x);
         const ey = tcAxisErr(screen.y, targets[i].y);
         worst = @max(worst, @max(ex, ey));
     }
     try std.testing.expectEqual(@as(i32, 0), worst);
-    try std.testing.expect(tcCalPass(rc, worst, k_t_tc_verify_tol, true));
+    try std.testing.expect(tcCalPass(rc, worst, t_tc_verify_tol, true));
 }

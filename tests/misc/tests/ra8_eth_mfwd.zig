@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_eth_mfwd.c`.
+//! Unit tests for `ra8_eth_mfwd`.
 
 const std = @import("std");
 const c = @import("misc_eth_api");
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
-const k_mfwd_probe_sts_a: u32 = 0xABCD;
-const k_mfwd_probe_sts_b: u32 = 0xDEAD;
-const k_mfwd_probe_sts_wide: u32 = 0xFEEDFACE;
+const mfwd_probe_sts_a: u32 = 0xABCD;
+const mfwd_probe_sts_b: u32 = 0xDEAD;
+const mfwd_probe_sts_wide: u32 = 0xFEEDFACE;
 
-var s_mfwd_cb_count: u32 = 0;
-var s_mfwd_cb_last_mask: u32 = 0;
+var mfwd_cb_count: u32 = 0;
+var mfwd_cb_last_mask: u32 = 0;
 
 fn stubMfwdCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_mfwd_cb_count += 1;
-    s_mfwd_cb_last_mask = mask;
+    mfwd_cb_count += 1;
+    mfwd_cb_last_mask = mask;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_mfwd_cb_count = 0;
-    s_mfwd_cb_last_mask = 0;
+    mfwd_cb_count = 0;
+    mfwd_cb_last_mask = 0;
 }
 
 test "mfwd init" {
@@ -41,7 +41,7 @@ test "mfwd deinit" {
 
 test "mfwd status read + clear" {
     prep();
-    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_wide;
+    soc.ether.ra8_mfwd().*.MFWD_STS = mfwd_probe_sts_wide;
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xFEEDFACE), mask);
@@ -55,15 +55,15 @@ test "mfwd attach + dispatch" {
         c.k_ra8_ok,
         hal.eth.mfwd.ra8_eth_mfwd_attach_handler(stubMfwdCb, @ptrFromInt(0xA0)),
     );
-    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_a;
+    soc.ether.ra8_mfwd().*.MFWD_STS = mfwd_probe_sts_a;
     hal.eth.mfwd.ra8_eth_mfwd_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
-    try std.testing.expectEqual(@as(u32, 0xABCD), s_mfwd_cb_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), mfwd_cb_count);
+    try std.testing.expectEqual(@as(u32, 0xABCD), mfwd_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_attach_handler(null, null));
-    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_b;
+    soc.ether.ra8_mfwd().*.MFWD_STS = mfwd_probe_sts_b;
     hal.eth.mfwd.ra8_eth_mfwd_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), mfwd_cb_count);
 }
 
 test "mfwd power transition" {

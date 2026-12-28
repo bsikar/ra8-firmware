@@ -2,26 +2,26 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: single-region MPU RO partition demo.
-//! Mirrors examples/ek_ra8d2/mpu_partition_simple/src/main.c.
+//! Mirrors examples/ek_ra8d2/mpu_partition_simple/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_test_mpu_simple_size: u32 = 32;
-const k_test_mpu_simple_size_bad: u32 = 17;
-const k_test_mpu_simple_mair0: u32 = 0x0000_00FF;
-const k_test_mpu_simple_dregion16: u32 = 0x0000_1000;
+const test_mpu_simple_size: u32 = 32;
+const test_mpu_simple_size_bad: u32 = 17;
+const test_mpu_simple_mair0: u32 = 0x0000_00FF;
+const test_mpu_simple_dregion16: u32 = 0x0000_1000;
 
-var s_buf: [k_test_mpu_simple_size]u8 align(32) = @splat(0);
+var buf: [test_mpu_simple_size]u8 align(32) = @splat(0);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_mpu_regs().*.TYPE = k_test_mpu_simple_dregion16;
+    c.ra8_mpu_regs().*.TYPE = test_mpu_simple_dregion16;
 }
 
 fn makeRegion(size: u32) c.Ra8MpuRegion {
-    var region = std.mem.zeroes(c.Ra8MpuRegion);
-    region.base = @intFromPtr(&s_buf[0]);
+    var region: c.Ra8MpuRegion = .{};
+    region.base = @intFromPtr(&buf[0]);
     region.size = size;
     region.priv = c.k_ra8_mpu_perm_ro;
     region.unpriv = c.k_ra8_mpu_perm_ro;
@@ -32,10 +32,10 @@ fn makeRegion(size: u32) c.Ra8MpuRegion {
 }
 
 fn makeCfg(region: *const c.Ra8MpuRegion) c.Ra8MpuCfg {
-    var cfg = std.mem.zeroes(c.Ra8MpuCfg);
+    var cfg: c.Ra8MpuCfg = .{};
     cfg.regions = @ptrCast(region);
     cfg.region_count = 1;
-    cfg.mair0 = k_test_mpu_simple_mair0;
+    cfg.mair0 = test_mpu_simple_mair0;
     cfg.mair1 = 0;
     cfg.privdefena = true;
     cfg.hfnmiena = false;
@@ -44,7 +44,7 @@ fn makeCfg(region: *const c.Ra8MpuRegion) c.Ra8MpuCfg {
 
 test "mpu_partition_simple: configure single RO region" {
     resetWorld();
-    const region = makeRegion(k_test_mpu_simple_size);
+    const region = makeRegion(test_mpu_simple_size);
     const cfg = makeCfg(&region);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpu_configure(&cfg));
 }
@@ -56,7 +56,7 @@ test "mpu_partition_simple: NULL cfg rejected" {
 
 test "mpu_partition_simple: non-power-of-two size rejected" {
     resetWorld();
-    const region = makeRegion(k_test_mpu_simple_size_bad);
+    const region = makeRegion(test_mpu_simple_size_bad);
     const cfg = makeCfg(&region);
     try std.testing.expect(c.ra8_mpu_configure(&cfg) != c.k_ra8_ok);
 }

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test for examples/ek_ra8d2/gpt_capture_input/src/main.c.
+//! Integration test for examples/ek_ra8d2/gpt_capture_input/src/main.
 //! Replays the falling-edge detector and the GPT init / read pair
 //! the demo uses to approximate input capture.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_test_gpt_capture_period: u32 = 0xFFFF_FFFF;
-const k_test_gpt_capture_channel: u8 = 0;
-const k_test_gpt_capture_bad_chan: u8 = 99;
+const test_gpt_capture_period: u32 = 0xFFFF_FFFF;
+const test_gpt_capture_channel: u8 = 0;
+const test_gpt_capture_bad_chan: u8 = 99;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -24,10 +24,10 @@ fn edgeDetect(prev: *c.Ra8BoardSwState, now: c.Ra8BoardSwState) bool {
 }
 
 fn makeCaptureCfg() c.Ra8GptCfg {
-    var cfg = std.mem.zeroes(c.Ra8GptCfg);
+    var cfg: c.Ra8GptCfg = .{};
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_64;
-    cfg.period = k_test_gpt_capture_period;
+    cfg.period = test_gpt_capture_period;
     cfg.duty_a = 0;
     cfg.duty_b = 0;
     cfg.auto_start = true;
@@ -64,12 +64,12 @@ test "gpt_capture: falling edge V3 (released->released = false)" {
 test "gpt_capture: ra8_gpt_init free-run config ok" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(k_test_gpt_capture_channel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(test_gpt_capture_channel, &cfg));
 }
 
 // MC/DC: Decision `ra8_gpt_init(bad_channel) != ok` failure vector.
 test "gpt_capture: ra8_gpt_init rejects bad channel" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expect(c.ra8_gpt_init(k_test_gpt_capture_bad_chan, &cfg) != c.k_ra8_ok);
+    try std.testing.expect(c.ra8_gpt_init(test_gpt_capture_bad_chan, &cfg) != c.k_ra8_ok);
 }

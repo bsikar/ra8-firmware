@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_jpeg_sw.c`.
+//! Unit tests for `ra8_jpeg_sw`.
 
 const std = @import("std");
 const c = @import("graphics_api");
 
-const k_byte_mask: u32 = 0xFF;
-const k_jpeg_poison_out: u32 = 0xFFFF;
-const k_jt_w: u16 = 16;
-const k_jt_h: u16 = 16;
-const k_jt_rgb_bytes: usize = 16 * 16 * 3;
-const k_jt_jpeg_cap: usize = 4096;
-const k_jt_mse_psnr30_max: u32 = 65;
-const k_mcdc_jpeg_q_below: u8 = 0;
-const k_mcdc_jpeg_q_above: u8 = 101;
+const byte_mask: u32 = 0xFF;
+const jpeg_poison_out: u32 = 0xFFFF;
+const jt_w: u16 = 16;
+const jt_h: u16 = 16;
+const jt_rgb_bytes: usize = 16 * 16 * 3;
+const jt_jpeg_cap: usize = 4096;
+const jt_mse_psnr30_max: u32 = 65;
+const mcdc_jpeg_q_below: u8 = 0;
+const mcdc_jpeg_q_above: u8 = 101;
 
-const s_test_jpeg = [_]u8{
+const test_jpeg = [_]u8{
     // SOI
     0xFF, 0xD8,
     // SOF0: 16x16, 1 component, precision 8. Length = 11.
@@ -32,18 +32,18 @@ const s_test_jpeg = [_]u8{
     0xD9,
 };
 
-fn internalFillGradient(rgb: []u8, w: u16, h: u16) void {
+fn fillGradient(rgb: []u8, w: u16, h: u16) void {
     for (0..h) |y| {
         for (0..w) |x| {
             const i = ((y * w) + x) * 3;
-            rgb[i + 0] = @intCast((x * 16) & k_byte_mask);
-            rgb[i + 1] = @intCast((y * 16) & k_byte_mask);
-            rgb[i + 2] = @intCast(((x + y) * 8) & k_byte_mask);
+            rgb[i + 0] = @intCast((x * 16) & byte_mask);
+            rgb[i + 1] = @intCast((y * 16) & byte_mask);
+            rgb[i + 2] = @intCast(((x + y) * 8) & byte_mask);
         }
     }
 }
 
-fn internalRgbMse(a: []const u8, b: []const u8, n: usize) u32 {
+fn rgbMse(a: []const u8, b: []const u8, n: usize) u32 {
     var sse: u64 = 0;
     for (0..n) |i| {
         const d: i32 = @as(i32, a[i]) - @as(i32, b[i]);
@@ -56,10 +56,10 @@ test "jpeg_sw get_dimensions parses SOF0" {
     c.ra8_fake_mmap_reset();
     var w: u16 = 0;
     var h: u16 = 0;
-    const e = c.fw_jpeg_sw_get_dimensions(&s_test_jpeg, s_test_jpeg.len, &w, &h);
+    const e = c.fw_jpeg_sw_get_dimensions(&test_jpeg, test_jpeg.len, &w, &h);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), e);
-    try std.testing.expectEqual(k_jt_w, w);
-    try std.testing.expectEqual(k_jt_h, h);
+    try std.testing.expectEqual(jt_w, w);
+    try std.testing.expectEqual(jt_h, h);
 }
 
 test "jpeg_sw get_dimensions NULL args" {
@@ -67,8 +67,8 @@ test "jpeg_sw get_dimensions NULL args" {
     var w: u16 = 0;
     var h: u16 = 0;
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_sw_get_dimensions(null, 4, &w, &h));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_sw_get_dimensions(&s_test_jpeg, 4, null, &h));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_sw_get_dimensions(&s_test_jpeg, 4, &w, null));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_sw_get_dimensions(&test_jpeg, 4, null, &h));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.fw_jpeg_sw_get_dimensions(&test_jpeg, 4, &w, null));
 }
 
 test "jpeg_sw get_dimensions rejects garbage" {
@@ -82,13 +82,13 @@ test "jpeg_sw get_dimensions rejects garbage" {
 
 test "jpeg_sw encode + decode roundtrip" {
     c.ra8_fake_mmap_reset();
-    var rgb_in: [k_jt_rgb_bytes]u8 = @splat(0);
-    var rgb_out: [k_jt_rgb_bytes]u8 = @splat(0);
-    var jpeg: [k_jt_jpeg_cap]u8 = @splat(0);
-    internalFillGradient(&rgb_in, k_jt_w, k_jt_h);
+    var rgb_in: [jt_rgb_bytes]u8 = @splat(0);
+    var rgb_out: [jt_rgb_bytes]u8 = @splat(0);
+    var jpeg: [jt_jpeg_cap]u8 = @splat(0);
+    fillGradient(&rgb_in, jt_w, jt_h);
 
     var produced: u32 = 0;
-    var e = c.fw_jpeg_sw_encode(&rgb_in, k_jt_w, k_jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &jpeg, k_jt_jpeg_cap, &produced);
+    var e = c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &jpeg, jt_jpeg_cap, &produced);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), e);
     try std.testing.expect(produced > 4);
     try std.testing.expectEqual(@as(u8, 0xFF), jpeg[0]);
@@ -98,13 +98,13 @@ test "jpeg_sw encode + decode roundtrip" {
 
     var dw: u16 = 0;
     var dh: u16 = 0;
-    e = c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, k_jt_rgb_bytes, &dw, &dh);
+    e = c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, jt_rgb_bytes, &dw, &dh);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), e);
-    try std.testing.expectEqual(k_jt_w, dw);
-    try std.testing.expectEqual(k_jt_h, dh);
+    try std.testing.expectEqual(jt_w, dw);
+    try std.testing.expectEqual(jt_h, dh);
 
-    const mse = internalRgbMse(&rgb_in, &rgb_out, k_jt_rgb_bytes);
-    try std.testing.expect(mse < k_jt_mse_psnr30_max);
+    const mse = rgbMse(&rgb_in, &rgb_out, jt_rgb_bytes);
+    try std.testing.expect(mse < jt_mse_psnr30_max);
 }
 
 test "jpeg_sw decode rejects invalid stream" {
@@ -131,11 +131,11 @@ test "jpeg_sw encode NULL args" {
 
 test "jpeg_sw encode rejects undersized out_buf" {
     c.ra8_fake_mmap_reset();
-    var rgb_in: [k_jt_rgb_bytes]u8 = @splat(0);
+    var rgb_in: [jt_rgb_bytes]u8 = @splat(0);
     var tiny: [8]u8 = @splat(0);
-    var produced: u32 = k_jpeg_poison_out;
-    internalFillGradient(&rgb_in, k_jt_w, k_jt_h);
-    const e = c.fw_jpeg_sw_encode(&rgb_in, k_jt_w, k_jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &tiny, tiny.len, &produced);
+    var produced: u32 = jpeg_poison_out;
+    fillGradient(&rgb_in, jt_w, jt_h);
+    const e = c.fw_jpeg_sw_encode(&rgb_in, jt_w, jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &tiny, tiny.len, &produced);
     try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_size), e);
     try std.testing.expectEqual(@as(u32, 0), produced);
 }
@@ -143,23 +143,23 @@ test "jpeg_sw encode rejects undersized out_buf" {
 // MC/DC: `width == 0 || height == 0` (2 conditions).
 test "jpeg_sw MC/DC encode: w==0 || h==0" {
     c.ra8_fake_mmap_reset();
-    var rgb: [k_jt_rgb_bytes]u8 = @splat(0);
-    var out: [k_jt_jpeg_cap]u8 = @splat(0);
+    var rgb: [jt_rgb_bytes]u8 = @splat(0);
+    var out: [jt_jpeg_cap]u8 = @splat(0);
     var n: u32 = 0;
-    internalFillGradient(&rgb, k_jt_w, k_jt_h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_sw_encode(&rgb, k_jt_w, k_jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, k_jt_jpeg_cap, &n));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, 0, k_jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, k_jt_jpeg_cap, &n));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, k_jt_w, 0, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, k_jt_jpeg_cap, &n));
+    fillGradient(&rgb, jt_w, jt_h);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_sw_encode(&rgb, jt_w, jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, jt_jpeg_cap, &n));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, 0, jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, jt_jpeg_cap, &n));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, jt_w, 0, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, jt_jpeg_cap, &n));
 }
 
 // MC/DC: `quality < min || quality > max` (2 conditions).
 test "jpeg_sw MC/DC encode: quality<min || quality>max" {
     c.ra8_fake_mmap_reset();
-    var rgb: [k_jt_rgb_bytes]u8 = @splat(0);
-    var out: [k_jt_jpeg_cap]u8 = @splat(0);
+    var rgb: [jt_rgb_bytes]u8 = @splat(0);
+    var out: [jt_jpeg_cap]u8 = @splat(0);
     var n: u32 = 0;
-    internalFillGradient(&rgb, k_jt_w, k_jt_h);
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_sw_encode(&rgb, k_jt_w, k_jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, k_jt_jpeg_cap, &n));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, k_jt_w, k_jt_h, k_mcdc_jpeg_q_below, &out, k_jt_jpeg_cap, &n));
-    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, k_jt_w, k_jt_h, k_mcdc_jpeg_q_above, &out, k_jt_jpeg_cap, &n));
+    fillGradient(&rgb, jt_w, jt_h);
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.fw_jpeg_sw_encode(&rgb, jt_w, jt_h, @intCast(c.k_ra8_jpeg_sw_quality_high), &out, jt_jpeg_cap, &n));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, jt_w, jt_h, mcdc_jpeg_q_below, &out, jt_jpeg_cap, &n));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.fw_jpeg_sw_encode(&rgb, jt_w, jt_h, mcdc_jpeg_q_above, &out, jt_jpeg_cap, &n));
 }

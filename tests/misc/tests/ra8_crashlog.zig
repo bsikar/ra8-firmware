@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_crashlog.c`.
+//! Unit tests for `ra8_crashlog`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 
-const k_crashlog_cfsr_usage_fault: u32 = 0x02000000;
-const k_crashlog_crc_flip_mask: u32 = 0xFFFFFFFF;
-const k_crashlog_magic_wrong: u32 = 0xDEADBEEF;
+const crashlog_cfsr_usage_fault: u32 = 0x02000000;
+const crashlog_crc_flip_mask: u32 = 0xFFFFFFFF;
+const crashlog_magic_wrong: u32 = 0xDEADBEEF;
 
 const TrapPayload = extern struct {
     peek_ok: u8 = 0,
     rec: fw_core.crashlog.Record = std.mem.zeroes(fw_core.crashlog.Record),
 };
 
-var s_trap_pipe_write_fd: std.posix.fd_t = -1;
+var trap_pipe_write_fd: std.posix.fd_t = -1;
 
 export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
     _ = tag;
     _ = message;
     _ = err;
-    if (s_trap_pipe_write_fd >= 0) {
+    if (trap_pipe_write_fd >= 0) {
         var payload: TrapPayload = .{};
         if (fw_core.crashlog.peek(&payload.rec)) {
             payload.peek_ok = 1;
@@ -30,22 +30,22 @@ export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32
         const bytes = std.mem.asBytes(&payload);
         var sent: usize = 0;
         while (sent < bytes.len) {
-            const rc = std.os.linux.write(s_trap_pipe_write_fd, bytes.ptr + sent, bytes.len - sent);
+            const rc = std.os.linux.write(trap_pipe_write_fd, bytes.ptr + sent, bytes.len - sent);
             if (std.os.linux.errno(rc) != .SUCCESS or rc == 0) break;
             sent += rc;
         }
-        _ = std.os.linux.close(s_trap_pipe_write_fd);
+        _ = std.os.linux.close(trap_pipe_write_fd);
     }
     std.os.linux.exit_group(0);
 }
 
-fn internalMakeSynth(exc: u32, pc: u32) fw_core.crashlog.ExceptionLast {
+fn makeSynth(exc: u32, pc: u32) fw_core.crashlog.ExceptionLast {
     var s = std.mem.zeroes(fw_core.crashlog.ExceptionLast);
     s.magic = fw_core.crashlog.exc_magic_valid;
     s.exc_number = exc;
     s.frame.pc = pc;
     s.frame.lr = pc - 4;
-    s.diag.cfsr = k_crashlog_cfsr_usage_fault;
+    s.diag.cfsr = crashlog_cfsr_usage_fault;
     s.nmisr = 0;
     return s;
 }
@@ -61,7 +61,7 @@ test "ra8_crashlog reads empty after wipe" {
 test "ra8_crashlog records and reads back a fault" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(6, 0x0200ABCD);
+    const synth = makeSynth(6, 0x0200ABCD);
     fw_core.crashlog.recordFault(&synth);
 
     var rec = std.mem.zeroes(fw_core.crashlog.Record);
@@ -85,7 +85,7 @@ test "ra8_crashlog tolerates NULL arguments" {
 test "ra8_crashlog boot_loops climbs across records" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(3, 0x02000100);
+    const synth = makeSynth(3, 0x02000100);
     fw_core.crashlog.recordFault(&synth);
     fw_core.crashlog.recordFault(&synth);
     fw_core.crashlog.recordFault(&synth);
@@ -98,9 +98,9 @@ test "ra8_crashlog boot_loops climbs across records" {
 test "ra8_crashlog boot_loops saturates at the ceiling" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(5, 0x02000200);
-    const k_overshoot: u32 = 300;
-    for (0..k_overshoot) |_| {
+    const synth = makeSynth(5, 0x02000200);
+    const overshoot: u32 = 300;
+    for (0..overshoot) |_| {
         fw_core.crashlog.recordFault(&synth);
     }
 
@@ -112,7 +112,7 @@ test "ra8_crashlog boot_loops saturates at the ceiling" {
 test "ra8_crashlog claim clears record and resets the guard" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(4, 0x02000300);
+    const synth = makeSynth(4, 0x02000300);
     fw_core.crashlog.recordFault(&synth);
     fw_core.crashlog.recordFault(&synth);
 
@@ -128,7 +128,7 @@ test "ra8_crashlog claim clears record and resets the guard" {
 test "ra8_crashlog safe mode latches above the threshold" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(3, 0x02000400);
+    const synth = makeSynth(3, 0x02000400);
     for (0..fw_core.crashlog.loop_threshold) |_| {
         fw_core.crashlog.recordFault(&synth);
     }
@@ -141,7 +141,7 @@ test "ra8_crashlog safe mode latches above the threshold" {
 test "ra8_crashlog_is_valid MC/DC (magic && crc)" {
     fw_core.crashlog.testWipe();
 
-    const synth = internalMakeSynth(6, 0x02000500);
+    const synth = makeSynth(6, 0x02000500);
     fw_core.crashlog.recordFault(&synth);
 
     const raw = fw_core.crashlog.testRecord();
@@ -150,11 +150,11 @@ test "ra8_crashlog_is_valid MC/DC (magic && crc)" {
     try std.testing.expect(fw_core.crashlog.peek(&rec));
 
     const good_magic = raw.*.magic;
-    raw.*.magic = k_crashlog_magic_wrong;
+    raw.*.magic = crashlog_magic_wrong;
     try std.testing.expect(!fw_core.crashlog.peek(&rec));
 
     raw.*.magic = good_magic;
-    raw.*.crc = raw.*.crc ^ k_crashlog_crc_flip_mask;
+    raw.*.crc = raw.*.crc ^ crashlog_crc_flip_mask;
     try std.testing.expect(!fw_core.crashlog.peek(&rec));
 }
 
@@ -168,7 +168,7 @@ test "ra8_exception_report persists through the installed hook" {
 
     if (pid == 0) {
         _ = std.os.linux.close(fds[0]);
-        s_trap_pipe_write_fd = fds[1];
+        trap_pipe_write_fd = fds[1];
 
         c.ra8_fake_mmap_reset();
         fw_core.crashlog.testWipe();

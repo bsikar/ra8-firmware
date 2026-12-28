@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_esp_hosted_log.c`.
-//! Drives the esp-hosted logging bridge (`ra8_esp_hosted_log.c`) via a
+//! Unit tests for `ra8_esp_hosted_log`.
+//! Drives the esp-hosted logging bridge (`ra8_esp_hosted_log`) via a
 //! byte sink registered with `ra8_log_set_byte_sink`.
 
 const std = @import("std");
 const c = @import("misc_esp_api");
 
-const k_t_log_sink_cap: usize = 512;
-const k_t_log_dump_over: u32 = 40;
-const k_t_log_dump_shown: usize = 32;
-const k_t_log_dump_per_byte: usize = 3;
+const t_log_sink_cap: usize = 512;
+const t_log_dump_over: u32 = 40;
+const t_log_dump_shown: usize = 32;
+const t_log_dump_per_byte: usize = 3;
 
-const k_t_log_level_below_min: c_int = -5;
-const k_t_log_level_above_max: c_int = 99;
-const k_t_log_vwrite_int: c_int = 5;
+const t_log_level_below_min: c_int = -5;
+const t_log_level_above_max: c_int = 99;
+const t_log_vwrite_int: c_int = 5;
 
-const k_t_log_retry_arg: u32 = 7;
-const k_t_log_edge_arg: u32 = 0xAB;
-const k_t_log_alloc_size: usize = 1600;
+const t_log_retry_arg: u32 = 7;
+const t_log_edge_arg: u32 = 0xAB;
+const t_log_alloc_size: usize = 1600;
 
-var s_sink_buf: [k_t_log_sink_cap]u8 = @splat(0);
-var s_sink_len: u32 = 0;
+var sink_buf: [t_log_sink_cap]u8 = @splat(0);
+var sink_len: u32 = 0;
 
 fn vaArgFor(
     comptime Fn: type,
@@ -36,57 +36,57 @@ fn vaArgFor(
     };
 }
 
-fn internalSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn sink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
-    if (s_sink_len < k_t_log_sink_cap - 1) {
-        s_sink_buf[s_sink_len] = byte;
-        s_sink_len += 1;
-        s_sink_buf[s_sink_len] = 0;
+    if (sink_len < t_log_sink_cap - 1) {
+        sink_buf[sink_len] = byte;
+        sink_len += 1;
+        sink_buf[sink_len] = 0;
     }
 }
 
-fn internalSinkReset() void {
-    s_sink_len = 0;
-    s_sink_buf[0] = 0;
+fn sinkReset() void {
+    sink_len = 0;
+    sink_buf[0] = 0;
 }
 
-fn internalSinkInit() void {
+fn sinkInit() void {
     c.ra8_log_init();
-    c.ra8_log_set_byte_sink(internalSink, null);
-    internalSinkReset();
+    c.ra8_log_set_byte_sink(sink, null);
+    sinkReset();
 }
 
-fn internalSinkDeinit() void {
+fn sinkDeinit() void {
     c.ra8_log_set_byte_sink(null, null);
 }
 
-fn internalAssertLine(tag: []const u8, level: []const u8, msg: []const u8) !void {
-    var want_buf: [k_t_log_sink_cap]u8 = undefined;
+fn assertLine(tag: []const u8, level: []const u8, msg: []const u8) !void {
+    var want_buf: [t_log_sink_cap]u8 = undefined;
     const want = try std.fmt.bufPrint(&want_buf, "[{s}] {s}: {s}\r\n", .{ tag, level, msg });
-    try std.testing.expectEqualStrings(want, s_sink_buf[0..s_sink_len]);
+    try std.testing.expectEqualStrings(want, sink_buf[0..sink_len]);
 }
 
-fn internalAssertSilent() !void {
-    try std.testing.expectEqual(@as(u32, 0), s_sink_len);
+fn assertSilent() !void {
+    try std.testing.expectEqual(@as(u32, 0), sink_len);
 }
 
-fn internalAssertInfoLine(tag: []const u8, msg: []const u8) !void {
+fn assertInfoLine(tag: []const u8, msg: []const u8) !void {
     if (comptime c.RA8_LOG_LEVEL >= c.RA8_LOG_LEVEL_INFO) {
-        try internalAssertLine(tag, "INFO", msg);
+        try assertLine(tag, "INFO", msg);
     } else {
-        try internalAssertSilent();
+        try assertSilent();
     }
 }
 
-fn internalAssertDebugLine(tag: []const u8, msg: []const u8) !void {
+fn assertDebugLine(tag: []const u8, msg: []const u8) !void {
     if (comptime c.RA8_LOG_LEVEL >= c.RA8_LOG_LEVEL_DEBUG) {
-        try internalAssertLine(tag, "DEBUG", msg);
+        try assertLine(tag, "DEBUG", msg);
     } else {
-        try internalAssertSilent();
+        try assertSilent();
     }
 }
 
-fn internalVwrite(level: c_int, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void {
+fn vwrite(level: c_int, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
     c.priv_ra8_esp_hosted_log_vwrite(
@@ -104,10 +104,10 @@ test "log level default and clamping" {
     c.ra8_esp_hosted_log_level_set("rpc_core", @as(c_int, c.ESP_LOG_WARN));
     try std.testing.expectEqual(@as(c_int, c.ESP_LOG_WARN), c.priv_ra8_esp_hosted_log_level_get());
 
-    c.ra8_esp_hosted_log_level_set(null, k_t_log_level_below_min);
+    c.ra8_esp_hosted_log_level_set(null, t_log_level_below_min);
     try std.testing.expectEqual(@as(c_int, c.ESP_LOG_NONE), c.priv_ra8_esp_hosted_log_level_get());
 
-    c.ra8_esp_hosted_log_level_set(null, k_t_log_level_above_max);
+    c.ra8_esp_hosted_log_level_set(null, t_log_level_above_max);
     try std.testing.expectEqual(@as(c_int, c.ESP_LOG_VERBOSE), c.priv_ra8_esp_hosted_log_level_get());
 
     // Both bounds are inclusive: setting exact extremes is not clamping.
@@ -138,163 +138,163 @@ test "log accepts threshold" {
 }
 
 test "log level mapping" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_ERROR), "H_t", "code %d", @as(c_int, -3));
-    try internalAssertLine("H_t", "ERROR", "code -3");
+    try assertLine("H_t", "ERROR", "code -3");
 
-    internalSinkReset();
-    c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_WARN), "H_t", "retry %u", k_t_log_retry_arg);
-    try internalAssertLine("H_t", "WARN", "retry 7");
+    sinkReset();
+    c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_WARN), "H_t", "retry %u", t_log_retry_arg);
+    try assertLine("H_t", "WARN", "retry 7");
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(
         @as(c_int, c.ESP_LOG_INFO),
         "H_t",
         "link %s",
         @as(?[*]const u8, "up"),
     );
-    try internalAssertInfoLine("H_t", "link up");
+    try assertInfoLine("H_t", "link up");
 
-    internalSinkReset();
-    c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_DEBUG), "H_t", "edge %x", k_t_log_edge_arg);
-    try internalAssertDebugLine("H_t", "edge ab");
+    sinkReset();
+    c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_DEBUG), "H_t", "edge %x", t_log_edge_arg);
+    try assertDebugLine("H_t", "edge ab");
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_VERBOSE), "H_t", "frame %u", @as(u32, 1));
-    try internalAssertDebugLine("H_t", "frame 1");
+    try assertDebugLine("H_t", "frame 1");
 }
 
 test "log write guards" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_ERROR));
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_ERROR), "H_t", "kept");
-    try internalAssertLine("H_t", "ERROR", "kept");
+    try assertLine("H_t", "ERROR", "kept");
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_WARN), "H_t", "dropped");
-    try internalAssertSilent();
+    try assertSilent();
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_ERROR), "H_t", null);
-    try internalAssertSilent();
+    try assertSilent();
 
     // Null tag falls back to the bridge tag ("C6LINK").
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_write(@as(c_int, c.ESP_LOG_ERROR), null, "anon");
-    try internalAssertLine("C6LINK", "ERROR", "anon");
+    try assertLine("C6LINK", "ERROR", "anon");
 
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 }
 
 test "log vwrite direct" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_WARN));
 
-    internalSinkReset();
-    internalVwrite(
+    sinkReset();
+    vwrite(
         @as(c_int, c.ESP_LOG_WARN),
         "H_v",
         "n=%d s=%s",
-        k_t_log_vwrite_int,
+        t_log_vwrite_int,
         @as(?[*]const u8, "ok"),
     );
-    try internalAssertLine("H_v", "WARN", "n=5 s=ok");
+    try assertLine("H_v", "WARN", "n=5 s=ok");
 
-    internalSinkReset();
-    internalVwrite(@as(c_int, c.ESP_LOG_INFO), "H_v", "filtered");
-    try internalAssertSilent();
+    sinkReset();
+    vwrite(@as(c_int, c.ESP_LOG_INFO), "H_v", "filtered");
+    try assertSilent();
 
-    internalSinkReset();
-    internalVwrite(@as(c_int, c.ESP_LOG_WARN), "H_v", null);
-    try internalAssertSilent();
+    sinkReset();
+    vwrite(@as(c_int, c.ESP_LOG_WARN), "H_v", null);
+    try assertSilent();
 
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 }
 
 test "log hexdump" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     const bytes = [_]u8{ 0x00, 0x0F, 0xA5 };
-    var wide: [k_t_log_dump_over]u8 = @splat(0);
+    var wide: [t_log_dump_over]u8 = @splat(0);
 
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", &bytes, bytes.len);
-    try internalAssertLine("H_d", "ERROR", "00 0f a5 ");
+    try assertLine("H_d", "ERROR", "00 0f a5 ");
 
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_NONE));
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", &bytes, bytes.len);
-    try internalAssertSilent();
+    try assertSilent();
 
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", null, bytes.len);
-    try internalAssertSilent();
+    try assertSilent();
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", &bytes, 0);
-    try internalAssertSilent();
+    try assertSilent();
 
-    for (0..k_t_log_dump_over) |i| {
+    for (0..t_log_dump_over) |i| {
         wide[i] = @intCast(i);
     }
-    internalSinkReset();
-    c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", &wide, k_t_log_dump_over);
+    sinkReset();
+    c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), "H_d", &wide, t_log_dump_over);
     const framing = "[H_d] ERROR: ".len + "\r\n".len;
-    const payload = k_t_log_dump_shown * k_t_log_dump_per_byte;
-    try std.testing.expectEqual(@as(u32, @intCast(framing + payload)), s_sink_len);
+    const payload = t_log_dump_shown * t_log_dump_per_byte;
+    try std.testing.expectEqual(@as(u32, @intCast(framing + payload)), sink_len);
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_log_hexdump(@as(c_int, c.ESP_LOG_ERROR), null, &bytes, bytes.len);
-    try internalAssertLine("C6LINK", "ERROR", "00 0f a5 ");
+    try assertLine("C6LINK", "ERROR", "00 0f a5 ");
 }
 
 test "log mem dump" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 
     if (comptime c.RA8_LOG_LEVEL >= c.RA8_LOG_LEVEL_INFO) {
-        internalSinkReset();
+        sinkReset();
         c.ra8_esp_hosted_mem_dump("probe");
-        const captured = s_sink_buf[0..s_sink_len];
+        const captured = sink_buf[0..sink_len];
         try std.testing.expect(std.mem.indexOf(u8, captured, "[C6LINK] INFO: probe: pool free ") != null);
         try std.testing.expect(std.mem.indexOf(u8, captured, " fragments\r\n") != null);
 
-        internalSinkReset();
+        sinkReset();
         c.ra8_esp_hosted_mem_dump(null);
-        const unnamed = s_sink_buf[0..s_sink_len];
+        const unnamed = sink_buf[0..sink_len];
         try std.testing.expect(std.mem.indexOf(u8, unnamed, "(unnamed): pool free ") != null);
     } else {
-        internalSinkReset();
+        sinkReset();
         c.ra8_esp_hosted_mem_dump("probe");
-        try internalAssertSilent();
+        try assertSilent();
         c.ra8_esp_hosted_mem_dump(null);
-        try internalAssertSilent();
+        try assertSilent();
     }
 }
 
 test "log alloc failed" {
-    internalSinkInit();
-    defer internalSinkDeinit();
+    sinkInit();
+    defer sinkDeinit();
     c.ra8_esp_hosted_log_level_set(null, @as(c_int, c.ESP_LOG_VERBOSE));
 
-    internalSinkReset();
-    c.ra8_esp_hosted_alloc_failed("internal_h_malloc", k_t_log_alloc_size);
-    try internalAssertLine("C6LINK", "ERROR", "internal_h_malloc: pool cannot serve 1600 bytes");
+    sinkReset();
+    c.ra8_esp_hosted_alloc_failed("internal_h_malloc", t_log_alloc_size);
+    try assertLine("C6LINK", "ERROR", "internal_h_malloc: pool cannot serve 1600 bytes");
 
-    internalSinkReset();
+    sinkReset();
     c.ra8_esp_hosted_alloc_failed(null, 0);
-    try internalAssertLine("C6LINK", "ERROR", "(unnamed): pool cannot serve 0 bytes");
+    try assertLine("C6LINK", "ERROR", "(unnamed): pool cannot serve 0 bytes");
 }

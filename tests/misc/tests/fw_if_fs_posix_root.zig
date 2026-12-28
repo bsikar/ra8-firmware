@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/fw_if_fs_posix_root_test.c`.
+//! Unit tests for `fw_if_fs_posix_root`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-const k_posix_root_test_path_bytes: usize = 512;
-const k_posix_root_test_file_mode: c.Mode = 0o600;
-const k_posix_root_test_dir_mode: c.Mode = 0o700;
+const posix_root_test_path_bytes: usize = 512;
+const posix_root_test_file_mode: c.Mode = 0o600;
+const posix_root_test_dir_mode: c.Mode = 0o700;
 
 const PosixFdProbe = struct {
     descriptor: c_int = -1,
@@ -27,11 +27,11 @@ const PosixRootObservation = struct {
 };
 
 const PosixRelativeFixture = struct {
-    parent_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0),
-    child_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0),
-    target_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0),
-    target_child_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0),
-    link_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0),
+    parent_path: [posix_root_test_path_bytes:0]u8 = @splat(0),
+    child_path: [posix_root_test_path_bytes:0]u8 = @splat(0),
+    target_path: [posix_root_test_path_bytes:0]u8 = @splat(0),
+    target_child_path: [posix_root_test_path_bytes:0]u8 = @splat(0),
+    link_path: [posix_root_test_path_bytes:0]u8 = @splat(0),
     made_parent: c_int = -1,
     made_child: c_int = -1,
     made_target: c_int = -1,
@@ -56,8 +56,8 @@ fn probeFd() PosixFdProbe {
 }
 
 fn observeRoot(path: [*:0]const u8) PosixRootObservation {
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixRootObservation = .{
@@ -102,8 +102,8 @@ fn assertSuccess(observation: PosixRootObservation) !void {
     try assertCommon(observation);
 }
 
-fn formatPath(out: *[k_posix_root_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []const u8) !void {
-    const slice = std.fmt.bufPrint(out[0 .. k_posix_root_test_path_bytes - 1], "{s}{s}", .{
+fn formatPath(out: *[posix_root_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []const u8) !void {
+    const slice = std.fmt.bufPrint(out[0 .. posix_root_test_path_bytes - 1], "{s}{s}", .{
         std.mem.sliceTo(root, 0),
         suffix,
     }) catch return error.PathTooLong;
@@ -117,11 +117,11 @@ fn relativeFixtureCreate(root: [*:0]const u8, fixture: *PosixRelativeFixture) !b
     try formatPath(&fixture.target_child_path, root, "/relative-target/child");
     try formatPath(&fixture.link_path, root, "/relative-link");
 
-    fixture.made_parent = c.mkdir(&fixture.parent_path, k_posix_root_test_dir_mode);
-    fixture.made_child = c.mkdir(&fixture.child_path, k_posix_root_test_dir_mode);
-    fixture.made_target = c.mkdir(&fixture.target_path, k_posix_root_test_dir_mode);
+    fixture.made_parent = c.mkdir(&fixture.parent_path, posix_root_test_dir_mode);
+    fixture.made_child = c.mkdir(&fixture.child_path, posix_root_test_dir_mode);
+    fixture.made_target = c.mkdir(&fixture.target_path, posix_root_test_dir_mode);
     fixture.made_target_child = if (fixture.made_target == 0)
-        c.mkdir(&fixture.target_child_path, k_posix_root_test_dir_mode)
+        c.mkdir(&fixture.target_child_path, posix_root_test_dir_mode)
     else
         -1;
     fixture.made_link = if (fixture.made_target_child == 0)
@@ -161,17 +161,17 @@ fn assertRelativeFixture(fixture: *const PosixRelativeFixture) !void {
 }
 
 fn checkAbsolutePaths(root: [*:0]const u8) !void {
-    var parent_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var child_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var normalized: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var parent_walk: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
+    var parent_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var child_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var normalized: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var parent_walk: [posix_root_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&parent_path, root, "/absolute-parent");
     try formatPath(&child_path, root, "/absolute-child");
     try formatPath(&normalized, root, "//./absolute-child///");
     try formatPath(&parent_walk, root, "/absolute-parent/../absolute-child");
 
-    const made_parent = c.mkdir(&parent_path, k_posix_root_test_dir_mode);
-    const made_child = c.mkdir(&child_path, k_posix_root_test_dir_mode);
+    const made_parent = c.mkdir(&parent_path, posix_root_test_dir_mode);
+    const made_child = c.mkdir(&child_path, posix_root_test_dir_mode);
     var normalized_result: PosixRootObservation = .{};
     var parent_result: PosixRootObservation = .{};
     if (made_parent == 0 and made_child == 0) {
@@ -217,19 +217,19 @@ fn checkRelativePaths(root: [*:0]const u8) !void {
 }
 
 fn checkAbsoluteSymlink(root: [*:0]const u8) !void {
-    var target_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var child_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var link_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var trailing_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var intermediate_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
+    var target_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var child_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var link_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var trailing_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var intermediate_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&target_path, root, "/root-link-target");
     try formatPath(&child_path, root, "/root-link-target/child");
     try formatPath(&link_path, root, "/root-link");
     try formatPath(&trailing_path, &link_path, "/");
     try formatPath(&intermediate_path, &link_path, "/child");
 
-    const made_target = c.mkdir(&target_path, k_posix_root_test_dir_mode);
-    const made_child: c_int = if (made_target == 0) c.mkdir(&child_path, k_posix_root_test_dir_mode) else -1;
+    const made_target = c.mkdir(&target_path, posix_root_test_dir_mode);
+    const made_child: c_int = if (made_target == 0) c.mkdir(&child_path, posix_root_test_dir_mode) else -1;
     const made_link: c_int = if (made_child == 0) c.symlink("root-link-target", &link_path) else -1;
     var final_result: PosixRootObservation = .{};
     var trailing_result: PosixRootObservation = .{};
@@ -255,9 +255,9 @@ fn checkAbsoluteSymlink(root: [*:0]const u8) !void {
 }
 
 fn checkInvalidIntermediate(root: [*:0]const u8) !void {
-    var missing_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var file_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
-    var file_child_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
+    var missing_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var file_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
+    var file_child_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&missing_path, root, "/missing-parent/child");
     try formatPath(&file_path, root, "/file-parent");
     try formatPath(&file_child_path, &file_path, "/child");
@@ -266,7 +266,7 @@ fn checkInvalidIntermediate(root: [*:0]const u8) !void {
     const file_fd = c.open(
         &file_path,
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC | c.O_NOFOLLOW,
-        k_posix_root_test_file_mode,
+        posix_root_test_file_mode,
     );
     const file_closed: c_int = if (file_fd >= 0) c.close(file_fd) else -1;
     var file_result: PosixRootObservation = .{};
@@ -283,10 +283,10 @@ fn checkInvalidIntermediate(root: [*:0]const u8) !void {
 }
 
 fn checkZeroStateFailure(root: [*:0]const u8) !void {
-    var missing_path: [k_posix_root_test_path_bytes:0]u8 = @splat(0);
+    var missing_path: [posix_root_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&missing_path, root, "/zero-missing");
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     const cfg: c.FwFsPosixCfg = .{ .root_path = &missing_path, .removable_media = true };
     const before = probeFd();
     const status = c.fw_fs_posix_init(&fs, &state, &cfg);

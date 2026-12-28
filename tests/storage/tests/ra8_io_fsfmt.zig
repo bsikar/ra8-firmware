@@ -6,16 +6,16 @@
 const std = @import("std");
 const c = @import("storage_api");
 
-const k_t_native_blocks: u32 = 131072;
-const k_t_stub_blocks: u32 = 8;
-const k_t_stub_magic: u8 = 0xA7;
-const k_t_stub_name_max: u16 = 31;
+const t_native_blocks: u32 = 131072;
+const t_stub_blocks: u32 = 8;
+const t_stub_magic: u8 = 0xA7;
+const t_stub_name_max: u16 = 31;
 
-var s_native_a: [k_t_native_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_native_b: [k_t_native_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_stub_disk: [k_t_stub_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var native_a: [t_native_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var native_b: [t_native_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var stub_disk: [t_stub_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
 
-const s_stub_payload = "registered-format-data";
+const stub_payload = "registered-format-data";
 
 const StubMount = struct {
     mounted: bool = false,
@@ -26,10 +26,10 @@ const StubFile = struct {
     open: bool = false,
 };
 
-var s_stub_mount: StubMount = .{};
-var s_stub_file: StubFile = .{};
-var s_stub_open_calls: u32 = 0;
-var s_stub_unmount_calls: u32 = 0;
+var stub_mount: StubMount = .{};
+var stub_file: StubFile = .{};
+var stub_open_calls: u32 = 0;
+var stub_unmount_calls: u32 = 0;
 
 fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
@@ -40,74 +40,74 @@ fn stubProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
     if (backend == null or backend.?.*.read_block == null) return false;
     var block: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     if (backend.?.*.read_block.?(backend.?.*.ctx, 0, 1, &block) != c.k_ra8_ok) return false;
-    return block[0] == k_t_stub_magic;
+    return block[0] == t_stub_magic;
 }
 
 fn stubMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
     if (!stubProbe(backend)) return c.k_ra8_err_not_found;
-    if (s_stub_mount.mounted) return c.k_ra8_err_busy;
-    s_stub_mount.mounted = true;
-    out_mount.?.* = &s_stub_mount;
+    if (stub_mount.mounted) return c.k_ra8_err_busy;
+    stub_mount.mounted = true;
+    out_mount.?.* = &stub_mount;
     return c.k_ra8_ok;
 }
 
 fn stubUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
-    if (mount_ctx != @as(?*anyopaque, &s_stub_mount)) return c.k_ra8_err_invalid_arg;
-    s_stub_mount.mounted = false;
-    s_stub_unmount_calls += 1;
+    if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.k_ra8_err_invalid_arg;
+    stub_mount.mounted = false;
+    stub_unmount_calls += 1;
     return c.k_ra8_ok;
 }
 
 fn stubOpen(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
-    s_stub_open_calls += 1;
-    if (mount_ctx != @as(?*anyopaque, &s_stub_mount)) return c.k_ra8_err_invalid_state;
+    stub_open_calls += 1;
+    if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.k_ra8_err_invalid_state;
     if (mode != c.k_ra8_fs_mode_read) return c.k_ra8_err_not_supported;
     if (!std.mem.eql(u8, std.mem.sliceTo(path.?, 0), "/README.TXT")) return c.k_ra8_err_not_found;
-    if (s_stub_file.open) return c.k_ra8_err_busy;
-    s_stub_file.offset = 0;
-    s_stub_file.open = true;
-    out_file.?.* = &s_stub_file;
+    if (stub_file.open) return c.k_ra8_err_busy;
+    stub_file.offset = 0;
+    stub_file.open = true;
+    out_file.?.* = &stub_file;
     return c.k_ra8_ok;
 }
 
 fn stubClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
-    if (file_ctx != @as(?*anyopaque, &s_stub_file)) return c.k_ra8_err_invalid_arg;
-    s_stub_file.open = false;
+    if (file_ctx != @as(?*anyopaque, &stub_file)) return c.k_ra8_err_invalid_arg;
+    stub_file.open = false;
     return c.k_ra8_ok;
 }
 
 fn stubRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
-    if (file_ctx != @as(?*anyopaque, &s_stub_file)) return c.k_ra8_err_invalid_arg;
-    const total: u32 = s_stub_payload.len;
-    const remaining: u32 = @min(bytes, total - s_stub_file.offset);
+    if (file_ctx != @as(?*anyopaque, &stub_file)) return c.k_ra8_err_invalid_arg;
+    const total: u32 = stub_payload.len;
+    const remaining: u32 = @min(bytes, total - stub_file.offset);
     const dst: [*]u8 = @ptrCast(buf);
-    @memcpy(dst[0..remaining], s_stub_payload[s_stub_file.offset .. s_stub_file.offset + remaining]);
-    s_stub_file.offset += remaining;
+    @memcpy(dst[0..remaining], stub_payload[stub_file.offset .. stub_file.offset + remaining]);
+    stub_file.offset += remaining;
     out_read.?.* = remaining;
     return c.k_ra8_ok;
 }
 
 fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) callconv(.c) c.Ra8Err {
-    if (file_ctx != @as(?*anyopaque, &s_stub_file)) return c.k_ra8_err_invalid_arg;
-    const size: u32 = s_stub_payload.len;
-    s_stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
+    if (file_ctx != @as(?*anyopaque, &stub_file)) return c.k_ra8_err_invalid_arg;
+    const size: u32 = stub_payload.len;
+    stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
     return c.k_ra8_ok;
 }
 
 fn stubTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
-    if (file_ctx != @as(?*const anyopaque, &s_stub_file)) return c.k_ra8_err_invalid_arg;
-    out_offset.?.* = s_stub_file.offset;
+    if (file_ctx != @as(?*const anyopaque, &stub_file)) return c.k_ra8_err_invalid_arg;
+    out_offset.?.* = stub_file.offset;
     return c.k_ra8_ok;
 }
 
 fn stubSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) callconv(.c) c.Ra8Err {
-    if (file_ctx != @as(?*const anyopaque, &s_stub_file)) return c.k_ra8_err_invalid_arg;
-    out_bytes.?.* = s_stub_payload.len;
+    if (file_ctx != @as(?*const anyopaque, &stub_file)) return c.k_ra8_err_invalid_arg;
+    out_bytes.?.* = stub_payload.len;
     return c.k_ra8_ok;
 }
 
 fn stubStat(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, out: ?*c.Ra8FsStat) callconv(.c) c.Ra8Err {
-    if (mount_ctx != @as(?*anyopaque, &s_stub_mount)) return c.k_ra8_err_invalid_state;
+    if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.k_ra8_err_invalid_state;
     out.?.* = .{};
     const path_s = std.mem.sliceTo(path.?, 0);
     if (std.mem.eql(u8, path_s, "/")) {
@@ -117,20 +117,20 @@ fn stubStat(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, out: ?*c.Ra8FsStat) ca
     }
     if (std.mem.eql(u8, path_s, "/README.TXT")) {
         out.?.*.attr = c.k_ra8_fs_attr_read_only;
-        out.?.*.size_bytes = s_stub_payload.len;
+        out.?.*.size_bytes = stub_payload.len;
         return c.k_ra8_ok;
     }
     return c.k_ra8_err_not_found;
 }
 
 fn stubListdir(mount_ctx: ?*anyopaque, path: ?[*:0]const u8, cb: c.Ra8FsListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
-    if (mount_ctx != @as(?*anyopaque, &s_stub_mount)) return c.k_ra8_err_invalid_state;
+    if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.k_ra8_err_invalid_state;
     if (!std.mem.eql(u8, std.mem.sliceTo(path.?, 0), "/")) return c.k_ra8_err_not_found;
-    cb.?("README.TXT", c.k_ra8_fs_attr_read_only, s_stub_payload.len, cb_ctx);
+    cb.?("README.TXT", c.k_ra8_fs_attr_read_only, stub_payload.len, cb_ctx);
     return c.k_ra8_ok;
 }
 
-const s_stub_ops: c.Ra8IoFsfmtOps = .{
+const stub_ops: c.Ra8IoFsfmtOps = .{
     .probe = stubProbe,
     .mount = stubMount,
     .unmount = stubUnmount,
@@ -151,20 +151,20 @@ const s_stub_ops: c.Ra8IoFsfmtOps = .{
     .free_space = null,
 };
 
-const s_stub_format: c.Ra8IoFsfmt = .{
+const stub_format: c.Ra8IoFsfmt = .{
     .name = "stubfs",
     .caps = .{
-        .max_name_len = k_t_stub_name_max,
+        .max_name_len = t_stub_name_max,
         .read_only = true,
         .case_sensitive = true,
     },
-    .ops = &s_stub_ops,
+    .ops = &stub_ops,
 };
 
 fn countEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     std.testing.expectEqualStrings("README.TXT", std.mem.sliceTo(name.?, 0)) catch unreachable;
     std.testing.expectEqual(@as(u8, c.k_ra8_fs_attr_read_only), attr) catch unreachable;
-    std.testing.expectEqual(@as(u64, s_stub_payload.len), size) catch unreachable;
+    std.testing.expectEqual(@as(u64, stub_payload.len), size) catch unreachable;
     const count: *u32 = @ptrCast(@alignCast(ctx));
     count.* += 1;
 }
@@ -183,7 +183,7 @@ fn makeBackend(
     blockdev: *c.Ra8IoBlockdev,
     backend: *c.Ra8FsBackend,
 ) !void {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(blockdev, state, storage.ptr, k_t_native_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(blockdev, state, storage.ptr, t_native_blocks, false));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(blockdev, backend));
 }
 
@@ -277,14 +277,14 @@ fn assertNativeByteIdentity(fs_type: c.Ra8FsType) !void {
     var bd_b: c.Ra8IoBlockdev = .{};
     var be_a: c.Ra8FsBackend = .{};
     var be_b: c.Ra8FsBackend = .{};
-    try makeBackend(&s_native_a, &state_a, &bd_a, &be_a);
-    try makeBackend(&s_native_b, &state_b, &bd_b, &be_b);
+    try makeBackend(&native_a, &state_a, &bd_a, &be_a);
+    try makeBackend(&native_b, &state_b, &bd_b, &be_b);
     const opts: c.Ra8FsFormatOpts = .{ .type = fs_type, .label = "DISPATCH" };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be_a, &opts));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&be_b, &opts));
     try directSequence(&be_a);
     try dispatchedSequence(&be_b);
-    try std.testing.expectEqualSlices(u8, &s_native_a, &s_native_b);
+    try std.testing.expectEqualSlices(u8, &native_a, &native_b);
 }
 
 test "vfs directory cursor guards" {
@@ -292,7 +292,7 @@ test "vfs directory cursor guards" {
     var state: c.Ra8IoBlockdevRamState = .{};
     var blockdev: c.Ra8IoBlockdev = .{};
     var backend: c.Ra8FsBackend = .{};
-    try makeBackend(&s_native_a, &state, &blockdev, &backend);
+    try makeBackend(&native_a, &state, &blockdev, &backend);
     const opts: c.Ra8FsFormatOpts = .{ .type = c.k_ra8_fs_type_fat16, .label = "CURSOR" };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
@@ -371,21 +371,21 @@ test "fsfmt native dispatch byte identity" {
 
 test "fsfmt registered foreign end-to-end" {
     c.ra8_log_set_byte_sink(logSink, null);
-    s_stub_mount = .{};
-    s_stub_file = .{};
-    s_stub_open_calls = 0;
-    s_stub_unmount_calls = 0;
+    stub_mount = .{};
+    stub_file = .{};
+    stub_open_calls = 0;
+    stub_unmount_calls = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&s_stub_format));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&stub_format));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_init());
 
     var state: c.Ra8IoBlockdevRamState = .{};
     var bd: c.Ra8IoBlockdev = .{};
     var backend: c.Ra8FsBackend = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_stub_disk, k_t_stub_blocks, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_erase(&bd, 0, k_t_stub_blocks));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &stub_disk, t_stub_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_erase(&bd, 0, t_stub_blocks));
     var block: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-    block[0] = k_t_stub_magic;
+    block[0] = t_stub_magic;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_write(&bd, 0, 1, &block));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&bd, &backend));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_mount_auto("foreign", &backend));
@@ -416,27 +416,27 @@ test "fsfmt registered foreign end-to-end" {
     var stat: c.Ra8IoVfsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_stat("foreign:/README.TXT", &stat));
     try std.testing.expect(stat.exists);
-    try std.testing.expectEqual(@as(u64, s_stub_payload.len), stat.size_bytes);
+    try std.testing.expectEqual(@as(u64, stub_payload.len), stat.size_bytes);
 
     var file: ?*c.Ra8IoVfsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_file_open("foreign:/README.TXT", c.k_ra8_fs_mode_read, &file));
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_io_vfs_unmount("foreign"));
     var size: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_file_size(file, &size));
-    try std.testing.expectEqual(@as(u64, s_stub_payload.len), size);
+    try std.testing.expectEqual(@as(u64, stub_payload.len), size);
 
-    var got: [s_stub_payload.len]u8 = @splat(0);
+    var got: [stub_payload.len]u8 = @splat(0);
     var got_len: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_file_read(file, &got, got.len, &got_len));
-    try std.testing.expectEqual(@as(u32, s_stub_payload.len), got_len);
-    try std.testing.expectEqualSlices(u8, s_stub_payload, &got);
+    try std.testing.expectEqual(@as(u32, stub_payload.len), got_len);
+    try std.testing.expectEqualSlices(u8, stub_payload, &got);
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_file_sync(file));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_file_write(file, &got, 1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_file_close(file));
 
-    const opens_before = s_stub_open_calls;
+    const opens_before = stub_open_calls;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_file_open("foreign:/README.TXT", c.k_ra8_fs_mode_write, &file));
-    try std.testing.expectEqual(opens_before, s_stub_open_calls);
+    try std.testing.expectEqual(opens_before, stub_open_calls);
     var native_file: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_open("foreign:/README.TXT", c.k_ra8_fs_mode_read, &native_file));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_unlink("foreign:/README.TXT"));
@@ -447,5 +447,5 @@ test "fsfmt registered foreign end-to-end" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_vfs_free_space("foreign", &space));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_vfs_unmount("foreign"));
-    try std.testing.expectEqual(@as(u32, 1), s_stub_unmount_calls);
+    try std.testing.expectEqual(@as(u32, 1), stub_unmount_calls);
 }

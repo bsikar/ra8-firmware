@@ -6,108 +6,108 @@
 const std = @import("std");
 const c = @import("hal_part1_api");
 
-const k_t_vc_slots: usize = 17;
-const k_t_vc_broadcast: u8 = 0xFF;
-const k_t_mist_pattern: u32 = 0x21;
+const t_vc_slots: usize = 17;
+const t_vc_broadcast: u8 = 0xFF;
+const t_mist_pattern: u32 = 0x21;
 
-const k_ra8_mipi_csi_test_frrclk: u16 = 3;
-const k_ra8_mipi_csi_test_frrskw: u16 = 5;
-const k_ra8_mipi_csi_test_ractdet_marker: u32 = 0x00020000;
-const k_ra8_mipi_csi_test_ctx_marker: usize = 0xCAFE;
-const k_ra8_mipi_csi_test_dl_marker: usize = 0xC0DE;
-const k_ra8_mipi_csi_test_vc_marker: usize = 0xBEEF;
-const k_ra8_mipi_csi_test_pm_marker: usize = 0xFACE;
-const k_ra8_mipi_csi_test_gst_marker: usize = 0xBABE;
-const k_ra8_mipi_csi_test_dt_low_value: u32 = 0xC0008010;
-const k_ra8_mipi_csi_test_dt_high_value: u32 = 0x00000010;
-const k_ra8_mipi_csi_test_threshold: u8 = 7;
-const k_ra8_mipi_csi_test_pkt_value: u32 = 0x0A083412;
-const k_ra8_mipi_csi_test_pmst_marker: u32 = 0x00C00055;
+const ra8_mipi_csi_test_frrclk: u16 = 3;
+const ra8_mipi_csi_test_frrskw: u16 = 5;
+const ra8_mipi_csi_test_ractdet_marker: u32 = 0x00020000;
+const ra8_mipi_csi_test_ctx_marker: usize = 0xCAFE;
+const ra8_mipi_csi_test_dl_marker: usize = 0xC0DE;
+const ra8_mipi_csi_test_vc_marker: usize = 0xBEEF;
+const ra8_mipi_csi_test_pm_marker: usize = 0xFACE;
+const ra8_mipi_csi_test_gst_marker: usize = 0xBABE;
+const ra8_mipi_csi_test_dt_low_value: u32 = 0xC0008010;
+const ra8_mipi_csi_test_dt_high_value: u32 = 0x00000010;
+const ra8_mipi_csi_test_threshold: u8 = 7;
+const ra8_mipi_csi_test_pkt_value: u32 = 0x0A083412;
+const ra8_mipi_csi_test_pmst_marker: u32 = 0x00C00055;
 
-const k_ra8_mipi_csi_test_vc_keep_mask: u16 = 0x0005;
-const k_ra8_mipi_csi_test_vc_seed: u32 = 0xABCD;
-const k_ra8_mipi_csi_test_err_ctx_val: usize = 0xCAFE;
+const ra8_mipi_csi_test_vc_keep_mask: u16 = 0x0005;
+const ra8_mipi_csi_test_vc_seed: u32 = 0xABCD;
+const ra8_mipi_csi_test_err_ctx_val: usize = 0xCAFE;
 
-var s_cb_count: u32 = 0;
-var s_cb_last_rxst: u32 = 0;
-var s_cb_last_ctx: ?*anyopaque = null;
+var cb_count: u32 = 0;
+var cb_last_rxst: u32 = 0;
+var cb_last_ctx: ?*anyopaque = null;
 
-var s_dl_calls: [2]u32 = @splat(0);
-var s_dl_last_mask: [2]u32 = @splat(0);
+var dl_calls: [2]u32 = @splat(0);
+var dl_last_mask: [2]u32 = @splat(0);
 
-var s_vc_calls: [k_t_vc_slots]u32 = @splat(0);
-var s_vc_last_mask: [k_t_vc_slots]u32 = @splat(0);
+var vc_calls: [t_vc_slots]u32 = @splat(0);
+var vc_last_mask: [t_vc_slots]u32 = @splat(0);
 
-var s_pm_calls: u32 = 0;
-var s_pm_last_mask: u32 = 0;
+var pm_calls: u32 = 0;
+var pm_last_mask: u32 = 0;
 
-var s_gst_calls: u32 = 0;
-var s_gst_last_mask: u32 = 0;
+var gst_calls: u32 = 0;
+var gst_last_mask: u32 = 0;
 
-var s_err_calls: u32 = 0;
-var s_err_last: c.Ra8MipiCsiErrorReport = .{};
-var s_err_last_ctx: ?*anyopaque = null;
+var err_calls: u32 = 0;
+var err_last: c.Ra8MipiCsiErrorReport = .{};
+var err_last_ctx: ?*anyopaque = null;
 
 fn stubEventCb(ctx: ?*anyopaque, rxst: u32) callconv(.c) void {
-    s_cb_count += 1;
-    s_cb_last_rxst = rxst;
-    s_cb_last_ctx = ctx;
+    cb_count += 1;
+    cb_last_rxst = rxst;
+    cb_last_ctx = ctx;
 }
 
 fn stubDlCb(ctx: ?*anyopaque, lane: u8, mask: u32) callconv(.c) void {
     _ = ctx;
     if (lane < 2) {
-        s_dl_calls[lane] += 1;
-        s_dl_last_mask[lane] = mask;
+        dl_calls[lane] += 1;
+        dl_last_mask[lane] = mask;
     }
 }
 
 fn stubVcCb(ctx: ?*anyopaque, vc: u8, mask: u32) callconv(.c) void {
     _ = ctx;
-    const idx: usize = if (vc == k_t_vc_broadcast) 16 else vc;
-    if (idx < k_t_vc_slots) {
-        s_vc_calls[idx] += 1;
-        s_vc_last_mask[idx] = mask;
+    const idx: usize = if (vc == t_vc_broadcast) 16 else vc;
+    if (idx < t_vc_slots) {
+        vc_calls[idx] += 1;
+        vc_last_mask[idx] = mask;
     }
 }
 
 fn stubPmCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_pm_calls += 1;
-    s_pm_last_mask = mask;
+    pm_calls += 1;
+    pm_last_mask = mask;
 }
 
 fn stubGstCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     _ = ctx;
-    s_gst_calls += 1;
-    s_gst_last_mask = mask;
+    gst_calls += 1;
+    gst_last_mask = mask;
 }
 
 fn stubErrCb(ctx: ?*anyopaque, report: ?*const c.Ra8MipiCsiErrorReport) callconv(.c) void {
-    s_err_calls += 1;
-    s_err_last_ctx = ctx;
+    err_calls += 1;
+    err_last_ctx = ctx;
     if (report != null) {
-        s_err_last = report.?.*;
+        err_last = report.?.*;
     }
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_cb_count = 0;
-    s_cb_last_rxst = 0;
-    s_cb_last_ctx = null;
-    s_dl_calls = @splat(0);
-    s_dl_last_mask = @splat(0);
-    s_vc_calls = @splat(0);
-    s_vc_last_mask = @splat(0);
-    s_pm_calls = 0;
-    s_pm_last_mask = 0;
-    s_gst_calls = 0;
-    s_gst_last_mask = 0;
-    s_err_calls = 0;
-    s_err_last = .{};
-    s_err_last_ctx = null;
+    cb_count = 0;
+    cb_last_rxst = 0;
+    cb_last_ctx = null;
+    dl_calls = @splat(0);
+    dl_last_mask = @splat(0);
+    vc_calls = @splat(0);
+    vc_last_mask = @splat(0);
+    pm_calls = 0;
+    pm_last_mask = 0;
+    gst_calls = 0;
+    gst_last_mask = 0;
+    err_calls = 0;
+    err_last = .{};
+    err_last_ctx = null;
 }
 
 fn makeCfg() c.Ra8MipiCsiConfig {
@@ -119,8 +119,8 @@ fn makeCfg() c.Ra8MipiCsiConfig {
         .zlmd = false,
         .edmd = false,
         .rvmd = false,
-        .frrclk = k_ra8_mipi_csi_test_frrclk,
-        .frrskw = k_ra8_mipi_csi_test_frrskw,
+        .frrclk = ra8_mipi_csi_test_frrclk,
+        .frrskw = ra8_mipi_csi_test_frrskw,
         .epd_enable = false,
         .epd_option_2 = false,
         .epd_long_spacer = 0,
@@ -207,11 +207,11 @@ test "mipi_csi pm status get/clear/irq" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmst).* = k_ra8_mipi_csi_test_pmst_marker;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmst).* = ra8_mipi_csi_test_pmst_marker;
 
     var v: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_pm_get_status(&v));
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_pmst_marker, v);
+    try std.testing.expectEqual(ra8_mipi_csi_test_pmst_marker, v);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_pm_clear_status(c.k_ra8_mipi_csi_pmsc_all_mask));
     try std.testing.expectEqual(
@@ -235,11 +235,11 @@ test "mipi_csi short packet configure + irq" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_mipi_csi_short_packet_configure(k_ra8_mipi_csi_test_threshold, true),
+        c.ra8_mipi_csi_short_packet_configure(ra8_mipi_csi_test_threshold, true),
     );
     const gsct: u32 = c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsct).*;
     try std.testing.expectEqual(
-        @as(u32, k_ra8_mipi_csi_test_threshold),
+        @as(u32, ra8_mipi_csi_test_threshold),
         gsct & @as(u32, c.k_ra8_mipi_csi_gsct_shth_mask),
     );
     try std.testing.expect((gsct & @as(u32, c.k_ra8_mipi_csi_gsct_gfif_mask)) != 0);
@@ -289,12 +289,12 @@ test "mipi_csi read short packet" {
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsst).* =
         @as(u32, 1) << @intCast(c.k_ra8_mipi_csi_gsst_pnum_shift);
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsht).* = k_ra8_mipi_csi_test_pkt_value;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsht).* = ra8_mipi_csi_test_pkt_value;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_read_short_packet(&pkt));
     try std.testing.expectEqual(@as(u16, 0x3412), pkt.payload);
     try std.testing.expectEqual(@as(u8, 0x08), pkt.data_type);
     try std.testing.expectEqual(@as(u8, 0x0A), pkt.vc);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_pkt_value, pkt.raw);
+    try std.testing.expectEqual(ra8_mipi_csi_test_pkt_value, pkt.raw);
 
     try std.testing.expect((c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsiu).* & @as(u32, c.k_ra8_mipi_csi_gsiu_finc_mask)) != 0);
 
@@ -328,15 +328,15 @@ test "mipi_csi attach + dispatch" {
 
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    const ctx_ptr: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_ctx_marker);
+    const ctx_ptr: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_ctx_marker);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_handler(stubEventCb, ctx_ptr));
 
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxst).* = k_ra8_mipi_csi_test_ractdet_marker;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_rxst).* = ra8_mipi_csi_test_ractdet_marker;
     c.ra8_mipi_csi_dispatch();
 
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_ractdet_marker, s_cb_last_rxst);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_ctx_marker, @intFromPtr(s_cb_last_ctx));
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
+    try std.testing.expectEqual(ra8_mipi_csi_test_ractdet_marker, cb_last_rxst);
+    try std.testing.expectEqual(ra8_mipi_csi_test_ctx_marker, @intFromPtr(cb_last_ctx));
 
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_mipi_csi_rxsc_ractdetc_mask),
@@ -345,14 +345,14 @@ test "mipi_csi attach + dispatch" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_handler(null, null));
     c.ra8_mipi_csi_dispatch();
-    try std.testing.expectEqual(@as(u32, 1), s_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), cb_count);
 }
 
 test "mipi_csi dispatch dl per-lane" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    const dl_ctx: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_dl_marker);
+    const dl_ctx: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_dl_marker);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_dl_handler(stubDlCb, dl_ctx));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mist).* =
@@ -362,10 +362,10 @@ test "mipi_csi dispatch dl per-lane" {
 
     c.ra8_mipi_csi_dispatch_dl();
 
-    try std.testing.expectEqual(@as(u32, 1), s_dl_calls[0]);
-    try std.testing.expectEqual(@as(u32, 1), s_dl_calls[1]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_dlst_esh_mask), s_dl_last_mask[0]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_dlst_ess_mask), s_dl_last_mask[1]);
+    try std.testing.expectEqual(@as(u32, 1), dl_calls[0]);
+    try std.testing.expectEqual(@as(u32, 1), dl_calls[1]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_dlst_esh_mask), dl_last_mask[0]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_dlst_ess_mask), dl_last_mask[1]);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_mipi_csi_dlst_esh_mask) & @as(u32, c.k_ra8_mipi_csi_dlsc_all_mask),
         c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_dlsc0).*,
@@ -376,11 +376,11 @@ test "mipi_csi dispatch vc + generic err" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    const vc_ctx: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_vc_marker);
+    const vc_ctx: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_vc_marker);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_vc_handler(stubVcCb, vc_ctx));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mist).* =
-        k_t_mist_pattern << @intCast(c.k_ra8_mipi_csi_mist_vc_shift);
+        t_mist_pattern << @intCast(c.k_ra8_mipi_csi_mist_vc_shift);
 
     const st0 = c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcst0, 0);
     c.ra8_mipi_csi_reg32(st0).* = c.k_ra8_mipi_csi_vcst_crc_mask;
@@ -390,12 +390,12 @@ test "mipi_csi dispatch vc + generic err" {
 
     c.ra8_mipi_csi_dispatch_vc();
 
-    try std.testing.expectEqual(@as(u32, 1), s_vc_calls[0]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_crc_mask), s_vc_last_mask[0]);
-    try std.testing.expectEqual(@as(u32, 1), s_vc_calls[5]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_lsr_mask), s_vc_last_mask[5]);
-    try std.testing.expectEqual(@as(u32, 1), s_vc_calls[16]);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_mlf_mask), s_vc_last_mask[16]);
+    try std.testing.expectEqual(@as(u32, 1), vc_calls[0]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_crc_mask), vc_last_mask[0]);
+    try std.testing.expectEqual(@as(u32, 1), vc_calls[5]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_lsr_mask), vc_last_mask[5]);
+    try std.testing.expectEqual(@as(u32, 1), vc_calls[16]);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_mlf_mask), vc_last_mask[16]);
 
     const clr0 = c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcsc0, 0);
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_csi_vcst_crc_mask), c.ra8_mipi_csi_reg32(clr0).*);
@@ -405,16 +405,16 @@ test "mipi_csi dispatch pm" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    const pm_ctx: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_pm_marker);
+    const pm_ctx: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_pm_marker);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_pm_handler(stubPmCb, pm_ctx));
 
-    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmst).* = k_ra8_mipi_csi_test_pmst_marker;
+    c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmst).* = ra8_mipi_csi_test_pmst_marker;
     c.ra8_mipi_csi_dispatch_pm();
 
-    try std.testing.expectEqual(@as(u32, 1), s_pm_calls);
-    try std.testing.expectEqual(k_ra8_mipi_csi_test_pmst_marker, s_pm_last_mask);
+    try std.testing.expectEqual(@as(u32, 1), pm_calls);
+    try std.testing.expectEqual(ra8_mipi_csi_test_pmst_marker, pm_last_mask);
     try std.testing.expectEqual(
-        k_ra8_mipi_csi_test_pmst_marker & @as(u32, c.k_ra8_mipi_csi_pmst_w1c_mask),
+        ra8_mipi_csi_test_pmst_marker & @as(u32, c.k_ra8_mipi_csi_pmst_w1c_mask),
         c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_pmsc).*,
     );
 }
@@ -423,15 +423,15 @@ test "mipi_csi dispatch short packet" {
     prep();
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
-    const gst_ctx: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_gst_marker);
+    const gst_ctx: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_gst_marker);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_short_packet_handler(stubGstCb, gst_ctx));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gsst).* =
         @as(u32, c.k_ra8_mipi_csi_gsst_gov_mask) | @as(u32, c.k_ra8_mipi_csi_gsst_gne_mask);
     c.ra8_mipi_csi_dispatch_short_packet();
 
-    try std.testing.expectEqual(@as(u32, 1), s_gst_calls);
-    try std.testing.expect((s_gst_last_mask & @as(u32, c.k_ra8_mipi_csi_gsst_gov_mask)) != 0);
+    try std.testing.expectEqual(@as(u32, 1), gst_calls);
+    try std.testing.expect((gst_last_mask & @as(u32, c.k_ra8_mipi_csi_gsst_gov_mask)) != 0);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_mipi_csi_gssc_govc_mask),
         c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_gssc).*,
@@ -445,13 +445,13 @@ test "mipi_csi set_virtual_channels masks unselected VCIE" {
 
     for (0..16) |vc_idx| {
         const off = c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcie0, @intCast(vc_idx));
-        c.ra8_mipi_csi_reg32(off).* = k_ra8_mipi_csi_test_vc_seed;
+        c.ra8_mipi_csi_reg32(off).* = ra8_mipi_csi_test_vc_seed;
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_set_virtual_channels(k_ra8_mipi_csi_test_vc_keep_mask));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_set_virtual_channels(ra8_mipi_csi_test_vc_keep_mask));
 
     try std.testing.expectEqual(
-        k_ra8_mipi_csi_test_vc_seed,
+        ra8_mipi_csi_test_vc_seed,
         c.ra8_mipi_csi_reg32(c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcie0, 0)).*,
     );
     try std.testing.expectEqual(
@@ -465,7 +465,7 @@ test "mipi_csi set_virtual_channels masks unselected VCIE" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_set_virtual_channels(0xFFFF));
     try std.testing.expectEqual(
-        k_ra8_mipi_csi_test_vc_seed,
+        ra8_mipi_csi_test_vc_seed,
         c.ra8_mipi_csi_reg32(c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcie0, 1)).*,
     );
 }
@@ -528,9 +528,9 @@ test "mipi_csi attach_error_handler decodes ECC/CRC reports" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    s_err_calls = 0;
-    s_err_last_ctx = null;
-    const ctx_token: ?*anyopaque = @ptrFromInt(k_ra8_mipi_csi_test_err_ctx_val);
+    err_calls = 0;
+    err_last_ctx = null;
+    const ctx_token: ?*anyopaque = @ptrFromInt(ra8_mipi_csi_test_err_ctx_val);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_error_handler(stubErrCb, ctx_token));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mist).* =
@@ -540,19 +540,19 @@ test "mipi_csi attach_error_handler decodes ECC/CRC reports" {
         @as(u32, c.k_ra8_mipi_csi_vcst_crc_mask) | @as(u32, c.k_ra8_mipi_csi_vcst_ecc_mask);
 
     c.ra8_mipi_csi_dispatch_vc();
-    try std.testing.expectEqual(@as(u32, 1), s_err_calls);
-    try std.testing.expectEqual(ctx_token, s_err_last_ctx);
-    try std.testing.expect(s_err_last.crc_error);
-    try std.testing.expect(s_err_last.ecc_corrected);
-    try std.testing.expect(!s_err_last.ecc_two_bit_error);
-    try std.testing.expectEqual(@as(u8, 0), s_err_last.vc);
+    try std.testing.expectEqual(@as(u32, 1), err_calls);
+    try std.testing.expectEqual(ctx_token, err_last_ctx);
+    try std.testing.expect(err_last.crc_error);
+    try std.testing.expect(err_last.ecc_corrected);
+    try std.testing.expect(!err_last.ecc_two_bit_error);
+    try std.testing.expectEqual(@as(u8, 0), err_last.vc);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_error_handler(null, null));
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mist).* =
         @as(u32, 1) << @intCast(c.k_ra8_mipi_csi_mist_vc_shift);
     c.ra8_mipi_csi_reg32(st_off).* = c.k_ra8_mipi_csi_vcst_crc_mask;
     c.ra8_mipi_csi_dispatch_vc();
-    try std.testing.expectEqual(@as(u32, 1), s_err_calls);
+    try std.testing.expectEqual(@as(u32, 1), err_calls);
 }
 
 test "mipi_csi error handler silent on non-error VCST snapshot" {
@@ -560,7 +560,7 @@ test "mipi_csi error handler silent on non-error VCST snapshot" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_init(&cfg));
 
-    s_err_calls = 0;
+    err_calls = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_csi_attach_error_handler(stubErrCb, null));
 
     c.ra8_mipi_csi_reg32(c.k_ra8_mipi_csi_off_mist).* =
@@ -568,7 +568,7 @@ test "mipi_csi error handler silent on non-error VCST snapshot" {
     const st_off = c.ra8_mipi_csi_vc_off(c.k_ra8_mipi_csi_off_vcst0, 0);
     c.ra8_mipi_csi_reg32(st_off).* = c.k_ra8_mipi_csi_vcst_fsr_mask;
     c.ra8_mipi_csi_dispatch_vc();
-    try std.testing.expectEqual(@as(u32, 0), s_err_calls);
+    try std.testing.expectEqual(@as(u32, 0), err_calls);
 }
 
 test "mipi_csi attach_error_handler accepts NULL detach" {

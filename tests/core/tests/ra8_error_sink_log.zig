@@ -5,19 +5,19 @@ const std = @import("std");
 const c = @import("core_if_api");
 const fw_core = @import("fw_core");
 
-const k_error_sink_cap: usize = 128;
+const error_sink_cap: usize = 128;
 
 const ErrorSinkCapture = struct {
-    text: [k_error_sink_cap]u8 = @splat(0),
+    text: [error_sink_cap]u8 = @splat(0),
     len: u32 = 0,
     dropped: u32 = 0,
 };
 
-var s_capture: ErrorSinkCapture = .{};
+var capture: ErrorSinkCapture = .{};
 
-fn internalCaptureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn captureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     const cap: *ErrorSinkCapture = @ptrCast(@alignCast(ctx.?));
-    if (cap.len >= k_error_sink_cap - 1) {
+    if (cap.len >= error_sink_cap - 1) {
         cap.dropped += 1;
         return;
     }
@@ -26,18 +26,18 @@ fn internalCaptureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     cap.text[cap.len] = 0;
 }
 
-fn internalCaptureReset() void {
-    s_capture = .{};
+fn captureReset() void {
+    capture = .{};
 }
 
-fn internalExpectCapture(expected: []const u8) !void {
-    try std.testing.expectEqual(@as(u32, 0), s_capture.dropped);
-    try std.testing.expectEqualStrings(expected, s_capture.text[0..s_capture.len]);
+fn expectCapture(expected: []const u8) !void {
+    try std.testing.expectEqual(@as(u32, 0), capture.dropped);
+    try std.testing.expectEqualStrings(expected, capture.text[0..capture.len]);
 }
 
-fn internalBindCapture() void {
+fn bindCapture() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_log_set_byte_sink(internalCaptureByte, &s_capture);
+    c.ra8_log_set_byte_sink(captureByte, &capture);
     c.ra8_log_init();
 }
 
@@ -47,9 +47,9 @@ test "g_ra8_error_sink_log is bound and stateless" {
 }
 
 test "sink renders a report as an ERROR line" {
-    internalBindCapture();
+    bindCapture();
     defer c.ra8_log_set_byte_sink(null, null);
-    internalCaptureReset();
+    captureReset();
 
     fw_core.error_interface.g_ra8_error_sink_log.report.?(
         fw_core.error_interface.g_ra8_error_sink_log.ctx,
@@ -57,34 +57,34 @@ test "sink renders a report as an ERROR line" {
         "degraded sensor",
         c.k_ra8_err_timeout,
     );
-    try internalExpectCapture("[UNIT] ERROR: degraded sensor=264\r\n");
+    try expectCapture("[UNIT] ERROR: degraded sensor=264\r\n");
 }
 
 test "sink substitutes a NULL tag and message" {
-    internalBindCapture();
+    bindCapture();
     defer c.ra8_log_set_byte_sink(null, null);
-    internalCaptureReset();
+    captureReset();
 
     fw_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.k_ra8_err_null_ptr);
-    try internalExpectCapture("[ERR_SINK] ERROR: (no message)=1284\r\n");
+    try expectCapture("[ERR_SINK] ERROR: (no message)=1284\r\n");
 }
 
 test "sink substitutes only the NULL argument" {
-    internalBindCapture();
+    bindCapture();
     defer c.ra8_log_set_byte_sink(null, null);
-    internalCaptureReset();
+    captureReset();
 
     fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.k_ra8_err_timeout);
-    try internalExpectCapture("[RETRY] ERROR: (no message)=264\r\n");
+    try expectCapture("[RETRY] ERROR: (no message)=264\r\n");
 }
 
 test "sink drops a report when no backend sink is installed" {
-    internalBindCapture();
+    bindCapture();
     c.ra8_log_set_byte_sink(null, null);
-    internalCaptureReset();
+    captureReset();
 
     fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.k_ra8_err_crc_mismatch);
 
-    try std.testing.expectEqual(@as(u32, 0), s_capture.len);
-    try std.testing.expectEqual(@as(u32, 0), s_capture.dropped);
+    try std.testing.expectEqual(@as(u32, 0), capture.len);
+    try std.testing.expectEqual(@as(u32, 0), capture.dropped);
 }

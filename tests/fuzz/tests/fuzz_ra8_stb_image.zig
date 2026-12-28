@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig fuzz harness for `fw_imgdec.codec` (replaces legacy `fuzz_ra8_stb_image.c`).
+//! Pure-Zig fuzz harness for `fw_imgdec.codec`.
 
 const std = @import("std");
 const codec = @import("fw_imgdec_codec");
@@ -12,9 +12,9 @@ const max_pixels: u64 = 512 * 512;
 const scratch_bytes: usize = 16 * 1024 * 1024;
 const max_dst_bytes: usize = 512 * 512 * 3;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_scratch: [scratch_bytes]u8 align(16) = undefined;
-var s_dst: [max_dst_bytes]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var state_scratch: [scratch_bytes]u8 align(16) = undefined;
+var dst: [max_dst_bytes]u8 = undefined;
 
 fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
@@ -23,8 +23,8 @@ fn fuzzOne(data: []const u8) void {
     if (info.width == 0 or info.height == 0) return;
     if (@as(u64, info.width) * @as(u64, info.height) > max_pixels) return;
 
-    var scratch = codec.ScratchArena.init(&s_scratch);
-    _ = codec.decode(data, &scratch, &s_dst, .{
+    var scratch = codec.ScratchArena.init(&state_scratch);
+    _ = codec.decode(data, &scratch, &dst, .{
         .pixel_format = .rgb888,
         .max_width = 512,
         .max_height = 512,
@@ -42,7 +42,7 @@ test "stb_image handles truncated headers safely" {
 test "fuzz: stb_image decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&corpus);

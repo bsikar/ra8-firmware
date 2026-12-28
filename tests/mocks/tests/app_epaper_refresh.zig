@@ -7,24 +7,24 @@
 const std = @import("std");
 const c = @import("mocks_part1_api");
 
-const k_t_ep_panel_w: u16 = 128;
-const k_t_ep_panel_h: u16 = 128;
-const k_t_ep_cell: u16 = 16;
-const k_t_ep_box_x: u16 = 48;
-const k_t_ep_box_y: u16 = 48;
-const k_t_ep_box_w: u16 = 32;
-const k_t_ep_box_h: u16 = 32;
+const t_ep_panel_w: u16 = 128;
+const t_ep_panel_h: u16 = 128;
+const t_ep_cell: u16 = 16;
+const t_ep_box_x: u16 = 48;
+const t_ep_box_y: u16 = 48;
+const t_ep_box_w: u16 = 32;
+const t_ep_box_h: u16 = 32;
 
-const k_t_ep_white: u16 = 0xFFFF;
-const k_t_ep_black: u16 = 0x0000;
+const t_ep_white: u16 = 0xFFFF;
+const t_ep_black: u16 = 0x0000;
 
-const k_t_ep_dec_digits: usize = 10;
-const k_t_ep_radix: u32 = 10;
+const t_ep_dec_digits: usize = 10;
+const t_ep_radix: u32 = 10;
 
 fn epCheckerPx(x: u16, y: u16) u16 {
-    const cell: u32 = k_t_ep_cell;
+    const cell: u32 = t_ep_cell;
     const sum: u32 = (@as(u32, x) / cell) + (@as(u32, y) / cell);
-    return if ((sum & 1) != 0) k_t_ep_black else k_t_ep_white;
+    return if ((sum & 1) != 0) t_ep_black else t_ep_white;
 }
 
 fn epRegionFits(x: u16, y: u16, w: u16, h: u16, pw: u16, ph: u16) bool {
@@ -41,12 +41,12 @@ fn epU32ToDec(buf: []u8, val: u32) usize {
         buf[0] = '0';
         return 1;
     }
-    var tmp: [k_t_ep_dec_digits]u8 = undefined;
+    var tmp: [t_ep_dec_digits]u8 = undefined;
     var n: usize = 0;
     var v: u32 = val;
-    while (v != 0 and n < k_t_ep_dec_digits) {
-        tmp[n] = '0' + @as(u8, @intCast(v % k_t_ep_radix));
-        v /= k_t_ep_radix;
+    while (v != 0 and n < t_ep_dec_digits) {
+        tmp[n] = '0' + @as(u8, @intCast(v % t_ep_radix));
+        v /= t_ep_radix;
         n += 1;
     }
     var i: usize = 0;
@@ -57,26 +57,26 @@ fn epU32ToDec(buf: []u8, val: u32) usize {
 }
 
 test "epaper_refresh: checkerboard pattern" {
-    try std.testing.expectEqual(k_t_ep_white, epCheckerPx(0, 0));
-    try std.testing.expectEqual(k_t_ep_white, epCheckerPx(15, 15));
-    try std.testing.expectEqual(k_t_ep_black, epCheckerPx(16, 0));
-    try std.testing.expectEqual(k_t_ep_black, epCheckerPx(0, 16));
-    try std.testing.expectEqual(k_t_ep_white, epCheckerPx(16, 16));
-    try std.testing.expectEqual(k_t_ep_white, epCheckerPx(k_t_ep_box_x, k_t_ep_box_y));
+    try std.testing.expectEqual(t_ep_white, epCheckerPx(0, 0));
+    try std.testing.expectEqual(t_ep_white, epCheckerPx(15, 15));
+    try std.testing.expectEqual(t_ep_black, epCheckerPx(16, 0));
+    try std.testing.expectEqual(t_ep_black, epCheckerPx(0, 16));
+    try std.testing.expectEqual(t_ep_white, epCheckerPx(16, 16));
+    try std.testing.expectEqual(t_ep_white, epCheckerPx(t_ep_box_x, t_ep_box_y));
 }
 
 // MC/DC: `(x+w <= pw) && (y+h <= ph)` (N+1 = 3 vectors for N=2).
 test "epaper_refresh: region-fits MC/DC" {
     try std.testing.expect(epRegionFits(
-        k_t_ep_box_x,
-        k_t_ep_box_y,
-        k_t_ep_box_w,
-        k_t_ep_box_h,
-        k_t_ep_panel_w,
-        k_t_ep_panel_h,
+        t_ep_box_x,
+        t_ep_box_y,
+        t_ep_box_w,
+        t_ep_box_h,
+        t_ep_panel_w,
+        t_ep_panel_h,
     ));
-    try std.testing.expect(!epRegionFits(120, 48, 80, 32, k_t_ep_panel_w, k_t_ep_panel_h));
-    try std.testing.expect(!epRegionFits(48, 120, 32, 80, k_t_ep_panel_w, k_t_ep_panel_h));
+    try std.testing.expect(!epRegionFits(120, 48, 80, 32, t_ep_panel_w, t_ep_panel_h));
+    try std.testing.expect(!epRegionFits(48, 120, 32, 80, t_ep_panel_w, t_ep_panel_h));
 }
 
 // MC/DC: `(init==ok) && (full==ok) && (part==ok)` (N+1 = 4 vectors for N=3).
@@ -88,14 +88,14 @@ test "epaper_refresh: flush-ok verdict MC/DC" {
 }
 
 test "epaper_refresh: decimal formatter" {
-    var buf: [k_t_ep_dec_digits + 1]u8 = undefined;
+    var buf: [t_ep_dec_digits + 1]u8 = undefined;
     var n = epU32ToDec(&buf, 0);
     try std.testing.expectEqual(@as(usize, 1), n);
     try std.testing.expectEqualStrings("0", buf[0..n]);
 
-    n = epU32ToDec(&buf, @as(u32, k_t_ep_panel_w) * @as(u32, k_t_ep_panel_h));
+    n = epU32ToDec(&buf, @as(u32, t_ep_panel_w) * @as(u32, t_ep_panel_h));
     try std.testing.expectEqualStrings("16384", buf[0..n]);
 
-    n = epU32ToDec(&buf, @as(u32, k_t_ep_box_w) * @as(u32, k_t_ep_box_h));
+    n = epU32ToDec(&buf, @as(u32, t_ep_box_w) * @as(u32, t_ep_box_h));
     try std.testing.expectEqualStrings("1024", buf[0..n]);
 }

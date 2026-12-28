@@ -8,39 +8,39 @@ const c = @import("usb_api");
 const soc = @import("ra8_regs");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
-const k_test_haud_max_steps: u8 = 16;
-const k_test_haud_ctx_token: usize = 0xCAFE1234;
+const test_haud_max_steps: u8 = 16;
+const test_haud_ctx_token: usize = 0xCAFE1234;
 
-var s_attach_count: u32 = 0;
-var s_attach_last_device: usb_ext.Ra8UsbHaudDevice = .{};
-var s_attach_last_ctx: ?*anyopaque = null;
+var attach_count: u32 = 0;
+var attach_last_device: usb_ext.Ra8UsbHaudDevice = .{};
+var attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     _ = usb_ext.ra8_usb_haud_close();
-    s_attach_count = 0;
-    s_attach_last_device = .{};
-    s_attach_last_ctx = null;
+    attach_count = 0;
+    attach_last_device = .{};
+    attach_last_ctx = null;
 }
 
 fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHaudDevice) callconv(.c) void {
-    s_attach_count += 1;
-    s_attach_last_ctx = ctx;
-    s_attach_last_device = device.?.*;
+    attach_count += 1;
+    attach_last_ctx = ctx;
+    attach_last_device = device.?.*;
 }
 
 fn walkToAttach() !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        usb_ext.ra8_usb_haud_attach_callback(stubOnAttach, @ptrFromInt(k_test_haud_ctx_token)),
+        usb_ext.ra8_usb_haud_attach_callback(stubOnAttach, @ptrFromInt(test_haud_ctx_token)),
     );
-    for (0..k_test_haud_max_steps) |_| {
-        if (s_attach_count != 0) break;
+    for (0..test_haud_max_steps) |_| {
+        if (attach_count != 0) break;
         soc.usb.ra8_usb_fs().*.DCPCTR = 0;
         try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_haud_step());
     }
-    try std.testing.expectEqual(@as(u32, 1), s_attach_count);
+    try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
 
 test "ra8_usb_haud_init FS returns k_ra8_ok and flips DCFM" {
@@ -75,17 +75,17 @@ test "attach callback fires once after the enum step machine completes" {
     try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_haud_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
 
-    try std.testing.expectEqual(k_test_haud_ctx_token, @intFromPtr(s_attach_last_ctx));
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.device_address);
-    try std.testing.expectEqual(@as(u8, 0), s_attach_last_device.ac_interface);
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.as_interface);
-    try std.testing.expectEqual(@as(u8, 2), s_attach_last_device.feature_unit_id);
-    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.iso_out_ep);
-    try std.testing.expectEqual(@as(u8, 0), s_attach_last_device.iso_in_ep);
-    try std.testing.expectEqual(@as(u8, 2), s_attach_last_device.channel_count);
-    try std.testing.expectEqual(@as(u8, 16), s_attach_last_device.bits_per_sample);
-    try std.testing.expectEqual(@as(u32, 48000), s_attach_last_device.sample_rate_min_hz);
-    try std.testing.expectEqual(@as(u32, 48000), s_attach_last_device.sample_rate_max_hz);
+    try std.testing.expectEqual(test_haud_ctx_token, @intFromPtr(attach_last_ctx));
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.device_address);
+    try std.testing.expectEqual(@as(u8, 0), attach_last_device.ac_interface);
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.as_interface);
+    try std.testing.expectEqual(@as(u8, 2), attach_last_device.feature_unit_id);
+    try std.testing.expectEqual(@as(u8, 1), attach_last_device.iso_out_ep);
+    try std.testing.expectEqual(@as(u8, 0), attach_last_device.iso_in_ep);
+    try std.testing.expectEqual(@as(u8, 2), attach_last_device.channel_count);
+    try std.testing.expectEqual(@as(u8, 16), attach_last_device.bits_per_sample);
+    try std.testing.expectEqual(@as(u32, 48000), attach_last_device.sample_rate_min_hz);
+    try std.testing.expectEqual(@as(u32, 48000), attach_last_device.sample_rate_max_hz);
 }
 
 test "attach_callback / step / set_format / set_volume / set_mute / send_samples / recv_samples reject pre-init" {

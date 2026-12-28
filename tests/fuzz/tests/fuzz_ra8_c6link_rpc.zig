@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/fuzz/src/fuzz_ra8_c6link_rpc.c`.
+//! Fuzz tests for `fuzz_ra8_c6link_rpc`.
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
@@ -13,10 +13,10 @@ const mode_armed: u8 = 0x02;
 const c6_arena_bytes: usize = c.k_ra8_c6link_arena_min;
 const c6_frame_bytes: usize = c.k_ra8_c6link_frame_bytes;
 
-var s_link: c.FwC6link = .{};
-var s_stats: c.FwC6linkStats = .{};
-var s_arena: [c6_arena_bytes]u8 align(8) = undefined;
-var s_frame: [c6_frame_bytes]u8 = undefined;
+var link: c.FwC6link = .{};
+var state_stats: c.FwC6linkStats = .{};
+var state_arena: [c6_arena_bytes]u8 align(8) = undefined;
+var frame: [c6_frame_bytes]u8 = undefined;
 
 fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.FwC6linkEvent) callconv(.c) void {
     if (ev) |ptr| {
@@ -32,23 +32,23 @@ fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) c.Ra8Err {
 }
 
 fn fuzzC6Reset() void {
-    s_link = .{};
-    s_stats = .{};
-    s_link.arena = &s_arena;
-    s_link.arena_bytes = @intCast(s_arena.len);
-    s_link.event_cb = fuzzC6Event;
-    s_link.stats = &s_stats;
-    s_link.open = true;
+    link = .{};
+    state_stats = .{};
+    link.arena = &state_arena;
+    link.arena_bytes = @intCast(state_arena.len);
+    link.event_cb = fuzzC6Event;
+    link.stats = &state_stats;
+    link.open = true;
 }
 
 fn fuzzC6Wrap(body: []const u8) u16 {
     if (body.len > std.math.maxInt(u16)) return 0;
     var at: u16 = 0;
-    if (c.priv_c6link_tlv_open(&s_frame, @intCast(s_frame.len), @intCast(body.len), &at) != c.k_ra8_ok) {
+    if (c.priv_c6link_tlv_open(&frame, @intCast(frame.len), @intCast(body.len), &at) != c.k_ra8_ok) {
         return 0;
     }
-    if (@as(usize, at) + body.len > s_frame.len) return 0;
-    @memcpy(s_frame[at..][0..body.len], body);
+    if (@as(usize, at) + body.len > frame.len) return 0;
+    @memcpy(frame[at..][0..body.len], body);
     return @intCast(@as(usize, at) + body.len);
 }
 
@@ -61,10 +61,10 @@ fn fuzzOne(data: []const u8) !void {
     fuzzC6Reset();
 
     if ((mode & mode_armed) != 0) {
-        s_link.wait.armed = true;
-        s_link.wait.uid = std.mem.readInt(u32, data[1..5], .little);
-        s_link.wait.resp_id = std.mem.readInt(u32, data[5..9], .little);
-        s_link.wait.take = fuzzC6Take;
+        link.wait.armed = true;
+        link.wait.uid = std.mem.readInt(u32, data[1..5], .little);
+        link.wait.resp_id = std.mem.readInt(u32, data[5..9], .little);
+        link.wait.take = fuzzC6Take;
     }
 
     var source: []const u8 = body;
@@ -72,7 +72,7 @@ fn fuzzOne(data: []const u8) !void {
     if ((mode & mode_wrap) != 0) {
         len = fuzzC6Wrap(body);
         if (len == 0) return;
-        source = s_frame[0..len];
+        source = frame[0..len];
     }
 
     const alloc_len: usize = if (len == 0) 1 else len;
@@ -81,10 +81,10 @@ fn fuzzOne(data: []const u8) !void {
     if (len > 0) {
         @memcpy(payload[0..len], source[0..len]);
     }
-    _ = c.priv_c6link_rpc_consume(&s_link, payload.ptr, len);
+    _ = c.priv_c6link_rpc_consume(&link, payload.ptr, len);
 
-    try std.testing.expectEqual(@as(u32, 0), s_link.arena_used);
-    try std.testing.expectEqual(@as(u32, 0), s_link.arena_last);
+    try std.testing.expectEqual(@as(u32, 0), link.arena_used);
+    try std.testing.expectEqual(@as(u32, 0), link.arena_last);
 }
 
 const seed_raw = [_]u8{ 0x00, 1, 0, 0, 0, 2, 0, 0, 0, 0x08, 0x01, 0x10, 0x01 };

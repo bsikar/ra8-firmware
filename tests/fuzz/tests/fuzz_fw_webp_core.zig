@@ -13,9 +13,9 @@ const fuzz_common = @import("fuzz_common.zig");
 const max_input: usize = 16384;
 const max_dim: u32 = 128;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_scratch_buf: [256 * 1024]u8 align(16) = undefined;
-var s_rgba_out: [max_dim * max_dim * 4]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var scratch_buf: [256 * 1024]u8 align(16) = undefined;
+var rgba_out: [max_dim * max_dim * 4]u8 = undefined;
 
 fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
@@ -23,10 +23,10 @@ fn fuzzOne(data: []const u8) void {
     const info = webp.probeWithLimit(data, max_dim) catch return;
     const stride: usize = @as(usize, info.width) * 4;
     const needed: usize = @as(usize, info.height) * stride;
-    if (needed == 0 or needed > s_rgba_out.len) return;
+    if (needed == 0 or needed > rgba_out.len) return;
 
-    var scratch = webp.ScratchArena.init(&s_scratch_buf);
-    _ = webp.decodeRgba(data, &scratch, s_rgba_out[0..needed], stride, .{ .max_dim = max_dim }) catch {};
+    var scratch = webp.ScratchArena.init(&scratch_buf);
+    _ = webp.decodeRgba(data, &scratch, rgba_out[0..needed], stride, .{ .max_dim = max_dim }) catch {};
     std.debug.assert(scratch.offset == 0);
 }
 
@@ -53,7 +53,7 @@ test "fw_webp_core corpus seeds replay safely with scratch arena rewind" {
 test "fuzz: fw_webp_core riff/vp8/vp8l/vp8x/alph decoder" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_webp_core);

@@ -2,19 +2,19 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_clock_check`.
-//! Mirrors `examples/ek_ra8d2/clock_check/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/clock_check/src/main`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
-const k_sys_oscsf_all_ready: u8 = 0xFF;
-const k_test_cc_clock_id_bad: u32 = 200;
+const sys_oscsf_all_ready: u8 = 0xFF;
+const test_cc_clock_id_bad: u32 = 200;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
 // CGC init -- the first step main() runs.
@@ -60,7 +60,7 @@ test "clock_check: get_clock_hz rejects bad id" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
     var hz: u32 = 0;
     try std.testing.expect(
-        c.ra8_cgc_get_clock_hz(@intCast(k_test_cc_clock_id_bad), &hz) != c.k_ra8_ok,
+        c.ra8_cgc_get_clock_hz(@intCast(test_cc_clock_id_bad), &hz) != c.k_ra8_ok,
     );
 }
 

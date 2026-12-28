@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_imgdec_scratch.c`.
+//! Unit tests for `ra8_imgdec_scratch`.
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
 
-const k_store_bytes: usize = 256;
-const k_small_bytes: usize = 8;
-const k_fill_byte: u8 = 0xA5;
+const store_bytes: usize = 256;
+const small_bytes: usize = 8;
+const fill_byte: u8 = 0xA5;
 
-var g_store: [k_store_bytes]u8 = @splat(0);
+var store: [store_bytes]u8 = @splat(0);
 
-fn internalFresh(scratch: *c.FwImgdecScratch) !void {
-    @memset(&g_store, k_fill_byte);
+fn fresh(scratch: *c.FwImgdecScratch) !void {
+    @memset(&store, fill_byte);
     scratch.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_init(scratch, &g_store, g_store.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_imgdec_scratch_init(scratch, &store, store.len));
 }
 
 test "init refuses a missing record, store or capacity" {
     var scratch: c.FwImgdecScratch = .{};
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(null, &g_store, g_store.len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(&scratch, null, g_store.len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_scratch_init(&scratch, &g_store, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(null, &store, store.len));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_imgdec_scratch_init(&scratch, null, store.len));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_imgdec_scratch_init(&scratch, &store, 0));
 
     try std.testing.expect(scratch.base == null);
     try std.testing.expectEqual(@as(usize, 0), scratch.cap);
@@ -31,13 +31,13 @@ test "init refuses a missing record, store or capacity" {
 
 test "every block is alignment-rounded and inside the store" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
-    const first = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
+    const first = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
     try std.testing.expect(first != null);
-    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&g_store)), first);
+    try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&store)), first);
 
-    const second = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
+    const second = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
     try std.testing.expect(second != null);
 
     const gap = @intFromPtr(second.?) - @intFromPtr(first.?);
@@ -48,26 +48,26 @@ test "every block is alignment-rounded and inside the store" {
 
 test "a request past the capacity is refused, not clamped" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
     try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, 0) == null);
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(null, k_small_bytes) == null);
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, g_store.len + 1) == null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(null, small_bytes) == null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, store.len + 1) == null);
     try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, std.math.maxInt(usize)) == null);
 
     try std.testing.expectEqual(@as(usize, 0), scratch.offset);
     try std.testing.expectEqual(@as(usize, 0), scratch.live);
 
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, g_store.len) != null);
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes) == null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, store.len) != null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, small_bytes) == null);
 }
 
 test "the cursor rewinds only when the last block is released" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
-    const a = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
-    const b = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
+    const a = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
+    const b = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
     try std.testing.expect(a != null);
     try std.testing.expect(b != null);
 
@@ -87,7 +87,7 @@ test "the cursor rewinds only when the last block is released" {
 
 test "calloc zeroes its block and refuses an overflowing product" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
     const raw = c.fw_imgdec_scratch_calloc(&scratch, 4, 4);
     try std.testing.expect(raw != null);
@@ -107,51 +107,51 @@ test "calloc zeroes its block and refuses an overflowing product" {
 
 test "realloc carries the old contents and drops the old block" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
-    const first_raw = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
+    const first_raw = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
     try std.testing.expect(first_raw != null);
     const first: [*]u8 = @ptrCast(first_raw.?);
-    for (0..k_small_bytes) |i| {
+    for (0..small_bytes) |i| {
         first[i] = @truncate(i + 1);
     }
 
-    const grown_raw = c.fw_imgdec_scratch_realloc(&scratch, first_raw, k_small_bytes, 64);
+    const grown_raw = c.fw_imgdec_scratch_realloc(&scratch, first_raw, small_bytes, 64);
     try std.testing.expect(grown_raw != null);
     try std.testing.expect(grown_raw != first_raw);
     try std.testing.expectEqual(@as(usize, 1), scratch.live);
 
     const grown: [*]const u8 = @ptrCast(grown_raw.?);
     var carried = true;
-    for (0..k_small_bytes) |i| {
+    for (0..small_bytes) |i| {
         if (grown[i] != @as(u8, @truncate(i + 1))) carried = false;
     }
     try std.testing.expect(carried);
 
-    try std.testing.expect(c.fw_imgdec_scratch_realloc(&scratch, null, 0, k_small_bytes) != null);
+    try std.testing.expect(c.fw_imgdec_scratch_realloc(&scratch, null, 0, small_bytes) != null);
     try std.testing.expect(c.fw_imgdec_scratch_realloc(&scratch, grown_raw, 64, 0) == null);
 }
 
 test "a refused grow leaves the old block and the scratch intact" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
-    const held_raw = c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes);
+    const held_raw = c.fw_imgdec_scratch_alloc(&scratch, small_bytes);
     try std.testing.expect(held_raw != null);
     const held: [*]u8 = @ptrCast(held_raw.?);
-    held[0] = k_fill_byte;
+    held[0] = fill_byte;
 
     const before = scratch.offset;
 
-    try std.testing.expect(c.fw_imgdec_scratch_realloc(&scratch, held_raw, k_small_bytes, g_store.len) == null);
+    try std.testing.expect(c.fw_imgdec_scratch_realloc(&scratch, held_raw, small_bytes, store.len) == null);
     try std.testing.expectEqual(before, scratch.offset);
     try std.testing.expectEqual(@as(usize, 1), scratch.live);
-    try std.testing.expectEqual(k_fill_byte, held[0]);
+    try std.testing.expectEqual(fill_byte, held[0]);
 }
 
 test "the peak survives a reset, the occupancy does not" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
     try std.testing.expectEqual(@as(usize, 0), c.fw_imgdec_scratch_high_water(&scratch));
     try std.testing.expectEqual(@as(usize, 0), c.fw_imgdec_scratch_high_water(null));
@@ -166,7 +166,7 @@ test "the peak survives a reset, the occupancy does not" {
     try std.testing.expectEqual(@as(usize, 0), scratch.live);
     try std.testing.expectEqual(peak, c.fw_imgdec_scratch_high_water(&scratch));
 
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes) != null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, small_bytes) != null);
     try std.testing.expectEqual(peak, c.fw_imgdec_scratch_high_water(&scratch));
 
     c.fw_imgdec_scratch_reset(null);
@@ -174,15 +174,15 @@ test "the peak survives a reset, the occupancy does not" {
 
 test "a drained scratch hands the same bytes out again" {
     var scratch: c.FwImgdecScratch = .{};
-    try internalFresh(&scratch);
+    try fresh(&scratch);
 
-    const first = c.fw_imgdec_scratch_alloc(&scratch, g_store.len);
+    const first = c.fw_imgdec_scratch_alloc(&scratch, store.len);
     try std.testing.expect(first != null);
-    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, k_small_bytes) == null);
+    try std.testing.expect(c.fw_imgdec_scratch_alloc(&scratch, small_bytes) == null);
 
     c.fw_imgdec_scratch_free(&scratch, first);
 
-    const second = c.fw_imgdec_scratch_alloc(&scratch, g_store.len);
+    const second = c.fw_imgdec_scratch_alloc(&scratch, store.len);
     try std.testing.expect(second != null);
     try std.testing.expectEqual(first, second);
 }

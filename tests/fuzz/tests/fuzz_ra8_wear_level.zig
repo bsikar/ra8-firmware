@@ -16,8 +16,8 @@ const nor_blocks: u32 = 4;
 const nor_block_size: u32 = 1024;
 const nor_sector_size: u16 = 256;
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_flash_mem: [nor_blocks * nor_block_size]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var flash_mem: [nor_blocks * nor_block_size]u8 = undefined;
 
 const FuzzNorFlash = struct {
     mem: []u8,
@@ -86,11 +86,11 @@ fn fuzzEccAndStore(data: []const u8) void {
         _ = hook.verifyAndCorrect(&sector, &spare) catch {};
     }
 
-    @memset(&s_flash_mem, 0xFF);
-    const n = @min(data.len, s_flash_mem.len);
-    @memcpy(s_flash_mem[0..n], data[0..n]);
+    @memset(&flash_mem, 0xFF);
+    const n = @min(data.len, flash_mem.len);
+    @memcpy(flash_mem[0..n], data[0..n]);
 
-    var flash = FuzzNorFlash{ .mem = &s_flash_mem };
+    var flash = FuzzNorFlash{ .mem = &flash_mem };
     var cache: [16]lx.SectorCacheEntry = undefined;
     var erase_counts: [nor_blocks]u32 = undefined;
     var block_meta: [nor_blocks]lx.NorBlockMeta = undefined;
@@ -147,7 +147,7 @@ test "ra8_wear_level corpus seeds replay safely across NOR/NAND metadata, BBT, a
 test "fuzz: ra8_wear_level nor/nand metadata, bbt, ecc, and mount recovery" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.ra8_wear_level);

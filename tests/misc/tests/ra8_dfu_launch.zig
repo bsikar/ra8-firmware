@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_dfu_launch.c`.
+//! Unit tests for `ra8_dfu_launch`.
 
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-var s_body: [c.k_ra8_dfu_page_size / @sizeOf(u32)]u32 = @splat(0);
+var body: [c.k_ra8_dfu_page_size / @sizeOf(u32)]u32 = @splat(0);
 
 test "unverified launch rejects invalid targets and runs valid check" {
     // A null source returns without copying: there is nothing to copy from.
@@ -14,13 +14,13 @@ test "unverified launch rejects invalid targets and runs valid check" {
 
     // An entry that is not the trusted run base is rejected, which is what
     // stops a corrupted header redirecting the branch.
-    c.ra8_dfu_launch_unverified(@intFromPtr(&s_body), c.k_ra8_dfu_page_size, 0xDEADBEEF);
+    c.ra8_dfu_launch_unverified(@intFromPtr(&body), c.k_ra8_dfu_page_size, 0xDEADBEEF);
 
     // A length that is zero, unaligned, or past the slot is rejected.
-    c.ra8_dfu_launch_unverified(@intFromPtr(&s_body), 0, c.k_ra8_dfu_run_base);
-    c.ra8_dfu_launch_unverified(@intFromPtr(&s_body), c.k_ra8_dfu_page_size + 1, c.k_ra8_dfu_run_base);
+    c.ra8_dfu_launch_unverified(@intFromPtr(&body), 0, c.k_ra8_dfu_run_base);
+    c.ra8_dfu_launch_unverified(@intFromPtr(&body), c.k_ra8_dfu_page_size + 1, c.k_ra8_dfu_run_base);
     c.ra8_dfu_launch_unverified(
-        @intFromPtr(&s_body),
+        @intFromPtr(&body),
         c.k_ra8_dfu_img_max + c.k_ra8_dfu_page_size,
         c.k_ra8_dfu_run_base,
     );

@@ -105,7 +105,7 @@ fn covDirClose(dir_state: ?*anyopaque) callconv(.c) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-const s_valid_ops: c.Ra8IoFsfmtOps = .{
+const valid_ops: c.Ra8IoFsfmtOps = .{
     .probe = covProbe,
     .mount = covMount,
     .unmount = covUnmount,
@@ -123,9 +123,9 @@ const s_valid_ops: c.Ra8IoFsfmtOps = .{
     .dir_close = covDirClose,
 };
 
-const s_valid_format: c.Ra8IoFsfmt = .{
+const valid_format: c.Ra8IoFsfmt = .{
     .name = "covfs",
-    .ops = &s_valid_ops,
+    .ops = &valid_ops,
 };
 
 test "fsfmt required ops validation" {
@@ -133,10 +133,10 @@ test "fsfmt required ops validation" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(null));
 
-    var fmt = s_valid_format;
+    var fmt = valid_format;
     fmt.name = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
-    fmt = s_valid_format;
+    fmt = valid_format;
     fmt.ops = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
 
@@ -145,9 +145,9 @@ test "fsfmt required ops validation" {
         "seek",  "tell",  "size",    "stat", "listdir",
     };
     inline for (required_fields) |field_name| {
-        var ops = s_valid_ops;
+        var ops = valid_ops;
         @field(ops, field_name) = null;
-        fmt = s_valid_format;
+        fmt = valid_format;
         fmt.ops = &ops;
         try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_register(&fmt));
     }
@@ -165,15 +165,15 @@ test "fsfmt capability consistency" {
     };
     inline for (cap_pairs) |pair| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-        var ops = s_valid_ops;
+        var ops = valid_ops;
         @field(ops, pair.op) = null;
-        var fmt = s_valid_format;
+        var fmt = valid_format;
         @field(fmt.caps, pair.cap) = true;
         fmt.ops = &ops;
         try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     }
 
-    var fmt = s_valid_format;
+    var fmt = valid_format;
     fmt.caps.supports_dir_cursor = true;
     fmt.caps.directory_workspace_bytes = 1;
     fmt.caps.max_open_directories = 1;
@@ -183,13 +183,13 @@ test "fsfmt capability consistency" {
 
     inline for ([_][]const u8{ "dir_open", "dir_next", "dir_close" }) |member| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-        var ops = s_valid_ops;
+        var ops = valid_ops;
         @field(ops, member) = null;
         fmt.ops = &ops;
         try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
     }
 
-    var ops = s_valid_ops;
+    var ops = valid_ops;
     fmt.ops = &ops;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
     fmt.caps.directory_workspace_bytes = 0;
@@ -204,7 +204,7 @@ test "fsfmt capability consistency" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    fmt = s_valid_format;
+    fmt = valid_format;
     fmt.caps.durable_sync = true;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_register(&fmt));
 }
@@ -213,9 +213,9 @@ test "fsfmt registry boundaries" {
     c.ra8_log_set_byte_sink(logSink, null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
     for (2..c.k_ra8_io_fsfmt_max) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&s_valid_format));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&valid_format));
     }
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_io_fsfmt_register(&s_valid_format));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_io_fsfmt_register(&valid_format));
 
     var out: ?*const c.Ra8IoFsfmt = null;
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_fat16, null));
@@ -226,7 +226,7 @@ test "fsfmt registry boundaries" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_fsfmt_get_builtin(c.k_ra8_fs_type_unknown, &out));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&s_valid_format));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_register(&valid_format));
     var backend: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_probe(null, &out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_fsfmt_probe(&backend, null));
@@ -234,5 +234,5 @@ test "fsfmt registry boundaries" {
     var marker: u8 = 1;
     backend.ctx = &marker;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_fsfmt_probe(&backend, &out));
-    try std.testing.expect(out == @as(?*const c.Ra8IoFsfmt, &s_valid_format));
+    try std.testing.expect(out == @as(?*const c.Ra8IoFsfmt, &valid_format));
 }

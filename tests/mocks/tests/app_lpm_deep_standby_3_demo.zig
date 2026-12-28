@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: LPM init + DPSIER2.DRTCAIE + WUPEN0.RTCALM + DSBY3.
-//! Mirrors examples/ek_ra8d2/lpm_deep_standby_3_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lpm_deep_standby_3_demo/src/main.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
@@ -12,7 +12,7 @@ fn resetWorld() void {
 }
 
 fn makeDemoCfg() c.Ra8LpmConfig {
-    var cfg = std.mem.zeroes(c.Ra8LpmConfig);
+    var cfg: c.Ra8LpmConfig = .{};
     cfg.io_port_keep = false;
     cfg.opa_bus_keep = true;
     cfg.sscr_fast_return = false;

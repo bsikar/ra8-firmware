@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/test_ra8_ssie_io.c`.
+//! Unit tests for `ra8_ssie_io`.
 
 const std = @import("std");
 const c = @import("misc_periph_api");
 const soc = @import("ra8_regs");
 
-const k_ssie_src_words: usize = 40;
-const k_ssie_io_lit_xaa00: u32 = 0xAA00;
-const k_ssie_io_lit_99: u16 = 99;
-const k_ssie_io_cfg_tx_dma_channel: u8 = 0xFF;
-const k_ssie_io_cfg_rx_dma_channel: u8 = 0xFF;
-const k_ssie_io_stamp_ssifrdr: u32 = 0xDEAD0001;
+const ssie_src_words: usize = 40;
+const ssie_io_lit_xaa00: u32 = 0xAA00;
+const ssie_io_lit_99: u16 = 99;
+const ssie_io_cfg_tx_dma_channel: u8 = 0xFF;
+const ssie_io_cfg_rx_dma_channel: u8 = 0xFF;
+const ssie_io_stamp_ssifrdr: u32 = 0xDEAD0001;
 
-var s_ssie_cb_count: u32 = 0;
-var s_ssie_cb_last_ch: u8 = 0;
-var s_ssie_cb_last_ssisr: u32 = 0;
-var s_ssie_cb_last_events: u8 = 0;
+var ssie_cb_count: u32 = 0;
+var ssie_cb_last_ch: u8 = 0;
+var ssie_cb_last_ssisr: u32 = 0;
+var ssie_cb_last_events: u8 = 0;
 
-var s_dma_tx_buf: [16]u32 = @splat(0);
-var s_dma_rx_buf: [16]u32 = @splat(0);
-var s_dma_tx_only_buf: [8]u32 = @splat(0);
-var s_dma_bad_buf = [2]u32{ 1, 2 };
+var dma_tx_buf: [16]u32 = @splat(0);
+var dma_rx_buf: [16]u32 = @splat(0);
+var dma_tx_only_buf: [8]u32 = @splat(0);
+var dma_bad_buf = [2]u32{ 1, 2 };
 
 fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
@@ -30,19 +30,19 @@ fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
 
 fn stubSsieCb(ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) callconv(.c) void {
     _ = ctx;
-    s_ssie_cb_count += 1;
-    s_ssie_cb_last_ch = channel;
-    s_ssie_cb_last_events = events;
-    s_ssie_cb_last_ssisr = ssisr;
+    ssie_cb_count += 1;
+    ssie_cb_last_ch = channel;
+    ssie_cb_last_events = events;
+    ssie_cb_last_ssisr = ssisr;
 }
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    s_ssie_cb_count = 0;
-    s_ssie_cb_last_ch = 0;
-    s_ssie_cb_last_ssisr = 0;
-    s_ssie_cb_last_events = 0;
+    ssie_cb_count = 0;
+    ssie_cb_last_ch = 0;
+    ssie_cb_last_ssisr = 0;
+    ssie_cb_last_events = 0;
 }
 
 fn makeControllerI2sCfg() c.Ra8SsieCfg {
@@ -98,9 +98,9 @@ test "ssie write_buffer pumps until FIFO full" {
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     reg.SSIFSR = @as(u32, 2) << @intCast(soc.ssie.k_ra8_ssie_shift_tdc);
-    var buf: [k_ssie_src_words]u32 = @splat(0);
-    for (0..k_ssie_src_words) |i| {
-        buf[i] = k_ssie_io_lit_xaa00 + @as(u32, @intCast(i));
+    var buf: [ssie_src_words]u32 = @splat(0);
+    for (0..ssie_src_words) |i| {
+        buf[i] = ssie_io_lit_xaa00 + @as(u32, @intCast(i));
     }
     var written: u16 = 0;
     try std.testing.expectEqual(
@@ -119,7 +119,7 @@ test "ssie write_buffer stops when TDC reaches depth" {
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     reg.SSIFSR = @as(u32, soc.ssie.k_ra8_ssie_fifo_depth) << @intCast(soc.ssie.k_ra8_ssie_shift_tdc);
     const buf = [4]u32{ 1, 2, 3, 4 };
-    var written: u16 = k_ssie_io_lit_99;
+    var written: u16 = ssie_io_lit_99;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_write_buffer(c.k_ra8_ssie_test_ch0, &buf, 4, &written));
     try std.testing.expectEqual(@as(u16, 0), written);
 }
@@ -148,7 +148,7 @@ test "ssie read_buffer returns 0 when RDC=0" {
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     reg.SSIFSR = 0;
     var buf: [1]u32 = @splat(0);
-    var read: u16 = k_ssie_io_lit_99;
+    var read: u16 = ssie_io_lit_99;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_read_buffer(c.k_ra8_ssie_test_ch0, &buf, 1, &read));
     try std.testing.expectEqual(@as(u16, 0), read);
 }
@@ -157,14 +157,14 @@ test "ssie attach_dma + detach_dma full duplex" {
     prep();
 
     for (0..16) |i| {
-        s_dma_tx_buf[i] = @intCast(i);
+        dma_tx_buf[i] = @intCast(i);
     }
 
     const dma: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = c.k_ra8_ssie_test_dma_tx,
         .rx_dma_channel = c.k_ra8_ssie_test_dma_rx,
-        .tx_buffer = &s_dma_tx_buf,
-        .rx_buffer = &s_dma_rx_buf,
+        .tx_buffer = &dma_tx_buf,
+        .rx_buffer = &dma_rx_buf,
         .tx_samples = 16,
         .rx_samples = 16,
     };
@@ -177,7 +177,7 @@ test "ssie attach_dma TX-only path" {
     const dma: c.Ra8SsieDmaCfg = .{
         .tx_dma_channel = c.k_ra8_ssie_test_dma_tx,
         .rx_dma_channel = 0xFF,
-        .tx_buffer = &s_dma_tx_only_buf,
+        .tx_buffer = &dma_tx_only_buf,
         .rx_buffer = null,
         .tx_samples = 8,
         .rx_samples = 0,
@@ -191,8 +191,8 @@ test "ssie attach_dma rejects bad descriptors" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, null));
 
     var dma: c.Ra8SsieDmaCfg = .{
-        .tx_dma_channel = k_ssie_io_cfg_tx_dma_channel,
-        .rx_dma_channel = k_ssie_io_cfg_rx_dma_channel,
+        .tx_dma_channel = ssie_io_cfg_tx_dma_channel,
+        .rx_dma_channel = ssie_io_cfg_rx_dma_channel,
         .tx_buffer = null,
         .rx_buffer = null,
         .tx_samples = 0,
@@ -203,7 +203,7 @@ test "ssie attach_dma rejects bad descriptors" {
     dma.tx_dma_channel = c.k_ra8_ssie_test_dma_tx;
     dma.tx_samples = 4;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &dma));
-    dma.tx_buffer = &s_dma_bad_buf;
+    dma.tx_buffer = &dma_bad_buf;
     dma.tx_samples = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_attach_dma(c.k_ra8_ssie_test_ch0, &dma));
 
@@ -220,7 +220,7 @@ test "ssie get_status decodes RDC/TDC + flags" {
     reg.SSIFSR = c.k_ra8_ssie_test_ssifsr_demo;
     reg.SSISR = @as(u32, soc.ssie.k_ra8_ssie_mask_iirq) | @as(u32, c.k_ra8_ssie_test_ssisr_err);
 
-    var st: c.Ra8SsieStatus = std.mem.zeroes(c.Ra8SsieStatus);
+    var st: c.Ra8SsieStatus = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_get_status(c.k_ra8_ssie_test_ch0, &st));
     try std.testing.expectEqual(@as(u8, 10), st.tx_count);
     try std.testing.expectEqual(@as(u8, 5), st.rx_count);
@@ -293,19 +293,19 @@ test "ssie attach + dispatch decodes events" {
     reg.SSIFSR = soc.ssie.k_ra8_ssie_mask_tde;
 
     c.ra8_ssie_dispatch(c.k_ra8_ssie_test_ch1);
-    try std.testing.expectEqual(@as(u32, 1), s_ssie_cb_count);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_ssie_test_ch1), s_ssie_cb_last_ch);
-    try std.testing.expect((s_ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_over)) != 0);
-    try std.testing.expect((s_ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_rx_over)) != 0);
-    try std.testing.expect((s_ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_under)) != 0);
-    try std.testing.expect((s_ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_empty)) != 0);
+    try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
+    try std.testing.expectEqual(@as(u8, c.k_ra8_ssie_test_ch1), ssie_cb_last_ch);
+    try std.testing.expect((ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_over)) != 0);
+    try std.testing.expect((ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_rx_over)) != 0);
+    try std.testing.expect((ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_under)) != 0);
+    try std.testing.expect((ssie_cb_last_events & @as(u8, c.k_ra8_ssie_evt_tx_empty)) != 0);
 
     c.ra8_ssie_dispatch(c.k_ra8_ssie_test_ch_bad);
-    try std.testing.expectEqual(@as(u32, 1), s_ssie_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_attach_handler(null, null));
     c.ra8_ssie_dispatch(c.k_ra8_ssie_test_ch0);
-    try std.testing.expectEqual(@as(u32, 1), s_ssie_cb_count);
+    try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
 }
 
 test "ssie power transition" {
@@ -391,7 +391,7 @@ test "ssie recv_iso drains rx FIFO" {
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     reg.SSIFSR = @as(u32, 1) << @intCast(soc.ssie.k_ra8_ssie_shift_rdc);
-    reg.SSIFRDR = k_ssie_io_stamp_ssifrdr;
+    reg.SSIFRDR = ssie_io_stamp_ssifrdr;
 
     var out = [2]u32{ 0, 0 };
     var got: u16 = 0;

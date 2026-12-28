@@ -4,34 +4,34 @@
 const std = @import("std");
 const c = @import("core_if_api");
 
-const k_geom_kib: u32 = 1024;
-const k_geom_16_kib: u32 = 0x4000;
-const k_geom_64_kib: u32 = 0x10000;
-const k_geom_128_kib: u32 = 0x20000;
-const k_geom_256_kib: u32 = 0x40000;
-const k_geom_32_kib: u32 = 0x8000;
-const k_geom_1664_kib: u32 = 0x1A0000;
-const k_geom_1024_kib: u32 = 0x100000;
-const k_geom_2048_kib: u32 = 0x200000;
-const k_geom_1792_kib: u32 = 0x1C0000;
-const k_geom_tcm_block_bytes: u32 = 0x2000;
-const k_geom_tcm_block_count: u32 = 16;
+const geom_kib: u32 = 1024;
+const geom_16_kib: u32 = 0x4000;
+const geom_64_kib: u32 = 0x10000;
+const geom_128_kib: u32 = 0x20000;
+const geom_256_kib: u32 = 0x40000;
+const geom_32_kib: u32 = 0x8000;
+const geom_1664_kib: u32 = 0x1A0000;
+const geom_1024_kib: u32 = 0x100000;
+const geom_2048_kib: u32 = 0x200000;
+const geom_1792_kib: u32 = 0x1C0000;
+const geom_tcm_block_bytes: u32 = 0x2000;
+const geom_tcm_block_count: u32 = 16;
 
 test "capacity constants match their cited sources" {
-    try std.testing.expectEqual(k_geom_1024_kib, @as(u32, c.k_ra8_cap_mram_bytes));
-    try std.testing.expectEqual(k_geom_1664_kib, @as(u32, c.k_ra8_cap_user_sram_bytes));
+    try std.testing.expectEqual(geom_1024_kib, @as(u32, c.k_ra8_cap_mram_bytes));
+    try std.testing.expectEqual(geom_1664_kib, @as(u32, c.k_ra8_cap_user_sram_bytes));
 
-    try std.testing.expectEqual(k_geom_128_kib, @as(u32, c.k_ra8_cap_m85_itcm_bytes));
-    try std.testing.expectEqual(k_geom_128_kib, @as(u32, c.k_ra8_cap_m85_dtcm_bytes));
-    try std.testing.expectEqual(k_geom_16_kib, @as(u32, c.k_ra8_cap_m85_icache_bytes));
-    try std.testing.expectEqual(k_geom_16_kib, @as(u32, c.k_ra8_cap_m85_dcache_bytes));
+    try std.testing.expectEqual(geom_128_kib, @as(u32, c.k_ra8_cap_m85_itcm_bytes));
+    try std.testing.expectEqual(geom_128_kib, @as(u32, c.k_ra8_cap_m85_dtcm_bytes));
+    try std.testing.expectEqual(geom_16_kib, @as(u32, c.k_ra8_cap_m85_icache_bytes));
+    try std.testing.expectEqual(geom_16_kib, @as(u32, c.k_ra8_cap_m85_dcache_bytes));
 
-    try std.testing.expectEqual(k_geom_64_kib, @as(u32, c.k_ra8_cap_m33_ctcm_bytes));
-    try std.testing.expectEqual(k_geom_64_kib, @as(u32, c.k_ra8_cap_m33_stcm_bytes));
-    try std.testing.expectEqual(k_geom_16_kib, @as(u32, c.k_ra8_cap_m33_ccache_bytes));
-    try std.testing.expectEqual(k_geom_16_kib, @as(u32, c.k_ra8_cap_m33_scache_bytes));
+    try std.testing.expectEqual(geom_64_kib, @as(u32, c.k_ra8_cap_m33_ctcm_bytes));
+    try std.testing.expectEqual(geom_64_kib, @as(u32, c.k_ra8_cap_m33_stcm_bytes));
+    try std.testing.expectEqual(geom_16_kib, @as(u32, c.k_ra8_cap_m33_ccache_bytes));
+    try std.testing.expectEqual(geom_16_kib, @as(u32, c.k_ra8_cap_m33_scache_bytes));
 
-    try std.testing.expectEqual(k_geom_2048_kib, @as(u32, c.k_ra8_cap_sram_island_bytes));
+    try std.testing.expectEqual(geom_2048_kib, @as(u32, c.k_ra8_cap_sram_island_bytes));
 }
 
 test "per-bank splits reproduce the datasheet per-core totals" {
@@ -44,10 +44,10 @@ test "per-bank splits reproduce the datasheet per-core totals" {
     const m33_cache_total: u32 =
         @as(u32, c.k_ra8_cap_m33_ccache_bytes) + @as(u32, c.k_ra8_cap_m33_scache_bytes);
 
-    try std.testing.expectEqual(k_geom_256_kib, m85_tcm_total);
-    try std.testing.expectEqual(k_geom_32_kib, m85_cache_total);
-    try std.testing.expectEqual(k_geom_128_kib, m33_tcm_total);
-    try std.testing.expectEqual(k_geom_32_kib, m33_cache_total);
+    try std.testing.expectEqual(geom_256_kib, m85_tcm_total);
+    try std.testing.expectEqual(geom_32_kib, m85_cache_total);
+    try std.testing.expectEqual(geom_128_kib, m33_tcm_total);
+    try std.testing.expectEqual(geom_32_kib, m33_cache_total);
 }
 
 test "SRAM island accounting counts each region exactly once" {
@@ -64,7 +64,7 @@ test "SRAM island accounting counts each region exactly once" {
     // Single-core SKU corroboration: same island, no M33 TCM, more user SRAM.
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_cap_sram_island_bytes),
-        k_geom_1792_kib + m85_tcm,
+        geom_1792_kib + m85_tcm,
     );
 
     // User SRAM is strictly smaller than the island: TCM is carved out of it.
@@ -85,8 +85,8 @@ test "declared sizes never exceed silicon capacity" {
 }
 
 test "M85 TCM declaration is still the 64 KiB floor" {
-    try std.testing.expectEqual(k_geom_64_kib, @as(u32, c.k_ra8_mem_itcm_size));
-    try std.testing.expectEqual(k_geom_64_kib, @as(u32, c.k_ra8_mem_dtcm_size));
+    try std.testing.expectEqual(geom_64_kib, @as(u32, c.k_ra8_mem_itcm_size));
+    try std.testing.expectEqual(geom_64_kib, @as(u32, c.k_ra8_mem_dtcm_size));
 
     // The floor is half of capacity, so exactly half of each bank is unused.
     try std.testing.expectEqual(@as(u32, c.k_ra8_cap_m85_itcm_bytes), @as(u32, c.k_ra8_mem_itcm_size) * 2);
@@ -96,11 +96,11 @@ test "M85 TCM declaration is still the 64 KiB floor" {
 test "M85 TCM capacity and floor are whole 8 KiB ECC blocks" {
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_cap_m85_itcm_bytes),
-        k_geom_tcm_block_bytes * k_geom_tcm_block_count,
+        geom_tcm_block_bytes * geom_tcm_block_count,
     );
-    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_cap_m85_dtcm_bytes) % k_geom_tcm_block_bytes);
-    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_mem_itcm_size) % k_geom_tcm_block_bytes);
-    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_mem_dtcm_size) % k_geom_tcm_block_bytes);
+    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_cap_m85_dtcm_bytes) % geom_tcm_block_bytes);
+    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_mem_itcm_size) % geom_tcm_block_bytes);
+    try std.testing.expectEqual(@as(u32, 0), @as(u32, c.k_ra8_mem_dtcm_size) % geom_tcm_block_bytes);
 }
 
 test "every geometry value is a whole number of KiB" {
@@ -123,7 +123,7 @@ test "every geometry value is a whole number of KiB" {
     };
 
     for (values) |v| {
-        try std.testing.expectEqual(@as(u32, 0), v % k_geom_kib);
+        try std.testing.expectEqual(@as(u32, 0), v % geom_kib);
         try std.testing.expect(v > 0);
     }
 }

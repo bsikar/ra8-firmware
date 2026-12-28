@@ -7,10 +7,10 @@ const std = @import("std");
 const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
-const k_sys_oscsf_all_ready: u8 = 0xFF;
-const k_test_fslx_block_count: u64 = 256;
-const k_test_fslx_block_size: u32 = 512;
-const k_test_fslx_sci_chan: u8 = 8;
+const sys_oscsf_all_ready: u8 = 0xFF;
+const test_fslx_block_count: u64 = 256;
+const test_fslx_block_size: u32 = 512;
+const test_fslx_sci_chan: u8 = 8;
 
 fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
@@ -18,7 +18,7 @@ fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.
     if (buf == null) {
         return c.k_ra8_err_null_ptr;
     }
-    const total: usize = @as(usize, count) * k_test_fslx_block_size;
+    const total: usize = @as(usize, count) * test_fslx_block_size;
     @memset(buf.?[0..total], 0);
     return c.k_ra8_ok;
 }
@@ -36,8 +36,8 @@ fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) call
     if (block_count == null or block_size == null) {
         return c.k_ra8_err_null_ptr;
     }
-    block_count.?.* = k_test_fslx_block_count;
-    block_size.?.* = k_test_fslx_block_size;
+    block_count.?.* = test_fslx_block_count;
+    block_size.?.* = test_fslx_block_size;
     return c.k_ra8_ok;
 }
 
@@ -53,7 +53,7 @@ fn makeMockBackend() c.Ra8FsBackend {
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    c.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
 test "fslx_demo: pre-kernel CGC + clock readback" {
@@ -98,5 +98,5 @@ test "fslx_demo: mount rejects backend with NULL get_capacity" {
 
 test "fslx_demo: panic flush before SCI init returns cleanly" {
     resetWorld();
-    _ = c.ra8_sci_flush(k_test_fslx_sci_chan);
+    _ = c.ra8_sci_flush(test_fslx_sci_chan);
 }

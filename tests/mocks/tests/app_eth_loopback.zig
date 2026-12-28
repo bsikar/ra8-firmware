@@ -2,16 +2,16 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_eth_loopback`.
-//! Mirrors `examples/ek_ra8d2/eth_loopback/src/main.c` bring-up flow.
+//! Mirrors `examples/ek_ra8d2/eth_loopback/src/main` bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 const hal = @import("ra8_hal");
 
-const k_test_eth_app_ring_tx: u16 = 4;
-const k_test_eth_app_ring_rx: u16 = 4;
-const k_test_eth_app_buffer_size: u16 = 1536;
-const k_test_eth_app_burst: u32 = 4;
+const test_eth_app_ring_tx: u16 = 4;
+const test_eth_app_ring_rx: u16 = 4;
+const test_eth_app_buffer_size: u16 = 1536;
+const test_eth_app_burst: u32 = 4;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -33,9 +33,9 @@ test "eth_loopback: bring-up + account + stats" {
         c.k_ra8_ok,
         hal.etha.ra8_etha_descriptor_ring_init(
             c.k_ra8_etha_port_0,
-            k_test_eth_app_ring_tx,
-            k_test_eth_app_ring_rx,
-            k_test_eth_app_buffer_size,
+            test_eth_app_ring_tx,
+            test_eth_app_ring_rx,
+            test_eth_app_buffer_size,
         ),
     );
     try std.testing.expectEqual(
@@ -43,7 +43,7 @@ test "eth_loopback: bring-up + account + stats" {
         hal.etha.ra8_etha_set_mode(c.k_ra8_etha_port_0, c.k_ra8_etha_opc_operation),
     );
     var i: u32 = 0;
-    while (i < k_test_eth_app_burst) : (i += 1) {
+    while (i < test_eth_app_burst) : (i += 1) {
         try std.testing.expectEqual(
             c.k_ra8_ok,
             hal.etha.ra8_etha_account_traffic(c.k_ra8_etha_port_0, 1, 0, 1, 0, 0),
@@ -51,8 +51,8 @@ test "eth_loopback: bring-up + account + stats" {
     }
     var stats: hal.etha.PortStats = .{};
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(c.k_ra8_etha_port_0, &stats));
-    try std.testing.expectEqual(k_test_eth_app_burst, stats.tx_ok);
-    try std.testing.expectEqual(k_test_eth_app_burst, stats.rx_ok);
+    try std.testing.expectEqual(test_eth_app_burst, stats.tx_ok);
+    try std.testing.expectEqual(test_eth_app_burst, stats.rx_ok);
     try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_deinit(c.k_ra8_etha_port_0));
 }
 

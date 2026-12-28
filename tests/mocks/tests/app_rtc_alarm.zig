@@ -2,21 +2,21 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: RTC init + set + new ra8_rtc_set_alarm API.
-//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rtc_alarm/src/main.c bring-up flow.
+//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rtc_alarm/src/main bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
 const hal_rtc = @import("ra8_hal_ext").rtc(c);
 
-const k_rtc_alarm_year: u16 = 2026;
-const k_test_rtc_app_seed_year_lo: u8 = 26;
-const k_test_rtc_app_seed_month: u8 = 1;
-const k_test_rtc_app_seed_day: u8 = 1;
-const k_test_rtc_app_alarm_offset: u8 = 5;
-const k_test_rtc_app_alarm_enb: u8 = 0x80;
-const k_test_rtc_app_bad_hour: u8 = 25;
-const k_test_rtc_app_bad_min: u8 = 60;
-const k_test_rtc_app_bad_sec: u8 = 60;
+const rtc_alarm_year: u16 = 2026;
+const test_rtc_app_seed_year_lo: u8 = 26;
+const test_rtc_app_seed_month: u8 = 1;
+const test_rtc_app_seed_day: u8 = 1;
+const test_rtc_app_alarm_offset: u8 = 5;
+const test_rtc_app_alarm_enb: u8 = 0x80;
+const test_rtc_app_bad_hour: u8 = 25;
+const test_rtc_app_bad_min: u8 = 60;
+const test_rtc_app_bad_sec: u8 = 60;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -27,9 +27,9 @@ test "rtc_alarm: arm +5 s alarm" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
     const seed: hal_rtc.Ra8RtcDatetime = .{
-        .year = 2000 + @as(u16, k_test_rtc_app_seed_year_lo),
-        .month = k_test_rtc_app_seed_month,
-        .day = k_test_rtc_app_seed_day,
+        .year = 2000 + @as(u16, test_rtc_app_seed_year_lo),
+        .month = test_rtc_app_seed_month,
+        .day = test_rtc_app_seed_day,
         .weekday = 0,
         .hour = 0,
         .minute = 0,
@@ -43,14 +43,14 @@ test "rtc_alarm: arm +5 s alarm" {
         .weekday = 0,
         .hour = 0,
         .minute = 0,
-        .second = k_test_rtc_app_alarm_offset,
+        .second = test_rtc_app_alarm_offset,
     };
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set_alarm(&alarm));
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_set_irq_enable(@intCast(hal_rtc.k_ra8_rtc_irq_alarm)));
     // RSECAR low nibble holds 5 in BCD; bit 7 is the ENB flag.
     const rsecar = c.ra8_rtc().*.RSECAR;
-    try std.testing.expect((rsecar & k_test_rtc_app_alarm_enb) != 0);
-    try std.testing.expectEqual(k_test_rtc_app_alarm_offset, rsecar & 0x0F);
+    try std.testing.expect((rsecar & test_rtc_app_alarm_enb) != 0);
+    try std.testing.expectEqual(test_rtc_app_alarm_offset, rsecar & 0x0F);
 }
 
 // MC/DC: Decision `alarm == nullptr` (NULL vector).
@@ -65,20 +65,20 @@ test "rtc_alarm: out-of-range fields rejected" {
     resetWorld();
     try std.testing.expectEqual(c.k_ra8_ok, hal_rtc.ra8_rtc_init());
     var a: hal_rtc.Ra8RtcDatetime = .{
-        .year = k_rtc_alarm_year,
+        .year = rtc_alarm_year,
         .month = 1,
         .day = 1,
         .weekday = 0,
-        .hour = k_test_rtc_app_bad_hour,
+        .hour = test_rtc_app_bad_hour,
         .minute = 0,
         .second = 0,
     };
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_rtc.ra8_rtc_set_alarm(&a));
     a.hour = 0;
-    a.minute = k_test_rtc_app_bad_min;
+    a.minute = test_rtc_app_bad_min;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_rtc.ra8_rtc_set_alarm(&a));
     a.minute = 0;
-    a.second = k_test_rtc_app_bad_sec;
+    a.second = test_rtc_app_bad_sec;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal_rtc.ra8_rtc_set_alarm(&a));
 }
 

@@ -6,12 +6,12 @@
 const std = @import("std");
 const c = @import("storage_api");
 
-const k_ter_block_size: u32 = 512;
-const k_ter_blocks_fat32: u32 = 73728;
-const k_ter_blocks_exfat: u32 = 131072;
-const k_ter_sweep_max: u32 = 96;
-const k_ter_big_mult: u32 = 3;
-const k_ter_seed: u8 = 0x42;
+const ter_block_size: u32 = 512;
+const ter_blocks_fat32: u32 = 73728;
+const ter_blocks_exfat: u32 = 131072;
+const ter_sweep_max: u32 = 96;
+const ter_big_mult: u32 = 3;
+const ter_seed: u8 = 0x42;
 
 const TerDisk = struct {
     bytes: ?[]u8 = null,
@@ -22,7 +22,7 @@ const TerDisk = struct {
     writes: u32 = 0,
 };
 
-var s_disk: TerDisk = .{};
+var disk: TerDisk = .{};
 
 fn terRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
     const d: *TerDisk = @ptrCast(@alignCast(ctx));
@@ -34,8 +34,8 @@ fn terRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
         return c.k_ra8_err_out_of_range;
     }
     const bytes = d.bytes orelse return c.k_ra8_err_invalid_state;
-    const start: usize = @intCast(lba * k_ter_block_size);
-    const len: usize = @intCast(count * k_ter_block_size);
+    const start: usize = @intCast(lba * ter_block_size);
+    const len: usize = @intCast(count * ter_block_size);
     @memcpy(buf.?[0..len], bytes[start .. start + len]);
     return c.k_ra8_ok;
 }
@@ -50,8 +50,8 @@ fn terWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
         return c.k_ra8_err_out_of_range;
     }
     const bytes = d.bytes orelse return c.k_ra8_err_invalid_state;
-    const start: usize = @intCast(lba * k_ter_block_size);
-    const len: usize = @intCast(count * k_ter_block_size);
+    const start: usize = @intCast(lba * ter_block_size);
+    const len: usize = @intCast(count * ter_block_size);
     @memcpy(bytes[start .. start + len], buf.?[0..len]);
     return c.k_ra8_ok;
 }
@@ -59,30 +59,30 @@ fn terWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
 fn terCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
     const d: *const TerDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
-    block_size.?.* = k_ter_block_size;
+    block_size.?.* = ter_block_size;
     return c.k_ra8_ok;
 }
 
-const s_backend: c.Ra8FsBackend = .{
+const backend: c.Ra8FsBackend = .{
     .read_block = terRead,
     .write_block = terWrite,
     .get_capacity = terCapacity,
-    .ctx = &s_disk,
+    .ctx = &disk,
 };
 
 fn freeVolume() void {
-    if (s_disk.bytes) |bytes| {
+    if (disk.bytes) |bytes| {
         std.testing.allocator.free(bytes);
-        s_disk.bytes = null;
+        disk.bytes = null;
     }
 }
 
 fn buildVolume(blocks: u32, fs_type: c.Ra8FsType) !void {
     freeVolume();
-    const total: usize = @as(usize, blocks) * k_ter_block_size;
+    const total: usize = @as(usize, blocks) * ter_block_size;
     const mem = try std.testing.allocator.alloc(u8, total);
     @memset(mem, 0);
-    s_disk = .{
+    disk = .{
         .bytes = mem,
         .block_count = blocks,
         .read_fail_at = 0,
@@ -92,20 +92,20 @@ fn buildVolume(blocks: u32, fs_type: c.Ra8FsType) !void {
     };
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&backend, &opts));
 }
 
 fn cbytesOf(h: ?*const c.Ra8FsMount) u32 {
-    return h.?.*.sectors_per_cluster * k_ter_block_size;
+    return h.?.*.sectors_per_cluster * ter_block_size;
 }
 
 fn seedFile(h: ?*c.Ra8FsMount, name: [:0]const u8, len: u32) !void {
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
-    var buf: [k_ter_block_size]u8 = @splat(k_ter_seed);
+    var buf: [ter_block_size]u8 = @splat(ter_seed);
     var done: u32 = 0;
     while (done < len) {
-        const n: u32 = @min(len - done, k_ter_block_size);
+        const n: u32 = @min(len - done, ter_block_size);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, &buf, n));
         done += n;
     }
@@ -117,29 +117,29 @@ fn armAndTruncate(h: ?*c.Ra8FsMount, name: [:0]const u8, new_size: u32, read_at:
     if (c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_append, &f) != c.k_ra8_ok) {
         return;
     }
-    s_disk.reads = 0;
-    s_disk.writes = 0;
-    s_disk.read_fail_at = read_at;
-    s_disk.write_fail_at = write_at;
+    disk.reads = 0;
+    disk.writes = 0;
+    disk.read_fail_at = read_at;
+    disk.write_fail_at = write_at;
     _ = c.ra8_fs_truncate(f, new_size);
-    s_disk.read_fail_at = 0;
-    s_disk.write_fail_at = 0;
+    disk.read_fail_at = 0;
+    disk.write_fail_at = 0;
     _ = c.ra8_fs_close(f);
 }
 
 fn terSweep(blocks: u32, fs_type: c.Ra8FsType, old_mult: u32, new_size: u32) !void {
     defer freeVolume();
-    for (1..k_ter_sweep_max + 1) |n_usize| {
+    for (1..ter_sweep_max + 1) |n_usize| {
         const n: u32 = @intCast(n_usize);
         try buildVolume(blocks, fs_type);
         var h: ?*c.Ra8FsMount = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
         try seedFile(h, "T.BIN", old_mult * cbytesOf(h));
         armAndTruncate(h, "T.BIN", new_size, n, 0);
         _ = c.ra8_fs_unmount(h);
 
         try buildVolume(blocks, fs_type);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
         try seedFile(h, "T.BIN", old_mult * cbytesOf(h));
         armAndTruncate(h, "T.BIN", new_size, 0, n);
         _ = c.ra8_fs_unmount(h);
@@ -149,26 +149,26 @@ fn terSweep(blocks: u32, fs_type: c.Ra8FsType, old_mult: u32, new_size: u32) !vo
 
 test "fat truncate: backend read/write faults propagate" {
     defer freeVolume();
-    try buildVolume(k_ter_blocks_fat32, c.k_ra8_fs_type_fat32);
+    try buildVolume(ter_blocks_fat32, c.k_ra8_fs_type_fat32);
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
     const cb = cbytesOf(h);
     _ = c.ra8_fs_unmount(h);
     freeVolume();
 
-    try terSweep(k_ter_blocks_fat32, c.k_ra8_fs_type_fat32, k_ter_big_mult, 2 * cb);
-    try terSweep(k_ter_blocks_fat32, c.k_ra8_fs_type_fat32, 2, (k_ter_big_mult + 2) * cb);
+    try terSweep(ter_blocks_fat32, c.k_ra8_fs_type_fat32, ter_big_mult, 2 * cb);
+    try terSweep(ter_blocks_fat32, c.k_ra8_fs_type_fat32, 2, (ter_big_mult + 2) * cb);
 }
 
 test "exfat truncate: backend read/write faults propagate" {
     defer freeVolume();
-    try buildVolume(k_ter_blocks_exfat, c.k_ra8_fs_type_exfat);
+    try buildVolume(ter_blocks_exfat, c.k_ra8_fs_type_exfat);
     var h: ?*c.Ra8FsMount = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &h));
     const cb = cbytesOf(h);
     _ = c.ra8_fs_unmount(h);
     freeVolume();
 
-    try terSweep(k_ter_blocks_exfat, c.k_ra8_fs_type_exfat, k_ter_big_mult, 2 * cb);
-    try terSweep(k_ter_blocks_exfat, c.k_ra8_fs_type_exfat, 2, (k_ter_big_mult + 2) * cb);
+    try terSweep(ter_blocks_exfat, c.k_ra8_fs_type_exfat, ter_big_mult, 2 * cb);
+    try terSweep(ter_blocks_exfat, c.k_ra8_fs_type_exfat, 2, (ter_big_mult + 2) * cb);
 }

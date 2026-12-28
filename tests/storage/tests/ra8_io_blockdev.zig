@@ -7,16 +7,16 @@ const std = @import("std");
 const c = @import("storage_api");
 const ra8_io = @import("ra8_io");
 
-const k_bd_fill_ones: u8 = 0xFF;
-const k_bd_fill_payload: u8 = 0xAA;
-const k_bd_pattern_stride: u32 = 7;
-const k_byte_mask: u32 = 0xFF;
-const k_test_disk_blocks: u32 = 16384;
-const k_test_small_blocks: u32 = 8;
-const k_test_payload_len: u32 = 100;
+const bd_fill_ones: u8 = 0xFF;
+const bd_fill_payload: u8 = 0xAA;
+const bd_pattern_stride: u32 = 7;
+const byte_mask: u32 = 0xFF;
+const test_disk_blocks: u32 = 16384;
+const test_small_blocks: u32 = 8;
+const test_payload_len: u32 = 100;
 
-var s_disk: [k_test_disk_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_small: [k_test_small_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var disk: [test_disk_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
+var small: [test_small_blocks * c.k_ra8_io_block_size_bytes]u8 = @splat(0);
 
 fn fkRead(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]u8) callconv(.c) c.Ra8Err {
     _ = ctx;
@@ -44,14 +44,14 @@ fn fkErase(ctx: ?*anyopaque, l: u32, n: u32) callconv(.c) c.Ra8Err {
 fn fkCapsOnes(ctx: ?*const anyopaque, out: ?*c.Ra8IoBlockdevCaps) callconv(.c) c.Ra8Err {
     _ = ctx;
     out.?.* = .{};
-    out.?.*.block_count = k_test_small_blocks;
+    out.?.*.block_count = test_small_blocks;
     out.?.*.erase_unit_blocks = 1;
     out.?.*.logical_block_bytes = c.k_ra8_io_block_size_bytes;
     out.?.*.erase_value = c.k_ra8_io_erase_value_ones;
     return c.k_ra8_ok;
 }
 
-const s_fk_iface_no_erase: ra8_io.blockdev.Iface = .{
+const fk_iface_no_erase: ra8_io.blockdev.Iface = .{
     .read = @ptrCast(&fkRead),
     .write = @ptrCast(&fkWrite),
     .erase = null,
@@ -59,7 +59,7 @@ const s_fk_iface_no_erase: ra8_io.blockdev.Iface = .{
     .sync = null,
 };
 
-const s_fk_iface_ones: ra8_io.blockdev.Iface = .{
+const fk_iface_ones: ra8_io.blockdev.Iface = .{
     .read = @ptrCast(&fkRead),
     .write = @ptrCast(&fkWrite),
     .erase = @ptrCast(&fkErase),
@@ -70,20 +70,20 @@ const s_fk_iface_ones: ra8_io.blockdev.Iface = .{
 test "ram init validation" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(null, &state, &s_small, k_test_small_blocks, false));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(&bd, null, &s_small, k_test_small_blocks, false));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(&bd, &state, null, k_test_small_blocks, false));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, 0, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(null, &state, &small, test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(&bd, null, &small, test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_blockdev_ram_init(&bd, &state, null, test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_io_blockdev_ram_init(&bd, &state, &small, 0, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, false));
 }
 
 test "ram caps" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, false));
     var caps: c.Ra8IoBlockdevCaps = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
-    try std.testing.expectEqual(k_test_small_blocks, caps.block_count);
+    try std.testing.expectEqual(test_small_blocks, caps.block_count);
     try std.testing.expectEqual(@as(u16, c.k_ra8_io_block_size_bytes), caps.logical_block_bytes);
     try std.testing.expectEqual(@as(u32, 1), caps.erase_unit_blocks);
     try std.testing.expectEqual(@as(u8, c.k_ra8_io_erase_value_zero), caps.erase_value);
@@ -94,11 +94,11 @@ test "ram caps" {
 test "ram read/write round-trip" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, false));
 
     var out: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     for (0..out.len) |i| {
-        out[i] = @intCast(i & k_byte_mask);
+        out[i] = @intCast(i & byte_mask);
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_write(&bd, 2, 1, &out));
 
@@ -110,21 +110,21 @@ test "ram read/write round-trip" {
 test "ram bounds" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, false));
     var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_read(&bd, 0, k_test_small_blocks + 1, &buf));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_write(&bd, k_test_small_blocks, 1, &buf));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_read(&bd, 0, test_small_blocks + 1, &buf));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_io_blockdev_write(&bd, test_small_blocks, 1, &buf));
 }
 
 test "ram erase" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, false));
-    var ones: [c.k_ra8_io_block_size_bytes]u8 = @splat(k_bd_fill_ones);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, false));
+    var ones: [c.k_ra8_io_block_size_bytes]u8 = @splat(bd_fill_ones);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_write(&bd, 1, 1, &ones));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_erase(&bd, 1, 1));
 
-    var in: [c.k_ra8_io_block_size_bytes]u8 = @splat(k_bd_fill_payload);
+    var in: [c.k_ra8_io_block_size_bytes]u8 = @splat(bd_fill_payload);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_read(&bd, 1, 1, &in));
     var nonzero: u32 = 0;
     for (in) |b| {
@@ -136,7 +136,7 @@ test "ram erase" {
 test "ram read-only" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_small, k_test_small_blocks, true));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &small, test_small_blocks, true));
     var buf: [c.k_ra8_io_block_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_write(&bd, 0, 1, &buf));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_erase(&bd, 0, 1));
@@ -157,13 +157,13 @@ test "unbound handle" {
 }
 
 test "dispatch optional callbacks" {
-    var bd: c.Ra8IoBlockdev = .{ .iface = @ptrCast(&s_fk_iface_no_erase), .ctx = null };
+    var bd: c.Ra8IoBlockdev = .{ .iface = @ptrCast(&fk_iface_no_erase), .ctx = null };
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_erase(&bd, 0, 1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sync(&bd));
 }
 
 test "fs bridge erase-value gate" {
-    var bd: c.Ra8IoBlockdev = .{ .iface = @ptrCast(&s_fk_iface_ones), .ctx = null };
+    var bd: c.Ra8IoBlockdev = .{ .iface = @ptrCast(&fk_iface_ones), .ctx = null };
     var be: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&bd, &be));
     try std.testing.expect(be.erase_blocks != null);
@@ -173,7 +173,7 @@ test "fs bridge erase-value gate" {
 test "fs bridge MC/DC: 64-bit erase coordinates past 32 bits refused" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_disk, k_test_disk_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &disk, test_disk_blocks, false));
     var be: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&bd, &be));
     try std.testing.expect(be.erase_blocks != null);
@@ -186,7 +186,7 @@ test "fs bridge MC/DC: 64-bit erase coordinates past 32 bits refused" {
 test "fs bridge FAT round-trip" {
     var bd: c.Ra8IoBlockdev = .{};
     var state: c.Ra8IoBlockdevRamState = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &s_disk, k_test_disk_blocks, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_ram_init(&bd, &state, &disk, test_disk_blocks, false));
     var be: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&bd, &be));
 
@@ -199,18 +199,18 @@ test "fs bridge FAT round-trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &mnt));
     try std.testing.expectEqual(c.k_ra8_fs_type_fat16, mnt.?.type);
 
-    var payload: [k_test_payload_len]u8 = @splat(0);
-    for (0..k_test_payload_len) |i| {
-        payload[i] = @intCast(((@as(u32, @intCast(i)) * k_bd_pattern_stride) + 3) & k_byte_mask);
+    var payload: [test_payload_len]u8 = @splat(0);
+    for (0..test_payload_len) |i| {
+        payload[i] = @intCast(((@as(u32, @intCast(i)) * bd_pattern_stride) + 3) & byte_mask);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "HELLO.BIN", &payload, k_test_payload_len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "HELLO.BIN", &payload, test_payload_len));
 
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "HELLO.BIN", c.k_ra8_fs_mode_read, &f));
-    var got: [k_test_payload_len]u8 = @splat(0);
+    var got: [test_payload_len]u8 = @splat(0);
     var got_len: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &got, k_test_payload_len, &got_len));
-    try std.testing.expectEqual(k_test_payload_len, got_len);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &got, test_payload_len, &got_len));
+    try std.testing.expectEqual(test_payload_len, got_len);
     try std.testing.expectEqualSlices(u8, &payload, &got);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mnt));

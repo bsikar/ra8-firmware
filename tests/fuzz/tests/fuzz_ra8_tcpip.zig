@@ -17,24 +17,24 @@ const local_ip = net.types.Ipv4Addr.init(10, 0, 0, 10);
 const peer_ip = net.types.Ipv4Addr.init(10, 0, 0, 1);
 const net_mask = net.types.Ipv4Addr.init(255, 255, 255, 0);
 
-var s_in_buf: [max_input]u8 = undefined;
-var s_stack: net.stack.Stack = undefined;
-var s_stack_ready: bool = false;
-var s_now_ms: u64 = 1000;
+var in_buf: [max_input]u8 = undefined;
+var state_stack: net.stack.Stack = undefined;
+var stack_ready: bool = false;
+var now_ms: u64 = 1000;
 
 fn ensureStack() void {
-    if (s_stack_ready) return;
-    s_stack = net.stack.Stack.init(.{
+    if (stack_ready) return;
+    state_stack = net.stack.Stack.init(.{
         .mac = local_mac,
         .ip = local_ip,
         .subnet_mask = net_mask,
         .gateway = peer_ip,
         .dns_server = peer_ip,
     });
-    _ = s_stack.udpBind(53053) catch {};
-    _ = s_stack.udpBind(68) catch {};
-    if (s_stack.tcpListen(80)) |_| {} else |_| {}
-    s_stack_ready = true;
+    _ = state_stack.udpBind(53053) catch {};
+    _ = state_stack.udpBind(68) catch {};
+    if (state_stack.tcpListen(80)) |_| {} else |_| {}
+    stack_ready = true;
 }
 
 fn fuzzLayerParsers(data: []const u8) void {
@@ -77,12 +77,12 @@ fn fuzzAppProtocols(data: []const u8) void {
 
 fn fuzzStackIngress(data: []const u8) void {
     ensureStack();
-    s_now_ms +%= 10;
-    s_stack.injectFrame(data, s_now_ms);
+    now_ms +%= 10;
+    state_stack.injectFrame(data, now_ms);
     var drain_tx: [1518]u8 = undefined;
     var drained: usize = 0;
     while (drained < 4) : (drained += 1) {
-        const n = s_stack.popTxFrame(&drain_tx) orelse break;
+        const n = state_stack.popTxFrame(&drain_tx) orelse break;
         std.mem.doNotOptimizeAway(n);
     }
 }
@@ -117,7 +117,7 @@ test "ra8_tcpip corpus seeds replay safely across all protocol layers" {
 test "fuzz: ra8_tcpip ethernet/arp/ip/icmp/udp/tcp/dhcp/dns stack" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.ra8_tcpip);

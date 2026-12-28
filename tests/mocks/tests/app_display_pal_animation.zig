@@ -2,33 +2,33 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_display_pal_animation`.
-//! Mirrors `examples/ek_ra8d2/display_pal_animation/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/display_pal_animation/src/main`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
-const k_fb_alignment_bytes: usize = 64;
-const k_test_app_fb_w: u16 = 64;
-const k_test_app_fb_h: u16 = 32;
-const k_test_app_fb_pixels: usize = @as(usize, k_test_app_fb_w) * @as(usize, k_test_app_fb_h);
+const fb_alignment_bytes: usize = 64;
+const test_app_fb_w: u16 = 64;
+const test_app_fb_h: u16 = 32;
+const test_app_fb_pixels: usize = @as(usize, test_app_fb_w) * @as(usize, test_app_fb_h);
 
-var s_test_fb: [k_test_app_fb_pixels]u16 align(k_fb_alignment_bytes) = @splat(0);
+var test_fb: [test_app_fb_pixels]u16 align(fb_alignment_bytes) = @splat(0);
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
-    @memset(&s_test_fb, 0);
+    @memset(&test_fb, 0);
 }
 
 fn makeCfg() c.DisplayCfg {
     return .{
         .iface = &c.k_display_backend_lcd_ra8_glcdc,
-        .framebuffer = &s_test_fb,
-        .framebuffer_bytes = @intCast(@sizeOf(@TypeOf(s_test_fb))),
-        .width_px = k_test_app_fb_w,
-        .height_px = k_test_app_fb_h,
+        .framebuffer = &test_fb,
+        .framebuffer_bytes = @intCast(@sizeOf(@TypeOf(test_fb))),
+        .width_px = test_app_fb_w,
+        .height_px = test_app_fb_h,
         .pixfmt = c.k_display_pixfmt_rgb565,
         .panel_timing = &c.s_ra8_panel_ek_ra8d2_timing,
     };
@@ -49,7 +49,7 @@ test "display_pal_animation: full main() bring-up sequence" {
 
     var fb: c.DisplayFb = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.display_get_framebuffer(d, &fb));
-    try std.testing.expectEqual(@intFromPtr(&s_test_fb), @intFromPtr(fb.pixels));
+    try std.testing.expectEqual(@intFromPtr(&test_fb), @intFromPtr(fb.pixels));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.display_clear(d, 0x0000));
     try std.testing.expectEqual(

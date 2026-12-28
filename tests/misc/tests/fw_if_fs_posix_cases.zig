@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/misc/src/fw_if_fs_posix_cases_test.c`.
+//! Unit tests for `fw_if_fs_posix_cases`.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("misc_part1_api");
 const root_tests = @import("fw_if_fs_posix_root.zig");
 
-const k_posix_test_work_bytes: usize = 8192;
-const k_posix_test_path_bytes: usize = 256;
-const k_posix_test_stage_seed: u32 = 0x100;
-const k_posix_test_stage_next: u32 = 0x102;
-const k_posix_test_file_mode: c.Mode = 0o600;
-const k_posix_test_dir_mode: c.Mode = 0o700;
+const posix_test_work_bytes: usize = 8192;
+const posix_test_path_bytes: usize = 256;
+const posix_test_stage_seed: u32 = 0x100;
+const posix_test_stage_next: u32 = 0x102;
+const posix_test_file_mode: c.Mode = 0o600;
+const posix_test_dir_mode: c.Mode = 0o700;
 
 const PosixTestWorkspace = extern union {
     alignment: c.MaxAlign,
-    bytes: [k_posix_test_work_bytes]u8,
+    bytes: [posix_test_work_bytes]u8,
 };
 
 const PosixBindObservation = struct {
@@ -48,7 +48,7 @@ const PosixAliasClassifierVector = struct {
     expected_alias: c.PosixRootAlias,
 };
 
-const s_posix_alias_classifier_vectors = [_]PosixAliasClassifierVector{
+const posix_alias_classifier_vectors = [_]PosixAliasClassifierVector{
     .{
         .component = "tmp",
         .target = "private/tmp",
@@ -135,7 +135,7 @@ const PosixSymlinkVector = struct {
     intermediate_path: [*:0]const u8,
 };
 
-const s_posix_symlink_vectors = [_]PosixSymlinkVector{
+const posix_symlink_vectors = [_]PosixSymlinkVector{
     .{ .component_name = "tmp", .symlink_target = "target", .directory_path = "/tmp", .intermediate_path = "/tmp/file" },
     .{ .component_name = "tmp", .symlink_target = "/", .directory_path = "/tmp", .intermediate_path = "/tmp/file" },
     .{ .component_name = "tmp", .symlink_target = "private/tmp", .directory_path = "/tmp", .intermediate_path = "/tmp/file" },
@@ -145,8 +145,8 @@ const s_posix_symlink_vectors = [_]PosixSymlinkVector{
     .{ .component_name = "ordinary", .symlink_target = "target", .directory_path = "/ordinary", .intermediate_path = "/ordinary/file" },
 };
 
-fn formatPath(out: *[k_posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []const u8) !void {
-    const slice = std.fmt.bufPrint(out[0 .. k_posix_test_path_bytes - 1], "{s}/{s}", .{
+fn formatPath(out: *[posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: []const u8) !void {
+    const slice = std.fmt.bufPrint(out[0 .. posix_test_path_bytes - 1], "{s}/{s}", .{
         std.mem.sliceTo(root, 0),
         suffix,
     }) catch return error.PathTooLong;
@@ -154,7 +154,7 @@ fn formatPath(out: *[k_posix_test_path_bytes:0]u8, root: [*:0]const u8, suffix: 
 }
 
 fn checkRootAliasClassifier() !void {
-    for (s_posix_alias_classifier_vectors) |vector| {
+    for (posix_alias_classifier_vectors) |vector| {
         var alias: c.PosixRootAlias = vector.initial_alias;
         const status = c.priv_fs_posix_root_alias_classify(
             vector.component,
@@ -227,7 +227,7 @@ fn checkAliasParentFailures(root_fd: c_int) !void {
 }
 
 fn checkAliasChildFailures(root_fd: c_int) !void {
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", k_posix_test_dir_mode));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", posix_test_dir_mode));
     const missing_tmp = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
     const missing_var = observeAliasOpen(root_fd, c.k_posix_root_alias_var);
     try std.testing.expectEqual(@as(c_int, 0), c.symlinkat(".", root_fd, "private/tmp"));
@@ -247,9 +247,9 @@ fn checkAliasChildFailures(root_fd: c_int) !void {
 }
 
 fn checkAliasSuccesses(root_fd: c_int) !void {
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", k_posix_test_dir_mode));
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/tmp", k_posix_test_dir_mode));
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/var", k_posix_test_dir_mode));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private", posix_test_dir_mode));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/tmp", posix_test_dir_mode));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdirat(root_fd, "private/var", posix_test_dir_mode));
     const opened_tmp = observeAliasOpen(root_fd, c.k_posix_root_alias_tmp);
     const opened_var = observeAliasOpen(root_fd, c.k_posix_root_alias_var);
     const invalid = observeAliasOpen(root_fd, c.k_posix_root_alias_none);
@@ -266,8 +266,8 @@ fn checkAliasSuccesses(root_fd: c_int) !void {
 }
 
 fn observeBind(path: [*:0]const u8) PosixBindObservation {
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     var observation: PosixBindObservation = .{
@@ -296,8 +296,8 @@ fn assertBindFailure(observation: PosixBindObservation, expected: c.Ra8Err) !voi
 }
 
 fn checkInitPointerGuards(root: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = false };
     const null_root: c.FwFsPosixCfg = .{ .root_path = null, .removable_media = false };
@@ -311,11 +311,11 @@ fn checkInitPointerGuards(root: [*:0]const u8) !void {
 }
 
 fn checkPublicLifecycle(root: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = true };
-    var caps = std.mem.zeroes(c.FwFsCaps);
+    var caps: c.FwFsCaps = .{};
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const root_fd = state.root_fd;
@@ -342,8 +342,8 @@ fn checkPublicLifecycle(root: [*:0]const u8) !void {
 }
 
 fn checkPublicRootFailures(root: [*:0]const u8) !void {
-    var missing_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
-    var file_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
+    var missing_path: [posix_test_path_bytes:0]u8 = @splat(0);
+    var file_path: [posix_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&missing_path, root, "missing-root");
     try formatPath(&file_path, root, "file-root");
 
@@ -351,7 +351,7 @@ fn checkPublicRootFailures(root: [*:0]const u8) !void {
     const fd = c.open(
         &file_path,
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC,
-        k_posix_test_file_mode,
+        posix_test_file_mode,
     );
     const close_result: c_int = if (fd >= 0) c.close(fd) else -1;
     const regular = observeBind(&file_path);
@@ -365,15 +365,15 @@ fn checkPublicRootFailures(root: [*:0]const u8) !void {
 }
 
 fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const opened_fd = state.root_fd;
-    var opened_meta = std.mem.zeroes(c.struct_stat);
-    var canonical_meta = std.mem.zeroes(c.struct_stat);
+    var opened_meta: c.struct_stat = .{};
+    var canonical_meta: c.struct_stat = .{};
     var opened_stat: c_int = -1;
     var canonical_stat: c_int = -1;
     if (comptime builtin.os.tag == .macos) {
@@ -402,16 +402,16 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
 }
 
 fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
-    var link_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
-    var stat = std.mem.zeroes(c.FwFsStat);
-    for (s_posix_symlink_vectors) |vector| {
+    var link_path: [posix_test_path_bytes:0]u8 = @splat(0);
+    var stat: c.FwFsStat = .{};
+    for (posix_symlink_vectors) |vector| {
         try formatPath(&link_path, root, vector.component_name);
         try std.testing.expectEqual(@as(c_int, 0), c.symlink(vector.symlink_target, &link_path));
         try std.testing.expectEqual(
             c.k_ra8_err_access_denied,
             c.fw_fs_stat(&fs.names, vector.intermediate_path, &stat),
         );
-        var directory = std.mem.zeroes(c.FwFsDir);
+        var directory: c.FwFsDir = .{};
         var directory_work: PosixTestWorkspace = .{ .bytes = @splat(0) };
         try std.testing.expectEqual(
             c.k_ra8_err_access_denied,
@@ -434,15 +434,15 @@ fn checkStageCollision(fs: *const c.FwFs, state: *c.FwFsPosixState) !void {
         state.root_fd,
         "TX000101.TMP",
         c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC,
-        k_posix_test_file_mode,
+        posix_test_file_mode,
     );
     try std.testing.expect(fd >= 0);
     try std.testing.expectEqual(@as(isize, occupied.len), c.write(fd, &occupied, occupied.len));
     try std.testing.expectEqual(@as(c_int, 0), c.close(fd));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };
-    var txn = std.mem.zeroes(c.FwFsTransaction);
-    state.transaction_id = k_posix_test_stage_seed;
+    var txn: c.FwFsTransaction = .{};
+    state.transaction_id = posix_test_stage_seed;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_transaction_begin(
@@ -454,27 +454,27 @@ fn checkStageCollision(fs: *const c.FwFs, state: *c.FwFsPosixState) !void {
             work.bytes.len,
         ),
     );
-    try std.testing.expectEqual(k_posix_test_stage_next, state.transaction_id);
+    try std.testing.expectEqual(posix_test_stage_next, state.transaction_id);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_transaction_abort(&txn));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, "/TX000101.TMP"));
 }
 
 fn checkSymlinks(fs: *const c.FwFs, root: [*:0]const u8) !void {
-    var link_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
-    var target_path: [k_posix_test_path_bytes:0]u8 = @splat(0);
+    var link_path: [posix_test_path_bytes:0]u8 = @splat(0);
+    var target_path: [posix_test_path_bytes:0]u8 = @splat(0);
     try formatPath(&link_path, root, "link");
     try formatPath(&target_path, root, "target");
 
-    try std.testing.expectEqual(@as(c_int, 0), c.mkdir(&target_path, k_posix_test_dir_mode));
+    try std.testing.expectEqual(@as(c_int, 0), c.mkdir(&target_path, posix_test_dir_mode));
     try std.testing.expectEqual(@as(c_int, 0), c.symlink("target", &link_path));
 
-    var stat = std.mem.zeroes(c.FwFsStat);
+    var stat: c.FwFsStat = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_stat(&fs.names, "/link", &stat));
     try std.testing.expect(stat.exists and stat.type == c.k_fw_fs_node_symlink);
     try std.testing.expectEqual(c.k_ra8_err_access_denied, c.fw_fs_stat(&fs.names, "/link/file", &stat));
 
     var work: PosixTestWorkspace = .{ .bytes = @splat(0) };
-    var file = std.mem.zeroes(c.FwFsFile);
+    var file: c.FwFsFile = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_access_denied,
         c.fw_fs_open(&fs.streams, "/link", c.k_fw_fs_open_read, &file, &work.bytes, work.bytes.len),
@@ -506,8 +506,8 @@ test "fw_if_fs posix cases" {
     try std.testing.expect(c.mkdtemp(&root) != null);
     defer _ = c.rmdir(&root);
 
-    var fs = std.mem.zeroes(c.FwFs);
-    var state = std.mem.zeroes(c.FwFsPosixState);
+    var fs: c.FwFs = .{};
+    var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
     const cfg: c.FwFsPosixCfg = .{ .root_path = &root, .removable_media = false };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_init(&fs, &state, &cfg));

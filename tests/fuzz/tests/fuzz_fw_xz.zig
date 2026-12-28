@@ -11,10 +11,10 @@ const fuzz_corpus = @import("fuzz_corpus");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 8192;
-var s_in_buf: [max_input]u8 = undefined;
-var s_dec: xz.Decoder = undefined;
-var s_dict: [64 * 1024]u8 = undefined;
-var s_out: [16 * 1024]u8 = undefined;
+var in_buf: [max_input]u8 = undefined;
+var dec: xz.Decoder = undefined;
+var dict: [64 * 1024]u8 = undefined;
+var out: [16 * 1024]u8 = undefined;
 
 fn fuzzBcjAndVli(data: []const u8) void {
     _ = xz.vli.decodeSlice(data) catch {};
@@ -33,9 +33,9 @@ fn fuzzBcjAndVli(data: []const u8) void {
 fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
     var cfg = xz.Config{};
-    cfg.limits.max_output_bytes = s_out.len;
+    cfg.limits.max_output_bytes = out.len;
     cfg.limits.max_iterations = 2048;
-    _ = xz.decodeSlice(&s_dec, data, &s_out, &s_dict, cfg) catch {};
+    _ = xz.decodeSlice(&dec, data, &out, &dict, cfg) catch {};
     fuzzBcjAndVli(data);
 }
 
@@ -62,7 +62,7 @@ test "fw_xz corpus seeds replay safely under bounded dictionary and iteration ca
 test "fuzz: fw_xz stream, lzma2, vli, and bcj filters" {
     const one = struct {
         fn one(_: void, smith: *std.testing.Smith) anyerror!void {
-            fuzzOne(fuzz_common.nextInput(smith, &s_in_buf));
+            fuzzOne(fuzz_common.nextInput(smith, &in_buf));
         }
     }.one;
     const seeds = comptime fuzz_common.frameAll(&fuzz_corpus.fw_xz);

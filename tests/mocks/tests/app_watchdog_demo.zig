@@ -6,18 +6,18 @@
 const std = @import("std");
 const c = @import("mocks_part2_api");
 
-const k_t_msg_pwr = "wdt: boot reason=power_on\r\n";
-const k_t_msg_wdt = "wdt: boot reason=iwdt\r\n";
-const k_t_msg_other = "wdt: boot reason=other\r\n";
+const t_msg_pwr = "wdt: boot reason=power_on\r\n";
+const t_msg_wdt = "wdt: boot reason=iwdt\r\n";
+const t_msg_other = "wdt: boot reason=other\r\n";
 
 fn bannerFor(cause: c.Ra8ResetCause) []const u8 {
     if (cause == c.k_ra8_reset_cause_power_on) {
-        return k_t_msg_pwr;
+        return t_msg_pwr;
     }
     if (cause == c.k_ra8_reset_cause_iwdt) {
-        return k_t_msg_wdt;
+        return t_msg_wdt;
     }
-    return k_t_msg_other;
+    return t_msg_other;
 }
 
 fn resetWorld() void {
@@ -27,9 +27,9 @@ fn resetWorld() void {
 
 // MC/DC: `cause == power_on || cause == iwdt` (3 vectors: power_on, iwdt, other).
 test "watchdog_demo: banner picks correct branch" {
-    try std.testing.expectEqualStrings(k_t_msg_pwr, bannerFor(c.k_ra8_reset_cause_power_on));
-    try std.testing.expectEqualStrings(k_t_msg_wdt, bannerFor(c.k_ra8_reset_cause_iwdt));
-    try std.testing.expectEqualStrings(k_t_msg_other, bannerFor(c.k_ra8_reset_cause_software));
+    try std.testing.expectEqualStrings(t_msg_pwr, bannerFor(c.k_ra8_reset_cause_power_on));
+    try std.testing.expectEqualStrings(t_msg_wdt, bannerFor(c.k_ra8_reset_cause_iwdt));
+    try std.testing.expectEqualStrings(t_msg_other, bannerFor(c.k_ra8_reset_cause_software));
 }
 
 // MC/DC: Decision `out == nullptr` (non-NULL vector).

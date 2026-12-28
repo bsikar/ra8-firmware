@@ -7,28 +7,28 @@ const std = @import("std");
 const c = @import("ereader_test_types.zig");
 const harness = @import("manga_stream_harness.zig");
 
-const k_mg_fwd_pages: u32 = 8;
-const k_mg_fwd_bands: u32 = 16;
-const k_mg_samples: u32 = 384;
-const k_mg_sample_prime: u32 = 733;
-const k_mg_backflip: u32 = 12;
-const k_mg_cover_reread: u32 = 6;
+const mg_fwd_pages: u32 = 8;
+const mg_fwd_bands: u32 = 16;
+const mg_samples: u32 = 384;
+const mg_sample_prime: u32 = 733;
+const mg_backflip: u32 = 12;
+const mg_cover_reread: u32 = 6;
 
-var s_raw: [harness.k_mg_payload]u8 = @splat(0);
+var raw: [harness.mg_payload]u8 = @splat(0);
 
 fn crosscheckRaw(st: *c.FwVmemStream, page: u32, band: u32) !void {
-    const abs: u64 = (@as(u64, page) * @as(u64, harness.k_mg_atlas_size)) +
-        @as(u64, c.k_jof_hdr_bytes) +
-        (@as(u64, band) * @as(u64, harness.k_mg_payload));
+    const abs: u64 = (@as(u64, page) * @as(u64, harness.mg_atlas_size)) +
+        @as(u64, c.jof_hdr_bytes) +
+        (@as(u64, band) * @as(u64, harness.mg_payload));
     var got: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_vmem_stream_read_checked(st, abs, &s_raw, harness.k_mg_payload, &got),
+        c.ra8_ok,
+        c.fw_vmem_stream_read_checked(st, abs, &raw, harness.mg_payload, &got),
     );
-    try std.testing.expectEqual(harness.k_mg_payload, got);
+    try std.testing.expectEqual(harness.mg_payload, got);
     var i: u32 = 0;
-    while (i < harness.k_mg_payload) : (i += harness.k_mg_pix_stride) {
-        try std.testing.expectEqual(harness.payloadByte(page, band, i), s_raw[i]);
+    while (i < harness.mg_payload) : (i += harness.mg_pix_stride) {
+        try std.testing.expectEqual(harness.payloadByte(page, band, i), raw[i]);
     }
 }
 
@@ -40,10 +40,10 @@ fn skimForwardPages(
 ) !u32 {
     var touched: u32 = 0;
     var p: u32 = 1;
-    while (p <= k_mg_fwd_pages) : (p += 1) {
+    while (p <= mg_fwd_pages) : (p += 1) {
         try harness.openPage(st, p, info);
         var band: u32 = 0;
-        while (band < k_mg_fwd_bands) : (band += 1) {
+        while (band < mg_fwd_bands) : (band += 1) {
             try harness.touchBand(tc, p, band, hw);
             touched += 1;
         }
@@ -58,16 +58,16 @@ fn seekAcrossVolume(
     hw: *harness.HighWater,
     info: *c.JofInfo,
 ) !u32 {
-    const total_bands: u32 = atlas_count * harness.k_mg_bands;
+    const total_bands: u32 = atlas_count * harness.mg_bands;
     var s: u32 = 0;
-    while (s < k_mg_samples) : (s += 1) {
-        const global: u32 = (s * k_mg_sample_prime) % total_bands;
-        const page: u32 = global / harness.k_mg_bands;
-        const band: u32 = global % harness.k_mg_bands;
+    while (s < mg_samples) : (s += 1) {
+        const global: u32 = (s * mg_sample_prime) % total_bands;
+        const page: u32 = global / harness.mg_bands;
+        const band: u32 = global % harness.mg_bands;
         try harness.openPage(st, page, info);
         try harness.touchBand(tc, page, band, hw);
     }
-    return k_mg_samples;
+    return mg_samples;
 }
 
 fn runMangaPattern(
@@ -80,10 +80,10 @@ fn runMangaPattern(
 
     // 1. Cover scroll: read every band of atlas 0 top-to-bottom (the flood).
     var band: u32 = 0;
-    while (band < harness.k_mg_bands) : (band += 1) {
+    while (band < harness.mg_bands) : (band += 1) {
         try harness.touchBand(tc, 0, band, hw);
     }
-    var distinct: u32 = harness.k_mg_bands;
+    var distinct: u32 = harness.mg_bands;
 
     // 2. Forward multi-page scroll: open + skim the next few chapters.
     distinct += try skimForwardPages(st, tc, hw, &info);
@@ -94,18 +94,18 @@ fn runMangaPattern(
     // 4. Far boundary: the last atlas's last band (deep-in-the-volume seek).
     const last_page: u32 = atlas_count - 1;
     try harness.openPage(st, last_page, &info);
-    try harness.touchBand(tc, last_page, harness.k_mg_bands - 1, hw);
+    try harness.touchBand(tc, last_page, harness.mg_bands - 1, hw);
     distinct += 1;
 
     // 5. Scroll-up back-flip: re-read the top bands of the last forward page.
     band = 0;
-    while (band < k_mg_backflip) : (band += 1) {
-        try harness.touchBand(tc, k_mg_fwd_pages, band, hw);
+    while (band < mg_backflip) : (band += 1) {
+        try harness.touchBand(tc, mg_fwd_pages, band, hw);
     }
 
     // 6. Cover revisits: re-open + re-skim atlas 0 (its metadata stays hot).
     var r: u32 = 0;
-    while (r < k_mg_cover_reread) : (r += 1) {
+    while (r < mg_cover_reread) : (r += 1) {
         try harness.openPage(st, 0, &info);
         try harness.touchBand(tc, 0, 0, hw);
     }
@@ -114,10 +114,10 @@ fn runMangaPattern(
 
 fn gateSize(atlas_count: u32, target: u64) !void {
     var vs: c.Ra8Vsource = .{};
-    var objs: [1]c.Ra8VsourceObj = @splat(std.mem.zeroes(c.Ra8VsourceObj));
-    var vm: c.FwVmem = std.mem.zeroes(c.FwVmem);
-    var st: c.FwVmemStream = std.mem.zeroes(c.FwVmemStream);
-    var tc: c.FwTileCache = std.mem.zeroes(c.FwTileCache);
+    var objs: [1]c.Ra8VsourceObj = @splat(.{});
+    var vm: c.FwVmem = .{};
+    var st: c.FwVmemStream = .{};
+    var tc: c.FwTileCache = .{};
     var dc: harness.DecodeCtx = .{};
     var info: c.JofInfo = .{};
     const vol = try harness.setup(atlas_count, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
@@ -127,43 +127,43 @@ fn gateSize(atlas_count: u32, target: u64) !void {
 
     // A boundary band is byte-identical through the raw page-cache bytes
     // (independent of the tile cache) before the flood.
-    try crosscheckRaw(&st, atlas_count - 1, harness.k_mg_bands - 1);
+    try crosscheckRaw(&st, atlas_count - 1, harness.mg_bands - 1);
 
     var hw: harness.HighWater = .{};
     const distinct = try runMangaPattern(atlas_count, &st, &tc, &hw);
 
     // (1) Bounded residency: both caches saturated at -- and never exceeded --
     //     their fixed budgets, whatever the volume size.
-    try std.testing.expectEqual(harness.k_mg_frames, hw.pc_frames);
-    try std.testing.expectEqual(harness.k_mg_cells, hw.tc_cells);
-    try std.testing.expectEqual(harness.k_mg_frames, harness.pcValid());
-    try std.testing.expectEqual(harness.k_mg_cells, harness.tcValid());
+    try std.testing.expectEqual(harness.mg_frames, hw.pc_frames);
+    try std.testing.expectEqual(harness.mg_cells, hw.tc_cells);
+    try std.testing.expectEqual(harness.mg_frames, harness.pcValid());
+    try std.testing.expectEqual(harness.mg_cells, harness.tcValid());
 
     // (2) 1-in-1-out on BOTH caches: every post-fill miss evicts exactly one.
     var pc_hits: u32 = 0;
     var pc_miss: u32 = 0;
     var pc_evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, &pc_hits, &pc_miss, &pc_evic));
-    try std.testing.expectEqual(pc_miss - harness.k_mg_frames, pc_evic);
+    try std.testing.expectEqual(c.ra8_ok, c.fw_vmem_stats(&vm, &pc_hits, &pc_miss, &pc_evic));
+    try std.testing.expectEqual(pc_miss - harness.mg_frames, pc_evic);
     var tc_hits: u32 = 0;
     var tc_miss: u32 = 0;
     var tc_evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_stats(&tc, &tc_hits, &tc_miss, &tc_evic));
-    try std.testing.expectEqual(tc_miss - harness.k_mg_cells, tc_evic);
+    try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_stats(&tc, &tc_hits, &tc_miss, &tc_evic));
+    try std.testing.expectEqual(tc_miss - harness.mg_cells, tc_evic);
 
     // (3) The working set genuinely dwarfs the decoded budget (>= 100x).
-    try std.testing.expect(distinct > (harness.k_mg_cells * harness.k_mg_min_oversub));
+    try std.testing.expect(distinct > (harness.mg_cells * harness.mg_min_oversub));
 
     // The fixed resident budget is a tiny fraction of the modelled volume.
-    const resident: u64 = (@as(u64, harness.k_mg_frames) * @as(u64, harness.k_mg_frame_bytes)) +
-        (@as(u64, harness.k_mg_cells) * @as(u64, harness.k_mg_cell_bytes));
-    try std.testing.expect(vol > (resident * @as(u64, harness.k_mg_min_oversub)));
+    const resident: u64 = (@as(u64, harness.mg_frames) * @as(u64, harness.mg_frame_bytes)) +
+        (@as(u64, harness.mg_cells) * @as(u64, harness.mg_cell_bytes));
+    try std.testing.expect(vol > (resident * @as(u64, harness.mg_min_oversub)));
 }
 
 test "manga stream: 612 MB + 2.75 GB through a fixed budget" {
     // 25 atlases * ~24 MiB ~= 630 MB >= 612 MB; 110 atlases ~= 2.77 GB >= 2.75 GB.
-    const small_atlases: u32 = @intCast((harness.k_mg_target_small / harness.k_mg_atlas_size) + 1);
-    const big_atlases: u32 = @intCast((harness.k_mg_target_big / harness.k_mg_atlas_size) + 1);
-    try gateSize(small_atlases, harness.k_mg_target_small);
-    try gateSize(big_atlases, harness.k_mg_target_big);
+    const small_atlases: u32 = @intCast((harness.mg_target_small / harness.mg_atlas_size) + 1);
+    const big_atlases: u32 = @intCast((harness.mg_target_big / harness.mg_atlas_size) + 1);
+    try gateSize(small_atlases, harness.mg_target_small);
+    try gateSize(big_atlases, harness.mg_target_big);
 }
