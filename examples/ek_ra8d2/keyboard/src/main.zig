@@ -2,6 +2,7 @@
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const kbd = @import("fw_keyboard");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_kbd_no_hit: u8 = 255;
@@ -21,22 +22,11 @@ const k_kb_dec_ten: u32 = 10;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
-const UiRect = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
-const KbdKey = extern struct { rect: UiRect = .{}, ch_lower: u8 = 0, ch_upper: u8 = 0, kind: u8 = 0, aux: u8 = 0 };
-const KbdLayout = extern struct { keys: [40]KbdKey = @splat(.{}), count: u8 = 0, shift: bool = false, layer: u8 = 0, frame: UiRect = .{} };
-const KbdText = extern struct { buf: [64]u8 = @splat(0), len: u8 = 0, committed: bool = false };
+const UiRect = kbd.Rect;
+const KbdLayout = kbd.Layout;
+const KbdText = kbd.Text;
 
-comptime {
-    if (@sizeOf(KbdLayout) != 820) @compileError("KbdLayout size mismatch");
-    if (@sizeOf(KbdText) != 66) @compileError("KbdText size mismatch");
-}
-
-extern fn ra8_kbd_layout_init(kb: *KbdLayout, frame: *const UiRect) callconv(.c) u16;
-extern fn ra8_kbd_hit(kb: *const KbdLayout, px: i32, py: i32) callconv(.c) u8;
-extern fn ra8_kbd_text_init(t: *KbdText) callconv(.c) u16;
-extern fn ra8_kbd_apply(t: *KbdText, kb: *KbdLayout, key_idx: u8) callconv(.c) u16;
-
-var s_kb: KbdLayout = undefined;
+var s_kb: KbdLayout = .{};
 const k_kb_word = "hi";
 const k_kb_expected = "Hi 9";
 const k_msg_boot = "keyboard-hil: boot\r\n";
@@ -97,8 +87,9 @@ fn kbTap(t: *KbdText, idx: u8, taps: *u32) void {
     const r = &s_kb.keys[idx].rect;
     const cx = r.x + @divTrunc(r.w, k_kb_half);
     const cy = r.y + @divTrunc(r.h, k_kb_half);
-    const hit = ra8_kbd_hit(&s_kb, cx, cy);
-    _ = ra8_kbd_apply(t, &s_kb, hit);
+    if (kbd.hit(&s_kb, cx, cy)) |hit_idx| {
+        kbd.apply(t, &s_kb, hit_idx);
+    }
     taps.* += 1;
 }
 
@@ -120,9 +111,8 @@ pub fn main() void {
     hal.isr.enableGlobals();
     kbPrint(k_msg_boot);
     const frame = UiRect{ .x = k_kb_frame_x, .y = k_kb_frame_y, .w = k_kb_frame_w, .h = k_kb_frame_h };
-    if (ra8_kbd_layout_init(&s_kb, &frame) != k_ra8_ok) kbPanicHalt(k_msg_lay);
-    var t = KbdText{};
-    if (ra8_kbd_text_init(&t) != k_ra8_ok) kbPanicHalt(k_msg_lay);
+    kbd.layoutInit(&s_kb, &frame) catch kbPanicHalt(k_msg_lay);
+    var t = kbd.Text.init();
     var taps: u32 = 0;
     kbTap(&t, kbKeyOfKind(k_ra8_kbd_key_shift), &taps);
     for (k_kb_word) |ch| kbTap(&t, kbKeyOf(ch), &taps);

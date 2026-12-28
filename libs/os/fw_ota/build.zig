@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_ota`: the manifest scanners, parsing membrane, and
-//! OTA orchestration/verification state machine.
+//! Build graph for `fw_ota`: pure-Zig OTA orchestration, manifest parser,
+//! and shared `fw_update` pipeline integration.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -13,11 +13,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
-    const fw_ota_mod = b.addModule("fw_ota", .{
-        .root_source_file = b.path("src/fw_ota.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
 
     const update_dep = b.dependency("fw_update", .{
         .target = target,
@@ -28,44 +23,18 @@ pub fn build(b: *std.Build) void {
     const update_session = update_dep.module("session");
     const update_bundle = update_dep.module("bundle");
 
-    // The orchestration membrane imports the parsing one and the shared
-    // pipeline adapter (`ota_pipeline.zig` via relative import), so this single
-    // root pulls every exported symbol of the library into one archive without
-    // duplicate ra8_update_* exports.
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/ota.zig"),
+    const fw_ota_mod = b.addModule("fw_ota", .{
+        .root_source_file = b.path("src/fw_ota.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "err", .module = update_err },
+            .{ .name = "pipeline", .module = update_pipeline },
+            .{ .name = "session", .module = update_session },
+            .{ .name = "bundle", .module = update_bundle },
+        },
     });
-    library_module.addImport("err", update_err);
-    library_module.addImport("pipeline", update_pipeline);
-    library_module.addImport("session", update_session);
-    library_module.addImport("bundle", update_bundle);
-
-    const library = b.addLibrary(.{
-        .name = "fw_ota",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-
-    // The weak `fw_ota_system_reset_hook` default must be its own archive
-    // member, or the call in `fw_ota_commit_and_reboot` resolves to it inside
-    // the same object and a strong override in the image stops being reached.
-    const reset_hook_object = b.addObject(.{
-        .name = "fw_ota_reset_hook",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/reset_hook.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    library.root_module.addObject(reset_hook_object);
-    b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),
@@ -73,71 +42,55 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const abi_module = b.createModule(.{
+    const parse_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/ota_parse.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const orchestration_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/ota.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    orchestration_module.addImport("err", update_err);
-    orchestration_module.addImport("pipeline", update_pipeline);
-    orchestration_module.addImport("session", update_session);
-    orchestration_module.addImport("bundle", update_bundle);
 
     const internal_test_module = b.createModule(.{
         .root_source_file = b.path("tests/internal.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "implementation", .module = implementation_module }},
     });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "abi", .module = parse_module }},
     });
-    abi_test_module.addImport("abi", abi_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const orchestration_test_module = b.createModule(.{
         .root_source_file = b.path("tests/orchestration.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "abi", .module = fw_ota_mod },
+            .{ .name = "pipeline", .module = update_pipeline },
+            .{ .name = "bundle", .module = update_bundle },
+        },
     });
-    orchestration_test_module.addImport("abi", orchestration_module);
-    orchestration_test_module.addImport("pipeline", update_pipeline);
-    orchestration_test_module.addImport("bundle", update_bundle);
-    const orchestration_tests = b.addTest(.{ .root_module = orchestration_test_module });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
-    const run_orchestration_tests = b.addRunArtifact(orchestration_tests);
     const test_step = b.step("test", "Run Zig fw_ota tests");
-    test_step.dependOn(&run_internal_tests.step);
-    const ota_parse_inline_tests = b.addTest(.{ .root_module = abi_module });
-    test_step.dependOn(&b.addRunArtifact(ota_parse_inline_tests).step);
-    test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&run_orchestration_tests.step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_test_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_test_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = orchestration_test_module })).step);
 
     if (target.result.os.tag != .freestanding) {
-        const ota_abi_mod = b.createModule(.{
+        const bundle_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/ota_bundle_abi.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
+            .imports = &.{
+                .{ .name = "fw_core", .module = core_mod },
+                .{ .name = "fw_ota", .module = fw_ota_mod },
+                .{ .name = "fw_bundle", .module = update_bundle },
+            },
         });
-        ota_abi_mod.addImport("fw_core", core_mod);
-        ota_abi_mod.addImport("fw_ota", fw_ota_mod);
-        ota_abi_mod.addImport("fw_bundle", update_bundle);
-        ota_abi_mod.linkLibrary(library);
-        const ota_abi_test = b.addTest(.{ .root_module = ota_abi_mod });
-        test_step.dependOn(&b.addRunArtifact(ota_abi_test).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bundle_test_mod })).step);
     }
 }

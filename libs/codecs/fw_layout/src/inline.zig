@@ -37,7 +37,7 @@ pub const InlineAtom = struct {
     flags: dl_mod.FontFlags = .{},
     color: css.Color = css.Color.black,
     bg_color: css.Color = css.Color.transparent,
-    link_index: u32 = dl_mod.no_link,
+    link_index: ?u32 = null,
     bidi_level: u8 = 0,
     /// Trailing hyphen width if this atom breaks at a soft hyphen.
     hyphen_width: i32 = 0,
@@ -92,7 +92,7 @@ pub fn layoutInlineRange(
     var prev_was_space: bool = true;
     var cur = start_node;
     while (cur != stop_node and cur != xhtml.none) {
-        try collectNodeAtoms(ctx, cur, dl_mod.no_link, params.max_width, &atoms, &prev_was_space);
+        try collectNodeAtoms(ctx, cur, null, params.max_width, &atoms, &prev_was_space);
         cur = ctx.doc.node(cur).next_sibling;
     }
 
@@ -161,7 +161,7 @@ pub fn measureIntrinsic(
     var prev_was_space: bool = true;
     var cur = start_node;
     while (cur != stop_node and cur != xhtml.none) {
-        try collectNodeAtoms(ctx, cur, dl_mod.no_link, max_ref_width, &atoms, &prev_was_space);
+        try collectNodeAtoms(ctx, cur, null, max_ref_width, &atoms, &prev_was_space);
         cur = ctx.doc.node(cur).next_sibling;
     }
 
@@ -211,7 +211,7 @@ pub fn measureIntrinsic(
 fn collectNodeAtoms(
     ctx: *InlineContext,
     node_idx: xhtml.NodeIndex,
-    active_link: u32,
+    active_link: ?u32,
     max_width: i32,
     out: *FixedArena.List(InlineAtom),
     prev_was_space: *bool,
@@ -322,7 +322,7 @@ noinline fn appendStyledAtom(
     arena: *FixedArena,
     out: *FixedArena.List(InlineAtom),
     st: *const ComputedStyle,
-    link_idx: u32,
+    link_idx: ?u32,
     kind: InlineKind,
     text: []const u8,
     width: i32,
@@ -349,7 +349,7 @@ fn tokenizeTextIntoAtoms(
     ctx: *InlineContext,
     text: []const u8,
     st: *const ComputedStyle,
-    link_idx: u32,
+    link_idx: ?u32,
     out: *FixedArena.List(InlineAtom),
     prev_was_space: *bool,
 ) arena_mod.Error!void {
@@ -724,10 +724,10 @@ fn emitLineRuns(
                 .text = at.text,
                 .link_index = at.link_index,
             });
-            if (at.link_index != dl_mod.no_link) {
+            if (at.link_index) |target_index| {
                 try ctx.dl.link_rects.append(ctx.arena, .{
                     .rect = rect,
-                    .target_index = at.link_index,
+                    .target_index = target_index,
                     .page_index = 0,
                 });
             }
@@ -771,10 +771,10 @@ fn emitLineRuns(
                 .text = out_text,
                 .link_index = at.link_index,
             });
-            if (at.link_index != dl_mod.no_link) {
+            if (at.link_index) |target_index| {
                 try ctx.dl.link_rects.append(ctx.arena, .{
                     .rect = rect,
-                    .target_index = at.link_index,
+                    .target_index = target_index,
                     .page_index = 0,
                 });
             }

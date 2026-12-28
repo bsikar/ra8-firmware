@@ -62,7 +62,7 @@ fn printHex(value: u32) void {
     print(&buf);
 }
 
-fn fillRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn fillRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const fill: *const WaFill = @ptrCast(@alignCast(w.ctx orelse return));
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, fill.color, true);

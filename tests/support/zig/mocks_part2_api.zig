@@ -435,26 +435,50 @@ pub const FwGfxFont = extern struct {
     last_codepoint: u8 = 0,
 };
 
-pub extern const fw_gfx_font_8x16: FwGfxFont;
+const fw_gfx = @import("fw_gfx");
+const fw_widget = @import("fw_widget");
+const fw_app = @import("fw_app");
+pub const fw_app_mod = fw_app;
+const fw_ota = @import("fw_ota");
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_text_out(
+pub const fw_gfx_font_8x16: FwGfxFont = .{
+    .glyph_data = fw_gfx.font.font_8x16.glyph_data,
+    .glyph_width = fw_gfx.font.font_8x16.glyph_width,
+    .glyph_height = fw_gfx.font.font_8x16.glyph_height,
+    .bytes_per_glyph = fw_gfx.font.font_8x16.bytes_per_glyph,
+    .first_codepoint = fw_gfx.font.font_8x16.first_codepoint,
+    .last_codepoint = fw_gfx.font.font_8x16.last_codepoint,
+};
+pub fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: FwGfxFormat) Ra8Err {
+    return fw_gfx.abi.fw_gfx_init(fb, width, height, format);
+}
+pub fn fw_gfx_clear(color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_clear(color);
+}
+pub fn fw_gfx_pixel(x: i32, y: i32, color: u32) Ra8Err {
+    return fw_gfx.abi.fw_gfx_pixel(x, y, color);
+}
+pub fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) Ra8Err {
+    return fw_gfx.abi.fw_gfx_rect(x, y, w, h, color, filled);
+}
+pub fn fw_gfx_text_out(
     x: i32,
     y: i32,
     str: ?[*:0]const u8,
     font: ?*const FwGfxFont,
     fg_color: u32,
     bg_color: u32,
-) callconv(.c) Ra8Err;
-pub extern fn fw_gfx_text_size(
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_text_out(x, y, str, if (font) |ptr| @ptrCast(ptr) else null, fg_color, bg_color);
+}
+pub fn fw_gfx_text_size(
     str: ?[*:0]const u8,
     font: ?*const FwGfxFont,
     out_w: ?*u32,
     out_h: ?*u32,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_gfx.abi.fw_gfx_text_size(str, if (font) |ptr| @ptrCast(ptr) else null, out_w, out_h);
+}
 
 pub const FwWidgetEvKind = u8;
 pub const k_ra8_widget_ev_touch: FwWidgetEvKind = 0;
@@ -490,9 +514,9 @@ pub const k_ra8_widget_align_right: FwWidgetAlign = 2;
 pub const FwWidgetLabelWrap = u8;
 
 pub const FwWidgetVtable = extern struct {
-    measure: ?*const fn (?*FwWidget, i32, i32, ?*i32, ?*i32) callconv(.c) void = null,
-    render: ?*const fn (?*FwWidget) callconv(.c) void = null,
-    on_input: ?*const fn (?*FwWidget, ?*const FwWidgetEvent) callconv(.c) bool = null,
+    measure: ?*const fn (?*FwWidget, i32, i32, ?*i32, ?*i32) void = null,
+    render: ?*const fn (?*FwWidget) void = null,
+    on_input: ?*const fn (?*FwWidget, ?*const FwWidgetEvent) bool = null,
 };
 
 pub const FwWidget = extern struct {
@@ -520,18 +544,18 @@ pub const FwWidgetCanvasCaps = extern struct {
 
 pub const FwWidgetPaint = extern struct {
     user: ?*anyopaque = null,
-    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    draw_text: ?*const fn (?*anyopaque, i32, i32, ?[*:0]const u8, u32, u32) callconv(.c) void = null,
-    text_size: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*i32, ?*i32) callconv(.c) void = null,
-    draw_text_face: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, u32, u32) callconv(.c) void = null,
-    text_size_face: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, ?*i32, ?*i32) callconv(.c) void = null,
-    draw_text_style: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, u32, u32) callconv(.c) void = null,
-    text_size_style: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, ?*i32, ?*i32) callconv(.c) void = null,
-    draw_line: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    blit: ?*const fn (?*anyopaque, i32, i32, i32, i32, ?[*]const u8, i32, FwWidgetPixelFormat) callconv(.c) void = null,
-    push_clip: ?*const fn (?*anyopaque, i32, i32, i32, i32) callconv(.c) void = null,
-    pop_clip: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    fill_rect_alpha: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32, u8) callconv(.c) void = null,
+    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) void = null,
+    draw_text: ?*const fn (?*anyopaque, i32, i32, ?[*:0]const u8, u32, u32) void = null,
+    text_size: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*i32, ?*i32) void = null,
+    draw_text_face: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, u32, u32) void = null,
+    text_size_face: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, ?*i32, ?*i32) void = null,
+    draw_text_style: ?*const fn (?*anyopaque, i32, i32, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, u32, u32) void = null,
+    text_size_style: ?*const fn (?*anyopaque, ?[*]const u8, FwWidgetTextFace, FwWidgetTextWeight, FwWidgetTextSize, ?*i32, ?*i32) void = null,
+    draw_line: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) void = null,
+    blit: ?*const fn (?*anyopaque, i32, i32, i32, i32, ?[*]const u8, i32, FwWidgetPixelFormat) void = null,
+    push_clip: ?*const fn (?*anyopaque, i32, i32, i32, i32) void = null,
+    pop_clip: ?*const fn (?*anyopaque) void = null,
+    fill_rect_alpha: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32, u8) void = null,
     caps: ?*const FwWidgetCanvasCaps = null,
 };
 
@@ -561,16 +585,33 @@ pub const FwWidgetLabel = extern struct {
     wrap: FwWidgetLabelWrap = 0,
 };
 
-pub extern fn fw_widget_invalidate(w: ?*FwWidget, refresh: FwWidgetRefresh) callconv(.c) Ra8Err;
-pub extern fn fw_widget_label_init(w: ?*FwWidget, label: ?*FwWidgetLabel) callconv(.c) Ra8Err;
-pub extern fn fw_widget_panel_init(w: ?*FwWidget, panel: ?*FwWidgetPanel) callconv(.c) Ra8Err;
-pub extern fn fw_widget_panel_compose(
+pub fn fw_widget_invalidate(w: ?*FwWidget, refresh: FwWidgetRefresh) Ra8Err {
+    return fw_widget.core.fw_widget_invalidate(if (w) |ptr| @ptrCast(ptr) else null, @fromBackingInt(@intCast(refresh)));
+}
+pub fn fw_widget_label_init(w: ?*FwWidget, label: ?*FwWidgetLabel) Ra8Err {
+    return fw_widget.label.fw_widget_label_init(if (w) |ptr| @ptrCast(ptr) else null, if (label) |ptr| @ptrCast(ptr) else null);
+}
+pub fn fw_widget_panel_init(w: ?*FwWidget, panel: ?*FwWidgetPanel) Ra8Err {
+    return fw_widget.panel.fw_widget_panel_init(if (w) |ptr| @ptrCast(ptr) else null, if (panel) |ptr| @ptrCast(ptr) else null);
+}
+pub fn fw_widget_panel_compose(
     panel_w: ?*FwWidget,
     frame: ?*const FwUiRect,
     out_damage: ?*FwUiRect,
     out_hint: ?*FwWidgetRefresh,
     out_dirty: ?*u16,
-) callconv(.c) Ra8Err;
+) Ra8Err {
+    var hint_val: fw_widget.types.Refresh = .none;
+    const rc = fw_widget.panel.fw_widget_panel_compose(
+        if (panel_w) |ptr| @ptrCast(ptr) else null,
+        if (frame) |ptr| @ptrCast(ptr) else null,
+        if (out_damage) |ptr| @ptrCast(ptr) else null,
+        if (out_hint != null) &hint_val else null,
+        out_dirty,
+    );
+    if (out_hint) |h| h.* = @backingInt(hint_val);
+    return rc;
+}
 
 pub const FwAppVtable = extern struct {
     init: ?*const fn (?*FwApp) callconv(.c) Ra8Err = null,
@@ -598,11 +639,21 @@ pub const FwAppRegistry = extern struct {
     active: i16 = 0,
 };
 
-pub extern fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) callconv(.c) Ra8Err;
-pub extern fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) callconv(.c) Ra8Err;
-pub extern fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) callconv(.c) Ra8Err;
-pub extern fn fw_app_at(reg: ?*const FwAppRegistry, idx: u16, out_app: ?*?*FwApp) callconv(.c) Ra8Err;
-pub extern fn fw_app_uninstall(reg: ?*FwAppRegistry, id: u16) callconv(.c) Ra8Err;
+pub fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) Ra8Err {
+    return fw_app.fw_app_registry_init(if (reg) |ptr| @ptrCast(ptr) else null, if (storage) |ptr| @ptrCast(ptr) else null, cap);
+}
+pub fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) Ra8Err {
+    return fw_app.fw_app_register(if (reg) |ptr| @ptrCast(ptr) else null, if (app) |ptr| @ptrCast(ptr) else null);
+}
+pub fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) Ra8Err {
+    return fw_app.fw_app_count(if (reg) |ptr| @ptrCast(ptr) else null, out_count);
+}
+pub fn fw_app_at(reg: ?*const FwAppRegistry, idx: u16, out_app: ?*?*FwApp) Ra8Err {
+    return fw_app.fw_app_at(if (reg) |ptr| @ptrCast(ptr) else null, idx, if (out_app) |ptr| @ptrCast(ptr) else null);
+}
+pub fn fw_app_uninstall(reg: ?*FwAppRegistry, id: u16) Ra8Err {
+    return fw_app.fw_app_uninstall(if (reg) |ptr| @ptrCast(ptr) else null, id);
+}
 
 // fw_mem (arena, slab, keycache, tile_cache, vmem, vmem_stream, vsource)
 
@@ -882,12 +933,71 @@ pub const FwOtaCfg = extern struct {
     run_as_thread: bool = false,
 };
 
-pub extern fn fw_ota_init(cfg: ?*const FwOtaCfg) callconv(.c) Ra8Err;
-pub extern fn fw_ota_deinit() callconv(.c) Ra8Err;
-pub extern fn fw_ota_download_to_inactive_bank(manifest: ?*const FwOtaManifest) callconv(.c) Ra8Err;
-pub extern fn fw_ota_verify_signature(manifest: ?*const FwOtaManifest) callconv(.c) Ra8Err;
-pub extern fn fw_ota_commit_and_reboot() callconv(.c) Ra8Err;
-pub extern fn fw_ota_get_state() callconv(.c) FwOtaState;
+fn otaCfgFromWire(src: *const FwOtaCfg) fw_ota.Cfg {
+    return .{
+        .manifest_url = src.manifest_url,
+        .pubkey_handle = src.pubkey_handle,
+        .on_progress = if (src.on_progress) |cb| @ptrCast(cb) else null,
+        .net = .{
+            .open = if (src.net.open) |f| @ptrCast(f) else null,
+            .read = if (src.net.read) |f| @ptrCast(f) else null,
+            .close = if (src.net.close) |f| @ptrCast(f) else null,
+            .ctx = src.net.ctx,
+        },
+        .crypto = .{
+            .sha256_init = if (src.crypto.sha256_init) |f| @ptrCast(f) else null,
+            .sha256_update = if (src.crypto.sha256_update) |f| @ptrCast(f) else null,
+            .sha256_final = if (src.crypto.sha256_final) |f| @ptrCast(f) else null,
+            .ecdsa_verify = if (src.crypto.ecdsa_verify) |f| @ptrCast(f) else null,
+            .ctx = src.crypto.ctx,
+        },
+        .flash = .{
+            .erase = if (src.flash.erase) |f| @ptrCast(f) else null,
+            .program = if (src.flash.program) |f| @ptrCast(f) else null,
+            .set_startup = if (src.flash.set_startup) |f| @ptrCast(f) else null,
+            .readback = if (src.flash.readback) |f| @ptrCast(f) else null,
+            .inactive_bank_addr = src.flash.inactive_bank_addr,
+            .bank_size_bytes = src.flash.bank_size_bytes,
+            .inactive_bank_index = src.flash.inactive_bank_index,
+            .ctx = src.flash.ctx,
+        },
+        .run_as_thread = src.run_as_thread,
+    };
+}
+fn otaManifestFromWire(src: *const FwOtaManifest) fw_ota.Manifest {
+    return .{
+        .version = src.version,
+        .image_url = src.image_url,
+        .image_size_bytes = src.image_size_bytes,
+        .image_sha256 = src.image_sha256,
+        .signature = src.signature,
+        .signature_len = src.signature_len,
+    };
+}
+pub fn fw_ota_init(cfg: ?*const FwOtaCfg) Ra8Err {
+    const c = cfg orelse return fw_ota.init(null);
+    const native = otaCfgFromWire(c);
+    return fw_ota.init(&native);
+}
+pub fn fw_ota_deinit() Ra8Err {
+    return fw_ota.deinit();
+}
+pub fn fw_ota_download_to_inactive_bank(manifest: ?*const FwOtaManifest) Ra8Err {
+    const m = manifest orelse return fw_ota.downloadToInactiveBank(null);
+    const native = otaManifestFromWire(m);
+    return fw_ota.downloadToInactiveBank(&native);
+}
+pub fn fw_ota_verify_signature(manifest: ?*const FwOtaManifest) Ra8Err {
+    const m = manifest orelse return fw_ota.verifySignature(null);
+    const native = otaManifestFromWire(m);
+    return fw_ota.verifySignature(&native);
+}
+pub fn fw_ota_commit_and_reboot() Ra8Err {
+    return fw_ota.commitAndReboot();
+}
+pub fn fw_ota_get_state() FwOtaState {
+    return fw_ota.getState();
+}
 
 pub const FwPowerProfileLimits = u8;
 pub const k_ra8_power_profile_max_regions: FwPowerProfileLimits = 16;

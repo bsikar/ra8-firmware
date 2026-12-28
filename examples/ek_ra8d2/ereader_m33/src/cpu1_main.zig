@@ -106,7 +106,7 @@ const BookNode = extern struct {
     next_sibling: u32,
 };
 
-extern const fw_gfx_font_8x16: u8;
+const fw_gfx_font_8x16 = gfx.font.font_8x16;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 extern var g_ra8_ls_cpu1_data_start: u32;
 extern const g_ra8_ls_cpu1_data_end: u32;

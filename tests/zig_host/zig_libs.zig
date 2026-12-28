@@ -122,6 +122,13 @@ pub const ZigArchives = struct {
     mem_mod: *std.Build.Module,
     fs_mod: *std.Build.Module,
     fw_fs_mod: *std.Build.Module,
+    fw_box_mod: *std.Build.Module,
+    fw_ui_mod: *std.Build.Module,
+    fw_keyboard_mod: *std.Build.Module,
+    fw_ota_mod: *std.Build.Module,
+    fw_app_mod: *std.Build.Module,
+    fw_widget_mod: *std.Build.Module,
+    fw_wdt_supervisor_mod: *std.Build.Module,
     fw_gfx_mod: *std.Build.Module,
     fw_mem_mod: *std.Build.Module,
     fw_imgdec_mod: *std.Build.Module,
@@ -230,6 +237,13 @@ pub const ZigArchives = struct {
             .mem_mod = deps.get("fw_mem").?.module("fw_mem"),
             .fs_mod = deps.get("fw_fs").?.module("fw_fs"),
             .fw_fs_mod = deps.get("fw_fs").?.module("fw_fs"),
+            .fw_box_mod = deps.get("fw_box").?.module("fw_box"),
+            .fw_ui_mod = deps.get("fw_ui").?.module("fw_ui"),
+            .fw_keyboard_mod = deps.get("fw_keyboard").?.module("fw_keyboard"),
+            .fw_ota_mod = deps.get("fw_ota").?.module("fw_ota"),
+            .fw_app_mod = deps.get("fw_app").?.module("fw_app"),
+            .fw_widget_mod = deps.get("fw_widget").?.module("fw_widget"),
+            .fw_wdt_supervisor_mod = deps.get("fw_wdt_supervisor").?.module("fw_wdt_supervisor"),
             .fw_gfx_mod = deps.get("fw_gfx").?.module("fw_gfx"),
             .fw_mem_mod = deps.get("fw_mem").?.module("fw_mem"),
             .fw_imgdec_mod = deps.get("fw_imgdec").?.module("fw_imgdec"),
@@ -255,6 +269,13 @@ pub const ZigArchives = struct {
         mod.addImport("ra8_regs", self.ra8_regs_mod);
         mod.addImport("ra8_io", self.ra8_io_mod);
         mod.addImport("ra8_usb_pal", self.ra8_usb_pal_mod);
+        mod.addImport("fw_box", self.fw_box_mod);
+        mod.addImport("fw_ui", self.fw_ui_mod);
+        mod.addImport("fw_keyboard", self.fw_keyboard_mod);
+        mod.addImport("fw_ota", self.fw_ota_mod);
+        mod.addImport("fw_app", self.fw_app_mod);
+        mod.addImport("fw_widget", self.fw_widget_mod);
+        mod.addImport("fw_wdt_supervisor", self.fw_wdt_supervisor_mod);
         mod.addImport("fw_gfx", self.fw_gfx_mod);
         mod.addImport("fw_mem", self.fw_mem_mod);
         mod.addImport("fw_fs", self.fw_fs_mod);

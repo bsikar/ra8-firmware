@@ -38,22 +38,22 @@ var text_count: usize = 0;
 var opened: [8]u16 = undefined;
 var open_count: usize = 0;
 
-fn recordFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn recordFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     fills[fill_count] = .{ .x = x, .y = y, .w = w, .h = h, .color = color };
     fill_count += 1;
 }
 
-fn recordText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn recordText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
     texts[text_count] = .{ .x = x, .y = y, .str = str, .fg = fg, .bg = bg };
     text_count += 1;
 }
 
-fn measure(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn measure(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
     out_w.* = @intCast(std.mem.len(str) * 8);
     out_h.* = 12;
 }
 
-fn recordOpen(_: *abi.Widget, index: u16) callconv(.c) void {
+fn recordOpen(_: *abi.Widget, index: u16) void {
     opened[open_count] = index;
     open_count += 1;
 }

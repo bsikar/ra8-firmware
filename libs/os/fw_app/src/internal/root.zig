@@ -3,7 +3,7 @@
 //!
 //! Pure core of the `fw_app` framework: registry table arithmetic, the
 //! derived lifecycle state, and the back-stack push rule. Nothing here knows
-//! about the C ABI, logging, or vtable dispatch, so every decision the C made
+//! about the implementation ABI, logging, or vtable dispatch, so every decision the implementation made
 //! can be driven directly from Zig tests.
 
 const std = @import("std");
@@ -69,7 +69,7 @@ pub fn adjustActive(active: i16, removed: u16) i16 {
 }
 
 /// Table operations over a registry of `?*Slot`, where `Slot` carries a `u16`
-/// `id` field. Generic so the core can be tested without the C ABI structs.
+/// `id` field. Generic so the core can be tested without the implementation ABI structs.
 pub fn Table(comptime Slot: type) type {
     return struct {
         /// Index of the first live slot whose id matches, else `none_index`.

@@ -56,22 +56,22 @@ const k_ra8_kbd_key_layer: u8 = 5;
 
 const Ra8Err = u16;
 const DisplayHandle = opaque {};
-const FwGfxFont = opaque {};
+const FwGfxFont = gfx.font.Font;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 const FwUiRect = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
-const Ra8KbdKey = extern struct { rect: FwUiRect = .{}, ch_lower: u8 = 0, ch_upper: u8 = 0, kind: u8 = 0, aux: u8 = 0 };
-const Ra8KbdLayout = extern struct { keys: [40]Ra8KbdKey = @splat(.{}), count: u8 = 0, shift: bool = false, layer: u8 = 0, frame: FwUiRect = .{} };
-const Ra8KbdText = extern struct { buf: [64]u8 = @splat(0), len: u8 = 0, committed: bool = false };
+const Ra8KbdKey = kbd.Key;
+const Ra8KbdLayout = kbd.Layout;
+const Ra8KbdText = kbd.Text;
 const FwWidgetEvent = extern struct { kind: u8 = 0, reserved: u8 = 0, button_id: u16 = 0, x: i32 = 0, y: i32 = 0 };
 const FwWidgetVtable = extern struct { measure: ?*const anyopaque = null, render: ?*const anyopaque = null, on_input: ?*const anyopaque = null };
 const FwWidget = extern struct { vt: ?*const FwWidgetVtable = null, ctx: ?*anyopaque = null, rect: FwUiRect = .{}, fixed: i16 = 0, flex: u16 = 0, action_id: u16 = 0, refresh: u8 = 0, visible: bool = false, dirty: bool = false };
 const FwWidgetPaint = extern struct {
     user: ?*anyopaque = null,
-    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
-    draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) callconv(.c) void = null,
-    text_size: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*i32, ?*i32) callconv(.c) void = null,
+    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) void = null,
+    draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) void = null,
+    text_size: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*i32, ?*i32) void = null,
     draw_text_face: ?*const anyopaque = null,
     text_size_face: ?*const anyopaque = null,
     draw_text_style: ?*const anyopaque = null,
@@ -86,15 +86,15 @@ const FwWidgetPaint = extern struct {
 const FwWidgetKeyInfo = extern struct { rect: FwUiRect = .{}, label: ?[*:0]const u8 = null, glyph: u8 = 0, pad0: u8 = 0, pad1: u16 = 0 };
 const FwWidgetKeyboardOps = extern struct {
     user: ?*anyopaque = null,
-    count: ?*const fn (?*anyopaque) callconv(.c) u8 = null,
-    key_info: ?*const fn (?*anyopaque, u8, ?*FwWidgetKeyInfo) callconv(.c) void = null,
-    hit: ?*const fn (?*anyopaque, i32, i32) callconv(.c) u8 = null,
-    apply: ?*const fn (?*anyopaque, u8) callconv(.c) bool = null,
+    count: ?*const fn (?*anyopaque) u8 = null,
+    key_info: ?*const fn (?*anyopaque, u8, ?*FwWidgetKeyInfo) void = null,
+    hit: ?*const fn (?*anyopaque, i32, i32) u8 = null,
+    apply: ?*const fn (?*anyopaque, u8) bool = null,
 };
 const FwWidgetKeyboard = extern struct {
     paint: ?*const FwWidgetPaint = null,
     ops: ?*const FwWidgetKeyboardOps = null,
-    on_commit: ?*const fn (?*FwWidget) callconv(.c) void = null,
+    on_commit: ?*const fn (?*FwWidget) void = null,
     bg: u32 = 0,
     key_face: u32 = 0,
     key_border: u32 = 0,
@@ -123,13 +123,15 @@ const DisplayRect = extern struct { x: u16 = 0, y: u16 = 0, w: u16 = 0, h: u16 =
 const Ra8GlcdcTiming = extern struct { h_active: u16, h_front: u16, h_back: u16, h_sync: u16, v_active: u16, v_front: u16, v_back: u16, v_sync: u16 };
 const FwGfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 
-extern const fw_gfx_font_8x16: FwGfxFont;
+const fw_gfx_font_8x16 = gfx.font.font_8x16;
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
 const display_pal = @import("ra8_display_pal");
 const gfx = @import("fw_gfx");
+const kbd = @import("fw_keyboard");
+const fw_widget = @import("fw_widget");
 
 const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
@@ -168,17 +170,46 @@ const fw_gfx_rect = gfx.abi.fw_gfx_rect;
 inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const FwGfxFont, fg_color: u32, bg_color: u32) Ra8Err {
     return gfx.abi.fw_gfx_text_out(x, y, str, @ptrCast(font), fg_color, bg_color);
 }
-extern fn ra8_kbd_text_init(t: *Ra8KbdText) callconv(.c) Ra8Err;
-extern fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const FwUiRect) callconv(.c) Ra8Err;
-extern fn ra8_kbd_hit(kb: *const Ra8KbdLayout, px: i32, py: i32) callconv(.c) u8;
-extern fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) callconv(.c) u8;
-extern fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) callconv(.c) Ra8Err;
-extern fn fw_widget_keyboard_vtable() callconv(.c) ?*const FwWidgetVtable;
-extern fn fw_widget_keyboard_init(w: *FwWidget, kbd: *FwWidgetKeyboard) callconv(.c) Ra8Err;
-extern fn fw_widget_panel_init(w: *FwWidget, panel: *FwWidgetPanel) callconv(.c) Ra8Err;
-extern fn fw_widget_panel_compose(panel_w: *FwWidget, frame: *const FwUiRect, out_damage: *FwUiRect, out_hint: *u8, out_count: *u16) callconv(.c) Ra8Err;
-extern fn fw_widget_dispatch(widgets: [*]FwWidget, count: u16, ev: *const FwWidgetEvent, out_handled: *bool) callconv(.c) Ra8Err;
-extern fn fw_widget_invalidate(w: *FwWidget, refresh: u8) callconv(.c) Ra8Err;
+fn ra8_kbd_text_init(t: *Ra8KbdText) Ra8Err {
+    kbd.textInit(t);
+    return k_ra8_ok;
+}
+fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const FwUiRect) Ra8Err {
+    const r: kbd.Rect = .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h };
+    kbd.layoutInit(kb, &r) catch return 0x103;
+    return k_ra8_ok;
+}
+fn ra8_kbd_hit(kb: *const Ra8KbdLayout, px: i32, py: i32) u8 {
+    return kbd.hit(kb, px, py) orelse k_ra8_kbd_no_hit;
+}
+fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) u8 {
+    return kbd.keyGlyph(kb, key_idx);
+}
+fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) Ra8Err {
+    kbd.apply(t, kb, key_idx);
+    return k_ra8_ok;
+}
+fn fw_widget_keyboard_vtable() ?*const FwWidgetVtable {
+    return @ptrCast(fw_widget.keyboard.fw_widget_keyboard_vtable());
+}
+fn fw_widget_keyboard_init(w: *FwWidget, k: *FwWidgetKeyboard) Ra8Err {
+    return fw_widget.keyboard.fw_widget_keyboard_init(@ptrCast(w), @ptrCast(k));
+}
+fn fw_widget_panel_init(w: *FwWidget, panel: *FwWidgetPanel) Ra8Err {
+    return fw_widget.panel.fw_widget_panel_init(@ptrCast(w), @ptrCast(panel));
+}
+fn fw_widget_panel_compose(panel_w: *FwWidget, frame: *const FwUiRect, out_damage: *FwUiRect, out_hint: *u8, out_count: *u16) Ra8Err {
+    var hint_val: fw_widget.types.Refresh = .none;
+    const rc = fw_widget.panel.fw_widget_panel_compose(@ptrCast(panel_w), @ptrCast(frame), @ptrCast(out_damage), &hint_val, out_count);
+    out_hint.* = @backingInt(hint_val);
+    return rc;
+}
+fn fw_widget_dispatch(widgets: [*]FwWidget, count: u16, ev: *const FwWidgetEvent, out_handled: *bool) Ra8Err {
+    return fw_widget.core.fw_widget_dispatch(@ptrCast(widgets), count, @ptrCast(ev), out_handled);
+}
+fn fw_widget_invalidate(w: *FwWidget, refresh: u8) Ra8Err {
+    return fw_widget.core.fw_widget_invalidate(@ptrCast(w), @fromBackingInt(@intCast(refresh)));
+}
 
 const k_panel_timing = Ra8GlcdcTiming{ .h_active = k_panel_w, .h_front = 160, .h_back = 160, .h_sync = 4, .v_active = k_panel_h, .v_front = 12, .v_back = 23, .v_sync = 3 };
 var s_framebuffer: [@as(usize, k_panel_w) * @as(usize, k_panel_h)]u16 align(64) linksection(".sdram_data") = @splat(0);
@@ -204,17 +235,17 @@ fn printStr(text: [*:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, text);
 }
 
-fn wkdFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn wkdFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     _ = fw_gfx_rect(x, y, w, h, color, true);
     s_fills += 1;
 }
 
-fn wkdText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn wkdText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
     _ = fw_gfx_text_out(x, y, str, &fw_gfx_font_8x16, fg, bg);
     s_texts += 1;
 }
 
-fn wkdTextSize(_: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) callconv(.c) void {
+fn wkdTextSize(_: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) void {
     const ow = out_w orelse return;
     const oh = out_h orelse return;
     var len: usize = 0;
@@ -225,7 +256,7 @@ fn wkdTextSize(_: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) 
 
 const k_wkd_paint = FwWidgetPaint{ .fill_rect = wkdFill, .draw_text = wkdText, .text_size = wkdTextSize };
 
-fn wkdOpsCount(user: ?*anyopaque) callconv(.c) u8 {
+fn wkdOpsCount(user: ?*anyopaque) u8 {
     const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return 0));
     return kb.count;
 }
@@ -241,31 +272,32 @@ fn wkdSpecialLabel(kind: u8) ?[*:0]const u8 {
     };
 }
 
-fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*FwWidgetKeyInfo) callconv(.c) void {
+fn wkdOpsKeyInfo(user: ?*anyopaque, idx: u8, out_opt: ?*FwWidgetKeyInfo) void {
     const out = out_opt orelse return;
     out.* = .{};
     const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return));
     if (idx >= kb.count) return;
-    out.rect = kb.keys[idx].rect;
+    const r = kb.keys[idx].rect;
+    out.rect = .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
     const glyph = ra8_kbd_key_glyph(kb, idx);
     out.glyph = glyph;
     out.label = if (glyph == 0) wkdSpecialLabel(kb.keys[idx].kind) else null;
 }
 
-fn wkdOpsHit(user: ?*anyopaque, x: i32, y: i32) callconv(.c) u8 {
+fn wkdOpsHit(user: ?*anyopaque, x: i32, y: i32) u8 {
     const kb: *const Ra8KbdLayout = @ptrCast(@alignCast(user orelse return k_ra8_widget_key_no_hit));
     const hit = ra8_kbd_hit(kb, x, y);
     return if (hit == k_ra8_kbd_no_hit) k_ra8_widget_key_no_hit else hit;
 }
 
-fn wkdOpsApply(user: ?*anyopaque, idx: u8) callconv(.c) bool {
+fn wkdOpsApply(user: ?*anyopaque, idx: u8) bool {
     const kb: *Ra8KbdLayout = @ptrCast(@alignCast(user orelse return false));
     _ = ra8_kbd_apply(&s_text, kb, idx);
     return s_text.committed;
 }
 
 var s_ops = FwWidgetKeyboardOps{ .user = &s_kb, .count = wkdOpsCount, .key_info = wkdOpsKeyInfo, .hit = wkdOpsHit, .apply = wkdOpsApply };
-fn wkdOnCommit(_: ?*FwWidget) callconv(.c) void {
+fn wkdOnCommit(_: ?*FwWidget) void {
     s_commits += 1;
 }
 var s_kbd = FwWidgetKeyboard{ .paint = &k_wkd_paint, .ops = &s_ops, .on_commit = wkdOnCommit, .bg = k_bg, .key_face = k_key_face, .key_border = k_key_border, .key_fg = k_key_fg, .border_w = k_border_w };

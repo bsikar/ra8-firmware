@@ -72,7 +72,7 @@ const Recorder = struct {
         searches_seen = 0;
     }
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -83,12 +83,12 @@ const Recorder = struct {
         str: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void {
+    ) void {
         draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
     }
 
     /// Fixed-width measurement so right alignment has something to subtract.
-    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         out_w.* = @intCast(std.mem.span(str).len * 6);
         out_h.* = 12;
     }
@@ -97,7 +97,7 @@ const Recorder = struct {
 /// Observed by the `on_search` notification below.
 var searches_seen: u32 = 0;
 
-fn noteSearch(w: *abi.Widget) callconv(.c) void {
+fn noteSearch(w: *abi.Widget) void {
     const bar: *const abi.Toolbar = @ptrCast(@alignCast(w.ctx.?));
     searches_seen = bar.searches;
 }
@@ -140,7 +140,7 @@ fn toolbarOn(
     backend: ?*const abi.Paint,
     hint: ?[*:0]const u8,
     count: ?[*:0]const u8,
-    on_search: ?*const fn (w: *abi.Widget) callconv(.c) void,
+    on_search: ?*const fn (w: *abi.Widget) void,
 ) abi.Toolbar {
     return .{
         .paint = backend,

@@ -17,7 +17,7 @@ const std = @import("std");
 
 const Ed25519 = std.crypto.sign.Ed25519;
 
-/// The signed material as the C declares it (`ra8_appimg_msg_t`): the two
+/// The signed material as the implementation declares it (`ra8_appimg_msg_t`): the two
 /// pointers, then the two lengths. The layout mirrors the unchanged C
 /// header, held in pointer-width multiples the way the exported API asserts
 /// its caller-owned structs.
@@ -51,7 +51,7 @@ fn code(err: Code) u16 {
     return @backingInt(err);
 }
 
-/// The backend as the C links it: a `ra8_appimg_verify_fn` whose ctx,
+/// The backend as the implementation links it: a `ra8_appimg_verify_fn` whose ctx,
 /// two-run message, signature and pinned public key arrive as raw C
 /// pointers.
 ///

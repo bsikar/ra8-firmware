@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Archive root for `fw_widget`: lists every widget exported API published
+//! Module root for `fw_widget`: exposes every widget module
 //! by this library while keeping each widget in its own single-purpose file.
 
 /// The widget tree's shared published C types, mirrored once.
 pub const types = @import("widget_abi_types.zig");
 
-/// The module-private paint helpers of `src/fw_widget_internal.h`.
+/// The module-private paint helpers of `src/widget_paint.zig`.
 pub const paint = @import("widget_paint.zig");
 
 /// Shared Paint dispatch, text sizing, and capability helpers.

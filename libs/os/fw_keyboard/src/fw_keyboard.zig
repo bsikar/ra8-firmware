@@ -1,29 +1,24 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for `fw_keyboard`.
+//! Module entry point for `fw_keyboard` (re-exports pure-Zig API; no static
+//! C-ABI symbols).
 
-const core = @import("core");
-const impl = core.For(core.RealSeams);
+pub const core = @import("core");
 
-pub const Layout = core.Layout;
+pub const rows = core.rows;
+pub const max_keys = core.max_keys;
+pub const text_max = core.text_max;
 pub const Rect = core.Rect;
+pub const Key = core.Key;
+pub const Layout = core.Layout;
 pub const Text = core.Text;
+pub const Layer = core.Layer;
 pub const KeyKind = core.KeyKind;
-const KeyboardError = core.KeyboardError;
+pub const FrameFault = core.FrameFault;
 
-pub export fn ra8_kbd_layout_init(kb: ?*Layout, frame: ?*const Rect) callconv(.c) u16 {
-    return impl.layoutInit(kb, frame);
-}
-pub export fn ra8_kbd_hit(kb: ?*const Layout, px: i32, py: i32) callconv(.c) u8 {
-    return impl.hit(kb, px, py);
-}
-pub export fn ra8_kbd_key_glyph(kb: ?*const Layout, key_idx: u8) callconv(.c) u8 {
-    return impl.keyGlyph(kb, key_idx);
-}
-pub export fn ra8_kbd_text_init(t: ?*Text) callconv(.c) u16 {
-    return impl.textInit(t);
-}
-pub export fn ra8_kbd_apply(t: ?*Text, kb: ?*Layout, key_idx: u8) callconv(.c) u16 {
-    return impl.apply(t, kb, key_idx);
-}
+pub const layoutInit = core.layoutInit;
+pub const hit = core.hit;
+pub const keyGlyph = core.keyGlyph;
+pub const textInit = core.textInit;
+pub const apply = core.apply;

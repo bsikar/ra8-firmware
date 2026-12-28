@@ -59,7 +59,7 @@ const Recorder = struct {
     var draws_buffer: [16]Draw = undefined;
     var draws: std.ArrayList(Draw) = .initBuffer(&draws_buffer);
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -70,7 +70,7 @@ const Recorder = struct {
         str: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void {
+    ) void {
         var record: Draw = .{ .text = undefined, .len = 0, .x = x, .y = y, .fg = fg, .bg = bg };
         const seen = std.mem.span(str);
         record.len = @min(seen.len, record.text.len);
@@ -79,7 +79,7 @@ const Recorder = struct {
     }
 
     /// Fixed-width measurement so centring has something to halve.
-    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         out_w.* = @intCast(std.mem.span(str).len * 6);
         out_h.* = 12;
     }
@@ -98,23 +98,23 @@ const Engine = struct {
     var commit_answer: bool = false;
     var info_calls: u32 = 0;
 
-    fn count(_: ?*anyopaque) callconv(.c) u8 {
+    fn count(_: ?*anyopaque) u8 {
         return @intCast(keys.items.len);
     }
 
-    fn keyInfo(_: ?*anyopaque, idx: u8, out: *abi.KeyInfo) callconv(.c) void {
+    fn keyInfo(_: ?*anyopaque, idx: u8, out: *abi.KeyInfo) void {
         info_calls += 1;
         out.* = keys.items[idx];
     }
 
-    fn hit(_: ?*anyopaque, x: i32, y: i32) callconv(.c) u8 {
+    fn hit(_: ?*anyopaque, x: i32, y: i32) u8 {
         hit_calls += 1;
         last_hit_x = x;
         last_hit_y = y;
         return hit_answer;
     }
 
-    fn apply(_: ?*anyopaque, idx: u8) callconv(.c) bool {
+    fn apply(_: ?*anyopaque, idx: u8) bool {
         applied.appendBounded(idx) catch unreachable;
         return commit_answer;
     }
@@ -123,11 +123,11 @@ const Engine = struct {
 var commits: u32 = 0;
 var field_submits: u32 = 0;
 
-fn noteCommit(_: *abi.Widget) callconv(.c) void {
+fn noteCommit(_: *abi.Widget) void {
     commits += 1;
 }
 
-fn noteFieldSubmit(_: *abi.Widget) callconv(.c) void {
+fn noteFieldSubmit(_: *abi.Widget) void {
     field_submits += 1;
 }
 

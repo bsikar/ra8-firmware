@@ -5,56 +5,9 @@
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
-const fw_app = struct {
-    pub const appimg = struct {
-        pub const Format = struct {
-            pub const magic: u32 = 0x46574150;
-            pub const version: u32 = 0x00000003;
-            pub const api_version_current: u16 = 2;
-            pub const api_minor_current: u16 = 0;
-            pub const icon_width: u32 = 16;
-            pub const icon_height: u32 = 16;
-            pub const icon_bytes: u32 = 64;
-        };
-        pub const Capability = struct {
-            pub const display: u32 = 0x00000001;
-        };
-    };
-
-    pub const AppImgHeader = extern struct {
-        magic: u32,
-        format_version: u32,
-        abi_major: u16,
-        abi_minor: u16,
-        app_version_major: u16,
-        app_version_minor: u16,
-        app_version_patch: u16,
-        flags: u16,
-        entry_offset: u32,
-        code_size: u32,
-        data_size: u32,
-        bss_size: u32,
-        stack_size: u32,
-        ram_cap_bytes: u32,
-        flash_cap_bytes: u32,
-        capabilities: u64,
-        app_id: [32]u8,
-        display_name: [32]u8,
-        icon_offset: u32,
-        icon_length: u32,
-        payload_sha256: [32]u8,
-        signature: [64]u8,
-    };
-
-    pub extern fn ra8_appimg_parse(bytes: ?[*]const u8, len: usize, out: ?*AppImgHeader) callconv(.c) c.Ra8Err;
-    pub extern fn ra8_appimg_get_icon(
-        header: ?*const AppImgHeader,
-        bytes: ?[*]const u8,
-        len: usize,
-        out_icon: ?*?[*]const u8,
-        out_len: ?*usize,
-    ) callconv(.c) c.Ra8Err;
-};
+const fw_app = c.fw_app_mod;
+const icon_width: u32 = 16;
+const icon_height: u32 = 16;
 
 const k_crc32_init: u32 = 0xFFFF_FFFF;
 const k_crc32_poly_reflected: u32 = 0xEDB8_8320;
@@ -108,17 +61,17 @@ fn lrCrc32(data: []const u8) u32 {
     return ~crc;
 }
 
-fn lrFill(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn lrFill(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     _ = user;
     _ = c.fw_gfx_rect(x, y, w, h, color, true);
 }
 
-fn lrText(user: ?*anyopaque, x: i32, y: i32, str: ?[*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn lrText(user: ?*anyopaque, x: i32, y: i32, str: ?[*:0]const u8, fg: u32, bg: u32) void {
     _ = user;
     _ = c.fw_gfx_text_out(x, y, str, &c.fw_gfx_font_8x16, fg, bg);
 }
 
-fn lrSize(user: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) callconv(.c) void {
+fn lrSize(user: ?*anyopaque, str: ?[*:0]const u8, out_w: ?*i32, out_h: ?*i32) void {
     _ = user;
     var w: u32 = 0;
     var h: u32 = 0;
@@ -236,10 +189,10 @@ fn lrRenderAppimgIcon(img_bytes: ?[*]const u8, img_len: usize, dst_x: i32, dst_y
     };
 
     var y: i32 = 0;
-    while (y < @as(i32, fw_app.appimg.Format.icon_height)) : (y += 1) {
+    while (y < @as(i32, icon_height)) : (y += 1) {
         var x: i32 = 0;
-        while (x < @as(i32, fw_app.appimg.Format.icon_width)) : (x += 1) {
-            const byte_idx: usize = @intCast(@divTrunc(y * @as(i32, fw_app.appimg.Format.icon_width) + x, 4));
+        while (x < @as(i32, icon_width)) : (x += 1) {
+            const byte_idx: usize = @intCast(@divTrunc(y * @as(i32, icon_width) + x, 4));
             const shift: u3 = @intCast(6 - 2 * @rem(x, 4));
             const level2: u8 = (icon[byte_idx] >> shift) & 0x03;
             _ = c.fw_gfx_pixel(dst_x + x, dst_y + y, tone_lut[level2]);

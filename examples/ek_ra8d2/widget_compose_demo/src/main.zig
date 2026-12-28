@@ -144,7 +144,7 @@ fn fmtFrame(buf: *[24]u8, frame_in: u32) [:0]const u8 {
     return buf[0..pos :0];
 }
 
-fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn statusRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const st: *WcStatusCtx = @ptrCast(@alignCast(w.ctx orelse return));
     st.renders += 1;
@@ -156,7 +156,7 @@ fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
     _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, fstr.ptr, &abi.fw_gfx_font_8x16, k_col_dim, k_col_status_bg);
 }
 
-fn tileRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn tileRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const t: *WcTileCtx = @ptrCast(@alignCast(w.ctx orelse return));
     t.renders += 1;
@@ -166,7 +166,7 @@ fn tileRender(w_opt: ?*abi.Widget) callconv(.c) void {
     _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + 2 * k_line_h, "nested in the body panel", &abi.fw_gfx_font_8x16, k_col_dim, t.bg);
 }
 
-fn footerRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn footerRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_footer_bg, true);
     _ = abi.fw_gfx_text_out(w.rect.x + k_pad, w.rect.y + @divTrunc(@as(i32, k_footer_h), 4), "fw_widget_panel: nested tree, damage-tracked flush", &abi.fw_gfx_font_8x16, k_col_dim, k_col_footer_bg);

@@ -254,6 +254,10 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     mocks_p2_api_mod.addImport("fw_power_profile", workspace.dependency(b, "fw_power_profile", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_power_profile"));
     mocks_p2_api_mod.addImport("fw_touch_cal", workspace.dependency(b, "fw_touch_cal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_touch_cal"));
     mocks_p2_api_mod.addImport("ra8_usb_pal", ctx.bundle.zig_archives.ra8_usb_pal_mod);
+    mocks_p2_api_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
+    mocks_p2_api_mod.addImport("fw_widget", ctx.bundle.zig_archives.fw_widget_mod);
+    mocks_p2_api_mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app_mod);
+    mocks_p2_api_mod.addImport("fw_ota", ctx.bundle.zig_archives.fw_ota_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

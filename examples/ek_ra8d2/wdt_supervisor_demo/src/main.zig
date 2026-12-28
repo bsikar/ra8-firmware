@@ -52,17 +52,15 @@ comptime {
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const WdtCfg = extern struct { timeout: u8 = 0, clock_div: u8 = 0, window_start: u8 = 0, window_end: u8 = 0, on_expiry: u8 = 0, stop_in_sleep: u8 = 0 };
-const WdtSupCfg = extern struct { stack: ?*anyopaque = null, stack_size_bytes: u32 = 0, priority: u32 = 0, refresh_period_ms: u32 = 0, refresh: ?*const fn () callconv(.c) void = null };
+fn refreshWdt() void {
+    ra8_wdt_refresh_deferred();
+}
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
 const ra8_wdt_refresh_deferred = hal.abi.ra8_wdt_refresh_deferred;
-const fw_wdt_supervisor_init = wdt_sup.abi.fw_wdt_supervisor_init;
-const fw_wdt_supervisor_register_thread = wdt_sup.abi.fw_wdt_supervisor_register_thread;
-const fw_wdt_supervisor_checkin = wdt_sup.abi.fw_wdt_supervisor_checkin;
-const fw_wdt_supervisor_start = wdt_sup.abi.fw_wdt_supervisor_start;
 
 var s_kernel: Kernel = undefined;
 var s_thread_a_stack: [k_stack_bytes]u8 align(8) = undefined;
@@ -91,36 +89,43 @@ fn bringUp() void {
     const p_err: *volatile u32 = &g_wdt_supervisor_demo_last_err;
     const p_step: *volatile u32 = &g_wdt_supervisor_demo_step;
 
-    var err = ra8_wdt_init(&wdt_cfg);
+    const err = ra8_wdt_init(&wdt_cfg);
     p_err.* = err;
     if (err != k_ra8_ok) halt();
     p_step.* = k_step_wdt_init;
 
-    const sup_cfg: WdtSupCfg = .{
+    const sup_cfg: wdt_sup.Cfg = .{
         .stack = &s_sup_stack,
-        .stack_size_bytes = k_stack_bytes,
         .priority = k_priority + 1,
         .refresh_period_ms = k_sup_period_ms,
-        .refresh = ra8_wdt_refresh_deferred,
+        .refresh = refreshWdt,
     };
-    err = fw_wdt_supervisor_init(&sup_cfg);
-    p_err.* = err;
-    if (err != k_ra8_ok) halt();
+    wdt_sup.init(sup_cfg) catch {
+        p_err.* = 1;
+        halt();
+    };
+    p_err.* = k_ra8_ok;
     p_step.* = k_step_supervisor_init;
 
-    err = fw_wdt_supervisor_register_thread("worker_a", k_worker_a_deadline_ms, &s_handle_a);
-    p_err.* = err;
-    if (err != k_ra8_ok) halt();
+    s_handle_a = wdt_sup.registerThread("worker_a", k_worker_a_deadline_ms) catch {
+        p_err.* = 1;
+        halt();
+    };
+    p_err.* = k_ra8_ok;
     p_step.* = k_step_worker_a_reg;
 
-    err = fw_wdt_supervisor_register_thread("worker_b", k_worker_b_deadline_ms, &s_handle_b);
-    p_err.* = err;
-    if (err != k_ra8_ok) halt();
+    s_handle_b = wdt_sup.registerThread("worker_b", k_worker_b_deadline_ms) catch {
+        p_err.* = 1;
+        halt();
+    };
+    p_err.* = k_ra8_ok;
     p_step.* = k_step_worker_b_reg;
 
-    err = fw_wdt_supervisor_start();
-    p_err.* = err;
-    if (err != k_ra8_ok) halt();
+    wdt_sup.start() catch {
+        p_err.* = 1;
+        halt();
+    };
+    p_err.* = k_ra8_ok;
     p_step.* = k_step_supervisor_started;
 }
 
@@ -128,9 +133,9 @@ fn workerA(_: usize) void {
     bringUp();
     const p_tick: *volatile u32 = &g_wdt_supervisor_demo_tick;
     while (true) {
-        if (fw_wdt_supervisor_checkin(s_handle_a) == k_ra8_ok) {
+        if (wdt_sup.checkin(s_handle_a)) |_| {
             p_tick.* += 1;
-        }
+        } else |_| {}
         s_kernel.sleep(k_worker_a_period_ms) catch {};
     }
 }
@@ -138,7 +143,7 @@ fn workerA(_: usize) void {
 fn workerB(_: usize) void {
     s_kernel.sleep(k_worker_b_period_ms) catch {};
     while (true) {
-        _ = fw_wdt_supervisor_checkin(s_handle_b);
+        wdt_sup.checkin(s_handle_b) catch {};
         s_kernel.sleep(k_worker_b_period_ms) catch {};
     }
 }

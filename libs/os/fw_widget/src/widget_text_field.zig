@@ -34,16 +34,16 @@ pub const TextField = extern struct {
     focused: bool = false,
     submitted: bool = false,
     damage: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
-    on_submit: ?*const fn (w: *Widget) callconv(.c) void = null,
+    on_submit: ?*const fn (w: *Widget) void = null,
 };
 
 const vtable: types.Vtable = .{ .measure = null, .render = render, .on_input = onInput };
 
-pub fn fw_widget_text_field_vtable() callconv(.c) *const types.Vtable {
+pub fn fw_widget_text_field_vtable() *const types.Vtable {
     return &vtable;
 }
 
-pub fn fw_widget_text_field_init(w: ?*Widget, field: ?*TextField) callconv(.c) u16 {
+pub fn fw_widget_text_field_init(w: ?*Widget, field: ?*TextField) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = field orelse return types.refuseNull(tag, "field must not be nullptr");
     if (descriptor.buffer == null or descriptor.capacity == 0 or descriptor.len >= descriptor.capacity) return err.invalid_arg;
@@ -59,7 +59,7 @@ fn text(field: *const TextField) [*:0]const u8 {
     return @ptrCast(buffer);
 }
 
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const field: *TextField = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = field.paint orelse return;
     ops.fillBox(backend, w.rect, field.bg, field.bg, 0);
@@ -76,7 +76,7 @@ fn render(w: *Widget) callconv(.c) void {
     ops.fillRect(backend, .{ .x = pen.x + ext.w, .y = pen.y, .w = 2, .h = @max(ext.h, 1) }, field.caret);
 }
 
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     if (event.kind != .touch) return false;
     const field: *TextField = @ptrCast(@alignCast(w.ctx orelse return false));
     field.focused = true;

@@ -6,6 +6,7 @@
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
+const fw_app = @import("fw_app");
 
 const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_not_supported: u16 = core.err.not_supported;
@@ -92,20 +93,51 @@ var s_reader_app = FwApp{};
 var s_settings_ctx = AppShellCtx{ .name = "settings" };
 var s_settings_app = FwApp{};
 
-extern fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) callconv(.c) u16;
-extern fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) callconv(.c) u16;
-extern fn fw_app_active(reg: ?*const FwAppRegistry, out_app: ?*?*FwApp) callconv(.c) u16;
-extern fn fw_app_route_input(reg: ?*FwAppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
-extern fn fw_app_render(reg: ?*FwAppRegistry) callconv(.c) u16;
-extern fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) callconv(.c) u16;
-extern fn fw_app_at(reg: ?*const FwAppRegistry, idx: u16, out_app: ?*?*FwApp) callconv(.c) u16;
-extern fn fw_app_state(reg: ?*const FwAppRegistry, id: u16, out_state: ?*u8) callconv(.c) u16;
-extern fn fw_app_uninstall(reg: ?*FwAppRegistry, id: u16) callconv(.c) u16;
-extern fn fw_app_nav_init(nav: ?*FwAppNav, reg: ?*FwAppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
-extern fn fw_app_nav_go(nav: ?*FwAppNav, id: u16) callconv(.c) u16;
-extern fn fw_app_nav_go_index(nav: ?*FwAppNav, idx: u16) callconv(.c) u16;
-extern fn fw_app_nav_back(nav: ?*FwAppNav, out_popped: ?*bool) callconv(.c) u16;
-extern fn fw_app_nav_depth(nav: ?*const FwAppNav, out_depth: ?*u16) callconv(.c) u16;
+fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) u16 {
+    return fw_app.fw_app_registry_init(if (reg) |r| @ptrCast(r) else null, if (storage) |s| @ptrCast(s) else null, cap);
+}
+fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) u16 {
+    return fw_app.fw_app_register(if (reg) |r| @ptrCast(r) else null, if (app) |a| @ptrCast(a) else null);
+}
+fn fw_app_active(reg: ?*const FwAppRegistry, out_app: ?*?*FwApp) u16 {
+    return fw_app.fw_app_active(if (reg) |r| @ptrCast(r) else null, if (out_app) |o| @ptrCast(o) else null);
+}
+fn fw_app_route_input(reg: ?*FwAppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) u16 {
+    return fw_app.fw_app_route_input(if (reg) |r| @ptrCast(r) else null, if (ev) |e| @ptrCast(e) else null, out_handled);
+}
+fn fw_app_render(reg: ?*FwAppRegistry) u16 {
+    return fw_app.fw_app_render(if (reg) |r| @ptrCast(r) else null);
+}
+fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) u16 {
+    return fw_app.fw_app_count(if (reg) |r| @ptrCast(r) else null, out_count);
+}
+fn fw_app_at(reg: ?*const FwAppRegistry, idx: u16, out_app: ?*?*FwApp) u16 {
+    return fw_app.fw_app_at(if (reg) |r| @ptrCast(r) else null, idx, if (out_app) |o| @ptrCast(o) else null);
+}
+fn fw_app_state(reg: ?*const FwAppRegistry, id: u16, out_state: ?*u8) u16 {
+    var st: fw_app.AppState = .unmounted;
+    const rc = fw_app.fw_app_state(if (reg) |r| @ptrCast(r) else null, id, &st);
+    if (out_state) |o| o.* = @backingInt(st);
+    return rc;
+}
+fn fw_app_uninstall(reg: ?*FwAppRegistry, id: u16) u16 {
+    return fw_app.fw_app_uninstall(if (reg) |r| @ptrCast(r) else null, id);
+}
+fn fw_app_nav_init(nav: ?*FwAppNav, reg: ?*FwAppRegistry, storage: ?[*]u16, cap: u16) u16 {
+    return fw_app.fw_app_nav_init(if (nav) |n| @ptrCast(n) else null, if (reg) |r| @ptrCast(r) else null, storage, cap);
+}
+fn fw_app_nav_go(nav: ?*FwAppNav, id: u16) u16 {
+    return fw_app.fw_app_nav_go(if (nav) |n| @ptrCast(n) else null, id);
+}
+fn fw_app_nav_go_index(nav: ?*FwAppNav, idx: u16) u16 {
+    return fw_app.fw_app_nav_go_index(if (nav) |n| @ptrCast(n) else null, idx);
+}
+fn fw_app_nav_back(nav: ?*FwAppNav, out_popped: ?*bool) u16 {
+    return fw_app.fw_app_nav_back(if (nav) |n| @ptrCast(n) else null, out_popped);
+}
+fn fw_app_nav_depth(nav: ?*const FwAppNav, out_depth: ?*u16) u16 {
+    return fw_app.fw_app_nav_depth(if (nav) |n| @ptrCast(n) else null, out_depth);
+}
 
 fn ctxFrom(a: ?*const FwApp) *AppShellCtx {
     return @ptrCast(@alignCast(a.?.ctx.?));

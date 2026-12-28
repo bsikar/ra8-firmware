@@ -136,7 +136,7 @@ pub fn fw_widget_debug_register(
     name: ?[*:0]const u8,
     kind: ?[*:0]const u8,
     state: ?[*:0]const u8,
-) callconv(.c) u16 {
+) u16 {
     const instance = widget orelse return err.null_ptr;
     const widget_name = name orelse return err.null_ptr;
     const widget_kind = kind orelse return err.null_ptr;
@@ -167,7 +167,7 @@ pub fn fw_widget_debug_register(
 pub fn fw_widget_debug_set_state(
     widget: ?*SnapshotWidget,
     state: ?[*:0]const u8,
-) callconv(.c) u16 {
+) u16 {
     const instance = widget orelse return err.null_ptr;
     const value = state orelse return err.null_ptr;
     const index = find(instance) orelse return err.invalid_arg;
@@ -178,7 +178,7 @@ pub fn fw_widget_debug_set_state(
 }
 
 /// Forget one widget identity, preserving registration order for the rest.
-pub fn fw_widget_debug_unregister(widget: ?*SnapshotWidget) callconv(.c) u16 {
+pub fn fw_widget_debug_unregister(widget: ?*SnapshotWidget) u16 {
     const instance = widget orelse return err.null_ptr;
     const index = find(instance) orelse return err.invalid_arg;
     for (index..registered_count - 1) |move| {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the one-of-N segmented-control leaf widget. Labels and
+//! Pure-Zig API for the one-of-N segmented-control leaf widget. Labels and
 //! selection remain caller-owned, bounded by the descriptor's byte-sized count.
 
 const std = @import("std");
@@ -70,7 +70,7 @@ fn segmentRect(w: *const Widget, control: *const Segmented, index: u8) Rect {
     return .{ .x = x, .y = w.rect.y, .w = segmentWidth(w.rect.w, control.count, index), .h = w.rect.h };
 }
 
-fn renderSegmented(w: *Widget) callconv(.c) void {
+fn renderSegmented(w: *Widget) void {
     const control: *const Segmented = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = control.paint orelse return;
     if (backend.fill_rect == null) return;
@@ -98,7 +98,7 @@ fn renderSegmented(w: *Widget) callconv(.c) void {
     }
 }
 
-fn onSegmentedInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onSegmentedInput(w: *Widget, event: *const Event) bool {
     const control: *Segmented = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch or control.count == 0 or control.selected >= control.count or w.rect.w <= 0) return false;
     if (control.labels == null) return false;
@@ -126,12 +126,12 @@ fn onSegmentedInput(w: *Widget, event: *const Event) callconv(.c) bool {
 const segmented_vtable: Vtable = .{ .measure = null, .render = renderSegmented, .on_input = onSegmentedInput };
 
 /// Return the shared vtable backing every segmented control.
-pub fn fw_widget_segmented_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_segmented_vtable() *const Vtable {
     return &segmented_vtable;
 }
 
 /// Bind a widget instance to a caller-owned segmented-control descriptor.
-pub fn fw_widget_segmented_init(w: ?*Widget, control: ?*Segmented) callconv(.c) u16 {
+pub fn fw_widget_segmented_init(w: ?*Widget, control: ?*Segmented) u16 {
     const widget = w orelse return types.refuseNull("fw_widget_segmented", "w must not be nullptr");
     const descriptor = control orelse return types.refuseNull("fw_widget_segmented", "control must not be nullptr");
     if (descriptor.labels == null or descriptor.count == 0 or descriptor.selected >= descriptor.count) return err.invalid_arg;

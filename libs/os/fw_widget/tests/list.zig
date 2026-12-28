@@ -18,7 +18,7 @@ fn observeInvalidate(_: *abi.Widget, refresh: abi.types.Refresh) void {
     last_refresh = @backingInt(refresh);
 }
 var routed_action: u16 = 0;
-fn selected(_: *abi.Widget, action_id: u16) callconv(.c) void {
+fn selected(_: *abi.Widget, action_id: u16) void {
     routed_action = action_id;
 }
 fn widget() abi.Widget {
@@ -93,7 +93,7 @@ var routed_row: u16 = 0;
 var routed_element: u8 = 0;
 var routed_element_action: u16 = 0;
 
-fn selectedElement(_: *abi.Widget, row: u16, element: u8, action_id: u16) callconv(.c) void {
+fn selectedElement(_: *abi.Widget, row: u16, element: u8, action_id: u16) void {
     routed_row = row;
     routed_element = element;
     routed_element_action = action_id;

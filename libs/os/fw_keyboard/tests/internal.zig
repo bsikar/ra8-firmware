@@ -7,21 +7,6 @@
 
 const std = @import("std");
 const core = @import("implementation");
-comptime {
-    _ = @import("abi_fixture.zig");
-}
-
-fn containsPure(r: ?*const core.Rect, px: i32, py: i32) callconv(.c) bool {
-    const rect = r orelse return false;
-    const left: i64 = rect.x;
-    const top: i64 = rect.y;
-    const right: i64 = left + @as(i64, rect.w);
-    const bottom: i64 = top + @as(i64, rect.h);
-    const point_x: i64 = px;
-    const point_y: i64 = py;
-    return (point_x >= left) and (point_x < right) and (point_y >= top) and (point_y < bottom);
-}
-
 const frame_x: i32 = 0;
 const frame_y: i32 = 600;
 const frame_w: i32 = 1024;
@@ -32,7 +17,7 @@ fn testFrame() core.Rect {
 }
 
 fn laidOut() core.Layout {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = testFrame();
     core.layoutInit(&kb, &frame) catch unreachable;
     return kb;
@@ -77,16 +62,6 @@ fn typed(t: *const core.Text) []const u8 {
     return std.mem.sliceTo(&t.buf, 0);
 }
 
-test "the ABI layouts keep the sizes and offsets the C header published" {
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(core.Rect));
-    try std.testing.expectEqual(@as(usize, 20), @sizeOf(core.Key));
-    try std.testing.expectEqual(@as(usize, 820), @sizeOf(core.Layout));
-    try std.testing.expectEqual(@as(usize, 66), @sizeOf(core.Text));
-    try std.testing.expectEqual(@as(usize, 800), @offsetOf(core.Layout, "count"));
-    try std.testing.expectEqual(@as(usize, 804), @offsetOf(core.Layout, "frame"));
-    try std.testing.expectEqual(@as(usize, 64), @offsetOf(core.Text, "len"));
-}
-
 test "the half-unit grid spans exactly the frame width" {
     const frame = testFrame();
     try std.testing.expectEqual(@as(i32, 0), core.hx(&frame, 0));
@@ -121,7 +96,7 @@ test "a negative frame width truncates toward zero" {
 }
 
 test "add appends one fully initialised key" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     core.add(&kb, 5, 10, 20, 30, 'a', 'A', .char, 0);
     try std.testing.expectEqual(@as(u8, 1), kb.count);
     try std.testing.expectEqual(@as(i32, 5), kb.keys[0].rect.x);
@@ -133,7 +108,7 @@ test "add appends one fully initialised key" {
 }
 
 test "add silently discards a key once the layout is full" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     var placed: usize = 0;
     while (placed < core.max_keys + 5) : (placed += 1) {
         core.add(&kb, 0, 1, 0, 1, 'x', 'X', .char, 0);
@@ -142,7 +117,7 @@ test "add silently discards a key once the layout is full" {
 }
 
 test "place lays n keys side by side with no gaps" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = testFrame();
     core.place(&kb, "abc", "ABC", 3, 0, &frame, 10, 90);
     try std.testing.expectEqual(@as(u8, 3), kb.count);
@@ -155,7 +130,7 @@ test "place lays n keys side by side with no gaps" {
 }
 
 test "place with no shifted row mirrors the unshifted glyph" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = testFrame();
     core.place(&kb, "12", null, 2, 0, &frame, 10, 90);
     try std.testing.expectEqual(@as(u8, '1'), kb.keys[0].ch_upper);
@@ -163,7 +138,7 @@ test "place with no shifted row mirrors the unshifted glyph" {
 }
 
 test "span covers its half-unit range and carries no glyphs" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = testFrame();
     core.span(&kb, 4, 16, &frame, 10, 90, .space, 0);
     try std.testing.expectEqual(@as(i32, 204), kb.keys[0].rect.x);
@@ -232,7 +207,7 @@ test "rows stack at multiples of the row height" {
 }
 
 test "the row height truncates rather than rounds" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = core.Rect{ .x = 0, .y = 0, .w = 1024, .h = 362 };
     try core.layoutInit(&kb, &frame);
     try std.testing.expectEqual(@as(i32, 90), kb.keys[0].rect.h);
@@ -297,25 +272,25 @@ test "an unknown layer byte falls back to letters" {
 }
 
 test "layoutInit refuses a frame with no width" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = core.Rect{ .x = 0, .y = 0, .w = 0, .h = frame_h };
     try std.testing.expectError(error.NoArea, core.layoutInit(&kb, &frame));
 }
 
 test "layoutInit refuses a frame with no height" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = core.Rect{ .x = 0, .y = 0, .w = frame_w, .h = 0 };
     try std.testing.expectError(error.NoArea, core.layoutInit(&kb, &frame));
 }
 
 test "layoutInit refuses a negative frame" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     const frame = core.Rect{ .x = 0, .y = 0, .w = -1, .h = -1 };
     try std.testing.expectError(error.NoArea, core.layoutInit(&kb, &frame));
 }
 
 test "layoutInit clears SHIFT and stores the frame" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     kb.shift = true;
     const frame = testFrame();
     try core.layoutInit(&kb, &frame);
@@ -331,25 +306,25 @@ test "hit finds the key under the centre of its rectangle" {
         const rect = kb.keys[index].rect;
         const cx = rect.x + @divTrunc(rect.w, 2);
         const cy = rect.y + @divTrunc(rect.h, 2);
-        try std.testing.expectEqual(index, core.hit(&kb, cx, cy, containsPure));
+        try std.testing.expectEqual(@as(?u8, index), core.hit(&kb, cx, cy));
     }
 }
 
 test "hit reports no key for a point outside the frame" {
     const kb = laidOut();
-    try std.testing.expectEqual(core.no_hit, core.hit(&kb, -100, -100, containsPure));
+    try std.testing.expectEqual(@as(?u8, null), core.hit(&kb, -100, -100));
 }
 
 test "hit returns the first matching key when rectangles overlap" {
-    var kb = std.mem.zeroes(core.Layout);
+    var kb = core.Layout{};
     core.add(&kb, 0, 100, 0, 100, 'a', 'A', .char, 0);
     core.add(&kb, 0, 100, 0, 100, 'b', 'B', .char, 0);
-    try std.testing.expectEqual(@as(u8, 0), core.hit(&kb, 50, 50, containsPure));
+    try std.testing.expectEqual(@as(?u8, 0), core.hit(&kb, 50, 50));
 }
 
 test "hit on an empty layout reports no key" {
-    const kb = std.mem.zeroes(core.Layout);
-    try std.testing.expectEqual(core.no_hit, core.hit(&kb, 0, 0, containsPure));
+    const kb = core.Layout{};
+    try std.testing.expectEqual(@as(?u8, null), core.hit(&kb, 0, 0));
 }
 
 test "glyphOf tracks the SHIFT flag" {
@@ -369,11 +344,11 @@ test "glyphOf reports nothing for a special key" {
 test "glyphOf reports nothing past the key count" {
     const kb = laidOut();
     try std.testing.expectEqual(@as(u8, 0), core.glyphOf(&kb, kb.count));
-    try std.testing.expectEqual(@as(u8, 0), core.glyphOf(&kb, core.no_hit));
+    try std.testing.expectEqual(@as(u8, 0), core.glyphOf(&kb, 255));
 }
 
 test "textInit empties the buffer and clears the commit flag" {
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     t.len = 9;
     t.committed = true;
     core.textInit(&t);
@@ -383,7 +358,7 @@ test "textInit empties the buffer and clears the commit flag" {
 }
 
 test "append keeps the buffer NUL terminated" {
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     core.append(&t, 'h');
     core.append(&t, 'i');
@@ -392,7 +367,7 @@ test "append keeps the buffer NUL terminated" {
 }
 
 test "append stops one byte short of the buffer" {
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     var written: usize = 0;
     while (written < core.text_max + 10) : (written += 1) {
@@ -404,7 +379,7 @@ test "append stops one byte short of the buffer" {
 
 test "a character key appends and consumes the one-shot SHIFT" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     kb.shift = true;
     core.applyKey(&t, &kb, indexOfChar(&kb, 'h').?);
@@ -415,7 +390,7 @@ test "a character key appends and consumes the one-shot SHIFT" {
 
 test "SPACE appends a blank and clears SHIFT" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     kb.shift = true;
     core.applyKey(&t, &kb, indexOfKind(&kb, .space).?);
@@ -425,7 +400,7 @@ test "SPACE appends a blank and clears SHIFT" {
 
 test "BACKSPACE on an empty buffer is a no-op" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     core.applyKey(&t, &kb, indexOfKind(&kb, .backspace).?);
     try std.testing.expectEqual(@as(u8, 0), t.len);
@@ -433,7 +408,7 @@ test "BACKSPACE on an empty buffer is a no-op" {
 
 test "BACKSPACE removes the last character" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     core.applyKey(&t, &kb, indexOfChar(&kb, 'a').?);
     core.applyKey(&t, &kb, indexOfChar(&kb, 'b').?);
@@ -443,7 +418,7 @@ test "BACKSPACE removes the last character" {
 
 test "RETURN commits without touching the text" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     core.applyKey(&t, &kb, indexOfChar(&kb, 'a').?);
     core.applyKey(&t, &kb, indexOfKind(&kb, .enter).?);
@@ -453,7 +428,7 @@ test "RETURN commits without touching the text" {
 
 test "SHIFT toggles rather than latches" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     const shift = indexOfKind(&kb, .shift).?;
     core.applyKey(&t, &kb, shift);
@@ -464,7 +439,7 @@ test "SHIFT toggles rather than latches" {
 
 test "a layer key switches the layer, clears SHIFT, and re-lays the grid" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     kb.shift = true;
     core.applyKey(&t, &kb, indexOfLayerKey(&kb, .numbers).?);
@@ -475,9 +450,9 @@ test "a layer key switches the layer, clears SHIFT, and re-lays the grid" {
 
 test "the no-hit sentinel and any index past the count are no-ops" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
-    core.applyKey(&t, &kb, core.no_hit);
+    core.applyKey(&t, &kb, 255);
     core.applyKey(&t, &kb, kb.count);
     try std.testing.expectEqual(@as(u8, 0), t.len);
     try std.testing.expectEqual(@as(u8, 31), kb.count);
@@ -485,7 +460,7 @@ test "the no-hit sentinel and any index past the count are no-ops" {
 
 test "typing across layers reproduces the C suite's sequence" {
     var kb = laidOut();
-    var t = std.mem.zeroes(core.Text);
+    var t = core.Text{};
     core.textInit(&t);
     core.applyKey(&t, &kb, indexOfKind(&kb, .shift).?);
     core.applyKey(&t, &kb, indexOfChar(&kb, 'h').?);

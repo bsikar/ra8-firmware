@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the toolbar leaf widget: what used to be
-//! `src/fw_widget_toolbar.c`. It owns the band descriptor, the one immutable
+//! Pure-Zig API for the toolbar leaf widget: what used to be
+//! `fw_widget`. It owns the band descriptor, the one immutable
 //! toolbar vtable, and the two published entry points. The widget tree's
 //! shared types live in `widget_abi_types.zig` and the geometry in
 //! `internal/paint.zig`, so this file is binding plus dispatch and nothing
@@ -45,7 +45,7 @@ pub const geometry = struct {
 /// The C names this literal `s_tag`.
 const tag = "fw_widget_toolbar";
 
-/// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the C toolbar used,
+/// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the implementation toolbar used,
 /// so the field's tap target keeps one definition across the tree.
 pub const RealSeams = struct {
     pub fn rectContains(r: *const Rect, px: i32, py: i32) bool {
@@ -60,7 +60,7 @@ pub const Toolbar = extern struct {
     paint: ?*const Paint,
     hint: ?[*:0]const u8,
     count: ?[*:0]const u8,
-    on_search: ?*const fn (w: *Widget) callconv(.c) void,
+    on_search: ?*const fn (w: *Widget) void,
     bg: u32,
     field: u32,
     border: u32,
@@ -126,7 +126,7 @@ fn drawAligned(
 ///
 /// The hint is placed inside the field and the chip inside the whole band, and
 /// each is drawn on the colour it sits on, so they read as one strip.
-fn renderToolbar(w: *Widget) callconv(.c) void {
+fn renderToolbar(w: *Widget) void {
     const bar: *const Toolbar = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = bar.paint orelse return;
 
@@ -146,7 +146,7 @@ fn renderToolbar(w: *Widget) callconv(.c) void {
 /// or a button event is declined so it keeps routing.
 pub fn For(comptime Seams: type) type {
     return struct {
-        pub fn onInputToolbar(w: *Widget, event: *const Event) callconv(.c) bool {
+        pub fn onInputToolbar(w: *Widget, event: *const Event) bool {
             const bar: *Toolbar = @ptrCast(@alignCast(w.ctx orelse return false));
             if (event.kind != .touch) return false;
 
@@ -188,10 +188,10 @@ pub fn For(comptime Seams: type) type {
 
 const prod = For(RealSeams);
 
-pub export fn fw_widget_toolbar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_toolbar_vtable() *const Vtable {
     return prod.fw_widget_toolbar_vtable();
 }
 
-pub fn fw_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) callconv(.c) u16 {
+pub fn fw_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) u16 {
     return prod.fw_widget_toolbar_init(w, bar);
 }

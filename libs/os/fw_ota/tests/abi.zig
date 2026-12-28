@@ -68,7 +68,7 @@ fn flashReadback(_: ?*anyopaque, _: u32, _: [*]u8, _: u32) callconv(.c) u16 {
 }
 
 fn goodCfg() impl.Cfg {
-    var cfg = std.mem.zeroes(impl.Cfg);
+    var cfg = impl.Cfg{};
     cfg.net.open = netOpen;
     cfg.net.read = netRead;
     cfg.net.close = netClose;
@@ -89,13 +89,13 @@ fn goodCfg() impl.Cfg {
 test "a fully wired configuration validates with no log line" {
     resetLog();
     var cfg = goodCfg();
-    try std.testing.expectEqual(ok, abi.priv_ota_validate_cfg(&cfg));
+    try std.testing.expectEqual(ok, abi.validateCfg(&cfg));
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 }
 
 test "a null configuration is refused first, under the fw_ota tag" {
     resetLog();
-    try std.testing.expectEqual(null_ptr, abi.priv_ota_validate_cfg(null));
+    try std.testing.expectEqual(null_ptr, abi.validateCfg(null));
     try std.testing.expectEqual(@as(usize, 1), log_stub.calls());
     try std.testing.expectEqualStrings("fw_ota", loggedTag());
     try std.testing.expectEqualStrings("cfg", loggedMessage());
@@ -114,7 +114,7 @@ test "the net block is judged before crypto and flash, in declaration order" {
         @field(cfg.net, case.clear) = null;
         cfg.crypto.sha256_init = null;
         cfg.flash.erase = null;
-        try std.testing.expectEqual(null_ptr, abi.priv_ota_validate_cfg(&cfg));
+        try std.testing.expectEqual(null_ptr, abi.validateCfg(&cfg));
         try std.testing.expectEqualStrings(case.message, loggedMessage());
     }
 }
@@ -131,7 +131,7 @@ test "the crypto block is judged before flash, in declaration order" {
         var cfg = goodCfg();
         @field(cfg.crypto, case.clear) = null;
         cfg.flash.erase = null;
-        try std.testing.expectEqual(null_ptr, abi.priv_ota_validate_cfg(&cfg));
+        try std.testing.expectEqual(null_ptr, abi.validateCfg(&cfg));
         try std.testing.expectEqualStrings(case.message, loggedMessage());
     }
 }
@@ -147,7 +147,7 @@ test "every flash callback is judged in declaration order" {
         resetLog();
         var cfg = goodCfg();
         @field(cfg.flash, case.clear) = null;
-        try std.testing.expectEqual(null_ptr, abi.priv_ota_validate_cfg(&cfg));
+        try std.testing.expectEqual(null_ptr, abi.validateCfg(&cfg));
         try std.testing.expectEqualStrings(case.message, loggedMessage());
     }
 }
@@ -156,35 +156,35 @@ test "the bank size gates answer invalid_arg and emit no log line" {
     resetLog();
     var zero = goodCfg();
     zero.flash.bank_size_bytes = 0;
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_validate_cfg(&zero));
+    try std.testing.expectEqual(invalid_arg, abi.validateCfg(&zero));
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 
     resetLog();
     var over = goodCfg();
     over.flash.bank_size_bytes = impl.max_image_bytes + 1;
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_validate_cfg(&over));
+    try std.testing.expectEqual(invalid_arg, abi.validateCfg(&over));
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 
     var edge = goodCfg();
     edge.flash.bank_size_bytes = impl.max_image_bytes;
-    try std.testing.expectEqual(ok, abi.priv_ota_validate_cfg(&edge));
+    try std.testing.expectEqual(ok, abi.validateCfg(&edge));
 }
 
 test "an empty manifest URL is the last gate and answers invalid_arg silently" {
     resetLog();
     var cfg = goodCfg();
     cfg.manifest_url[0] = 0;
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_validate_cfg(&cfg));
+    try std.testing.expectEqual(invalid_arg, abi.validateCfg(&cfg));
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 }
 
 test "priv_ota_json_u32 is reachable through the membrane" {
     var v: u32 = 0;
-    try std.testing.expectEqual(ok, abi.priv_ota_json_u32("{\"size\": 65536}", "\"size\"", &v));
+    try std.testing.expectEqual(ok, abi.jsonU32("{\"size\": 65536}", "\"size\"", &v));
     try std.testing.expectEqual(@as(u32, 65536), v);
     try std.testing.expectEqual(
         invalid_arg,
-        abi.priv_ota_json_u32("{\"size\": 65536}", "\"nope\"", &v),
+        abi.jsonU32("{\"size\": 65536}", "\"nope\"", &v),
     );
 }
 
@@ -209,8 +209,8 @@ fn manifestJson(comptime size_text: []const u8) [:0]const u8 {
 }
 
 test "a complete manifest decodes every field" {
-    var m = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(ok, abi.priv_ota_manifest_decode(manifestJson("4096"), &m));
+    var m = impl.Manifest{};
+    try std.testing.expectEqual(ok, abi.manifestDecode(manifestJson("4096"), &m));
     try std.testing.expectEqualStrings("2.0.1", std.mem.sliceTo(m.version[0..], 0));
     try std.testing.expectEqualStrings(
         "https://example.invalid/fw.bin",
@@ -225,27 +225,27 @@ test "a complete manifest decodes every field" {
 }
 
 test "the manifest size gates keep their two different codes" {
-    var m = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_manifest_decode(manifestJson("0"), &m));
+    var m = impl.Manifest{};
+    try std.testing.expectEqual(invalid_arg, abi.manifestDecode(manifestJson("0"), &m));
 
-    var over = std.mem.zeroes(impl.Manifest);
+    var over = impl.Manifest{};
     try std.testing.expectEqual(
         invalid_size,
-        abi.priv_ota_manifest_decode(manifestJson("524289"), &over),
+        abi.manifestDecode(manifestJson("524289"), &over),
     );
 
-    var edge = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(ok, abi.priv_ota_manifest_decode(manifestJson("524288"), &edge));
+    var edge = impl.Manifest{};
+    try std.testing.expectEqual(ok, abi.manifestDecode(manifestJson("524288"), &edge));
 }
 
 test "a manifest decode zeroes the destination before it starts" {
-    var m = std.mem.zeroes(impl.Manifest);
+    var m = impl.Manifest{};
     m.signature_len = 0x7777;
     @memset(m.version[0..], 'Z');
     // No "version" key at all: the decode fails on the first field.
     try std.testing.expectEqual(
         invalid_arg,
-        abi.priv_ota_manifest_decode("{\"url\": \"x\"}", &m),
+        abi.manifestDecode("{\"url\": \"x\"}", &m),
     );
     try std.testing.expectEqual(@as(u16, 0), m.signature_len);
     for (m.version) |b| try std.testing.expectEqual(@as(u8, 0), b);
@@ -254,11 +254,11 @@ test "a manifest decode zeroes the destination before it starts" {
 test "a wrong-length digest and an undecodable signature are both invalid_arg" {
     const short_digest = "{\"version\": \"1\", \"url\": \"u\", \"size\": 8, " ++
         "\"sha256\": \"abcd\", \"signature\": \"" ++ &signature_hex ++ "\"}";
-    var m = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_manifest_decode(short_digest, &m));
+    var m = impl.Manifest{};
+    try std.testing.expectEqual(invalid_arg, abi.manifestDecode(short_digest, &m));
 
     const odd_signature = "{\"version\": \"1\", \"url\": \"u\", \"size\": 8, " ++
         "\"sha256\": \"" ++ &digest_hex ++ "\", \"signature\": \"abc\"}";
-    var n = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(invalid_arg, abi.priv_ota_manifest_decode(odd_signature, &n));
+    var n = impl.Manifest{};
+    try std.testing.expectEqual(invalid_arg, abi.manifestDecode(odd_signature, &n));
 }

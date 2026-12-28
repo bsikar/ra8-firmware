@@ -66,6 +66,7 @@ fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Bui
     });
     compat_mod.addImport("host_common_api", host_common_mod);
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
+    compat_mod.addImport("fw_keyboard", ctx.bundle.zig_archives.fw_keyboard_mod);
     return compat_mod;
 }
 

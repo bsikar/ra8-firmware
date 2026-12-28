@@ -105,7 +105,7 @@ var reset_hook_calls: usize = 0;
 /// The archive's weak default lives in `src/reset_hook.zig`, its own object, so
 /// this strong definition is what the membrane reaches, exactly as the override
 /// in `tests/misc/src/test_ra8_ota.c` does in the C build.
-export fn fw_ota_system_reset_hook() callconv(.c) void {
+fn testResetHook() void {
     reset_hook_calls += 1;
 }
 
@@ -208,7 +208,7 @@ fn onProgress(snapshot: ?*const anyopaque) callconv(.c) void {
 // Fixture
 
 fn baseCfg() impl.Cfg {
-    var cfg = std.mem.zeroes(impl.Cfg);
+    var cfg = impl.Cfg{};
     const url = "https://example.invalid/manifest.json";
     @memcpy(cfg.manifest_url[0..url.len], url);
     cfg.pubkey_handle = 0x5EED;
@@ -236,7 +236,8 @@ fn baseCfg() impl.Cfg {
 
 /// Every test starts from a deinitialized module and a fresh model.
 fn reset() void {
-    _ = abi.fw_ota_deinit();
+    _ = abi.deinit();
+    abi.setResetHook(testResetHook);
     model = .{};
     reset_hook_calls = 0;
     log_stub.reset();
@@ -244,7 +245,7 @@ fn reset() void {
 
 fn initModule() !void {
     const cfg = baseCfg();
-    try std.testing.expectEqual(ok, abi.fw_ota_init(&cfg));
+    try std.testing.expectEqual(ok, abi.init(&cfg));
 }
 
 /// Comptime string repetition; Zig 0.17 removed the `**` operator.
@@ -268,16 +269,16 @@ const manifest_json =
 test "init refuses a second init with invalid_state and mutates nothing" {
     reset();
     try initModule();
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_init(&baseCfg()));
-    try std.testing.expect(abi.g_ra8_ota_initialized);
+    try std.testing.expectEqual(impl.err.invalid_state, abi.init(&baseCfg()));
+    try std.testing.expect(abi.stateView().initialized);
 }
 
 test "init runs the validator before capturing the config" {
     reset();
     var cfg = baseCfg();
     cfg.net.read = null;
-    try std.testing.expectEqual(impl.err.null_ptr, abi.fw_ota_init(&cfg));
-    try std.testing.expect(!abi.g_ra8_ota_initialized);
+    try std.testing.expectEqual(impl.err.null_ptr, abi.init(&cfg));
+    try std.testing.expect(!abi.stateView().initialized);
     try std.testing.expectEqualStrings("net.read", loggedMessage());
     try std.testing.expectEqualStrings("fw_ota", loggedTag());
 }
@@ -285,46 +286,46 @@ test "init runs the validator before capturing the config" {
 test "init captures the config by value and lands in idle" {
     reset();
     try initModule();
-    try std.testing.expectEqual(impl.state.idle, abi.fw_ota_get_state());
-    try std.testing.expectEqual(@as(u32, 0x5EED), abi.g_ra8_ota_cfg.pubkey_handle);
-    try std.testing.expectEqual(@as(u32, bank_bytes), abi.g_ra8_ota_cfg.flash.bank_size_bytes);
+    try std.testing.expectEqual(impl.state.idle, abi.getState());
+    try std.testing.expectEqual(@as(u32, 0x5EED), abi.stateView().cfg.pubkey_handle);
+    try std.testing.expectEqual(@as(u32, bank_bytes), abi.stateView().cfg.flash.bank_size_bytes);
 }
 
 test "deinit zeroes the config and clears the init flag" {
     reset();
     try initModule();
-    try std.testing.expectEqual(ok, abi.fw_ota_deinit());
-    try std.testing.expect(!abi.g_ra8_ota_initialized);
-    try std.testing.expectEqual(@as(u32, 0), abi.g_ra8_ota_cfg.pubkey_handle);
-    try std.testing.expectEqual(impl.state.idle, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.deinit());
+    try std.testing.expect(!abi.stateView().initialized);
+    try std.testing.expectEqual(@as(u32, 0), abi.stateView().cfg.pubkey_handle);
+    try std.testing.expectEqual(impl.state.idle, abi.getState());
 }
 
 test "every entry point answers not_initialized before init, with no log line" {
     reset();
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_check_for_update(&manifest));
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(impl.err.not_initialized, abi.checkForUpdate(&manifest));
     try std.testing.expectEqual(
         impl.err.not_initialized,
-        abi.fw_ota_download_to_inactive_bank(&manifest),
+        abi.downloadToInactiveBank(&manifest),
     );
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_run_step());
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_run_full_update());
+    try std.testing.expectEqual(impl.err.not_initialized, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.err.not_initialized, abi.commitAndReboot());
+    try std.testing.expectEqual(impl.err.not_initialized, abi.runStep());
+    try std.testing.expectEqual(impl.err.not_initialized, abi.runFullUpdate());
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 }
 
 test "the init flag is judged before the NULL guard on check and download" {
     reset();
     // Pre-init NULL answers not_initialized, not null_ptr, and logs nothing.
-    try std.testing.expectEqual(impl.err.not_initialized, abi.fw_ota_check_for_update(null));
+    try std.testing.expectEqual(impl.err.not_initialized, abi.checkForUpdate(null));
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
     try initModule();
-    try std.testing.expectEqual(impl.err.null_ptr, abi.fw_ota_check_for_update(null));
+    try std.testing.expectEqual(impl.err.null_ptr, abi.checkForUpdate(null));
     try std.testing.expectEqualStrings("out_manifest", loggedMessage());
-    try std.testing.expectEqual(impl.err.null_ptr, abi.fw_ota_download_to_inactive_bank(null));
+    try std.testing.expectEqual(impl.err.null_ptr, abi.downloadToInactiveBank(null));
     try std.testing.expectEqualStrings("manifest", loggedMessage());
-    try std.testing.expectEqual(impl.err.null_ptr, abi.fw_ota_verify_signature(null));
+    try std.testing.expectEqual(impl.err.null_ptr, abi.verifySignature(null));
     try std.testing.expectEqualStrings("manifest", loggedMessage());
 }
 
@@ -336,16 +337,16 @@ test "check_for_update caches the manifest and returns to idle" {
     model.stream = manifest_json;
     model.advertised_len = @intCast(manifest_json.len);
 
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(ok, abi.fw_ota_check_for_update(&manifest));
-    try std.testing.expectEqual(impl.state.idle, abi.fw_ota_get_state());
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(ok, abi.checkForUpdate(&manifest));
+    try std.testing.expectEqual(impl.state.idle, abi.getState());
     try std.testing.expectEqualStrings("1.2.3", std.mem.sliceTo(&manifest.version, 0));
     try std.testing.expectEqual(@as(u32, 8192), manifest.image_size_bytes);
     try std.testing.expectEqual(@as(u16, 64), manifest.signature_len);
     try std.testing.expectEqual(@as(usize, 1), model.open_calls);
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
     // The drained payload is NUL-terminated inside the shared buffer.
-    try std.testing.expectEqual(@as(u8, 0), abi.g_ra8_ota_buf[manifest_json.len]);
+    try std.testing.expectEqual(@as(u8, 0), abi.stateView().buf[manifest_json.len]);
 }
 
 test "an over-long advertised body is invalid_size and still closes the stream" {
@@ -353,9 +354,9 @@ test "an over-long advertised body is invalid_size and still closes the stream" 
     try initModule();
     model.advertised_len = impl.manifest_max_bytes + 1;
 
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(impl.err.invalid_size, abi.fw_ota_check_for_update(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(impl.err.invalid_size, abi.checkForUpdate(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
 }
 
@@ -363,9 +364,9 @@ test "a network open failure lands the machine in error" {
     reset();
     try initModule();
     model.open_status = 0x301;
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(@as(u16, 0x301), abi.fw_ota_check_for_update(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(@as(u16, 0x301), abi.checkForUpdate(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     // A failed open never reaches close.
     try std.testing.expectEqual(@as(usize, 0), model.close_calls);
 }
@@ -375,17 +376,17 @@ test "a garbage payload fails the decode and lands in error" {
     try initModule();
     model.stream = "not json at all";
     model.advertised_len = 15;
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(impl.err.invalid_arg, abi.fw_ota_check_for_update(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(impl.err.invalid_arg, abi.checkForUpdate(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 }
 
 test "check_for_update refuses a non-idle state" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.verifying;
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_check_for_update(&manifest));
+    abi.stateMut().state = impl.state.verifying;
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(impl.err.invalid_state, abi.checkForUpdate(&manifest));
 }
 
 // Progress fan-out
@@ -393,8 +394,8 @@ test "check_for_update refuses a non-idle state" {
 test "priv_ota_set_state latches the state and fans the snapshot out" {
     reset();
     try initModule();
-    abi.priv_ota_set_state(impl.state.verifying, impl.err.crc_mismatch);
-    try std.testing.expectEqual(impl.state.verifying, abi.g_ra8_ota_state);
+    abi.setState(impl.state.verifying, impl.err.crc_mismatch);
+    try std.testing.expectEqual(impl.state.verifying, abi.stateView().state);
     try std.testing.expectEqual(@as(usize, 1), model.progress_calls);
     try std.testing.expectEqual(impl.state.verifying, model.last_progress.state);
     try std.testing.expectEqual(impl.err.crc_mismatch, model.last_progress.last_err);
@@ -406,9 +407,9 @@ test "a config without a progress callback still latches the state" {
     reset();
     var cfg = baseCfg();
     cfg.on_progress = null;
-    try std.testing.expectEqual(ok, abi.fw_ota_init(&cfg));
-    abi.priv_ota_set_state(impl.state.done, ok);
-    try std.testing.expectEqual(impl.state.done, abi.g_ra8_ota_state);
+    try std.testing.expectEqual(ok, abi.init(&cfg));
+    abi.setState(impl.state.done, ok);
+    try std.testing.expectEqual(impl.state.done, abi.stateView().state);
     try std.testing.expectEqual(@as(usize, 0), model.progress_calls);
 }
 
@@ -423,7 +424,7 @@ fn scriptedImage() []const u8 {
 }
 
 fn cachedManifest(size: u32) impl.Manifest {
-    var manifest = std.mem.zeroes(impl.Manifest);
+    var manifest = impl.Manifest{};
     const ver = "1.2.3";
     @memcpy(manifest.version[0..ver.len], ver);
     const url = "https://example.invalid/fw.bin";
@@ -441,8 +442,8 @@ test "download streams the whole image, hashes it and programs it" {
     model.stream = image;
     const manifest = cachedManifest(@intCast(image.len));
 
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(impl.state.verifying, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(impl.state.verifying, abi.getState());
     try std.testing.expectEqual(@as(usize, 1), model.erase_calls);
     try std.testing.expectEqual(@as(usize, image.len), model.programmed);
     try std.testing.expectEqualSlices(u8, image, model.bank[0..image.len]);
@@ -458,7 +459,7 @@ test "a short read is drained across calls without losing a byte" {
     model.read_granularity = 101; // deliberately not a chunk divisor
     const manifest = cachedManifest(@intCast(image.len));
 
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
     try std.testing.expectEqualSlices(u8, image, model.bank[0..image.len]);
 }
 
@@ -468,9 +469,9 @@ test "an image larger than the bank is invalid_size before any erase" {
     const manifest = cachedManifest(bank_bytes + 1);
     try std.testing.expectEqual(
         impl.err.invalid_size,
-        abi.fw_ota_download_to_inactive_bank(&manifest),
+        abi.downloadToInactiveBank(&manifest),
     );
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 0), model.erase_calls);
 }
 
@@ -485,10 +486,10 @@ test "download refuses any state that is neither idle nor downloading" {
         impl.state.done,
         impl.state.failed,
     }) |candidate| {
-        abi.g_ra8_ota_state = candidate;
+        abi.stateMut().state = candidate;
         try std.testing.expectEqual(
             impl.err.invalid_state,
-            abi.fw_ota_download_to_inactive_bank(&manifest),
+            abi.downloadToInactiveBank(&manifest),
         );
     }
 }
@@ -500,9 +501,9 @@ test "an erase failure stops before the stream is opened" {
     const manifest = cachedManifest(4096);
     try std.testing.expectEqual(
         @as(u16, 0x204),
-        abi.fw_ota_download_to_inactive_bank(&manifest),
+        abi.downloadToInactiveBank(&manifest),
     );
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 0), model.open_calls);
 }
 
@@ -513,9 +514,9 @@ test "a starved stream is a hw_error, and the stream is still closed" {
     const manifest = cachedManifest(4096);
     try std.testing.expectEqual(
         impl.err.hw_error,
-        abi.fw_ota_download_to_inactive_bank(&manifest),
+        abi.downloadToInactiveBank(&manifest),
     );
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
 }
 
@@ -527,9 +528,9 @@ test "a flash program failure propagates and closes the stream" {
     const manifest = cachedManifest(4096);
     try std.testing.expectEqual(
         @as(u16, 0x402),
-        abi.fw_ota_download_to_inactive_bank(&manifest),
+        abi.downloadToInactiveBank(&manifest),
     );
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
 }
 
@@ -542,8 +543,8 @@ fn armVerify(size: u32) impl.Manifest {
     while (i < size) : (i += 1) img[i] = @truncate(i * 3);
     model.stream = img[0..size];
     model.advertised_len = size;
-    abi.g_ra8_ota_state = impl.state.idle;
-    std.debug.assert(abi.fw_ota_download_to_inactive_bank(&manifest) == ok);
+    abi.stateMut().state = impl.state.idle;
+    std.debug.assert(abi.downloadToInactiveBank(&manifest) == ok);
     model.sha_init_calls = 0;
     model.fed_len = 0;
     return manifest;
@@ -554,8 +555,8 @@ test "verify re-hashes the bank, binds the metadata and commits" {
     try initModule();
     const manifest = armVerify(8192);
 
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.committing, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.committing, abi.getState());
     // Two SHA passes: the bank re-hash, then the bound material.
     try std.testing.expectEqual(@as(usize, 2), model.sha_init_calls);
     try std.testing.expectEqual(@as(u32, 0x5EED), model.ecdsa_pubkey);
@@ -576,7 +577,7 @@ test "the re-hash pass reads the bank back in chunks" {
     model.digest = @splat(0xAB);
     manifest.image_sha256 = @splat(0xAB);
     model.ecdsa_status = ok;
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
     // The bank content itself was hashed first (asserted through the model's
     // bank, since the second pass overwrote `fed`).
     try std.testing.expectEqual(@as(u8, 0), model.bank[0]);
@@ -587,8 +588,8 @@ test "verify refuses any state other than verifying" {
     reset();
     try initModule();
     const manifest = cachedManifest(4096);
-    abi.g_ra8_ota_state = impl.state.downloading;
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_verify_signature(&manifest));
+    abi.stateMut().state = impl.state.downloading;
+    try std.testing.expectEqual(impl.err.invalid_state, abi.verifySignature(&manifest));
 }
 
 test "a digest mismatch is crc_mismatch and never reaches the verifier" {
@@ -598,9 +599,9 @@ test "a digest mismatch is crc_mismatch and never reaches the verifier" {
     manifest.image_sha256 = @splat(0x11); // model.digest stays 0xAB
     try std.testing.expectEqual(
         impl.err.crc_mismatch,
-        abi.fw_ota_verify_signature(&manifest),
+        abi.verifySignature(&manifest),
     );
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(u32, 0), model.ecdsa_sig_len);
 }
 
@@ -609,8 +610,8 @@ test "a rejected signature is reported as hw_error, not the backend's code" {
     try initModule();
     const manifest = armVerify(4096);
     model.ecdsa_status = 0x666;
-    try std.testing.expectEqual(impl.err.hw_error, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.err.hw_error, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 }
 
 test "a readback failure fails the verify with the backend's own code" {
@@ -618,16 +619,16 @@ test "a readback failure fails the verify with the backend's own code" {
     try initModule();
     const manifest = armVerify(4096);
     model.readback_status = 0x407;
-    try std.testing.expectEqual(@as(u16, 0x407), abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(u16, 0x407), abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 }
 
 test "a zero-size image is rejected before staging" {
     reset();
     try initModule();
     const manifest = cachedManifest(0);
-    try std.testing.expectEqual(impl.err.invalid_arg, abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.err.invalid_arg, abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 }
 
 // Commit
@@ -636,9 +637,9 @@ test "commit latches the inactive bank and fires the reset hook" {
     reset();
     try initModule();
     const manifest = armVerify(4096);
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(ok, abi.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(impl.state.done, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(ok, abi.commitAndReboot());
+    try std.testing.expectEqual(impl.state.done, abi.getState());
     try std.testing.expectEqual(@as(u8, 1), model.startup_index);
     try std.testing.expect(model.startup_enabled);
     try std.testing.expectEqual(@as(usize, 1), reset_hook_calls);
@@ -647,26 +648,26 @@ test "commit latches the inactive bank and fires the reset hook" {
 test "commit refuses forged committing state when session is unverified" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.committing;
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    abi.stateMut().state = impl.state.committing;
+    try std.testing.expectEqual(impl.err.invalid_state, abi.commitAndReboot());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 0), reset_hook_calls);
 }
 
 test "commit refuses a state other than committing" {
     reset();
     try initModule();
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_commit_and_reboot());
+    try std.testing.expectEqual(impl.err.invalid_state, abi.commitAndReboot());
 }
 
 test "a set_startup failure lands in error and skips the reset" {
     reset();
     try initModule();
     const manifest = armVerify(4096);
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
     model.set_startup_status = 0x205;
-    try std.testing.expectEqual(@as(u16, 0x205), abi.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(u16, 0x205), abi.commitAndReboot());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(u8, 0xFF), model.startup_index);
     try std.testing.expectEqual(@as(usize, 0), reset_hook_calls);
 }
@@ -678,26 +679,26 @@ test "run_step from idle with nothing cached fetches the manifest" {
     try initModule();
     model.stream = manifest_json;
     model.advertised_len = @intCast(manifest_json.len);
-    try std.testing.expectEqual(ok, abi.fw_ota_run_step());
+    try std.testing.expectEqual(ok, abi.runStep());
     try std.testing.expectEqual(@as(usize, 1), model.open_calls);
-    try std.testing.expectEqual(impl.state.idle, abi.fw_ota_get_state());
+    try std.testing.expectEqual(impl.state.idle, abi.getState());
 }
 
 test "run_step refuses a transient state with no cached manifest" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.checking;
-    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_run_step());
+    abi.stateMut().state = impl.state.checking;
+    try std.testing.expectEqual(impl.err.invalid_state, abi.runStep());
 }
 
 test "run_step settles on a terminal state" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.done;
-    try std.testing.expectEqual(ok, abi.fw_ota_run_step());
-    try std.testing.expectEqual(impl.state.done, abi.fw_ota_get_state());
-    abi.g_ra8_ota_state = impl.state.failed;
-    try std.testing.expectEqual(ok, abi.fw_ota_run_step());
+    abi.stateMut().state = impl.state.done;
+    try std.testing.expectEqual(ok, abi.runStep());
+    try std.testing.expectEqual(impl.state.done, abi.getState());
+    abi.stateMut().state = impl.state.failed;
+    try std.testing.expectEqual(ok, abi.runStep());
 }
 
 test "run_full_update drives idle all the way to done" {
@@ -710,16 +711,16 @@ test "run_full_update drives idle all the way to done" {
     _ = image;
 
     // Fetch the manifest first so the cached copy drives the rest.
-    var manifest = std.mem.zeroes(impl.Manifest);
-    try std.testing.expectEqual(ok, abi.fw_ota_check_for_update(&manifest));
+    var manifest = impl.Manifest{};
+    try std.testing.expectEqual(ok, abi.checkForUpdate(&manifest));
 
     // Re-point the stream at an 8192-byte image matching the manifest size.
     model.stream = scriptedImage();
     model.stream_pos = 0;
     model.digest = @splat(0xAB); // matches the manifest's ab*32 digest
 
-    try std.testing.expectEqual(ok, abi.fw_ota_run_full_update());
-    try std.testing.expectEqual(impl.state.done, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.runFullUpdate());
+    try std.testing.expectEqual(impl.state.done, abi.getState());
     try std.testing.expectEqual(@as(u8, 1), model.startup_index);
 }
 
@@ -727,15 +728,15 @@ test "run_full_update returns the latched error once a step fails" {
     reset();
     try initModule();
     model.open_status = 0x301;
-    try std.testing.expectEqual(@as(u16, 0x301), abi.fw_ota_run_full_update());
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(u16, 0x301), abi.runFullUpdate());
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 }
 
 test "run_full_update on an already-done machine reports the latched error" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.done;
-    try std.testing.expectEqual(ok, abi.fw_ota_run_full_update());
+    abi.stateMut().state = impl.state.done;
+    try std.testing.expectEqual(ok, abi.runFullUpdate());
 }
 
 // Signed N-image "RA8U" bundle transport over the shared pipeline
@@ -795,7 +796,7 @@ fn initBundleModule() !void {
         .ctx = null,
     };
     real_ecdsa_check = false;
-    try std.testing.expectEqual(ok, abi.fw_ota_init(&cfg));
+    try std.testing.expectEqual(ok, abi.init(&cfg));
 }
 
 fn writeHdrLe(dst: []u8, hdr: bn.Header) void {
@@ -876,18 +877,18 @@ test "single-image RA8U bundle downloads, unwraps to bank offset 0, verifies and
     model.read_granularity = 67;
     const manifest = cachedManifest(total);
 
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
     try std.testing.expect(abi.pipelineState().bundle_mode);
     try std.testing.expectEqual(@backingInt(pl.PayloadKind.bundle), abi.pipelineState().session.cfg.decl.payload);
     try std.testing.expectEqualSlices(u8, &app_img, model.bank[0..app_img.len]);
 
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.committing, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.committing, abi.getState());
     try std.testing.expectEqual(@as(u32, 64), model.ecdsa_sig_len);
     try std.testing.expectEqualSlices(u8, &real_ecdsa_expect, &model.signed_material);
 
-    try std.testing.expectEqual(ok, abi.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(impl.state.done, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.commitAndReboot());
+    try std.testing.expectEqual(impl.state.done, abi.getState());
     try std.testing.expectEqual(@as(u8, 1), model.startup_index);
     try std.testing.expectEqual(@as(u32, 4), abi.pipelineState().floor);
     try std.testing.expectEqual(@as(usize, 1), reset_hook_calls);
@@ -961,10 +962,10 @@ test "multi-image RA8U bundle with companion first keeps fw_app at bank offset 0
     model.read_granularity = 53;
     const manifest = cachedManifest(total);
 
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
     try std.testing.expectEqualSlices(u8, &ra8_img, model.bank[0..ra8_img.len]);
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(ok, abi.fw_ota_commit_and_reboot());
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(ok, abi.commitAndReboot());
     try std.testing.expectEqual(@as(u8, 1), model.startup_index);
 }
 
@@ -977,10 +978,10 @@ test "RA8U bundle rejects tampered payload, bad signature, missing fw_app, and d
     real_ecdsa_check = true;
     model.stream = bundle_stream_buf[0..total];
     const manifest = cachedManifest(total);
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
     model.bank[42] ^= 0xFF;
-    try std.testing.expectEqual(@as(u16, 0x0405), abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(u16, 0x0405), abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(u8, 0xFF), model.startup_index);
 
     // 2. Rejected ECDSA fails verification and stops commit.
@@ -989,9 +990,9 @@ test "RA8U bundle rejects tampered payload, bad signature, missing fw_app, and d
     _ = buildSingleRa8Bundle(6, &payload);
     model.stream = bundle_stream_buf[0..total];
     model.ecdsa_status = 0x666;
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(@as(u16, 0x501), abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(@as(u16, 0x501), abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 
     // 3. Successful v6 bundle commit advances floor; downgrade to v5 is refused.
     reset();
@@ -999,18 +1000,18 @@ test "RA8U bundle rejects tampered payload, bad signature, missing fw_app, and d
     _ = buildSingleRa8Bundle(6, &payload);
     real_ecdsa_check = true;
     model.stream = bundle_stream_buf[0..total];
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(ok, abi.fw_ota_commit_and_reboot());
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(ok, abi.verifySignature(&manifest));
+    try std.testing.expectEqual(ok, abi.commitAndReboot());
     try std.testing.expectEqual(@as(u32, 6), abi.pipelineState().floor);
 
-    abi.g_ra8_ota_state = impl.state.idle;
+    abi.stateMut().state = impl.state.idle;
     _ = buildSingleRa8Bundle(5, &payload);
     model.stream = bundle_stream_buf[0..total];
     model.stream_pos = 0;
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(@as(u16, 0x501), abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(@as(u16, 0x501), abi.verifySignature(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
 
     // 4. Bundle containing only esp32_c6 (no fw_app target) aborts download.
     reset();
@@ -1018,8 +1019,8 @@ test "RA8U bundle rejects tampered payload, bad signature, missing fw_app, and d
     _ = buildSingleRa8Bundle(7, &payload);
     std.mem.writeInt(u32, bundle_stream_buf[32..36], @backingInt(bn.Target.esp32_c6), .little);
     model.stream = bundle_stream_buf[0..total];
-    try std.testing.expectEqual(@as(u16, 0x0106), abi.fw_ota_download_to_inactive_bank(&manifest));
-    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(u16, 0x0106), abi.downloadToInactiveBank(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.getState());
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
 }
 
@@ -1034,14 +1035,14 @@ test "raw download >= header_bytes keeps page-aligned flash writes intact" {
     };
     var cfg = baseCfg();
     cfg.flash.program = StrictMram.program;
-    try std.testing.expectEqual(ok, abi.fw_ota_init(&cfg));
+    try std.testing.expectEqual(ok, abi.init(&cfg));
 
     var raw: [256]u8 = undefined;
     for (&raw, 0..) |*b, i| b.* = @truncate(i ^ 0x5A);
     model.stream = &raw;
     const manifest = cachedManifest(@intCast(raw.len));
 
-    try std.testing.expectEqual(ok, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(ok, abi.downloadToInactiveBank(&manifest));
     try std.testing.expectEqual(@as(usize, raw.len), model.programmed);
     try std.testing.expectEqualSlices(u8, &raw, model.bank[0..raw.len]);
 }

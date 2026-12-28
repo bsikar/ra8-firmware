@@ -70,7 +70,7 @@ const Recorder = struct {
         last_message = null;
     }
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
     }
 
@@ -82,34 +82,34 @@ const Recorder = struct {
         draws.appendBounded(draw) catch unreachable;
     }
 
-    fn drawText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+    fn drawText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
         record(x, y, str, fg, bg, null, null, null);
     }
 
-    fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         out_w.* = measured_w;
         out_h.* = measured_h;
     }
 
-    fn drawTextFace(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) callconv(.c) void {
+    fn drawTextFace(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) void {
         record(x, y, str, fg, bg, face, null, null);
         styled_face = face;
     }
 
-    fn textSizeFace(_: ?*anyopaque, _: [*:0]const u8, face: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSizeFace(_: ?*anyopaque, _: [*:0]const u8, face: u8, out_w: *i32, out_h: *i32) void {
         styled_face = face;
         out_w.* = styled_w;
         out_h.* = styled_h;
     }
 
-    fn drawTextStyle(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, weight: u8, size: u8, fg: u32, bg: u32) callconv(.c) void {
+    fn drawTextStyle(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, weight: u8, size: u8, fg: u32, bg: u32) void {
         record(x, y, str, fg, bg, face, weight, size);
         styled_face = face;
         styled_weight = weight;
         styled_size = size;
     }
 
-    fn textSizeStyle(_: ?*anyopaque, _: [*:0]const u8, face: u8, weight: u8, size: u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSizeStyle(_: ?*anyopaque, _: [*:0]const u8, face: u8, weight: u8, size: u8, out_w: *i32, out_h: *i32) void {
         styled_face = face;
         styled_weight = weight;
         styled_size = size;

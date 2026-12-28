@@ -139,7 +139,7 @@ const GfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u1
 const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8 = 0, glyph_height: u8 = 0, bytes_per_glyph: u8 = 0, first_codepoint: u8 = 0, last_codepoint: u8 = 0 };
 
 const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
-extern const fw_gfx_font_8x16: GfxFont;
+const fw_gfx_font_8x16 = fw_gfx.font.font_8x16;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;

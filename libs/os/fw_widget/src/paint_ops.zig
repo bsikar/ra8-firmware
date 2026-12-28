@@ -71,7 +71,7 @@ pub fn fillRect(backend: *const Paint, rect: Rect, color: u32) void {
 
 /// Fill `rect` with `fill` and an optional `border` frame of width `border_w`.
 pub fn fillBox(backend: *const Paint, rect: Rect, fill: u32, border: u32, border_w: i16) void {
-    paint_abi.priv_widget_fill_box(backend, &rect, fill, border, border_w);
+    paint_abi.fillBox(backend, &rect, fill, border, border_w);
 }
 
 /// Resolve aligned pen coordinates inside `rect` for `str`.
@@ -89,7 +89,7 @@ pub fn textPen(
     const styled = backend.draw_text_style != null or backend.draw_text_face != null;
     var pen_x: i32 = 0;
     var pen_y: i32 = 0;
-    paint_abi.priv_widget_text_pos(backend, &rect, str, pad, alignment, family, stroke, selected_size, styled, &pen_x, &pen_y);
+    paint_abi.textPos(backend, &rect, str, pad, alignment, family, stroke, selected_size, styled, &pen_x, &pen_y);
     return .{ .x = pen_x, .y = pen_y };
 }
 

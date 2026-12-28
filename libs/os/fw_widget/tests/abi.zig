@@ -27,12 +27,12 @@ const Recorder = struct {
         text_h = 12;
     }
 
-    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+    fn fillRect(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fills[fill_count] = .{ .x = x, .y = y, .w = w, .h = h, .color = color };
         fill_count += 1;
     }
 
-    fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+    fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) void {
         measure_calls += 1;
         out_w.* = text_w;
         out_h.* = text_h;
@@ -58,7 +58,7 @@ test "text pos places an unmeasurable string at the inner inset" {
 
     var x: i32 = -1;
     var y: i32 = -1;
-    abi.priv_widget_text_pos(&backend, &rect, text, 3, .center, .sans, .regular, .size_3, false, &x, &y);
+    abi.textPos(&backend, &rect, text, 3, .center, .sans, .regular, .size_3, false, &x, &y);
 
     try std.testing.expectEqual(@as(i32, 13), x);
     try std.testing.expectEqual(@as(i32, 23), y);
@@ -71,7 +71,7 @@ test "text pos never measures a left-aligned string" {
 
     var x: i32 = -1;
     var y: i32 = -1;
-    abi.priv_widget_text_pos(&backend, &rect, text, 3, .left, .sans, .regular, .size_3, false, &x, &y);
+    abi.textPos(&backend, &rect, text, 3, .left, .sans, .regular, .size_3, false, &x, &y);
 
     try std.testing.expectEqual(@as(i32, 13), x);
     try std.testing.expectEqual(@as(i32, 23), y);
@@ -84,7 +84,7 @@ test "text pos centres a measured string on both axes" {
 
     var x: i32 = -1;
     var y: i32 = -1;
-    abi.priv_widget_text_pos(&backend, &rect, text, 3, .center, .sans, .regular, .size_3, false, &x, &y);
+    abi.textPos(&backend, &rect, text, 3, .center, .sans, .regular, .size_3, false, &x, &y);
 
     try std.testing.expectEqual(@as(i32, 10 + (100 - 16) / 2), x);
     try std.testing.expectEqual(@as(i32, 20 + (40 - 12) / 2), y);
@@ -97,7 +97,7 @@ test "text pos right-aligns a measured string against the inset" {
 
     var x: i32 = -1;
     var y: i32 = -1;
-    abi.priv_widget_text_pos(&backend, &rect, text, 3, .right, .sans, .regular, .size_3, false, &x, &y);
+    abi.textPos(&backend, &rect, text, 3, .right, .sans, .regular, .size_3, false, &x, &y);
 
     try std.testing.expectEqual(@as(i32, (10 + 100) - 3 - 16), x);
     try std.testing.expectEqual(@as(i32, 20 + (40 - 12) / 2), y);
@@ -108,7 +108,7 @@ test "fill box with no fill_rect paints nothing" {
     var backend = measuringBackend();
     backend.fill_rect = null;
 
-    abi.priv_widget_fill_box(&backend, &rect, 0x111111, 0x222222, 2);
+    abi.fillBox(&backend, &rect, 0x111111, 0x222222, 2);
 
     try std.testing.expectEqual(@as(usize, 0), Recorder.fill_count);
 }
@@ -117,7 +117,7 @@ test "fill box without a border is one fill of the whole rect" {
     Recorder.reset();
     const backend = measuringBackend();
 
-    abi.priv_widget_fill_box(&backend, &rect, 0x111111, 0x222222, 0);
+    abi.fillBox(&backend, &rect, 0x111111, 0x222222, 0);
 
     try std.testing.expectEqual(@as(usize, 1), Recorder.fill_count);
     try std.testing.expectEqual(@as(u32, 0x111111), Recorder.fills[0].color);
@@ -129,7 +129,7 @@ test "fill box with a border frames the face in two fills" {
     Recorder.reset();
     const backend = measuringBackend();
 
-    abi.priv_widget_fill_box(&backend, &rect, 0x111111, 0x222222, 2);
+    abi.fillBox(&backend, &rect, 0x111111, 0x222222, 2);
 
     try std.testing.expectEqual(@as(usize, 2), Recorder.fill_count);
     try std.testing.expectEqual(@as(u32, 0x222222), Recorder.fills[0].color);
@@ -145,14 +145,14 @@ test "fill box treats a negative border like no border" {
     Recorder.reset();
     const backend = measuringBackend();
 
-    abi.priv_widget_fill_box(&backend, &rect, 0x111111, 0x222222, -1);
+    abi.fillBox(&backend, &rect, 0x111111, 0x222222, -1);
 
     try std.testing.expectEqual(@as(usize, 1), Recorder.fill_count);
     try std.testing.expectEqual(@as(u32, 0x111111), Recorder.fills[0].color);
 }
 
 test "fill frac is reachable through the C entry point" {
-    try std.testing.expectEqual(@as(i32, 0), abi.priv_widget_fill_frac(5, 0, 100));
-    try std.testing.expectEqual(@as(i32, 50), abi.priv_widget_fill_frac(5, 10, 100));
-    try std.testing.expectEqual(@as(i32, 100), abi.priv_widget_fill_frac(20, 10, 100));
+    try std.testing.expectEqual(@as(i32, 0), abi.fillFrac(5, 0, 100));
+    try std.testing.expectEqual(@as(i32, 50), abi.fillFrac(5, 10, 100));
+    try std.testing.expectEqual(@as(i32, 100), abi.fillFrac(20, 10, 100));
 }

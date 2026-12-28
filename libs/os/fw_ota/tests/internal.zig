@@ -202,14 +202,6 @@ test "manifestUrlEmpty only fires on a leading NUL" {
     try std.testing.expect(!impl.manifestUrlEmpty('h'));
 }
 
-test "the C ABI struct layouts hold" {
-    try std.testing.expectEqual(@as(usize, 424), @sizeOf(impl.Manifest));
-    try std.testing.expectEqual(@as(usize, 288), @offsetOf(impl.Manifest, "image_size_bytes"));
-    try std.testing.expectEqual(@as(usize, 420), @offsetOf(impl.Manifest, "signature_len"));
-    try std.testing.expectEqual(@as(usize, 0), @offsetOf(impl.Cfg, "manifest_url"));
-    try std.testing.expectEqual(@as(usize, 256), @offsetOf(impl.Cfg, "pubkey_handle"));
-}
-
 // Orchestration / verify predicates
 
 test "chunkWant caps at the chunk size and passes a short tail through" {

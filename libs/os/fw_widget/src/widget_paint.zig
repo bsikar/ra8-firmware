@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the module-private paint helpers declared in
-//! `src/fw_widget_internal.h`. The geometry lives in `internal/paint.zig`;
-//! this file owns only the extern mirrors of the C types, the layout
+//! Pure-Zig API for the module-private paint helpers declared in
+//! `src/widget_paint.zig`. The geometry lives in `internal/paint.zig`;
+//! this file owns only the extern mirrors of the implementation types, the layout
 //! assertions that pin them, and the callback dispatch the sibling widget
 //! translation units link against.
 
@@ -39,7 +39,7 @@ pub const CanvasCaps = extern struct {
 };
 
 /// Draw backend of the published ABI (`fw_widget_paint_t`). Every member is
-/// optional because the C struct is zero-initialised by callers that bind only
+/// optional because the implementation struct is zero-initialised by callers that bind only
 /// the primitives they need.
 pub const Paint = extern struct {
     user: ?*anyopaque,
@@ -50,7 +50,7 @@ pub const Paint = extern struct {
         w: i32,
         h: i32,
         color: u32,
-    ) callconv(.c) void,
+    ) void,
     draw_text: ?*const fn (
         user: ?*anyopaque,
         x: i32,
@@ -58,13 +58,13 @@ pub const Paint = extern struct {
         str: [*:0]const u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void,
+    ) void,
     text_size: ?*const fn (
         user: ?*anyopaque,
         str: [*:0]const u8,
         out_w: *i32,
         out_h: *i32,
-    ) callconv(.c) void,
+    ) void,
     draw_text_face: ?*const fn (
         user: ?*anyopaque,
         x: i32,
@@ -73,14 +73,14 @@ pub const Paint = extern struct {
         face: u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void = null,
+    ) void = null,
     text_size_face: ?*const fn (
         user: ?*anyopaque,
         str: [*:0]const u8,
         face: u8,
         out_w: *i32,
         out_h: *i32,
-    ) callconv(.c) void = null,
+    ) void = null,
     draw_text_style: ?*const fn (
         user: ?*anyopaque,
         x: i32,
@@ -91,7 +91,7 @@ pub const Paint = extern struct {
         size: u8,
         fg: u32,
         bg: u32,
-    ) callconv(.c) void = null,
+    ) void = null,
     text_size_style: ?*const fn (
         user: ?*anyopaque,
         str: [*:0]const u8,
@@ -100,10 +100,10 @@ pub const Paint = extern struct {
         size: u8,
         out_w: *i32,
         out_h: *i32,
-    ) callconv(.c) void = null,
+    ) void = null,
     // RA8FW-951: canvas ops the desktop backend needs. A panel backend that
     // leaves them null keeps working; see paint_ops.zig for the fallbacks.
-    draw_line: ?*const fn (user: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) void = null,
+    draw_line: ?*const fn (user: ?*anyopaque, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) void = null,
     blit: ?*const fn (
         user: ?*anyopaque,
         x: i32,
@@ -113,9 +113,9 @@ pub const Paint = extern struct {
         pixels: [*]const u8,
         stride: i32,
         format: u8,
-    ) callconv(.c) void = null,
-    push_clip: ?*const fn (user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) callconv(.c) void = null,
-    pop_clip: ?*const fn (user: ?*anyopaque) callconv(.c) void = null,
+    ) void = null,
+    push_clip: ?*const fn (user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32) void = null,
+    pop_clip: ?*const fn (user: ?*anyopaque) void = null,
     fill_rect_alpha: ?*const fn (
         user: ?*anyopaque,
         x: i32,
@@ -124,7 +124,7 @@ pub const Paint = extern struct {
         h: i32,
         color: u32,
         alpha: u8,
-    ) callconv(.c) void = null,
+    ) void = null,
     caps: ?*const CanvasCaps = null,
 };
 
@@ -184,7 +184,7 @@ comptime {
 /// alignment, or a backend with no `text_size`) still lands at the inset. When
 /// the backend can measure, the glyph cell is centred vertically and the pen x
 /// follows `alignment`.
-pub fn priv_widget_text_pos(
+pub fn textPos(
     backend: *const Paint,
     rect: *const Rect,
     text: [*:0]const u8,
@@ -196,7 +196,7 @@ pub fn priv_widget_text_pos(
     styled: bool,
     out_x: *i32,
     out_y: *i32,
-) callconv(.c) void {
+) void {
     const inset = paint.insetPen(rect.*, pad);
     out_x.* = inset.x;
     out_y.* = inset.y;
@@ -223,13 +223,13 @@ pub fn priv_widget_text_pos(
 
 /// Fill `rect` with `fill`, framed by `border` when `border_w` is positive.
 /// A backend with no `fill_rect` paints nothing.
-pub fn priv_widget_fill_box(
+pub fn fillBox(
     backend: *const Paint,
     rect: *const Rect,
     fill: u32,
     border: u32,
     border_w: i16,
-) callconv(.c) void {
+) void {
     const fill_rect = backend.fill_rect orelse return;
 
     if (border_w <= 0) {
@@ -250,6 +250,6 @@ pub fn priv_widget_fill_box(
 }
 
 /// Filled width in pixels for a `value / total` bar spanning `width`.
-pub fn priv_widget_fill_frac(value: u32, total: u32, width: i32) callconv(.c) i32 {
+pub fn fillFrac(value: u32, total: u32, width: i32) i32 {
     return paint.fillFrac(value, total, width);
 }

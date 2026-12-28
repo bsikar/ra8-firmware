@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the on-screen-keyboard leaf widget declared in
+//! Pure-Zig API for the on-screen-keyboard leaf widget declared in
 //! `fw_widget_keyboard`: `fw_widget_keyboard_vtable` and
 //! `fw_widget_keyboard_init`.
 //!
@@ -57,30 +57,30 @@ const tag = "fw_widget_keyboard";
 /// `c_char` so the copy into the draw buffer stays signedness-free; the C
 /// field is one `char` either way.
 pub const KeyInfo = extern struct {
-    rect: Rect,
-    label: ?[*:0]const u8,
-    glyph: u8,
-    pad0: u8,
-    pad1: u16,
+    rect: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+    label: ?[*:0]const u8 = null,
+    glyph: u8 = 0,
+    pad0: u8 = 0,
+    pad1: u16 = 0,
     action: KeyAction = .other,
 };
 
 /// The injected keyboard-engine seam (`fw_widget_keyboard_ops_t`). Every
 /// callback is optional: an app that binds none leaves the widget inert but
-/// still well-behaved, which is what the C nullptr checks buy.
+/// still well-behaved, which is what the implementation nullptr checks buy.
 pub const Ops = extern struct {
     user: ?*anyopaque,
-    count: ?*const fn (user: ?*anyopaque) callconv(.c) u8,
-    key_info: ?*const fn (user: ?*anyopaque, idx: u8, out: *KeyInfo) callconv(.c) void,
-    hit: ?*const fn (user: ?*anyopaque, x: i32, y: i32) callconv(.c) u8,
-    apply: ?*const fn (user: ?*anyopaque, idx: u8) callconv(.c) bool,
+    count: ?*const fn (user: ?*anyopaque) u8,
+    key_info: ?*const fn (user: ?*anyopaque, idx: u8, out: *KeyInfo) void,
+    hit: ?*const fn (user: ?*anyopaque, x: i32, y: i32) u8,
+    apply: ?*const fn (user: ?*anyopaque, idx: u8) bool,
 };
 
 /// Caller-owned keyboard descriptor (`fw_widget_keyboard_t`).
 pub const Keyboard = extern struct {
     paint: ?*const Paint,
     ops: ?*const Ops,
-    on_commit: ?*const fn (w: *Widget) callconv(.c) void,
+    on_commit: ?*const fn (w: *Widget) void,
     bg: u32,
     key_face: u32,
     key_border: u32,
@@ -93,7 +93,7 @@ pub const Keyboard = extern struct {
 
 /// Draw one key: its bordered face, then its centred glyph or label.
 ///
-/// A character key wins over a label, matching the C precedence, and a key
+/// A character key wins over a label, matching the implementation precedence, and a key
 /// with neither draws just its face.
 fn drawKey(kbd: *const Keyboard, backend: *const Paint, info: *const KeyInfo) void {
     paint_ops.fillBox(backend, info.rect, kbd.key_face, kbd.key_border, kbd.border_w);
@@ -113,7 +113,7 @@ fn drawKey(kbd: *const Keyboard, backend: *const Paint, info: *const KeyInfo) vo
 }
 
 /// Fill the keyboard band, then paint every key the seam reports.
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const kbd: *const Keyboard = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = kbd.paint orelse return;
 
@@ -125,7 +125,7 @@ fn render(w: *Widget) callconv(.c) void {
 
     const n = count(kbd_ops.user);
     for (0..n) |i| {
-        var info = std.mem.zeroes(KeyInfo);
+        var info = KeyInfo{};
         key_info(kbd_ops.user, @intCast(i), &info);
         drawKey(kbd, backend, &info);
     }
@@ -135,7 +135,7 @@ fn render(w: *Widget) callconv(.c) void {
 ///
 /// The keyboard owns its whole band, so every touch is consumed even when it
 /// lands on a gap; a button event is declined so it can keep travelling.
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const kbd: *Keyboard = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
 
@@ -147,7 +147,7 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     if (idx == key.no_hit) return true;
 
     if (kbd.focused_field) |field| {
-        var info = std.mem.zeroes(KeyInfo);
+        var info = KeyInfo{};
         info.action = .other;
         if (ops.key_info) |key_info| {
             key_info(ops.user, idx, &info);
@@ -170,12 +170,12 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every on-screen keyboard.
-pub export fn fw_widget_keyboard_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_keyboard_vtable() *const Vtable {
     return &vtable;
 }
 
 /// Bind `w` to keyboard `kbd`: vtable, context, visible.
-pub export fn fw_widget_keyboard_init(w: ?*Widget, kbd: ?*Keyboard) callconv(.c) u16 {
+pub fn fw_widget_keyboard_init(w: ?*Widget, kbd: ?*Keyboard) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = kbd orelse return types.refuseNull(tag, "kbd must not be nullptr");
 

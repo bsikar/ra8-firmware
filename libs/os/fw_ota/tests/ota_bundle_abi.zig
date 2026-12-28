@@ -10,7 +10,7 @@ const fw_ota = @import("fw_ota");
 const fw_bundle = @import("fw_bundle");
 
 const err_code = fw_core.err;
-const ota = fw_ota.abi;
+const ota = fw_ota;
 
 const test_bank_bytes: usize = 4096;
 const test_pubkey: u32 = 0x0A8D2C0D;
@@ -39,7 +39,7 @@ var s_reset_calls: u32 = 0;
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
-export fn fw_ota_system_reset_hook() callconv(.c) void {
+fn testResetHook() void {
     s_reset_calls += 1;
 }
 
@@ -146,9 +146,10 @@ fn mockFlashReadback(ctx: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv
 }
 
 fn initOtaEnv() !void {
-    _ = ota.fw_ota_deinit();
+    _ = ota.deinit();
     s_env = .{};
     s_reset_calls = 0;
+    ota.setResetHook(testResetHook);
 
     const manifest_url = "https://example.invalid/manifest.json";
     var cfg = std.mem.zeroes(fw_ota.Cfg);
@@ -172,7 +173,7 @@ fn initOtaEnv() !void {
         .ctx = &s_env,
     };
     @memcpy(cfg.manifest_url[0..manifest_url.len], manifest_url);
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_init(&cfg));
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.init(&cfg));
 }
 
 test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
@@ -225,26 +226,26 @@ test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
     @memcpy(m.image_url[0..url.len], url);
 
     s_env.stream = container[0..total];
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_download_to_inactive_bank(&m));
-    try std.testing.expectEqual(fw_ota.state.verifying, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.downloadToInactiveBank(&m));
+    try std.testing.expectEqual(fw_ota.state.verifying, ota.getState());
     try std.testing.expectEqualSlices(u8, &payload, s_env.bank[0..test_image_bytes]);
 
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_verify_signature(&m));
-    try std.testing.expectEqual(fw_ota.state.committing, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.verifySignature(&m));
+    try std.testing.expectEqual(fw_ota.state.committing, ota.getState());
     try std.testing.expectEqual(@as(u32, fw_bundle.sig_slot_bytes), s_env.ecdsa_sig_len);
 
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_commit_and_reboot());
-    try std.testing.expectEqual(fw_ota.state.done, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.commitAndReboot());
+    try std.testing.expectEqual(fw_ota.state.done, ota.getState());
     try std.testing.expectEqual(test_bank_index, s_env.startup_idx);
     try std.testing.expectEqual(@as(u32, 1), s_reset_calls);
 
     // Corrupting the staged payload on verify fails without committing.
     try initOtaEnv();
     s_env.stream = container[0..total];
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_download_to_inactive_bank(&m));
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.downloadToInactiveBank(&m));
     s_env.bank[12] ^= 0xFF;
-    try std.testing.expectEqual(err_code.k_ra8_err_crc_mismatch, ota.fw_ota_verify_signature(&m));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_err_crc_mismatch, ota.verifySignature(&m));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
     try std.testing.expectEqual(@as(u8, 0xFF), s_env.startup_idx);
     try std.testing.expectEqual(@as(u32, 0), s_reset_calls);
 
@@ -252,9 +253,9 @@ test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
     try initOtaEnv();
     s_env.stream = container[0..total];
     s_env.reject_sig = true;
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_download_to_inactive_bank(&m));
-    try std.testing.expectEqual(err_code.k_ra8_err_validation_failed, ota.fw_ota_verify_signature(&m));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.downloadToInactiveBank(&m));
+    try std.testing.expectEqual(err_code.k_ra8_err_validation_failed, ota.verifySignature(&m));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
 }
 
 test "unadvertised streaming manifest at or above manifest_max_bytes is rejected instead of truncated" {
@@ -266,8 +267,8 @@ test "unadvertised streaming manifest at or above manifest_max_bytes is rejected
     s_env.advertised_len_override = 0;
 
     var manifest = std.mem.zeroes(fw_ota.Manifest);
-    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.fw_ota_check_for_update(&manifest));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.checkForUpdate(&manifest));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
 }
 
 test "verify rejects zero or oversized manifest signature_len before calling ecdsa" {
@@ -281,25 +282,26 @@ test "verify rejects zero or oversized manifest signature_len before calling ecd
     computeMockSha(&raw, &m.image_sha256);
 
     s_env.stream = &raw;
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_download_to_inactive_bank(&m));
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.downloadToInactiveBank(&m));
     m.signature_len = 0;
-    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.fw_ota_verify_signature(&m));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.verifySignature(&m));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
     try std.testing.expectEqual(@as(u32, 0), s_env.ecdsa_sig_len);
 
     try initOtaEnv();
     s_env.stream = &raw;
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_download_to_inactive_bank(&m));
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.downloadToInactiveBank(&m));
     m.signature_len = fw_ota.internal.signature_max_bytes + 1;
-    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.fw_ota_verify_signature(&m));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.verifySignature(&m));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
     try std.testing.expectEqual(@as(u32, 0), s_env.ecdsa_sig_len);
 }
 
 test "flash address overflow in inactive_bank_addr + bank_off is rejected before flash program" {
-    _ = ota.fw_ota_deinit();
+    _ = ota.deinit();
     s_env = .{};
     s_reset_calls = 0;
+    ota.setResetHook(testResetHook);
 
     const manifest_url = "https://example.invalid/manifest.json";
     var cfg = std.mem.zeroes(fw_ota.Cfg);
@@ -323,7 +325,7 @@ test "flash address overflow in inactive_bank_addr + bank_off is rejected before
         .ctx = &s_env,
     };
     @memcpy(cfg.manifest_url[0..manifest_url.len], manifest_url);
-    try std.testing.expectEqual(err_code.k_ra8_ok, ota.fw_ota_init(&cfg));
+    try std.testing.expectEqual(err_code.k_ra8_ok, ota.init(&cfg));
 
     var raw: [test_bank_bytes]u8 = @splat(0x55);
     var m = std.mem.zeroes(fw_ota.Manifest);
@@ -333,7 +335,7 @@ test "flash address overflow in inactive_bank_addr + bank_off is rejected before
     m.image_size_bytes = raw.len;
     m.signature_len = 64;
     s_env.stream = &raw;
-    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.fw_ota_download_to_inactive_bank(&m));
-    try std.testing.expectEqual(fw_ota.state.failed, ota.fw_ota_get_state());
+    try std.testing.expectEqual(err_code.k_ra8_err_invalid_size, ota.downloadToInactiveBank(&m));
+    try std.testing.expectEqual(fw_ota.state.failed, ota.getState());
     try std.testing.expectEqual(@as(usize, 0), s_env.programmed);
 }

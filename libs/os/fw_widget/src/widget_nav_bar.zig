@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the navigation-strip leaf widget declared in
+//! Pure-Zig API for the navigation-strip leaf widget declared in
 //! `fw_widget_nav_bar`: `fw_widget_nav_bar_vtable` and
 //! `fw_widget_nav_bar_init`.
 //!
@@ -48,13 +48,13 @@ const tag = "fw_widget_nav_bar";
 
 /// Caller-owned navigation-strip descriptor (`fw_widget_nav_bar_t`).
 ///
-/// `items` is the C `const char* const*`: a bare pointer to `count` label
+/// `items` is the implementation `const char* const*`: a bare pointer to `count` label
 /// strings. It becomes a slice at the top of `render`, so the rest of this
 /// file indexes a bounded thing rather than a raw pointer.
 pub const NavBar = extern struct {
     paint: ?*const Paint,
     items: ?[*]const ?[*:0]const u8,
-    on_select: ?*const fn (w: *Widget, index: u16) callconv(.c) void,
+    on_select: ?*const fn (w: *Widget, index: u16) void,
     bg: u32,
     fg_active: u32,
     fg_muted: u32,
@@ -127,7 +127,7 @@ fn drawItem(backend: *const Paint, cell: Rect, label: ?[*:0]const u8, icon: Icon
 }
 
 /// Fill the strip, then centre each item's label in its own cell.
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const nav: *const NavBar = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = nav.paint orelse return;
 
@@ -147,7 +147,7 @@ fn render(w: *Widget) callconv(.c) void {
 
 /// Route a touch to the cell it hit; a tap off the strip is declined so it can
 /// keep travelling.
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const nav: *NavBar = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
 
@@ -166,12 +166,12 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every navigation strip.
-pub export fn fw_widget_nav_bar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_nav_bar_vtable() *const Vtable {
     return &vtable;
 }
 
 /// Bind `w` to navigation strip `nav`: vtable, context, visible.
-pub fn fw_widget_nav_bar_init(w: ?*Widget, nav: ?*NavBar) callconv(.c) u16 {
+pub fn fw_widget_nav_bar_init(w: ?*Widget, nav: ?*NavBar) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = nav orelse return types.refuseNull(tag, "nav must not be nullptr");
 

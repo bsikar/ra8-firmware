@@ -53,15 +53,15 @@ const s_books = [_]abi.WidgetBook{
 };
 const s_nav_items = [_][*:0]const u8{ "Library", "Store", "Settings" };
 
-fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
+fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
     _ = abi.fw_gfx_rect(x, y, w, h, color, true);
 }
 
-fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
     _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, fg, bg);
 }
 
-fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) void {
     var w: u32 = 0;
     var h: u32 = 0;
     _ = abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &w, &h);

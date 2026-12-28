@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the reflowed-reading-body leaf widget declared in
+//! Pure-Zig API for the reflowed-reading-body leaf widget declared in
 //! `fw_widget_reflow_view`: `fw_widget_reflow_view_vtable` and
 //! `fw_widget_reflow_view_init`.
 //!
@@ -52,20 +52,20 @@ const tag = "fw_widget_reflow_view";
 /// inline figure handled the tap (for tap-to-zoom), inhibiting the page turn.
 pub const Ops = extern struct {
     user: ?*anyopaque,
-    render_page: ?*const fn (user: ?*anyopaque, page: u16, body: *const Rect) callconv(.c) void,
+    render_page: ?*const fn (user: ?*anyopaque, page: u16, body: *const Rect) void,
     follow_link: ?*const fn (
         user: ?*anyopaque,
         page: u16,
         x: i32,
         y: i32,
         out_page: *u16,
-    ) callconv(.c) bool,
+    ) bool,
     open_figure: ?*const fn (
         user: ?*anyopaque,
         page: u16,
         x: i32,
         y: i32,
-    ) callconv(.c) bool = null,
+    ) bool = null,
 };
 
 /// Caller-owned reflow-view descriptor (`fw_widget_reflow_view_t`).
@@ -142,7 +142,7 @@ fn openFigure(w: *Widget, view: *const ReflowView, event: *const Event) bool {
 
 /// Clear the widget rect, then ask the seam to paint the current page inside
 /// the body rect.
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const view: *const ReflowView = @ptrCast(@alignCast(w.ctx orelse return));
 
     if (view.paint) |backend| {
@@ -165,7 +165,7 @@ fn render(w: *Widget) callconv(.c) void {
 
 /// Follow a link or open a figure if the tap lands on one, otherwise turn the
 /// page. Every body touch is consumed, including a boundary tap that changes nothing.
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const view: *ReflowView = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
 
@@ -185,12 +185,12 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every reflow view.
-pub export fn fw_widget_reflow_view_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_reflow_view_vtable() *const Vtable {
     return &vtable;
 }
 
 /// Bind `w` to reflow view `view`: vtable, context, visible.
-pub export fn fw_widget_reflow_view_init(w: ?*Widget, view: ?*ReflowView) callconv(.c) u16 {
+pub fn fw_widget_reflow_view_init(w: ?*Widget, view: ?*ReflowView) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = view orelse return types.refuseNull(tag, "view must not be nullptr");
 

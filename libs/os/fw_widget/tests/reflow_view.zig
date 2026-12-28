@@ -70,7 +70,7 @@ fn reset() void {
     figure_answer = false;
 }
 
-fn fillRect(user: ?*anyopaque, x: i32, y: i32, wid: i32, hei: i32, color: u32) callconv(.c) void {
+fn fillRect(user: ?*anyopaque, x: i32, y: i32, wid: i32, hei: i32, color: u32) void {
     _ = user;
     fills += 1;
     last_fill_rect = .{ .x = x, .y = y, .w = wid, .h = hei };
@@ -84,14 +84,14 @@ const backend: abi.Paint = .{
     .text_size = null,
 };
 
-fn paintPage(user: ?*anyopaque, page: u16, body: *const abi.Rect) callconv(.c) void {
+fn paintPage(user: ?*anyopaque, page: u16, body: *const abi.Rect) void {
     _ = user;
     page_paints += 1;
     last_paint_page = page;
     last_body = body.*;
 }
 
-fn followLink(user: ?*anyopaque, page: u16, x: i32, y: i32, out_page: *u16) callconv(.c) bool {
+fn followLink(user: ?*anyopaque, page: u16, x: i32, y: i32, out_page: *u16) bool {
     _ = user;
     link_calls += 1;
     last_link_page = page;
@@ -102,7 +102,7 @@ fn followLink(user: ?*anyopaque, page: u16, x: i32, y: i32, out_page: *u16) call
     return true;
 }
 
-fn openFigure(user: ?*anyopaque, page: u16, x: i32, y: i32) callconv(.c) bool {
+fn openFigure(user: ?*anyopaque, page: u16, x: i32, y: i32) bool {
     _ = user;
     figure_calls += 1;
     last_figure_page = page;

@@ -34,7 +34,7 @@ const Recorder = struct {
         last_message = null;
     }
 
-    fn drawText(_: ?*anyopaque, x: i32, y: i32, text: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
+    fn drawText(_: ?*anyopaque, x: i32, y: i32, text: [*:0]const u8, fg: u32, bg: u32) void {
         var draw: Draw = .{ .x = x, .y = y, .fg = fg, .bg = bg, .text = undefined };
         const source = std.mem.span(text);
         @memcpy(draw.text[0..source.len], source);

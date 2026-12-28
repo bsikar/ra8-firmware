@@ -92,17 +92,17 @@ var measure_avail_h: i32 = 0;
 var measure_answer_w: i32 = 0;
 var measure_answer_h: i32 = 0;
 
-fn onRender(w: *abi.Widget) callconv(.c) void {
+fn onRender(w: *abi.Widget) void {
     if (renders < rendered.len) rendered[renders] = w.action_id;
     renders += 1;
 }
 
-fn onInput(_: *abi.Widget, _: *const abi.Event) callconv(.c) bool {
+fn onInput(_: *abi.Widget, _: *const abi.Event) bool {
     inputs += 1;
     return consume;
 }
 
-fn onMeasure(_: *abi.Widget, avail_w: i32, avail_h: i32, out_w: *i32, out_h: *i32) callconv(.c) void {
+fn onMeasure(_: *abi.Widget, avail_w: i32, avail_h: i32, out_w: *i32, out_h: *i32) void {
     measure_calls += 1;
     measure_avail_w = avail_w;
     measure_avail_h = avail_h;

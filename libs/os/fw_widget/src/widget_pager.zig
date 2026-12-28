@@ -98,7 +98,7 @@ fn rangeLabel(buffer: []u8, pager: *const Pager, page: u16, pages: u16) ![:0]u8 
     return std.fmt.bufPrintSentinel(buffer, "{d} to {d} of {d}", .{ first, last, pager.item_count }, 0);
 }
 
-fn render(w: *Widget) callconv(.c) void {
+fn render(w: *Widget) void {
     const pager: *const Pager = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = pager.paint orelse return;
     ops.fillBox(backend, w.rect, pager.bg, pager.bg, geometry.no_inset);
@@ -117,7 +117,7 @@ fn render(w: *Widget) callconv(.c) void {
     drawText(backend, .{ .x = w.rect.x + right_edge, .y = w.rect.y, .w = w.rect.w - right_edge, .h = w.rect.h }, next_label, next_color, pager.bg, pager.text_face, pager.text_weight, pager.text_size);
 }
 
-fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onInput(w: *Widget, event: *const Event) bool {
     const pager: *Pager = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
     if (w.rect.w <= 0 or w.rect.h <= 0) return false;
@@ -143,11 +143,11 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
 
 const vtable: Vtable = .{ .measure = null, .render = render, .on_input = onInput };
 
-pub fn fw_widget_pager_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_pager_vtable() *const Vtable {
     return &vtable;
 }
 
-pub fn fw_widget_pager_init(w: ?*Widget, pager: ?*Pager) callconv(.c) u16 {
+pub fn fw_widget_pager_init(w: ?*Widget, pager: ?*Pager) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = pager orelse return types.refuseNull(tag, "pager must not be nullptr");
     descriptor.page = clampPage(descriptor.page, pageCount(descriptor.item_count, descriptor.page_capacity));

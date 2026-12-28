@@ -18,7 +18,7 @@ const height = 16;
 const Grid = struct {
     pixels: [width * height]u32 = @splat(0),
 
-    fn put(user: ?*anyopaque, x: i32, y: i32, color: u32) callconv(.c) void {
+    fn put(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
         const self: *Grid = @ptrCast(@alignCast(user.?));
         if (x < 0 or y < 0 or x >= width or y >= height) return;
         self.pixels[@as(usize, @intCast(y)) * width + @as(usize, @intCast(x))] = color;

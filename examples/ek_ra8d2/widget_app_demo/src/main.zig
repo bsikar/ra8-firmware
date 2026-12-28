@@ -147,7 +147,7 @@ fn activeName(reg: *const abi.AppRegistry) [*:0]const u8 {
     return (act orelse return "?").name orelse "?";
 }
 
-fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn statusRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return));
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_status_bg, true);
@@ -156,7 +156,7 @@ fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
     _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, "SW1 < prev    SW2 next >    tap a tab", &abi.fw_gfx_font_8x16, k_col_dim, k_col_status_bg);
 }
 
-fn contentRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn contentRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const c: *const WaContent = @ptrCast(@alignCast(w.ctx orelse return));
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, c.bg, true);
@@ -170,7 +170,7 @@ fn contentRender(w_opt: ?*abi.Widget) callconv(.c) void {
     }
 }
 
-fn tabbarRender(w_opt: ?*abi.Widget) callconv(.c) void {
+fn tabbarRender(w_opt: ?*abi.Widget) void {
     const w = w_opt orelse return;
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return));
     var n: u16 = 0;
@@ -189,7 +189,7 @@ fn tabbarRender(w_opt: ?*abi.Widget) callconv(.c) void {
     }
 }
 
-fn tabbarOnInput(w_opt: ?*abi.Widget, ev: *const abi.WidgetEvent) callconv(.c) bool {
+fn tabbarOnInput(w_opt: ?*abi.Widget, ev: *const abi.WidgetEvent) bool {
     const w = w_opt orelse return false;
     if (ev.kind != abi.k_ra8_widget_ev_touch) return false;
     const ch: *const WaChrome = @ptrCast(@alignCast(w.ctx orelse return false));

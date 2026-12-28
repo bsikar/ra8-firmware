@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exported API for the push-button leaf widget: what used to be
-//! `src/fw_widget_button.c`. The interactive counterpart to the label -- a
+//! Pure-Zig API for the push-button leaf widget: what used to be
+//! `fw_widget`. The interactive counterpart to the label -- a
 //! bordered face that latches on a tap -- so unlike the label this vtable
 //! carries an `on_input`. The widget tree's shared types live in
 //! `widget_abi_types.zig` and the geometry in `internal/paint.zig`.
@@ -38,7 +38,7 @@ const tag = "fw_widget_button";
 pub const Button = extern struct {
     paint: ?*const Paint,
     text: ?[*:0]const u8,
-    on_press: ?*const fn (w: *Widget) callconv(.c) void,
+    on_press: ?*const fn (w: *Widget) void,
     fg: u32,
     face: u32,
     face_pressed: u32,
@@ -83,7 +83,7 @@ comptime {
 /// Vtable `render`: paint the bordered face for the current latch state, then
 /// the label over it. The label is drawn on the face colour, not on a separate
 /// background, so a pressed button's text sits on `face_pressed`.
-fn renderButton(w: *Widget) callconv(.c) void {
+fn renderButton(w: *Widget) void {
     const button: *const Button = @ptrCast(@alignCast(w.ctx orelse return));
     const backend = button.paint orelse return;
 
@@ -100,7 +100,7 @@ fn renderButton(w: *Widget) callconv(.c) void {
 /// latch is unconditional: flip `pressed`, bump `presses`, self-invalidate
 /// with the fast hint so only this rect re-flushes, then fire `on_press`. A
 /// button-kind event is declined so it keeps routing to other widgets.
-fn onButtonInput(w: *Widget, event: *const Event) callconv(.c) bool {
+fn onButtonInput(w: *Widget, event: *const Event) bool {
     const button: *Button = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
 
@@ -120,12 +120,12 @@ const button_vtable: Vtable = .{
 };
 
 /// `fw_widget_button_vtable`: the shared button vtable, in static storage.
-pub fn fw_widget_button_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_button_vtable() *const Vtable {
     return &button_vtable;
 }
 
 /// `fw_widget_button_init`: bind `w` to render and latch `button`.
-pub export fn fw_widget_button_init(w: ?*Widget, button: ?*Button) callconv(.c) u16 {
+pub fn fw_widget_button_init(w: ?*Widget, button: ?*Button) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = button orelse return types.refuseNull(tag, "button must not be nullptr");
 

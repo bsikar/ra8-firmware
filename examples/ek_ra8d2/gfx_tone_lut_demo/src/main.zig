@@ -53,8 +53,8 @@ const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
 const k_display_backend_lcd_ra8_glcdc = display_pal.backend_lcd_ra8_glcdc;
-extern const fw_gfx_font_8x16: GfxFont;
-extern const k_ra8_gfx_tone_lut_nominal: ToneLut;
+const fw_gfx_font_8x16 = gfx.font.font_8x16;
+const k_ra8_gfx_tone_lut_nominal = gfx.gfx.tone_lut_nominal;
 const GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,

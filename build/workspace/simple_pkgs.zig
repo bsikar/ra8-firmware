@@ -61,7 +61,6 @@ const simple_table = [_]SimpleSpec{
         .name = "fw_box",
         .root = "libs/core/fw_box",
         .mod_src = "src/fw_box.zig",
-        .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
         .extra_mod = .{
             .name = "core",
             .src = "src/internal/root.zig",
@@ -69,7 +68,6 @@ const simple_table = [_]SimpleSpec{
             .wire_into_lib = true,
         },
         .lib_src = "src/fw_box.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
     },
     .{
         .name = "fw_rpc_rtos",
@@ -203,8 +201,7 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/os/fw_wdt_supervisor",
         .mod_src = "src/fw_wdt_supervisor.zig",
         .mod_target_bound = true,
-        .lib_src = "src/wdt_supervisor.zig",
-        .off_target_opt = true,
+        .lib_src = "src/fw_wdt_supervisor.zig",
     },
     // Media / UI / Codecs / Host
     .{
@@ -239,7 +236,7 @@ const simple_table = [_]SimpleSpec{
         .name = "fw_gfx",
         .root = "libs/os/fw_gfx",
         .mod_src = "src/fw_gfx.zig",
-        .lib_src = "src/gfx.zig",
+        .lib_src = "src/fw_gfx.zig",
         .sections = true,
     },
     .{
@@ -254,7 +251,6 @@ const simple_table = [_]SimpleSpec{
         .name = "fw_ui",
         .root = "libs/os/fw_ui",
         .mod_src = "src/fw_ui.zig",
-        .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
         .extra_mod = .{
             .name = "core",
             .src = "src/internal/root.zig",
@@ -262,7 +258,6 @@ const simple_table = [_]SimpleSpec{
             .wire_into_lib = true,
         },
         .lib_src = "src/fw_ui.zig",
-        .lib_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
     },
     .{
         .name = "fw_net_policy",
@@ -344,6 +339,7 @@ const simple_table = [_]SimpleSpec{
         .mod_name = "example_helpers",
         .mod_src = "src/root.zig",
         .mod_target_bound = true,
+        .mod_deps = &.{.{ .dep = "fw_box", .mod = "fw_box" }},
         .free_unwind_none = true,
     },
 };

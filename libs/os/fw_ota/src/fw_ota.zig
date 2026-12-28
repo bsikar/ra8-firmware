@@ -1,32 +1,44 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package facade for `libs/os/fw_ota`: exposes the OTA ABI structs,
-//! state constants, and extern C ABI entry points without exporting symbols.
+//! Public pure-Zig module root for `fw_ota` (no C-ABI exports or weak symbols).
 
-pub const internal = @import("internal/root.zig");
+const ota = @import("ota.zig");
+const impl = ota.internal;
 
-pub const err = internal.err;
-pub const state = internal.state;
+pub const parse = ota.parse;
+pub const internal = impl;
+pub const RuntimeState = ota.RuntimeState;
 
-pub const chunk_bytes = internal.chunk_bytes;
-pub const manifest_max_bytes = internal.manifest_max_bytes;
-pub const sha256_bytes = internal.sha256_bytes;
-pub const url_max_bytes = internal.url_max_bytes;
-pub const version_str_bytes = internal.version_str_bytes;
-pub const max_image_bytes = internal.max_image_bytes;
+pub const err = impl.err;
+pub const state = impl.state;
+pub const chunk_bytes = impl.chunk_bytes;
+pub const manifest_max_bytes = impl.manifest_max_bytes;
+pub const sha256_bytes = impl.sha256_bytes;
+pub const signature_max_bytes = impl.signature_max_bytes;
+pub const url_max_bytes = impl.url_max_bytes;
+pub const version_str_bytes = impl.version_str_bytes;
+pub const max_image_bytes = impl.max_image_bytes;
 
-pub const CryptoIface = internal.CryptoIface;
-pub const Cfg = internal.Cfg;
-pub const Manifest = internal.Manifest;
-pub const Progress = internal.Progress;
+pub const ResetHook = impl.ResetHook;
+pub const NetIface = impl.NetIface;
+pub const CryptoIface = impl.CryptoIface;
+pub const FlashIface = impl.FlashIface;
+pub const Cfg = impl.Cfg;
+pub const Manifest = impl.Manifest;
+pub const Progress = impl.Progress;
 
-pub const abi = struct {
-    pub extern fn fw_ota_init(cfg: ?*const Cfg) callconv(.c) u16;
-    pub extern fn fw_ota_deinit() callconv(.c) u16;
-    pub extern fn fw_ota_get_state() callconv(.c) u8;
-    pub extern fn fw_ota_check_for_update(out_manifest: ?*Manifest) callconv(.c) u16;
-    pub extern fn fw_ota_download_to_inactive_bank(manifest: ?*const Manifest) callconv(.c) u16;
-    pub extern fn fw_ota_verify_signature(manifest: ?*const Manifest) callconv(.c) u16;
-    pub extern fn fw_ota_commit_and_reboot() callconv(.c) u16;
-};
+pub const init = ota.init;
+pub const deinit = ota.deinit;
+pub const getState = ota.getState;
+pub const checkForUpdate = ota.checkForUpdate;
+pub const downloadToInactiveBank = ota.downloadToInactiveBank;
+pub const verifySignature = ota.verifySignature;
+pub const commitAndReboot = ota.commitAndReboot;
+pub const runStep = ota.runStep;
+pub const runFullUpdate = ota.runFullUpdate;
+pub const setState = ota.setState;
+pub const setResetHook = ota.setResetHook;
+pub const stateView = ota.stateView;
+pub const stateMut = ota.stateMut;
+pub const pipelineState = ota.pipelineState;

@@ -80,50 +80,11 @@ const RsipSha256Ctx = extern struct {
     initialized: u8 = 0,
 };
 
-const OtaManifest = extern struct {
-    version: [32]u8 = @splat(0),
-    image_url: [256]u8 = @splat(0),
-    image_size_bytes: u32 = 0,
-    image_sha256: [32]u8 = @splat(0),
-    signature: [96]u8 = @splat(0),
-    signature_len: u16 = 0,
-};
-
-const OtaNetIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, *u32) callconv(.c) u16 = null,
-    read: ?*const fn (?*anyopaque, [*]u8, u32, *u32) callconv(.c) u16 = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    ctx: ?*anyopaque = null,
-};
-
-const OtaCryptoIface = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16 = null,
-    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16 = null,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16 = null,
-    ctx: ?*anyopaque = null,
-};
-
-const OtaFlashIface = extern struct {
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) u16 = null,
-    program: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16 = null,
-    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) u16 = null,
-    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16 = null,
-    inactive_bank_addr: u32 = 0,
-    bank_size_bytes: u32 = 0,
-    inactive_bank_index: u8 = 0,
-    ctx: ?*anyopaque = null,
-};
-
-const OtaCfg = extern struct {
-    manifest_url: [256]u8 = @splat(0),
-    pubkey_handle: u32 = 0,
-    on_progress: ?*const anyopaque = null,
-    net: OtaNetIface = .{},
-    crypto: OtaCryptoIface = .{},
-    flash: OtaFlashIface = .{},
-    run_as_thread: bool = false,
-};
+const OtaManifest = ota.Manifest;
+const OtaNetIface = ota.NetIface;
+const OtaCryptoIface = ota.CryptoIface;
+const OtaFlashIface = ota.FlashIface;
+const OtaCfg = ota.Cfg;
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -150,18 +111,12 @@ inline fn ra8_rsip_sha256_update(ctx: *RsipSha256Ctx, data: [*]const u8, len: u3
 inline fn ra8_rsip_sha256_final(ctx: *RsipSha256Ctx, digest_out: [*]u8) u16 {
     return hal.rsip.sha256Final(@ptrCast(ctx), digest_out[0..32]);
 }
-inline fn fw_ota_init(cfg: *const OtaCfg) u16 {
-    return ota.abi.fw_ota_init(@ptrCast(cfg));
-}
-const fw_ota_deinit = ota.abi.fw_ota_deinit;
-inline fn fw_ota_download_to_inactive_bank(manifest: *const OtaManifest) u16 {
-    return ota.abi.fw_ota_download_to_inactive_bank(@ptrCast(manifest));
-}
-inline fn fw_ota_verify_signature(manifest: *const OtaManifest) u16 {
-    return ota.abi.fw_ota_verify_signature(@ptrCast(manifest));
-}
-const fw_ota_commit_and_reboot = ota.abi.fw_ota_commit_and_reboot;
-const fw_ota_get_state = ota.abi.fw_ota_get_state;
+const fw_ota_init = ota.init;
+const fw_ota_deinit = ota.deinit;
+const fw_ota_download_to_inactive_bank = ota.downloadToInactiveBank;
+const fw_ota_verify_signature = ota.verifySignature;
+const fw_ota_commit_and_reboot = ota.commitAndReboot;
+const fw_ota_get_state = ota.getState;
 
 var s_net_source: AppNetSource = .{};
 var s_sha_ctx: RsipSha256Ctx = .{};

@@ -25,11 +25,11 @@ fn observeInvalidate(w: *abi.Widget, _: abi.types.Refresh) void {
     damaged = w.rect;
 }
 
-fn fillRect(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, color: u32) callconv(.c) void {
+fn fillRect(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, color: u32) void {
     fills += 1;
     last_color = color;
 }
-fn drawText(_: ?*anyopaque, _: i32, _: i32, text: [*:0]const u8, _: u32, _: u32) callconv(.c) void {
+fn drawText(_: ?*anyopaque, _: i32, _: i32, text: [*:0]const u8, _: u32, _: u32) void {
     draws += 1;
     last_text = text;
 }
