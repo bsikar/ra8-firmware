@@ -83,12 +83,7 @@ pub fn verify(
     return code(.ok);
 }
 
-/// Preserved C-ABI export of the Ed25519 verify backend (`ra8_appimg_verify_fn`).
-pub export fn ra8_appimg_ed25519_verify(
-    ctx: ?*anyopaque,
-    msg: ?*const WireMsg,
-    signature: ?[*]const u8,
-    public_key: ?[*]const u8,
-) callconv(.c) u16 {
-    return verify(ctx, msg, signature, public_key);
-}
+const compat = @import("compat_exports.zig");
+
+/// Preserved `.fwapp`/`.rmod` Ed25519 verify C-ABI entry point, isolated in `compat_exports.zig`.
+pub const ra8_appimg_ed25519_verify = compat.ra8_appimg_ed25519_verify;

@@ -268,9 +268,9 @@ pub const CapabilityPolicy = struct {
 // ---------------------------------------------------------------------------
 
 pub const MpuAccess = enum(u2) {
-    priv_rw_only = 0b00,
+    privileged_rw_only = 0b00,
     all_rw = 0b01,
-    priv_ro_only = 0b10,
+    privileged_ro_only = 0b10,
     all_ro = 0b11,
 };
 
@@ -399,7 +399,7 @@ pub fn buildMpuPlan(
             .kind = .stack_guard,
             .base = layout.ram_base,
             .size = layout.stack_guard_bytes,
-            .access = .priv_ro_only,
+            .access = .privileged_ro_only,
             .xn = true,
             .pxn = true,
             .attr_index = layout.ram_attr_index,
@@ -456,7 +456,7 @@ fn validateSingleRegion(r: MpuRegion) FwappError!void {
     if (end64 > @as(u64, std.math.maxInt(u32)) + 1) return FwappError.InvalidGeometry;
 
     // Enforce strict W^X: writable regions MUST have XN = true.
-    const is_writable = (r.access == .all_rw or r.access == .priv_rw_only);
+    const is_writable = (r.access == .all_rw or r.access == .privileged_rw_only);
     if (is_writable and !r.xn) return FwappError.MpuWxViolation;
 }
 

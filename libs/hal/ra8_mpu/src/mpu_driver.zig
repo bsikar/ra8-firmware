@@ -35,15 +35,14 @@ pub const MpuError = enum(u16) {
 
 const tag: [:0]const u8 = "MPU";
 
-const logEmitError = @import("fw_core").log.emitError;
-const hal_abi = hal.abi;
+const compat = @import("compat_exports.zig");
 
-const hwDsb = hal_abi.ra8_hw_dsb;
-const hwIsb = hal_abi.ra8_hw_isb;
+pub const setErrorLogHook = compat.setErrorLogHook;
+pub const setBarrierHooks = compat.setBarrierHooks;
 
 inline fn dsb() void {
     if (build_config.off_target) {
-        hwDsb();
+        compat.offTargetDsb();
     } else {
         asm volatile ("dsb sy" ::: .{ .memory = true });
     }
@@ -51,7 +50,7 @@ inline fn dsb() void {
 
 inline fn isb() void {
     if (build_config.off_target) {
-        hwIsb();
+        compat.offTargetIsb();
     } else {
         asm volatile ("isb sy" ::: .{ .memory = true });
     }
@@ -294,7 +293,7 @@ const fake = if (builtin.is_test) struct {
 } else struct {};
 
 fn hwLogError(msg: [:0]const u8) void {
-    logEmitError(tag.ptr, msg.ptr);
+    compat.emitError(tag.ptr, msg.ptr);
 }
 
 fn hwDsbFn() void {

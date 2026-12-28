@@ -31,26 +31,26 @@ var log_calls: usize = 0;
 var last_tag: [*:0]const u8 = "";
 var last_message: [*:0]const u8 = "";
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn recordLog(tag: [*:0]const u8, message: [*:0]const u8) void {
     log_calls += 1;
     last_tag = tag;
     last_message = message;
 }
 
-// The host build routes the barriers through the stub translation unit, so
-// the test binary supplies the same two symbols.
 var dsb_calls: usize = 0;
 var isb_calls: usize = 0;
 
-export fn ra8_hw_dsb() void {
+fn recordDsb() void {
     dsb_calls += 1;
 }
 
-export fn ra8_hw_isb() void {
+fn recordIsb() void {
     isb_calls += 1;
 }
 
 fn setup(dregion: u8) void {
+    abi.setErrorLogHook(&recordLog);
+    abi.setBarrierHooks(&recordDsb, &recordIsb);
     const mpu = abi.testRegs();
     mpu.* = .{};
     mpu.TYPE = @as(u32, dregion) << 8;

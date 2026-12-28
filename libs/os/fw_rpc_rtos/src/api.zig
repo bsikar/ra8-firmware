@@ -17,9 +17,9 @@ pub const Handle = *anyopaque;
 
 pub const Api = struct {
     /// `tx_queue_send`.
-    send: *const fn (queue: Handle, source: *anyopaque, wait: Ulong) callconv(.c) Uint,
+    send: *const fn (queue: Handle, source: *anyopaque, wait: Ulong) Uint,
     /// `tx_queue_receive`.
-    receive: *const fn (queue: Handle, destination: *anyopaque, wait: Ulong) callconv(.c) Uint,
+    receive: *const fn (queue: Handle, destination: *anyopaque, wait: Ulong) Uint,
     /// `tx_queue_info_get`. Every output but `enqueued` and
     /// `available_storage` is passed as null.
     info_get: *const fn (
@@ -30,7 +30,7 @@ pub const Api = struct {
         first_suspended: ?*?*anyopaque,
         suspended_count: ?*Ulong,
         next_queue: ?*?*anyopaque,
-    ) callconv(.c) Uint,
+    ) Uint,
 };
 
 /// The return values this binding tells apart. Every other one is a failure.

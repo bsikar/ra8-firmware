@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Stand-in for `ra8_log_emit_error` in the ABI tests: counts the calls and
-//! keeps the last tag and message (truncated like the C buffers were, 63 and
-//! 95 bytes) for the tests to read back.
-//! (RA8FW-628).
+//! Pure-Zig stand-in for error logging in the `fw_ota` tests: counts the calls
+//! and keeps the last tag and message (truncated to 63 and 95 bytes) for the
+//! tests to read back (RA8FW-628).
 
 const std = @import("std");
 
@@ -19,14 +18,10 @@ fn keep(buffer: []u8, text: [*:0]const u8) void {
     buffer[len] = 0;
 }
 
-fn emitError(tag_text: [*:0]const u8, message_text: [*:0]const u8) callconv(.c) void {
+pub fn emitError(tag_text: [*:0]const u8, message_text: [*:0]const u8) void {
     log_calls += 1;
     keep(&last_tag, tag_text);
     keep(&last_message, message_text);
-}
-
-comptime {
-    @export(&emitError, .{ .name = "ra8_log_emit_error" });
 }
 
 pub fn reset() void {

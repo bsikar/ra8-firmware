@@ -29,19 +29,78 @@ const decode = @import("fault_decode");
 const record = @import("fault_record");
 const scb = @import("fault_scb");
 
+pub const Last = record.Last;
+pub const Frame = record.Frame;
+pub const Diagnostics = record.Diagnostics;
+
+pub const ErrorLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+pub const ErrorLogValFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+pub const FatalErrorFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn;
+
+var log_error_hook: ?ErrorLogFn = null;
+var log_error_val_hook: ?ErrorLogValFn = null;
+var fatal_error_hook: ?FatalErrorFn = null;
+
+pub fn setLogErrorHook(hook: ?ErrorLogFn) void {
+    log_error_hook = hook;
+}
+
+pub fn setLogErrorValHook(hook: ?ErrorLogValFn) void {
+    log_error_val_hook = hook;
+}
+
+pub fn setFatalErrorHook(hook: ?FatalErrorFn) void {
+    fatal_error_hook = hook;
+}
+
+fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
+    if (log_error_hook) |hook| {
+        hook(tag_str, message);
+        return;
+    }
+    if (comptime !@import("builtin").is_test) {
+        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8) callconv(.c) void, .{
+            .name = "ra8_log_emit_error",
+            .linkage = .weak,
+        });
+        if (sym) |f| f(tag_str, message);
+    }
+}
+
+fn emitErrorVal(tag_str: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (log_error_val_hook) |hook| {
+        hook(tag_str, message, value);
+        return;
+    }
+    if (comptime !@import("builtin").is_test) {
+        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8, u32) callconv(.c) void, .{
+            .name = "ra8_log_emit_error_val",
+            .linkage = .weak,
+        });
+        if (sym) |f| f(tag_str, message, value);
+    }
+}
+
+fn fatalError(tag_str: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
+    if (fatal_error_hook) |hook| hook(tag_str, message, err);
+    if (comptime !@import("builtin").is_test) {
+        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8, u32) callconv(.c) noreturn, .{
+            .name = "ra8_fatal_error",
+            .linkage = .weak,
+        });
+        if (sym) |f| f(tag_str, message, err);
+    }
+    @panic("ra8_fatal_error");
+}
+
 const tag: [*:0]const u8 = "EXC";
 
-// COMPAT(@fw-final-integrator): link-time extern sinks retained until fault
-// callers wire `fw_core.Logger` / `fw_core.Assert` directly.
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_fatal_error(tag: [*:0]const u8, message: [*:0]const u8, err: u32) callconv(.c) noreturn;
+/// Pure-Zig post-decode persistence sink invoked after the SRAM snapshot is complete.
+pub const PersistFn = *const fn (decoded: *const volatile record.Last) void;
 
-/// The post-decode persistence sink, `ra8_exception_persist_fn`.
-pub const PersistFn = *const fn (decoded: *const volatile record.Last) callconv(.c) void;
-
-/// The one fixed-SRAM snapshot, at a linker-stable address a debugger reads
-/// by name with zero code running.
+/// Permanent ARMv8-M linker/debugger symbol: the one fixed-SRAM fault snapshot,
+/// at a linker-stable address a debugger or emulator reads by name with zero
+/// code running.
 pub export var g_ra8_exception_last: record.Last = .{};
 
 /// The snapshot as the fault path touches it: every access volatile, so the
@@ -63,11 +122,11 @@ const nmi_stage_cell: *volatile u32 = &nmi_stage;
 /// crash-log code.
 var persist: ?PersistFn = null;
 
-pub export fn ra8_exception_set_persist_hook(hook: ?PersistFn) callconv(.c) void {
+pub fn setPersistHook(hook: ?PersistFn) void {
     persist = hook;
 }
 
-pub export fn ra8_exception_capture_diagnostics(out: ?*record.Diagnostics) callconv(.c) void {
+pub fn captureDiagnostics(out: ?*record.Diagnostics) void {
     // A null argument is tolerated and returns silently: the fault path must
     // never log from here.
     const slot = out orelse return;
@@ -137,10 +196,10 @@ fn logFaultDump(
 ) void {
     const CompatSink = struct {
         pub fn err(_: @This(), _: []const u8, message: [:0]const u8) void {
-            ra8_log_emit_error(tag, message.ptr);
+            emitError(tag, message.ptr);
         }
         pub fn errVal(_: @This(), _: []const u8, message: [:0]const u8, value: u32) void {
-            ra8_log_emit_error_val(tag, message.ptr, value);
+            emitErrorVal(tag, message.ptr, value);
         }
     };
     logFaultDumpWith(CompatSink{}, frame, exc_number, diag, nmisr);
@@ -156,7 +215,7 @@ fn snapshot(frame: ?*const record.Frame, exc_number: u32) record.Diagnostics {
     if (frame) |f| last.frame = f.*;
 
     var diag: record.Diagnostics = undefined;
-    ra8_exception_capture_diagnostics(&diag);
+    captureDiagnostics(&diag);
     last.diag = diag;
 
     last.nmisr = nmi_stage_cell.*;
@@ -165,6 +224,8 @@ fn snapshot(frame: ?*const record.Frame, exc_number: u32) record.Diagnostics {
     return diag;
 }
 
+/// Permanent ARMv8-M ISR vector entry point called from assembly fault
+/// handlers (`vector_table.zig`, `secure_exception.zig`) following AAPCS.
 pub export fn ra8_exception_report(
     frame: ?*const record.Frame,
     exc_number: u32,
@@ -178,12 +239,14 @@ pub export fn ra8_exception_report(
     // Step 2: best-effort logging, strictly after the snapshot.
     logFaultDump(frame, exc_number, &diag, last.nmisr);
 
-    // Step 3: halt at a named symbol on target; through the overridable
-    // fatal hook on host so unit tests can longjmp out.
+    // Step 3: halt at a named symbol on target; through the injectable/weak
+    // fatal hook on host so unit tests can trap/longjmp out.
     if (comptime halt.on_target) halt.spin();
-    ra8_fatal_error(tag, "fault", exc_number);
+    fatalError(tag, "fault", exc_number);
 }
 
+/// Permanent ARMv8-M ISR vector entry point called from the assembly NMI
+/// handler (`nmi_exception.zig`) following AAPCS.
 pub export fn ra8_exception_report_nmi(
     frame: ?*const record.Frame,
     nmisr: u32,

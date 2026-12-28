@@ -19,6 +19,8 @@ pub const shcsr_addr = drv.shcsr_addr;
 pub const shcsr_memfaultena = drv.shcsr_memfaultena;
 pub const testRegs = drv.testRegs;
 pub const testShcsr = drv.testShcsr;
+pub const setErrorLogHook = drv.setErrorLogHook;
+pub const setBarrierHooks = drv.setBarrierHooks;
 
 pub const configure = drv.configure;
 pub const enable = drv.enable;

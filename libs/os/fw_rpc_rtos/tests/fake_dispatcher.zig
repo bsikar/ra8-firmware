@@ -50,7 +50,7 @@ pub fn dispatch(
     param_1: tx.Ulong,
     param_2: tx.Ulong,
     param_3: tx.Ulong,
-) callconv(.c) tx.Ulong {
+) tx.Ulong {
     if (count < capacity) log[count] = .{
         .request = request,
         .params = .{ param_1, param_2, param_3 },

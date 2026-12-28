@@ -23,7 +23,7 @@ comptime {
 var live_backend: fake.Fake = .{};
 var live_caps: u32 = fake.all;
 
-fn entry(request: u32, p1: abi.Word, p2: abi.Word, p3: abi.Word) callconv(.c) u32 {
+fn entry(request: u32, p1: abi.Word, p2: abi.Word, p3: abi.Word) u32 {
     const caller: kernel.Caller = .{
         .app_id = "com.example.notes",
         .capabilities = live_caps,

@@ -18,13 +18,14 @@ comptime {
 var log_calls: u32 = 0;
 var last_message: [*:0]const u8 = "";
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
+fn recordLog(tag: [*:0]const u8, message: [*:0]const u8) void {
     _ = tag;
     log_calls += 1;
     last_message = message;
 }
 
 fn resetLog() void {
+    abi.setErrorLogHook(&recordLog);
     log_calls = 0;
     last_message = "";
 }

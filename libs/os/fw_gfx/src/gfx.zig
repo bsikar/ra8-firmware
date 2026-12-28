@@ -62,9 +62,9 @@ pub fn stateMut() *impl.State {
 }
 
 /// Optional hardware-acceleration callback signatures mirroring `fw_gfx_accel_t`.
-pub const AccelFillRectFn = *const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) u16;
-pub const AccelBlitGray8Fn = *const fn (?*anyopaque, [*]const u8, u16, u16, i32, i32, i32, i32, i32, i32) callconv(.c) u16;
-pub const AccelBlitFn = *const fn (?*anyopaque, *const anyopaque, u16, u16, u8, i32, i32, i32, i32, i32, i32) callconv(.c) u16;
+pub const AccelFillRectFn = *const fn (?*anyopaque, i32, i32, u16, u16, u32) u16;
+pub const AccelBlitGray8Fn = *const fn (?*anyopaque, [*]const u8, u16, u16, i32, i32, i32, i32, i32, i32) u16;
+pub const AccelBlitFn = *const fn (?*anyopaque, *const anyopaque, u16, u16, u8, i32, i32, i32, i32, i32, i32) u16;
 
 /// C ABI mirror of `fw_gfx_accel_t` (`fw_gfx_accel`).
 pub const Accel = extern struct {

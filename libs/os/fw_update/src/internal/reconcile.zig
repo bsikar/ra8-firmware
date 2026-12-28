@@ -104,12 +104,12 @@ pub const Report = extern struct {
 
 /// `fw_reconcile_ops_t` (7 pointer slots).
 pub const Ops = extern struct {
-    nv_load: ?*const fn (?*anyopaque, *NvState) callconv(.c) u16,
-    nv_save: ?*const fn (?*anyopaque, *const NvState) callconv(.c) u16,
-    query_companion: ?*const fn (?*anyopaque, u32, *u32, ?*u32) callconv(.c) u16,
-    apply_companion: ?*const fn (?*anyopaque, *const bundle.ImageDesc) callconv(.c) u16,
-    backoff_delay: ?*const fn (?*anyopaque, u32, u8, u32) callconv(.c) u16,
-    on_safe_state: ?*const fn (?*anyopaque, u32, *const NvState) callconv(.c) void,
+    nv_load: ?*const fn (?*anyopaque, *NvState) u16,
+    nv_save: ?*const fn (?*anyopaque, *const NvState) u16,
+    query_companion: ?*const fn (?*anyopaque, u32, *u32, ?*u32) u16,
+    apply_companion: ?*const fn (?*anyopaque, *const bundle.ImageDesc) u16,
+    backoff_delay: ?*const fn (?*anyopaque, u32, u8, u32) u16,
+    on_safe_state: ?*const fn (?*anyopaque, u32, *const NvState) void,
     ctx: ?*anyopaque,
 };
 

@@ -228,7 +228,7 @@ test "a request the manager does not serve takes the queue down too" {
     try bench.init();
     // A dispatcher that serves nothing: every request is TX_NOT_AVAILABLE.
     const Deaf = struct {
-        fn dispatch(_: tx.Ulong, _: tx.Ulong, _: tx.Ulong, _: tx.Ulong) callconv(.c) tx.Ulong {
+        fn dispatch(_: tx.Ulong, _: tx.Ulong, _: tx.Ulong, _: tx.Ulong) tx.Ulong {
             return dispatcher.not_available;
         }
     };

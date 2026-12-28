@@ -37,13 +37,13 @@ fn qidFrom(handle: tx.Handle) u32 {
 
 const std = @import("std");
 
-fn kernelSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn kernelSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
     _ = wait;
     const vt = bound_vtable orelse return 0xFF;
     return mapStatus(vt.send(vt.ctx, qidFrom(queue), @ptrCast(source), default_msg_bytes));
 }
 
-fn kernelReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn kernelReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
     _ = wait;
     const vt = bound_vtable orelse return 0xFF;
     return mapStatus(vt.receive(vt.ctx, qidFrom(queue), @ptrCast(destination), default_msg_bytes));
@@ -57,7 +57,7 @@ fn kernelInfoGet(
     first_suspended: ?*?*anyopaque,
     suspended_count: ?*tx.Ulong,
     next_queue: ?*?*anyopaque,
-) callconv(.c) tx.Uint {
+) tx.Uint {
     _ = name;
     _ = first_suspended;
     _ = suspended_count;

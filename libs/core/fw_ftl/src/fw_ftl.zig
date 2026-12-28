@@ -16,7 +16,9 @@ pub const mount_core = @import("internal/mount.zig");
 
 const Err = core.Err;
 
-const ra8_log_emit_error = @import("fw_core").log.emitError;
+const compat = @import("compat_exports.zig");
+pub const setErrorLogHook = compat.setErrorLogHook;
+const ra8_log_emit_error = compat.emitError;
 
 const tag: [*:0]const u8 = "fw_ftl";
 

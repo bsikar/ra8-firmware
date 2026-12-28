@@ -74,7 +74,7 @@ fn check(self: *FakeQueue, message: *anyopaque, wait: tx.Ulong) tx.Uint {
     return tx.Status.success;
 }
 
-fn send(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn send(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
     const self = from(queue);
     self.sends += 1;
     if (self.force_send) |status| return status;
@@ -88,7 +88,7 @@ fn send(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Ui
     return tx.Status.success;
 }
 
-fn receive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
+fn receive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
     const self = from(queue);
     self.receives += 1;
     if (self.force_receive) |status| return status;
@@ -111,7 +111,7 @@ fn infoGet(
     first_suspended: ?*?*anyopaque,
     suspended_count: ?*tx.Ulong,
     next_queue: ?*?*anyopaque,
-) callconv(.c) tx.Uint {
+) tx.Uint {
     const self = from(queue);
     self.infos += 1;
     if (self.force_info) |status| return status;

@@ -666,19 +666,19 @@ const AccelSpy = struct {
     fail_next: bool = false,
 };
 
-fn spyFill(ctx: ?*anyopaque, _: i32, _: i32, _: u16, _: u16, _: u32) callconv(.c) u16 {
+fn spyFill(ctx: ?*anyopaque, _: i32, _: i32, _: u16, _: u16, _: u32) u16 {
     const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
     spy.fills += 1;
     return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;
 }
 
-fn spyBlitGray8(ctx: ?*anyopaque, _: [*]const u8, _: u16, _: u16, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) callconv(.c) u16 {
+fn spyBlitGray8(ctx: ?*anyopaque, _: [*]const u8, _: u16, _: u16, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) u16 {
     const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
     spy.gray_blits += 1;
     return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;
 }
 
-fn spyBlit(ctx: ?*anyopaque, _: *const anyopaque, _: u16, _: u16, _: u8, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) callconv(.c) u16 {
+fn spyBlit(ctx: ?*anyopaque, _: *const anyopaque, _: u16, _: u16, _: u8, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) u16 {
     const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
     spy.blits += 1;
     return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;

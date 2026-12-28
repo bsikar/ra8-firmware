@@ -76,7 +76,7 @@ pub fn fill(module: Module, out_row: ?*Row) ErrCode {
     return Err.ok;
 }
 
-test "fw_clock_ra8_resolve rejects null out_row and resets row on unknown kind or index" {
+test "fill rejects null out_row and resets row on unknown kind or index" {
     try std.testing.expectEqual(Err.invalid_arg, fill(.{ .kind = 1, .index = 0 }, null));
 
     var row: Row = .{ .domain = 99, .gate = 0x1234, .has_domain = true, .has_gate = true };
@@ -91,7 +91,7 @@ test "fw_clock_ra8_resolve rejects null out_row and resets row on unknown kind o
     try std.testing.expect(!row.has_gate);
 }
 
-test "fw_clock_ra8_resolve fills domain-only and gated rows from table" {
+test "fill populates domain-only and gated rows from table" {
     var core_row: Row = undefined;
     try std.testing.expectEqual(Err.ok, fill(.{ .kind = 1, .index = 0 }, &core_row));
     try std.testing.expect(core_row.has_domain);
