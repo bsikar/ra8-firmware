@@ -98,14 +98,14 @@ comptime {
 
 // `mount.zig` owns these; they are the only way this file reaches the medium.
 pub const MountOps = struct {
-    crc32: *const fn (?[*]const u8, u32) u32 = mount_impl.priv_cache_store_crc32,
-    sector_read: *const fn (?*const Store, u32, ?[*]u8) RawErr = mount_impl.priv_cache_store_sector_read,
-    sector_write: *const fn (?*Store, u32, ?[*]const u8) RawErr = mount_impl.priv_cache_store_sector_write,
-    sector_release: *const fn (?*Store, u32) RawErr = mount_impl.priv_cache_store_sector_release,
-    index_find: *const fn (?*const Store, u32) i32 = mount_impl.priv_cache_store_index_find,
-    index_add: *const fn (?*Store, u32, u32, u16, u32, bool) i32 = mount_impl.priv_cache_store_index_add,
-    super_write: *const fn (?*Store, u32) RawErr = mount_impl.priv_cache_store_super_write,
-    dir_save: *const fn (?*Store, ?*u32) RawErr = mount_impl.priv_cache_store_dir_save,
+    crc32: *const fn (?[*]const u8, u32) u32 = mount_impl.crc32,
+    sector_read: *const fn (?*const Store, u32, ?[*]u8) RawErr = mount_impl.sectorRead,
+    sector_write: *const fn (?*Store, u32, ?[*]const u8) RawErr = mount_impl.sectorWrite,
+    sector_release: *const fn (?*Store, u32) RawErr = mount_impl.sectorRelease,
+    index_find: *const fn (?*const Store, u32) i32 = mount_impl.indexFind,
+    index_add: *const fn (?*Store, u32, u32, u16, u32, bool) i32 = mount_impl.indexAdd,
+    super_write: *const fn (?*Store, u32) RawErr = mount_impl.superWrite,
+    dir_save: *const fn (?*Store, ?*u32) RawErr = mount_impl.dirSave,
     nor_close: *const fn (?*anyopaque) u32 = mount_impl.norClose,
 };
 

@@ -117,7 +117,7 @@ fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) abi.Ra8Err {
+pub fn rtosSyncInit() callconv(.c) abi.Ra8Err {
     if (sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -126,7 +126,7 @@ pub fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) abi.Ra8Err {
+pub fn rtosSyncDeinit() callconv(.c) abi.Ra8Err {
     if (!sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -146,7 +146,7 @@ pub fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_bind_sync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(sync_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;
@@ -162,3 +162,6 @@ pub fn priv_ra8_esp_hosted_rtos_bind_sync(out_opt: ?*abi.HostedOsiFuncs) callcon
     out._h_destroy_semaphore = hDestroySemaphore;
     return abi.k_ra8_ok;
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_rtos_bind_sync = rtosBindSync;

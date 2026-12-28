@@ -17,7 +17,7 @@ fn replySta(_: *c.Link, req: *const schema.RpcMessage, _: usize) ?schema.RpcMess
 
 test "sta_cfg_set and wifi_join encode credentials and connect" {
     stub.reset(replySta);
-    var cfg = std.mem.zeroes(c.StaCfg);
+    var cfg: c.StaCfg = .{};
     try std.testing.expectEqual(@as(u16, 0), sta.fw_c6link_sta_cfg_set(&cfg, "bench-ap", "secret123"));
     try std.testing.expectEqual(@as(u8, 8), cfg.ssid_len);
     try std.testing.expectEqual(@as(u8, 9), cfg.pass_len);

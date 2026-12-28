@@ -39,30 +39,30 @@ fn state(ctx: ?*anyopaque) ?*arena.Arena {
 }
 
 /// `priv_c6link_arena_alloc`: the allocator's `alloc` row.
-pub fn priv_c6link_arena_alloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
+pub fn arenaAlloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
     const a = state(ctx) orelse return null;
     return @ptrCast(a.alloc(size));
 }
 
 /// `priv_c6link_arena_free`: the allocator's `free` row.
-pub fn priv_c6link_arena_free(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
+pub fn arenaFree(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
     const a = state(ctx) orelse return;
     a.free(pointer);
 }
 
 /// `priv_c6link_arena_reset`: empty the link's arena; null is ignored.
-pub fn priv_c6link_arena_reset(link: ?*anyopaque) callconv(.c) void {
+pub fn arenaReset(link: ?*anyopaque) callconv(.c) void {
     const a = state(link) orelse return;
     a.reset();
 }
 
 /// `priv_c6link_arena_bind`: point an allocator descriptor at the link's arena.
-pub fn priv_c6link_arena_bind(out: ?*Allocator, link: ?*anyopaque) callconv(.c) void {
+pub fn arenaBind(out: ?*Allocator, link: ?*anyopaque) callconv(.c) void {
     const o = out orelse return;
     if (link == null) return;
     o.* = .{
-        .alloc = priv_c6link_arena_alloc,
-        .free = priv_c6link_arena_free,
+        .alloc = arenaAlloc,
+        .free = arenaFree,
         .allocator_data = link,
     };
 }

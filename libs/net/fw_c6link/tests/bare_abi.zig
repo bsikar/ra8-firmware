@@ -29,7 +29,7 @@ test "all five bare requests encode and match their response IDs" {
     var link = stub.openLink();
     for (cases) |tc| {
         stub.reset(replyOk);
-        try std.testing.expectEqual(@as(u16, 0), bare.priv_c6link_bare_req(&link, @backingInt(tc.req)));
+        try std.testing.expectEqual(@as(u16, 0), bare.bareReqAbi(&link, @backingInt(tc.req)));
         try std.testing.expectEqual(@as(usize, 1), stub.state.calls);
         try std.testing.expectEqual(tc.req, stub.state.last_req.msg_id);
         try std.testing.expectEqual(@backingInt(tc.resp), stub.state.resp_ids[0]);
@@ -39,7 +39,7 @@ test "all five bare requests encode and match their response IDs" {
 test "null link and non-bare id fail cleanly" {
     stub.reset(replyOk);
     var link = stub.openLink();
-    try std.testing.expectEqual(@as(u16, 0x504), bare.priv_c6link_bare_req(null, 280));
-    try std.testing.expectEqual(@as(u16, 0x107), bare.priv_c6link_bare_req(&link, 278));
+    try std.testing.expectEqual(@as(u16, 0x504), bare.bareReqAbi(null, 280));
+    try std.testing.expectEqual(@as(u16, 0x107), bare.bareReqAbi(&link, 278));
     try std.testing.expectEqual(@as(usize, 0), stub.state.calls);
 }

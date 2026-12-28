@@ -74,7 +74,7 @@ fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
     defer std.crypto.secureZero(u8, std.mem.asBytes(&req));
 
     var take = c.TakeCtx{ .link = link, .out = null, .rpc_id = Id.set_config };
-    return rpc_call.call(link, &req, .resp_wifi_set_config, take_mod.priv_c6link_take_resp, &take);
+    return rpc_call.call(link, &req, .resp_wifi_set_config, take_mod.takeResp, &take);
 }
 
 /// `fw_c6link_wifi_join`: store the credentials, then ask to connect.

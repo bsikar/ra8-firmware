@@ -25,7 +25,7 @@ test "fw_version copies fields and handles guards/errors" {
     fw_resp_code = 0;
     stub.reset(replyFw);
     var link = stub.openLink();
-    var out = std.mem.zeroes(c.FwVersion);
+    var out: c.FwVersion = .{};
     try std.testing.expectEqual(@as(u16, 0), fw.fw_c6link_fw_version(&link, &out));
     try std.testing.expectEqual(schema.RpcId.req_get_coprocessor_fw_version, stub.state.last_req.msg_id);
     try std.testing.expectEqual(@as(u32, 2), out.major);

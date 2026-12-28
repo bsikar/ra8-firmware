@@ -58,7 +58,7 @@ var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
 var tx_name_esph_buf: [8:0]tx.CHAR = "esph_buf".*;
 var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
 
-pub fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
+pub fn rtosPoolInit() callconv(.c) abi.Ra8Err {
     if (pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -88,7 +88,7 @@ pub fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
+pub fn rtosPoolDeinit() callconv(.c) abi.Ra8Err {
     if (!pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -106,7 +106,7 @@ pub fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_pool_stats(
+pub fn rtosPoolStats(
     out_available: ?*u32,
     out_fragments: ?*u32,
 ) callconv(.c) void {
@@ -119,7 +119,7 @@ pub fn priv_ra8_esp_hosted_rtos_pool_stats(
     if (out_fragments) |ptr| ptr.* = @intCast(fragments);
 }
 
-pub fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
+pub fn rtosAlloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
     if (!pool_state.ready) return null;
     if (size == 0 or size > alloc_max) return null;
     if (align_val == 0 or align_val > align_max or (align_val & (align_val - 1)) != 0) return null;
@@ -141,7 +141,7 @@ pub fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) callconv(.c
     return @ptrFromInt(aligned);
 }
 
-pub fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
+pub fn rtosRelease(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
         return abi.k_ra8_err_null_ptr;
@@ -165,7 +165,7 @@ pub fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.R
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_block_size(
+pub fn rtosBlockSize(
     ptr_opt: ?*const anyopaque,
     out_size_opt: ?*usize,
 ) callconv(.c) abi.Ra8Err {
@@ -187,7 +187,7 @@ pub fn priv_ra8_esp_hosted_rtos_block_size(
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_queue_words(item_bytes: u32) callconv(.c) u32 {
+pub fn rtosQueueWords(item_bytes: u32) callconv(.c) u32 {
     if (item_bytes == 0 or item_bytes > queue_words_max * queue_word_bytes) return 0;
     return (item_bytes + (queue_word_bytes - 1)) / queue_word_bytes;
 }
@@ -209,46 +209,46 @@ fn hMemset(buf_opt: ?*anyopaque, val: i32, len: usize) callconv(.c) ?*anyopaque 
 }
 
 fn hMalloc(size: usize) callconv(.c) ?*anyopaque {
-    return priv_ra8_esp_hosted_rtos_alloc(size, align_none);
+    return rtosAlloc(size, align_none);
 }
 
 fn hCalloc(blk_no: usize, size: usize) callconv(.c) ?*anyopaque {
     if (blk_no == 0 or size == 0) return null;
     if (blk_no > alloc_max / size) return null;
     const total = blk_no * size;
-    const p = priv_ra8_esp_hosted_rtos_alloc(total, align_none) orelse return null;
+    const p = rtosAlloc(total, align_none) orelse return null;
     const bytes: [*]u8 = @ptrCast(p);
     @memset(bytes[0..total], 0);
     return p;
 }
 
 fn hFree(ptr: ?*anyopaque) callconv(.c) void {
-    _ = priv_ra8_esp_hosted_rtos_release(ptr);
+    _ = rtosRelease(ptr);
 }
 
 fn hRealloc(mem_opt: ?*anyopaque, newsize: usize) callconv(.c) ?*anyopaque {
-    const mem = mem_opt orelse return priv_ra8_esp_hosted_rtos_alloc(newsize, align_none);
+    const mem = mem_opt orelse return rtosAlloc(newsize, align_none);
     if (newsize == 0) {
-        _ = priv_ra8_esp_hosted_rtos_release(mem);
+        _ = rtosRelease(mem);
         return null;
     }
     var oldsize: usize = 0;
-    if (priv_ra8_esp_hosted_rtos_block_size(mem, &oldsize) != abi.k_ra8_ok) return null;
-    const fresh = priv_ra8_esp_hosted_rtos_alloc(newsize, align_none) orelse return null;
+    if (rtosBlockSize(mem, &oldsize) != abi.k_ra8_ok) return null;
+    const fresh = rtosAlloc(newsize, align_none) orelse return null;
     const dst: [*]u8 = @ptrCast(fresh);
     const src: [*]const u8 = @ptrCast(mem);
     const n = @min(oldsize, newsize);
     @memcpy(dst[0..n], src[0..n]);
-    _ = priv_ra8_esp_hosted_rtos_release(mem);
+    _ = rtosRelease(mem);
     return fresh;
 }
 
 fn hMallocAlign(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
-    return priv_ra8_esp_hosted_rtos_alloc(size, align_val);
+    return rtosAlloc(size, align_val);
 }
 
 fn hFreeAlign(ptr: ?*anyopaque) callconv(.c) void {
-    _ = priv_ra8_esp_hosted_rtos_release(ptr);
+    _ = rtosRelease(ptr);
 }
 
 fn findQueueSlot(handle_opt: ?*const anyopaque) ?*QueueSlot {
@@ -261,7 +261,7 @@ fn findQueueSlot(handle_opt: ?*const anyopaque) ?*QueueSlot {
 }
 
 fn hCreateQueue(qnum_elem: u32, qitem_size: u32) callconv(.c) ?*anyopaque {
-    const words = priv_ra8_esp_hosted_rtos_queue_words(qitem_size);
+    const words = rtosQueueWords(qitem_size);
     if (!pool_state.ready or words == 0) return null;
     if (qnum_elem == 0 or qnum_elem > queue_elems_max) return null;
 
@@ -332,7 +332,7 @@ fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;
@@ -362,17 +362,25 @@ comptime {
 }
 
 test "adversarial rtos_pool: queue_words resists u32 overflow and block_size rejects sub-header pointers" {
-    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0));
-    try std.testing.expectEqual(@as(u32, 1), priv_ra8_esp_hosted_rtos_queue_words(1));
-    try std.testing.expectEqual(@as(u32, 16), priv_ra8_esp_hosted_rtos_queue_words(64));
-    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(65));
-    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0xFFFF_FFFD));
-    try std.testing.expectEqual(@as(u32, 0), priv_ra8_esp_hosted_rtos_queue_words(0xFFFF_FFFF));
+    try std.testing.expectEqual(@as(u32, 0), rtosQueueWords(0));
+    try std.testing.expectEqual(@as(u32, 1), rtosQueueWords(1));
+    try std.testing.expectEqual(@as(u32, 16), rtosQueueWords(64));
+    try std.testing.expectEqual(@as(u32, 0), rtosQueueWords(65));
+    try std.testing.expectEqual(@as(u32, 0), rtosQueueWords(0xFFFF_FFFD));
+    try std.testing.expectEqual(@as(u32, 0), rtosQueueWords(0xFFFF_FFFF));
 
     var sz: usize = 999;
     try std.testing.expectEqual(
         abi.k_ra8_err_invalid_arg,
-        priv_ra8_esp_hosted_rtos_block_size(@ptrFromInt(4), &sz),
+        rtosBlockSize(@ptrFromInt(4), &sz),
     );
     try std.testing.expectEqual(@as(usize, 999), sz);
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_rtos_alloc = rtosAlloc;
+pub const priv_ra8_esp_hosted_rtos_bind_pool = rtosBindPool;
+pub const priv_ra8_esp_hosted_rtos_block_size = rtosBlockSize;
+pub const priv_ra8_esp_hosted_rtos_pool_stats = rtosPoolStats;
+pub const priv_ra8_esp_hosted_rtos_queue_words = rtosQueueWords;
+pub const priv_ra8_esp_hosted_rtos_release = rtosRelease;

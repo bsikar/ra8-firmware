@@ -29,7 +29,7 @@ pub fn ra8_esp_hosted_port_set_event_cb(
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_osi_dispatch_event(
+pub fn osiDispatchEvent(
     base_opt: ?[*:0]const u8,
     event_id: i32,
     data: ?*const anyopaque,
@@ -49,7 +49,7 @@ fn eventPost(
     ticks_to_wait: u32,
 ) callconv(.c) i32 {
     _ = ticks_to_wait;
-    return priv_ra8_esp_hosted_osi_dispatch_event(event_base, event_id, event_data, event_data_size);
+    return osiDispatchEvent(event_base, event_id, event_data, event_data_size);
 }
 
 fn eventWifiPost(
@@ -59,13 +59,13 @@ fn eventWifiPost(
     ticks_to_wait: u32,
 ) callconv(.c) i32 {
     _ = ticks_to_wait;
-    return priv_ra8_esp_hosted_osi_dispatch_event(event_base_wifi, event_id, event_data, event_data_size);
+    return osiDispatchEvent(event_base_wifi, event_id, event_data, event_data_size);
 }
 
 fn hPrintf(level: i32, tag: ?[*:0]const u8, format: ?[*:0]const u8, ...) callconv(.c) void {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
-    abi.priv_ra8_esp_hosted_log_vwrite(level, tag, format, abi.va.fromLocal(&ap));
+    abi.logVwrite(level, tag, format, abi.va.fromLocal(&ap));
 }
 
 fn hInitHook() callconv(.c) void {
@@ -117,7 +117,7 @@ fn hStartHostPowerSave(power_save_type: u32) callconv(.c) i32 {
     return abi.RET_FAIL;
 }
 
-pub fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
+pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
     const table = table_opt orelse return false;
     inline for (@typeInfo(abi.HostedOsiFuncs).@"struct".field_names) |fname| {
         if (@field(table.*, fname) == null) return false;
@@ -125,21 +125,21 @@ pub fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedOsiFuncs
     return true;
 }
 
-pub fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(osi_tag, "vtable");
         return abi.k_ra8_err_null_ptr;
     };
     out.* = .{};
 
-    var err = abi.priv_ra8_esp_hosted_rtos_bind(out);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_rtos_bind_pool(out);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_rtos_bind_sync(out);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_gpio_bind(out);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_spi_bind(out);
+    var err = abi.rtosBind(out);
+    if (err == abi.k_ra8_ok) err = abi.rtosBindPool(out);
+    if (err == abi.k_ra8_ok) err = abi.rtosBindSync(out);
+    if (err == abi.k_ra8_ok) err = abi.gpioBind(out);
+    if (err == abi.k_ra8_ok) err = abi.spiBind(out);
     if (err != abi.k_ra8_ok) return err;
 
-    abi.priv_ra8_esp_hosted_osi_bind_absent(out);
+    abi.osiBindAbsent(out);
 
     out._h_event_post = eventPost;
     out._h_event_wifi_post = eventWifiPost;
@@ -149,7 +149,7 @@ pub fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(
     out._h_config_host_power_save_hal_impl = hConfigHostPowerSave;
     out._h_start_host_power_save_hal_impl = hStartHostPowerSave;
 
-    if (!priv_ra8_esp_hosted_osi_is_complete(out)) return abi.k_ra8_err_invalid_state;
+    if (!osiIsComplete(out)) return abi.k_ra8_err_invalid_state;
     return abi.k_ra8_ok;
 }
 
@@ -177,3 +177,8 @@ pub fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
     cfg.clk_mhz = abi.H_SPI_FD_CLK_MHZ;
     return cfg;
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_osi_bind_all = osiBindAll;
+pub const priv_ra8_esp_hosted_osi_dispatch_event = osiDispatchEvent;
+pub const priv_ra8_esp_hosted_osi_is_complete = osiIsComplete;

@@ -307,12 +307,16 @@ fn bridgeState() callconv(.c) *State {
 }
 
 comptime {
-    if (!use_archive_state and !builtin.is_test) {
-        @export(&ra8_usb_pal_init, .{ .name = "ra8_usb_pal_init" });
-        @export(&ra8_usb_pal_ep_open, .{ .name = "ra8_usb_pal_ep_open" });
-        @export(&ra8_usb_pal_ep_send, .{ .name = "ra8_usb_pal_ep_send" });
-        @export(&ra8_usb_pal_ep_recv, .{ .name = "ra8_usb_pal_ep_recv" });
-        @export(&bridgeState, .{ .name = "ra8_usb_pal_state" });
+    if (!builtin.is_test) {
+        if (use_archive_state) {
+            @export(&bridgeState, .{ .name = "ra8_usb_pal_state", .linkage = .weak });
+        } else {
+            @export(&ra8_usb_pal_init, .{ .name = "ra8_usb_pal_init" });
+            @export(&ra8_usb_pal_ep_open, .{ .name = "ra8_usb_pal_ep_open" });
+            @export(&ra8_usb_pal_ep_send, .{ .name = "ra8_usb_pal_ep_send" });
+            @export(&ra8_usb_pal_ep_recv, .{ .name = "ra8_usb_pal_ep_recv" });
+            @export(&bridgeState, .{ .name = "ra8_usb_pal_state" });
+        }
     }
 }
 

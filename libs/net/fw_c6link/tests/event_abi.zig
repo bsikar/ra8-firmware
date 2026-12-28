@@ -12,7 +12,7 @@ const schema = c6proto.schema;
 
 const Seen = struct {
     emits: usize = 0,
-    ev: c.Event = std.mem.zeroes(c.Event),
+    ev: c.Event = .{},
 };
 
 var seen: Seen = .{};
@@ -23,7 +23,7 @@ fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
 }
 
 fn run(msg: *const schema.RpcMessage) !c.Event {
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.event_cb = onEvent;
     seen = .{};
     event_abi.dispatch(&link, msg);
@@ -66,7 +66,7 @@ test "disconnected event copies ssid, reason, rssi and bssid" {
 }
 
 test "scan done sets link flag and emits scan_done event" {
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.event_cb = onEvent;
     seen = .{};
     const msg = schema.RpcMessage.initEvent(0, .{ .sta_scan_done = .{} });

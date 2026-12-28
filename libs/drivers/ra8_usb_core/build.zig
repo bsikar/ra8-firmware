@@ -186,6 +186,21 @@ pub fn build(b: *std.Build) void {
     dcd_opts.addOption(bool, "log_info", false);
     const dcd_opts_mod = dcd_opts.createModule();
 
+    _ = b.addModule("ux_dcd_ra8_usb", .{
+        .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "fw_core", .module = fw_core_mod },
+            .{ .name = "ra8_hal", .module = ra8_hal_mod },
+            .{ .name = "ra8_regs", .module = ra8_regs_mod },
+            .{ .name = "ra8_usb_pal", .module = ra8_usb_pal_mod },
+            .{ .name = "usb_types", .module = usb_types_mod },
+            .{ .name = "ra8_usb_core_runtime", .module = compat_mod },
+            .{ .name = "usb_dcd_options", .module = dcd_opts_mod },
+        },
+    });
+
     addFreestandingChecks(b, dcd_opts_mod);
     addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, usb_types_mod, fw_core_mod, ra8_hal_mod, ra8_regs_mod, ra8_usb_pal_mod, dcd_opts_mod);
 }

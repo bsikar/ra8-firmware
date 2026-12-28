@@ -274,10 +274,14 @@ fn bridgeState() callconv(.c) *State {
 }
 
 comptime {
-    if (!use_archive_state and !builtin.is_test) {
-        @export(&bridgeSendFrame, .{ .name = "ra8_net_pal_send_frame" });
-        @export(&bridgeRecvFrame, .{ .name = "ra8_net_pal_recv_frame" });
-        @export(&bridgeState, .{ .name = "ra8_net_pal_state" });
+    if (!builtin.is_test) {
+        if (use_archive_state) {
+            @export(&bridgeState, .{ .name = "ra8_net_pal_state", .linkage = .weak });
+        } else {
+            @export(&bridgeSendFrame, .{ .name = "ra8_net_pal_send_frame" });
+            @export(&bridgeRecvFrame, .{ .name = "ra8_net_pal_recv_frame" });
+            @export(&bridgeState, .{ .name = "ra8_net_pal_state" });
+        }
     }
     std.debug.assert(@sizeOf(Mac) == implementation.mac_addr_len);
     std.debug.assert(@sizeOf(LinkState) == 1);

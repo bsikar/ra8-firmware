@@ -51,30 +51,30 @@ pub const PayloadFmt = enum(u16) {
 
 /// `fw_bundle_hdr_t` (32 bytes, little-endian on wire).
 pub const Header = extern struct {
-    magic: u32,
-    format_version: u16,
-    header_bytes: u16,
-    bundle_version: u32,
-    image_count: u16,
-    flags: u16,
-    total_bytes: u32,
-    payloads_offset: u32,
-    sig_len: u32,
-    reserved: u32,
+    magic: u32 = 0,
+    format_version: u16 = 0,
+    header_bytes: u16 = 0,
+    bundle_version: u32 = 0,
+    image_count: u16 = 0,
+    flags: u16 = 0,
+    total_bytes: u32 = 0,
+    payloads_offset: u32 = 0,
+    sig_len: u32 = 0,
+    reserved: u32 = 0,
 };
 
 /// `fw_bundle_image_desc_t` (64 bytes, little-endian on wire).
 pub const ImageDesc = extern struct {
-    target: u32,
-    format: u16,
-    flags: u16,
-    image_version: u32,
-    compat_proto_ver: u32,
-    offset: u32,
-    size: u32,
-    reserved0: u32,
-    reserved1: u32,
-    sha256: [pl.sha256_bytes]u8,
+    target: u32 = 0,
+    format: u16 = 0,
+    flags: u16 = 0,
+    image_version: u32 = 0,
+    compat_proto_ver: u32 = 0,
+    offset: u32 = 0,
+    size: u32 = 0,
+    reserved0: u32 = 0,
+    reserved1: u32 = 0,
+    sha256: [pl.sha256_bytes]u8 = @splat(0),
 };
 
 comptime {
@@ -511,7 +511,7 @@ test "empty and short raw headers fail safely" {
 }
 
 test "parseAndValidateDescs rejects zero or oversized image_count directly" {
-    var hdr = std.mem.zeroes(b.Header);
+    var hdr: b.Header = .{};
     hdr.image_count = 0;
     var raw: [64]u8 = @splat(0);
     var descs: [b.max_images]b.ImageDesc = undefined;

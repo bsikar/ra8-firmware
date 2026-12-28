@@ -57,7 +57,7 @@ pub fn fw_c6link_wifi_leave(link: ?*c.Link) callconv(.c) c.Ra8Err {
 
 fn call(handle: *c.Link, req: *schema.RpcMessage, req_id: u32, resp_id: schema.RpcId) c.Ra8Err {
     var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = req_id };
-    return rpc_call.call(handle, req, resp_id, take_mod.priv_c6link_take_resp, &take);
+    return rpc_call.call(handle, req, resp_id, take_mod.takeResp, &take);
 }
 
 fn doInit(handle: *c.Link) c.Ra8Err {

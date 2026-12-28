@@ -63,43 +63,43 @@ pub const Policy = extern struct {
 
 /// `fw_reconcile_target_nv_t` (16 bytes).
 pub const TargetNv = extern struct {
-    target: u32,
-    desired_version: u32,
-    last_reported_version: u32,
-    retries_used: u8,
-    status: u8,
-    reserved0: u16,
+    target: u32 = 0,
+    desired_version: u32 = 0,
+    last_reported_version: u32 = 0,
+    retries_used: u8 = 0,
+    status: u8 = 0,
+    reserved0: u16 = 0,
 };
 
 /// `fw_reconcile_nv_state_t` (88 bytes).
 pub const NvState = extern struct {
-    magic: u32,
-    format_version: u16,
-    flags: u16,
-    bundle_version: u32,
-    seq: u32,
-    overall_state: u8,
-    target_count: u8,
-    reserved: [2]u8,
-    targets: [bundle.max_images]TargetNv,
-    crc32: u32,
+    magic: u32 = 0,
+    format_version: u16 = 0,
+    flags: u16 = 0,
+    bundle_version: u32 = 0,
+    seq: u32 = 0,
+    overall_state: u8 = 0,
+    target_count: u8 = 0,
+    reserved: [2]u8 = @splat(0),
+    targets: [bundle.max_images]TargetNv = @splat(.{}),
+    crc32: u32 = 0,
 };
 
 /// `fw_reconcile_report_t` (28 bytes).
 pub const Report = extern struct {
-    bundle_version: u32,
-    last_backoff_ms: u32,
-    applies_attempted: u32,
-    applies_succeeded: u32,
-    overall_state: u8,
-    companions_total: u8,
-    companions_converged: u8,
-    companions_pending: u8,
-    halted_target_count: u8,
-    nv_reset_applied: bool,
-    reserved0: [2]u8,
-    last_err: u16,
-    reserved1: u16,
+    bundle_version: u32 = 0,
+    last_backoff_ms: u32 = 0,
+    applies_attempted: u32 = 0,
+    applies_succeeded: u32 = 0,
+    overall_state: u8 = 0,
+    companions_total: u8 = 0,
+    companions_converged: u8 = 0,
+    companions_pending: u8 = 0,
+    halted_target_count: u8 = 0,
+    nv_reset_applied: bool = false,
+    reserved0: [2]u8 = @splat(0),
+    last_err: u16 = 0,
+    reserved1: u16 = 0,
 };
 
 /// `fw_reconcile_ops_t` (7 pointer slots).
@@ -216,7 +216,7 @@ pub fn nvInit(
     var companions: [bundle.max_images]bundle.ImageDesc = undefined;
     const comp_count = collectCompanions(descs, &companions) catch |e| return bundle.mapParseErr(e);
 
-    var state = std.mem.zeroes(NvState);
+    var state: NvState = .{};
     state.magic = nv_magic;
     state.format_version = nv_version;
     state.bundle_version = bundle_version;

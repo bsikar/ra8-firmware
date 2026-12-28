@@ -43,6 +43,7 @@ pub fn build(b: *std.Build) void {
     const net_pal_mod = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize }).module("ra8_net_pal");
     const secure_app_mod = b.dependency("fw_secure_app", .{ .target = target, .optimize = optimize }).module("fw_secure_app");
     const wdt_sup_mod = b.dependency("fw_wdt_supervisor", .{ .target = target, .optimize = optimize }).module("fw_wdt_supervisor");
+    const ed25519_backend_mod = b.dependency("fw_app", .{ .target = target, .optimize = optimize }).module("ed25519_backend");
     const nsc_imports = &[_]std.Build.Module.Import{
         .{ .name = "fw_core", .module = core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
@@ -90,6 +91,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
+        .imports = &.{.{ .name = "ed25519_backend", .module = ed25519_backend_mod }},
         .root_source_file = b.path("src/ra8_nsc_appimg_verify.zig"),
         .target = target,
         .optimize = optimize,
@@ -121,6 +123,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(pubkey_library);
 
     const verify_subject = b.createModule(.{
+        .imports = &.{.{ .name = "ed25519_backend", .module = ed25519_backend_mod }},
         .root_source_file = b.path("src/ra8_nsc_appimg_verify.zig"),
         .target = target,
         .optimize = optimize,

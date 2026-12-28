@@ -15,6 +15,7 @@ pub fn build(b: *std.Build) void {
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const build_options = b.addOptions();
+    build_options.addOption([]const u8, "pkg", "ra8_net_pal");
     build_options.addOption(bool, "use_archive_state", false);
 
     const library_module = b.addModule("ra8_net_pal", .{

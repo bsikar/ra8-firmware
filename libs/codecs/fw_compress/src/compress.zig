@@ -92,10 +92,9 @@ pub fn toErrCode(err: Error) Ra8Err {
     };
 }
 
-/// C-ABI link seam kept solely for untouched `libs/core/ra8_io` (`ra8_vfs_compress.zig`
-/// and `vfs_compress_test_stubs.zig`).
+/// Direct Zig compatibility wrappers (zero `extern fn` / archive bridge).
 pub const abi = struct {
-    pub extern fn fw_compress(
+    pub fn fw_compress(
         src: ?[*]const u8,
         src_len: u32,
         out: ?[*]u8,
@@ -103,15 +102,19 @@ pub const abi = struct {
         scratch: ?*anyopaque,
         scratch_len: u32,
         out_len: ?*u32,
-    ) callconv(.c) Ra8Err;
+    ) Ra8Err {
+        return compressRawAbi(src, src_len, out, out_cap, scratch, scratch_len, out_len);
+    }
 
-    pub extern fn ra8_decompress(
+    pub fn ra8_decompress(
         src: ?[*]const u8,
         src_len: u32,
         out: ?[*]u8,
         out_cap: u32,
         out_len: ?*u32,
-    ) callconv(.c) Ra8Err;
+    ) Ra8Err {
+        return decompressRawAbi(src, src_len, out, out_cap, out_len);
+    }
 };
 
 pub fn compressRawAbi(

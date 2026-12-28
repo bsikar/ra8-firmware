@@ -85,48 +85,48 @@ pub const abi = struct {
         return lib.capture.fw_c6link_capture_bind(@ptrCast(@alignCast(out)), @ptrCast(@alignCast(inner)), @ptrCast(@alignCast(state)));
     }
 
-    pub const priv_c6link_arena_alloc = lib.arena.priv_c6link_arena_alloc;
-    pub const priv_c6link_arena_free = lib.arena.priv_c6link_arena_free;
+    pub const priv_c6link_arena_alloc = lib.arena.arenaAlloc;
+    pub const priv_c6link_arena_free = lib.arena.arenaFree;
     pub fn priv_c6link_arena_reset(link: ?*anyopaque) void {
-        lib.arena.priv_c6link_arena_reset(link);
+        lib.arena.arenaReset(link);
     }
     pub fn priv_c6link_arena_bind(out: ?*anyopaque, link: ?*anyopaque) void {
-        lib.arena.priv_c6link_arena_bind(@ptrCast(@alignCast(out)), link);
+        lib.arena.arenaBind(@ptrCast(@alignCast(out)), link);
     }
-    pub const priv_c6link_frame_filler = lib.wire.priv_c6link_frame_filler;
-    pub const priv_c6link_frame_seal = lib.wire.priv_c6link_frame_seal;
+    pub const priv_c6link_frame_filler = lib.wire.frameFiller;
+    pub const priv_c6link_frame_seal = lib.wire.frameSeal;
     pub fn priv_c6link_frame_classify(rx: ?[*]const u8, view: ?*anyopaque) u8 {
-        return lib.wire.priv_c6link_frame_classify(rx, @ptrCast(@alignCast(view)));
+        return lib.wire.frameClassify(rx, @ptrCast(@alignCast(view)));
     }
-    pub const priv_c6link_caps = lib.wire.priv_c6link_caps;
-    pub const priv_c6link_tlv_open = lib.wire.priv_c6link_tlv_open;
-    pub const priv_c6link_tlv_body = lib.wire.priv_c6link_tlv_body;
-    pub const priv_c6link_take_resp = lib.take.priv_c6link_take_resp;
+    pub const priv_c6link_caps = lib.wire.capsAbi;
+    pub const priv_c6link_tlv_open = lib.wire.tlvOpen;
+    pub const priv_c6link_tlv_body = lib.wire.tlvBody;
+    pub const priv_c6link_take_resp = lib.take.takeResp;
     pub fn priv_c6link_bare_req(link: ?*anyopaque, req_id: u32) u16 {
-        return lib.bare.priv_c6link_bare_req(@ptrCast(@alignCast(link)), req_id);
+        return lib.bare.bareReqAbi(@ptrCast(@alignCast(link)), req_id);
     }
     pub fn priv_c6link_rpc_call(link: ?*anyopaque, req: ?*anyopaque, resp_id: u32, take: ?*const anyopaque, take_ctx: ?*anyopaque) u16 {
-        return lib.call.priv_c6link_rpc_call(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(req)), resp_id, @ptrCast(@alignCast(take)), take_ctx);
+        return lib.call.rpcCall(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(req)), resp_id, @ptrCast(@alignCast(take)), take_ctx);
     }
     pub fn priv_c6link_rpc_consume(link: ?*anyopaque, payload: ?[*]const u8, len: u16) bool {
-        return lib.consume.priv_c6link_rpc_consume(@ptrCast(@alignCast(link)), payload, len);
+        return lib.consume.rpcConsume(@ptrCast(@alignCast(link)), payload, len);
     }
     pub fn priv_c6link_resp(link: ?*anyopaque, rpc_id: u32, resp: i32) u16 {
-        return lib.resp.priv_c6link_resp(@ptrCast(@alignCast(link)), rpc_id, resp);
+        return lib.resp.respAbi(@ptrCast(@alignCast(link)), rpc_id, resp);
     }
     pub fn priv_c6link_pump(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) u16 {
-        return lib.pump.priv_c6link_pump(@ptrCast(@alignCast(link)), max_transactions, @ptrCast(@alignCast(stats)));
+        return lib.pump.pumpAbi(@ptrCast(@alignCast(link)), max_transactions, @ptrCast(@alignCast(stats)));
     }
     pub fn priv_c6link_dispatch(link: ?*anyopaque, view: ?*const anyopaque) bool {
-        return lib.dispatch.priv_c6link_dispatch(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(view)));
+        return lib.dispatch.dispatchAbi(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(view)));
     }
     pub fn priv_c6link_emit(link: ?*anyopaque, ev: ?*const anyopaque) void {
-        lib.emit.priv_c6link_emit(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(ev)));
+        lib.emit.emitAbi(@ptrCast(@alignCast(link)), @ptrCast(@alignCast(ev)));
     }
     pub fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const anyopaque) u8 {
-        return lib.field.priv_c6link_copy_str(dst, cap, @ptrCast(@alignCast(src)));
+        return lib.field.copyStr(dst, cap, @ptrCast(@alignCast(src)));
     }
     pub fn priv_c6link_copy_mac(dst: ?*anyopaque, src: ?*const anyopaque) bool {
-        return lib.field.priv_c6link_copy_mac(@ptrCast(@alignCast(dst)), @ptrCast(@alignCast(src)));
+        return lib.field.copyMac(@ptrCast(@alignCast(dst)), @ptrCast(@alignCast(src)));
     }
 };

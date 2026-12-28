@@ -8,15 +8,15 @@ const fw_core = @import("fw_core");
 const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
-const k_unarch_gzip_u_20: u5 = 20;
-const k_cap: usize = @as(usize, 1) << k_unarch_gzip_u_20;
+const unarch_gzip_u_20: u5 = 20;
+const cap_val: usize = @as(usize, 1) << unarch_gzip_u_20;
 
-var s_input: [k_cap]u8 = undefined;
-var s_arena: [k_cap]u8 = undefined;
+var s_input: [cap_val]u8 = undefined;
+var s_arena: [cap_val]u8 = undefined;
 
 fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
     const size: usize = smith.slice(&s_input);
-    if (size == 0 or size > k_cap) return;
+    if (size == 0 or size > cap_val) return;
     var mem: unarch.Mem = .{
         .base = &s_input,
         .len = size,

@@ -38,7 +38,7 @@ test "wifi_scan runs start -> ap_num -> ap_records and fills output" {
     announced = 2;
     stub.reset(replyScan);
     var link = stub.openLink();
-    var out: [4]c.ApInfo = std.mem.zeroes([4]c.ApInfo);
+    var out: [4]c.ApInfo = @splat(.{});
     var count: u16 = 99;
     try std.testing.expectEqual(@as(u16, 0), scan.fw_c6link_wifi_scan(&link, &out, 4, &count));
     try std.testing.expectEqual(@as(u16, 2), count);

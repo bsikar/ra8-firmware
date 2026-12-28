@@ -102,13 +102,13 @@ pub const Stage = enum(u8) {
 
 /// `fw_update_pipeline_decl_t`.
 pub const PipelineDecl = extern struct {
-    transport: u8,
-    payload: u8,
-    apply_mode: u8,
-    trial_budget: u8,
-    enforce_rot: bool,
-    enforce_rollback: bool,
-    defer_floor_bump: bool,
+    transport: u8 = 0,
+    payload: u8 = 0,
+    apply_mode: u8 = 0,
+    trial_budget: u8 = 0,
+    enforce_rot: bool = false,
+    enforce_rollback: bool = false,
+    defer_floor_bump: bool = false,
     reserved0: u8 = 0,
 };
 

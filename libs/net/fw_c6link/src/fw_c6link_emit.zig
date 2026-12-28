@@ -22,7 +22,7 @@ pub fn emit(link: *c.Link, event: *const c.Event) void {
     if (link.event_cb) |deliver| deliver(link.cb_ctx, event);
 }
 
-pub fn priv_c6link_emit(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
+pub fn emitAbi(link: ?*c.Link, ev: ?*const c.Event) callconv(.c) void {
     const handle = link orelse return;
     const event = ev orelse return;
     emit(handle, event);

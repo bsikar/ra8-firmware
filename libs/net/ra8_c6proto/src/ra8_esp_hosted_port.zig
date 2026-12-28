@@ -10,7 +10,7 @@ const sci_channels_limit: u8 = 10;
 
 var port_ready: bool = false;
 
-pub fn priv_ra8_esp_hosted_port_cfg_check(
+pub fn portCfgCheck(
     cfg_opt: ?*const abi.Ra8EspHostedPortCfg,
 ) callconv(.c) abi.Ra8Err {
     const cfg = cfg_opt orelse {
@@ -30,7 +30,7 @@ fn pinInRange(pin: u16) bool {
     return port_idx <= abi.k_ra8_port_max and pin_idx <= abi.k_ra8_pin_max;
 }
 
-pub fn priv_ra8_esp_hosted_port_pins_check_values(
+pub fn portPinsCheckValues(
     chip_select: u16,
     handshake: u16,
     data_ready: u16,
@@ -44,8 +44,8 @@ pub fn priv_ra8_esp_hosted_port_pins_check_values(
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_port_pins_check() callconv(.c) abi.Ra8Err {
-    return priv_ra8_esp_hosted_port_pins_check_values(
+pub fn portPinsCheck() callconv(.c) abi.Ra8Err {
+    return portPinsCheckValues(
         abi.k_ra8_esp_hosted_pin_chip_select,
         abi.k_ra8_esp_hosted_pin_handshake,
         abi.k_ra8_esp_hosted_pin_data_ready,
@@ -77,7 +77,7 @@ fn configureSideband() abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_port_first_error(
+pub fn portFirstError(
     first: abi.Ra8Err,
     next: abi.Ra8Err,
 ) callconv(.c) abi.Ra8Err {
@@ -85,33 +85,33 @@ pub fn priv_ra8_esp_hosted_port_first_error(
 }
 
 fn unwind() abi.Ra8Err {
-    const spi_err = abi.priv_ra8_esp_hosted_spi_close();
-    var first = priv_ra8_esp_hosted_port_first_error(abi.k_ra8_ok, spi_err);
-    const rtos_err = abi.priv_ra8_esp_hosted_rtos_deinit();
-    first = priv_ra8_esp_hosted_port_first_error(first, rtos_err);
+    const spi_err = abi.spiClose();
+    var first = portFirstError(abi.k_ra8_ok, spi_err);
+    const rtos_err = abi.rtosDeinit();
+    first = portFirstError(first, rtos_err);
     abi.g_hosted_osi_funcs = .{};
     port_ready = false;
     return first;
 }
 
 fn bringUp(cfg: *const abi.Ra8EspHostedPortCfg) abi.Ra8Err {
-    var err = abi.priv_ra8_esp_hosted_rtos_init();
+    var err = abi.rtosInit();
     if (err != abi.k_ra8_ok) return err;
 
-    err = abi.priv_ra8_esp_hosted_osi_bind_all(&abi.g_hosted_osi_funcs);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_gpio_set_edge_poll_ms(cfg.edge_poll_ms);
-    if (err == abi.k_ra8_ok) err = abi.priv_ra8_esp_hosted_spi_open(cfg.sci_channel, cfg.pclk_hz, cfg.sck_hz);
+    err = abi.osiBindAll(&abi.g_hosted_osi_funcs);
+    if (err == abi.k_ra8_ok) err = abi.gpioSetEdgePollMs(cfg.edge_poll_ms);
+    if (err == abi.k_ra8_ok) err = abi.spiOpen(cfg.sci_channel, cfg.pclk_hz, cfg.sck_hz);
     if (err == abi.k_ra8_ok) err = configureSideband();
     return err;
 }
 
 pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) callconv(.c) abi.Ra8Err {
-    const cfg_err = priv_ra8_esp_hosted_port_cfg_check(cfg_opt);
+    const cfg_err = portCfgCheck(cfg_opt);
     if (cfg_err != abi.k_ra8_ok) return cfg_err;
     const cfg = cfg_opt.?;
     if (port_ready) return abi.k_ra8_err_invalid_state;
 
-    const pin_err = priv_ra8_esp_hosted_port_pins_check();
+    const pin_err = portPinsCheck();
     if (pin_err != abi.k_ra8_ok) {
         abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "pin map is not self-consistent");
         return pin_err;
@@ -151,3 +151,9 @@ pub fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool {
     const level: i32 = read_gpio(sidebandPort(dr), sidebandPin(dr));
     return level == abi.H_DR_VAL_ACTIVE;
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_port_cfg_check = portCfgCheck;
+pub const priv_ra8_esp_hosted_port_first_error = portFirstError;
+pub const priv_ra8_esp_hosted_port_pins_check = portPinsCheck;
+pub const priv_ra8_esp_hosted_port_pins_check_values = portPinsCheckValues;

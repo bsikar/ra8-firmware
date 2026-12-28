@@ -48,7 +48,7 @@ fn consumeHook(link: *c.Link, payload: []const u8) bool {
 
 fn openLink() c.Link {
     lib.consume.test_hook = consumeHook;
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.transport.transfer = transfer;
     link.transport.handshake_active = handshakeActive;
     link.transport.delay_ms = delayMs;
@@ -69,16 +69,16 @@ fn sealedReply() [frame_bytes]u8 {
 
 test "null handle or counters is a null-pointer error" {
     var link = openLink();
-    var stats = std.mem.zeroes(c.Stats);
-    try std.testing.expectEqual(@as(u16, 0x504), pump_abi.priv_c6link_pump(null, 1, &stats));
-    try std.testing.expectEqual(@as(u16, 0x504), pump_abi.priv_c6link_pump(&link, 1, null));
+    var stats: c.Stats = .{};
+    try std.testing.expectEqual(@as(u16, 0x504), pump_abi.pumpAbi(null, 1, &stats));
+    try std.testing.expectEqual(@as(u16, 0x504), pump_abi.pumpAbi(&link, 1, null));
 }
 
 test "an RPC frame reaches the decoder with the counters published" {
     bench = .{ .reply = sealedReply() };
     var link = openLink();
-    var stats = std.mem.zeroes(c.Stats);
-    try std.testing.expectEqual(@as(u16, 0), pump_abi.priv_c6link_pump(&link, 4, &stats));
+    var stats: c.Stats = .{};
+    try std.testing.expectEqual(@as(u16, 0), pump_abi.pumpAbi(&link, 4, &stats));
     try std.testing.expectEqual(@as(usize, 1), bench.dispatched);
     try std.testing.expect(bench.stats_seen);
     try std.testing.expect(link.stats == null);
@@ -92,8 +92,8 @@ test "a staged payload is consumed by the first transaction" {
     link.tx_len = 24;
     link.tx_if = 4;
     link.tx_pkt_type = 0x01;
-    var stats = std.mem.zeroes(c.Stats);
-    _ = pump_abi.priv_c6link_pump(&link, 1, &stats);
+    var stats: c.Stats = .{};
+    _ = pump_abi.pumpAbi(&link, 1, &stats);
     try std.testing.expectEqual(@as(u16, 0), link.tx_len);
     try std.testing.expectEqual(@as(u8, 0), link.tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 24), std.mem.readInt(u16, link.tx[2..4], .little));
@@ -103,13 +103,13 @@ test "a staged payload is consumed by the first transaction" {
 test "a transport fault is a bus error and an absent peer a timeout" {
     bench = .{ .fail = true };
     var link = openLink();
-    var stats = std.mem.zeroes(c.Stats);
-    try std.testing.expectEqual(@as(u16, 0x402), pump_abi.priv_c6link_pump(&link, 4, &stats));
+    var stats: c.Stats = .{};
+    try std.testing.expectEqual(@as(u16, 0x402), pump_abi.pumpAbi(&link, 4, &stats));
     try std.testing.expectEqual(@as(u16, 0), stats.transfers);
 
     bench = .{ .armed = false };
-    stats = std.mem.zeroes(c.Stats);
-    try std.testing.expectEqual(@as(u16, 0x203), pump_abi.priv_c6link_pump(&link, 64, &stats));
+    stats = .{};
+    try std.testing.expectEqual(@as(u16, 0x203), pump_abi.pumpAbi(&link, 64, &stats));
     try std.testing.expectEqual(@as(u16, 3), stats.hs_timeouts);
     try std.testing.expect(link.stats == null);
 }

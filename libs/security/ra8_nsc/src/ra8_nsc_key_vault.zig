@@ -11,11 +11,7 @@ const s_tag = "NSCKV";
 const k_ra8_key_vault_chal_bytes: u32 = 32;
 const k_ra8_key_vault_digest_bytes: u32 = 32;
 
-extern fn fw_key_vault_sha256_xor_challenge(
-    slot: u16,
-    challenge: ?[*]const u8,
-    out: ?[*]u8,
-) callconv(.c) abi.Err;
+const fw_key_vault_sha256_xor_challenge = @import("fw_secure_app").abi.fw_key_vault_sha256_xor_challenge;
 
 fn challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) abi.Err {
     const chal_ptr = ns_chal orelse {

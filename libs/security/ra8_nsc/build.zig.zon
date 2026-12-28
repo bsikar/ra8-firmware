@@ -5,6 +5,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .fw_wdt_supervisor = .{ .path = "../../os/fw_wdt_supervisor" },
+        .fw_app = .{ .path = "../../os/fw_app" },
         .fw_secure_app = .{ .path = "../fw_secure_app" },
         .ra8_net_pal = .{ .path = "../../net/ra8_net_pal" },
         .ra8_board_ek_ra8d2 = .{ .path = "../../boards/ra8_board_ek_ra8d2" },

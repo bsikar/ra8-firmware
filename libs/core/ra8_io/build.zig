@@ -24,6 +24,22 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("fw_compress");
+    const sdmmc_mod = b.dependency("ra8_sdmmc_spi", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_sdmmc_spi");
+    const usb_pal_mod = b.dependency("ra8_usb_pal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_usb_pal");
+    const c6link_mod = b.dependency("fw_c6link", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_c6link");
+    const net_pal_mod = b.dependency("ra8_net_pal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_net_pal");
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     const ra8_io_mod = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
@@ -50,6 +66,10 @@ pub fn build(b: *std.Build) void {
         .unwind_tables = unwind,
     });
     root.addImport("fw_if", fw_if_mod);
+    root.addImport("ra8_sdmmc_spi", sdmmc_mod);
+    root.addImport("ra8_usb_pal", usb_pal_mod);
+    root.addImport("fw_c6link", c6link_mod);
+    root.addImport("ra8_net_pal", net_pal_mod);
     const library = b.addLibrary(.{ .name = "ra8_io", .linkage = .static, .root_module = root });
     // One section per function and datum, as if/gfx/hal do, so an image that
     // needs one ra8_io unit (esp-hosted's SPI binder) can --gc-sections the
@@ -120,6 +140,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_root.addImport("fw_if", fw_if_mod);
+    test_root.addImport("ra8_sdmmc_spi", sdmmc_mod);
+    test_root.addImport("ra8_usb_pal", usb_pal_mod);
+    test_root.addImport("fw_c6link", c6link_mod);
+    test_root.addImport("ra8_net_pal", net_pal_mod);
     for (roots) |path| {
         const test_module = b.createModule(.{
             .root_source_file = b.path(path),

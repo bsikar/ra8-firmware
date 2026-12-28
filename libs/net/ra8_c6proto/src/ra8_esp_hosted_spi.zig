@@ -59,7 +59,7 @@ fn releasePins() void {
     }
 }
 
-pub fn priv_ra8_esp_hosted_spi_open(
+pub fn spiOpen(
     sci_channel: u8,
     pclk_hz: u32,
     sck_hz: u32,
@@ -108,7 +108,7 @@ pub fn priv_ra8_esp_hosted_spi_open(
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
+pub fn spiClose() callconv(.c) abi.Ra8Err {
     if (!is_open) return abi.k_ra8_err_not_initialized;
     const err = abi.ra8_sci_spi_deinit(open_channel);
     releasePins();
@@ -117,15 +117,15 @@ pub fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
     return if (err == abi.k_ra8_ok) abi.k_ra8_ok else abi.k_ra8_err_spi_error;
 }
 
-pub fn priv_ra8_esp_hosted_spi_is_open() callconv(.c) bool {
+pub fn spiIsOpen() callconv(.c) bool {
     return is_open;
 }
 
-pub fn priv_ra8_esp_hosted_spi_set_bus(bus: ?*const abi.Ra8IoSpiBus) callconv(.c) void {
+pub fn spiSetBus(bus: ?*const abi.Ra8IoSpiBus) callconv(.c) void {
     injected_bus = bus;
 }
 
-pub fn priv_ra8_esp_hosted_spi_set_pin_interface(iface: ?*const abi.Ra8PinInterface) callconv(.c) void {
+pub fn spiSetPinInterface(iface: ?*const abi.Ra8PinInterface) callconv(.c) void {
     pin_if_override = iface;
 }
 
@@ -141,7 +141,7 @@ fn busDeinit(bus_handle: ?*anyopaque) callconv(.c) i32 {
     if (bus_handle == null or bus_handle != @as(?*anyopaque, @ptrCast(&spi_bus))) {
         return abi.RET_INVALID;
     }
-    return if (priv_ra8_esp_hosted_spi_close() == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
+    return if (spiClose() == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
 fn csSetupDelay() void {
@@ -177,7 +177,7 @@ fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
     return if (cs_err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-pub fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn spiBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(spi_tag, "vtable must not be nullptr");
         return abi.k_ra8_err_null_ptr;
@@ -187,3 +187,11 @@ pub fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) 
     out._h_do_bus_transfer = doBusTransfer;
     return if (out._h_do_bus_transfer != null) abi.k_ra8_ok else abi.k_ra8_err_invalid_state;
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_spi_bind = spiBind;
+pub const priv_ra8_esp_hosted_spi_close = spiClose;
+pub const priv_ra8_esp_hosted_spi_is_open = spiIsOpen;
+pub const priv_ra8_esp_hosted_spi_open = spiOpen;
+pub const priv_ra8_esp_hosted_spi_set_bus = spiSetBus;
+pub const priv_ra8_esp_hosted_spi_set_pin_interface = spiSetPinInterface;

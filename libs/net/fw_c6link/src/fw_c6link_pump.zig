@@ -102,7 +102,7 @@ pub fn runPump(link: *c.Link, max_transactions: u16, stats: *c.Stats) u16 {
     };
 }
 
-pub fn priv_c6link_pump(
+pub fn pumpAbi(
     link: ?*c.Link,
     max_transactions: u16,
     stats: ?*c.Stats,

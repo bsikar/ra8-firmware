@@ -54,7 +54,7 @@ fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.Ra8Err {
 
 fn openLink() c.Link {
     lib.pump.test_hook = pumpHook;
-    var link = std.mem.zeroes(c.Link);
+    var link: c.Link = .{};
     link.open = true;
     return link;
 }
@@ -63,16 +63,16 @@ test "guards reject null, busy and closed link" {
     script = .{};
     var link = openLink();
     var req = schema.RpcMessage.initCmd(0, .wifi_start);
-    try std.testing.expectEqual(null_ptr, call_abi.priv_c6link_rpc_call(null, &req, 536, take, null));
-    try std.testing.expectEqual(null_ptr, call_abi.priv_c6link_rpc_call(&link, null, 536, take, null));
-    try std.testing.expectEqual(null_ptr, call_abi.priv_c6link_rpc_call(&link, &req, 536, null, null));
+    try std.testing.expectEqual(null_ptr, call_abi.rpcCall(null, &req, 536, take, null));
+    try std.testing.expectEqual(null_ptr, call_abi.rpcCall(&link, null, 536, take, null));
+    try std.testing.expectEqual(null_ptr, call_abi.rpcCall(&link, &req, 536, null, null));
 
     link.wait.armed = true;
-    try std.testing.expectEqual(busy, call_abi.priv_c6link_rpc_call(&link, &req, 536, take, null));
+    try std.testing.expectEqual(busy, call_abi.rpcCall(&link, &req, 536, take, null));
 
     link.wait.armed = false;
     link.open = false;
-    try std.testing.expectEqual(not_initialized, call_abi.priv_c6link_rpc_call(&link, &req, 536, take, null));
+    try std.testing.expectEqual(not_initialized, call_abi.rpcCall(&link, &req, 536, take, null));
 }
 
 test "encodes message, stamps uid, returns wait result, wipes tx" {

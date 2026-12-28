@@ -42,7 +42,7 @@ fn featureControl(handle: *c.Link, command: schema.RpcFeatureCommand) c.Ra8Err {
         .option = .none,
     } });
     var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = Id.req };
-    return rpc_call.call(handle, &req, .resp_feature_control, take_mod.priv_c6link_take_resp, &take);
+    return rpc_call.call(handle, &req, .resp_feature_control, take_mod.takeResp, &take);
 }
 
 fn resetStaleController(handle: *c.Link) c.Ra8Err {

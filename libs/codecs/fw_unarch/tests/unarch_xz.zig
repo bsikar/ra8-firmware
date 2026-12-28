@@ -12,42 +12,42 @@ const fw_imgdec = @import("fw_imgdec");
 
 const fx = @import("unarch_xz_fixture.zig");
 
-const k_tx_fill_trailing: u8 = 0xA5;
+const tx_fill_trailing: u8 = 0xA5;
 
-const k_t_alloc_exact: u32 = 48;
-const k_t_corrupt_mask: u8 = 0xFF;
-const k_t_ratio_loose: u32 = 1000000;
+const t_alloc_exact: u32 = 48;
+const t_corrupt_mask: u8 = 0xFF;
+const t_ratio_loose: u32 = 1000000;
 
-const k_tx_payload_4k: usize = 4096;
-const k_tx_small_rep: usize = 8;
-const k_tx_scratch: usize = 192 * 1024;
-const k_tx_arena: usize = 512 * 1024;
-const k_tx_small_out: usize = 1024;
-const k_tx_lcg_seed: u32 = 0x12345678;
-const k_tx_lcg_mul: u32 = 1103515245;
-const k_tx_lcg_add: u32 = 12345;
-const k_tx_lcg_shift: u5 = 16;
-const k_tx_lcg_mask: u32 = 0xFF;
-const k_tx_trailing: usize = 4;
-const k_tx_truncate_by: usize = 8;
-const k_tx_overreport: usize = 7;
+const tx_payload_4k: usize = 4096;
+const tx_small_rep: usize = 8;
+const tx_scratch: usize = 192 * 1024;
+const tx_arena: usize = 512 * 1024;
+const tx_small_out: usize = 1024;
+const tx_lcg_seed: u32 = 0x12345678;
+const tx_lcg_mul: u32 = 1103515245;
+const tx_lcg_add: u32 = 12345;
+const tx_lcg_shift: u5 = 16;
+const tx_lcg_mask: u32 = 0xFF;
+const tx_trailing: usize = 4;
+const tx_truncate_by: usize = 8;
+const tx_overreport: usize = 7;
 
-var s_scratch: [k_tx_scratch]u8 align(16) = undefined;
-var s_arena: [k_tx_arena]u8 = undefined;
-var s_expect: [k_tx_payload_4k]u8 = undefined;
+var s_scratch: [tx_scratch]u8 align(16) = undefined;
+var s_arena: [tx_arena]u8 = undefined;
+var s_expect: [tx_payload_4k]u8 = undefined;
 
 fn txLcgFill(dst: []u8) void {
-    var s: u32 = k_tx_lcg_seed;
+    var s: u32 = tx_lcg_seed;
     for (dst) |*b| {
-        s = (k_tx_lcg_mul *% s) +% k_tx_lcg_add;
-        b.* = @truncate((s >> k_tx_lcg_shift) & k_tx_lcg_mask);
+        s = (tx_lcg_mul *% s) +% tx_lcg_add;
+        b.* = @truncate((s >> tx_lcg_shift) & tx_lcg_mask);
     }
 }
 
 fn txSmallFill(dst: []u8) usize {
     const tx_small_line = "hello xz stream, bounded and fail-closed\n";
     var off: usize = 0;
-    for (0..k_tx_small_rep) |_| {
+    for (0..tx_small_rep) |_| {
         @memcpy(dst[off..][0..tx_small_line.len], tx_small_line);
         off += tx_small_line.len;
     }
@@ -86,7 +86,7 @@ test "xz pool: install/alloc/reset edges" {
     try testing.expect(a != null);
     try testing.expectEqual(@intFromPtr(&s_scratch[0]), @intFromPtr(a.?));
     try testing.expectEqual(@as(u32, fw_imgdec.scratch.Limits.alignment), ua.unarch_xz_pool_used());
-    const b = ua.unarch_xz_pool_alloc(k_t_alloc_exact);
+    const b = ua.unarch_xz_pool_alloc(t_alloc_exact);
     try testing.expect(b != null);
     try testing.expectEqual(@as(u32, 64), ua.unarch_xz_pool_used());
     try testing.expect(ua.unarch_xz_pool_alloc(1) == null);
@@ -103,7 +103,7 @@ test "xz io: flat-memory read seam clamps" {
     var mem: unarch.Mem = .{ .base = &src, .len = src.len };
 
     try testing.expectEqual(@as(usize, 0), ua.unarch_mem_read(null, 0, &dst, 4));
-    var dead: unarch.Mem = std.mem.zeroes(unarch.Mem);
+    var dead: unarch.Mem = .{};
     try testing.expectEqual(@as(usize, 0), ua.unarch_mem_read(&dead, 0, &dst, 4));
     try testing.expectEqual(@as(usize, 0), ua.unarch_mem_read(&mem, 0, null, 4));
     try testing.expectEqual(@as(usize, 0), ua.unarch_mem_read(&mem, 4, &dst, 4));
@@ -123,7 +123,7 @@ test "xz: magic probe" {
 }
 
 test "xz: session guards" {
-    var xs: unarch.XzStream = std.mem.zeroes(unarch.XzStream);
+    var xs: unarch.XzStream = .{};
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_stream_begin(null, &s_scratch, 1));
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_null_ptr), ua.unarch_xz_stream_begin(&xs, null, 1));
     try testing.expectEqual(
@@ -176,7 +176,7 @@ test "xz: session guards" {
         ua.unarch_xz_stream_begin(&xs, &s_scratch, @intCast(s_scratch.len)),
     );
     try testing.expect(ua.unarch_xz_pool_used() > 0);
-    var xs2: unarch.XzStream = std.mem.zeroes(unarch.XzStream);
+    var xs2: unarch.XzStream = .{};
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_busy),
         ua.unarch_xz_stream_begin(&xs2, &s_scratch, @intCast(s_scratch.len)),
@@ -248,9 +248,9 @@ test "xz: unwrap argument guards" {
 test "xz: honest CRC64 + CRC32 streams decode" {
     var got: usize = 0;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), txUnwrap(fx.crc64_4k, null, &got));
-    try testing.expectEqual(k_tx_payload_4k, got);
-    txLcgFill(s_expect[0..k_tx_payload_4k]);
-    try testing.expectEqualSlices(u8, s_expect[0..k_tx_payload_4k], s_arena[0..k_tx_payload_4k]);
+    try testing.expectEqual(tx_payload_4k, got);
+    txLcgFill(s_expect[0..tx_payload_4k]);
+    try testing.expectEqualSlices(u8, s_expect[0..tx_payload_4k], s_arena[0..tx_payload_4k]);
 
     got = 0;
     try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_ok), txUnwrap(fx.crc32, null, &got));
@@ -262,7 +262,7 @@ test "xz: honest CRC64 + CRC32 streams decode" {
 fn txReadOverreport(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) usize {
     const n = ua.unarch_mem_read(ctx, offset, buf, len);
     if (n == 0) return 0;
-    return n + k_tx_overreport;
+    return n + tx_overreport;
 }
 
 test "xz: over-reporting reader is clamped" {
@@ -316,7 +316,7 @@ test "xz: hostile stream shapes rejected" {
 
     got = 1;
     @memcpy(s_mut[0..fx.crc64_4k.len], fx.crc64_4k);
-    s_mut[fx.crc64_4k.len / 2] ^= k_t_corrupt_mask;
+    s_mut[fx.crc64_4k.len / 2] ^= t_corrupt_mask;
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
         txUnwrap(s_mut[0..fx.crc64_4k.len], null, &got),
@@ -326,14 +326,14 @@ test "xz: hostile stream shapes rejected" {
     got = 1;
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed),
-        txUnwrap(fx.crc64_4k.ptr[0 .. fx.crc64_4k.len - k_tx_truncate_by], null, &got),
+        txUnwrap(fx.crc64_4k.ptr[0 .. fx.crc64_4k.len - tx_truncate_by], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     @memcpy(s_mut[0..fx.crc64_4k.len], fx.crc64_4k);
-    @memset(s_mut[fx.crc64_4k.len..][0..k_tx_trailing], k_tx_fill_trailing);
-    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), txUnwrap(s_mut[0 .. fx.crc64_4k.len + k_tx_trailing], null, &got));
+    @memset(s_mut[fx.crc64_4k.len..][0..tx_trailing], tx_fill_trailing);
+    try testing.expectEqual(@as(fw_core.err.Err, fw_core.err.k_ra8_err_validation_failed), txUnwrap(s_mut[0 .. fx.crc64_4k.len + tx_trailing], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
 }
 
@@ -343,7 +343,7 @@ fn txUnwrapArena(mem: *unarch.Mem, inlen: usize, lim: ?*const fw_core.decomp.Lim
         mem,
         @intCast(inlen),
         &s_arena,
-        k_tx_small_out,
+        tx_small_out,
         &s_scratch,
         @intCast(s_scratch.len),
         lim,
@@ -362,7 +362,7 @@ test "xz: policy bounds fire" {
 
     got = 1;
     var lim = fw_core.decomp.defaultLimits();
-    lim.max_output_bytes = k_tx_small_out;
+    lim.max_output_bytes = tx_small_out;
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_decomp_output_cap),
         txUnwrap(fx.crc64_4k, &lim, &got),
@@ -388,7 +388,7 @@ test "xz: policy bounds fire" {
 
     got = 1;
     var loose = fw_core.decomp.defaultLimits();
-    loose.max_ratio = k_t_ratio_loose;
+    loose.max_ratio = t_ratio_loose;
     var bomb: unarch.Mem = .{ .base = fx.bomb_1m.ptr, .len = fx.bomb_1m.len };
     try testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.k_ra8_err_no_mem),

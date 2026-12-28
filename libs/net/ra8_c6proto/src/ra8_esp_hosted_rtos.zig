@@ -73,12 +73,12 @@ fn irqRestore(primask: u32) void {
 var rtos_state: RtosState = .{};
 var thread_stacks: [max_threads][thread_stack_bytes]u8 = @splat(@splat(0));
 
-pub fn priv_ra8_esp_hosted_rtos_slot_take(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
+pub fn rtosSlotTake(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
     const used = used_opt orelse return count;
     return abi.rtosSlotTake(used[0..count]);
 }
 
-pub fn priv_ra8_esp_hosted_rtos_slot_index(
+pub fn rtosSlotIndex(
     handle_opt: ?*const anyopaque,
     base_opt: ?*const anyopaque,
     stride: usize,
@@ -114,7 +114,7 @@ fn timerExpiry(index: tx.ULONG) callconv(.c) void {
 }
 
 fn spinUs(usec: u32) void {
-    const iters = priv_ra8_esp_hosted_rtos_us_spin_iters(rtos_state.cpu_hz, usec);
+    const iters = rtosUsSpinIters(rtos_state.cpu_hz, usec);
     var sink: u32 = 0;
     for (0..spin_iters_max) |i| {
         if (i >= iters) break;
@@ -122,11 +122,11 @@ fn spinUs(usec: u32) void {
     }
 }
 
-pub fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32 {
+pub fn rtosMsToTicks(timeout_ms: i32) callconv(.c) u32 {
     return abi.rtosMsToTicks(timeout_ms);
 }
 
-pub fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
+pub fn rtosUsSpinIters(cpu_hz: u32, usec: u32) callconv(.c) u32 {
     if (cpu_hz == 0 or usec == 0) return 0;
     const cycles_per_us: u64 = cpu_hz / hz_per_mhz;
     const iters: u64 = (cycles_per_us * @as(u64, usec)) / spin_cycles_per_iter;
@@ -145,7 +145,7 @@ fn hThreadCreate(
     const start_routine = start_opt orelse return null;
     if (tstack_size < tx.TX_MINIMUM_STACK or tstack_size > thread_stack_bytes) return null;
 
-    const idx = priv_ra8_esp_hosted_rtos_slot_take(&rtos_state.thread_used, @intCast(max_threads));
+    const idx = rtosSlotTake(&rtos_state.thread_used, @intCast(max_threads));
     if (idx == @as(u32, @intCast(max_threads))) {
         abi.ra8_log_emit_error(rtos_tag, "thread table exhausted");
         return null;
@@ -177,7 +177,7 @@ fn hThreadCreate(
 }
 
 fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) i32 {
-    const idx = priv_ra8_esp_hosted_rtos_slot_index(
+    const idx = rtosSlotIndex(
         thread_handle,
         &rtos_state.threads,
         @sizeOf(ThreadSlot),
@@ -243,7 +243,7 @@ fn hTimerStart(
     if (timer_type != abi.H_TIMER_TYPE_ONESHOT and timer_type != abi.H_TIMER_TYPE_PERIODIC) {
         return null;
     }
-    const idx = priv_ra8_esp_hosted_rtos_slot_take(&rtos_state.timer_used, @intCast(max_timers));
+    const idx = rtosSlotTake(&rtos_state.timer_used, @intCast(max_timers));
     if (idx == @as(u32, @intCast(max_timers))) {
         abi.ra8_log_emit_error(rtos_tag, "timer table exhausted");
         return null;
@@ -252,7 +252,7 @@ fn hTimerStart(
     slot.cb_fn = timeout_handler;
     slot.arg = arg;
     copyName(&slot.name, if (name) |p| std.mem.sliceTo(p, 0) else null);
-    const ticks: tx.ULONG = @intCast(priv_ra8_esp_hosted_rtos_ms_to_ticks(duration_ms));
+    const ticks: tx.ULONG = @intCast(rtosMsToTicks(duration_ms));
     const repeat: tx.ULONG = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
     if (tx.timerCreate(
         &slot.cb,
@@ -274,7 +274,7 @@ fn hTimerStart(
 }
 
 fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
-    const idx = priv_ra8_esp_hosted_rtos_slot_index(
+    const idx = rtosSlotIndex(
         timer_handle,
         &rtos_state.timers,
         @sizeOf(TimerSlot),
@@ -305,22 +305,22 @@ fn hGetTimeMs() callconv(.c) u64 {
     return (rtos_state.tick_epoch +% @as(u64, now)) *% @as(u64, ms_per_tick);
 }
 
-pub fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool {
+pub fn rtosIsReady() callconv(.c) bool {
     return rtos_state.ready;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
+pub fn rtosInit() callconv(.c) abi.Ra8Err {
     if (rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate already initialised");
         return abi.k_ra8_err_invalid_state;
     }
     rtos_state = .{};
-    const pool_err = abi.priv_ra8_esp_hosted_rtos_pool_init();
+    const pool_err = abi.rtosPoolInit();
     if (pool_err != abi.k_ra8_ok) {
         abi.ra8_log_emit_error_val(rtos_tag, "byte pools refused", pool_err);
         return pool_err;
     }
-    const sync_err = abi.priv_ra8_esp_hosted_rtos_sync_init();
+    const sync_err = abi.rtosSyncInit();
     if (sync_err != abi.k_ra8_ok) {
         abi.ra8_log_emit_error_val(rtos_tag, "sync tables refused", sync_err);
         return sync_err;
@@ -337,7 +337,7 @@ pub fn priv_ra8_esp_hosted_rtos_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
+pub fn rtosDeinit() callconv(.c) abi.Ra8Err {
     if (!rtos_state.ready) {
         abi.ra8_log_emit_error(rtos_tag, "RTOS substrate not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -353,8 +353,8 @@ pub fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
             worst = abi.k_ra8_err_rtos_error;
         }
     }
-    if (abi.priv_ra8_esp_hosted_rtos_sync_deinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
-    if (abi.priv_ra8_esp_hosted_rtos_pool_deinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
+    if (abi.rtosSyncDeinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
+    if (abi.rtosPoolDeinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
     if (worst == abi.k_ra8_ok) {
         rtos_state = .{};
     } else {
@@ -363,7 +363,7 @@ pub fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(rtos_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;
@@ -380,3 +380,13 @@ pub fn priv_ra8_esp_hosted_rtos_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c)
     out._h_get_time_ms = hGetTimeMs;
     return abi.k_ra8_ok;
 }
+
+// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
+pub const priv_ra8_esp_hosted_rtos_bind = rtosBind;
+pub const priv_ra8_esp_hosted_rtos_deinit = rtosDeinit;
+pub const priv_ra8_esp_hosted_rtos_init = rtosInit;
+pub const priv_ra8_esp_hosted_rtos_is_ready = rtosIsReady;
+pub const priv_ra8_esp_hosted_rtos_ms_to_ticks = rtosMsToTicks;
+pub const priv_ra8_esp_hosted_rtos_slot_index = rtosSlotIndex;
+pub const priv_ra8_esp_hosted_rtos_slot_take = rtosSlotTake;
+pub const priv_ra8_esp_hosted_rtos_us_spin_iters = rtosUsSpinIters;

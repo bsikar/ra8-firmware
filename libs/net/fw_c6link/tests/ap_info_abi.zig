@@ -25,7 +25,7 @@ test "wifi_ap_info copies associated AP record and rejects missing/error" {
     ap_resp_code = 0;
     stub.reset(replyAp);
     var link = stub.openLink();
-    var out = std.mem.zeroes(c.ApInfo);
+    var out: c.ApInfo = .{};
     try std.testing.expectEqual(@as(u16, 0), ap_info.fw_c6link_wifi_ap_info(&link, &out));
     try std.testing.expectEqualStrings("benc", out.ssid[0..out.ssid_len]);
     try std.testing.expectEqual(@as(u8, 6), out.channel);

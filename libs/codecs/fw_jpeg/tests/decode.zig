@@ -70,7 +70,7 @@ test "a trailing FF with nothing after it ends the stream" {
 }
 
 fn tableWith(bits: [spec.Huff.lengths]u8, vals: []const u8) huffdec.Table {
-    var table: huffdec.Table = std.mem.zeroes(huffdec.Table);
+    var table: huffdec.Table = .{};
     table.bits = bits;
     @memcpy(table.vals[0..vals.len], vals);
     table.build();
@@ -79,7 +79,7 @@ fn tableWith(bits: [spec.Huff.lengths]u8, vals: []const u8) huffdec.Table {
 
 test "build derives canonical codes for a two-length table" {
     // Two codes of length 2, one of length 3: 00, 01, 100.
-    var bits = std.mem.zeroes([spec.Huff.lengths]u8);
+    var bits: [spec.Huff.lengths]u8 = @splat(0);
     bits[1] = 2;
     bits[2] = 1;
     const table = tableWith(bits, &[_]u8{ 0xA0, 0xB0, 0xC0 });
@@ -95,7 +95,7 @@ test "build derives canonical codes for a two-length table" {
 }
 
 test "decode reads the symbols back out of the table" {
-    var bits = std.mem.zeroes([spec.Huff.lengths]u8);
+    var bits: [spec.Huff.lengths]u8 = @splat(0);
     bits[1] = 2;
     bits[2] = 1;
     const table = tableWith(bits, &[_]u8{ 0xA0, 0xB0, 0xC0 });
@@ -110,7 +110,7 @@ test "decode reads the symbols back out of the table" {
 }
 
 test "decode of an empty table fails rather than reading a symbol" {
-    const table = tableWith(std.mem.zeroes([spec.Huff.lengths]u8), &[_]u8{});
+    const table = tableWith(@splat(0), &[_]u8{});
     const bytes = [_]u8{ 0xFF, 0x00, 0x00 };
     var br = readerOver(&bytes);
 
@@ -118,7 +118,7 @@ test "decode of an empty table fails rather than reading a symbol" {
 }
 
 test "decode on an exhausted stream fails" {
-    var bits = std.mem.zeroes([spec.Huff.lengths]u8);
+    var bits: [spec.Huff.lengths]u8 = @splat(0);
     bits[1] = 2;
     const table = tableWith(bits, &[_]u8{ 0xA0, 0xB0 });
 
@@ -128,7 +128,7 @@ test "decode on an exhausted stream fails" {
 
 test "a full 256-symbol table builds without running off its arrays" {
     // The C original wrote a sentinel at huffsize[256], one past the end.
-    var bits = std.mem.zeroes([spec.Huff.lengths]u8);
+    var bits: [spec.Huff.lengths]u8 = @splat(0);
     bits[7] = 128;
     bits[8] = 128;
     var vals: [256]u8 = undefined;
@@ -151,7 +151,7 @@ test "extend sign-extends only below the midpoint" {
 }
 
 test "a DC-only block inverts to a flat plane" {
-    var block = std.mem.zeroes([spec.Block.size]i32);
+    var block: [spec.Block.size]i32 = @splat(0);
     block[0] = 512;
     idct.inverse(&block);
 
@@ -161,7 +161,7 @@ test "a DC-only block inverts to a flat plane" {
 }
 
 test "an all-zero block inverts to zero" {
-    var block = std.mem.zeroes([spec.Block.size]i32);
+    var block: [spec.Block.size]i32 = @splat(0);
     idct.inverse(&block);
     for (block) |sample| try std.testing.expectEqual(@as(i32, 0), sample);
 }

@@ -24,7 +24,7 @@ const FaultStage = enum {
 
 const SimEnv = struct {
     has_nv: bool = false,
-    nv: rec.NvState = std.mem.zeroes(rec.NvState),
+    nv: rec.NvState = .{},
     nv_save_calls: u32 = 0,
     c6_ver: u32 = 10,
     c6_proto: u32 = 4,
@@ -499,7 +499,7 @@ test "reconcile guards null hooks, bad headers, and duplicate targets without mu
     };
     var env = SimEnv{};
     var ops = env.ops();
-    var rpt: rec.Report = std.mem.zeroes(rec.Report);
+    var rpt: rec.Report = .{};
     rpt.bundle_version = 0xBEEF_CAFE;
 
     ops.nv_save = null;

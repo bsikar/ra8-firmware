@@ -10,6 +10,7 @@
 //! latches any `ra8_tz_secure_boot_jump_ns` denial in `g_tz_jump_ns_err`.
 
 const boot_options = @import("boot_options");
+const tz_boot = @import("ra8_tz_secure_boot");
 
 /// `ra8_err_t` is `enum : uint16_t`; 0 is success.
 const ErrCode = u16;
@@ -45,14 +46,20 @@ const level_high: u8 = 1;
 const err_invalid_state: u16 = 0x104;
 const err_busy: u16 = 0x109;
 
-extern fn ra8_tz_partition_apply(partition: *const TzPartition) callconv(.c) ErrCode;
-extern fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: *u32) callconv(.c) ErrCode;
+fn ra8_tz_partition_apply(partition: *const TzPartition) ErrCode {
+    return tz_boot.abi.ra8_tz_partition_apply(@ptrCast(partition));
+}
+fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: *u32) ErrCode {
+    return tz_boot.abi.ra8_tz_psar_set_ns(psar_addr, ns_mask, out_seen);
+}
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) ErrCode;
 extern fn ra8_gpio_output_init(pin: u16, init_level: u8) callconv(.c) ErrCode;
 extern fn ra8_pin_validator_reset() callconv(.c) void;
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) ErrCode;
 extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) ErrCode;
-extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: *const u32) callconv(.c) ErrCode;
+fn ra8_tz_secure_boot_jump_ns(ns_vector_table: *const u32) ErrCode {
+    return tz_boot.abi.ra8_tz_secure_boot_jump_ns(@ptrCast(ns_vector_table));
+}
 
 const SauRegion = extern struct {
     base: usize,

@@ -24,41 +24,41 @@ pub const ra8_err_validation_failed = core_err.k_ra8_err_validation_failed;
 pub const XmlSpan = struct { offset: u32 = 0, length: u32 = 0 };
 
 // ---- XML encoding constants --------------------------------------------------
-const priv_xml_tab: u32 = 0x09;
-const priv_xml_line_feed: u32 = 0x0A;
-const priv_xml_carriage_return: u32 = 0x0D;
-const priv_xml_printable_min: u32 = 0x20;
-const priv_xml_bmp_first_max: u32 = 0xD7FF;
-const priv_xml_bmp_second_min: u32 = 0xE000;
-const priv_xml_bmp_second_max: u32 = 0xFFFD;
-const priv_xml_supplementary_min: u32 = 0x10000;
-const priv_xml_scalar_max: u32 = 0x10FFFF;
-const priv_utf8_two_lead_min: u8 = 0xC2;
-const priv_utf8_two_lead_max: u8 = 0xDF;
-const priv_utf8_two_payload_mask: u8 = 0x1F;
-const priv_utf8_three_lead_min: u8 = 0xE0;
-const priv_utf8_three_lead_max: u8 = 0xEF;
-const priv_utf8_three_payload_mask: u8 = 0x0F;
-const priv_utf8_three_scalar_min: u32 = 0x800;
-const priv_utf8_four_lead_min: u8 = 0xF0;
-const priv_utf8_four_lead_max: u8 = 0xF4;
-const priv_utf8_four_payload_mask: u8 = 0x07;
-const priv_utf8_continuation_mask: u8 = 0xC0;
-const priv_utf8_continuation_tag: u8 = 0x80;
-const priv_utf8_scalar_mask: u8 = 0x3F;
-const priv_utf8_two_lead_tag: u8 = 0xC0;
-const priv_utf8_three_lead_tag: u8 = 0xE0;
-const priv_utf8_four_lead_tag: u8 = 0xF0;
-const priv_utf8_shift_second: u5 = 12;
-const priv_utf8_shift_third: u5 = 18;
-const priv_xml_decimal_base: u32 = 10;
+const xml_tab: u32 = 0x09;
+const xml_line_feed: u32 = 0x0A;
+const xml_carriage_return: u32 = 0x0D;
+const xml_printable_min: u32 = 0x20;
+const xml_bmp_first_max: u32 = 0xD7FF;
+const xml_bmp_second_min: u32 = 0xE000;
+const xml_bmp_second_max: u32 = 0xFFFD;
+const xml_supplementary_min: u32 = 0x10000;
+const xml_scalar_max: u32 = 0x10FFFF;
+const utf8_two_lead_min: u8 = 0xC2;
+const utf8_two_lead_max: u8 = 0xDF;
+const utf8_two_payload_mask: u8 = 0x1F;
+const utf8_three_lead_min: u8 = 0xE0;
+const utf8_three_lead_max: u8 = 0xEF;
+const utf8_three_payload_mask: u8 = 0x0F;
+const utf8_three_scalar_min: u32 = 0x800;
+const utf8_four_lead_min: u8 = 0xF0;
+const utf8_four_lead_max: u8 = 0xF4;
+const utf8_four_payload_mask: u8 = 0x07;
+const utf8_continuation_mask: u8 = 0xC0;
+const utf8_continuation_tag: u8 = 0x80;
+const utf8_scalar_mask: u8 = 0x3F;
+const utf8_two_lead_tag: u8 = 0xC0;
+const utf8_three_lead_tag: u8 = 0xE0;
+const utf8_four_lead_tag: u8 = 0xF0;
+const utf8_shift_second: u5 = 12;
+const utf8_shift_third: u5 = 18;
+const xml_decimal_base: u32 = 10;
 
-pub const priv_xml_encoding_bytes: usize = 5;
-pub const priv_xml_cdata_open_bytes: usize = 9;
+pub const xml_encoding_bytes: usize = 5;
+pub const xml_cdata_open_bytes: usize = 9;
 pub const parseDoctype_open_bytes: usize = 9;
-pub const priv_utf8_bom_first: u8 = 0xEF;
-pub const priv_utf8_bom_second: u8 = 0xBB;
-pub const priv_utf8_bom_third: u8 = 0xBF;
+pub const utf8_bom_first: u8 = 0xEF;
+pub const utf8_bom_second: u8 = 0xBB;
+pub const utf8_bom_third: u8 = 0xBF;
 
 /// Incremental decoded-byte cursor used for allocation-free comparison.
 const PrivDecodeCursor = struct {
@@ -79,11 +79,11 @@ fn c_strlen(literal: [*]const u8) usize {
 /// XML 1.0 character test: rejects forbidden controls, surrogates, and
 /// out-of-range scalars.
 fn internal_xml_char(cp: u32) bool {
-    return (cp == priv_xml_tab) or (cp == priv_xml_line_feed) or
-        (cp == priv_xml_carriage_return) or
-        ((cp >= priv_xml_printable_min) and (cp <= priv_xml_bmp_first_max)) or
-        ((cp >= priv_xml_bmp_second_min) and (cp <= priv_xml_bmp_second_max)) or
-        ((cp >= priv_xml_supplementary_min) and (cp <= priv_xml_scalar_max));
+    return (cp == xml_tab) or (cp == xml_line_feed) or
+        (cp == xml_carriage_return) or
+        ((cp >= xml_printable_min) and (cp <= xml_bmp_first_max)) or
+        ((cp >= xml_bmp_second_min) and (cp <= xml_bmp_second_max)) or
+        ((cp >= xml_supplementary_min) and (cp <= xml_scalar_max));
 }
 
 /// Classify one UTF-8 lead byte into its scalar width and payload. Distinguishes
@@ -98,19 +98,19 @@ fn internal_utf8_lead(
     var cp: u32 = lead;
     var used: usize = 1;
     var minimum: u32 = 0;
-    if ((lead >= priv_utf8_two_lead_min) and (lead <= priv_utf8_two_lead_max)) {
-        cp = lead & priv_utf8_two_payload_mask;
+    if ((lead >= utf8_two_lead_min) and (lead <= utf8_two_lead_max)) {
+        cp = lead & utf8_two_payload_mask;
         used = 2;
-        minimum = priv_utf8_continuation_tag;
-    } else if ((lead >= priv_utf8_three_lead_min) and (lead <= priv_utf8_three_lead_max)) {
-        cp = lead & priv_utf8_three_payload_mask;
+        minimum = utf8_continuation_tag;
+    } else if ((lead >= utf8_three_lead_min) and (lead <= utf8_three_lead_max)) {
+        cp = lead & utf8_three_payload_mask;
         used = 3;
-        minimum = priv_utf8_three_scalar_min;
-    } else if ((lead >= priv_utf8_four_lead_min) and (lead <= priv_utf8_four_lead_max)) {
-        cp = lead & priv_utf8_four_payload_mask;
+        minimum = utf8_three_scalar_min;
+    } else if ((lead >= utf8_four_lead_min) and (lead <= utf8_four_lead_max)) {
+        cp = lead & utf8_four_payload_mask;
         used = 4;
-        minimum = priv_xml_supplementary_min;
-    } else if (lead >= priv_utf8_continuation_tag) {
+        minimum = xml_supplementary_min;
+    } else if (lead >= utf8_continuation_tag) {
         return ra8_err_validation_failed;
     } else {
         // ASCII lead: the seeded cp/used/minimum above already describe it.
@@ -146,10 +146,10 @@ fn internal_utf8_next(
     var i: usize = 1;
     while (i < used) : (i += 1) {
         const byte = source[position + i];
-        if ((byte & priv_utf8_continuation_mask) != priv_utf8_continuation_tag) {
+        if ((byte & utf8_continuation_mask) != utf8_continuation_tag) {
             return ra8_err_validation_failed;
         }
-        cp = (cp << 6) | (byte & priv_utf8_scalar_mask);
+        cp = (cp << 6) | (byte & utf8_scalar_mask);
     }
     if ((cp < minimum) or !internal_xml_char(cp)) {
         return ra8_err_validation_failed;
@@ -169,25 +169,25 @@ pub fn spanValid(source_len: usize, span: XmlSpan) bool {
 /// Encode one valid Unicode scalar as UTF-8: the canonical one-to-four-byte
 /// representation. Callers validate scalars before invoking this encoder.
 fn internal_utf8(cp: u32, out: *[4]u8) usize {
-    if (cp < priv_utf8_continuation_tag) {
+    if (cp < utf8_continuation_tag) {
         out[0] = @intCast(cp);
         return 1;
     }
-    if (cp < priv_utf8_three_scalar_min) {
-        out[0] = @intCast(priv_utf8_two_lead_tag | (cp >> 6));
-        out[1] = @intCast(priv_utf8_continuation_tag | (cp & priv_utf8_scalar_mask));
+    if (cp < utf8_three_scalar_min) {
+        out[0] = @intCast(utf8_two_lead_tag | (cp >> 6));
+        out[1] = @intCast(utf8_continuation_tag | (cp & utf8_scalar_mask));
         return 2;
     }
-    if (cp < priv_xml_supplementary_min) {
-        out[0] = @intCast(priv_utf8_three_lead_tag | (cp >> priv_utf8_shift_second));
-        out[1] = @intCast(priv_utf8_continuation_tag | ((cp >> 6) & priv_utf8_scalar_mask));
-        out[2] = @intCast(priv_utf8_continuation_tag | (cp & priv_utf8_scalar_mask));
+    if (cp < xml_supplementary_min) {
+        out[0] = @intCast(utf8_three_lead_tag | (cp >> utf8_shift_second));
+        out[1] = @intCast(utf8_continuation_tag | ((cp >> 6) & utf8_scalar_mask));
+        out[2] = @intCast(utf8_continuation_tag | (cp & utf8_scalar_mask));
         return 3;
     }
-    out[0] = @intCast(priv_utf8_four_lead_tag | (cp >> priv_utf8_shift_third));
-    out[1] = @intCast(priv_utf8_continuation_tag | ((cp >> priv_utf8_shift_second) & priv_utf8_scalar_mask));
-    out[2] = @intCast(priv_utf8_continuation_tag | ((cp >> 6) & priv_utf8_scalar_mask));
-    out[3] = @intCast(priv_utf8_continuation_tag | (cp & priv_utf8_scalar_mask));
+    out[0] = @intCast(utf8_four_lead_tag | (cp >> utf8_shift_third));
+    out[1] = @intCast(utf8_continuation_tag | ((cp >> utf8_shift_second) & utf8_scalar_mask));
+    out[2] = @intCast(utf8_continuation_tag | ((cp >> 6) & utf8_scalar_mask));
+    out[3] = @intCast(utf8_continuation_tag | (cp & utf8_scalar_mask));
     return 4;
 }
 
@@ -199,17 +199,17 @@ fn internal_digit(c: u8, base: u32) u32 {
         return value - '0';
     }
     if ((base == 16) and (c >= 'a') and (c <= 'f')) {
-        return (value - 'a') + priv_xml_decimal_base;
+        return (value - 'a') + xml_decimal_base;
     }
     if ((base == 16) and (c >= 'A') and (c <= 'F')) {
-        return (value - 'A') + priv_xml_decimal_base;
+        return (value - 'A') + xml_decimal_base;
     }
     return std.math.maxInt(u32);
 }
 
 /// Compare bounded source bytes against a literal of known length, one byte at
 /// a time so no essentially-character operand ever reaches memcmp.
-pub fn priv_xml_bytes_equal(
+pub fn xml_bytes_equal(
     source_opt: ?[*]const u8,
     offset: usize,
     literal_opt: ?[*]const u8,
@@ -244,7 +244,7 @@ fn internal_entity(
     for (names, cps) |name, named_cp| {
         const length = name.len;
         if (((position + 1 + length) <= end) and
-            priv_xml_bytes_equal(source, position + 1, name.ptr, length))
+            xml_bytes_equal(source, position + 1, name.ptr, length))
         {
             out_cp.* = named_cp;
             out_used.* = length + 1;
@@ -255,7 +255,7 @@ fn internal_entity(
         return ra8_err_validation_failed;
     }
     var cursor: usize = position + 2;
-    var base: u32 = priv_xml_decimal_base;
+    var base: u32 = xml_decimal_base;
     // mcdc-deactivated: internal_entity radix probe; the `(position + 2) >= end`
     // precheck at the top of this function has already returned for every
     // shorter span, so `cursor == position + 2` is strictly less than `end` on
@@ -268,7 +268,7 @@ fn internal_entity(
     var cp: u32 = 0;
     while ((cursor < end) and (source[cursor] != ';')) {
         const digit = internal_digit(source[cursor], base);
-        if ((digit >= base) or (cp > ((priv_xml_scalar_max - digit) / base))) {
+        if ((digit >= base) or (cp > ((xml_scalar_max - digit) / base))) {
             return ra8_err_validation_failed;
         }
         cp = (cp * base) + digit;
@@ -485,7 +485,7 @@ pub fn xml_span_equal(
     }
     const length = c_strlen(literal);
     return (@as(usize, span.length) == length) and
-        priv_xml_bytes_equal(source, @as(usize, span.offset), literal, length);
+        xml_bytes_equal(source, @as(usize, span.offset), literal, length);
 }
 
 /// Compare the namespace-local tail of a bounded span with an ASCII literal:
@@ -595,9 +595,9 @@ test "validateRaw validates UTF-8 scalars across full subranges" {
     try std.testing.expectEqual(ra8_err_validation_failed, validateRaw(trailing_bad.ptr, 2, 3));
 }
 
-test "priv_xml_bytes_equal matches exact byte slices and rejects mismatches" {
+test "xml_bytes_equal matches exact byte slices and rejects mismatches" {
     const src = "<!DOCTYPE html>";
-    try std.testing.expect(priv_xml_bytes_equal(src.ptr, 0, "<!DOCTYPE".ptr, 9));
-    try std.testing.expect(!priv_xml_bytes_equal(src.ptr, 0, "<!DOCTYPX".ptr, 9));
-    try std.testing.expect(priv_xml_bytes_equal(src.ptr, 10, "html".ptr, 4));
+    try std.testing.expect(xml_bytes_equal(src.ptr, 0, "<!DOCTYPE".ptr, 9));
+    try std.testing.expect(!xml_bytes_equal(src.ptr, 0, "<!DOCTYPX".ptr, 9));
+    try std.testing.expect(xml_bytes_equal(src.ptr, 10, "html".ptr, 4));
 }

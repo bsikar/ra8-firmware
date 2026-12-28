@@ -962,12 +962,16 @@ fn bridgeState() callconv(.c) *State {
 }
 
 comptime {
-    if (!use_archive_state and !builtin.is_test) {
-        @export(&ra8_sdmmc_spi_read_blocks, .{ .name = "ra8_sdmmc_spi_read_blocks" });
-        @export(&ra8_sdmmc_spi_write_blocks, .{ .name = "ra8_sdmmc_spi_write_blocks" });
-        @export(&ra8_sdmmc_spi_erase_blocks, .{ .name = "ra8_sdmmc_spi_erase_blocks" });
-        @export(&ra8_sdmmc_spi_get_capacity, .{ .name = "ra8_sdmmc_spi_get_capacity" });
-        @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state" });
+    if (!builtin.is_test) {
+        if (use_archive_state) {
+            @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state", .linkage = .weak });
+        } else {
+            @export(&ra8_sdmmc_spi_read_blocks, .{ .name = "ra8_sdmmc_spi_read_blocks" });
+            @export(&ra8_sdmmc_spi_write_blocks, .{ .name = "ra8_sdmmc_spi_write_blocks" });
+            @export(&ra8_sdmmc_spi_erase_blocks, .{ .name = "ra8_sdmmc_spi_erase_blocks" });
+            @export(&ra8_sdmmc_spi_get_capacity, .{ .name = "ra8_sdmmc_spi_get_capacity" });
+            @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state" });
+        }
     }
 }
 
