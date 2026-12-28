@@ -100,7 +100,7 @@ fn c6HostedHeartbeat() noreturn {
 fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_hosted_puts("c6_hosted_init: port_init=");
-    con.c6_hosted_puts(core.errToStr(s_c6_hosted_init_err));
+    con.c6_hosted_puts(core.err.toStr(s_c6_hosted_init_err));
     con.c6_hosted_puts("\r\n");
     if (s_c6_hosted_init_err != k_ra8_ok) {
         con.c6_hosted_puts("c6_hosted_init: FAIL port init failed -- no transaction attempted\r\n");

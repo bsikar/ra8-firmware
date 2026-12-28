@@ -151,7 +151,7 @@ pub fn mountVolume(out_mount: *?*Ra8FsMount) u16 {
 
 fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     const c: *ListdirCtx = @ptrCast(@alignCast(ctx orelse return));
-    const name_slice = std.mem.span(name);
+    const name_slice = std.mem.sliceTo(name, 0);
     c.count +%= 1;
     _ = print("ra8d2 fileops:   - ");
     _ = print(name_slice);

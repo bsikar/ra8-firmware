@@ -206,7 +206,7 @@ fn stubOpen(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, mode: u8, out_file
     const path = path_opt orelse return @intCast(k_ra8_err_null_ptr);
     if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
     if (mode != k_ra8_fs_mode_read) return @intCast(k_ra8_err_not_supported);
-    if (!std.mem.eql(u8, std.mem.span(path), "/README.TXT")) return @intCast(k_ra8_err_not_found);
+    if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/README.TXT")) return @intCast(k_ra8_err_not_found);
     if (s_demo_stub_file.open) return @intCast(k_ra8_err_busy);
     s_demo_stub_file.offset = 0;
     s_demo_stub_file.open = true;
@@ -258,7 +258,7 @@ fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsSt
     const out = out_opt orelse return @intCast(k_ra8_err_null_ptr);
     if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
     out.* = .{};
-    const p = std.mem.span(path);
+    const p = std.mem.sliceTo(path, 0);
     if (std.mem.eql(u8, p, "/")) {
         out.bytes[48] = k_ra8_fs_attr_directory;
         out.bytes[49] = 1;
@@ -277,7 +277,7 @@ fn stubListdir(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, cb_opt: ?*const
     const path = path_opt orelse return @intCast(k_ra8_err_null_ptr);
     const cb = cb_opt orelse return @intCast(k_ra8_err_null_ptr);
     if (mount_ctx != @as(?*anyopaque, &s_demo_stub_mount) or !s_demo_stub_mount.mounted) return @intCast(k_ra8_err_invalid_state);
-    if (!std.mem.eql(u8, std.mem.span(path), "/")) return @intCast(k_ra8_err_not_found);
+    if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) return @intCast(k_ra8_err_not_found);
     cb("README.TXT", k_ra8_fs_attr_read_only, s_demo_stub_payload.len, cb_ctx);
     return @intCast(k_ra8_ok);
 }
@@ -345,7 +345,7 @@ fn probeFat(out_fmt: *?*const Ra8IoFsfmt) u32 {
     e = checkErr(ra8_io_fsfmt_probe(&s_be, out_fmt), "probe fat");
     if (e != k_ra8_ok) return e;
     const fmt = out_fmt.* orelse return k_ra8_err_not_found;
-    if (!std.mem.eql(u8, std.mem.span(fmt.name), "fat")) return k_ra8_err_not_found;
+    if (!std.mem.eql(u8, std.mem.sliceTo(fmt.name, 0), "fat")) return k_ra8_err_not_found;
     if (fmt.caps.read_only or !fmt.caps.supports_streaming_write) return k_ra8_err_not_supported;
     if (fmt.caps.max_name_len != k_ra8_io_fsfmt_fat_max_name_utf8) return k_ra8_err_invalid_size;
     return k_ra8_ok;
@@ -369,7 +369,7 @@ fn probeForeign() u32 {
     e = checkErr(ra8_io_fsfmt_probe(&be, &fmt_opt), "probe stub");
     if (e != k_ra8_ok) return e;
     const fmt = fmt_opt orelse return k_ra8_err_not_found;
-    if (!std.mem.eql(u8, std.mem.span(fmt.name), "stub")) return k_ra8_err_not_found;
+    if (!std.mem.eql(u8, std.mem.sliceTo(fmt.name, 0), "stub")) return k_ra8_err_not_found;
     if (!fmt.caps.read_only or !fmt.caps.case_sensitive) return k_ra8_err_not_supported;
     return k_ra8_ok;
 }
@@ -389,7 +389,7 @@ pub fn main() void {
             while (true) {}
         };
         demoPrint("ra8_io_fsfmt_demo: probed ");
-        demoPrint(std.mem.span(fat.name));
+        demoPrint(std.mem.sliceTo(fat.name, 0));
         demoPrint(" maxname=");
         _ = ra8_io_stream_put_u32(&s_uart, fat.caps.max_name_len);
         demoPrint(" + foreign stub seam PASS\r\n");

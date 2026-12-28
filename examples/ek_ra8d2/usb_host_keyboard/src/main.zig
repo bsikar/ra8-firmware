@@ -180,7 +180,7 @@ fn hostPass() u32 {
     const p_pass: *volatile u32 = &s_dbg_pass_count;
     p_pass.* += 1;
     _ = con.print("ra8d2 hid: host decoded keys \"");
-    _ = con.printCstr(@ptrCast(&s_typed));
+    _ = con.print(std.mem.sliceTo(&s_typed, 0));
     _ = con.print("\" over ");
     _ = con.printDec(abi.k_hid_rounds);
     err = con.print(" reports -- USB HOST KEYBOARD PASS\r\n");

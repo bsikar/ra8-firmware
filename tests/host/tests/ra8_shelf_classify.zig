@@ -94,7 +94,7 @@ fn shcScanCb(name_opt: ?[*:0]const u8, attr: u8, _: u64, ctx: ?*anyopaque) callc
     const sc: *ShcScan = @ptrCast(@alignCast(ctx.?));
     const skip: u8 = @intCast(c.k_ra8_fs_attr_directory | c.k_ra8_fs_attr_volume_id);
     var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_rabook;
-    const name_slice = std.mem.span(name);
+    const name_slice = std.mem.sliceTo(name, 0);
     if ((attr & skip) != 0 or !sh.sh_book_classify(name, &fmt) or
         name_slice.len >= k_scan_name or sc.count >= k_scan_max)
     {

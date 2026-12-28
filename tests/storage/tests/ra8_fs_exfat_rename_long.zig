@@ -22,9 +22,9 @@ fn fillPayload(buf: []u8) void {
     }
 }
 
-fn expectContent(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, want: []const u8) !void {
+fn expectContent(h: ?*c.Ra8FsMount, path: [:0]const u8, want: []const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
     var got: [k_rn_read_cap]u8 = @splat(0);
     var n: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &got, got.len, &n));
@@ -33,12 +33,12 @@ fn expectContent(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, want: []const u8) !voi
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn expectAbsent(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
+fn expectAbsent(h: ?*c.Ra8FsMount, path: [:0]const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
 }
 
-fn doRenameRoundtrip(from: ?[*:0]const u8, to: ?[*:0]const u8) !void {
+fn doRenameRoundtrip(from: [:0]const u8, to: [:0]const u8) !void {
     defer mut_util.internal_free_volume();
     mut_util.internal_build_exfat_volume();
     var h: ?*c.Ra8FsMount = null;
@@ -46,9 +46,9 @@ fn doRenameRoundtrip(from: ?[*:0]const u8, to: ?[*:0]const u8) !void {
 
     var payload: [k_rn_payload_len]u8 = undefined;
     fillPayload(&payload);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, from, &payload, payload.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, from.ptr, &payload, payload.len));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, from, to));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rename(h, from.ptr, to.ptr));
     try expectAbsent(h, from);
     try expectContent(h, to, &payload);
 

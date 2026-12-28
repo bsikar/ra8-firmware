@@ -6,6 +6,7 @@
 //! ra8_display_pal, and fw_gfx).
 
 const std = @import("std");
+const fw_gfx = @import("fw_gfx");
 const effects = @import("effects.zig");
 const booth = @import("booth_state.zig");
 
@@ -165,10 +166,6 @@ extern fn fw_camera_codec_encode(codec: *CamCodec, frame: *const CamFrame, out_b
 extern fn display_init(cfg: *const DisplayCfg, out: *?*DisplayHandle) callconv(.c) u16;
 extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) callconv(.c) u16;
 extern fn display_flush(d: *const DisplayHandle, rect: DisplayRect, hint: u8) callconv(.c) u16;
-extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
-extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) callconv(.c) u16;
 
 var s_fb_pixels: [@as(usize, k_disp_w) * @as(usize, k_disp_h)]u16 align(64) linksection(".sdram_data") = undefined;
 var s_cam_raw: [effects.k_uyvy_frame_bytes]u8 align(32) linksection(".sdram_data") = undefined;
@@ -209,7 +206,7 @@ fn initPanel() bool {
     const disp = s_display orelse return false;
     if (display_get_framebuffer(disp, &s_fb) != k_ra8_ok) return false;
     const surf: GfxSurface = .{ .pixels = s_fb.pixels, .w = s_fb.width_px, .h = s_fb.height_px, .stride_bytes = s_fb.stride_bytes, .fmt = k_gfx_fmt_rgb565 };
-    return fw_gfx_init_surface(&surf) == k_ra8_ok;
+    return fw_gfx.abi.fw_gfx_init_surface(&surf) == k_ra8_ok;
 }
 
 fn initJpegCodec() void {
@@ -368,13 +365,13 @@ fn encodeCurrentFrame() u32 {
 }
 
 fn renderUi() void {
-    _ = fw_gfx_clear(k_color_bg);
-    _ = fw_gfx_rect(0, 0, k_disp_w, 56, k_color_hdr, true);
-    _ = fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
-    _ = fw_gfx_text_out(340, 20, s_booth.mode.label().ptr, &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
-    _ = fw_gfx_text_out(460, 20, s_booth.effect.label().ptr, &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
+    _ = fw_gfx.abi.fw_gfx_clear(k_color_bg);
+    _ = fw_gfx.abi.fw_gfx_rect(0, 0, k_disp_w, 56, k_color_hdr, true);
+    _ = fw_gfx.abi.fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
+    _ = fw_gfx.abi.fw_gfx_text_out(340, 20, s_booth.mode.label().ptr, &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
+    _ = fw_gfx.abi.fw_gfx_text_out(460, 20, s_booth.effect.label().ptr, &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
     const state_fg = if (s_booth.run_state == .recording) k_color_rec else k_color_fg;
-    _ = fw_gfx_text_out(680, 20, s_booth.run_state.label().ptr, &fw_gfx_font_8x16, state_fg, k_color_hdr);
+    _ = fw_gfx.abi.fw_gfx_text_out(680, 20, s_booth.run_state.label().ptr, &fw_gfx_font_8x16, state_fg, k_color_hdr);
 
     const vp_offset = k_preview_y * @as(usize, k_disp_w) + k_preview_x;
     effects.renderUyvyToRgb565(&s_cam_raw, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_fb_pixels[vp_offset..], k_preview_w, k_preview_h, k_disp_w, s_booth.effect);

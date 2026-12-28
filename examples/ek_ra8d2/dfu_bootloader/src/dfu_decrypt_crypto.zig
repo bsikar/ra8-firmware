@@ -2,7 +2,7 @@ const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const rot = @import("ra8_rot");
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_hw_error: Ra8Err = 0x0204;
 const k_ra8_err_null_ptr: Ra8Err = core.err.null_ptr;

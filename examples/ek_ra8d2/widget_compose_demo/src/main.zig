@@ -40,7 +40,7 @@ const WcStatusCtx = struct {
 };
 
 const WcTileCtx = struct {
-    label: [*:0]const u8 = "",
+    label: [:0]const u8 = "",
     bg: u32 = 0,
     renders: u32 = 0,
 };
@@ -120,7 +120,7 @@ fn fbHash() u32 {
     return hsh;
 }
 
-fn fmtFrame(buf: *[24]u8, frame_in: u32) [*:0]const u8 {
+fn fmtFrame(buf: *[24]u8, frame_in: u32) [:0]const u8 {
     const prefix = "frame=";
     @memcpy(buf[0..prefix.len], prefix);
     var pos: usize = prefix.len;
@@ -141,7 +141,7 @@ fn fmtFrame(buf: *[24]u8, frame_in: u32) [*:0]const u8 {
         pos += 1;
     }
     buf[pos] = 0;
-    return @ptrCast(buf);
+    return buf[0..pos :0];
 }
 
 fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
@@ -153,7 +153,7 @@ fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_status_bg, true);
     const tx = w.rect.x + k_pad;
     _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad, "widget-compose-demo  status bar", &abi.fw_gfx_font_8x16, k_col_text, k_col_status_bg);
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, fstr, &abi.fw_gfx_font_8x16, k_col_dim, k_col_status_bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, fstr.ptr, &abi.fw_gfx_font_8x16, k_col_dim, k_col_status_bg);
 }
 
 fn tileRender(w_opt: ?*abi.Widget) callconv(.c) void {
@@ -162,7 +162,7 @@ fn tileRender(w_opt: ?*abi.Widget) callconv(.c) void {
     t.renders += 1;
     _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, t.bg, true);
     const tx = w.rect.x + k_pad;
-    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad, t.label, &abi.fw_gfx_font_8x16, k_col_text, t.bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad, t.label.ptr, &abi.fw_gfx_font_8x16, k_col_text, t.bg);
     _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + 2 * k_line_h, "nested in the body panel", &abi.fw_gfx_font_8x16, k_col_dim, t.bg);
 }
 

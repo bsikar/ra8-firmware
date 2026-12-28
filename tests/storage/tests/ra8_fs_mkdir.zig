@@ -108,7 +108,7 @@ fn scanCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(
     _ = size;
     const sc: *ScanCtx = @ptrCast(@alignCast(ctx orelse return));
     sc.count += 1;
-    const s = std.mem.span(@as([*:0]const u8, @ptrCast(name)));
+    const s = std.mem.sliceTo(name.?, 0);
     if (std.mem.eql(u8, s, sc.want)) {
         sc.found = true;
         sc.found_attr = attr;

@@ -70,13 +70,13 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
     return cs;
 }
 
-fn statAttr(h: ?*c.Ra8FsMount, name: ?[*:0]const u8) !u8 {
+fn statAttr(h: ?*c.Ra8FsMount, name: [:0]const u8) !u8 {
     var st = std.mem.zeroes(c.Ra8FsStat);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, name, &st));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h, name.ptr, &st));
     return st.attr;
 }
 
-fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: ?[*:0]const u8) !?*c.Ra8FsMount {
+fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [:0]const u8) !?*c.Ra8FsMount {
     fmt_fix.internal_alloc_garbage_card(blocks);
     var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = fs_type;
@@ -84,34 +84,34 @@ fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: ?[*:0]const u8) !?*c.Ra
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &s_body, s_body.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name.ptr, &s_body, s_body.len));
     return h;
 }
 
-fn assertReadonlyRefuses(h: ?*c.Ra8FsMount, name: ?[*:0]const u8, other: ?[*:0]const u8) !void {
+fn assertReadonlyRefuses(h: ?*c.Ra8FsMount, name: [:0]const u8, other: [:0]const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_append, &f));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_write_file(h, name, &s_body, s_body.len));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_unlink(h, name));
-    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_rename(h, name, other));
+    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_write_file(h, name.ptr, &s_body, s_body.len));
+    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_unlink(h, name.ptr));
+    try std.testing.expectEqual(c.k_ra8_err_access_denied, c.ra8_fs_rename(h, name.ptr, other.ptr));
 
     var rd: [s_body.len]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, name.ptr, c.k_ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(f, &rd, rd.len, &got));
     try std.testing.expectEqual(@as(u32, s_body.len), got);
     try std.testing.expectEqualSlices(u8, &s_body, &rd);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
-fn assertEachBitRoundTrips(h: ?*c.Ra8FsMount, name: ?[*:0]const u8) !void {
+fn assertEachBitRoundTrips(h: ?*c.Ra8FsMount, name: [:0]const u8) !void {
     const bits = [_]u8{ k_at_attr_ro, k_at_attr_hid, k_at_attr_sys, k_at_attr_arc };
     for (bits) |b| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name, b, 0));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name.ptr, b, 0));
         try std.testing.expect(((try statAttr(h, name)) & b) != 0);
         try std.testing.expect(((try statAttr(h, name)) & k_at_attr_dir) == 0);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name, 0, b));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, name.ptr, 0, b));
         try std.testing.expect(((try statAttr(h, name)) & b) == 0);
     }
 }

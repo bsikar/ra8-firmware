@@ -116,7 +116,7 @@ fn rxChecksum(span: u16) u16 {
 
 fn printReject(why: [:0]const u8, calc: u16) void {
     con.c6_fwver_puts("c6_fwver: dropped ");
-    con.c6_fwver_puts(why.ptr);
+    con.c6_fwver_puts(why);
     con.c6_fwver_puts(" if_type=");
     con.c6_fwver_put_u32(s_c6_fwver_rx[0] & 0x0F);
     con.c6_fwver_puts(" if_num=");

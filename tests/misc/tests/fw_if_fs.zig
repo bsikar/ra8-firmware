@@ -43,12 +43,12 @@ var s_blockdev: c.Ra8IoBlockdev = std.mem.zeroes(c.Ra8IoBlockdev);
 var s_backend: c.Ra8FsBackend = std.mem.zeroes(c.Ra8FsBackend);
 var s_mount: ?*c.Ra8FsMount = null;
 
-fn internalExpectFile(fs: *const c.FwFs, path: [*:0]const u8, expected: []const u8) !void {
+fn internalExpectFile(fs: *const c.FwFs, path: [:0]const u8, expected: []const u8) !void {
     var file_work: TestWorkspace = .{ .bytes = @splat(0) };
     var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_open(&fs.streams, path, c.k_fw_fs_open_read, &file, &file_work.bytes, file_work.bytes.len),
+        c.fw_fs_open(&fs.streams, path.ptr, c.k_fw_fs_open_read, &file, &file_work.bytes, file_work.bytes.len),
     );
     var actual: [64]u8 = @splat(0);
     var got: u32 = 0;
@@ -107,14 +107,14 @@ fn internalStopEntry(
     return c.k_ra8_ok;
 }
 
-fn internalWriteFile(fs: *const c.FwFs, path: [*:0]const u8, bytes: []const u8) !void {
+fn internalWriteFile(fs: *const c.FwFs, path: [:0]const u8, bytes: []const u8) !void {
     var file_work: TestWorkspace = .{ .bytes = @splat(0) };
     var file = std.mem.zeroes(c.FwFsFile);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.fw_fs_open(
             &fs.streams,
-            path,
+            path.ptr,
             c.k_fw_fs_open_write_truncate,
             &file,
             &file_work.bytes,
@@ -313,7 +313,7 @@ fn internalCheckAtomicNoreplaceGate(fs: *const c.FwFs) !void {
 }
 fn internalCommitTransaction(
     fs: *const c.FwFs,
-    destination: [*:0]const u8,
+    destination: [:0]const u8,
     policy: c.FwFsTransactionPolicy,
     validator: *const ValidatorCtx,
 ) !void {
@@ -321,7 +321,7 @@ fn internalCommitTransaction(
     var txn = std.mem.zeroes(c.FwFsTransaction);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_transaction_begin(&fs.transactions, destination, policy, &txn, &work.bytes, work.bytes.len),
+        c.fw_fs_transaction_begin(&fs.transactions, destination.ptr, policy, &txn, &work.bytes, work.bytes.len),
     );
     var written: u32 = 0;
     try std.testing.expectEqual(

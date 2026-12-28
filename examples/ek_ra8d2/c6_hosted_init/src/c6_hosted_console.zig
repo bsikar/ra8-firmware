@@ -14,11 +14,9 @@ const k_c6_hosted_hex_mask: u32 = 0x0F;
 const k_c6_hosted_hex_alpha: u8 = 10;
 const k_ra8_pin_none: u16 = 0xFFFF;
 
-pub fn c6_hosted_puts(text: ?[*:0]const u8) callconv(.c) void {
-    const ptr = text orelse return;
-    var len: usize = 0;
-    while (len < k_c6_hosted_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = board.console.write(ptr[0..len]);
+pub fn c6_hosted_puts(text: []const u8) void {
+    const len = @min(text.len, k_c6_hosted_str_max);
+    _ = board.console.write(text[0..len]);
 }
 
 pub fn c6_hosted_put_u32(value: u32) callconv(.c) void {
@@ -57,7 +55,7 @@ pub fn c6_hosted_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_hosted_print_gpio(label: [*:0]const u8, gpio_port: ?*const anyopaque, gpio_pin: i32) callconv(.c) void {
+pub fn c6_hosted_print_gpio(label: []const u8, gpio_port: ?*const anyopaque, gpio_pin: i32) void {
     c6_hosted_puts(label);
     if (gpio_pin < 0) {
         c6_hosted_puts("=unwired");
@@ -69,7 +67,7 @@ pub fn c6_hosted_print_gpio(label: [*:0]const u8, gpio_port: ?*const anyopaque, 
     c6_hosted_put_i32(gpio_pin);
 }
 
-pub fn c6_hosted_print_pin(label: [*:0]const u8, pin: u16) callconv(.c) void {
+pub fn c6_hosted_print_pin(label: []const u8, pin: u16) void {
     const wired = (pin != k_ra8_pin_none);
     const port: ?*const anyopaque = @ptrFromInt((pin >> 8) & 0xFF);
     const pnum: i32 = if (wired) @as(i32, pin & 0xFF) else -1;

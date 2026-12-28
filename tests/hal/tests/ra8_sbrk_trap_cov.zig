@@ -50,8 +50,8 @@ fn readExact(fd: std.posix.fd_t, buf: []u8) !void {
 /// Strong override of the weak `ra8_fatal_error` sink.
 export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
     if (s_trap_mode == .pipe_and_exit and s_pipe_wr >= 0) {
-        const tag_slice: []const u8 = if (tag) |t| std.mem.span(t) else "";
-        const msg_slice: []const u8 = if (message) |m| std.mem.span(m) else "";
+        const tag_slice: []const u8 = if (tag) |t| std.mem.sliceTo(t, 0) else "";
+        const msg_slice: []const u8 = if (message) |m| std.mem.sliceTo(m, 0) else "";
         const header: [3]u32 = .{
             err,
             @intCast(tag_slice.len),

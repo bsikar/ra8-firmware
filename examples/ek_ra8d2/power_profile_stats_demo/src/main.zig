@@ -7,6 +7,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const fw_power_profile = @import("fw_power_profile");
 
 const k_pp_uart_chan: u8 = 8;
 const k_pp_console_baud: u32 = 115200;
@@ -21,7 +22,6 @@ const k_pp_edges_closed: u32 = 2;
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_arg: u16 = 259;
-const k_ra8_power_profile_max_regions: usize = 16;
 const k_ra8_power_profile_region_active: u8 = 0;
 const k_ra8_power_profile_region_sleep: u8 = 1;
 const k_ra8_power_profile_region_software_standby: u8 = 2;
@@ -32,59 +32,31 @@ const BringupOut = board.bringup.Rates;
 
 const IoStream = io.Stream;
 
-const RegionStats = extern struct {
-    entries: u64 = 0,
-    exits: u64 = 0,
-    total_time_us: u64 = 0,
-    last_enter_us: u64 = 0,
-    is_open: bool = false,
-};
-
-const ProfileStats = extern struct {
-    regions: [k_ra8_power_profile_max_regions]RegionStats = @splat(.{}),
-};
-
-const PulseFn = ?*const fn (ctx: ?*anyopaque, region_id: u8, entering: bool) callconv(.c) void;
-const NowUsFn = ?*const fn (ctx: ?*anyopaque) callconv(.c) u64;
-
-const ProfileConfig = extern struct {
-    pulse: PulseFn = null,
-    now_us: NowUsFn = null,
-    user_ctx_gpio: ?*anyopaque = null,
-    user_ctx_time: ?*anyopaque = null,
-};
-
 const PpProbe = struct {
     now_us: u64 = k_pp_t0_us,
     enter_edges: u32 = 0,
     exit_edges: u32 = 0,
 };
 
-extern fn fw_power_profile_init(cfg: *const ProfileConfig) callconv(.c) u16;
-extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
-extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
-extern fn fw_power_profile_get_stats(out_stats: *ProfileStats) callconv(.c) u16;
-extern fn fw_power_profile_reset_stats() callconv(.c) u16;
-
 var s_probe = PpProbe{};
+var s_profiler: fw_power_profile.Profiler = .{};
 var s_uart: IoStream = .{ .iface = null, .ctx = null };
 
 fn internalPrint(text: [:0]const u8) void {
     _ = io.abi.ra8_io_stream_puts(&s_uart, text.ptr);
 }
 
-fn internalNowUs(ctx: ?*anyopaque) callconv(.c) u64 {
-    const probe: *const PpProbe = @ptrCast(@alignCast(ctx orelse return 0));
-    return probe.now_us;
+fn internalMarkEnter(region: u8) u16 {
+    if (!fw_power_profile.Profiler.inRange(region)) return k_ra8_err_invalid_arg;
+    s_probe.enter_edges += 1;
+    s_profiler.markEnter(region, s_probe.now_us);
+    return k_ra8_ok;
 }
 
-fn internalPulse(ctx: ?*anyopaque, _: u8, entering: bool) callconv(.c) void {
-    const probe: *PpProbe = @ptrCast(@alignCast(ctx orelse return));
-    if (entering) {
-        probe.enter_edges += 1;
-    } else {
-        probe.exit_edges += 1;
-    }
+fn internalMarkExit(region: u8) u16 {
+    if (!fw_power_profile.Profiler.inRange(region)) return k_ra8_err_invalid_arg;
+    s_probe.exit_edges += 1;
+    return if (s_profiler.markExit(region, s_probe.now_us) == .closed) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn internalAdvance(delta_us: u32) void {
@@ -92,23 +64,16 @@ fn internalAdvance(delta_us: u32) void {
 }
 
 fn internalClosedStay(region: u8, span_us: u32) u16 {
-    const err = fw_power_profile_mark_enter(region);
+    const err = internalMarkEnter(region);
     if (err != k_ra8_ok) return err;
     internalAdvance(span_us);
-    return fw_power_profile_mark_exit(region);
+    return internalMarkExit(region);
 }
 
 fn internalWalkTimeline() u16 {
-    const cfg = ProfileConfig{
-        .pulse = internalPulse,
-        .now_us = internalNowUs,
-        .user_ctx_gpio = &s_probe,
-        .user_ctx_time = &s_probe,
-    };
-    var err = fw_power_profile_init(&cfg);
-    if (err != k_ra8_ok) return err;
+    s_profiler.reset();
 
-    err = internalClosedStay(k_ra8_power_profile_region_active, k_pp_active_a_us);
+    var err = internalClosedStay(k_ra8_power_profile_region_active, k_pp_active_a_us);
     if (err != k_ra8_ok) return err;
 
     internalAdvance(k_pp_gap_us);
@@ -119,7 +84,7 @@ fn internalWalkTimeline() u16 {
     err = internalClosedStay(k_ra8_power_profile_region_sleep, k_pp_sleep_us);
     if (err != k_ra8_ok) return err;
 
-    err = fw_power_profile_mark_enter(k_ra8_power_profile_region_software_standby);
+    err = internalMarkEnter(k_ra8_power_profile_region_software_standby);
     if (err != k_ra8_ok) return err;
 
     internalAdvance(k_pp_standby_us);
@@ -127,9 +92,7 @@ fn internalWalkTimeline() u16 {
 }
 
 fn internalCheckStats() u16 {
-    var stats = ProfileStats{};
-    const err = fw_power_profile_get_stats(&stats);
-    if (err != k_ra8_ok) return err;
+    const stats = &s_profiler.stats;
 
     const active = &stats.regions[k_ra8_power_profile_region_active];
     const sleep = &stats.regions[k_ra8_power_profile_region_sleep];
@@ -160,26 +123,17 @@ fn internalCheckEdges() u16 {
 }
 
 fn internalCheckReset() u16 {
-    var err = fw_power_profile_reset_stats();
-    if (err != k_ra8_ok) return err;
+    s_profiler.reset();
 
-    var cleared = ProfileStats{};
-    err = fw_power_profile_get_stats(&cleared);
-    if (err != k_ra8_ok) return err;
-
-    const was_active = &cleared.regions[k_ra8_power_profile_region_active];
+    const was_active = &s_profiler.stats.regions[k_ra8_power_profile_region_active];
     if (was_active.entries != 0 or was_active.total_time_us != 0) {
         return k_ra8_err_invalid_arg;
     }
 
-    err = internalClosedStay(k_ra8_power_profile_region_active, k_pp_post_reset_us);
+    const err = internalClosedStay(k_ra8_power_profile_region_active, k_pp_post_reset_us);
     if (err != k_ra8_ok) return err;
 
-    var again = ProfileStats{};
-    err = fw_power_profile_get_stats(&again);
-    if (err != k_ra8_ok) return err;
-
-    const fresh = &again.regions[k_ra8_power_profile_region_active];
+    const fresh = &s_profiler.stats.regions[k_ra8_power_profile_region_active];
     const clean = (fresh.entries == 1) and (fresh.exits == 1) and
         (fresh.total_time_us == k_pp_post_reset_us);
     return if (clean) k_ra8_ok else k_ra8_err_invalid_arg;

@@ -6,12 +6,6 @@ pub fn print(msg: []const u8) u32 {
     return abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
-pub fn printCstr(text: [*:0]const u8) u32 {
-    var len: usize = 0;
-    while (len < 160 and text[len] != 0) : (len += 1) {}
-    return abi.ra8_board_uart_console_write(text, len);
-}
-
 pub fn printDec(value: u32) u32 {
     var scratch: [10]u8 = undefined;
     var out: [10]u8 = undefined;

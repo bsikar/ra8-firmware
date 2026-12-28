@@ -294,7 +294,5 @@ pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: 
     return k_ra8_ok;
 }
 
-pub const cache_store_demo_cfg_t = CacheStoreDemoCfg;
-pub const cache_store_demo_result_t = CacheStoreDemoResult;
 pub const k_cache_store_demo_ok = k_status_ok;
 pub const k_cache_store_demo_stage_persisted = k_stage_persisted;

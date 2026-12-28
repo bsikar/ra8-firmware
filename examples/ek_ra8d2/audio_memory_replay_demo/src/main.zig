@@ -8,6 +8,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const fw_audio = @import("fw_audio");
 
 pub const panic = std.debug.no_panic;
 
@@ -31,30 +32,9 @@ const k_fixture_bytes: usize = 128;
 const k_short_bytes: u32 = 64;
 const k_ramp_step: i32 = 257;
 
-const AudioBuffer = extern struct {
-    data: ?*anyopaque,
-    capacity: u32,
-};
-
-const AudioFrame = extern struct {
-    data: ?*const anyopaque,
-    bytes: u32,
-    sample_count: u32,
-    sample_rate_hz: u32,
-    timestamp_ms: u32,
-    channels: u8,
-    valid_bits: u8,
-    format: u8,
-};
-
-const AudioSourceInfo = extern struct {
-    frame_bytes: u32 = 0,
-    samples_per_frame: u32 = 0,
-    sample_rate_hz: u32 = 0,
-    channels: u8 = 0,
-    valid_bits: u8 = 0,
-    format: u8 = 0,
-};
+const AudioBuffer = fw_audio.Buffer;
+const AudioFrame = fw_audio.Frame;
+const AudioSourceInfo = fw_audio.Info;
 
 const AudioSource = extern struct {
     iface: ?*const anyopaque = null,
@@ -67,7 +47,6 @@ const AudioSourceMemoryState = extern struct {
 
 const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
 
-extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) u16;
 extern fn fw_audio_source_memory_init(
     source: *AudioSource,
     state: *AudioSourceMemoryState,
@@ -127,16 +106,15 @@ fn bytesMatch(captured: [*]const u8, len: u32) bool {
 
 fn checkValidate() u16 {
     const good = fixtureFrame();
-    if (fw_audio_frame_validate(&good) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (fw_audio_frame_validate(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&good) != .ok) return k_ra8_err_invalid_state;
 
     var no_data = good;
     no_data.data = null;
-    if (fw_audio_frame_validate(&no_data) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&no_data) != .null_data) return k_ra8_err_invalid_state;
 
     var torn = good;
     torn.bytes = good.bytes - k_container;
-    if (fw_audio_frame_validate(&torn) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&torn) != .bytes_mismatch) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
@@ -183,7 +161,7 @@ fn replayRoundTrip() u16 {
         return k_ra8_err_invalid_state;
     }
     if (!bytesMatch(&s_capture, out.bytes)) return k_ra8_err_invalid_state;
-    if (fw_audio_frame_validate(&out) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&out) != .ok) return k_ra8_err_invalid_state;
 
     @memset(&s_capture, 0);
     err = fw_audio_source_capture(&source, &buf, &out);

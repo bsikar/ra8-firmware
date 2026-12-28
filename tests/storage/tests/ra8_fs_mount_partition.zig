@@ -58,7 +58,7 @@ fn namesCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
     _ = size;
     const n: *NamesT = @ptrCast(@alignCast(ctx orelse return));
     n.count += 1;
-    const s = std.mem.span(@as([*:0]const u8, @ptrCast(name)));
+    const s = std.mem.sliceTo(name.?, 0);
     if (std.mem.eql(u8, s, "P0.TXT") or std.mem.eql(u8, s, "G0.TXT")) {
         n.saw_p0 = 1;
     }

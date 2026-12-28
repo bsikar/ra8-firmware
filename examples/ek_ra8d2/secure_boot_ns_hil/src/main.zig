@@ -13,7 +13,7 @@ comptime {
     _ = psa_verify_rng;
 }
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_exists: Ra8Err = 268;
 

@@ -283,7 +283,7 @@ var s_e2e_creg_seen: bool = false;
 fn tOnCreg(line: ?[*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
     var stat: u32 = 0;
-    if (modemParseLastUint(if (line) |l| std.mem.span(l) else null, &stat)) {
+    if (modemParseLastUint(if (line) |l| std.mem.sliceTo(l, 0) else null, &stat)) {
         s_e2e_creg_stat = @truncate(stat);
         s_e2e_creg_seen = true;
     }

@@ -78,7 +78,7 @@ fn internalCursorNested(
 ) callconv(.c) c.Ra8Err {
     const nested: *CursorTestNested = @ptrCast(@alignCast(ctx.?));
     var path: [c.k_fw_fs_path_cap:0]u8 = @splat(0);
-    const entry_name = if (entry.?.*.name != null) std.mem.span(@as([*:0]const u8, @ptrCast(entry.?.*.name))) else return c.k_ra8_err_invalid_size;
+    const entry_name = if (entry.?.*.name) |n| std.mem.sliceTo(n, 0) else return c.k_ra8_err_invalid_size;
     if (!internalCursorPath(&path, entry_name)) {
         return c.k_ra8_err_invalid_size;
     }

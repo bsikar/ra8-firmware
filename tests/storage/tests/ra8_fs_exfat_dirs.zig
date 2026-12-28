@@ -32,16 +32,16 @@ fn mountFixture() !?*c.Ra8FsMount {
     return h;
 }
 
-fn writeSeeded(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, len: u32, seed: u8) !void {
+fn writeSeeded(h: ?*c.Ra8FsMount, path: [:0]const u8, len: u32, seed: u8) !void {
     const buf = try std.testing.allocator.alloc(u8, len);
     defer std.testing.allocator.free(buf);
     fill(buf, seed);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path, buf.ptr, len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path.ptr, buf.ptr, len));
 }
 
-fn expectSeeded(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, len: u32, seed: u8) !void {
+fn expectSeeded(h: ?*c.Ra8FsMount, path: [:0]const u8, len: u32, seed: u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_read, &f));
     var sz: u64 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(f, &sz));
     try std.testing.expectEqual(@as(u64, len), sz);
@@ -291,7 +291,7 @@ test "exfat dirs: a 40-character directory name round-trips" {
     var root = std.mem.zeroes(list_util.NameCtx);
     try std.testing.expectEqual(k_dirs_one, list_util.internal_list_names(h, "/", &root));
     try std.testing.expectEqualStrings(name[0..k_dirs_long_chars], std.mem.sliceTo(&root.names[0], 0));
-    try std.testing.expectEqual(@as(u8, @intCast(k_dirs_one)), list_util.internal_has_dir(&root, @ptrCast(&name)));
+    try std.testing.expectEqual(@as(u8, @intCast(k_dirs_one)), list_util.internal_has_dir(&root, name[0..k_dirs_long_chars]));
     dir_util.internal_exfat_verify(h, "long_directory_name");
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, @ptrCast(&path)));

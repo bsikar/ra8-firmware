@@ -18,13 +18,13 @@ test "ra8_err_is_error" {
 }
 
 test "ra8_err_to_str known codes" {
-    try std.testing.expectEqualStrings("ok", std.mem.span(c.ra8_err_to_str(c.k_ra8_ok)));
-    try std.testing.expectEqualStrings("fail", std.mem.span(c.ra8_err_to_str(c.k_ra8_fail)));
-    try std.testing.expectEqualStrings("null_ptr", std.mem.span(c.ra8_err_to_str(c.k_ra8_err_null_ptr)));
-    try std.testing.expectEqualStrings("gpio_conflict", std.mem.span(c.ra8_err_to_str(c.k_ra8_err_gpio_conflict)));
+    try std.testing.expectEqualStrings("ok", std.mem.sliceTo(c.ra8_err_to_str(c.k_ra8_ok), 0));
+    try std.testing.expectEqualStrings("fail", std.mem.sliceTo(c.ra8_err_to_str(c.k_ra8_fail), 0));
+    try std.testing.expectEqualStrings("null_ptr", std.mem.sliceTo(c.ra8_err_to_str(c.k_ra8_err_null_ptr), 0));
+    try std.testing.expectEqualStrings("gpio_conflict", std.mem.sliceTo(c.ra8_err_to_str(c.k_ra8_err_gpio_conflict), 0));
 }
 
 test "ra8_err_to_str unknown code" {
     const sentinel: c.Ra8Err = 0xBEEF;
-    try std.testing.expectEqualStrings("unknown", std.mem.span(c.ra8_err_to_str(sentinel)));
+    try std.testing.expectEqualStrings("unknown", std.mem.sliceTo(c.ra8_err_to_str(sentinel), 0));
 }

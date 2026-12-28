@@ -24,7 +24,7 @@ export fn mbedtls_ms_time() callconv(.c) u64 {
     return psa_rng.mbedtls_ms_time();
 }
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
 const k_ra8_err_not_found: Ra8Err = 0x0106;

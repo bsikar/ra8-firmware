@@ -214,7 +214,7 @@ pub fn forC(comptime C: type) type {
             _ = size;
             const lc: *ListCtx = @ptrCast(@alignCast(ctx orelse return));
             lc.count += 1;
-            const src = std.mem.span(name orelse return);
+            const src = std.mem.sliceTo(name orelse return, 0);
             const copy_len = @min(src.len, lc.last.len - 1);
             @memcpy(lc.last[0..copy_len], src[0..copy_len]);
             lc.last[copy_len] = 0;

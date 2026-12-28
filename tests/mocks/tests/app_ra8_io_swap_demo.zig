@@ -34,8 +34,8 @@ fn swapCaptureOk(rep_e: c.Ra8Err, captured: u32) bool {
 
 fn swapPrepareVolume(
     bd: *c.Ra8IoBlockdev,
-    name: [*:0]const u8,
-    label: [*:0]const u8,
+    name: [:0]const u8,
+    label: [:0]const u8,
     mnt: *?*c.Ra8FsMount,
 ) c.Ra8Err {
     var be = std.mem.zeroes(c.Ra8FsBackend);
@@ -44,26 +44,26 @@ fn swapPrepareVolume(
 
     var opts = std.mem.zeroes(c.Ra8FsFormatOpts);
     opts.type = c.k_ra8_fs_type_fat12;
-    opts.label = label;
+    opts.label = label.ptr;
     err = c.ra8_fs_format(&be, &opts);
     if (err != c.k_ra8_ok) return err;
 
     err = c.ra8_fs_mount(&be, mnt);
     if (err != c.k_ra8_ok) return err;
 
-    err = c.ra8_io_vfs_mount(name, mnt.*);
+    err = c.ra8_io_vfs_mount(name.ptr, mnt.*);
     if (err != c.k_ra8_ok) return err;
 
     return c.k_ra8_ok;
 }
 
-fn swapWritePayload(file: [*:0]const u8, len: u32) c.Ra8Err {
+fn swapWritePayload(file: [:0]const u8, len: u32) c.Ra8Err {
     var i: u32 = 0;
     while (i < len) : (i += 1) {
         s_pay[i] = swapPattern(i);
     }
     var wf: ?*c.Ra8FsFile = null;
-    var err = c.ra8_io_vfs_open(file, c.k_ra8_fs_mode_write, &wf);
+    var err = c.ra8_io_vfs_open(file.ptr, c.k_ra8_fs_mode_write, &wf);
     if (err != c.k_ra8_ok) return err;
 
     const we = c.ra8_fs_write(wf, @ptrCast(&s_pay[0]), len);
@@ -73,10 +73,10 @@ fn swapWritePayload(file: [*:0]const u8, len: u32) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-fn swapReadPayload(file: [*:0]const u8, len: u32, got: *u32) c.Ra8Err {
+fn swapReadPayload(file: [:0]const u8, len: u32, got: *u32) c.Ra8Err {
     @memset(&s_rb, 0);
     var rf: ?*c.Ra8FsFile = null;
-    var err = c.ra8_io_vfs_open(file, c.k_ra8_fs_mode_read, &rf);
+    var err = c.ra8_io_vfs_open(file.ptr, c.k_ra8_fs_mode_read, &rf);
     if (err != c.k_ra8_ok) return err;
 
     const re = c.ra8_fs_read(rf, @ptrCast(&s_rb[0]), len, got);
@@ -86,7 +86,7 @@ fn swapReadPayload(file: [*:0]const u8, len: u32, got: *u32) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-fn swapRoundtripFile(file: [*:0]const u8, len: u32, match: *bool) c.Ra8Err {
+fn swapRoundtripFile(file: [:0]const u8, len: u32, match: *bool) c.Ra8Err {
     var err = swapWritePayload(file, len);
     if (err != c.k_ra8_ok) return err;
 
@@ -99,8 +99,8 @@ fn swapRoundtripFile(file: [*:0]const u8, len: u32, match: *bool) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-fn swapReleaseVolume(name: [*:0]const u8, mnt: ?*c.Ra8FsMount) c.Ra8Err {
-    var err = c.ra8_io_vfs_unmount(name);
+fn swapReleaseVolume(name: [:0]const u8, mnt: ?*c.Ra8FsMount) c.Ra8Err {
+    var err = c.ra8_io_vfs_unmount(name.ptr);
     if (err != c.k_ra8_ok) return err;
 
     err = c.ra8_fs_unmount(mnt);
@@ -111,9 +111,9 @@ fn swapReleaseVolume(name: [*:0]const u8, mnt: ?*c.Ra8FsMount) c.Ra8Err {
 
 fn runBackend(
     bd: *c.Ra8IoBlockdev,
-    name: [*:0]const u8,
-    label: [*:0]const u8,
-    file: [*:0]const u8,
+    name: [:0]const u8,
+    label: [:0]const u8,
+    file: [:0]const u8,
     len: u32,
     log: *c.Ra8IoStream,
 ) c.Ra8Err {
@@ -122,7 +122,7 @@ fn runBackend(
     if (err != c.k_ra8_ok) return err;
 
     _ = c.ra8_io_stream_puts(log, "swap[");
-    _ = c.ra8_io_stream_puts(log, name);
+    _ = c.ra8_io_stream_puts(log, name.ptr);
     _ = c.ra8_io_stream_puts(log, "] ");
 
     var match = false;

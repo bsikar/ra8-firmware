@@ -59,8 +59,8 @@ inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 
     return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
 }
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_open(handle, path, mode, @ptrCast(@alignCast(out_file)));
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
+    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
 }
 inline fn ra8_fs_close(file: ?*anyopaque) u16 {
     return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
@@ -87,8 +87,8 @@ extern fn _txe_mutex_put(mutex_ptr: *TxMutex) callconv(.c) u32;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
 
 const s_readme_text = "fw_fs FAT on OSPI flash via LevelX.\r\n";
-const s_readme_path: [*:0]const u8 = "/readme.txt";
-const s_scratch_path: [*:0]const u8 = "/scratch.txt";
+const s_readme_path: [:0]const u8 = "/readme.txt";
+const s_scratch_path: [:0]const u8 = "/scratch.txt";
 
 var s_nor_flash: LxNorFlash = .{};
 var s_demo_thread: TxThread = .{};
@@ -147,7 +147,7 @@ fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
     return true;
 }
 
-fn readVerify(mount: ?*anyopaque, path: [*:0]const u8, expected: []const u8) bool {
+fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool {
     var file: ?*anyopaque = null;
     if (ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
         demoPrint("[fs] ra8_fs_open(read) failed\r\n");
@@ -180,16 +180,16 @@ fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callcon
     _ = size;
     _ = ctx;
     demoPrint("  ");
-    demoPrint(std.mem.span(name));
+    demoPrint(std.mem.sliceTo(name, 0));
     demoPrint("\r\n");
 }
 
 fn fileOps(mount: ?*anyopaque) void {
-    if (ra8_fs_write_file(mount, s_readme_path, s_readme_text.ptr, s_readme_text.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(mount, s_readme_path.ptr, s_readme_text.ptr, s_readme_text.len) != k_ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
-    if (ra8_fs_write_file(mount, s_scratch_path, s_readme_text.ptr, s_readme_text.len) != k_ra8_ok) {
+    if (ra8_fs_write_file(mount, s_scratch_path.ptr, s_readme_text.ptr, s_readme_text.len) != k_ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
@@ -203,12 +203,12 @@ fn fileOps(mount: ?*anyopaque) void {
         return;
     }
     demoPrint("[fs] readback verified\r\n");
-    if (ra8_fs_unlink(mount, s_scratch_path) != k_ra8_ok) {
+    if (ra8_fs_unlink(mount, s_scratch_path.ptr) != k_ra8_ok) {
         demoPrint("[fs] ra8_fs_unlink failed\r\n");
         return;
     }
     var st = FsStat{};
-    if (ra8_fs_stat(mount, s_scratch_path, &st) != k_ra8_err_not_found) {
+    if (ra8_fs_stat(mount, s_scratch_path.ptr, &st) != k_ra8_err_not_found) {
         demoPrint("[fs] delete did not remove the file\r\n");
         return;
     }

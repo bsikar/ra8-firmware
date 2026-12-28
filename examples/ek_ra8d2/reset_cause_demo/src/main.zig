@@ -22,8 +22,8 @@ pub export var g_reset_cause_initial: u32 = 0;
 extern fn ra8_reset_software_reset() callconv(.c) void;
 extern fn ra8_fatal_error(tag: [*:0]const u8, msg: [*:0]const u8, err: u32) callconv(.c) noreturn;
 
-fn requireOk(err: u32, label: [*:0]const u8) void {
-    if (err != k_ra8_ok) ra8_fatal_error("BOOT", label, err);
+fn requireOk(err: u32, label: [:0]const u8) void {
+    if (err != k_ra8_ok) ra8_fatal_error("BOOT", label.ptr, err);
 }
 
 pub fn main() void {

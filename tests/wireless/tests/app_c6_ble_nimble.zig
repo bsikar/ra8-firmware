@@ -44,7 +44,7 @@ const TestC6Responder = struct {
 
 var s_rsp: TestC6Responder = .{};
 var s_arena: [k_arena_bytes]u8 align(16) = @splat(0);
-var s_evt_log: [k_max_evts]ble_nimble.c6_ble_nimble_evt_t = @splat(0);
+var s_evt_log: [k_max_evts]u8 = @splat(0);
 var s_evt_n: u8 = 0;
 
 const k_c6_bd_addr = [6]u8{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC };
@@ -161,8 +161,8 @@ fn drainHostEvents() !void {
 
 fn recordEvt(
     ctx: ?*anyopaque,
-    evt: ble_nimble.c6_ble_nimble_evt_t,
-    st: *const ble_nimble.c6_ble_nimble_state_t,
+    evt: u8,
+    st: *const ble_nimble.C6BleNimbleState,
 ) callconv(.c) void {
     _ = ctx;
     _ = st;
@@ -186,7 +186,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     transport.transfer = modelTransfer;
 
     var link = std.mem.zeroes(c.FwC6link);
-    const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
+    const lcfg = ble_nimble.C6BleNimbleLinkCfg{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
         .arena = &s_arena,
@@ -194,7 +194,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     };
     try std.testing.expect(ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
-    const acfg = ble_nimble.c6_ble_nimble_app_cfg_t{
+    const acfg = ble_nimble.C6BleNimbleAppCfg{
         .device_name = "EK-RA8D2",
         .initial_battery_pct = @intCast(ble_nimble.k_c6_ble_nimble_battery_init),
         .notify_cb = recordEvt,
@@ -205,7 +205,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     c.nimble_npl_host_set_pump(pumpOnce, null);
     try drainHostEvents();
 
-    var st = std.mem.zeroes(ble_nimble.c6_ble_nimble_state_t);
+    var st = std.mem.zeroes(ble_nimble.C6BleNimbleState);
     ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(st.synced);
     try std.testing.expect(st.advertising);
@@ -315,7 +315,7 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     c6m.ra8_c6_model().*.handshake = false;
 
     var link = std.mem.zeroes(c.FwC6link);
-    const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
+    const lcfg = ble_nimble.C6BleNimbleLinkCfg{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
         .arena = &s_arena,

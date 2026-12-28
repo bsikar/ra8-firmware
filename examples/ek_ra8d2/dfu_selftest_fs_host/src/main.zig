@@ -3,7 +3,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_invalid_arg: Ra8Err = core.err.invalid_arg;
 

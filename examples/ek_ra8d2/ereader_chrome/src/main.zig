@@ -83,9 +83,9 @@ comptime {
 
 var s_framebuffer: [k_ch_fb_h * k_ch_fb_w]u16 = @splat(0);
 var s_box_nodes: [k_ch_max_nodes]Ra8Box = @splat(.{});
-var s_label: [k_ch_max_nodes]?[*:0]const u8 = @splat(null);
+var s_label: [k_ch_max_nodes]?[:0]const u8 = @splat(null);
 
-const k_ch_titles = [k_ch_cell_count][*:0]const u8{
+const k_ch_titles = [k_ch_cell_count][:0]const u8{
     "Frankenstein",
     "Moby Dick",
     "Walden",
@@ -216,7 +216,7 @@ fn chRender(tree: *const Ra8BoxTree) void {
             if (s_label[i]) |lbl| {
                 const fg = if (b.fill == k_ch_col_bar) k_ch_col_bar_tx else k_ch_col_ink;
                 const bg = if (b.fill != k_ra8_box_no_colour) b.fill else k_ch_col_page;
-                _ = gfx.abi.fw_gfx_text_out(b.rect.x + k_ch_cell_pad, b.rect.y + k_ch_cell_pad, lbl, &fw_gfx_font_8x16, fg, bg);
+                _ = gfx.abi.fw_gfx_text_out(b.rect.x + k_ch_cell_pad, b.rect.y + k_ch_cell_pad, lbl.ptr, &fw_gfx_font_8x16, fg, bg);
             }
         }
     }

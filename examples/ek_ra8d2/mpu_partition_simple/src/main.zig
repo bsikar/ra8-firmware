@@ -8,7 +8,7 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_hw_error: Ra8Err = 0x204;
 

@@ -35,17 +35,17 @@ fn filesPerCluster(h: *const c.Ra8FsMount) u32 {
     return dir_util.internal_entries_per_cluster(h) / k_growth_entries_per_file;
 }
 
-fn makeEmptyFile(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
+fn makeEmptyFile(h: ?*c.Ra8FsMount, path: [:0]const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 }
 
 fn fillDir(h: ?*c.Ra8FsMount, dir: []const u8, first: u32, count: u32) !void {
     for (0..count) |i| {
         var path_buf: [k_growth_path_cap]u8 = undefined;
-        const path = try std.fmt.bufPrint(&path_buf, "{s}/F{d:0>5}\x00", .{ dir, first + @as(u32, @intCast(i)) });
-        try makeEmptyFile(h, @ptrCast(path.ptr));
+        const path = try std.mem.printSentinel(&path_buf, "{s}/F{d:0>5}", .{ dir, first + @as(u32, @intCast(i)) }, 0);
+        try makeEmptyFile(h, path);
     }
 }
 
@@ -57,7 +57,7 @@ fn drainDir(h: ?*c.Ra8FsMount, dir: []const u8, first: u32, count: u32) !void {
     }
 }
 
-fn consumeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void {
+fn consumeClusters(h: ?*c.Ra8FsMount, path: [:0]const u8, clusters: u32) !void {
     const cbytes = clusterBytes(h.?);
     const buf = try std.testing.allocator.alloc(u8, cbytes);
     defer std.testing.allocator.free(buf);
@@ -65,7 +65,7 @@ fn consumeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void
         b.* = @truncate((i * k_growth_seed_b) + k_growth_seed_b);
     }
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path, c.k_ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(h, path.ptr, c.k_ra8_fs_mode_write, &f));
     for (0..clusters) |_| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(f, buf.ptr, cbytes));
     }

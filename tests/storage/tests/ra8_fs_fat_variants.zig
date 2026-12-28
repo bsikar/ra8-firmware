@@ -178,7 +178,7 @@ fn listCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(
     const lc: *ListCtx = @ptrCast(@alignCast(ctx.?));
     lc.count += 1;
     lc.total_size += size;
-    const span = std.mem.span(name.?);
+    const span = std.mem.sliceTo(name.?, 0);
     const n = @min(span.len, lc.last_name.len - 1);
     @memset(&lc.last_name, 0);
     @memcpy(lc.last_name[0..n], span[0..n]);

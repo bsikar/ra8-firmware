@@ -20,11 +20,11 @@ const s_dir_cjk = [_:0]u8{ 0xE4, 0xBD, 0xA0, 0xE5, 0xA5, 0xBD };
 const s_dir_cyr = [_:0]u8{ 0xD0, 0x9F, 0xD0, 0xB0, 0xD0, 0xBF, 0xD0, 0xBA, 0xD0, 0xB0 };
 const s_file_acc = [_:0]u8{ 'n', 0xC3, 0xB6, 't', 'e', '.', 't', 'x', 't' };
 
-const s_showcase_dirs = [_][*:0]const u8{ &s_dir_cyr, &s_dir_cjk };
-const s_showcase_files = [_][*:0]const u8{
-    @ptrCast(&ux_util.s_acc_u8),
-    @ptrCast(&ux_util.s_cjk_u8),
-    @ptrCast(&ux_util.s_emoji_u8),
+const s_showcase_dirs = [_][]const u8{ &s_dir_cyr, &s_dir_cjk };
+const s_showcase_files = [_][]const u8{
+    &ux_util.s_acc_u8,
+    &ux_util.s_cjk_u8,
+    &ux_util.s_emoji_u8,
 };
 
 fn mountFixture() !?*c.Ra8FsMount {
@@ -39,10 +39,10 @@ test "exfat unicode dirs: a non-ASCII folder round-trips" {
     mut_util.internal_build_exfat_volume();
     const h = try mountFixture();
 
-    const names = [_][*:0]const u8{ &s_dir_acc, &s_dir_cjk, &s_dir_cyr };
+    const names = [_][]const u8{ &s_dir_acc, &s_dir_cjk, &s_dir_cyr };
     for (names) |name| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{name}, 0);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, path.ptr));
     }
 
@@ -56,7 +56,7 @@ test "exfat unicode dirs: a non-ASCII folder round-trips" {
 
     for (names) |name| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{name}, 0);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, path.ptr));
     }
 
@@ -87,7 +87,7 @@ test "exfat unicode dirs: a nested non-ASCII path resolves" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, file.ptr, &payload, k_udir_payload));
 
     var listing: list_util.NameCtx = .{};
-    try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, inner.ptr, &listing));
+    try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, inner, &listing));
     try std.testing.expectEqualStrings(&s_file_acc, std.mem.sliceTo(&listing.names[0], 0));
 
     var f: ?*c.Ra8FsFile = null;
@@ -131,7 +131,7 @@ test "exfat unicode dirs: an accent distinguishes two folders" {
 fn showcasePopulate(h: ?*c.Ra8FsMount) !void {
     for (s_showcase_dirs) |dir| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(dir, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{dir}, 0);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mkdir(h, path.ptr));
     }
 
@@ -141,7 +141,7 @@ fn showcasePopulate(h: ?*c.Ra8FsMount) !void {
     }
     for (s_showcase_files) |file_name| {
         var path_buf: [k_udir_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(file_name, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{file_name}, 0);
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, path.ptr, &payload, k_udir_payload));
     }
 
@@ -164,7 +164,7 @@ fn showcaseAssertListings(h: ?*c.Ra8FsMount) !void {
     var folder_buf: [k_udir_path_cap]u8 = @splat(0);
     const folder = try std.mem.printSentinel(&folder_buf, "/{s}", .{&s_dir_cyr}, 0);
     var inside: list_util.NameCtx = .{};
-    try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, folder.ptr, &inside));
+    try std.testing.expectEqual(@as(u32, 1), list_util.internal_list_names(h, folder, &inside));
     try std.testing.expectEqualStrings(&s_file_acc, std.mem.sliceTo(&inside.names[0], 0));
 }
 

@@ -192,7 +192,7 @@ fn hostEntry(arg: u32) callconv(.c) void {
     _ = arg;
     console.c6_ble_nimble_console_lock();
     console.c6_ble_nimble_puts("c6_nimble: port_init=");
-    console.c6_ble_nimble_puts(core_fw.errToStr(s_init_err));
+    console.c6_ble_nimble_puts(core_fw.err.toStr(s_init_err));
     console.c6_ble_nimble_puts("\r\n");
     console.c6_ble_nimble_console_unlock();
     if (s_init_err != k_ra8_ok) {
@@ -214,7 +214,7 @@ fn hostEntry(arg: u32) callconv(.c) void {
         core.c6_ble_nimble_get_state(&st);
         const fail_err = if (!st.link_opened) st.open_err else if (!st.ready_ok) st.ready_err else st.ble_err;
         console.c6_ble_nimble_puts("c6_nimble: FAIL transport setup err=");
-        console.c6_ble_nimble_puts(core_fw.errToStr(fail_err));
+        console.c6_ble_nimble_puts(core_fw.err.toStr(fail_err));
         console.c6_ble_nimble_puts("\r\n");
         return;
     }

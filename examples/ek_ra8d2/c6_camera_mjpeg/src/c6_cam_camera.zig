@@ -48,7 +48,7 @@ const SccbOp = enum(u8) {
 };
 
 const DiagnosticReg = struct {
-    label: [*:0]const u8,
+    label: [:0]const u8,
     reg: u16,
 };
 
@@ -440,10 +440,10 @@ pub export fn c6_cam_camera_description() callconv(.c) [*:0]const u8 {
     return "frame=640x480 sensor-JPEG CEU data-enable backend";
 }
 
-fn reportRegister(label: [*:0]const u8, reg: u16) void {
+fn reportRegister(label: [:0]const u8, reg: u16) void {
     var value: u8 = 0;
     const err = fw_ov5640_read_reg(&s_sensor, reg, &value);
-    c6_cam_puts(label);
+    c6_cam_puts(label.ptr);
     if (err == k_ra8_ok) {
         c6_cam_put_u32(value);
     } else {

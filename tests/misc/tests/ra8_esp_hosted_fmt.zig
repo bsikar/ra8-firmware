@@ -44,8 +44,7 @@ fn internalFormat(out: ?[*]u8, cap: u32, fmt: ?[*:0]const u8, ...) callconv(.c) 
 }
 
 fn internalAssertText(want: []const u8, got: []const u8, written: u32) !void {
-    const got_z: [*:0]const u8 = @ptrCast(got.ptr);
-    try std.testing.expectEqualStrings(want, std.mem.span(got_z));
+    try std.testing.expectEqualStrings(want, std.mem.sliceTo(got, 0));
     try std.testing.expectEqual(@as(u32, @intCast(want.len)), written);
 }
 
@@ -228,9 +227,8 @@ test "fmt vformat conversions" {
     const address: u64 = @intFromPtr(&line);
     const n = c.priv_ra8_esp_hosted_fmt_utoa(&digits, address, 16, false);
     try std.testing.expect(n > 0);
-    const digits_z: [*:0]const u8 = @ptrCast(&digits);
     try internalAssertText(
-        std.mem.span(digits_z),
+        std.mem.sliceTo(&digits, 0),
         &line,
         internalFormat(&line, line.len, "%p", @as(?*anyopaque, @ptrCast(&line))),
     );
@@ -309,7 +307,6 @@ test "fmt vformat bounded string" {
 
     const written = internalFormat(&line, line.len, "%s", @as(?[*]const u8, &long_text));
     try std.testing.expectEqual(@as(u32, c.k_ra8_esp_hosted_fmt_width_max), written);
-    const line_z: [*:0]const u8 = @ptrCast(&line);
-    try std.testing.expectEqual(@as(usize, c.k_ra8_esp_hosted_fmt_width_max), std.mem.span(line_z).len);
+    try std.testing.expectEqual(@as(usize, c.k_ra8_esp_hosted_fmt_width_max), std.mem.sliceTo(&line, 0).len);
     try std.testing.expectEqual(@as(u8, 'a'), line[0]);
 }

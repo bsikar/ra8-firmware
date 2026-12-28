@@ -11,7 +11,7 @@ const io = @import("ra8_io");
 const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 
-const Ra8Err = core.ra8_err_t;
+const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
 const k_ra8_err_invalid_size: Ra8Err = core.err.invalid_size;
 const k_ra8_err_checksum_mismatch: Ra8Err = 0x502;
@@ -54,8 +54,8 @@ var s_blob: [k_demo_blob_cap]u8 = @splat(0);
 var s_restored: [k_demo_payload]u8 = @splat(0);
 var s_scratch: [k_ra8_compress_scratch_bytes]u8 = @splat(0);
 
-fn demoPrint(msg: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&s_uart, msg);
+fn demoPrint(msg: [:0]const u8) void {
+    _ = io.abi.ra8_io_stream_puts(&s_uart, msg.ptr);
 }
 
 fn setupOrHalt() void {

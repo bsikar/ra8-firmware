@@ -91,7 +91,7 @@ fn c6FwverPhaseCaps() void {
     var len: u16 = 0;
     const err = prv.c6_fwver_priv_host_caps(&s_c6_fwver_txbuf, k_c6_fwver_tx_max, &len);
     con.c6_fwver_puts("c6_fwver: host caps build=");
-    con.c6_fwver_puts(core.errToStr(err));
+    con.c6_fwver_puts(core.err.toStr(err));
     con.c6_fwver_puts(" bytes=");
     con.c6_fwver_put_u32(len);
     con.c6_fwver_puts("\r\n");
@@ -102,7 +102,7 @@ fn c6FwverPhaseCaps() void {
     con.c6_fwver_print_pump("caps", &stats);
     if (ran != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: caps pump=");
-        con.c6_fwver_puts(core.errToStr(ran));
+        con.c6_fwver_puts(core.err.toStr(ran));
         con.c6_fwver_puts("\r\n");
     }
 }
@@ -111,7 +111,7 @@ fn c6FwverPhaseRequest() void {
     var len: u16 = 0;
     const err = rpc.c6_fwver_rpc_request(&s_c6_fwver_txbuf, k_c6_fwver_tx_max, &len);
     con.c6_fwver_puts("c6_fwver: request build=");
-    con.c6_fwver_puts(core.errToStr(err));
+    con.c6_fwver_puts(core.err.toStr(err));
     con.c6_fwver_puts(" bytes=");
     con.c6_fwver_put_u32(len);
     con.c6_fwver_puts("\r\n");
@@ -122,7 +122,7 @@ fn c6FwverPhaseRequest() void {
     con.c6_fwver_print_pump("rpc", &stats);
     if (ran != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: rpc pump=");
-        con.c6_fwver_puts(core.errToStr(ran));
+        con.c6_fwver_puts(core.err.toStr(ran));
         con.c6_fwver_puts("\r\n");
     }
 }
@@ -141,7 +141,7 @@ fn c6FwverHeartbeat(passed: bool) noreturn {
 fn c6FwverWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_fwver_puts("c6_fwver: port_init=");
-    con.c6_fwver_puts(core.errToStr(s_c6_fwver_init_err));
+    con.c6_fwver_puts(core.err.toStr(s_c6_fwver_init_err));
     con.c6_fwver_puts("\r\n");
     if (s_c6_fwver_init_err != k_ra8_ok) {
         con.c6_fwver_puts("c6_fwver: FAIL port init failed -- no transaction attempted\r\n");

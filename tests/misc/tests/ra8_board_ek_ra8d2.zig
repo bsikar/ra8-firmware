@@ -26,9 +26,9 @@ test "board_get_info populates strings" {
     try std.testing.expect(info.name != null);
     try std.testing.expect(info.doc_rev != null);
     try std.testing.expect(info.mcu != null);
-    try std.testing.expectEqualStrings("EK-RA8D2 v1", std.mem.span(info.name.?));
-    try std.testing.expectEqualStrings("R20UT5523EG0101 Rev 1.01", std.mem.span(info.doc_rev.?));
-    try std.testing.expectEqualStrings("R7KA8D2KFLCAC", std.mem.span(info.mcu.?));
+    try std.testing.expectEqualStrings("EK-RA8D2 v1", std.mem.sliceTo(info.name.?, 0));
+    try std.testing.expectEqualStrings("R20UT5523EG0101 Rev 1.01", std.mem.sliceTo(info.doc_rev.?, 0));
+    try std.testing.expectEqualStrings("R7KA8D2KFLCAC", std.mem.sliceTo(info.mcu.?, 0));
 }
 
 test "board_get_info rejects NULL" {

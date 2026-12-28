@@ -120,8 +120,8 @@ inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) i32 {
 inline fn fw_gfx_clear(color: u32) i32 {
     return @intCast(gfx.abi.fw_gfx_clear(color));
 }
-inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) i32 {
-    return @intCast(gfx.abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [:0]const u8, font: *const anyopaque, fg: u32, bg: u32) i32 {
+    return @intCast(gfx.abi.fw_gfx_text_out(x, y, str.ptr, font, fg, bg));
 }
 inline fn ra8_ipc_send_event(channel: u8, event_id: u8) i32 {
     return @intCast(hal.abi.ra8_ipc_send_event(channel, event_id));

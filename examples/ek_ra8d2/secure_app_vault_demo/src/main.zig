@@ -50,8 +50,8 @@ inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
 inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
     return io.abi.ra8_io_log_attach(@ptrCast(s));
 }
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [*:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
+    return io.abi.ra8_io_stream_puts(@ptrCast(s), str.ptr);
 }
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 extern fn fw_key_vault_init() callconv(.c) Ra8Err;
@@ -67,7 +67,7 @@ extern fn fw_ota_commit_get_bank_config(out_value: *u32) callconv(.c) Ra8Err;
 
 var s_uart: Ra8IoStream = .{};
 
-fn printStr(text: [*:0]const u8) void {
+fn printStr(text: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, text);
 }
 
@@ -178,7 +178,7 @@ fn checkOta() Ra8Err {
     return if (fw_ota_commit_pending(&target) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-fn reportVerdict(label: [*:0]const u8, err: Ra8Err, pass: *bool) void {
+fn reportVerdict(label: [:0]const u8, err: Ra8Err, pass: *bool) void {
     printStr("secure_app_vault_demo: ");
     printStr(label);
     if (err == k_ra8_ok) {

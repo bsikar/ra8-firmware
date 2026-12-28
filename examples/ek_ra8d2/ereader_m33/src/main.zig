@@ -74,11 +74,11 @@ extern const g_ra8_ls_cpu1_stack_top: u8;
 inline fn ra8_log_init() void {
     core.log.init();
 }
-inline fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
-    core.log.emitInfo(tag, message);
+inline fn ra8_log_emit_info(tag: [:0]const u8, message: [:0]const u8) void {
+    core.log.emitInfo(tag.ptr, message.ptr);
 }
-inline fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-    core.log.emitInfoVal(tag, message, value);
+inline fn ra8_log_emit_info_val(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
+    core.log.emitInfoVal(tag.ptr, message.ptr, value);
 }
 inline fn ra8_sdramc_init() i32 {
     return @intCast(hal.abi.ra8_sdramc_init());

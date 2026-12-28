@@ -66,7 +66,7 @@ const FwAppNav = extern struct {
 };
 
 const AppShellCtx = struct {
-    name: [*:0]const u8,
+    name: [:0]const u8,
     inits: u32 = 0,
     enters: u32 = 0,
     leaves: u32 = 0,
@@ -174,12 +174,12 @@ fn hilEmitPass() void {
     _ = board.console.flush();
 }
 
-fn addApp(app: *FwApp, ctx: *AppShellCtx, id: u16, name: [*:0]const u8, removable: bool) bool {
+fn addApp(app: *FwApp, ctx: *AppShellCtx, id: u16, name: [:0]const u8, removable: bool) bool {
     app.* = .{
         .vt = &k_app_stub_vt,
         .ctx = ctx,
         .id = id,
-        .name = name,
+        .name = name.ptr,
         .removable = removable,
     };
     return fw_app_register(&s_reg, app) == k_ra8_ok and ctx.inits == 1;

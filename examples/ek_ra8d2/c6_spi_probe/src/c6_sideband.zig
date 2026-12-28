@@ -47,9 +47,9 @@ pub const C6ProbeStats = extern struct {
 pub const Ra8PinInterface = hal.pfs.PinInterface;
 
 const k_c6_sideband_pin = [k_c6_sb_count]u16{ 0x0006, 0x0402, 0x040C, 0x040D };
-const k_c6_sideband_label = [k_c6_sb_count + 1][*:0]const u8{ "P006", "P402", "P412", "P413", "unresolved" };
+const k_c6_sideband_label = [k_c6_sb_count + 1][]const u8{ "P006", "P402", "P412", "P413", "unresolved" };
 const k_c6_wire_pin = [k_c6_wire_count]u16{ 0x0800, 0x0801, 0x0802, 0x0803, 0x0804 };
-const k_c6_wire_label = [k_c6_wire_count + 1][*:0]const u8{
+const k_c6_wire_label = [k_c6_wire_count + 1][]const u8{
     "P800(J26-1 in UART mux)",
     "P801(J26-2)",
     "P802(J26-3)",
@@ -77,12 +77,12 @@ pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c) void {
     }
 }
 
-pub fn c6_probe_sideband_name(idx: u8) callconv(.c) [*:0]const u8 {
+pub fn c6_probe_sideband_name(idx: u8) []const u8 {
     const safe: usize = if (idx < k_c6_sb_count) idx else k_c6_sb_count;
     return k_c6_sideband_label[safe];
 }
 
-pub fn c6_probe_print_sideband(label: [*:0]const u8, s_opt: ?*const C6SidebandSample) callconv(.c) void {
+pub fn c6_probe_print_sideband(label: []const u8, s_opt: ?*const C6SidebandSample) void {
     const s = s_opt orelse return;
     con.c6_probe_puts(label);
     for (0..k_c6_sb_count) |i| {
@@ -223,7 +223,7 @@ fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
 }
 
 pub fn c6_probe_wire_test() callconv(.c) void {
-    const k_kind_name = [_][*:0]const u8{
+    const k_kind_name = [_][]const u8{
         "floating(no termination)",
         "low-side(pull-down or driven low)",
         "high-side(pull-up or driven high)",

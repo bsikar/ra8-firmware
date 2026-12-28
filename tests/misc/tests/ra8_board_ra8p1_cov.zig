@@ -195,9 +195,9 @@ fn wrapCase1() !void {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8p1_test_board_get_info(null));
     var info = std.mem.zeroes(c.Ra8BoardInfo);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8p1_test_board_get_info(&info));
-    try std.testing.expectEqualStrings("RA8P1 foundation board", std.mem.span(info.name.?));
-    try std.testing.expectEqualStrings("R01UH1064EJ (chip HUM)", std.mem.span(info.doc_rev.?));
-    try std.testing.expectEqualStrings("R7KA8P1KFLCAC", std.mem.span(info.mcu.?));
+    try std.testing.expectEqualStrings("RA8P1 foundation board", std.mem.sliceTo(info.name.?, 0));
+    try std.testing.expectEqualStrings("R01UH1064EJ (chip HUM)", std.mem.sliceTo(info.doc_rev.?, 0));
+    try std.testing.expectEqualStrings("R7KA8P1KFLCAC", std.mem.sliceTo(info.mcu.?, 0));
 
     var pin: c.Ra8PortPin = @intCast(c.k_ra8_pin_none);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8p1_test_board_led_pin(c.k_ra8_board_led1, null));
@@ -380,8 +380,8 @@ fn wrapCase7() !void {
     try std.testing.expectEqual(@as(c.Ra8PortPin, @intCast(c.k_ra8_board_uart_console_pin_rxd)), s_mock.pfs_pins[1]);
     try std.testing.expectEqual(c.k_ra8_psel_sci_async, s_mock.pfs_psels[0]);
     try std.testing.expectEqual(c.k_ra8_psel_sci_async, s_mock.pfs_psels[1]);
-    try std.testing.expectEqualStrings("ra8_board.uart.console.txd", std.mem.span(s_mock.pfs_owners[0].?));
-    try std.testing.expectEqualStrings("ra8_board.uart.console.rxd", std.mem.span(s_mock.pfs_owners[1].?));
+    try std.testing.expectEqualStrings("ra8_board.uart.console.txd", std.mem.sliceTo(s_mock.pfs_owners[0].?, 0));
+    try std.testing.expectEqualStrings("ra8_board.uart.console.rxd", std.mem.sliceTo(s_mock.pfs_owners[1].?, 0));
     try std.testing.expectEqual(c.k_ra8_board_uart_console_sci_channel, s_mock.sci_channel);
     try std.testing.expectEqual(k_fixture_baud, s_mock.sci_cfg.baud);
     try std.testing.expectEqual(c.k_ra8_sci_data_8, s_mock.sci_cfg.data_bits);

@@ -8,6 +8,7 @@ const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const fw_audio = @import("fw_audio");
 
 pub const panic = std.debug.no_panic;
 
@@ -34,30 +35,9 @@ const k_wipe_byte: u8 = 0xA5;
 const k_bad_bits: u8 = 24;
 const k_short_by: u32 = 1;
 
-const AudioBuffer = extern struct {
-    data: ?*anyopaque,
-    capacity: u32,
-};
-
-const AudioFrame = extern struct {
-    data: ?*const anyopaque,
-    bytes: u32,
-    sample_count: u32,
-    sample_rate_hz: u32,
-    timestamp_ms: u32,
-    channels: u8,
-    valid_bits: u8,
-    format: u8,
-};
-
-const AudioSourceInfo = extern struct {
-    frame_bytes: u32 = 0,
-    samples_per_frame: u32 = 0,
-    sample_rate_hz: u32 = 0,
-    channels: u8 = 0,
-    valid_bits: u8 = 0,
-    format: u8 = 0,
-};
+const AudioBuffer = fw_audio.Buffer;
+const AudioFrame = fw_audio.Frame;
+const AudioSourceInfo = fw_audio.Info;
 
 const AudioSource = extern struct {
     iface: ?*const anyopaque = null,
@@ -70,7 +50,6 @@ const AudioSourceMemoryState = extern struct {
 
 const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
 
-extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) u16;
 extern fn fw_audio_source_memory_init(
     source: *AudioSource,
     state: *AudioSourceMemoryState,
@@ -132,15 +111,15 @@ fn streamCb(ctx: ?*anyopaque, frame: *const AudioFrame) callconv(.c) void {
 }
 
 fn legValidate(frame: *const AudioFrame) u16 {
-    if (fw_audio_frame_validate(frame) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(frame) != .ok) return k_ra8_err_invalid_state;
 
     var short_bytes = frame.*;
     short_bytes.bytes -= k_short_by;
-    if (fw_audio_frame_validate(&short_bytes) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&short_bytes) != .bytes_mismatch) return k_ra8_err_invalid_state;
 
     var wide_bits = frame.*;
     wide_bits.valid_bits = k_bad_bits;
-    if (fw_audio_frame_validate(&wide_bits) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_state;
+    if (fw_audio.validateFrame(&wide_bits) != .valid_bits_too_wide) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 

@@ -61,7 +61,7 @@ const FwAppNav = extern struct {
 };
 
 const AppLaunchCtx = struct {
-    name: [*:0]const u8,
+    name: [:0]const u8,
     enters: u32 = 0,
     leaves: u32 = 0,
     renders: u32 = 0,

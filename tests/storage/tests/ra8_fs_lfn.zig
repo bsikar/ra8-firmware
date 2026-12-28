@@ -158,7 +158,7 @@ fn captureCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callco
     _ = attr;
     _ = size;
     const cap: *ListdirCapture = @ptrCast(@alignCast(ctx.?));
-    const span = std.mem.span(name.?);
+    const span = std.mem.sliceTo(name.?, 0);
     const n = @min(span.len, cap.last.len - 1);
     @memset(&cap.last, 0);
     @memcpy(cap.last[0..n], span[0..n]);

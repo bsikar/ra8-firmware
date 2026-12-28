@@ -51,14 +51,14 @@ inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, ch
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
     return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
 }
 inline fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, blocks: u32) u32 {
     return io.abi.ra8_io_blockdev_sdram_init(@ptrCast(@alignCast(bd)), state, blocks);
 }
 
-const s_tag: [*:0]const u8 = "ra8_io_sdram_demo";
+const s_tag: [:0]const u8 = "ra8_io_sdram_demo";
 const s_params = rt.RoundtripParams{
     .vfs_prefix = "dr",
     .fat_type = k_ra8_fs_type_fat12,
@@ -78,7 +78,7 @@ var s_be = Ra8FsBackend{};
 var s_uart = Ra8IoStream{};
 var s_ust = Ra8IoStreamUartState{};
 
-fn demoPrint(msg: [*:0]const u8) void {
+fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&s_uart, msg);
 }
 
