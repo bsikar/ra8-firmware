@@ -4,15 +4,18 @@
 //! Unit tests for the GLCDC driver (ra8_glcdc).
 
 const std = @import("std");
+const fw_core = @import("fw_core");
+const soc = @import("ra8_regs");
+const mocks = @import("ra8_test_mocks");
+const ht = @import("hal_test_types.zig");
 const hal = @import("ra8_hal");
-const c = @import("hal_part1_api");
 
 const glcdc_probe_cfg: u32 = 0xAA;
 const glcdc_probe_stat_a: u32 = 0xCAFE;
 const glcdc_probe_stat_wide: u32 = 0xDEADBEEF;
 
-const test_glcdc_fb_addr: u32 = @intCast(c.ra8_board_sdram_base);
-const test_glcdc_fb2_addr: u32 = @intCast(c.ra8_board_sdram_base + 0x800000);
+const test_glcdc_fb_addr: u32 = @intCast(ht.ra8_board_sdram_base);
+const test_glcdc_fb2_addr: u32 = @intCast(ht.ra8_board_sdram_base + 0x800000);
 
 const test_glcdc_width: u16 = 1024;
 const test_glcdc_height: u16 = 600;
@@ -29,7 +32,7 @@ const test_glcdc_v_front: u16 = 12;
 const test_glcdc_v_back: u16 = 23;
 const test_glcdc_v_sync: u16 = 3;
 
-const test_glcdc_timing: c.Ra8GlcdcTiming = .{
+const test_glcdc_timing: ht.Ra8GlcdcTiming = .{
     .h_active = test_glcdc_width,
     .h_front = test_glcdc_h_front,
     .h_back = test_glcdc_h_back,
@@ -71,7 +74,7 @@ const test_glcdc_axi_burst_bytes: u32 = 64;
 const test_glcdc_bpp_rgb565: u32 = 2;
 const test_exp_bg_hsize: u32 = (test_pgeb1_h_back_plus_1 << 16) | test_glcdc_width;
 const test_exp_bg_vsize: u32 = (test_pgeb1_v_back_plus_1 << 16) | test_glcdc_height;
-const test_exp_gr1_fmt: u32 = @as(u32, c.ra8_glcdc_fmt_rgb565) << 28;
+const test_exp_gr1_fmt: u32 = @as(u32, soc.glcdc.ra8_glcdc_fmt_rgb565) << 28;
 const test_exp_gr1_line_bytes: u32 = @as(u32, test_glcdc_width) * test_glcdc_bpp_rgb565;
 const test_exp_gr1_line: u32 = ((@as(u32, test_glcdc_height) - 1) << 16) |
     ((test_exp_gr1_line_bytes / test_glcdc_axi_burst_bytes) - 1);
@@ -115,23 +118,23 @@ fn stubGlcdcCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
 }
 
 fn resetFake() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
 }
 
 fn prepW61() void {
     resetFake();
-    _ = c.ra8_mstp_init();
+    _ = hal.abi.ra8_mstp_init();
     glcdc_cb_count = 0;
     glcdc_cb_last_mask = 0;
 }
 
-fn defaultCfg() c.Ra8GlcdcConfig {
+fn defaultCfg() ht.Ra8GlcdcConfig {
     return .{
         .framebuffer_addr = test_glcdc_fb_addr,
         .width_px = test_glcdc_width,
         .height_px = test_glcdc_height,
-        .format = c.ra8_glcdc_fmt_rgb565,
+        .format = soc.glcdc.ra8_glcdc_fmt_rgb565,
         .timing = test_glcdc_timing,
     };
 }
@@ -139,14 +142,14 @@ fn defaultCfg() c.Ra8GlcdcConfig {
 test "ra8_glcdc_init happy path" {
     resetFake();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
 
-    try std.testing.expectEqual(test_exp_bg_hsize, c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_hsize).*);
-    try std.testing.expectEqual(test_exp_bg_vsize, c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_vsize).*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_bgc).*);
-    try std.testing.expectEqual(test_exp_gr1_fmt, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_fmt).*);
-    try std.testing.expectEqual(test_glcdc_fb_addr, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_saddr).*);
-    try std.testing.expectEqual(test_exp_gr1_line, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_line).*);
+    try std.testing.expectEqual(test_exp_bg_hsize, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_hsize).*);
+    try std.testing.expectEqual(test_exp_bg_vsize, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_vsize).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_bgc).*);
+    try std.testing.expectEqual(test_exp_gr1_fmt, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_fmt).*);
+    try std.testing.expectEqual(test_glcdc_fb_addr, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_saddr).*);
+    try std.testing.expectEqual(test_exp_gr1_line, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_line).*);
 
     try std.testing.expectEqual(test_glcdc_hococr_run, reg8(test_glcdc_addr_hococr).*);
     try std.testing.expectEqual(test_glcdc_pdctrgd_on, reg8(test_glcdc_addr_pdctrgd).*);
@@ -160,66 +163,66 @@ test "ra8_glcdc_init power-on wait retry/exhaustion legs" {
 
     resetFake();
     reg8(test_glcdc_addr_pdctrgd).* = test_glcdc_pdctrgd_gated;
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(reg8(test_glcdc_addr_pdctrgd)));
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(reg8(test_glcdc_addr_pdctrgd)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
     try std.testing.expectEqual(test_glcdc_pdctrgd_on, reg8(test_glcdc_addr_pdctrgd).*);
     try std.testing.expectEqual(test_glcdc_prcr_relock, reg16(test_glcdc_addr_prcr).*);
 
     resetFake();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_satisfy_after(reg8(test_glcdc_addr_lcdckcr), 2));
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(reg8(test_glcdc_addr_lcdckcr), 2));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
     try std.testing.expectEqual(test_glcdc_lcdck_sel_pll1r, reg8(test_glcdc_addr_lcdckcr).*);
 
     resetFake();
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(reg8(test_glcdc_addr_lcdckcr)));
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(reg8(test_glcdc_addr_lcdckcr)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
     try std.testing.expectEqual(test_glcdc_prcr_relock, reg16(test_glcdc_addr_prcr).*);
 }
 
 test "ra8_glcdc_init rejects NULL cfg" {
     resetFake();
-    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_glcdc_init(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_glcdc_init(null));
 }
 
 test "ra8_glcdc_start enables engine" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_start(true));
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_sys_cfg).*);
-    try std.testing.expectEqual(@as(u32, 0x101), c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_en).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_en).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_start(true));
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_sys_cfg).*);
+    try std.testing.expectEqual(@as(u32, 0x101), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_en).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_en).*);
 }
 
 test "ra8_glcdc_start disables engine" {
     resetFake();
-    c.ra8_glcdc_reg32(c.ra8_glcdc_off_sys_cfg).* = glcdc_probe_cfg;
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_start(false));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_sys_cfg).*);
-    try std.testing.expectEqual(@as(u32, 0x10000), c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_en).*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_en).*);
+    soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_sys_cfg).* = glcdc_probe_cfg;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_start(false));
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_sys_cfg).*);
+    try std.testing.expectEqual(@as(u32, 0x10000), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_en).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_en).*);
 }
 
 test "glcdc deinit" {
     prepW61();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_deinit());
 }
 
 test "glcdc status read + clear" {
     prepW61();
-    c.ra8_glcdc_reg32(c.ra8_glcdc_off_sys_stat).* = glcdc_probe_stat_wide;
+    soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_sys_stat).* = glcdc_probe_stat_wide;
 
     var mask: u32 = 0;
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), mask);
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_clear_status(0xF0F0F0F0));
-    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_glcdc_get_status(null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_clear_status(0xF0F0F0F0));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_glcdc_get_status(null));
 }
 
 test "glcdc attach + dispatch" {
     prepW61();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_attach_handler(stubGlcdcCb, @ptrFromInt(0x77)));
-    c.ra8_glcdc_reg32(c.ra8_glcdc_off_sys_stat).* = glcdc_probe_stat_a;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_attach_handler(stubGlcdcCb, @ptrFromInt(0x77)));
+    soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_sys_stat).* = glcdc_probe_stat_a;
     hal.direct.ra8_glcdc_dispatch();
     try std.testing.expectEqual(@as(u32, 1), glcdc_cb_count);
     try std.testing.expectEqual(@as(u32, 0xCAFE), glcdc_cb_last_mask);
@@ -228,200 +231,200 @@ test "glcdc attach + dispatch" {
 test "glcdc power transition" {
     prepW61();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_init(&cfg));
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_enter_stop());
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_exit_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_enter_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_exit_stop());
 }
 
 test "glcdc set_layer2 happy path" {
     resetFake();
-    const cfg: c.Ra8GlcdcLayer2Cfg = .{
+    const cfg: ht.Ra8GlcdcLayer2Cfg = .{
         .framebuffer_addr = test_glcdc_fb2_addr,
         .line_stride_bytes = test_layer2_strd,
         .width_px = test_layer2_w,
         .height_px = test_layer2_h,
         .pos_x = test_layer2_x,
         .pos_y = test_layer2_y,
-        .format = c.ra8_glcdc_fmt_rgb565,
+        .format = soc.glcdc.ra8_glcdc_fmt_rgb565,
         .alpha = test_alpha_half,
     };
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_layer2(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_layer2(&cfg));
 
-    try std.testing.expectEqual(@as(u32, c.ra8_glcdc_fmt_rgb565), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_fmt).*);
-    try std.testing.expectEqual(test_glcdc_fb2_addr, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_saddr).*);
-    try std.testing.expectEqual(test_layer2_strd << 16, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_flm3).*);
-    try std.testing.expectEqual((@as(u32, test_layer2_h) << 16) | test_layer2_w, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_line).*);
-    try std.testing.expectEqual((@as(u32, test_layer2_x) << 16) | test_layer2_w, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_size).*);
-    try std.testing.expectEqual((@as(u32, test_layer2_y) << 16) | test_layer2_h, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab2).*);
-    try std.testing.expectEqual((@as(u32, test_layer2_x) << 16) | test_layer2_w, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab5).*);
-    try std.testing.expectEqual((@as(u32, test_layer2_y) << 16) | test_layer2_h, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab4).*);
-    try std.testing.expectEqual(@as(u32, test_alpha_half) << 16, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab7).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab1).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_flmrd).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_en).*);
+    try std.testing.expectEqual(@as(u32, soc.glcdc.ra8_glcdc_fmt_rgb565), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_fmt).*);
+    try std.testing.expectEqual(test_glcdc_fb2_addr, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_saddr).*);
+    try std.testing.expectEqual(test_layer2_strd << 16, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_flm3).*);
+    try std.testing.expectEqual((@as(u32, test_layer2_h) << 16) | test_layer2_w, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_line).*);
+    try std.testing.expectEqual((@as(u32, test_layer2_x) << 16) | test_layer2_w, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_size).*);
+    try std.testing.expectEqual((@as(u32, test_layer2_y) << 16) | test_layer2_h, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab2).*);
+    try std.testing.expectEqual((@as(u32, test_layer2_x) << 16) | test_layer2_w, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab5).*);
+    try std.testing.expectEqual((@as(u32, test_layer2_y) << 16) | test_layer2_h, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab4).*);
+    try std.testing.expectEqual(@as(u32, test_alpha_half) << 16, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab7).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_flmrd).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_en).*);
 }
 
 test "glcdc set_layer2 rejects NULL" {
     resetFake();
-    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_glcdc_set_layer2(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_glcdc_set_layer2(null));
 }
 
 test "glcdc layer2_show writes correct register images" {
     resetFake();
     try std.testing.expectEqual(
-        c.ok,
+        fw_core.err.ok,
         hal.direct.ra8_glcdc_layer2_show(test_glcdc_fb2_addr, test_layer2_x, test_layer2_y, test_layer2_w, test_layer2_h),
     );
-    try std.testing.expectEqual(test_l2s_fmt, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_fmt).*);
-    try std.testing.expectEqual(test_glcdc_fb2_addr, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_saddr).*);
-    try std.testing.expectEqual(test_l2s_flm3, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_flm3).*);
-    try std.testing.expectEqual(test_l2s_line, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_line).*);
-    try std.testing.expectEqual(test_l2s_size, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_size).*);
-    try std.testing.expectEqual(test_l2s_ab2, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab2).*);
-    try std.testing.expectEqual(test_l2s_ab2, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab4).*);
-    try std.testing.expectEqual(test_l2s_size, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab5).*);
-    try std.testing.expectEqual(test_l2s_ab7, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab7).*);
-    try std.testing.expectEqual(test_l2s_ab1, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab1).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_flmrd).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_en).*);
+    try std.testing.expectEqual(test_l2s_fmt, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_fmt).*);
+    try std.testing.expectEqual(test_glcdc_fb2_addr, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_saddr).*);
+    try std.testing.expectEqual(test_l2s_flm3, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_flm3).*);
+    try std.testing.expectEqual(test_l2s_line, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_line).*);
+    try std.testing.expectEqual(test_l2s_size, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_size).*);
+    try std.testing.expectEqual(test_l2s_ab2, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab2).*);
+    try std.testing.expectEqual(test_l2s_ab2, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab4).*);
+    try std.testing.expectEqual(test_l2s_size, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab5).*);
+    try std.testing.expectEqual(test_l2s_ab7, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab7).*);
+    try std.testing.expectEqual(test_l2s_ab1, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_flmrd).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_en).*);
 }
 
 test "glcdc layer2_chroma_key_enable: fresh AB1 gets ARCON only" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_layer2_chroma_key_enable(test_ckey_rgb));
-    try std.testing.expectEqual(test_ckey_ab8, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab8).*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab9).*);
-    try std.testing.expectEqual(test_ckey_ab7, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab7).*);
-    try std.testing.expectEqual(test_ckey_ab1_arcon, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab1).*);
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_en).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_layer2_chroma_key_enable(test_ckey_rgb));
+    try std.testing.expectEqual(test_ckey_ab8, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab8).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab9).*);
+    try std.testing.expectEqual(test_ckey_ab7, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab7).*);
+    try std.testing.expectEqual(test_ckey_ab1_arcon, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).*);
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_en).*);
 }
 
 test "glcdc layer2_chroma_key_enable: AB1 OR-in preserves DISPSEL" {
     resetFake();
-    c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab1).* = test_l2s_ab1;
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_layer2_chroma_key_enable(test_ckey_rgb));
-    try std.testing.expectEqual(test_l2s_ab1 | test_ckey_ab1_arcon, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr2_ab1).*);
+    soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).* = test_l2s_ab1;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_layer2_chroma_key_enable(test_ckey_rgb));
+    try std.testing.expectEqual(test_l2s_ab1 | test_ckey_ab1_arcon, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).*);
 }
 
 test "glcdc set_blend k_ra8_blend_alpha" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_blend(c.ra8_blend_alpha, test_alpha_half));
-    try std.testing.expectEqual(@as(u32, 0x1002), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_ab1).*);
-    try std.testing.expectEqual(@as(u32, test_alpha_half) << 16, c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_ab7).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_alpha, test_alpha_half));
+    try std.testing.expectEqual(@as(u32, 0x1002), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);
+    try std.testing.expectEqual(@as(u32, test_alpha_half) << 16, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab7).*);
 }
 
 test "glcdc set_blend k_ra8_blend_normal" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_blend(c.ra8_blend_normal, 0xFF));
-    try std.testing.expectEqual(@as(u32, 2), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_ab1).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_normal, 0xFF));
+    try std.testing.expectEqual(@as(u32, 2), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);
 }
 
 test "glcdc set_blend k_ra8_blend_overwrite" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_blend(c.ra8_blend_overwrite, 0));
-    try std.testing.expectEqual(@as(u32, 1), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_ab1).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_overwrite, 0));
+    try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);
 }
 
 test "glcdc set_blend rejects invalid mode" {
     resetFake();
-    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_glcdc_set_blend(@as(c.Ra8GlcdcBlendMode, 0xFF), 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_glcdc_set_blend(@as(ht.Ra8GlcdcBlendMode, 0xFF), 0));
 }
 
 test "glcdc set_background_color" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_background_color(test_bgc_color));
-    try std.testing.expectEqual(test_bgc_color, c.ra8_glcdc_reg32(c.ra8_glcdc_off_bg_bgc).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_background_color(test_bgc_color));
+    try std.testing.expectEqual(test_bgc_color, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_bg_bgc).*);
 }
 
 test "glcdc clut double_buffered swap_now=false" {
     resetFake();
-    const active0 = reg32Slice(c.ra8_glcdc_base_addr + c.ra8_glcdc_off_gr1_clut0);
+    const active0 = reg32Slice(soc.glcdc.ra8_glcdc_base_addr + soc.glcdc.ra8_glcdc_off_gr1_clut0);
     for (0..test_clut_small) |i| {
         active0[i] = test_clut_dist;
     }
 
     const src = [_]u32{ test_clut_e0, test_clut_e1, test_clut_e2, test_clut_e3 };
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, false));
 
     try std.testing.expectEqual(test_clut_dist, active0[0]);
     try std.testing.expectEqual(test_clut_dist, active0[3]);
 
-    const inactive1 = reg32Slice(c.ra8_glcdc_base_addr + c.ra8_glcdc_off_gr1_clut1);
+    const inactive1 = reg32Slice(soc.glcdc.ra8_glcdc_base_addr + soc.glcdc.ra8_glcdc_off_gr1_clut1);
     try std.testing.expectEqual(test_clut_e0, inactive1[0]);
     try std.testing.expectEqual(test_clut_e3, inactive1[3]);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_clutint).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_clutint).*);
 }
 
 test "glcdc clut double_buffered swap_now=true" {
     resetFake();
     const src = [_]u32{ test_clut_e0, test_clut_e1, test_clut_e2, test_clut_e3 };
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, true));
-    try std.testing.expectEqual(@as(u32, 0x10000), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_clutint).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, true));
+    try std.testing.expectEqual(@as(u32, 0x10000), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_clutint).*);
 
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, true));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_gr1_clutint).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, test_clut_small, true));
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_clutint).*);
 }
 
 test "glcdc clut double_buffered layer 2" {
     resetFake();
     const src = [_]u32{ test_clut_e0, test_clut_e1, test_clut_e2, test_clut_e3 };
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer2, &src, test_clut_small, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer2, &src, test_clut_small, false));
 
-    const inactive1 = reg32Slice(c.ra8_glcdc_base_addr + c.ra8_glcdc_off_gr2_clut1);
+    const inactive1 = reg32Slice(soc.glcdc.ra8_glcdc_base_addr + soc.glcdc.ra8_glcdc_off_gr2_clut1);
     try std.testing.expectEqual(test_clut_e0, inactive1[0]);
     try std.testing.expectEqual(test_clut_e3, inactive1[3]);
 }
 
 test "glcdc clut rejects NULL src" {
     resetFake();
-    try std.testing.expectEqual(c.null_ptr, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, null, test_clut_small, false));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, null, test_clut_small, false));
 }
 
 test "glcdc clut rejects bad layer / size" {
     resetFake();
     const src = [_]u32{ 0, 0, 0, 0 };
-    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(2, &src, test_clut_small, false));
-    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, 0, false));
-    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, 257, false));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(2, &src, test_clut_small, false));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, 0, false));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &src, 257, false));
 }
 
 test "glcdc set_dithering modes" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_dithering(c.ra8_dither_off));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_glcdc_reg32(c.ra8_glcdc_off_panel_dtha).*);
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_dithering(c.ra8_dither_truncate));
-    try std.testing.expectEqual(@as(u32, 2 << 8), c.ra8_glcdc_reg32(c.ra8_glcdc_off_panel_dtha).*);
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_dithering(c.ra8_dither_2x2));
-    try std.testing.expectEqual(@as(u32, 3 << 8), c.ra8_glcdc_reg32(c.ra8_glcdc_off_panel_dtha).*);
-    try std.testing.expectEqual(c.invalid_arg, hal.direct.ra8_glcdc_set_dithering(@as(c.Ra8GlcdcDitherMode, 0xFF)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_dithering(ht.ra8_dither_off));
+    try std.testing.expectEqual(@as(u32, 0), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_panel_dtha).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_dithering(ht.ra8_dither_truncate));
+    try std.testing.expectEqual(@as(u32, 2 << 8), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_panel_dtha).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_dithering(ht.ra8_dither_2x2));
+    try std.testing.expectEqual(@as(u32, 3 << 8), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_panel_dtha).*);
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_glcdc_set_dithering(@as(ht.Ra8GlcdcDitherMode, 0xFF)));
 }
 
 test "glcdc set_brightness" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_brightness(0x11, 0x22, 0x33));
-    try std.testing.expectEqual(@as(u32, 0x22), c.ra8_glcdc_reg32(c.ra8_glcdc_off_out_bright1).*);
-    try std.testing.expectEqual(@as(u32, (0x33 << 16) | 0x11), c.ra8_glcdc_reg32(c.ra8_glcdc_off_out_bright2).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_brightness(0x11, 0x22, 0x33));
+    try std.testing.expectEqual(@as(u32, 0x22), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_out_bright1).*);
+    try std.testing.expectEqual(@as(u32, (0x33 << 16) | 0x11), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_out_bright2).*);
 }
 
 test "glcdc set_contrast" {
     resetFake();
-    try std.testing.expectEqual(c.ok, hal.direct.ra8_glcdc_set_contrast(0x40, 0x80, 0xC0));
-    try std.testing.expectEqual(@as(u32, (0x80 << 16) | (0xC0 << 8) | 0x40), c.ra8_glcdc_reg32(c.ra8_glcdc_off_out_contrast).*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_contrast(0x40, 0x80, 0xC0));
+    try std.testing.expectEqual(@as(u32, (0x80 << 16) | (0xC0 << 8) | 0x40), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_out_contrast).*);
 }
 
 test "glcdc MC/DC set_clut_double_buffered entries range" {
     resetFake();
     const clut = [_]u32{ test_clut_e0, test_clut_e1, test_clut_e2, test_clut_e3 };
     try std.testing.expectEqual(
-        c.ok,
+        fw_core.err.ok,
         hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &clut, test_glcdc_mcdc_clut_in_range, false),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
+        fw_core.err.invalid_arg,
         hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &clut, test_glcdc_mcdc_clut_zero, false),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
+        fw_core.err.invalid_arg,
         hal.direct.ra8_glcdc_set_clut_double_buffered(test_layer1, &clut, test_glcdc_mcdc_clut_too_large, false),
     );
 }

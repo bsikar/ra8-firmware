@@ -24,8 +24,10 @@ pub const test_xspi_nth_wren: u32 = 0;
 pub const test_xspi_nth_pp_or_se: u32 = 1;
 pub const test_xspi_nth_rdsr: u32 = 2;
 
-pub fn prepFlash(comptime C: type) void {
-    C.ra8_fake_mmap_reset();
-    C.ra8_fake_mmio_reset();
-    C.ra8_fake_xspi_flash_install();
+const mocks = @import("ra8_test_mocks");
+
+pub fn prepFlash() void {
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    mocks.ra8_fake_xspi_flash_install();
 }
