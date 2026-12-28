@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `fw_wifi` (zero `export fn` / `extern fn`).
+//! Pure-Zig module facade for `fw_wifi` (zero internal C-ABI externs/exports).
 
 pub const impl = @import("internal/root.zig");
 pub const types = @import("fw_wifi_types.zig");

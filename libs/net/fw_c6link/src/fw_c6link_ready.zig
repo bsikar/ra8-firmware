@@ -3,7 +3,7 @@
 //!
 //! C ABI for the two public entry points that drive the pump:
 //! `fw_c6link_poll` and `fw_c6link_await_ready`, as `fw_c6link`
-//! declares them. The pump itself is `priv_c6link_pump` and the identity
+//! declares them. The pump itself is `pumpAbi` and the identity
 //! request is `fw_c6link_fw_version`; both are reached through the C ABI.
 
 const std = @import("std");
@@ -36,7 +36,7 @@ fn pumpable(link: *const c.Link, max_transactions: u16) u16 {
 }
 
 /// `fw_c6link_poll`: run up to `max_transactions` and report the counters.
-pub fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bad = pumpable(handle, max_transactions);
     if (bad != Err.ok) return bad;
@@ -75,7 +75,7 @@ pub fn fw_c6link_await_ready(
     link: ?*c.Link,
     max_transactions: u16,
     out: ?*c.FwVersion,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     const bad = pumpable(handle, max_transactions);

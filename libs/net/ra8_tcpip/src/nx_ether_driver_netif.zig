@@ -4,6 +4,7 @@
 //! Unified NetX Duo link driver over the RA8 `ra8_io_netif` seam.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
 const nt = @import("net_types.zig");
@@ -12,6 +13,38 @@ const common = @import("nx_ether_common.zig");
 const worker_stack_bytes: usize = 4096;
 const worker_priority: nt.UINT = 4;
 const worker_period_ticks: nt.ULONG = 1;
+
+/// Pure-Zig DI seam for `ra8_io_netif` calls, enabling isolated host unit tests
+/// without link-time `export fn ra8_io_netif_*` symbol overrides.
+pub const IoOps = struct {
+    send: ?*const fn (?*const ra8_io.Netif, ?[*]const u8, u16) u16 = null,
+    poll: ?*const fn (?*const ra8_io.Netif, ?[*]u8, ?*u16) u16 = null,
+};
+
+var io_ops: IoOps = .{};
+
+pub fn setIoOps(next: IoOps) void {
+    io_ops = next;
+}
+
+pub fn resetIoOps() void {
+    io_ops = .{};
+}
+
+fn callNetifSend(netif: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u16) u16 {
+    if (io_ops.send) |f| return f(netif, frame, len);
+    if (comptime builtin.is_test) return fw_core.err.ok;
+    return callNetifSend(netif, frame, len);
+}
+
+fn callNetifPoll(netif: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
+    if (io_ops.poll) |f| return f(netif, out_buf, inout_len);
+    if (comptime builtin.is_test) {
+        if (inout_len) |l| l.* = 0;
+        return fw_core.err.no_data;
+    }
+    return callNetifPoll(netif, out_buf, inout_len);
+}
 
 var s_netif: ?*const ra8_io.Netif = null;
 var s_ops: ?*const nt.NxNetifBackendOps = null;
@@ -54,7 +87,7 @@ fn rxDrain() void {
     const pool = ip.nx_ip_default_packet_pool orelse return;
     while (true) {
         var len: u16 = common.max_frame;
-        if (ra8_io.abi.ra8_io_netif_poll(s_netif, &s_rx_frame, &len) != fw_core.err.ok or len == 0) {
+        if (callNetifPoll(s_netif, &s_rx_frame, &len) != fw_core.err.ok or len == 0) {
             break;
         }
         const pkt = rxPacket(pool, s_rx_frame[0..len]) orelse continue;
@@ -92,7 +125,7 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
     }
 }
 
-pub fn nx_ether_driver_netif_set_mac(mac: ?[*]const u8) callconv(.c) void {
+pub fn nx_ether_driver_netif_set_mac(mac: ?[*]const u8) void {
     const src = mac orelse return;
     @memcpy(&s_local_mac, src[0..common.mac_len]);
     local_mac_user_set = true;
@@ -160,7 +193,7 @@ fn handleSend(req: *nt.NxIpDriver) void {
         return;
     };
     const len = common.padRunt(&s_tx_staging, body_len + common.hdr_bytes);
-    const err = ra8_io.abi.ra8_io_netif_send(s_netif, &s_tx_staging, @truncate(len));
+    const err = callNetifSend(s_netif, &s_tx_staging, @truncate(len));
     common.packetTransmitRelease(pkt);
     req.nx_ip_driver_status = if (err == fw_core.err.ok) nt.NX_SUCCESS else nt.NX_NOT_SUCCESSFUL;
 }
@@ -200,7 +233,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
 pub fn nx_ether_driver_netif_bind(
     netif: ?*const ra8_io.Netif,
     ops: ?*const nt.NxNetifBackendOps,
-) callconv(.c) u16 {
+) u16 {
     if (netif == null or ops == null) return fw_core.err.null_ptr;
     if (is_open) return fw_core.err.busy;
     s_netif = netif;

@@ -33,7 +33,7 @@ pub fn fw_c6link_sta_cfg_set(
     cfg: ?*c.StaCfg,
     ssid: ?[*]const u8,
     pass: ?[*]const u8,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const dst = cfg orelse return Err.null_ptr;
     wipeCfg(dst);
     const name = ssid orelse return Err.null_ptr;
@@ -78,7 +78,7 @@ fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_join`: store the credentials, then ask to connect.
-pub fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const record = cfg orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;

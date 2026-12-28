@@ -25,13 +25,13 @@ comptime {
     _ = @import("fw_c6link_arena.zig");
 }
 
-/// `priv_c6link_tlv_open`: open an envelope for a `proto_len`-byte body.
+/// `tlvOpen`: open an envelope for a `proto_len`-byte body.
 pub fn tlvOpen(
     out: ?[*]u8,
     cap: u16,
     proto_len: u16,
     body_at: ?*u16,
-) callconv(.c) u16 {
+) u16 {
     const at = body_at orelse return Err.null_ptr;
     const buf = out orelse return Err.null_ptr;
     at.* = 0;
@@ -41,12 +41,12 @@ pub fn tlvOpen(
     return Err.ok;
 }
 
-/// `priv_c6link_tlv_body`: find the protobuf body inside a received envelope.
+/// `tlvBody`: find the protobuf body inside a received envelope.
 pub fn tlvBody(
     payload: ?[*]const u8,
     len: u16,
     proto_len: ?*u16,
-) callconv(.c) ?[*]const u8 {
+) ?[*]const u8 {
     const out_len = proto_len orelse return null;
     const buf = payload orelse return null;
     out_len.* = 0;
@@ -70,25 +70,25 @@ const RxView = extern struct {
     if_num: u8,
 };
 
-/// `priv_c6link_frame_filler`: write the idle filler transaction.
-pub fn frameFiller(tx: ?[*]u8) callconv(.c) void {
+/// `frameFiller`: write the idle filler transaction.
+pub fn frameFiller(tx: ?[*]u8) void {
     const buf = tx orelse return;
     frame.filler(buf[0..frame.Frame.bytes]);
 }
 
-/// `priv_c6link_frame_seal`: header a transaction whose payload is staged.
+/// `frameSeal`: header a transaction whose payload is staged.
 pub fn frameSeal(
     tx: ?[*]u8,
     if_type: u8,
     if_num: u8,
     len: u16,
-) callconv(.c) void {
+) void {
     const buf = tx orelse return;
     _ = frame.seal(buf[0..frame.Frame.bytes], if_type, if_num, len);
 }
 
-/// `priv_c6link_frame_classify`: decide what a received transaction is.
-pub fn frameClassify(rx: ?[*]const u8, view: ?*RxView) callconv(.c) u8 {
+/// `frameClassify`: decide what a received transaction is.
+pub fn frameClassify(rx: ?[*]const u8, view: ?*RxView) u8 {
     const buf = rx orelse return Class.malformed;
     const out = view orelse return Class.malformed;
 
@@ -108,8 +108,8 @@ pub fn frameClassify(rx: ?[*]const u8, view: ?*RxView) callconv(.c) u8 {
     };
 }
 
-/// `priv_c6link_caps`: build the host-capabilities announcement.
-pub fn capsAbi(out: ?[*]u8, cap: u8) callconv(.c) u8 {
+/// `capsAbi`: build the host-capabilities announcement.
+pub fn capsAbi(out: ?[*]u8, cap: u8) u8 {
     const buf = out orelse return 0;
     return caps.write(buf[0..cap]) orelse 0;
 }

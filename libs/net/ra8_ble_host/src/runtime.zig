@@ -65,9 +65,9 @@ pub const BleUuid16 = extern struct {
 };
 
 pub const LlOps = struct {
-    ll_init: *const fn () callconv(.c) void = hci_ra8_ble.ble_transport_ll_init,
-    to_ll_cmd: *const fn (?*anyopaque) callconv(.c) i32 = hci_ra8_ble.ble_transport_to_ll_cmd_impl,
-    to_ll_acl: *const fn (?*OsMbuf) callconv(.c) i32 = hci_ra8_ble.ble_transport_to_ll_acl_impl,
+    ll_init: *const fn () void = hci_ra8_ble.ble_transport_ll_init,
+    to_ll_cmd: *const fn (?*anyopaque) i32 = hci_ra8_ble.ble_transport_to_ll_cmd_impl,
+    to_ll_acl: *const fn (?*OsMbuf) i32 = hci_ra8_ble.ble_transport_to_ll_acl_impl,
 };
 
 var ll_ops: LlOps = .{};
@@ -315,7 +315,7 @@ fn pushRxPacket(h4_pkt: []const u8) i32 {
     return 0;
 }
 
-pub fn ble_transport_alloc_evt(_: i32) callconv(.c) ?*anyopaque {
+pub fn ble_transport_alloc_evt(_: i32) ?*anyopaque {
     const crit = ble_npl_hw_enter_critical();
     defer ble_npl_hw_exit_critical(crit);
     for (&s_evt_used, 0..) |*used, i| {
@@ -328,7 +328,7 @@ pub fn ble_transport_alloc_evt(_: i32) callconv(.c) ?*anyopaque {
     return null;
 }
 
-pub fn ble_transport_free(buf_opt: ?*anyopaque) callconv(.c) void {
+pub fn ble_transport_free(buf_opt: ?*anyopaque) void {
     const buf = buf_opt orelse return;
     const addr = @intFromPtr(buf);
     const crit = ble_npl_hw_enter_critical();
@@ -341,7 +341,7 @@ pub fn ble_transport_free(buf_opt: ?*anyopaque) callconv(.c) void {
     }
 }
 
-pub fn os_msys_get_pkthdr(_: u16, _: u16) callconv(.c) ?*OsMbuf {
+pub fn os_msys_get_pkthdr(_: u16, _: u16) ?*OsMbuf {
     const crit = ble_npl_hw_enter_critical();
     defer ble_npl_hw_exit_critical(crit);
     for (&s_mbuf_used, 0..) |*used, i| {
@@ -363,16 +363,16 @@ pub fn os_msys_get_pkthdr(_: u16, _: u16) callconv(.c) ?*OsMbuf {
     return null;
 }
 
-pub fn ble_transport_alloc_acl_from_ll() callconv(.c) ?*OsMbuf {
+pub fn ble_transport_alloc_acl_from_ll() ?*OsMbuf {
     return os_msys_get_pkthdr(0, 0);
 }
 
-pub fn os_mbuf_len(om_opt: ?*const OsMbuf) callconv(.c) u16 {
+pub fn os_mbuf_len(om_opt: ?*const OsMbuf) u16 {
     const om = om_opt orelse return 0;
     return om.om_len;
 }
 
-pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) i32 {
+pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
     const om = om_opt orelse return -1;
     if (len == 0) return 0;
     const data: [*]const u8 = @ptrCast(data_opt orelse return -1);
@@ -384,7 +384,7 @@ pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) c
     return 0;
 }
 
-pub fn os_mbuf_copydata(om_opt: ?*const OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) callconv(.c) i32 {
+pub fn os_mbuf_copydata(om_opt: ?*const OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) i32 {
     const om = om_opt orelse return -1;
     if (off < 0 or len < 0) return -1;
     const uoff: usize = @intCast(off);
@@ -397,7 +397,7 @@ pub fn os_mbuf_copydata(om_opt: ?*const OsMbuf, off: i32, len: i32, dst_opt: ?*a
     return 0;
 }
 
-pub fn os_mbuf_free_chain(om_opt: ?*OsMbuf) callconv(.c) i32 {
+pub fn os_mbuf_free_chain(om_opt: ?*OsMbuf) i32 {
     const om = om_opt orelse return 0;
     const addr = @intFromPtr(om);
     const crit = ble_npl_hw_enter_critical();
@@ -411,7 +411,7 @@ pub fn os_mbuf_free_chain(om_opt: ?*OsMbuf) callconv(.c) i32 {
     return 0;
 }
 
-pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) callconv(.c) i32 {
+pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) i32 {
     const buf = buf_opt orelse return -1;
     defer ble_transport_free(buf);
     const src: [*]const u8 = @ptrCast(buf);
@@ -423,7 +423,7 @@ pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) callconv(.c) i32 {
     return pushRxPacket(pkt[0 .. 3 + params_len]);
 }
 
-pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) callconv(.c) i32 {
+pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) i32 {
     const om = om_opt orelse return -1;
     defer _ = os_mbuf_free_chain(om);
     const total: usize = om.om_len;
@@ -436,11 +436,11 @@ pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) callconv(.c) i32 {
     return pushRxPacket(pkt[0 .. 1 + total]);
 }
 
-pub fn nimble_port_get_dflt_eventq() callconv(.c) ?*anyopaque {
+pub fn nimble_port_get_dflt_eventq() ?*anyopaque {
     return @ptrCast(&s_dflt_eventq);
 }
 
-pub fn nimble_port_init() callconv(.c) void {
+pub fn nimble_port_init() void {
     s_rx_slots = @splat(.{});
     s_mbuf_used = @splat(false);
     s_evt_used = @splat(false);
@@ -455,7 +455,7 @@ pub fn nimble_port_init() callconv(.c) void {
     ble_npl_eventq_put(&s_dflt_eventq, &s_sync_ev);
 }
 
-pub fn nimble_port_run() callconv(.c) void {
+pub fn nimble_port_run() void {
     const evq = nimble_port_get_dflt_eventq();
     while (true) {
         if (ble_npl_eventq_get(evq, 0xFFFF_FFFF)) |ev| {
@@ -464,16 +464,16 @@ pub fn nimble_port_run() callconv(.c) void {
     }
 }
 
-pub fn ble_hs_util_ensure_addr(_: i32) callconv(.c) i32 {
+pub fn ble_hs_util_ensure_addr(_: i32) i32 {
     return 0;
 }
 
-pub fn ble_hs_id_infer_auto(_: i32, out_addr_type_opt: ?*u8) callconv(.c) i32 {
+pub fn ble_hs_id_infer_auto(_: i32, out_addr_type_opt: ?*u8) i32 {
     if (out_addr_type_opt) |p| p.* = 0;
     return 0;
 }
 
-pub fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i32) callconv(.c) i32 {
+pub fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i32) i32 {
     const dst = out_id_addr_opt orelse return -1;
     const addr = s_host.gap_sm.ownAddr();
     @memcpy(dst[0..6], &addr.bytes);
@@ -481,7 +481,7 @@ pub fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i3
     return 0;
 }
 
-pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) callconv(.c) i32 {
+pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) i32 {
     const f = fields_opt orelse return -1;
     var b = gap.AdBuilder{};
     const flags = f[0];
@@ -517,7 +517,7 @@ pub fn ble_gap_adv_start(
     adv_params_opt: ?*const BleGapAdvParams,
     cb_opt: ?GapEventFn,
     cb_arg: ?*anyopaque,
-) callconv(.c) i32 {
+) i32 {
     s_gap_cb = cb_opt;
     s_gap_arg = cb_arg;
     var p = hci.AdvParams{};
@@ -532,13 +532,13 @@ pub fn ble_gap_adv_start(
     return 0;
 }
 
-pub fn ble_gap_adv_stop() callconv(.c) i32 {
+pub fn ble_gap_adv_stop() i32 {
     s_host.gap_sm.stopAdvertising(&s_host.flow) catch return -1;
     _ = s_host.pumpTx() catch return -1;
     return 0;
 }
 
-pub fn ble_gap_conn_find(handle: u16, out_desc_opt: ?*BleGapConnDesc) callconv(.c) i32 {
+pub fn ble_gap_conn_find(handle: u16, out_desc_opt: ?*BleGapConnDesc) i32 {
     const out = out_desc_opt orelse return -1;
     const conn = s_host.gap_sm.findConnConst(@truncate(handle)) orelse return -1;
     out.* = .{};
@@ -555,19 +555,19 @@ fn ensureServices() void {
     }
 }
 
-pub fn ble_svc_gap_init() callconv(.c) void {
+pub fn ble_svc_gap_init() void {
     ensureServices();
 }
 
-pub fn ble_svc_gatt_init() callconv(.c) void {
+pub fn ble_svc_gatt_init() void {
     ensureServices();
 }
 
-pub fn ble_svc_bas_init() callconv(.c) void {
+pub fn ble_svc_bas_init() void {
     ensureServices();
 }
 
-pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) callconv(.c) i32 {
+pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) i32 {
     const src = name_opt orelse return -1;
     var n: usize = 0;
     while (n < s_dev_name.len - 1 and src[n] != 0) : (n += 1) {
@@ -581,7 +581,7 @@ pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) callconv(.c) i32 {
     return 0;
 }
 
-pub fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) i32 {
+pub fn ble_svc_bas_battery_level_set(level: u8) i32 {
     s_battery_pct = level;
     if (s_services_inited and s_host.db.battery_level_handle != 0) {
         s_host.db.setBatteryLevel(level) catch return -1;
@@ -589,19 +589,19 @@ pub fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) i32 {
     return 0;
 }
 
-pub fn ble_store_config_read(_: i32, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) i32 {
+pub fn ble_store_config_read(_: i32, _: ?*const anyopaque, _: ?*anyopaque) i32 {
     return -1;
 }
 
-pub fn ble_store_config_write(_: i32, _: ?*const anyopaque) callconv(.c) i32 {
+pub fn ble_store_config_write(_: i32, _: ?*const anyopaque) i32 {
     return 0;
 }
 
-pub fn ble_store_config_delete(_: i32, _: ?*const anyopaque) callconv(.c) i32 {
+pub fn ble_store_config_delete(_: i32, _: ?*const anyopaque) i32 {
     return 0;
 }
 
-pub fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32 {
+pub fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) i32 {
     return 0;
 }
 

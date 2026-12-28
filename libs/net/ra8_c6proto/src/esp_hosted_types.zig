@@ -300,38 +300,165 @@ pub const HostedConfig = extern struct {
 
 pub var g_hosted_osi_funcs: HostedOsiFuncs = .{};
 pub var g_h: HostedConfig = .{ .funcs = &g_hosted_osi_funcs };
-pub extern const g_ra8_gpio_pin_interface: Ra8PinInterface;
+const port_compat = @import("compat_exports.zig").port;
 
-pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
+/// Pure-Zig DI hooks for the ESP-Hosted port substrate (logging, GPIO, SPI,
+/// reset, clock). Unset fields fall back to `compat_exports.port` until W5C
+/// wires `fw_core`, `ra8_hal`, `ra8_io`, and `ra8_board_ek_ra8d2` directly.
+pub const PortHooks = struct {
+    gpio_pin_interface: ?*const fn () *const Ra8PinInterface = null,
+    log_error: ?*const fn ([*:0]const u8, [*:0]const u8) void = null,
+    log_warn: ?*const fn ([*:0]const u8, [*:0]const u8) void = null,
+    log_info: ?*const fn ([*:0]const u8, [*:0]const u8) void = null,
+    log_debug: ?*const fn ([*:0]const u8, [*:0]const u8) void = null,
+    log_error_val: ?*const fn ([*:0]const u8, [*:0]const u8, u32) void = null,
+    log_info_val: ?*const fn ([*:0]const u8, [*:0]const u8, u32) void = null,
+    gpio_attach_irq: ?*const fn (PortPin, u8, *const Ra8GpioIrqCfg, *const fn (?*anyopaque) callconv(.c) void, ?*anyopaque) Ra8Err = null,
+    gpio_detach_irq: ?*const fn (PortPin, u8) Ra8Err = null,
+    gpio_release: ?*const fn (PortPin) Ra8Err = null,
+    pfs_route_peripheral: ?*const fn (PortPin, u8, [*:0]const u8) Ra8Err = null,
+    sci_spi_init: ?*const fn (u8, *const Ra8SciSpiCfg) Ra8Err = null,
+    sci_spi_deinit: ?*const fn (u8) Ra8Err = null,
+    io_spi_bus_bind_sci_spi: ?*const fn (*Ra8IoSpiBus, u8) Ra8Err = null,
+    io_spi_bus_write_read: ?*const fn (*const Ra8IoSpiBus, ?*const anyopaque, ?*anyopaque, u32, u8) Ra8Err = null,
+    reset_get_cause: ?*const fn (*ResetCause) Ra8Err = null,
+    board_clock: ?*const fn () ?*const anyopaque = null,
+    clock_rate_for: ?*const fn (?*const anyopaque, FwClockModule, *u32) Ra8Err = null,
+};
 
-pub extern fn ra8_gpio_attach_irq(
+var active_hooks: PortHooks = .{};
+
+pub fn setHooks(next: PortHooks) void {
+    active_hooks = next;
+}
+
+pub fn getHooks() PortHooks {
+    return active_hooks;
+}
+
+pub fn resetHooks() void {
+    active_hooks = .{};
+}
+
+pub fn defaultPinInterface() *const Ra8PinInterface {
+    if (active_hooks.gpio_pin_interface) |f| return f();
+    return port_compat.defaultPinInterface();
+}
+
+pub fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (active_hooks.log_error) |f| {
+        f(tag, message);
+        return;
+    }
+    port_compat.logEmitError(tag, message);
+}
+
+pub fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (active_hooks.log_warn) |f| {
+        f(tag, message);
+        return;
+    }
+    port_compat.logEmitWarn(tag, message);
+}
+
+pub fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (active_hooks.log_info) |f| {
+        f(tag, message);
+        return;
+    }
+    port_compat.logEmitInfo(tag, message);
+}
+
+pub fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (active_hooks.log_debug) |f| {
+        f(tag, message);
+        return;
+    }
+    port_compat.logEmitDebug(tag, message);
+}
+
+pub fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (active_hooks.log_error_val) |f| {
+        f(tag, message, value);
+        return;
+    }
+    port_compat.logEmitErrorVal(tag, message, value);
+}
+
+pub fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (active_hooks.log_info_val) |f| {
+        f(tag, message, value);
+        return;
+    }
+    port_compat.logEmitInfoVal(tag, message, value);
+}
+
+pub fn ra8_gpio_attach_irq(
     pin: PortPin,
     irq_num: u8,
     cfg: *const Ra8GpioIrqCfg,
     handler: *const fn (?*anyopaque) callconv(.c) void,
     ctx: ?*anyopaque,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_gpio_detach_irq(pin: PortPin, irq_num: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_gpio_release(pin: PortPin) callconv(.c) Ra8Err;
-pub extern fn ra8_pfs_route_peripheral(pin: PortPin, psel: u8, owner: [*:0]const u8) callconv(.c) Ra8Err;
-pub extern fn ra8_sci_spi_init(channel: u8, cfg: *const Ra8SciSpiCfg) callconv(.c) Ra8Err;
-pub extern fn ra8_sci_spi_deinit(channel: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_io_spi_bus_bind_sci_spi(bus: *Ra8IoSpiBus, channel: u8) callconv(.c) Ra8Err;
-pub extern fn ra8_io_spi_bus_write_read(
+) Ra8Err {
+    if (active_hooks.gpio_attach_irq) |f| return f(pin, irq_num, cfg, handler, ctx);
+    return port_compat.gpioAttachIrq(pin, irq_num, cfg, handler, ctx);
+}
+
+pub fn ra8_gpio_detach_irq(pin: PortPin, irq_num: u8) Ra8Err {
+    if (active_hooks.gpio_detach_irq) |f| return f(pin, irq_num);
+    return port_compat.gpioDetachIrq(pin, irq_num);
+}
+
+pub fn ra8_gpio_release(pin: PortPin) Ra8Err {
+    if (active_hooks.gpio_release) |f| return f(pin);
+    return port_compat.gpioRelease(pin);
+}
+
+pub fn ra8_pfs_route_peripheral(pin: PortPin, psel: u8, owner: [*:0]const u8) Ra8Err {
+    if (active_hooks.pfs_route_peripheral) |f| return f(pin, psel, owner);
+    return port_compat.pfsRoutePeripheral(pin, psel, owner);
+}
+
+pub fn ra8_sci_spi_init(channel: u8, cfg: *const Ra8SciSpiCfg) Ra8Err {
+    if (active_hooks.sci_spi_init) |f| return f(channel, cfg);
+    return port_compat.sciSpiInit(channel, cfg);
+}
+
+pub fn ra8_sci_spi_deinit(channel: u8) Ra8Err {
+    if (active_hooks.sci_spi_deinit) |f| return f(channel);
+    return port_compat.sciSpiDeinit(channel);
+}
+
+pub fn ra8_io_spi_bus_bind_sci_spi(bus: *Ra8IoSpiBus, channel: u8) Ra8Err {
+    if (active_hooks.io_spi_bus_bind_sci_spi) |f| return f(bus, channel);
+    return port_compat.ioSpiBusBindSciSpi(bus, channel);
+}
+
+pub fn ra8_io_spi_bus_write_read(
     bus: *const Ra8IoSpiBus,
     tx: ?*const anyopaque,
     rx: ?*anyopaque,
     len: u32,
     width: u8,
-) callconv(.c) Ra8Err;
-pub extern fn ra8_reset_get_cause(out_cause: *ResetCause) callconv(.c) Ra8Err;
-pub extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) Ra8Err;
+) Ra8Err {
+    if (active_hooks.io_spi_bus_write_read) |f| return f(bus, tx, rx, len, width);
+    return port_compat.ioSpiBusWriteRead(bus, tx, rx, len, width);
+}
+
+pub fn ra8_reset_get_cause(out_cause: *ResetCause) Ra8Err {
+    if (active_hooks.reset_get_cause) |f| return f(out_cause);
+    return port_compat.resetGetCause(out_cause);
+}
+
+pub fn ra8_board_clock() ?*const anyopaque {
+    if (active_hooks.board_clock) |f| return f();
+    return port_compat.boardClock();
+}
+
+pub fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) Ra8Err {
+    if (active_hooks.clock_rate_for) |f| return f(clk, module, out_hz);
+    return port_compat.clockRateFor(clk, module, out_hz);
+}
 
 pub const ra8_esp_hosted_port_is_ready = @import("ra8_esp_hosted_port.zig").ra8_esp_hosted_port_is_ready;
 const irq_kmod_sideband: u8 = 11;

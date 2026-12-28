@@ -225,7 +225,7 @@ pub fn fw_wifi_c6link_setup(
     self: ?*implementation.Handle,
     cfg: ?*const implementation.Cfg,
     out_wcfg: ?*types.Config,
-) callconv(.c) u16 {
+) u16 {
     const handle = self orelse return nullPtr("self");
     const source = cfg orelse return nullPtr("cfg");
     const sink = out_wcfg orelse return nullPtr("out_wcfg");

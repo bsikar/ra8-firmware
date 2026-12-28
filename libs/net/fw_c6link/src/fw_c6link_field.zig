@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the two field copies the RPC decoders use to lift a peer's
-//! binary field into a fixed public struct: `priv_c6link_copy_str` and
-//! `priv_c6link_copy_mac`. The sizing decisions are in `field_copy.zig`.
+//! binary field into a fixed public struct: `copyStr` and
+//! `copyMac`. The sizing decisions are in `field_copy.zig`.
 
 const std = @import("std");
 const field_copy = @import("internal/field_copy.zig");
@@ -18,11 +18,11 @@ comptime {
     if (@sizeOf(c.Mac) != field_copy.Bound.mac_octets) @compileError("Mac size drifted");
 }
 
-/// `priv_c6link_copy_str`: copy a text field into `cap` octets, terminated.
+/// `copyStr`: copy a text field into `cap` octets, terminated.
 ///
 /// Always leaves `dst` terminated when it has any room, truncates a long
 /// field, and returns the octets copied.
-pub fn copyStr(dst: ?[*]u8, cap: u8, src: ?*const BinaryData) callconv(.c) u8 {
+pub fn copyStr(dst: ?[*]u8, cap: u8, src: ?*const BinaryData) u8 {
     const out = dst orelse return 0;
     if (cap == 0) return 0;
     out[0] = 0;
@@ -35,10 +35,10 @@ pub fn copyStr(dst: ?[*]u8, cap: u8, src: ?*const BinaryData) callconv(.c) u8 {
     return @intCast(take);
 }
 
-/// `priv_c6link_copy_mac`: copy a field that is exactly one hardware address.
+/// `copyMac`: copy a field that is exactly one hardware address.
 ///
 /// Zeroes `dst` first, so a refused field never leaves a stale address.
-pub fn copyMac(dst: ?*c.Mac, src: ?*const BinaryData) callconv(.c) bool {
+pub fn copyMac(dst: ?*c.Mac, src: ?*const BinaryData) bool {
     const out = dst orelse return false;
     out.* = .{};
     const field = src orelse return false;

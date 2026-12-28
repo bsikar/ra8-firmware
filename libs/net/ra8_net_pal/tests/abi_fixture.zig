@@ -1,19 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host-test fake for the symbols the net PAL ABI leaves extern: the
-//! `ra8_eth` seam and three log entry points. Tests stage results and read
-//! call counts through the plain Zig functions below.
+//! Pure-Zig host-test fake for `ra8_net_pal.Hooks` (zero link-time exports).
 
-pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+const abi = @import("abi");
 
-/// Ethernet link status layout matching `ra8_eth_link_t`.
-const EthLink = extern struct {
-    link_up: u8,
-    speed_mbps: u16,
-    full_duplex: u8,
-    bmsr: u16,
-};
+pub const EthHandler = abi.EthHandler;
+const EthLink = abi.EthLink;
 
 const link_not_ready: u16 = 0x010F;
 
@@ -29,59 +22,61 @@ var eth_link_calls: u32 = 0;
 var log_error_calls: u32 = 0;
 var log_info_calls: u32 = 0;
 var log_error_val_calls: u32 = 0;
-var log_last_error_message: [*:0]const u8 = "";
+var log_last_error_message: [:0]const u8 = "";
 var log_last_error_value: u32 = 0;
 
-fn ethInit() callconv(.c) u16 {
+fn ethInit() u16 {
     eth_init_calls += 1;
     return eth_init_result;
 }
 
-fn ethDeinit() callconv(.c) u16 {
+fn ethDeinit() u16 {
     eth_deinit_calls += 1;
     return eth_deinit_result;
 }
 
-fn ethAttachHandler(handler: EthHandler, ctx: ?*anyopaque) callconv(.c) void {
+fn ethAttachHandler(handler: EthHandler, ctx: ?*anyopaque) void {
     _ = ctx;
     eth_attach_calls += 1;
     attached_handler = handler;
 }
 
-fn ethLinkStatus(out_status: *EthLink) callconv(.c) u16 {
+fn ethLinkStatus(out_status: *EthLink) u16 {
     eth_link_calls += 1;
     if (eth_link_result != 0) return eth_link_result;
     out_status.* = .{ .link_up = eth_link_up, .speed_mbps = 0, .full_duplex = 0, .bmsr = 0 };
     return 0;
 }
 
-fn logEmitError(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
+fn logEmitError(tag: [:0]const u8, message: [:0]const u8) void {
     _ = tag;
     log_error_calls += 1;
     log_last_error_message = message;
 }
 
-fn logEmitInfo(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
+fn logEmitInfo(tag: [:0]const u8, message: [:0]const u8) void {
     _ = tag;
     _ = message;
     log_info_calls += 1;
 }
 
-fn logEmitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void {
+fn logEmitErrorVal(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
     _ = tag;
     log_error_val_calls += 1;
     log_last_error_message = message;
     log_last_error_value = value;
 }
 
-comptime {
-    @export(&ethInit, .{ .name = "ra8_eth_init" });
-    @export(&ethDeinit, .{ .name = "ra8_eth_deinit" });
-    @export(&ethAttachHandler, .{ .name = "ra8_eth_attach_handler" });
-    @export(&ethLinkStatus, .{ .name = "ra8_eth_link_status" });
-    @export(&logEmitError, .{ .name = "ra8_log_emit_error" });
-    @export(&logEmitInfo, .{ .name = "ra8_log_emit_info" });
-    @export(&logEmitErrorVal, .{ .name = "ra8_log_emit_error_val" });
+pub fn hooks() abi.Hooks {
+    return .{
+        .eth_init = ethInit,
+        .eth_deinit = ethDeinit,
+        .eth_attach_handler = ethAttachHandler,
+        .eth_link_status = ethLinkStatus,
+        .log_error = logEmitError,
+        .log_error_val = logEmitErrorVal,
+        .log_info = logEmitInfo,
+    };
 }
 
 pub fn reset() void {
@@ -150,7 +145,7 @@ pub fn logErrorValCalls() u32 {
 }
 
 pub fn logLastErrorMessage() []const u8 {
-    return @import("std").mem.sliceTo(log_last_error_message, 0);
+    return log_last_error_message;
 }
 
 pub fn logLastErrorValue() u32 {

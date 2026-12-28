@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `ra8_net_pal` (zero `export fn` / `extern fn`
-//! for PAL operations).
+//! Pure-Zig module facade for `ra8_net_pal` (zero internal C-ABI externs/exports).
 
 const net_pal = @import("net_pal.zig");
 
@@ -14,6 +13,11 @@ pub const Mac = net_pal.Mac;
 pub const LinkState = net_pal.LinkState;
 pub const NetPalError = net_pal.NetPalError;
 pub const EventFn = net_pal.EventFn;
+pub const EthLink = net_pal.EthLink;
+pub const EthHandler = net_pal.EthHandler;
+pub const Hooks = net_pal.Hooks;
+pub const setHooks = net_pal.setHooks;
+pub const resetHooks = net_pal.resetHooks;
 pub const implementation = net_pal.implementation;
 
 pub const init = net_pal.init;

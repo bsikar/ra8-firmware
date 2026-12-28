@@ -136,7 +136,7 @@ pub fn fw_c6link_wifi_scan(
     out: ?[*]c.ApInfo,
     max: u16,
     count: ?*u16,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const records = out orelse return Err.null_ptr;
     const found = count orelse return Err.null_ptr;

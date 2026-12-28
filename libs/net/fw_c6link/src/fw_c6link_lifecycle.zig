@@ -35,7 +35,7 @@ fn checkCfg(cfg: *const c.Cfg) u16 {
 ///
 /// Copies the seam, callbacks and arena, and starts a fresh session: no
 /// request outstanding, no fault, no pump counters, nothing staged.
-pub fn fw_c6link_open(link: ?*c.Link, cfg: ?*const c.Cfg) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_open(link: ?*c.Link, cfg: ?*const c.Cfg) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const config = cfg orelse return Err.null_ptr;
     if (handle.open) return Err.invalid_state;
@@ -68,7 +68,7 @@ pub fn fw_c6link_open(link: ?*c.Link, cfg: ?*const c.Cfg) callconv(.c) c.Ra8Err 
 ///
 /// The seam, callbacks and arena are forgotten; the recorded fault is kept
 /// so it can still be read after close.
-pub fn fw_c6link_close(link: ?*c.Link) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_close(link: ?*c.Link) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
 
@@ -88,13 +88,13 @@ pub fn fw_c6link_close(link: ?*c.Link) callconv(.c) c.Ra8Err {
 }
 
 /// `fw_c6link_is_open`: has an open succeeded with no close since?
-pub fn fw_c6link_is_open(link: ?*const c.Link) callconv(.c) bool {
+pub fn fw_c6link_is_open(link: ?*const c.Link) bool {
     const handle = link orelse return false;
     return handle.open;
 }
 
 /// `fw_c6link_last_fault`: copy out the last failing request.
-pub fn fw_c6link_last_fault(link: ?*const c.Link, out: ?*c.Fault) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_last_fault(link: ?*const c.Link, out: ?*c.Fault) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     dst.* = handle.fault;

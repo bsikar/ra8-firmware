@@ -12,7 +12,7 @@ pub fn fmtUtoa(
     value: u64,
     base: u8,
     upper: bool,
-) callconv(.c) u8 {
+) u8 {
     const buf = buf_opt orelse return 0;
     return core.utoa(buf[0 .. abi.ra8_esp_hosted_fmt_digits_max + 1], value, base, upper);
 }
@@ -20,7 +20,7 @@ pub fn fmtUtoa(
 pub fn fmtParse(
     after_percent_opt: ?[*:0]const u8,
     out_opt: ?*abi.FmtSpec,
-) callconv(.c) bool {
+) bool {
     const text = after_percent_opt orelse return false;
     const out = out_opt orelse return false;
     return core.parseSpec(std.mem.sliceTo(text, 0), out);
@@ -31,7 +31,7 @@ pub fn fmtVformat(
     cap: u32,
     fmt_opt: ?[*:0]const u8,
     ap_in: abi.va.CValistParam,
-) callconv(.c) u32 {
+) u32 {
     const out = out_opt orelse return 0;
     if (cap == 0) return 0;
     const fmt = fmt_opt orelse {
@@ -40,8 +40,3 @@ pub fn fmtVformat(
     };
     return core.vformat(out[0..cap], std.mem.sliceTo(fmt, 0), ap_in);
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_fmt_parse = fmtParse;
-pub const priv_ra8_esp_hosted_fmt_utoa = fmtUtoa;
-pub const priv_ra8_esp_hosted_fmt_vformat = fmtVformat;

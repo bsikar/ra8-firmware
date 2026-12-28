@@ -27,13 +27,13 @@ var s_alloc_rc: nt.UINT = 0;
 var s_append_rc: nt.UINT = 0;
 var s_send_rc: u16 = 0;
 
-fn mock_nx_packet_allocate(_: ?*nt.NxPacketPool, pkt: ?*?*nt.NxPacket, _: nt.UINT, _: nt.ULONG) callconv(.c) nt.UINT {
+fn mock_nx_packet_allocate(_: ?*nt.NxPacketPool, pkt: ?*?*nt.NxPacket, _: nt.UINT, _: nt.ULONG) nt.UINT {
     s_alloc_calls += 1;
     if (pkt) |out| out.* = &s_pkt;
     return s_alloc_rc;
 }
 
-fn mock_nx_packet_data_append(pkt: ?*nt.NxPacket, d: ?*anyopaque, n: nt.ULONG, _: ?*nt.NxPacketPool, _: nt.ULONG) callconv(.c) nt.UINT {
+fn mock_nx_packet_data_append(pkt: ?*nt.NxPacket, d: ?*anyopaque, n: nt.ULONG, _: ?*nt.NxPacketPool, _: nt.ULONG) nt.UINT {
     s_append_calls += 1;
     const p = pkt orelse return nt.NX_NOT_SUCCESSFUL;
     const dst = p.nx_packet_prepend_ptr orelse return nt.NX_NOT_SUCCESSFUL;
@@ -44,30 +44,30 @@ fn mock_nx_packet_data_append(pkt: ?*nt.NxPacket, d: ?*anyopaque, n: nt.ULONG, _
     return s_append_rc;
 }
 
-fn mock_nx_packet_release(_: ?*nt.NxPacket) callconv(.c) nt.UINT {
+fn mock_nx_packet_release(_: ?*nt.NxPacket) nt.UINT {
     s_release_calls += 1;
     return 0;
 }
 
-fn mock_nx_packet_transmit_release(_: ?*nt.NxPacket) callconv(.c) nt.UINT {
+fn mock_nx_packet_transmit_release(_: ?*nt.NxPacket) nt.UINT {
     s_tx_release_calls += 1;
     return 0;
 }
 
-fn mock__nx_ip_packet_deferred_receive(_: ?*nt.NxIp, pkt: ?*nt.NxPacket) callconv(.c) void {
+fn mock__nx_ip_packet_deferred_receive(_: ?*nt.NxIp, pkt: ?*nt.NxPacket) void {
     s_ip_defer += 1;
     s_last_ip_pkt = pkt;
 }
 
-fn mock__nx_arp_packet_deferred_receive(_: ?*nt.NxIp, _: ?*nt.NxPacket) callconv(.c) void {
+fn mock__nx_arp_packet_deferred_receive(_: ?*nt.NxIp, _: ?*nt.NxPacket) void {
     s_arp_defer += 1;
 }
 
-fn mock__nx_rarp_packet_deferred_receive(_: ?*nt.NxIp, _: ?*nt.NxPacket) callconv(.c) void {
+fn mock__nx_rarp_packet_deferred_receive(_: ?*nt.NxIp, _: ?*nt.NxPacket) void {
     s_rarp_defer += 1;
 }
 
-export fn _txe_thread_create(
+fn mockTxeThreadCreate(
     _: ?*nt.TxThread,
     _: ?[*:0]nt.CHAR,
     _: ?*const fn (nt.ULONG) callconv(.c) void,
@@ -79,12 +79,8 @@ export fn _txe_thread_create(
     _: nt.ULONG,
     _: nt.UINT,
     _: nt.UINT,
-) callconv(.c) nt.UINT {
+) nt.UINT {
     s_thread_create_calls += 1;
-    return nt.TX_SUCCESS;
-}
-
-export fn _tx_thread_sleep(_: nt.ULONG) callconv(.c) nt.UINT {
     return nt.TX_SUCCESS;
 }
 
@@ -101,14 +97,14 @@ var s_mock_netif: ra8_io.Netif = .{
     .ctx = @ptrFromInt(1),
 };
 
-export fn ra8_io_netif_send(_: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockNetifSend(_: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u16) u16 {
     const src = frame orelse return fw_core.err.null_ptr;
     @memcpy(s_mock_send_frame[0..len], src[0..len]);
     s_mock_send_len = len;
     return s_send_rc;
 }
 
-export fn ra8_io_netif_poll(_: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
+fn mockNetifPoll(_: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     s_poll_calls += 1;
     if (s_mock_rx_head == s_mock_rx_tail) {
         return fw_core.err.no_data;
@@ -124,15 +120,15 @@ var s_open_calls: u32 = 0;
 var s_close_calls: u32 = 0;
 var s_open_mac: [6]u8 = @splat(0);
 
-fn fakeOpenA(mac: ?[*]const u8) callconv(.c) u16 {
+fn fakeOpenA(mac: ?[*]const u8) u16 {
     s_open_calls += 1;
     @memcpy(&s_open_mac, mac.?[0..6]);
     return fw_core.err.ok;
 }
-fn fakeCloseA() callconv(.c) void {
+fn fakeCloseA() void {
     s_close_calls += 1;
 }
-fn fakeLinkA() callconv(.c) bool {
+fn fakeLinkA() bool {
     return true;
 }
 const s_ops_a = nt.NxNetifBackendOps{
@@ -142,7 +138,7 @@ const s_ops_a = nt.NxNetifBackendOps{
     .mtu = 128,
 };
 
-fn fakeOpenB(_: ?[*]const u8) callconv(.c) u16 {
+fn fakeOpenB(_: ?[*]const u8) u16 {
     s_open_calls += 1;
     return fw_core.err.ok;
 }
@@ -402,6 +398,10 @@ test "nx_ether_driver_netif end-to-end state and frame flow" {
         .rarp_deferred_receive = mock__nx_rarp_packet_deferred_receive,
     });
     defer nt.resetHooks();
+    nt.tx.setOps(.{ .txe_thread_create = mockTxeThreadCreate });
+    defer nt.tx.resetOps();
+    drv.setIoOps(.{ .send = mockNetifSend, .poll = mockNetifPoll });
+    defer drv.resetIoOps();
     try testBindAndInitA();
     try testSendAndStatusA();
     try testGetStatusAndRx();
@@ -413,43 +413,28 @@ var s_eth_open_calls: u32 = 0;
 var s_eth_close_calls: u32 = 0;
 var s_eth_link_up: u8 = 1;
 
-export fn _tx_mutex_get(_: ?*nt.TxMutex, _: nt.ULONG) callconv(.c) nt.UINT {
-    return nt.TX_SUCCESS;
-}
-export fn _tx_mutex_put(_: ?*nt.TxMutex) callconv(.c) nt.UINT {
-    return nt.TX_SUCCESS;
-}
-export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
-export fn ra8_eth_init(_: ?*const anyopaque) callconv(.c) u16 {
+fn mockPalEthInit() u16 {
     s_eth_open_calls += 1;
     return fw_core.err.ok;
 }
-export fn ra8_eth_deinit() callconv(.c) u16 {
+fn mockPalEthDeinit() u16 {
     s_eth_close_calls += 1;
     return fw_core.err.ok;
 }
-export fn ra8_eth_attach_handler(_: ?*const anyopaque, _: ?*anyopaque) callconv(.c) u16 {
+fn mockPalEthLinkStatus(out: *ra8_net_pal.EthLink) u16 {
+    out.link_up = s_eth_link_up;
+    out.speed_mbps = 100;
+    out.full_duplex = 1;
     return fw_core.err.ok;
-}
-export fn ra8_eth_link_status(out: ?*extern struct { link_up: u8, speed_mbps: u16, full_duplex: u8 }) callconv(.c) u16 {
-    if (out) |o| {
-        o.link_up = s_eth_link_up;
-        o.speed_mbps = 100;
-        o.full_duplex = 1;
-    }
-    return fw_core.err.ok;
-}
-export fn ra8_eth_write(_: ?[*]const u8, _: u32) callconv(.c) u16 {
-    return fw_core.err.ok;
-}
-export fn ra8_eth_read(_: ?[*]u8, _: u32, got: ?*u32) callconv(.c) u16 {
-    if (got) |g| g.* = 0;
-    return fw_core.err.no_data;
 }
 
 test "netif backend glue ops contracts (c6 and net_pal)" {
+    ra8_net_pal.setHooks(.{
+        .eth_init = mockPalEthInit,
+        .eth_deinit = mockPalEthDeinit,
+        .eth_link_status = mockPalEthLinkStatus,
+    });
+    defer ra8_net_pal.resetHooks();
     const c6_ops = glue_c6.nx_ether_driver_netif_c6_ops();
     try std.testing.expectEqual(@as(u16, 1514), c6_ops.mtu);
     try std.testing.expect(c6_ops.close == null);

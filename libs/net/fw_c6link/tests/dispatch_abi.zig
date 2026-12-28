@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_dispatch` on a real `Link`: the RPC, Ethernet and
+//! `dispatchAbi` on a real `Link`: the RPC, Ethernet and
 //! counted routes, a view that runs off the buffer, and null arguments. The C
 //! RPC decoder is stood in for by an export below.
 

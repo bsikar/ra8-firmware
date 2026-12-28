@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_pump` through its C ABI, on a real `Link` laid out by
+//! `pumpAbi` through its C ABI, on a real `Link` laid out by
 //! the public header. The C RPC decoder is stood in for by an export below.
 
 const std = @import("std");

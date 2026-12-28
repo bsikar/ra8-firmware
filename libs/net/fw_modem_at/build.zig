@@ -37,11 +37,6 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("abi", library_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const inline_stubs_wf = b.addWriteFiles();
-    const inline_stubs_src = inline_stubs_wf.add("modem_at_inline_stubs.zig",
-        \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-        \\
-    );
     const modem_inline_mod = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/modem_at.zig"),
@@ -49,14 +44,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const modem_inline_tests = b.addTest(.{ .root_module = modem_inline_mod });
-    modem_inline_tests.root_module.addObject(b.addObject(.{
-        .name = "modem_at_inline_stubs",
-        .root_module = b.createModule(.{
-            .root_source_file = inline_stubs_src,
-            .target = target,
-            .optimize = optimize,
-        }),
-    }));
 
     const test_step = b.step("test", "Run Zig fw_modem_at tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);

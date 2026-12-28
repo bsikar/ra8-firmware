@@ -104,7 +104,7 @@ fn uartFlushInput(ctx: ?*anyopaque) callconv(.c) i32 {
     return if (ctx == null) abi.RET_INVALID else absentSlot("_h_uart_flush_input");
 }
 
-pub fn osiBindAbsent(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) void {
+pub fn osiBindAbsent(out_opt: ?*abi.HostedOsiFuncs) void {
     const out = out_opt orelse return;
     out._h_sdio_card_init = sdioCardInit;
     out._h_sdio_card_deinit = sdioCardDeinit;
@@ -125,6 +125,3 @@ pub fn osiBindAbsent(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) void {
     out._h_uart_write = uartWrite;
     out._h_uart_flush_input = uartFlushInput;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_osi_bind_absent = osiBindAbsent;

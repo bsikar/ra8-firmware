@@ -61,12 +61,12 @@ pub fn gpioDecodePin(
     return false;
 }
 
-pub fn gpioSetPinInterface(iface: ?*const abi.Ra8PinInterface) callconv(.c) void {
+pub fn gpioSetPinInterface(iface: ?*const abi.Ra8PinInterface) void {
     pin_if_override = iface;
 }
 
-pub fn gpioPinInterface() callconv(.c) *const abi.Ra8PinInterface {
-    return pin_if_override orelse &abi.g_ra8_gpio_pin_interface;
+pub fn gpioPinInterface() *const abi.Ra8PinInterface {
+    return pin_if_override orelse abi.defaultPinInterface();
 }
 
 fn findIrqRow(pin: abi.PortPin) usize {
@@ -224,7 +224,7 @@ fn wakeupReason() callconv(.c) i32 {
     return abi.HOSTED_WAKEUP_NORMAL_REBOOT;
 }
 
-pub fn gpioBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn gpioBind(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(gpio_tag, "vtable must not be nullptr");
         return abi.null_ptr;
@@ -239,9 +239,3 @@ pub fn gpioBind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_get_host_wakeup_or_reboot_reason = wakeupReason;
     return if (out._h_read_gpio != null) abi.ok else abi.invalid_state;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_gpio_bind = gpioBind;
-pub const priv_ra8_esp_hosted_gpio_decode_pin = gpioDecodePin;
-pub const priv_ra8_esp_hosted_gpio_pin_interface = gpioPinInterface;
-pub const priv_ra8_esp_hosted_gpio_set_pin_interface = gpioSetPinInterface;

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Decode native `c6proto.schema.RpcMessage` event announcements and emit
-//! each modelled event through `priv_c6link_emit`.
+//! each modelled event through `emitAbi`.
 
 const std = @import("std");
 const c6proto = @import("c6proto");

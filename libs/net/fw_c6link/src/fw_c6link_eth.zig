@@ -3,7 +3,7 @@
 //!
 //! C ABI for the Ethernet send path: `fw_c6link_eth_send`, as
 //! `fw_c6link` exposes it. Admission comes from `tx_admit.zig`; the
-//! frame goes out through `priv_c6link_pump`, reached over the C ABI.
+//! frame goes out through `pumpAbi`, reached over the C ABI.
 
 const std = @import("std");
 const tx_admit = @import("internal/tx_admit.zig");
@@ -37,7 +37,7 @@ fn admitted(open: bool, len: u16, tx_len: u16) u16 {
 /// Returns the pump's fault if it failed, `k_ra8_err_hw_timeout` if the
 /// frame is still staged when the handshake budget runs out, else `ok`.
 /// The staged length is always clear on return.
-pub fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = frame orelse return Err.null_ptr;
     const verdict = admitted(handle.open, len, handle.tx_len);

@@ -5,6 +5,6 @@
 
 const abi = @import("esp_hosted_types.zig");
 
-pub fn ra8_esp_hosted_pin_irq_num(pin: abi.PortPin) callconv(.c) u8 {
+pub fn ra8_esp_hosted_pin_irq_num(pin: abi.PortPin) u8 {
     return abi.pinIrqNum(pin);
 }

@@ -50,6 +50,7 @@ const test_mac: impl.Mac = .{ .bytes = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 } }
 /// Force the singleton back to its pre-init state, as the C suite's
 /// `internal_prep` does, and clear every observation counter.
 fn prep() void {
+    abi.setHooks(fixture.hooks());
     fixture.setEthInitResult(ok);
     fixture.setEthDeinitResult(ok);
     _ = abi.deinit();

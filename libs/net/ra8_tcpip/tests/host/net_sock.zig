@@ -11,31 +11,6 @@ const nt = @import("net_types");
 const net_ip = nt.net_ip;
 const net_sock = nt.net_sock;
 
-export fn _tx_thread_create(_: *anyopaque, _: [*]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_thread_terminate(_: *anyopaque) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_thread_delete(_: *anyopaque) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_thread_sleep(_: usize) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_mutex_create(_: *anyopaque, _: [*]u8, _: u32) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_mutex_delete(_: *anyopaque) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_mutex_get(_: *anyopaque, _: usize) callconv(.c) u32 {
-    return 0;
-}
-export fn _tx_mutex_put(_: *anyopaque) callconv(.c) u32 {
-    return 0;
-}
-
 fn setupIpSlot(ip: *nt.NxIp) *net_ip.IpSlot {
     const slot = &net_ip.s_ip_slots[0];
     slot.* = .{

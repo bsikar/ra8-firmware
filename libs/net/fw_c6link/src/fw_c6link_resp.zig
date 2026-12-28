@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for `priv_c6link_resp`: record the co-processor's verdict on one
+//! C ABI for `respAbi`: record the co-processor's verdict on one
 //! request in the link's fault slot and translate it into the RA8 error
 //! domain. Every response extractor ends here. The rest of the RPC layer
 //! stays in C for now (RA8FW-644).
@@ -45,7 +45,7 @@ fn remoteError(response: i32) c.Ra8Err {
     };
 }
 
-/// `priv_c6link_resp`: a null link is `null_ptr`. A nonzero `resp` names
+/// `respAbi`: a null link is `null_ptr`. A nonzero `resp` names
 /// `rpc_id` and `resp` in the fault slot and returns the mapped error; zero
 /// clears the slot and returns `ok`.
 /// Record the co-processor's verdict directly without crossing the C ABI.
@@ -60,7 +60,7 @@ pub fn record(link: *c.Link, rpc_id: u32, resp: i32) c.Ra8Err {
     return Err.ok;
 }
 
-pub fn respAbi(link: ?*c.Link, rpc_id: u32, resp: i32) callconv(.c) c.Ra8Err {
+pub fn respAbi(link: ?*c.Link, rpc_id: u32, resp: i32) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     return record(handle, rpc_id, resp);
 }

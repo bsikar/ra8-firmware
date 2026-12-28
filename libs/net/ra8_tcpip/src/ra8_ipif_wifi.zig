@@ -25,7 +25,7 @@ pub fn ra8_ipif_wifi_bind(
     ip_ctx: ?*anyopaque,
     mac_opt: ?*const fw_wifi.Mac,
     out_opt: ?*fw_wifi.Lease,
-) callconv(.c) u16 {
+) u16 {
     const raw_ctx = ip_ctx orelse return fw_core.err.null_ptr;
     const mac = mac_opt orelse return fw_core.err.null_ptr;
     const out = out_opt orelse return fw_core.err.null_ptr;

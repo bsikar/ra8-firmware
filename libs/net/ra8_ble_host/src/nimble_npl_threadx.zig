@@ -27,17 +27,17 @@ fn criticalNestingPtr() *volatile u32 {
 }
 
 /// Report whether the `fw_rtos` scheduler has started.
-pub fn ble_npl_os_started() callconv(.c) bool {
+pub fn ble_npl_os_started() bool {
     return tx._tx_thread_identify() != null;
 }
 
 /// Return current `fw_rtos` thread pointer.
-pub fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
+pub fn ble_npl_get_current_task_id() ?*anyopaque {
     return @ptrCast(tx._tx_thread_identify());
 }
 
 /// Initialise an NPL mutex backed by `TX_MUTEX`.
-pub fn ble_npl_mutex_init(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
+pub fn ble_npl_mutex_init(mu_opt: ?*abi.BleNplMutex) abi.BleNplError {
     const mu = mu_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_mutex_create(&mu.handle, &s_mu_name, tx.TX_INHERIT);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
@@ -47,7 +47,7 @@ pub fn ble_npl_mutex_init(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplErro
 pub fn ble_npl_mutex_pend(
     mu_opt: ?*abi.BleNplMutex,
     timeout: abi.BleNplTime,
-) callconv(.c) abi.BleNplError {
+) abi.BleNplError {
     const mu = mu_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_mutex_get(&mu.handle, tmoToTx(timeout));
     if (st == tx.TX_SUCCESS) return abi.npl_ok;
@@ -55,7 +55,7 @@ pub fn ble_npl_mutex_pend(
 }
 
 /// Release an NPL mutex.
-pub fn ble_npl_mutex_release(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
+pub fn ble_npl_mutex_release(mu_opt: ?*abi.BleNplMutex) abi.BleNplError {
     const mu = mu_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_mutex_put(&mu.handle);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
@@ -65,7 +65,7 @@ pub fn ble_npl_mutex_release(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplE
 pub fn ble_npl_sem_init(
     sem_opt: ?*abi.BleNplSem,
     tokens: u16,
-) callconv(.c) abi.BleNplError {
+) abi.BleNplError {
     const sem = sem_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_semaphore_create(&sem.handle, &s_sem_name, @as(tx.ULONG, @intCast(tokens)));
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
@@ -75,7 +75,7 @@ pub fn ble_npl_sem_init(
 pub fn ble_npl_sem_pend(
     sem_opt: ?*abi.BleNplSem,
     timeout: abi.BleNplTime,
-) callconv(.c) abi.BleNplError {
+) abi.BleNplError {
     const sem = sem_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_semaphore_get(&sem.handle, tmoToTx(timeout));
     if (st == tx.TX_SUCCESS) return abi.npl_ok;
@@ -83,14 +83,14 @@ pub fn ble_npl_sem_pend(
 }
 
 /// Release a token back into an NPL semaphore.
-pub fn ble_npl_sem_release(sem_opt: ?*abi.BleNplSem) callconv(.c) abi.BleNplError {
+pub fn ble_npl_sem_release(sem_opt: ?*abi.BleNplSem) abi.BleNplError {
     const sem = sem_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_semaphore_put(&sem.handle);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
 }
 
 /// Read the current token count of an NPL semaphore.
-pub fn ble_npl_sem_get_count(sem_opt: ?*abi.BleNplSem) callconv(.c) u16 {
+pub fn ble_npl_sem_get_count(sem_opt: ?*abi.BleNplSem) u16 {
     const sem = sem_opt orelse return 0;
     var current: tx.ULONG = 0;
     _ = tx._tx_semaphore_info_get(&sem.handle, null, &current, null, null, null);
@@ -102,13 +102,13 @@ pub fn ble_npl_event_init(
     ev_opt: ?*abi.BleNplEvent,
     fn_cb: ?abi.BleNplEventFn,
     arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const ev = ev_opt orelse return;
     ev.* = .{ .@"fn" = fn_cb, .arg = arg };
 }
 
 /// Initialise an NPL event queue backed by `TX_QUEUE`.
-pub fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) callconv(.c) void {
+pub fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) void {
     const evq = evq_opt orelse return;
     evq.* = .{};
     _ = tx._tx_queue_create(
@@ -124,7 +124,7 @@ pub fn ble_npl_eventq_init(evq_opt: ?*abi.BleNplEventq) callconv(.c) void {
 pub fn ble_npl_eventq_get(
     evq_opt: ?*abi.BleNplEventq,
     tmo: abi.BleNplTime,
-) callconv(.c) ?*abi.BleNplEvent {
+) ?*abi.BleNplEvent {
     const evq = evq_opt orelse return null;
     var slot: tx.ULONG = 0;
     if (tx._tx_queue_receive(&evq.q, &slot, tmoToTx(tmo)) != tx.TX_SUCCESS) {
@@ -143,7 +143,7 @@ pub fn ble_npl_eventq_get(
 pub fn ble_npl_eventq_put(
     evq_opt: ?*abi.BleNplEventq,
     ev_opt: ?*abi.BleNplEvent,
-) callconv(.c) void {
+) void {
     const evq = evq_opt orelse return;
     const ev = ev_opt orelse return;
     const sr = ble_npl_hw_enter_critical();
@@ -160,7 +160,7 @@ pub fn ble_npl_eventq_put(
 pub fn ble_npl_eventq_remove(
     evq_opt: ?*abi.BleNplEventq,
     ev_opt: ?*abi.BleNplEvent,
-) callconv(.c) void {
+) void {
     const evq = evq_opt orelse return;
     const ev = ev_opt orelse return;
     const sr = ble_npl_hw_enter_critical();
@@ -185,32 +185,32 @@ pub fn ble_npl_eventq_remove(
 }
 
 /// Invoke an NPL event callback.
-pub fn ble_npl_event_run(ev_opt: ?*abi.BleNplEvent) callconv(.c) void {
+pub fn ble_npl_event_run(ev_opt: ?*abi.BleNplEvent) void {
     const ev = ev_opt orelse return;
     const cb = ev.@"fn" orelse return;
     cb(ev);
 }
 
 /// Test whether an event is queued.
-pub fn ble_npl_event_is_queued(ev_opt: ?*const abi.BleNplEvent) callconv(.c) bool {
+pub fn ble_npl_event_is_queued(ev_opt: ?*const abi.BleNplEvent) bool {
     const ev = ev_opt orelse return false;
     return ev.queued != 0;
 }
 
 /// Read the user argument pointer attached to an event.
-pub fn ble_npl_event_get_arg(ev_opt: ?*const abi.BleNplEvent) callconv(.c) ?*anyopaque {
+pub fn ble_npl_event_get_arg(ev_opt: ?*const abi.BleNplEvent) ?*anyopaque {
     const ev = ev_opt orelse return null;
     return ev.arg;
 }
 
 /// Replace the user argument pointer attached to an event.
-pub fn ble_npl_event_set_arg(ev_opt: ?*abi.BleNplEvent, arg: ?*anyopaque) callconv(.c) void {
+pub fn ble_npl_event_set_arg(ev_opt: ?*abi.BleNplEvent, arg: ?*anyopaque) void {
     const ev = ev_opt orelse return;
     ev.arg = arg;
 }
 
 /// Return true when an event queue is empty.
-pub fn ble_npl_eventq_is_empty(evq_opt: ?*abi.BleNplEventq) callconv(.c) bool {
+pub fn ble_npl_eventq_is_empty(evq_opt: ?*abi.BleNplEventq) bool {
     const evq = evq_opt orelse return true;
     var enqueued: tx.ULONG = 0;
     if (tx._tx_queue_info_get(&evq.q, null, &enqueued, null, null, null, null) != tx.TX_SUCCESS) {
@@ -235,7 +235,7 @@ pub fn ble_npl_callout_init(
     evq: ?*abi.BleNplEventq,
     ev_cb: ?abi.BleNplEventFn,
     ev_arg: ?*anyopaque,
-) callconv(.c) void {
+) void {
     const co = co_opt orelse return;
     if (co.initialized != 0) {
         _ = tx._tx_timer_deactivate(&co.handle);
@@ -262,7 +262,7 @@ pub fn ble_npl_callout_init(
 pub fn ble_npl_callout_reset(
     co_opt: ?*abi.BleNplCallout,
     ticks_in: abi.BleNplTime,
-) callconv(.c) abi.BleNplError {
+) abi.BleNplError {
     const co = co_opt orelse return abi.npl_invalid_param;
     co.ticks = ble_npl_time_get() +% ticks_in;
     const ticks: abi.BleNplTime = if (ticks_in == 0) 1 else ticks_in;
@@ -273,13 +273,13 @@ pub fn ble_npl_callout_reset(
 }
 
 /// Stop an armed NPL callout.
-pub fn ble_npl_callout_stop(co_opt: ?*abi.BleNplCallout) callconv(.c) void {
+pub fn ble_npl_callout_stop(co_opt: ?*abi.BleNplCallout) void {
     const co = co_opt orelse return;
     _ = tx._tx_timer_deactivate(&co.handle);
 }
 
 /// Return true if an NPL callout timer is currently active.
-pub fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) callconv(.c) bool {
+pub fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) bool {
     const co = co_opt orelse return false;
     var active: tx.UINT = 0;
     if (tx._tx_timer_info_get(&co.handle, null, &active, null, null, null) != tx.TX_SUCCESS) {
@@ -289,7 +289,7 @@ pub fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) callconv(.c) bool 
 }
 
 /// Return the deadline tick count recorded by the last `ble_npl_callout_reset`.
-pub fn ble_npl_callout_get_ticks(co_opt: ?*abi.BleNplCallout) callconv(.c) abi.BleNplTime {
+pub fn ble_npl_callout_get_ticks(co_opt: ?*abi.BleNplCallout) abi.BleNplTime {
     const co = co_opt orelse return 0;
     return co.ticks;
 }
@@ -298,54 +298,54 @@ pub fn ble_npl_callout_get_ticks(co_opt: ?*abi.BleNplCallout) callconv(.c) abi.B
 pub fn ble_npl_callout_remaining_ticks(
     co_opt: ?*abi.BleNplCallout,
     time: abi.BleNplTime,
-) callconv(.c) abi.BleNplTime {
+) abi.BleNplTime {
     const co = co_opt orelse return 0;
     const delta: abi.BleNplStime = @bitCast(co.ticks -% time);
     return if (delta > 0) @bitCast(delta) else 0;
 }
 
 /// Replace the event user argument on an NPL callout.
-pub fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) callconv(.c) void {
+pub fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) void {
     const co = co_opt orelse return;
     co.ev.arg = arg;
 }
 
 /// Read the `fw_rtos` tick counter.
-pub fn ble_npl_time_get() callconv(.c) abi.BleNplTime {
+pub fn ble_npl_time_get() abi.BleNplTime {
     return @intCast(tx._tx_time_get());
 }
 
 /// Convert milliseconds to NPL ticks (1000 Hz tick base).
-pub fn ble_npl_time_ms_to_ticks(ms: u32, out_ticks_opt: ?*abi.BleNplTime) callconv(.c) abi.BleNplError {
+pub fn ble_npl_time_ms_to_ticks(ms: u32, out_ticks_opt: ?*abi.BleNplTime) abi.BleNplError {
     const out_ticks = out_ticks_opt orelse return abi.npl_invalid_param;
     out_ticks.* = @intCast(ms);
     return abi.npl_ok;
 }
 
 /// Convert NPL ticks to milliseconds (1000 Hz tick base).
-pub fn ble_npl_time_ticks_to_ms(ticks: abi.BleNplTime, out_ms_opt: ?*u32) callconv(.c) abi.BleNplError {
+pub fn ble_npl_time_ticks_to_ms(ticks: abi.BleNplTime, out_ms_opt: ?*u32) abi.BleNplError {
     const out_ms = out_ms_opt orelse return abi.npl_invalid_param;
     out_ms.* = @intCast(ticks);
     return abi.npl_ok;
 }
 
 /// Convert milliseconds directly to 32-bit NPL ticks.
-pub fn ble_npl_time_ms_to_ticks32(ms: u32) callconv(.c) abi.BleNplTime {
+pub fn ble_npl_time_ms_to_ticks32(ms: u32) abi.BleNplTime {
     return @intCast(ms);
 }
 
 /// Convert NPL ticks directly to 32-bit milliseconds.
-pub fn ble_npl_time_ticks_to_ms32(ticks: abi.BleNplTime) callconv(.c) u32 {
+pub fn ble_npl_time_ticks_to_ms32(ticks: abi.BleNplTime) u32 {
     return @intCast(ticks);
 }
 
 /// Sleep for `ticks` `fw_rtos` timer ticks.
-pub fn ble_npl_time_delay(ticks: abi.BleNplTime) callconv(.c) void {
+pub fn ble_npl_time_delay(ticks: abi.BleNplTime) void {
     _ = tx._tx_thread_sleep(@as(tx.ULONG, @intCast(ticks)));
 }
 
 /// Enter a critical section and return the previous `fw_rtos` interrupt posture.
-pub fn ble_npl_hw_enter_critical() callconv(.c) u32 {
+pub fn ble_npl_hw_enter_critical() u32 {
     const prev = tx._tx_thread_interrupt_control(tx.TX_INT_DISABLE);
     const ptr = criticalNestingPtr();
     ptr.* = ptr.* +% 1;
@@ -353,7 +353,7 @@ pub fn ble_npl_hw_enter_critical() callconv(.c) u32 {
 }
 
 /// Exit a critical section, restoring `ctx`.
-pub fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
+pub fn ble_npl_hw_exit_critical(ctx: u32) void {
     const ptr = criticalNestingPtr();
     const cur = ptr.*;
     if (cur > 0) {
@@ -363,7 +363,7 @@ pub fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
 }
 
 /// Return true if currently inside an NPL critical section.
-pub fn ble_npl_hw_is_in_critical() callconv(.c) bool {
+pub fn ble_npl_hw_is_in_critical() bool {
     return criticalNestingPtr().* > 0;
 }
 

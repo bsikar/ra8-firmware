@@ -46,8 +46,8 @@ pub fn dispatch(link: *c.Link, view: header.RxView) bool {
     return false;
 }
 
-/// `priv_c6link_dispatch`: route the frame `view` describes in `link.rx`.
-pub fn dispatchAbi(link: ?*c.Link, view: ?*const header.RxView) callconv(.c) bool {
+/// `dispatchAbi`: route the frame `view` describes in `link.rx`.
+pub fn dispatchAbi(link: ?*c.Link, view: ?*const header.RxView) bool {
     const handle = link orelse return false;
     const where = view orelse return false;
     return dispatch(handle, where.*);

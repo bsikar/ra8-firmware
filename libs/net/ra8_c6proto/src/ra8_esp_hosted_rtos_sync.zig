@@ -117,7 +117,7 @@ fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub fn rtosSyncInit() callconv(.c) abi.Ra8Err {
+pub fn rtosSyncInit() abi.Ra8Err {
     if (sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables already initialised");
         return abi.invalid_state;
@@ -126,7 +126,7 @@ pub fn rtosSyncInit() callconv(.c) abi.Ra8Err {
     return abi.ok;
 }
 
-pub fn rtosSyncDeinit() callconv(.c) abi.Ra8Err {
+pub fn rtosSyncDeinit() abi.Ra8Err {
     if (!sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables not initialised");
         return abi.not_initialized;
@@ -146,7 +146,7 @@ pub fn rtosSyncDeinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(sync_tag, "vtable is NULL");
         return abi.null_ptr;
@@ -162,6 +162,3 @@ pub fn rtosBindSync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     out._h_destroy_semaphore = hDestroySemaphore;
     return abi.ok;
 }
-
-// Compatibility aliases for untouched `tests/support/zig/misc_esp_api.zig`:
-pub const priv_ra8_esp_hosted_rtos_bind_sync = rtosBindSync;

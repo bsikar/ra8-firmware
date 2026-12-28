@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_emit` on a real `Link`: the boot flag, the pump's
+//! `emitAbi` on a real `Link`: the boot flag, the pump's
 //! event counter and the application callback.
 
 const std = @import("std");
