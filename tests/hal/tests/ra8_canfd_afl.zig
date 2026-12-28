@@ -4,6 +4,7 @@
 //! Unit tests for the CANFD Acceptance-Filter-List config API.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const ra8_canfd_afl_test_channel_0: u8 = 0;
@@ -44,7 +45,7 @@ test "canfd set_accept_filter programs two rules" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &rules, 2),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &rules, 2),
     );
 
     const reg = c.ra8_canfd(ra8_canfd_afl_test_channel_0);
@@ -72,7 +73,7 @@ test "canfd set_accept_filter standard rule" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &rule, 1),
     );
 
     const reg = c.ra8_canfd(ra8_canfd_afl_test_channel_0);
@@ -93,7 +94,7 @@ test "canfd set_accept_filter extended RTR rule" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_1, @ptrCast(&rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_1, &rule, 1),
     );
 
     const reg = c.ra8_canfd(ra8_canfd_afl_test_channel_1);
@@ -108,7 +109,7 @@ test "canfd set_accept_filter rejects NULL rules" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, null, 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, null, 1),
     );
 }
 
@@ -119,7 +120,7 @@ test "canfd set_accept_filter rejects bad channel" {
     rule.mask = afl_std_mask;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_bad, @ptrCast(&rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_bad, &rule, 1),
     );
 }
 
@@ -129,7 +130,7 @@ test "canfd set_accept_filter rejects zero count" {
     const rule: c.Ra8CanfdAflRule = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 0),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &rule, 0),
     );
 }
 
@@ -139,9 +140,9 @@ test "canfd set_accept_filter rejects count over capacity" {
     const rule: c.Ra8CanfdAflRule = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(
+        hal.direct.ra8_canfd_set_accept_filter(
             ra8_canfd_afl_test_channel_0,
-            @ptrCast(&rule),
+            &rule,
             c.k_ra8_canfd_afl_rule_capacity + 1,
         ),
     );
@@ -155,7 +156,7 @@ test "canfd set_accept_filter rejects 11-bit overflow" {
     id_rule.extended = false;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&id_rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &id_rule, 1),
     );
 
     var mask_rule: c.Ra8CanfdAflRule = .{};
@@ -163,7 +164,7 @@ test "canfd set_accept_filter rejects 11-bit overflow" {
     mask_rule.extended = false;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&mask_rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &mask_rule, 1),
     );
 }
 
@@ -175,7 +176,7 @@ test "canfd set_accept_filter rejects 29-bit overflow" {
     id_rule.extended = true;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&id_rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &id_rule, 1),
     );
 
     var mask_rule: c.Ra8CanfdAflRule = .{};
@@ -183,7 +184,7 @@ test "canfd set_accept_filter rejects 29-bit overflow" {
     mask_rule.extended = true;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&mask_rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &mask_rule, 1),
     );
 }
 
@@ -196,6 +197,6 @@ test "canfd set_accept_filter rejects bad target_rx" {
     rule.target_rx = c.k_ra8_canfd_rx_fifo_count;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 1),
+        hal.direct.ra8_canfd_set_accept_filter(ra8_canfd_afl_test_channel_0, &rule, 1),
     );
 }

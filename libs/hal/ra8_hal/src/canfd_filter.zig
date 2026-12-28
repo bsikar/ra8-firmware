@@ -10,8 +10,8 @@ const filter = @import("internal/canfd_filter.zig");
 const tdc = @import("internal/canfd_tdc.zig");
 
 const canfd_mode = @import("canfd_mode.zig");
-const canfd_internal_set_global_mode = canfd_mode.priv_ra8_canfd_internal_set_global_mode;
-const canfd_internal_enable_rx_fifo0 = canfd_mode.priv_ra8_canfd_internal_enable_rx_fifo0;
+const canfd_internal_set_global_mode = canfd_mode.setGlobalMode;
+const canfd_internal_enable_rx_fifo0 = canfd_mode.enableRxFifo0;
 
 /// The AFL is global across instances and reached through channel 0.
 const Hw = struct {

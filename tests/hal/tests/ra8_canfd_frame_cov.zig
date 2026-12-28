@@ -4,6 +4,7 @@
 //! Coverage-gap tests for the receive path of ra8_canfd_frame.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const byte_mask: u32 = 0xFF;
@@ -51,7 +52,7 @@ test "receive: RFEMP set returns no_data without a pop" {
     reg.?.*.CFDRFSTS[0] = c.k_ra8_rfsts_bit_empty;
 
     var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_canfd_receive(rx_ch0, &out));
+    try std.testing.expectEqual(c.k_ra8_err_no_data, hal.direct.ra8_canfd_receive(rx_ch0, &out));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFPCTR[0]);
 }
 
@@ -72,7 +73,7 @@ test "receive: 64-byte extended FD frame decodes + acks" {
     );
 
     var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_receive(rx_ch0, &out));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_receive(rx_ch0, &out));
 
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
     try std.testing.expectEqual(rx_ext_id, out.id);
@@ -106,7 +107,7 @@ test "receive: standard classic frame on channel 1" {
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFSTS[0] & c.k_ra8_rfsts_bit_empty);
 
     var out: c.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_receive(rx_ch1, &out));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_receive(rx_ch1, &out));
 
     try std.testing.expectEqual(rx_std_id, out.id);
     try std.testing.expectEqual(@as(u8, 0), out.is_extended);

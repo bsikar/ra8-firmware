@@ -25,14 +25,6 @@ const Hw = struct {
     pub const infoVal = common.Log(tag).infoVal;
 };
 
-export fn priv_i3c_i2c_len_buf_invalid(len: u32, buf: ?*const anyopaque) bool {
-    return i2c.lenBufInvalid(len, buf);
-}
-
-export fn priv_i3c_i2c_should_dispatch(mask: u8, cb: ?*const anyopaque) bool {
-    return i2c.shouldDispatch(mask, cb);
-}
-
 export fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const i2c.Cfg) u16 {
     return i2c.init(Hw{}, &ra8_iic_b_state, channel, cfg);
 }

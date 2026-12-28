@@ -11,8 +11,8 @@ const epaper = @import("internal/epaper.zig");
 
 const tag: [:0]const u8 = "EPAPER";
 
-extern fn ra8_gpio_write(pin: u16, level: u8) u16;
-extern fn ra8_gpio_read(pin: u16, out_level: *u8) u16;
+const ra8_gpio_write = @import("direct/gpio_pins.zig").ra8_gpio_write;
+const ra8_gpio_read = @import("direct/gpio_pins.zig").ra8_gpio_read;
 extern fn ra8_delay_ms(ms: u32) void;
 
 var panel: epaper.Panel = .{};

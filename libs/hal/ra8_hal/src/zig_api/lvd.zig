@@ -20,16 +20,16 @@ const LvdHw = struct {
 };
 pub const priv_ra8_lvd_internal_reject_hvd_after = lvd_mod.rejectHvdAfter;
 pub const priv_ra8_lvd_internal_set_ri_bit = lvd_mod.setRiBit;
-pub fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
+pub fn channelToIdx(channel: u8, out_idx: *u8) u16 {
     out_idx.* = lvd_mod.channelIdx(channel) orelse return lvd_mod.codes.invalid_arg;
     return lvd_mod.codes.ok;
 }
-pub fn priv_ra8_lvd_internal_validate_div(div: u8) u16 {
+pub fn validateDiv(div: u8) u16 {
     return if (lvd_mod.divOk(div)) lvd_mod.codes.ok else lvd_mod.codes.invalid_arg;
 }
-pub fn priv_ra8_lvd_internal_read_ri(map: *const ChannelMap) u8 {
+pub fn readRi(map: *const ChannelMap) u8 {
     return LvdHw.read8(.{}, map.cr0) & lvd_mod.cr0.ri;
 }
-pub fn priv_ra8_lvd_internal_cr0_rmw(map: *const ChannelMap, clear_mask: u8, set_bits: u8) void {
+pub fn cr0Rmw(map: *const ChannelMap, clear_mask: u8, set_bits: u8) void {
     lvd_mod.cr0Rmw(LvdHw{}, map.*, clear_mask, set_bits);
 }

@@ -32,7 +32,7 @@ const Hw = struct {
     pub const logError = common.Log(tag).logError;
 };
 
-pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) void {
+pub fn setLinkfixEntry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) void {
     q.setLinkfixEntry(entry, @intFromPtr(chain_head));
 }
 

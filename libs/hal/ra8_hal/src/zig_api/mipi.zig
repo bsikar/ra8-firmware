@@ -3,6 +3,7 @@
 //!
 //! Typed Zig facade over the `ra8_hal` MIPI CSI/DSI/PHY ABI.
 
+const hal_abi = @import("../ra8_hal.zig").abi;
 const csi_info = @import("../internal/mipi_csi_info.zig");
 const dsi_lc = @import("../internal/mipi_dsi_lifecycle.zig");
 const phy_mod = @import("../internal/mipi_phy.zig");
@@ -12,13 +13,27 @@ pub const DsiConfig = dsi_lc.Config;
 pub const PhyConfig = phy_mod.Config;
 
 pub const csi = struct {
-    extern fn ra8_mipi_csi_set_data_type_filter(low_mask: u32, high_mask: u32) callconv(.c) u16;
-    extern fn ra8_mipi_csi_get_status(out_mask: ?*u32) callconv(.c) u16;
-    extern fn ra8_mipi_csi_clear_status(mask: u32) callconv(.c) u16;
-    extern fn ra8_mipi_csi_set_rx_irq_enable(mask: u32) callconv(.c) u16;
-    extern fn ra8_mipi_csi_get_module_irq_status(out_mask: ?*u32) callconv(.c) u16;
-    extern fn ra8_mipi_csi_get_module_info(out: ?*CsiModuleInfo) callconv(.c) u16;
-    extern fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) callconv(.c) u16;
+    inline fn ra8_mipi_csi_set_data_type_filter(low_mask: u32, high_mask: u32) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_set_data_type_filter(low_mask, high_mask);
+    }
+    inline fn ra8_mipi_csi_get_status(out_mask: ?*u32) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_get_status(out_mask);
+    }
+    inline fn ra8_mipi_csi_clear_status(mask: u32) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_clear_status(mask);
+    }
+    inline fn ra8_mipi_csi_set_rx_irq_enable(mask: u32) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_set_rx_irq_enable(mask);
+    }
+    inline fn ra8_mipi_csi_get_module_irq_status(out_mask: ?*u32) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_get_module_irq_status(out_mask);
+    }
+    inline fn ra8_mipi_csi_get_module_info(out: ?*CsiModuleInfo) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_get_module_info(out);
+    }
+    inline fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) u16 {
+        return @import("../direct.zig").ra8_mipi_csi_set_virtual_channels(vc_mask);
+    }
 
     pub const setDataTypeFilter = ra8_mipi_csi_set_data_type_filter;
 
@@ -42,19 +57,41 @@ pub const csi = struct {
 };
 
 pub const dsi = struct {
-    extern fn ra8_mipi_dsi_init(cfg: ?*const DsiConfig) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_deinit() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_soft_reset() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_hs_clock_start() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_hs_clock_stop() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_send_short_packet(cmd_id: u8, vc: u8, param0: u8, param1: u8) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_send_long_packet(cmd_id: u8, vc: u8, data: ?[*]const u8, tx_len: u16, low_power: bool) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_read_packet(cmd_id: u8, vc: u8, param0: u8, param1: u8, rx: ?[*]u8, rx_len: u16) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_enter_ulps() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_exit_ulps() callconv(.c) u16;
-    extern fn ra8_mipi_dsi_get_status(out_mask: ?*u32) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_clear_status(mask: u32) callconv(.c) u16;
-    extern fn ra8_mipi_dsi_video_stop() callconv(.c) u16;
+    const ra8_mipi_dsi_init = hal_abi.ra8_mipi_dsi_init;
+    inline fn ra8_mipi_dsi_deinit() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_deinit();
+    }
+    inline fn ra8_mipi_dsi_soft_reset() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_soft_reset();
+    }
+    const ra8_mipi_dsi_hs_clock_start = hal_abi.ra8_mipi_dsi_hs_clock_start;
+    inline fn ra8_mipi_dsi_hs_clock_stop() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_hs_clock_stop();
+    }
+    inline fn ra8_mipi_dsi_send_short_packet(cmd_id: u8, vc: u8, param0: u8, param1: u8) u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_send_short_packet(cmd_id, vc, param0, param1);
+    }
+    inline fn ra8_mipi_dsi_send_long_packet(cmd_id: u8, vc: u8, data: ?[*]const u8, tx_len: u16, low_power: bool) u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_send_long_packet(cmd_id, vc, data, tx_len, low_power);
+    }
+    inline fn ra8_mipi_dsi_read_packet(cmd_id: u8, vc: u8, param0: u8, param1: u8, rx: ?[*]u8, rx_len: u16) u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_read_packet(cmd_id, vc, param0, param1, rx, rx_len);
+    }
+    inline fn ra8_mipi_dsi_enter_ulps() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_enter_ulps();
+    }
+    inline fn ra8_mipi_dsi_exit_ulps() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_exit_ulps();
+    }
+    inline fn ra8_mipi_dsi_get_status(out_mask: ?*u32) u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_get_status(out_mask);
+    }
+    inline fn ra8_mipi_dsi_clear_status(mask: u32) u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_clear_status(mask);
+    }
+    inline fn ra8_mipi_dsi_video_stop() u16 {
+        return @import("../direct.zig").ra8_mipi_dsi_video_stop();
+    }
 
     pub fn init(cfg: *const DsiConfig) u16 {
         return ra8_mipi_dsi_init(cfg);
@@ -92,7 +129,7 @@ pub const dsi = struct {
 };
 
 pub const phy = struct {
-    extern fn ra8_mipi_phy_init(cfg: ?*const PhyConfig) callconv(.c) u16;
+    const ra8_mipi_phy_init = hal_abi.ra8_mipi_phy_init;
     extern fn ra8_mipi_phy_deinit() callconv(.c) u16;
     extern fn ra8_mipi_phy_reset() callconv(.c) u16;
     extern fn ra8_mipi_phy_get_status(out_mask: ?*u32) callconv(.c) u16;
@@ -101,7 +138,9 @@ pub const phy = struct {
     extern fn ra8_mipi_phy_wait_ready() callconv(.c) u16;
     extern fn ra8_mipi_phy_set_lane_count(count: u8) callconv(.c) u16;
     extern fn ra8_mipi_phy_get_lane_count() callconv(.c) u8;
-    extern fn ra8_mipi_phy_get_state() callconv(.c) u8;
+    inline fn ra8_mipi_phy_get_state() u8 {
+        return @import("../direct.zig").ra8_mipi_phy_get_state();
+    }
 
     pub fn init(cfg: *const PhyConfig) u16 {
         return ra8_mipi_phy_init(cfg);

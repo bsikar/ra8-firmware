@@ -11,13 +11,13 @@ const tag = "USB";
 
 const usb_core = @import("usb_core.zig");
 const do_pick = usb_core.priv_pick;
-const select_cfifo = usb_core.priv_select_cfifo;
-const wait_frdy = usb_core.priv_wait_frdy;
-const fifo_write = usb_core.priv_fifo_write;
-const fifo_read = usb_core.priv_fifo_read;
-const dcp_push_chunk = usb_core.priv_dcp_push_chunk;
-const pipe_pid = usb_core.priv_pipe_pid;
-const dcp_pid = usb_core.priv_dcp_pid;
+const select_cfifo = usb_core.selectCfifo;
+const wait_frdy = usb_core.waitFrdy;
+const fifo_write = usb_core.fifoWrite;
+const fifo_read = usb_core.fifoRead;
+const dcp_push_chunk = usb_core.dcpPushChunk;
+const pipe_pid = usb_core.pipePid;
+const dcp_pid = usb_core.dcpPid;
 
 export var ra8_dcp_push_count: u32 = 0;
 export var ra8_dcp_dcpctr_pre_push: u16 = 0;

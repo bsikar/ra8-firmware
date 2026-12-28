@@ -1,0 +1,43 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! HAL exports for the MIPI CSI receiver option setters declared in
+//! ra8_mipi_csi_api (RA8FW-634), replacing that part of ra8_mipi_csi.
+
+const common = @import("../hal_common.zig");
+const cfg = @import("../internal/mipi_csi_config.zig");
+
+const tag = "MIPI_CSI";
+const base_addr: usize = 0x40347000;
+
+const Csi = struct {
+    pub const read32 = common.FixedMmio(base_addr).read32;
+    pub const write32 = common.FixedMmio(base_addr).write32;
+    /// Same two log lines RA8_RETURN_ON_ERROR emits.
+    pub fn errVal(_: Csi, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
+    }
+};
+
+const csi = Csi{};
+
+pub fn ra8_mipi_csi_set_data_type_filter(low_mask: u32, high_mask: u32) u16 {
+    return cfg.setDataTypeFilter(csi, low_mask, high_mask);
+}
+
+pub fn ra8_mipi_csi_set_ecc_mode(eccv13: bool, lfsren: bool) u16 {
+    return cfg.setEccMode(csi, eccv13, lfsren);
+}
+
+pub fn ra8_mipi_csi_set_frame_error_mode(zlmd: bool, edmd: bool, rvmd: bool) u16 {
+    return cfg.setFrameErrorMode(csi, zlmd, edmd, rvmd);
+}
+
+pub fn ra8_mipi_csi_set_epd(enable: bool, option_2: bool, long_spacer: u16, short_spacer: u16) u16 {
+    return cfg.setEpd(csi, enable, option_2, long_spacer, short_spacer);
+}
+
+pub fn ra8_mipi_csi_set_lrte(vlsien: u8, eotp_enable: bool) u16 {
+    return cfg.setLrte(csi, vlsien, eotp_enable);
+}

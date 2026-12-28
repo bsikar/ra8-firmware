@@ -161,7 +161,7 @@ pub fn readInput(regs: anytype, c: anytype, channel: u8, high_out: ?*bool) u16 {
 }
 
 /// `ra8_bkup_set_input_enable`; the protected read-modify-write is
-/// ra8_bkup's priv_ra8_bkup_internal_rmw8, reached through `c`.
+/// ra8_bkup's bkup rmw8, reached through `c`.
 pub fn setInputEnable(c: anytype, channel: u8, enable: bool) u16 {
     if (channel >= chan_count) return invalid_arg;
     c.rmw(off_vbtictlr, chanMask(0x01, channel), enable, prcr_unlock_lpm);

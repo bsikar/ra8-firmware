@@ -1,100 +1,31 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_reset (RA8FW-752). The logic is in
-//! internal/reset.zig; this file owns the boot-cause cache and the volatile
-//! access at SYSC 0x4001E000 and SCB AIRCR 0xE000ED0C.
+//! Archive C-ABI exports for `reset` (kept external symbols only; pure-Zig implementation in `direct/reset.zig`).
 
-const builtin = @import("builtin");
-const common = @import("hal_common.zig");
+const impl = @import("direct/reset.zig");
 const rs = @import("internal/reset.zig");
 
-const tag = "RESET";
-const ok = rs.codes.ok;
-
-const Hw = common.FixedMmio(rs.sysc_base);
-
-var initialized: bool = false;
-var cached_cause: u8 = rs.cause.unknown;
-var cached_raw: rs.Raw = .{};
-
-fn nullOut(msg: [:0]const u8) u16 {
-    common.logError(tag, msg);
-    return rs.codes.null_ptr;
-}
-
-fn refresh() void {
-    cached_raw = rs.readRaw(Hw{});
-    cached_cause = rs.decode(cached_raw);
-}
-
 export fn ra8_reset_init() u16 {
-    refresh();
-    initialized = true;
-    common.logInfoVal(tag, "boot cause", cached_cause);
-    return ok;
+    return impl.ra8_reset_init();
 }
 
 export fn ra8_reset_test_only_reset_state() void {
-    initialized = false;
-    cached_cause = rs.cause.unknown;
-    cached_raw = .{};
+    impl.ra8_reset_test_only_reset_state();
 }
 
 export fn ra8_reset_get_cause(out: ?*u8) u16 {
-    const o = out orelse return nullOut("out must not be nullptr");
-    o.* = if (initialized) cached_cause else rs.decode(rs.readRaw(Hw{}));
-    return ok;
+    return impl.ra8_reset_get_cause(out);
 }
 
 export fn ra8_reset_get_raw(out: ?*rs.Raw) u16 {
-    const o = out orelse return nullOut("out must not be nullptr");
-    o.* = if (initialized) cached_raw else rs.readRaw(Hw{});
-    return ok;
+    return impl.ra8_reset_get_raw(out);
 }
 
 export fn ra8_reset_clear_cause(mask: u32) u16 {
-    rs.clear(Hw{}, mask);
-    if (initialized) refresh();
-    return ok;
+    return impl.ra8_reset_clear_cause(mask);
 }
-
-export fn ra8_reset_get_attribution(out: ?*u32) u16 {
-    const o = out orelse return nullOut("out must not be nullptr");
-    const hw = Hw{};
-    o.* = hw.read32(rs.off.rstsar);
-    return ok;
-}
-
-const on_target = builtin.os.tag == .freestanding;
-const host = struct {
-    extern fn ra8_hw_wait_for_reset() void;
-};
 
 export fn ra8_reset_software_reset() void {
-    common.logInfo(tag, "software reset");
-    @as(*volatile u32, @ptrFromInt(rs.aircr_addr)).* = rs.aircr_reset;
-    if (comptime on_target) {
-        asm volatile ("dsb 0xF" ::: .{ .memory = true });
-        while (true) {}
-    } else host.ra8_hw_wait_for_reset();
-}
-
-export fn ra8_reset_set_source_mask(source: u8, disable: bool) u16 {
-    const loc = rs.sourceLoc(source) orelse {
-        common.logError(tag, "set_source_mask: invalid reset source");
-        return rs.codes.invalid_arg;
-    };
-    rs.setSourceMask(Hw{}, loc, disable);
-    return ok;
-}
-
-export fn ra8_reset_get_source_mask(source: u8, disabled: ?*bool) u16 {
-    const d = disabled orelse return nullOut("disabled must not be nullptr");
-    const loc = rs.sourceLoc(source) orelse {
-        common.logError(tag, "get_source_mask: invalid reset source");
-        return rs.codes.invalid_arg;
-    };
-    d.* = rs.sourceMasked(Hw{}, loc);
-    return ok;
+    impl.ra8_reset_software_reset();
 }

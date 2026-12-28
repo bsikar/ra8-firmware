@@ -5,7 +5,7 @@
 //! sequences are in internal/bkup.zig. This unit also owns the backup
 //! domain's shared state, exported as C symbols because bkup_tamper.zig
 //! is a separate root module: s_bkup_initialized and
-//! priv_ra8_bkup_internal_rmw8.
+//! bkup rmw8 helper.
 
 const common = @import("hal_common.zig");
 const bkup = @import("internal/bkup.zig");

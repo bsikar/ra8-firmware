@@ -4,6 +4,7 @@
 //! Unit tests for the IIC_B (I3C in I2C-only mode) controller driver.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 const fixture = @import("test_ra8_i3c_i2c_fixture.zig");
 
@@ -349,7 +350,7 @@ test "ra8_i3c_i2c_abort: out-of-range channel rejected" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_abort(@intCast(fixture.ra8_i3c_i2c_test_ch_oor)),
+        hal.direct.ra8_i3c_i2c_abort(@intCast(fixture.ra8_i3c_i2c_test_ch_oor)),
     );
 }
 
@@ -410,14 +411,14 @@ test "iic_b MC/DC: transfer arg-validation 2-cond decisions" {
 
 test "iic_b MC/DC: len_buf_invalid AND" {
     var scratch: u8 = 0;
-    try std.testing.expect(!c.priv_i3c_i2c_len_buf_invalid(0, null));
-    try std.testing.expect(c.priv_i3c_i2c_len_buf_invalid(4, null));
-    try std.testing.expect(!c.priv_i3c_i2c_len_buf_invalid(4, &scratch));
+    try std.testing.expect(!hal.helpers.i3c_i2c.lenBufInvalid(0, null));
+    try std.testing.expect(hal.helpers.i3c_i2c.lenBufInvalid(4, null));
+    try std.testing.expect(!hal.helpers.i3c_i2c.lenBufInvalid(4, &scratch));
 }
 
 test "iic_b MC/DC: should_dispatch AND" {
     var cb_dummy: u8 = 0;
-    try std.testing.expect(!c.priv_i3c_i2c_should_dispatch(0, &cb_dummy));
-    try std.testing.expect(c.priv_i3c_i2c_should_dispatch(0x10, &cb_dummy));
-    try std.testing.expect(!c.priv_i3c_i2c_should_dispatch(0x10, null));
+    try std.testing.expect(!hal.helpers.i3c_i2c.shouldDispatch(0, &cb_dummy));
+    try std.testing.expect(hal.helpers.i3c_i2c.shouldDispatch(0x10, &cb_dummy));
+    try std.testing.expect(!hal.helpers.i3c_i2c.shouldDispatch(0x10, null));
 }

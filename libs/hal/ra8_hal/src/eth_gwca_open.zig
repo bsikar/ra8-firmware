@@ -19,7 +19,7 @@ const gwca_q = @import("eth_gwca_queue.zig");
 const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
 const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
 extern fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16;
-extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
+const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
 extern var g_ra8_eth_gwca_open_step: u32;

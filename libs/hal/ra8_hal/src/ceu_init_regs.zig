@@ -21,18 +21,18 @@ const Mmio = struct {
     }
 };
 
-pub fn priv_ra8_ceu_min_stride_bytes(cfg: *const ceu.Config) u32 {
+pub fn minStrideBytes(cfg: *const ceu.Config) u32 {
     return ceu.minStrideBytes(cfg);
 }
 
-pub fn priv_ra8_ceu_program_geometry(cfg: *const ceu.Config) void {
+pub fn programGeometry(cfg: *const ceu.Config) void {
     ceu.programGeometry(Mmio{}, cfg);
 }
 
-pub fn priv_ra8_ceu_program_format(cfg: *const ceu.Config) void {
+pub fn programFormat(cfg: *const ceu.Config) void {
     ceu.programFormat(Mmio{}, cfg);
 }
 
-pub fn priv_ra8_ceu_program_destination(cfg: *const ceu.Config) void {
+pub fn programDestination(cfg: *const ceu.Config) void {
     ceu.programDestination(Mmio{}, cfg);
 }

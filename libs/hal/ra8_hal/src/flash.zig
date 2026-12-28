@@ -5,9 +5,13 @@
 //! Owns g_flash_rt, tag, internal cross-TU helpers,
 //! and the SRAM-resident Code-MRAM block programming path.
 
+const std = @import("std");
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const flash = @import("internal/flash.zig");
+const arc = @import("internal/flash_arc.zig");
+const cfgset = @import("internal/flash_cfgset.zig");
+const flash_rt = @import("flash_rt.zig");
 
 const ok = common.ok;
 const hosted = common.hosted;
@@ -112,7 +116,7 @@ fn flash_internal_wait_mrdy(limit: u32) u16 {
     return common.err_hw_timeout;
 }
 
-export fn ra8_flash_maci_cmd8(byte: u8) void {
+fn ra8_flash_maci_cmd8(byte: u8) void {
     @as(*volatile u8, @ptrFromInt(flash.mram_cmd_base)).* = byte;
     if (comptime hosted) {
         if (maci_cmd8_len < flash.maci_log_cap) {
@@ -122,7 +126,7 @@ export fn ra8_flash_maci_cmd8(byte: u8) void {
     }
 }
 
-export fn ra8_flash_maci_cmd16(half: u16) void {
+fn ra8_flash_maci_cmd16(half: u16) void {
     @as(*volatile u16, @ptrFromInt(flash.mram_cmd_base)).* = half;
     if (comptime hosted) {
         if (maci_cmd16_len < flash.maci_log_cap) {
@@ -336,4 +340,153 @@ export fn ra8_flash_reset() u16 {
     const exit_err = ra8_flash_exit_pe_mode();
     if (stop_err != ok) return stop_err;
     return exit_err;
+}
+
+fn waitMrdyInternal(limit: u32) u16 {
+    const reg: *volatile u32 = @ptrFromInt(flash.regAddr(flash.off_mstatr));
+    var i: u32 = 0;
+    while (i < limit) : (i += 1) {
+        if ((reg.* & flash.mstatr_mrdy) != 0) return common.ok;
+    }
+    return common.err_hw_timeout;
+}
+
+fn cfgRead32(a: usize) u32 {
+    return @as(*volatile u32, @ptrFromInt(a)).*;
+}
+
+fn notReady(msg: [:0]const u8) bool {
+    return !flash_rt.ready(msg);
+}
+
+/// MCNTSELR, the counter command, the 0xD0 trailer, MRDY, then CMDLK.
+fn counterCmd(sel: u8, cmd: u8) u16 {
+    common.AbsMmio.write8(.{}, arc.mram_base + arc.off_mcntselr, sel & arc.mcntselr_mask);
+    ra8_flash_maci_cmd8(cmd);
+    ra8_flash_maci_cmd8(arc.cmd_final);
+    const err = waitMrdyInternal(arc.spin_limit);
+    if (err != common.ok) return err;
+    if (common.AbsMmio.read8(.{}, arc.mram_base + arc.off_mastat) & arc.mastat_cmdlk != 0) return common.err_hw_error;
+    return common.ok;
+}
+
+/// Read a counter; for OEMBL the caller already holds PE mode.
+fn readLocked(id: u8, out: *u32) u16 {
+    if (id == arc.arc_oembl) {
+        const err = counterCmd(arc.mcntselr(id), arc.cmd_read);
+        if (err != common.ok) return err;
+        const lo = common.AbsMmio.read32(.{}, arc.mram_base + arc.off_mcntdtr0);
+        const hi = common.AbsMmio.read32(.{}, arc.mram_base + arc.off_mcntdtr1);
+        out.* = @popCount(lo) + @as(u32, @popCount(hi));
+        return common.ok;
+    }
+    out.* = arc.ofsCount(common.AbsMmio{}, id);
+    return common.ok;
+}
+
+export fn ra8_flash_arc_increment(counter: u8) u16 {
+    if (counter >= arc.arc_count) return common.err_invalid_arg;
+    if (notReady("arc_inc before init")) return common.err_not_initialized;
+    var err = ra8_flash_enter_pe_mode();
+    if (err != common.ok) return err;
+    var cur: u32 = 0;
+    err = readLocked(counter, &cur);
+    if (err == common.ok) {
+        const max = arc.maxCount(counter, common.AbsMmio.read16(.{}, arc.arccs_addr));
+        err = if (cur >= max) common.err_out_of_range else counterCmd(arc.mcntselr(counter), arc.cmd_increment);
+    }
+    const exit_err = ra8_flash_exit_pe_mode();
+    return if (err == common.ok) exit_err else err;
+}
+
+export fn ra8_flash_arc_read(counter: u8, out_count: ?*u32) u16 {
+    const out = out_count orelse {
+        _ = flash_rt.present(null, "out_count must not be nullptr");
+        return common.err_null_ptr;
+    };
+    if (counter >= arc.arc_count) return common.err_invalid_arg;
+    if (notReady("arc_read before init")) return common.err_not_initialized;
+    if (counter != arc.arc_oembl) return readLocked(counter, out);
+    const err = ra8_flash_enter_pe_mode();
+    if (err != common.ok) return err;
+    const r = readLocked(counter, out);
+    const exit_err = ra8_flash_exit_pe_mode();
+    return if (r != common.ok) r else exit_err;
+}
+
+export fn ra8_flash_set_startup_area(target: u8, temporary: bool) u16 {
+    if (target > cfgset.startup_max) return common.err_invalid_arg;
+    var err = ra8_flash_enter_pe_mode();
+    if (err != common.ok) return err;
+    if (temporary) {
+        const msuacr: *volatile u16 = @ptrFromInt(cfgset.reg(cfgset.off_msuacr));
+        msuacr.* = cfgset.msuacrWord(target);
+    } else {
+        const words = cfgset.startupWords(target);
+        err = ra8_flash_config_set_write(cfgset.startup_addr, &words);
+    }
+    const exit_err = ra8_flash_exit_pe_mode();
+    return if (err != common.ok) err else exit_err;
+}
+
+export fn ra8_flash_get_startup_area(out_btflg: ?*u8, out_fspr: ?*u8) u16 {
+    const btflg = out_btflg orelse {
+        _ = flash_rt.present(out_btflg, "out_btflg must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const fspr = out_fspr orelse {
+        _ = flash_rt.present(out_fspr, "out_fspr must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const flags = cfgset.startupFlags(cfgRead32(cfgset.reg(cfgset.off_msuasmon)));
+    btflg.* = flags.btflg;
+    fspr.* = flags.fspr;
+    return common.ok;
+}
+
+export fn ra8_flash_config_set_write(target_addr: u32, words: ?[*]const u16) u16 {
+    const word_ptr = words orelse {
+        _ = flash_rt.present(words, "words must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const r = cfgset.region(target_addr);
+    if (r == .none) return common.err_invalid_arg;
+    @as(*volatile u32, @ptrFromInt(cfgset.reg(cfgset.off_msaddr))).* = target_addr;
+    ra8_flash_maci_cmd8(cfgset.opener(r));
+    ra8_flash_maci_cmd8(cfgset.cmd_word_count);
+    for (word_ptr[0..cfgset.word_count]) |w| ra8_flash_maci_cmd16(w);
+    ra8_flash_maci_cmd8(cfgset.cmd_final);
+    const err = waitMrdyInternal(cfgset.maci_spin_limit);
+    if (err != common.ok) return err;
+    if (cfgRead32(cfgset.reg(cfgset.off_mstatr)) & cfgset.mstatr_any_err != 0) return common.err_hw_error;
+    return common.ok;
+}
+
+export fn ra8_flash_extra_mram_write(mram_addr: u32, src: ?[*]const u8, len: u32) u16 {
+    const src_ptr = src orelse {
+        _ = flash_rt.present(src, "src must not be nullptr");
+        return common.err_null_ptr;
+    };
+    if (!cfgset.writeOk(mram_addr, len)) return common.err_invalid_arg;
+    var err = ra8_flash_enter_pe_mode();
+    if (err != common.ok) return err;
+    const bytes = src_ptr[0..len];
+    var done: u32 = 0;
+    while (done < len) : (done = @min(len, done +| cfgset.set_bytes)) {
+        const dst_addr = std.math.add(u32, mram_addr, done) catch {
+            err = common.err_invalid_arg;
+            break;
+        };
+        const words = cfgset.packWords(bytes, done);
+        err = ra8_flash_config_set_write(dst_addr, &words);
+        if (err != common.ok) break;
+    }
+    const exit_err = ra8_flash_exit_pe_mode();
+    return if (err != common.ok) err else exit_err;
+}
+
+export fn ra8_flash_extra_mram_erase(mram_addr: u32) u16 {
+    if (mram_addr & (cfgset.page_bytes - 1) != 0) return common.err_invalid_arg;
+    const ones: [cfgset.page_bytes]u8 = @splat(0xFF);
+    return ra8_flash_extra_mram_write(mram_addr, &ones, cfgset.page_bytes);
 }

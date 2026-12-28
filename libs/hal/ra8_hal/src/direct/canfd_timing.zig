@@ -1,0 +1,73 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! HAL exports for ra8_canfd_set_bitrate / ra8_canfd_set_brs (RA8FW-580).
+//! Channel-mode changes and the PCLKA query are reached via HAL externs.
+
+const common = @import("../hal_common.zig");
+const timing = @import("../internal/canfd_timing.zig");
+
+const tag = "CANFD";
+
+/// `Ra8ChmdcMode`.
+const chmdc_operation: u32 = 0;
+const chmdc_reset: u32 = 1;
+/// `k_ra8_clock_id_pclka`.
+const clock_id_pclka: u8 = 3;
+
+const canfd_internal_set_channel_mode = @import("../canfd_mode.zig").setChannelMode;
+const ra8_cgc_get_clock_hz = @import("cgc.zig").ra8_cgc_get_clock_hz;
+
+fn word(base: usize, offset: usize) *volatile u32 {
+    return @ptrFromInt(base + offset);
+}
+
+fn setMode(base: usize, mode: u32) u16 {
+    return canfd_internal_set_channel_mode(@ptrFromInt(base), mode);
+}
+
+fn channelBase(channel: u8) ?usize {
+    return timing.channelBase(channel) orelse {
+        common.logError(tag, "channel out of range");
+        return null;
+    };
+}
+
+fn pclka(out_hz: *u32) u16 {
+    return ra8_cgc_get_clock_hz(clock_id_pclka, out_hz);
+}
+
+pub fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) u16 {
+    const base = channelBase(channel) orelse return common.err_null_ptr;
+    var hz: u32 = 0;
+    const clk_err = pclka(&hz);
+    if (clk_err != common.ok) return clk_err;
+    const nominal = timing.solve(hz, bitrate_bps, timing.prescaler_max) orelse
+        return common.err_invalid_arg;
+    const halt_err = setMode(base, chmdc_reset);
+    if (halt_err != common.ok) return halt_err;
+    word(base, timing.off_ncfg).* = timing.packNcfg(nominal);
+    if (data_bitrate_bps != 0 and data_bitrate_bps > bitrate_bps) {
+        const data = timing.solve(hz, data_bitrate_bps, timing.data_prescaler_max) orelse {
+            _ = setMode(base, chmdc_operation);
+            return common.err_invalid_arg;
+        };
+        word(base, timing.off_dcfg).* = timing.packDcfg(data);
+    }
+    const op_err = setMode(base, chmdc_operation);
+    if (op_err != common.ok) return op_err;
+    common.logInfoVal(tag, "set_bitrate bps", bitrate_bps);
+    return common.ok;
+}
+
+pub fn ra8_canfd_set_brs(channel: u8, fast_bitrate: u32) u16 {
+    const base = channelBase(channel) orelse return common.err_null_ptr;
+    if (fast_bitrate == 0) return common.err_invalid_arg;
+    var hz: u32 = 0;
+    const clk_err = pclka(&hz);
+    if (clk_err != common.ok) return clk_err;
+    const data = timing.solve(hz, fast_bitrate, timing.data_prescaler_max) orelse
+        return common.err_invalid_arg;
+    word(base, timing.off_dcfg).* = timing.packDcfg(data);
+    return common.ok;
+}

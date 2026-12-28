@@ -30,9 +30,9 @@ pub extern var g_ra8_eth_gwca_pre_step: u32;
 pub extern var g_ra8_eth_gwca_bring_up_step: u32;
 
 const gwca_q_unit = @import("../eth_gwca_queue.zig");
-pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) void {
+pub fn setLinkfixEntry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) void {
     const e = entry orelse return;
-    gwca_q_unit.priv_ra8_eth_gwca_set_linkfix_entry(@ptrCast(@alignCast(e)), chain_head);
+    gwca_q_unit.setLinkfixEntry(@ptrCast(@alignCast(e)), chain_head);
 }
 pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) ?[*]u8 {
     const d: ?*const volatile Desc = if (desc) |p| @ptrCast(@alignCast(p)) else null;
@@ -46,9 +46,15 @@ pub extern fn ra8_eth_gwca_clear_status(mask: u32) callconv(.c) u16;
 pub extern fn ra8_eth_gwca_attach_handler(f: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
 pub extern fn ra8_eth_gwca_dispatch() callconv(.c) void;
 pub extern fn ra8_eth_gwca_enter_stop() callconv(.c) u16;
-pub extern fn ra8_eth_gwca_exit_stop() callconv(.c) u16;
-pub extern fn ra8_eth_gwca_set_operation_mode(mode: u32) callconv(.c) u16;
-pub extern fn ra8_eth_gwca_axi_init() callconv(.c) u16;
+pub inline fn ra8_eth_gwca_exit_stop() u16 {
+    return @import("../direct.zig").ra8_eth_gwca_exit_stop();
+}
+pub inline fn ra8_eth_gwca_set_operation_mode(mode: u32) u16 {
+    return @import("../direct.zig").ra8_eth_gwca_set_operation_mode(mode);
+}
+pub inline fn ra8_eth_gwca_axi_init() u16 {
+    return @import("../direct.zig").ra8_eth_gwca_axi_init();
+}
 pub extern fn ra8_eth_gwca_install_linkfix(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
 pub extern fn ra8_eth_gwca_bring_up(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
 pub fn ra8_eth_gwca_configure_queue(table: ?*volatile anyopaque, queue: u32, cfg: ?*const QueueCfg) u16 {
@@ -77,7 +83,13 @@ pub fn ra8_eth_gwca_tx_frame(chain: ?*volatile anyopaque, ring_depth: u32, tail_
     const c: ?[*]volatile Desc = if (chain) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.ra8_eth_gwca_tx_frame(c, ring_depth, tail_idx, frame, frame_len, slot_bytes);
 }
-pub extern fn ra8_eth_gwca_rx_frame(chain: ?*volatile anyopaque, ring_depth: u32, head_idx: ?*u32, out_frame: ?[*]u8, out_capacity: u32, slot_bytes: u32, out_len: ?*u32) callconv(.c) u16;
+pub inline fn ra8_eth_gwca_rx_frame(chain: ?*volatile anyopaque, ring_depth: u32, head_idx: ?*u32, out_frame: ?[*]u8, out_capacity: u32, slot_bytes: u32, out_len: ?*u32) u16 {
+    return @import("../direct.zig").ra8_eth_gwca_rx_frame(chain, ring_depth, head_idx, out_frame, out_capacity, slot_bytes, out_len);
+}
 pub extern fn ra8_eth_gwca_default_open(state: ?*DefaultState) callconv(.c) u16;
-pub extern fn ra8_eth_gwca_default_send(state: ?*DefaultState, frame: ?[*]const u8, len: u32) callconv(.c) u16;
-pub extern fn ra8_eth_gwca_default_recv(state: ?*DefaultState, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) callconv(.c) u16;
+pub inline fn ra8_eth_gwca_default_send(state: ?*DefaultState, frame: ?[*]const u8, len: u32) u16 {
+    return @import("../direct.zig").ra8_eth_gwca_default_send(state, frame, len);
+}
+pub inline fn ra8_eth_gwca_default_recv(state: ?*DefaultState, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) u16 {
+    return @import("../direct.zig").ra8_eth_gwca_default_recv(state, out_frame, out_capacity, out_len);
+}

@@ -1,0 +1,44 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! HAL exports for the I3C address, bus-enable, status and stop entry points
+//! (RA8FW-818). The register logic is in internal/i3c_ctl.zig.
+
+const common = @import("../hal_common.zig");
+const ctl = @import("../internal/i3c_ctl.zig");
+
+const tag = "I3C";
+/// `Ra8Mstp` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
+const mstp_i3c: u16 = (1 << 8) | 4;
+
+const Mmio = common.FixedMmio(ctl.base);
+
+pub fn ra8_i3c_set_address(addr: u32) u16 {
+    const word = ctl.msdvadWord(addr) orelse return common.err_invalid_arg;
+    (Mmio{}).write32(ctl.off_msdvad, word);
+    return common.ok;
+}
+
+pub fn ra8_i3c_bus_enable(enable: bool) u16 {
+    ctl.busEnable(Mmio{}, enable);
+    return common.ok;
+}
+
+pub fn ra8_i3c_get_status(out_mask: ?*u32) u16 {
+    const out = out_mask orelse {
+        common.logError(tag, "out_mask must not be nullptr");
+        return common.err_null_ptr;
+    };
+    out.* = (Mmio{}).read32(ctl.off_inst);
+    return common.ok;
+}
+
+pub fn ra8_i3c_clear_status(mask: u32) u16 {
+    ctl.clearStatus(Mmio{}, mask);
+    return common.ok;
+}
+
+pub fn ra8_i3c_enter_stop() u16 {
+    ctl.stop(Mmio{});
+    return common.ra8_mstp_disable(mstp_i3c);
+}

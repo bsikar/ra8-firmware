@@ -4,6 +4,7 @@
 //! Unit tests for the declarative TrustZone partition (ra8_tz_partition).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part2_api");
 
 const test_tz_ns_base: u32 = c.k_ra8_board_noinit_base + c.k_ra8_board_noinit_size;
@@ -21,7 +22,7 @@ fn setSregion(n: u8) void {
 
 fn setup() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_sau_regs().* = std.mem.zeroes(c.RSauRegs);
+    c.ra8_sau_regs().* = .{ .CTRL = 0, .TYPE = 0, .RNR = 0, .RBAR = 0, .RLAR = 0 };
     setSregion(test_tz_sregion_count);
 }
 
@@ -119,7 +120,7 @@ test "apply programmes and enables the SAU" {
     };
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_partition_apply(&partition));
-    try std.testing.expect(c.ra8_sau_is_enabled());
+    try std.testing.expect(hal.direct.ra8_sau_is_enabled());
 }
 
 test "NSC is accepted and an unknown attribute is not" {
@@ -234,5 +235,5 @@ test "the canonical board map is applicable and default-deny" {
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tz_partition_apply(map));
-    try std.testing.expect(c.ra8_sau_is_enabled());
+    try std.testing.expect(hal.direct.ra8_sau_is_enabled());
 }

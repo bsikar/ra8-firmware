@@ -38,17 +38,39 @@ pub const agt = struct {
 };
 
 pub const cache = struct {
-    pub extern fn ra8_cache_dcache_line_bytes() callconv(.c) u32;
-    pub extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-    pub extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-    pub extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-    pub extern fn ra8_cache_dcache_invalidate_all() callconv(.c) void;
-    pub extern fn ra8_cache_icache_invalidate_all() callconv(.c) void;
-    pub extern fn ra8_cache_icache_enable() callconv(.c) void;
-    pub extern fn ra8_cache_icache_disable() callconv(.c) void;
-    pub extern fn ra8_cache_dcache_enable() callconv(.c) void;
-    pub extern fn ra8_cache_dcache_disable() callconv(.c) void;
-    pub extern fn ra8_cache_enable() callconv(.c) void;
+    pub inline fn ra8_cache_dcache_line_bytes() u32 {
+        return @import("../direct.zig").ra8_cache_dcache_line_bytes();
+    }
+    pub inline fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16 {
+        return @import("../direct.zig").ra8_cache_dcache_clean_by_addr(addr, size);
+    }
+    pub inline fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16 {
+        return @import("../direct.zig").ra8_cache_dcache_invalidate_by_addr(addr, size);
+    }
+    pub inline fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16 {
+        return @import("../direct.zig").ra8_cache_dcache_clean_invalidate_by_addr(addr, size);
+    }
+    pub inline fn ra8_cache_dcache_invalidate_all() void {
+        @import("../direct.zig").ra8_cache_dcache_invalidate_all();
+    }
+    pub inline fn ra8_cache_icache_invalidate_all() void {
+        @import("../direct.zig").ra8_cache_icache_invalidate_all();
+    }
+    pub inline fn ra8_cache_icache_enable() void {
+        @import("../direct.zig").ra8_cache_icache_enable();
+    }
+    pub inline fn ra8_cache_icache_disable() void {
+        @import("../direct.zig").ra8_cache_icache_disable();
+    }
+    pub inline fn ra8_cache_dcache_enable() void {
+        @import("../direct.zig").ra8_cache_dcache_enable();
+    }
+    pub inline fn ra8_cache_dcache_disable() void {
+        @import("../direct.zig").ra8_cache_dcache_disable();
+    }
+    pub inline fn ra8_cache_enable() void {
+        @import("../direct.zig").ra8_cache_enable();
+    }
 };
 
 pub const dlm = struct {
@@ -82,21 +104,43 @@ pub const doc = struct {
     pub const window_inside: u8 = doc_mod.window_inside;
     pub const window_outside: u8 = doc_mod.window_outside;
 
-    pub extern fn ra8_doc_init() callconv(.c) u16;
-    pub extern fn ra8_doc_add16(a: u16, b: u16, out_sum: ?*u16) callconv(.c) u16;
-    pub extern fn ra8_doc_sub16(a: u16, b: u16, out_diff: ?*u16) callconv(.c) u16;
-    pub extern fn ra8_doc_set_window(lower: u16, upper: u16, polarity: u8) callconv(.c) u16;
-    pub extern fn ra8_doc_window_compare(value: u16, out_flag: ?*bool) callconv(.c) u16;
+    pub inline fn ra8_doc_init() u16 {
+        return @import("../direct.zig").ra8_doc_init();
+    }
+    pub inline fn ra8_doc_add16(a: u16, b: u16, out_sum: ?*u16) u16 {
+        return @import("../direct.zig").ra8_doc_add16(a, b, out_sum);
+    }
+    pub inline fn ra8_doc_sub16(a: u16, b: u16, out_diff: ?*u16) u16 {
+        return @import("../direct.zig").ra8_doc_sub16(a, b, out_diff);
+    }
+    pub inline fn ra8_doc_set_window(lower: u16, upper: u16, polarity: u8) u16 {
+        return @import("../direct.zig").ra8_doc_set_window(lower, upper, polarity);
+    }
+    pub inline fn ra8_doc_window_compare(value: u16, out_flag: ?*bool) u16 {
+        return @import("../direct.zig").ra8_doc_window_compare(value, out_flag);
+    }
 };
 
 pub const elc = struct {
     pub const elsr_count: u8 = elc_mod.elsr_count;
     pub const segr_count: u8 = elc_mod.segr_count;
 
-    pub extern fn ra8_elc_init() callconv(.c) u16;
-    pub extern fn ra8_elc_deinit() callconv(.c) u16;
-    pub extern fn ra8_elc_link(elsr_index: u8, event: u16) callconv(.c) u16;
-    pub extern fn ra8_elc_unlink(elsr_index: u8) callconv(.c) u16;
-    pub extern fn ra8_elc_software_trigger(event_index: u8) callconv(.c) u16;
-    pub extern fn ra8_elc_is_enabled(out_enabled: ?*bool) callconv(.c) u16;
+    pub inline fn ra8_elc_init() u16 {
+        return @import("../direct.zig").ra8_elc_init();
+    }
+    pub inline fn ra8_elc_deinit() u16 {
+        return @import("../direct.zig").ra8_elc_deinit();
+    }
+    pub inline fn ra8_elc_link(elsr_index: u8, event: u16) u16 {
+        return @import("../direct.zig").ra8_elc_link(elsr_index, event);
+    }
+    pub inline fn ra8_elc_unlink(elsr_index: u8) u16 {
+        return @import("../direct.zig").ra8_elc_unlink(elsr_index);
+    }
+    pub inline fn ra8_elc_software_trigger(event_index: u8) u16 {
+        return @import("../direct.zig").ra8_elc_software_trigger(event_index);
+    }
+    pub inline fn ra8_elc_is_enabled(out_enabled: ?*bool) u16 {
+        return @import("../direct.zig").ra8_elc_is_enabled(out_enabled);
+    }
 };

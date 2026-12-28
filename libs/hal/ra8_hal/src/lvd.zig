@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_lvd_api (RA8FW-797). The logic is in
-//! internal/lvd.zig. This file exports g_lvd_map and the priv_ra8_lvd_internal_*
+//! internal/lvd.zig. This file exports g_lvd_map and the lvd internal *
 //! helpers that lvd_runtime.zig and lvd_events.zig link against.
 
 const builtin = @import("builtin");

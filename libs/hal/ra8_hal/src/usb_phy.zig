@@ -47,7 +47,7 @@ const Ops = struct {
     pub const err = common.Log(tag).err;
 };
 
-pub fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16 {
+pub fn usbhsPhyBringup(reg: *volatile anyopaque) u16 {
     var probes: phy.ProbeState = .{};
     return phy.usbhsPhyBringup(
         Io{ .base = @intFromPtr(reg) },
@@ -57,10 +57,10 @@ pub fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16 {
     );
 }
 
-pub fn priv_usb_init_common(reg: *volatile anyopaque) void {
+pub fn usbInitCommon(reg: *volatile anyopaque) void {
     phy.initCommon(Io{ .base = @intFromPtr(reg) });
 }
 
-pub fn priv_usbfs_module_bringup(reg: *volatile anyopaque) u16 {
+pub fn usbfsModuleBringup(reg: *volatile anyopaque) u16 {
     return phy.usbfsModuleBringup(Io{ .base = @intFromPtr(reg) });
 }

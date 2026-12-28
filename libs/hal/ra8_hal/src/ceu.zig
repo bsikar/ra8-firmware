@@ -14,10 +14,10 @@ var state: ceu.State = .{};
 
 extern fn ra8_dmac_start(channel: u8, cfg: *const dma.Config) u16;
 const ceu_init_regs = @import("ceu_init_regs.zig");
-const ceu_min_stride_bytes = ceu_init_regs.priv_ra8_ceu_min_stride_bytes;
-const ceu_program_format = ceu_init_regs.priv_ra8_ceu_program_format;
-const ceu_program_geometry = ceu_init_regs.priv_ra8_ceu_program_geometry;
-const ceu_program_destination = ceu_init_regs.priv_ra8_ceu_program_destination;
+const ceu_min_stride_bytes = ceu_init_regs.minStrideBytes;
+const ceu_program_format = ceu_init_regs.programFormat;
+const ceu_program_geometry = ceu_init_regs.programGeometry;
+const ceu_program_destination = ceu_init_regs.programDestination;
 
 const Hw = struct {
     pub const read32 = common.FixedMmio(ceu.base_addr).read32;

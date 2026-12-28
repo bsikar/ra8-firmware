@@ -280,7 +280,6 @@ pub fn waitEval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) boo
     if (comptime !hosted) return real_cond;
     if (comptime builtin.is_test) {
         if (test_hooks.wait_eval) |f| return f(reg, iter, real_cond);
-        return real_cond;
     }
     return compat_seam.ra8_fake_mmio_wait_eval(reg, iter, real_cond);
 }
@@ -293,7 +292,6 @@ pub fn mmioPoll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool 
     if (comptime !hosted) return flag_set;
     if (comptime builtin.is_test) {
         if (test_hooks.mmio_poll) |f| return f(reg, iter, flag_set);
-        return flag_set;
     }
     return compat_seam.ra8_fake_mmio_poll(reg, iter, flag_set);
 }

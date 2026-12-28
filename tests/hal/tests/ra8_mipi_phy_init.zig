@@ -4,6 +4,7 @@
 //! Unit tests for the MIPI D-PHY bring-up, status and dispatch surface.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part2_api");
 
 const t_nmul_valid: u16 = 100;
@@ -43,8 +44,8 @@ fn prepFixture() void {
     phy_cb_last_event = t_event_none;
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* =
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
-    _ = c.ra8_mipi_phy_attach_handler(null, null);
-    _ = c.ra8_mipi_phy_reset();
+    _ = hal.direct.ra8_mipi_phy_attach_handler(null, null);
+    _ = hal.direct.ra8_mipi_phy_reset();
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* =
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
 }
@@ -111,7 +112,7 @@ test "mipi_phy init dsi host happy path" {
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
 
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_mdc_hosten), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_mdc).*);
     try std.testing.expectEqual(
@@ -134,7 +135,7 @@ test "mipi_phy init csi device skips pll" {
     const tim = makeTiming();
     const cfg = makeCsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_mdc).*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_plfcr).*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_esccr).*);
@@ -145,14 +146,14 @@ test "mipi_phy init csi device skips pll" {
 test "mipi_phy init rejects null cfg" {
     prepFixture();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_init(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_phy_init(null));
 }
 
 test "mipi_phy init rejects null timing" {
     prepFixture();
 
     const cfg = makeDsiCfg(null);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init rejects pclka out of range" {
@@ -162,10 +163,10 @@ test "mipi_phy init rejects pclka out of range" {
     var cfg = makeDsiCfg(&tim);
 
     cfg.pclka_mhz = test_mipi_phy_pclka_lo;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 
     cfg.pclka_mhz = test_mipi_phy_pclka_hi;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 // MC/DC: `(line_rate_mbps < 80) || (line_rate_mbps > 720)`.
@@ -176,15 +177,15 @@ test "mipi_phy init rejects line rate out of range" {
     var cfg = makeDsiCfg(&tim);
 
     cfg.line_rate_mbps = test_mipi_phy_rate_lo;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 
     cfg.line_rate_mbps = test_mipi_phy_rate_hi;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_ocr).*);
 
     cfg.line_rate_mbps = test_mipi_phy_rate_mbps;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init rejects bad escdiv" {
@@ -194,7 +195,7 @@ test "mipi_phy init rejects bad escdiv" {
     var cfg = makeDsiCfg(&tim);
     cfg.escdiv = test_mipi_phy_escdiv_bad;
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init rejects bad nmul" {
@@ -204,10 +205,10 @@ test "mipi_phy init rejects bad nmul" {
     var cfg = makeDsiCfg(&tim);
 
     cfg.pll.nmul_int = test_mipi_phy_nmul_bad_lo;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 
     cfg.pll.nmul_int = test_mipi_phy_nmul_bad_hi;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init rejects 3 / 4 lanes" {
@@ -217,10 +218,10 @@ test "mipi_phy init rejects 3 / 4 lanes" {
     var cfg = makeDsiCfg(&tim);
 
     cfg.lane_count = c.k_ra8_mipi_phy_lane_count_3;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, hal.direct.ra8_mipi_phy_init(&cfg));
 
     cfg.lane_count = c.k_ra8_mipi_phy_lane_count_4;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init accepts 1 lane" {
@@ -230,8 +231,8 @@ test "mipi_phy init accepts 1 lane" {
     var cfg = makeDsiCfg(&tim);
     cfg.lane_count = c.k_ra8_mipi_phy_lane_count_1;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_mipi_phy_lane_count_1, c.ra8_mipi_phy_get_lane_count());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_mipi_phy_lane_count_1, hal.direct.ra8_mipi_phy_get_lane_count());
 }
 
 test "mipi_phy init reports LDO timeout" {
@@ -240,7 +241,7 @@ test "mipi_phy init reports LDO timeout" {
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy init reports PLL timeout" {
@@ -250,7 +251,7 @@ test "mipi_phy init reports PLL timeout" {
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_mipi_phy_init(&cfg));
 }
 
 test "mipi_phy deinit clears enables" {
@@ -258,9 +259,9 @@ test "mipi_phy deinit clears enables" {
 
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_deinit());
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_ocr).*);
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_plocr_pllstp), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_plocr).*);
@@ -272,9 +273,9 @@ test "mipi_phy reset clears every register" {
 
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_reset());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_reset());
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_ocr).*);
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_plocr_pllstp), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_plocr).*);
@@ -292,49 +293,49 @@ test "mipi_phy recover_from_error re-runs init" {
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* =
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_recover_from_error(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_recover_from_error(&cfg));
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_ocr_dphyen), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_ocr).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_recover_from_error(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_phy_recover_from_error(null));
 }
 
 test "mipi_phy status get" {
     prepFixture();
 
     var mask: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_get_status(&mask));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_get_status(&mask));
     try std.testing.expect((mask & @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf)) != 0);
     try std.testing.expect((mask & @as(u32, c.k_ra8_mipi_phy_sfr_pllsf)) != 0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_get_status(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_phy_get_status(null));
 }
 
 test "mipi_phy is_pll_locked / is_ldo_stable / wait_ready" {
     prepFixture();
 
-    try std.testing.expect(c.ra8_mipi_phy_is_ldo_stable());
-    try std.testing.expect(c.ra8_mipi_phy_is_pll_locked());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_wait_ready());
+    try std.testing.expect(hal.direct.ra8_mipi_phy_is_ldo_stable());
+    try std.testing.expect(hal.direct.ra8_mipi_phy_is_pll_locked());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_wait_ready());
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = 0;
-    try std.testing.expect(!c.ra8_mipi_phy_is_ldo_stable());
-    try std.testing.expect(!c.ra8_mipi_phy_is_pll_locked());
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_mipi_phy_wait_ready());
+    try std.testing.expect(!hal.direct.ra8_mipi_phy_is_ldo_stable());
+    try std.testing.expect(!hal.direct.ra8_mipi_phy_is_pll_locked());
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_mipi_phy_wait_ready());
 }
 
 test "mipi_phy attach + dispatch (status_chg)" {
     prepFixture();
 
     const ctx_ptr: ?*anyopaque = @ptrFromInt(0xCAFE);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_attach_handler(stubPhyCb, ctx_ptr));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_attach_handler(stubPhyCb, ctx_ptr));
 
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u32, 1), phy_cb_count);
 
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u32, 2), phy_cb_count);
     try std.testing.expectEqual(@as(u8, c.k_ra8_mipi_phy_event_status_chg), phy_cb_last_event);
     try std.testing.expectEqual(
@@ -343,33 +344,33 @@ test "mipi_phy attach + dispatch (status_chg)" {
     );
     try std.testing.expectEqual(ctx_ptr, phy_cb_last_ctx);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_attach_handler(null, null));
-    c.ra8_mipi_phy_dispatch();
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_attach_handler(null, null));
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u32, 2), phy_cb_count);
 }
 
 test "mipi_phy dispatch decodes ldo / pll edges" {
     prepFixture();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_attach_handler(stubPhyCb, null));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_attach_handler(stubPhyCb, null));
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = 0;
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = c.k_ra8_mipi_phy_sfr_pwrsf;
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u8, c.k_ra8_mipi_phy_event_ldo_ready), phy_cb_last_event);
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* =
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u8, c.k_ra8_mipi_phy_event_pll_locked), phy_cb_last_event);
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = c.k_ra8_mipi_phy_sfr_pwrsf;
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u8, c.k_ra8_mipi_phy_event_pll_lost), phy_cb_last_event);
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = 0;
-    c.ra8_mipi_phy_dispatch();
+    hal.direct.ra8_mipi_phy_dispatch();
     try std.testing.expectEqual(@as(u8, c.k_ra8_mipi_phy_event_ldo_lost), phy_cb_last_event);
 }
 
@@ -379,14 +380,14 @@ test "mipi_phy power transition" {
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_enter_stop());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_enter_stop());
     try std.testing.expectEqual(@as(u32, 0), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_pwrcr).*);
 
     c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* =
         @as(u32, c.k_ra8_mipi_phy_sfr_pwrsf) | @as(u32, c.k_ra8_mipi_phy_sfr_pllsf);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_exit_stop(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_exit_stop(&cfg));
     try std.testing.expectEqual(@as(u32, c.k_ra8_mipi_phy_ocr_dphyen), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_ocr).*);
 }
 
@@ -399,18 +400,18 @@ test "mipi_phy validate_pll_band" {
         .nfmul = c.k_ra8_mipi_phy_nfmul_0_50,
         .nmul_int = t_nmul_valid,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_validate_pll_band(&pll, 24));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_validate_pll_band(&pll, 24));
 
     pll.pmul = c.k_ra8_mipi_phy_pmul_8;
     pll.nmul_int = t_nmul_over;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_validate_pll_band(&pll, 24));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_validate_pll_band(&pll, 24));
 
     pll.pmul = c.k_ra8_mipi_phy_pmul_1;
     pll.nmul_int = t_nmul_valid;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_validate_pll_band(&pll, 7));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_mipi_phy_validate_pll_band(&pll, 49));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_validate_pll_band(&pll, 7));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_mipi_phy_validate_pll_band(&pll, 49));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_mipi_phy_validate_pll_band(null, 24));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_mipi_phy_validate_pll_band(null, 24));
 }
 
 test "mipi_phy init writes every DPHYTIMx register" {
@@ -418,7 +419,7 @@ test "mipi_phy init writes every DPHYTIMx register" {
 
     const tim = makeTiming();
     const cfg = makeDsiCfg(&tim);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mipi_phy_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_mipi_phy_init(&cfg));
 
     try std.testing.expectEqual(@as(u32, tim.tclkprep), c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_tim2).* & 0xFF);
     const tim3: u32 = c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_tim3).*;

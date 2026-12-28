@@ -4,6 +4,7 @@
 //! Unit tests for the GLCDC gamma correction API.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const test_ch_r: u8 = 0;
@@ -42,7 +43,7 @@ test "glcdc set_gamma R: LUT and AREA registers written" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
     );
 
     const gam = c.ra8_glcdc_gam_regs(test_ch_r);
@@ -61,7 +62,7 @@ test "glcdc set_gamma G: LUT and AREA registers written" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_g, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_g, &gains, &thresholds, test_count_valid),
     );
 
     const gam = c.ra8_glcdc_gam_regs(test_ch_g);
@@ -80,7 +81,7 @@ test "glcdc set_gamma B: LUT and AREA registers written" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_b, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_b, &gains, &thresholds, test_count_valid),
     );
 
     const gam = c.ra8_glcdc_gam_regs(test_ch_b);
@@ -99,21 +100,21 @@ test "glcdc set_gamma: R/G/B channels are independent" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
     );
 
-    const g_gam = c.ra8_glcdc_gam_regs(test_ch_g);
-    const b_gam = c.ra8_glcdc_gam_regs(test_ch_b);
-    try std.testing.expect(@intFromPtr(g_gam) != 0);
-    try std.testing.expect(@intFromPtr(b_gam) != 0);
-    try std.testing.expectEqual(@as(u32, 0), g_gam.*.LUT[0]);
-    try std.testing.expectEqual(@as(u32, 0), b_gam.*.LUT[0]);
+    const green_gam = c.ra8_glcdc_gam_regs(test_ch_g);
+    const blue_gam = c.ra8_glcdc_gam_regs(test_ch_b);
+    try std.testing.expect(@intFromPtr(green_gam) != 0);
+    try std.testing.expect(@intFromPtr(blue_gam) != 0);
+    try std.testing.expectEqual(@as(u32, 0), green_gam.*.LUT[0]);
+    try std.testing.expectEqual(@as(u32, 0), blue_gam.*.LUT[0]);
 }
 
 test "glcdc gamma_enable true: GAMSW.GAMON=1" {
     prep();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_gamma_enable(true));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_glcdc_gamma_enable(true));
 
     const gamsw = c.ra8_glcdc_reg32(c.k_ra8_glcdc_off_out_gamsw);
     try std.testing.expect(@intFromPtr(gamsw) != 0);
@@ -123,8 +124,8 @@ test "glcdc gamma_enable true: GAMSW.GAMON=1" {
 test "glcdc gamma_enable false: GAMSW.GAMON=0" {
     prep();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_gamma_enable(true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_gamma_enable(false));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_glcdc_gamma_enable(true));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_glcdc_gamma_enable(false));
 
     const gamsw = c.ra8_glcdc_reg32(c.k_ra8_glcdc_off_out_gamsw);
     try std.testing.expectEqual(test_gamsw_off, gamsw.*);
@@ -135,7 +136,7 @@ test "glcdc set_gamma: null gain -> k_ra8_err_null_ptr" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, null, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, null, &thresholds, test_count_valid),
     );
 }
 
@@ -144,7 +145,7 @@ test "glcdc set_gamma: null threshold -> k_ra8_err_null_ptr" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, null, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, null, test_count_valid),
     );
 }
 
@@ -153,7 +154,7 @@ test "glcdc set_gamma: channel >= count -> k_ra8_err_invalid_arg" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_glcdc_set_gamma(test_ch_bad, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(test_ch_bad, &gains, &thresholds, test_count_valid),
     );
 }
 
@@ -162,18 +163,18 @@ test "glcdc set_gamma MC/DC: count != lut_depth guard" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_valid),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_zero),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_zero),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_short),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_short),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_over),
+        hal.direct.ra8_glcdc_set_gamma(c.k_ra8_glcdc_ch_r, &gains, &thresholds, test_count_over),
     );
 }

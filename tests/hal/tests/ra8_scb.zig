@@ -4,6 +4,7 @@
 //! Unit tests for the ra8_scb Cortex-M85 System Control Block driver.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part2_api");
 
 const scb_vtor_addr: usize = 0xE000ED08;
@@ -67,11 +68,11 @@ test "ra8_scb_read_fault_status rejects NULL" {
 test "ra8_scb_set_vtor / get_vtor round-trip" {
     c.ra8_fake_mmap_reset();
 
-    c.ra8_scb_set_vtor(vtor_base_a);
+    hal.abi.ra8_scb_set_vtor(vtor_base_a);
     try std.testing.expectEqual(@as(u32, @intCast(vtor_base_a)), scbTestReg(scb_vtor_addr).*);
     try std.testing.expectEqual(vtor_base_a, c.ra8_scb_get_vtor());
 
-    c.ra8_scb_set_vtor(vtor_base_b);
+    hal.abi.ra8_scb_set_vtor(vtor_base_b);
     try std.testing.expectEqual(vtor_base_b, c.ra8_scb_get_vtor());
 }
 

@@ -57,8 +57,12 @@ pub const ra8_dotf_enable = dotf_ctrl_unit.ra8_dotf_enable;
 pub const ra8_dotf_disable = dotf_ctrl_unit.ra8_dotf_disable;
 pub const ra8_dotf_set_sca_level = dotf_ctrl_unit.ra8_dotf_set_sca_level;
 pub const ra8_dotf_set_key_size = dotf_ctrl_unit.ra8_dotf_set_key_size;
-pub extern fn ra8_dotf_run_self_test(channel: u8, out_status: ?*u32) callconv(.c) u16;
-pub extern fn ra8_dotf_get_status(channel: u8, out_mask: ?*u32) callconv(.c) u16;
+pub inline fn ra8_dotf_run_self_test(channel: u8, out_status: ?*u32) u16 {
+    return @import("../direct.zig").ra8_dotf_run_self_test(channel, out_status);
+}
+pub inline fn ra8_dotf_get_status(channel: u8, out_mask: ?*u32) u16 {
+    return @import("../direct.zig").ra8_dotf_get_status(channel, out_mask);
+}
 pub extern fn ra8_dotf_clear_status(channel: u8) callconv(.c) u16;
 pub extern fn ra8_dotf_attach_handler(f: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
 pub extern fn ra8_dotf_dispatch(channel: u8) callconv(.c) void;

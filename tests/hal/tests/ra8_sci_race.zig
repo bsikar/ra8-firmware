@@ -4,6 +4,7 @@
 //! Concurrency-race regression tests for the SCI_B driver.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part2_api");
 
 const t_tx_b0: u8 = 0x11;
@@ -37,7 +38,7 @@ fn prepRace() void {
 
 test "ra8_sci_set_baud: guarded RMW updates BRR, preserves CCR2/CCR0" {
     prepRace();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(sci_race_ch_baud, &race_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_init(sci_race_ch_baud, &race_cfg));
 
     const reg = c.ra8_sci(sci_race_ch_baud);
     try std.testing.expect(reg != null);
@@ -48,13 +49,13 @@ test "ra8_sci_set_baud: guarded RMW updates BRR, preserves CCR2/CCR0" {
     var clk_div: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_sci_baud_calculate(sci_race_baud_target, sci_race_pclk_hz, &expect_brr, &clk_div),
+        hal.direct.ra8_sci_baud_calculate(sci_race_baud_target, sci_race_pclk_hz, &expect_brr, &clk_div),
     );
     try std.testing.expectEqual(@as(u8, 0), clk_div);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_sci_set_baud(sci_race_ch_baud, sci_race_baud_target, sci_race_pclk_hz),
+        hal.direct.ra8_sci_set_baud(sci_race_ch_baud, sci_race_baud_target, sci_race_pclk_hz),
     );
 
     const brr_mask: u32 = @as(u32, c.k_ra8_sci_ccr2_mask_brr_field);
@@ -69,31 +70,31 @@ test "ra8_sci_set_baud: guarded RMW updates BRR, preserves CCR2/CCR0" {
 
 test "ra8_sci_set_baud: bad channel + zero baud rejected" {
     prepRace();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(sci_race_ch_baud, &race_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_init(sci_race_ch_baud, &race_cfg));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_sci_set_baud(sci_race_ch_bad, sci_race_baud_target, sci_race_pclk_hz),
+        hal.direct.ra8_sci_set_baud(sci_race_ch_bad, sci_race_baud_target, sci_race_pclk_hz),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_sci_set_baud(sci_race_ch_baud, sci_race_baud_zero, sci_race_pclk_hz),
+        hal.direct.ra8_sci_set_baud(sci_race_ch_baud, sci_race_baud_zero, sci_race_pclk_hz),
     );
 }
 
 test "ra8_sci_deinit: guarded teardown clears CCR0 + async state" {
     prepRace();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_init(sci_race_ch_deinit, &race_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_init(sci_race_ch_deinit, &race_cfg));
 
     var rx_buf: [sci_race_len]u8 = @splat(0);
     const tx_buf = [sci_race_len]u8{ t_tx_b0, t_tx_b1, t_tx_b2, t_tx_b3 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_read(sci_race_ch_deinit, &rx_buf, sci_race_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_write(sci_race_ch_deinit, &tx_buf, sci_race_len));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_read(sci_race_ch_deinit, &rx_buf, sci_race_len));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_write(sci_race_ch_deinit, &tx_buf, sci_race_len));
 
     const reg = c.ra8_sci(sci_race_ch_deinit);
     try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_rie))) != 0);
     try std.testing.expect((reg.?.*.CCR0 & (@as(u32, 1) << @intCast(c.k_ra8_sci_ccr0_bit_tie))) != 0);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sci_deinit(sci_race_ch_deinit));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_sci_deinit(sci_race_ch_deinit));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0);
 
     var stopped: bool = false;
@@ -101,16 +102,16 @@ test "ra8_sci_deinit: guarded teardown clears CCR0 + async state" {
     try std.testing.expect(stopped);
 
     reg.?.*.RDR = t_rx_byte;
-    c.ra8_sci_dispatch_rxi(sci_race_ch_deinit);
-    c.ra8_sci_dispatch_txi(sci_race_ch_deinit);
+    hal.direct.ra8_sci_dispatch_rxi(sci_race_ch_deinit);
+    hal.direct.ra8_sci_dispatch_txi(sci_race_ch_deinit);
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CCR0);
     try std.testing.expectEqual(@as(u8, 0), rx_buf[0]);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_read(sci_race_ch_deinit, &rx_buf, sci_race_len));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_write(sci_race_ch_deinit, &tx_buf, sci_race_len));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_sci_read(sci_race_ch_deinit, &rx_buf, sci_race_len));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_sci_write(sci_race_ch_deinit, &tx_buf, sci_race_len));
 }
 
 test "ra8_sci_deinit: bad channel rejected" {
     prepRace();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_sci_deinit(sci_race_ch_bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_sci_deinit(sci_race_ch_bad));
 }
