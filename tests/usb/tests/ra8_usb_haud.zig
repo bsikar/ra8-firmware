@@ -4,41 +4,43 @@
 //! Unit tests for the native USB host-side Audio class layer.
 
 const std = @import("std");
-const c = @import("usb_api");
+const fw_err = @import("fw_core").err;
+const hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
-const usb_ext = @import("ra8_hal_ext").usb_ext(c);
+const mocks = @import("ra8_test_mocks");
+const defs = @import("usb_test_defs.zig");
 
 const test_haud_max_steps: u8 = 16;
 const test_haud_ctx_token: usize = 0xCAFE1234;
 
 var attach_count: u32 = 0;
-var attach_last_device: usb_ext.Ra8UsbHaudDevice = .{};
+var attach_last_device: defs.HaudDevice = .{};
 var attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
-    _ = usb_ext.ra8_usb_haud_close();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
+    _ = hal.abi.ra8_usb_haud_close();
     attach_count = 0;
     attach_last_device = .{};
     attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHaudDevice) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: *const defs.HaudDevice) callconv(.c) void {
     attach_count += 1;
     attach_last_ctx = ctx;
-    attach_last_device = device.?.*;
+    attach_last_device = device.*;
 }
 
 fn walkToAttach() !void {
     try std.testing.expectEqual(
-        c.ok,
-        usb_ext.ra8_usb_haud_attach_callback(stubOnAttach, @ptrFromInt(test_haud_ctx_token)),
+        fw_err.ok,
+        hal.abi.ra8_usb_haud_attach_callback(&stubOnAttach, @ptrFromInt(test_haud_ctx_token)),
     );
     for (0..test_haud_max_steps) |_| {
         if (attach_count != 0) break;
         soc.usb.ra8_usb_fs().*.DCPCTR = 0;
-        try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_step());
+        try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_step());
     }
     try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
@@ -46,7 +48,7 @@ fn walkToAttach() !void {
 test "ra8_usb_haud_init FS returns k_ra8_ok and flips DCFM" {
     prep();
 
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_dcfm);
@@ -60,19 +62,19 @@ test "ra8_usb_haud_init FS returns k_ra8_ok and flips DCFM" {
 test "ra8_usb_haud_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_haud_init(@as(c.Ra8UsbSpeed, 9)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_haud_init(@as(u8, 9)),
     );
 }
 
 test "ra8_usb_haud_close before init returns invalid_state" {
     prep();
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_close());
 }
 
 test "attach callback fires once after the enum step machine completes" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
 
     try std.testing.expectEqual(test_haud_ctx_token, @intFromPtr(attach_last_ctx));
@@ -91,63 +93,63 @@ test "attach callback fires once after the enum step machine completes" {
 test "attach_callback / step / set_format / set_volume / set_mute / send_samples / recv_samples reject pre-init" {
     prep();
 
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_attach_callback(stubOnAttach, null));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_step());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_attach_callback(&stubOnAttach, null));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_step());
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_format(2, 16, 48000));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_volume(0, 0));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_mute(0, true));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_send_samples(&buf, buf.len));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_format(2, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_volume(0, 0));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_mute(0, true));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_send_samples(&buf, buf.len));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
 }
 
 test "class API rejects pre-attach with invalid_state" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_format(2, 16, 48000));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_volume(0, 0));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_set_mute(0, false));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_send_samples(&buf, buf.len));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_format(2, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_volume(0, 0));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_set_mute(0, false));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_send_samples(&buf, buf.len));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
 }
 
 test "send_samples / recv_samples reject NULL buf / got_len" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_haud_send_samples(null, buf.len));
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_haud_recv_samples(null, buf.len, &got));
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_haud_recv_samples(&buf, buf.len, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_haud_send_samples(null, buf.len));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_haud_recv_samples(null, buf.len, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_haud_recv_samples(&buf, buf.len, null));
 }
 
 test "set_format rejects out-of-range channels / bits / rate" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(0, 16, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(9, 16, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 4, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 64, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 16, 4000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 16, 384000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(0, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(9, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 4, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 64, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 16, 4000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 16, 384000));
 }
 
 test "ra8_usb_haud_set_format stages bmRequestType=0x22 + bRequest=0x01" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_set_format(2, 24, 96000));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_set_format(2, 24, 96000));
     try std.testing.expectEqual(@as(u16, 0x0122), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0100), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 3), soc.usb.ra8_usb_fs().*.USBLENG);
@@ -155,11 +157,11 @@ test "ra8_usb_haud_set_format stages bmRequestType=0x22 + bRequest=0x01" {
 
 test "ra8_usb_haud_set_volume stages bmRequestType=0x21 + bRequest=0x01" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_set_volume(0, -3072));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_set_volume(0, -3072));
     try std.testing.expectEqual(@as(u16, 0x0121), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0200), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 0x0200), soc.usb.ra8_usb_fs().*.USBINDX);
@@ -168,11 +170,11 @@ test "ra8_usb_haud_set_volume stages bmRequestType=0x21 + bRequest=0x01" {
 
 test "ra8_usb_haud_set_mute stages bmRequestType=0x21 + bRequest=0x01" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_set_mute(0, true));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_set_mute(0, true));
     try std.testing.expectEqual(@as(u16, 0x0121), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0100), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 0x0200), soc.usb.ra8_usb_fs().*.USBINDX);
@@ -181,43 +183,43 @@ test "ra8_usb_haud_set_mute stages bmRequestType=0x21 + bRequest=0x01" {
 
 test "send_samples / recv_samples reject zero-length post-attach" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_send_samples(&buf, 0));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_recv_samples(&buf, 0, &got));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_send_samples(&buf, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_recv_samples(&buf, 0, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_haud_recv_samples(&buf, buf.len, &got));
 }
 
 test "haud MC/DC: init speed / send_samples / format ranges" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_hs));
     prep();
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_haud_init(@as(c.Ra8UsbSpeed, 9)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_haud_init(@as(u8, 9)),
     );
 
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_haud_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));
     try walkToAttach();
 
     var buf: [16]u8 = @splat(0);
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_haud_send_samples(null, 4));
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_haud_send_samples(null, 0));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_send_samples(&buf, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_haud_send_samples(null, 4));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_haud_send_samples(null, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_send_samples(&buf, 0));
 
-    const c_in = usb_ext.ra8_usb_haud_set_format(2, 16, 48000);
-    try std.testing.expect(c_in != c.invalid_arg);
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(0, 16, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(9, 16, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 4, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 64, 48000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 16, 4000));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_haud_set_format(2, 16, 384000));
+    const c_in = hal.abi.ra8_usb_haud_set_format(2, 16, 48000);
+    try std.testing.expect(c_in != fw_err.invalid_arg);
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(0, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(9, 16, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 4, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 64, 48000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 16, 4000));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_haud_set_format(2, 16, 384000));
 }

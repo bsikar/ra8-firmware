@@ -4,9 +4,11 @@
 //! Unit tests for the native USB host-side HUB class layer.
 
 const std = @import("std");
-const c = @import("usb_api");
+const fw_err = @import("fw_core").err;
+const hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
-const usb_ext = @import("ra8_hal_ext").usb_ext(c);
+const mocks = @import("ra8_test_mocks");
+const defs = @import("usb_test_defs.zig");
 
 const t_status_unset: u32 = 0xDEADBEEF;
 const test_hhub_max_steps: u8 = 12;
@@ -14,33 +16,33 @@ const test_hhub_default_ports: u8 = 4;
 const test_hhub_ctx_token: usize = 0xCAFEBABE;
 
 var attach_count: u32 = 0;
-var attach_last_device: usb_ext.Ra8UsbHhubDevice = .{};
+var attach_last_device: defs.HhubDevice = .{};
 var attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
-    _ = usb_ext.ra8_usb_hhub_close();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
+    _ = hal.abi.ra8_usb_hhub_close();
     attach_count = 0;
     attach_last_device = .{};
     attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: ?*const usb_ext.Ra8UsbHhubDevice) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: *const defs.HhubDevice) callconv(.c) void {
     attach_count += 1;
     attach_last_ctx = ctx;
-    attach_last_device = device.?.*;
+    attach_last_device = device.*;
 }
 
 fn walkToAttach() !void {
     try std.testing.expectEqual(
-        c.ok,
-        usb_ext.ra8_usb_hhub_attach_callback(stubOnAttach, @ptrFromInt(test_hhub_ctx_token)),
+        fw_err.ok,
+        hal.abi.ra8_usb_hhub_attach_callback(&stubOnAttach, @ptrFromInt(test_hhub_ctx_token)),
     );
     for (0..test_hhub_max_steps) |_| {
         if (attach_count != 0) break;
         soc.usb.ra8_usb_fs().*.DCPCTR = 0;
-        try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_step());
+        try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_step());
     }
     try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
@@ -48,7 +50,7 @@ fn walkToAttach() !void {
 test "ra8_usb_hhub_init FS returns k_ra8_ok and flips DCFM" {
     prep();
 
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_dcfm);
@@ -62,19 +64,19 @@ test "ra8_usb_hhub_init FS returns k_ra8_ok and flips DCFM" {
 test "ra8_usb_hhub_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_hhub_init(@as(c.Ra8UsbSpeed, 9)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_hhub_init(@as(u8, 9)),
     );
 }
 
 test "ra8_usb_hhub_close before init returns invalid_state" {
     prep();
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_close());
 }
 
 test "attach callback fires once after the enum step machine completes" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
 
     try std.testing.expectEqual(test_hhub_ctx_token, @intFromPtr(attach_last_ctx));
@@ -85,88 +87,88 @@ test "attach callback fires once after the enum step machine completes" {
 test "class API rejects pre-init" {
     prep();
 
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_attach_callback(stubOnAttach, null));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_step());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_attach_callback(&stubOnAttach, null));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_step());
 
     var count: u8 = 0;
     var status: u32 = 0;
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_get_port_count(&count));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_get_port_status(1, &status));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_get_port_count(&count));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_get_port_status(1, &status));
     try std.testing.expectEqual(
-        c.invalid_state,
-        usb_ext.ra8_usb_hhub_set_port_feature(1, usb_ext.ra8_hhub_feature_port_power),
+        fw_err.invalid_state,
+        hal.abi.ra8_usb_hhub_set_port_feature(1, defs.hhub_feature_port_power),
     );
     try std.testing.expectEqual(
-        c.invalid_state,
-        usb_ext.ra8_usb_hhub_clear_port_feature(1, usb_ext.ra8_hhub_feature_c_port_reset),
+        fw_err.invalid_state,
+        hal.abi.ra8_usb_hhub_clear_port_feature(1, defs.hhub_feature_c_port_reset),
     );
 }
 
 test "class API rejects pre-attach with invalid_state" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
 
     var count: u8 = 0;
     var status: u32 = 0;
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_get_port_count(&count));
-    try std.testing.expectEqual(c.invalid_state, usb_ext.ra8_usb_hhub_get_port_status(1, &status));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_get_port_count(&count));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhub_get_port_status(1, &status));
     try std.testing.expectEqual(
-        c.invalid_state,
-        usb_ext.ra8_usb_hhub_set_port_feature(1, usb_ext.ra8_hhub_feature_port_power),
+        fw_err.invalid_state,
+        hal.abi.ra8_usb_hhub_set_port_feature(1, defs.hhub_feature_port_power),
     );
     try std.testing.expectEqual(
-        c.invalid_state,
-        usb_ext.ra8_usb_hhub_clear_port_feature(1, usb_ext.ra8_hhub_feature_c_port_reset),
+        fw_err.invalid_state,
+        hal.abi.ra8_usb_hhub_clear_port_feature(1, defs.hhub_feature_c_port_reset),
     );
 }
 
 test "get_port_count / get_port_status reject NULL" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_hhub_get_port_count(null));
-    try std.testing.expectEqual(c.null_ptr, usb_ext.ra8_usb_hhub_get_port_status(1, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_hhub_get_port_count(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_hhub_get_port_status(1, null));
 }
 
 test "port-range guards reject port=0 and port>port_count" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var status: u32 = 0;
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_hhub_get_port_status(0, &status));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_hhub_get_port_status(99, &status));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhub_get_port_status(0, &status));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhub_get_port_status(99, &status));
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_hhub_set_port_feature(0, usb_ext.ra8_hhub_feature_port_power),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_hhub_set_port_feature(0, defs.hhub_feature_port_power),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_hhub_clear_port_feature(99, usb_ext.ra8_hhub_feature_c_port_reset),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_hhub_clear_port_feature(99, defs.hhub_feature_c_port_reset),
     );
 }
 
 test "get_port_count returns the cached port count from descriptor walk" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
 
     var count: u8 = 0;
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_get_port_count(&count));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_get_port_count(&count));
     try std.testing.expectEqual(test_hhub_default_ports, count);
 }
 
 test "ra8_usb_hhub_get_port_status stages bmRequestType=0xA3 + bRequest=0x00" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var status: u32 = t_status_unset;
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_get_port_status(2, &status));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_get_port_status(2, &status));
     try std.testing.expectEqual(@as(u32, 0), status);
     try std.testing.expectEqual(@as(u16, 0x00A3), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBVAL);
@@ -176,53 +178,53 @@ test "ra8_usb_hhub_get_port_status stages bmRequestType=0xA3 + bRequest=0x00" {
 
 test "ra8_usb_hhub_set_port_feature stages bmRequestType=0x23 + bRequest=0x03" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
-        c.ok,
-        usb_ext.ra8_usb_hhub_set_port_feature(3, usb_ext.ra8_hhub_feature_port_reset),
+        fw_err.ok,
+        hal.abi.ra8_usb_hhub_set_port_feature(3, defs.hhub_feature_port_reset),
     );
     try std.testing.expectEqual(@as(u16, 0x0323), soc.usb.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, usb_ext.ra8_hhub_feature_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, defs.hhub_feature_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 3), soc.usb.ra8_usb_fs().*.USBINDX);
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhub_clear_port_feature stages bmRequestType=0x23 + bRequest=0x01" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
-        c.ok,
-        usb_ext.ra8_usb_hhub_clear_port_feature(1, usb_ext.ra8_hhub_feature_c_port_reset),
+        fw_err.ok,
+        hal.abi.ra8_usb_hhub_clear_port_feature(1, defs.hhub_feature_c_port_reset),
     );
     try std.testing.expectEqual(@as(u16, 0x0123), soc.usb.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, usb_ext.ra8_hhub_feature_c_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, defs.hhub_feature_c_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 1), soc.usb.ra8_usb_fs().*.USBINDX);
 }
 
 test "hhub MC/DC: init speed / port_ok bounds" {
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_hs));
     prep();
     try std.testing.expectEqual(
-        c.invalid_arg,
-        usb_ext.ra8_usb_hhub_init(@as(c.Ra8UsbSpeed, 9)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_hhub_init(@as(u8, 9)),
     );
 
     prep();
-    try std.testing.expectEqual(c.ok, usb_ext.ra8_usb_hhub_init(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhub_init(hal.usb.speed_fs));
     try walkToAttach();
 
     var status: u32 = 0;
-    const b_v1 = usb_ext.ra8_usb_hhub_get_port_status(2, &status);
-    try std.testing.expect(b_v1 != c.invalid_arg);
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_hhub_get_port_status(0, &status));
-    try std.testing.expectEqual(c.invalid_arg, usb_ext.ra8_usb_hhub_get_port_status(99, &status));
+    const b_v1 = hal.abi.ra8_usb_hhub_get_port_status(2, &status);
+    try std.testing.expect(b_v1 != fw_err.invalid_arg);
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhub_get_port_status(0, &status));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhub_get_port_status(99, &status));
 }

@@ -8,9 +8,10 @@
 //! against ra8_fake_mmap + ra8_fake_mmio.
 
 const std = @import("std");
-const c = @import("usb_api");
-const soc = @import("ra8_regs");
+const fw_err = @import("fw_core").err;
 const hal = @import("ra8_hal");
+const soc = @import("ra8_regs");
+const mocks = @import("ra8_test_mocks");
 
 const t_payload_b2: u16 = 0x30;
 const t_payload_b3: u16 = 0x40;
@@ -36,33 +37,33 @@ const thb_lnst_j: u16 = 1;
 const thb_cfifo_seed: u16 = 0xBBAA;
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    c.ra8_fake_mmio_reset();
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
 }
 
 fn pipeBit(pipe_num: u8) u16 {
     return @as(u16, 1) << @intCast(pipe_num);
 }
 
-fn thbSetup(speed: c.Ra8UsbSpeed, pipe: u8, dev: u8, ep: u8, mps: u16) c.Ra8Err {
-    return c.ra8_usb_host_pipe_setup(speed, pipe, dev, ep, false, mps);
+fn thbSetup(speed: u8, pipe: u8, dev: u8, ep: u8, mps: u16) fw_err.Err {
+    return hal.abi.ra8_usb_host_pipe_setup(speed, pipe, dev, ep, false, mps);
 }
 
 test "ra8_usb_host_set_target rejects bad speed / addr, applies DEVSEL" {
     prep();
 
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_set_target(@intCast(thb_speed_bogus), @intCast(thb_dev_addr)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_set_target(@intCast(thb_speed_bogus), @intCast(thb_dev_addr)),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_set_target(c.ra8_usb_speed_fs, @intCast(thb_dev_addr_hi)),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_set_target(hal.usb.speed_fs, @intCast(thb_dev_addr_hi)),
     );
 
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_set_target(c.ra8_usb_speed_fs, @intCast(thb_dev_addr)),
+        fw_err.ok,
+        hal.abi.ra8_usb_host_set_target(hal.usb.speed_fs, @intCast(thb_dev_addr)),
     );
     const reg = soc.usb.ra8_usb_fs();
     try std.testing.expectEqual(
@@ -79,23 +80,23 @@ test "ra8_usb_host_pipe_setup validates every argument field" {
     const ep: u8 = @intCast(thb_ep);
     const mps: u16 = thb_mps;
 
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(@intCast(thb_speed_bogus), pipe, dev, ep, mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, @intCast(thb_pipe_zero), dev, ep, mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, @intCast(thb_pipe_hi), dev, ep, mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, pipe, @intCast(thb_dev_addr_hi), ep, mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, pipe, dev, @intCast(thb_ep_zero), mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, pipe, dev, @intCast(thb_ep_hi), mps));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, pipe, dev, ep, thb_mps_zero));
-    try std.testing.expectEqual(c.invalid_arg, thbSetup(c.ra8_usb_speed_fs, pipe, dev, ep, thb_mps_hi));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(@intCast(thb_speed_bogus), pipe, dev, ep, mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, @intCast(thb_pipe_zero), dev, ep, mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, @intCast(thb_pipe_hi), dev, ep, mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, pipe, @intCast(thb_dev_addr_hi), ep, mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, pipe, dev, @intCast(thb_ep_zero), mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, pipe, dev, @intCast(thb_ep_hi), mps));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, pipe, dev, ep, thb_mps_zero));
+    try std.testing.expectEqual(fw_err.invalid_arg, thbSetup(hal.usb.speed_fs, pipe, dev, ep, thb_mps_hi));
 }
 
 test "ra8_usb_host_pipe_setup configures a bulk pipe and clears status" {
     prep();
 
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_pipe_setup(
-            c.ra8_usb_speed_fs,
+        fw_err.ok,
+        hal.abi.ra8_usb_host_pipe_setup(
+            hal.usb.speed_fs,
             @intCast(thb_pipe),
             @intCast(thb_dev_addr),
             @intCast(thb_ep),
@@ -120,24 +121,24 @@ test "ra8_usb_host_bulk_out rejects bad pointer / speed / pipe / length" {
     var data = [thb_len_ok]u8{ 1, 2, 3, 4 };
 
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.ra8_usb_host_bulk_out(c.ra8_usb_speed_fs, @intCast(thb_pipe), null, thb_len_ok),
+        fw_err.null_ptr,
+        hal.abi.ra8_usb_host_bulk_out(hal.usb.speed_fs, @intCast(thb_pipe), null, thb_len_ok),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_out(@intCast(thb_speed_bogus), @intCast(thb_pipe), &data, thb_len_ok),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_out(@intCast(thb_speed_bogus), @intCast(thb_pipe), &data, thb_len_ok),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_out(c.ra8_usb_speed_fs, @intCast(thb_pipe_zero), &data, thb_len_ok),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_out(hal.usb.speed_fs, @intCast(thb_pipe_zero), &data, thb_len_ok),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_out(c.ra8_usb_speed_fs, @intCast(thb_pipe_hi), &data, thb_len_ok),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_out(hal.usb.speed_fs, @intCast(thb_pipe_hi), &data, thb_len_ok),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_out(c.ra8_usb_speed_fs, @intCast(thb_pipe), &data, thb_len_too_big),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_out(hal.usb.speed_fs, @intCast(thb_pipe), &data, thb_len_too_big),
     );
 }
 
@@ -147,8 +148,8 @@ test "ra8_usb_host_bulk_out arms BEMP then times out with no BEMP event" {
     var data = [thb_len_ok]u8{ 0x10, 0x20, @intCast(t_payload_b2), @intCast(t_payload_b3) };
 
     try std.testing.expectEqual(
-        c.hw_timeout,
-        c.ra8_usb_host_bulk_out(c.ra8_usb_speed_fs, @intCast(thb_pipe), &data, thb_len_ok),
+        fw_err.hw_timeout,
+        hal.abi.ra8_usb_host_bulk_out(hal.usb.speed_fs, @intCast(thb_pipe), &data, thb_len_ok),
     );
 
     const reg = soc.usb.ra8_usb_fs();
@@ -163,28 +164,28 @@ test "ra8_usb_host_bulk_in rejects bad pointers / speed / pipe / unconfigured pi
     var got: u16 = 0;
 
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), null, thb_mps, &got),
+        fw_err.null_ptr,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), null, thb_mps, &got),
     );
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, null),
+        fw_err.null_ptr,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, null),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_in(@intCast(thb_speed_bogus), @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_in(@intCast(thb_speed_bogus), @intCast(thb_pipe), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe_zero), &buf, thb_mps, &got),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe_zero), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe_hi), &buf, thb_mps, &got),
+        fw_err.invalid_arg,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe_hi), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(
-        c.invalid_state,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.invalid_state,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
     );
 }
 
@@ -201,8 +202,8 @@ test "ra8_usb_host_bulk_in consumes one short packet and ends the transfer" {
     var buf: [thb_mps]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.ok,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(thb_dtln_short, got);
     try std.testing.expectEqual(@as(u16, 0), reg.*.BRDYSTS & pbit);
@@ -221,8 +222,8 @@ test "ra8_usb_host_bulk_in clamps a packet larger than the destination" {
     var buf: [thb_room_small]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_room_small, &got),
+        fw_err.ok,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_room_small, &got),
     );
     try std.testing.expectEqual(thb_room_small, got);
 }
@@ -239,8 +240,8 @@ test "ra8_usb_host_bulk_in releases a zero-length packet and ends" {
     var buf: [thb_mps]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.ok,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(@as(u16, 0), got);
     try std.testing.expect((reg.*.CFIFOCTR & @as(u16, @intCast(soc.usb.ra8_fifoctr_bclr))) != 0);
@@ -256,8 +257,8 @@ test "ra8_usb_host_bulk_in times out when no packet ever arrives" {
     var buf: [thb_mps]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
-        c.hw_timeout,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.hw_timeout,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(@as(u16, 0), got);
 }
@@ -269,13 +270,13 @@ test "ra8_usb_host_bulk_in surfaces the rx-packet FRDY timeout" {
     const pbit = pipeBit(@intCast(thb_pipe));
     reg.*.PIPEMAXP = thb_mps;
     reg.*.BRDYSTS = pbit;
-    try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(&reg.*.CFIFOCTR));
+    try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.*.CFIFOCTR));
 
     var buf: [thb_mps]u8 = @splat(0);
     var got: u16 = t_got_unset;
     try std.testing.expectEqual(
-        c.hw_timeout,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
+        fw_err.hw_timeout,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_mps, &got),
     );
     try std.testing.expectEqual(@as(u16, 0), got);
 }
@@ -293,8 +294,8 @@ test "ra8_usb_host_bulk_in ends when the destination buffer fills" {
     var buf: [thb_room_small]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_usb_host_bulk_in(c.ra8_usb_speed_fs, @intCast(thb_pipe), &buf, thb_room_small, &got),
+        fw_err.ok,
+        hal.abi.ra8_usb_host_bulk_in(hal.usb.speed_fs, @intCast(thb_pipe), &buf, thb_room_small, &got),
     );
     try std.testing.expectEqual(thb_room_small, got);
 }
@@ -302,9 +303,9 @@ test "ra8_usb_host_bulk_in ends when the destination buffer fills" {
 test "ra8_usb_host_line_state returns 0 for bad speed, LNST otherwise" {
     prep();
 
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_usb_host_line_state(@intCast(thb_speed_bogus)));
+    try std.testing.expectEqual(@as(u16, 0), hal.abi.ra8_usb_host_line_state(@intCast(thb_speed_bogus)));
 
     const reg = soc.usb.ra8_usb_fs();
     reg.*.SYSSTS0 = thb_lnst_j;
-    try std.testing.expectEqual(thb_lnst_j, c.ra8_usb_host_line_state(c.ra8_usb_speed_fs));
+    try std.testing.expectEqual(thb_lnst_j, hal.abi.ra8_usb_host_line_state(hal.usb.speed_fs));
 }
