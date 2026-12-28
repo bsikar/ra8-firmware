@@ -3,7 +3,12 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_api");
+const fw_core = @import("fw_core");
+const ra8_regs = @import("ra8_regs");
+const hal = @import("ra8_hal");
+const mocks = @import("ra8_test_mocks");
+const fw_err = fw_core.err;
+const rsip_fld = ra8_regs.rsip.fields;
 
 const t_tc2_data_len: u32 = 28;
 const t_tc6_data_len: u32 = 54;
@@ -19,24 +24,24 @@ const hmac_fill_dd: u8 = 0xDD;
 const hmac_fill_cd: u8 = 0xCD;
 
 fn expectHmac(key: []const u8, data: []const u8, expect_hex: []const u8) !void {
-    var expect: [c.ra8_rsip_sha256_digest_bytes]u8 = undefined;
+    var expect: [rsip_fld.ra8_rsip_sha256_digest_bytes]u8 = undefined;
     _ = try std.fmt.hexToBytes(&expect, expect_hex);
 
-    var ctx: c.Ra8RsipHmacSha256Ctx = .{};
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_hmac_sha256_init(&ctx, key.ptr, @intCast(key.len)));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_hmac_sha256_update(&ctx, data.ptr, @intCast(data.len)));
-    var mac: [c.ra8_rsip_sha256_digest_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_hmac_sha256_final(&ctx, &mac));
+    var ctx: hal.rsip.HmacSha256Ctx = std.mem.zeroInit(hal.rsip.HmacSha256Ctx, .{});
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_init(&ctx, key.ptr, @intCast(key.len)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_update(&ctx, data.ptr, @intCast(data.len)));
+    var mac: [rsip_fld.ra8_rsip_sha256_digest_bytes]u8 = @splat(0);
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_final(&ctx, &mac));
     try testing.expectEqualSlices(u8, &expect, &mac);
 }
 
 fn hmacKatInit() !void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
-    const cfg = c.Ra8RsipConfig{ .run_bist = false };
-    const init_err = c.ra8_rsip_init(&cfg);
-    if (init_err != c.ok) {
-        try testing.expectEqual(@as(c.Ra8Err, c.exists), init_err);
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
+    const cfg = hal.rsip.Config{ .run_bist = false };
+    const init_err = hal.abi.ra8_rsip_init(&cfg);
+    if (init_err != fw_err.ok) {
+        try testing.expectEqual(@as(fw_err.Err, fw_err.exists), init_err);
     }
 }
 

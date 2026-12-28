@@ -3,8 +3,13 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_api");
-const rsip_ext = @import("ra8_hal_ext").rsip_ext(c);
+const fw_core = @import("fw_core");
+const ra8_regs = @import("ra8_regs");
+const hal = @import("ra8_hal");
+const mocks = @import("ra8_test_mocks");
+const fw_err = fw_core.err;
+const rsip_off = ra8_regs.rsip.offsets;
+const rsip_fld = ra8_regs.rsip.fields;
 
 const t_tamper_mask: u8 = 0xFF;
 const t_raw_key_len: usize = 24;
@@ -37,38 +42,38 @@ const test_p521_priv: usize = 66;
 const test_p521_sig: usize = 132;
 
 fn prep() !void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
-    const cfg = c.Ra8RsipConfig{ .run_bist = true };
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_rsip_init(&cfg));
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
+    const cfg = hal.rsip.Config{ .run_bist = true };
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_init(&cfg));
 }
 
 fn preloadDataOut() void {
-    c.ra8_rsip_reg32(c.ra8_rsip_off_data_out0).* = test_dataout_word_lo;
-    c.ra8_rsip_reg32(c.ra8_rsip_off_data_out1).* = test_dataout_word_1;
-    c.ra8_rsip_reg32(c.ra8_rsip_off_data_out2).* = test_dataout_word_2;
-    c.ra8_rsip_reg32(c.ra8_rsip_off_data_out3).* = test_dataout_word_3;
+    rsip_fld.ra8_rsip_reg32(rsip_off.ra8_rsip_off_data_out0).* = test_dataout_word_lo;
+    rsip_fld.ra8_rsip_reg32(rsip_off.ra8_rsip_off_data_out1).* = test_dataout_word_1;
+    rsip_fld.ra8_rsip_reg32(rsip_off.ra8_rsip_off_data_out2).* = test_dataout_word_2;
+    rsip_fld.ra8_rsip_reg32(rsip_off.ra8_rsip_off_data_out3).* = test_dataout_word_3;
 }
 
-fn rpRsa(blob: ?[*]u8, in: ?[*]u8, out: ?[*]u8) c.Ra8Err {
-    return rsip_ext.ra8_rsip_protected_rsa_decrypt(blob, c.ra8_rsip_rsa_2048, in, test_aes_block, out, test_rsa2048_bytes);
+fn rpRsa(blob: ?[*]u8, in: ?[*]u8, out: ?[*]u8) fw_err.Err {
+    return hal.abi.ra8_rsip_protected_rsa_decrypt(blob, rsip_fld.ra8_rsip_rsa_2048, in, test_aes_block, out, test_rsa2048_bytes);
 }
 
-fn rpEcdsa(blob: ?[*]u8, hash: ?[*]u8, sig: ?[*]u8) c.Ra8Err {
-    return rsip_ext.ra8_rsip_protected_ecdsa_sign(blob, c.ra8_rsip_curve_secp256r1, hash, test_sha256_digest, sig);
+fn rpEcdsa(blob: ?[*]u8, hash: ?[*]u8, sig: ?[*]u8) fw_err.Err {
+    return hal.abi.ra8_rsip_protected_ecdsa_sign(blob, rsip_fld.ra8_rsip_curve_secp256r1, hash, test_sha256_digest, sig);
 }
 
 test "rsip protected aes round-trip" {
     try prep();
     const raw_key: [test_aes_block]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_128));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_init(&blob, rsip_ext.ra8_rsip_aes_key_bits_128, c.ra8_rsip_aes_mode_ecb, null));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 128)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_init(&blob, @as(u16, 128), rsip_fld.ra8_rsip_aes_mode_ecb, null));
 
     preloadDataOut();
     const pt: [test_aes_block]u8 = @splat(0);
     var ct: [test_aes_block]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_encrypt(&pt, &ct, test_aes_block));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_encrypt(&pt, &ct, test_aes_block));
     try testing.expectEqual(@as(u8, 0xEF), ct[0]);
     try testing.expectEqual(@as(u8, 0xBE), ct[1]);
     try testing.expectEqual(@as(u8, 0xAD), ct[2]);
@@ -76,115 +81,115 @@ test "rsip protected aes round-trip" {
 
     preloadDataOut();
     var back: [test_aes_block]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_decrypt(&ct, &back, test_aes_block));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_decrypt(&ct, &back, test_aes_block));
     try testing.expectEqual(@as(u8, 0xEF), back[0]);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_finish());
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_finish());
 }
 
 test "rsip protected aes-192 init" {
     try prep();
     const raw_key: [t_raw_key_len]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_192));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_init(&blob, rsip_ext.ra8_rsip_aes_key_bits_192, c.ra8_rsip_aes_mode_ecb, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_finish());
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 192)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_init(&blob, @as(u16, 192), rsip_fld.ra8_rsip_aes_mode_ecb, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_finish());
 }
 
 test "rsip protected aes-256 init" {
     try prep();
     const raw_key: [32]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_256));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_init(&blob, rsip_ext.ra8_rsip_aes_key_bits_256, c.ra8_rsip_aes_mode_ecb, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_finish());
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 256)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_init(&blob, @as(u16, 256), rsip_fld.ra8_rsip_aes_mode_ecb, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_finish());
 }
 
 test "rsip protected aes tamper" {
     try prep();
     const raw_key: [test_aes_block]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_128));
-    blob[rsip_ext.ra8_rsip_wrapped_max_total - 1] ^= t_tamper_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), rsip_ext.ra8_rsip_protected_aes_init(&blob, rsip_ext.ra8_rsip_aes_key_bits_128, c.ra8_rsip_aes_mode_ecb, null));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 128)));
+    blob[@as(u32, 636) - 1] ^= t_tamper_mask;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.hw_error), hal.abi.ra8_rsip_protected_aes_init(&blob, @as(u16, 128), rsip_fld.ra8_rsip_aes_mode_ecb, null));
 }
 
 test "rsip protected aes no init" {
     try prep();
-    _ = rsip_ext.ra8_rsip_protected_aes_finish();
+    _ = hal.abi.ra8_rsip_protected_aes_finish();
     var buf: [test_aes_block]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), rsip_ext.ra8_rsip_protected_aes_encrypt(&buf, &buf, test_aes_block));
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), rsip_ext.ra8_rsip_protected_aes_decrypt(&buf, &buf, test_aes_block));
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), rsip_ext.ra8_rsip_protected_aes_finish());
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_state), hal.abi.ra8_rsip_protected_aes_encrypt(&buf, &buf, test_aes_block));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_state), hal.abi.ra8_rsip_protected_aes_decrypt(&buf, &buf, test_aes_block));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_state), hal.abi.ra8_rsip_protected_aes_finish());
 }
 
 test "rsip protected rsa decrypt" {
     try prep();
     const modulus: [test_rsa2048_bytes]u8 = @splat(test_pattern_h);
     const exponent = [4]u8{ 0x00, 0x01, 0x00, 0x01 };
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_rsa(&blob, &modulus, &exponent, c.ra8_rsip_rsa_2048));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_rsa(&blob, &modulus, &exponent, rsip_fld.ra8_rsip_rsa_2048));
 
     const ct: [test_rsa2048_bytes]u8 = @splat(test_pattern_d);
     var pt: [test_rsa2048_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, c.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, rsip_fld.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
 }
 
 test "rsip protected ecdsa sign" {
     try prep();
     const priv: [test_p256_priv]u8 = @splat(test_pattern_d);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_ecc(&blob, c.ra8_rsip_curve_secp256r1, &priv, true));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_ecc(&blob, rsip_fld.ra8_rsip_curve_secp256r1, &priv, true));
 
     const hash: [test_sha256_digest]u8 = @splat(test_pattern_h);
     var sig: [test_p256_sig]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob, c.ra8_rsip_curve_secp256r1, &hash, test_sha256_digest, &sig));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob, rsip_fld.ra8_rsip_curve_secp256r1, &hash, test_sha256_digest, &sig));
 }
 
 test "rsip protected null args" {
     try prep();
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = @splat(0);
+    var blob: [@as(u32, 636)]u8 = @splat(0);
     var buf: [test_aes_block]u8 = @splat(0);
     var hash: [test_sha256_digest]u8 = @splat(0);
     var sig: [test_p256_sig]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rsip_ext.ra8_rsip_protected_aes_init(null, rsip_ext.ra8_rsip_aes_key_bits_128, c.ra8_rsip_aes_mode_ecb, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), hal.abi.ra8_rsip_protected_aes_init(null, @as(u16, 128), rsip_fld.ra8_rsip_aes_mode_ecb, null));
 
-    _ = rsip_ext.ra8_rsip_protected_aes_finish();
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_state), rsip_ext.ra8_rsip_protected_aes_encrypt(null, &buf, test_aes_block));
+    _ = hal.abi.ra8_rsip_protected_aes_finish();
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_state), hal.abi.ra8_rsip_protected_aes_encrypt(null, &buf, test_aes_block));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpRsa(null, &buf, &buf));
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpRsa(&blob, null, &buf));
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpRsa(&blob, &buf, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpRsa(null, &buf, &buf));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpRsa(&blob, null, &buf));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpRsa(&blob, &buf, null));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpEcdsa(null, &hash, &sig));
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpEcdsa(&blob, null, &sig));
-    try testing.expectEqual(@as(c.Ra8Err, c.null_ptr), rpEcdsa(&blob, &hash, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpEcdsa(null, &hash, &sig));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpEcdsa(&blob, null, &sig));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.null_ptr), rpEcdsa(&blob, &hash, null));
 }
 
 test "rsip protected aes init with iv" {
     try prep();
     const raw_key: [test_aes_block]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_128));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 128)));
 
     const iv: [test_aes_block]u8 = @splat(test_pattern_h);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_init(&blob, rsip_ext.ra8_rsip_aes_key_bits_128, c.ra8_rsip_aes_mode_cbc, &iv));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_init(&blob, @as(u16, 128), rsip_fld.ra8_rsip_aes_mode_cbc, &iv));
 
     preloadDataOut();
     const pt: [test_aes_block]u8 = @splat(0);
     var ct: [test_aes_block]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_encrypt(&pt, &ct, test_aes_block));
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_aes_finish());
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_encrypt(&pt, &ct, test_aes_block));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_aes_finish());
 }
 
 test "rsip protected aes bad key bits" {
     try prep();
     const raw_key: [test_aes_block]u8 = @splat(test_pattern_key);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_aes(&blob, &raw_key, rsip_ext.ra8_rsip_aes_key_bits_128));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_aes(&blob, &raw_key, @as(u16, 128)));
 
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_aes_init(&blob, test_aes_bits_wide, c.ra8_rsip_aes_mode_ecb, null));
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_aes_init(&blob, test_aes_bits_noinst, c.ra8_rsip_aes_mode_ecb, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_aes_init(&blob, test_aes_bits_wide, rsip_fld.ra8_rsip_aes_mode_ecb, null));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_aes_init(&blob, test_aes_bits_noinst, rsip_fld.ra8_rsip_aes_mode_ecb, null));
 }
 
 test "rsip protected rsa large sizes" {
@@ -192,48 +197,48 @@ test "rsip protected rsa large sizes" {
     const exponent = [test_exp_bytes]u8{ 0x00, 0x01, 0x00, 0x01 };
 
     const mod3072: [test_rsa3072_bytes]u8 = @splat(test_pattern_h);
-    var blob3072: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_rsa(&blob3072, &mod3072, &exponent, c.ra8_rsip_rsa_3072));
+    var blob3072: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_rsa(&blob3072, &mod3072, &exponent, rsip_fld.ra8_rsip_rsa_3072));
     const ct3072: [test_rsa3072_bytes]u8 = @splat(test_pattern_d);
     var pt3072: [test_rsa3072_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob3072, c.ra8_rsip_rsa_3072, &ct3072, test_rsa3072_bytes, &pt3072, test_rsa3072_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob3072, rsip_fld.ra8_rsip_rsa_3072, &ct3072, test_rsa3072_bytes, &pt3072, test_rsa3072_bytes));
 
     const mod4096: [test_rsa4096_bytes]u8 = @splat(test_pattern_h);
-    var blob4096: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_rsa(&blob4096, &mod4096, &exponent, c.ra8_rsip_rsa_4096));
+    var blob4096: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_rsa(&blob4096, &mod4096, &exponent, rsip_fld.ra8_rsip_rsa_4096));
     const ct4096: [test_rsa4096_bytes]u8 = @splat(test_pattern_d);
     var pt4096: [test_rsa4096_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob4096, c.ra8_rsip_rsa_4096, &ct4096, test_rsa4096_bytes, &pt4096, test_rsa4096_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob4096, rsip_fld.ra8_rsip_rsa_4096, &ct4096, test_rsa4096_bytes, &pt4096, test_rsa4096_bytes));
 }
 
 test "rsip protected rsa 1024 no installer" {
     try prep();
     const exponent = [test_exp_bytes]u8{ 0x00, 0x01, 0x00, 0x01 };
     const mod1024: [test_rsa1024_bytes]u8 = @splat(test_pattern_h);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_rsa(&blob, &mod1024, &exponent, c.ra8_rsip_rsa_1024));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_rsa(&blob, &mod1024, &exponent, rsip_fld.ra8_rsip_rsa_1024));
 
     const ct: [test_rsa1024_bytes]u8 = @splat(test_pattern_d);
     var pt: [test_rsa1024_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, c.ra8_rsip_rsa_1024, &ct, test_rsa1024_bytes, &pt, test_rsa1024_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, rsip_fld.ra8_rsip_rsa_1024, &ct, test_rsa1024_bytes, &pt, test_rsa1024_bytes));
 }
 
 test "rsip protected rsa arg errors" {
     try prep();
     const exponent = [test_exp_bytes]u8{ 0x00, 0x01, 0x00, 0x01 };
     const modulus: [test_rsa2048_bytes]u8 = @splat(test_pattern_h);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_rsa(&blob, &modulus, &exponent, c.ra8_rsip_rsa_2048));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_rsa(&blob, &modulus, &exponent, rsip_fld.ra8_rsip_rsa_2048));
 
     const ct: [test_rsa2048_bytes]u8 = @splat(0);
     var pt: [test_rsa2048_bytes]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, test_rsa_size_bad, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, c.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa_small_cap));
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, c.ra8_rsip_rsa_2048, &ct, test_rsa_overlen, &pt, test_rsa2048_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, test_rsa_size_bad, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, rsip_fld.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa_small_cap));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, rsip_fld.ra8_rsip_rsa_2048, &ct, test_rsa_overlen, &pt, test_rsa2048_bytes));
 
-    blob[rsip_ext.ra8_rsip_wrapped_max_total - 1] ^= t_tamper_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_rsa_decrypt(&blob, c.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
+    blob[@as(u32, 636) - 1] ^= t_tamper_mask;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_rsa_decrypt(&blob, rsip_fld.ra8_rsip_rsa_2048, &ct, test_rsa2048_bytes, &pt, test_rsa2048_bytes));
 }
 
 test "rsip protected ecdsa curve arms" {
@@ -241,35 +246,35 @@ test "rsip protected ecdsa curve arms" {
     const hash: [test_sha256_digest]u8 = @splat(test_pattern_h);
 
     const priv384: [test_p384_priv]u8 = @splat(test_pattern_d);
-    var blob384: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_ecc(&blob384, c.ra8_rsip_curve_secp384r1, &priv384, true));
+    var blob384: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_ecc(&blob384, rsip_fld.ra8_rsip_curve_secp384r1, &priv384, true));
     var sig384: [test_p384_sig]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob384, c.ra8_rsip_curve_secp384r1, &hash, test_sha256_digest, &sig384));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob384, rsip_fld.ra8_rsip_curve_secp384r1, &hash, test_sha256_digest, &sig384));
 
     const priv521: [test_p521_priv]u8 = @splat(test_pattern_d);
-    var blob521: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_ecc(&blob521, c.ra8_rsip_curve_secp521r1, &priv521, true));
+    var blob521: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_ecc(&blob521, rsip_fld.ra8_rsip_curve_secp521r1, &priv521, true));
     var sig521: [test_p521_sig]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob521, c.ra8_rsip_curve_secp521r1, &hash, test_sha256_digest, &sig521));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob521, rsip_fld.ra8_rsip_curve_secp521r1, &hash, test_sha256_digest, &sig521));
 
     const priv256k: [test_p256_priv]u8 = @splat(test_pattern_d);
-    var blob256k: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_ecc(&blob256k, c.ra8_rsip_curve_secp256k1, &priv256k, true));
+    var blob256k: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_ecc(&blob256k, rsip_fld.ra8_rsip_curve_secp256k1, &priv256k, true));
     var sig256k: [test_p256_sig]u8 = @splat(0);
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob256k, c.ra8_rsip_curve_secp256k1, &hash, test_sha256_digest, &sig256k));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob256k, rsip_fld.ra8_rsip_curve_secp256k1, &hash, test_sha256_digest, &sig256k));
 }
 
 test "rsip protected ecdsa arg errors" {
     try prep();
     const priv: [test_p256_priv]u8 = @splat(test_pattern_d);
-    var blob: [rsip_ext.ra8_rsip_wrapped_max_total]u8 = undefined;
-    try testing.expectEqual(@as(c.Ra8Err, c.ok), rsip_ext.ra8_rsip_key_inject_ecc(&blob, c.ra8_rsip_curve_secp256r1, &priv, true));
+    var blob: [@as(u32, 636)]u8 = undefined;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_key_inject_ecc(&blob, rsip_fld.ra8_rsip_curve_secp256r1, &priv, true));
 
     const hash: [test_sha256_digest]u8 = @splat(test_pattern_h);
     var sig: [test_p256_sig]u8 = @splat(0);
 
-    try testing.expectEqual(@as(c.Ra8Err, c.invalid_arg), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob, test_curve_bad, &hash, test_sha256_digest, &sig));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.invalid_arg), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob, test_curve_bad, &hash, test_sha256_digest, &sig));
 
-    blob[rsip_ext.ra8_rsip_wrapped_max_total - 1] ^= t_tamper_mask;
-    try testing.expectEqual(@as(c.Ra8Err, c.hw_error), rsip_ext.ra8_rsip_protected_ecdsa_sign(&blob, c.ra8_rsip_curve_secp256r1, &hash, test_sha256_digest, &sig));
+    blob[@as(u32, 636) - 1] ^= t_tamper_mask;
+    try testing.expectEqual(@as(fw_err.Err, fw_err.hw_error), hal.abi.ra8_rsip_protected_ecdsa_sign(&blob, rsip_fld.ra8_rsip_curve_secp256r1, &hash, test_sha256_digest, &sig));
 }

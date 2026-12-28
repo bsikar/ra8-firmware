@@ -6,191 +6,206 @@
 //! secure communications veneers using host register fakes.
 
 const std = @import("std");
-const c = @import("net_api");
+const fw_core = @import("fw_core");
+const ra8_regs = @import("ra8_regs");
+const hal = @import("ra8_hal");
+const ra8_nsc = @import("ra8_nsc");
+const mocks = @import("ra8_test_mocks");
+const fw_err = fw_core.err;
+
+const I3cCfg = extern struct {
+    mode: u8 = 0,
+    bus_hz: u32 = 0,
+    pclka_hz: u32 = 0,
+};
+
+inline fn spiChBw(channel: u8, bit_width: u8) u32 {
+    return (@as(u32, channel) & 0xFF) | (@as(u32, bit_width) << 8);
+}
 
 const t_iic_addr_7b: u8 = 0x50;
 const t_baud_hz: u32 = 1000000;
 const t_pclka_hz: u32 = 60000000;
 
-const sci_cfg: c.Ra8SciCfg = .{
+const sci_cfg: hal.sci.Cfg = .{
     .baud = 115200,
-    .data_bits = c.ra8_sci_data_8,
-    .parity = c.ra8_sci_parity_none,
-    .stop_bits = c.ra8_sci_stop_1,
+    .data_bits = @as(u8, 8),
+    .parity = @as(u8, 0),
+    .stop_bits = @as(u8, 0),
     .pclk_hz = 60000000,
 };
 
-const iic_cfg: c.Ra8I3cCfg = .{
-    .mode = c.ra8_i3c_mode_i2c,
+const iic_cfg: I3cCfg = .{
+    .mode = @as(u8, 1),
     .bus_hz = 100000,
     .pclka_hz = 60000000,
 };
 
 fn prep() void {
-    c.ra8_fake_mmap_reset();
-    _ = c.ra8_mstp_init();
+    mocks.ra8_fake_mmap_reset();
+    _ = hal.abi.ra8_mstp_init();
 }
 
 test "ra8_nsc_sci_init forwards to ra8_sci_init" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_sci_init(0, &sci_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, &sci_cfg));
 }
 
 test "ra8_nsc_sci_init: NULL cfg rejected" {
     prep();
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_sci_init(0, null));
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_sci_init(0, null));
 }
 
 test "ra8_nsc_sci_{putc,getc} round trip" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_sci_init(0, &sci_cfg));
-    const reg: *volatile c.RSciRegs = @ptrCast(c.ra8_sci(0));
-    reg.CSR = (@as(u32, 1) << @intCast(c.ra8_sci_csr_bit_tdre)) |
-        (@as(u32, 1) << @intCast(c.ra8_sci_csr_bit_rdrf));
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_sci_putc(0, 0xA5));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, &sci_cfg));
+    const reg: *volatile ra8_regs.sci.RSciRegs = @ptrCast(ra8_regs.sci.ra8_sci(0));
+    reg.CSR = (@as(u32, 1) << @intCast(ra8_regs.sci.ra8_sci_csr_bit_tdre)) |
+        (@as(u32, 1) << @intCast(ra8_regs.sci.ra8_sci_csr_bit_rdrf));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_putc(0, 0xA5));
     var b: u8 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_sci_getc(0, &b));
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_sci_getc(0, null));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_getc(0, &b));
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_sci_getc(0, null));
 }
 
 test "ra8_nsc_iic_init forwards" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_iic_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_iic_init(0, null));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_init(0, null));
 }
 
 test "ra8_nsc_iic_{write,read}: NULL rejected" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_iic_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_iic_write(0, 0x50, null, 0));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_write(0, 0x50, null, 0));
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_iic_read(0, 0x50, null, 1));
-    _ = c.ra8_nsc_iic_write(0, t_iic_addr_7b, &buf, 0);
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_read(0, 0x50, null, 1));
+    _ = ra8_nsc.ra8_nsc_iic_write(0, t_iic_addr_7b, &buf, 0);
 }
 
 test "ra8_nsc_iic_read: valid buffer forwards to ra8_i3c_read" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_iic_read(0, 0x50, &buf, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_iic_read(0, 0x50, &buf, 0));
 }
 
 test "ra8_nsc_spi_init + xfer8" {
     prep();
-    var cfg: c.Ra8SpiCfg = .{};
-    cfg.mode = c.ra8_spi_mode_0;
+    var cfg: hal.spi.Cfg = std.mem.zeroInit(hal.spi.Cfg, .{});
+    cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_init(0, &cfg));
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_spi_init(0, null));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_init(0, &cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_spi_init(0, null));
 
-    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
+    const sreg: *volatile ra8_regs.spi.RSpiRegs = @ptrCast(ra8_regs.spi.ra8_spi(0));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
     var rx: u8 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_xfer8(0, 0xCA, &rx));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_xfer8(0, 0xCA, null));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_xfer8(0, 0xCA, &rx));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_xfer8(0, 0xCA, null));
 }
 
 test "ra8_nsc_spi bulk transfers" {
     prep();
-    var cfg: c.Ra8SpiCfg = .{};
-    cfg.mode = c.ra8_spi_mode_0;
+    var cfg: hal.spi.Cfg = std.mem.zeroInit(hal.spi.Cfg, .{});
+    cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = c.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
 
-    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
+    const sreg: *volatile ra8_regs.spi.RSpiRegs = @ptrCast(ra8_regs.spi.ra8_spi(0));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
 
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_write(0, &tx, 4, c.ra8_spi_width_8));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_spi_write(0, null, 4, c.ra8_spi_width_8));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_write(0, &tx, 4, @as(u8, 7)));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_spi_write(0, null, 4, @as(u8, 7)));
 
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_read(0, &rx, 4, c.ra8_spi_width_8));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.null_ptr, c.ra8_nsc_spi_read(0, null, 4, c.ra8_spi_width_8));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_read(0, &rx, 4, @as(u8, 7)));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_spi_read(0, null, 4, @as(u8, 7)));
 
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
     try std.testing.expectEqual(
-        c.ok,
-        c.ra8_nsc_spi_write_read(c.ra8_nsc_spi_ch_bw(0, c.ra8_spi_width_8), &tx, &rx, 4),
+        fw_err.ok,
+        ra8_nsc.ra8_nsc_spi_write_read(spiChBw(0, @as(u8, 7)), &tx, &rx, 4),
     );
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.ra8_nsc_spi_write_read(c.ra8_nsc_spi_ch_bw(0, c.ra8_spi_width_8), null, &rx, 4),
+        fw_err.null_ptr,
+        ra8_nsc.ra8_nsc_spi_write_read(spiChBw(0, @as(u8, 7)), null, &rx, 4),
     );
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
     try std.testing.expectEqual(
-        c.null_ptr,
-        c.ra8_nsc_spi_write_read(c.ra8_nsc_spi_ch_bw(0, c.ra8_spi_width_8), &tx, null, 4),
+        fw_err.null_ptr,
+        ra8_nsc.ra8_nsc_spi_write_read(spiChBw(0, @as(u8, 7)), &tx, null, 4),
     );
 }
 
 test "ra8_nsc_spi 16/32-bit widths forward" {
     prep();
-    var cfg: c.Ra8SpiCfg = .{};
-    cfg.mode = c.ra8_spi_mode_0;
+    var cfg: hal.spi.Cfg = std.mem.zeroInit(hal.spi.Cfg, .{});
+    cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = c.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
 
-    const sreg: *volatile c.RSpiRegs = @ptrCast(c.ra8_spi(0));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_write(0, &tx, 2, c.ra8_spi_width_16));
-    sreg.SPSR = c.ra8_spsr_mask_sptef | c.ra8_spsr_mask_sprf;
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_spi_read(0, &rx, 1, c.ra8_spi_width_32));
+    const sreg: *volatile ra8_regs.spi.RSpiRegs = @ptrCast(ra8_regs.spi.ra8_spi(0));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_write(0, &tx, 2, @as(u8, 15)));
+    sreg.SPSR = ra8_regs.spi.ra8_spsr_mask_sptef | ra8_regs.spi.ra8_spsr_mask_sprf;
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_read(0, &rx, 1, @as(u8, 31)));
 }
 
 test "ra8_nsc_spi unsupported width rejected" {
     prep();
-    var cfg: c.Ra8SpiCfg = .{};
-    cfg.mode = c.ra8_spi_mode_0;
+    var cfg: hal.spi.Cfg = std.mem.zeroInit(hal.spi.Cfg, .{});
+    cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = c.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
-    const bad_width: c.Ra8SpiBitWidth = 0;
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_spi_write(0, &tx, 4, bad_width));
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_spi_read(0, &rx, 4, bad_width));
+    const bad_width: u8 = 0;
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_spi_write(0, &tx, 4, bad_width));
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_spi_read(0, &rx, 4, bad_width));
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_nsc_spi_write_read(c.ra8_nsc_spi_ch_bw(0, bad_width), &tx, &rx, 4),
+        fw_err.invalid_arg,
+        ra8_nsc.ra8_nsc_spi_write_read(spiChBw(0, bad_width), &tx, &rx, 4),
     );
 }
 
 test "ra8_nsc_spi rejects a frame count whose byte span overflows uint32" {
     prep();
-    var cfg: c.Ra8SpiCfg = .{};
-    cfg.mode = c.ra8_spi_mode_0;
+    var cfg: hal.spi.Cfg = std.mem.zeroInit(hal.spi.Cfg, .{});
+    cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = c.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
     const ovf_len: u32 = 0x40000000;
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_spi_write(0, &tx, ovf_len, c.ra8_spi_width_32));
-    try std.testing.expectEqual(c.invalid_arg, c.ra8_nsc_spi_read(0, &rx, ovf_len, c.ra8_spi_width_32));
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_spi_write(0, &tx, ovf_len, @as(u8, 31)));
+    try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_spi_read(0, &rx, ovf_len, @as(u8, 31)));
     try std.testing.expectEqual(
-        c.invalid_arg,
-        c.ra8_nsc_spi_write_read(c.ra8_nsc_spi_ch_bw(0, c.ra8_spi_width_32), &tx, &rx, ovf_len),
+        fw_err.invalid_arg,
+        ra8_nsc.ra8_nsc_spi_write_read(spiChBw(0, @as(u8, 31)), &tx, &rx, ovf_len),
     );
 }
 
 test "ra8_nsc_usb_{init,attach} forwards" {
     prep();
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_usb_init(c.ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_usb_attach(c.ra8_usb_speed_fs, true));
-    try std.testing.expectEqual(c.ok, c.ra8_nsc_usb_attach(c.ra8_usb_speed_fs, false));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_usb_init(@as(u8, 0)));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_usb_attach(@as(u8, 0), true));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_usb_attach(@as(u8, 0), false));
 }

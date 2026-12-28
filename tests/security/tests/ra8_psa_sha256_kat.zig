@@ -5,7 +5,11 @@
 //! Pins `fw_psa_hash_compute` to the published FIPS 180-4 / NIST SHA-256 vectors.
 
 const std = @import("std");
-const c = @import("security_api");
+const fw_core = @import("fw_core");
+const fw_crypto = @import("fw_crypto");
+const fw_err = fw_core.err;
+const psa = fw_crypto.abi;
+const vocab = fw_crypto.vocab;
 
 const t_two_block_len: usize = 56;
 const t_million_a_len: usize = 1_000_000;
@@ -13,23 +17,23 @@ const t_million_a_len: usize = 1_000_000;
 var million_a: [t_million_a_len]u8 = undefined;
 
 fn ensurePsaInit() !void {
-    const err = c.fw_crypto_init();
-    if (err != c.ok) {
-        try std.testing.expectEqual(c.exists, err);
+    const err = psa.fw_crypto_init();
+    if (err != fw_err.ok) {
+        try std.testing.expectEqual(fw_err.exists, err);
     }
 }
 
 fn expectSha256(msg: []const u8, expect_hex: []const u8) !void {
-    var expected: [c.ra8_psa_sha256_len]u8 = undefined;
+    var expected: [vocab.Limits.sha256_len]u8 = undefined;
     _ = try std.fmt.hexToBytes(&expected, expect_hex);
 
-    var digest: [c.ra8_psa_sha256_len]u8 = @splat(0);
+    var digest: [vocab.Limits.sha256_len]u8 = @splat(0);
     var out_len: usize = 0;
     try std.testing.expectEqual(
-        c.ok,
-        c.fw_psa_hash_compute(c.ra8_psa_alg_sha_256, msg.ptr, msg.len, &digest, digest.len, &out_len),
+        fw_err.ok,
+        psa.fw_psa_hash_compute(@backingInt(vocab.Alg.sha_256), msg.ptr, msg.len, &digest, digest.len, &out_len),
     );
-    try std.testing.expectEqual(@as(usize, c.ra8_psa_sha256_len), out_len);
+    try std.testing.expectEqual(@as(usize, vocab.Limits.sha256_len), out_len);
     try std.testing.expectEqualSlices(u8, &expected, &digest);
 }
 
