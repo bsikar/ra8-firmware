@@ -56,7 +56,7 @@ var state_store: c.JofMemstore = .{};
 var state_info: c.JofInfo = .{};
 var state_cache: c.FwTileCache = .{};
 var tile_src: mg.mg_tile_src_t = .{};
-var state_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+var state_reader: mg.mg_reader_t = .{};
 
 var probe_cell: [t_cell_bytes]u8 = @splat(0);
 var stress_cell_mem: [@as(usize, t_stress_cells) * @as(usize, t_cell_bytes)]u8 = @splat(0);
@@ -222,7 +222,7 @@ fn runPanThrash(store: *const PanStore) !PanStats {
         .decode_ctx = &tile_src,
     };
     try std.testing.expectEqual(c.ra8_ok, c.fw_tile_cache_init(&cache, &ccfg));
-    var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+    var reader: mg.mg_reader_t = .{};
     const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &state_fb,
         .fb_w = @intCast(t_fb_w),
@@ -413,7 +413,7 @@ test "ereader_manga: each geometry bound is enforced" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+    var reader: mg.mg_reader_t = .{};
     var info: c.JofInfo = state_info;
     var cfg: mg.mg_reader_cfg_t = .{
         .fb = &state_fb,
@@ -460,7 +460,7 @@ test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
         c.jof_parse(c.jof_memstore_pread, &store3, store3.len, &info3),
     );
     try std.testing.expectEqual(t_colour_bpp, info3.bpp);
-    var reader3: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+    var reader3: mg.mg_reader_t = .{};
     const rcfg3: mg.mg_reader_cfg_t = .{
         .fb = &state_fb,
         .fb_w = @intCast(t_fb_w),

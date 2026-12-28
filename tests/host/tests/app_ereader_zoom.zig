@@ -34,12 +34,12 @@ var state_buckets: [ez.k_ez_buckets]i32 = @splat(0);
 var state_row: [ez.k_ez_row_bytes]u8 = @splat(0);
 var state_strip: [ez.k_ez_strip_bytes]u8 = @splat(0);
 var packed_buf: [ez.k_ez_packed_bytes]u8 = @splat(0);
-var scene: ez.ez_scene_t = std.mem.zeroes(ez.ez_scene_t);
+var scene: ez.ez_scene_t = .{};
 var probe_cell: [ez.k_ez_cell_bytes]u8 = @splat(0);
 
 fn tEzOpen() !void {
     state_fb = @splat(0);
-    scene = std.mem.zeroes(ez.ez_scene_t);
+    scene = .{};
     try std.testing.expectEqual(
         c.ra8_ok,
         c.fw_gfx_init(&state_fb, t_ez_fb_w, t_ez_fb_h, c.ra8_gfx_format_rgb565),
@@ -62,7 +62,7 @@ fn tEzOpen() !void {
 }
 
 test "scene_init_validates" {
-    scene = std.mem.zeroes(ez.ez_scene_t);
+    scene = .{};
     var cfg: ez.ez_scene_cfg_t = .{};
     try std.testing.expectEqual(c.ra8_err_null_ptr, ez.ez_scene_init(null, &cfg));
     try std.testing.expectEqual(c.ra8_err_null_ptr, ez.ez_scene_init(&scene, null));

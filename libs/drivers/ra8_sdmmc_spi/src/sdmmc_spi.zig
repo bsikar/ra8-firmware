@@ -405,12 +405,6 @@ pub const SciPins = core.SciPins;
 pub const SciSpiCfg = core.SciSpiCfg;
 pub const FsBackend = core.FsBackend;
 
-fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 {
-    return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg));
-}
-const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
-const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
-
 /// `ra8_pin_interface_t`, whole
 /// vtable in declaration order so the layout matches what the C side hands
 /// back through the pointer.
@@ -424,10 +418,26 @@ const PinInterface = extern struct {
     ctx: ?*anyopaque,
 };
 
+const test_stubs = struct {
+    extern fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) callconv(.c) u16;
+    extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) callconv(.c) u16;
+    extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16;
+    extern fn ra8_pin_interface_default() callconv(.c) *const PinInterface;
+    extern fn ra8_pfs_route_peripheral(pin: u16, sel: u8, owner: ?[*:0]const u8) callconv(.c) u16;
+};
+
+fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 {
+    if (builtin.is_test) return test_stubs.ra8_sci_spi_init(channel, cfg);
+    return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg));
+}
+const ra8_sci_spi_set_clock = if (builtin.is_test) test_stubs.ra8_sci_spi_set_clock else hal_abi.ra8_sci_spi_set_clock;
+const ra8_sci_spi_xfer = if (builtin.is_test) test_stubs.ra8_sci_spi_xfer else hal_abi.ra8_sci_spi_xfer;
+
 fn ra8_pin_interface_default() *const PinInterface {
+    if (builtin.is_test) return test_stubs.ra8_pin_interface_default();
     return @ptrCast(hal_abi.ra8_pin_interface_default());
 }
-const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
+const ra8_pfs_route_peripheral = if (builtin.is_test) test_stubs.ra8_pfs_route_peripheral else hal_abi.ra8_pfs_route_peripheral;
 
 // Convenience SCI Simple-SPI transport factory (Pmod SD on EK-RA8D2)
 

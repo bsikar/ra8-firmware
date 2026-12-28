@@ -51,6 +51,7 @@ pub fn build(b: *std.Build) void {
 
     const stubs_wf = b.addWriteFiles();
     const stubs_src = stubs_wf.add("dfu_device_hal_stubs.zig",
+        \\pub export fn ra8_flash_init(_: ?*const anyopaque) callconv(.c) u16 { return 0; }
         \\pub export fn ra8_flash_open() callconv(.c) u16 { return 0; }
         \\pub export fn ra8_flash_set_window(_: u32, _: u32) callconv(.c) u16 { return 0; }
         \\pub export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32) callconv(.c) u16 { return 0; }

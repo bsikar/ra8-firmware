@@ -58,7 +58,7 @@ var store: c.JofMemstore = .{};
 var state_info: c.JofInfo = .{};
 var state_cache: c.FwTileCache = .{};
 var tile_src: mg.mg_tile_src_t = .{};
-var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+var reader: mg.mg_reader_t = .{};
 var bad_buf: [mt_trn1_cap]u8 = @splat(0);
 
 const MtPngCursor = struct {
@@ -370,7 +370,7 @@ test "ereader_manga_translate: corrupt sidecar and defensive error guards" {
     @memcpy(bad_buf[0..good_len], src_ctx.chapters[0].sidecar_buf.?[0..good_len]);
     bad_buf[mt_corrupt_off] ^= 0xFF;
 
-    var local: mg_trn.mg_translate_ctx_t = std.mem.zeroes(mg_trn.mg_translate_ctx_t);
+    var local: mg_trn.mg_translate_ctx_t = .{};
     try std.testing.expectEqual(c.ra8_err_null_ptr, mg_trn.mg_translate_init(null));
     try std.testing.expectEqual(c.ra8_ok, mg_trn.mg_translate_init(&local));
     try std.testing.expectEqual(c.ra8_err_invalid_size, mg_trn.mg_translate_bind_job(&local, &bad_buf, 0));

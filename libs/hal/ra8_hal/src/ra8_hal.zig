@@ -96,15 +96,7 @@ pub const sci_spi = struct {
 };
 
 pub const pfs = struct {
-    pub const PinInterface = extern struct {
-        output_init: *const fn (?*anyopaque, u16, u8) callconv(.c) Err,
-        input_init: *const fn (?*anyopaque, u16, u8) callconv(.c) Err,
-        write: *const fn (?*anyopaque, u16, u8) callconv(.c) Err,
-        read: *const fn (?*anyopaque, u16, ?*u8) callconv(.c) Err,
-        toggle: *const fn (?*anyopaque, u16) callconv(.c) Err,
-        release: *const fn (?*anyopaque, u16) callconv(.c) Err,
-        ctx: ?*anyopaque,
-    };
+    pub const PinInterface = @import("direct/gpio.zig").PinInterface;
 };
 
 const eth_api = @import("zig_api/eth.zig");
