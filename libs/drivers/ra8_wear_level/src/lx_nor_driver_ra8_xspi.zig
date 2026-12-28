@@ -86,7 +86,7 @@ pub export var g_ra8_xspi_pin_observed: [k_ra8_xspi_pin_count]PinObservation = @
 var s_ra8_lx_nor_sector_buffer: [lx_types.k_lx_nor_sector_size]lx_types.ULONG = @splat(0);
 var s_xspi_bus_ready: bool = false;
 
-fn internalFlashOffsetBytes(flash_address: [*]lx_types.ULONG) u32 {
+fn internalFlashOffsetBytes(flash_address: *const lx_types.ULONG) u32 {
     const addr: usize = @intFromPtr(flash_address);
     return @intCast(addr - k_ra8_lx_nor_base_addr);
 }
@@ -99,7 +99,7 @@ fn internalNorRead(
     const faddr = flash_address orelse return lx_types.k_lx_error;
     const dst = destination orelse return lx_types.k_lx_error;
     if (words == 0) return lx_types.k_lx_error;
-    const offset = internalFlashOffsetBytes(@ptrCast(faddr));
+    const offset = internalFlashOffsetBytes(faddr);
     const bytes: u32 = @as(u32, @intCast(words)) * k_ra8_lx_nor_word_bytes;
     const err = ra8_hal.abi.ra8_xspi_flash_read(
         k_ra8_lx_xspi_instance,
@@ -118,7 +118,7 @@ fn internalNorWrite(
     const faddr = flash_address orelse return lx_types.k_lx_error;
     const src = source orelse return lx_types.k_lx_error;
     if (words == 0) return lx_types.k_lx_error;
-    const offset = internalFlashOffsetBytes(@ptrCast(faddr));
+    const offset = internalFlashOffsetBytes(faddr);
     const bytes: u32 = @as(u32, @intCast(words)) * k_ra8_lx_nor_word_bytes;
     const err = ra8_hal.abi.ra8_xspi_flash_program(
         k_ra8_lx_xspi_instance,

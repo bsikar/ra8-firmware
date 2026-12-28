@@ -396,8 +396,47 @@ comptime {
     }
 }
 
+pub const device_descriptor_structure = [14]u8{
+    1, 1, 2, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1,
+};
+
+/// Parse a packed little-endian USB descriptor into a naturally aligned
+/// C-layout struct described by `structure` (field widths 1, 2, or 4 bytes).
+pub fn parseDescriptor(raw: []const u8, structure: []const u8, dst: []u8) u32 {
+    const mem = @import("std").mem;
+    var raw_off: usize = 0;
+    var dst_off: usize = 0;
+    for (structure) |width| {
+        switch (width) {
+            1 => {
+                if (raw_off + 1 > raw.len or dst_off + 1 > dst.len) return UX_ERROR;
+                dst[dst_off] = raw[raw_off];
+                raw_off += 1;
+                dst_off += 1;
+            },
+            2 => {
+                dst_off = mem.alignForward(usize, dst_off, 2);
+                if (raw_off + 2 > raw.len or dst_off + 2 > dst.len) return UX_ERROR;
+                const v = mem.readInt(u16, raw[raw_off..][0..2], .little);
+                @memcpy(dst[dst_off .. dst_off + 2], mem.asBytes(&v));
+                raw_off += 2;
+                dst_off += 2;
+            },
+            4 => {
+                dst_off = mem.alignForward(usize, dst_off, @alignOf(u32));
+                if (raw_off + 4 > raw.len or dst_off + 4 > dst.len) return UX_ERROR;
+                const v = mem.readInt(u32, raw[raw_off..][0..4], .little);
+                @memcpy(dst[dst_off .. dst_off + 4], mem.asBytes(&v));
+                raw_off += 4;
+                dst_off += 4;
+            },
+            else => return UX_ERROR,
+        }
+    }
+    return UX_SUCCESS;
+}
+
 pub extern var _ux_system_slave: ?*UxSystemSlave;
-pub extern var _ux_system_device_descriptor_structure: [14]u8;
 
 pub extern fn _ux_system_initialize(
     regular_memory_pool_start: ?*anyopaque,
@@ -408,15 +447,6 @@ pub extern fn _ux_system_initialize(
 pub extern fn _ux_utility_error_callback_register(
     error_callback: ?*const fn (u32, u32, u32) callconv(.c) void,
 ) callconv(.c) void;
-pub extern fn _ux_utility_memory_copy(destination: ?*anyopaque, source: ?*const anyopaque, length: usize) callconv(.c) void;
-pub extern fn _ux_utility_memory_set(destination: ?*anyopaque, value: u8, length: usize) callconv(.c) void;
-pub extern fn _ux_utility_short_put_big_endian(address: ?[*]u8, value: u16) callconv(.c) void;
-pub extern fn _ux_utility_descriptor_parse(
-    raw_descriptor: ?[*]const u8,
-    descriptor_structure: ?[*]const u8,
-    descriptor_entries: u32,
-    descriptor: ?[*]u8,
-) callconv(.c) u32;
 pub extern fn _ux_device_stack_initialize(
     hs_fw: ?[*]u8,
     hs_len: usize,
@@ -436,10 +466,4 @@ pub extern fn _ux_device_stack_class_register(
     parameter: ?*anyopaque,
 ) callconv(.c) u32;
 pub extern fn _ux_device_stack_disconnect() callconv(.c) u32;
-pub extern fn _ux_device_stack_endpoint_stall(endpoint: ?*UxSlaveEndpoint) callconv(.c) u32;
-pub extern fn _ux_device_stack_transfer_request(
-    transfer_request: ?*UxSlaveTransfer,
-    slave_length: usize,
-    host_length: usize,
-) callconv(.c) u32;
 pub extern fn _ux_device_stack_control_request_process(transfer_request: ?*UxSlaveTransfer) callconv(.c) u32;

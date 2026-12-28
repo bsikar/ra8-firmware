@@ -172,16 +172,16 @@ test "re-arm-critical MC/DC vectors across the ABI" {
 }
 
 test "nag_str returns the documented labels" {
-    try std.testing.expectEqualStrings("OK", std.mem.span(abi.fw_batt_nag_str(0)));
-    try std.testing.expectEqualStrings("LOW", std.mem.span(abi.fw_batt_nag_str(1)));
-    try std.testing.expectEqualStrings("CRITICAL", std.mem.span(abi.fw_batt_nag_str(2)));
-    try std.testing.expectEqualStrings("?", std.mem.span(abi.fw_batt_nag_str(200)));
+    try std.testing.expectEqualStrings("OK", abi.fw_batt_nag_str(0));
+    try std.testing.expectEqualStrings("LOW", abi.fw_batt_nag_str(1));
+    try std.testing.expectEqualStrings("CRITICAL", abi.fw_batt_nag_str(2));
+    try std.testing.expectEqualStrings("?", abi.fw_batt_nag_str(200));
 }
 
 test "nag_str is stable across calls" {
     const first = abi.fw_batt_nag_str(2);
     const second = abi.fw_batt_nag_str(2);
-    try std.testing.expectEqual(first, second);
+    try std.testing.expectEqual(first.ptr, second.ptr);
 }
 
 test "a happy-path update never logs" {

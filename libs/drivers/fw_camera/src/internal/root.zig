@@ -315,7 +315,7 @@ fn workspaceOffset(x: u32, y: u32, out_width: u32) usize {
 
 /// Read one source pixel as packed RGB888, decoding UYVY through its shared
 /// chroma pair when the input is not already RGB.
-fn readRgb(data: [*]const u8, pixel_format: u8, stride_bytes: u32, x: u32, y: u32) [3]u8 {
+fn readRgb(data: []const u8, pixel_format: u8, stride_bytes: u32, x: u32, y: u32) [3]u8 {
     if (pixel_format == format.rgb888) {
         const offset = rgbOffset(stride_bytes, x, y);
         return .{ data[offset], data[offset + 1], data[offset + 2] };
@@ -327,12 +327,12 @@ fn readRgb(data: [*]const u8, pixel_format: u8, stride_bytes: u32, x: u32, y: u3
 
 /// Nearest-neighbour sample a whole input frame into the packed-RGB workspace.
 pub fn prepareRgb(
-    data: [*]const u8,
+    data: []const u8,
     pixel_format: u8,
     stride_bytes: u32,
     in_width: u16,
     in_height: u16,
-    workspace: [*]u8,
+    workspace: []u8,
     out_width: u16,
     out_height: u16,
 ) void {

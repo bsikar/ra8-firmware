@@ -47,17 +47,5 @@ pub const abi = struct {
     pub extern fn display_clear(d: ?*const Handle, color: u32) callconv(.c) u16;
     pub extern fn display_deinit(d: ?*const Handle) callconv(.c) u16;
     pub extern fn display_full_rect(d: ?*const Handle) callconv(.c) Rect;
-    pub extern fn display_policy_init(p: ?*Policy, kind: u8, clean_every: u16) callconv(.c) u16;
-    pub extern fn display_policy_decide(p: ?*Policy, event: u8, out: ?*Decision) callconv(.c) u16;
-    pub extern fn display_policy_full_rect(w: u16, h: u16, out: ?*Rect) callconv(.c) u16;
-    pub extern fn display_backlight_percent_to_q16(percent: u8, out_q16: ?*u32) callconv(.c) u16;
-    pub extern fn display_backlight_init(dev: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16;
-    pub extern fn display_backlight_deinit(dev: ?*anyopaque) callconv(.c) u16;
-    pub extern fn display_backlight_set_brightness(dev: ?*anyopaque, percent: u8) callconv(.c) u16;
-    pub extern fn display_backlight_apply_decision(dev: ?*anyopaque, decision: ?*const BacklightPolicyDecision) callconv(.c) u16;
-    pub extern fn display_backlight_policy_init(policy: ?*BacklightPolicy, cfg: ?*const BacklightPolicyCfg, now_ms: u32) callconv(.c) u16;
-    pub extern fn display_backlight_policy_activity(policy: ?*BacklightPolicy, now_ms: u32, out: ?*BacklightPolicyDecision) callconv(.c) u16;
-    pub extern fn display_backlight_policy_step(policy: ?*BacklightPolicy, now_ms: u32, out: ?*BacklightPolicyDecision) callconv(.c) u16;
     pub extern fn display_pal_bind_glcdc(out: ?*?*Handle, fb: ?*const anyopaque, timing: ?*const anyopaque) callconv(.c) u16;
-    pub extern fn ra8_display_pal_eink_luma_from_rgb565(px: u16) callconv(.c) u8;
 };

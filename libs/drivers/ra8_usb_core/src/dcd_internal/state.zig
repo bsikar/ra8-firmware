@@ -321,7 +321,7 @@ pub fn epToPipe(ep_addr: u8) u8 {
     return k_ux_dcd_ra8_usb_max_pipes;
 }
 
-pub fn logInfo(message: [*:0]const u8) void {
+pub fn logInfo(message: [:0]const u8) void {
     if (comptime options.log_info) {
         fw_core.log.emitInfo(s_tag, message);
     }

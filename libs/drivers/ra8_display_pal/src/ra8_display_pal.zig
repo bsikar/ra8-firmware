@@ -217,7 +217,7 @@ pub export fn display_policy_decide(p: ?*Policy, event: u8, out: ?*Decision) cal
     return implementation.err_ok;
 }
 
-pub export fn display_policy_full_rect(w: u16, h: u16, out: ?*Rect) callconv(.c) u16 {
+pub fn display_policy_full_rect(w: u16, h: u16, out: ?*Rect) u16 {
     const destination = out orelse return nullPtr(tag_policy, "full_rect: null out");
     if (!implementation.fullRectDimensionsValid(w, h)) {
         ra8_log_emit_error(tag_policy, "full_rect: zero dimension");

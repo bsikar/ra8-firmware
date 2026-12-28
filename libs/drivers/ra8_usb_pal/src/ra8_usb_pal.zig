@@ -56,9 +56,6 @@ pub const abi = struct {
     pub extern fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err;
     pub extern fn ra8_usb_pal_deinit() callconv(.c) Err;
     pub extern fn ra8_usb_pal_attach(attached: u8) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_get_state(out_state: ?*u8) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: ?[*]const u8, len: u16) callconv(.c) Err;
-    pub extern fn ra8_usb_pal_set_event_handler(handler: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_usb_device_compose(cfg: ?*const anyopaque, fw: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_usb_device_open(cfg: ?*const anyopaque) callconv(.c) Err;
 };

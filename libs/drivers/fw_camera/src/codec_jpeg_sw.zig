@@ -71,13 +71,14 @@ fn encode(
     const state: *const State = @ptrCast(@alignCast(raw));
     const workspace = state.cfg.rgb_workspace orelse return err.null_ptr;
     const src_data = source_frame.data orelse return err.null_ptr;
+    const src_len: usize = @max(@as(usize, source_frame.bytes), @as(usize, source_frame.stride_bytes) * @as(usize, source_frame.height));
     core.prepareRgb(
-        src_data,
+        src_data[0..src_len],
         source_frame.format,
         source_frame.stride_bytes,
         source_frame.width,
         source_frame.height,
-        workspace,
+        workspace[0..state.cfg.rgb_workspace_capacity],
         state.cfg.output_width,
         state.cfg.output_height,
     );

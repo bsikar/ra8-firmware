@@ -11,7 +11,7 @@ const soc = state.soc;
 const ux = state.ux;
 const k_ep0_buf_bytes: usize = 4096;
 
-fn packSetupLe(buf: [*]volatile u8, setup: *const ra8_hal.usb.Setup) void {
+fn packSetupLe(buf: *volatile [8]u8, setup: *const ra8_hal.usb.Setup) void {
     buf[state.k_setup_idx_bmrt] = setup.bm_request_type;
     buf[state.k_setup_idx_brq] = setup.b_request;
     buf[state.k_setup_idx_val_lo] = @truncate(setup.w_value & state.k_setup_byte_mask);
@@ -44,7 +44,7 @@ fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *ux.UxSlaveTransfer) boo
 pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) u32 {
     const s = setup_opt orelse return ux.UX_ERROR;
 
-    packSetupLe(@ptrCast(@volatileCast(&state.g_setup_packet_buffer)), s);
+    packSetupLe(@volatileCast(&state.g_setup_packet_buffer), s);
     state.volInc(u32, &state.g_setup_packet_count);
     state.traceEvent(state.k_dcd_trace_kind_setup, s.b_request, s.w_value);
 
@@ -56,7 +56,7 @@ pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) u32 {
     const device = &slave.ux_system_slave_device;
     const tr = &device.ux_slave_device_control_endpoint.ux_slave_endpoint_transfer_request;
 
-    packSetupLe(@ptrCast(@volatileCast(&tr.ux_slave_transfer_request_setup)), s);
+    packSetupLe(@volatileCast(&tr.ux_slave_transfer_request_setup), s);
     tr.ux_slave_transfer_request_actual_length = 0;
     tr.ux_slave_transfer_request_current_data_pointer = tr.ux_slave_transfer_request_data_pointer;
     tr.ux_slave_transfer_request_completion_code = ux.UX_SUCCESS;

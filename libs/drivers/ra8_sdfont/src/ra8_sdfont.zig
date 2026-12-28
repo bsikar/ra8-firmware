@@ -68,13 +68,13 @@ const volume = struct {
 /// The NULL checks come before the capacity check, and both come before any
 /// bus access, because that is the order callers rely on: a misconfigured app
 /// gets a diagnosis rather than a powered card.
-pub export fn ra8_sdfont_load(
+pub fn ra8_sdfont_load(
     cfg: ?*const Config,
     buf: ?[*]u8,
     cap: u32,
     out_len: ?*u32,
     out_source: ?*Source,
-) callconv(.c) u16 {
+) u16 {
     const config = cfg orelse return err.null_ptr;
     const storage = buf orelse return err.null_ptr;
     const length = out_len orelse return err.null_ptr;
