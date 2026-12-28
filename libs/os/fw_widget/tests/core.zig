@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 
 comptime {
     _ = @import("host_box_shims.zig");
@@ -19,7 +20,7 @@ comptime {
 
 var last_log: ?[*:0]const u8 = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
+fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
     last_log = message;
 }
 
@@ -70,6 +71,7 @@ const TestSeams = struct {
 const core_impl = abi.For(TestSeams);
 
 fn resetSubstitutes() void {
+    test_fw_core.log.on_error = observeLogError;
     last_log = null;
     init_calls = 0;
     layout_calls = 0;

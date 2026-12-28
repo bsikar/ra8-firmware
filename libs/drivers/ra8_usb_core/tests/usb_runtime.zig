@@ -20,33 +20,46 @@ var s_dcd_ep0_tx_len: usize = 0;
 var s_dcd_ep0_tx_buf: [256]u8 = @splat(0);
 var s_created_eps: u32 = 0;
 
-export fn _tx_semaphore_create(sem: *t.TxSemaphore, _: [*:0]u8, init: usize) callconv(.c) u32 {
+fn mockSemCreate(sem: *t.TxSemaphore, _: [*:0]u8, init: usize) u32 {
     sem[0] = init;
     return 0;
 }
-export fn _tx_semaphore_delete(_: *t.TxSemaphore) callconv(.c) u32 {
+fn mockSemDelete(_: *t.TxSemaphore) u32 {
     return 0;
 }
-export fn _tx_semaphore_put(sem: *t.TxSemaphore) callconv(.c) u32 {
+fn mockSemPut(sem: *t.TxSemaphore) u32 {
     sem[0] += 1;
     s_sem_puts += 1;
     return 0;
 }
-export fn _tx_semaphore_get(sem: *t.TxSemaphore, _: usize) callconv(.c) u32 {
+fn mockSemGet(sem: *t.TxSemaphore, _: usize) u32 {
     if (sem[0] > 0) sem[0] -= 1;
     return 0;
 }
-export fn _tx_thread_create(_: *t.TxThread, _: [*:0]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) callconv(.c) u32 {
+fn mockThreadCreate(_: *t.TxThread, _: [*:0]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) u32 {
     return 0;
 }
-export fn _tx_thread_terminate(_: *t.TxThread) callconv(.c) u32 {
+fn mockThreadTerminate(_: *t.TxThread) u32 {
     return 0;
 }
-export fn _tx_thread_delete(_: *t.TxThread) callconv(.c) u32 {
+fn mockThreadDelete(_: *t.TxThread) u32 {
     return 0;
 }
-export fn _tx_thread_sleep(_: usize) callconv(.c) u32 {
+fn mockThreadSleep(_: usize) u32 {
     return 0;
+}
+
+fn installTxHooks() void {
+    t.tx_hooks = .{
+        .semaphore_create = mockSemCreate,
+        .semaphore_delete = mockSemDelete,
+        .semaphore_put = mockSemPut,
+        .semaphore_get = mockSemGet,
+        .thread_create = mockThreadCreate,
+        .thread_terminate = mockThreadTerminate,
+        .thread_delete = mockThreadDelete,
+        .thread_sleep = mockThreadSleep,
+    };
 }
 
 fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) callconv(.c) u32 {
@@ -72,6 +85,7 @@ fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) callconv(.c) u32 
 }
 
 test "usb_runtime: system init, utility descriptor parse, and Chapter 9 enumeration" {
+    installTxHooks();
     var pool: [128]u8 = @splat(0);
     s_dcd_addr = 0;
     s_dcd_stalled = false;
@@ -124,6 +138,7 @@ test "usb_runtime: system init, utility descriptor parse, and Chapter 9 enumerat
 }
 
 test "usb_runtime: dfu class dnload, notify, and status flow" {
+    installTxHooks();
     var pool: [128]u8 = @splat(0);
     dfu.resetState();
     try std.testing.expectEqual(t.UX_SUCCESS, sys._ux_system_initialize(&pool, pool.len, null, 0));

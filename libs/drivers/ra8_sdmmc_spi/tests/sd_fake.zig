@@ -11,6 +11,8 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
+const test_ra8_hal = @import("test_ra8_hal");
 
 pub const err_ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
@@ -83,6 +85,7 @@ pub const Card = struct {
     wr_blocks_seen: u32 = 0,
 
     pub fn init(allocator: std.mem.Allocator) Card {
+        installHooks();
         return .{ .allocator = allocator };
     }
 
@@ -328,13 +331,13 @@ pub var last_message: [*:0]const u8 = "";
 pub var last_value: u32 = 0;
 pub var log_lines: u32 = 0;
 
-export fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
+fn mockLogEmitError(tag: ?[*:0]const u8, message: ?[*:0]const u8) void {
     if (tag) |t| last_tag = t;
     if (message) |m| last_message = m;
     log_lines += 1;
 }
 
-export fn ra8_log_emit_error_val(tag: ?[*:0]const u8, _: ?[*:0]const u8, value: u32) void {
+fn mockLogEmitErrorVal(tag: ?[*:0]const u8, _: ?[*:0]const u8, value: u32) void {
     if (tag) |t| last_tag = t;
     last_value = value;
     log_lines += 1;
@@ -365,7 +368,7 @@ pub var g_hal: Hal = .{};
 
 pub const err_hal: u16 = 0x205;
 
-export fn ra8_pfs_route_peripheral(pin: u16, sel: u8, owner: ?[*:0]const u8) u16 {
+fn mockPfsRoutePeripheral(pin: u16, sel: u8, owner: ?[*:0]const u8) u16 {
     _ = owner;
     if (g_hal.route_fail_on) |n| {
         if (g_hal.routed_len == n) return err_hal;
@@ -433,27 +436,43 @@ const g_pin_interface: PinInterface = .{
     .ctx = null,
 };
 
-export fn ra8_pin_interface_default() *const PinInterface {
+fn mockPinInterfaceDefault() *const anyopaque {
     return &g_pin_interface;
 }
 
-export fn ra8_sci_spi_init(channel: u8, cfg: ?*const abi.SciSpiCfg) u16 {
+fn mockSciSpiInit(channel: u8, cfg_raw: ?*const anyopaque) u16 {
+    const cfg: ?*const abi.SciSpiCfg = if (cfg_raw) |p| @ptrCast(@alignCast(p)) else null;
     if (g_hal.sci_init_fail) return err_hal;
     g_hal.sci_init_channel = channel;
     if (cfg) |c| g_hal.sci_init_cfg = c.*;
     return err_ok;
 }
 
-export fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
+fn mockSciSpiSetClock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
     g_hal.set_clock_calls[g_hal.set_clock_len] = .{ channel, baud_hz, pclk_hz };
     g_hal.set_clock_len += 1;
     return err_ok;
 }
 
-export fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
+fn mockSciSpiXfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     _ = tx;
     _ = rx;
     g_hal.xfer_channel = channel;
     g_hal.xfer_len = len;
     return err_ok;
+}
+
+pub fn installHooks() void {
+    test_fw_core.log.on_error = mockLogEmitError;
+    test_fw_core.log.on_error_val = mockLogEmitErrorVal;
+    test_ra8_hal.abi.on_pfs_route_peripheral = mockPfsRoutePeripheral;
+    test_ra8_hal.abi.on_pin_interface_default = mockPinInterfaceDefault;
+    test_ra8_hal.abi.on_sci_spi_init = mockSciSpiInit;
+    test_ra8_hal.abi.on_sci_spi_set_clock = mockSciSpiSetClock;
+    test_ra8_hal.abi.on_sci_spi_xfer = mockSciSpiXfer;
+}
+
+pub fn resetHal() void {
+    installHooks();
+    g_hal = .{};
 }

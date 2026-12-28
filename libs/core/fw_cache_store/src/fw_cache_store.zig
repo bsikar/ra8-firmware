@@ -7,7 +7,7 @@
 //! layout, the argument guards, the log lines and the `ra8_err_t` mapping.
 //!
 //! The mount and recovery half lives in `mount.zig`, so the seven
-//! `priv_cache_store_*` helpers it defines are declared here as externs. That
+//! mount helpers are called directly through `mount.zig`. That
 //! link-time seam is what lets `tests/abi.zig` substitute a RAM medium,
 //! and it is the whole seam: nothing in this file speaks to
 //! LevelX except `lx_nor_flash_close` on the close path, which is what keeps

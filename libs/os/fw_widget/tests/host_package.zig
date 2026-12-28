@@ -9,8 +9,6 @@
 const std = @import("std");
 const host = @import("host_pkg");
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {}
-
 test "fw_widget_host exposes DesktopSurface RGBA backend and SDL pixel accessors" {
     const allocator = std.testing.allocator;
     var desktop = try host.DesktopSurface.init(allocator, 120, 60, 0x0F172A);

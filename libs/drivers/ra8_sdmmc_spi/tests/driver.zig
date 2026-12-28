@@ -45,7 +45,7 @@ fn openWith(card: *Card, card_type: abi.CardType, capacity: u32) void {
 }
 
 test "the factory routes all three signal pins then claims CS high" {
-    fake.g_hal = .{};
+    fake.resetHal();
     var transport: abi.Transport = .{};
     try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_transport_sci(3, 60_000_000, &pins, &transport));
 
@@ -73,7 +73,7 @@ test "the factory routes all three signal pins then claims CS high" {
 }
 
 test "the factory guards its pointers then the PCLKA rate" {
-    fake.g_hal = .{};
+    fake.resetHal();
     var transport: abi.Transport = .{};
     try testing.expectEqual(
         err_null_ptr,
@@ -92,7 +92,7 @@ test "the factory guards its pointers then the PCLKA rate" {
 }
 
 test "the factory stops at the first pin that will not route" {
-    fake.g_hal = .{};
+    fake.resetHal();
     fake.g_hal.route_fail_on = 1; // CIPO refuses.
     var transport: abi.Transport = .{};
     try testing.expectEqual(
@@ -108,7 +108,7 @@ test "the factory stops at the first pin that will not route" {
 
 test "the factory propagates a CS claim failure and an SCI bring-up failure" {
     var transport: abi.Transport = .{};
-    fake.g_hal = .{};
+    fake.resetHal();
     fake.g_hal.output_init_fail = true;
     try testing.expectEqual(
         err_hal,
@@ -116,7 +116,7 @@ test "the factory propagates a CS claim failure and an SCI bring-up failure" {
     );
     try testing.expect(fake.g_hal.sci_init_channel == null);
 
-    fake.g_hal = .{};
+    fake.resetHal();
     fake.g_hal.sci_init_fail = true;
     try testing.expectEqual(
         err_hal,
@@ -126,7 +126,7 @@ test "the factory propagates a CS claim failure and an SCI bring-up failure" {
 }
 
 test "the factory's shims reach the SCI channel and the CS pin" {
-    fake.g_hal = .{};
+    fake.resetHal();
     var transport: abi.Transport = .{};
     try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_transport_sci(7, 48_000_000, &pins, &transport));
 
@@ -146,7 +146,7 @@ test "the factory's shims reach the SCI channel and the CS pin" {
 }
 
 test "every factory shim refuses a null bus context" {
-    fake.g_hal = .{};
+    fake.resetHal();
     var transport: abi.Transport = .{};
     try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_transport_sci(0, 60_000_000, &pins, &transport));
     try testing.expectEqual(err_null_ptr, transport.set_clock.?(null, 400_000));

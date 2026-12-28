@@ -274,7 +274,7 @@ pub fn fw_ov5640_write_reg(dev: ?*Device, reg: u16, value: u8) u16 {
 }
 
 /// `fw_ov5640_probe`: try both legal addresses and verify the chip ID.
-pub export fn fw_ov5640_probe(dev: ?*Device, out_id: ?*u16) callconv(.c) u16 {
+pub fn fw_ov5640_probe(dev: ?*Device, out_id: ?*u16) u16 {
     const device = dev orelse return logNull("probe");
     const reported = out_id orelse return logNull("probe");
     if (!device.initialized) {
@@ -295,7 +295,7 @@ pub export fn fw_ov5640_probe(dev: ?*Device, out_id: ?*u16) callconv(.c) u16 {
 }
 
 /// `fw_ov5640_configure`: reset, program one validated mode, verify it.
-pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
+pub fn fw_ov5640_configure(dev: ?*Device, mode: u8) u16 {
     const device = dev orelse return logNull("configure");
     if (!device.initialized) {
         return @backingInt(Ov5640Error.not_initialized);

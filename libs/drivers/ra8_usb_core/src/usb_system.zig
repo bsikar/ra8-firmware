@@ -33,7 +33,7 @@ pub fn resetState() void {
     system_slave = null;
 }
 
-pub export fn _ux_system_initialize(
+pub fn _ux_system_initialize(
     regular_memory_pool_start: ?*anyopaque,
     regular_memory_size: usize,
     cache_safe_memory_pool_start: ?*anyopaque,

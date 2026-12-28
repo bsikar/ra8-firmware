@@ -106,25 +106,54 @@ fn addTests(
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
     }
 
+    _ = compat_mod;
+    _ = usb_types_mod;
+    const test_usb_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/usb_types_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const test_compat_mod = b.createModule(.{
+        .root_source_file = b.path("src/usb_runtime.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "ra8_usb_core", .module = usb_mod },
+            .{ .name = "usb_types", .module = test_usb_types_mod },
+        },
+    });
     const compat_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/usb_runtime.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_test_mod.addImport("ra8_usb_core_runtime", compat_mod);
+    compat_test_mod.addImport("ra8_usb_core_runtime", test_compat_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
 
     if (!is_freestanding) {
+        const test_fw_core_mod = b.createModule(.{
+            .root_source_file = b.path("tests/test_fw_core.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "real_fw_core", .module = fw_core_mod }},
+        });
+        const test_ra8_hal_mod = b.createModule(.{
+            .root_source_file = b.path("tests/test_ra8_hal.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "real_ra8_hal", .module = ra8_hal_mod }},
+        });
+
         const dcd_mod = b.createModule(.{
             .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
             .target = target,
             .optimize = optimize,
         });
-        dcd_mod.addImport("fw_core", fw_core_mod);
-        dcd_mod.addImport("ra8_hal", ra8_hal_mod);
+        dcd_mod.addImport("fw_core", test_fw_core_mod);
+        dcd_mod.addImport("ra8_hal", test_ra8_hal_mod);
         dcd_mod.addImport("ra8_regs", ra8_regs_mod);
         dcd_mod.addImport("ra8_usb_pal", ra8_usb_pal_mod);
-        dcd_mod.addImport("usb_types", usb_types_mod);
+        dcd_mod.addImport("usb_types", test_usb_types_mod);
         dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
 
         const inq_mod = b.createModule(.{
@@ -132,7 +161,7 @@ fn addTests(
             .target = target,
             .optimize = optimize,
         });
-        inq_mod.addImport("usb_types", usb_types_mod);
+        inq_mod.addImport("usb_types", test_usb_types_mod);
 
         const port_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/usbx_port.zig"),

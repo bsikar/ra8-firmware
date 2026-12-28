@@ -71,12 +71,12 @@ fn addressOf(pointer: ?*const anyopaque) usize {
     return if (pointer) |value| @intFromPtr(value) else 0;
 }
 
-pub export fn fw_audio_frame_validate(frame: ?*const Frame) callconv(.c) u16 {
+pub fn fw_audio_frame_validate(frame: ?*const Frame) u16 {
     const view = frame orelse return err.null_ptr;
     return frameErr(core.validateFrame(view));
 }
 
-pub export fn fw_audio_source_get_info(source: ?*Source, out_info: ?*Info) callconv(.c) u16 {
+pub fn fw_audio_source_get_info(source: ?*Source, out_info: ?*Info) u16 {
     const handle = source orelse return err.null_ptr;
     const out = out_info orelse return err.null_ptr;
     out.* = .{};
@@ -85,11 +85,11 @@ pub export fn fw_audio_source_get_info(source: ?*Source, out_info: ?*Info) callc
     return get_info(handle.ctx, out);
 }
 
-pub export fn fw_audio_source_capture(
+pub fn fw_audio_source_capture(
     source: ?*Source,
     buffer: ?*const Buffer,
     out_frame: ?*Frame,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return err.null_ptr;
     const span = buffer orelse return err.null_ptr;
     const out = out_frame orelse return err.null_ptr;
@@ -132,12 +132,12 @@ pub export fn fw_audio_source_capture(
     return err.ok;
 }
 
-pub export fn fw_audio_source_stream_start(
+pub fn fw_audio_source_stream_start(
     source: ?*Source,
     buffer: ?*const Buffer,
     callback: ?FrameCallback,
     ctx: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return err.null_ptr;
     const span = buffer orelse return err.null_ptr;
     const sink = callback orelse return err.null_ptr;
@@ -153,7 +153,7 @@ pub export fn fw_audio_source_stream_start(
     return stream_start(handle.ctx, span, sink, ctx);
 }
 
-pub export fn fw_audio_source_stop(source: ?*Source) callconv(.c) u16 {
+pub fn fw_audio_source_stop(source: ?*Source) u16 {
     const handle = source orelse return err.null_ptr;
     const iface = handle.iface orelse return err.not_initialized;
     const stop = iface.stop orelse return err.not_initialized;

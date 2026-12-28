@@ -8,6 +8,8 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
+const test_ra8_hal = @import("test_ra8_hal");
 
 const err_ok: u16 = 0;
 const err_no_mem: u16 = 0x102;
@@ -30,20 +32,20 @@ var log_error_val_count: u32 = 0;
 var last_error_message: [*:0]const u8 = "";
 var last_error_value: u32 = 0;
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn mockLogEmitError(tag: [*:0]const u8, message: [*:0]const u8) void {
     _ = tag;
     log_error_count += 1;
     last_error_message = message;
 }
 
-export fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+fn mockLogEmitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
     _ = tag;
     log_error_val_count += 1;
     last_error_message = message;
     last_error_value = value;
 }
 
-export fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
+fn mockLogEmitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
     _ = tag;
     _ = message;
     log_info_count += 1;
@@ -64,26 +66,27 @@ var usb_last_attached: bool = false;
 var usb_handler: ?abi.UsbEventFn = null;
 var usb_handler_speed: u8 = 0xFF;
 
-export fn ra8_usb_device_init(speed: u8) u16 {
+fn mockUsbDeviceInit(speed: u8) u16 {
     _ = speed;
     usb_init_calls += 1;
     return usb_init_rc;
 }
 
-export fn ra8_usb_device_deinit(speed: u8) u16 {
+fn mockUsbDeviceDeinit(speed: u8) u16 {
     _ = speed;
     usb_deinit_calls += 1;
     return usb_deinit_rc;
 }
 
-export fn ra8_usb_device_attach(speed: u8, attached: bool) u16 {
+fn mockUsbDeviceAttach(speed: u8, attached: bool) u16 {
     _ = speed;
     usb_attach_calls += 1;
     usb_last_attached = attached;
     return err_ok;
 }
 
-export fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?abi.UsbEventFn, ctx: ?*anyopaque) void {
+fn mockUsbAttachHandler(speed: u8, fn_ptr_raw: ?*const anyopaque, ctx: ?*anyopaque) void {
+    const fn_ptr: ?abi.UsbEventFn = if (fn_ptr_raw) |raw| @ptrCast(@alignCast(raw)) else null;
     _ = ctx;
     usb_handler_speed = speed;
     usb_handler = fn_ptr;
@@ -104,6 +107,13 @@ fn palEvent(ctx: ?*anyopaque, speed: u8, event_mask: u16) callconv(.c) void {
 }
 
 fn resetAll() void {
+    test_fw_core.log.on_error = mockLogEmitError;
+    test_fw_core.log.on_error_val = mockLogEmitErrorVal;
+    test_fw_core.log.on_info = mockLogEmitInfo;
+    test_ra8_hal.abi.on_device_init = mockUsbDeviceInit;
+    test_ra8_hal.abi.on_device_deinit = mockUsbDeviceDeinit;
+    test_ra8_hal.abi.on_device_attach = mockUsbDeviceAttach;
+    test_ra8_hal.abi.on_attach_handler = mockUsbAttachHandler;
     abi.testResetState();
     log_error_count = 0;
     log_info_count = 0;

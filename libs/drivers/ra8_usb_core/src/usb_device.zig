@@ -315,7 +315,7 @@ pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []cons
     return dcd_fn(dcd, t.UX_DCD_TRANSFER_REQUEST, tr);
 }
 
-pub export fn _ux_device_stack_initialize(
+pub fn _ux_device_stack_initialize(
     hs_fw: ?[*]u8,
     hs_len: usize,
     fs_fw: ?[*]u8,
@@ -348,7 +348,7 @@ pub export fn _ux_device_stack_initialize(
     return t.UX_SUCCESS;
 }
 
-pub export fn _ux_device_stack_class_register(
+pub fn _ux_device_stack_class_register(
     class_name: ?[*:0]u8,
     class_entry_function: ?t.ClassEntryFn,
     configuration_number: usize,

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the shared `priv_cache_store_*` primitives the mount
+//! Zig-native tests for the shared cache-store primitives the mount
 //! half is built on: the reflected CRC-32, the sector read / write / release
 //! helpers over the fake fake.medium, the in-memory index, the superblock record
 //! and the directory checkpoint. The mount and recovery path itself is in

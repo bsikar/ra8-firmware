@@ -17,6 +17,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("tests/test_fw_core.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const fw_if_mod = b.dependency("if", .{
         .target = target,
         .optimize = optimize,
@@ -37,7 +42,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
         .root_source_file = b.path("src/ov5640.zig"),
         .target = target,
         .optimize = optimize,
@@ -51,10 +56,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("test_fw_core", test_core_mod);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const bind_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
         .root_source_file = b.path("src/bind.zig"),
         .target = target,
         .optimize = optimize,
@@ -66,6 +72,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     bind_test_module.addImport("ov5640", bind_module);
+    bind_test_module.addImport("test_fw_core", test_core_mod);
     const bind_tests = b.addTest(.{ .root_module = bind_test_module });
 
     const run_internal_tests = b.addRunArtifact(internal_tests);

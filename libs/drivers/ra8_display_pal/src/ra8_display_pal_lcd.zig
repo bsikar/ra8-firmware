@@ -36,16 +36,11 @@ const ra8_delay_ms = fw_core.time.delayMs;
 fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 {
     return hal_abi.ra8_glcdc_init(cfg);
 }
-const test_stubs = struct {
-    extern fn ra8_glcdc_set_background_color(argb: u32) callconv(.c) u16;
-    extern fn ra8_glcdc_layer1_show(fb_addr: usize) callconv(.c) u16;
-    extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-};
-const ra8_glcdc_set_background_color = if (builtin.is_test) test_stubs.ra8_glcdc_set_background_color else hal_abi.ra8_glcdc_set_background_color;
+const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
 const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
-const ra8_glcdc_layer1_show = if (builtin.is_test) test_stubs.ra8_glcdc_layer1_show else hal_abi.ra8_glcdc_layer1_show;
+const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;
 const ra8_glcdc_deinit = hal_abi.ra8_glcdc_deinit;
-const ra8_cache_dcache_clean_by_addr = if (builtin.is_test) test_stubs.ra8_cache_dcache_clean_by_addr else hal_abi.ra8_cache_dcache_clean_by_addr;
+const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
 
 /// `k_ra8_board_glcdc_fmt_rgb888`: the parallel-RGB bus format the panel is
 /// wired for, which is independent of the RGB565 framebuffer format.

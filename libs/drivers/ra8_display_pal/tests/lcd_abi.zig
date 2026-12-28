@@ -7,6 +7,9 @@
 const std = @import("std");
 const testing = std.testing;
 const lcd = @import("lcd_abi");
+const test_fw_core = @import("test_fw_core");
+const test_ra8_hal = @import("test_ra8_hal");
+const test_ra8_board = @import("test_ra8_board");
 const pal = lcd.pal;
 
 var s_dcache_err: u16 = 0;
@@ -14,41 +17,56 @@ var s_dcache_calls: usize = 0;
 var s_log_errors: usize = 0;
 var s_fb: [16 * 8]u16 align(64) = @splat(0);
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+fn mockLogEmitError(_: [*:0]const u8, _: [*:0]const u8) void {
     s_log_errors += 1;
 }
-export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) void {}
-export fn ra8_delay_ms(_: u32) void {}
-export fn ra8_board_lcd_panel_power_on() u16 {
+fn mockLogEmitInfo(_: [*:0]const u8, _: [*:0]const u8) void {}
+fn mockDelayMs(_: u32) void {}
+fn mockBoardLcdPanelPowerOn() u16 {
     return 0;
 }
-export fn ra8_board_glcdc_init(_: u8) u16 {
+fn mockBoardGlcdcInit(_: u8) u16 {
     return 0;
 }
 var s_glcdc_init_calls: usize = 0;
 
-export fn ra8_glcdc_init(_: *const anyopaque) u16 {
+fn mockGlcdcInit(_: *const anyopaque) u16 {
     s_glcdc_init_calls += 1;
     return 0;
 }
-export fn ra8_glcdc_set_background_color(_: u32) u16 {
+fn mockGlcdcSetBackgroundColor(_: u32) u16 {
     return 0;
 }
-export fn ra8_glcdc_start(_: bool) u16 {
+fn mockGlcdcStart(_: bool) u16 {
     return 0;
 }
-export fn ra8_glcdc_layer1_show(_: u32) u16 {
+fn mockGlcdcLayer1Show(_: u32) u16 {
     return 0;
 }
-export fn ra8_glcdc_deinit() u16 {
+fn mockGlcdcDeinit() u16 {
     return 0;
 }
-export fn ra8_cache_dcache_clean_by_addr(_: ?*const anyopaque, _: u32) u16 {
+fn mockCacheDcacheCleanByAddr(_: ?*const anyopaque, _: u32) u16 {
     s_dcache_calls += 1;
     return s_dcache_err;
 }
 
+fn installMocks() void {
+    test_fw_core.log.on_error = mockLogEmitError;
+    test_fw_core.log.on_info = mockLogEmitInfo;
+    test_fw_core.time.on_delay_ms = mockDelayMs;
+    test_ra8_board.abi.on_lcd_panel_power_on = mockBoardLcdPanelPowerOn;
+    test_ra8_board.abi.on_glcdc_init = mockBoardGlcdcInit;
+    test_ra8_hal.abi.on_glcdc_init = mockGlcdcInit;
+    test_ra8_hal.abi.on_glcdc_set_background_color = mockGlcdcSetBackgroundColor;
+    test_ra8_hal.abi.on_glcdc_start = mockGlcdcStart;
+    test_ra8_hal.abi.on_glcdc_layer1_show = mockGlcdcLayer1Show;
+    test_ra8_hal.abi.on_glcdc_deinit = mockGlcdcDeinit;
+    test_ra8_hal.abi.on_cache_dcache_clean_by_addr = mockCacheDcacheCleanByAddr;
+}
+
 test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {
+    installMocks();
     lcd.testResetContext();
     s_dcache_err = 0;
     s_dcache_calls = 0;
@@ -84,6 +102,7 @@ test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {
 }
 
 test "lcdInit rejects null panel_timing and out-of-range 64-bit framebuffer before GLCDC init" {
+    installMocks();
     lcd.testResetContext();
     s_log_errors = 0;
     s_glcdc_init_calls = 0;

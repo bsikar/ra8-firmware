@@ -4,6 +4,7 @@
 //! Toggle render, binding, input, and widget-rect damage tests.
 const std = @import("std");
 const abi = @import("abi");
+const test_fw_core = @import("test_fw_core");
 
 comptime {
     _ = @import("host_box_shims.zig");
@@ -17,7 +18,7 @@ var draws: u32 = 0;
 var last_text: ?[*:0]const u8 = null;
 var last_message: ?[*:0]const u8 = null;
 
-export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
+fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
     last_message = message;
 }
 fn observeInvalidate(w: *abi.Widget, _: abi.types.Refresh) void {
@@ -51,6 +52,7 @@ fn reset() void {
     draws = 0;
     last_color = 0;
     last_text = null;
+    test_fw_core.log.on_error = observeLogError;
     last_message = null;
     damaged = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
 }

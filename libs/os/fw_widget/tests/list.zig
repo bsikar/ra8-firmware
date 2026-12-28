@@ -12,7 +12,6 @@ comptime {
 
 var invalidations: u32 = 0;
 var last_refresh: u8 = 0;
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {}
 fn observeInvalidate(_: *abi.Widget, refresh: abi.types.Refresh) void {
     invalidations += 1;
     last_refresh = @backingInt(refresh);
