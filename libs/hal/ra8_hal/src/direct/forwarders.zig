@@ -5,10 +5,21 @@
 //! flash_irq, I3C, MIPI PHY, SSIE, and GPIO. Targets live in their respective
 //! HAL units behind externs; struct arguments pass through as opaque pointers.
 
-extern fn ra8_ceu_capture_disarm() u16;
+const common = @import("../hal_common.zig");
+inline fn ra8_ceu_capture_disarm() u16 {
+    const target = @import("../ceu.zig").ra8_ceu_capture_disarm;
+    return common.coerceRet(u16, target());
+}
 extern fn ra8_pin_validator_release(pin: u16) u16;
-extern fn ra8_flash_init(cfg: ?*const anyopaque) u16;
-extern fn ra8_flash_deinit() u16;
+inline fn ra8_flash_init(_p0: ?*const anyopaque) u16 {
+    const target = @import("../flash.zig").ra8_flash_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_flash_deinit() u16 {
+    const target = @import("../flash.zig").ra8_flash_deinit;
+    return common.coerceRet(u16, target());
+}
 fn ra8_i3c_ibi_read(out_ibi: ?*anyopaque) u16 {
     return @import("i3c_ibi.zig").ra8_i3c_ibi_read(@ptrCast(@alignCast(out_ibi)));
 }
@@ -16,7 +27,11 @@ fn ra8_mipi_phy_init(cfg: ?*const anyopaque) u16 {
     return @import("mipi_phy.zig").ra8_mipi_phy_init(@ptrCast(@alignCast(cfg)));
 }
 const ra8_mipi_phy_deinit = @import("mipi_phy.zig").ra8_mipi_phy_deinit;
-extern fn ra8_ssie_set_thresholds(channel: u8, tx_threshold: u8, rx_threshold: u8) u16;
+inline fn ra8_ssie_set_thresholds(_p0: u8, _p1: u8, _p2: u8) u16 {
+    const target = @import("../ssie.zig").ra8_ssie_set_thresholds;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
+}
 
 pub fn ra8_ceu_capture_stop() u16 {
     return ra8_ceu_capture_disarm();

@@ -6,6 +6,6 @@
 const impl = @import("direct/mipi_csi_lifecycle.zig");
 const lc = @import("internal/mipi_csi_lifecycle.zig");
 
-export fn ra8_mipi_csi_init(cfg: ?*const lc.Config) u16 {
+pub fn ra8_mipi_csi_init(cfg: ?*const lc.Config) u16 {
     return impl.ra8_mipi_csi_init(cfg);
 }

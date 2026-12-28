@@ -36,13 +36,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/regs/root.zig"),
         .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
-    _ = b.addModule("ra8_hal", .{
-        .root_source_file = b.path("src/ra8_hal.zig"),
-        .imports = &.{
-            .{ .name = "fw_if", .module = fw_if_mod },
-            .{ .name = "ra8_regs", .module = ra8_regs_mod },
-        },
-    });
 
     const ns_alias = b.option(bool, "periph_ns_alias", "Reach peripherals through the IDAU bit[28]=1 Non-secure alias") orelse false;
     // RA8FW-845: the ofs_words unit owns the .option_setting_* placement.
@@ -77,7 +70,27 @@ pub fn build(b: *std.Build) void {
     options.addOption(u32, "ofs1_sec", ofs1_sec_val);
     const dlm_opt_in = b.option(bool, "dlm_lockdown_opt_in", "Enable DLM debug-port lockdown opt-in") orelse false;
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+    options.addOption(u8, "state_mode", 0);
     const options_module = options.createModule();
+    const archive_options = b.addOptions();
+    archive_options.addOption(bool, "periph_ns_alias", ns_alias);
+    archive_options.addOption(bool, "off_target", off_target);
+    archive_options.addOption(bool, "insecure_stub_crypto", insecure_stub_crypto);
+    archive_options.addOption(u32, "ofs1", ofs1_val);
+    archive_options.addOption(u32, "ofs1_sec", ofs1_sec_val);
+    archive_options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+    archive_options.addOption(u8, "state_mode", 1);
+    const archive_options_module = archive_options.createModule();
+    _ = b.addModule("ra8_hal", .{
+        .root_source_file = b.path("src/ra8_hal.zig"),
+        .imports = &.{
+            .{ .name = "ra8_hal_options", .module = options_module },
+            .{ .name = "fw_if", .module = fw_if_mod },
+            .{ .name = "ra8_regs", .module = ra8_regs_mod },
+            .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
+            .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
+        },
+    });
     // No unwind tables in a freestanding archive, as in fw_core's: an
     // .ARM.exidx entry names __aeabi_unwind_cpp_pr0, which a -nostdlib CPU1
     // link (no -lgcc) cannot resolve (RA8FW-571).
@@ -94,36 +107,27 @@ pub fn build(b: *std.Build) void {
             .unwind_tables = unwind,
         }),
     });
-    library.root_module.addImport("ra8_hal_options", options_module);
+    library.root_module.addImport("ra8_hal_options", archive_options_module);
     library.root_module.addImport("fw_if", fw_if_mod);
+    library.root_module.addImport("ra8_regs", ra8_regs_mod);
     library.root_module.addImport("audio_abi_types", audio_abi_types_mod);
     library.root_module.addImport("camera_abi_types", camera_abi_types_mod);
     library.bundle_compiler_rt = false;
-    // One archive member per HAL unit (RA8FW-542): the linker pulls only
-    // the members an image references. Zig merges an object's string
-    // literals into one .rodata.str1.1 that --gc-sections cannot split, so a
-    // single shared object would carry every unit's log strings.
-    const hal_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_i2c_mode", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl", "drw", "drw_draw", "drw_mve", "drw_mve_blit", "cgc", "adc", "dlm", "npu", "npu_loader", "sdhi", "flash", "eth_core", "rmac", "glcdc", "mipi_phy", "mipi_phy_timing", "epaper", "sci", "i3c_i2c", "ssie", "ipc", "ceu", "vin", "rsip", "rsip_cipher", "rsip_asym", "rsip_ecc", "rsip_rsa", "rsip_key_injection", "cgc_usb", "usb_core", "usb_phy", "usb_device", "usb_xfer", "usb_irq", "usb_host_ctrl", "usb_hhid", "usb_hcdc", "usb_hcdc_ecm", "usb_hmsc", "usb_hmsc_enum", "usb_haud", "audio_source_pdm", "camera_source_ceu", "camera_ov5640_open" };
-    for (hal_units) |unit| {
-        const object = b.addObject(.{
-            .name = b.fmt("ra8_hal_{s}", .{unit}),
-            .root_module = b.createModule(.{
-                .root_source_file = b.path(b.fmt("src/{s}.zig", .{unit})),
-                .target = target,
-                .optimize = optimize,
-                .pic = true,
-                .unwind_tables = unwind,
-            }),
-        });
-        object.root_module.addImport("ra8_hal_options", options_module);
-        object.root_module.addImport("fw_if", fw_if_mod);
-        object.root_module.addImport("audio_abi_types", audio_abi_types_mod);
-        object.root_module.addImport("camera_abi_types", camera_abi_types_mod);
-        object.bundle_compiler_rt = false;
-        object.link_function_sections = true;
-        object.link_data_sections = true;
-        library.root_module.addObject(object);
-    }
+    const ofs_obj = b.addObject(.{
+        .name = "ra8_hal_ofs_words",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/ofs_words.zig"),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+            .unwind_tables = unwind,
+        }),
+    });
+    ofs_obj.root_module.addImport("ra8_hal_options", archive_options_module);
+    ofs_obj.bundle_compiler_rt = false;
+    ofs_obj.link_function_sections = true;
+    ofs_obj.link_data_sections = true;
+    library.root_module.addObject(ofs_obj);
     library.link_function_sections = true;
     library.link_data_sections = true;
     b.installArtifact(library);

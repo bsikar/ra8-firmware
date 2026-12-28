@@ -55,46 +55,46 @@ const Lvd = struct {
     pub const err = common.Log(tag).err;
 };
 
-export fn ra8_lvd_enable_irq(channel: u8) u16 {
+pub fn ra8_lvd_enable_irq(channel: u8) u16 {
     return rt.enableIrq(Lvd{}, channel);
 }
 
-export fn ra8_lvd_disable_irq(channel: u8) u16 {
+pub fn ra8_lvd_disable_irq(channel: u8) u16 {
     return rt.disableIrq(Lvd{}, channel);
 }
 
-export fn ra8_lvd_enable_reset(channel: u8) u16 {
+pub fn ra8_lvd_enable_reset(channel: u8) u16 {
     return rt.enableReset(Lvd{}, channel);
 }
 
-export fn ra8_lvd_disable_reset(channel: u8) u16 {
+pub fn ra8_lvd_disable_reset(channel: u8) u16 {
     return rt.disableReset(Lvd{}, channel);
 }
 
-export fn ra8_lvd_enable_cmpe(channel: u8) u16 {
+pub fn ra8_lvd_enable_cmpe(channel: u8) u16 {
     return rt.enableCmpe(Lvd{}, channel);
 }
 
-export fn ra8_lvd_disable_cmpe(channel: u8) u16 {
+pub fn ra8_lvd_disable_cmpe(channel: u8) u16 {
     return rt.disableCmpe(Lvd{}, channel);
 }
 
-export fn ra8_lvd_set_filter(channel: u8, filter_div: u8, filter_en: bool) u16 {
+pub fn ra8_lvd_set_filter(channel: u8, filter_div: u8, filter_en: bool) u16 {
     return rt.setFilter(Lvd{}, channel, filter_div, filter_en);
 }
 
-export fn ra8_lvd_set_hysteresis_mode(channel: u8, hyst: u8) u16 {
+pub fn ra8_lvd_set_hysteresis_mode(channel: u8, hyst: u8) u16 {
     return rt.setHysteresisMode(Lvd{}, channel, hyst);
 }
 
-export fn ra8_lvd_set_negate_mode(channel: u8, negate: u8) u16 {
+pub fn ra8_lvd_set_negate_mode(channel: u8, negate: u8) u16 {
     return rt.setNegateMode(Lvd{}, channel, negate);
 }
 
-export fn ra8_lvd_get_status(channel: u8, out: ?*rt.Status) u16 {
+pub fn ra8_lvd_get_status(channel: u8, out: ?*rt.Status) u16 {
     return rt.getStatus(Lvd{}, channel, out);
 }
 
-export fn ra8_lvd_clear_status(channel: u8) u16 {
+pub fn ra8_lvd_clear_status(channel: u8) u16 {
     return rt.clearStatus(Lvd{}, channel);
 }

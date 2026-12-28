@@ -15,7 +15,7 @@ const ra8_gpio_write = @import("direct/gpio_pins.zig").ra8_gpio_write;
 const ra8_gpio_read = @import("direct/gpio_pins.zig").ra8_gpio_read;
 extern fn ra8_delay_ms(ms: u32) void;
 
-var panel: epaper.Panel = .{};
+pub const panel_slot = common.SharedVar(epaper.Panel, "__ra8_hal_epaper_panel", .{});
 
 const Hw = struct {
     pub fn xfer8(_: Hw, bus: geom.BusOps, tx: u8, rx: ?*u8) u16 {
@@ -48,34 +48,34 @@ const Hw = struct {
     }
 };
 
-export fn ra8_epaper_init(cfg: ?*const geom.Cfg) u16 {
-    return epaper.init(Hw{}, &panel, cfg);
+pub fn ra8_epaper_init(cfg: ?*const geom.Cfg) u16 {
+    return epaper.init(Hw{}, &panel_slot.ptr().*, cfg);
 }
 
-export fn ra8_epaper_dev_info(out_info: ?*devinfo.DevInfo) u16 {
-    return epaper.getDevInfo(Hw{}, &panel, out_info);
+pub fn ra8_epaper_dev_info(out_info: ?*devinfo.DevInfo) u16 {
+    return epaper.getDevInfo(Hw{}, &panel_slot.ptr().*, out_info);
 }
 
-export fn ra8_epaper_get_vcom(out_mv: ?*u16) u16 {
-    return epaper.getVcom(Hw{}, &panel, out_mv);
+pub fn ra8_epaper_get_vcom(out_mv: ?*u16) u16 {
+    return epaper.getVcom(Hw{}, &panel_slot.ptr().*, out_mv);
 }
 
-export fn ra8_epaper_set_vcom(mv: u16) u16 {
-    return epaper.setVcom(Hw{}, &panel, mv);
+pub fn ra8_epaper_set_vcom(mv: u16) u16 {
+    return epaper.setVcom(Hw{}, &panel_slot.ptr().*, mv);
 }
 
-export fn ra8_epaper_vcom_verified() bool {
-    return panel.vcom_verified;
+pub fn ra8_epaper_vcom_verified() bool {
+    return panel_slot.ptr().*.vcom_verified;
 }
 
-export fn ra8_epaper_load_image(area: ?*const geom.Area, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
-    return epaper.loadImage(Hw{}, &panel, area, buf, buf_len, pf, endian);
+pub fn ra8_epaper_load_image(area: ?*const geom.Area, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
+    return epaper.loadImage(Hw{}, &panel_slot.ptr().*, area, buf, buf_len, pf, endian);
 }
 
-export fn ra8_epaper_display_area(area: ?*const geom.Area, waveform: u8) u16 {
-    return epaper.displayArea(Hw{}, &panel, area, waveform);
+pub fn ra8_epaper_display_area(area: ?*const geom.Area, waveform: u8) u16 {
+    return epaper.displayArea(Hw{}, &panel_slot.ptr().*, area, waveform);
 }
 
-export fn ra8_epaper_sleep() u16 {
-    return epaper.sleep(Hw{}, &panel);
+pub fn ra8_epaper_sleep() u16 {
+    return epaper.sleep(Hw{}, &panel_slot.ptr().*);
 }

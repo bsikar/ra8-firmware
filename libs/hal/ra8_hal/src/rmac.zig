@@ -22,7 +22,7 @@ const Slot = struct {
     in_use: bool = false,
 };
 
-var slots: [rmac.port_count]Slot = .{ .{}, .{} };
+pub const slots_slot = common.SharedVar([rmac.port_count]Slot, "__ra8_hal_rmac_slots", .{ .{}, .{} });
 
 inline fn reg32(port: u8, off: usize) *volatile u32 {
     return @ptrFromInt(rmac.port_bases[port] + off);
@@ -60,7 +60,7 @@ fn mpsmIssue(port: u8, pda: u8, pra: u8, op: u8, prd: u16, mff: bool) void {
     if (comptime is_arm) asm volatile ("dsb 0xF" ::: .{ .memory = true });
 }
 
-export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
+pub fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
     const cfg = cfg_opt orelse return common.nullPtr(tag, "rmac_init: cfg must not be nullptr");
     if (!rmac.portOk(port)) return badArg("rmac_init: port out of range");
     if (!rmac.pisOk(cfg.phy_interface)) return badArg("rmac_init: phy_interface out of range");
@@ -95,12 +95,12 @@ export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
     reg32(port, rmac.off_mmie1).* = cfg.mon1_irq_enable;
     reg32(port, rmac.off_mmie2).* = cfg.mon2_irq_enable;
 
-    slots[port] = .{ .cb = null, .ctx = null, .cached_filter = cfg.rx_filter, .in_use = true };
+    slots_slot.ptr().*[port] = .{ .cb = null, .ctx = null, .cached_filter = cfg.rx_filter, .in_use = true };
     common.logInfo(tag, "rmac_init");
     return ok;
 }
 
-export fn ra8_rmac_deinit(port: u8) u16 {
+pub fn ra8_rmac_deinit(port: u8) u16 {
     if (!rmac.portOk(port)) return badArg("rmac_deinit: port out of range");
     reg32(port, rmac.off_mrafc).* = 0;
     reg32(port, rmac.off_mrgc).* = 0;
@@ -111,25 +111,25 @@ export fn ra8_rmac_deinit(port: u8) u16 {
     reg32(port, rmac.off_mmie0).* = 0;
     reg32(port, rmac.off_mmie1).* = 0;
     reg32(port, rmac.off_mmie2).* = 0;
-    slots[port].cb = null;
-    slots[port].ctx = null;
-    slots[port].in_use = false;
+    slots_slot.ptr().*[port].cb = null;
+    slots_slot.ptr().*[port].ctx = null;
+    slots_slot.ptr().*[port].in_use = false;
     return ok;
 }
 
-export fn ra8_rmac_enter_stop(port: u8) u16 {
+pub fn ra8_rmac_enter_stop(port: u8) u16 {
     if (!rmac.portOk(port)) return badArg("rmac_enter_stop: port out of range");
     reg32(port, rmac.off_mrafc).* = 0;
     return ok;
 }
 
-export fn ra8_rmac_exit_stop(port: u8) u16 {
+pub fn ra8_rmac_exit_stop(port: u8) u16 {
     if (!rmac.portOk(port)) return badArg("rmac_exit_stop: port out of range");
-    reg32(port, rmac.off_mrafc).* = slots[port].cached_filter;
+    reg32(port, rmac.off_mrafc).* = slots_slot.ptr().*[port].cached_filter;
     return ok;
 }
 
-export fn ra8_rmac_set_mac_address(port: u8, mac_opt: ?*const [6]u8) u16 {
+pub fn ra8_rmac_set_mac_address(port: u8, mac_opt: ?*const [6]u8) u16 {
     const mac = mac_opt orelse return common.nullPtr(tag, "set_mac_address: mac must not be nullptr");
     if (!rmac.portOk(port)) return badArg("set_mac_address: port out of range");
     const words = rmac.packMacWords(mac);
@@ -138,14 +138,14 @@ export fn ra8_rmac_set_mac_address(port: u8, mac_opt: ?*const [6]u8) u16 {
     return ok;
 }
 
-export fn ra8_rmac_set_rx_filter(port: u8, filter: u32) u16 {
+pub fn ra8_rmac_set_rx_filter(port: u8, filter: u32) u16 {
     if (!rmac.portOk(port)) return badArg("set_rx_filter: port out of range");
     reg32(port, rmac.off_mrafc).* = filter;
-    slots[port].cached_filter = filter;
+    slots_slot.ptr().*[port].cached_filter = filter;
     return ok;
 }
 
-export fn ra8_rmac_set_ptp_filter(port: u8, index: u8, byte_offset: u8, value: u8, tef0: bool, tef1: bool) u16 {
+pub fn ra8_rmac_set_ptp_filter(port: u8, index: u8, byte_offset: u8, value: u8, tef0: bool, tef1: bool) u16 {
     if (!rmac.portOk(port)) return badArg("set_ptp_filter: port out of range");
     if (index >= rmac.ptp_filter_count) return badArg("set_ptp_filter: index out of range");
     const te: u32 = (if (tef0) @as(u32, 1 << 16) else 0) | (if (tef1) @as(u32, 1 << 17) else 0);
@@ -153,7 +153,7 @@ export fn ra8_rmac_set_ptp_filter(port: u8, index: u8, byte_offset: u8, value: u
     return ok;
 }
 
-export fn ra8_rmac_set_frame_size(port: u8, is_pframe: bool, min_size: u16, max_size: u16) u16 {
+pub fn ra8_rmac_set_frame_size(port: u8, is_pframe: bool, min_size: u16, max_size: u16) u16 {
     if (!rmac.portOk(port)) return badArg("set_frame_size: port out of range");
     if (min_size > max_size) return badArg("set_frame_size: min > max");
     const v = @as(u32, max_size) | (@as(u32, min_size) << 16);
@@ -161,13 +161,13 @@ export fn ra8_rmac_set_frame_size(port: u8, is_pframe: bool, min_size: u16, max_
     return ok;
 }
 
-export fn ra8_rmac_set_vlan_framing(port: u8, disable_pad: bool, use_mcrc: bool) u16 {
+pub fn ra8_rmac_set_vlan_framing(port: u8, disable_pad: bool, use_mcrc: bool) u16 {
     if (!rmac.portOk(port)) return badArg("set_vlan_framing: port out of range");
     reg32(port, rmac.off_mtffc).* = (if (disable_pad) rmac.mtffc_dpad else 0) | (if (use_mcrc) rmac.mtffc_fcm else 0);
     return ok;
 }
 
-export fn ra8_rmac_set_pause_frame(port: u8, mode: u8, pause_time: u16, retry_time: u8, retry_level: u8) u16 {
+pub fn ra8_rmac_set_pause_frame(port: u8, mode: u8, pause_time: u16, retry_time: u8, retry_level: u8) u16 {
     if (!rmac.portOk(port)) return badArg("set_pause_frame: port out of range");
     const pfrlv = (@as(u32, retry_level) & 0x1F) << 27;
     reg32(port, rmac.off_mtpfc).* = @as(u32, pause_time) | (@as(u32, retry_time) << 16) | pfrlv;
@@ -175,33 +175,33 @@ export fn ra8_rmac_set_pause_frame(port: u8, mode: u8, pause_time: u16, retry_ti
     return ok;
 }
 
-export fn ra8_rmac_set_pfc_group(port: u8, group: u8, pcp_mask: u8) u16 {
+pub fn ra8_rmac_set_pfc_group(port: u8, group: u8, pcp_mask: u8) u16 {
     if (!rmac.portOk(port)) return badArg("set_pfc_group: port out of range");
     if (group >= rmac.pfc_group_count) return badArg("set_pfc_group: group out of range");
     reg32(port, rmac.off_mtpfc30 + @as(usize, group) * 4).* = @as(u32, pcp_mask);
     return ok;
 }
 
-export fn ra8_rmac_set_lpi(port: u8, enable: bool) u16 {
+pub fn ra8_rmac_set_lpi(port: u8, enable: bool) u16 {
     if (!rmac.portOk(port)) return badArg("set_lpi: port out of range");
     reg32(port, rmac.off_meeec).* = if (enable) rmac.meeec_lpitr else 0;
     return ok;
 }
 
-export fn ra8_rmac_set_magic_packet(port: u8, enable: bool) u16 {
+pub fn ra8_rmac_set_magic_packet(port: u8, enable: bool) u16 {
     if (!rmac.portOk(port)) return badArg("set_magic_packet: port out of range");
     const mrgc = reg32(port, rmac.off_mrgc);
     mrgc.* = if (enable) (mrgc.* | rmac.mrgc_mpde) else (mrgc.* & ~rmac.mrgc_mpde);
     return ok;
 }
 
-export fn ra8_rmac_set_loopback(port: u8, enable: bool) u16 {
+pub fn ra8_rmac_set_loopback(port: u8, enable: bool) u16 {
     if (!rmac.portOk(port)) return badArg("set_loopback: port out of range");
     reg32(port, rmac.off_mlbc).* = if (enable) rmac.mlbc_lbme else 0;
     return ok;
 }
 
-export fn ra8_rmac_set_link(port: u8, iface: u8, speed: u8, duplex: u8) u16 {
+pub fn ra8_rmac_set_link(port: u8, iface: u8, speed: u8, duplex: u8) u16 {
     if (!rmac.portOk(port)) return badArg("set_link: port out of range");
     if (!rmac.pisOk(iface)) return badArg("set_link: iface out of range");
     if (speed >= rmac.lsc_count) return badArg("set_link: speed out of range");
@@ -213,7 +213,7 @@ export fn ra8_rmac_set_link(port: u8, iface: u8, speed: u8, duplex: u8) u16 {
     return ok;
 }
 
-export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_opt: ?*u16) u16 {
+pub fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_opt: ?*u16) u16 {
     const out = out_opt orelse return common.nullPtr(tag, "mdio_c22_read: out_value must not be nullptr");
     if (!rmac.portOk(port)) return badArg("mdio_c22_read: port out of range");
     const drain_err = mdioDrain(port);
@@ -231,7 +231,7 @@ export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_opt: 
     return ok;
 }
 
-export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
+pub fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
     if (!rmac.portOk(port)) return badArg("mdio_c22_write: port out of range");
     const drain_err = mdioDrain(port);
     if (drain_err != ok) {
@@ -242,7 +242,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
     return mdioWait(port, rmac.mmis1_pwacs);
 }
 
-export fn ra8_rmac_mdio_c45_read(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u16, out_opt: ?*u16) u16 {
+pub fn ra8_rmac_mdio_c45_read(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u16, out_opt: ?*u16) u16 {
     const out = out_opt orelse return common.nullPtr(tag, "mdio_c45_read: out_value must not be nullptr");
     if (!rmac.portOk(port)) return badArg("mdio_c45_read: port out of range");
     var err = mdioDrain(port);
@@ -271,7 +271,7 @@ export fn ra8_rmac_mdio_c45_read(port: u8, phy_addr: u8, dev_addr: u8, reg_addr:
     return ok;
 }
 
-export fn ra8_rmac_mdio_c45_write(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u16, value: u16) u16 {
+pub fn ra8_rmac_mdio_c45_write(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u16, value: u16) u16 {
     if (!rmac.portOk(port)) return badArg("mdio_c45_write: port out of range");
     var err = mdioDrain(port);
     if (err != ok) {
@@ -293,21 +293,21 @@ export fn ra8_rmac_mdio_c45_write(port: u8, phy_addr: u8, dev_addr: u8, reg_addr
     return mdioWait(port, rmac.mmis1_pwacs);
 }
 
-export fn ra8_rmac_attach_handler(port: u8, cb: ?EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_rmac_attach_handler(port: u8, cb: ?EventFn, ctx: ?*anyopaque) u16 {
     if (!rmac.portOk(port)) return badArg("attach_handler: port out of range");
-    slots[port].cb = cb;
-    slots[port].ctx = ctx;
+    slots_slot.ptr().*[port].cb = cb;
+    slots_slot.ptr().*[port].ctx = ctx;
     return ok;
 }
 
-export fn ra8_rmac_dispatch(port: u8) void {
+pub fn ra8_rmac_dispatch(port: u8) void {
     if (!rmac.portOk(port)) return;
     const err_val = reg32(port, rmac.off_meis).*;
     const m0 = reg32(port, rmac.off_mmis0).*;
     const m1 = reg32(port, rmac.off_mmis1).*;
     const m2 = reg32(port, rmac.off_mmis2).*;
-    const cb = slots[port].cb;
-    const ctx = slots[port].ctx;
+    const cb = slots_slot.ptr().*[port].cb;
+    const ctx = slots_slot.ptr().*[port].ctx;
     reg32(port, rmac.off_meid).* = err_val;
     reg32(port, rmac.off_mmid0).* = m0;
     reg32(port, rmac.off_mmid1).* = m1;

@@ -27,7 +27,11 @@ comptime {
     if (@offsetOf(Cfg, "max_points") != 4 * p + 2) @compileError("Cfg.max_points");
 }
 
-extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuCfg) u16;
+inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
+    const target = @import("icu.zig").ra8_icu_configure_irq_pin;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 const State = struct {
     cb: ?EventFn = null,
@@ -39,21 +43,21 @@ const State = struct {
     opened: bool = false,
 };
 
-var state: State = .{};
+pub const state_slot = common.SharedVar(State, "__ra8_hal_touch_state", .{});
 
 /// The live bus: register reads go through transfer, writes through write.
 const Bus = struct {
     pub fn read(_: Bus, reg: u16, buf: []u8) u16 {
-        const transfer_fn = state.bus.transfer orelse return common.err_null_ptr;
+        const transfer_fn = state_slot.ptr().*.bus.transfer orelse return common.err_null_ptr;
         const n = std.math.cast(u32, buf.len) orelse return common.err_invalid_size;
         const r = t.packReg(reg);
-        return transfer_fn(state.bus.ctx, state.target_7b, &r, r.len, buf.ptr, n);
+        return transfer_fn(state_slot.ptr().*.bus.ctx, state_slot.ptr().*.target_7b, &r, r.len, buf.ptr, n);
     }
     pub fn writeByte(_: Bus, reg: u16, value: u8) u16 {
-        const write_fn = state.bus.write orelse return common.err_null_ptr;
+        const write_fn = state_slot.ptr().*.bus.write orelse return common.err_null_ptr;
         const r = t.packReg(reg);
         const payload = [_]u8{ r[0], r[1], value };
-        return write_fn(state.bus.ctx, state.target_7b, &payload, payload.len, true);
+        return write_fn(state_slot.ptr().*.bus.ctx, state_slot.ptr().*.target_7b, &payload, payload.len, true);
     }
 };
 
@@ -86,69 +90,69 @@ fn finalise(cfg: *const Cfg) u16 {
     return attachIrqPin(cfg.irq_pin);
 }
 
-export fn ra8_touch_open(cfg: ?*const Cfg) u16 {
+pub fn ra8_touch_open(cfg: ?*const Cfg) u16 {
     const c = cfg orelse return common.nullPtr(tag, "ra8_touch_open: cfg");
-    if (state.opened) return common.err_invalid_state;
+    if (state_slot.ptr().*.opened) return common.err_invalid_state;
     const v_err = validate(c);
     if (failed(v_err, "ra8_touch_open: cfg validation")) return v_err;
-    state.bus = c.bus;
-    state.target_7b = c.target_7b;
-    state.irq_pin = c.irq_pin;
-    state.max_points = t.clampCap(c.max_points);
+    state_slot.ptr().*.bus = c.bus;
+    state_slot.ptr().*.target_7b = c.target_7b;
+    state_slot.ptr().*.irq_pin = c.irq_pin;
+    state_slot.ptr().*.max_points = t.clampCap(c.max_points);
     const fin = finalise(c);
     if (failed(fin, "ra8_touch_open: finalise")) {
-        state = .{};
+        state_slot.ptr().* = .{};
         return fin;
     }
-    state.cb = null;
-    state.ctx = null;
-    state.opened = true;
+    state_slot.ptr().*.cb = null;
+    state_slot.ptr().*.ctx = null;
+    state_slot.ptr().*.opened = true;
     common.logInfo(tag, "ra8_touch_open");
     return ok;
 }
 
-export fn ra8_touch_close() u16 {
-    if (!state.opened) return common.err_not_initialized;
-    state.cb = null;
-    state.ctx = null;
-    state.opened = false;
+pub fn ra8_touch_close() u16 {
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
+    state_slot.ptr().*.cb = null;
+    state_slot.ptr().*.ctx = null;
+    state_slot.ptr().*.opened = false;
     return ok;
 }
 
-export fn ra8_touch_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
-    if (!state.opened) return common.err_not_initialized;
-    state.cb = fn_ptr;
-    state.ctx = ctx;
+pub fn ra8_touch_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
+    state_slot.ptr().*.cb = fn_ptr;
+    state_slot.ptr().*.ctx = ctx;
     return ok;
 }
 
-export fn ra8_touch_dispatch_irq() void {
-    const f = state.cb;
-    const ctx = state.ctx;
+pub fn ra8_touch_dispatch_irq() void {
+    const f = state_slot.ptr().*.cb;
+    const ctx = state_slot.ptr().*.ctx;
     if (f) |call| call(ctx);
 }
 
-export fn ra8_touch_read(out_points: ?[*]t.Point, max_count: u8, got_count: ?*u8) u16 {
+pub fn ra8_touch_read(out_points: ?[*]t.Point, max_count: u8, got_count: ?*u8) u16 {
     const out = out_points orelse return common.nullPtr(tag, "ra8_touch_read: out_points");
     const got = got_count orelse return common.nullPtr(tag, "ra8_touch_read: got_count");
     if (max_count == 0) {
         got.* = 0;
         return common.err_invalid_arg;
     }
-    if (!state.opened) {
+    if (!state_slot.ptr().*.opened) {
         got.* = 0;
         return common.err_not_initialized;
     }
-    return t.readFrame(Bus{}, out, max_count, state.max_points, got);
+    return t.readFrame(Bus{}, out, max_count, state_slot.ptr().*.max_points, got);
 }
 
 /// The GT911 is factory-calibrated.
-export fn ra8_touch_calibrate() u16 {
+pub fn ra8_touch_calibrate() u16 {
     return ok;
 }
 
 /// The C kept this under UNIT_TEST; only hosted builds carry it.
-fn testDecode(raw: ?[*]const u8, n_points: u8, out_points: ?[*]t.Point, max_count: u8, got_count: ?*u8) callconv(.c) u16 {
+pub fn testDecode(raw: ?[*]const u8, n_points: u8, out_points: ?[*]t.Point, max_count: u8, got_count: ?*u8) u16 {
     const r = raw orelse return common.nullPtr(tag, "test_decode: raw");
     const out = out_points orelse return common.nullPtr(tag, "test_decode: out_points");
     const got = got_count orelse return common.nullPtr(tag, "test_decode: got_count");
@@ -158,8 +162,4 @@ fn testDecode(raw: ?[*]const u8, n_points: u8, out_points: ?[*]t.Point, max_coun
     }
     t.decodeBlock(r, n_points, out, max_count, got);
     return ok;
-}
-
-comptime {
-    if (builtin.os.tag != .freestanding) @export(&testDecode, .{ .name = "ra8_touch_test_decode" });
 }

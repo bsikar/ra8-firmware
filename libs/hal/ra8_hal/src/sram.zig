@@ -16,10 +16,18 @@ const invalid_arg = sram.codes.invalid_arg;
 
 const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void;
 
-extern var ra8_sram_on_error: ?ErrFn;
-extern var ra8_sram_on_error_ctx: ?*anyopaque;
-extern var ra8_sram_on_error_bank: [sram.bank_count]?ErrFn;
-extern var ra8_sram_on_error_bank_ctx: [sram.bank_count]?*anyopaque;
+inline fn ra8_sram_on_error_ptr() *?ErrFn {
+    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_slot.ptr()));
+}
+inline fn ra8_sram_on_error_ctx_ptr() *?*anyopaque {
+    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_ctx_slot.ptr()));
+}
+inline fn ra8_sram_on_error_bank_ptr() *[sram.bank_count]?ErrFn {
+    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_bank_slot.ptr()));
+}
+inline fn ra8_sram_on_error_bank_ctx_ptr() *[sram.bank_count]?*anyopaque {
+    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_bank_ctx_slot.ptr()));
+}
 
 const scb_ccr_addr: usize = 0xE000_ED14;
 const scb_ccr_dc_bit: u32 = 1 << 16;
@@ -87,7 +95,7 @@ fn validateAndUngate(c: *const sram.Config) u16 {
     return ok;
 }
 
-export fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
+pub fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
     const c = cfg orelse return nullFail("cfg must not be nullptr");
     const rc = validateAndUngate(c);
     if (failed(rc, "ra8_sram_init: validate/ungate")) return rc;
@@ -98,31 +106,31 @@ export fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
     return ok;
 }
 
-export fn ra8_sram_deinit() u16 {
+pub fn ra8_sram_deinit() u16 {
     const irq = common.irqSave();
     sram.deinitRegs(hw);
-    ra8_sram_on_error = null;
-    ra8_sram_on_error_ctx = null;
+    ra8_sram_on_error_ptr().* = null;
+    ra8_sram_on_error_ctx_ptr().* = null;
     for (0..sram.bank_count) |i| {
-        ra8_sram_on_error_bank[i] = null;
-        ra8_sram_on_error_bank_ctx[i] = null;
+        ra8_sram_on_error_bank_ptr().*[i] = null;
+        ra8_sram_on_error_bank_ctx_ptr().*[i] = null;
     }
     common.irqRestore(irq);
     for (0..sram.bank_count) |i| _ = common.ra8_mstp_disable(@intCast(i));
     return ok;
 }
 
-export fn ra8_sram_enter_stop(bank: u8) u16 {
+pub fn ra8_sram_enter_stop(bank: u8) u16 {
     if (!sram.bankOk(bank)) return invalid_arg;
     return common.ra8_mstp_disable(bank);
 }
 
-export fn ra8_sram_exit_stop(bank: u8) u16 {
+pub fn ra8_sram_exit_stop(bank: u8) u16 {
     if (!sram.bankOk(bank)) return invalid_arg;
     return common.ra8_mstp_enable(bank);
 }
 
-export fn ra8_sram_set_mode(bank: u8, cfg: ?*const sram.BankCfg) u16 {
+pub fn ra8_sram_set_mode(bank: u8, cfg: ?*const sram.BankCfg) u16 {
     const c = cfg orelse return nullFail("cfg must not be nullptr");
     if (!sram.bankOk(bank)) return invalid_arg;
     if (!sram.bankCfgOk(c.*, bank)) {
@@ -134,44 +142,44 @@ export fn ra8_sram_set_mode(bank: u8, cfg: ?*const sram.BankCfg) u16 {
     return ok;
 }
 
-export fn ra8_sram_set_eccrgn(bank: u8, region: u8) u16 {
+pub fn ra8_sram_set_eccrgn(bank: u8, region: u8) u16 {
     if (!sram.bankOk(bank) or region > sram.maxRgn(bank)) return invalid_arg;
     sram.writeEccrgn(hw, bank, region);
     return ok;
 }
 
-export fn ra8_sram_set_wait_state_for_clock(iclk_hz: u32, iclk_max_hz: u32) u16 {
+pub fn ra8_sram_set_wait_state_for_clock(iclk_hz: u32, iclk_max_hz: u32) u16 {
     if (iclk_hz == 0 or iclk_max_hz == 0) return invalid_arg;
     sram.writeWtsc(hw, sram.wtscFor(iclk_hz, iclk_max_hz));
     return ok;
 }
 
-export fn ra8_sram_get_status(out: ?*sram_sec.Status) u16 {
+pub fn ra8_sram_get_status(out: ?*sram_sec.Status) u16 {
     const o = out orelse return nullFail("out must not be nullptr");
     o.* = sram.readStatus(hw);
     return ok;
 }
 
-export fn ra8_sram_clear_status(esr_mask: u16) u16 {
+pub fn ra8_sram_clear_status(esr_mask: u16) u16 {
     if (esr_mask & ~sram.err_all != 0) return invalid_arg;
     hw.write16(sram.reg.esclr, esr_mask);
     hw.dmb();
     return ok;
 }
 
-export fn ra8_sram_clear_address(bank: u8, slot: u8) u16 {
+pub fn ra8_sram_clear_address(bank: u8, slot: u8) u16 {
     if (!sram.bankOk(bank) or slot > 1) return invalid_arg;
     hw.write16(sram.reg.esclr, sram.errBit(bank, slot));
     return ok;
 }
 
-export fn ra8_sram_zero_init_bank(bank: u8) u16 {
+pub fn ra8_sram_zero_init_bank(bank: u8) u16 {
     if (!sram.bankOk(bank)) return invalid_arg;
     sram.zeroInit(hw, bank);
     return ok;
 }
 
-export fn ra8_sram_self_test(bank: u8, probe_offset: u32, inject_two_bit: bool, out_caught: ?*bool) u16 {
+pub fn ra8_sram_self_test(bank: u8, probe_offset: u32, inject_two_bit: bool, out_caught: ?*bool) u16 {
     const o = out_caught orelse return nullFail("out_caught must not be nullptr");
     if (!sram.bankOk(bank)) return invalid_arg;
     if (probe_offset & 7 != 0 or probe_offset >= sram.bankSize(bank)) return invalid_arg;
@@ -180,7 +188,7 @@ export fn ra8_sram_self_test(bank: u8, probe_offset: u32, inject_two_bit: bool, 
     return ok;
 }
 
-export fn ra8_sram_get_bank_info(bank: u8, out: ?*sram.BankInfo) u16 {
+pub fn ra8_sram_get_bank_info(bank: u8, out: ?*sram.BankInfo) u16 {
     const o = out orelse return nullFail("out must not be nullptr");
     if (!sram.bankOk(bank)) return invalid_arg;
     o.* = sram.bankInfo(bank);

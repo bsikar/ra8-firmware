@@ -10,7 +10,11 @@ const dtc = @import("internal/dtc.zig");
 const tag = "DTC";
 
 const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
-extern fn ra8_isr_set_dtc(slot: u16, enable: bool) u16;
+inline fn ra8_isr_set_dtc(_p0: u16, _p1: bool) u16 {
+    const target = @import("isr.zig").ra8_isr_set_dtc;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 /// `ra8_dtc_ti_t`: the TI block at its 16-byte alignment.
 const TiSlot = extern struct { ti: dtc.Ti align(dtc.ti_align) };
@@ -22,7 +26,7 @@ comptime {
     if (@offsetOf(dtc.Ti, "cra") != 0x0E) @compileError("CRA must sit at +0x0E");
 }
 
-var state: dtc.State = .{};
+pub const state_slot = common.SharedVar(dtc.State, "__ra8_hal_dtc_state", .{});
 
 const Mmio = common.FixedMmio(dtc.base_addr);
 
@@ -44,58 +48,58 @@ const C = struct {
     }
 };
 
-export fn ra8_dtc_init(base: ?*anyopaque) u16 {
-    return state.init(Mmio{}, C{}, base);
+pub fn ra8_dtc_init(base: ?*anyopaque) u16 {
+    return state_slot.ptr().*.init(Mmio{}, C{}, base);
 }
 
-export fn ra8_dtc_deinit() u16 {
-    return state.deinit(Mmio{}, C{});
+pub fn ra8_dtc_deinit() u16 {
+    return state_slot.ptr().*.deinit(Mmio{}, C{});
 }
 
-export fn ra8_dtc_enable() u16 {
-    return state.enable(Mmio{}, C{});
+pub fn ra8_dtc_enable() u16 {
+    return state_slot.ptr().*.enable(Mmio{}, C{});
 }
 
-export fn ra8_dtc_disable() u16 {
+pub fn ra8_dtc_disable() u16 {
     return dtc.disable(Mmio{});
 }
 
-export fn ra8_dtc_reconfigure(base: ?*anyopaque) u16 {
-    return state.reconfigure(Mmio{}, C{}, base);
+pub fn ra8_dtc_reconfigure(base: ?*anyopaque) u16 {
+    return state_slot.ptr().*.reconfigure(Mmio{}, C{}, base);
 }
 
-export fn ra8_dtc_get_status(out: ?*u16) u16 {
+pub fn ra8_dtc_get_status(out: ?*u16) u16 {
     const o = out orelse return C.nullPtr(C{}, "out_mask must not be nullptr");
     o.* = dtc.status(Mmio{});
     return common.ok;
 }
 
-export fn ra8_dtc_clear_status(mask: u16) u16 {
+pub fn ra8_dtc_clear_status(mask: u16) u16 {
     return dtc.clearStatus(Mmio{}, mask);
 }
 
-export fn ra8_dtc_attach_handler(f: ?dtc.EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_dtc_attach_handler(f: ?dtc.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return state.attach(f, ctx);
+    return state_slot.ptr().*.attach(f, ctx);
 }
 
-export fn ra8_dtc_dispatch() void {
-    state.dispatch(Mmio{});
+pub fn ra8_dtc_dispatch() void {
+    state_slot.ptr().*.dispatch(Mmio{});
 }
 
-export fn ra8_dtc_describe(cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
+pub fn ra8_dtc_describe(cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
     return dtc.describe(C{}, cfg, if (ti) |t| &t.ti else null);
 }
 
-export fn ra8_dtc_bind_activation(slot: u16, cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
-    return state.bind(C{}, slot, cfg, if (ti) |t| &t.ti else null);
+pub fn ra8_dtc_bind_activation(slot: u16, cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
+    return state_slot.ptr().*.bind(C{}, slot, cfg, if (ti) |t| &t.ti else null);
 }
 
-export fn ra8_dtc_enter_stop() u16 {
+pub fn ra8_dtc_enter_stop() u16 {
     return dtc.enterStop(Mmio{}, C{});
 }
 
-export fn ra8_dtc_exit_stop() u16 {
+pub fn ra8_dtc_exit_stop() u16 {
     return dtc.exitStop(C{});
 }

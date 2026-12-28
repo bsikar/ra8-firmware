@@ -9,10 +9,10 @@ const irq = @import("internal/usb_irq.zig");
 
 const tag = "USB";
 
-const do_pick = @import("usb_core.zig").priv_pick;
+const do_pick = @import("usb_core.zig").pick;
 const usbhs_phy_bringup = @import("usb_phy.zig").usbhsPhyBringup;
 
-var handlers: irq.HandlerTable = .{};
+pub const handlers_slot = common.SharedVar(irq.HandlerTable, "__ra8_hal_usb_irq_handlers", .{});
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -44,42 +44,42 @@ const Ops = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?irq.EventFn, ctx: ?*anyopaque) void {
-    irq.attachHandler(&handlers, speed, fn_ptr, ctx);
+pub fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?irq.EventFn, ctx: ?*anyopaque) void {
+    irq.attachHandler(&handlers_slot.ptr().*, speed, fn_ptr, ctx);
 }
 
-export fn ra8_usb_dispatch(speed: u8) void {
-    irq.dispatch(Ops{}, &handlers, speed);
+pub fn ra8_usb_dispatch(speed: u8) void {
+    irq.dispatch(Ops{}, &handlers_slot.ptr().*, speed);
 }
 
-export fn ra8_usb_intsts0_snapshot(speed: u8) u16 {
+pub fn ra8_usb_intsts0_snapshot(speed: u8) u16 {
     return irq.intsts0Snapshot(Ops{}, speed);
 }
 
-export fn ra8_usb_enter_stop(speed: u8) u16 {
+pub fn ra8_usb_enter_stop(speed: u8) u16 {
     return irq.enterStop(Ops{}, speed);
 }
 
-export fn ra8_usb_exit_stop(speed: u8) u16 {
+pub fn ra8_usb_exit_stop(speed: u8) u16 {
     return irq.exitStop(Ops{}, speed);
 }
 
-export fn ra8_usb_host_init(speed: u8) u16 {
+pub fn ra8_usb_host_init(speed: u8) u16 {
     return irq.hostInit(Ops{}, speed);
 }
 
-export fn ra8_usb_host_deinit(speed: u8) u16 {
+pub fn ra8_usb_host_deinit(speed: u8) u16 {
     return irq.hostDeinit(Ops{}, speed);
 }
 
-export fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16 {
+pub fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16 {
     return irq.hostBusReset(Ops{}, speed, assert_reset);
 }
 
-export fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16 {
+pub fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16 {
     return irq.hostSetUact(Ops{}, speed, enable);
 }
 
-export fn ra8_usb_host_setup_request(speed: u8, setup: ?*const core.SetupPacket) u16 {
+pub fn ra8_usb_host_setup_request(speed: u8, setup: ?*const core.SetupPacket) u16 {
     return irq.hostSetupRequest(Ops{}, speed, setup);
 }

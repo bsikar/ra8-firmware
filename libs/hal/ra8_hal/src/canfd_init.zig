@@ -23,7 +23,7 @@ const canfd_internal_open_channel = canfd_mode.openChannel;
 const canfd_internal_set_channel_mode = canfd_mode.setChannelMode;
 
 /// Static C flag `s_canfd_clock_inited`: the clock block runs once per boot.
-var clock_inited: bool = false;
+pub const clock_inited_slot = common.SharedVar(bool, "__ra8_hal_canfd_init_clock_inited", false);
 
 fn sys8(off: usize) *volatile u8 {
     return @ptrFromInt(sys_base + off);
@@ -76,10 +76,10 @@ const Hw = struct {
     }
 };
 
-export fn ra8_canfd_init(channel: u8) u16 {
-    return ini.init(Hw{}, channel, &clock_inited);
+pub fn ra8_canfd_init(channel: u8) u16 {
+    return ini.init(Hw{}, channel, &clock_inited_slot.ptr().*);
 }
 
-export fn ra8_canfd_deinit(channel: u8) u16 {
+pub fn ra8_canfd_deinit(channel: u8) u16 {
     return ini.deinit(Hw{}, channel);
 }

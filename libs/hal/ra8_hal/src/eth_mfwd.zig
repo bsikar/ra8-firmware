@@ -23,11 +23,11 @@ const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void
 const tag = "ETHMFW";
 const window: mfwd.Window = .{};
 
-var handler_fn: ?EventFn = null;
-var handler_ctx: ?*anyopaque = null;
+pub const handler_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_eth_mfwd_handler_fn", null);
+pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_mfwd_handler_ctx", null);
 
 /// `ra8_err_t ra8_eth_mfwd_init(void)`.
-export fn ra8_eth_mfwd_init() u16 {
+pub fn ra8_eth_mfwd_init() u16 {
     const err = common.ra8_mstp_enable(mstp_eswm);
     if (err != val_ok) {
         ra8_log_emit_error(tag, "mfwd_init: mstp enable");
@@ -40,15 +40,15 @@ export fn ra8_eth_mfwd_init() u16 {
 }
 
 /// `ra8_err_t ra8_eth_mfwd_deinit(void)`.
-export fn ra8_eth_mfwd_deinit() u16 {
+pub fn ra8_eth_mfwd_deinit() u16 {
     mfwd.quiesce(window);
-    handler_fn = null;
-    handler_ctx = null;
+    handler_fn_slot.ptr().* = null;
+    handler_ctx_slot.ptr().* = null;
     return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_get_status(uint32_t* out_mask)`.
-export fn ra8_eth_mfwd_get_status(out_mask: ?*u32) u16 {
+pub fn ra8_eth_mfwd_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         ra8_log_emit_error(tag, "out_mask must not be nullptr");
         return val_err_null_ptr;
@@ -58,40 +58,40 @@ export fn ra8_eth_mfwd_get_status(out_mask: ?*u32) u16 {
 }
 
 /// `ra8_err_t ra8_eth_mfwd_clear_status(uint32_t mask)`.
-export fn ra8_eth_mfwd_clear_status(mask: u32) u16 {
+pub fn ra8_eth_mfwd_clear_status(mask: u32) u16 {
     mfwd.clearStatus(window, mask);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_mfwd_attach_handler(ra8_eth_mfwd_event_fn_t fn, void* ctx)`.
-export fn ra8_eth_mfwd_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    handler_fn = func;
-    handler_ctx = ctx;
+pub fn ra8_eth_mfwd_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
+    handler_fn_slot.ptr().* = func;
+    handler_ctx_slot.ptr().* = ctx;
     return val_ok;
 }
 
 /// `void ra8_eth_mfwd_dispatch(void)`: ISR-safe; latches the handler, clears
 /// STS through ICLR, then calls it with what was pending.
-export fn ra8_eth_mfwd_dispatch() void {
-    const func = handler_fn;
-    const ctx = handler_ctx;
+pub fn ra8_eth_mfwd_dispatch() void {
+    const func = handler_fn_slot.ptr().*;
+    const ctx = handler_ctx_slot.ptr().*;
     const mask = mfwd.takeStatus(window);
     if (func) |f| f(ctx, mask);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_enter_stop(void)`.
-export fn ra8_eth_mfwd_enter_stop() u16 {
+pub fn ra8_eth_mfwd_enter_stop() u16 {
     window.reg(mfwd.off_ctrl).* = 0;
     return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_exit_stop(void)`.
-export fn ra8_eth_mfwd_exit_stop() u16 {
+pub fn ra8_eth_mfwd_exit_stop() u16 {
     return common.ra8_mstp_enable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_set_forwarding_masks(const uint8_t port_masks[3])`.
-export fn ra8_eth_mfwd_set_forwarding_masks(port_masks: ?*const [mfwd.port_count]u8) u16 {
+pub fn ra8_eth_mfwd_set_forwarding_masks(port_masks: ?*const [mfwd.port_count]u8) u16 {
     const masks = port_masks orelse {
         ra8_log_emit_error(tag, "set_forwarding_masks: null arg");
         return val_err_null_ptr;
@@ -101,7 +101,7 @@ export fn ra8_eth_mfwd_set_forwarding_masks(port_masks: ?*const [mfwd.port_count
 }
 
 /// `ra8_err_t ra8_eth_mfwd_route_queue(uint8_t port, uint8_t queue_index)`.
-export fn ra8_eth_mfwd_route_queue(port: u8, queue_index: u8) u16 {
+pub fn ra8_eth_mfwd_route_queue(port: u8, queue_index: u8) u16 {
     mfwd.routeQueue(window, port, queue_index) catch {
         ra8_log_emit_error(tag, "mfwd_route_queue: invalid port or queue");
         return val_err_invalid_arg;

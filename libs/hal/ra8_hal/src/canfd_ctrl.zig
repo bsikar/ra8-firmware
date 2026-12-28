@@ -5,6 +5,6 @@
 
 const impl = @import("direct/canfd_ctrl.zig");
 
-export fn ra8_canfd_set_test_mode(channel: u8, mode: u32) u16 {
+pub fn ra8_canfd_set_test_mode(channel: u8, mode: u32) u16 {
     return impl.ra8_canfd_set_test_mode(channel, mode);
 }

@@ -5,10 +5,10 @@
 
 const impl = @import("direct/pwr.zig");
 
-export fn ra8_pwr_init() u16 {
+pub fn ra8_pwr_init() u16 {
     return impl.ra8_pwr_init();
 }
 
-export fn ra8_pwr_get_clock_hz(id: u8, out_hz: ?*u32) u16 {
+pub fn ra8_pwr_get_clock_hz(id: u8, out_hz: ?*u32) u16 {
     return impl.ra8_pwr_get_clock_hz(id, out_hz);
 }

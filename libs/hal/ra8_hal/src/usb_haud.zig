@@ -9,17 +9,53 @@ const haud = @import("internal/usb_haud.zig");
 
 const tag = "USBHAUD";
 
-extern fn ra8_usb_host_init(speed: u8) u16;
-extern fn ra8_usb_host_deinit(speed: u8) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16;
-extern fn ra8_usb_host_setup_request(speed: u8, setup: *const hc.SetupPacket) u16;
-extern fn ra8_usb_set_address(speed: u8, addr: u8) u16;
-extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u8, mp: u16) u16;
-extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
-extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
+inline fn ra8_usb_host_init(_p0: u8) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_deinit(_p0: u8) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_set_uact;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_bus_reset;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_setup_request(_p0: u8, _p1: *const hc.SetupPacket) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_setup_request;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_set_address(_p0: u8, _p1: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_set_address;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8, _p5: u16) u16 {
+    const target = @import("usb_device.zig").ra8_usb_configure_endpoint;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
+}
+inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u16) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_out;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
 
-var state: haud.State = .{};
+pub const state_slot = common.SharedVar(haud.State, "__ra8_hal_usb_haud_state", .{});
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -54,30 +90,30 @@ const Ops = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_usb_haud_init(speed: u8) u16 {
-    return haud.init(Ops{}, &state, speed);
+pub fn ra8_usb_haud_init(speed: u8) u16 {
+    return haud.init(Ops{}, &state_slot.ptr().*, speed);
 }
-export fn ra8_usb_haud_close() u16 {
-    return haud.close(Ops{}, &state);
+pub fn ra8_usb_haud_close() u16 {
+    return haud.close(Ops{}, &state_slot.ptr().*);
 }
-export fn ra8_usb_haud_attach_callback(on_attach: ?haud.AttachFn, ctx: ?*anyopaque) u16 {
-    return haud.attachCallback(&state, on_attach, ctx);
+pub fn ra8_usb_haud_attach_callback(on_attach: ?haud.AttachFn, ctx: ?*anyopaque) u16 {
+    return haud.attachCallback(&state_slot.ptr().*, on_attach, ctx);
 }
-export fn ra8_usb_haud_set_format(channel_count: u8, bits_per_sample: u8, sample_rate_hz: u32) u16 {
-    return haud.setFormat(Ops{}, &state, channel_count, bits_per_sample, sample_rate_hz);
+pub fn ra8_usb_haud_set_format(channel_count: u8, bits_per_sample: u8, sample_rate_hz: u32) u16 {
+    return haud.setFormat(Ops{}, &state_slot.ptr().*, channel_count, bits_per_sample, sample_rate_hz);
 }
-export fn ra8_usb_haud_set_volume(channel: u8, volume: i16) u16 {
-    return haud.setVolume(Ops{}, &state, channel, volume);
+pub fn ra8_usb_haud_set_volume(channel: u8, volume: i16) u16 {
+    return haud.setVolume(Ops{}, &state_slot.ptr().*, channel, volume);
 }
-export fn ra8_usb_haud_set_mute(channel: u8, mute: bool) u16 {
-    return haud.setMute(Ops{}, &state, channel, mute);
+pub fn ra8_usb_haud_set_mute(channel: u8, mute: bool) u16 {
+    return haud.setMute(Ops{}, &state_slot.ptr().*, channel, mute);
 }
-export fn ra8_usb_haud_send_samples(buf: ?[*]const u8, len_bytes: u16) u16 {
-    return haud.sendSamples(Ops{}, &state, buf, len_bytes);
+pub fn ra8_usb_haud_send_samples(buf: ?[*]const u8, len_bytes: u16) u16 {
+    return haud.sendSamples(Ops{}, &state_slot.ptr().*, buf, len_bytes);
 }
-export fn ra8_usb_haud_recv_samples(buf: ?[*]u8, max_len_bytes: u16, got_len_bytes: ?*u16) u16 {
-    return haud.recvSamples(Ops{}, &state, buf, max_len_bytes, got_len_bytes);
+pub fn ra8_usb_haud_recv_samples(buf: ?[*]u8, max_len_bytes: u16, got_len_bytes: ?*u16) u16 {
+    return haud.recvSamples(Ops{}, &state_slot.ptr().*, buf, max_len_bytes, got_len_bytes);
 }
-export fn ra8_usb_haud_step() u16 {
-    return haud.step(Ops{}, &state);
+pub fn ra8_usb_haud_step() u16 {
+    return haud.step(Ops{}, &state_slot.ptr().*);
 }

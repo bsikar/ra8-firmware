@@ -11,7 +11,9 @@ const tamper = @import("internal/bkup_tamper.zig");
 /// Log tag, as `g_bkup_tag` was.
 const tag = "BKUP";
 
-extern var ra8_bkup_initialized: bool;
+inline fn ra8_bkup_initialized_ptr() *bool {
+    return @ptrCast(@alignCast(@import("bkup.zig").ra8_bkup_initialized_slot.ptr()));
+}
 const bkup_internal = @import("internal/bkup.zig");
 fn bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {
     const BkupMmio = struct {
@@ -56,7 +58,7 @@ const C = struct {
     }
     pub const info = common.Log(tag).info;
     pub fn setInitialized(_: C) void {
-        ra8_bkup_initialized = true;
+        ra8_bkup_initialized_ptr().* = true;
     }
     pub fn rmw(_: C, off: usize, mask: u8, enable: bool, unlock_val: u16) void {
         bkup_internal_rmw8(reg8(off), mask, enable, unlock_val);

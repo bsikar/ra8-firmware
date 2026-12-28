@@ -9,15 +9,51 @@ const cdc = @import("internal/usb_cdc.zig");
 
 const tag = "USBCDC";
 
-extern fn ra8_usb_device_init(speed: u8) u16;
-extern fn ra8_usb_device_deinit(speed: u8) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) u16;
-extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u8, mp: u16) u16;
-extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
-extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
-extern fn ra8_usb_dcp_out_arm(speed: u8) u16;
-extern fn ra8_usb_dcp_out_read(speed: u8, buf: [*]u8, cap: u16, out_rx: *u16) u16;
-extern fn ra8_usb_control_response(speed: u8, accept: bool) u16;
+inline fn ra8_usb_device_init(_p0: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_device_deinit(_p0: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_device_attach(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_attach;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8, _p5: u16) u16 {
+    const target = @import("usb_device.zig").ra8_usb_configure_endpoint;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
+}
+inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u16) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_out;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
+inline fn ra8_usb_dcp_out_arm(_p0: u8) u16 {
+    const target = @import("usb_host_ctrl.zig").ra8_usb_dcp_out_arm;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_dcp_out_read(_p0: u8, _p1: [*]u8, _p2: u16, _p3: *u16) u16 {
+    const target = @import("usb_host_ctrl.zig").ra8_usb_dcp_out_read;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_usb_control_response(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_control_response;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 const Usb = struct {
     pub fn deviceInit(_: Usb, speed: u8) u16 {
@@ -52,7 +88,7 @@ const Usb = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-var state: cdc.State = .{};
+pub const state_slot = common.SharedVar(cdc.State, "__ra8_hal_usb_cdc_state", .{});
 
 fn fail(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -60,49 +96,49 @@ fn fail(msg: [:0]const u8) u16 {
 }
 
 /// Test-only helper exported for host integration tests.
-export fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) void {
-    cdc.applyLineCoding(&state, data, len);
+pub fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) void {
+    cdc.applyLineCoding(&state_slot.ptr().*, data, len);
 }
 
-export fn ra8_usb_cdc_init(speed: u8) u16 {
-    return cdc.init(&state, Usb{}, speed);
+pub fn ra8_usb_cdc_init(speed: u8) u16 {
+    return cdc.init(&state_slot.ptr().*, Usb{}, speed);
 }
 
-export fn ra8_usb_cdc_deinit() u16 {
-    return cdc.deinit(&state, Usb{});
+pub fn ra8_usb_cdc_deinit() u16 {
+    return cdc.deinit(&state_slot.ptr().*, Usb{});
 }
 
-export fn ra8_usb_cdc_attach(attached: bool) u16 {
-    return cdc.attach(&state, Usb{}, attached);
+pub fn ra8_usb_cdc_attach(attached: bool) u16 {
+    return cdc.attach(&state_slot.ptr().*, Usb{}, attached);
 }
 
-export fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) u16 {
-    return cdc.send(&state, Usb{}, data, len);
+pub fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) u16 {
+    return cdc.send(&state_slot.ptr().*, Usb{}, data, len);
 }
 
-export fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
+pub fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     const buf = out_buf orelse return fail("cdc_recv: out_buf");
     const len = inout_len orelse return fail("cdc_recv: inout_len");
-    return cdc.recv(&state, Usb{}, buf, len);
+    return cdc.recv(&state_slot.ptr().*, Usb{}, buf, len);
 }
 
-export fn ra8_usb_cdc_handle_setup(setup: ?*const cdc.Setup) u16 {
+pub fn ra8_usb_cdc_handle_setup(setup: ?*const cdc.Setup) u16 {
     const s = setup orelse return fail("handle_setup: setup");
-    return cdc.handleSetup(&state, Usb{}, s);
+    return cdc.handleSetup(&state_slot.ptr().*, Usb{}, s);
 }
 
-export fn ra8_usb_cdc_get_line_coding(out: ?*cdc.LineCoding) u16 {
+pub fn ra8_usb_cdc_get_line_coding(out: ?*cdc.LineCoding) u16 {
     const o = out orelse return fail("get_line_coding: out");
-    if (!state.initialized) return common.err_invalid_state;
-    o.* = state.coding;
+    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
+    o.* = state_slot.ptr().*.coding;
     return common.ok;
 }
 
-export fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) u16 {
+pub fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) u16 {
     const d = out_dtr orelse return fail("get_line_state: out_dtr");
     const r = out_rts orelse return fail("get_line_state: out_rts");
-    if (!state.initialized) return common.err_invalid_state;
-    d.* = state.dtr;
-    r.* = state.rts;
+    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
+    d.* = state_slot.ptr().*.dtr;
+    r.* = state_slot.ptr().*.rts;
     return common.ok;
 }

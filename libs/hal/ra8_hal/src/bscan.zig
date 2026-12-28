@@ -16,7 +16,7 @@ const ra8_log_emit_info_val = common.logInfoVal;
 const ra8_log_emit_error = common.logError;
 
 const tag = "BSCAN";
-var state: bscan.State = .{};
+pub const state_slot = common.SharedVar(bscan.State, "__ra8_hal_bscan_state", .{});
 
 fn code(err: bscan.Error) u16 {
     return switch (err) {
@@ -26,47 +26,47 @@ fn code(err: bscan.Error) u16 {
 }
 
 /// `ra8_err_t ra8_bscan_init(void)`.
-export fn ra8_bscan_init() u16 {
-    state.init();
+pub fn ra8_bscan_init() u16 {
+    state_slot.ptr().*.init();
     ra8_log_emit_info(tag, "bscan init");
     return val_ok;
 }
 
 /// `ra8_err_t ra8_bscan_deinit(void)`.
-export fn ra8_bscan_deinit() u16 {
-    state.deinit();
+pub fn ra8_bscan_deinit() u16 {
+    state_slot.ptr().*.deinit();
     return val_ok;
 }
 
 /// `ra8_err_t ra8_bscan_get_idcode(uint32_t* out)`.
-export fn ra8_bscan_get_idcode(out: ?*u32) u16 {
+pub fn ra8_bscan_get_idcode(out: ?*u32) u16 {
     const dst = out orelse {
         ra8_log_emit_error(tag, "out must not be nullptr");
         return val_err_null_ptr;
     };
-    dst.* = state.idcode() catch |err| return code(err);
+    dst.* = state_slot.ptr().*.idcode() catch |err| return code(err);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_bscan_get_status(ra8_bscan_status_t* out)`.
-export fn ra8_bscan_get_status(out: ?*bscan.Status) u16 {
+pub fn ra8_bscan_get_status(out: ?*bscan.Status) u16 {
     const dst = out orelse {
         ra8_log_emit_error(tag, "out must not be nullptr");
         return val_err_null_ptr;
     };
-    dst.* = state.status();
+    dst.* = state_slot.ptr().*.status();
     return val_ok;
 }
 
 /// `ra8_err_t ra8_bscan_clear_status(uint32_t mask)`.
-export fn ra8_bscan_clear_status(mask: u32) u16 {
-    state.clear(mask) catch |err| return code(err);
+pub fn ra8_bscan_clear_status(mask: u32) u16 {
+    state_slot.ptr().*.clear(mask) catch |err| return code(err);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_bscan_set_instruction(Ra8BscanInstr instr)`.
-export fn ra8_bscan_set_instruction(instr: u8) u16 {
-    state.setInstruction(instr) catch |err| return code(err);
+pub fn ra8_bscan_set_instruction(instr: u8) u16 {
+    state_slot.ptr().*.setInstruction(instr) catch |err| return code(err);
     ra8_log_emit_info_val(tag, "set instruction", instr);
     return val_ok;
 }

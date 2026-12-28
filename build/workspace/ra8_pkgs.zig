@@ -71,64 +71,6 @@ fn parseOfs(raw: []const u8, label: []const u8) u32 {
     };
 }
 
-const hal_units = [_][]const u8{
-    "ofs_words",          "eth",              "canfd",              "layer3_switch",
-    "icu",                "iwdt",             "npu_quant",          "glcdc_gamma",
-    "elc",                "epaper_devinfo",   "eth_coma",           "bscan",
-    "eth_mfwd",           "fuelgauge",        "sram_security",      "bkup_security",
-    "lpm_graphics",       "lpm_ulpt",         "i3c_i2c_peripheral", "ether_phy",
-    "mpc",                "doc",              "cac",                "epaper_geom",
-    "pwr",                "sau",              "ethosu",             "crc",
-    "mipi_phy_ops",       "spi_b_dma",        "tsn",                "acmphs",
-    "sci_spi",            "canfd_timing",     "dotf_power",         "usb_pvnd",
-    "canfd_afl",          "cgc_eswclk",       "dac_b",              "usb_pprn",
-    "canfd_frame",        "dtc",              "eth_gptp",           "etha_tas",
-    "etha_stats",         "sci_dma_isr",      "ceu_init_regs",      "usb_pmsc_scsi",
-    "pdm",                "spi_b_target",     "ulpt",               "poeg",
-    "bkup_tamper",        "bkup",             "glcdc_layer",        "ssie_stream",
-    "ipc_sem_ring",       "sdramc",           "adc_selfdiag",       "cache",
-    "usb_paud",           "eth_link",         "smbus",              "usb_cdc",
-    "lvd_events",         "mipi_csi_irq",     "mipi_dsi_cmd",       "mipi_csi_status",
-    "mipi_csi_config",    "mipi_csi_info",    "mipi_csi_lifecycle", "mipi_dsi_lanes",
-    "mipi_dsi_lifecycle", "mipi_dsi_status",  "mipi_dsi_video",     "mipi_dsi_dispatch",
-    "fpu_probe",          "mipi_dsi_command", "i3c_i2c_control",    "i2c_status",
-    "i2c_clock",          "mstp_ids",         "mstp",               "isr_globals",
-    "i2c_config",         "exit_stop",        "forwarders",         "dma",
-    "usb_phid",           "lvd_runtime",      "rmac_phy",           "rmac_mgmt",
-    "dmac",               "eth_gwca_queue",   "reset",              "sci_lin",
-    "usb_host_bulk",      "flash_irq",        "usb_pmsc",           "ble",
-    "gpio_pins",          "isr",              "rmac_phy_drv",       "gpio",
-    "dual_core",          "i2c_target",       "usb_hhub",           "usb_composite",
-    "vreg",               "rsip_devsec",      "rsip_protected",     "touch",
-    "sdcard",             "lpm",              "cnecc",              "lvd",
-    "sram",               "pdg",              "agt",                "gpt",
-    "flash_arc",          "flash_ctl",        "flash_cfgset",       "etha_cfg",
-    "etha_irq",           "etha_cbs",         "etha_life",          "i3c_ctl",
-    "i3c_life",           "i3c_ccc",          "i3c_xfer",           "i3c_i2c_mode",
-    "i3c_ibi",            "dotf_status",      "dotf_handler",       "dotf_state",
-    "dotf_life",          "dotf_region",      "dotf_ctrl",          "dotf_key",
-    "eth_gwca_events",    "eth_gwca_mode",    "eth_gwca_bringup",   "eth_gwca_life",
-    "rtc_events",         "rtc_stop",         "rtc_calendar",       "rtc_init",
-    "eth_gwca_rx",        "eth_gwca_recv",    "eth_gwca_send",      "eth_gwca_open",
-    "canfd_events",       "canfd_ctrl",       "canfd_filter",       "canfd_mode",
-    "canfd_init",         "xspi_events",      "xspi_xip",           "xspi_reset",
-    "xspi_init",          "xspi_cmd",         "xspi_read",          "xspi_program",
-    "i2c_xfer",           "wdt_ofs",          "wdt_timing",         "wdt_subs",
-    "wdt_ctrl",           "spi_b_clock",      "spi_b_events",       "spi_b_setup",
-    "spi_b_xfer",         "sci_cfg",          "sci_ctl",            "drw",
-    "drw_draw",           "drw_mve",          "drw_mve_blit",       "cgc",
-    "adc",                "dlm",              "npu",                "npu_loader",
-    "sdhi",               "flash",            "eth_core",           "rmac",
-    "glcdc",              "mipi_phy",         "mipi_phy_timing",    "epaper",
-    "sci",                "i3c_i2c",          "ssie",               "ipc",
-    "ceu",                "vin",              "rsip",               "rsip_cipher",
-    "rsip_asym",          "rsip_ecc",         "rsip_rsa",           "rsip_key_injection",
-    "cgc_usb",            "usb_core",         "usb_phy",            "usb_device",
-    "usb_xfer",           "usb_irq",          "usb_host_ctrl",      "usb_hhid",
-    "usb_hcdc",           "usb_hcdc_ecm",     "usb_hmsc",           "usb_hmsc_enum",
-    "usb_haud",           "audio_source_pdm", "camera_source_ceu",  "camera_ov5640_open",
-};
-
 fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     const fw_if_mod = pb.depMod("if", "fw_if");
     const ra8_ext_mod = pb.addModule("ra8_ext", .{ .root_source_file = pb.path("src/ext/root.zig") });
@@ -136,31 +78,54 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
         .root_source_file = pb.path("src/regs/root.zig"),
         .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
+    const periph_ns = pb.opts.periph_ns_alias orelse false;
+    const off_tgt = pb.opts.off_target orelse !pb.isFreestanding();
+    const insecure_stub = pb.opts.insecure_stub_crypto orelse false;
+    const ofs1_val = parseOfs(pb.opts.ofs1 orelse "", "ofs1");
+    const ofs1_sec_val = parseOfs(pb.opts.ofs1_sec orelse "", "ofs1_sec");
+    const dlm_opt_in = pb.opts.dlm_lockdown_opt_in orelse false;
+
+    const mod_opts = pb.b.addOptions();
+    mod_opts.addOption(bool, "periph_ns_alias", periph_ns);
+    mod_opts.addOption(bool, "off_target", off_tgt);
+    mod_opts.addOption(bool, "insecure_stub_crypto", insecure_stub);
+    mod_opts.addOption(u32, "ofs1", ofs1_val);
+    mod_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
+    mod_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+    mod_opts.addOption(u8, "state_mode", 2);
+
+    const arc_opts = pb.b.addOptions();
+    arc_opts.addOption(bool, "periph_ns_alias", periph_ns);
+    arc_opts.addOption(bool, "off_target", off_tgt);
+    arc_opts.addOption(bool, "insecure_stub_crypto", insecure_stub);
+    arc_opts.addOption(u32, "ofs1", ofs1_val);
+    arc_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
+    arc_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+    arc_opts.addOption(u8, "state_mode", 1);
+
+    const audio_abi_types_mod = pb.depMod("fw_audio", "audio_abi_types");
+    const camera_abi_types_mod = pb.depMod("fw_camera", "camera_abi_types");
+    const mod_imps = &[_]Import{
+        .{ .name = "ra8_hal_options", .module = mod_opts.createModule() },
+        .{ .name = "fw_if", .module = fw_if_mod },
+        .{ .name = "ra8_regs", .module = ra8_regs_mod },
+        .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
+        .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
+    };
+    const arc_imps = &[_]Import{
+        .{ .name = "ra8_hal_options", .module = arc_opts.createModule() },
+        .{ .name = "fw_if", .module = fw_if_mod },
+        .{ .name = "ra8_regs", .module = ra8_regs_mod },
+        .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
+        .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
+    };
     _ = pb.addModule("ra8_hal", .{
         .root_source_file = pb.path("src/ra8_hal.zig"),
-        .imports = &.{
-            .{ .name = "fw_if", .module = fw_if_mod },
-            .{ .name = "ra8_regs", .module = ra8_regs_mod },
-        },
+        .imports = mod_imps,
     });
-    const opts = pb.b.addOptions();
-    opts.addOption(bool, "periph_ns_alias", pb.opts.periph_ns_alias orelse false);
-    opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
-    opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
-    opts.addOption(u32, "ofs1", parseOfs(pb.opts.ofs1 orelse "", "ofs1"));
-    opts.addOption(u32, "ofs1_sec", parseOfs(pb.opts.ofs1_sec orelse "", "ofs1_sec"));
-    opts.addOption(bool, "dlm_lockdown_opt_in", pb.opts.dlm_lockdown_opt_in orelse false);
     const unwind = freeUnwind(pb);
-    const imps = &[_]Import{
-        .{ .name = "ra8_hal_options", .module = opts.createModule() },
-        .{ .name = "fw_if", .module = fw_if_mod },
-        .{ .name = "audio_abi_types", .module = pb.depMod("fw_audio", "audio_abi_types") },
-        .{ .name = "camera_abi_types", .module = pb.depMod("fw_camera", "camera_abi_types") },
-    };
-    const lib = pb.staticLib("ra8_hal", addMod(pb, "src/hal_root.zig", imps, true, unwind), .{ .sections = true, .bundle_rt = .never });
-    for (hal_units) |unit| {
-        lib.root_module.addObject(addSectionObj(pb, pb.b.fmt("ra8_hal_{s}", .{unit}), addMod(pb, pb.b.fmt("src/{s}.zig", .{unit}), imps, true, unwind), false));
-    }
+    const lib = pb.staticLib("ra8_hal", addMod(pb, "src/hal_root.zig", arc_imps, true, unwind), .{ .sections = true, .bundle_rt = .never });
+    lib.root_module.addObject(addSectionObj(pb, "ra8_hal_ofs_words", addMod(pb, "src/ofs_words.zig", arc_imps, true, unwind), false));
     if (!pb.isFreestanding()) pb.addPkgCmdStep("freestanding-check", "freestanding-check");
 }
 

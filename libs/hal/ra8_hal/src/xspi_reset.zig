@@ -5,6 +5,6 @@
 
 const impl = @import("direct/xspi_reset.zig");
 
-export fn ra8_xspi_software_reset(instance: u8, cmd_bytes: u8) u16 {
+pub fn ra8_xspi_software_reset(instance: u8, cmd_bytes: u8) u16 {
     return impl.ra8_xspi_software_reset(instance, cmd_bytes);
 }

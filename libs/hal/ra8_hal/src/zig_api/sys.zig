@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` AGT, cache, DLM, DOC, and ELC drivers.
 
+const hal_common = @import("../hal_common.zig");
 const agt_mod = @import("../internal/agt.zig");
 const dlm_mod = @import("../internal/dlm.zig");
 const doc_mod = @import("../internal/doc.zig");
@@ -24,17 +25,61 @@ pub const agt = struct {
     pub const PulseCfg = agt_mod.PulseCfg;
     pub const CascadeCfg = agt_mod.CascadeCfg;
 
-    pub extern fn ra8_agt_start_free_run(channel: u8, reload: u16) callconv(.c) u16;
-    pub extern fn ra8_agt_stop(channel: u8) callconv(.c) u16;
-    pub extern fn ra8_agt_deinit(channel: u8) callconv(.c) u16;
-    pub extern fn ra8_agt_set_reload(channel: u8, reload: u16) callconv(.c) u16;
-    pub extern fn ra8_agt_get_status(channel: u8, out_mask: ?*u8) callconv(.c) u16;
-    pub extern fn ra8_agt_attach_handler(f: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
-    pub extern fn ra8_agt_dispatch(channel: u8) callconv(.c) void;
-    pub extern fn ra8_agt_enter_stop(channel: u8) callconv(.c) u16;
-    pub extern fn ra8_agt_exit_stop(channel: u8) callconv(.c) u16;
-    pub extern fn ra8_agt_start_pulse_output(channel: u8, cfg: ?*const PulseCfg) callconv(.c) u16;
-    pub extern fn ra8_agt_start_cascade(cfg: ?*const CascadeCfg) callconv(.c) u16;
+    pub inline fn ra8_agt_start_free_run(_p0: u8, _p1: u16) u16 {
+        const target = @import("../agt.zig").ra8_agt_start_free_run;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_agt_stop(_p0: u8) u16 {
+        const target = @import("../agt.zig").ra8_agt_stop;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_agt_deinit(_p0: u8) u16 {
+        const target = @import("../agt.zig").ra8_agt_deinit;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_agt_set_reload(_p0: u8, _p1: u16) u16 {
+        const target = @import("../agt.zig").ra8_agt_set_reload;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_agt_get_status(_p0: u8, _p1: ?*u8) u16 {
+        const target = @import("../agt.zig").ra8_agt_get_status;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_agt_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
+        const target = @import("../agt.zig").ra8_agt_attach_handler;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_agt_dispatch(_p0: u8) void {
+        const target = @import("../agt.zig").ra8_agt_dispatch;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        target(hal_common.coerceArg(P[0].?, _p0));
+    }
+    pub inline fn ra8_agt_enter_stop(_p0: u8) u16 {
+        const target = @import("../agt.zig").ra8_agt_enter_stop;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_agt_exit_stop(_p0: u8) u16 {
+        const target = @import("../agt.zig").ra8_agt_exit_stop;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_agt_start_pulse_output(_p0: u8, _p1: ?*const PulseCfg) u16 {
+        const target = @import("../agt.zig").ra8_agt_start_pulse_output;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_agt_start_cascade(_p0: ?*const CascadeCfg) u16 {
+        const target = @import("../agt.zig").ra8_agt_start_cascade;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
 };
 
 pub const cache = struct {
@@ -88,16 +133,53 @@ pub const dlm = struct {
     pub const DlmStatus = dlm_mod.DlmStatus;
     pub const DlmHw = dlm_mod.DlmHw;
 
-    pub extern fn ra8_dlm_is_opt_in_enabled() callconv(.c) bool;
-    pub extern fn ra8_dlm_default_hw() callconv(.c) ?*const DlmHw;
-    pub extern fn ra8_dlm_get_status_hw(hw: ?*const DlmHw, out_status: ?*DlmStatus) callconv(.c) u16;
-    pub extern fn ra8_dlm_get_status(out_status: ?*DlmStatus) callconv(.c) u16;
-    pub extern fn ra8_dlm_lockdown_debug_ports_hw(hw: ?*const DlmHw) callconv(.c) u16;
-    pub extern fn ra8_dlm_lockdown_debug_ports() callconv(.c) u16;
-    pub extern fn ra8_dlm_transition_recoverable_hw(hw: ?*const DlmHw, target_state: u8) callconv(.c) u16;
-    pub extern fn ra8_dlm_transition_recoverable(target_state: u8) callconv(.c) u16;
-    pub extern fn ra8_dlm_is_debugger_attached_hw(hw: ?*const DlmHw, out_attached: ?*bool) callconv(.c) u16;
-    pub extern fn ra8_dlm_is_debugger_attached(out_attached: ?*bool) callconv(.c) u16;
+    pub inline fn ra8_dlm_is_opt_in_enabled() bool {
+        const target = @import("../dlm.zig").ra8_dlm_is_opt_in_enabled;
+        return hal_common.coerceRet(bool, target());
+    }
+    pub inline fn ra8_dlm_default_hw() ?*const DlmHw {
+        const target = @import("../dlm.zig").ra8_dlm_default_hw;
+        return hal_common.coerceRet(?*const DlmHw, target());
+    }
+    pub inline fn ra8_dlm_get_status_hw(_p0: ?*const DlmHw, _p1: ?*DlmStatus) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_get_status_hw;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_dlm_get_status(_p0: ?*DlmStatus) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_get_status;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_dlm_lockdown_debug_ports_hw(_p0: ?*const DlmHw) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_lockdown_debug_ports_hw;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_dlm_lockdown_debug_ports() u16 {
+        const target = @import("../dlm.zig").ra8_dlm_lockdown_debug_ports;
+        return hal_common.coerceRet(u16, target());
+    }
+    pub inline fn ra8_dlm_transition_recoverable_hw(_p0: ?*const DlmHw, _p1: u8) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_transition_recoverable_hw;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_dlm_transition_recoverable(_p0: u8) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_transition_recoverable;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    pub inline fn ra8_dlm_is_debugger_attached_hw(_p0: ?*const DlmHw, _p1: ?*bool) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_is_debugger_attached_hw;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    pub inline fn ra8_dlm_is_debugger_attached(_p0: ?*bool) u16 {
+        const target = @import("../dlm.zig").ra8_dlm_is_debugger_attached;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
 };
 
 pub const doc = struct {

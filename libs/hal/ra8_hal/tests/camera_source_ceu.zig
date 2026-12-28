@@ -166,7 +166,7 @@ test "wait: a completed frame reports its bytes and clears what it observed" {
     model.data_size = 64;
     var state = bareState(128, policy.capture_format.image_capture, 4);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(err.ok, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(err.ok, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 128), bytes);
     try std.testing.expectEqual(policy.events.cpe, state.last_events);
     try std.testing.expectEqual(policy.events.cpe, model.cleared);
@@ -181,7 +181,7 @@ test "wait: a fatal fault abandons the frame even alongside completion" {
     model.stage(observed);
     var state = bareState(128, policy.capture_format.data_enable, 1);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(hw_error, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(hw_error, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(observed, state.last_events);
     try std.testing.expectEqual(@as(u32, 1), model.resets);
@@ -193,7 +193,7 @@ test "wait: sync traffic alone never terminates the bounded poll" {
     model.stage(sync);
     var state = bareState(128, policy.capture_format.image_capture, 3);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(hw_timeout, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(hw_timeout, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(sync, state.last_events);
     try std.testing.expectEqual(@as(u32, 3), model.delays);
     try std.testing.expectEqual(@as(u32, 1), model.resets);
@@ -204,7 +204,7 @@ test "wait: completion on a later poll still reports the frame" {
     model.events_by_poll = .{ policy.events.hd, policy.events.hd, policy.events.cpe } ++ @as([5]u32, @splat(0));
     var state = bareState(256, policy.capture_format.image_capture, 8);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(err.ok, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(err.ok, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 256), bytes);
     try std.testing.expectEqual(policy.events.hd | policy.events.cpe, state.last_events);
 }
@@ -214,7 +214,7 @@ test "wait: a failed status read is forwarded before any event is recorded" {
     model.status_err = hw_unmapped;
     var state = bareState(128, policy.capture_format.image_capture, 4);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(hw_unmapped, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(hw_unmapped, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), state.last_events);
     try std.testing.expectEqual(@as(u32, 0), model.resets);
 }
@@ -225,7 +225,7 @@ test "wait: a failed software reset is reported in place of the fault it cleared
     model.reset_err = hw_unmapped;
     var state = bareState(128, policy.capture_format.image_capture, 2);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(hw_unmapped, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(hw_unmapped, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(policy.events.firewall, state.last_events);
 }
 
@@ -234,7 +234,7 @@ test "wait: a failed software reset substitutes on the expiry leg too" {
     model.reset_err = hw_unmapped;
     var state = bareState(128, policy.capture_format.image_capture, 1);
     var bytes: u32 = 0;
-    try std.testing.expectEqual(hw_unmapped, source.priv_cam_ceu_wait_for_frame(&state, &bytes));
+    try std.testing.expectEqual(hw_unmapped, source.waitForFrameCeu(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), state.last_events);
 }
 

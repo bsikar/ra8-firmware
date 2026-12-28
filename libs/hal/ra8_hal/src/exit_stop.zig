@@ -5,18 +5,18 @@
 
 const impl = @import("direct/exit_stop.zig");
 
-export fn ra8_adc_exit_stop() u16 {
+pub fn ra8_adc_exit_stop() u16 {
     return impl.ra8_adc_exit_stop();
 }
 
-export fn ra8_ceu_exit_stop() u16 {
+pub fn ra8_ceu_exit_stop() u16 {
     return impl.ra8_ceu_exit_stop();
 }
 
-export fn ra8_eth_exit_stop() u16 {
+pub fn ra8_eth_exit_stop() u16 {
     return impl.ra8_eth_exit_stop();
 }
 
-export fn ra8_eth_gwca_exit_stop() u16 {
+pub fn ra8_eth_gwca_exit_stop() u16 {
     return impl.ra8_eth_gwca_exit_stop();
 }

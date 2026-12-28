@@ -9,7 +9,7 @@ const rsip = @import("internal/rsip.zig");
 
 const tag: [:0]const u8 = "RSIP";
 
-var state: rsip.State = .{};
+pub const state_slot = common.SharedVar(rsip.State, "__ra8_hal_rsip_state", .{});
 
 const Hw = struct {
     fn reg32(off: u16) *volatile u32 {
@@ -35,15 +35,15 @@ const Hw = struct {
     }
 };
 
-export fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
+pub fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
     return rsip.init(Hw{}, cfg);
 }
 
-export fn ra8_rsip_deinit() u16 {
-    return rsip.deinit(Hw{}, &state);
+pub fn ra8_rsip_deinit() u16 {
+    return rsip.deinit(Hw{}, &state_slot.ptr().*);
 }
 
-export fn ra8_rsip_get_status(out: ?*u32) u16 {
+pub fn ra8_rsip_get_status(out: ?*u32) u16 {
     const p = out orelse {
         common.logError(tag, "out must not be nullptr");
         return common.err_null_ptr;
@@ -52,64 +52,64 @@ export fn ra8_rsip_get_status(out: ?*u32) u16 {
     return common.ok;
 }
 
-export fn ra8_rsip_clear_status(mask: u32) u16 {
+pub fn ra8_rsip_clear_status(mask: u32) u16 {
     return rsip.clearStatus(Hw{}, mask);
 }
 
-export fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
-    state.fn_cb = fn_cb;
-    state.ctx = ctx;
+pub fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
+    state_slot.ptr().*.fn_cb = fn_cb;
+    state_slot.ptr().*.ctx = ctx;
     return common.ok;
 }
 
-export fn ra8_rsip_dispatch() void {
-    rsip.dispatch(Hw{}, &state);
+pub fn ra8_rsip_dispatch() void {
+    rsip.dispatch(Hw{}, &state_slot.ptr().*);
 }
 
-export fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) u16 {
+pub fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) u16 {
     return rsip.trngRead(Hw{}, buf, len);
 }
 
-export fn ra8_rsip_sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 {
+pub fn ra8_rsip_sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) u16 {
     return rsip.sha256OneShot(Hw{}, msg, msg_len, digest);
 }
 
-export fn ra8_rsip_sha256_init(ctx: ?*rsip.Sha256Ctx) u16 {
+pub fn ra8_rsip_sha256_init(ctx: ?*rsip.Sha256Ctx) u16 {
     return rsip.sha256Init(Hw{}, ctx);
 }
 
-export fn ra8_rsip_sha256_update(ctx: ?*rsip.Sha256Ctx, data: ?[*]const u8, len: u32) u16 {
+pub fn ra8_rsip_sha256_update(ctx: ?*rsip.Sha256Ctx, data: ?[*]const u8, len: u32) u16 {
     return rsip.sha256Update(Hw{}, ctx, data, len);
 }
 
-export fn ra8_rsip_sha256_final(ctx: ?*rsip.Sha256Ctx, digest_out: ?[*]u8) u16 {
+pub fn ra8_rsip_sha256_final(ctx: ?*rsip.Sha256Ctx, digest_out: ?[*]u8) u16 {
     return rsip.sha256Final(Hw{}, ctx, digest_out);
 }
 
-export fn ra8_rsip_hmac_sha256_init(ctx: ?*rsip.HmacSha256Ctx, key: ?[*]const u8, key_len: u32) u16 {
+pub fn ra8_rsip_hmac_sha256_init(ctx: ?*rsip.HmacSha256Ctx, key: ?[*]const u8, key_len: u32) u16 {
     return rsip.hmacSha256Init(Hw{}, ctx, key, key_len);
 }
 
-export fn ra8_rsip_hmac_sha256_update(ctx: ?*rsip.HmacSha256Ctx, data: ?[*]const u8, len: u32) u16 {
+pub fn ra8_rsip_hmac_sha256_update(ctx: ?*rsip.HmacSha256Ctx, data: ?[*]const u8, len: u32) u16 {
     return rsip.hmacSha256Update(Hw{}, ctx, data, len);
 }
 
-export fn ra8_rsip_hmac_sha256_final(ctx: ?*rsip.HmacSha256Ctx, mac_out: ?[*]u8) u16 {
+pub fn ra8_rsip_hmac_sha256_final(ctx: ?*rsip.HmacSha256Ctx, mac_out: ?[*]u8) u16 {
     return rsip.hmacSha256Final(Hw{}, ctx, mac_out);
 }
 
-export fn ra8_rsip_enter_stop() u16 {
+pub fn ra8_rsip_enter_stop() u16 {
     return rsip.enterStop(Hw{});
 }
 
-export fn ra8_rsip_exit_stop() u16 {
+pub fn ra8_rsip_exit_stop() u16 {
     return rsip.exitStop(Hw{});
 }
 
-export fn ra8_rsip_get_backend(op: u8) u8 {
+pub fn ra8_rsip_get_backend(op: u8) u8 {
     return rsip.getBackend(op);
 }
 
-export fn ra8_rsip_backend_name(backend: u8) [*:0]const u8 {
+pub fn ra8_rsip_backend_name(backend: u8) [*:0]const u8 {
     return rsip.backendName(backend).ptr;
 }

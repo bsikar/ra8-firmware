@@ -28,11 +28,11 @@ const HostEval = struct {
 };
 const window: coma.Window = .{ .delay_iters = if (common.hosted) 0 else 3_000_000 };
 
-var handler_fn: ?EventFn = null;
-var handler_ctx: ?*anyopaque = null;
+pub const handler_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_eth_coma_handler_fn", null);
+pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_coma_handler_ctx", null);
 
 /// `ra8_err_t ra8_eth_coma_init(void)`.
-export fn ra8_eth_coma_init() u16 {
+pub fn ra8_eth_coma_init() u16 {
     const err = common.ra8_mstp_enable(mstp_eswm);
     if (err != val_ok) {
         ra8_log_emit_error(tag, "coma_init: mstp enable");
@@ -45,15 +45,15 @@ export fn ra8_eth_coma_init() u16 {
 }
 
 /// `ra8_err_t ra8_eth_coma_deinit(void)`.
-export fn ra8_eth_coma_deinit() u16 {
+pub fn ra8_eth_coma_deinit() u16 {
     coma.quiesce(window);
-    handler_fn = null;
-    handler_ctx = null;
+    handler_fn_slot.ptr().* = null;
+    handler_ctx_slot.ptr().* = null;
     return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_coma_bringup(void)`.
-export fn ra8_eth_coma_bringup() u16 {
+pub fn ra8_eth_coma_bringup() u16 {
     coma.bringupEval(window, HostEval{}) catch {
         ra8_log_emit_error(tag, "coma_bringup: CABPIRM.BPR timeout");
         return val_err_hw_timeout;
@@ -63,7 +63,7 @@ export fn ra8_eth_coma_bringup() u16 {
 }
 
 /// `ra8_err_t ra8_eth_coma_get_status(uint32_t* out_mask)`.
-export fn ra8_eth_coma_get_status(out_mask: ?*u32) u16 {
+pub fn ra8_eth_coma_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         ra8_log_emit_error(tag, "out_mask must not be nullptr");
         return val_err_null_ptr;
@@ -73,34 +73,34 @@ export fn ra8_eth_coma_get_status(out_mask: ?*u32) u16 {
 }
 
 /// `ra8_err_t ra8_eth_coma_clear_status(uint32_t mask)`.
-export fn ra8_eth_coma_clear_status(mask: u32) u16 {
+pub fn ra8_eth_coma_clear_status(mask: u32) u16 {
     coma.clearStatus(window, mask);
     return val_ok;
 }
 
 /// `ra8_err_t ra8_eth_coma_attach_handler(ra8_eth_coma_event_fn_t fn, void* ctx)`.
-export fn ra8_eth_coma_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    handler_fn = func;
-    handler_ctx = ctx;
+pub fn ra8_eth_coma_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
+    handler_fn_slot.ptr().* = func;
+    handler_ctx_slot.ptr().* = ctx;
     return val_ok;
 }
 
 /// `void ra8_eth_coma_dispatch(void)`: ISR-safe; latches the handler before
 /// clearing so a concurrent attach sees a consistent pair.
-export fn ra8_eth_coma_dispatch() void {
-    const func = handler_fn;
-    const ctx = handler_ctx;
+pub fn ra8_eth_coma_dispatch() void {
+    const func = handler_fn_slot.ptr().*;
+    const ctx = handler_ctx_slot.ptr().*;
     const mask = coma.takeStatus(window);
     if (func) |f| f(ctx, mask);
 }
 
 /// `ra8_err_t ra8_eth_coma_enter_stop(void)`.
-export fn ra8_eth_coma_enter_stop() u16 {
+pub fn ra8_eth_coma_enter_stop() u16 {
     window.reg(coma.off_ctrl).* = 0;
     return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_coma_exit_stop(void)`.
-export fn ra8_eth_coma_exit_stop() u16 {
+pub fn ra8_eth_coma_exit_stop() u16 {
     return common.ra8_mstp_enable(mstp_eswm);
 }

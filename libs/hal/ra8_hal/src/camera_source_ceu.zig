@@ -10,6 +10,7 @@
 //! `fw_camera_source_ceu_private`; nothing else here is visible outside
 //! the archive.
 
+const common = @import("hal_common.zig");
 const std = @import("std");
 const abi = @import("camera_abi_types");
 const ceu = @import("camera_ceu.zig");
@@ -63,8 +64,24 @@ comptime {
     std.debug.assert(@sizeOf(State) == 36);
 }
 
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
+inline fn ra8_cache_dcache_clean_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (?*const anyopaque, u32) callconv(.c) u16, .{ .name = "ra8_cache_dcache_clean_invalidate_by_addr" });
+        return ext(_p0, _p1);
+    }
+    const target = @import("cache.zig").ra8_cache_dcache_clean_invalidate_by_addr;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_cache_dcache_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (?*const anyopaque, u32) callconv(.c) u16, .{ .name = "ra8_cache_dcache_invalidate_by_addr" });
+        return ext(_p0, _p1);
+    }
+    const target = @import("cache.zig").ra8_cache_dcache_invalidate_by_addr;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 /// `ra8_err_t` values only the CEU path produces.
@@ -193,11 +210,11 @@ fn cfgErr(fault: policy.CfgFault) u16 {
     };
 }
 
-pub export fn fw_camera_source_ceu_init(
+pub fn fw_camera_source_ceu_init(
     source: ?*abi.Source,
     state: ?*State,
     cfg: ?*const Cfg,
-) callconv(.c) u16 {
+) u16 {
     const handle = source orelse return err.null_ptr;
     const backend = state orelse return err.null_ptr;
     const config = cfg orelse return err.null_ptr;
@@ -229,10 +246,10 @@ pub export fn fw_camera_source_ceu_init(
     return err.ok;
 }
 
-pub export fn fw_camera_source_ceu_get_last_events(
+pub fn fw_camera_source_ceu_get_last_events(
     state: ?*const State,
     out_events: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const backend = state orelse return err.null_ptr;
     const events = out_events orelse return err.null_ptr;
     if (!backend.initialized) {
@@ -246,7 +263,7 @@ pub export fn fw_camera_source_ceu_get_last_events(
 /// White-box seam: the bounded completion poll, for the host suites that drive
 /// it against the fake CEU register window. Declared in
 /// `fw_camera_source_ceu_private`.
-pub export fn priv_cam_ceu_wait_for_frame(state: ?*State, out_bytes: ?*u32) callconv(.c) u16 {
+pub fn waitForFrameCeu(state: ?*State, out_bytes: ?*u32) u16 {
     const backend = state orelse return err.not_initialized;
     const bytes = out_bytes orelse return err.null_ptr;
     return waitForFrame(backend, bytes);

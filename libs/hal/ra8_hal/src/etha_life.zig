@@ -23,9 +23,9 @@ const Slot = extern struct { cb: ?*const anyopaque = null, ctx: ?*anyopaque = nu
 
 /// Per-port handler and counter slots; etha_stats and etha_irq
 /// reach them by this name.
-export var ra8_etha_slots: [port_bases.len]Slot = .{ .{}, .{} };
+pub const ra8_etha_slots_slot = common.SharedVar([port_bases.len]Slot, "__ra8_hal_etha_life_ra8_etha_slots", .{ .{}, .{} });
 /// Last EAMS.OPS seen by the mode poll, per port. Bench-only (JLink memprobe).
-export var ra8_etha_diag_last_eams: [port_bases.len]u32 = .{ 0, 0 };
+pub const ra8_etha_diag_last_eams_slot = common.SharedVar([port_bases.len]u32, "__ra8_hal_etha_life_ra8_etha_diag_last_eams", .{ 0, 0 });
 
 comptime {
     if (@sizeOf(life.Config) != 16) @compileError("ra8_etha_config_t is 16 bytes");
@@ -50,7 +50,7 @@ fn portOk(p: u8) bool {
     return p < port_bases.len;
 }
 
-export fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
+pub fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
     const c = cfg orelse return fail(common.err_null_ptr, "etha_init: cfg must not be nullptr");
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_init: port out of range");
     const err = common.ra8_mstp_enable(mstp_eswm);
@@ -60,37 +60,37 @@ export fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
         return err;
     }
     life.init(regs(p), c);
-    ra8_etha_slots[p] = .{};
+    ra8_etha_slots_slot.ptr().*[p] = .{};
     common.logInfo(tag, "etha_init");
     return common.ok;
 }
 
-export fn ra8_etha_deinit(p: u8) u16 {
+pub fn ra8_etha_deinit(p: u8) u16 {
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_deinit: port out of range");
     life.deinit(regs(p));
-    ra8_etha_slots[p] = .{};
+    ra8_etha_slots_slot.ptr().*[p] = .{};
     return common.ok;
 }
 
-export fn ra8_etha_enter_stop(p: u8) u16 {
+pub fn ra8_etha_enter_stop(p: u8) u16 {
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_enter_stop: port out of range");
     regs(p).write32(life.off_eamc, life.opc_disable);
     return common.ok;
 }
 
-export fn ra8_etha_exit_stop(p: u8) u16 {
+pub fn ra8_etha_exit_stop(p: u8) u16 {
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_exit_stop: port out of range");
     regs(p).write32(life.off_eamc, life.opc_operation);
     return common.ok;
 }
 
-export fn ra8_etha_reset(p: u8) u16 {
+pub fn ra8_etha_reset(p: u8) u16 {
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_reset: port out of range");
     life.reset(regs(p));
     return common.ok;
 }
 
-export fn ra8_etha_set_mode(p: u8, mode: u8) u16 {
+pub fn ra8_etha_set_mode(p: u8, mode: u8) u16 {
     if (!portOk(p) or mode > life.mask_opc) return fail(common.err_invalid_arg, "etha_set_mode: bad arg");
     regs(p).write32(life.off_eamc, mode & life.mask_opc);
     if (!life.waits(mode)) return common.ok;
@@ -104,7 +104,7 @@ fn waitMode(p: u8, target: u32) u16 {
         var i: u32 = 0;
         while (i < wait_inner) : (i += 1) {
             const ops = eams.* & life.mask_ops;
-            ra8_etha_diag_last_eams[p & 1] = ops;
+            ra8_etha_diag_last_eams_slot.ptr().*[p & 1] = ops;
             const cond = ops == target;
             if (common.waitEval(eams, i, cond)) return common.ok;
         }

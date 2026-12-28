@@ -12,8 +12,8 @@ const tag = "DAC_B";
 /// `ra8_dac_b_update_fn_t`.
 const UpdateFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
 
-var handler: ?UpdateFn = null;
-var handler_ctx: ?*anyopaque = null;
+pub const handler_slot = common.SharedVar(?UpdateFn, "__ra8_hal_direct_dac_b_handler", null);
+pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_direct_dac_b_handler_ctx", null);
 
 /// One DAC_B instance's registers at base0 + ch * stride.
 const Mmio = struct {
@@ -59,8 +59,8 @@ pub fn ra8_dac_b_init_configured(cfg: ?*const dac.Cfg) u16 {
 }
 
 pub fn ra8_dac_b_deinit() u16 {
-    handler = null;
-    handler_ctx = null;
+    handler_slot.ptr().* = null;
+    handler_ctx_slot.ptr().* = null;
     return dac.deinit(Mmio{}, C{});
 }
 
@@ -86,8 +86,8 @@ pub fn ra8_dac_b_clear_status() u16 {
 }
 
 pub fn ra8_dac_b_attach_handler(fn_ptr: ?UpdateFn, ctx: ?*anyopaque) u16 {
-    handler = fn_ptr;
-    handler_ctx = ctx;
+    handler_slot.ptr().* = fn_ptr;
+    handler_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
@@ -102,6 +102,6 @@ pub fn ra8_dac_b_exit_stop() u16 {
 /// ISR-safe: reads the handler once and calls it for an in-range channel.
 pub fn ra8_dac_b_dispatch_update(channel: u8) void {
     if (channel >= dac.channel_count) return;
-    const f = handler orelse return;
-    f(handler_ctx, channel);
+    const f = handler_slot.ptr().* orelse return;
+    f(handler_ctx_slot.ptr().*, channel);
 }

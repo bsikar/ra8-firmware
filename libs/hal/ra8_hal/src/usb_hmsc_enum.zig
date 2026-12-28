@@ -11,12 +11,26 @@ const henum = @import("internal/usb_hmsc_enum.zig");
 
 const tag = "USBHMSC";
 
-extern var g_usb_hmsc_state: hmsc.HmscState;
+inline fn g_usb_hmsc_state_ptr() *hmsc.HmscState {
+    return @ptrCast(@alignCast(@import("usb_hmsc.zig").g_usb_hmsc_state_slot.ptr()));
+}
 extern fn ra8_delay_ms(ms: u32) void;
 extern fn ra8_time_ms() u32;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;
-extern fn ra8_usb_host_control_xfer(speed: u8, setup: *const hc.SetupPacket, data: ?[*]u8, len: u16, out_rx: ?*u16) u16;
+inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_bus_reset;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_set_uact;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_control_xfer(_p0: u8, _p1: *const hc.SetupPacket, _p2: ?[*]u8, _p3: u16, _p4: ?*u16) u16 {
+    const target = @import("usb_host_ctrl.zig").ra8_usb_host_control_xfer;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
 
 const Ops = struct {
     pub fn delayMs(_: Ops, ms: u32) void {
@@ -46,6 +60,6 @@ const Ops = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_usb_hmsc_enumerate(out_device: ?*hmsc.HmscDevice) u16 {
-    return henum.enumerate(Ops{}, &g_usb_hmsc_state, out_device);
+pub fn ra8_usb_hmsc_enumerate(out_device: ?*hmsc.HmscDevice) u16 {
+    return henum.enumerate(Ops{}, &g_usb_hmsc_state_ptr().*, out_device);
 }

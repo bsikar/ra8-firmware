@@ -13,15 +13,15 @@ const tag = "ETHGWC";
 const gwca0_base: usize = 0x403CE000;
 
 /// Active event callback; null means none.
-export var ra8_gwca_fn: ?ev.EventFn = null;
+pub const ra8_gwca_fn_slot = common.SharedVar(?ev.EventFn, "__ra8_hal_eth_gwca_events_ra8_gwca_fn", null);
 /// Context handed to s_gwca_fn.
-export var ra8_gwca_ctx: ?*anyopaque = null;
+pub const ra8_gwca_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_gwca_events_ra8_gwca_ctx", null);
 
 fn regs() *volatile ev.Regs {
     return @ptrFromInt(gwca0_base);
 }
 
-export fn ra8_eth_gwca_get_status(out_mask: ?*u32) u16 {
+pub fn ra8_eth_gwca_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
         common.logError(tag, "out_mask must not be nullptr");
         return common.err_null_ptr;
@@ -30,19 +30,19 @@ export fn ra8_eth_gwca_get_status(out_mask: ?*u32) u16 {
     return common.ok;
 }
 
-export fn ra8_eth_gwca_clear_status(mask: u32) u16 {
+pub fn ra8_eth_gwca_clear_status(mask: u32) u16 {
     ev.clearStatus(regs(), mask);
     return common.ok;
 }
 
-export fn ra8_eth_gwca_attach_handler(f: ?ev.EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_eth_gwca_attach_handler(f: ?ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    ra8_gwca_fn = f;
-    ra8_gwca_ctx = ctx;
+    ra8_gwca_fn_slot.ptr().* = f;
+    ra8_gwca_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
-export fn ra8_eth_gwca_dispatch() void {
-    ev.dispatch(regs(), ra8_gwca_fn, ra8_gwca_ctx);
+pub fn ra8_eth_gwca_dispatch() void {
+    ev.dispatch(regs(), ra8_gwca_fn_slot.ptr().*, ra8_gwca_ctx_slot.ptr().*);
 }

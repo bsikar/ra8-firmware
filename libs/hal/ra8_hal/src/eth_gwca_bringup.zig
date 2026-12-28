@@ -17,9 +17,9 @@ const off_gwdcbac0: usize = 0x0194;
 const off_gwdcbac1: usize = 0x0198;
 
 /// Read by J-Link only; firmware never reads them back.
-export var g_ra8_eth_gwca_open_step: u32 = 0;
-export var g_ra8_eth_gwca_pre_step: u32 = 0;
-export var g_ra8_eth_gwca_bring_up_step: u32 = 0;
+pub const g_ra8_eth_gwca_open_step_slot = common.SharedExternVar(u32, "g_ra8_eth_gwca_open_step", 0);
+pub const g_ra8_eth_gwca_pre_step_slot = common.SharedExternVar(u32, "g_ra8_eth_gwca_pre_step", 0);
+pub const g_ra8_eth_gwca_bring_up_step_slot = common.SharedExternVar(u32, "g_ra8_eth_gwca_bring_up_step", 0);
 
 fn gwcaReg(off: usize) *volatile u32 {
     return @ptrFromInt(gwca0_base + off);
@@ -38,15 +38,15 @@ const Ops = struct {
         return ra8_eth_gwca_install_linkfix(table, count);
     }
     pub fn step(_: Ops, value: u32) void {
-        const p: *volatile u32 = &g_ra8_eth_gwca_bring_up_step;
+        const p: *volatile u32 = &g_ra8_eth_gwca_bring_up_step_slot.ptr().*;
         p.* = value;
     }
 };
 
-export fn ra8_eth_gwca_install_linkfix(table: ?[*]volatile q.Desc, entry_count: u32) u16 {
+pub fn ra8_eth_gwca_install_linkfix(table: ?[*]volatile q.Desc, entry_count: u32) u16 {
     return b.installLinkfix(Log{}, table, entry_count, gwcaReg(off_gwdcbac0), gwcaReg(off_gwdcbac1));
 }
 
-export fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16 {
+pub fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16 {
     return b.bringUp(Ops{}, table, entry_count);
 }

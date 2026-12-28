@@ -11,9 +11,9 @@ const tsn = @import("internal/tsn.zig");
 
 const tag = "TSN";
 
-var initialized: bool = false;
-var high_ref: i16 = tsn.temp_high_125;
-var low_ref: i16 = tsn.temp_low_n40;
+pub const initialized_slot = common.SharedVar(bool, "__ra8_hal_tsn_initialized", false);
+pub const high_ref_slot = common.SharedVar(i16, "__ra8_hal_tsn_high_ref", tsn.temp_high_125);
+pub const low_ref_slot = common.SharedVar(i16, "__ra8_hal_tsn_low_ref", tsn.temp_low_n40);
 
 const AdcHw = struct {
     pub const read32 = common.FixedMmio(adc_sd.base).read32;
@@ -69,7 +69,7 @@ fn busyWaitUs(usec: u16) void {
     }
 }
 
-export fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
+pub fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
     const c = cfg orelse {
         common.logError(tag, "cfg must not be nullptr");
         return common.err_null_ptr;
@@ -81,49 +81,49 @@ export fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
     tscr().* = tsn.tscr_tsen;
     busyWaitUs(c.stab_us);
     tscr().* = tsn.tscr_tsen | tsn.tscr_tsoe;
-    high_ref = c.high_ref_degc;
-    low_ref = c.low_ref_degc;
-    initialized = true;
+    high_ref_slot.ptr().* = c.high_ref_degc;
+    low_ref_slot.ptr().* = c.low_ref_degc;
+    initialized_slot.ptr().* = true;
     common.logInfo(tag, "tsn_init");
     return common.ok;
 }
 
 /// TSOE first, then TSEN (HUM 55.3.2); the flag drops unconditionally.
-export fn ra8_tsn_deinit() u16 {
+pub fn ra8_tsn_deinit() u16 {
     tscr().* = tsn.tscr_tsen;
     tscr().* = 0;
-    initialized = false;
+    initialized_slot.ptr().* = false;
     _ = common.ra8_mstp_disable(tsn.mstp_id);
     return common.ok;
 }
 
-export fn ra8_tsn_read_raw(raw: u16, out_code: ?*u16) u16 {
+pub fn ra8_tsn_read_raw(raw: u16, out_code: ?*u16) u16 {
     const out = out_code orelse {
         common.logError(tag, "out_code must not be nullptr");
         return common.err_null_ptr;
     };
-    if (!initialized) return common.err_invalid_state;
+    if (!initialized_slot.ptr().*) return common.err_invalid_state;
     out.* = tsn.maskCode(raw);
     return common.ok;
 }
 
-export fn ra8_tsn_convert_to_milli_c(raw_code: u16, out_milli_c: ?*i32) u16 {
+pub fn ra8_tsn_convert_to_milli_c(raw_code: u16, out_milli_c: ?*i32) u16 {
     const out = out_milli_c orelse {
         common.logError(tag, "out_milli_c must not be nullptr");
         return common.err_null_ptr;
     };
-    if (!initialized) return common.err_invalid_state;
-    out.* = tsn.convert(raw_code, calWord(0), calWord(1), high_ref, low_ref) orelse
+    if (!initialized_slot.ptr().*) return common.err_invalid_state;
+    out.* = tsn.convert(raw_code, calWord(0), calWord(1), high_ref_slot.ptr().*, low_ref_slot.ptr().*) orelse
         return common.err_invalid_state;
     return common.ok;
 }
 
-export fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) u16 {
+pub fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) u16 {
     if (out_milli_c == null) {
         common.logError(tag, "out_milli_c must not be nullptr");
         return common.err_null_ptr;
     }
-    if (!initialized) return common.err_invalid_state;
+    if (!initialized_slot.ptr().*) return common.err_invalid_state;
     var adc_raw: u16 = 0;
     const adc_err = adc_sd.readInternalChannel(AdcHw{}, tsn.adc_chan_temperature, &adc_raw);
     if (adc_err != common.ok) return fail(adc_err, "die_temp: adc read");
@@ -133,7 +133,7 @@ export fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) u16 {
     return ra8_tsn_convert_to_milli_c(code, out_milli_c);
 }
 
-export fn ra8_tsn_get_status(out_tscr: ?*u8) u16 {
+pub fn ra8_tsn_get_status(out_tscr: ?*u8) u16 {
     const out = out_tscr orelse {
         common.logError(tag, "out_tscr must not be nullptr");
         return common.err_null_ptr;
@@ -142,15 +142,15 @@ export fn ra8_tsn_get_status(out_tscr: ?*u8) u16 {
     return common.ok;
 }
 
-export fn ra8_tsn_clear_status() u16 {
+pub fn ra8_tsn_clear_status() u16 {
     tscr().* = 0;
     return common.ok;
 }
 
-export fn ra8_tsn_enter_stop() u16 {
+pub fn ra8_tsn_enter_stop() u16 {
     return common.ra8_mstp_disable(tsn.mstp_id);
 }
 
-export fn ra8_tsn_exit_stop() u16 {
+pub fn ra8_tsn_exit_stop() u16 {
     return common.ra8_mstp_enable(tsn.mstp_id);
 }

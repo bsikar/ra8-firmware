@@ -13,17 +13,46 @@ const tag = "ETHOSU";
 const ret_ok: i32 = 0;
 const ret_err: i32 = -1;
 
-extern fn ra8_npu_init() u16;
-extern fn ra8_npu_submit(job: *const shim.Job) u16;
-extern fn ra8_npu_run() u16;
-extern fn ra8_npu_wait() u16;
+inline fn ra8_npu_init() u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_npu_init" });
+        return ext();
+    }
+    const target = @import("npu.zig").ra8_npu_init;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_npu_submit(_p0: *const shim.Job) u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn (*const shim.Job) callconv(.c) u16, .{ .name = "ra8_npu_submit" });
+        return ext(_p0);
+    }
+    const target = @import("npu.zig").ra8_npu_submit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_npu_run() u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_npu_run" });
+        return ext();
+    }
+    const target = @import("npu.zig").ra8_npu_run;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_npu_wait() u16 {
+    if (comptime @import("builtin").is_test) {
+        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_npu_wait" });
+        return ext();
+    }
+    const target = @import("npu.zig").ra8_npu_wait;
+    return common.coerceRet(u16, target());
+}
 
 /// The single persistent NPU context every reserve hands out.
 var driver: shim.Driver = .{};
 var ready: bool = false;
 
 /// `struct ethosu_driver* ethosu_reserve_driver(void)`.
-pub export fn ethosu_reserve_driver() ?*shim.Driver {
+pub fn ethosu_reserve_driver() ?*shim.Driver {
     if (!ready) {
         if (ra8_npu_init() != common.ok) {
             common.logError(tag, "reserve: npu_init failed");
@@ -37,7 +66,7 @@ pub export fn ethosu_reserve_driver() ?*shim.Driver {
 
 /// `int ethosu_invoke_v3(...)`. base_addr_size and user_arg have no
 /// analogue in the ra8_npu job model.
-pub export fn ethosu_invoke_v3(
+pub fn ethosu_invoke_v3(
     drv: ?*shim.Driver,
     custom_data_ptr: ?*const anyopaque,
     custom_data_size: i32,
@@ -68,7 +97,7 @@ pub export fn ethosu_invoke_v3(
 
 /// `void ethosu_release_driver(struct ethosu_driver*)`. The NPU stays
 /// initialised so the next reserve re-hands the same context.
-pub export fn ethosu_release_driver(drv: ?*shim.Driver) void {
+pub fn ethosu_release_driver(drv: ?*shim.Driver) void {
     const d = drv orelse {
         common.logError(tag, "release: null driver");
         return;

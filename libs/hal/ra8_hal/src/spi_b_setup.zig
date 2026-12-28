@@ -6,10 +6,10 @@
 const impl = @import("direct/spi_b_setup.zig");
 const setup = @import("internal/spi_b_setup.zig");
 
-export fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {
+pub fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {
     return impl.ra8_spi_init(channel, cfg);
 }
 
-export fn ra8_spi_deinit(channel: u8) u16 {
+pub fn ra8_spi_deinit(channel: u8) u16 {
     return impl.ra8_spi_deinit(channel);
 }

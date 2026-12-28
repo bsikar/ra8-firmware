@@ -17,10 +17,12 @@ const off_prcr: usize = 0x3FA;
 const off_ckdivcr: usize = 0x06D;
 const off_ckcr: usize = 0x075;
 
-extern var s_xspi_state: [ev.instance_count]ev.State;
+inline fn s_xspi_state_ptr() *[ev.instance_count]ev.State {
+    return @ptrCast(@alignCast(@import("../xspi_events.zig").s_xspi_state_slot.ptr()));
+}
 
 /// Static C flag `s_xspi_clock_inited`: the clock block runs once per boot.
-var clock_inited: bool = false;
+pub const clock_inited_slot = common.SharedVar(bool, "__ra8_hal_direct_xspi_init_clock_inited", false);
 
 fn sys8(off: usize) *volatile u8 {
     return @ptrFromInt(sys_base + off);
@@ -72,7 +74,7 @@ const Hw = struct {
 };
 
 pub fn ra8_xspi_init(instance: u8, mode: u32) u16 {
-    return ini.init(Hw{}, instance, mode, &clock_inited);
+    return ini.init(Hw{}, instance, mode, &clock_inited_slot.ptr().*);
 }
 
 pub fn ra8_xspi_direct_command(instance: u8, cmd_buf: ?[*]const u8, len: u8) u16 {
@@ -92,6 +94,6 @@ pub fn ra8_xspi_deinit(instance: u8) u16 {
         return common.err_null_ptr;
     };
     ini.deinit(Regs{ .base = b });
-    s_xspi_state[instance] = .{};
+    s_xspi_state_ptr().*[instance] = .{};
     return common.ra8_mstp_disable(ev.mstp_ids[instance]);
 }

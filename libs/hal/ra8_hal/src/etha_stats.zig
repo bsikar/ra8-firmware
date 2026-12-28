@@ -16,7 +16,9 @@ const Slot = extern struct { cb: ?*const anyopaque, ctx: ?*anyopaque, stats: st.
 /// `ra8_etha_ring_cfg_t`.
 const RingCfg = extern struct { num_tx: u16, num_rx: u16, buffer_size: u16 };
 
-extern var ra8_etha_slots: [port_bases.len]Slot;
+inline fn ra8_etha_slots_ptr() *[port_bases.len]Slot {
+    return @ptrCast(@alignCast(@import("etha_life.zig").ra8_etha_slots_slot.ptr()));
+}
 
 comptime {
     if (@sizeOf(st.Stats) != 28) @compileError("ra8_etha_port_stats_t is 28 bytes");
@@ -47,30 +49,30 @@ fn portOk(p: u8, msg: [:0]const u8) bool {
     return false;
 }
 
-export fn ra8_etha_descriptor_ring_init(p: u8, tx: u16, rx: u16, buf: u16) u16 {
+pub fn ra8_etha_descriptor_ring_init(p: u8, tx: u16, rx: u16, buf: u16) u16 {
     if (!portOk(p, "etha_descriptor_ring_init: channel out of range")) return st.invalid_arg;
-    return st.ringInit(&ra8_etha_slots[p].stats, Mmio{ .base = port_bases[p] }, C{}, tx, rx, buf);
+    return st.ringInit(&ra8_etha_slots_ptr().*[p].stats, Mmio{ .base = port_bases[p] }, C{}, tx, rx, buf);
 }
 
-export fn ra8_etha_descriptor_ring_init_cfg(p: u8, cfg: ?*const RingCfg) u16 {
+pub fn ra8_etha_descriptor_ring_init_cfg(p: u8, cfg: ?*const RingCfg) u16 {
     const c = cfg orelse return common.nullPtr(tag, "etha_descriptor_ring_init_cfg: cfg null");
     return ra8_etha_descriptor_ring_init(p, c.num_tx, c.num_rx, c.buffer_size);
 }
 
-export fn ra8_etha_get_stats(p: u8, out: ?*st.Stats) u16 {
+pub fn ra8_etha_get_stats(p: u8, out: ?*st.Stats) u16 {
     const o = out orelse return common.nullPtr(tag, "etha_get_stats: out_stats null");
     if (!portOk(p, "etha_get_stats: channel out of range")) return st.invalid_arg;
-    o.* = ra8_etha_slots[p].stats;
+    o.* = ra8_etha_slots_ptr().*[p].stats;
     return common.ok;
 }
 
-export fn ra8_etha_account_traffic(p: u8, tx_ok: u32, tx_err: u32, rx_ok: u32, rx_err: u32, rx_drop: u32) u16 {
+pub fn ra8_etha_account_traffic(p: u8, tx_ok: u32, tx_err: u32, rx_ok: u32, rx_err: u32, rx_drop: u32) u16 {
     if (!portOk(p, "etha_account_traffic: channel out of range")) return st.invalid_arg;
-    st.account(&ra8_etha_slots[p].stats, tx_ok, tx_err, rx_ok, rx_err, rx_drop);
+    st.account(&ra8_etha_slots_ptr().*[p].stats, tx_ok, tx_err, rx_ok, rx_err, rx_drop);
     return common.ok;
 }
 
-export fn ra8_etha_open(p: u8, phy: ?*const st.PhyOpen, out_link: ?*anyopaque) u16 {
+pub fn ra8_etha_open(p: u8, phy: ?*const st.PhyOpen, out_link: ?*anyopaque) u16 {
     const ph = phy orelse return common.nullPtr(tag, "etha_open: phy null");
     const out = out_link orelse return common.nullPtr(tag, "etha_open: out_link null");
     if (!portOk(p, "etha_open: channel out of range")) return st.invalid_arg;

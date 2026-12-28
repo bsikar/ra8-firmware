@@ -6,7 +6,7 @@
 const impl = @import("direct/eth_gwca_rx.zig");
 const q = @import("internal/eth_gwca_queue.zig");
 
-export fn ra8_eth_gwca_rx_frame(
+pub fn ra8_eth_gwca_rx_frame(
     chain: ?[*]volatile q.Desc,
     ring_depth: u32,
     head_idx: ?*u32,

@@ -10,19 +10,35 @@ const el = @import("internal/eth_link.zig");
 
 const tag = "ETH";
 
-extern var ra8_eth_state: eth.State;
-extern var ra8_eth_mac_speed_resynced: bool;
+inline fn ra8_eth_state_ptr() *eth.State {
+    return @ptrCast(@alignCast(@import("eth_core.zig").ra8_eth_state_slot.ptr()));
+}
+inline fn ra8_eth_mac_speed_resynced_ptr() *bool {
+    return @ptrCast(@alignCast(@import("eth_core.zig").ra8_eth_mac_speed_resynced_slot.ptr()));
+}
 
-extern fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg: u8, out: *u16) u16;
-extern fn ra8_rmac_set_link(port: u8, pis: u8, speed: u8, duplex: u8) u16;
-extern fn ra8_etha_set_mode(port: u8, mode: u8) u16;
+inline fn ra8_rmac_mdio_c22_read(_p0: u8, _p1: u8, _p2: u8, _p3: *u16) u16 {
+    const target = @import("rmac.zig").ra8_rmac_mdio_c22_read;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_rmac_set_link(_p0: u8, _p1: u8, _p2: u8, _p3: u8) u16 {
+    const target = @import("rmac.zig").ra8_rmac_set_link;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
+    const target = @import("etha_life.zig").ra8_etha_set_mode;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 extern fn ra8_delay_ms(ms: u32) void;
 
-export var ra8_eth_phy_bmsr_after_wait: u16 = 0;
-export var ra8_eth_anlpar: u16 = 0;
-export var ra8_eth_gbsr: u16 = 0;
-export var ra8_eth_resync_speed_lsc: u32 = 0;
-export var ra8_eth_resync_duplex: u32 = 0;
+pub const ra8_eth_phy_bmsr_after_wait_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_phy_bmsr_after_wait", 0);
+pub const ra8_eth_anlpar_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_anlpar", 0);
+pub const ra8_eth_gbsr_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_gbsr", 0);
+pub const ra8_eth_resync_speed_lsc_slot = common.SharedVar(u32, "__ra8_hal_eth_link_ra8_eth_resync_speed_lsc", 0);
+pub const ra8_eth_resync_duplex_slot = common.SharedVar(u32, "__ra8_hal_eth_link_ra8_eth_resync_duplex", 0);
 
 fn put(comptime T: type, p: *T, v: T) void {
     @as(*volatile T, p).* = v;
@@ -42,22 +58,22 @@ const Phy = struct {
         ra8_delay_ms(ms);
     }
     pub fn traceBmsr(_: Phy, bmsr: u16) void {
-        put(u16, &ra8_eth_phy_bmsr_after_wait, bmsr);
+        put(u16, &ra8_eth_phy_bmsr_after_wait_slot.ptr().*, bmsr);
     }
     pub fn traceAdvert(_: Phy, anlpar: u16, gbsr: u16) void {
-        put(u16, &ra8_eth_anlpar, anlpar);
-        put(u16, &ra8_eth_gbsr, gbsr);
+        put(u16, &ra8_eth_anlpar_slot.ptr().*, anlpar);
+        put(u16, &ra8_eth_gbsr_slot.ptr().*, gbsr);
     }
     pub fn traceResync(_: Phy, speed: u8, duplex: u8) void {
-        put(u32, &ra8_eth_resync_speed_lsc, speed);
-        put(u32, &ra8_eth_resync_duplex, duplex);
+        put(u32, &ra8_eth_resync_speed_lsc_slot.ptr().*, speed);
+        put(u32, &ra8_eth_resync_duplex_slot.ptr().*, duplex);
     }
     pub const info = common.Log(tag).info;
     pub const err = common.Log(tag).err;
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_eth_link_status(out_status: ?*el.Link) u16 {
-    const opened = ra8_eth_state.opened != 0;
-    return el.linkStatus(Phy{}, out_status, opened, ra8_eth_state.cfg.channel, &ra8_eth_mac_speed_resynced);
+pub fn ra8_eth_link_status(out_status: ?*el.Link) u16 {
+    const opened = ra8_eth_state_ptr().*.opened != 0;
+    return el.linkStatus(Phy{}, out_status, opened, ra8_eth_state_ptr().*.cfg.channel, &ra8_eth_mac_speed_resynced_ptr().*);
 }

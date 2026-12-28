@@ -10,7 +10,9 @@ const common = @import("../hal_common.zig");
 const ctl = @import("../internal/sci_ctl.zig");
 const sd = @import("../internal/sci_dma_isr.zig");
 
-extern var ra8_sci_state: [@as(usize, ctl.channel_max) + 1]sd.State;
+inline fn ra8_sci_state_ptr() *[@as(usize, ctl.channel_max) + 1]sd.State {
+    return @ptrCast(@alignCast(@import("../sci.zig").ra8_sci_state_slot.ptr()));
+}
 
 const tag = "SCI";
 const freestanding = builtin.os.tag == .freestanding;
@@ -51,8 +53,8 @@ fn toggleIe(channel: u8, bit: u32, on: bool) void {
 pub fn ra8_sci_attach_rx_handler(channel: u8, f: ?sd.RxFn, ctx: ?*anyopaque) u16 {
     if (channel > ctl.channel_max) return common.err_invalid_arg;
     const saved = guardEnter();
-    ra8_sci_state[channel].rx_fn = f;
-    ra8_sci_state[channel].rx_ctx = ctx;
+    ra8_sci_state_ptr().*[channel].rx_fn = f;
+    ra8_sci_state_ptr().*[channel].rx_ctx = ctx;
     toggleIe(channel, ctl.ccr0_rie, f != null);
     guardExit(saved);
     return common.ok;
@@ -62,8 +64,8 @@ pub fn ra8_sci_attach_rx_handler(channel: u8, f: ?sd.RxFn, ctx: ?*anyopaque) u16
 pub fn ra8_sci_attach_tx_handler(channel: u8, f: ?sd.TxFn, ctx: ?*anyopaque) u16 {
     if (channel > ctl.channel_max) return common.err_invalid_arg;
     const saved = guardEnter();
-    ra8_sci_state[channel].tx_fn = f;
-    ra8_sci_state[channel].tx_ctx = ctx;
+    ra8_sci_state_ptr().*[channel].tx_fn = f;
+    ra8_sci_state_ptr().*[channel].tx_ctx = ctx;
     toggleIe(channel, ctl.ccr0_tie, f != null);
     guardExit(saved);
     return common.ok;

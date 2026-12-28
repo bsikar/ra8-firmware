@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` USB internal host-test helpers and states.
 
+const hal_common = @import("../hal_common.zig");
 const hal_abi = @import("../ra8_hal.zig").abi;
 const hmsc_mod = @import("../internal/usb_hmsc.zig");
 const pmsc_mod = @import("../internal/usb_pmsc.zig");
@@ -32,17 +33,21 @@ pub const pipemaxp_mxps: u16 = 0x07FF;
 pub extern var g_usb_hmsc_state: HmscState;
 pub extern var g_usb_pmsc_state: PmscState;
 
-pub extern fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) callconv(.c) void;
+pub inline fn ra8_usb_cdc_test_apply_line_coding(_p0: ?[*]const u8, _p1: u16) void {
+    const target = @import("../usb_cdc.zig").ra8_usb_cdc_test_apply_line_coding;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1));
+}
 const pmsc_scsi_unit = @import("../usb_pmsc_scsi.zig");
 pub fn zeroBytes(dst: [*]u8, len: u32) void {
     @memset(dst[0..len], 0);
 }
-pub const priv_handle_inquiry = pmsc_scsi_unit.priv_handle_inquiry;
-pub const priv_handle_read_capacity = pmsc_scsi_unit.priv_handle_read_capacity;
-pub const priv_handle_request_sense = pmsc_scsi_unit.priv_handle_request_sense;
-pub const priv_handle_mode_sense = pmsc_scsi_unit.priv_handle_mode_sense;
-pub const priv_handle_read10 = pmsc_scsi_unit.priv_handle_read10;
-pub const priv_handle_write10 = pmsc_scsi_unit.priv_handle_write10;
+pub const priv_handle_inquiry = pmsc_scsi_unit.handleInquiry;
+pub const priv_handle_read_capacity = pmsc_scsi_unit.handleReadCapacity;
+pub const priv_handle_request_sense = pmsc_scsi_unit.handleRequestSense;
+pub const priv_handle_mode_sense = pmsc_scsi_unit.handleModeSense;
+pub const priv_handle_read10 = pmsc_scsi_unit.handleRead10;
+pub const priv_handle_write10 = pmsc_scsi_unit.handleWrite10;
 
 pub const speed_fs: u8 = 0;
 pub const speed_hs: u8 = 1;
@@ -63,12 +68,35 @@ pub const Setup = extern struct {
 };
 
 pub const cdc = struct {
-    extern fn ra8_usb_cdc_init(speed: u8) callconv(.c) u16;
-    extern fn ra8_usb_cdc_deinit() callconv(.c) u16;
-    extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) u16;
-    extern fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) callconv(.c) u16;
-    extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
-    extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) u16;
+    inline fn ra8_usb_cdc_init(_p0: u8) u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_init;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    inline fn ra8_usb_cdc_deinit() u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_deinit;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_usb_cdc_attach(_p0: bool) u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_attach;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    inline fn ra8_usb_cdc_send(_p0: ?[*]const u8, _p1: u16) u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_send;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    inline fn ra8_usb_cdc_recv(_p0: ?[*]u8, _p1: ?*u16) u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_recv;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
+    inline fn ra8_usb_cdc_get_line_state(_p0: ?*bool, _p1: ?*bool) u16 {
+        const target = @import("../usb_cdc.zig").ra8_usb_cdc_get_line_state;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
 
     pub const init = ra8_usb_cdc_init;
 
@@ -93,7 +121,11 @@ pub const device = struct {
     const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
     const ra8_usb_device_deinit = hal_abi.ra8_usb_device_deinit;
     const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
-    extern fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) callconv(.c) u16;
+    inline fn ra8_usb_get_status(_p0: u8, _p1: ?*u16) u16 {
+        const target = @import("../usb_device.zig").ra8_usb_get_status;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+    }
 
     pub const init = ra8_usb_device_init;
 
@@ -107,10 +139,24 @@ pub const device = struct {
 };
 
 pub const composite = struct {
-    extern fn ra8_usb_composite_init(speed: u8) callconv(.c) u16;
-    extern fn ra8_usb_composite_close() callconv(.c) u16;
-    extern fn ra8_usb_composite_step() callconv(.c) u16;
-    extern fn ra8_usb_composite_get_class_count(out_count: ?*u8) callconv(.c) u16;
+    inline fn ra8_usb_composite_init(_p0: u8) u16 {
+        const target = @import("../usb_composite.zig").ra8_usb_composite_init;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
+    inline fn ra8_usb_composite_close() u16 {
+        const target = @import("../usb_composite.zig").ra8_usb_composite_close;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_usb_composite_step() u16 {
+        const target = @import("../usb_composite.zig").ra8_usb_composite_step;
+        return hal_common.coerceRet(u16, target());
+    }
+    inline fn ra8_usb_composite_get_class_count(_p0: ?*u8) u16 {
+        const target = @import("../usb_composite.zig").ra8_usb_composite_get_class_count;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+    }
 
     pub const init = ra8_usb_composite_init;
 

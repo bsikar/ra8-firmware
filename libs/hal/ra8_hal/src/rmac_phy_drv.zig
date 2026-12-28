@@ -35,7 +35,7 @@ const State = struct {
     last_bmsr: u16 = 0,
 };
 
-var state: State = .{};
+pub const state_slot = common.SharedVar(State, "__ra8_hal_rmac_phy_drv_state", .{});
 
 /// Binds the stored callbacks to the stored PHY address.
 const Io = struct {
@@ -51,7 +51,7 @@ const Io = struct {
 };
 
 fn io() Io {
-    return .{ .st = &state };
+    return .{ .st = &state_slot.ptr().* };
 }
 
 fn validate(c: *const Cfg) u16 {
@@ -62,12 +62,12 @@ fn validate(c: *const Cfg) u16 {
     return common.ok;
 }
 
-export fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
+pub fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
     const c = cfg orelse return common.nullPtr(tag, "cfg must not be nullptr");
     const varg = validate(c);
     if (varg != common.ok) return varg;
-    if (state.opened) return common.err_exists;
-    state = .{
+    if (state_slot.ptr().*.opened) return common.err_exists;
+    state_slot.ptr().* = .{
         .opened = true,
         .phy_address = c.phy_address,
         .lsi_type = c.lsi_type,
@@ -78,53 +78,53 @@ export fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
     };
     const poll_max = if (c.reset_poll_max == 0) drv.reset_poll_default else c.reset_poll_max;
     var err = drv.resetAndWait(io(), poll_max);
-    if (err == common.ok) err = drv.programAdvertise(io(), state.local_advertise, state.gbit_advertise);
+    if (err == common.ok) err = drv.programAdvertise(io(), state_slot.ptr().*.local_advertise, state_slot.ptr().*.gbit_advertise);
     if (err != common.ok) {
-        state.opened = false;
+        state_slot.ptr().*.opened = false;
         return err;
     }
     common.logInfoVal(tag, "rmac phy lsi", c.lsi_type);
     return common.ok;
 }
 
-export fn ra8_rmac_phy_close() u16 {
-    if (!state.opened) return common.err_invalid_state;
-    state.opened = false;
+pub fn ra8_rmac_phy_close() u16 {
+    if (!state_slot.ptr().*.opened) return common.err_invalid_state;
+    state_slot.ptr().*.opened = false;
     return common.ok;
 }
 
-export fn ra8_rmac_phy_mdio_read(reg_addr: u8, out_data: ?*u16) u16 {
+pub fn ra8_rmac_phy_mdio_read(reg_addr: u8, out_data: ?*u16) u16 {
     const out = out_data orelse return common.nullPtr(tag, "out_data must not be nullptr");
-    if (!state.opened) return common.err_not_initialized;
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
     if (reg_addr > drv.reg_max) return common.err_invalid_arg;
     return io().read(reg_addr, out);
 }
 
-export fn ra8_rmac_phy_mdio_write(reg_addr: u8, data: u16) u16 {
-    if (!state.opened) return common.err_not_initialized;
+pub fn ra8_rmac_phy_mdio_write(reg_addr: u8, data: u16) u16 {
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
     if (reg_addr > drv.reg_max) return common.err_invalid_arg;
     return io().write(reg_addr, data);
 }
 
-export fn ra8_rmac_phy_auto_negotiate_start() u16 {
-    if (!state.opened) return common.err_not_initialized;
+pub fn ra8_rmac_phy_auto_negotiate_start() u16 {
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
     return io().write(drv.reg_control, drv.bmcr_an_enable | drv.bmcr_an_restart);
 }
 
-export fn ra8_rmac_phy_link_status_get(out_link: ?*drv.Link) u16 {
+pub fn ra8_rmac_phy_link_status_get(out_link: ?*drv.Link) u16 {
     const out = out_link orelse return common.nullPtr(tag, "out must not be nullptr");
-    if (!state.opened) return common.err_not_initialized;
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
     var bmsr: u16 = 0;
     const err = io().read(drv.reg_status, &bmsr);
     if (err != common.ok) return err;
-    state.last_bmsr = bmsr;
-    if (drv.fromBmsr(bmsr, out)) drv.resolve(io(), state.gbit_advertise, out);
+    state_slot.ptr().*.last_bmsr = bmsr;
+    if (drv.fromBmsr(bmsr, out)) drv.resolve(io(), state_slot.ptr().*.gbit_advertise, out);
     return common.ok;
 }
 
-export fn ra8_rmac_phy_lsi_get(out_lsi: ?*u8) u16 {
+pub fn ra8_rmac_phy_lsi_get(out_lsi: ?*u8) u16 {
     const out = out_lsi orelse return common.nullPtr(tag, "out must not be nullptr");
-    if (!state.opened) return common.err_not_initialized;
-    out.* = state.lsi_type;
+    if (!state_slot.ptr().*.opened) return common.err_not_initialized;
+    out.* = state_slot.ptr().*.lsi_type;
     return common.ok;
 }

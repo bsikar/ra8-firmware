@@ -10,8 +10,8 @@ const ulpt = @import("internal/ulpt.zig");
 
 const tag = "ULPT";
 
-var mod_fn: ulpt.Handler = null;
-var mod_ctx: ?*anyopaque = null;
+pub const mod_fn_slot = common.SharedVar(ulpt.Handler, "__ra8_hal_ulpt_mod_fn", null);
+pub const mod_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_ulpt_mod_ctx", null);
 
 const Mmio = struct {
     fn addr(ch: u8, off: usize) usize {
@@ -44,44 +44,44 @@ const C = struct {
     }
 };
 
-export fn ra8_ulpt_init() u16 {
+pub fn ra8_ulpt_init() u16 {
     return ulpt.init(Mmio{}, C{});
 }
 
-export fn ra8_ulpt_start(channel: u8, period: u32) u16 {
+pub fn ra8_ulpt_start(channel: u8, period: u32) u16 {
     return ulpt.start(Mmio{}, C{}, channel, period);
 }
 
-export fn ra8_ulpt_stop(channel: u8) u16 {
+pub fn ra8_ulpt_stop(channel: u8) u16 {
     return ulpt.stop(Mmio{}, channel);
 }
 
-export fn ra8_ulpt_deinit(channel: u8) u16 {
+pub fn ra8_ulpt_deinit(channel: u8) u16 {
     return ulpt.deinit(Mmio{}, C{}, channel);
 }
 
-export fn ra8_ulpt_set_period(channel: u8, period: u32) u16 {
+pub fn ra8_ulpt_set_period(channel: u8, period: u32) u16 {
     return ulpt.setPeriod(Mmio{}, channel, period);
 }
 
-export fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16 {
+pub fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16 {
     return ulpt.getStatus(Mmio{}, C{}, channel, out_mask);
 }
 
-export fn ra8_ulpt_attach_handler(handler: ulpt.Handler, ctx: ?*anyopaque) u16 {
-    mod_fn = handler;
-    mod_ctx = ctx;
+pub fn ra8_ulpt_attach_handler(handler: ulpt.Handler, ctx: ?*anyopaque) u16 {
+    mod_fn_slot.ptr().* = handler;
+    mod_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
-export fn ra8_ulpt_dispatch(channel: u8) void {
-    ulpt.dispatch(mod_fn, mod_ctx, channel);
+pub fn ra8_ulpt_dispatch(channel: u8) void {
+    ulpt.dispatch(mod_fn_slot.ptr().*, mod_ctx_slot.ptr().*, channel);
 }
 
-export fn ra8_ulpt_enter_stop(channel: u8) u16 {
+pub fn ra8_ulpt_enter_stop(channel: u8) u16 {
     return ulpt.enterStop(C{}, channel);
 }
 
-export fn ra8_ulpt_exit_stop(channel: u8) u16 {
+pub fn ra8_ulpt_exit_stop(channel: u8) u16 {
     return ulpt.exitStop(C{}, channel);
 }

@@ -9,18 +9,18 @@ const common = @import("hal_common.zig");
 const handler = @import("internal/dotf_handler.zig");
 
 /// Active event callback; null means none.
-export var ra8_dotf_fn: ?handler.EventFn = null;
+pub const ra8_dotf_fn_slot = common.SharedVar(?handler.EventFn, "__ra8_hal_dotf_handler_ra8_dotf_fn", null);
 /// Context handed to s_dotf_fn.
-export var ra8_dotf_ctx: ?*anyopaque = null;
+pub const ra8_dotf_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_dotf_handler_ra8_dotf_ctx", null);
 
-export fn ra8_dotf_attach_handler(f: ?handler.EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_dotf_attach_handler(f: ?handler.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    ra8_dotf_fn = f;
-    ra8_dotf_ctx = ctx;
+    ra8_dotf_fn_slot.ptr().* = f;
+    ra8_dotf_ctx_slot.ptr().* = ctx;
     return common.ok;
 }
 
-export fn ra8_dotf_dispatch(channel: u8) void {
-    handler.dispatch(ra8_dotf_fn, ra8_dotf_ctx, channel);
+pub fn ra8_dotf_dispatch(channel: u8) void {
+    handler.dispatch(ra8_dotf_fn_slot.ptr().*, ra8_dotf_ctx_slot.ptr().*, channel);
 }

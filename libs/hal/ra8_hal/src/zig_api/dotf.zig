@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` Decryption-On-The-Fly (DOTF).
 
+const hal_common = @import("../hal_common.zig");
 const ctrl_mod = @import("../internal/dotf_ctrl.zig");
 const handler_mod = @import("../internal/dotf_handler.zig");
 const key_mod = @import("../internal/dotf_key.zig");
@@ -29,8 +30,14 @@ pub const OpenCfg = extern struct {
 pub const Iv = key_mod.Iv;
 pub const EventFn = handler_mod.EventFn;
 
-pub extern fn ra8_dotf_init() callconv(.c) u16;
-pub extern fn ra8_dotf_deinit() callconv(.c) u16;
+pub inline fn ra8_dotf_init() u16 {
+    const target = @import("../dotf_life.zig").ra8_dotf_init;
+    return hal_common.coerceRet(u16, target());
+}
+pub inline fn ra8_dotf_deinit() u16 {
+    const target = @import("../dotf_life.zig").ra8_dotf_deinit;
+    return hal_common.coerceRet(u16, target());
+}
 const dotf_ctrl_unit = @import("../dotf_ctrl.zig");
 const dotf_key_unit = @import("../dotf_key.zig");
 const dotf_power_unit = @import("../dotf_power.zig");
@@ -63,9 +70,21 @@ pub inline fn ra8_dotf_run_self_test(channel: u8, out_status: ?*u32) u16 {
 pub inline fn ra8_dotf_get_status(channel: u8, out_mask: ?*u32) u16 {
     return @import("../direct.zig").ra8_dotf_get_status(channel, out_mask);
 }
-pub extern fn ra8_dotf_clear_status(channel: u8) callconv(.c) u16;
-pub extern fn ra8_dotf_attach_handler(f: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
-pub extern fn ra8_dotf_dispatch(channel: u8) callconv(.c) void;
+pub inline fn ra8_dotf_clear_status(_p0: u8) u16 {
+    const target = @import("../dotf_state.zig").ra8_dotf_clear_status;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
+}
+pub inline fn ra8_dotf_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
+    const target = @import("../dotf_handler.zig").ra8_dotf_attach_handler;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
+}
+pub inline fn ra8_dotf_dispatch(_p0: u8) void {
+    const target = @import("../dotf_handler.zig").ra8_dotf_dispatch;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    target(hal_common.coerceArg(P[0].?, _p0));
+}
 pub fn ra8_dotf_open(cfg: ?*const OpenCfg) u16 {
     return dotf_power_unit.ra8_dotf_open(@ptrCast(cfg));
 }

@@ -13,7 +13,7 @@ const tag = "USB";
 const hs_lpsts_addr: usize = alias.of(core.usb_hs_base, options.periph_ns_alias) + core.off_lpsts;
 
 const usb_core = @import("usb_core.zig");
-const do_pick = usb_core.priv_pick;
+const do_pick = usb_core.pick;
 const usb_phy = @import("usb_phy.zig");
 const usbhs_phy_bringup = usb_phy.usbhsPhyBringup;
 const usbfs_module_bringup = usb_phy.usbfsModuleBringup;
@@ -25,22 +25,22 @@ const pipebuf_word = usb_core.pipebufWord;
 const pipe_pid = usb_core.pipePid;
 const dcp_pid = usb_core.dcpPid;
 
-export var ra8_syscfg_after_phy_bringup: u16 = 0;
-export var ra8_lpsts_after_phy_bringup: u16 = 0;
-export var ra8_syscfg_after_attach: u16 = 0;
-export var ra8_lpsts_after_attach: u16 = 0;
-export var ra8_syssts0_after_attach: u16 = 0;
-export var ra8_syscfg_before_dprpu: u16 = 0;
+pub const ra8_syscfg_after_phy_bringup_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_after_phy_bringup", 0);
+pub const ra8_lpsts_after_phy_bringup_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_lpsts_after_phy_bringup", 0);
+pub const ra8_syscfg_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_after_attach", 0);
+pub const ra8_lpsts_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_lpsts_after_attach", 0);
+pub const ra8_syssts0_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syssts0_after_attach", 0);
+pub const ra8_syscfg_before_dprpu_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_before_dprpu", 0);
 
-var probes: dev.Probes = .{};
+pub const probes_slot = common.SharedVar(dev.Probes, "__ra8_hal_usb_device_probes", .{});
 
 fn syncOutProbes() void {
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_phy_bringup)).* = probes.syscfg_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_phy_bringup)).* = probes.lpsts_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_attach)).* = probes.syscfg_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_attach)).* = probes.lpsts_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_syssts0_after_attach)).* = probes.syssts0_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_before_dprpu)).* = probes.syscfg_before_dprpu;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_phy_bringup_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_phy_bringup_slot.ptr().*)).* = probes_slot.ptr().*.lpsts_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.lpsts_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syssts0_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.syssts0_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_before_dprpu_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_before_dprpu;
 }
 
 const Reg = struct {
@@ -100,43 +100,43 @@ const Ops = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_usb_device_init(speed: u8) u16 {
-    const r = dev.init(Ops{}, speed, &probes);
+pub fn ra8_usb_device_init(speed: u8) u16 {
+    const r = dev.init(Ops{}, speed, &probes_slot.ptr().*);
     syncOutProbes();
     return r;
 }
 
-export fn ra8_usb_device_deinit(speed: u8) u16 {
+pub fn ra8_usb_device_deinit(speed: u8) u16 {
     return dev.deinit(Ops{}, speed);
 }
 
-export fn ra8_usb_device_attach(speed: u8, attached: bool) u16 {
-    const r = dev.attach(Ops{}, speed, attached, &probes);
+pub fn ra8_usb_device_attach(speed: u8, attached: bool) u16 {
+    const r = dev.attach(Ops{}, speed, attached, &probes_slot.ptr().*);
     syncOutProbes();
     return r;
 }
 
-export fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) u16 {
+pub fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) u16 {
     return dev.getStatus(Ops{}, speed, out_mask);
 }
 
-export fn ra8_usb_clear_status(speed: u8, mask: u16) u16 {
+pub fn ra8_usb_clear_status(speed: u8, mask: u16) u16 {
     return dev.clearStatus(Ops{}, speed, mask);
 }
 
-export fn ra8_usb_get_device_state(speed: u8, out_state: ?*u8) u16 {
+pub fn ra8_usb_get_device_state(speed: u8, out_state: ?*u8) u16 {
     return dev.getDeviceState(Ops{}, speed, out_state);
 }
 
-export fn ra8_usb_set_address(speed: u8, address: u8) u16 {
+pub fn ra8_usb_set_address(speed: u8, address: u8) u16 {
     return dev.setAddress(Ops{}, speed, address);
 }
 
-export fn ra8_usb_device_busreset_rearm(speed: u8) u16 {
+pub fn ra8_usb_device_busreset_rearm(speed: u8) u16 {
     return dev.busresetRearm(Ops{}, speed);
 }
 
-export fn ra8_usb_configure_endpoint(
+pub fn ra8_usb_configure_endpoint(
     speed: u8,
     pipe_num: u8,
     ep_addr: u8,
@@ -147,6 +147,6 @@ export fn ra8_usb_configure_endpoint(
     return dev.configureEndpoint(Ops{}, speed, pipe_num, ep_addr, dir, ep_type, max_packet);
 }
 
-export fn ra8_usb_stall_endpoint(speed: u8, pipe_num: u8) u16 {
+pub fn ra8_usb_stall_endpoint(speed: u8, pipe_num: u8) u16 {
     return dev.stallEndpoint(Ops{}, speed, pipe_num);
 }

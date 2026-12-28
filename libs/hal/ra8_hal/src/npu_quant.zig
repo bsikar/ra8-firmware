@@ -44,21 +44,21 @@ fn dequantizeAbi(comptime T: type, comptime name: []const u8, in: ?[*]const T, o
 }
 
 /// `ra8_err_t ra8_npu_quantize_i8(const float*, int8_t*, size_t, float, int32_t)`.
-export fn ra8_npu_quantize_i8(in: ?[*]const f32, out: ?[*]i8, count: usize, scale: f32, zero_point: i32) u16 {
+pub fn ra8_npu_quantize_i8(in: ?[*]const f32, out: ?[*]i8, count: usize, scale: f32, zero_point: i32) u16 {
     return quantizeAbi(i8, "quantize_i8", in, out, count, scale, zero_point);
 }
 
 /// `ra8_err_t ra8_npu_dequantize_i8(const int8_t*, float*, size_t, float, int32_t)`.
-export fn ra8_npu_dequantize_i8(in: ?[*]const i8, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) u16 {
+pub fn ra8_npu_dequantize_i8(in: ?[*]const i8, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) u16 {
     return dequantizeAbi(i8, "dequantize_i8", in, out, count, scale, zero_point);
 }
 
 /// `ra8_err_t ra8_npu_quantize_u8(const float*, uint8_t*, size_t, float, int32_t)`.
-export fn ra8_npu_quantize_u8(in: ?[*]const f32, out: ?[*]u8, count: usize, scale: f32, zero_point: i32) u16 {
+pub fn ra8_npu_quantize_u8(in: ?[*]const f32, out: ?[*]u8, count: usize, scale: f32, zero_point: i32) u16 {
     return quantizeAbi(u8, "quantize_u8", in, out, count, scale, zero_point);
 }
 
 /// `ra8_err_t ra8_npu_dequantize_u8(const uint8_t*, float*, size_t, float, int32_t)`.
-export fn ra8_npu_dequantize_u8(in: ?[*]const u8, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) u16 {
+pub fn ra8_npu_dequantize_u8(in: ?[*]const u8, out: ?[*]f32, count: usize, scale: f32, zero_point: i32) u16 {
     return dequantizeAbi(u8, "dequantize_u8", in, out, count, scale, zero_point);
 }

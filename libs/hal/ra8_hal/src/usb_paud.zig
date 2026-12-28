@@ -9,13 +9,41 @@ const pa = @import("internal/usb_paud.zig");
 
 const tag = "USBPAUD";
 
-extern fn ra8_usb_device_init(speed: u8) u16;
-extern fn ra8_usb_device_deinit(speed: u8) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) u16;
-extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ty: u8, mp: u16) u16;
-extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: [*]const u8, len: u16) u16;
-extern fn ra8_usb_queue_out(speed: u8, pipe: u8, buf: [*]u8, inout_len: *u16, rearm: bool) u16;
-extern fn ra8_usb_control_response(speed: u8, accept: bool) u16;
+inline fn ra8_usb_device_init(_p0: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_device_deinit(_p0: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_device_attach(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_device.zig").ra8_usb_device_attach;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8, _p5: u16) u16 {
+    const target = @import("usb_device.zig").ra8_usb_configure_endpoint;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
+}
+inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: [*]const u8, _p3: u16) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+}
+inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_queue_out;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
+}
+inline fn ra8_usb_control_response(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_xfer.zig").ra8_usb_control_response;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 const Usb = struct {
     pub fn deviceInit(_: Usb, speed: u8) u16 {
@@ -44,66 +72,66 @@ const Usb = struct {
     pub const infoVal = common.Log(tag).infoVal;
 };
 
-var state: pa.State = .{};
+pub const state_slot = common.SharedVar(pa.State, "__ra8_hal_usb_paud_state", .{});
 const usb = Usb{};
 
-export fn ra8_usb_paud_init(speed: u8) u16 {
-    return pa.init(&state, usb, speed);
+pub fn ra8_usb_paud_init(speed: u8) u16 {
+    return pa.init(&state_slot.ptr().*, usb, speed);
 }
 
-export fn ra8_usb_paud_close() u16 {
-    return pa.close(&state, usb);
+pub fn ra8_usb_paud_close() u16 {
+    return pa.close(&state_slot.ptr().*, usb);
 }
 
-export fn ra8_usb_paud_set_descriptors(desc: ?[*]const u8, desc_len: u16) u16 {
-    return pa.setDescriptors(&state, usb, desc, desc_len);
+pub fn ra8_usb_paud_set_descriptors(desc: ?[*]const u8, desc_len: u16) u16 {
+    return pa.setDescriptors(&state_slot.ptr().*, usb, desc, desc_len);
 }
 
-export fn ra8_usb_paud_send_frame(frame: ?[*]const u8, len: u16) u16 {
-    return pa.sendFrame(&state, usb, frame, len);
+pub fn ra8_usb_paud_send_frame(frame: ?[*]const u8, len: u16) u16 {
+    return pa.sendFrame(&state_slot.ptr().*, usb, frame, len);
 }
 
-export fn ra8_usb_paud_recv_frame(buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return pa.recvFrame(&state, usb, buf, max_len, got_len);
+pub fn ra8_usb_paud_recv_frame(buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
+    return pa.recvFrame(&state_slot.ptr().*, usb, buf, max_len, got_len);
 }
 
-export fn ra8_usb_paud_set_format(format: pa.Format) u16 {
-    return pa.setFormat(&state, format);
+pub fn ra8_usb_paud_set_format(format: pa.Format) u16 {
+    return pa.setFormat(&state_slot.ptr().*, format);
 }
 
-export fn ra8_usb_paud_get_format(out_format: ?*pa.Format) u16 {
+pub fn ra8_usb_paud_get_format(out_format: ?*pa.Format) u16 {
     const out = out_format orelse {
         usb.err("get_format: out_format");
         return pa.null_ptr;
     };
-    if (!state.initialized) return pa.invalid_state;
-    out.* = state.format;
+    if (!state_slot.ptr().*.initialized) return pa.invalid_state;
+    out.* = state_slot.ptr().*.format;
     return pa.ok;
 }
 
-export fn ra8_usb_paud_set_volume(volume_q8_8: i16) u16 {
-    if (!state.initialized) return pa.invalid_state;
-    state.volume_q8_8 = volume_q8_8;
+pub fn ra8_usb_paud_set_volume(volume_q8_8: i16) u16 {
+    if (!state_slot.ptr().*.initialized) return pa.invalid_state;
+    state_slot.ptr().*.volume_q8_8 = volume_q8_8;
     return pa.ok;
 }
 
-export fn ra8_usb_paud_get_volume(out_volume: ?*i16) u16 {
+pub fn ra8_usb_paud_get_volume(out_volume: ?*i16) u16 {
     const out = out_volume orelse {
         usb.err("get_volume: out_volume");
         return pa.null_ptr;
     };
-    if (!state.initialized) return pa.invalid_state;
-    out.* = state.volume_q8_8;
+    if (!state_slot.ptr().*.initialized) return pa.invalid_state;
+    out.* = state_slot.ptr().*.volume_q8_8;
     return pa.ok;
 }
 
-export fn ra8_usb_paud_attach_setup_handler(setup_fn: ?pa.SetupFn, ctx: ?*anyopaque) u16 {
-    if (!state.initialized) return pa.invalid_state;
-    state.setup_cb = setup_fn;
-    state.setup_ctx = ctx;
+pub fn ra8_usb_paud_attach_setup_handler(setup_fn: ?pa.SetupFn, ctx: ?*anyopaque) u16 {
+    if (!state_slot.ptr().*.initialized) return pa.invalid_state;
+    state_slot.ptr().*.setup_cb = setup_fn;
+    state_slot.ptr().*.setup_ctx = ctx;
     return pa.ok;
 }
 
-export fn ra8_usb_paud_handle_setup(setup: ?*const pa.Setup) u16 {
-    return pa.handleSetup(&state, usb, setup);
+pub fn ra8_usb_paud_handle_setup(setup: ?*const pa.Setup) u16 {
+    return pa.handleSetup(&state_slot.ptr().*, usb, setup);
 }

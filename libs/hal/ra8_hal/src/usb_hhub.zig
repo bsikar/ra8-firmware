@@ -13,12 +13,36 @@ const ok = common.ok;
 const invalid_state = common.err_invalid_state;
 const hw_init_failed: u16 = 0x201;
 
-extern fn ra8_usb_host_init(speed: u8) u16;
-extern fn ra8_usb_host_deinit(speed: u8) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u16;
-extern fn ra8_usb_host_setup_request(speed: u8, setup: *const h.Setup) u16;
-extern fn ra8_usb_set_address(speed: u8, address: u8) u16;
+inline fn ra8_usb_host_init(_p0: u8) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_init;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_deinit(_p0: u8) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_deinit;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+}
+inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_set_uact;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_bus_reset;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_host_setup_request(_p0: u8, _p1: *const h.Setup) u16 {
+    const target = @import("usb_irq.zig").ra8_usb_host_setup_request;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
+inline fn ra8_usb_set_address(_p0: u8, _p1: u8) u16 {
+    const target = @import("usb_device.zig").ra8_usb_set_address;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+}
 
 const Host = struct {
     pub fn busReset(_: Host, speed: u8, assert_reset: bool) u16 {
@@ -32,82 +56,82 @@ const Host = struct {
     }
 };
 
-var state: h.Hub = .{};
+pub const state_slot = common.SharedVar(h.Hub, "__ra8_hal_usb_hhub_state", .{});
 
 /// Initialised and attached, else invalid_state.
 fn ready() ?u16 {
-    if (!state.initialized or !state.attached) return invalid_state;
+    if (!state_slot.ptr().*.initialized or !state_slot.ptr().*.attached) return invalid_state;
     return null;
 }
 
 fn portGuard(port: u8) ?u16 {
     if (ready()) |e| return e;
-    if (!state.portOk(port)) return common.err_invalid_arg;
+    if (!state_slot.ptr().*.portOk(port)) return common.err_invalid_arg;
     return null;
 }
 
-export fn ra8_usb_hhub_init(speed: u8) u16 {
+pub fn ra8_usb_hhub_init(speed: u8) u16 {
     if (speed != 0 and speed != 1) return common.err_invalid_arg;
     const usb_err = ra8_usb_host_init(speed);
     if (usb_err != ok) {
         common.logErrorVal(tag, "ra8_usb_host_init failed", usb_err);
         return hw_init_failed;
     }
-    state = .{ .initialized = true, .speed = speed };
+    state_slot.ptr().* = .{ .initialized = true, .speed = speed };
     common.logInfoVal(tag, "host-HUB ready", speed);
     return ok;
 }
 
-export fn ra8_usb_hhub_close() u16 {
-    if (!state.initialized) return invalid_state;
-    _ = ra8_usb_host_set_uact(state.speed, false);
-    const err = ra8_usb_host_deinit(state.speed);
-    state.initialized = false;
-    state.attached = false;
-    state.attach_cb = null;
-    state.attach_ctx = null;
-    state.step = .idle;
+pub fn ra8_usb_hhub_close() u16 {
+    if (!state_slot.ptr().*.initialized) return invalid_state;
+    _ = ra8_usb_host_set_uact(state_slot.ptr().*.speed, false);
+    const err = ra8_usb_host_deinit(state_slot.ptr().*.speed);
+    state_slot.ptr().*.initialized = false;
+    state_slot.ptr().*.attached = false;
+    state_slot.ptr().*.attach_cb = null;
+    state_slot.ptr().*.attach_ctx = null;
+    state_slot.ptr().*.step = .idle;
     return err;
 }
 
-export fn ra8_usb_hhub_attach_callback(on_attach: ?h.AttachFn, ctx: ?*anyopaque) u16 {
-    if (!state.initialized) return invalid_state;
-    state.attach_cb = on_attach;
-    state.attach_ctx = ctx;
+pub fn ra8_usb_hhub_attach_callback(on_attach: ?h.AttachFn, ctx: ?*anyopaque) u16 {
+    if (!state_slot.ptr().*.initialized) return invalid_state;
+    state_slot.ptr().*.attach_cb = on_attach;
+    state_slot.ptr().*.attach_ctx = ctx;
     return ok;
 }
 
-export fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
+pub fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
     const out = count orelse {
         common.logError(tag, "get_port_count: count");
         return common.err_null_ptr;
     };
     if (ready()) |e| return e;
-    out.* = state.device.port_count;
+    out.* = state_slot.ptr().*.device.port_count;
     return ok;
 }
 
-export fn ra8_usb_hhub_get_port_status(port: u8, status: ?*u32) u16 {
+pub fn ra8_usb_hhub_get_port_status(port: u8, status: ?*u32) u16 {
     const out = status orelse {
         common.logError(tag, "get_port_status: status");
         return common.err_null_ptr;
     };
     if (portGuard(port)) |e| return e;
     out.* = 0;
-    return (Host{}).setup(state.speed, h.portStatus(port));
+    return (Host{}).setup(state_slot.ptr().*.speed, h.portStatus(port));
 }
 
-export fn ra8_usb_hhub_set_port_feature(port: u8, feature: u16) u16 {
+pub fn ra8_usb_hhub_set_port_feature(port: u8, feature: u16) u16 {
     if (portGuard(port)) |e| return e;
-    return (Host{}).setup(state.speed, h.portFeature(port, feature, true));
+    return (Host{}).setup(state_slot.ptr().*.speed, h.portFeature(port, feature, true));
 }
 
-export fn ra8_usb_hhub_clear_port_feature(port: u8, feature: u16) u16 {
+pub fn ra8_usb_hhub_clear_port_feature(port: u8, feature: u16) u16 {
     if (portGuard(port)) |e| return e;
-    return (Host{}).setup(state.speed, h.portFeature(port, feature, false));
+    return (Host{}).setup(state_slot.ptr().*.speed, h.portFeature(port, feature, false));
 }
 
-export fn ra8_usb_hhub_step() u16 {
-    if (!state.initialized) return invalid_state;
-    return state.advance(Host{});
+pub fn ra8_usb_hhub_step() u16 {
+    if (!state_slot.ptr().*.initialized) return invalid_state;
+    return state_slot.ptr().*.advance(Host{});
 }

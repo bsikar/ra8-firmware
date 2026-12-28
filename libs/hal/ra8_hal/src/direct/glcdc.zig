@@ -10,7 +10,7 @@ const glcdc = @import("../internal/glcdc.zig");
 
 const tag: [:0]const u8 = "GLCDC";
 
-var state: glcdc.State = .{};
+pub const state_slot = common.SharedVar(glcdc.State, "__ra8_hal_direct_glcdc_state", .{});
 
 const Hw = struct {
     pub const read32 = common.FixedMmio(glcdc.base).read32;
@@ -59,7 +59,7 @@ pub fn ra8_glcdc_set_contrast(r: u8, g: u8, b: u8) u16 {
 }
 
 pub fn ra8_glcdc_deinit() u16 {
-    return glcdc.deinit(Hw{}, &state);
+    return glcdc.deinit(Hw{}, &state_slot.ptr().*);
 }
 
 pub fn ra8_glcdc_get_status(out_mask: ?*u32) u16 {
@@ -78,13 +78,13 @@ pub fn ra8_glcdc_clear_status(mask: u32) u16 {
 }
 
 pub fn ra8_glcdc_attach_handler(fn_cb: ?glcdc.EventFn, ctx: ?*anyopaque) u16 {
-    state.fn_cb = fn_cb;
-    state.ctx = ctx;
+    state_slot.ptr().*.fn_cb = fn_cb;
+    state_slot.ptr().*.ctx = ctx;
     return common.ok;
 }
 
 pub fn ra8_glcdc_dispatch() void {
-    glcdc.dispatch(Hw{}, &state);
+    glcdc.dispatch(Hw{}, &state_slot.ptr().*);
 }
 
 pub fn ra8_glcdc_enter_stop() u16 {

@@ -18,8 +18,8 @@ const EventFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
 extern fn ra8_hw_nop() void;
 
-var event_fn: ?EventFn = null;
-var event_ctx: ?*anyopaque = null;
+pub const event_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_direct_pdg_event_fn", null);
+pub const event_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_direct_pdg_event_ctx", null);
 
 fn nop() void {
     if (freestanding) {
@@ -172,14 +172,14 @@ pub fn ra8_pdg_clear_status(mask: u16) u16 {
 }
 
 pub fn ra8_pdg_attach_handler(f: ?EventFn, ctx: ?*anyopaque) u16 {
-    event_fn = f;
-    event_ctx = ctx;
+    event_fn_slot.ptr().* = f;
+    event_ctx_slot.ptr().* = ctx;
     return ok;
 }
 
 pub fn ra8_pdg_dispatch() void {
-    const f = event_fn;
-    const ctx = event_ctx;
+    const f = event_fn_slot.ptr().*;
+    const ctx = event_ctx_slot.ptr().*;
     if (f) |cb| cb(ctx);
 }
 

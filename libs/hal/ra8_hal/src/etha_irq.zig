@@ -15,7 +15,9 @@ const EventFn = *const fn (ctx: ?*anyopaque, port: u8, s0: u32, s1: u32, s2: u32
 /// `ra8_etha_slot_t`; stats (28 B) is not touched here.
 const Slot = extern struct { cb: ?EventFn, ctx: ?*anyopaque, stats: [7]u32 };
 
-extern var ra8_etha_slots: [port_bases.len]Slot;
+inline fn ra8_etha_slots_ptr() *[port_bases.len]Slot {
+    return @ptrCast(@alignCast(@import("etha_life.zig").ra8_etha_slots_slot.ptr()));
+}
 
 comptime {
     if (@sizeOf(irq.Status) != 20) @compileError("ra8_etha_status_t is 20 bytes");
@@ -37,41 +39,41 @@ fn argsOk(p: u8, block: u8) bool {
     return p < port_bases.len and irq.blockOk(block);
 }
 
-export fn ra8_etha_get_status(p: u8, out: ?*irq.Status) u16 {
+pub fn ra8_etha_get_status(p: u8, out: ?*irq.Status) u16 {
     const o = out orelse return fail(common.err_null_ptr, "etha_get_status: out must not be nullptr");
     if (p >= port_bases.len) return fail(common.err_invalid_arg, "etha_get_status: port out of range");
     o.* = irq.status(regs(p));
     return common.ok;
 }
 
-export fn ra8_etha_clear_status(p: u8, block: u8, mask: u32) u16 {
+pub fn ra8_etha_clear_status(p: u8, block: u8, mask: u32) u16 {
     if (!argsOk(p, block)) return fail(common.err_invalid_arg, "etha_clear_status: port/block out of range");
     irq.clear(regs(p), block, mask);
     return common.ok;
 }
 
-export fn ra8_etha_enable_irq(p: u8, block: u8, mask: u32) u16 {
+pub fn ra8_etha_enable_irq(p: u8, block: u8, mask: u32) u16 {
     if (!argsOk(p, block)) return fail(common.err_invalid_arg, "etha_enable_irq: bad arg");
     irq.enable(regs(p), block, mask);
     return common.ok;
 }
 
-export fn ra8_etha_disable_irq(p: u8, block: u8, mask: u32) u16 {
+pub fn ra8_etha_disable_irq(p: u8, block: u8, mask: u32) u16 {
     if (!argsOk(p, block)) return fail(common.err_invalid_arg, "etha_disable_irq: bad arg");
     irq.disable(regs(p), block, mask);
     return common.ok;
 }
 
-export fn ra8_etha_attach_handler(p: u8, cb: ?EventFn, ctx: ?*anyopaque) u16 {
+pub fn ra8_etha_attach_handler(p: u8, cb: ?EventFn, ctx: ?*anyopaque) u16 {
     if (p >= port_bases.len) return fail(common.err_invalid_arg, "etha_attach_handler: port out of range");
-    ra8_etha_slots[p].cb = cb;
-    ra8_etha_slots[p].ctx = ctx;
+    ra8_etha_slots_ptr().*[p].cb = cb;
+    ra8_etha_slots_ptr().*[p].ctx = ctx;
     return common.ok;
 }
 
-export fn ra8_etha_dispatch(p: u8) void {
+pub fn ra8_etha_dispatch(p: u8) void {
     if (p >= port_bases.len) return;
     const s = irq.dispatch(regs(p));
-    const slot = ra8_etha_slots[p];
+    const slot = ra8_etha_slots_ptr().*[p];
     if (slot.cb) |f| f(slot.ctx, p, s[0], s[1], s[2]);
 }

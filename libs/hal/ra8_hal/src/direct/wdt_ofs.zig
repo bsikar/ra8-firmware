@@ -25,10 +25,10 @@ fn defaultReader(ofs_addr: usize, out_word: ?*u32) callconv(.c) u16 {
     return common.ok;
 }
 
-var reader: Reader = defaultReader;
+pub const reader_slot = common.SharedVar(Reader, "__ra8_hal_direct_wdt_ofs_reader", defaultReader);
 
 pub fn ra8_wdt_ofs_reader_set(hook: ?Reader) u16 {
-    reader = hook orelse defaultReader;
+    reader_slot.ptr().* = hook orelse defaultReader;
     return common.ok;
 }
 
@@ -37,9 +37,9 @@ fn readWdt1(out: *u32) u16 {
     var sel: u32 = 0;
     var sec: u32 = 0;
     var nonsec: u32 = 0;
-    var e = reader(ofs.ofs3_sel_addr, &sel);
-    if (e == common.ok) e = reader(ofs.ofs3_sec_addr, &sec);
-    if (e == common.ok) e = reader(ofs.ofs3_addr, &nonsec);
+    var e = reader_slot.ptr().*(ofs.ofs3_sel_addr, &sel);
+    if (e == common.ok) e = reader_slot.ptr().*(ofs.ofs3_sec_addr, &sec);
+    if (e == common.ok) e = reader_slot.ptr().*(ofs.ofs3_addr, &nonsec);
     if (e != common.ok) return e;
     if (!ofs.selLegal(sel)) {
         common.logError(tag, "OFS3_SEL holds a prohibited mixed encoding");
@@ -56,7 +56,7 @@ pub fn ra8_wdt_ofs_get(which: u8, out: ?*ofs.Decoded) u16 {
     };
     if (which >= instance_count) return common.err_invalid_arg;
     var word: u32 = 0;
-    const e = if (which == 0) reader(ofs.ofs0_addr, &word) else readWdt1(&word);
+    const e = if (which == 0) reader_slot.ptr().*(ofs.ofs0_addr, &word) else readWdt1(&word);
     if (e != common.ok) return e;
     dst.* = ofs.decode(word);
     return common.ok;

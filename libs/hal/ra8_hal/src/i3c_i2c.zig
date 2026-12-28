@@ -9,7 +9,7 @@ const i2c = @import("internal/i3c_i2c.zig");
 
 const tag = "IIC_B";
 
-export var ra8_iic_b_state: [i2c.channel_count]i2c.State = @splat(.{});
+pub const ra8_iic_b_state_slot = common.SharedVar([i2c.channel_count]i2c.State, "__ra8_hal_i3c_i2c_ra8_iic_b_state", @splat(.{}));
 
 const Hw = struct {
     pub const read32 = common.AbsMmio.read32;
@@ -25,26 +25,26 @@ const Hw = struct {
     pub const infoVal = common.Log(tag).infoVal;
 };
 
-export fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const i2c.Cfg) u16 {
-    return i2c.init(Hw{}, &ra8_iic_b_state, channel, cfg);
+pub fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const i2c.Cfg) u16 {
+    return i2c.init(Hw{}, &ra8_iic_b_state_slot.ptr().*, channel, cfg);
 }
 
-export fn ra8_i3c_i2c_deinit(channel: u8) u16 {
-    return i2c.deinit(Hw{}, &ra8_iic_b_state, channel);
+pub fn ra8_i3c_i2c_deinit(channel: u8) u16 {
+    return i2c.deinit(Hw{}, &ra8_iic_b_state_slot.ptr().*, channel);
 }
 
-export fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
+pub fn ra8_i3c_i2c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
     return i2c.setClock(Hw{}, channel, bus_hz, pclka_hz);
 }
 
-export fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
-    return i2c.write(Hw{}, &ra8_iic_b_state, channel, target_7b, data, len, restart);
+pub fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
+    return i2c.write(Hw{}, &ra8_iic_b_state_slot.ptr().*, channel, target_7b, data, len, restart);
 }
 
-export fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) u16 {
-    return i2c.read(Hw{}, &ra8_iic_b_state, channel, target_7b, buf, len, restart);
+pub fn ra8_i3c_i2c_read(channel: u8, target_7b: u8, buf: ?[*]u8, len: u32, restart: bool) u16 {
+    return i2c.read(Hw{}, &ra8_iic_b_state_slot.ptr().*, channel, target_7b, buf, len, restart);
 }
 
-export fn ra8_i3c_i2c_transfer(channel: u8, target_7b: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
-    return i2c.transfer(Hw{}, &ra8_iic_b_state, channel, target_7b, tx, tx_len, rx, rx_len);
+pub fn ra8_i3c_i2c_transfer(channel: u8, target_7b: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
+    return i2c.transfer(Hw{}, &ra8_iic_b_state_slot.ptr().*, channel, target_7b, tx, tx_len, rx, rx_len);
 }

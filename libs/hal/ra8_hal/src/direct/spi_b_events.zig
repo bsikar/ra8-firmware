@@ -17,7 +17,9 @@ const spsr_off = 0x50;
 const spsrc_off = 0x68;
 
 /// Also written by ra8_spi_init / ra8_spi_deinit (src/spi_b_setup.zig).
-extern var ra8_spi_state: [channel_count]events.State;
+inline fn ra8_spi_state_ptr() *[channel_count]events.State {
+    return @ptrCast(@alignCast(@import("../spi_b_events.zig").ra8_spi_state_slot.ptr()));
+}
 
 fn reg(channel: u8, off: usize) *volatile u32 {
     return @ptrFromInt(bases[channel] + off);
@@ -25,8 +27,8 @@ fn reg(channel: u8, off: usize) *volatile u32 {
 
 pub fn ra8_spi_attach_transfer_handler(channel: u8, cb: ?events.CompleteFn, ctx: ?*anyopaque) u16 {
     if (channel >= channel_count) return common.err_invalid_arg;
-    ra8_spi_state[channel].cb = cb;
-    ra8_spi_state[channel].ctx = ctx;
+    ra8_spi_state_ptr().*[channel].cb = cb;
+    ra8_spi_state_ptr().*[channel].ctx = ctx;
     return common.ok;
 }
 
@@ -57,5 +59,5 @@ pub fn ra8_spi_dispatch_spei(channel: u8) void {
     if (channel >= channel_count) return;
     const mask = clock.errMask(reg(channel, spsr_off).*);
     reg(channel, spsrc_off).* = clock.spsr_errs;
-    events.report(ra8_spi_state[channel], mask);
+    events.report(ra8_spi_state_ptr().*[channel], mask);
 }

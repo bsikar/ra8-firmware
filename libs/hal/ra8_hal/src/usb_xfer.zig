@@ -10,7 +10,7 @@ const xfer = @import("internal/usb_xfer.zig");
 const tag = "USB";
 
 const usb_core = @import("usb_core.zig");
-const do_pick = usb_core.priv_pick;
+const do_pick = usb_core.pick;
 const select_cfifo = usb_core.selectCfifo;
 const wait_frdy = usb_core.waitFrdy;
 const fifo_write = usb_core.fifoWrite;
@@ -19,24 +19,24 @@ const dcp_push_chunk = usb_core.dcpPushChunk;
 const pipe_pid = usb_core.pipePid;
 const dcp_pid = usb_core.dcpPid;
 
-export var ra8_dcp_push_count: u32 = 0;
-export var ra8_dcp_dcpctr_pre_push: u16 = 0;
-export var ra8_dcp_dcpctr_post_push: u16 = 0;
-export var ra8_dcp_cfifoctr_pre: u16 = 0;
-export var ra8_dcp_cfifoctr_post: u16 = 0;
-export var ra8_dcp_last_len: u16 = 0;
-export var g_dcp_last_err: u8 = 0;
+pub const ra8_dcp_push_count_slot = common.SharedVar(u32, "__ra8_hal_usb_xfer_ra8_dcp_push_count", 0);
+pub const ra8_dcp_dcpctr_pre_push_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_dcpctr_pre_push", 0);
+pub const ra8_dcp_dcpctr_post_push_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_dcpctr_post_push", 0);
+pub const ra8_dcp_cfifoctr_pre_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_cfifoctr_pre", 0);
+pub const ra8_dcp_cfifoctr_post_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_cfifoctr_post", 0);
+pub const ra8_dcp_last_len_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_last_len", 0);
+pub const g_dcp_last_err_slot = common.SharedExternVar(u8, "g_dcp_last_err", 0);
 
-var probes: xfer.DcpProbes = .{};
+pub const probes_slot = common.SharedVar(xfer.DcpProbes, "__ra8_hal_usb_xfer_probes", .{});
 
 fn syncOutProbes() void {
-    @as(*volatile u32, @ptrCast(&ra8_dcp_push_count)).* = probes.push_count;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_pre_push)).* = probes.dcpctr_pre_push;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_post_push)).* = probes.dcpctr_post_push;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_pre)).* = probes.cfifoctr_pre;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_post)).* = probes.cfifoctr_post;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_last_len)).* = probes.last_len;
-    @as(*volatile u8, @ptrCast(&g_dcp_last_err)).* = probes.last_err;
+    @as(*volatile u32, @ptrCast(&ra8_dcp_push_count_slot.ptr().*)).* = probes_slot.ptr().*.push_count;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_pre_push_slot.ptr().*)).* = probes_slot.ptr().*.dcpctr_pre_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_post_push_slot.ptr().*)).* = probes_slot.ptr().*.dcpctr_post_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_pre_slot.ptr().*)).* = probes_slot.ptr().*.cfifoctr_pre;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_post_slot.ptr().*)).* = probes_slot.ptr().*.cfifoctr_post;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_last_len_slot.ptr().*)).* = probes_slot.ptr().*.last_len;
+    @as(*volatile u8, @ptrCast(&g_dcp_last_err_slot.ptr().*)).* = probes_slot.ptr().*.last_err;
 }
 
 const Reg = struct {
@@ -84,18 +84,18 @@ const Ops = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-export fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16) u16 {
+pub fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16) u16 {
     return xfer.queueIn(Ops{}, speed, pipe_num, data, len);
 }
 
-export fn ra8_usb_dcp_in_data(speed: u8, data: ?[*]const u8, len: u16) u16 {
-    probes.last_err = g_dcp_last_err;
-    const r = xfer.dcpInData(Ops{}, speed, data, len, &probes);
+pub fn ra8_usb_dcp_in_data(speed: u8, data: ?[*]const u8, len: u16) u16 {
+    probes_slot.ptr().*.last_err = g_dcp_last_err_slot.ptr().*;
+    const r = xfer.dcpInData(Ops{}, speed, data, len, &probes_slot.ptr().*);
     syncOutProbes();
     return r;
 }
 
-export fn ra8_usb_queue_out(
+pub fn ra8_usb_queue_out(
     speed: u8,
     pipe_num: u8,
     out_buf: ?[*]u8,
@@ -105,22 +105,22 @@ export fn ra8_usb_queue_out(
     return xfer.queueOut(Ops{}, speed, pipe_num, out_buf, inout_len, rearm);
 }
 
-export fn ra8_usb_rearm_out_pipe(speed: u8, pipe_num: u8) u16 {
+pub fn ra8_usb_rearm_out_pipe(speed: u8, pipe_num: u8) u16 {
     return xfer.rearmOutPipe(Ops{}, speed, pipe_num);
 }
 
-export fn ra8_usb_park_out_pipe(speed: u8, pipe_num: u8) u16 {
+pub fn ra8_usb_park_out_pipe(speed: u8, pipe_num: u8) u16 {
     return xfer.parkOutPipe(Ops{}, speed, pipe_num);
 }
 
-export fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: ?*core.SetupPacket) u16 {
+pub fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: ?*core.SetupPacket) u16 {
     return xfer.readSetupIfValid(Ops{}, speed, out_setup);
 }
 
-export fn ra8_usb_read_setup_unconditional(speed: u8, out_setup: ?*core.SetupPacket) u16 {
+pub fn ra8_usb_read_setup_unconditional(speed: u8, out_setup: ?*core.SetupPacket) u16 {
     return xfer.readSetupUnconditional(Ops{}, speed, out_setup);
 }
 
-export fn ra8_usb_control_response(speed: u8, accept: bool) u16 {
+pub fn ra8_usb_control_response(speed: u8, accept: bool) u16 {
     return xfer.controlResponse(Ops{}, speed, accept);
 }

@@ -12,7 +12,11 @@ const owner = "ra8_sdramc";
 const psel_bus: u8 = 0x0B;
 const dscr_high_speed_high: u8 = 2;
 
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u16;
+inline fn ra8_pfs_route_peripheral(_p0: u16, _p1: u8, _p2: [*:0]const u8) u16 {
+    const target = @import("../gpio.zig").ra8_pfs_route_peripheral;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
+}
 const ra8_pfs_set_drive_strength = @import("gpio_pins.zig").ra8_pfs_set_drive_strength;
 extern fn ra8_boot_zero_sdram_bss() u16;
 

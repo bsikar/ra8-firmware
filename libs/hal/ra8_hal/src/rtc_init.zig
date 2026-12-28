@@ -5,10 +5,10 @@
 
 const impl = @import("direct/rtc_init.zig");
 
-export fn ra8_rtc_init() u16 {
+pub fn ra8_rtc_init() u16 {
     return impl.ra8_rtc_init();
 }
 
-export fn ra8_rtc_clock_init(src: u8) u16 {
+pub fn ra8_rtc_clock_init(src: u8) u16 {
     return impl.ra8_rtc_clock_init(src);
 }
