@@ -38,7 +38,7 @@ fn stage(link: *c.Link, req: *const schema.RpcMessage) c.Ra8Err {
 }
 
 fn clear(link: *c.Link) void {
-    link.wait = std.mem.zeroes(c.Wait);
+    link.wait = .{};
     link.tx_len = 0;
     std.crypto.secureZero(u8, &link.tx);
 }
@@ -69,7 +69,7 @@ pub fn call(
         return staged;
     }
 
-    link.wait = std.mem.zeroes(c.Wait);
+    link.wait = .{};
     link.wait.uid = req.uid;
     link.wait.resp_id = @backingInt(resp_id);
     link.wait.take = take;
@@ -77,7 +77,7 @@ pub fn call(
     link.wait.result = Err.ok;
     link.wait.armed = true;
 
-    var stats = std.mem.zeroes(c.Stats);
+    var stats: c.Stats = .{};
     const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
     const got = link.wait.satisfied;
     const result = link.wait.result;
@@ -93,7 +93,7 @@ pub fn call(
 }
 
 /// C ABI wrapper for `call`; `req_v` points to a `c6proto.schema.RpcMessage`.
-pub export fn priv_c6link_rpc_call(
+pub fn priv_c6link_rpc_call(
     link: ?*c.Link,
     req_v: ?*anyopaque,
     resp_id: u32,

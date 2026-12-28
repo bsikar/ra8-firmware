@@ -5,7 +5,7 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
-pub const nt = @import("net_types");
+pub const nt = @import("net_types.zig");
 
 const k_headroom: usize = 32;
 const is_arm_freestanding = builtin.os.tag == .freestanding and
@@ -47,7 +47,7 @@ fn alignUpChecked(v: usize, align_bytes: usize) ?usize {
     return bumped & ~(align_bytes - 1);
 }
 
-pub export fn _nx_packet_pool_create(
+pub fn _nx_packet_pool_create(
     pool_opt: ?*nt.NxPacketPool,
     name_opt: ?[*:0]u8,
     payload_size: usize,
@@ -100,7 +100,7 @@ pub export fn _nx_packet_pool_create(
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_pool_create(
+pub fn _nxe_packet_pool_create(
     pool_opt: ?*nt.NxPacketPool,
     name_opt: ?[*:0]u8,
     payload_size: usize,
@@ -112,7 +112,7 @@ pub export fn _nxe_packet_pool_create(
     return _nx_packet_pool_create(pool_opt, name_opt, payload_size, pool_start_opt, pool_size);
 }
 
-pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
+pub fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     const guard = PoolGuard.enter();
     defer guard.leave();
@@ -126,7 +126,7 @@ pub fn _nxe_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     return nx_packet_pool_delete(pool_opt);
 }
 
-pub export fn nx_packet_allocate(
+pub fn nx_packet_allocate(
     pool_opt: ?*nt.NxPacketPool,
     packet_ptr_opt: ?*?*nt.NxPacket,
     _: u32,
@@ -165,7 +165,7 @@ pub export fn nx_packet_allocate(
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_allocate(
+pub fn _nxe_packet_allocate(
     pool_opt: ?*nt.NxPacketPool,
     packet_ptr_opt: ?*?*nt.NxPacket,
     packet_type: u32,
@@ -174,7 +174,7 @@ pub export fn _nxe_packet_allocate(
     return nx_packet_allocate(pool_opt, packet_ptr_opt, packet_type, wait_option);
 }
 
-pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
+pub fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const guard = PoolGuard.enter();
     defer guard.leave();
@@ -197,14 +197,14 @@ pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
+pub fn _nxe_packet_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
     const ptr = pkt_ptr_opt orelse return nt.NX_PTR_ERROR;
     const pkt = ptr.* orelse return nt.NX_PTR_ERROR;
     ptr.* = null;
     return nx_packet_release(pkt);
 }
 
-pub export fn nx_packet_transmit_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
+pub fn nx_packet_transmit_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     return nx_packet_release(pkt_opt);
 }
 
@@ -212,7 +212,7 @@ pub fn _nxe_packet_transmit_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u
     return _nxe_packet_release(pkt_ptr_opt);
 }
 
-pub export fn nx_packet_data_append(
+pub fn nx_packet_data_append(
     pkt_opt: ?*nt.NxPacket,
     data_opt: ?*const anyopaque,
     data_size: usize,
@@ -233,7 +233,7 @@ pub export fn nx_packet_data_append(
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_data_append(
+pub fn _nxe_packet_data_append(
     pkt_opt: ?*nt.NxPacket,
     data_opt: ?*const anyopaque,
     data_size: usize,
@@ -243,7 +243,7 @@ pub export fn _nxe_packet_data_append(
     return nx_packet_data_append(pkt_opt, data_opt, data_size, pool_opt, wait_option);
 }
 
-pub export fn nx_packet_data_extract_offset(
+pub fn nx_packet_data_extract_offset(
     pkt_opt: ?*const nt.NxPacket,
     offset: usize,
     buf_opt: ?*anyopaque,
@@ -284,7 +284,7 @@ pub fn nx_packet_data_retrieve(
     return nx_packet_data_extract_offset(pkt, 0, buf_opt, pkt.nx_packet_length, copied_opt);
 }
 
-pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*usize) callconv(.c) u32 {
+pub fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*usize) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const out = length_opt orelse return nt.NX_PTR_ERROR;
     out.* = pkt.nx_packet_length;

@@ -158,7 +158,7 @@ fn awaitAssociation(wifi: *Wifi) u16 {
     return implementation.waitVerdict(answered, last_fault);
 }
 
-pub export fn fw_wifi_init(wifi: ?*Wifi, cfg: ?*const Config) callconv(.c) u16 {
+pub fn fw_wifi_init(wifi: ?*Wifi, cfg: ?*const Config) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const config = cfg orelse return nullPtr("cfg");
     if (config.ip_bind == null) return nullPtr("cfg.ip_bind");
@@ -180,7 +180,7 @@ pub export fn fw_wifi_init(wifi: ?*Wifi, cfg: ?*const Config) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_deinit(wifi: ?*Wifi) callconv(.c) u16 {
+pub fn fw_wifi_deinit(wifi: ?*Wifi) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     if (!handle.open) return implementation.err_not_initialized;
 
@@ -191,7 +191,7 @@ pub export fn fw_wifi_deinit(wifi: ?*Wifi) callconv(.c) u16 {
     return closed;
 }
 
-pub export fn fw_wifi_connect(wifi: ?*Wifi, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16 {
+pub fn fw_wifi_connect(wifi: ?*Wifi, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     if (ssid == null) return nullPtr("ssid");
     if (!handle.open) return implementation.err_not_initialized;
@@ -209,7 +209,7 @@ pub export fn fw_wifi_connect(wifi: ?*Wifi, ssid: ?[*:0]const u8, psk: ?[*:0]con
     return awaitAssociation(handle);
 }
 
-pub export fn fw_wifi_disconnect(wifi: ?*Wifi) callconv(.c) u16 {
+pub fn fw_wifi_disconnect(wifi: ?*Wifi) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     if (!handle.open) return implementation.err_not_initialized;
 
@@ -221,7 +221,7 @@ pub export fn fw_wifi_disconnect(wifi: ?*Wifi) callconv(.c) u16 {
     return if (left != implementation.err_ok) left else stopped;
 }
 
-pub export fn fw_wifi_wait_ip(wifi: ?*Wifi, out: ?*Lease) callconv(.c) u16 {
+pub fn fw_wifi_wait_ip(wifi: ?*Wifi, out: ?*Lease) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     sink.* = .{};
@@ -254,7 +254,7 @@ pub fn fw_wifi_get_ip(wifi: ?*const Wifi, out: ?*Lease) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_status(wifi: ?*const Wifi, out: ?*Status) callconv(.c) u16 {
+pub fn fw_wifi_status(wifi: ?*const Wifi, out: ?*Status) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     if (!handle.open) return implementation.err_not_initialized;
@@ -263,7 +263,7 @@ pub export fn fw_wifi_status(wifi: ?*const Wifi, out: ?*Status) callconv(.c) u16
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_poll(wifi: ?*Wifi, out: ?*u8) callconv(.c) u16 {
+pub fn fw_wifi_poll(wifi: ?*Wifi, out: ?*u8) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     sink.* = @backingInt(Link.down);
@@ -279,7 +279,7 @@ pub export fn fw_wifi_poll(wifi: ?*Wifi, out: ?*u8) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_get_mac(wifi: ?*Wifi, out: ?*Mac) callconv(.c) u16 {
+pub fn fw_wifi_get_mac(wifi: ?*Wifi, out: ?*Mac) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     if (!handle.open) return implementation.err_not_initialized;
@@ -302,7 +302,7 @@ pub export fn fw_wifi_get_mac(wifi: ?*Wifi, out: ?*Mac) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_get_ap(wifi: ?*Wifi, out: ?*Ap) callconv(.c) u16 {
+pub fn fw_wifi_get_ap(wifi: ?*Wifi, out: ?*Ap) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     if (!handle.open) return implementation.err_not_initialized;
@@ -317,7 +317,7 @@ pub export fn fw_wifi_get_ap(wifi: ?*Wifi, out: ?*Ap) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_scan(wifi: ?*Wifi, out: ?[*]Ap, max: u16, count: ?*u16) callconv(.c) u16 {
+pub fn fw_wifi_scan(wifi: ?*Wifi, out: ?[*]Ap, max: u16, count: ?*u16) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const records = out orelse return nullPtr("out");
     const found = count orelse return nullPtr("count");

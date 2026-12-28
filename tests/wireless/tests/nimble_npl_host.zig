@@ -25,6 +25,25 @@ pub export fn nimble_npl_host_set_pump(
     s_pump_ctx = ctx;
 }
 
+fn hostEventqInit(evq: ?*anyopaque) callconv(.c) void {
+    ble_npl_eventq_init(@ptrCast(@alignCast(evq)));
+}
+fn hostEventqPut(evq: ?*anyopaque, ev: ?*anyopaque) callconv(.c) void {
+    ble_npl_eventq_put(@ptrCast(@alignCast(evq)), @ptrCast(@alignCast(ev)));
+}
+fn hostEventqGet(evq: ?*anyopaque, tmo: u32) callconv(.c) ?*anyopaque {
+    return @ptrCast(ble_npl_eventq_get(@ptrCast(@alignCast(evq)), tmo));
+}
+fn hostEventqIsEmpty(evq: ?*anyopaque) callconv(.c) bool {
+    return ble_npl_eventq_is_empty(@ptrCast(@alignCast(evq)));
+}
+fn hostEventInit(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) callconv(.c) void {
+    ble_npl_event_init(@ptrCast(@alignCast(ev)), @ptrCast(@alignCast(fn_cb)), arg);
+}
+fn hostEventRun(ev: ?*anyopaque) callconv(.c) void {
+    ble_npl_event_run(@ptrCast(@alignCast(ev)));
+}
+
 pub export fn nimble_npl_host_reset() callconv(.c) void {
     s_now_ticks = 0;
     s_crit_nesting = 0;
@@ -32,6 +51,17 @@ pub export fn nimble_npl_host_reset() callconv(.c) void {
     s_pump_ctx = null;
     s_callout_count = 0;
     s_callouts = @splat(null);
+    c.ble_npl_set_ops(.{
+        .eventq_init = hostEventqInit,
+        .eventq_put = hostEventqPut,
+        .eventq_get = hostEventqGet,
+        .eventq_is_empty = hostEventqIsEmpty,
+        .event_init = hostEventInit,
+        .event_run = hostEventRun,
+        .time_get = ble_npl_time_get,
+        .hw_enter_critical = ble_npl_hw_enter_critical,
+        .hw_exit_critical = ble_npl_hw_exit_critical,
+    });
 }
 
 pub export fn nimble_npl_host_tick(delta_ms: u32) callconv(.c) void {

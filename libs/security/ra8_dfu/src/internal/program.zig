@@ -13,7 +13,7 @@ const std = @import("std");
 const image = @import("image");
 const slot = @import("slot");
 
-/// MRAM slot geometry. Mirrors `ra8_dfu_layout_t` in `ra8_dfu.h`.
+/// MRAM slot geometry. Mirrors `ra8_dfu_layout_t` in `ra8_dfu`.
 pub const slots = struct {
     /// Slot A base; the application vector table sits here.
     pub const a_base: u32 = 0x0202_0000;
@@ -67,7 +67,7 @@ pub fn bodyWriteValid(offset: u32, len: u32) bool {
 ///
 /// The all-ones operand is this frame's buffer rather than a constant: a
 /// constant would be read out of code-MRAM while the array is busy, which
-/// faults the bus (the SRAM-resident warning in `ra8_flash.h`). Keeping it on
+/// faults the bus (the SRAM-resident warning in `ra8_hal` flash). Keeping it on
 /// the stack keeps every operand in SRAM.
 pub fn writePages(flash: anytype, addr: u32, src: []const u8) !void {
     const len: u32 = std.math.cast(u32, src.len) orelse return error.Overflow;

@@ -5,7 +5,7 @@
 //! backend rows the wifi facade dispatches through, plus the setup call a
 //! board uses to point a handle at its link.
 //!
-//! Every row here is a thin delegation to `fw_c6link`, which is still C. The
+//! Every row here is a thin delegation to `fw_c6link`, directly via native Zig `@import`. The
 //! arithmetic that does not need the co-processor -- the arena floor, the
 //! association flags, the two record copies -- lives in `internal/c6link.zig`
 //! so the host tests can reach it without a transport.
@@ -207,7 +207,7 @@ fn opIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
 /// `k_ra8_wifi_backend_c6link`: the vtable a board points `fw_wifi_cfg_t` at.
 /// Committed to rodata so the address stays valid for the program's life, the
 /// way the C's file-scope `const` did.
-pub export const k_ra8_wifi_backend_c6link: types.Backend = .{
+pub const k_ra8_wifi_backend_c6link: types.Backend = .{
     .open = &opOpen,
     .close = &opClose,
     .radio_up = &opRadioUp,
@@ -221,7 +221,7 @@ pub export const k_ra8_wifi_backend_c6link: types.Backend = .{
     .idle = &opIdle,
 };
 
-pub export fn fw_wifi_c6link_setup(
+pub fn fw_wifi_c6link_setup(
     self: ?*implementation.Handle,
     cfg: ?*const implementation.Cfg,
     out_wcfg: ?*types.Config,

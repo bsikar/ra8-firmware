@@ -51,14 +51,14 @@ pub fn fwVersion(handle: *c.Link, dst: *c.FwVersion) c.Ra8Err {
         if (test_hook) |hook| return hook(handle, dst);
     }
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.FwVersion);
+    dst.* = .{};
 
     var req = schema.RpcMessage.initCmd(0, .get_coprocessor_fw_version);
     var take = c.TakeCtx{ .link = handle, .out = dst, .rpc_id = 0 };
     return rpc_call.call(handle, &req, .resp_get_coprocessor_fw_version, takeFw, &take);
 }
 
-pub export fn fw_c6link_fw_version(link: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_fw_version(link: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     return fwVersion(handle, dst);

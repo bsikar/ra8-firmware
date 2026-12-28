@@ -8,7 +8,7 @@
 const std = @import("std");
 
 /// MRAM/SRAM layout the image rules read. Mirrors `ra8_dfu_layout_t` and
-/// `ra8_dfu_run_t` in `ra8_dfu.h`.
+/// `ra8_dfu_run_t` in `ra8_dfu`.
 pub const layout = struct {
     /// MRAM program page (32 bytes); also the header size.
     pub const page_size: u32 = 0x0000_0020;

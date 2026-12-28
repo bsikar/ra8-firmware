@@ -228,7 +228,7 @@ fn modemAnswer() void {
     s_io.cmd_len = 0;
 }
 
-fn tTx(ctx: ?*anyopaque, byte: u8) callconv(.c) c.Ra8Err {
+fn tTx(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
     _ = ctx;
     if (byte == '\r') {
         modemAnswer();
@@ -241,37 +241,37 @@ fn tTx(ctx: ?*anyopaque, byte: u8) callconv(.c) c.Ra8Err {
     return c.k_ra8_ok;
 }
 
-fn tRx(ctx: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
+fn tRx(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     _ = ctx;
     const f = &s_io.modem_to_mcu;
     if (f.head >= f.tail) {
         return c.k_ra8_err_no_data;
     }
-    out.?.* = f.buf[f.head];
+    out.* = f.buf[f.head];
     f.head += 1;
     return c.k_ra8_ok;
 }
 
-fn tNow(ctx: ?*anyopaque) callconv(.c) u32 {
+fn tNow(ctx: ?*anyopaque) u32 {
     _ = ctx;
     return 0;
 }
 
 var s_fake_ms: u32 = 0;
 
-fn tNowAdvancing(ctx: ?*anyopaque) callconv(.c) u32 {
+fn tNowAdvancing(ctx: ?*anyopaque) u32 {
     _ = ctx;
     s_fake_ms += 1;
     return s_fake_ms;
 }
 
-fn tTxSilent(ctx: ?*anyopaque, byte: u8) callconv(.c) c.Ra8Err {
+fn tTxSilent(ctx: ?*anyopaque, byte: u8) c.Ra8Err {
     _ = ctx;
     _ = byte;
     return c.k_ra8_ok;
 }
 
-fn tRxEmpty(ctx: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
+fn tRxEmpty(ctx: ?*anyopaque, out: *u8) c.Ra8Err {
     _ = ctx;
     _ = out;
     return c.k_ra8_err_no_data;
@@ -280,10 +280,10 @@ fn tRxEmpty(ctx: ?*anyopaque, out: ?*u8) callconv(.c) c.Ra8Err {
 var s_e2e_creg_stat: u8 = 0;
 var s_e2e_creg_seen: bool = false;
 
-fn tOnCreg(line: ?[*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
+fn tOnCreg(line: [:0]const u8, ctx: ?*anyopaque) void {
     _ = ctx;
     var stat: u32 = 0;
-    if (modemParseLastUint(if (line) |l| std.mem.sliceTo(l, 0) else null, &stat)) {
+    if (modemParseLastUint(line, &stat)) {
         s_e2e_creg_stat = @truncate(stat);
         s_e2e_creg_seen = true;
     }
@@ -296,13 +296,12 @@ test "modem_at_demo: end-to-end PASS" {
     s_e2e_creg_stat = 0;
     s_e2e_creg_seen = false;
 
-    var cfg = std.mem.zeroes(c.FwModemAtCfg);
+    var cfg: c.FwModemAtCfg = .{};
     cfg.io.tx_byte = tTx;
     cfg.io.rx_byte = tRx;
     cfg.io.now_ms = tNow;
     cfg.io.ctx = null;
-    cfg.line_buf = @ptrCast(&s_e2e_line);
-    cfg.line_buf_len = s_e2e_line.len;
+    cfg.line_buf = &s_e2e_line;
     cfg.default_timeout_ms = 2000;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
     try std.testing.expectEqual(
@@ -317,14 +316,14 @@ test "modem_at_demo: end-to-end PASS" {
     var cap: [k_modem_capture_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap, cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap, 0),
     );
     const sim_ready = modemLineContains(std.mem.sliceTo(&cap, 0), "READY");
     try std.testing.expect(sim_ready);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap, cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap, 0),
     );
     var rssi: u32 = k_t_csq_unknown;
     try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &rssi));
@@ -342,7 +341,7 @@ test "modem_at_demo: end-to-end PASS" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap, cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap, 0),
     );
     var flag: u32 = k_t_cgatt_detached;
     try std.testing.expect(modemParseFirstUint(std.mem.sliceTo(&cap, 0), &flag));
@@ -360,13 +359,12 @@ test "modem_at_demo: end-to-end PASS" {
 test "modem_at_demo: no-modem timeout" {
     s_fake_ms = 0;
 
-    var cfg = std.mem.zeroes(c.FwModemAtCfg);
+    var cfg: c.FwModemAtCfg = .{};
     cfg.io.tx_byte = tTxSilent;
     cfg.io.rx_byte = tRxEmpty;
     cfg.io.now_ms = tNowAdvancing;
     cfg.io.ctx = null;
-    cfg.line_buf = @ptrCast(&s_e2e_line);
-    cfg.line_buf_len = s_e2e_line.len;
+    cfg.line_buf = &s_e2e_line;
     cfg.default_timeout_ms = 1;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
     const err = c.fw_modem_at_send_cmd("AT", null, 1);

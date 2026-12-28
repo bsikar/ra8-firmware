@@ -1,12 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Archive root for the consolidated pure-Zig `fw_tls` library.
-//! Referencing `abi` keeps the ten exported `ra8_tls_*` C entry points
-//! reachable to linkers consuming static library `fw_tls`.
+//! Root module for `fw_tls` (pure Zig; no C-ABI exports).
 
-pub const abi = @import("tls_api.zig");
-
-comptime {
-    _ = abi;
-}
+pub const tls = @import("tls.zig");
+pub const abi = tls.abi;
+pub const crypto = tls.crypto;
+pub const crypto_api = tls.crypto_api;

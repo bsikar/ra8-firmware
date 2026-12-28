@@ -6,6 +6,9 @@
 const core_fw = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const c6proto = @import("ra8_c6proto");
+const fw_wifi = @import("fw_wifi");
+const nt = @import("net_types");
 const console = @import("wifi_hal_console.zig");
 const core = @import("wifi_hal_core.zig");
 const ip = @import("wifi_hal_ip.zig");
@@ -80,12 +83,18 @@ fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.
 fn provisionDelayMs(ms: u32) callconv(.c) void {
     core_fw.time.delayMs(ms);
 }
-extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
-extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
-extern fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) callconv(.c) u16;
+fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
+    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) u16 {
+    return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
+}
+fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) u16 {
+    return fw_wifi.abi.fw_wifi_c6link_setup(self, cfg, out_wcfg);
+}
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
-extern fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
+const nx_ether_driver_c6_rx = nt.nx_ether_driver_c6_rx;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(

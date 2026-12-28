@@ -19,12 +19,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    _ = b.addModule("ra8_tz_secure_boot", .{
-        .root_source_file = b.path("src/ra8_tz_secure_boot.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const rot_mod = b.dependency("ra8_rot", .{ .target = target, .optimize = optimize }).module("ra8_rot");
 
     const regs_module = b.addModule("tz_regs", .{
         .root_source_file = b.path("src/internal/regs.zig"),
@@ -57,24 +53,16 @@ pub fn build(b: *std.Build) void {
     test_options.addOption(bool, "root_of_trust", root_of_trust);
     test_options.addOption(bool, "host_capture", true);
 
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
-        .root_source_file = b.path("src/tz_secure_boot.zig"),
+    const tz_mod = b.addModule("ra8_tz_secure_boot", .{
+        .imports = &.{
+            .{ .name = "ra8_hal", .module = hal_mod },
+            .{ .name = "ra8_rot", .module = rot_mod },
+        },
+        .root_source_file = b.path("src/ra8_tz_secure_boot.zig"),
         .target = target,
         .optimize = optimize,
     });
-    library_module.addOptions("build_options", options);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_tz_secure_boot",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
+    tz_mod.addOptions("build_options", options);
 
     const implementation_module = b.createModule(.{
         .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
@@ -90,7 +78,10 @@ pub fn build(b: *std.Build) void {
     // The membrane, compiled as its own test roots so both the internal
     // unit suite and the exported C ABI tests exercise the same build_options.
     const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
+        .imports = &.{
+            .{ .name = "ra8_hal", .module = hal_mod },
+            .{ .name = "ra8_rot", .module = rot_mod },
+        },
         .root_source_file = b.path("src/tz_secure_boot.zig"),
         .target = target,
         .optimize = optimize,

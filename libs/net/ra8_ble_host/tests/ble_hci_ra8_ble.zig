@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const hci_ra8 = @import("ble_hci_ra8_ble");
+const ble = @import("ra8_ble_host");
+const hci_ra8 = ble.hci_ra8_ble;
 const abi = hci_ra8.abi;
 
-var mock_evt_cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void = null;
+var mock_evt_cb: ?hci_ra8.EventFn = null;
 var mock_evt_ctx: ?*anyopaque = null;
-var mock_acl_cb: ?*const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void = null;
+var mock_acl_cb: ?hci_ra8.AclFn = null;
 var mock_acl_ctx: ?*anyopaque = null;
 var mock_sent_opcode: u16 = 0;
 var mock_sent_cmd_len: u8 = 0;
@@ -36,28 +37,23 @@ fn resetMocks() void {
     mock_mbuf = .{ .om_data = &mock_mbuf_storage, .om_len = 0 };
 }
 
-export fn ble_transport_alloc_evt(_: i32) callconv(.c) ?*anyopaque {
+fn mockAllocEvt(_: i32) callconv(.c) ?*anyopaque {
     return &mock_hs_evt_buf;
 }
-
-export fn ble_transport_free(_: ?*anyopaque) callconv(.c) void {}
-
-export fn ble_transport_to_hs_evt(_: ?*anyopaque) callconv(.c) i32 {
+fn mockFree(_: ?*anyopaque) callconv(.c) void {}
+fn mockToHsEvt(_: ?*anyopaque) callconv(.c) i32 {
     mock_hs_evt_called += 1;
     return 0;
 }
-
-export fn ble_transport_alloc_acl_from_ll() callconv(.c) ?*abi.OsMbuf {
+fn mockAllocAclFromLl() callconv(.c) ?*abi.OsMbuf {
     mock_mbuf = .{ .om_data = &mock_mbuf_storage, .om_len = 0 };
     return &mock_mbuf;
 }
-
-export fn ble_transport_to_hs_acl(_: ?*abi.OsMbuf) callconv(.c) i32 {
+fn mockToHsAcl(_: ?*abi.OsMbuf) callconv(.c) i32 {
     mock_hs_acl_called += 1;
     return 0;
 }
-
-export fn os_mbuf_append(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) i32 {
+fn mockMbufAppend(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     const data = data_opt orelse return if (len == 0) 0 else -1;
     if (@as(usize, om.om_len) + @as(usize, len) > mock_mbuf_storage.len) return -1;
@@ -66,8 +62,7 @@ export fn os_mbuf_append(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len:
     om.om_len += len;
     return 0;
 }
-
-export fn os_mbuf_copydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) callconv(.c) i32 {
+fn mockMbufCopydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     const dst = dst_opt orelse return -1;
     if (off < 0 or len < 0) return -1;
@@ -78,46 +73,33 @@ export fn os_mbuf_copydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_o
     @memcpy(out[0..ulen], mock_mbuf_storage[uoff .. uoff + ulen]);
     return 0;
 }
-
-export fn os_mbuf_len(om_opt: ?*const abi.OsMbuf) callconv(.c) u16 {
+fn mockMbufLen(om_opt: ?*const abi.OsMbuf) callconv(.c) u16 {
     const om = om_opt orelse return 0;
     return om.om_len;
 }
-
-export fn os_mbuf_free_chain(_: ?*abi.OsMbuf) callconv(.c) i32 {
+fn mockMbufFreeChain(_: ?*abi.OsMbuf) callconv(.c) i32 {
     return 0;
 }
-
-export fn ra8_ble_attach_event_handler(
-    fn_ptr: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) u16 {
+fn mockAttachEvent(fn_ptr: ?hci_ra8.EventFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_evt_cb = fn_ptr;
     mock_evt_ctx = ctx;
     return abi.k_ra8_ok;
 }
-
-export fn ra8_ble_attach_acl_handler(
-    fn_ptr: ?*const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) u16 {
+fn mockAttachAcl(fn_ptr: ?hci_ra8.AclFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_acl_cb = fn_ptr;
     mock_acl_ctx = ctx;
     return abi.k_ra8_ok;
 }
-
-export fn ra8_ble_dispatch() callconv(.c) u16 {
+fn mockDispatch() callconv(.c) u16 {
     mock_dispatch_calls += 1;
     return abi.k_ra8_ok;
 }
-
-export fn ra8_ble_hci_send_command(opcode: u16, _: ?[*]const u8, params_len: u8) callconv(.c) u16 {
+fn mockSendCmd(opcode: u16, _: ?[*]const u8, params_len: u8) callconv(.c) u16 {
     mock_sent_opcode = opcode;
     mock_sent_cmd_len = params_len;
     return abi.k_ra8_ok;
 }
-
-export fn ra8_ble_hci_send_acl_data(handle: u16, _: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockSendAcl(handle: u16, _: ?[*]const u8, len: u16) callconv(.c) u16 {
     mock_sent_acl_handle = handle;
     mock_sent_acl_len = len;
     return abi.k_ra8_ok;
@@ -125,6 +107,27 @@ export fn ra8_ble_hci_send_acl_data(handle: u16, _: ?[*]const u8, len: u16) call
 
 test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
     resetMocks();
+    hci_ra8.setHsOps(.{
+        .alloc_evt = mockAllocEvt,
+        .free = mockFree,
+        .to_hs_evt = mockToHsEvt,
+        .alloc_acl_from_ll = mockAllocAclFromLl,
+        .to_hs_acl = mockToHsAcl,
+        .mbuf_append = mockMbufAppend,
+        .mbuf_copydata = mockMbufCopydata,
+        .mbuf_len = mockMbufLen,
+        .mbuf_free_chain = mockMbufFreeChain,
+    });
+    defer hci_ra8.resetHsOps();
+    hci_ra8.setHalOps(.{
+        .attach_event_handler = mockAttachEvent,
+        .attach_acl_handler = mockAttachAcl,
+        .dispatch = mockDispatch,
+        .send_command = mockSendCmd,
+        .send_acl_data = mockSendAcl,
+    });
+    defer hci_ra8.resetHalOps();
+
     try std.testing.expectEqual(abi.k_ra8_ok, hci_ra8.ble_hci_ra8_ble_init());
     try std.testing.expect(mock_evt_cb != null);
     try std.testing.expect(mock_acl_cb != null);

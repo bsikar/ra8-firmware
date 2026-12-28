@@ -1,13 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 
-pub const net_pool = @import("net_pool.zig");
-pub const net_ip = @import("net_ip.zig");
-pub const net_sock = @import("net_sock.zig");
+const nt = @import("net_types");
 
-comptime {
-    _ = @import("net_types");
-    _ = net_pool;
-    _ = net_ip;
-    _ = net_sock;
-}
+pub const net_pool = nt.net_pool;
+pub const net_ip = nt.net_ip;
+pub const net_sock = nt.net_sock;

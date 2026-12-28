@@ -89,7 +89,7 @@ test "wifi-c6 setup validation" {
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_size), c.fw_wifi_c6link_setup(&self, &tiny, &cfg));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_wifi_c6link_setup(&self, &bcfg, &cfg));
-    try std.testing.expect(cfg.backend == &c.k_ra8_wifi_backend_c6link);
+    try std.testing.expect(cfg.backend == c.k_ra8_wifi_backend_c6link);
     try std.testing.expect(cfg.backend_ctx == @as(?*anyopaque, @ptrCast(&self)));
 }
 
@@ -106,7 +106,7 @@ test "wifi-c6 init open failure" {
 }
 
 test "wifi-c6 backend guards" {
-    const b = &c.k_ra8_wifi_backend_c6link;
+    const b = c.k_ra8_wifi_backend_c6link;
 
     var mac = std.mem.zeroes(c.FwWifiMac);
     var ap = std.mem.zeroes(c.FwWifiAp);
@@ -153,7 +153,7 @@ test "wifi-c6 backend guards" {
 }
 
 test "wifi-c6 backend operations" {
-    const b = &c.k_ra8_wifi_backend_c6link;
+    const b = c.k_ra8_wifi_backend_c6link;
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     try std.testing.expectEqual(errCode(c.k_ra8_ok), b.radio_up.?(&s_c6));
@@ -173,7 +173,7 @@ test "wifi-c6 backend operations" {
 }
 
 test "wifi-c6 quiet line" {
-    const b = &c.k_ra8_wifi_backend_c6link;
+    const b = c.k_ra8_wifi_backend_c6link;
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     var link: c.FwWifiLink = @intCast(c.k_ra8_wifi_link_up);
@@ -245,7 +245,7 @@ test "wifi-c6 journey to IP" {
 }
 
 test "wifi-c6 operation failures" {
-    const b = &c.k_ra8_wifi_backend_c6link;
+    const b = c.k_ra8_wifi_backend_c6link;
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiStart);

@@ -8,8 +8,8 @@ const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_hal = @import("ra8_hal");
 const nt = @import("net_types");
-const drv = @import("nx_ether_driver_ra8_eth");
-const net_ip = @import("net_ip");
+const drv = nt.driver_ra8_eth;
+const net_ip = nt.net_ip;
 
 test {
     std.testing.refAllDecls(drv);

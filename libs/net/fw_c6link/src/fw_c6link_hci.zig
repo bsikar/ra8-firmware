@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the BLE HCI H4 transport plane: `fw_c6link_set_hci_rx` and
-//! `fw_c6link_hci_send`, as `fw_c6link.h` declares them.
+//! `fw_c6link_hci_send`, as `fw_c6link` exposes them.
 
 const std = @import("std");
 const tx_admit = @import("internal/tx_admit.zig");
@@ -11,7 +11,7 @@ const Err = @import("abi_err.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
-/// The public `fw_c6link.h` view of the handle.
+/// The public `fw_c6link` type view of the handle.
 const c = header.c;
 
 comptime {
@@ -37,7 +37,7 @@ fn admitted(handle: *const c.Link, bytes: []const u8) u16 {
 }
 
 /// `fw_c6link_set_hci_rx`: attach or detach the inbound H4 HCI callback.
-pub export fn fw_c6link_set_hci_rx(
+pub fn fw_c6link_set_hci_rx(
     link: ?*c.Link,
     cb: c.RxCb,
     ctx: ?*anyopaque,
@@ -54,7 +54,7 @@ pub export fn fw_c6link_set_hci_rx(
 /// The H4 type indicator (`h4_pkt[0]`) goes into `esp_payload_header.hci_pkt_type`
 /// (octet 11) and `h4_pkt[1..len]` is copied to payload offset 12, matching
 /// esp-hosted's `slave_bt.c` TX/RX expectations.
-pub export fn fw_c6link_hci_send(
+pub fn fw_c6link_hci_send(
     link: ?*c.Link,
     h4_pkt: ?[*]const u8,
     len: u16,
@@ -71,7 +71,7 @@ pub export fn fw_c6link_hci_send(
     handle.tx_if = send_if;
     handle.tx_pkt_type = bytes[0];
 
-    var local = std.mem.zeroes(c.Stats);
+    var local: c.Stats = .{};
     const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;

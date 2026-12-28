@@ -11,7 +11,7 @@ const CryptoError = c.CryptoError;
 const BackendKind = c.BackendKind;
 const OpKind = c.OpKind;
 
-/// Status codes matching `libs/hal/ra8_hal/src/internal/rsip.zig` & `ra8_err.h`.
+/// Status codes matching `libs/hal/ra8_hal/src/internal/rsip.zig` & `fw_core.err`.
 pub const RsipErr = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

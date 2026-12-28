@@ -1,14 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig NimBLE C-ABI types and constants used by `runtime`,
+//! Shared pure-Zig NimBLE ABI types and constants used by `runtime`,
 //! `ble_hci_ra8_ble`, and `nimble_npl_threadx`.
 
-const tx = @import("tx_types.zig");
+const fw_core = @import("fw_core");
+const tx = @import("tx_types");
 
 pub const Ra8Err = u16;
-pub const k_ra8_ok: Ra8Err = 0;
-pub const k_ra8_err_not_initialized: Ra8Err = 0x10F;
+pub const k_ra8_ok: Ra8Err = fw_core.err.k_ra8_ok;
+pub const k_ra8_err_not_initialized: Ra8Err = fw_core.err.k_ra8_err_not_initialized;
 
 pub const evt_buf_max: usize = 257;
 pub const acl_buf_max: usize = 255;

@@ -1,12 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_dfu_device`: the pure DFU device state, the USBX
-//! declarations, and the exported entry points that bind them to the `ra8_dfu`
-//! programmer and the vendored USB stack.
-//!
-//! The archive reaches `ra8_dfu`, the HAL and USBX through their C ABIs, so
-//! it builds against none of them: an app links all of them.
+//! Build graph for pure-Zig `ra8_dfu_device` (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -29,6 +24,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    device.addImport("usbx", usbx);
 
     const abi = b.createModule(.{
         .root_source_file = b.path("src/device.zig"),
@@ -46,25 +42,27 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     root_module.addImport("device_api", abi);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_dfu_device",
-        .linkage = .static,
-        .root_module = root_module,
-    });
-    // Bundle compiler_rt on hosted builds so standalone host test binaries
-    // have Zig runtime helpers without shadowing newlib on Cortex-M.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    b.installArtifact(library);
-
-    device.addImport("usbx", usbx);
     root_module.addImport("device", device);
+
+    const stubs_wf = b.addWriteFiles();
+    const stubs_src = stubs_wf.add("dfu_device_hal_stubs.zig",
+        \\pub export fn ra8_flash_open() callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_flash_set_window(_: u32, _: u32) callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32) callconv(.c) u16 { return 0; }
+        \\
+    );
+    const abi_tests = b.addTest(.{ .root_module = abi });
+    abi_tests.root_module.addObject(b.addObject(.{
+        .name = "dfu_device_hal_stubs",
+        .root_module = b.createModule(.{
+            .root_source_file = stubs_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    }));
+
     const test_step = b.step("test", "Run Zig ra8_dfu_device tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = device })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = usbx })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi })).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
 }

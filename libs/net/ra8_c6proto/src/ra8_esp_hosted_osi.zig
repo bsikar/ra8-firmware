@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Ownership of `g_hosted_osi_funcs` and `g_h`, non-slice vtable slots, and SPI config.
+//! Ownership of `abi.g_hosted_osi_funcs` and `abi.g_h`, non-slice vtable slots, and SPI config.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 
 const osi_tag: [:0]const u8 = "C6OSI";
 const esp_hosted_tag: [:0]const u8 = "H_osi";
@@ -15,14 +15,11 @@ const spi_mode_val: u8 = 3;
 var event_cb: abi.Ra8EspHostedEventCb = null;
 var event_ctx: ?*anyopaque = null;
 
-pub export var g_hosted_osi_funcs: abi.HostedOsiFuncs = .{};
-pub export var g_h: abi.HostedConfig = .{ .funcs = &g_hosted_osi_funcs };
-
 comptime {
     std.debug.assert(@sizeOf(abi.HostedOsiFuncs) % @sizeOf(*const fn () callconv(.c) void) == 0);
 }
 
-pub export fn ra8_esp_hosted_port_set_event_cb(
+pub fn ra8_esp_hosted_port_set_event_cb(
     cb: abi.Ra8EspHostedEventCb,
     ctx: ?*anyopaque,
 ) callconv(.c) abi.Ra8Err {
@@ -32,7 +29,7 @@ pub export fn ra8_esp_hosted_port_set_event_cb(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_osi_dispatch_event(
+pub fn priv_ra8_esp_hosted_osi_dispatch_event(
     base_opt: ?[*:0]const u8,
     event_id: i32,
     data: ?*const anyopaque,
@@ -120,7 +117,7 @@ fn hStartHostPowerSave(power_save_type: u32) callconv(.c) i32 {
     return abi.RET_FAIL;
 }
 
-pub export fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
+pub fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedOsiFuncs) callconv(.c) bool {
     const table = table_opt orelse return false;
     inline for (@typeInfo(abi.HostedOsiFuncs).@"struct".field_names) |fname| {
         if (@field(table.*, fname) == null) return false;
@@ -128,7 +125,7 @@ pub export fn priv_ra8_esp_hosted_osi_is_complete(table_opt: ?*const abi.HostedO
     return true;
 }
 
-pub export fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(osi_tag, "vtable");
         return abi.k_ra8_err_null_ptr;
@@ -156,17 +153,15 @@ pub export fn priv_ra8_esp_hosted_osi_bind_all(out_opt: ?*abi.HostedOsiFuncs) ca
     return abi.k_ra8_ok;
 }
 
-fn gpioPinFromCode(pin_code: u16) abi.GpioPin {
-    if (pin_code == abi.k_ra8_pin_none) {
-        return .{ .port = @ptrFromInt(0xFF), .pin = -1 };
-    }
+fn gpioPinFromCode(pin_opt: ?u16) abi.GpioPin {
+    const pin_code = pin_opt orelse return .{ .port = @ptrFromInt(0xFF), .pin = -1 };
     return .{
         .port = @ptrFromInt((pin_code >> 8) & 0xFF),
         .pin = @intCast(pin_code & 0xFF),
     };
 }
 
-pub export fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
+pub fn esp_hosted_get_default_spi_config() callconv(.c) abi.EspHostedSpiConfig {
     var cfg = abi.EspHostedSpiConfig{};
     cfg.pin_mosi = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_copi);
     cfg.pin_miso = gpioPinFromCode(abi.k_ra8_esp_hosted_pin_cipo);

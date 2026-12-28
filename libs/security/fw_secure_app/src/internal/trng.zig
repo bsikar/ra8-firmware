@@ -68,7 +68,7 @@ pub fn read(out: []u8) Err {
     while (written < out.len) {
         const word = next();
         const chunk = @min(@as(usize, 8), out.len - written);
-        // Little-endian, matching the C's `word >> (b * 8)` byte fan-out.
+        // Little-endian byte fan-out.
         std.mem.writeInt(u64, &packed_word, word, .little);
         @memcpy(out[written..][0..chunk], packed_word[0..chunk]);
         written += chunk;
@@ -89,7 +89,7 @@ const unit_tests = struct {
         var out: [8]u8 = undefined;
         try std.testing.expectEqual(Err.ok, trng.read(&out));
 
-        // Recompute the C's first word: xorshift64*(golden-ratio seed).
+        // Recompute first word: xorshift64*(golden-ratio seed).
         var x: u64 = 0x9E3779B97F4A7C15;
         x ^= x >> 12;
         x ^= x << 25;

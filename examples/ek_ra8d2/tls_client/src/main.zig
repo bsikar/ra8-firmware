@@ -121,7 +121,10 @@ inline fn ra8_rsip_init(cfg: *const Ra8RsipConfig) Ra8Err {
     return hal.rsip.init(@ptrCast(cfg));
 }
 const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
-extern fn fw_tls_crypto_init() callconv(.c) PsaStatus;
+fn fw_tls_crypto_init() PsaStatus {
+    tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
+    return tls.crypto_api.fw_tls_crypto_init();
+}
 
 inline fn _tx_initialize_kernel_enter() noreturn {
     net_types._tx_initialize_kernel_enter();
@@ -146,12 +149,16 @@ inline fn _txe_thread_create(
     return net_types._txe_thread_create(@ptrCast(thread), name, entry, input, stack_start, stack_size, prio, preempt, time_slice, auto_start, cb_size);
 }
 
-extern fn _nx_system_initialize() callconv(.c) void;
+const _nx_system_initialize = net_types._nx_system_initialize;
 inline fn _nxe_packet_pool_create(pool: *NX_PACKET_POOL, name: [*:0]u8, payload_size: u32, mem: *anyopaque, mem_size: u32, cb_size: u32) u32 {
     return net_types._nxe_packet_pool_create(@ptrCast(pool), name, payload_size, mem, mem_size, cb_size);
 }
-extern fn nx_ether_driver_ra8_eth(req: *NX_IP_DRIVER) callconv(.c) void;
-extern fn nx_ether_driver_ra8_eth_set_mac(mac: *const [6]u8) callconv(.c) void;
+fn nx_ether_driver_ra8_eth(req: *NX_IP_DRIVER) callconv(.c) void {
+    net_types.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(req)));
+}
+fn nx_ether_driver_ra8_eth_set_mac(mac: *const [6]u8) void {
+    net_types.nx_ether_driver_ra8_eth_set_mac(mac);
+}
 inline fn _nxe_ip_create(
     ip: *NX_IP,
     name: [*:0]u8,
@@ -166,13 +173,25 @@ inline fn _nxe_ip_create(
 ) u32 {
     return net_types._nxe_ip_create(@ptrCast(ip), name, ip_addr, mask, @ptrCast(pool), @ptrCast(driver), mem, mem_size, prio, cb_size);
 }
-extern fn _nxe_ip_interface_physical_address_set(ip: *NX_IP, idx: u32, msw: u32, lsw: u32, update: u32) callconv(.c) u32;
-extern fn _nxe_ip_gateway_address_set(ip: *NX_IP, gw: u32) callconv(.c) u32;
-extern fn _nxe_arp_enable(ip: *NX_IP, cache: *anyopaque, size: u32) callconv(.c) u32;
-extern fn _nxe_tcp_enable(ip: *NX_IP) callconv(.c) u32;
-extern fn _nxe_icmp_enable(ip: *NX_IP) callconv(.c) u32;
-extern fn _nxe_ip_fragment_enable(ip: *NX_IP) callconv(.c) u32;
-extern fn _nxe_tcp_socket_create(
+inline fn _nxe_ip_interface_physical_address_set(ip: *NX_IP, idx: u32, msw: u32, lsw: u32, update: u32) u32 {
+    return net_types._nxe_ip_interface_physical_address_set(@ptrCast(ip), idx, msw, lsw, update);
+}
+inline fn _nxe_ip_gateway_address_set(ip: *NX_IP, gw: u32) u32 {
+    return net_types._nxe_ip_gateway_address_set(@ptrCast(ip), gw);
+}
+inline fn _nxe_arp_enable(ip: *NX_IP, cache: *anyopaque, size: u32) u32 {
+    return net_types._nxe_arp_enable(@ptrCast(ip), cache, size);
+}
+inline fn _nxe_tcp_enable(ip: *NX_IP) u32 {
+    return net_types._nxe_tcp_enable(@ptrCast(ip));
+}
+inline fn _nxe_icmp_enable(ip: *NX_IP) u32 {
+    return net_types._nxe_icmp_enable(@ptrCast(ip));
+}
+inline fn _nxe_ip_fragment_enable(ip: *NX_IP) u32 {
+    return net_types._nxe_ip_fragment_enable(@ptrCast(ip));
+}
+inline fn _nxe_tcp_socket_create(
     ip: *NX_IP,
     sock: *NX_TCP_SOCKET,
     name: [*:0]u8,
@@ -183,29 +202,61 @@ extern fn _nxe_tcp_socket_create(
     urgent_cb: ?*const anyopaque,
     disc_cb: ?*const anyopaque,
     cb_size: u32,
-) callconv(.c) u32;
-extern fn _nxe_tcp_client_socket_bind(sock: *NX_TCP_SOCKET, port: u32, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_client_socket_connect(sock: *NX_TCP_SOCKET, ip_addr: u32, port: u32, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_packet_allocate(pool: *NX_PACKET_POOL, pkt: *?*NX_PACKET, pkt_type: u32, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_packet_data_append(pkt: *NX_PACKET, data: *const anyopaque, size: u32, pool: *NX_PACKET_POOL, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_packet_release(pkt: *?*NX_PACKET) callconv(.c) u32;
-extern fn nx_packet_length_get(pkt: *const NX_PACKET, length: *usize) callconv(.c) u32;
-extern fn nx_packet_data_extract_offset(pkt: *const NX_PACKET, offset: usize, buf: *anyopaque, buf_len: usize, copied: *usize) callconv(.c) u32;
-extern fn _nxe_tcp_socket_send(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
-extern fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
+) u32 {
+    return net_types._nxe_tcp_socket_create(@ptrCast(ip), @ptrCast(sock), name, tos, frag, ttl, win, urgent_cb, disc_cb, cb_size);
+}
+inline fn _nxe_tcp_client_socket_bind(sock: *NX_TCP_SOCKET, port: u32, wait_opt: u32) u32 {
+    return net_types._nxe_tcp_client_socket_bind(@ptrCast(sock), port, wait_opt);
+}
+inline fn _nxe_tcp_client_socket_connect(sock: *NX_TCP_SOCKET, ip_addr: u32, port: u32, wait_opt: u32) u32 {
+    return net_types._nxe_tcp_client_socket_connect(@ptrCast(sock), ip_addr, port, wait_opt);
+}
+inline fn _nxe_packet_allocate(pool: *NX_PACKET_POOL, pkt: *?*NX_PACKET, pkt_type: u32, wait_opt: u32) u32 {
+    return net_types._nxe_packet_allocate(@ptrCast(pool), @ptrCast(pkt), pkt_type, wait_opt);
+}
+inline fn _nxe_packet_data_append(pkt: *NX_PACKET, data: *const anyopaque, size: u32, pool: *NX_PACKET_POOL, wait_opt: u32) u32 {
+    return net_types._nxe_packet_data_append(@ptrCast(@alignCast(pkt)), @constCast(data), size, @ptrCast(pool), wait_opt);
+}
+inline fn _nxe_packet_release(pkt: *?*NX_PACKET) u32 {
+    return net_types._nxe_packet_release(@ptrCast(pkt));
+}
+inline fn nx_packet_length_get(pkt: *const NX_PACKET, length: *usize) u32 {
+    return net_types.nx_packet_length_get(@ptrCast(@alignCast(pkt)), length);
+}
+inline fn nx_packet_data_extract_offset(pkt: *const NX_PACKET, offset: usize, buf: *anyopaque, buf_len: usize, copied: *usize) u32 {
+    return net_types.nx_packet_data_extract_offset(@ptrCast(@alignCast(pkt)), offset, buf, buf_len, copied);
+}
+inline fn _nxe_tcp_socket_send(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) u32 {
+    return net_types._nxe_tcp_socket_send(@ptrCast(sock), @ptrCast(pkt), wait_opt);
+}
+inline fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) u32 {
+    return net_types._nxe_tcp_socket_receive(@ptrCast(sock), @ptrCast(pkt), wait_opt);
+}
 
 const fw_tls_mss_clamp = tls.abi.fw_tls_mss_clamp;
 const fw_tls_global_init = tls.abi.fw_tls_global_init;
 const fw_tls_global_deinit = tls.abi.fw_tls_global_deinit;
 inline fn fw_tls_session_open(out_session: *FwTlsSession, cfg: *const FwTlsSessionCfg) Ra8Err {
-    return tls.abi.fw_tls_session_open(@ptrCast(out_session), cfg);
+    return tls.abi.fw_tls_session_open(@ptrCast(@alignCast(out_session)), @ptrCast(@alignCast(cfg)));
 }
-const fw_tls_session_close = tls.abi.fw_tls_session_close;
-const fw_tls_handshake = tls.abi.fw_tls_handshake;
-const fw_tls_send = tls.abi.fw_tls_send;
-const fw_tls_recv = tls.abi.fw_tls_recv;
-const fw_tls_get_cipher_suite = tls.abi.fw_tls_get_cipher_suite;
-const fw_tls_get_verify_result = tls.abi.fw_tls_get_verify_result;
+inline fn fw_tls_session_close(session: FwTlsSession) Ra8Err {
+    return tls.abi.fw_tls_session_close(@ptrCast(@alignCast(session)));
+}
+inline fn fw_tls_handshake(session: FwTlsSession) Ra8Err {
+    return tls.abi.fw_tls_handshake(@ptrCast(@alignCast(session)));
+}
+inline fn fw_tls_send(session: FwTlsSession, buf: [*]const u8, len: usize, out_sent: *usize) Ra8Err {
+    return tls.abi.fw_tls_send(@ptrCast(@alignCast(session)), buf, len, out_sent);
+}
+inline fn fw_tls_recv(session: FwTlsSession, buf: [*]u8, len: usize, out_recv: *usize) Ra8Err {
+    return tls.abi.fw_tls_recv(@ptrCast(@alignCast(session)), buf, len, out_recv);
+}
+inline fn fw_tls_get_cipher_suite(session: FwTlsSession, out_id: *u16, out_name: [*]u8, name_cap: usize) Ra8Err {
+    return tls.abi.fw_tls_get_cipher_suite(@ptrCast(@alignCast(session)), out_id, out_name, name_cap);
+}
+inline fn fw_tls_get_verify_result(session: FwTlsSession, out_flags: *u32) Ra8Err {
+    return tls.abi.fw_tls_get_verify_result(@ptrCast(@alignCast(session)), out_flags);
+}
 
 const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x03 };
 const k_demo_ip = [4]u8{ 192, 168, 1, 42 };
@@ -266,12 +317,12 @@ fn demoPackMac(msw: *u32, lsw: *u32) void {
     lsw.* = (@as(u32, k_demo_mac[2]) << 24) | (@as(u32, k_demo_mac[3]) << 16) | (@as(u32, k_demo_mac[4]) << 8) | @as(u32, k_demo_mac[5]);
 }
 
-pub export fn fw_tls_external_get_random(
+fn fw_tls_external_get_random(
     _: ?*anyopaque,
     output_opt: ?[*]u8,
     output_size: usize,
     output_length_opt: ?*usize,
-) callconv(.c) PsaStatus {
+) PsaStatus {
     const output = output_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
     const output_length = output_length_opt orelse return PSA_ERROR_INVALID_ARGUMENT;
     if (ra8_rsip_trng_read(output, @intCast(output_size)) != k_ra8_ok) {

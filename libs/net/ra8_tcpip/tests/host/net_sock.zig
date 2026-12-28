@@ -8,9 +8,8 @@ const std = @import("std");
 const testing = std.testing;
 const tcpip = @import("ra8_tcpip");
 const nt = @import("net_types");
-const rt = @import("net_runtime");
-const net_ip = rt.net_ip;
-const net_sock = rt.net_sock;
+const net_ip = nt.net_ip;
+const net_sock = nt.net_sock;
 
 export fn _tx_thread_create(_: *anyopaque, _: [*]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) callconv(.c) u32 {
     return 0;

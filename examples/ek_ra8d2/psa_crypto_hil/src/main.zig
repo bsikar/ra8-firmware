@@ -2,6 +2,8 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const tls = @import("fw_tls");
+const psa_kat = @import("example_helpers").psa_kat;
 
 comptime {
     _ = @import("example_helpers").psa_kat;
@@ -55,14 +57,19 @@ const PsaKeyAttributes = extern struct {
     id: u32 = 0,
 };
 
-extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
-extern fn fw_tls_crypto_init() callconv(.c) i32;
-extern fn fw_tls_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
-extern fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, data_len: usize, key: *u32) callconv(.c) i32;
-extern fn fw_tls_key_destroy(key: u32) callconv(.c) i32;
-extern fn fw_tls_aead_encrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, pt: [*]const u8, pt_len: usize, ct: [*]u8, ct_size: usize, ct_len: *usize) callconv(.c) i32;
-extern fn fw_tls_aead_decrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, ct: [*]const u8, ct_len: usize, pt: [*]u8, pt_size: usize, pt_len: *usize) callconv(.c) i32;
-extern fn fw_tls_verify_hash(key: u32, alg: u32, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) callconv(.c) i32;
+fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
+    tls.crypto_api.setExternalRandom(psa_kat.fw_tls_external_get_random);
+    tls.crypto_api.fw_tls_mem_init(buf, len);
+}
+const fw_tls_crypto_init = tls.crypto_api.fw_tls_crypto_init;
+const fw_tls_hash_compute = tls.crypto_api.fw_tls_hash_compute;
+fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, data_len: usize, key: *u32) i32 {
+    return tls.crypto_api.fw_tls_key_import(@ptrCast(@alignCast(attr)), data, data_len, key);
+}
+const fw_tls_key_destroy = tls.crypto_api.fw_tls_key_destroy;
+const fw_tls_aead_encrypt = tls.crypto_api.fw_tls_aead_encrypt;
+const fw_tls_aead_decrypt = tls.crypto_api.fw_tls_aead_decrypt;
+const fw_tls_verify_hash = tls.crypto_api.fw_tls_verify_hash;
 
 const k_kat_msg_ok = "psa crypto: KAT OK\r\n";
 const k_kat_msg_fail = "psa crypto: KAT FAIL\r\n";

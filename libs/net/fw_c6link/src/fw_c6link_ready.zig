@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the two public entry points that drive the pump:
-//! `fw_c6link_poll` and `fw_c6link_await_ready`, as `fw_c6link.h`
+//! `fw_c6link_poll` and `fw_c6link_await_ready`, as `fw_c6link`
 //! declares them. The pump itself is `priv_c6link_pump` and the identity
 //! request is `fw_c6link_fw_version`; both are reached through the C ABI.
 
@@ -15,7 +15,7 @@ const fw_mod = @import("fw_c6link_fw.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
-/// The public `fw_c6link.h` view of the handle and its results.
+/// The public `fw_c6link` type view of the handle and its results.
 const c = header.c;
 
 comptime {
@@ -36,12 +36,12 @@ fn pumpable(link: *const c.Link, max_transactions: u16) u16 {
 }
 
 /// `fw_c6link_poll`: run up to `max_transactions` and report the counters.
-pub export fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bad = pumpable(handle, max_transactions);
     if (bad != Err.ok) return bad;
 
-    var local = std.mem.zeroes(c.Stats);
+    var local: c.Stats = .{};
     const err = pump_mod.runPump(handle, max_transactions, &local);
     if (stats) |out| out.* = local;
     return err;
@@ -59,7 +59,7 @@ fn announce(link: *c.Link, max_transactions: u16) u16 {
         link.tx_len = len;
         link.tx_if = announce_if;
 
-        var local = std.mem.zeroes(c.Stats);
+        var local: c.Stats = .{};
         verdict = pump_mod.runPump(link, max_transactions, &local);
         link.tx_len = 0;
         if (verdict != Err.hw_timeout) break;
@@ -71,7 +71,7 @@ fn announce(link: *c.Link, max_transactions: u16) u16 {
 ///
 /// Readiness is the answer to the identity request, not the boot event,
 /// which fires only when the co-processor (not this host) boots.
-pub export fn fw_c6link_await_ready(
+pub fn fw_c6link_await_ready(
     link: ?*c.Link,
     max_transactions: u16,
     out: ?*c.FwVersion,

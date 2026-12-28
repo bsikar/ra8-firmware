@@ -39,11 +39,11 @@ fn takeMac(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_mac`: read the station's own address.
-pub export fn fw_c6link_wifi_mac(link: ?*c.Link, out: ?*c.Mac) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_mac(link: ?*c.Link, out: ?*c.Mac) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
-    dst.* = std.mem.zeroes(c.Mac);
+    dst.* = .{};
 
     var req = schema.RpcMessage.initCmd(0, .{ .get_mac_address = .{
         .mode = sta_policy.policy().iface,

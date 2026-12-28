@@ -74,15 +74,15 @@ fn readHeader(which: slot.Slot) ?image.Header {
     return at.*;
 }
 
-export fn ra8_dfu_slot_base(which: slot.Slot) linksection(mram.sram_text) usize {
+pub fn ra8_dfu_slot_base(which: slot.Slot) linksection(mram.sram_text) usize {
     return program.base(which);
 }
 
-export fn ra8_dfu_other_slot(which: slot.Slot) linksection(mram.sram_text) slot.Slot {
+pub fn ra8_dfu_other_slot(which: slot.Slot) linksection(mram.sram_text) slot.Slot {
     return program.other(which);
 }
 
-export fn ra8_dfu_read_header(
+pub fn ra8_dfu_read_header(
     which: slot.Slot,
     out_hdr: ?*image.Header,
 ) linksection(mram.sram_text) u16 {
@@ -91,7 +91,7 @@ export fn ra8_dfu_read_header(
     return err.Err.ok.raw();
 }
 
-export fn ra8_dfu_slot_valid(which: slot.Slot) linksection(mram.sram_text) bool {
+pub fn ra8_dfu_slot_valid(which: slot.Slot) linksection(mram.sram_text) bool {
     const hdr = readHeader(which) orelse return false;
     var crc: u32 = 0;
     if (image.lengthValid(hdr.img_len)) {
@@ -101,14 +101,14 @@ export fn ra8_dfu_slot_valid(which: slot.Slot) linksection(mram.sram_text) bool 
     return image.headerValid(&hdr, crc);
 }
 
-export fn ra8_dfu_slot_seq(which: slot.Slot, out_seq: ?*u32) linksection(mram.sram_text) u16 {
+pub fn ra8_dfu_slot_seq(which: slot.Slot, out_seq: ?*u32) linksection(mram.sram_text) u16 {
     const out = out_seq orelse return err.Err.null_ptr.raw();
     const hdr = readHeader(which) orelse return err.Err.invalid_arg.raw();
     out.* = if (hdr.magic == image.layout.hdr_magic) hdr.seq else 0;
     return err.Err.ok.raw();
 }
 
-export fn ra8_dfu_set_bundle_hooks(
+pub fn ra8_dfu_set_bundle_hooks(
     crypto: ?*const upd_sess.CryptoIface,
     pubkey_handle: u32,
     rollback: ?*const upd_sess.RollbackIface,
@@ -116,12 +116,12 @@ export fn ra8_dfu_set_bundle_hooks(
     return dfu_pipeline.shared.setBundleHooks(crypto, pubkey_handle, rollback);
 }
 
-export fn ra8_dfu_program_prepare(inactive: slot.Slot) linksection(mram.sram_text) u16 {
+pub fn ra8_dfu_program_prepare(inactive: slot.Slot) linksection(mram.sram_text) u16 {
     if (program.base(inactive) == 0) return err.Err.invalid_arg.raw();
     return dfu_pipeline.shared.prepare(inactive, mramBackend());
 }
 
-export fn ra8_dfu_program_image(
+pub fn ra8_dfu_program_image(
     inactive: slot.Slot,
     img_offset: u32,
     data: ?[*]const u8,
@@ -133,7 +133,7 @@ export fn ra8_dfu_program_image(
     return dfu_pipeline.shared.writeImage(inactive, img_offset, src[0..len], mramBackend());
 }
 
-export fn ra8_dfu_program_commit(
+pub fn ra8_dfu_program_commit(
     inactive: slot.Slot,
     img_len: u32,
     seq: u32,
@@ -143,7 +143,7 @@ export fn ra8_dfu_program_commit(
     return dfu_pipeline.shared.commit(inactive, img_len, seq, mramBackend());
 }
 
-export fn ra8_dfu_program_verify(which: slot.Slot) linksection(mram.sram_text) u16 {
+pub fn ra8_dfu_program_verify(which: slot.Slot) linksection(mram.sram_text) u16 {
     if (program.base(which) == 0) return err.Err.invalid_arg.raw();
     return if (ra8_dfu_slot_valid(which)) err.Err.ok.raw() else err.Err.crc_mismatch.raw();
 }
@@ -160,10 +160,4 @@ pub fn priv_dfu_write_secure(
         return err.Err.invalid_arg.raw();
     }
     return mram.writePages(@intCast(addr), buf[0..len]);
-}
-
-comptime {
-    if (off_target) {
-        @export(&priv_dfu_write_secure, .{ .name = "priv_dfu_write_secure" });
-    }
 }

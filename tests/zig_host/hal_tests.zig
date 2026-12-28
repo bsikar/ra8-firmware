@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
@@ -172,6 +173,7 @@ pub fn wireSpecList(
     hal_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     hal_p2_api_mod.addImport("hal_part1_api", hal_p1_api_mod);
     hal_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    hal_p2_api_mod.addImport("ra8_tz_secure_boot", workspace.dependency(b, "ra8_tz_secure_boot", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tz_secure_boot"));
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

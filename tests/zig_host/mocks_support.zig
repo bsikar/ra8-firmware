@@ -71,6 +71,7 @@ fn mocksSrcApiModule(
     compat_mod.addImport("hal_mocks_api", common_mod);
     compat_mod.addImport("ra8_regs", ra8_regs_mod);
     compat_mod.addImport("rpc_types", rpc_types_mod);
+    compat_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link"));
     return compat_mod;
 }
 
@@ -226,6 +227,7 @@ fn supportApiModule(
         .optimize = optimize,
     });
     compat_mod.addImport("host_common_api", host_common_mod);
+    compat_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link"));
     return compat_mod;
 }
 

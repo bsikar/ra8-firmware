@@ -16,7 +16,7 @@
 const std = @import("std");
 
 /// Transaction geometry constants shared across the framing and ABI layers.
-/// esp-hosted include path. `fw_c6link_internal.h` carries the static assertions that
+/// esp-hosted include path. `fw_c6link` carries comptime assertions that
 /// tie these to the vendored declaration.
 pub const Frame = struct {
     /// Octets clocked in one transaction, `ESP_TRANSPORT_SPI_MAX_BUF_SIZE`.

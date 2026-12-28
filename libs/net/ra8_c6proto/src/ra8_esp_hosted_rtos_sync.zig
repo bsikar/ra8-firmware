@@ -3,8 +3,8 @@
 //!
 //! Fixed `fw_rtos` mutex and counting-semaphore vtable slots for esp-hosted.
 
-const abi = @import("esp_hosted_types");
-const tx = @import("esp_hosted_tx");
+const abi = @import("esp_hosted_types.zig");
+const tx = @import("esp_hosted_tx.zig");
 
 const sync_tag: [:0]const u8 = "ESPH_SYNC";
 const sem_initial: tx.ULONG = 1;
@@ -117,7 +117,7 @@ fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) abi.Ra8Err {
     if (sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -126,7 +126,7 @@ pub export fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) abi.Ra8Err {
     if (!sync_state.ready) {
         abi.ra8_log_emit_error(sync_tag, "sync tables not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -146,7 +146,7 @@ pub export fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_bind_sync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_bind_sync(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(sync_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;

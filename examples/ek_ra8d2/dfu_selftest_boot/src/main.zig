@@ -3,6 +3,8 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const rot = @import("ra8_rot");
 const dfu = @import("ra8_dfu");
+const dfu_dev = @import("ra8_dfu_device");
+const tls = @import("fw_tls");
 const usb_pal = @import("ra8_usb_pal");
 
 const Ra8Err = core.err.Err;
@@ -106,23 +108,17 @@ extern fn _txe_thread_create(
     tcb_bytes: u32,
 ) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_irq_reenable() void;
-extern fn ra8_dfu_device_set_target(slot: Ra8DfuSlot) void;
-extern fn ra8_dfu_device_start(
-    speed: Ra8UsbSpeed,
-    pool: [*]u8,
-    pool_bytes: u32,
-    dev_fw: [*]const u8,
-    dev_fw_len: u32,
-    str_fw: [*]const u8,
-    str_fw_len: u32,
-    lang_fw: [*]const u8,
-    lang_fw_len: u32,
-) Ra8Err;
-extern fn ra8_dfu_device_worker_step() Ra8Err;
-extern fn ra8_dfu_host_program(host_speed: Ra8UsbSpeed, img: [*]const u8, img_len: u32, out: *Ra8DfuHostResult) Ra8Err;
-extern fn ra8_dfu_device_committed() bool;
-extern fn ra8_dfu_device_last_error() Ra8Err;
-extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool;
+const ra8_dfu_device_set_target = dfu_dev.setTarget;
+const ra8_dfu_device_start = dfu_dev.start;
+const ra8_dfu_device_worker_step = dfu_dev.workerStep;
+fn ra8_dfu_host_program(host_speed: Ra8UsbSpeed, img: [*]const u8, img_len: u32, out: *Ra8DfuHostResult) Ra8Err {
+    return dfu.abi.ra8_dfu_host_program(@fromBackingInt(host_speed), img, img_len, @ptrCast(@alignCast(out)));
+}
+const ra8_dfu_device_committed = dfu_dev.committed;
+const ra8_dfu_device_last_error = dfu_dev.lastError;
+fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
+    return dfu.abi.ra8_dfu_slot_valid(@fromBackingInt(slot));
+}
 
 const k_ra8_rot_trailer_magic: u32 = 0x524F5431;
 const k_ra8_rot_version: u32 = 1;
@@ -214,12 +210,12 @@ var s_language_id_framework_len: u32 = 0;
 var s_device_thread_name: [10:0]u8 = "dfu_device".*;
 var s_host_thread_name: [8:0]u8 = "dfu_host".*;
 
-export fn fw_tls_external_get_random(
+fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
     output_length: ?*usize,
-) callconv(.c) i32 {
+) i32 {
     _ = context;
     _ = output;
     _ = output_size;
@@ -398,6 +394,7 @@ fn dfu_host_worker(arg: u32) callconv(.c) void {
 }
 
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+    tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
     _ = first_unused_memory;
     s_tx_kernel_up = true;
     _ = _txe_thread_create(

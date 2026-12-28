@@ -6,6 +6,8 @@
 const core_fw = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const c6proto = @import("ra8_c6proto");
+const ble = @import("ra8_ble_host");
 const console = @import("c6_ble_nimble_console.zig");
 const core = @import("c6_ble_nimble_core.zig");
 
@@ -43,11 +45,15 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
-extern fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) callconv(.c) u16;
-extern fn ra8_esp_hosted_mem_dump(tag: [*:0]const u8) callconv(.c) void;
-extern fn ble_hci_ra8_ble_dispatch() callconv(.c) u16;
-extern fn nimble_port_run() callconv(.c) void;
+fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
+    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) u16 {
+    return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
+}
+const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
+const ble_hci_ra8_ble_dispatch = ble.hci_ra8_ble.ble_hci_ra8_ble_dispatch;
+const nimble_port_run = ble.runtime.nimble_port_run;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
@@ -136,6 +137,10 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     });
     net_api_mod.addImport("host_common_api", host_common_mod);
     net_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    const ra8_net_pal_mod = workspace.dependency(b, "ra8_net_pal", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_net_pal");
+    const fw_secure_app_mod = workspace.dependency(b, "fw_secure_app", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_secure_app");
+    net_api_mod.addImport("ra8_net_pal", ra8_net_pal_mod);
+    net_api_mod.addImport("fw_secure_app", fw_secure_app_mod);
 
     const wireless_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/wireless_api.zig"),
@@ -144,6 +149,15 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     });
     wireless_api_mod.addImport("host_common_api", host_common_mod);
     wireless_api_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
+    wireless_api_mod.addImport("ra8_net_pal", ra8_net_pal_mod);
+    const fw_tls_mod = workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls");
+    const fw_c6link_mod = workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link");
+    const fw_wifi_mod = workspace.dependency(b, "fw_wifi", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_wifi");
+    const ra8_ble_host_mod = ctx.bundle.zig_archives.ra8_ble_host_dep.module("ra8_ble_host");
+    wireless_api_mod.addImport("fw_tls", fw_tls_mod);
+    wireless_api_mod.addImport("fw_c6link", fw_c6link_mod);
+    wireless_api_mod.addImport("fw_wifi", fw_wifi_mod);
+    wireless_api_mod.addImport("ra8_ble_host", ra8_ble_host_mod);
 
     const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize);
     var count: usize = 0;
@@ -171,6 +185,10 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .link_libc = true,
             });
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            zig_mod.addImport("fw_c6link", fw_c6link_mod);
+            zig_mod.addImport("fw_wifi", fw_wifi_mod);
+            zig_mod.addImport("ra8_ble_host", ra8_ble_host_mod);
+            zig_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
             test_mod.addImport(imp.name, zig_mod);
         }
 

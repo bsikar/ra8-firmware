@@ -10,35 +10,37 @@ const std = @import("std");
 
 pub const is_freestanding = builtin.os.tag == .freestanding;
 
-pub const ULONG = if (is_freestanding) usize else u32;
-pub const UINT = u32;
-pub const CHAR = u8;
-pub const UCHAR = u8;
+const shared_tx = @import("tx_types");
 
-pub const TX_SUCCESS: UINT = 0x00;
-pub const TX_POOL_ERROR: UINT = 0x02;
-pub const TX_PTR_ERROR: UINT = 0x03;
-pub const TX_SIZE_ERROR: UINT = 0x05;
-pub const TX_QUEUE_ERROR: UINT = 0x09;
-pub const TX_QUEUE_EMPTY: UINT = 0x0A;
-pub const TX_QUEUE_FULL: UINT = 0x0B;
-pub const TX_SEMAPHORE_ERROR: UINT = 0x0C;
-pub const TX_NO_INSTANCE: UINT = 0x0D;
-pub const TX_THREAD_ERROR: UINT = 0x0E;
-pub const TX_NO_MEMORY: UINT = 0x10;
-pub const TX_TIMER_ERROR: UINT = 0x15;
-pub const TX_TICK_ERROR: UINT = 0x16;
-pub const TX_MUTEX_ERROR: UINT = 0x1C;
-pub const TX_NOT_OWNED: UINT = 0x1E;
+pub const ULONG = if (is_freestanding) shared_tx.ULONG else u32;
+pub const UINT = shared_tx.UINT;
+pub const CHAR = shared_tx.CHAR;
+pub const UCHAR = shared_tx.UCHAR;
+
+pub const TX_SUCCESS = shared_tx.TX_SUCCESS;
+pub const TX_POOL_ERROR = shared_tx.TX_POOL_ERROR;
+pub const TX_PTR_ERROR = shared_tx.TX_PTR_ERROR;
+pub const TX_SIZE_ERROR = shared_tx.TX_SIZE_ERROR;
+pub const TX_QUEUE_ERROR = shared_tx.TX_QUEUE_ERROR;
+pub const TX_QUEUE_EMPTY = shared_tx.TX_QUEUE_EMPTY;
+pub const TX_QUEUE_FULL = shared_tx.TX_QUEUE_FULL;
+pub const TX_SEMAPHORE_ERROR = shared_tx.TX_SEMAPHORE_ERROR;
+pub const TX_NO_INSTANCE = shared_tx.TX_NO_INSTANCE;
+pub const TX_THREAD_ERROR = shared_tx.TX_THREAD_ERROR;
+pub const TX_NO_MEMORY = shared_tx.TX_NO_MEMORY;
+pub const TX_TIMER_ERROR = shared_tx.TX_TIMER_ERROR;
+pub const TX_TICK_ERROR = shared_tx.TX_TICK_ERROR;
+pub const TX_MUTEX_ERROR = shared_tx.TX_MUTEX_ERROR;
+pub const TX_NOT_OWNED = shared_tx.TX_NOT_OWNED;
 
 pub const TX_NO_WAIT: ULONG = 0;
 pub const TX_WAIT_FOREVER: ULONG = 0xFFFFFFFF;
-pub const TX_16_ULONG: UINT = 16;
-pub const TX_AUTO_START: UINT = 1;
-pub const TX_AUTO_ACTIVATE: UINT = 1;
-pub const TX_INHERIT: UINT = 1;
+pub const TX_16_ULONG = shared_tx.TX_16_ULONG;
+pub const TX_AUTO_START = shared_tx.TX_AUTO_START;
+pub const TX_AUTO_ACTIVATE = shared_tx.TX_AUTO_ACTIVATE;
+pub const TX_INHERIT = shared_tx.TX_INHERIT;
 pub const TX_NO_TIME_SLICE: ULONG = 0;
-pub const TX_MINIMUM_STACK: u32 = 512;
+pub const TX_MINIMUM_STACK = shared_tx.TX_MINIMUM_STACK;
 
 const shim_pool_align: u32 = 8;
 const shim_pool_hdr: u32 = 8;
@@ -66,127 +68,7 @@ pub const TxShimState = extern struct {
     relinquishes: u32 = 0,
 };
 
-const TargetTypes = struct {
-    pub const TxTimerInternal = extern struct {
-        tx_timer_internal_remaining_ticks: ULONG = 0,
-        tx_timer_internal_re_initialize_ticks: ULONG = 0,
-        tx_timer_internal_timeout_function: ?*const fn (ULONG) callconv(.c) void = null,
-        tx_timer_internal_timeout_param: ULONG = 0,
-        tx_timer_internal_active_next: ?*TxTimerInternal = null,
-        tx_timer_internal_active_previous: ?*TxTimerInternal = null,
-    };
-
-    pub const TxTimer = extern struct {
-        tx_timer_id: ULONG = 0,
-        tx_timer_name: ?[*:0]CHAR = null,
-        tx_timer_internal: TxTimerInternal = .{},
-        tx_timer_created_next: ?*@This() = null,
-        tx_timer_created_previous: ?*@This() = null,
-        ra8_slot: ULONG = 0,
-        ra8_magic: ULONG = 0,
-    };
-
-    pub const TxThread = extern struct {
-        tx_thread_id: ULONG = 0,
-        tx_thread_run_count: ULONG = 0,
-        tx_thread_stack_ptr: ?*anyopaque = null,
-        tx_thread_stack_start: ?*anyopaque = null,
-        tx_thread_stack_end: ?*anyopaque = null,
-        tx_thread_stack_size: ULONG = 0,
-        tx_thread_time_slice: ULONG = 0,
-        tx_thread_new_time_slice: ULONG = 0,
-        tx_thread_ready_next: ?*@This() = null,
-        tx_thread_ready_previous: ?*@This() = null,
-        tx_thread_name: ?[*:0]CHAR = null,
-        tx_thread_priority: UINT = 0,
-        tx_thread_state: UINT = 0,
-        tx_thread_delayed_suspend: UINT = 0,
-        tx_thread_suspending: UINT = 0,
-        tx_thread_preempt_threshold: UINT = 0,
-        tx_thread_entry: ?*const fn (ULONG) callconv(.c) void = null,
-        tx_thread_entry_parameter: ULONG = 0,
-        tx_thread_timer: TxTimerInternal = .{},
-        tx_thread_suspend_cleanup: ?*const fn (*@This(), ULONG) callconv(.c) void = null,
-        tx_thread_suspend_control_block: ?*anyopaque = null,
-        tx_thread_suspended_next: ?*@This() = null,
-        tx_thread_suspended_previous: ?*@This() = null,
-        tx_thread_suspend_info: ULONG = 0,
-        tx_thread_additional_suspend_info: ?*anyopaque = null,
-        tx_thread_suspend_option: UINT = 0,
-        tx_thread_suspend_status: UINT = 0,
-        tx_thread_created_next: ?*@This() = null,
-        tx_thread_created_previous: ?*@This() = null,
-        tx_thread_filex_ptr: ?*anyopaque = null,
-        tx_thread_user_priority: UINT = 0,
-        tx_thread_user_preempt_threshold: UINT = 0,
-        tx_thread_inherit_priority: UINT = 0,
-        tx_thread_owned_mutex_count: UINT = 0,
-        tx_thread_owned_mutex_list: ?*TargetTypes.TxMutex = null,
-        ra8_tid: ULONG = 0,
-        ra8_magic: ULONG = 0,
-        ra8_suspend_seq: ULONG = 0,
-        ra8_reserved: ULONG = 0,
-    };
-
-    pub const TxSemaphore = extern struct {
-        tx_semaphore_id: ULONG = 0,
-        tx_semaphore_name: ?[*:0]CHAR = null,
-        tx_semaphore_count: ULONG = 0,
-        tx_semaphore_suspension_list: ?*TargetTypes.TxThread = null,
-        tx_semaphore_suspended_count: UINT = 0,
-        ra8_slot: ULONG = 0,
-        ra8_magic: ULONG = 0,
-    };
-
-    pub const TxMutex = extern struct {
-        tx_mutex_id: ULONG = 0,
-        tx_mutex_name: ?[*:0]CHAR = null,
-        tx_mutex_ownership_count: UINT = 0,
-        tx_mutex_owner: ?*TargetTypes.TxThread = null,
-        tx_mutex_inherit: UINT = 0,
-        tx_mutex_original_priority: UINT = 0,
-        tx_mutex_suspension_list: ?*TargetTypes.TxThread = null,
-        tx_mutex_suspended_count: UINT = 0,
-        tx_mutex_created_next: ?*@This() = null,
-        tx_mutex_created_previous: ?*@This() = null,
-        tx_mutex_owned_next: ?*@This() = null,
-        tx_mutex_owned_previous: ?*@This() = null,
-        ra8_slot: ULONG = 0,
-    };
-
-    pub const TxQueue = extern struct {
-        tx_queue_id: ULONG = 0,
-        tx_queue_name: ?[*:0]CHAR = null,
-        tx_queue_message_size: UINT = 0,
-        tx_queue_capacity: UINT = 0,
-        tx_queue_enqueued: UINT = 0,
-        tx_queue_available_storage: UINT = 0,
-        tx_queue_start: ?[*]ULONG = null,
-        tx_queue_end: ?[*]ULONG = null,
-        tx_queue_read: ?[*]ULONG = null,
-        tx_queue_write: ?[*]ULONG = null,
-        tx_queue_suspension_list: ?*TargetTypes.TxThread = null,
-        tx_queue_suspended_count: UINT = 0,
-        ra8_slot: ULONG = 0,
-        ra8_magic: ULONG = 0,
-    };
-
-    pub const TxBytePool = extern struct {
-        tx_byte_pool_id: ULONG = 0,
-        tx_byte_pool_name: ?[*:0]CHAR = null,
-        tx_byte_pool_available: ULONG = 0,
-        tx_byte_pool_fragments: UINT = 0,
-        tx_byte_pool_list: ?[*]UCHAR = null,
-        tx_byte_pool_search: ?[*]UCHAR = null,
-        tx_byte_pool_start: ?[*]UCHAR = null,
-        tx_byte_pool_size: ULONG = 0,
-        tx_byte_pool_owner: ?*TargetTypes.TxThread = null,
-        tx_byte_pool_suspension_list: ?*TargetTypes.TxThread = null,
-        tx_byte_pool_suspended_count: UINT = 0,
-        tx_byte_pool_created_next: ?*@This() = null,
-        ra8_magic: ULONG = 0,
-    };
-};
+const TargetTypes = shared_tx;
 
 const HostTypes = struct {
     pub const TxBytePool = extern struct {
@@ -247,63 +129,8 @@ pub const TxMutex = Active.TxMutex;
 pub const TxQueue = Active.TxQueue;
 pub const TxBytePool = Active.TxBytePool;
 
-const TargetExtern = if (is_freestanding) struct {
-    pub extern fn _tx_byte_pool_create(pool: *TxBytePool, name: ?[*:0]CHAR, start: *anyopaque, size: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_byte_pool_delete(pool: *TxBytePool) callconv(.c) UINT;
-    pub extern fn _tx_byte_allocate(pool: *TxBytePool, out: *?*anyopaque, size: ULONG, wait: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_byte_release(mem: ?*anyopaque) callconv(.c) UINT;
-    pub extern fn _tx_byte_pool_info_get(
-        pool: *TxBytePool,
-        name: ?*?[*:0]CHAR,
-        avail: ?*ULONG,
-        frags: ?*ULONG,
-        first_s: ?*anyopaque,
-        susp: ?*ULONG,
-        next_p: ?*?*TxBytePool,
-    ) callconv(.c) UINT;
-    pub extern fn _tx_queue_create(q: *TxQueue, name: ?[*:0]CHAR, words: UINT, start: ?*anyopaque, size: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_queue_delete(q: *TxQueue) callconv(.c) UINT;
-    pub extern fn _tx_queue_flush(q: *TxQueue) callconv(.c) UINT;
-    pub extern fn _tx_queue_send(q: *TxQueue, src: ?*anyopaque, wait: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_queue_receive(q: *TxQueue, dst: ?*anyopaque, wait: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_mutex_create(m: *TxMutex, name: ?[*:0]CHAR, inherit: UINT) callconv(.c) UINT;
-    pub extern fn _tx_mutex_delete(m: *TxMutex) callconv(.c) UINT;
-    pub extern fn _tx_mutex_get(m: *TxMutex, wait: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_mutex_put(m: *TxMutex) callconv(.c) UINT;
-    pub extern fn _tx_semaphore_create(s: *TxSemaphore, name: ?[*:0]CHAR, init_cnt: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_semaphore_delete(s: *TxSemaphore) callconv(.c) UINT;
-    pub extern fn _tx_semaphore_get(s: *TxSemaphore, wait: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_semaphore_put(s: *TxSemaphore) callconv(.c) UINT;
-    pub extern fn _tx_thread_create(
-        t: *TxThread,
-        name: ?[*:0]CHAR,
-        entry: ?*const fn (ULONG) callconv(.c) void,
-        input: ULONG,
-        stack: *anyopaque,
-        stack_size: ULONG,
-        prio: UINT,
-        thresh: UINT,
-        slice: ULONG,
-        auto_start: UINT,
-    ) callconv(.c) UINT;
-    pub extern fn _tx_thread_terminate(t: *TxThread) callconv(.c) UINT;
-    pub extern fn _tx_thread_delete(t: *TxThread) callconv(.c) UINT;
-    pub extern fn _tx_thread_sleep(ticks: ULONG) callconv(.c) UINT;
-    pub extern fn _tx_thread_relinquish() callconv(.c) void;
-    pub extern fn _tx_timer_create(
-        tmr: *TxTimer,
-        name: ?[*:0]CHAR,
-        expiry: ?*const fn (ULONG) callconv(.c) void,
-        input: ULONG,
-        init_ticks: ULONG,
-        resched: ULONG,
-        auto_act: UINT,
-    ) callconv(.c) UINT;
-    pub extern fn _tx_timer_deactivate(tmr: *TxTimer) callconv(.c) UINT;
-    pub extern fn _tx_timer_delete(tmr: *TxTimer) callconv(.c) UINT;
-    pub extern fn _tx_time_get() callconv(.c) ULONG;
-} else struct {
-    pub extern var g_ra8_esp_hosted_tx_shim: TxShimState;
+pub const TargetExtern = if (is_freestanding) shared_tx else struct {
+    pub var g_ra8_esp_hosted_tx_shim: TxShimState = .{};
 };
 
 fn shimEnter(family: TxShimFamily) ?UINT {

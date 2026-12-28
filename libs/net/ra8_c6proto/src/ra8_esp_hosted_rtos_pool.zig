@@ -4,12 +4,12 @@
 //! Fixed ThreadX byte-pool allocator, message queues, and host ThreadX shim owner.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
-const tx = @import("esp_hosted_tx");
+const abi = @import("esp_hosted_types.zig");
+const tx = @import("esp_hosted_tx.zig");
 
 // On host tests, this translation unit owns the single fake-kernel state object.
 const host_shim_owner = if (!tx.is_freestanding) struct {
-    pub export var g_ra8_esp_hosted_tx_shim: tx.TxShimState = .{};
+    pub var g_ra8_esp_hosted_tx_shim: tx.TxShimState = .{};
 } else struct {};
 comptime {
     _ = host_shim_owner;
@@ -58,7 +58,7 @@ var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
 var tx_name_esph_buf: [8:0]tx.CHAR = "esph_buf".*;
 var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
 
-pub export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
     if (pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool already initialised");
         return abi.k_ra8_err_invalid_state;
@@ -88,7 +88,7 @@ pub export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) abi.Ra8Err {
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
     if (!pool_state.ready) {
         abi.ra8_log_emit_error(mem_tag, "pool not initialised");
         return abi.k_ra8_err_not_initialized;
@@ -106,7 +106,7 @@ pub export fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) abi.Ra8Err {
     return worst;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_pool_stats(
+pub fn priv_ra8_esp_hosted_rtos_pool_stats(
     out_available: ?*u32,
     out_fragments: ?*u32,
 ) callconv(.c) void {
@@ -119,7 +119,7 @@ pub export fn priv_ra8_esp_hosted_rtos_pool_stats(
     if (out_fragments) |ptr| ptr.* = @intCast(fragments);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
+pub fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque {
     if (!pool_state.ready) return null;
     if (size == 0 or size > alloc_max) return null;
     if (align_val == 0 or align_val > align_max or (align_val & (align_val - 1)) != 0) return null;
@@ -141,7 +141,7 @@ pub export fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) call
     return @ptrFromInt(aligned);
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c) abi.Ra8Err {
     const ptr = ptr_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
         return abi.k_ra8_err_null_ptr;
@@ -165,7 +165,7 @@ pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_block_size(
+pub fn priv_ra8_esp_hosted_rtos_block_size(
     ptr_opt: ?*const anyopaque,
     out_size_opt: ?*usize,
 ) callconv(.c) abi.Ra8Err {
@@ -187,7 +187,7 @@ pub export fn priv_ra8_esp_hosted_rtos_block_size(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_queue_words(item_bytes: u32) callconv(.c) u32 {
+pub fn priv_ra8_esp_hosted_rtos_queue_words(item_bytes: u32) callconv(.c) u32 {
     if (item_bytes == 0 or item_bytes > queue_words_max * queue_word_bytes) return 0;
     return (item_bytes + (queue_word_bytes - 1)) / queue_word_bytes;
 }
@@ -332,7 +332,7 @@ fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(mem_tag, "vtable is NULL");
         return abi.k_ra8_err_null_ptr;
@@ -355,7 +355,7 @@ pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) 
 }
 
 const test_stubs = if (@import("builtin").is_test) struct {
-    pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+    pub fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 } else struct {};
 comptime {
     _ = test_stubs;

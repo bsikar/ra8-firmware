@@ -15,6 +15,7 @@ const std = @import("std");
 const common = @import("host_common_api");
 const support = @import("support_api");
 const soc = @import("ra8_regs");
+const ra8_dfu = @import("ra8_dfu");
 
 // ============================================================================
 // Re-exports from host_common_api
@@ -1697,30 +1698,60 @@ pub const Ra8DfuBundleRollback = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-pub extern fn ra8_dfu_crc32(data: ?[*]const u8, len: u32) callconv(.c) u32;
-pub extern fn ra8_dfu_hdr_valid(hdr: ?*const Ra8DfuImgHdr, computed_crc: u32) callconv(.c) bool;
-pub extern fn ra8_dfu_run_target_valid(entry: u32, img_len: u32) callconv(.c) bool;
-pub extern fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) callconv(.c) void;
-pub extern fn ra8_dfu_select_slot(a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32) callconv(.c) Ra8DfuSlot;
-pub extern fn ra8_dfu_boot_decide(dfu_trigger: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32) callconv(.c) Ra8DfuAction;
-pub extern fn ra8_dfu_boot_decide_trial(dfu_trigger: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, state: ?*const Ra8DfuBootState, out_plan: ?*Ra8DfuBootPlan) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_slot_base(slot: Ra8DfuSlot) callconv(.c) usize;
-pub extern fn ra8_dfu_other_slot(slot: Ra8DfuSlot) callconv(.c) Ra8DfuSlot;
-pub extern fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: ?*Ra8DfuImgHdr) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) callconv(.c) bool;
-pub extern fn ra8_dfu_slot_seq(slot: Ra8DfuSlot, out_seq: ?*u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_prepare(inactive: Ra8DfuSlot) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_image(inactive: Ra8DfuSlot, img_offset: u32, data: ?[*]const u8, len: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_commit(inactive: Ra8DfuSlot, img_len: u32, seq: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_program_verify(slot: Ra8DfuSlot) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_boot_state_valid(state: ?*const Ra8DfuBootState) callconv(.c) bool;
-pub extern fn ra8_dfu_boot_state_prepare(trial_slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32, write_seq: u32, out_state: ?*Ra8DfuBootState) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_boot_state_pick(copy0: ?*const Ra8DfuBootState, copy1: ?*const Ra8DfuBootState, out_state: ?*Ra8DfuBootState, out_copy_idx: ?*u8) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_boot_state_read(out_state: ?*Ra8DfuBootState) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_boot_state_write(trial_slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32) callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_boot_state_erase_all() callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_confirm() callconv(.c) Ra8Err;
-pub extern fn ra8_dfu_set_bundle_hooks(crypto: ?*const Ra8DfuBundleCrypto, pubkey_handle: u32, rollback: ?*const Ra8DfuBundleRollback) callconv(.c) Ra8Err;
+pub const ra8_dfu_crc32 = ra8_dfu.abi.ra8_dfu_crc32;
+pub fn ra8_dfu_hdr_valid(hdr: ?*const Ra8DfuImgHdr, computed_crc: u32) bool {
+    return ra8_dfu.abi.ra8_dfu_hdr_valid(@ptrCast(@alignCast(hdr)), computed_crc);
+}
+pub const ra8_dfu_run_target_valid = ra8_dfu.abi.ra8_dfu_run_target_valid;
+pub const ra8_dfu_launch_unverified = ra8_dfu.abi.ra8_dfu_launch_unverified;
+pub fn ra8_dfu_select_slot(a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32) Ra8DfuSlot {
+    return ra8_dfu.abi.ra8_dfu_select_slot(a_valid, a_seq, b_valid, b_seq);
+}
+pub fn ra8_dfu_boot_decide(dfu_trigger: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32) Ra8DfuAction {
+    return ra8_dfu.abi.ra8_dfu_boot_decide(dfu_trigger, a_valid, a_seq, b_valid, b_seq);
+}
+pub fn ra8_dfu_boot_decide_trial(dfu_trigger: bool, a_valid: bool, a_seq: u32, b_valid: bool, b_seq: u32, state: ?*const Ra8DfuBootState, out_plan: ?*Ra8DfuBootPlan) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_boot_decide_trial(dfu_trigger, a_valid, a_seq, b_valid, b_seq, @ptrCast(@alignCast(state)), @ptrCast(@alignCast(out_plan)));
+}
+pub const ra8_dfu_slot_base = ra8_dfu.abi.ra8_dfu_slot_base;
+pub const ra8_dfu_other_slot = ra8_dfu.abi.ra8_dfu_other_slot;
+pub fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: ?*Ra8DfuImgHdr) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_read_header(@fromBackingInt(slot), @ptrCast(@alignCast(out_hdr)));
+}
+pub fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
+    return ra8_dfu.abi.ra8_dfu_slot_valid(@fromBackingInt(slot));
+}
+pub const ra8_dfu_slot_seq = ra8_dfu.abi.ra8_dfu_slot_seq;
+pub const ra8_dfu_program_prepare = ra8_dfu.abi.ra8_dfu_program_prepare;
+pub const ra8_dfu_program_image = ra8_dfu.abi.ra8_dfu_program_image;
+pub const ra8_dfu_program_commit = ra8_dfu.abi.ra8_dfu_program_commit;
+pub fn ra8_dfu_program_verify(slot: Ra8DfuSlot) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_program_verify(@fromBackingInt(slot));
+}
+pub fn ra8_dfu_boot_state_valid(state: ?*const Ra8DfuBootState) bool {
+    return ra8_dfu.abi.ra8_dfu_boot_state_valid(@ptrCast(@alignCast(state)));
+}
+pub fn ra8_dfu_boot_state_prepare(trial_slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32, write_seq: u32, out_state: ?*Ra8DfuBootState) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_boot_state_prepare(trial_slot, tries_left, confirmed, slot_seq, write_seq, @ptrCast(@alignCast(out_state)));
+}
+pub fn ra8_dfu_boot_state_pick(copy0: ?*const Ra8DfuBootState, copy1: ?*const Ra8DfuBootState, out_state: ?*Ra8DfuBootState, out_copy_idx: ?*u8) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_boot_state_pick(@ptrCast(@alignCast(copy0)), @ptrCast(@alignCast(copy1)), @ptrCast(@alignCast(out_state)), out_copy_idx);
+}
+pub fn ra8_dfu_boot_state_read(out_state: ?*Ra8DfuBootState) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_boot_state_read(@ptrCast(@alignCast(out_state)));
+}
+pub fn ra8_dfu_boot_state_write(trial_slot: Ra8DfuSlot, tries_left: u8, confirmed: bool, slot_seq: u32) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_boot_state_write(trial_slot, tries_left, confirmed, slot_seq);
+}
+pub const ra8_dfu_boot_state_erase_all = ra8_dfu.abi.ra8_dfu_boot_state_erase_all;
+pub const ra8_dfu_confirm = ra8_dfu.abi.ra8_dfu_confirm;
+pub fn ra8_dfu_set_bundle_hooks(crypto: ?*const Ra8DfuBundleCrypto, pubkey_handle: u32, rollback: ?*const Ra8DfuBundleRollback) Ra8Err {
+    return ra8_dfu.abi.ra8_dfu_set_bundle_hooks(@ptrCast(@alignCast(crypto)), pubkey_handle, @ptrCast(@alignCast(rollback)));
+}
+pub fn priv_dfu_boot_state_corrupt_copy(copy_idx: u8, raw32: [*]const u8) Ra8Err {
+    return ra8_dfu.abi.priv_dfu_boot_state_corrupt_copy(copy_idx, @ptrCast(raw32));
+}
+pub const priv_dfu_boot_state_reset_store = ra8_dfu.abi.priv_dfu_boot_state_reset_store;
 
 // ---- ra8_decomp_limits.h ---------------------------------------------------
 pub const k_ra8_decomp_def_output_bytes: u64 = 64 * 1024 * 1024;

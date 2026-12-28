@@ -19,7 +19,7 @@ pub const mac_addr_len: u16 = 6;
 pub const mtu: u16 = 1500;
 /// MTU + header + FCS placeholder (`k_ra8_net_pal_frame_max`).
 pub const frame_max: u16 = 1518;
-/// In-flight frame slots (`k_ra8_net_pal_ring_slots`, TU-local in the C).
+/// In-flight frame slots in the PAL frame ring.
 pub const ring_slots: u16 = 4;
 
 /// Link state surfaced to the stack (`ra8_net_pal_link_state_t`).
@@ -32,7 +32,7 @@ pub const LinkState = enum(u8) {
 pub const Mac = extern struct {
     bytes: [mac_addr_len]u8,
 
-    /// The all-zero default `ra8_net_pal_init` programmes for a NULL mac.
+    /// The all-zero default `ra8_net_pal_init` programs when no MAC is supplied.
     pub const zero: Mac = .{ .bytes = @splat(0) };
 };
 
@@ -144,7 +144,7 @@ pub const Ring = struct {
     /// Copy `frame` into the next free slot; false means the ring was full.
     ///
     /// The length is the caller's contract (`sendLenValid`), asserted here
-    /// rather than re-checked, which is what the C did by validating in
+    /// rather than re-checked, validating in
     /// `ra8_net_pal_send_frame` before touching the ring.
     pub fn push(self: *Ring, frame: []const u8) bool {
         std.debug.assert(frame.len > 0);

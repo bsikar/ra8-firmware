@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The words the facade speaks: error codes, static-pool limits, and the
-//! project-local key-type / algorithm / usage tags that `fw_crypto.h`
+//! project-local key-type / algorithm / usage tags that `fw_crypto`
 //! publishes. Nothing here knows what PSA is.
 
 /// `ra8_err_t` values this library can return.
@@ -64,7 +64,7 @@ pub const Usage = struct {
 
 /// `fw_psa_key_attr_t` ABI layout.
 pub const KeyAttr = extern struct {
-    type: KeyType,
-    alg: Alg,
-    usage: u32 align(4),
+    type: KeyType = @fromBackingInt(0),
+    alg: Alg = @fromBackingInt(0),
+    usage: u32 align(4) = 0,
 };

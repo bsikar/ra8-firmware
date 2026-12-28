@@ -96,6 +96,9 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
         .link_libc = true,
     });
     fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
+    fuzz_bench_api_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
+    fuzz_bench_api_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
+    fuzz_bench_api_mod.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_c6link"));
 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),
@@ -125,11 +128,7 @@ fn attachNativeImports(
             break :blk false;
         },
         .ra8_tcpip_native => blk: {
-            test_mod.addImport("ra8_tcpip", b.createModule(.{
-                .root_source_file = repo.path(b, "../libs/net/ra8_tcpip/src/root.zig"),
-                .target = ctx.target,
-                .optimize = ctx.c_optimize,
-            }));
+            test_mod.addImport("ra8_tcpip", workspace.dependency(b, "ra8_tcpip", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_tcpip"));
             break :blk false;
         },
         .ra8_usb_core_native => blk: {

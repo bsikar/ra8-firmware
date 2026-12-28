@@ -4,7 +4,7 @@
 //! Full-duplex SPI transport vtable slots over SCI2 Simple-SPI and `ra8_io_spi_bus`.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 
 const spi_tag: [:0]const u8 = "eh_spi";
 const cs_setup_us: u32 = 25;
@@ -59,7 +59,7 @@ fn releasePins() void {
     }
 }
 
-pub export fn priv_ra8_esp_hosted_spi_open(
+pub fn priv_ra8_esp_hosted_spi_open(
     sci_channel: u8,
     pclk_hz: u32,
     sck_hz: u32,
@@ -108,7 +108,7 @@ pub export fn priv_ra8_esp_hosted_spi_open(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
     if (!is_open) return abi.k_ra8_err_not_initialized;
     const err = abi.ra8_sci_spi_deinit(open_channel);
     releasePins();
@@ -117,15 +117,15 @@ pub export fn priv_ra8_esp_hosted_spi_close() callconv(.c) abi.Ra8Err {
     return if (err == abi.k_ra8_ok) abi.k_ra8_ok else abi.k_ra8_err_spi_error;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_is_open() callconv(.c) bool {
+pub fn priv_ra8_esp_hosted_spi_is_open() callconv(.c) bool {
     return is_open;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_set_bus(bus: ?*const abi.Ra8IoSpiBus) callconv(.c) void {
+pub fn priv_ra8_esp_hosted_spi_set_bus(bus: ?*const abi.Ra8IoSpiBus) callconv(.c) void {
     injected_bus = bus;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_set_pin_interface(iface: ?*const abi.Ra8PinInterface) callconv(.c) void {
+pub fn priv_ra8_esp_hosted_spi_set_pin_interface(iface: ?*const abi.Ra8PinInterface) callconv(.c) void {
     pin_if_override = iface;
 }
 
@@ -177,7 +177,7 @@ fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
     return if (cs_err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-pub export fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
+pub fn priv_ra8_esp_hosted_spi_bind(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) abi.Ra8Err {
     const out = out_opt orelse {
         abi.ra8_log_emit_error(spi_tag, "vtable must not be nullptr");
         return abi.k_ra8_err_null_ptr;

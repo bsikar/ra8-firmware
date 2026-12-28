@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The C membrane for `fw_tls.h`: the ten exported entry points, the raw
+//! Pure-Zig session entry points for `fw_tls`:
 //! pointers they receive, and the log lines the C emitted. Everything below
 //! this file works in slices and optionals.
 //!
@@ -15,7 +15,7 @@ const mss = @import("internal/mss.zig");
 const vocab = @import("internal/vocab.zig");
 
 const Err = vocab.Err;
-const Session = facade.Slot;
+pub const Session = facade.Slot;
 
 const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
@@ -41,7 +41,7 @@ fn writable(buf: ?[*]u8, len: usize) ?[]u8 {
     return raw[0..len];
 }
 
-export fn fw_tls_global_init() u16 {
+pub fn fw_tls_global_init() u16 {
     const status = facade.globalInit();
     switch (status) {
         Err.exists => ra8_log_emit_warn(tag, "global_init called twice"),
@@ -52,11 +52,11 @@ export fn fw_tls_global_init() u16 {
     return status;
 }
 
-export fn fw_tls_global_deinit() u16 {
+pub fn fw_tls_global_deinit() u16 {
     return facade.globalDeinit();
 }
 
-export fn fw_tls_session_open(out_session: ?*?*Session, config: ?*const cfg.Session) u16 {
+pub fn fw_tls_session_open(out_session: ?*?*Session, config: ?*const cfg.Session) u16 {
     const out = out_session orelse return Err.invalid_arg;
     out.* = null;
     const status = facade.sessionOpen(config, out);
@@ -64,29 +64,29 @@ export fn fw_tls_session_open(out_session: ?*?*Session, config: ?*const cfg.Sess
     return status;
 }
 
-export fn fw_tls_session_close(session: ?*Session) u16 {
+pub fn fw_tls_session_close(session: ?*Session) u16 {
     return facade.sessionClose(session);
 }
 
-export fn fw_tls_handshake(session: ?*Session) u16 {
+pub fn fw_tls_handshake(session: ?*Session) u16 {
     const status = facade.handshake(session);
     if (status == Err.comm_error) ra8_log_emit_error(tag, "handshake failed");
     return status;
 }
 
-export fn fw_tls_send(session: ?*Session, buf: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
+pub fn fw_tls_send(session: ?*Session, buf: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
     const sent = out_sent orelse return Err.invalid_arg;
     sent.* = 0;
     return facade.send(session, readable(buf, len), sent);
 }
 
-export fn fw_tls_recv(session: ?*Session, buf: ?[*]u8, len: usize, out_received: ?*usize) u16 {
+pub fn fw_tls_recv(session: ?*Session, buf: ?[*]u8, len: usize, out_received: ?*usize) u16 {
     const received = out_received orelse return Err.invalid_arg;
     received.* = 0;
     return facade.recv(session, writable(buf, len), received);
 }
 
-export fn fw_tls_get_cipher_suite(
+pub fn fw_tls_get_cipher_suite(
     session: ?*Session,
     out_id: ?*u16,
     out_name: ?[*]u8,
@@ -100,13 +100,13 @@ export fn fw_tls_get_cipher_suite(
     return facade.cipherSuite(session, id, name[0..name_cap]);
 }
 
-export fn fw_tls_get_verify_result(session: ?*Session, out_flags: ?*u32) u16 {
+pub fn fw_tls_get_verify_result(session: ?*Session, out_flags: ?*u32) u16 {
     const flags = out_flags orelse return Err.invalid_arg;
     flags.* = 0;
     return facade.verifyResult(session, flags);
 }
 
-export fn fw_tls_mss_clamp(mtu: u16, out_mss: ?*u16) u16 {
+pub fn fw_tls_mss_clamp(mtu: u16, out_mss: ?*u16) u16 {
     const out = out_mss orelse return Err.invalid_arg;
     out.* = 0;
     out.* = mss.clamp(mtu) orelse return Err.invalid_arg;

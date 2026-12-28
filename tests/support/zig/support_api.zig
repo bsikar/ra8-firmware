@@ -6,6 +6,7 @@
 //! `fw_if_fs_cursor.zig`).
 
 const common = @import("host_common_api");
+const fw_c6link = @import("fw_c6link");
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const Ra8Err = common.Ra8Err;
@@ -190,8 +191,12 @@ pub const FwC6link = extern struct {
     scan_done: bool = false,
 };
 
-pub extern fn fw_c6link_open(link: ?*FwC6link, cfg: ?*const FwC6linkCfg) callconv(.c) Ra8Err;
-pub extern fn fw_c6link_await_ready(link: ?*FwC6link, max_transfers: u16, out_ver: ?*FwC6linkFwVersion) callconv(.c) Ra8Err;
+pub fn fw_c6link_open(link: ?*FwC6link, cfg: ?*const FwC6linkCfg) Ra8Err {
+    return fw_c6link.abi.fw_c6link_open(link, cfg);
+}
+pub fn fw_c6link_await_ready(link: ?*FwC6link, max_transfers: u16, out_ver: ?*FwC6linkFwVersion) Ra8Err {
+    return fw_c6link.abi.fw_c6link_await_ready(link, max_transfers, out_ver);
+}
 
 // ---- fw_if_fs & fw_if_fs_ra8_vfs -------------------------------------------
 pub const k_fw_fs_path_cap: u16 = 512;

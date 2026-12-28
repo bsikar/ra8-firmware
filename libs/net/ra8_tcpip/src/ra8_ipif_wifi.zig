@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
-const nt = @import("net_types");
+const nt = @import("net_types.zig");
 
 fn checkCtx(ctx: *const nt.Ra8IpifWifi) u16 {
     const cfg = ctx.cfg orelse return fw_core.err.k_ra8_err_null_ptr;
@@ -21,7 +21,7 @@ fn checkCtx(ctx: *const nt.Ra8IpifWifi) u16 {
     return fw_core.err.k_ra8_ok;
 }
 
-pub export fn ra8_ipif_wifi_bind(
+pub fn ra8_ipif_wifi_bind(
     ip_ctx: ?*anyopaque,
     mac_opt: ?*const fw_wifi.Mac,
     out_opt: ?*fw_wifi.Lease,

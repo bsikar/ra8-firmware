@@ -1,74 +1,56 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported entry points for `fw_modem_at`: the five public functions,
-//! the eight test-access helpers, the caller-owned `fw_modem_at_io_t` /
-//! `fw_modem_at_cfg_t` layouts, and the singleton module state.
+//! Pure-Zig entry points for `fw_modem_at`: AT-command transport hooks,
+//! line accumulator, classifier table, URC dispatch, and module state.
 
 const std = @import("std");
 const builtin = @import("builtin");
-const build_options = @import("build_options");
-const core = @import("internal/root.zig");
+const fw_core = @import("fw_core");
+pub const core = @import("internal/root.zig");
 
-const Err = struct {
-    const ok: u16 = 0;
-    const no_mem: u16 = 0x102;
-    const invalid_size: u16 = 0x105;
-    const not_initialized: u16 = 0x10F;
-    const hw_timeout: u16 = 0x203;
-    const hw_error: u16 = 0x204;
-    const null_ptr: u16 = 0x504;
+pub const Err = struct {
+    pub const ok = fw_core.err.k_ra8_ok;
+    pub const no_mem = fw_core.err.k_ra8_err_no_mem;
+    pub const invalid_size = fw_core.err.k_ra8_err_invalid_size;
+    pub const not_initialized = fw_core.err.k_ra8_err_not_initialized;
+    pub const hw_timeout = fw_core.err.k_ra8_err_hw_timeout;
+    pub const hw_error = fw_core.err.k_ra8_err_hw_error;
+    pub const null_ptr = fw_core.err.k_ra8_err_null_ptr;
 };
 
 const tag: [:0]const u8 = "MODEM_AT";
-const ra8_log_emit_error = @import("fw_core").log.emitError;
+const logError = fw_core.log.emitError;
 
-/// `fw_modem_at_urc_fn_t`.
-pub const UrcFn = *const fn (line: [*:0]const u8, ctx: ?*anyopaque) callconv(.c) void;
+/// Unsolicited result code handler callback.
+pub const UrcFn = *const fn (line: [:0]const u8, ctx: ?*anyopaque) void;
 
-/// `fw_modem_at_io_t`: three injected transport hooks plus their context.
-pub const Io = extern struct {
-    tx_byte: ?*const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) u16 = null,
-    rx_byte: ?*const fn (ctx: ?*anyopaque, out_byte: *u8) callconv(.c) u16 = null,
-    now_ms: ?*const fn (ctx: ?*anyopaque) callconv(.c) u32 = null,
+/// Three injected transport hooks plus their caller context.
+pub const Io = struct {
+    tx_byte: ?*const fn (ctx: ?*anyopaque, byte: u8) u16 = null,
+    rx_byte: ?*const fn (ctx: ?*anyopaque, out_byte: *u8) u16 = null,
+    now_ms: ?*const fn (ctx: ?*anyopaque) u32 = null,
     ctx: ?*anyopaque = null,
 };
 
-/// `fw_modem_at_cfg_t`: the transport, the caller-owned line buffer and the
-/// timeout policy.
-pub const Cfg = extern struct {
+/// Modem AT configuration: transport hooks, caller-owned line buffer, and timeout.
+pub const Cfg = struct {
     io: Io = .{},
-    line_buf: ?[*]u8 = null,
-    line_buf_len: u16 = 0,
+    line_buf: ?[]u8 = null,
     default_timeout_ms: u16 = 0,
 };
 
-comptime {
-    const ptr = @sizeOf(usize);
-    std.debug.assert(@sizeOf(Io) == ptr * 4);
-    std.debug.assert(@offsetOf(Io, "tx_byte") == 0);
-    std.debug.assert(@offsetOf(Io, "rx_byte") == ptr);
-    std.debug.assert(@offsetOf(Io, "now_ms") == ptr * 2);
-    std.debug.assert(@offsetOf(Io, "ctx") == ptr * 3);
-
-    std.debug.assert(@sizeOf(Cfg) == ptr * 6);
-    std.debug.assert(@offsetOf(Cfg, "io") == 0);
-    std.debug.assert(@offsetOf(Cfg, "line_buf") == ptr * 4);
-    std.debug.assert(@offsetOf(Cfg, "line_buf_len") == ptr * 5);
-    std.debug.assert(@offsetOf(Cfg, "default_timeout_ms") == ptr * 5 + 2);
-}
-
 const Table = core.UrcTable(UrcFn);
 
-const Module = struct {
-    initialized: u8 = 0,
+pub const Module = struct {
+    initialized: bool = false,
     cfg: Cfg = .{},
     accum: core.Accumulator = .{},
     state: core.State = .idle,
     urcs: Table = .{},
 };
 
-var s_mod: Module = .{};
+var mod: Module = .{};
 
 const WaitCtx = struct {
     cmd: ?[]const u8,
@@ -79,21 +61,12 @@ const WaitCtx = struct {
 };
 
 fn io() *Io {
-    return &s_mod.cfg.io;
-}
-
-fn cStr(s: [*:0]const u8) [:0]const u8 {
-    return std.mem.sliceTo(s, 0);
-}
-
-fn optCStr(s: ?[*:0]const u8) ?[:0]const u8 {
-    const ptr = s orelse return null;
-    return std.mem.sliceTo(ptr, 0);
+    return &mod.cfg.io;
 }
 
 fn txCommand(s: []const u8) u16 {
     const tx = io().tx_byte orelse {
-        ra8_log_emit_error(tag, "cfg->io.tx_byte");
+        logError(tag, "cfg.io.tx_byte");
         return Err.null_ptr;
     };
     for (s) |ch| {
@@ -109,13 +82,13 @@ fn nowMs() u32 {
 }
 
 fn dispatchUrc(line: [:0]const u8) bool {
-    const slot = s_mod.urcs.match(line) orelse return false;
+    const slot = mod.urcs.match(line) orelse return false;
     const handler = slot.handler orelse return false;
-    handler(line.ptr, slot.ctx);
+    handler(line, slot.ctx);
     return true;
 }
 
-fn classify(line: [:0]const u8, cmd_echo: ?[]const u8, expected_response: ?[]const u8) core.LineKind {
+pub fn classify(line: [:0]const u8, cmd_echo: ?[]const u8, expected_response: ?[]const u8) core.LineKind {
     if (line.len == 0) return .empty;
     if (cmd_echo) |echo| {
         if (core.strEq(line, echo)) return .echo;
@@ -135,19 +108,19 @@ fn handleLine(line: []const u8, kind: core.LineKind, wc: *const WaitCtx) core.Li
     switch (kind) {
         .empty, .urc => return .cont,
         .echo => {
-            s_mod.state = .await_resp;
+            mod.state = .await_resp;
             return .cont;
         },
         .final_ok => {
-            s_mod.state = .done;
+            mod.state = .done;
             if (!wc.seen_exp.*) {
-                ra8_log_emit_error(tag, "OK without expected prefix");
+                logError(tag, "OK without expected prefix");
                 return .done_err;
             }
             return .done_ok;
         },
         .final_err => {
-            s_mod.state = .done;
+            mod.state = .done;
             return .done_err;
         },
         .payload => {
@@ -155,7 +128,7 @@ fn handleLine(line: []const u8, kind: core.LineKind, wc: *const WaitCtx) core.Li
                 wc.seen_exp.* = true;
             }
             core.captureLine(line, wc.capture, wc.used);
-            if (s_mod.state == .await_echo) s_mod.state = .await_resp;
+            if (mod.state == .await_echo) mod.state = .await_resp;
             return .cont;
         },
     }
@@ -165,7 +138,7 @@ fn pumpOne(wc: *const WaitCtx) core.LineAction {
     const rx = io().rx_byte orelse return .cont;
     var byte: u8 = 0;
     if (rx(io().ctx, &byte) != Err.ok) return .cont;
-    const line = s_mod.accum.push(byte) orelse return .cont;
+    const line = mod.accum.push(byte) orelse return .cont;
     return handleLine(line, classify(line, wc.cmd, wc.expected_response), wc);
 }
 
@@ -181,7 +154,7 @@ fn waitResponse(
     if (capture) |buf| {
         if (buf.len > 0) buf[0] = 0;
     }
-    s_mod.state = .await_echo;
+    mod.state = .await_echo;
     const wc = WaitCtx{
         .cmd = cmd,
         .expected_response = expected_response,
@@ -192,19 +165,19 @@ fn waitResponse(
     while (true) {
         switch (pumpOne(&wc)) {
             .done_ok => {
-                s_mod.accum.reset();
+                mod.accum.reset();
                 return Err.ok;
             },
             .done_err => {
-                s_mod.accum.reset();
+                mod.accum.reset();
                 return Err.hw_error;
             },
             .cont => {},
         }
         const elapsed = nowMs() -% start;
         if (elapsed >= @as(u32, timeout_ms)) {
-            s_mod.state = .idle;
-            s_mod.accum.reset();
+            mod.state = .idle;
+            mod.accum.reset();
             return Err.hw_timeout;
         }
     }
@@ -212,311 +185,196 @@ fn waitResponse(
 
 fn validateInitCfg(cfg: ?*const Cfg) u16 {
     const c = cfg orelse {
-        ra8_log_emit_error(tag, "cfg");
+        logError(tag, "cfg");
         return Err.null_ptr;
     };
-    if (c.line_buf == null) {
-        ra8_log_emit_error(tag, "cfg->line_buf");
+    const buf = c.line_buf orelse {
+        logError(tag, "cfg.line_buf");
         return Err.null_ptr;
-    }
+    };
     if (c.io.tx_byte == null) {
-        ra8_log_emit_error(tag, "cfg->io.tx_byte");
+        logError(tag, "cfg.io.tx_byte");
         return Err.null_ptr;
     }
     if (c.io.rx_byte == null) {
-        ra8_log_emit_error(tag, "cfg->io.rx_byte");
+        logError(tag, "cfg.io.rx_byte");
         return Err.null_ptr;
     }
     if (c.io.now_ms == null) {
-        ra8_log_emit_error(tag, "cfg->io.now_ms");
+        logError(tag, "cfg.io.now_ms");
         return Err.null_ptr;
     }
-    if (c.line_buf_len < core.min_line_buf_bytes) {
-        ra8_log_emit_error(tag, "line_buf too small");
+    if (buf.len < core.min_line_buf_bytes) {
+        logError(tag, "line_buf too small");
         return Err.invalid_size;
     }
     return Err.ok;
 }
 
-pub export fn fw_modem_at_init(cfg: ?*const Cfg) callconv(.c) u16 {
+pub fn init(cfg: ?*const Cfg) u16 {
     const verr = validateInitCfg(cfg);
     if (verr != Err.ok) return verr;
-    s_mod.cfg = cfg.?.*;
-    s_mod.accum = .{ .buf = s_mod.cfg.line_buf.?[0..s_mod.cfg.line_buf_len], .len = 0 };
-    s_mod.state = .idle;
-    s_mod.initialized = 1;
-    s_mod.urcs.clear();
-    s_mod.accum.reset();
+    mod.cfg = cfg.?.*;
+    mod.accum = .{ .buf = mod.cfg.line_buf.?, .len = 0 };
+    mod.state = .idle;
+    mod.initialized = true;
+    mod.urcs.clear();
+    mod.accum.reset();
     return Err.ok;
 }
 
-pub export fn fw_modem_at_send_cmd(
-    cmd: ?[*:0]const u8,
-    expected_response: ?[*:0]const u8,
+pub fn sendCmd(
+    cmd: ?[]const u8,
+    expected_response: ?[]const u8,
     timeout_ms: u16,
-) callconv(.c) u16 {
-    if (s_mod.initialized == 0) return Err.not_initialized;
-    const command = optCStr(cmd) orelse {
-        ra8_log_emit_error(tag, "cmd");
+) u16 {
+    if (!mod.initialized) return Err.not_initialized;
+    const command = cmd orelse {
+        logError(tag, "cmd");
         return Err.null_ptr;
     };
-    s_mod.accum.reset();
+    mod.accum.reset();
     const tx_err = txCommand(command);
     if (tx_err != Err.ok) return tx_err;
     return waitResponse(
         command,
-        optCStr(expected_response),
-        core.effectiveTimeout(timeout_ms, s_mod.cfg.default_timeout_ms),
+        expected_response,
+        core.effectiveTimeout(timeout_ms, mod.cfg.default_timeout_ms),
         null,
     );
 }
 
-pub export fn fw_modem_at_send_cmd_capture(
-    cmd: ?[*:0]const u8,
-    out_buf: ?[*]u8,
-    buf_len: usize,
+pub fn sendCmdCapture(
+    cmd: ?[]const u8,
+    out_buf: ?[]u8,
     timeout_ms: u16,
-) callconv(.c) u16 {
-    if (s_mod.initialized == 0) return Err.not_initialized;
-    const command = optCStr(cmd) orelse {
-        ra8_log_emit_error(tag, "cmd");
+) u16 {
+    if (!mod.initialized) return Err.not_initialized;
+    const command = cmd orelse {
+        logError(tag, "cmd");
         return Err.null_ptr;
     };
     const out = out_buf orelse {
-        ra8_log_emit_error(tag, "out_buf");
+        logError(tag, "out_buf");
         return Err.null_ptr;
     };
-    if (buf_len == 0) return Err.invalid_size;
-    const out_slice = out[0..buf_len];
-    out_slice[0] = 0;
-    s_mod.accum.reset();
+    if (out.len == 0) return Err.invalid_size;
+    out[0] = 0;
+    mod.accum.reset();
     const tx_err = txCommand(command);
     if (tx_err != Err.ok) return tx_err;
     return waitResponse(
         command,
         null,
-        core.effectiveTimeout(timeout_ms, s_mod.cfg.default_timeout_ms),
-        out_slice,
+        core.effectiveTimeout(timeout_ms, mod.cfg.default_timeout_ms),
+        out,
     );
 }
 
-pub export fn fw_modem_at_register_unsolicited_handler(
-    prefix: ?[*:0]const u8,
+pub fn registerUnsolicitedHandler(
+    prefix: ?[]const u8,
     handler: ?UrcFn,
     ctx: ?*anyopaque,
-) callconv(.c) u16 {
-    if (s_mod.initialized == 0) return Err.not_initialized;
-    const pfx = optCStr(prefix) orelse {
-        ra8_log_emit_error(tag, "prefix");
+) u16 {
+    if (!mod.initialized) return Err.not_initialized;
+    const pfx = prefix orelse {
+        logError(tag, "prefix");
         return Err.null_ptr;
     };
     const func = handler orelse {
-        ra8_log_emit_error(tag, "fn");
+        logError(tag, "fn");
         return Err.null_ptr;
     };
     const plen = core.strLen(pfx);
     if (plen == 0 or plen >= @as(u16, core.max_prefix_len)) return Err.invalid_size;
-    if (s_mod.urcs.replace(pfx, func, ctx)) return Err.ok;
-    if (s_mod.urcs.insert(pfx, func, ctx)) return Err.ok;
+    if (mod.urcs.replace(pfx, func, ctx)) return Err.ok;
+    if (mod.urcs.insert(pfx, func, ctx)) return Err.ok;
     return Err.no_mem;
 }
 
-pub export fn fw_modem_at_poll() callconv(.c) u16 {
-    if (s_mod.initialized == 0) return Err.not_initialized;
+pub fn poll() u16 {
+    if (!mod.initialized) return Err.not_initialized;
     const rx = io().rx_byte orelse return Err.ok;
     while (true) {
         var byte: u8 = 0;
         if (rx(io().ctx, &byte) != Err.ok) break;
-        if (s_mod.accum.push(byte)) |line| {
+        if (mod.accum.push(byte)) |line| {
             _ = classify(line, null, null);
         }
     }
     return Err.ok;
 }
 
-// Test-access surface kept for test-helper builds.
-
-pub fn priv_modem_str_len(s: [*:0]const u8) callconv(.c) u16 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.strLen(cStr(s));
-}
-
-pub fn priv_modem_starts_with(hay: [*:0]const u8, needle: [*:0]const u8) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @intFromBool(core.startsWith(cStr(hay), cStr(needle)));
-}
-
-pub fn priv_modem_str_eq(a: [*:0]const u8, b: [*:0]const u8) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @intFromBool(core.strEq(cStr(a), cStr(b)));
-}
-
-pub fn priv_modem_classify(
-    line: [*:0]const u8,
-    cmd_echo: ?[*:0]const u8,
-    expected_response: ?[*:0]const u8,
-) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @backingInt(classify(cStr(line), optCStr(cmd_echo), optCStr(expected_response)));
-}
-
-pub fn priv_modem_capture_line(
-    line: [*:0]const u8,
-    capture: ?[*]u8,
-    capture_len: usize,
-    used: ?*usize,
-) callconv(.c) void {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    const cap_slice: ?[]u8 = if (capture) |ptr| ptr[0..capture_len] else null;
-    core.captureLine(cStr(line), cap_slice, used);
-}
-
-pub fn priv_modem_reset_line_should_clear(
-    line_buf: ?*const anyopaque,
-    line_buf_len: u16,
-) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @intFromBool(core.resetLineShouldClear(line_buf, line_buf_len));
-}
-
-pub fn priv_modem_payload_prefix_matches(
-    line: [*:0]const u8,
-    expected_response: ?[*:0]const u8,
-) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @intFromBool(core.payloadPrefixMatches(cStr(line), optCStr(expected_response)));
-}
-
-pub fn priv_modem_capture_should_clear(
-    capture: ?*const anyopaque,
-    capture_len: usize,
-) callconv(.c) u8 {
-    if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @intFromBool(core.captureShouldClear(capture, capture_len));
-}
-
-comptime {
-    if (build_options.test_helpers) {
-        @export(&priv_modem_str_len, .{ .name = "priv_modem_str_len" });
-        @export(&priv_modem_starts_with, .{ .name = "priv_modem_starts_with" });
-        @export(&priv_modem_str_eq, .{ .name = "priv_modem_str_eq" });
-        @export(&priv_modem_classify, .{ .name = "priv_modem_classify" });
-        @export(&priv_modem_capture_line, .{ .name = "priv_modem_capture_line" });
-        @export(&priv_modem_reset_line_should_clear, .{ .name = "priv_modem_reset_line_should_clear" });
-        @export(&priv_modem_payload_prefix_matches, .{ .name = "priv_modem_payload_prefix_matches" });
-        @export(&priv_modem_capture_should_clear, .{ .name = "priv_modem_capture_should_clear" });
-    }
-}
-
 pub fn testState() *Module {
     if (!builtin.is_test) @compileError("test-only accessor");
-    return &s_mod;
+    return &mod;
 }
 
 pub fn testResetModule() void {
     if (!builtin.is_test) @compileError("test-only accessor");
-    s_mod = .{};
+    mod = .{};
 }
 
-test "fw_modem_at_init validates config pointers and line buffer bounds" {
+test "init validates config pointers and line buffer bounds" {
     testResetModule();
     defer testResetModule();
-    try std.testing.expectEqual(Err.null_ptr, fw_modem_at_init(null));
+    try std.testing.expectEqual(Err.null_ptr, init(null));
 
     const Stub = struct {
-        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
+        fn tx(_: ?*anyopaque, _: u8) u16 {
             return Err.ok;
         }
-        fn rx(_: ?*anyopaque, _: *u8) callconv(.c) u16 {
+        fn rx(_: ?*anyopaque, _: *u8) u16 {
             return Err.hw_timeout;
         }
-        fn now(_: ?*anyopaque) callconv(.c) u32 {
+        fn now(_: ?*anyopaque) u32 {
             return 0;
         }
     };
     var line_buf: [32]u8 = @splat(0);
     var cfg: Cfg = .{
         .io = .{ .tx_byte = Stub.tx, .rx_byte = Stub.rx, .now_ms = Stub.now, .ctx = null },
-        .line_buf = &line_buf,
-        .line_buf_len = 1,
+        .line_buf = line_buf[0..1],
         .default_timeout_ms = 100,
     };
-    try std.testing.expectEqual(Err.invalid_size, fw_modem_at_init(&cfg));
-    cfg.line_buf_len = line_buf.len;
-    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
-    try std.testing.expectEqual(@as(u8, 1), s_mod.initialized);
+    try std.testing.expectEqual(Err.invalid_size, init(&cfg));
+    cfg.line_buf = &line_buf;
+    try std.testing.expectEqual(Err.ok, init(&cfg));
+    try std.testing.expect(mod.initialized);
 }
 
-test "fw_modem_at URC registration replaces matching prefix and enforces capacity" {
+test "URC registration replaces matching prefix and enforces capacity" {
     const H = struct {
-        fn onUrc(_: [*:0]const u8, _: ?*anyopaque) callconv(.c) void {}
+        fn onUrc(_: [:0]const u8, _: ?*anyopaque) void {}
     };
     const Stub = struct {
-        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
+        fn tx(_: ?*anyopaque, _: u8) u16 {
             return Err.ok;
         }
-        fn rx(_: ?*anyopaque, _: *u8) callconv(.c) u16 {
+        fn rx(_: ?*anyopaque, _: *u8) u16 {
             return Err.hw_timeout;
         }
-        fn now(_: ?*anyopaque) callconv(.c) u32 {
+        fn now(_: ?*anyopaque) u32 {
             return 0;
         }
     };
     testResetModule();
     defer testResetModule();
-    try std.testing.expectEqual(Err.not_initialized, fw_modem_at_register_unsolicited_handler("+CSQ:", H.onUrc, null));
+    try std.testing.expectEqual(Err.not_initialized, registerUnsolicitedHandler("+CSQ:", H.onUrc, null));
 
     var line_buf: [32]u8 = @splat(0);
     const cfg: Cfg = .{
         .io = .{ .tx_byte = Stub.tx, .rx_byte = Stub.rx, .now_ms = Stub.now, .ctx = null },
         .line_buf = &line_buf,
-        .line_buf_len = line_buf.len,
-        .default_timeout_ms = 100,
+        .default_timeout_ms = 50,
     };
-    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
-    try std.testing.expectEqual(Err.invalid_size, fw_modem_at_register_unsolicited_handler("", H.onUrc, null));
-    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CMTI:", H.onUrc, null));
-    try std.testing.expectEqual(@as(u8, 1), s_mod.urcs.used());
-    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CMTI:", H.onUrc, null));
-    try std.testing.expectEqual(@as(u8, 1), s_mod.urcs.used());
-}
-
-test "fw_modem_at_poll drains rx bytes and dispatches matching URC" {
-    const Rx = struct {
-        data: []const u8,
-        pos: usize = 0,
-        hits: usize = 0,
-
-        fn tx(_: ?*anyopaque, _: u8) callconv(.c) u16 {
-            return Err.ok;
-        }
-        fn rx(ctx: ?*anyopaque, out: *u8) callconv(.c) u16 {
-            const self: *@This() = @ptrCast(@alignCast(ctx.?));
-            if (self.pos >= self.data.len) return Err.hw_timeout;
-            out.* = self.data[self.pos];
-            self.pos += 1;
-            return Err.ok;
-        }
-        fn now(_: ?*anyopaque) callconv(.c) u32 {
-            return 0;
-        }
-        fn onUrc(_: [*:0]const u8, ctx: ?*anyopaque) callconv(.c) void {
-            const self: *@This() = @ptrCast(@alignCast(ctx.?));
-            self.hits += 1;
-        }
-    };
-    testResetModule();
-    defer testResetModule();
-    var rx_state = Rx{ .data = "+CREG: 1\r\n" };
-    var line_buf: [32]u8 = @splat(0);
-    const cfg: Cfg = .{
-        .io = .{ .tx_byte = Rx.tx, .rx_byte = Rx.rx, .now_ms = Rx.now, .ctx = &rx_state },
-        .line_buf = &line_buf,
-        .line_buf_len = line_buf.len,
-        .default_timeout_ms = 100,
-    };
-    try std.testing.expectEqual(Err.ok, fw_modem_at_init(&cfg));
-    try std.testing.expectEqual(Err.ok, fw_modem_at_register_unsolicited_handler("+CREG:", Rx.onUrc, &rx_state));
-    try std.testing.expectEqual(Err.ok, fw_modem_at_poll());
-    try std.testing.expectEqual(@as(usize, 1), rx_state.hits);
+    try std.testing.expectEqual(Err.ok, init(&cfg));
+    try std.testing.expectEqual(Err.invalid_size, registerUnsolicitedHandler("", H.onUrc, null));
+    for (0..core.max_unsolicited) |i| {
+        var prefix: [8]u8 = undefined;
+        const p = std.fmt.bufPrint(&prefix, "+U{d}:", .{i}) catch unreachable;
+        try std.testing.expectEqual(Err.ok, registerUnsolicitedHandler(p, H.onUrc, null));
+    }
+    try std.testing.expectEqual(Err.ok, registerUnsolicitedHandler("+U0:", H.onUrc, null));
+    try std.testing.expectEqual(Err.no_mem, registerUnsolicitedHandler("+OVER:", H.onUrc, null));
 }

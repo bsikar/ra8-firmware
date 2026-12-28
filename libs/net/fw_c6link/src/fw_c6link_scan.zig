@@ -111,7 +111,7 @@ fn awaitDone(link: *c.Link) c.Ra8Err {
             link.fault.resp = 0;
             return Err.timeout;
         }
-        var stats = std.mem.zeroes(c.Stats);
+        var stats: c.Stats = .{};
         const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
         if (pumped != Err.ok and pumped != Err.hw_timeout) return pumped;
     }
@@ -131,7 +131,7 @@ fn fetch(link: *c.Link, recs: *Records) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_scan`: scan, then read up to `max` AP records into `out`.
-pub export fn fw_c6link_wifi_scan(
+pub fn fw_c6link_wifi_scan(
     link: ?*c.Link,
     out: ?[*]c.ApInfo,
     max: u16,
@@ -144,12 +144,12 @@ pub export fn fw_c6link_wifi_scan(
     if (max == 0) return Err.invalid_arg;
     if (!handle.open) return Err.not_initialized;
     const dst = records[0..max];
-    @memset(dst, std.mem.zeroes(c.ApInfo));
+    @memset(dst, .{});
 
     var recs = Records{ .out = dst };
     const result = run(handle, &recs);
     if (result != Err.ok) {
-        @memset(dst, std.mem.zeroes(c.ApInfo));
+        @memset(dst, .{});
         return result;
     }
     found.* = recs.count;

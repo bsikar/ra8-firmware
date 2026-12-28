@@ -29,7 +29,7 @@ fn wipeCfg(cfg: *c.StaCfg) void {
 }
 
 /// `fw_c6link_sta_cfg_set`: fill a station record from two strings.
-pub export fn fw_c6link_sta_cfg_set(
+pub fn fw_c6link_sta_cfg_set(
     cfg: ?*c.StaCfg,
     ssid: ?[*]const u8,
     pass: ?[*]const u8,
@@ -78,7 +78,7 @@ fn setConfig(link: *c.Link, cfg: *const c.StaCfg) c.Ra8Err {
 }
 
 /// `fw_c6link_wifi_join`: store the credentials, then ask to connect.
-pub export fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_wifi_join(link: ?*c.Link, cfg: ?*const c.StaCfg) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const record = cfg orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;

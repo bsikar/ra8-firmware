@@ -1,13 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_crypto`.
-//!
-//! One build option, `off-target`, selects which backend module the facade
-//! imports: the software stand-ins in `src/internal/backend_fake.zig`, or the
-//! real TF-PSA-Crypto binding in `src/internal/backend_psa.zig`. It defaults
-//! from the target so hosted builds use stand-ins and freestanding builds use
-//! the PSA backend.
+//! Build graph for pure-Zig `fw_crypto` (imports `fw_tls` directly; no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -17,49 +11,44 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    _ = b.addModule("fw_crypto", .{
-        .root_source_file = b.path("src/fw_crypto.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const tls_mod = b.dependency("fw_tls", .{ .target = target, .optimize = optimize }).module("fw_tls");
 
     const off_target = b.option(
         bool,
         "off-target",
-        "Use the software crypto stand-ins instead of the vendored TF-PSA-Crypto",
+        "Use the software crypto stand-ins instead of the on-target PSA backend",
     ) orelse (target.result.os.tag != .freestanding);
 
     const build_options = b.addOptions();
     build_options.addOption(bool, "off_target", off_target);
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/psa_crypto.zig"),
+    const root_mod = b.addModule("fw_crypto", .{
+        .root_source_file = b.path("src/fw_crypto.zig"),
         .target = target,
         .optimize = optimize,
-        .pic = true,
+        .imports = &.{.{ .name = "fw_tls", .module = tls_mod }},
     });
-    library_module.addOptions("build_config", build_options);
-
-    const library = b.addLibrary(.{
-        .name = "fw_crypto",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    b.installArtifact(library);
+    root_mod.addOptions("build_config", build_options);
 
     const test_step = b.step("test", "Run Zig fw_crypto tests");
     const facade_module = b.createModule(.{
         .root_source_file = b.path("src/internal/facade.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_tls", .module = tls_mod }},
     });
     facade_module.addOptions("build_config", build_options);
-    const facade_tests = b.addTest(.{ .root_module = facade_module });
-    test_step.dependOn(&b.addRunArtifact(facade_tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = facade_module })).step);
+
+    // Also compile-check on-target backend_psa (off_target = false) directly against fw_tls.crypto_api!
+    const on_target_opts = b.addOptions();
+    on_target_opts.addOption(bool, "off_target", false);
+    const on_target_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_crypto.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fw_tls", .module = tls_mod }},
+    });
+    on_target_mod.addOptions("build_config", on_target_opts);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = on_target_mod })).step);
 }

@@ -5,7 +5,7 @@ pub fn fw_tls_external_get_random(
     output: ?[*]u8,
     output_size: usize,
     output_length: ?*usize,
-) callconv(.c) i32 {
+) i32 {
     _ = context;
     _ = output;
     _ = output_size;

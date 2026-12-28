@@ -5,6 +5,7 @@
 //! [Ring 1 / Boot] {World: S}
 
 const boot_options = @import("boot_options");
+const tz = @import("ra8_tz_secure_boot");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_err_invalid_state: u32 = 0x104;
@@ -27,11 +28,17 @@ const Ra8TzIpcAttribution = extern struct {
 extern const g_ra8_ls_cpu1_mram_start: u32;
 extern const g_ra8_ls_cpu1_stack_top: u32;
 
-extern fn ra8_tz_secure_boot_sau_init() callconv(.c) u16;
-extern fn ra8_tz_secure_boot_get_step() callconv(.c) u8;
-extern fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: *Ra8TzIpcAttribution) callconv(.c) u16;
-extern fn ra8_tz_secure_boot_security_init_map(cfg: *const Ra8TzIpcAttribution) callconv(.c) u16;
-extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: [*]const u32) callconv(.c) u16;
+const ra8_tz_secure_boot_sau_init = tz.abi.ra8_tz_secure_boot_sau_init;
+fn ra8_tz_secure_boot_get_step() u8 {
+    return tz.abi.ra8_tz_secure_boot_get_step();
+}
+fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: *Ra8TzIpcAttribution) u16 {
+    return tz.abi.ra8_tz_ipc_attribution_cpu1_pingpong(@ptrCast(@alignCast(out_cfg)));
+}
+fn ra8_tz_secure_boot_security_init_map(cfg: *const Ra8TzIpcAttribution) u16 {
+    return tz.abi.ra8_tz_secure_boot_security_init_map(@ptrCast(@alignCast(cfg)));
+}
+const ra8_tz_secure_boot_jump_ns = tz.abi.ra8_tz_secure_boot_jump_ns;
 extern fn ra8_cpu1_release(entry_addr: *const anyopaque, sp: *const anyopaque) callconv(.c) u16;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) callconv(.c) void;
 

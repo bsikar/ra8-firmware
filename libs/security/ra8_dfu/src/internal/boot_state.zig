@@ -38,7 +38,7 @@ pub const layout = struct {
     pub const erased_byte: u8 = 0xFF;
 };
 
-/// 32-byte boot-state record (`ra8_dfu_boot_state_t` in `ra8_dfu.h`).
+/// 32-byte boot-state record (`ra8_dfu_boot_state_t` in `ra8_dfu`).
 pub const Record = extern struct {
     magic: u32,
     write_seq: u32,

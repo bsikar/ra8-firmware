@@ -38,6 +38,7 @@ const SimpleSpec = struct {
     off_target_opt: bool = false,
     insecure_stub_opt: bool = false,
     freestanding_check: bool = false,
+    shared_archive_state: bool = false,
 };
 
 const simple_table = [_]SimpleSpec{
@@ -124,7 +125,8 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/security/fw_crypto",
         .mod_src = "src/fw_crypto.zig",
         .mod_target_bound = true,
-        .lib_src = "src/psa_crypto.zig",
+        .mod_deps = &.{.{ .dep = "fw_tls", .mod = "fw_tls" }},
+        .lib_uses_mod = true,
         .sections = true,
         .off_target_opt = true,
     },
@@ -183,6 +185,7 @@ const simple_table = [_]SimpleSpec{
         .lib_src = "src/secure_app.zig",
         .off_target_opt = true,
         .insecure_stub_opt = true,
+        .shared_archive_state = true,
     },
     .{
         .name = "fw_touch_cal",
@@ -290,11 +293,16 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/net/ra8_net_pal",
         .mod_src = "src/ra8_net_pal.zig",
         .mod_target_bound = true,
+        .mod_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
         .lib_src = "src/net_pal.zig",
         .lib_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
+        .shared_archive_state = true,
     },
     .{
         .name = "ra8_sdmmc_spi",
@@ -359,6 +367,19 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
             for (s.mod_deps) |d| {
                 primary_mod.addImport(d.as orelse d.mod, pb.depMod(d.dep, d.mod));
             }
+            if (s.off_target_opt or s.insecure_stub_opt or s.shared_archive_state) {
+                const mod_opts = pb.b.addOptions();
+                if (s.off_target_opt) {
+                    mod_opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
+                }
+                if (s.insecure_stub_opt) {
+                    mod_opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
+                }
+                if (s.shared_archive_state) {
+                    mod_opts.addOption(bool, "use_archive_state", true);
+                }
+                primary_mod.addOptions("build_config", mod_opts);
+            }
 
             const lib_mod_opt: ?*std.Build.Module = if (s.lib_uses_mod)
                 primary_mod
@@ -376,13 +397,16 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                 for (s.lib_deps) |d| {
                     m.addImport(d.as orelse d.mod, pb.depMod(d.dep, d.mod));
                 }
-                if (s.off_target_opt or s.insecure_stub_opt) {
+                if (s.off_target_opt or s.insecure_stub_opt or s.shared_archive_state) {
                     const opts = pb.b.addOptions();
                     if (s.off_target_opt) {
                         opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
                     }
                     if (s.insecure_stub_opt) {
                         opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
+                    }
+                    if (s.shared_archive_state) {
+                        opts.addOption(bool, "use_archive_state", false);
                     }
                     m.addOptions("build_config", opts);
                 }

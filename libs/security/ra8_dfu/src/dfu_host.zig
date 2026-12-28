@@ -84,7 +84,7 @@ fn entry(mode: session.Mode, host_speed: hal.Speed, img: ?[*]const u8, img_len: 
 }
 
 /// Download the image, then read it back and byte-compare it.
-pub export fn ra8_dfu_host_run(
+pub fn ra8_dfu_host_run(
     host_speed: hal.Speed,
     img: ?[*]const u8,
     img_len: u32,
@@ -94,7 +94,7 @@ pub export fn ra8_dfu_host_run(
 }
 
 /// Download the image and let the device commit it.
-pub export fn ra8_dfu_host_program(
+pub fn ra8_dfu_host_program(
     host_speed: hal.Speed,
     img: ?[*]const u8,
     img_len: u32,

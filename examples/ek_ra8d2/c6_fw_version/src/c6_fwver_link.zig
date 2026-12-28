@@ -4,6 +4,7 @@
 //! Transaction pump for c6_fw_version over the esp-hosted SPI vtable.
 
 const con = @import("c6_fwver_console.zig");
+const c6proto = @import("ra8_c6proto");
 
 pub const C6FwverSink = *const fn (u8, u8, [*]const u8, u16) callconv(.c) bool;
 
@@ -44,8 +45,8 @@ const k_c6_fwver_gap_ms: u32 = 2;
 const k_c6_fwver_tx_max: u16 = 512;
 const k_c6_fwver_priv_hdr_bytes: u16 = 2;
 
-extern var g_h: HostedConfig;
-extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
+const g_h: *HostedConfig = @ptrCast(@alignCast(&c6proto.esp_port.types.g_h));
+const ra8_esp_hosted_port_is_ready = c6proto.esp_port.port.ra8_esp_hosted_port_is_ready;
 
 var s_c6_fwver_tx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @splat(0);
 var s_c6_fwver_rx: [k_c6_fwver_frame_bytes]u8 align(k_c6_fwver_dma_align) = @splat(0);

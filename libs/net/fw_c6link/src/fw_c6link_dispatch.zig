@@ -34,7 +34,7 @@ pub fn dispatch(link: *c.Link, view: header.RxView) bool {
         },
         .priv => {
             if (frame.isPrivInitPayload(payload)) {
-                var ev = std.mem.zeroes(c.Event);
+                var ev: c.Event = .{};
                 ev.kind = c.k_ra8_c6link_event_boot;
                 emit_mod.emit(link, &ev);
             } else {
@@ -47,7 +47,7 @@ pub fn dispatch(link: *c.Link, view: header.RxView) bool {
 }
 
 /// `priv_c6link_dispatch`: route the frame `view` describes in `link.rx`.
-pub export fn priv_c6link_dispatch(link: ?*c.Link, view: ?*const header.RxView) callconv(.c) bool {
+pub fn priv_c6link_dispatch(link: ?*c.Link, view: ?*const header.RxView) callconv(.c) bool {
     const handle = link orelse return false;
     const where = view orelse return false;
     return dispatch(handle, where.*);

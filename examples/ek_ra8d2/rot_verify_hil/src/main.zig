@@ -4,6 +4,8 @@ const rot = @import("ra8_rot");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
+const tls = @import("fw_tls");
+const psa_kat = @import("example_helpers").psa_kat;
 
 comptime {
     _ = @import("example_helpers").psa_kat;
@@ -61,7 +63,10 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
+fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
+    tls.crypto_api.setExternalRandom(psa_kat.fw_tls_external_get_random);
+    tls.crypto_api.fw_tls_mem_init(buf, len);
+}
 const fw_crypto_init = crypto.abi.fw_crypto_init;
 inline fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) ?*const Ra8RotTrailer {
     return @ptrCast(@alignCast(rot.abi.ra8_rot_trailer_after(image_base, body_len)));

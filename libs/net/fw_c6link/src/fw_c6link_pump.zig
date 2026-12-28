@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the poll pump: `priv_c6link_pump`, which
-//! `src/fw_c6link_internal.h` declares and the C RPC layer calls.
+//! `fw_c6link` uses internally for SPI pumping.
 //!
 //! `Link` comes from the pure-Zig `c6link_h` ABI module, so the
 //! transport, the two frame buffers and the staged-payload fields are read at
@@ -16,7 +16,7 @@ const Err = @import("abi_err.zig");
 const header = @import("c6link_c.zig");
 const dispatcher = @import("fw_c6link_dispatch.zig");
 
-/// The public `fw_c6link.h` view of the handle and its counters.
+/// The public `fw_c6link` type view of the handle and its counters.
 const c = header.c;
 
 comptime {
@@ -102,7 +102,7 @@ pub fn runPump(link: *c.Link, max_transactions: u16, stats: *c.Stats) u16 {
     };
 }
 
-pub export fn priv_c6link_pump(
+pub fn priv_c6link_pump(
     link: ?*c.Link,
     max_transactions: u16,
     stats: ?*c.Stats,

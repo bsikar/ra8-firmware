@@ -6,8 +6,8 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 
-extern fn priv_dfu_boot_state_corrupt_copy(copy_idx: u8, raw32: [*]const u8) callconv(.c) c.Ra8Err;
-extern fn priv_dfu_boot_state_reset_store() callconv(.c) void;
+const priv_dfu_boot_state_corrupt_copy = c.priv_dfu_boot_state_corrupt_copy;
+const priv_dfu_boot_state_reset_store = c.priv_dfu_boot_state_reset_store;
 
 const k_test_crc_empty: u32 = 0x00000000;
 const k_test_crc_check: u32 = 0xCBF43926;

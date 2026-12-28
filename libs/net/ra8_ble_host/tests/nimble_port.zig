@@ -2,19 +2,18 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const alloc = @import("nimble_port_alloc");
-const c6link = @import("ble_hci_c6link");
+const ble = @import("ra8_ble_host");
+const alloc = ble.port_alloc;
+const c6link = ble.hci_c6link;
+const npl = ble.npl;
 
 var mock_crit_calls: u32 = 0;
 
-export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
+fn mockEnterCrit() callconv(.c) u32 {
     mock_crit_calls += 1;
     return mock_crit_calls;
 }
-
-export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
-    _ = ctx;
-}
+fn mockExitCrit(_: u32) callconv(.c) void {}
 
 var mock_c6_open: bool = true;
 var mock_bt_started: bool = false;
@@ -43,43 +42,31 @@ fn resetMocks() void {
     mock_poll_rx_frame = null;
 }
 
-export fn fw_c6link_is_open(link: *const anyopaque) callconv(.c) bool {
-    _ = link;
+fn mockIsOpen(_: *const anyopaque) callconv(.c) bool {
     return mock_c6_open;
 }
-
-export fn fw_c6link_bt_start(link: *anyopaque) callconv(.c) u16 {
-    _ = link;
+fn mockBtStart(_: *anyopaque) callconv(.c) u16 {
     mock_bt_started = true;
     return c6link.k_ra8_ok;
 }
-
-export fn fw_c6link_bt_stop(link: *anyopaque) callconv(.c) u16 {
-    _ = link;
+fn mockBtStop(_: *anyopaque) callconv(.c) u16 {
     mock_bt_stop_calls += 1;
     mock_bt_started = false;
     return c6link.k_ra8_ok;
 }
-
-export fn fw_c6link_set_hci_rx(link: *anyopaque, cb: ?c6link.HciRxFn, ctx: ?*anyopaque) callconv(.c) u16 {
-    _ = link;
+fn mockSetHciRx(_: *anyopaque, cb: ?c6link.HciRxFn, ctx: ?*anyopaque) callconv(.c) u16 {
     mock_rx_cb = cb;
     mock_rx_ctx = ctx;
     return c6link.k_ra8_ok;
 }
-
-export fn fw_c6link_hci_send(link: *anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
-    _ = link;
+fn mockHciSend(_: *anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
     const pkt = h4_pkt orelse return c6link.k_ra8_err_null_ptr;
     const n: usize = @min(len, mock_sent_buf.len);
     @memcpy(mock_sent_buf[0..n], pkt[0..n]);
     mock_sent_len = len;
     return c6link.k_ra8_ok;
 }
-
-export fn fw_c6link_poll(link: *anyopaque, max_transactions: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16 {
-    _ = link;
-    _ = max_transactions;
+fn mockPoll(_: *anyopaque, _: u16, stats: ?*c6link.C6LinkStats) callconv(.c) u16 {
     if (stats) |s| s.events += 1;
     if (mock_poll_rx_frame) |frame| {
         if (mock_rx_cb) |cb| {
@@ -88,32 +75,30 @@ export fn fw_c6link_poll(link: *anyopaque, max_transactions: u16, stats: ?*c6lin
     }
     return mock_poll_err;
 }
-
-export fn ra8_ble_bind_transport(transport: *const c6link.BleTransport) callconv(.c) u16 {
+fn mockBindTransport(transport: *const c6link.BleTransport) callconv(.c) u16 {
     mock_transport = transport.*;
     return c6link.k_ra8_ok;
 }
-
-export fn ra8_ble_unbind_transport() callconv(.c) u16 {
+fn mockUnbindTransport() callconv(.c) u16 {
     mock_transport = null;
     return c6link.k_ra8_ok;
 }
-
-export fn ra8_ble_rx_push(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn mockRxPush(h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
     const pkt = h4_pkt orelse return c6link.k_ra8_err_null_ptr;
     const n: usize = @min(len, mock_pushed_buf.len);
     @memcpy(mock_pushed_buf[0..n], pkt[0..n]);
     mock_pushed_len = len;
     return c6link.k_ra8_ok;
 }
-
-export fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void {
-    _ = tag;
-    _ = message;
-    _ = value;
-}
+fn mockLogErrVal(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
 
 test "nimble_port_alloc aligns, coalesces, and preserves bytes across realloc" {
+    npl.setOps(.{
+        .hw_enter_critical = mockEnterCrit,
+        .hw_exit_critical = mockExitCrit,
+    });
+    defer npl.resetOps();
+
     var heap: alloc.Heap = .{};
     const p1 = heap.mallocLocked(alloc.Heap.alignSize(0)) orelse return error.OutOfMemory;
     const p2 = heap.mallocLocked(alloc.Heap.alignSize(13)) orelse return error.OutOfMemory;
@@ -147,6 +132,23 @@ test "nimble_port_alloc aligns, coalesces, and preserves bytes across realloc" {
 
 test "ble_hci_c6link init, send, poll, and deinit lifecycle" {
     resetMocks();
+    c6link.setLinkOps(.{
+        .is_open = mockIsOpen,
+        .bt_start = mockBtStart,
+        .bt_stop = mockBtStop,
+        .set_hci_rx = mockSetHciRx,
+        .hci_send = mockHciSend,
+        .poll = mockPoll,
+    });
+    defer c6link.resetLinkOps();
+    c6link.setHalOps(.{
+        .rx_push = mockRxPush,
+        .bind_transport = mockBindTransport,
+        .unbind_transport = mockUnbindTransport,
+        .log_error_val = mockLogErrVal,
+    });
+    defer c6link.resetHalOps();
+
     try std.testing.expect(!c6link.ble_hci_c6link_is_bound());
     try std.testing.expectEqual(c6link.k_ra8_err_null_ptr, c6link.ble_hci_c6link_init(null));
 

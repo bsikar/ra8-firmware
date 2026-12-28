@@ -53,6 +53,6 @@ fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
 /// Dispatch one decoded event message to the link callback.
 pub fn dispatch(link: *c.Link, msg: *const schema.RpcMessage) void {
     if (msg.msg_id == .event_sta_scan_done) link.scan_done = true;
-    var ev = std.mem.zeroes(c.Event);
+    var ev: c.Event = .{};
     if (decode(&ev, msg)) emit_mod.emit(link, &ev);
 }

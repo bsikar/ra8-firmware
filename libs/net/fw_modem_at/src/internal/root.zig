@@ -7,12 +7,12 @@
 
 const std = @import("std");
 
-const max_unsolicited: u8 = 8;
+pub const max_unsolicited: u8 = 8;
 pub const max_prefix_len: u8 = 16;
 pub const min_line_buf_bytes: u16 = 16;
 pub const default_timeout_ms: u16 = 1000;
 
-/// Mirror of `ra8_modem_line_kind_t`.
+/// AT modem parsed line classification.
 pub const LineKind = enum(u8) {
     empty = 0,
     echo = 1,
@@ -22,7 +22,7 @@ pub const LineKind = enum(u8) {
     payload = 5,
 };
 
-/// Mirror of `fw_modem_at_state_t`.
+/// AT modem parser state.
 pub const State = enum(u8) {
     idle = 0,
     await_echo = 1,

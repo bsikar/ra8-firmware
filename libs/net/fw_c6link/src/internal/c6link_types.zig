@@ -5,8 +5,6 @@
 //! production-source checks (`check_zig.py`). Real library and test builds use
 //! the `c6link_h` ABI module used by `fw_c6link`.
 
-const std = @import("std");
-
 pub const Ra8ErrCode = u16;
 pub const Ra8Err = Ra8ErrCode;
 
@@ -46,7 +44,7 @@ pub const Transport = extern struct {
 };
 
 pub const Mac = extern struct {
-    octet: [6]u8 = std.mem.zeroes([6]u8),
+    octet: [6]u8 = @splat(0),
 };
 
 pub const FwVersion = extern struct {
@@ -54,7 +52,7 @@ pub const FwVersion = extern struct {
     minor: u32 = 0,
     patch: u32 = 0,
     chip_id: u32 = 0,
-    target: [16]u8 = std.mem.zeroes([16]u8),
+    target: [16]u8 = @splat(0),
     target_len: u8 = 0,
 };
 
@@ -68,8 +66,8 @@ pub const Event = extern struct {
     reason: u16 = 0,
     wifi_event_id: i32 = 0,
     reset_reason: u32 = 0,
-    bssid: Mac = std.mem.zeroes(Mac),
-    ssid: [33]u8 = std.mem.zeroes([33]u8),
+    bssid: Mac = .{},
+    ssid: [33]u8 = @splat(0),
 };
 
 pub const Fault = extern struct {
@@ -95,7 +93,7 @@ pub const EventCb = ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) callconv(.c
 pub const RxCb = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
 
 pub const Cfg = extern struct {
-    transport: Transport = std.mem.zeroes(Transport),
+    transport: Transport = .{},
     arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
     event_cb: EventCb = null,
@@ -116,7 +114,7 @@ pub const Wait = extern struct {
 };
 
 pub const Link = extern struct {
-    transport: Transport align(64) = std.mem.zeroes(Transport),
+    transport: Transport align(64) = .{},
     event_cb: EventCb = null,
     rx_cb: RxCb = null,
     cb_ctx: ?*anyopaque = null,
@@ -125,11 +123,11 @@ pub const Link = extern struct {
     arena_used: u32 = 0,
     arena_last: u32 = 0,
     next_uid: u32 = 0,
-    wait: Wait = std.mem.zeroes(Wait),
-    fault: Fault = std.mem.zeroes(Fault),
+    wait: Wait = .{},
+    fault: Fault = .{},
     stats: ?*Stats = null,
-    tx: [1600]u8 = std.mem.zeroes([1600]u8),
-    rx: [1600]u8 = std.mem.zeroes([1600]u8),
+    tx: [1600]u8 = @splat(0),
+    rx: [1600]u8 = @splat(0),
     hci_rx_cb: RxCb = null,
     hci_ctx: ?*anyopaque = null,
     tx_len: u16 = 0,

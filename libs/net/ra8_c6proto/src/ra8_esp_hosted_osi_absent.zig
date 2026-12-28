@@ -3,7 +3,7 @@
 //!
 //! Explicit diagnostic fail-closed handlers for absent transports (SDIO, SPI-HD, UART).
 
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 
 const esp_hosted_tag: [:0]const u8 = "H_absent";
 
@@ -104,7 +104,7 @@ fn uartFlushInput(ctx: ?*anyopaque) callconv(.c) i32 {
     return if (ctx == null) abi.RET_INVALID else absentSlot("_h_uart_flush_input");
 }
 
-pub export fn priv_ra8_esp_hosted_osi_bind_absent(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) void {
+pub fn priv_ra8_esp_hosted_osi_bind_absent(out_opt: ?*abi.HostedOsiFuncs) callconv(.c) void {
     const out = out_opt orelse return;
     out._h_sdio_card_init = sdioCardInit;
     out._h_sdio_card_deinit = sdioCardDeinit;

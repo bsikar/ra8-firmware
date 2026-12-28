@@ -6,6 +6,8 @@
 //! `ra8_regs` / `host_common_api` bindings and exact C-ABI declarations.
 
 const common = @import("host_common_api");
+const ra8_net_pal = @import("ra8_net_pal");
+const fw_secure_app = @import("fw_secure_app");
 const soc = @import("ra8_regs");
 
 // ---- Shared error codes, fake MMAP/MMIO/xSPI, MSTP -------------------------
@@ -216,11 +218,22 @@ pub const Ra8NetPalMac = extern struct {
     bytes: [k_ra8_net_pal_mac_addr_len]u8 = @splat(0),
 };
 
-pub extern fn ra8_net_pal_init(mac: ?*const Ra8NetPalMac) callconv(.c) Ra8Err;
-pub extern fn ra8_net_pal_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_net_pal_link_status(out_state: ?*Ra8NetPalLinkState) callconv(.c) Ra8Err;
-pub extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) Ra8Err;
-pub extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Ra8Err;
+pub fn ra8_net_pal_init(mac: ?*const Ra8NetPalMac) Ra8Err {
+    return ra8_net_pal.init(@ptrCast(mac));
+}
+pub fn ra8_net_pal_deinit() Ra8Err {
+    return ra8_net_pal.deinit();
+}
+pub fn ra8_net_pal_link_status(out_state: ?*Ra8NetPalLinkState) Ra8Err {
+    const out = out_state orelse return ra8_net_pal.linkStatus(null);
+    return ra8_net_pal.abi.ra8_net_pal_link_status(out);
+}
+pub fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) Ra8Err {
+    return ra8_net_pal.sendFrame(frame, len);
+}
+pub fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) Ra8Err {
+    return ra8_net_pal.recvFrame(out_buf, inout_len);
+}
 
 pub const Ra8IoNetif = extern struct {
     iface: ?*const anyopaque = null,
@@ -345,7 +358,7 @@ pub extern fn ra8_xspi_init(instance: u8, mode: Ra8XspiLioMode) callconv(.c) Ra8
 pub const FwOtaBank = u8;
 pub const k_ra8_ota_bank_a: FwOtaBank = 0;
 pub const k_ra8_ota_bank_b: FwOtaBank = 1;
-pub extern fn fw_ota_commit_reset() callconv(.c) Ra8Err;
+pub const fw_ota_commit_reset = fw_secure_app.abi.fw_ota_commit_reset;
 
 // ---- NSC (ra8_nsc*.h) ------------------------------------------------------
 pub const k_ra8_nsc_xspi_max_read: u32 = 4096;

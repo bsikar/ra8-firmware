@@ -5,7 +5,7 @@
 //! `@import` by `ra8_esp_hosted_fmt.zig` and `ra8_esp_hosted_log.zig`.
 
 const std = @import("std");
-const abi = @import("esp_hosted_types");
+const abi = @import("esp_hosted_types.zig");
 
 const digits_lower = "0123456789abcdef";
 const digits_upper = "0123456789ABCDEF";

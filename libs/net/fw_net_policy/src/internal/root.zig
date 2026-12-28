@@ -5,7 +5,7 @@
 //! error codes this library returns, the published address classes, and the
 //! numeric bounds the parsers work to. No logic lives here.
 
-/// House error codes (`ra8_err_t` numeric values).
+/// House error codes (numeric `fw_core.err` values).
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const no_mem: u16 = 0x102;
@@ -13,7 +13,7 @@ pub const err = struct {
     pub const not_found: u16 = 0x106;
 };
 
-/// How fetchable a peer address is, mirroring `ra8_net_addr_class_t`.
+/// How fetchable a peer address is, for peer address safety checks.
 pub const AddrClass = enum(u8) {
     public = 0,
     loopback = 1,
@@ -62,7 +62,7 @@ test "the address class is a byte-wide enum with the published values" {
     try testing.expectEqual(@as(u8, 4), @backingInt(AddrClass.unknown));
 }
 
-test "the error codes match ra8_err.h" {
+test "the error codes match house error values" {
     try testing.expectEqual(@as(u16, 0), err.ok);
     try testing.expectEqual(@as(u16, 0x102), err.no_mem);
     try testing.expectEqual(@as(u16, 0x103), err.invalid_arg);

@@ -7,6 +7,9 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const c6proto = @import("ra8_c6proto");
+const c6link = @import("fw_c6link");
+const nt = @import("net_types");
 const con = @import("c6_join_console.zig");
 const net = @import("c6_join_net.zig");
 
@@ -129,17 +132,39 @@ fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.
 fn provisionDelayMs(ms: u32) callconv(.c) void {
     core.time.delayMs(ms);
 }
-extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
-extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
-extern fn fw_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn fw_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) callconv(.c) u16;
-extern fn fw_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*Ra8C6linkStats) callconv(.c) u16;
-extern fn fw_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) callconv(.c) u16;
-extern fn fw_c6link_wifi_start(link: *Ra8C6link) callconv(.c) u16;
-extern fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) callconv(.c) u16;
-extern fn fw_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]const u8) callconv(.c) u16;
-extern fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) callconv(.c) u16;
-extern fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) callconv(.c) void;
+fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
+    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) u16 {
+    return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
+}
+fn fw_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) u16 {
+    return c6link.abi.fw_c6link_open(link, cfg);
+}
+fn fw_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) u16 {
+    return c6link.abi.fw_c6link_await_ready(link, max_xfers, out);
+}
+fn fw_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*Ra8C6linkStats) u16 {
+    return c6link.abi.fw_c6link_poll(link, max_xfers, stats);
+}
+fn fw_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) u16 {
+    return c6link.abi.fw_c6link_last_fault(link, out);
+}
+fn fw_c6link_wifi_start(link: *Ra8C6link) u16 {
+    return c6link.abi.fw_c6link_wifi_start(link);
+}
+fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) u16 {
+    return c6link.abi.fw_c6link_wifi_mac(link, out);
+}
+fn fw_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]const u8) u16 {
+    return c6link.abi.fw_c6link_sta_cfg_set(cfg, ssid, pass);
+}
+fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) u16 {
+    return c6link.abi.fw_c6link_wifi_join(link, cfg);
+}
+fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) callconv(.c) void {
+    nt.nx_ether_driver_c6_rx(ctx, frame, len);
+}
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(credentials: *Ra8NetCredentials) callconv(.c) void;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;

@@ -3,14 +3,13 @@
 //!
 //! net_pal (ESWM) backend ops for the unified NetX Duo driver.
 
-const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_net_pal = @import("ra8_net_pal");
-const nt = @import("net_types");
+const nt = @import("net_types.zig");
 
 fn netPalOpen(mac: ?[*]const u8) callconv(.c) u16 {
     const src = mac orelse return fw_core.err.k_ra8_err_null_ptr;
-    var desc = std.mem.zeroes(ra8_net_pal.Mac);
+    var desc: ra8_net_pal.Mac = .{ .bytes = @splat(0) };
     @memcpy(&desc.bytes, src[0..ra8_net_pal.mac_addr_len]);
     return ra8_net_pal.abi.ra8_net_pal_init(&desc);
 }

@@ -4,7 +4,7 @@
 //! c6link backend ops for the unified NetX Duo driver.
 
 const fw_core = @import("fw_core");
-const nt = @import("net_types");
+const nt = @import("net_types.zig");
 
 fn c6Open(_: ?[*]const u8) callconv(.c) u16 {
     return fw_core.err.k_ra8_ok;

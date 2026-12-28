@@ -32,7 +32,7 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// Mirrors `ra8_dfu_enc_key_slot_t` in `ra8_dfu_enc_key.h` (56 bytes).
+/// Mirrors `ra8_dfu_enc_key_slot_t` in `ra8_rot` (56 bytes).
 const EncKeySlot = extern struct {
     backend: u8,
     reserved0: u8,
@@ -55,7 +55,7 @@ const KeyBackend = struct {
     pub const dev_key: u8 = 3;
 };
 
-/// Mirrors `ra8_dfu_decrypt_crypto_t` in `ra8_dfu_decrypt.h`.
+/// Mirrors `ra8_dfu_decrypt_crypto_t` in `ra8_rot`.
 const CryptoVtable = extern struct {
     ecdh_p256: ?*const fn (
         priv_scalar32: [*]const u8,
@@ -199,40 +199,23 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
 /// `ra8_hal` (`ra8_rsip_sha256`). Referenced only when `comptime !off_target`
 /// so host builds never emit unresolved freestanding symbols.
 const FreestandingExterns = struct {
-    extern fn fw_tls_p256_ecdh_shared(
-        shared_secret: [*]u8,
-        private_key: [*]const u8,
-        peer_public_key: [*]const u8,
-    ) callconv(.c) i32;
-    extern fn fw_tls_aes_init(ctx: *MbedtlsAesContext) callconv(.c) void;
-    extern fn fw_tls_aes_free(ctx: *MbedtlsAesContext) callconv(.c) void;
-    extern fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) callconv(.c) i32;
-    extern fn fw_tls_aes_crypt_ctr(
-        ctx: *MbedtlsAesContext,
-        length: usize,
-        nc_off: *usize,
-        nonce_counter: *[16]u8,
-        stream_block: *[16]u8,
-        input: [*]const u8,
-        output: [*]u8,
-    ) callconv(.c) i32;
-
+    const tls_crypto = @import("fw_tls").crypto_api;
     const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
 
     pub fn ecdhShared(shared: [*]u8, priv: [*]const u8, peer_xy: [*]const u8) i32 {
-        return fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
+        return tls_crypto.fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
     }
 
     pub fn aesInit(ctx: *MbedtlsAesContext) void {
-        fw_tls_aes_init(ctx);
+        tls_crypto.fw_tls_aes_init(@ptrCast(ctx));
     }
 
     pub fn aesFree(ctx: *MbedtlsAesContext) void {
-        fw_tls_aes_free(ctx);
+        tls_crypto.fw_tls_aes_free(@ptrCast(ctx));
     }
 
     pub fn aesSetkeyEnc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
-        return fw_tls_aes_setkey_enc(ctx, key, keybits);
+        return tls_crypto.fw_tls_aes_setkey_enc(@ptrCast(ctx), key, keybits);
     }
 
     pub fn aesCryptCtr(
@@ -244,7 +227,7 @@ const FreestandingExterns = struct {
         input: [*]const u8,
         output: [*]u8,
     ) i32 {
-        return fw_tls_aes_crypt_ctr(ctx, length, nc_off, nonce_counter, stream_block, input, output);
+        return tls_crypto.fw_tls_aes_crypt_ctr(@ptrCast(ctx), length, nc_off, nonce_counter, stream_block, input, output);
     }
 
     pub fn sha256(data: [*]const u8, len: u32, out: [*]u8) u16 {
@@ -381,7 +364,7 @@ fn screenRotTrailerBytes(trailer_ptr: []const u8, expected_body_len: u32) u16 {
 
 // exports --
 
-export fn ra8_dfu_enc_envelope_validate(env: ?*const dec.Envelope, expected_body_len: u32) u16 {
+pub fn ra8_dfu_enc_envelope_validate(env: ?*const dec.Envelope, expected_body_len: u32) u16 {
     const record = env orelse {
         ra8_log_emit_error(tag, "decrypt: envelope is NULL");
         return Err.null_ptr;
@@ -389,7 +372,7 @@ export fn ra8_dfu_enc_envelope_validate(env: ?*const dec.Envelope, expected_body
     return mapEnvelopeVerdict(dec.validateEnvelope(record, expected_body_len));
 }
 
-export fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32) u8 {
+pub fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32) u8 {
     const base = slot_base orelse return @backingInt(dec.ImageKind.unknown);
     if (body_len == 0 or body_len > dec.Format.body_max) {
         return @backingInt(dec.ImageKind.unknown);
@@ -398,7 +381,7 @@ export fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32
     return @backingInt(dec.classifyMagic(readMagicAt(bytes[body_len..][0..4])));
 }
 
-export fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32) ?*const dec.Envelope {
+pub fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32) ?*const dec.Envelope {
     const base = slot_base orelse return null;
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
@@ -408,7 +391,7 @@ export fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32
     return @ptrCast(@alignCast(ptr));
 }
 
-export fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: u32) ?*const anyopaque {
+pub fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: u32) ?*const anyopaque {
     const base = slot_base orelse return null;
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
@@ -425,7 +408,7 @@ export fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: 
     return @ptrCast(ptr);
 }
 
-export fn ra8_dfu_decrypt_set_crypto(crypto: ?*const CryptoVtable) u16 {
+pub fn ra8_dfu_decrypt_set_crypto(crypto: ?*const CryptoVtable) u16 {
     const cfg = crypto orelse {
         registered_crypto = null;
         return Err.ok;
@@ -438,12 +421,12 @@ export fn ra8_dfu_decrypt_set_crypto(crypto: ?*const CryptoVtable) u16 {
     return Err.ok;
 }
 
-export fn ra8_dfu_decrypt_set_key_provider(provider: ?*const anyopaque) u16 {
+pub fn ra8_dfu_decrypt_set_key_provider(provider: ?*const anyopaque) u16 {
     registered_key_provider = provider;
     return Err.ok;
 }
 
-export fn ra8_dfu_decrypt_body_with_key(
+pub fn ra8_dfu_decrypt_body_with_key(
     ciphertext: ?[*]const u8,
     body_len: u32,
     envelope: ?*const dec.Envelope,
@@ -485,7 +468,7 @@ export fn ra8_dfu_decrypt_body_with_key(
     return decryptBodyActive(ct_ptr[0..body_len], env, scalar, pt_ptr[0..body_len]);
 }
 
-export fn ra8_dfu_decrypt_copy_and_verify(
+pub fn ra8_dfu_decrypt_copy_and_verify(
     slot_base: ?*const anyopaque,
     body_len: u32,
     run_dst: ?[*]u8,
@@ -640,7 +623,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
     return Err.validation_failed;
 }
 
-export fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) void {
+pub fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) void {
     const ptr = buf orelse return;
     if (len == 0) return;
     enc_key.zeroizeBytes(ptr[0..len]);

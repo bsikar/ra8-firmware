@@ -15,7 +15,7 @@ const slot = @import("slot");
 
 const off_target = builtin.target.os.tag != .freestanding;
 
-/// C-compatible layout for `ra8_dfu_boot_plan_t` in `ra8_dfu.h`.
+/// C-compatible layout for `ra8_dfu_boot_plan_t` in `ra8_dfu`.
 const CBootPlan = extern struct {
     action: slot.Action,
     is_trial: bool,
@@ -77,12 +77,12 @@ fn eraseTargetMram() linksection(mram.sram_text) u16 {
     return err.Err.ok.raw();
 }
 
-export fn ra8_dfu_boot_state_valid(state_ptr: ?*const boot_state.Record) bool {
+pub fn ra8_dfu_boot_state_valid(state_ptr: ?*const boot_state.Record) bool {
     const state = state_ptr orelse return false;
     return boot_state.isValid(state);
 }
 
-export fn ra8_dfu_boot_state_prepare(
+pub fn ra8_dfu_boot_state_prepare(
     trial_slot: u8,
     tries_left: u8,
     confirmed: bool,
@@ -99,7 +99,7 @@ export fn ra8_dfu_boot_state_prepare(
     return err.Err.ok.raw();
 }
 
-export fn ra8_dfu_boot_state_pick(
+pub fn ra8_dfu_boot_state_pick(
     copy0_ptr: ?*const boot_state.Record,
     copy1_ptr: ?*const boot_state.Record,
     out_ptr: ?*boot_state.Record,
@@ -117,7 +117,7 @@ export fn ra8_dfu_boot_state_pick(
     return err.Err.ok.raw();
 }
 
-export fn ra8_dfu_boot_state_read(out_ptr: ?*boot_state.Record) u16 {
+pub fn ra8_dfu_boot_state_read(out_ptr: ?*boot_state.Record) u16 {
     const out = out_ptr orelse return err.Err.null_ptr.raw();
     const copies = readCopies();
     const picked = boot_state.pick(&copies.copy0, &copies.copy1) orelse return err.Err.not_found.raw();
@@ -152,7 +152,7 @@ fn commitState(
     return commitTargetMram(addr, std.mem.asBytes(&rec));
 }
 
-export fn ra8_dfu_boot_state_write(
+pub fn ra8_dfu_boot_state_write(
     trial_slot: u8,
     tries_left: u8,
     confirmed: bool,
@@ -162,7 +162,7 @@ export fn ra8_dfu_boot_state_write(
     return commitState(readCopies(), s, tries_left, confirmed, slot_seq);
 }
 
-export fn ra8_dfu_confirm() u16 {
+pub fn ra8_dfu_confirm() u16 {
     const copies = readCopies();
     const confirm_plan = boot_state.planConfirm(&copies.copy0, &copies.copy1) catch |e| {
         return switch (e) {
@@ -183,7 +183,7 @@ export fn ra8_dfu_confirm() u16 {
     return dfu_pipeline.shared.confirmPending();
 }
 
-export fn ra8_dfu_boot_state_erase_all() u16 {
+pub fn ra8_dfu_boot_state_erase_all() u16 {
     if (off_target) {
         boot_state.eraseAll(ShadowFlash{}) catch return err.Err.hw_error.raw();
         return err.Err.ok.raw();
@@ -191,7 +191,7 @@ export fn ra8_dfu_boot_state_erase_all() u16 {
     return eraseTargetMram();
 }
 
-export fn ra8_dfu_boot_decide_trial(
+pub fn ra8_dfu_boot_decide_trial(
     dfu_trigger: bool,
     a_valid: bool,
     a_seq: u32,
@@ -226,21 +226,14 @@ export fn ra8_dfu_boot_decide_trial(
     return err.Err.ok.raw();
 }
 
-comptime {
-    if (off_target) {
-        @export(&testCorruptCopy, .{ .name = "priv_dfu_boot_state_corrupt_copy" });
-        @export(&testResetStore, .{ .name = "priv_dfu_boot_state_reset_store" });
-    }
-}
-
-fn testCorruptCopy(copy_idx: u8, raw32: ?*const [@sizeOf(boot_state.Record)]u8) callconv(.c) u16 {
+pub fn testCorruptCopy(copy_idx: u8, raw32: ?*const [@sizeOf(boot_state.Record)]u8) callconv(.c) u16 {
     if (copy_idx >= boot_state.layout.copy_count) return err.Err.invalid_arg.raw();
     const bytes = raw32 orelse return err.Err.null_ptr.raw();
     @memcpy(&shadow_copies[copy_idx], bytes);
     return err.Err.ok.raw();
 }
 
-fn testResetStore() callconv(.c) void {
+pub fn testResetStore() callconv(.c) void {
     @memset(&shadow_copies[0], boot_state.layout.erased_byte);
     @memset(&shadow_copies[1], boot_state.layout.erased_byte);
 }

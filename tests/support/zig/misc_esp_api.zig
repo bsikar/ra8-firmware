@@ -10,6 +10,8 @@ const std = @import("std");
 const builtin = @import("builtin");
 const common = @import("host_common_api");
 const ra8_hal = @import("ra8_hal");
+const ra8_c6proto = @import("ra8_c6proto");
+const ep = ra8_c6proto.esp_port;
 
 // ---- Shared error codes, fake MMAP, and logging (`host_common_api`) -------
 pub const Ra8Err = common.Ra8Err;
@@ -217,7 +219,7 @@ pub const k_ra8_esp_hosted_pin_data_ready: Ra8PortPin = k_ra8_board_pmod1_reset;
 pub const k_ra8_esp_hosted_pin_reset: Ra8PortPin = k_ra8_pin_none;
 pub const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
 
-pub extern fn ra8_esp_hosted_pin_irq_num(pin: Ra8PortPin) callconv(.c) u8;
+pub const ra8_esp_hosted_pin_irq_num = ep.pins.ra8_esp_hosted_pin_irq_num;
 
 // ---- ESP-Hosted fmt (`ra8_esp_hosted_fmt_internal.h.in`) -------------------
 pub const k_ra8_esp_hosted_fmt_digits_max: u16 = 20;
@@ -239,47 +241,38 @@ pub const Ra8EspHostedFmtSpec = extern struct {
     left_justify: bool = false,
 };
 
-pub extern fn priv_ra8_esp_hosted_fmt_parse(
+pub fn priv_ra8_esp_hosted_fmt_parse(
     after_percent: ?[*:0]const u8,
     out: ?*Ra8EspHostedFmtSpec,
-) callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_fmt_utoa(
-    buf: ?[*]u8,
-    value: u64,
-    base: u8,
-    upper: bool,
-) callconv(.c) u8;
-pub extern fn priv_ra8_esp_hosted_fmt_vformat(
+) bool {
+    return ep.fmt.priv_ra8_esp_hosted_fmt_parse(after_percent, @ptrCast(@alignCast(out)));
+}
+pub const priv_ra8_esp_hosted_fmt_utoa = ep.fmt.priv_ra8_esp_hosted_fmt_utoa;
+pub fn priv_ra8_esp_hosted_fmt_vformat(
     out: ?[*]u8,
     cap: u32,
     fmt: ?[*:0]const u8,
     ap: CValistParam,
-) callconv(.c) u32;
+) u32 {
+    return ep.fmt.priv_ra8_esp_hosted_fmt_vformat(out, cap, fmt, @ptrCast(@alignCast(ap)));
+}
 
-// ---- ESP-Hosted log (`ra8_esp_hosted_log_internal.h.in`, `esp_log.h.in`) ---
-pub extern fn priv_ra8_esp_hosted_log_accepts(level: c_int) callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_log_level_get() callconv(.c) c_int;
-pub extern fn priv_ra8_esp_hosted_log_vwrite(
+// ---- ESP-Hosted log --------------------------------------------------------
+pub const priv_ra8_esp_hosted_log_accepts = ep.log.priv_ra8_esp_hosted_log_accepts;
+pub const priv_ra8_esp_hosted_log_level_get = ep.log.priv_ra8_esp_hosted_log_level_get;
+pub fn priv_ra8_esp_hosted_log_vwrite(
     level: c_int,
     tag: ?[*:0]const u8,
     fmt: ?[*:0]const u8,
     ap: CValistParam,
-) callconv(.c) void;
-pub extern fn ra8_esp_hosted_log_write(
-    level: c_int,
-    tag: ?[*:0]const u8,
-    fmt: ?[*:0]const u8,
-    ...,
-) callconv(.c) void;
-pub extern fn ra8_esp_hosted_log_hexdump(
-    level: c_int,
-    tag: ?[*:0]const u8,
-    buf: ?*const anyopaque,
-    len: u32,
-) callconv(.c) void;
-pub extern fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: c_int) callconv(.c) void;
-pub extern fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void;
-pub extern fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) callconv(.c) void;
+) void {
+    ep.log.priv_ra8_esp_hosted_log_vwrite(level, tag, fmt, @ptrCast(@alignCast(ap)));
+}
+pub const ra8_esp_hosted_log_write = ep.log.ra8_esp_hosted_log_write;
+pub const ra8_esp_hosted_log_hexdump = ep.log.ra8_esp_hosted_log_hexdump;
+pub const ra8_esp_hosted_log_level_set = ep.log.ra8_esp_hosted_log_level_set;
+pub const ra8_esp_hosted_mem_dump = ep.log.ra8_esp_hosted_mem_dump;
+pub const ra8_esp_hosted_alloc_failed = ep.log.ra8_esp_hosted_alloc_failed;
 
 // ---- ESP-Hosted OSI & transport (`esp_hosted_os_abstraction.h.in`) ---------
 pub const EspEventBase = ?[*]const u8;
@@ -383,22 +376,40 @@ pub const StructHostedConfig = extern struct {
     funcs: ?*HostedOsiFuncs = null,
 };
 
-pub extern var g_hosted_osi_funcs: HostedOsiFuncs;
-pub extern var g_h: StructHostedConfig;
+pub const g_hosted_osi_funcs: *HostedOsiFuncs = @ptrCast(@alignCast(&ep.types.g_hosted_osi_funcs));
+pub const g_h: *StructHostedConfig = @ptrCast(@alignCast(&ep.types.g_h));
 
 pub const Ra8EspHostedEventCb = ?*const fn (?*anyopaque, ?[*]const u8, i32, ?*const anyopaque, usize) callconv(.c) void;
 
-pub extern fn ra8_esp_hosted_port_set_event_cb(cb: Ra8EspHostedEventCb, ctx: ?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_osi_dispatch_event(
-    base: ?[*:0]const u8,
-    event_id: i32,
-    data: ?*const anyopaque,
-    data_len: usize,
-) callconv(.c) c_int;
-pub extern fn priv_ra8_esp_hosted_osi_is_complete(table: ?*const HostedOsiFuncs) callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_osi_bind_all(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_osi_bind_absent(out: ?*HostedOsiFuncs) callconv(.c) void;
-pub extern fn esp_hosted_get_default_spi_config() callconv(.c) struct_esp_hosted_spi_config;
+pub fn ra8_esp_hosted_port_set_event_cb(cb: Ra8EspHostedEventCb, ctx: ?*anyopaque) Ra8Err {
+    return ep.osi.ra8_esp_hosted_port_set_event_cb(@ptrCast(cb), ctx);
+}
+pub const priv_ra8_esp_hosted_osi_dispatch_event = ep.osi.priv_ra8_esp_hosted_osi_dispatch_event;
+pub fn priv_ra8_esp_hosted_osi_is_complete(table: ?*const HostedOsiFuncs) bool {
+    return ep.osi.priv_ra8_esp_hosted_osi_is_complete(@ptrCast(@alignCast(table)));
+}
+pub fn priv_ra8_esp_hosted_osi_bind_all(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.osi.priv_ra8_esp_hosted_osi_bind_all(@ptrCast(@alignCast(out)));
+}
+pub fn priv_ra8_esp_hosted_osi_bind_absent(out: ?*HostedOsiFuncs) void {
+    ep.osi_absent.priv_ra8_esp_hosted_osi_bind_absent(@ptrCast(@alignCast(out)));
+}
+pub fn esp_hosted_get_default_spi_config() struct_esp_hosted_spi_config {
+    const raw = ep.osi.esp_hosted_get_default_spi_config();
+    return .{
+        .pin_mosi = .{ .port = raw.pin_mosi.port, .pin = raw.pin_mosi.pin },
+        .pin_miso = .{ .port = raw.pin_miso.port, .pin = raw.pin_miso.pin },
+        .pin_sclk = .{ .port = raw.pin_sclk.port, .pin = raw.pin_sclk.pin },
+        .pin_cs = .{ .port = raw.pin_cs.port, .pin = raw.pin_cs.pin },
+        .pin_handshake = .{ .port = raw.pin_handshake.port, .pin = raw.pin_handshake.pin },
+        .pin_data_ready = .{ .port = raw.pin_data_ready.port, .pin = raw.pin_data_ready.pin },
+        .pin_reset = .{ .port = raw.pin_reset.port, .pin = raw.pin_reset.pin },
+        .tx_queue_size = raw.tx_queue_size,
+        .rx_queue_size = raw.rx_queue_size,
+        .clk_mhz = raw.clk_mhz,
+        .mode = raw.mode,
+    };
+}
 
 // ---- ESP-Hosted port (`ra8_esp_hosted_port*.h.in`) -------------------------
 pub const k_ra8_esp_hosted_max_queues: usize = 8;
@@ -416,74 +427,77 @@ pub const Ra8EspHostedPortCfg = extern struct {
     sci_channel: u8 = 0,
 };
 
-pub extern fn priv_ra8_esp_hosted_port_cfg_check(cfg: ?*const Ra8EspHostedPortCfg) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_port_pins_check() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_port_pins_check_values(
-    chip_select: u16,
-    handshake: u16,
-    data_ready: u16,
-) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_port_first_error(first: Ra8Err, next: Ra8Err) callconv(.c) Ra8Err;
-pub extern fn ra8_esp_hosted_port_init(cfg: ?*const Ra8EspHostedPortCfg) callconv(.c) Ra8Err;
-pub extern fn ra8_esp_hosted_port_deinit() callconv(.c) Ra8Err;
-pub extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
-pub extern fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool;
+pub fn priv_ra8_esp_hosted_port_cfg_check(cfg: ?*const Ra8EspHostedPortCfg) Ra8Err {
+    return ep.port.priv_ra8_esp_hosted_port_cfg_check(@ptrCast(@alignCast(cfg)));
+}
+pub const priv_ra8_esp_hosted_port_pins_check = ep.port.priv_ra8_esp_hosted_port_pins_check;
+pub const priv_ra8_esp_hosted_port_pins_check_values = ep.port.priv_ra8_esp_hosted_port_pins_check_values;
+pub const priv_ra8_esp_hosted_port_first_error = ep.port.priv_ra8_esp_hosted_port_first_error;
+pub fn ra8_esp_hosted_port_init(cfg: ?*const Ra8EspHostedPortCfg) Ra8Err {
+    return ep.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
+}
+pub const ra8_esp_hosted_port_deinit = ep.port.ra8_esp_hosted_port_deinit;
+pub const ra8_esp_hosted_port_is_ready = ep.port.ra8_esp_hosted_port_is_ready;
+pub const ra8_esp_hosted_port_rx_pending = ep.port.ra8_esp_hosted_port_rx_pending;
 
-// ---- ESP-Hosted GPIO (`ra8_esp_hosted_gpio_internal.h.in`) -----------------
+// ---- ESP-Hosted GPIO -------------------------------------------------------
 pub const k_ra8_esp_hosted_gpio_row_max: u8 = 4;
 pub const k_ra8_esp_hosted_gpio_poll_ms_default: u16 = 2;
 pub const k_ra8_esp_hosted_gpio_irq_priority: u8 = 6;
 
-pub extern fn priv_ra8_esp_hosted_gpio_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_decode_pin(
-    gpio_port: ?*const anyopaque,
-    gpio_num: u32,
-    out_pin: ?*Ra8PortPin,
-) callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_gpio_set_pin_interface(iface: ?*const Ra8PinInterface) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_gpio_pin_interface() callconv(.c) *const Ra8PinInterface;
-pub extern fn priv_ra8_esp_hosted_gpio_set_edge_poll_ms(period_ms: u16) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_register(
-    pin: Ra8PortPin,
-    sense: u8,
-    handler: ?*const fn (?*anyopaque) callconv(.c) void,
-    arg: ?*anyopaque,
-) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_unregister(pin: Ra8PortPin) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_count() callconv(.c) u8;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_poll_once() callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_gpio_edge_seen(prev_level: u8, now_level: u8, sense: u8) callconv(.c) bool;
+pub fn priv_ra8_esp_hosted_gpio_bind(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.gpio.priv_ra8_esp_hosted_gpio_bind(@ptrCast(@alignCast(out)));
+}
+pub const priv_ra8_esp_hosted_gpio_decode_pin = ep.gpio.priv_ra8_esp_hosted_gpio_decode_pin;
+pub fn priv_ra8_esp_hosted_gpio_set_pin_interface(iface: ?*const Ra8PinInterface) void {
+    ep.gpio.priv_ra8_esp_hosted_gpio_set_pin_interface(@ptrCast(@alignCast(iface)));
+}
+pub fn priv_ra8_esp_hosted_gpio_pin_interface() *const Ra8PinInterface {
+    return @ptrCast(@alignCast(ep.gpio.priv_ra8_esp_hosted_gpio_pin_interface()));
+}
+pub const priv_ra8_esp_hosted_gpio_set_edge_poll_ms = ep.gpio_edge.priv_ra8_esp_hosted_gpio_set_edge_poll_ms;
+pub const priv_ra8_esp_hosted_gpio_edge_register = ep.gpio_edge.priv_ra8_esp_hosted_gpio_edge_register;
+pub const priv_ra8_esp_hosted_gpio_edge_unregister = ep.gpio_edge.priv_ra8_esp_hosted_gpio_edge_unregister;
+pub const priv_ra8_esp_hosted_gpio_edge_count = ep.gpio_edge.priv_ra8_esp_hosted_gpio_edge_count;
+pub const priv_ra8_esp_hosted_gpio_edge_poll_once = ep.gpio_edge.priv_ra8_esp_hosted_gpio_edge_poll_once;
+pub const priv_ra8_esp_hosted_gpio_edge_seen = ep.gpio_edge.priv_ra8_esp_hosted_gpio_edge_seen;
 
-// ---- ESP-Hosted SPI (`ra8_esp_hosted_spi_internal.h.in`) -------------------
-pub extern fn priv_ra8_esp_hosted_spi_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_open(sci_channel: u8, pclk_hz: u32, sck_hz: u32) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_close() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_spi_is_open() callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_spi_set_bus(bus: ?*const Ra8IoSpiBus) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_spi_set_pin_interface(iface: ?*const Ra8PinInterface) callconv(.c) void;
+// ---- ESP-Hosted SPI --------------------------------------------------------
+pub fn priv_ra8_esp_hosted_spi_bind(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.spi.priv_ra8_esp_hosted_spi_bind(@ptrCast(@alignCast(out)));
+}
+pub const priv_ra8_esp_hosted_spi_open = ep.spi.priv_ra8_esp_hosted_spi_open;
+pub const priv_ra8_esp_hosted_spi_close = ep.spi.priv_ra8_esp_hosted_spi_close;
+pub const priv_ra8_esp_hosted_spi_is_open = ep.spi.priv_ra8_esp_hosted_spi_is_open;
+pub fn priv_ra8_esp_hosted_spi_set_bus(bus: ?*const Ra8IoSpiBus) void {
+    ep.spi.priv_ra8_esp_hosted_spi_set_bus(@ptrCast(@alignCast(bus)));
+}
+pub fn priv_ra8_esp_hosted_spi_set_pin_interface(iface: ?*const Ra8PinInterface) void {
+    ep.spi.priv_ra8_esp_hosted_spi_set_pin_interface(@ptrCast(@alignCast(iface)));
+}
 
-// ---- ESP-Hosted RTOS (`ra8_esp_hosted_rtos_internal.h.in`) -----------------
-pub extern fn priv_ra8_esp_hosted_rtos_init() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_is_ready() callconv(.c) bool;
-pub extern fn priv_ra8_esp_hosted_rtos_pool_stats(out_available: ?*u32, out_fragments: ?*u32) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_rtos_bind(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_pool(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_bind_sync(out: ?*HostedOsiFuncs) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_slot_take(used: ?[*]bool, count: u32) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_slot_index(
-    handle: ?*const anyopaque,
-    base: ?*const anyopaque,
-    stride: usize,
-    count: u32,
-    used: ?[*]const bool,
-) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: c_int) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_queue_words(item_bytes: u32) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_us_spin_iters(cpu_hz: u32, usec: u32) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) callconv(.c) ?*anyopaque;
-pub extern fn priv_ra8_esp_hosted_rtos_release(ptr: ?*anyopaque) callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_block_size(ptr: ?*const anyopaque, out_size: ?*usize) callconv(.c) Ra8Err;
+// ---- ESP-Hosted RTOS -------------------------------------------------------
+pub const priv_ra8_esp_hosted_rtos_init = ep.rtos.priv_ra8_esp_hosted_rtos_init;
+pub const priv_ra8_esp_hosted_rtos_deinit = ep.rtos.priv_ra8_esp_hosted_rtos_deinit;
+pub const priv_ra8_esp_hosted_rtos_is_ready = ep.rtos.priv_ra8_esp_hosted_rtos_is_ready;
+pub const priv_ra8_esp_hosted_rtos_pool_stats = ep.rtos_pool.priv_ra8_esp_hosted_rtos_pool_stats;
+pub fn priv_ra8_esp_hosted_rtos_bind(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.rtos.priv_ra8_esp_hosted_rtos_bind(@ptrCast(@alignCast(out)));
+}
+pub fn priv_ra8_esp_hosted_rtos_bind_pool(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.rtos_pool.priv_ra8_esp_hosted_rtos_bind_pool(@ptrCast(@alignCast(out)));
+}
+pub fn priv_ra8_esp_hosted_rtos_bind_sync(out: ?*HostedOsiFuncs) Ra8Err {
+    return ep.rtos_sync.priv_ra8_esp_hosted_rtos_bind_sync(@ptrCast(@alignCast(out)));
+}
+pub const priv_ra8_esp_hosted_rtos_slot_take = ep.rtos.priv_ra8_esp_hosted_rtos_slot_take;
+pub const priv_ra8_esp_hosted_rtos_slot_index = ep.rtos.priv_ra8_esp_hosted_rtos_slot_index;
+pub const priv_ra8_esp_hosted_rtos_ms_to_ticks = ep.rtos.priv_ra8_esp_hosted_rtos_ms_to_ticks;
+pub const priv_ra8_esp_hosted_rtos_queue_words = ep.rtos_pool.priv_ra8_esp_hosted_rtos_queue_words;
+pub const priv_ra8_esp_hosted_rtos_us_spin_iters = ep.rtos.priv_ra8_esp_hosted_rtos_us_spin_iters;
+pub const priv_ra8_esp_hosted_rtos_alloc = ep.rtos_pool.priv_ra8_esp_hosted_rtos_alloc;
+pub const priv_ra8_esp_hosted_rtos_release = ep.rtos_pool.priv_ra8_esp_hosted_rtos_release;
+pub const priv_ra8_esp_hosted_rtos_block_size = ep.rtos_pool.priv_ra8_esp_hosted_rtos_block_size;
 
 // ---- Host fw_rtos `_tx_*` shim ABI types -----------------------------------
 pub const ULONG = u32;
@@ -585,10 +599,10 @@ pub const Ra8EspHostedTxShim = extern struct {
     relinquishes: u32 = 0,
 };
 
-pub extern var g_ra8_esp_hosted_tx_shim: Ra8EspHostedTxShim;
+pub const g_ra8_esp_hosted_tx_shim: *Ra8EspHostedTxShim = @ptrCast(@alignCast(&ep.tx.TargetExtern.g_ra8_esp_hosted_tx_shim));
 
 pub inline fn internal_ra8_esp_hosted_tx_shim_reset() void {
-    g_ra8_esp_hosted_tx_shim = .{};
+    g_ra8_esp_hosted_tx_shim.* = .{};
 }
 
 pub inline fn internal_ra8_esp_hosted_tx_shim_arm(family: Ra8EspHostedTxShimFamily, status: UINT) void {

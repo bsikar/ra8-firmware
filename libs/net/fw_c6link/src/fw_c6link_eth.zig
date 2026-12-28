@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for the Ethernet send path: `fw_c6link_eth_send`, as
-//! `fw_c6link.h` declares it. Admission comes from `tx_admit.zig`; the
+//! `fw_c6link` exposes it. Admission comes from `tx_admit.zig`; the
 //! frame goes out through `priv_c6link_pump`, reached over the C ABI.
 
 const std = @import("std");
@@ -12,7 +12,7 @@ const Err = @import("abi_err.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
-/// The public `fw_c6link.h` view of the handle.
+/// The public `fw_c6link` type view of the handle.
 const c = header.c;
 
 comptime {
@@ -37,7 +37,7 @@ fn admitted(open: bool, len: u16, tx_len: u16) u16 {
 /// Returns the pump's fault if it failed, `k_ra8_err_hw_timeout` if the
 /// frame is still staged when the handshake budget runs out, else `ok`.
 /// The staged length is always clear on return.
-pub export fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) callconv(.c) c.Ra8Err {
+pub fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = frame orelse return Err.null_ptr;
     const verdict = admitted(handle.open, len, handle.tx_len);
@@ -48,7 +48,7 @@ pub export fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) 
     handle.tx_len = len;
     handle.tx_if = send_if;
 
-    var local = std.mem.zeroes(c.Stats);
+    var local: c.Stats = .{};
     const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;

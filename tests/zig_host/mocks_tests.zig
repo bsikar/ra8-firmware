@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
+const workspace = @import("../../build/workspace/all.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
@@ -240,7 +241,9 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         .optimize = ctx.c_optimize,
     });
     mocks_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
+    const fw_crypto_mod = workspace.dependency(b, "fw_crypto", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_crypto");
     mocks_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    mocks_p1_api_mod.addImport("fw_crypto", fw_crypto_mod);
 
     const mocks_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
@@ -249,6 +252,8 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     });
     mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
+    mocks_p2_api_mod.addImport("fw_modem_at", workspace.dependency(b, "fw_modem_at", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_modem_at"));
+    mocks_p2_api_mod.addImport("fw_crypto", fw_crypto_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
@@ -284,6 +289,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
                 .sanitize_c = .off,
             });
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            zig_mod.addImport("fw_wifi", workspace.dependency(b, "fw_wifi", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_wifi"));
             test_mod.addImport(zi.name, zig_mod);
         }
 

@@ -1,6 +1,7 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const rot = @import("ra8_rot");
+const tls = @import("fw_tls");
 
 const Ra8Err = core.err.Err;
 const k_ra8_ok: Ra8Err = core.err.ok;
@@ -67,11 +68,17 @@ const mbedtls_aes_context = extern struct {
     opaque_bytes: [256]u8 align(4) = @splat(0),
 };
 
-extern fn fw_tls_p256_ecdh_shared(shared_secret: [*]u8, private_key: [*]const u8, peer_public_key: [*]const u8) callconv(.c) i32;
-extern fn fw_tls_aes_init(ctx: *mbedtls_aes_context) callconv(.c) void;
-extern fn fw_tls_aes_free(ctx: *mbedtls_aes_context) callconv(.c) void;
-extern fn fw_tls_aes_setkey_enc(ctx: *mbedtls_aes_context, key: [*]const u8, keybits: u32) callconv(.c) i32;
-extern fn fw_tls_aes_crypt_ctr(
+const fw_tls_p256_ecdh_shared = tls.crypto_api.fw_tls_p256_ecdh_shared;
+fn fw_tls_aes_init(ctx: *mbedtls_aes_context) void {
+    tls.crypto_api.fw_tls_aes_init(@ptrCast(@alignCast(ctx)));
+}
+fn fw_tls_aes_free(ctx: *mbedtls_aes_context) void {
+    tls.crypto_api.fw_tls_aes_free(@ptrCast(@alignCast(ctx)));
+}
+fn fw_tls_aes_setkey_enc(ctx: *mbedtls_aes_context, key: [*]const u8, keybits: u32) i32 {
+    return tls.crypto_api.fw_tls_aes_setkey_enc(@ptrCast(@alignCast(ctx)), key, keybits);
+}
+fn fw_tls_aes_crypt_ctr(
     ctx: *mbedtls_aes_context,
     length: usize,
     nc_off: *usize,
@@ -79,10 +86,16 @@ extern fn fw_tls_aes_crypt_ctr(
     stream_block: *[16]u8,
     input: [*]const u8,
     output: [*]u8,
-) callconv(.c) i32;
-extern fn fw_tls_zeroize(buf: *anyopaque, len: usize) callconv(.c) void;
-extern fn ra8_dfu_decrypt_set_crypto(crypto: *const Ra8DfuDecryptCrypto) callconv(.c) Ra8Err;
-extern fn ra8_dfu_decrypt_set_key_provider(provider: *const Ra8DfuEncKeyProvider) callconv(.c) Ra8Err;
+) i32 {
+    return tls.crypto_api.fw_tls_aes_crypt_ctr(@ptrCast(@alignCast(ctx)), length, nc_off, nonce_counter, stream_block, input, output);
+}
+const fw_tls_zeroize = tls.crypto_api.fw_tls_zeroize;
+fn ra8_dfu_decrypt_set_crypto(crypto: *const Ra8DfuDecryptCrypto) Ra8Err {
+    return rot.abi.ra8_dfu_decrypt_set_crypto(@ptrCast(@alignCast(crypto)));
+}
+fn ra8_dfu_decrypt_set_key_provider(provider: *const Ra8DfuEncKeyProvider) Ra8Err {
+    return rot.abi.ra8_dfu_decrypt_set_key_provider(@ptrCast(@alignCast(provider)));
+}
 const OptInDevKeyFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) bool;
 
 fn blc_opt_in_dev_key_get(out_record: *Ra8DfuEncKeyRecord) bool {

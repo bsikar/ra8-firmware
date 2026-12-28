@@ -4,8 +4,8 @@
 //! NetX Duo C-ABI UDP/TCP socket compatibility layer backed by `ra8_tcpip`.
 
 const std = @import("std");
-const tcpip = @import("ra8_tcpip");
-const nt = @import("net_types");
+const tcpip = @import("ra8_tcpip_stack");
+const nt = @import("net_types.zig");
 const pool_compat = @import("net_pool.zig");
 const ip_compat = @import("net_ip.zig");
 
@@ -59,7 +59,7 @@ fn mapCloseError(err: types.Error, invalid_handle_code: u32) u32 {
     };
 }
 
-pub export fn _nx_udp_socket_create(
+pub fn _nx_udp_socket_create(
     ip_opt: ?*nt.NxIp,
     sock_opt: ?*nt.NxUdpSocket,
     _: ?[*:0]u8,
@@ -81,7 +81,7 @@ pub export fn _nx_udp_socket_create(
     return nt.NX_SIZE_ERROR;
 }
 
-pub export fn _nxe_udp_socket_create(
+pub fn _nxe_udp_socket_create(
     ip_opt: ?*nt.NxIp,
     sock_opt: ?*nt.NxUdpSocket,
     name: ?[*:0]u8,
@@ -95,7 +95,7 @@ pub export fn _nxe_udp_socket_create(
     return _nx_udp_socket_create(ip_opt, sock_opt, name, tos, frag, ttl, qmax);
 }
 
-pub export fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 {
+pub fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 {
     const sock = sock_opt orelse return nt.NX_PTR_ERROR;
     const ui = findUdpSlot(sock) orelse return nt.NX_PTR_ERROR;
     const us = &s_udp_slots[ui];
@@ -114,7 +114,7 @@ pub export fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 
     return status;
 }
 
-pub export fn _nx_tcp_socket_create(
+pub fn _nx_tcp_socket_create(
     ip_opt: ?*nt.NxIp,
     sock_opt: ?*nt.NxTcpSocket,
     _: ?[*:0]u8,
@@ -138,7 +138,7 @@ pub export fn _nx_tcp_socket_create(
     return nt.NX_SIZE_ERROR;
 }
 
-pub export fn _nxe_tcp_socket_create(
+pub fn _nxe_tcp_socket_create(
     ip_opt: ?*nt.NxIp,
     sock_opt: ?*nt.NxTcpSocket,
     name: ?[*:0]u8,
@@ -182,7 +182,7 @@ pub fn nx_tcp_socket_delete(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
 pub fn nx_tcp_client_socket_bind(sock_opt: ?*nt.NxTcpSocket, _: u32, _: usize) callconv(.c) u32 {
     return if (findTcpSlot(sock_opt) != null) nt.NX_SUCCESS else nt.NX_PTR_ERROR;
 }
-pub export fn _nxe_tcp_client_socket_bind(sock_opt: ?*nt.NxTcpSocket, port: u32, wait_opt: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_client_socket_bind(sock_opt: ?*nt.NxTcpSocket, port: u32, wait_opt: usize) callconv(.c) u32 {
     return nx_tcp_client_socket_bind(sock_opt, port, wait_opt);
 }
 
@@ -223,11 +223,11 @@ pub fn nx_tcp_client_socket_connect(
         elapsed +|= ip_compat.k_tick_sleep_ticks;
     }
 }
-pub export fn _nxe_tcp_client_socket_connect(sock_opt: ?*nt.NxTcpSocket, ip: usize, port: u32, w: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_client_socket_connect(sock_opt: ?*nt.NxTcpSocket, ip: usize, port: u32, w: usize) callconv(.c) u32 {
     return nx_tcp_client_socket_connect(sock_opt, ip, port, w);
 }
 
-pub export fn nx_tcp_server_socket_listen(
+pub fn nx_tcp_server_socket_listen(
     ip_opt: ?*nt.NxIp,
     port: u32,
     sock_opt: ?*nt.NxTcpSocket,
@@ -252,11 +252,11 @@ pub export fn nx_tcp_server_socket_listen(
     ts.listen_handle = h;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_tcp_server_socket_listen(ip_opt: ?*nt.NxIp, port: u32, sock_opt: ?*nt.NxTcpSocket, q: u32, cb: ?*const anyopaque) callconv(.c) u32 {
+pub fn _nxe_tcp_server_socket_listen(ip_opt: ?*nt.NxIp, port: u32, sock_opt: ?*nt.NxTcpSocket, q: u32, cb: ?*const anyopaque) callconv(.c) u32 {
     return nx_tcp_server_socket_listen(ip_opt, port, sock_opt, q, cb);
 }
 
-pub export fn nx_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: usize) callconv(.c) u32 {
+pub fn nx_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: usize) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
     const lh = ts.listen_handle orelse return nt.NX_NOT_BOUND;
@@ -277,11 +277,11 @@ pub export fn nx_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: 
         elapsed +|= ip_compat.k_tick_sleep_ticks;
     }
 }
-pub export fn _nxe_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt: usize) callconv(.c) u32 {
     return nx_tcp_server_socket_accept(sock_opt, wait_opt);
 }
 
-pub export fn nx_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
+pub fn nx_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
     var status: u32 = nt.NX_SUCCESS;
@@ -297,14 +297,14 @@ pub export fn nx_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv
     }
     return status;
 }
-pub export fn _nxe_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
+pub fn _nxe_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     return nx_tcp_server_socket_unaccept(sock_opt);
 }
 
-pub export fn nx_tcp_server_socket_relisten(_: ?*nt.NxIp, _: u32, sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
+pub fn nx_tcp_server_socket_relisten(_: ?*nt.NxIp, _: u32, sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     return if (findTcpSlot(sock_opt) != null) nt.NX_SUCCESS else nt.NX_PTR_ERROR;
 }
-pub export fn _nxe_tcp_server_socket_relisten(ip_opt: ?*nt.NxIp, port: u32, sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
+pub fn _nxe_tcp_server_socket_relisten(ip_opt: ?*nt.NxIp, port: u32, sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     return nx_tcp_server_socket_relisten(ip_opt, port, sock_opt);
 }
 
@@ -352,7 +352,7 @@ pub fn nx_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_opt: ?*nt.NxPacket, wa
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_ptr_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_ptr_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
     const pp = pkt_ptr_opt orelse return nt.NX_PTR_ERROR;
     const pkt = pp.* orelse return nt.NX_PTR_ERROR;
     const st = nx_tcp_socket_send(sock_opt, pkt, wait_opt);
@@ -360,7 +360,7 @@ pub export fn _nxe_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_ptr_opt: ?*?*
     return st;
 }
 
-pub export fn nx_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
+pub fn nx_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const out = pkt_out_opt orelse return nt.NX_PTR_ERROR;
     out.* = null;
@@ -396,11 +396,11 @@ pub export fn nx_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?
     }
 }
 
-pub export fn _nxe_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?*nt.NxPacket, wait_opt: usize) callconv(.c) u32 {
     return nx_tcp_socket_receive(sock_opt, pkt_out_opt, wait_opt);
 }
 
-pub export fn nx_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, _: usize) callconv(.c) u32 {
+pub fn nx_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, _: usize) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
     var status: u32 = nt.NX_SUCCESS;
@@ -416,7 +416,7 @@ pub export fn nx_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, _: usize) cal
     }
     return status;
 }
-pub export fn _nxe_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, w: usize) callconv(.c) u32 {
+pub fn _nxe_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, w: usize) callconv(.c) u32 {
     return nx_tcp_socket_disconnect(sock_opt, w);
 }
 
@@ -434,6 +434,6 @@ pub fn nx_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out_opt: ?*usi
     port_out.* = @intCast(remote.port);
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out: ?*usize, port_out: ?*usize) callconv(.c) u32 {
+pub fn _nxe_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out: ?*usize, port_out: ?*usize) callconv(.c) u32 {
     return nx_tcp_socket_peer_info_get(sock_opt, ip_out, port_out);
 }
