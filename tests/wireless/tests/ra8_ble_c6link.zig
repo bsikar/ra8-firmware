@@ -8,18 +8,18 @@ const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 const hal = @import("ra8_hal");
 
-const k_scan_interval: u16 = 0x0040;
-const k_scan_window: u16 = 0x0020;
-const k_acl_handle: u16 = 0x0042;
+const scan_interval: u16 = 0x0040;
+const scan_window: u16 = 0x0020;
+const acl_handle: u16 = 0x0042;
 
-var s_evt_count: i32 = 0;
-var s_evt_code: u8 = 0;
-var s_evt_plen: u8 = 0;
-var s_evt_param0: u8 = 0;
-var s_acl_count: i32 = 0;
-var s_acl_handle: u16 = 0;
-var s_acl_len: u16 = 0;
-var s_acl_first: u8 = 0;
+var evt_count: i32 = 0;
+var test_evt_code: u8 = 0;
+var evt_plen: u8 = 0;
+var evt_param0: u8 = 0;
+var acl_count: i32 = 0;
+var test_acl_handle: u16 = 0;
+var acl_len: u16 = 0;
+var acl_first: u8 = 0;
 
 fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
@@ -27,18 +27,18 @@ fn errCode(val: anytype) c.Ra8Err {
 
 fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, len: u8) callconv(.c) void {
     _ = ctx;
-    s_evt_count += 1;
-    s_evt_code = evt_code;
-    s_evt_plen = len;
-    s_evt_param0 = if (len > 0) params.?[0] else 0;
+    evt_count += 1;
+    test_evt_code = evt_code;
+    evt_plen = len;
+    evt_param0 = if (len > 0) params.?[0] else 0;
 }
 
 fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) void {
     _ = ctx;
-    s_acl_count += 1;
-    s_acl_handle = handle;
-    s_acl_len = len;
-    s_acl_first = if (len > 0) payload.?[0] else 0;
+    acl_count += 1;
+    test_acl_handle = handle;
+    acl_len = len;
+    acl_first = if (len > 0) payload.?[0] else 0;
 }
 
 fn prepStack() !void {
@@ -53,14 +53,14 @@ fn prepStack() !void {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_c6link_init(c6m.priv_c6link_test_link()));
     try std.testing.expect(c.ble_hci_c6link_is_bound());
 
-    s_evt_count = 0;
-    s_evt_code = 0;
-    s_evt_plen = 0;
-    s_evt_param0 = 0;
-    s_acl_count = 0;
-    s_acl_handle = 0;
-    s_acl_len = 0;
-    s_acl_first = 0;
+    evt_count = 0;
+    test_evt_code = 0;
+    evt_plen = 0;
+    evt_param0 = 0;
+    acl_count = 0;
+    test_acl_handle = 0;
+    acl_len = 0;
+    acl_first = 0;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_attach_event_handler(onHciEvt, null));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_attach_acl_handler(onHciAcl, null));
 }
@@ -71,7 +71,7 @@ test "ble_hci_c6link init/deinit guards" {
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ble_hci_c6link_init(null));
 
-    var closed_link = std.mem.zeroes(c.FwC6link);
+    var closed_link: c.FwC6link = .{};
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ble_hci_c6link_init(&closed_link));
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
 
@@ -127,7 +127,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     try std.testing.expectEqual(@as(u8, 3), model.hci_tx[3]);
     try std.testing.expectEqual(@as(u8, 0x00), model.hci_tx[34]);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_scan_start(1, k_scan_interval, k_scan_window));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_scan_start(1, scan_interval, scan_window));
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u8, 0x0C), model.hci_tx[0]);
     try std.testing.expectEqual(@as(u8, 0x20), model.hci_tx[1]);
@@ -137,7 +137,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     const acl_data = [3]u8{ 0xDE, 0xAD, 0xBE };
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
-        c.ra8_ble_hci_send_acl_data(k_acl_handle, &acl_data, acl_data.len),
+        c.ra8_ble_hci_send_acl_data(acl_handle, &acl_data, acl_data.len),
     );
     try std.testing.expectEqual(@as(u8, 0x02), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 7), model.hci_tx_len);
@@ -162,14 +162,14 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     c6m.ra8_c6_model_emit_hci(&acl_rx, acl_rx.len);
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_dispatch());
-    try std.testing.expectEqual(@as(i32, 1), s_evt_count);
-    try std.testing.expectEqual(@as(u8, 0x0E), s_evt_code);
-    try std.testing.expectEqual(@as(u8, 4), s_evt_plen);
-    try std.testing.expectEqual(@as(u8, 0x01), s_evt_param0);
-    try std.testing.expectEqual(@as(i32, 1), s_acl_count);
-    try std.testing.expectEqual(k_acl_handle, s_acl_handle);
-    try std.testing.expectEqual(@as(u16, 3), s_acl_len);
-    try std.testing.expectEqual(@as(u8, 0x5A), s_acl_first);
+    try std.testing.expectEqual(@as(i32, 1), evt_count);
+    try std.testing.expectEqual(@as(u8, 0x0E), test_evt_code);
+    try std.testing.expectEqual(@as(u8, 4), evt_plen);
+    try std.testing.expectEqual(@as(u8, 0x01), evt_param0);
+    try std.testing.expectEqual(@as(i32, 1), acl_count);
+    try std.testing.expectEqual(acl_handle, test_acl_handle);
+    try std.testing.expectEqual(@as(u16, 3), acl_len);
+    try std.testing.expectEqual(@as(u8, 0x5A), acl_first);
 
     // Idle handshake miss during dispatch poll returns k_ra8_ok cleanly.
     const model = c6m.ra8_c6_model();

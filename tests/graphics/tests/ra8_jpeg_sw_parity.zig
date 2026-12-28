@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_parity.c`.
+//! Host unit tests.
 
 const std = @import("std");
 const c = @import("graphics_api");
 
-const k_byte_mask: u32 = 0xFF;
+const byte_mask: u32 = 0xFF;
 
-const k_pt_max_w: u32 = 160;
-const k_pt_max_h: u32 = 120;
-const k_pt_rgb_cap: usize = k_pt_max_w * k_pt_max_h * 3;
-const k_pt_jpeg_cap: usize = 32768;
-const k_pt_fnv_offset: u32 = 2166136261;
-const k_pt_fnv_prime: u32 = 16777619;
-const k_pt_window_cap: usize = 131072;
+const pt_max_w: u32 = 160;
+const pt_max_h: u32 = 120;
+const pt_rgb_cap: usize = pt_max_w * pt_max_h * 3;
+const pt_jpeg_cap: usize = 32768;
+const pt_fnv_offset: u32 = 2166136261;
+const pt_fnv_prime: u32 = 16777619;
+const pt_window_cap: usize = 131072;
 
-const k_pt_gr_rx: u32 = 7;
-const k_pt_gr_gy: u32 = 5;
-const k_pt_gr_b: u32 = 3;
+const pt_gr_rx: u32 = 7;
+const pt_gr_gy: u32 = 5;
+const pt_gr_b: u32 = 3;
 
 const PtGolden = struct {
     w: u16,
@@ -29,7 +29,7 @@ const PtGolden = struct {
     dec_fnv: u32,
 };
 
-const s_pt_goldens = [_]PtGolden{
+const pt_goldens = [_]PtGolden{
     .{ .w = 16, .h = 16, .quality = 1, .enc_len = 626, .enc_fnv = 0x81B00954, .dec_fnv = 0xEDE5FA05 },
     .{ .w = 16, .h = 16, .quality = 10, .enc_len = 632, .enc_fnv = 0xBB0CBA32, .dec_fnv = 0x19D7D1FB },
     .{ .w = 16, .h = 16, .quality = 50, .enc_len = 640, .enc_fnv = 0x59E04B54, .dec_fnv = 0x607F851D },
@@ -62,17 +62,17 @@ const s_pt_goldens = [_]PtGolden{
     .{ .w = 160, .h = 120, .quality = 100, .enc_len = 21141, .enc_fnv = 0x6276E54F, .dec_fnv = 0xC7D07ACF },
 };
 
-var s_pt_rgb: [k_pt_rgb_cap]u8 = @splat(0);
-var s_pt_jpeg: [k_pt_jpeg_cap]u8 = @splat(0);
-var s_pt_dec: [k_pt_rgb_cap]u8 = @splat(0);
-var s_pt_window: [k_pt_window_cap]u8 = @splat(0);
-var s_pt_stripe: [k_pt_max_w * 16 * 3]u8 = @splat(0);
+var pt_rgb: [pt_rgb_cap]u8 = @splat(0);
+var pt_jpeg: [pt_jpeg_cap]u8 = @splat(0);
+var pt_dec: [pt_rgb_cap]u8 = @splat(0);
+var pt_window: [pt_window_cap]u8 = @splat(0);
+var pt_stripe: [pt_max_w * 16 * 3]u8 = @splat(0);
 
 fn internalPtFnv1a32(init_h: u32, p: []const u8) u32 {
     var h = init_h;
     for (p) |byte| {
         h ^= byte;
-        h *%= k_pt_fnv_prime;
+        h *%= pt_fnv_prime;
     }
     return h;
 }
@@ -81,9 +81,9 @@ fn internalPtFillGradient(w: u16, h: u16) void {
     for (0..h) |y| {
         for (0..w) |x| {
             const i = (y * w + x) * 3;
-            s_pt_rgb[i] = @intCast(((x * k_pt_gr_rx) + y) & k_byte_mask);
-            s_pt_rgb[i + 1] = @intCast(((y * k_pt_gr_gy) + (2 * x)) & k_byte_mask);
-            s_pt_rgb[i + 2] = @intCast(((x ^ y) * k_pt_gr_b) & k_byte_mask);
+            pt_rgb[i] = @intCast(((x * pt_gr_rx) + y) & byte_mask);
+            pt_rgb[i + 1] = @intCast(((y * pt_gr_gy) + (2 * x)) & byte_mask);
+            pt_rgb[i + 2] = @intCast(((x ^ y) * pt_gr_b) & byte_mask);
         }
     }
 }
@@ -93,7 +93,7 @@ fn internalPtEncode(g: PtGolden) !u32 {
     var len: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&s_pt_rgb, g.w, g.h, g.quality, &s_pt_jpeg, s_pt_jpeg.len, &len),
+        c.fw_jpeg_sw_encode(&pt_rgb, g.w, g.h, g.quality, &pt_jpeg, pt_jpeg.len, &len),
     );
     return len;
 }
@@ -104,7 +104,7 @@ const PtPullCtx = struct {
 };
 
 const PtSink = struct {
-    hash: u32 = k_pt_fnv_offset,
+    hash: u32 = pt_fnv_offset,
     rows: u32 = 0,
 };
 
@@ -112,7 +112,7 @@ fn internalPtPull(ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) c.Ra8Er
     const p: *PtPullCtx = @ptrCast(@alignCast(ctx.?));
     const left: usize = @intCast(p.len - p.pos);
     const n: usize = @min(left, cap);
-    @memcpy(buf[0..n], s_pt_jpeg[p.pos..][0..n]);
+    @memcpy(buf[0..n], pt_jpeg[p.pos..][0..n]);
     p.pos += @intCast(n);
     got.* = n;
     return c.k_ra8_ok;
@@ -132,8 +132,8 @@ fn internalPtOnGeom(
     _ = height;
     _ = channels;
     _ = stripe_rows;
-    out_stripe.* = &s_pt_stripe;
-    out_stripe_cap.* = @intCast(s_pt_stripe.len);
+    out_stripe.* = &pt_stripe;
+    out_stripe_cap.* = @intCast(pt_stripe.len);
     return c.k_ra8_ok;
 }
 
@@ -155,36 +155,36 @@ fn internalPtOnRows(
 
 test "jpeg_sw parity: encoder byte stream matches goldens" {
     c.ra8_fake_mmap_reset();
-    for (s_pt_goldens) |g| {
+    for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         try std.testing.expectEqual(g.enc_len, len);
-        try std.testing.expectEqual(g.enc_fnv, internalPtFnv1a32(k_pt_fnv_offset, s_pt_jpeg[0..len]));
+        try std.testing.expectEqual(g.enc_fnv, internalPtFnv1a32(pt_fnv_offset, pt_jpeg[0..len]));
     }
 }
 
 test "jpeg_sw parity: decoder RGB output matches goldens" {
     c.ra8_fake_mmap_reset();
-    for (s_pt_goldens) |g| {
+    for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         var dw: u16 = 0;
         var dh: u16 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&s_pt_jpeg, len, &dw, &dh));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&pt_jpeg, len, &dw, &dh));
         try std.testing.expectEqual(g.w, dw);
         try std.testing.expectEqual(g.h, dh);
 
-        @memset(&s_pt_dec, 0);
+        @memset(&pt_dec, 0);
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.fw_jpeg_sw_decode(&s_pt_jpeg, len, &s_pt_dec, s_pt_dec.len, &dw, &dh),
+            c.fw_jpeg_sw_decode(&pt_jpeg, len, &pt_dec, pt_dec.len, &dw, &dh),
         );
         const nbytes: usize = @as(usize, dw) * dh * 3;
-        try std.testing.expectEqual(g.dec_fnv, internalPtFnv1a32(k_pt_fnv_offset, s_pt_dec[0..nbytes]));
+        try std.testing.expectEqual(g.dec_fnv, internalPtFnv1a32(pt_fnv_offset, pt_dec[0..nbytes]));
     }
 }
 
 test "jpeg_sw parity: streaming decode matches whole-buffer goldens" {
     c.ra8_fake_mmap_reset();
-    for (s_pt_goldens) |g| {
+    for (pt_goldens) |g| {
         const len = try internalPtEncode(g);
         var pc: PtPullCtx = .{ .len = len };
         var sk: PtSink = .{};
@@ -193,8 +193,8 @@ test "jpeg_sw parity: streaming decode matches whole-buffer goldens" {
             c.fw_jpeg_sw_decode_stripes(
                 internalPtPull,
                 &pc,
-                &s_pt_window,
-                s_pt_window.len,
+                &pt_window,
+                pt_window.len,
                 internalPtOnGeom,
                 internalPtOnRows,
                 &sk,

@@ -7,13 +7,13 @@
 const std = @import("std");
 const c = @import("net_api");
 
-const k_rmac_mdio_cfg_err_irq_enable: u32 = 0xCAFEBABE;
-const k_rmac_mdio_cfg_mon0_irq_enable: u32 = 0x00001FFF;
-const k_rmac_mdio_cfg_mon1_irq_enable: u32 = 0x0000000F;
-const k_rmac_mdio_cfg_mon2_irq_enable: u32 = 0x00000007;
-const k_rmac_mdio_lit_xcafe: u32 = 0xCAFE;
-const k_rmac_mdio_cfg_eswclk_hz: u32 = 125000000;
-const k_rmac_mdio_cfg_mdc_hz: u32 = 1000000;
+const rmac_mdio_cfg_err_irq_enable: u32 = 0xCAFEBABE;
+const rmac_mdio_cfg_mon0_irq_enable: u32 = 0x00001FFF;
+const rmac_mdio_cfg_mon1_irq_enable: u32 = 0x0000000F;
+const rmac_mdio_cfg_mon2_irq_enable: u32 = 0x00000007;
+const rmac_mdio_lit_xcafe: u32 = 0xCAFE;
+const rmac_mdio_cfg_eswclk_hz: u32 = 125000000;
+const rmac_mdio_cfg_mdc_hz: u32 = 1000000;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -22,12 +22,12 @@ fn prep() void {
 }
 
 fn defaultCfg() c.Ra8RmacConfig {
-    var cfg = std.mem.zeroes(c.Ra8RmacConfig);
+    var cfg: c.Ra8RmacConfig = .{};
     cfg.rx_filter = c.k_ra8_rmac_mrafc_unicast_match;
-    cfg.err_irq_enable = k_rmac_mdio_cfg_err_irq_enable;
-    cfg.mon0_irq_enable = k_rmac_mdio_cfg_mon0_irq_enable;
-    cfg.mon1_irq_enable = k_rmac_mdio_cfg_mon1_irq_enable;
-    cfg.mon2_irq_enable = k_rmac_mdio_cfg_mon2_irq_enable;
+    cfg.err_irq_enable = rmac_mdio_cfg_err_irq_enable;
+    cfg.mon0_irq_enable = rmac_mdio_cfg_mon0_irq_enable;
+    cfg.mon1_irq_enable = rmac_mdio_cfg_mon1_irq_enable;
+    cfg.mon2_irq_enable = rmac_mdio_cfg_mon2_irq_enable;
     cfg.phy_interface = c.k_ra8_rmac_pis_gmii;
     cfg.link_speed = c.k_ra8_rmac_lsc_1000mbit;
     cfg.duplex = c.k_ra8_rmac_duplex_full;
@@ -51,7 +51,7 @@ test "rmac mdio c22" {
     try std.testing.expectEqual(@as(u32, 0xBEEF), mpsm_w >> 16); // PRD
     try std.testing.expectEqual(@as(u32, c.k_ra8_rmac_mdio_op_c22_write) << 13, mpsm_w & (0x3 << 13)); // POP
 
-    rmac0.MPSM = k_rmac_mdio_lit_xcafe << 16;
+    rmac0.MPSM = rmac_mdio_lit_xcafe << 16;
     var v: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_mdio_c22_read(c.k_ra8_rmac_port_0, 0x05, 0x10, &v));
     try std.testing.expectEqual(@as(u16, 0), v);
@@ -159,7 +159,7 @@ test "rmac phy auto_neg_wait MPSM transaction shape" {
     primeMdio(c.k_ra8_rmac_port_0, 0);
     const rmac0: *volatile c.RRmacRegs = @ptrCast(c.ra8_rmac(c.k_ra8_rmac_port_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&rmac0.MPSM, 2));
-    var link = std.mem.zeroes(c.Ra8RmacPhyLink);
+    var link: c.Ra8RmacPhyLink = .{};
     const r = c.ra8_rmac_phy_auto_neg_wait(c.k_ra8_rmac_port_0, 0, 1, &link);
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, r);
     try std.testing.expect(!link.up);
@@ -239,8 +239,8 @@ test "rmac MC/DC: psmcs clamp on zero clock inputs" {
 
     // V1: eswclk=125M, mdc=1M -> PSMCS = (125M/1M/2)-1 = 61.
     var cfg = defaultCfg();
-    cfg.eswclk_hz = k_rmac_mdio_cfg_eswclk_hz;
-    cfg.mdc_hz = k_rmac_mdio_cfg_mdc_hz;
+    cfg.eswclk_hz = rmac_mdio_cfg_eswclk_hz;
+    cfg.mdc_hz = rmac_mdio_cfg_mdc_hz;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     var psmcs_read = (rmac0.MPIC >> psmcs_shift) & psmcs_mask;
     try std.testing.expectEqual(@as(u32, 61), psmcs_read);
@@ -249,7 +249,7 @@ test "rmac MC/DC: psmcs clamp on zero clock inputs" {
     prep();
     cfg = defaultCfg();
     cfg.eswclk_hz = 0;
-    cfg.mdc_hz = k_rmac_mdio_cfg_mdc_hz;
+    cfg.mdc_hz = rmac_mdio_cfg_mdc_hz;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rmac_init(c.k_ra8_rmac_port_0, &cfg));
     psmcs_read = (rmac0.MPIC >> psmcs_shift) & psmcs_mask;
     try std.testing.expectEqual(@as(u32, 0x7F), psmcs_read);

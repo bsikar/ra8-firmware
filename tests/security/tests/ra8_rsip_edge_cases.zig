@@ -5,14 +5,14 @@ const std = @import("std");
 const testing = std.testing;
 const c = @import("security_api");
 
-const k_t_ct_under_block: usize = 15;
-const k_t_out_over_block: usize = 17;
-const k_t_out_block_cap: usize = 64;
-const k_t_sig_over_cap: usize = 132;
-const k_t_body_fill: u32 = 0xA5A50000;
-const k_rsip_edge_trng_chunk: usize = 64;
-const k_rsip_edge_trng_total: usize = 4096;
-const k_rsip_edge_blob_bytes: usize = 64;
+const t_ct_under_block: usize = 15;
+const t_out_over_block: usize = 17;
+const t_out_block_cap: usize = 64;
+const t_sig_over_cap: usize = 132;
+const t_body_fill: u32 = 0xA5A50000;
+const rsip_edge_trng_chunk: usize = 64;
+const rsip_edge_trng_total: usize = 4096;
+const rsip_edge_blob_bytes: usize = 64;
 
 fn prepRunning() !void {
     c.ra8_fake_mmap_reset();
@@ -30,11 +30,11 @@ fn armMboxError() void {
 }
 
 fn makeHandle(alg: c.Ra8RsipOemCmd, words: u32) c.Ra8RsipKeyHandle {
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
     h.alg = @intCast(alg);
     h.body_words = words;
     for (0..words) |i| {
-        h.body[i] = k_t_body_fill | @as(u32, @intCast(i));
+        h.body[i] = t_body_fill | @as(u32, @intCast(i));
     }
     return h;
 }
@@ -47,7 +47,7 @@ test "rsip back-to-back key installs leave handle consistent" {
     k192[0] = 0x22;
     var k256: [32]u8 = @splat(0);
     k256[0] = 0x33;
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&k128, &h));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes128), h.alg);
@@ -65,7 +65,7 @@ test "rsip back-to-back key installs leave handle consistent" {
 test "rsip HMAC install rejects zero-length key" {
     try prepRunning();
     const key: [32]u8 = @splat(0);
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &key, 0, &h));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_aes128, &key, key.len, &h));
 }
@@ -73,11 +73,11 @@ test "rsip HMAC install rejects zero-length key" {
 test "rsip AES ECB/CBC reject non-block-multiple lengths" {
     try prepRunning();
     const key: [16]u8 = @splat(0);
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &h));
 
     const pt: [15]u8 = @splat(0);
-    var ct: [k_t_ct_under_block]u8 = @splat(0);
+    var ct: [t_ct_under_block]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_aes_cipher(&h, c.k_ra8_rsip_aes_mode_ecb, c.k_ra8_rsip_dir_encrypt, null, &pt, &ct, pt.len));
     const iv: [16]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_invalid_arg), c.ra8_rsip_aes_cipher(&h, c.k_ra8_rsip_aes_mode_cbc, c.k_ra8_rsip_dir_encrypt, &iv, &pt, &ct, pt.len));
@@ -86,7 +86,7 @@ test "rsip AES ECB/CBC reject non-block-multiple lengths" {
 test "rsip AES-GCM null-arg matrix" {
     try prepRunning();
     const key: [16]u8 = @splat(0);
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&key, &h));
 
     const iv: [12]u8 = @splat(0);
@@ -109,10 +109,10 @@ test "rsip clear_status rejects mask with bits outside ISR field" {
 
 test "rsip TRNG bulk read fails closed (no fake entropy)" {
     try prepRunning();
-    var buf: [k_rsip_edge_trng_total]u8 = @splat(0);
+    var buf: [rsip_edge_trng_total]u8 = @splat(0);
     var off: usize = 0;
-    while (off < k_rsip_edge_trng_total) : (off += k_rsip_edge_trng_chunk) {
-        try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.ra8_rsip_trng_read(@ptrCast(&buf[off]), k_rsip_edge_trng_chunk));
+    while (off < rsip_edge_trng_total) : (off += rsip_edge_trng_chunk) {
+        try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_not_supported), c.ra8_rsip_trng_read(@ptrCast(&buf[off]), rsip_edge_trng_chunk));
     }
     var nz: u32 = 0;
     for (buf) |b| {
@@ -124,7 +124,7 @@ test "rsip TRNG bulk read fails closed (no fake entropy)" {
 test "rsip key install nulls and HMAC variants" {
     try prepRunning();
     const key32: [32]u8 = @splat(0);
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_aes192_install_plain(null, &h));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_aes192_install_plain(&key32, null));
@@ -152,7 +152,7 @@ test "rsip OEM install variants and HW error" {
     try prepRunning();
     const iv: [16]u8 = @splat(0);
     const blob: [64]u8 = @splat(0);
-    var h = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var h: c.Ra8RsipKeyHandle = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_oem_install(c.k_ra8_rsip_oem_cmd_aes128, &iv, &blob, blob.len, null));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_oem_install(c.k_ra8_rsip_oem_cmd_aes128, &iv, null, blob.len, &h));
@@ -170,7 +170,7 @@ test "rsip AES public error paths" {
     var bad = makeHandle(c.k_ra8_rsip_oem_cmd_chacha20, c.k_ra8_rsip_handle_words_chacha20);
     const iv: [16]u8 = @splat(0);
     const in: [17]u8 = @splat(0);
-    var out: [k_t_out_over_block]u8 = @splat(0);
+    var out: [t_out_over_block]u8 = @splat(0);
     var tag: [16]u8 = @splat(0);
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_aes_cipher(null, c.k_ra8_rsip_aes_mode_ecb, c.k_ra8_rsip_dir_encrypt, null, &in, &out, 16));
@@ -205,7 +205,7 @@ test "rsip ChaCha Poly hash HMAC error paths" {
     var aes = makeHandle(c.k_ra8_rsip_oem_cmd_aes128, c.k_ra8_rsip_handle_words_aes128);
     const nonce: [12]u8 = @splat(0);
     const msg = [5]u8{ 'h', 'e', 'l', 'l', 'o' };
-    var out: [k_t_out_block_cap]u8 = @splat(0);
+    var out: [t_out_block_cap]u8 = @splat(0);
     var tag: [16]u8 = @splat(0);
     const otk: [32]u8 = @splat(0);
     const ptr_size: u32 = @sizeOf(*const u8);
@@ -242,7 +242,7 @@ test "rsip ChaCha Poly hash HMAC error paths" {
 test "rsip HMAC public variants" {
     try prepRunning();
     const msg = [4]u8{ 't', 'e', 's', 't' };
-    var mac: [k_t_out_block_cap]u8 = @splat(0);
+    var mac: [t_out_block_cap]u8 = @splat(0);
     var h224 = makeHandle(c.k_ra8_rsip_oem_cmd_hmac_sha224, c.k_ra8_rsip_handle_words_hmac_sha224);
     var h384 = makeHandle(c.k_ra8_rsip_oem_cmd_hmac_sha384, c.k_ra8_rsip_handle_words_hmac_sha384);
     var h512 = makeHandle(c.k_ra8_rsip_oem_cmd_hmac_sha512, c.k_ra8_rsip_handle_words_hmac_sha512);
@@ -265,11 +265,11 @@ test "rsip asymmetric and KDF error paths" {
     var ecc = makeHandle(c.k_ra8_rsip_oem_cmd_ecc_secp256r1_priv, c.k_ra8_rsip_handle_words_ecc256_priv);
     var ikm = makeHandle(c.k_ra8_rsip_oem_cmd_hmac_sha256, c.k_ra8_rsip_handle_words_hmac_sha256);
     const digest: [33]u8 = @splat(0);
-    var sig: [k_t_sig_over_cap]u8 = @splat(0);
+    var sig: [t_sig_over_cap]u8 = @splat(0);
     const point: [66]u8 = @splat(0);
-    var blob: [k_rsip_edge_blob_bytes]u8 = @splat(0);
+    var blob: [rsip_edge_blob_bytes]u8 = @splat(0);
     const iv: [16]u8 = @splat(0);
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_rsa_sign(null, c.k_ra8_rsip_rsa_2048, &digest, 32, &sig));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), c.ra8_rsip_rsa_sign(&rsa, c.k_ra8_rsip_rsa_2048, null, 32, &sig));

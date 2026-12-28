@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/security/src/test_ra8_dlm.c`.
+//! Host unit tests.
 //! Verifies Device Lifecycle Management (DLM) status queries, debug port lockdown,
 //! recoverable transitions, and null/error guards over the DI register seam.
 

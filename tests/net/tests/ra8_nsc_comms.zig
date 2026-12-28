@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for libs/security/ra8_nsc/src/ra8_nsc_comms.c.
+//! Unit tests for libs/security/ra8_nsc/src/ra8_nsc_comms.zig.
 //! Exercises SCI, I2C, SPI, and USB forwarding and validation through the
 //! secure communications veneers using host register fakes.
 
 const std = @import("std");
 const c = @import("net_api");
 
-const k_t_iic_addr_7b: u8 = 0x50;
-const k_t_baud_hz: u32 = 1000000;
-const k_t_pclka_hz: u32 = 60000000;
+const t_iic_addr_7b: u8 = 0x50;
+const t_baud_hz: u32 = 1000000;
+const t_pclka_hz: u32 = 60000000;
 
-const s_sci_cfg: c.Ra8SciCfg = .{
+const sci_cfg: c.Ra8SciCfg = .{
     .baud = 115200,
     .data_bits = c.k_ra8_sci_data_8,
     .parity = c.k_ra8_sci_parity_none,
@@ -20,7 +20,7 @@ const s_sci_cfg: c.Ra8SciCfg = .{
     .pclk_hz = 60000000,
 };
 
-const s_iic_cfg: c.Ra8I3cCfg = .{
+const iic_cfg: c.Ra8I3cCfg = .{
     .mode = c.k_ra8_i3c_mode_i2c,
     .bus_hz = 100000,
     .pclka_hz = 60000000,
@@ -33,7 +33,7 @@ fn prep() void {
 
 test "ra8_nsc_sci_init forwards to ra8_sci_init" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_init(0, &s_sci_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_init(0, &sci_cfg));
 }
 
 test "ra8_nsc_sci_init: NULL cfg rejected" {
@@ -43,7 +43,7 @@ test "ra8_nsc_sci_init: NULL cfg rejected" {
 
 test "ra8_nsc_sci_{putc,getc} round trip" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_init(0, &s_sci_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sci_init(0, &sci_cfg));
     const reg: *volatile c.RSciRegs = @ptrCast(c.ra8_sci(0));
     reg.CSR = (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf));
@@ -55,32 +55,32 @@ test "ra8_nsc_sci_{putc,getc} round trip" {
 
 test "ra8_nsc_iic_init forwards" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &s_iic_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &iic_cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_iic_init(0, null));
 }
 
 test "ra8_nsc_iic_{write,read}: NULL rejected" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &s_iic_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &iic_cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_iic_write(0, 0x50, null, 0));
     var buf: [1]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_iic_read(0, 0x50, null, 1));
-    _ = c.ra8_nsc_iic_write(0, k_t_iic_addr_7b, &buf, 0);
+    _ = c.ra8_nsc_iic_write(0, t_iic_addr_7b, &buf, 0);
 }
 
 test "ra8_nsc_iic_read: valid buffer forwards to ra8_i3c_read" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &s_iic_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_iic_init(0, &iic_cfg));
     var buf: [1]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_nsc_iic_read(0, 0x50, &buf, 0));
 }
 
 test "ra8_nsc_spi_init + xfer8" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
+    var cfg: c.Ra8SpiCfg = .{};
     cfg.mode = c.k_ra8_spi_mode_0;
-    cfg.baud_hz = k_t_baud_hz;
-    cfg.pclka_hz = k_t_pclka_hz;
+    cfg.baud_hz = t_baud_hz;
+    cfg.pclka_hz = t_pclka_hz;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_spi_init(0, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_spi_init(0, null));
 
@@ -94,10 +94,10 @@ test "ra8_nsc_spi_init + xfer8" {
 
 test "ra8_nsc_spi bulk transfers" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
+    var cfg: c.Ra8SpiCfg = .{};
     cfg.mode = c.k_ra8_spi_mode_0;
-    cfg.baud_hz = k_t_baud_hz;
-    cfg.pclka_hz = k_t_pclka_hz;
+    cfg.baud_hz = t_baud_hz;
+    cfg.pclka_hz = t_pclka_hz;
     _ = c.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
@@ -134,10 +134,10 @@ test "ra8_nsc_spi bulk transfers" {
 
 test "ra8_nsc_spi 16/32-bit widths forward" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
+    var cfg: c.Ra8SpiCfg = .{};
     cfg.mode = c.k_ra8_spi_mode_0;
-    cfg.baud_hz = k_t_baud_hz;
-    cfg.pclka_hz = k_t_pclka_hz;
+    cfg.baud_hz = t_baud_hz;
+    cfg.pclka_hz = t_pclka_hz;
     _ = c.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
@@ -152,10 +152,10 @@ test "ra8_nsc_spi 16/32-bit widths forward" {
 
 test "ra8_nsc_spi unsupported width rejected" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
+    var cfg: c.Ra8SpiCfg = .{};
     cfg.mode = c.k_ra8_spi_mode_0;
-    cfg.baud_hz = k_t_baud_hz;
-    cfg.pclka_hz = k_t_pclka_hz;
+    cfg.baud_hz = t_baud_hz;
+    cfg.pclka_hz = t_pclka_hz;
     _ = c.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
@@ -171,10 +171,10 @@ test "ra8_nsc_spi unsupported width rejected" {
 
 test "ra8_nsc_spi rejects a frame count whose byte span overflows uint32" {
     prep();
-    var cfg = std.mem.zeroes(c.Ra8SpiCfg);
+    var cfg: c.Ra8SpiCfg = .{};
     cfg.mode = c.k_ra8_spi_mode_0;
-    cfg.baud_hz = k_t_baud_hz;
-    cfg.pclka_hz = k_t_pclka_hz;
+    cfg.baud_hz = t_baud_hz;
+    cfg.pclka_hz = t_pclka_hz;
     _ = c.ra8_nsc_spi_init(0, &cfg);
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };

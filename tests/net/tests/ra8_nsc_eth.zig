@@ -1,21 +1,21 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC unit test for libs/security/ra8_nsc/src/ra8_nsc_eth.c
+//! MC/DC unit test for libs/security/ra8_nsc/src/ra8_nsc_eth.zig
 //! (`ra8_nsc_eth_send` length validator).
 
 const std = @import("std");
 const c = @import("net_api");
 
-const k_test_eth_len_ok: u16 = 64;
-const k_test_eth_len_zero: u16 = 0;
-const k_test_eth_len_max: u16 = 1518;
-const k_test_eth_len_over: u16 = 1519;
+const test_eth_len_ok: u16 = 64;
+const test_eth_len_zero: u16 = 0;
+const test_eth_len_max: u16 = 1518;
+const test_eth_len_over: u16 = 1519;
 
 // MC/DC:
 // Decision: `ra8_nsc_eth_send` line 53,
 // `if ((len == 0U) || (len > (uint16_t)k_ra8_nsc_eth_frame_max))`
-// (libs/security/ra8_nsc/src/ra8_nsc_eth.c). 2 conditions, `||`.
+// (libs/security/ra8_nsc/src/ra8_nsc_eth.zig). 2 conditions, `||`.
 // N+1 = 3 vectors:
 // - V1: len=64   -> C1=F, C2=F -> dec F (proceeds; tail call fails with non-invalid_arg)
 // - V2: len=0    -> C1=T (short-circuits) -> dec T -> invalid_arg
@@ -26,22 +26,22 @@ test "ra8_nsc_eth_send MC/DC: length validator OR" {
 
     // V1: valid length -> validator dec F. PAL is not initialized in this TU,
     // so the tail call returns a non-invalid_arg error.
-    const v1 = c.ra8_nsc_eth_send(&frame, k_test_eth_len_ok);
+    const v1 = c.ra8_nsc_eth_send(&frame, test_eth_len_ok);
     try std.testing.expect(v1 != c.k_ra8_err_invalid_arg);
 
     // V2: len=0 -> dec T via C1 -> invalid_arg.
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_nsc_eth_send(&frame, k_test_eth_len_zero),
+        c.ra8_nsc_eth_send(&frame, test_eth_len_zero),
     );
 
     // V3: len=1519 (one past max) -> dec T via C2 -> invalid_arg.
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_nsc_eth_send(&frame, k_test_eth_len_over),
+        c.ra8_nsc_eth_send(&frame, test_eth_len_over),
     );
 
     // Bonus: maximum still accepted (confirms `>` is strict).
-    const v_max = c.ra8_nsc_eth_send(&frame, k_test_eth_len_max);
+    const v_max = c.ra8_nsc_eth_send(&frame, test_eth_len_max);
     try std.testing.expect(v_max != c.k_ra8_err_invalid_arg);
 }

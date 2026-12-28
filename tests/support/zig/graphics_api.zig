@@ -102,7 +102,7 @@ pub const Ra8GlcdcTiming = extern struct {
     v_sync: u16 = 0,
 };
 
-pub const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
+pub const ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .h_active = 1024,
     .h_front = 160,
     .h_back = 160,
@@ -113,7 +113,7 @@ pub const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .v_sync = 3,
 };
 
-// ---- SoC DRW registers & HAL (`ra8_regs.drw`, `ra8_drw.h`) ------------------
+// ---- SoC DRW registers & HAL (`ra8_regs.drw`, `ra8_drw`) ------------------
 pub const Ra8DrwOff = soc.drw.ra8_drw_off_t;
 pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
 pub const k_ra8_drw_off_lustart = soc.drw.k_ra8_drw_off_lustart;
@@ -142,7 +142,7 @@ pub const Ra8DrwRect = extern struct {
 pub extern fn ra8_drw_init(cfg: ?*const Ra8DrwConfig) callconv(.c) Ra8Err;
 pub extern fn ra8_drw_fill_rect(rect: ?*const Ra8DrwRect) callconv(.c) Ra8Err;
 
-// ---- SoC SPI registers, HAL, and IO bus (`ra8_regs.spi`, `ra8_spi.h`) -------
+// ---- SoC SPI registers, HAL, and IO bus (`ra8_regs.spi`, `ra8_spi`) -------
 pub const RSpiRegs = soc.spi.r_spi_regs_t;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
@@ -180,7 +180,7 @@ pub const Ra8IoSpiBus = extern struct {
 
 pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const Ra8IoSpiBus, out: ?*Ra8SpiBusOps) callconv(.c) Ra8Err;
 
-// ---- SoC I3C-I2C registers, HAL, IO bus, and Touch (`ra8_touch.h`) ---------
+// ---- SoC I3C-I2C registers, HAL, IO bus, and Touch (`ra8_touch`) ---------
 pub const RI3cI2cRegs = soc.i3c_i2c.r_i3c_i2c_regs_t;
 pub const k_ra8_i3c_i2c_msk_bcst_bfref = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
 pub const k_ra8_i3c_i2c_msk_ntst_rdbff0 = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
@@ -370,15 +370,15 @@ pub const k_ra8_vin_yuv444_interpolate = soc.vin.k_ra8_vin_yuv444_interpolate;
 
 // ---- Display PAL (`ra8_display_pal*.h`) ------------------------------------
 pub const DisplayPixfmt = u8;
-pub const k_display_pixfmt_rgb565: DisplayPixfmt = 0;
-pub const k_display_pixfmt_rgb888: DisplayPixfmt = 1;
-pub const k_display_pixfmt_grey4: DisplayPixfmt = 2;
-pub const k_display_pixfmt_grey1: DisplayPixfmt = 3;
+pub const display_pixfmt_rgb565: DisplayPixfmt = 0;
+pub const display_pixfmt_rgb888: DisplayPixfmt = 1;
+pub const display_pixfmt_grey4: DisplayPixfmt = 2;
+pub const display_pixfmt_grey1: DisplayPixfmt = 3;
 
 pub const DisplayRefreshHint = u8;
-pub const k_display_refresh_fast: DisplayRefreshHint = 0;
-pub const k_display_refresh_quality: DisplayRefreshHint = 1;
-pub const k_display_refresh_init: DisplayRefreshHint = 2;
+pub const display_refresh_fast: DisplayRefreshHint = 0;
+pub const display_refresh_quality: DisplayRefreshHint = 1;
+pub const display_refresh_init: DisplayRefreshHint = 2;
 
 pub const DisplayCaps = extern struct {
     width_px: u16 = 0,
@@ -437,7 +437,7 @@ pub const DisplayFbCfg = extern struct {
     pixfmt: DisplayPixfmt = 0,
 };
 
-pub const k_display_backend_eink_it8951: DisplayBackendIface = .{
+pub const display_backend_eink_it8951: DisplayBackendIface = .{
     .init = @ptrCast(ra8_display_pal.backend_eink_it8951.init),
     .get_caps = @ptrCast(ra8_display_pal.backend_eink_it8951.get_caps),
     .get_framebuffer = @ptrCast(ra8_display_pal.backend_eink_it8951.get_framebuffer),
@@ -445,7 +445,7 @@ pub const k_display_backend_eink_it8951: DisplayBackendIface = .{
     .clear = @ptrCast(ra8_display_pal.backend_eink_it8951.clear),
     .deinit = @ptrCast(ra8_display_pal.backend_eink_it8951.deinit),
 };
-pub const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
+pub const display_backend_lcd_ra8_glcdc: DisplayBackendIface = .{
     .init = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.init),
     .get_caps = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_caps),
     .get_framebuffer = @ptrCast(ra8_display_pal.backend_lcd_ra8_glcdc.get_framebuffer),
@@ -482,14 +482,14 @@ pub fn display_pal_bind_glcdc(out_handle: ?*?*DisplayHandle, fb: ?*const anyopaq
 }
 
 pub const DisplayPolicyKind = u8;
-pub const k_display_policy_fast_only: DisplayPolicyKind = 0;
-pub const k_display_policy_quality: DisplayPolicyKind = 1;
-pub const k_display_policy_fast_clean: DisplayPolicyKind = 2;
+pub const display_policy_fast_only: DisplayPolicyKind = 0;
+pub const display_policy_quality: DisplayPolicyKind = 1;
+pub const display_policy_fast_clean: DisplayPolicyKind = 2;
 
 pub const DisplayTurnEvent = u8;
-pub const k_display_event_open: DisplayTurnEvent = 0;
-pub const k_display_event_turn: DisplayTurnEvent = 1;
-pub const k_display_event_chapter: DisplayTurnEvent = 2;
+pub const display_event_open: DisplayTurnEvent = 0;
+pub const display_event_turn: DisplayTurnEvent = 1;
+pub const display_event_chapter: DisplayTurnEvent = 2;
 
 pub const DisplayPolicy = extern struct {
     kind: u8 = 0,
@@ -509,7 +509,7 @@ pub fn display_policy_decide(p: ?*DisplayPolicy, event: DisplayTurnEvent, out: ?
     return ra8_display_pal.display_policy_decide(@ptrCast(@alignCast(p)), event, @ptrCast(@alignCast(out)));
 }
 
-// ---- fw_gfx (`fw_gfx.h`, `fw_gfx_tone.h`, `fw_gfx_dither.h`) ---------------
+// ---- fw_gfx (`fw_gfx`, `fw_gfx_tone`, `fw_gfx_dither`) ---------------
 pub const FwGfxFormat = u8;
 pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
 pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
@@ -547,9 +547,9 @@ pub inline fn display_bind_gfx(fb: ?*const DisplayFb) Ra8Err {
         return k_ra8_err_null_ptr;
     }
     const gfx_fmt: FwGfxFormat = switch (fb.?.pixfmt) {
-        k_display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
-        k_display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
-        k_display_pixfmt_grey4, k_display_pixfmt_grey1 => return k_ra8_err_not_supported,
+        display_pixfmt_rgb565 => k_ra8_gfx_format_rgb565,
+        display_pixfmt_rgb888 => k_ra8_gfx_format_rgb888,
+        display_pixfmt_grey4, display_pixfmt_grey1 => return k_ra8_err_not_supported,
         else => return k_ra8_err_invalid_arg,
     };
     const surface: FwGfxSurface = .{
@@ -634,7 +634,7 @@ pub fn fw_gfx_blit_gray8_dither_tone(
     return fw_gfx.abi.fw_gfx_blit_gray8_dither_tone(if (map) |ptr| @ptrCast(ptr) else null, src, w, h, dst_x, dst_y);
 }
 
-// ---- fw_mem (`fw_arena.h`, `fw_keycache.h`, `fw_tile_cache.h`, `fw_glyph_atlas.h`)
+// ---- fw_mem (`fw_arena`, `fw_keycache`, `fw_tile_cache`, `fw_glyph_atlas`)
 pub const FwArena = extern struct {
     base: ?[*]u8 = null,
     size: u32 = 0,
@@ -818,10 +818,10 @@ pub extern fn fw_glyph_atlas_stats(
     out_evictions: ?*u32,
 ) callconv(.c) Ra8Err;
 
-// ---- fw_jof & fw_longstrip (`jof.h`, `longstrip.h`) ------------------------
+// ---- fw_jof & fw_longstrip (`jof`, `longstrip`) ------------------------
 pub const JofCodec = u8;
-pub const k_jof_codec_raw: JofCodec = 0;
-pub const k_jof_codec_deflate: JofCodec = 1;
+pub const jof_codec_raw: JofCodec = 0;
+pub const jof_codec_deflate: JofCodec = 1;
 
 pub const JofInfo = extern struct {
     width: u16 = 0,
@@ -972,7 +972,7 @@ pub extern fn longstrip_target_fill(
     argb8888: u32,
 ) callconv(.c) Ra8Err;
 
-// ---- fw_imgdec (`fw_imgdec.h`, `fw_imgdec_scratch.h`) ----------------------
+// ---- fw_imgdec (`fw_imgdec`, `fw_imgdec_scratch`) ----------------------
 pub const FwImgdecFormat = u32;
 pub const k_ra8_imgdec_format_none: FwImgdecFormat = 0;
 pub const k_ra8_imgdec_format_jpeg: FwImgdecFormat = 1 << 0;
@@ -1077,13 +1077,13 @@ pub fn fw_jpeg_sw_encode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality
 pub fn fw_jpeg_sw_decode_stripes(pull: fw_jpeg_sw_pull_fn, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: fw_jpeg_sw_geom_fn, on_rows: fw_jpeg_sw_rows_fn, cb_ctx: ?*anyopaque) Ra8Err {
     return fw_jpeg.decodeStripesCode(pull, pull_ctx, window, window_cap, on_geom, on_rows, cb_ctx);
 }
-pub fn priv_jpeg_sw_br_get_bits(br: ?*FwJpegBitreader, n: u8) i32 {
+pub fn jpeg_sw_br_get_bits(br: ?*FwJpegBitreader, n: u8) i32 {
     return fw_jpeg.brGetBits(br orelse return -1, n);
 }
-pub fn priv_jpeg_sw_htab_build(h: ?*FwJpegHtab) void {
+pub fn jpeg_sw_htab_build(h: ?*FwJpegHtab) void {
     fw_jpeg.htabBuild(h orelse return);
 }
-pub fn priv_jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegHtab) i32 {
+pub fn jpeg_sw_htab_decode(br: ?*FwJpegBitreader, h: ?*const FwJpegHtab) i32 {
     return fw_jpeg.htabDecode(br orelse return -1, h orelse return -1);
 }
 
@@ -1120,10 +1120,10 @@ pub fn fw_webp_imgdec_bind(out: ?*FwImgdec, scratch: ?*Ra8WebpArena) Ra8Err {
 // ---- Ahem fixture ---------------------------------------------------------
 
 const FixtureAhemSym = struct {
-    extern const k_fixture_ahem: [1]u8;
+    extern const fixture_ahem: [1]u8;
 };
-pub const k_fixture_ahem: ?[*]const u8 = &FixtureAhemSym.k_fixture_ahem;
-pub extern const k_fixture_ahem_len: u32;
+pub const fixture_ahem: ?[*]const u8 = &FixtureAhemSym.fixture_ahem;
+pub extern const fixture_ahem_len: u32;
 
 comptime {
     std.debug.assert(@sizeOf(DisplayRect) == 8);

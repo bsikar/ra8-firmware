@@ -6,25 +6,25 @@
 const std = @import("std");
 const c = @import("wireless_api");
 
-const k_count_unset: usize = 99;
-const k_handle_below: usize = 0x100;
-const k_loop_buf_capacity: usize = 256;
+const count_unset: usize = 99;
+const handle_below: usize = 0x100;
+const loop_buf_capacity: usize = 256;
 
 const LoopBio = struct {
-    buf: [k_loop_buf_capacity]u8 = @splat(0),
+    buf: [loop_buf_capacity]u8 = @splat(0),
     head: u16 = 0,
     tail: u16 = 0,
     count: u16 = 0,
 };
 
-var s_loop: LoopBio = .{};
+var loop: LoopBio = .{};
 
 fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
 }
 
 fn loopReset() void {
-    s_loop = .{};
+    loop = .{};
 }
 
 fn loopBioSend(
@@ -36,10 +36,10 @@ fn loopBioSend(
     _ = ctx;
     out_sent.?.* = 0;
     var written: usize = 0;
-    while (written < len and s_loop.count < k_loop_buf_capacity) : (written += 1) {
-        s_loop.buf[s_loop.head] = buf.?[written];
-        s_loop.head = @intCast((@as(usize, s_loop.head) + 1) % k_loop_buf_capacity);
-        s_loop.count += 1;
+    while (written < len and loop.count < loop_buf_capacity) : (written += 1) {
+        loop.buf[loop.head] = buf.?[written];
+        loop.head = @intCast((@as(usize, loop.head) + 1) % loop_buf_capacity);
+        loop.count += 1;
     }
     out_sent.?.* = written;
     return errCode(c.k_ra8_ok);
@@ -54,20 +54,20 @@ fn loopBioRecv(
     _ = ctx;
     out_received.?.* = 0;
     var read: usize = 0;
-    while (read < len and s_loop.count > 0) : (read += 1) {
-        buf.?[read] = s_loop.buf[s_loop.tail];
-        s_loop.tail = @intCast((@as(usize, s_loop.tail) + 1) % k_loop_buf_capacity);
-        s_loop.count -= 1;
+    while (read < len and loop.count > 0) : (read += 1) {
+        buf.?[read] = loop.buf[loop.tail];
+        loop.tail = @intCast((@as(usize, loop.tail) + 1) % loop_buf_capacity);
+        loop.count -= 1;
     }
     out_received.?.* = read;
     return errCode(c.k_ra8_ok);
 }
 
 fn makeLoopbackCfg() c.FwTlsSessionCfg {
-    var cfg = std.mem.zeroes(c.FwTlsSessionCfg);
+    var cfg: c.FwTlsSessionCfg = .{};
     cfg.transport.send = loopBioSend;
     cfg.transport.recv = loopBioRecv;
-    cfg.transport.ctx = &s_loop;
+    cfg.transport.ctx = &loop;
     cfg.server_name = "test.local";
     return cfg;
 }
@@ -174,11 +174,11 @@ test "loopback handshake + send + recv round-trip" {
     try std.testing.expectEqual(@as(u8, 'h'), recv_buf[0]);
     try std.testing.expectEqual(@as(u8, 'i'), recv_buf[1]);
 
-    sent = k_count_unset;
+    sent = count_unset;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_send(s, &payload, 0, &sent));
     try std.testing.expectEqual(@as(usize, 0), sent);
 
-    received = k_count_unset;
+    received = count_unset;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_recv(s, &recv_buf, 0, &received));
     try std.testing.expectEqual(@as(usize, 0), received);
 
@@ -266,7 +266,7 @@ test "tls MC/DC: handle_valid (session<base || session>=end)" {
     const cfg = makeLoopbackCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
 
-    const below: c.FwTlsSession = @ptrFromInt(k_handle_below);
+    const below: c.FwTlsSession = @ptrFromInt(handle_below);
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_session_close(below));
 
     const above: c.FwTlsSession = @ptrFromInt(std.math.maxInt(usize));

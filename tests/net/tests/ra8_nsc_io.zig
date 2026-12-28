@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for libs/security/ra8_nsc/src/ra8_nsc_io.c.
+//! Unit tests for libs/security/ra8_nsc/src/ra8_nsc_io.zig.
 //! Exercises timer, analog, CRC, display, audio, and Ethernet veneer
 //! forwarding and null validation against host peripheral fakes.
 
@@ -9,10 +9,10 @@ const std = @import("std");
 const c = @import("net_api");
 const fw_core = @import("fw_core");
 
-const k_t_pwm_period: u16 = 1000;
-const k_t_pwm_duty: u16 = 500;
-const k_t_screen_w: u16 = 800;
-const k_t_screen_h: u16 = 480;
+const t_pwm_period: u16 = 1000;
+const t_pwm_duty: u16 = 500;
+const t_screen_w: u16 = 800;
+const t_screen_h: u16 = 480;
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
@@ -22,11 +22,11 @@ fn prep() void {
 test "ra8_nsc_gpt_init forwards + null rejected" {
     prep();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_gpt_init(0, null));
-    var cfg = std.mem.zeroes(c.Ra8GptCfg);
+    var cfg: c.Ra8GptCfg = .{};
     cfg.mode = c.k_ra8_gpt_mode_saw_pwm;
     cfg.prescaler = c.k_ra8_gpt_ps_div_4;
-    cfg.period = k_t_pwm_period;
-    cfg.duty_a = k_t_pwm_duty;
+    cfg.period = t_pwm_period;
+    cfg.duty_a = t_pwm_duty;
     cfg.duty_b = 0;
     cfg.auto_start = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_gpt_init(0, &cfg));
@@ -64,9 +64,9 @@ test "ra8_nsc_crc_init + compute" {
 test "ra8_nsc_{glcdc,sdramc,pdm,eth,dcache} forwards" {
     prep();
     fw_core.pin_validator.reset();
-    var glcfg = std.mem.zeroes(c.Ra8GlcdcConfig);
-    glcfg.width_px = k_t_screen_w;
-    glcfg.height_px = k_t_screen_h;
+    var glcfg: c.Ra8GlcdcConfig = .{};
+    glcfg.width_px = t_screen_w;
+    glcfg.height_px = t_screen_h;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_sdramc_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_glcdc_init(&glcfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_nsc_glcdc_init(null));

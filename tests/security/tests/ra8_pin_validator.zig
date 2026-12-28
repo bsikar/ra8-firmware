@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/security/src/test_ra8_pin_validator.c`.
+//! Host unit tests.
 //! Verifies pin ownership reset, claim, duplicate detection, release, and invalid-pin guards via the C ABI.
 
 const std = @import("std");
 const c = @import("security_api");
 const fw_core = @import("fw_core");
 
-const k_pin_bad_index_only: u16 = @intCast(c.k_ra8_pin_count);
+const pin_bad_index_only: u16 = @intCast(c.k_ra8_pin_count);
 
 test "reset clears everything" {
     fw_core.pin_validator.reset();
@@ -53,7 +53,7 @@ test "invalid pin rejected" {
 
 test "out-of-range pin index rejected by release and is_claimed" {
     fw_core.pin_validator.reset();
-    const bad_pin: c.Ra8PortPin = k_pin_bad_index_only;
+    const bad_pin: c.Ra8PortPin = pin_bad_index_only;
 
     try std.testing.expectEqual(c.k_ra8_err_gpio_invalid_pin, fw_core.pin_validator.release(bad_pin));
     try std.testing.expect(!fw_core.pin_validator.isClaimed(bad_pin));

@@ -9,46 +9,47 @@ const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 const ble_nimble = @import("c6_ble_nimble_core");
 const hal = @import("ra8_hal");
+const npl_host = @import("nimble_npl_host.zig");
 
 comptime {
-    _ = @import("nimble_npl_host.zig");
+    _ = npl_host;
 }
 
-const k_arena_bytes: usize = 4096;
-const k_max_opcodes: usize = 24;
-const k_max_evts: usize = 16;
-const k_adv_buf_bytes: usize = 32;
-const k_h4_cmd: u8 = 0x01;
-const k_h4_acl: u8 = 0x02;
-const k_h4_evt: u8 = 0x04;
-const k_evt_disconn_comp: u8 = 0x05;
-const k_evt_cmd_complete: u8 = 0x0E;
-const k_evt_le_meta: u8 = 0x3E;
-const k_le_sub_conn_comp: u8 = 0x01;
-const k_conn_handle: u16 = 0x0001;
-const k_pump_budget: u32 = 64;
+const test_arena_bytes: usize = 4096;
+const max_opcodes: usize = 24;
+const max_evts: usize = 16;
+const adv_buf_bytes: usize = 32;
+const h4_cmd: u8 = 0x01;
+const h4_acl: u8 = 0x02;
+const h4_evt: u8 = 0x04;
+const evt_disconn_comp: u8 = 0x05;
+const evt_cmd_complete: u8 = 0x0E;
+const evt_le_meta: u8 = 0x3E;
+const le_sub_conn_comp: u8 = 0x01;
+const test_conn_handle: u16 = 0x0001;
+const pump_budget: u32 = 64;
 
 const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) c.Ra8Err;
 
 const TestC6Responder = struct {
     base_transfer: TransferFn = null,
-    seen_opcodes: [k_max_opcodes]u16 = @splat(0),
+    seen_opcodes: [max_opcodes]u16 = @splat(0),
     seen_n: u8 = 0,
     adv_len: u8 = 0,
-    adv_data: [k_adv_buf_bytes]u8 = @splat(0),
+    adv_data: [adv_buf_bytes]u8 = @splat(0),
     adv_enabled: bool = false,
     acl_tx_seen: bool = false,
     acl_tx_att_op: u8 = 0,
     acl_tx_len: u16 = 0,
 };
 
-var s_rsp: TestC6Responder = .{};
-var s_arena: [k_arena_bytes]u8 align(16) = @splat(0);
-var s_evt_log: [k_max_evts]u8 = @splat(0);
-var s_evt_n: u8 = 0;
+var rsp: TestC6Responder = .{};
+var test_arena: [test_arena_bytes]u8 align(16) = @splat(0);
+var evt_log: [max_evts]u8 = @splat(0);
+var evt_n: u8 = 0;
 
-const k_c6_bd_addr = [6]u8{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC };
-const k_star_hci0_addr = [6]u8{ 0x8C, 0x04, 0x4D, 0x67, 0xCF, 0x2C };
+const c6_bd_addr = [6]u8{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC };
+const star_hci0_addr = [6]u8{ 0x8C, 0x04, 0x4D, 0x67, 0xCF, 0x2C };
 
 fn errCode(val: anytype) c.Ra8Err {
     return @intCast(val);
@@ -57,8 +58,8 @@ fn errCode(val: anytype) c.Ra8Err {
 fn emitCcWithPayload(opcode: u16, extra: []const u8) void {
     var evt: [72]u8 align(16) = @splat(0);
     const extra_len: u8 = @intCast(extra.len);
-    evt[0] = k_h4_evt;
-    evt[1] = k_evt_cmd_complete;
+    evt[0] = h4_evt;
+    evt[1] = evt_cmd_complete;
     evt[2] = 4 + extra_len;
     evt[3] = 0x01;
     evt[4] = @truncate(opcode);
@@ -71,9 +72,9 @@ fn emitCcWithPayload(opcode: u16, extra: []const u8) void {
 }
 
 fn handleHciCmd(opcode: u16, hci_tx: [*]const u8) void {
-    if (s_rsp.seen_n < k_max_opcodes) {
-        s_rsp.seen_opcodes[s_rsp.seen_n] = opcode;
-        s_rsp.seen_n += 1;
+    if (rsp.seen_n < max_opcodes) {
+        rsp.seen_opcodes[rsp.seen_n] = opcode;
+        rsp.seen_n += 1;
     }
 
     switch (opcode) {
@@ -98,16 +99,16 @@ fn handleHciCmd(opcode: u16, hci_tx: [*]const u8) void {
             const le_feat: [8]u8 align(16) = @splat(0);
             emitCcWithPayload(opcode, &le_feat);
         },
-        0x1009 => emitCcWithPayload(opcode, &k_c6_bd_addr),
+        0x1009 => emitCcWithPayload(opcode, &c6_bd_addr),
         0x2008 => {
-            s_rsp.adv_len = hci_tx[3];
-            if (s_rsp.adv_len <= 31) {
-                @memcpy(s_rsp.adv_data[0..s_rsp.adv_len], hci_tx[4 .. 4 + s_rsp.adv_len]);
+            rsp.adv_len = hci_tx[3];
+            if (rsp.adv_len <= 31) {
+                @memcpy(rsp.adv_data[0..rsp.adv_len], hci_tx[4 .. 4 + rsp.adv_len]);
             }
             emitCcWithPayload(opcode, &.{});
         },
         0x200A => {
-            s_rsp.adv_enabled = (hci_tx[3] != 0);
+            rsp.adv_enabled = (hci_tx[3] != 0);
             emitCcWithPayload(opcode, &.{});
         },
         else => emitCcWithPayload(opcode, &.{}),
@@ -124,18 +125,18 @@ fn modelTransfer(
     model.hci_tx_len = 0;
     model.hci_tx_pkt_type = 0;
 
-    const err = s_rsp.base_transfer.?(ctx, tx, rx, len);
+    const err = rsp.base_transfer.?(ctx, tx, rx, len);
     if (err != errCode(c.k_ra8_ok)) {
         return err;
     }
 
-    if (model.hci_tx_pkt_type == k_h4_cmd and model.hci_tx_len >= 3) {
+    if (model.hci_tx_pkt_type == h4_cmd and model.hci_tx_len >= 3) {
         const opcode: u16 = @as(u16, model.hci_tx[0]) | (@as(u16, model.hci_tx[1]) << 8);
         handleHciCmd(opcode, &model.hci_tx);
-    } else if (model.hci_tx_pkt_type == k_h4_acl and model.hci_tx_len >= 9) {
-        s_rsp.acl_tx_seen = true;
-        s_rsp.acl_tx_len = model.hci_tx_len;
-        s_rsp.acl_tx_att_op = model.hci_tx[8];
+    } else if (model.hci_tx_pkt_type == h4_acl and model.hci_tx_len >= 9) {
+        rsp.acl_tx_seen = true;
+        rsp.acl_tx_len = model.hci_tx_len;
+        rsp.acl_tx_att_op = model.hci_tx[8];
     }
     return err;
 }
@@ -148,7 +149,7 @@ fn pumpOnce(ctx: ?*anyopaque) callconv(.c) void {
 fn drainHostEvents() !void {
     const evq = c.nimble_port_get_dflt_eventq();
     var i: u32 = 0;
-    while (i < k_pump_budget) : (i += 1) {
+    while (i < pump_budget) : (i += 1) {
         try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_ra8_ble_dispatch());
         const ev = c.ble_npl_eventq_get(evq, 0);
         if (ev != null) {
@@ -166,31 +167,31 @@ fn recordEvt(
 ) callconv(.c) void {
     _ = ctx;
     _ = st;
-    if (s_evt_n < k_max_evts) {
-        s_evt_log[s_evt_n] = evt;
-        s_evt_n += 1;
+    if (evt_n < max_evts) {
+        evt_log[evt_n] = evt;
+        evt_n += 1;
     }
 }
 
 test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     c.ra8_fake_mmap_reset();
-    c.nimble_npl_host_reset();
+    npl_host.nimble_npl_host_reset();
     ble_nimble.c6_ble_nimble_reset_state();
-    s_evt_log = @splat(0);
-    s_evt_n = 0;
+    evt_log = @splat(0);
+    evt_n = 0;
 
-    var transport = std.mem.zeroes(c.FwC6linkTransport);
+    var transport: c.FwC6linkTransport = .{};
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
-    s_rsp = .{ .base_transfer = transport.transfer };
+    rsp = .{ .base_transfer = transport.transfer };
     transport.transfer = modelTransfer;
 
-    var link = std.mem.zeroes(c.FwC6link);
+    var link: c.FwC6link = .{};
     const lcfg = ble_nimble.C6BleNimbleLinkCfg{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
-        .arena = &s_arena,
-        .arena_bytes = @intCast(s_arena.len),
+        .arena = &test_arena,
+        .arena_bytes = @intCast(test_arena.len),
     };
     try std.testing.expect(ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
@@ -202,34 +203,34 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     };
     try std.testing.expect(ble_nimble.c6_ble_nimble_stack_init(&acfg));
 
-    c.nimble_npl_host_set_pump(pumpOnce, null);
+    npl_host.nimble_npl_host_set_pump(pumpOnce, null);
     try drainHostEvents();
 
-    var st = std.mem.zeroes(ble_nimble.C6BleNimbleState);
+    var st: ble_nimble.C6BleNimbleState = .{};
     ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(st.synced);
     try std.testing.expect(st.advertising);
-    try std.testing.expect(s_rsp.adv_enabled);
+    try std.testing.expect(rsp.adv_enabled);
     try std.testing.expectEqual(@as(u32, 1), st.adv_starts);
-    try std.testing.expectEqualSlices(u8, &k_c6_bd_addr, &st.bd_addr);
+    try std.testing.expectEqualSlices(u8, &c6_bd_addr, &st.bd_addr);
 
     // Adv payload carries Flags + Complete Name "EK-RA8D2" + Battery UUID 0x180F (17B).
-    try std.testing.expectEqual(@as(u8, 17), s_rsp.adv_len);
+    try std.testing.expectEqual(@as(u8, 17), rsp.adv_len);
     const expected_name = [10]u8{ 0x09, 0x09, 'E', 'K', '-', 'R', 'A', '8', 'D', '2' };
     const expected_bas = [4]u8{ 0x03, 0x03, 0x0F, 0x18 };
-    const adv_slice = s_rsp.adv_data[0..s_rsp.adv_len];
+    const adv_slice = rsp.adv_data[0..rsp.adv_len];
     try std.testing.expect(std.mem.indexOf(u8, adv_slice, &expected_name) != null);
     try std.testing.expect(std.mem.indexOf(u8, adv_slice, &expected_bas) != null);
 
     // Deliver synthetic LE Connection Complete from C6 controller.
     const conn_evt = [22]u8{
-        k_h4_evt,
-        k_evt_le_meta,
+        h4_evt,
+        evt_le_meta,
         19,
-        k_le_sub_conn_comp,
+        le_sub_conn_comp,
         0x00,
-        @truncate(k_conn_handle),
-        @truncate(k_conn_handle >> 8),
+        @truncate(test_conn_handle),
+        @truncate(test_conn_handle >> 8),
         0x01,
         0x00,
         0x8C,
@@ -252,13 +253,13 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(st.connected);
     try std.testing.expect(!st.advertising);
-    try std.testing.expectEqual(k_conn_handle, st.conn_handle);
+    try std.testing.expectEqual(test_conn_handle, st.conn_handle);
     try std.testing.expectEqual(@as(u32, 1), st.connect_count);
-    try std.testing.expectEqualSlices(u8, &k_star_hci0_addr, &st.peer_addr);
+    try std.testing.expectEqualSlices(u8, &star_hci0_addr, &st.peer_addr);
 
     // Deliver ATT Exchange MTU Request over ACL -> expect ATT MTU Response back.
     const acl_att_mtu = [12]u8{
-        k_h4_acl,
+        h4_acl,
         0x01,
         0x20,
         0x07,
@@ -273,17 +274,17 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     };
     c6m.ra8_c6_model_emit_hci(&acl_att_mtu, acl_att_mtu.len);
     try drainHostEvents();
-    try std.testing.expect(s_rsp.acl_tx_seen);
-    try std.testing.expectEqual(@as(u8, 0x03), s_rsp.acl_tx_att_op);
+    try std.testing.expect(rsp.acl_tx_seen);
+    try std.testing.expectEqual(@as(u8, 0x03), rsp.acl_tx_att_op);
 
     // Deliver Disconnection Complete -> verify reconnect advertising restarts.
     const disconn_evt = [7]u8{
-        k_h4_evt,
-        k_evt_disconn_comp,
+        h4_evt,
+        evt_disconn_comp,
         0x04,
         0x00,
-        @truncate(k_conn_handle),
-        @truncate(k_conn_handle >> 8),
+        @truncate(test_conn_handle),
+        @truncate(test_conn_handle >> 8),
         0x13,
     };
     c6m.ra8_c6_model_emit_hci(&disconn_evt, disconn_evt.len);
@@ -303,23 +304,23 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
 // leaves ra8_ble unbound without restoring loopback.
 test "c6_ble_nimble guards and unbound post-reset contract" {
     c.ra8_fake_mmap_reset();
-    c.nimble_npl_host_reset();
+    npl_host.nimble_npl_host_reset();
     ble_nimble.c6_ble_nimble_reset_state();
 
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(null));
     try std.testing.expect(!ble_nimble.c6_ble_nimble_stack_init(null));
 
-    var transport = std.mem.zeroes(c.FwC6linkTransport);
+    var transport: c.FwC6linkTransport = .{};
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
     c6m.ra8_c6_model().*.handshake = false;
 
-    var link = std.mem.zeroes(c.FwC6link);
+    var link: c.FwC6link = .{};
     const lcfg = ble_nimble.C6BleNimbleLinkCfg{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
-        .arena = &s_arena,
-        .arena_bytes = @intCast(s_arena.len),
+        .arena = &test_arena,
+        .arena_bytes = @intCast(test_arena.len),
     };
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 

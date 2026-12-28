@@ -5,11 +5,11 @@ const std = @import("std");
 const testing = std.testing;
 const c = @import("security_api");
 
-const k_t_blob_cap: usize = 64;
-const k_t_sig_cap: usize = 256;
-const k_t_rsa_key_bits: usize = 4096;
-const k_t_poison_word: u32 = 0xFF;
-const k_t_body_fill: u32 = 0xA5A5A5A5;
+const t_blob_cap: usize = 64;
+const t_sig_cap: usize = 256;
+const t_rsa_key_bits: usize = 4096;
+const t_poison_word: u32 = 0xFF;
+const t_body_fill: u32 = 0xA5A5A5A5;
 const k_ra8_rsip_test_kv_fill: u8 = 0x7C;
 const k_ra8_rsip_test_kv_fill_w: u32 = 0x7C7C7C7C;
 const k_ra8_rsip_test_kv_tail_w: u32 = 0x3F3E3D3C;
@@ -33,11 +33,11 @@ fn internalKdfVec(op: c.Ra8RsipKdfOp, ikm: ?*const c.Ra8RsipKeyHandle, out: *c.R
 
 test "rsip rsa sign+verify" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_oem_cmd_rsa2048_priv);
     key.body_words = c.k_ra8_rsip_handle_words_rsa2048_priv;
     const digest: [32]u8 = @splat(0);
-    var sig: [k_t_sig_cap]u8 = @splat(0);
+    var sig: [t_sig_cap]u8 = @splat(0);
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
@@ -46,21 +46,21 @@ test "rsip rsa sign+verify" {
 
 test "rsip rsa sign/encrypt/decrypt forward engine error" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_oem_cmd_rsa2048_priv);
     key.body_words = c.k_ra8_rsip_handle_words_rsa2048_priv;
     const digest: [32]u8 = @splat(0);
-    var sig: [k_t_sig_cap]u8 = @splat(0);
+    var sig: [t_sig_cap]u8 = @splat(0);
 
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig));
 
     const pt: [256]u8 = @splat(0);
-    var ct: [k_t_sig_cap]u8 = @splat(0);
+    var ct: [t_sig_cap]u8 = @splat(0);
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_encrypt(&key, c.k_ra8_rsip_rsa_2048, c.k_ra8_rsip_rsa_pad_oaep, &pt, pt.len, &ct));
 
-    var recovered: [k_t_sig_cap]u8 = @splat(0);
+    var recovered: [t_sig_cap]u8 = @splat(0);
     var recovered_len: u32 = 0;
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_rsa_decrypt(&key, c.k_ra8_rsip_rsa_2048, c.k_ra8_rsip_rsa_pad_oaep, &ct, &recovered, recovered.len, &recovered_len));
@@ -68,25 +68,25 @@ test "rsip rsa sign/encrypt/decrypt forward engine error" {
 
 test "rsip ecdsa + ecdh" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_oem_cmd_ecc_secp256r1_priv);
     key.body_words = c.k_ra8_rsip_handle_words_ecc256_priv;
     const digest: [32]u8 = @splat(0);
-    var sig: [k_t_blob_cap]u8 = @splat(0);
+    var sig: [t_blob_cap]u8 = @splat(0);
 
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdsa_sign(&key, c.k_ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdsa_verify(&key, c.k_ra8_rsip_curve_secp256r1, &digest, digest.len, &sig));
 
     const peer_x: [32]u8 = @splat(0);
     const peer_y: [32]u8 = @splat(0);
-    var shared = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var shared: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_ecdh_compute(&key, c.k_ra8_rsip_curve_secp256r1, &peer_x, &peer_y, &shared));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_hmac_sha256), shared.alg);
 }
 
 test "rsip oem bl version" {
     try internalPrepRunning();
-    var v0: u32 = k_t_poison_word;
+    var v0: u32 = t_poison_word;
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_get(&v0));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_oem_bl_version_increment());
     var v1: u32 = 0;
@@ -98,7 +98,7 @@ test "rsip oem bl version" {
 
 test "rsip kv read/write/erase/count" {
     try internalPrepRunning();
-    var blob: [k_t_blob_cap]u8 = undefined;
+    var blob: [t_blob_cap]u8 = undefined;
     for (&blob, 0..) |*b, i| {
         b.* = @truncate(i);
     }
@@ -110,7 +110,7 @@ test "rsip kv read/write/erase/count" {
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_write), c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_op).*);
 
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_data).* = k_ra8_rsip_test_kv_fill_w;
-    var back: [k_t_blob_cap]u8 = @splat(0);
+    var back: [t_blob_cap]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kv_read(3, &back));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_kv_op_read), c.ra8_rsip_reg32(c.k_ra8_rsip_off_kv_ctrl).*);
     for (back) |b| {
@@ -134,7 +134,7 @@ test "rsip kv read/write/erase/count" {
 test "rsip kv engine error" {
     try internalPrepRunning();
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_mbox_ret).* = 1;
-    var back: [k_t_blob_cap]u8 = @splat(0);
+    var back: [t_blob_cap]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_hw_error), c.ra8_rsip_kv_read(3, &back));
     try testing.expectEqual(@as(u8, 0x00), back[0]);
 }
@@ -142,22 +142,22 @@ test "rsip kv engine error" {
 test "rsip key wrap/unwrap" {
     try internalPrepRunning();
     const kek_bytes: [16]u8 = @splat(0);
-    var kek = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var kek: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_aes128_install_plain(&kek_bytes, &kek));
 
-    var src = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var src: c.Ra8RsipKeyHandle = .{};
     src.alg = @intCast(c.k_ra8_rsip_oem_cmd_aes128);
     src.body_words = c.k_ra8_rsip_handle_words_aes128;
     for (0..src.body_words) |i| {
-        src.body[i] = k_t_body_fill ^ @as(u32, @intCast(i));
+        src.body[i] = t_body_fill ^ @as(u32, @intCast(i));
     }
 
     const iv: [16]u8 = @splat(0);
-    var blob: [k_t_blob_cap]u8 = @splat(0);
+    var blob: [t_blob_cap]u8 = @splat(0);
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_key_wrap(&kek, &iv, &src, &blob));
 
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_kw_handle).* = @intCast(c.k_ra8_rsip_oem_cmd_aes128);
-    var dest = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var dest: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_key_unwrap(&kek, &iv, &blob, &dest));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_aes128), dest.alg);
 
@@ -169,12 +169,12 @@ test "rsip key wrap/unwrap" {
 test "rsip kdf" {
     try internalPrepRunning();
     const key: [32]u8 = @splat(0);
-    var ikm = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var ikm: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &key, key.len, &ikm));
 
     c.ra8_rsip_reg32(c.k_ra8_rsip_off_kdf_out).* = @intCast(c.k_ra8_rsip_oem_cmd_hmac_sha256);
     const label = [8]u8{ 'l', 'a', 'b', 'e', 'l', 0, 0, 0 };
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_kdf(c.k_ra8_rsip_kdf_op_hkdf_sha256, &ikm, &label, label.len, null, 0, 32, &out));
     try testing.expectEqual(@as(u32, c.k_ra8_rsip_oem_cmd_hmac_sha256), out.alg);
 
@@ -238,10 +238,10 @@ test "rsip dotf route" {
 
 test "rsip rsa_sign MC/DC: 4-cond size selector" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_sym_alg_aes128);
     const digest: [64]u8 = @splat(0);
-    var sig: [k_t_rsa_key_bits / 8]u8 = @splat(0);
+    var sig: [t_rsa_key_bits / 8]u8 = @splat(0);
     _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_1024, &digest, digest.len, &sig);
     _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig);
     _ = c.ra8_rsip_rsa_sign(&key, c.k_ra8_rsip_rsa_3072, &digest, digest.len, &sig);
@@ -251,10 +251,10 @@ test "rsip rsa_sign MC/DC: 4-cond size selector" {
 
 test "rsip rsa_verify MC/DC: 4-cond size selector" {
     try internalPrepRunning();
-    var key = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var key: c.Ra8RsipKeyHandle = .{};
     key.alg = @intCast(c.k_ra8_rsip_sym_alg_aes128);
     const digest: [64]u8 = @splat(0);
-    var sig: [k_t_rsa_key_bits / 8]u8 = @splat(0);
+    var sig: [t_rsa_key_bits / 8]u8 = @splat(0);
     _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_1024, &digest, digest.len, &sig);
     _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_2048, &digest, digest.len, &sig);
     _ = c.ra8_rsip_rsa_verify(&key, c.k_ra8_rsip_rsa_3072, &digest, digest.len, &sig);
@@ -265,10 +265,10 @@ test "rsip rsa_verify MC/DC: 4-cond size selector" {
 test "rsip kdf MC/DC: (HKDF256||HKDF384||HKDF512) && ikm==NULL" {
     try internalPrepRunning();
     const hmac_key: [32]u8 = @splat(0);
-    var ikm = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var ikm: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_ok), c.ra8_rsip_hmac_install_plain(c.k_ra8_rsip_oem_cmd_hmac_sha256, &hmac_key, hmac_key.len, &ikm));
 
-    var out = std.mem.zeroes(c.Ra8RsipKeyHandle);
+    var out: c.Ra8RsipKeyHandle = .{};
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha256, null, &out));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha384, null, &out));
     try testing.expectEqual(@as(c.Ra8Err, c.k_ra8_err_null_ptr), internalKdfVec(c.k_ra8_rsip_kdf_op_hkdf_sha512, null, &out));

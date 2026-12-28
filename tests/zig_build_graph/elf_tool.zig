@@ -5,6 +5,36 @@
 
 const std = @import("std");
 const elf = std.elf;
+
+const zero_ehdr: elf.Elf32_Ehdr = .{
+    .e_ident = @splat(0),
+    .e_type = @fromBackingInt(@intCast(0)),
+    .e_machine = @fromBackingInt(@intCast(0)),
+    .e_version = 0,
+    .e_entry = 0,
+    .e_phoff = 0,
+    .e_shoff = 0,
+    .e_flags = 0,
+    .e_ehsize = 0,
+    .e_phentsize = 0,
+    .e_phnum = 0,
+    .e_shentsize = 0,
+    .e_shnum = 0,
+    .e_shstrndx = 0,
+};
+
+const zero_shdr: elf.Elf32_Shdr = .{
+    .sh_name = 0,
+    .sh_type = 0,
+    .sh_flags = 0,
+    .sh_addr = 0,
+    .sh_offset = 0,
+    .sh_size = 0,
+    .sh_link = 0,
+    .sh_info = 0,
+    .sh_addralign = 0,
+    .sh_entsize = 0,
+};
 const elf_tool = @import("build_graph").elf_tool;
 
 test "globMatch matches wildcards and exact section names" {
@@ -50,7 +80,7 @@ fn buildMinimalTestElf(allocator: std.mem.Allocator) ![]u8 {
     const shstr_off: u32 = data_off + data_bytes.len;
     const shoff: u32 = std.mem.alignForward(u32, shstr_off + @as(u32, @intCast(shstr.len)), 4);
 
-    var ehdr = std.mem.zeroes(elf.Elf32_Ehdr);
+    var ehdr: elf.Elf32_Ehdr = zero_ehdr;
     @memcpy(ehdr.e_ident[0..4], elf.MAGIC);
     ehdr.e_ident[elf.EI_CLASS] = elf.ELFCLASS32;
     ehdr.e_ident[elf.EI_DATA] = elf.ELFDATA2LSB;
@@ -73,7 +103,7 @@ fn buildMinimalTestElf(allocator: std.mem.Allocator) ![]u8 {
         .{ .type = .LOAD, .offset = data_off, .vaddr = 0x22000000, .paddr = 0x02000004, .filesz = 4, .memsz = 12, .flags = .{ .R = true, .W = true }, .@"align" = 4 },
     };
 
-    var shdrs: [5]elf.Elf32_Shdr = .{ std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr) };
+    var shdrs: [5]elf.Elf32_Shdr = @splat(zero_shdr);
     shdrs[1] = .{ .sh_name = 1, .sh_type = elf.SHT_PROGBITS, .sh_flags = elf.SHF_ALLOC | elf.SHF_EXECINSTR, .sh_addr = 0x02000000, .sh_offset = text_off, .sh_size = 4, .sh_link = 0, .sh_info = 0, .sh_addralign = 4, .sh_entsize = 0 };
     shdrs[2] = .{ .sh_name = 7, .sh_type = elf.SHT_PROGBITS, .sh_flags = elf.SHF_ALLOC | elf.SHF_WRITE, .sh_addr = 0x22000000, .sh_offset = data_off, .sh_size = 4, .sh_link = 0, .sh_info = 0, .sh_addralign = 4, .sh_entsize = 0 };
     shdrs[3] = .{ .sh_name = 13, .sh_type = elf.SHT_NOBITS, .sh_flags = elf.SHF_ALLOC | elf.SHF_WRITE, .sh_addr = 0x22000004, .sh_offset = shstr_off, .sh_size = 8, .sh_link = 0, .sh_info = 0, .sh_addralign = 4, .sh_entsize = 0 };
@@ -120,7 +150,7 @@ test "stripEmptyOptionSettingLoads drops empty option-setting PT_LOAD segments" 
     const shstr_off: u32 = text_off + text_bytes.len;
     const shoff: u32 = std.mem.alignForward(u32, shstr_off + @as(u32, @intCast(shstr.len)), 4);
 
-    var ehdr = std.mem.zeroes(elf.Elf32_Ehdr);
+    var ehdr: elf.Elf32_Ehdr = zero_ehdr;
     @memcpy(ehdr.e_ident[0..4], elf.MAGIC);
     ehdr.e_ident[elf.EI_CLASS] = elf.ELFCLASS32;
     ehdr.e_ident[elf.EI_DATA] = elf.ELFDATA2LSB;
@@ -143,7 +173,7 @@ test "stripEmptyOptionSettingLoads drops empty option-setting PT_LOAD segments" 
         .{ .type = .GNU_STACK, .offset = 0, .vaddr = 0, .paddr = 0, .filesz = 0, .memsz = 0, .flags = .{ .R = true, .W = true }, .@"align" = 0 },
     };
 
-    var shdrs: [4]elf.Elf32_Shdr = .{ std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr), std.mem.zeroes(elf.Elf32_Shdr) };
+    var shdrs: [4]elf.Elf32_Shdr = @splat(zero_shdr);
     shdrs[1] = .{ .sh_name = 1, .sh_type = elf.SHT_PROGBITS, .sh_flags = elf.SHF_ALLOC | elf.SHF_EXECINSTR, .sh_addr = 0x02000000, .sh_offset = text_off, .sh_size = 4, .sh_link = 0, .sh_info = 0, .sh_addralign = 4, .sh_entsize = 0 };
     shdrs[2] = .{ .sh_name = 7, .sh_type = elf.SHT_PROGBITS, .sh_flags = elf.SHF_ALLOC, .sh_addr = 0x02C9F040, .sh_offset = shstr_off, .sh_size = 0, .sh_link = 0, .sh_info = 0, .sh_addralign = 1, .sh_entsize = 0 };
     shdrs[3] = .{ .sh_name = 28, .sh_type = elf.SHT_STRTAB, .sh_flags = 0, .sh_addr = 0, .sh_offset = shstr_off, .sh_size = shstr.len, .sh_link = 0, .sh_info = 0, .sh_addralign = 1, .sh_entsize = 0 };

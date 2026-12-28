@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/security/src/test_ra8_psa_sha256_kat.c`.
+//! Host unit tests.
 //! Pins `fw_psa_hash_compute` to the published FIPS 180-4 / NIST SHA-256 vectors.
 
 const std = @import("std");
 const c = @import("security_api");
 
-const k_t_two_block_len: usize = 56;
-const k_t_million_a_len: usize = 1_000_000;
+const t_two_block_len: usize = 56;
+const t_million_a_len: usize = 1_000_000;
 
-var s_million_a: [k_t_million_a_len]u8 = undefined;
+var million_a: [t_million_a_len]u8 = undefined;
 
 fn ensurePsaInit() !void {
     const err = c.fw_crypto_init();
@@ -38,16 +38,16 @@ test "PSA SHA-256 KAT: empty / abc / 448-bit NIST vectors" {
     try expectSha256("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     try expectSha256("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     try expectSha256(
-        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"[0..k_t_two_block_len],
+        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"[0..t_two_block_len],
         "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
     );
 }
 
 test "PSA SHA-256 KAT: 1,000,000 x 'a' NIST long-message vector" {
     try ensurePsaInit();
-    @memset(&s_million_a, 'a');
+    @memset(&million_a, 'a');
     try expectSha256(
-        &s_million_a,
+        &million_a,
         "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
     );
 }

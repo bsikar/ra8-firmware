@@ -6,26 +6,26 @@
 const std = @import("std");
 const c = @import("fuzz_bench_api");
 
-const k_bench_text_fb_w: u16 = 256;
-const k_bench_text_fb_h: u16 = 64;
-const k_bench_text_bpp: u32 = 2;
-const k_bench_text_fg: u32 = 0x00FFFFFF;
-const k_bench_text_bg: u32 = 0x00000000;
+const bench_text_fb_w: u16 = 256;
+const bench_text_fb_h: u16 = 64;
+const bench_text_bpp: u32 = 2;
+const bench_text_fg: u32 = 0x00FFFFFF;
+const bench_text_bg: u32 = 0x00000000;
 
-var s_fb: [@as(usize, k_bench_text_fb_w) * @as(usize, k_bench_text_fb_h) * k_bench_text_bpp]u8 = @splat(0);
+var fb: [@as(usize, bench_text_fb_w) * @as(usize, bench_text_fb_h) * bench_text_bpp]u8 = @splat(0);
 
 pub fn main() u8 {
-    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var output_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
-    var errors: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var error_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
+    var output: c.Ra8TestOutput = .{};
+    var output_state: c.Ra8TestOutputFd = .{};
+    var errors: c.Ra8TestOutput = .{};
+    var error_state: c.Ra8TestOutputFd = .{};
     if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
         !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
     {
         return 1;
     }
     _ = c.internal_bench_print_header(&output, "bench_ra8_gfx_text");
-    const e = c.fw_gfx_init(&s_fb, k_bench_text_fb_w, k_bench_text_fb_h, c.k_ra8_gfx_format_rgb565);
+    const e = c.fw_gfx_init(&fb, bench_text_fb_w, bench_text_fb_h, c.k_ra8_gfx_format_rgb565);
     if (e != c.k_ra8_ok) {
         _ = c.internal_test_output_text(&errors, "fw_gfx_init failed (");
         _ = c.internal_test_output_i64(&errors, @intCast(e));
@@ -33,8 +33,8 @@ pub fn main() u8 {
         return 1;
     }
 
-    const k_str = "The quick brown fox jumps over the lazy dog.";
-    const bytes_per_iter: u64 = @as(u64, k_bench_text_fb_w) * @as(u64, k_bench_text_fb_h) * k_bench_text_bpp;
+    const str = "The quick brown fox jumps over the lazy dog.";
+    const bytes_per_iter: u64 = @as(u64, bench_text_fb_w) * @as(u64, bench_text_fb_h) * bench_text_bpp;
 
     var iters: u64 = c.k_ra8_bench_min_iters;
     var ns: u64 = 0;
@@ -42,8 +42,8 @@ pub fn main() u8 {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            _ = c.fw_gfx_clear(k_bench_text_bg);
-            _ = c.fw_gfx_text_out(0, 0, k_str, &c.fw_gfx_font_8x16, k_bench_text_fg, k_bench_text_bg);
+            _ = c.fw_gfx_clear(bench_text_bg);
+            _ = c.fw_gfx_text_out(0, 0, str, &c.fw_gfx_font_8x16, bench_text_fg, bench_text_bg);
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;

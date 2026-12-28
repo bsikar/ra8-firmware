@@ -5,7 +5,7 @@
 //! `tests/bench/{src,tests}/*.zig`. Replaces `translate_c` over the fuzz and
 //! benchmark C headers with verified C-ABI bindings backed by
 //! `host_common_api` and pure-Zig ports of the inline header helpers
-//! (`ra8_test_output.h`, `ra8_bench.h`, `eth_frame_fixture.h`).
+//! (`ra8_test_output`, `ra8_bench`, `eth_frame_fixture`).
 
 const std = @import("std");
 const usb_pal = @import("ra8_usb_pal");
@@ -40,11 +40,11 @@ pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
-// ---- POSIX unistd.h standard descriptors -----------------------------------
+// ---- POSIX unistd standard descriptors -----------------------------------
 pub const STDOUT_FILENO: c_int = 1;
 pub const STDERR_FILENO: c_int = 2;
 
-// ---- tests/support/inc/ra8_test_output.h -----------------------------------
+// ---- tests/support/inc/ra8_test_output -----------------------------------
 pub const Ra8TestOutputLimit = usize;
 pub const k_ra8_test_output_text_cap: Ra8TestOutputLimit = 65535;
 pub const k_ra8_test_output_dec_cap: Ra8TestOutputLimit = 20;
@@ -297,7 +297,7 @@ pub fn internal_test_output_fixed2(
     return status;
 }
 
-// ---- tests/bench/inc/ra8_bench.h -------------------------------------------
+// ---- tests/bench/inc/ra8_bench -------------------------------------------
 pub const Ra8BenchLimits = u32;
 pub const k_ra8_bench_min_iters: Ra8BenchLimits = 3;
 pub const k_ra8_bench_max_iters: Ra8BenchLimits = 10_000_000;
@@ -368,13 +368,13 @@ pub fn internal_bench_report(
     return status;
 }
 
-// ---- tests/fixtures/inc/eth_frame_fixture.h --------------------------------
+// ---- tests/fixtures/inc/eth_frame_fixture --------------------------------
 pub const EffLayout = u8;
-pub const k_eff_mac_bytes: EffLayout = 6;
-pub const k_eff_hdr_bytes: EffLayout = 14;
-pub const k_eff_etype_off_high: EffLayout = 12;
-pub const k_eff_etype_off_low: EffLayout = 13;
-pub const k_eff_byte_shift: EffLayout = 8;
+pub const eff_mac_bytes: EffLayout = 6;
+pub const eff_hdr_bytes: EffLayout = 14;
+pub const eff_etype_off_high: EffLayout = 12;
+pub const eff_etype_off_low: EffLayout = 13;
+pub const eff_byte_shift: EffLayout = 8;
 
 pub fn eff_parse_eth_header(
     frame: ?[*]const u8,
@@ -387,15 +387,15 @@ pub fn eff_parse_eth_header(
     const dst = out_dst orelse return k_ra8_err_null_ptr;
     const src = out_src orelse return k_ra8_err_null_ptr;
     const etype = out_etype orelse return k_ra8_err_null_ptr;
-    if (frame_len < k_eff_hdr_bytes) {
+    if (frame_len < eff_hdr_bytes) {
         return k_ra8_err_invalid_arg;
     }
-    for (0..k_eff_mac_bytes) |i| {
+    for (0..eff_mac_bytes) |i| {
         dst[i] = f[i];
-        src[i] = f[k_eff_mac_bytes + i];
+        src[i] = f[eff_mac_bytes + i];
     }
-    etype.* = (@as(u16, f[k_eff_etype_off_high]) << k_eff_byte_shift) |
-        @as(u16, f[k_eff_etype_off_low]);
+    etype.* = (@as(u16, f[eff_etype_off_high]) << eff_byte_shift) |
+        @as(u16, f[eff_etype_off_low]);
     return k_ra8_ok;
 }
 
@@ -412,7 +412,7 @@ pub extern fn ra8_crc_init(poly: Ra8CrcPoly) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_compute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) Ra8Err;
 pub extern fn ra8_crc_reset() callconv(.c) void;
 
-// ---- libs/os/fw_gfx/inc/fw_gfx.h & fw_gfx_font.h ------------------------------
+// ---- libs/os/fw_gfx/inc/fw_gfx & fw_gfx_font ------------------------------
 pub const FwGfxFormat = u8;
 pub const k_ra8_gfx_format_rgb565: FwGfxFormat = 2;
 pub const k_ra8_gfx_format_rgb888: FwGfxFormat = 3;
@@ -480,7 +480,7 @@ pub fn fw_modem_at_send_cmd(
     return fw_modem_at.sendCmd(cmd, expected_response, timeout_ms);
 }
 
-// ---- libs/hal/ra8_hal/inc/ra8_usb_device.h & libs/drivers/ra8_usb_pal/inc/ra8_usb_pal.h
+// ---- libs/hal/ra8_hal/inc/ra8_usb_device & libs/drivers/ra8_usb_pal/inc/ra8_usb_pal
 pub const Ra8UsbSpeed = u8;
 pub const k_ra8_usb_speed_fs: Ra8UsbSpeed = 0;
 pub const k_ra8_usb_speed_hs: Ra8UsbSpeed = 1;
@@ -504,7 +504,7 @@ pub const ra8_usb_pal_ep_open = usb_pal.abi.ra8_usb_pal_ep_open;
 pub const ra8_usb_pal_ep_send = usb_pal.abi.ra8_usb_pal_ep_send;
 pub const ra8_usb_pal_ep_recv = usb_pal.abi.ra8_usb_pal_ep_recv;
 
-// ---- libs/security/fw_tls/inc/fw_tls.h ----------------------------------------------
+// ---- libs/security/fw_tls/inc/fw_tls ----------------------------------------------
 pub const FwTlsVerifyMode = u8;
 pub const k_ra8_tls_verify_default: FwTlsVerifyMode = 0;
 pub const k_ra8_tls_verify_none: FwTlsVerifyMode = 1;
@@ -572,7 +572,7 @@ pub fn fw_tls_recv(
     return fw_tls.abi.fw_tls_recv(@ptrCast(@alignCast(session)), buf, len, out_received);
 }
 
-// ---- libs/hal/ra8_hal/inc/ra8_canfd.h ------------------------------------------
+// ---- libs/hal/ra8_hal/inc/ra8_canfd ------------------------------------------
 pub const k_ra8_canfd_data_bytes_max: u8 = 64;
 
 pub const Ra8CanfdFrame = extern struct {
@@ -587,7 +587,7 @@ pub const Ra8CanfdFrame = extern struct {
 pub extern fn ra8_canfd_init(channel: u8) callconv(.c) Ra8Err;
 pub extern fn ra8_canfd_receive(channel: u8, out_frame: ?*Ra8CanfdFrame) callconv(.c) Ra8Err;
 
-// ---- libs/core/fw_fs/inc/fw_fs.h & ra8_fs_types.h -------------------------------
+// ---- libs/core/fw_fs/inc/fw_fs & ra8_fs_types -------------------------------
 pub const Ra8FsBackend = extern struct {
     read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) Ra8Err = null,
     write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) Ra8Err = null,
@@ -604,7 +604,7 @@ pub extern fn ra8_fs_mount(
 ) callconv(.c) Ra8Err;
 pub extern fn ra8_fs_unmount(handle: ?*Ra8FsMount) callconv(.c) Ra8Err;
 
-// ---- apps/shared_libs/fw_comic/inc/fw_rar.h & fw_rar5.h --------------------
+// ---- apps/shared_libs/fw_comic/inc/fw_rar & fw_rar5 --------------------
 pub const fw_rar_read_fn = ?*const fn (
     ctx: ?*anyopaque,
     offset: u64,
@@ -681,7 +681,7 @@ pub const FwRar5State = extern struct {
     delta: [k_ra8_rar5_delta_scratch]u8 = @splat(0),
 };
 
-// ---- libs/core/fw_core/inc/ra8_decomp_limits.h ----------------------------------
+// ---- libs/core/fw_core/inc/ra8_decomp_limits ----------------------------------
 pub const Ra8DecompLimits = extern struct {
     max_output_bytes: u64 = 0,
     max_ratio: u32 = 0,
@@ -719,7 +719,7 @@ pub extern fn ra8_decomp_check_declared(
     out_size: u64,
 ) callconv(.c) Ra8Err;
 
-// ---- libs/net/fw_c6link/inc/fw_c6link.h & fw_c6link_internal.h -----------------
+// ---- libs/net/fw_c6link/inc/fw_c6link & fw_c6link_internal -----------------
 pub const k_ra8_c6link_frame_bytes: u16 = 1600;
 pub const k_ra8_c6link_header_bytes: u16 = 12;
 pub const k_ra8_c6link_max_payload: u16 = 1588;
@@ -829,8 +829,8 @@ pub const Rpc = extern struct {
     payload: ?*anyopaque = null,
 };
 
-pub const priv_c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
-pub fn priv_c6link_rpc_consume(
+pub const c6link_tlv_open = fw_c6link.abi.priv_c6link_tlv_open;
+pub fn c6link_rpc_consume(
     link: ?*FwC6link,
     payload: ?[*]const u8,
     len: u16,

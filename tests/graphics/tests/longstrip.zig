@@ -83,7 +83,7 @@ fn tWtWriteHeader(width: u32, height: u32, band_h: u32, bands: u32) void {
     tWtPutU16(atlas[8..], @intCast(width));
     tWtPutU16(atlas[atlas_off_tile_h..], @intCast(band_h));
     atlas[atlas_off_bpp] = t_wt_bpp;
-    atlas[atlas_off_codec] = @intCast(c.k_jof_codec_raw);
+    atlas[atlas_off_codec] = @intCast(c.jof_codec_raw);
     tWtPutU32(atlas[16..], bands);
 }
 
@@ -142,7 +142,7 @@ fn tWtBuildTwoColumnAtlas() u32 {
     tWtPutU16(atlas[8..], tw);
     tWtPutU16(atlas[atlas_off_tile_h..], th);
     atlas[atlas_off_bpp] = 1;
-    atlas[atlas_off_codec] = @intCast(c.k_jof_codec_raw);
+    atlas[atlas_off_codec] = @intCast(c.jof_codec_raw);
     const cols: u32 = (width + tw - 1) / tw;
     const rows: u32 = (height + th - 1) / th;
     const tiles: u32 = cols * rows;

@@ -455,7 +455,7 @@ pub extern fn ra8_nsc_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) c
 pub extern fn ra8_nsc_pdm_init() callconv(.c) Ra8Err;
 pub extern fn ra8_nsc_eth_init() callconv(.c) Ra8Err;
 
-// ---- RMAC driver API (`ra8_rmac.h`) ----------------------------------------
+// ---- RMAC driver API (`ra8_rmac`) ----------------------------------------
 pub const Ra8RmacConfig = extern struct {
     rx_filter: Ra8RmacMrafc = 0,
     err_irq_enable: u32 = 0,
@@ -573,7 +573,7 @@ pub extern fn ra8_rmac_phy_auto_neg_start(port: Ra8RmacPort, phy_addr: u8) callc
 pub extern fn ra8_rmac_phy_auto_neg_wait(port: Ra8RmacPort, phy_addr: u8, timeout_ms: u32, out_link: ?*Ra8RmacPhyLink) callconv(.c) Ra8Err;
 pub extern fn ra8_rmac_phy_link_status(port: Ra8RmacPort, phy_addr: u8, out_link: ?*Ra8RmacPhyLink) callconv(.c) Ra8Err;
 
-// ---- Standalone RMAC PHY API (`ra8_rmac_phy.h`, distinct `ra8_rmac_phy_link_t`) ----
+// ---- Standalone RMAC PHY API (`ra8_rmac_phy`, distinct `ra8_rmac_phy_link_t`) ----
 pub const rmac_phy = struct {
     const Self = @This();
     pub const Ra8Err = common.Ra8Err;
@@ -640,7 +640,7 @@ pub const rmac_phy = struct {
     pub extern fn ra8_rmac_phy_lsi_get(out: ?*Self.Ra8RmacPhyLsi) callconv(.c) Self.Ra8Err;
 };
 
-// ---- TSN (`ra8_tsn.h`) -----------------------------------------------------
+// ---- TSN (`ra8_tsn`) -----------------------------------------------------
 pub const Ra8TsnCalTemp = i16;
 pub const k_ra8_tsn_cal_temp_high_125: Ra8TsnCalTemp = 125;
 pub const k_ra8_tsn_cal_temp_high_105: Ra8TsnCalTemp = 105;

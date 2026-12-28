@@ -45,12 +45,12 @@ pub const RA8_LOG_LEVEL_INFO: u8 = 3;
 pub const RA8_LOG_LEVEL_DEBUG: u8 = 4;
 pub const RA8_LOG_LEVEL: u8 = RA8_LOG_LEVEL_WARN;
 
-// ---- HAL init/reset helpers (`ra8_icu.h`, `ra8_isr.h`, `ra8_reset.h`) ------
+// ---- HAL init/reset helpers (`ra8_icu`, `ra8_isr`, `ra8_reset`) ------
 pub const ra8_isr_init = ra8_hal.abi.ra8_isr_init;
 pub extern fn ra8_icu_init() callconv(.c) Ra8Err;
 pub extern fn ra8_reset_test_only_reset_state() callconv(.c) void;
 
-// ---- Port / pin constants (`ra8_port_constants.h`, `ra8_pin_interface.h`) --
+// ---- Port / pin constants (`ra8_port_constants`, `ra8_pin_interface`) --
 pub const Ra8Port = u8;
 pub const Ra8Pin = u8;
 pub const Ra8PortPin = u16;
@@ -125,7 +125,7 @@ pub const Ra8PinInterface = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-// ---- Board PMOD1 connectors (`ra8_board_ek_ra8d2_connectors.h`) ------------
+// ---- Board PMOD1 connectors (`ra8_board_ek_ra8d2_connectors`) ------------
 pub const k_ra8_board_pmod1_spi_cs: Ra8PortPin = RA8_PIN(k_ra8_port_8, k_ra8_pin_4);
 pub const k_ra8_board_pmod1_spi_copi: Ra8PortPin = RA8_PIN(k_ra8_port_8, k_ra8_pin_1);
 pub const k_ra8_board_pmod1_spi_cipo: Ra8PortPin = RA8_PIN(k_ra8_port_8, k_ra8_pin_2);
@@ -136,7 +136,7 @@ pub const k_ra8_board_pmod1_gpio_a: Ra8PortPin = RA8_PIN(k_ra8_port_4, k_ra8_pin
 pub const k_ra8_board_pmod1_gpio_b: Ra8PortPin = RA8_PIN(k_ra8_port_4, k_ra8_pin_13);
 pub const k_ra8_board_pmod1_sci_channel: u8 = 2;
 
-// ---- SPI bus interface (`ra8_spi.h`, `ra8_io_spi_bus.h`, internal) ---------
+// ---- SPI bus interface (`ra8_spi`, `ra8_io_spi_bus`, internal) ---------
 pub const Ra8SpiBitWidth = u8;
 pub const k_ra8_spi_width_8: Ra8SpiBitWidth = 7;
 pub const k_ra8_spi_width_16: Ra8SpiBitWidth = 15;
@@ -157,7 +157,7 @@ pub const Ra8IoSpiBus = extern struct {
 const va_pass_by_ptr = (builtin.cpu.arch == .x86_64 and builtin.os.tag != .windows);
 pub const CValistParam = if (va_pass_by_ptr) *std.builtin.VaList else std.builtin.VaList;
 
-// ---- ESP-Hosted log levels (`idf_compat/esp_log.h.in`) ---------------------
+// ---- ESP-Hosted log levels (`idf_compat/esp_log.in`) ---------------------
 pub const EspLogLevel = u8;
 pub const ESP_LOG_NONE: EspLogLevel = 0;
 pub const ESP_LOG_ERROR: EspLogLevel = 1;
@@ -209,7 +209,7 @@ pub inline fn RA8_ESP_HOSTED_GPIO_PIN(pin_code: anytype) c_int {
     return if (code == k_ra8_pin_none) -1 else @as(c_int, RA8_PIN_PIN(code));
 }
 
-// ---- ESP-Hosted pins (`ra8_esp_hosted_pins.h.in`) --------------------------
+// ---- ESP-Hosted pins (`ra8_esp_hosted_pins.in`) --------------------------
 pub const k_ra8_esp_hosted_pin_chip_select: Ra8PortPin = k_ra8_board_pmod1_spi_cs;
 pub const k_ra8_esp_hosted_pin_copi: Ra8PortPin = k_ra8_board_pmod1_spi_copi;
 pub const k_ra8_esp_hosted_pin_cipo: Ra8PortPin = k_ra8_board_pmod1_spi_cipo;
@@ -221,7 +221,7 @@ pub const k_ra8_esp_hosted_irq_none: u8 = 0xFF;
 
 pub const ra8_esp_hosted_pin_irq_num = ep.pins.ra8_esp_hosted_pin_irq_num;
 
-// ---- ESP-Hosted fmt (`ra8_esp_hosted_fmt_internal.h.in`) -------------------
+// ---- ESP-Hosted fmt (`ra8_esp_hosted_fmt_internal.in`) -------------------
 pub const k_ra8_esp_hosted_fmt_digits_max: u16 = 20;
 pub const k_ra8_esp_hosted_fmt_width_max: u16 = 64;
 pub const k_ra8_esp_hosted_fmt_spec_max: u16 = 12;
@@ -274,7 +274,7 @@ pub const ra8_esp_hosted_log_level_set = ep.log.ra8_esp_hosted_log_level_set;
 pub const ra8_esp_hosted_mem_dump = ep.log.ra8_esp_hosted_mem_dump;
 pub const ra8_esp_hosted_alloc_failed = ep.log.ra8_esp_hosted_alloc_failed;
 
-// ---- ESP-Hosted OSI & transport (`esp_hosted_os_abstraction.h.in`) ---------
+// ---- ESP-Hosted OSI & transport (`esp_hosted_os_abstraction.in`) ---------
 pub const EspEventBase = ?[*]const u8;
 
 pub const GpioPin = extern struct {

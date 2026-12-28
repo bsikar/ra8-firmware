@@ -6,32 +6,32 @@
 const std = @import("std");
 const c = @import("fuzz_bench_api");
 
-const k_bench_jpeg_w: u16 = 64;
-const k_bench_jpeg_h: u16 = 64;
-const k_bench_jpeg_quality: u8 = 75;
-const k_bench_jpeg_rgb_bytes: u32 = @as(u32, k_bench_jpeg_w) * @as(u32, k_bench_jpeg_h) * 3;
-const k_bench_jpeg_buf_cap: u32 = k_bench_jpeg_rgb_bytes;
+const bench_jpeg_w: u16 = 64;
+const bench_jpeg_h: u16 = 64;
+const bench_jpeg_quality: u8 = 75;
+const bench_jpeg_rgb_bytes: u32 = @as(u32, bench_jpeg_w) * @as(u32, bench_jpeg_h) * 3;
+const bench_jpeg_buf_cap: u32 = bench_jpeg_rgb_bytes;
 
-var s_rgb_in: [k_bench_jpeg_rgb_bytes]u8 = @splat(0);
-var s_rgb_out: [k_bench_jpeg_rgb_bytes]u8 = @splat(0);
-var s_jpeg: [k_bench_jpeg_buf_cap]u8 = @splat(0);
+var rgb_in: [bench_jpeg_rgb_bytes]u8 = @splat(0);
+var rgb_out: [bench_jpeg_rgb_bytes]u8 = @splat(0);
+var jpeg: [bench_jpeg_buf_cap]u8 = @splat(0);
 
 fn fillGradient() void {
-    for (0..k_bench_jpeg_h) |y| {
-        for (0..k_bench_jpeg_w) |x| {
-            const i = (y * k_bench_jpeg_w + x) * 3;
-            s_rgb_in[i + 0] = @truncate(x * 4);
-            s_rgb_in[i + 1] = @truncate(y * 4);
-            s_rgb_in[i + 2] = @truncate((x + y) * 2);
+    for (0..bench_jpeg_h) |y| {
+        for (0..bench_jpeg_w) |x| {
+            const i = (y * bench_jpeg_w + x) * 3;
+            rgb_in[i + 0] = @truncate(x * 4);
+            rgb_in[i + 1] = @truncate(y * 4);
+            rgb_in[i + 2] = @truncate((x + y) * 2);
         }
     }
 }
 
 pub fn main() u8 {
-    var output: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var output_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
-    var errors: c.Ra8TestOutput = std.mem.zeroes(c.Ra8TestOutput);
-    var error_state: c.Ra8TestOutputFd = std.mem.zeroes(c.Ra8TestOutputFd);
+    var output: c.Ra8TestOutput = .{};
+    var output_state: c.Ra8TestOutputFd = .{};
+    var errors: c.Ra8TestOutput = .{};
+    var error_state: c.Ra8TestOutputFd = .{};
     if (!c.internal_test_output_fd_init(&output, &output_state, c.STDOUT_FILENO) or
         !c.internal_test_output_fd_init(&errors, &error_state, c.STDERR_FILENO))
     {
@@ -42,12 +42,12 @@ pub fn main() u8 {
 
     var produced: u32 = 0;
     const e = c.fw_jpeg_sw_encode(
-        &s_rgb_in,
-        k_bench_jpeg_w,
-        k_bench_jpeg_h,
-        k_bench_jpeg_quality,
-        &s_jpeg,
-        k_bench_jpeg_buf_cap,
+        &rgb_in,
+        bench_jpeg_w,
+        bench_jpeg_h,
+        bench_jpeg_quality,
+        &jpeg,
+        bench_jpeg_buf_cap,
         &produced,
     );
     if (e != c.k_ra8_ok or produced == 0) {
@@ -57,11 +57,11 @@ pub fn main() u8 {
         return 1;
     }
     _ = c.internal_test_output_text(&output, "# encoded ");
-    _ = c.internal_test_output_u64(&output, k_bench_jpeg_w);
+    _ = c.internal_test_output_u64(&output, bench_jpeg_w);
     _ = c.internal_test_output_text(&output, "x");
-    _ = c.internal_test_output_u64(&output, k_bench_jpeg_h);
+    _ = c.internal_test_output_u64(&output, bench_jpeg_h);
     _ = c.internal_test_output_text(&output, " JPEG @ q=");
-    _ = c.internal_test_output_u64(&output, k_bench_jpeg_quality);
+    _ = c.internal_test_output_u64(&output, bench_jpeg_quality);
     _ = c.internal_test_output_text(&output, " -> ");
     _ = c.internal_test_output_u64(&output, produced);
     _ = c.internal_test_output_text(&output, " bytes\n");
@@ -74,7 +74,7 @@ pub fn main() u8 {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            _ = c.fw_jpeg_sw_decode(&s_jpeg, produced, &s_rgb_out, k_bench_jpeg_rgb_bytes, &dw, &dh);
+            _ = c.fw_jpeg_sw_decode(&jpeg, produced, &rgb_out, bench_jpeg_rgb_bytes, &dw, &dh);
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;
