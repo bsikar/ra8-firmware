@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
-
-//! Zig port of `tools/firmware_pipeline/tests/src/test_io.c`.
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for bounded image acquisition and resource cleanup in `firmware_pipeline_io`.
 
 const std = @import("std");
 const io = @import("io");
@@ -42,11 +42,11 @@ fn fakeOpen(context: ?*anyopaque, path: []const u8) ?*anyopaque {
     return if (fake.stage == .open or path.len == 0) null else fake;
 }
 
-fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: i64, origin: i32) i32 {
+fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: i64, origin: io.SeekOrigin) i32 {
     const fake: *FakeIo = @ptrCast(@alignCast(context orelse return -1));
     fake.seek_count += 1;
-    if ((fake.stage == .seek_end and origin == 2) or
-        (fake.stage == .seek_start and origin == 0))
+    if ((fake.stage == .seek_end and origin == .end) or
+        (fake.stage == .seek_start and origin == .set))
     {
         return -1;
     }
@@ -105,8 +105,8 @@ fn expectInvalidOps(ops: *const io.IoOps, fake: *FakeIo) !void {
     var image: io.Image = .{};
     const saved = image;
     try std.testing.expectEqual(
-        io.k_firmware_pipeline_io_failed,
-        io.priv_firmware_pipeline_read_image(ops, "image.bin", &image),
+        io.IoStatus.failed,
+        io.readImage(ops, "image.bin", &image),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&image));
     try std.testing.expectEqual(@as(u32, 0), fake.open_count);
@@ -138,10 +138,10 @@ test "invalid io providers and inputs are rejected before acquisition" {
 
     ops = makeOps(&fake);
     var image: io.Image = .{};
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(null, "image.bin", &image));
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, null, &image));
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "", &image));
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "image.bin", null));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(null, "image.bin", &image));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(&ops, null, &image));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(&ops, "", &image));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(&ops, "image.bin", null));
     try std.testing.expectEqual(@as(u32, 0), fake.open_count);
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, 0), image.size);
@@ -151,7 +151,7 @@ test "empty input success and close failure paths" {
     var fake_ok: FakeIo = .{ .stage = .empty_success };
     const ops_ok = makeOps(&fake_ok);
     var image_ok: io.Image = .{};
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_ok, io.priv_firmware_pipeline_read_image(&ops_ok, "empty.bin", &image_ok));
+    try std.testing.expectEqual(io.IoStatus.ok, io.readImage(&ops_ok, "empty.bin", &image_ok));
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image_ok.bytes));
     try std.testing.expectEqual(@as(usize, 0), image_ok.size);
     try std.testing.expectEqual(@as(u32, 1), fake_ok.close_count);
@@ -162,7 +162,7 @@ test "empty input success and close failure paths" {
     var fake_fail: FakeIo = .{ .stage = .empty_close_failure };
     const ops_fail = makeOps(&fake_fail);
     var image_fail: io.Image = .{};
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops_fail, "empty.bin", &image_fail));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(&ops_fail, "empty.bin", &image_fail));
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image_fail.bytes));
     try std.testing.expectEqual(@as(usize, 0), image_fail.size);
     try std.testing.expectEqual(@as(u32, 1), fake_fail.close_count);
@@ -176,7 +176,7 @@ fn runFailure(stage: FailureStage, expected_close: u32, expected_release: u32) !
     const ops = makeOps(&fake);
     var image: io.Image = .{};
     const saved = image;
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
+    try std.testing.expectEqual(io.IoStatus.failed, io.readImage(&ops, "image.bin", &image));
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&image));
     try std.testing.expectEqual(expected_close, fake.close_count);
     try std.testing.expectEqual(expected_release, fake.release_count);
@@ -195,12 +195,12 @@ test "all acquisition failures and full success lifecycle release exact resource
     var fake: FakeIo = .{};
     const ops = makeOps(&fake);
     var image: io.Image = .{};
-    try std.testing.expectEqual(io.k_firmware_pipeline_io_ok, io.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
+    try std.testing.expectEqual(io.IoStatus.ok, io.readImage(&ops, "image.bin", &image));
     try std.testing.expectEqual(@as(?[*]const u8, &fake.storage), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, fake.storage.len), image.size);
     try std.testing.expectEqual(@as(u32, 1), fake.close_count);
     try std.testing.expectEqual(@as(u32, 0), fake.release_count);
-    io.priv_firmware_pipeline_release_image(&ops, &image);
+    io.releaseImage(&ops, &image);
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, 0), image.size);
     try std.testing.expectEqual(@as(u32, 1), fake.release_count);
@@ -208,14 +208,14 @@ test "all acquisition failures and full success lifecycle release exact resource
 
 test "host_io rejects null handles and maxInt(i64) tell cleanly" {
     try runFailure(.max_i64_tell, 1, 0);
-    const host = io.priv_firmware_pipeline_host_io();
-    const seek_fn = host.seek orelse return error.TestUnexpectedResult;
-    const tell_fn = host.tell orelse return error.TestUnexpectedResult;
-    const read_fn = host.read orelse return error.TestUnexpectedResult;
-    const close_fn = host.close orelse return error.TestUnexpectedResult;
+    const host = io.hostIo();
+    const seek = host.seek orelse return error.TestUnexpectedResult;
+    const tell = host.tell orelse return error.TestUnexpectedResult;
+    const read = host.read orelse return error.TestUnexpectedResult;
+    const close = host.close orelse return error.TestUnexpectedResult;
     var buf: [4]u8 = @splat(0);
-    try std.testing.expectEqual(@as(i32, -1), seek_fn(host.context, null, 0, 0));
-    try std.testing.expectEqual(@as(i64, -1), tell_fn(host.context, null));
-    try std.testing.expectEqual(@as(usize, 0), read_fn(host.context, &buf, buf.len, null));
-    try std.testing.expectEqual(@as(i32, -1), close_fn(host.context, null));
+    try std.testing.expectEqual(@as(i32, -1), seek(host.context, null, 0, .set));
+    try std.testing.expectEqual(@as(i64, -1), tell(host.context, null));
+    try std.testing.expectEqual(@as(usize, 0), read(host.context, &buf, buf.len, null));
+    try std.testing.expectEqual(@as(i32, -1), close(host.context, null));
 }

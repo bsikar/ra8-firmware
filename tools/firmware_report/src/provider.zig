@@ -11,13 +11,13 @@ pub const fnv_prime: u64 = 0x0000_0100_0000_01b3;
 /// Stable values returned in `ReportSummary`.
 pub const ReportSummary = extern struct {
     /// Complete input size in bytes.
-    byte_count: u64,
+    byte_count: u64 = 0,
     /// Count of bytes equal to zero.
-    zero_count: u64,
+    zero_count: u64 = 0,
     /// Count of bytes equal to erased-flash value `0xff`.
-    erased_count: u64,
+    erased_count: u64 = 0,
     /// FNV-1a 64-bit digest of the complete image.
-    fnv1a64: u64,
+    fnv1a64: u64 = 0,
 };
 
 comptime {

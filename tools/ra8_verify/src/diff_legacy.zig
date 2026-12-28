@@ -190,7 +190,7 @@ pub fn runDiffLegacy(
         const text = try fs_util.readFileAlloc(arena, io, full_path);
         const legacy = try hil_conf.parseLegacyHilConf(arena, text);
 
-        var app_diag: std.zon.parse.Diagnostics = undefined;
+        var app_diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const app_meta = try app_zon.loadAppMeta(gpa, arena, io, dir_abs, dir_base, &app_diag);
         const expected = try hil_conf.convertLegacyToManifest(arena, rel_dir, app_meta.name, legacy, app_meta, &lanes_cfg);
 
@@ -210,7 +210,7 @@ pub fn runDiffLegacy(
             continue;
         };
         const zsrc = try fs_util.readFileAllocZ(arena, io, vpath);
-        var vdiag: std.zon.parse.Diagnostics = undefined;
+        var vdiag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const actual = schema.parseVerifyZon(gpa, arena, zsrc, &vdiag) catch {
             try diffs.append(arena, .{ .rel_dir = rel_dir, .field = "verify.zon", .detail = "failed to parse verify.zon" });
             continue;

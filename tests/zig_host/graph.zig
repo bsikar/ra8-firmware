@@ -16,7 +16,7 @@
 //!   host-select-affected  Print the JSON affected-test plan for -Dchanged=...
 //!   host-list             Print the selected host unit test names
 //!   host-mocks-support    Build and install the Zig mock/support archives and fake_mmap objects
-//!   host-check-core-hal   Build ra8_fake_mmap.o and all migrated Zig archives
+//!   host-check-core-hal   Build ra8_fake_mmap.o and all Zig archives
 //!
 //! Options: -Dsuite=<name> -Dfilter=<substring> -Dshard=<k>/<n> -Dchanged=<paths>
 //! -Dzig-optimize=<mode> -Dhost-optimize=<mode>
@@ -101,7 +101,7 @@ pub fn add(
     changed_opt: ?[]const u8,
 ) void {
     const target = b.resolveTargetQuery(ra8_build.hostDefaultTargetQuery(b));
-    const c_optimize = b.option(
+    const host_optimize = b.option(
         std.lang.Optimize,
         "host-optimize",
         "Optimization mode for host test executables and their glue modules (default: debug)",
@@ -122,14 +122,13 @@ pub fn add(
         "Only build and run host tests whose name contains this substring",
     );
 
-    const bundle = core_hal.CoreHalBundle.init(b, target, c_optimize, zig_optimize);
+    const bundle = core_hal.CoreHalBundle.init(b, target, zig_optimize);
     const repo_root = repo.rootPath(b);
 
     const check_core_step = b.step(
         "host-check-core-hal",
-        "Build ra8_fake_mmap.o and all migrated Zig archives",
+        "Build ra8_fake_mmap.o and all Zig archives",
     );
-    if (bundle.lib) |lib| check_core_step.dependOn(&lib.step);
     check_core_step.dependOn(&bundle.fake_mmap_obj.step);
     for (bundle.zig_archives.standard) |lib| {
         check_core_step.dependOn(&lib.step);
@@ -192,7 +191,7 @@ pub fn add(
         const collect_ctx: special_tests.SpecialContext = .{
             .bundle = bundle,
             .target = target,
-            .c_optimize = c_optimize,
+            .host_optimize = host_optimize,
             .zig_optimize = zig_optimize,
             .suite = suite,
             .filter = filter,
@@ -239,7 +238,7 @@ pub fn add(
     const special_ctx: special_tests.SpecialContext = .{
         .bundle = bundle,
         .target = target,
-        .c_optimize = c_optimize,
+        .host_optimize = host_optimize,
         .zig_optimize = zig_optimize,
         .suite = suite,
         .filter = filter,

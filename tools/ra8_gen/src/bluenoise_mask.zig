@@ -37,7 +37,7 @@ const PyMt19937 = struct {
     index: usize,
 
     fn initU32(seed: u32) PyMt19937 {
-        var self: PyMt19937 = undefined;
+        var self: PyMt19937 = .{ .mt = @splat(0), .index = 0 };
         self.initGenrand(19650218);
         var i: usize = 1;
         // Single-word key `{seed}` (matching Python 3 int seed path).

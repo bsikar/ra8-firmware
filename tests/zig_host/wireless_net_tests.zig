@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `net` and `wireless` test suites ported from C (`RA8FW-1572`).
+//! Native Zig `net` and `wireless` test suites.
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -125,7 +125,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_common_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -133,7 +133,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const net_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/net_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     net_api_mod.addImport("host_common_api", host_common_mod);
     net_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -145,7 +145,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const wireless_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/wireless_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     wireless_api_mod.addImport("host_common_api", host_common_mod);
     wireless_api_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
@@ -159,7 +159,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     wireless_api_mod.addImport("fw_wifi", fw_wifi_mod);
     wireless_api_mod.addImport("ra8_ble_host", ra8_ble_host_mod);
 
-    const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize);
+    const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.host_optimize);
     var count: usize = 0;
 
     for (specs) |spec| {
@@ -168,7 +168,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         const test_mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -181,7 +181,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
                 .link_libc = true,
             });
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
@@ -206,7 +206,6 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             link_cmd.addArtifactArg(obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            if (ctx.bundle.lib) |lib| link_cmd.addArtifactArg(lib);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             for (ctx.bundle.zig_archives.standard) |archive| link_cmd.addArtifactArg(archive);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--end-group");

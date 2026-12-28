@@ -10,17 +10,10 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const posix_dep = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize });
-    const if_dep = b.dependency("ra8_if", .{ .target = target, .optimize = optimize });
-    const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" });
     const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const arch_dep = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize });
 
-    const posix_lib = posix_dep.artifact("ra8_posix");
-    const if_lib = if_dep.artifact("if");
-    const io_lib = io_dep.artifact("ra8_io");
-    const mem_lib = mem_dep.artifact("fw_mem");
     const core_lib = core_dep.artifact("fw_core_zig");
     const arch_lib = arch_dep.artifact("fw_arch_armv8m");
 
@@ -28,16 +21,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/glyph_bench.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
     });
     mod.addImport("fw_core", core_dep.module("fw_core"));
     mod.addImport("fw_mem", mem_dep.module("fw_mem"));
-    mod.addImport("ra8_posix", posix_dep.module("ra8_posix"));
-    mod.linkLibrary(posix_lib);
-    mod.linkLibrary(if_lib);
-    mod.linkLibrary(io_lib);
-    mod.linkLibrary(mem_lib);
     mod.linkLibrary(core_lib);
     mod.linkLibrary(arch_lib);
 

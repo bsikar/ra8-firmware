@@ -76,7 +76,7 @@ pub fn execute(
     if (firmware_report_create(data_ptr, image.len, &handle) != .ok) {
         return fail(stderr, "report generation failed");
     }
-    var summary = std.mem.zeroes(abi.ReportSummary);
+    var summary: abi.ReportSummary = .{};
     const query_status = firmware_report_query(handle, &summary);
     const release_status = firmware_report_release(&handle);
     if (query_status != .ok or release_status != .ok) {

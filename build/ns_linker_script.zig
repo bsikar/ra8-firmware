@@ -10,16 +10,14 @@
 //! `.text` lives. The app says which layout it wants and gets the current
 //! section list either way.
 //!
-//! So the NS script is a GENERATED file, and the graph cannot name it as a path
-//! under the app directory: `cmake/ra8_add_ns_image.cmake:97` writes it into the
-//! app's binary directory, which does not exist in this build. The template and
-//! the addresses are both READ here, the same way ld_fragments.zig reads the
-//! CPU1 and NS-inline maps, so the board layer stays the one definition of both.
+//! So the NS script is a GENERATED file written via `b.addWriteFiles()` rather
+//! than checked in under the app directory. The template and the addresses are
+//! both READ here, the same way `ld_fragments.zig` reads the CPU1 and NS-inline
+//! maps, so the board layer stays the single definition of both.
 //!
-//! A separate file because CMake factored the same function out for the same
-//! reason: `secure_boot_ns_hil` links its NS image by hand (no CMSE veneers to
-//! hand over, so `ra8_add_ns_image()` does not fit) and still has to get this
-//! script rather than a third fork.
+//! Kept in a separate file because `secure_boot_ns_hil` links its NS image by
+//! hand (no CMSE veneers to hand over) and still needs this generated script
+//! rather than maintaining a third fork.
 
 const std = @import("std");
 const src_tree = @import("src_tree.zig");
@@ -28,10 +26,8 @@ const memory_map_vars = @import("memory_map_vars.zig");
 
 /// The board directory the template and the memory map live in.
 ///
-/// `ra8_add_ns_image.cmake:64` spells the board out rather than deriving it
-/// from the app's `BOARD`, so this spells it out too. A dual-image TrustZone
-/// product is an EK-RA8D2 shape today, and a second board would have to add
-/// its own `ns_image.ld.in` before the helper could serve it at all.
+/// Dual-image TrustZone builds target EK-RA8D2 today; a second board would add
+/// its own `ns_image.ld.in` before this helper could serve it.
 pub const board_dir = "libs/boards/ra8_board_ek_ra8d2/ld";
 pub const template_name = "ns_image.ld.in";
 pub const memory_map_name = "ns_memory_map.zon";
@@ -48,20 +44,13 @@ pub const Layout = enum {
     xip,
 };
 
-/// The generated file's name, as `ra8_add_ns_image.cmake:97` names it.
+/// The generated linker script filename for one Non-Secure image.
 pub fn fileName(b: *std.Build, image_name: []const u8) []const u8 {
     return b.fmt("{s}_ns_image.ld", .{image_name});
 }
 
-/// The two prose substitutions, transcribed from `ra8_add_ns_image.cmake:71-94`
-/// rather than read.
-///
-/// The addresses are read because a wrong one links a wrong image silently.
-/// These two land inside comments, so they cannot do that; what they can do is
-/// go stale, which a reader notices. Parsing them out of the listfile is not an
-/// option anyway: they are multi-line `set()` calls inside both arms of an
-/// `if()`, and the one-line reader in memory_map_vars.zig would take the last arm's
-/// value for both.
+/// Prose substitutions embedded in generated linker script comments for each
+/// Non-Secure execution layout (`sram_run` vs `xip`).
 const sram_run_rom_comment = "Load home in Secure MRAM (flasher writes physical MRAM here).";
 const xip_rom_comment = "Execute-in-place home: OSPI flash Non-secure alias (bit[28] = 1).";
 const sram_run_mode_doc = "This target runs from SRAM: the Secure boot copies the whole NS image MRAM->SRAM2 (Non-secure alias) after SRAMSABAR2 marks SRAM2 Non-secure, then BLXNS-es to the reset vector.";
@@ -122,8 +111,7 @@ fn read(b: *std.Build, file: []const u8) []const u8 {
         std.debug.panic("ns_linker_script: cannot read {s}: {s}", .{ file, @errorName(err) });
 }
 
-/// The configured script: the board template with this layout's values in it,
-/// which is what `configure_file(... @ONLY)` produces.
+/// The configured script: the board template with this layout's values substituted.
 pub fn configure(b: *std.Build, layout: Layout) []const u8 {
     const template_path = b.fmt("{s}/{s}", .{ board_dir, template_name });
     const map_path = b.fmt("{s}/{s}", .{ board_dir, memory_map_name });
@@ -135,8 +123,8 @@ pub fn configure(b: *std.Build, layout: Layout) []const u8 {
             @panic("OOM");
     }
 
-    // Fail closed on a placeholder this file does not know. `@ONLY` leaves an
-    // unknown `@NAME@` in the output, and ld reads `@` as an ordinary character
+    // Fail closed on any placeholder this file does not know: ld reads `@` as an
+    // ordinary character
     // in most positions, so a template that grows an axis would otherwise link
     // a script with a literal `@RA8_NS_...@` in it and only misbehave later.
     if (std.mem.indexOf(u8, text, "@RA8_NS_")) |at| {

@@ -3,18 +3,20 @@
 //!
 //! Deterministic firmware_report command-line validation.
 
-pub const k_firmware_report_cli_ok: i32 = 0;
-pub const k_firmware_report_cli_usage: i32 = 2;
+pub const CliStatus = enum(i32) {
+    ok = 0,
+    usage = 2,
+};
 
-pub fn priv_firmware_report_parse_args(
+pub fn parseArgs(
     argv: ?[]const ?[]const u8,
     out_path: ?*?[]const u8,
-) i32 {
-    const args = argv orelse return k_firmware_report_cli_usage;
-    if (args.len != 2) return k_firmware_report_cli_usage;
-    const dst = out_path orelse return k_firmware_report_cli_usage;
-    const arg1 = args[1] orelse return k_firmware_report_cli_usage;
-    if (arg1.len == 0) return k_firmware_report_cli_usage;
+) CliStatus {
+    const args = argv orelse return .usage;
+    if (args.len != 2) return .usage;
+    const dst = out_path orelse return .usage;
+    const arg1 = args[1] orelse return .usage;
+    if (arg1.len == 0) return .usage;
     dst.* = arg1;
-    return k_firmware_report_cli_ok;
+    return .ok;
 }

@@ -164,7 +164,7 @@ pub fn loadResolvedCases(
     for (rel_dirs) |rel_dir| {
         const vpath = (try parity.resolveVerifyZonPath(arena, io, repo_root, opts.verify_overlay, rel_dir)) orelse continue;
         const zsrc = try fs_util.readFileAllocZ(arena, io, vpath);
-        var vdiag: std.zon.parse.Diagnostics = undefined;
+        var vdiag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const manifest = try schema.parseVerifyZon(gpa, arena, zsrc, &vdiag);
 
         const is_root = std.mem.eql(u8, rel_dir, ".");
@@ -176,7 +176,7 @@ pub fn loadResolvedCases(
             })
         else
             std.fs.path.basename(rel_dir);
-        var app_diag: std.zon.parse.Diagnostics = undefined;
+        var app_diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const app_meta = try app_zon.loadAppMeta(gpa, arena, io, dir_abs, dir_base, &app_diag);
 
         var board: []const u8 = if (manifest.eil.device_override) |dev|

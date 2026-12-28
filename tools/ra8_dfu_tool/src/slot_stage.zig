@@ -28,7 +28,7 @@ pub fn stageSlotHex(
     enc_seed: ?[]const u8,
     io: std.Io,
 ) ![]u8 {
-    var owned_slot: []u8 = undefined;
+    var owned_slot: []u8 = &.{};
     var img_len: usize = 0;
 
     if (!signed) {

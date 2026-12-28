@@ -1,24 +1,24 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
-
-//! Zig port of `tools/firmware_pipeline/tests/src/test_abi.c`.
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Contract tests for `adapter.analyze` error handling and output preservation.
 
 const std = @import("std");
 const adapter = @import("adapter");
-const c = adapter.c;
+const abi = adapter.abi;
 
-test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
+test "firmware_pipeline analyze contract and unchanged outputs on error" {
     const input = [_]u8{ 0, 0xff, 7 };
-    var config: c.Config = .{
-        .abi_version = c.k_firmware_pipeline_abi_version,
+    var config: abi.Config = .{
+        .abi_version = abi.abi_version,
         .reserved0 = 0,
     };
-    var result: c.Result = undefined;
+    var result: abi.Result = .{};
     @memset(std.mem.asBytes(&result), 0xa5);
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_ok,
-        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        abi.Status.ok,
+        adapter.analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqual(@as(u64, 3), result.byte_count);
     try std.testing.expectEqual(@as(u64, 1), result.zero_count);
@@ -29,46 +29,46 @@ test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
     const saved = result;
     config.abi_version = 0;
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_argument,
-        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        abi.Status.invalid_argument,
+        adapter.analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
-    config.abi_version = c.k_firmware_pipeline_abi_version;
+    config.abi_version = abi.abi_version;
 
     config.reserved0 = 1;
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_argument,
-        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        abi.Status.invalid_argument,
+        adapter.analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
     config.reserved0 = 0;
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_argument,
-        adapter.firmware_pipeline_analyze(null, &input, input.len, &result),
+        abi.Status.invalid_argument,
+        adapter.analyze(null, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_argument,
-        adapter.firmware_pipeline_analyze(&config, null, input.len, &result),
+        abi.Status.invalid_argument,
+        adapter.analyze(&config, null, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_argument,
-        adapter.firmware_pipeline_analyze(&config, &input, input.len, null),
+        abi.Status.invalid_argument,
+        adapter.analyze(&config, &input, input.len, null),
     );
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_invalid_size,
-        adapter.firmware_pipeline_analyze(&config, &input, (16 * 1024 * 1024) + 1, &result),
+        abi.Status.invalid_size,
+        adapter.analyze(&config, &input, (16 * 1024 * 1024) + 1, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_empty_image,
-        adapter.firmware_pipeline_analyze(&config, &input, 0, &result),
+        abi.Status.empty_image,
+        adapter.analyze(&config, &input, 0, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 }

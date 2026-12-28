@@ -6,313 +6,255 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_mem = @import("fw_mem");
-const ra8_posix = @import("ra8_posix");
 
-const err_mod = fw_core.err;
+const pages: u32 = 200;
+const page_glyphs: u32 = 1800;
+const reread_pages: u32 = 3;
+const body_px: u32 = 24;
+const heading_px: u32 = 36;
+const heading_pct: u32 = 3;
+const cap_pct: u32 = 8;
+const punct_pct: u32 = 6;
+const digit_pct: u32 = 2;
+const pct_base: u32 = 100;
+const cell_bytes: u32 = 64;
+const buckets: u32 = 512;
+const prod_cell_kib: u32 = 36;
+const max_budget: u32 = 256;
+const decimal_scale: u32 = 100;
+const freq_total: u32 = 9999;
+const seed: u64 = 0xD1B54A32D192ED03;
+const access_total: u64 = @as(u64, pages) * @as(u64, reread_pages) * @as(u64, page_glyphs);
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_set_byte_sink(
-    sink: ?*const fn (?*anyopaque, u8) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) void;
-extern fn fw_glyph_atlas_init(
-    handle: ?*fw_mem.Atlas,
-    cfg: ?*const fw_mem.glyph_atlas.Cfg,
-) callconv(.c) u16;
-extern fn fw_glyph_atlas_get(
-    handle: ?*fw_mem.Atlas,
-    key: ?*const fw_mem.glyph_atlas.Key,
-    out_glyph: ?*fw_mem.glyph_atlas.Glyph,
-) callconv(.c) u16;
-extern fn fw_glyph_atlas_put(handle: ?*fw_mem.Atlas, bitmap: ?[*]const u8) callconv(.c) u16;
-extern fn fw_glyph_atlas_stats(
-    handle: ?*const fw_mem.Atlas,
-    out_hits: ?*u32,
-    out_misses: ?*u32,
-    out_evictions: ?*u32,
-) callconv(.c) u16;
-extern fn ra8_io_stream_putc(s: ?*ra8_posix.IoStream, ch: u8) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: ?*ra8_posix.IoStream, str: ?[*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_stream_put_u32(s: ?*ra8_posix.IoStream, value: u32) callconv(.c) u16;
-extern fn ra8_io_stream_put_u64(s: ?*ra8_posix.IoStream, value: u64) callconv(.c) u16;
-
-const k_gb_pages: u32 = 200;
-const k_gb_page_glyphs: u32 = 1800;
-const k_gb_reread_pages: u32 = 3;
-const k_gb_body_px: u32 = 24;
-const k_gb_heading_px: u32 = 36;
-const k_gb_heading_pct: u32 = 3;
-const k_gb_cap_pct: u32 = 8;
-const k_gb_punct_pct: u32 = 6;
-const k_gb_digit_pct: u32 = 2;
-const k_gb_pct_base: u32 = 100;
-const k_gb_cell_bytes: u32 = 64;
-const k_gb_buckets: u32 = 512;
-const k_gb_prod_cell_kib: u32 = 36;
-const k_gb_max_budget: u32 = 256;
-const k_gb_decimal_scale: u32 = 100;
-const k_gb_dec_radix: u32 = 10;
-const k_gb_budget_width: u32 = 5;
-const k_gb_ram_width: u32 = 12;
-const k_gb_hit_width: u32 = 7;
-const k_gb_raster_width: u32 = 14;
-const k_gb_freq_total: u32 = 9999;
-const k_gb_seed: u64 = 0xD1B54A32D192ED03;
-const k_gb_access_total: u64 = @as(u64, k_gb_pages) * @as(u64, k_gb_reread_pages) * @as(u64, k_gb_page_glyphs);
-
-const s_gb_budgets = [_]u32{ 16, 32, 48, 64, 96, 128, 192, 256 };
-const s_gb_letter_freq = [26]u16{
+const budgets = [_]u32{ 16, 32, 48, 64, 96, 128, 192, 256 };
+const letter_freq = [26]u16{
     817, 150, 278, 425, 1270, 223, 202, 609, 697,
     15,  77,  403, 241, 675,  751, 193, 10,  599,
     633, 906, 276, 98,  236,  15,  197, 7,
 };
-const s_gb_punct = [_]u32{ ' ', '.', ',', ';', ':', '\'', '"', '-', '!', '?' };
+const punct = [_]u32{ ' ', '.', ',', ';', ':', '\'', '"', '-', '!', '?' };
 
-const GbWorkspace = struct {
-    cells: [k_gb_max_budget * k_gb_cell_bytes]u8 = @splat(0),
-    keys: [k_gb_max_budget]fw_mem.glyph_atlas.Key = undefined,
-    dims: [k_gb_max_budget]fw_mem.glyph_atlas.Dims = undefined,
-    meta: [k_gb_max_budget]fw_mem.keycache.Cell = undefined,
-    buckets: [k_gb_buckets]i32 = @splat(0),
+const empty_key: fw_mem.glyph_atlas.Key = .{
+    .glyph_id = 0,
+    .face_id = 0,
+    .size_px = 0,
+    .mode = 0,
+    .reserved = 0,
 };
 
-var s_gb_workspace: GbWorkspace = .{};
-var s_gb_host: ra8_posix.Host = .{};
+const empty_dims: fw_mem.glyph_atlas.Dims = .{
+    .w = 0,
+    .h = 0,
+};
 
-fn logByte(context: ?*anyopaque, byte: u8) callconv(.c) void {
-    _ = ra8_io_stream_putc(@ptrCast(@alignCast(context)), byte);
-}
+const empty_atlas: fw_mem.Atlas = .{
+    .kc = .{
+        .cfg = .{
+            .cell_mem = null,
+            .cell_bytes = 0,
+            .cell_count = 0,
+            .key_mem = null,
+            .key_bytes = 0,
+            .user_mem = null,
+            .user_bytes = 0,
+            .meta = null,
+            .buckets = null,
+            .bucket_count = 0,
+            .render = null,
+            .render_ctx = null,
+            .evict = .lru,
+            .protected_pct = 0,
+            .hash = null,
+            .hash_ctx = null,
+        },
+        .sets = .{},
+        .hits = 0,
+        .misses = 0,
+        .evictions = 0,
+    },
+    .render = null,
+    .render_ctx = null,
+};
 
-fn outputInit() err_mod.Err {
-    var cfg: ra8_posix.HostCfg = .{ .bind_streams = true };
-    const err = ra8_posix.abi.ra8_host_open(&s_gb_host, &cfg);
-    if (err == err_mod.k_ra8_ok) {
-        ra8_log_init();
-        ra8_log_set_byte_sink(logByte, s_gb_host.diagnostic);
-    }
-    return err;
-}
+const Workspace = struct {
+    cells: [max_budget * cell_bytes]u8 = @splat(0),
+    keys: [max_budget]fw_mem.glyph_atlas.Key = @splat(empty_key),
+    dims: [max_budget]fw_mem.glyph_atlas.Dims = @splat(empty_dims),
+    meta: [max_budget]fw_mem.keycache.Cell = @splat(.{}),
+    buckets: [buckets]i32 = @splat(0),
+};
 
-fn gbRng(s: *u64) u64 {
-    var x = s.*;
+var workspace: Workspace = .{};
+
+const BudgetStats = struct {
+    hits: u32,
+    rasters: u32,
+};
+
+fn rngNext(state: *u64) u64 {
+    var x = state.*;
     x ^= x << 13;
     x ^= x >> 7;
     x ^= x << 17;
-    s.* = x;
+    state.* = x;
     return x;
 }
 
-fn gbBelow(s: *u64, span: u32) u32 {
-    return if (span == 0) 0 else @truncate(gbRng(s) % span);
+fn rngBelow(state: *u64, span: u32) u32 {
+    return if (span == 0) 0 else @truncate(rngNext(state) % span);
 }
 
-fn gbPickLetter(s: *u64) u32 {
-    var r = gbBelow(s, k_gb_freq_total);
-    for (s_gb_letter_freq, 0..) |w, i| {
+fn pickLetter(state: *u64) u32 {
+    var r = rngBelow(state, freq_total);
+    for (letter_freq, 0..) |w, i| {
         if (r < w) return 'a' + @as(u32, @intCast(i));
         r -= w;
     }
     return 'a';
 }
 
-fn gbPickCodepoint(s: *u64) u32 {
-    const roll = gbBelow(s, k_gb_pct_base);
-    if (roll < k_gb_punct_pct) {
-        return s_gb_punct[gbBelow(s, s_gb_punct.len)];
+fn pickCodepoint(state: *u64) u32 {
+    const roll = rngBelow(state, pct_base);
+    if (roll < punct_pct) {
+        return punct[rngBelow(state, punct.len)];
     }
-    if (roll < k_gb_punct_pct + k_gb_digit_pct) {
-        return '0' + gbBelow(s, 10);
+    if (roll < punct_pct + digit_pct) {
+        return '0' + rngBelow(state, 10);
     }
-    var cp = gbPickLetter(s);
-    if (gbBelow(s, k_gb_pct_base) < k_gb_cap_pct) {
+    var cp = pickLetter(state);
+    if (rngBelow(state, pct_base) < cap_pct) {
         cp -= 32;
     }
     return cp;
 }
 
-fn gbRender(
+fn renderGlyph(
     ctx: ?*anyopaque,
     key: ?*const fw_mem.glyph_atlas.Key,
     cell: ?[*]u8,
-    cell_bytes: u32,
+    bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) err_mod.Err {
+) callconv(.c) u16 {
     _ = ctx;
     _ = key;
-    if (cell_bytes > 0) {
-        @memset(cell.?[0..cell_bytes], 0);
+    if (bytes > 0) {
+        @memset(cell.?[0..bytes], 0);
     }
     out_w.?.* = 1;
     out_h.?.* = 1;
-    return err_mod.k_ra8_ok;
+    return fw_mem.Err.ok.code();
 }
 
-fn submitAccess(atlas: *fw_mem.Atlas, rng: *u64) err_mod.Err {
-    const heading = gbBelow(rng, k_gb_pct_base) < k_gb_heading_pct;
-    var key = fw_mem.glyph_atlas.Key{
-        .glyph_id = gbPickCodepoint(rng),
+fn submitAccess(atlas: *fw_mem.Atlas, rng: *u64) fw_mem.Err {
+    const heading = rngBelow(rng, pct_base) < heading_pct;
+    const key: fw_mem.glyph_atlas.Key = .{
+        .glyph_id = pickCodepoint(rng),
         .face_id = 0,
-        .size_px = @intCast(if (heading) k_gb_heading_px else k_gb_body_px),
+        .size_px = @intCast(if (heading) heading_px else body_px),
         .mode = 0,
         .reserved = 0,
     };
-    var glyph: fw_mem.glyph_atlas.Glyph = std.mem.zeroes(fw_mem.glyph_atlas.Glyph);
-    var err = fw_glyph_atlas_get(atlas, &key, &glyph);
-    if (err == err_mod.k_ra8_ok) {
-        err = fw_glyph_atlas_put(atlas, glyph.bitmap);
-    }
-    return err;
+    return switch (atlas.get(&key)) {
+        .glyph => |glyph| atlas.put(glyph.bitmap.?),
+        .failed => |err| err,
+    };
 }
 
-fn replayPageGlyphs(atlas: *fw_mem.Atlas, page_rng: *u64) err_mod.Err {
-    for (0..k_gb_page_glyphs) |_| {
+fn replayPageGlyphs(atlas: *fw_mem.Atlas, page_rng: *u64) fw_mem.Err {
+    for (0..page_glyphs) |_| {
         const err = submitAccess(atlas, page_rng);
-        if (err != err_mod.k_ra8_ok) return err;
+        if (err != .ok) return err;
     }
-    return err_mod.k_ra8_ok;
+    return .ok;
 }
 
-fn replayWorkload(atlas: *fw_mem.Atlas) err_mod.Err {
-    var session_rng: u64 = k_gb_seed;
-    for (0..k_gb_pages) |_| {
+fn replayWorkload(atlas: *fw_mem.Atlas) fw_mem.Err {
+    var session_rng: u64 = seed;
+    for (0..pages) |_| {
         const page_start = session_rng;
         var next_page = page_start;
-        for (0..k_gb_reread_pages) |repeat| {
+        for (0..reread_pages) |repeat| {
             var page_rng = page_start;
             const err = replayPageGlyphs(atlas, &page_rng);
-            if (err != err_mod.k_ra8_ok) return err;
+            if (err != .ok) return err;
             if (repeat == 0) next_page = page_rng;
         }
         session_rng = next_page;
     }
-    return err_mod.k_ra8_ok;
+    return .ok;
 }
 
-fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) err_mod.Err {
-    @memset(std.mem.asBytes(&s_gb_workspace), 0);
-    const cfg = fw_mem.glyph_atlas.Cfg{
-        .cell_mem = &s_gb_workspace.cells,
-        .cell_bytes = k_gb_cell_bytes,
+fn runBudget(budget: u32) !BudgetStats {
+    workspace = .{};
+    const cfg: fw_mem.glyph_atlas.Cfg = .{
+        .cell_mem = &workspace.cells,
+        .cell_bytes = cell_bytes,
         .cell_count = budget,
-        .meta = &s_gb_workspace.meta,
-        .keys = &s_gb_workspace.keys,
-        .dims = &s_gb_workspace.dims,
-        .buckets = &s_gb_workspace.buckets,
-        .bucket_count = k_gb_buckets,
-        .render = gbRender,
+        .meta = &workspace.meta,
+        .keys = &workspace.keys,
+        .dims = &workspace.dims,
+        .buckets = &workspace.buckets,
+        .bucket_count = buckets,
+        .render = renderGlyph,
         .render_ctx = null,
     };
-    var atlas: fw_mem.Atlas = std.mem.zeroes(fw_mem.Atlas);
-    var err = fw_glyph_atlas_init(&atlas, &cfg);
-    if (err == err_mod.k_ra8_ok) err = replayWorkload(&atlas);
-    if (err == err_mod.k_ra8_ok) err = fw_glyph_atlas_stats(&atlas, out_hits, out_rasters, null);
-    return err;
+    var atlas = empty_atlas;
+    if (atlas.init(&cfg) != .ok) return error.AtlasFailed;
+    if (replayWorkload(&atlas) != .ok) return error.AtlasFailed;
+    var hits: u32 = 0;
+    var rasters: u32 = 0;
+    if (atlas.stats(&hits, &rasters, null) != .ok) return error.AtlasFailed;
+    return .{ .hits = hits, .rasters = rasters };
 }
 
-fn putPaddedU64(stream: ?*ra8_posix.IoStream, value: u64, width: u32) err_mod.Err {
-    var digits: u32 = 1;
-    var copy = value;
-    while (copy >= k_gb_dec_radix) : (copy /= k_gb_dec_radix) {
-        digits += 1;
-    }
-    var i: u32 = digits;
-    while (i < width) : (i += 1) {
-        const err = ra8_io_stream_putc(stream, ' ');
-        if (err != err_mod.k_ra8_ok) return err;
-    }
-    return ra8_io_stream_put_u64(stream, value);
-}
-
-fn reportHeader() err_mod.Err {
-    var err = ra8_io_stream_puts(s_gb_host.output, "# Glyph-cache budget sweep\n\nWorkload: ");
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_pages);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " pages x ");
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_reread_pages);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " re-renders x ");
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_page_glyphs);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " glyphs = ");
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u64(s_gb_host.output, k_gb_access_total);
-    if (err == err_mod.k_ra8_ok) {
-        err = ra8_io_stream_puts(
-            s_gb_host.output,
-            " glyph gets\n(English letter frequencies + caps/punct/digits; body ",
+fn writeReport(writer: anytype) !void {
+    try writer.print(
+        "# Glyph-cache budget sweep\n\nWorkload: {d} pages x {d} re-renders x {d} glyphs = {d} glyph gets\n(English letter frequencies + caps/punct/digits; body {d}px, heading {d}px)\n\n| cells | RAM @36KiB/cell | hit rate % | rasterisations |\n|------:|----------------:|-----------:|---------------:|\n",
+        .{ pages, reread_pages, page_glyphs, access_total, body_px, heading_px },
+    );
+    for (budgets) |budget| {
+        const stats = try runBudget(budget);
+        const scaled = ((@as(u64, stats.hits) * pct_base * decimal_scale) + (access_total / 2)) / access_total;
+        const whole = scaled / decimal_scale;
+        const fraction: u32 = @truncate(scaled % decimal_scale);
+        try writer.print(
+            "| {d: >5} | {d: >12} KiB | {d: >7}.{d:0>2} | {d: >14} |\n",
+            .{ budget, @as(u64, budget) * prod_cell_kib, whole, fraction, stats.rasters },
         );
     }
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_body_px);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, "px, heading ");
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, k_gb_heading_px);
-    if (err == err_mod.k_ra8_ok) {
-        err = ra8_io_stream_puts(
-            s_gb_host.output,
-            "px)\n\n| cells | RAM @36KiB/cell | hit rate % | rasterisations |\n|------:|----------------:|-----------:|---------------:|\n",
-        );
-    }
-    return err;
+    try writer.print(
+        "\nWithout a cache the renderer rasterises once per glyph get ({d}).\n",
+        .{access_total},
+    );
 }
 
-fn reportRow(budget: u32, hits: u32, rasters: u32) err_mod.Err {
-    const scaled = ((@as(u64, hits) * k_gb_pct_base * k_gb_decimal_scale) + (k_gb_access_total / 2)) / k_gb_access_total;
-    const whole = scaled / k_gb_decimal_scale;
-    const fraction: u32 = @truncate(scaled % k_gb_decimal_scale);
-    var err = ra8_io_stream_puts(s_gb_host.output, "| ");
-    if (err == err_mod.k_ra8_ok) err = putPaddedU64(s_gb_host.output, budget, k_gb_budget_width);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " | ");
-    if (err == err_mod.k_ra8_ok) err = putPaddedU64(s_gb_host.output, @as(u64, budget) * k_gb_prod_cell_kib, k_gb_ram_width);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " KiB | ");
-    if (err == err_mod.k_ra8_ok) err = putPaddedU64(s_gb_host.output, whole, k_gb_hit_width);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_putc(s_gb_host.output, '.');
-    if (err == err_mod.k_ra8_ok and fraction < k_gb_dec_radix) err = ra8_io_stream_putc(s_gb_host.output, '0');
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u32(s_gb_host.output, fraction);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " | ");
-    if (err == err_mod.k_ra8_ok) err = putPaddedU64(s_gb_host.output, rasters, k_gb_raster_width);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, " |\n");
-    return err;
-}
-
-fn runReport() err_mod.Err {
-    var err = reportHeader();
-    for (s_gb_budgets) |budget| {
-        if (err != err_mod.k_ra8_ok) break;
-        var hits: u32 = 0;
-        var rasters: u32 = 0;
-        err = runBudget(budget, &hits, &rasters);
-        if (err == err_mod.k_ra8_ok) err = reportRow(budget, hits, rasters);
-    }
-    if (err == err_mod.k_ra8_ok) {
-        err = ra8_io_stream_puts(
-            s_gb_host.output,
-            "\nWithout a cache the renderer rasterises once per glyph get (",
-        );
-    }
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_put_u64(s_gb_host.output, k_gb_access_total);
-    if (err == err_mod.k_ra8_ok) err = ra8_io_stream_puts(s_gb_host.output, ").\n");
-    return err;
-}
-
-pub fn main() u8 {
-    if (outputInit() != err_mod.k_ra8_ok) return 1;
-    const err = runReport();
-    var exit_status: u8 = 0;
-    if (err != err_mod.k_ra8_ok) {
-        _ = ra8_io_stream_puts(s_gb_host.diagnostic, "glyph_bench: workload or output failed\n");
-        exit_status = 1;
-    }
-    _ = ra8_posix.abi.ra8_host_close(&s_gb_host);
-    return exit_status;
+pub fn main(init: std.process.Init) u8 {
+    fw_core.log.init();
+    var stdout_buf: [4096]u8 = undefined;
+    var stdout = std.Io.File.stdout().writer(init.io, &stdout_buf);
+    writeReport(&stdout.interface) catch {
+        std.Io.File.stderr().writeStreamingAll(init.io, "glyph_bench: workload or output failed\n") catch {};
+        return 1;
+    };
+    stdout.interface.flush() catch {
+        std.Io.File.stderr().writeStreamingAll(init.io, "glyph_bench: workload or output failed\n") catch {};
+        return 1;
+    };
+    return 0;
 }
 
 test "glyph_bench PRNG and codepoint distribution stay bounded and deterministic" {
     const testing = std.testing;
-    var s1: u64 = k_gb_seed;
-    var s2: u64 = k_gb_seed;
-    try testing.expectEqual(gbRng(&s1), gbRng(&s2));
+    var s1: u64 = seed;
+    var s2: u64 = seed;
+    try testing.expectEqual(rngNext(&s1), rngNext(&s2));
     for (0..64) |_| {
-        const b = gbBelow(&s1, 100);
+        const b = rngBelow(&s1, 100);
         try testing.expect(b < 100);
-        const letter = gbPickLetter(&s1);
+        const letter = pickLetter(&s1);
         try testing.expect(letter >= 'a' and letter <= 'z');
-        const cp = gbPickCodepoint(&s1);
+        const cp = pickCodepoint(&s1);
         try testing.expect(cp >= 0x20 and cp <= 0x7E);
     }
 }

@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig validation, analysis, and C ABI adapter for the firmware pipeline.
+//! Pure Zig validation and analysis adapter for the firmware pipeline.
 
-const std = @import("std");
-pub const c = @import("abi_types");
+pub const abi = @import("abi_types");
 pub const provider = @import("provider.zig");
 
 const max_image_size: usize = 16 * 1024 * 1024;
@@ -16,30 +15,30 @@ fn xor8(data: []const u8) u8 {
     return result;
 }
 
-pub export fn firmware_pipeline_analyze(
-    config: ?*const c.Config,
+pub fn analyze(
+    config: ?*const abi.Config,
     data: ?[*]const u8,
     size: usize,
-    out_result: ?*c.Result,
-) callconv(.c) c.Status {
-    const cfg = config orelse return c.k_firmware_pipeline_invalid_argument;
-    const raw = data orelse return c.k_firmware_pipeline_invalid_argument;
-    const dst = out_result orelse return c.k_firmware_pipeline_invalid_argument;
-    if (cfg.abi_version != c.k_firmware_pipeline_abi_version or cfg.reserved0 != 0) {
-        return c.k_firmware_pipeline_invalid_argument;
+    out_result: ?*abi.Result,
+) abi.Status {
+    const cfg = config orelse return .invalid_argument;
+    const raw = data orelse return .invalid_argument;
+    const dst = out_result orelse return .invalid_argument;
+    if (cfg.abi_version != abi.abi_version or cfg.reserved0 != 0) {
+        return .invalid_argument;
     }
-    if (size > max_image_size) return c.k_firmware_pipeline_invalid_size;
+    if (size > max_image_size) return .invalid_size;
 
     const image = raw[0..size];
-    const summary = provider.analyze(image) orelse return c.k_firmware_pipeline_empty_image;
+    const summary = provider.analyze(image) orelse return .empty_image;
 
-    var combined = std.mem.zeroes(c.Result);
-    combined.byte_count = summary.byte_count;
-    combined.zero_count = summary.zero_count;
-    combined.erased_count = summary.erased_count;
-    combined.fnv1a64 = summary.fnv1a64;
-    combined.zig_xor8 = xor8(image);
-    combined.zig_stage_marker = zig_stage_marker;
-    dst.* = combined;
-    return c.k_firmware_pipeline_ok;
+    dst.* = .{
+        .byte_count = summary.byte_count,
+        .zero_count = summary.zero_count,
+        .erased_count = summary.erased_count,
+        .fnv1a64 = summary.fnv1a64,
+        .zig_xor8 = xor8(image),
+        .zig_stage_marker = zig_stage_marker,
+    };
+    return .ok;
 }

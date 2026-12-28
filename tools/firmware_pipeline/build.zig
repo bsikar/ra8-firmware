@@ -54,51 +54,29 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
 
-    const c_mod = b.createModule(.{
-        .root_source_file = b.path("src/c_support_root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    c_mod.link_libc = true;
-    const c_lib = b.addLibrary(.{
-        .name = "firmware_pipeline_c",
-        .linkage = .static,
-        .root_module = c_mod,
-    });
-    b.installArtifact(c_lib);
-
     const adapter_mod = b.createModule(.{
         .root_source_file = b.path("src/adapter.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = true,
         .pic = true,
     });
     adapter_mod.addImport("abi_types", abi_types_mod);
-    const zig_lib = b.addLibrary(.{
-        .name = "firmware_pipeline_zig",
-        .linkage = .static,
-        .root_module = adapter_mod,
+
+    const io_mod = b.createModule(.{
+        .root_source_file = b.path("src/firmware_pipeline_io.zig"),
+        .target = target,
+        .optimize = optimize,
     });
-    zig_lib.bundle_compiler_rt = true;
-    b.installArtifact(zig_lib);
 
     const zig_main_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = true,
-    });
-    const main_io_mod = b.createModule(.{
-        .root_source_file = b.path("src/firmware_pipeline_io.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
     });
     zig_main_mod.addImport("abi_types", abi_types_mod);
-    zig_main_mod.addImport("io", main_io_mod);
-    zig_main_mod.addObjectFile(zig_lib.getEmittedBin());
+    zig_main_mod.addImport("adapter", adapter_mod);
+    zig_main_mod.addImport("io", io_mod);
+
     const zig_main_exe = b.addExecutable(.{
         .name = "firmware_pipeline_zig_main",
         .root_module = zig_main_mod,
@@ -132,7 +110,6 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("tests/cli.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true,
         });
         cli_mod.addImport("cli", cli_src_mod);
         const cli_exe = b.addTest(.{
@@ -145,22 +122,15 @@ pub fn build(b: *std.Build) void {
     }
 
     {
-        const io_src_mod = b.createModule(.{
-            .root_source_file = b.path("src/firmware_pipeline_io.zig"),
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-        });
-        const io_mod = b.createModule(.{
+        const io_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/io.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true,
         });
-        io_mod.addImport("io", io_src_mod);
+        io_test_mod.addImport("io", io_mod);
         const io_exe = b.addTest(.{
             .name = "test_firmware_pipeline_io",
-            .root_module = io_mod,
+            .root_module = io_test_mod,
         });
         const run_io = b.addRunArtifact(io_exe);
         ra8_build.configureHostTestRun(b, test_step, io_exe, run_io);
@@ -172,7 +142,6 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("tests/abi.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true,
         });
         abi_mod.addImport("adapter", adapter_mod);
         const abi_exe = b.addTest(.{
@@ -189,7 +158,6 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("tests/native.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true,
         });
         zig_test_mod.addImport("adapter", adapter_mod);
         const zig_tests = b.addTest(.{

@@ -355,7 +355,7 @@ fn checkOneApp(
         return;
     };
 
-    var vdiag: std.zon.parse.Diagnostics = undefined;
+    var vdiag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const manifest = schema.parseVerifyZon(gpa, arena, zsrc, &vdiag) catch |e| {
         const msg = try std.fmt.allocPrint(arena, "invalid verify.zon syntax/schema: {s}", .{@errorName(e)});
         try findings.append(arena, .{ .rel_dir = rel_dir, .code = "parse_error", .message = msg });
@@ -367,7 +367,7 @@ fn checkOneApp(
 
     const dir_abs = try fs_util.joinRel(arena, repo_root, rel_dir);
     const dir_base = std.fs.path.basename(rel_dir);
-    var app_diag: std.zon.parse.Diagnostics = undefined;
+    var app_diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const app_meta = app_zon.loadAppMeta(gpa, arena, io, dir_abs, dir_base, &app_diag) catch |e| {
         const msg = try std.fmt.allocPrint(arena, "failed parsing sibling app.zon: {s}", .{@errorName(e)});
         try findings.append(arena, .{ .rel_dir = rel_dir, .code = "app_zon_parse_error", .message = msg });

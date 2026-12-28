@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `core`, `if` (`*_ra8`), and `host` test suites ported from C.
+//! Native Zig `core`, `if` (`*_ra8`), and `host` test suites.
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -209,11 +209,11 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     if (!wanted_any) return 0;
 
     const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.host_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const core_if_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/core_if_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     core_if_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     core_if_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -230,7 +230,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         const test_mod = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -246,7 +246,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         const hal_ext_mod = b.createModule(.{
             .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
         });
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 

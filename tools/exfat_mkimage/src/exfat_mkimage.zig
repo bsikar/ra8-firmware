@@ -10,12 +10,12 @@ const fw_fs = @import("fw_fs");
 
 const err = fw_core.err;
 
-const k_mk_block_size: u32 = 512;
-const k_mk_block_count: u32 = 131072;
-const k_mk_payload: u32 = 32;
-const k_mk_alphabet: u32 = 26;
-const k_mk_name_cap: usize = 256;
-const k_mk_temp_attempts: u32 = 128;
+const mk_block_size: u32 = 512;
+const mk_block_count: u32 = 131072;
+const mk_payload: u32 = 32;
+const mk_alphabet: u32 = 26;
+const mk_name_cap: usize = 256;
+const mk_temp_attempts: u32 = 128;
 
 const MkDisk = struct {
     io: std.Io,
@@ -26,9 +26,9 @@ const MkDisk = struct {
 };
 
 const MkOutput = struct {
-    final_name: [k_mk_name_cap]u8 = @splat(0),
+    final_name: [mk_name_cap]u8 = @splat(0),
     final_len: usize = 0,
-    temp_name: [k_mk_name_cap]u8 = @splat(0),
+    temp_name: [mk_name_cap]u8 = @splat(0),
     temp_len: usize = 0,
     directory: ?std.Io.Dir = null,
     image: ?std.Io.File = null,
@@ -49,7 +49,7 @@ const MkEntry = struct {
     is_dir: bool,
 };
 
-const s_entries = [_]MkEntry{
+const entries = [_]MkEntry{
     .{ .path = "/\xD0\x9F\xD0\xB0\xD0\xBF\xD0\xBA\xD0\xB0", .meaning = "Cyrillic directory (Papka)", .is_dir = true },
     .{ .path = "/\xE4\xBD\xA0\xE5\xA5\xBD", .meaning = "CJK directory (ni hao)", .is_dir = true },
     .{ .path = "/Caf\xC3\xA9.txt", .meaning = "Latin-1 accent (Cafe.txt)", .is_dir = false },
@@ -59,14 +59,14 @@ const s_entries = [_]MkEntry{
     .{ .path = "/README.txt", .meaning = "plain ASCII control", .is_dir = false },
 };
 
-fn internalLog(io: std.Io, file: std.Io.File, text: []const u8) void {
+fn logText(io: std.Io, file: std.Io.File, text: []const u8) void {
     file.writeStreamingAll(io, text) catch {};
 }
 
-fn internalLogU64(io: std.Io, file: std.Io.File, value: u64) void {
+fn logU64(io: std.Io, file: std.Io.File, value: u64) void {
     var buf: [32]u8 = undefined;
     const s = std.fmt.bufPrint(&buf, "{d}", .{value}) catch return;
-    internalLog(io, file, s);
+    logText(io, file, s);
 }
 
 fn preadExact(io: std.Io, file: std.Io.File, offset: u64, bytes: [*]u8, length: usize) bool {
@@ -141,7 +141,7 @@ fn splitOutput(path: []const u8) ?SplitPath {
     const slash_idx = std.mem.lastIndexOfScalar(u8, path, '/');
     const parent_slice: []const u8 = if (slash_idx) |idx| (if (idx == 0) "/" else path[0..idx]) else ".";
     const leaf_slice: []const u8 = if (slash_idx) |idx| path[idx + 1 ..] else path;
-    if (leaf_slice.len == 0 or leaf_slice.len >= k_mk_name_cap) return null;
+    if (leaf_slice.len == 0 or leaf_slice.len >= mk_name_cap) return null;
     if (std.mem.eql(u8, leaf_slice, ".") or std.mem.eql(u8, leaf_slice, "..")) return null;
     return .{ .parent = parent_slice, .leaf = leaf_slice };
 }
@@ -161,7 +161,7 @@ fn outputBegin(io: std.Io, path: []const u8, output: *MkOutput) bool {
     var nonce: u64 = 0;
     io.random(std.mem.asBytes(&nonce));
     var attempt: u32 = 0;
-    while (attempt < k_mk_temp_attempts) : (attempt += 1) {
+    while (attempt < mk_temp_attempts) : (attempt += 1) {
         const written = std.fmt.bufPrint(&output.temp_name, ".exfat_mkimage.tmp.{x}.{d}", .{ nonce, attempt }) catch break;
         output.temp_len = written.len;
         const created = dir.createFile(io, written, .{
@@ -180,7 +180,7 @@ fn outputBegin(io: std.Io, path: []const u8, output: *MkOutput) bool {
         return false;
     };
 
-    const bytes: u64 = @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size);
+    const bytes: u64 = @as(u64, mk_block_count) * @as(u64, mk_block_size);
     img.setLength(io, bytes) catch {
         outputAbort(io, output);
         return false;
@@ -247,28 +247,28 @@ fn outputCommit(io: std.Io, output: *MkOutput) bool {
 fn populate(io: std.Io, mount: *fw_fs.Mount) err.Err {
     const stdout = std.Io.File.stdout();
     const stderr = std.Io.File.stderr();
-    var payload: [k_mk_payload]u8 = undefined;
+    var payload: [mk_payload]u8 = undefined;
     for (&payload, 0..) |*slot, i| {
-        slot.* = @intCast('A' + (i % k_mk_alphabet));
+        slot.* = @intCast('A' + (i % mk_alphabet));
     }
-    for (s_entries) |entry| {
+    for (entries) |entry| {
         const rc = if (entry.is_dir)
             fw_fs.abi.ra8_fs_mkdir(mount, entry.path.ptr)
         else
-            fw_fs.abi.ra8_fs_write_file(mount, entry.path.ptr, &payload, k_mk_payload);
+            fw_fs.abi.ra8_fs_write_file(mount, entry.path.ptr, &payload, mk_payload);
         if (rc != err.k_ra8_ok) {
-            internalLog(io, stderr, "exfat_mkimage: cannot create ");
-            internalLog(io, stderr, entry.meaning);
-            internalLog(io, stderr, " (error ");
-            internalLogU64(io, stderr, @intCast(rc));
-            internalLog(io, stderr, ")\n");
+            logText(io, stderr, "exfat_mkimage: cannot create ");
+            logText(io, stderr, entry.meaning);
+            logText(io, stderr, " (error ");
+            logU64(io, stderr, @intCast(rc));
+            logText(io, stderr, ")\n");
             return rc;
         }
-        internalLog(io, stdout, "  created ");
-        internalLog(io, stdout, entry.path);
-        internalLog(io, stdout, "  ");
-        internalLog(io, stdout, entry.meaning);
-        internalLog(io, stdout, "\n");
+        logText(io, stdout, "  created ");
+        logText(io, stdout, entry.path);
+        logText(io, stdout, "  ");
+        logText(io, stdout, entry.meaning);
+        logText(io, stdout, "\n");
     }
     return err.k_ra8_ok;
 }
@@ -279,20 +279,20 @@ pub fn main(init: std.process.Init) !u8 {
     const stderr = std.Io.File.stderr();
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len > 2) {
-        internalLog(io, stderr, "usage: exfat_mkimage [output.img]\n");
+        logText(io, stderr, "usage: exfat_mkimage [output.img]\n");
         return 2;
     }
     const out_path: []const u8 = if (args.len == 2) args[1] else "exfat_showcase.img";
     var output: MkOutput = .{};
     if (!outputBegin(io, out_path, &output)) {
-        internalLog(io, stderr, "exfat_mkimage: cannot create safe sibling temporary\n");
+        logText(io, stderr, "exfat_mkimage: cannot create safe sibling temporary\n");
         return 1;
     }
     var disk = MkDisk{
         .io = io,
         .file = output.image.?,
-        .block_count = k_mk_block_count,
-        .block_size = k_mk_block_size,
+        .block_count = mk_block_count,
+        .block_size = mk_block_size,
     };
     const backend = fw_fs.Backend{
         .read_block = diskRead,
@@ -317,25 +317,25 @@ pub fn main(init: std.process.Init) !u8 {
         outputAbort(io, &output);
     }
     if (!ok) {
-        internalLog(io, stderr, "exfat_mkimage: generation failed; destination preserved\n");
+        logText(io, stderr, "exfat_mkimage: generation failed; destination preserved\n");
         return 1;
     }
-    internalLog(io, stdout, "wrote ");
-    internalLog(io, stdout, out_path);
-    internalLog(io, stdout, " (");
-    internalLogU64(io, stdout, @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size));
-    internalLog(io, stdout, " bytes) -- the card exactly as fw_fs left it\n");
+    logText(io, stdout, "wrote ");
+    logText(io, stdout, out_path);
+    logText(io, stdout, " (");
+    logU64(io, stdout, @as(u64, mk_block_count) * @as(u64, mk_block_size));
+    logText(io, stdout, " bytes) -- the card exactly as fw_fs left it\n");
     return 0;
 }
 
 test "exfat_mkimage geometry constants and showcase manifest stay well-formed" {
     const testing = std.testing;
-    try testing.expectEqual(@as(u32, 512), k_mk_block_size);
-    try testing.expect(k_mk_block_count >= 1024);
-    try testing.expect(s_entries.len >= 5);
+    try testing.expectEqual(@as(u32, 512), mk_block_size);
+    try testing.expect(mk_block_count >= 1024);
+    try testing.expect(entries.len >= 5);
     var dir_count: usize = 0;
     var file_count: usize = 0;
-    for (s_entries) |e| {
+    for (entries) |e| {
         try testing.expect(e.path.len > 1 and e.path[0] == '/');
         if (e.is_dir) dir_count += 1 else file_count += 1;
     }

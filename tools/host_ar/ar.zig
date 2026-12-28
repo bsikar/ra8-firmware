@@ -4,19 +4,10 @@
 //! Just enough of the `ar` static-archive format to say which object format
 //! and architecture an archive holds.
 //!
-//! The host Zig roots link Rust archives that a separate `cargo` invocation
-//! produced (`tests/rust_abi_fixture`, `tests/abi_chain_fixture`,
-//! `tools/firmware_pipeline`). `cargo` with no `--target` builds for
-//! the machine it runs on, so the archive and the Zig target agree only as
-//! long as nobody pins a target and nobody reuses a target directory a
-//! different host filled in. When they disagree the link fails deep inside the
-//! linker, naming a symbol rather than the mismatch, which is the single
-//! reason those three roots are still outside the macOS gate (RA8FW-330).
-//!
-//! Reading the archive answers that directly: an archive of ELF objects is not
-//! a thing an `aarch64-macos` link can use, whatever the symbols look like.
-//! The reader is allocation-free and works over a byte slice, so every case is
-//! unit tested from any host.
+//! Reading an archive header directly detects host/target object format
+//! mismatches (for example ELF objects vs `aarch64-macos` Mach-O) before a
+//! link fails deep inside the linker. The reader is allocation-free and works
+//! over a byte slice, so every case is unit tested from any host.
 
 const std = @import("std");
 

@@ -26,13 +26,13 @@ fn findings(spec: fixture.Spec, out: []check.Finding, image: *fixture.Image) ![]
 }
 
 test "an image with no relocations in data is clean" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     try testing.expectEqual(@as(usize, 0), (try findings(.{}, &out, &image)).len);
 }
 
 test "a data word holding an absolute address is a finding, with its site and symbol" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{ .data = &.{
         .{ .at = 0x10000020, .symbol = Symbol.double, .kind = arm.abs32 },
@@ -50,7 +50,7 @@ test "a data word holding an absolute address is a finding, with its site and sy
 }
 
 test "an absolute relocation only in a debug section is ignored" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{ .debug = &.{
         .{ .at = 4, .symbol = Symbol.double, .kind = arm.abs32 },
@@ -60,7 +60,7 @@ test "an absolute relocation only in a debug section is ignored" {
 }
 
 test "read-only data is data: an absolute address there is not rebased either" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{ .rodata = &.{
         .{ .at = 0x30300, .symbol = Symbol.double, .kind = arm.abs32 },
@@ -70,7 +70,7 @@ test "read-only data is data: an absolute address there is not rebased either" {
 }
 
 test "code and the GOT are left alone" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const abs = [_]fixture.Reloc{.{ .at = 0x30090, .symbol = Symbol.counter, .kind = arm.abs32 }};
     try testing.expectEqual(@as(usize, 0), (try findings(.{ .text = &abs }, &out, &image)).len);
@@ -78,7 +78,7 @@ test "code and the GOT are left alone" {
 }
 
 test "a relocation that moves with the module is not a finding" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const kinds = [_]arm.Kind{
         arm.none,      arm.rel32,    arm.sbrel32, arm.gotoff32,
@@ -91,7 +91,7 @@ test "a relocation that moves with the module is not a finding" {
 }
 
 test "every other type fails closed, known to the table or not" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     // Absolute types of other widths, the ABS32 alias, and two numbers the
     // name table has never heard of.
@@ -105,7 +105,7 @@ test "every other type fails closed, known to the table or not" {
 }
 
 test "a relocation against a section is named after the section" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{ .data = &.{
         .{ .at = 0x10000020, .symbol = Symbol.data_section, .kind = arm.abs32 },
@@ -115,7 +115,7 @@ test "a relocation against a section is named after the section" {
 }
 
 test "findings come from every data section, in file order, past clean ones" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{
         .text = &.{.{ .at = 0x30090, .symbol = Symbol.counter, .kind = arm.abs32 }},
@@ -133,7 +133,7 @@ test "findings come from every data section, in file order, past clean ones" {
 }
 
 test "relocations stored with addends are read the same way" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const found = try findings(.{ .with_addends = true, .data = &.{
         .{ .at = 0x10000020, .symbol = Symbol.double, .kind = arm.rel32 },
@@ -145,7 +145,7 @@ test "relocations stored with addends are read the same way" {
 }
 
 test "a relocation naming a symbol that is not there is an error" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     var out: [8]check.Finding = undefined;
     const bad = [_]fixture.Reloc{.{ .at = 0x10000020, .symbol = 99, .kind = arm.abs32 }};
     try testing.expectError(error.Truncated, findings(.{ .data = &bad }, &out, &image));

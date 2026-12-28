@@ -12,7 +12,7 @@ in-tree package comes from the root `Workspace` registry
 Run from the repository root:
 
 ```sh
-# Build ra8_fake_mmap.o and all migrated Zig archives only
+# Build ra8_fake_mmap.o and all Zig archives only
 zig build host-check-core-hal -j2
 
 # Run a single domain suite
@@ -63,7 +63,7 @@ apply to the root invocation only.
 |---|---|
 | `graph.zig` | Declares the `-Dsuite` / `-Dfilter` / `-Dzig-optimize` / `-Dhost-optimize` options and the `host-*` steps, plans `-Dshard` / `-Dchanged` selection, and wires every suite file below. |
 | `repo.zig` | Maps the `tests/`-relative source paths in the suite tables (`../` reaches the repository root) onto the root build, and resolves the repository root. |
-| `zig_libs.zig` | Instantiates all migrated first-party Zig static archives through the workspace (multi-artifact packages, prefixed freestanding/RA8P1 variants, test-helper `fw_modem_at`, `ra8_posix` with and without `posix_test`). |
+| `zig_libs.zig` | Instantiates all first-party Zig static archives through the workspace (multi-artifact packages, prefixed freestanding/RA8P1 variants, test-helper `fw_modem_at`, `ra8_posix` with and without `posix_test`). |
 | `core_hal.zig` | Builds `ra8_fake_mmap.o` as a separate object so its constructor is unconditionally linked into every host test binary, and pins the Linux host image base (`0x70000000`). |
 | `mocks_support.zig` | Zig host mock and support libraries (`ra8_test_mocks`, `ra8_c6_model`, `ra8_support_*`, `lx_nor_fake_ram`, `ra8_fake_mmap`). |
 | `*_tests.zig` | Per-domain suite tables and wiring (`mocks`, `core_if`, `usb`, `graphics`, `hal`, `storage`, `fuzz`, `security`, `special`, `wireless_net`, `misc_*`, `shared_libs_*`, `ereader`). |

@@ -48,12 +48,14 @@ pub const HostTarget = struct {
 // build root wire `hostDefaultTargetQuery` into `standardTargetOptions` and
 // still ask `hostTarget` for the reasoning afterwards.
 var cached_owner: ?*std.Build = null;
-var cached_host_target: HostTarget = undefined;
+var cached_host_target: ?HostTarget = null;
 
 /// The RA8FW-330 decision for this host, with the evidence behind it.
 pub fn hostTarget(b: *std.Build) HostTarget {
     if (cached_owner) |owner| {
-        if (owner == b) return cached_host_target;
+        if (owner == b) {
+            if (cached_host_target) |cached| return cached;
+        }
     }
 
     const forced = b.option(
@@ -69,14 +71,15 @@ pub fn hostTarget(b: *std.Build) HostTarget {
     // probe's own conclusion.
     const probe = probeHostSdk(b.allocator, b.graph.io);
 
-    cached_host_target = .{
+    const result: HostTarget = .{
         .forced = forced,
         .resolution = macos_host.resolve(forced, builtin.cpu.arch, builtin.os.tag, probe),
         .probe = probe,
         .host_macos_version = hostMacosVersion(),
     };
+    cached_host_target = result;
     cached_owner = b;
-    return cached_host_target;
+    return result;
 }
 
 /// The default target query for a host application, as passed to

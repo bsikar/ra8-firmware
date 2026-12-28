@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
-
-//! Zig port of `tools/firmware_report/tests/src/test_cli.c`.
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for `firmware_report` CLI argument validation.
 
 const std = @import("std");
 const cli = @import("cli");
@@ -17,8 +17,8 @@ test "firmware_report cli valid path borrows pointer and invalid args keep senti
     const extra = [_]?[]const u8{ app, image, image };
 
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_ok,
-        cli.priv_firmware_report_parse_args(&valid, &path),
+        cli.CliStatus.ok,
+        cli.parseArgs(&valid, &path),
     );
     const chosen = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(image.ptr, chosen.ptr);
@@ -26,26 +26,26 @@ test "firmware_report cli valid path borrows pointer and invalid args keep senti
 
     path = "sentinel";
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_usage,
-        cli.priv_firmware_report_parse_args(missing[0..1], &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(missing[0..1], &path),
     );
     const kept1 = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(u8, 's'), kept1[0]);
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_usage,
-        cli.priv_firmware_report_parse_args(&blank, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(&blank, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_usage,
-        cli.priv_firmware_report_parse_args(&extra, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(&extra, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_usage,
-        cli.priv_firmware_report_parse_args(null, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(null, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_report_cli_usage,
-        cli.priv_firmware_report_parse_args(&valid, null),
+        cli.CliStatus.usage,
+        cli.parseArgs(&valid, null),
     );
     const kept2 = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(u8, 's'), kept2[0]);

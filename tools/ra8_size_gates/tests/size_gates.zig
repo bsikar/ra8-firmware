@@ -37,7 +37,7 @@ test "stack_usage decodes synthetic ELF32 .stack_sizes section" {
     // Build minimal ELF32 with shstrtab, .strtab, .symtab, .text, .stack_sizes
     const shstr = "\x00.shstrtab\x00.strtab\x00.symtab\x00.text\x00.stack_sizes\x00";
     const strtab = "\x00apps/foo/x.c\x00my_fn\x00";
-    var symtab: [48]u8 = std.mem.zeroes([48]u8);
+    var symtab: [48]u8 = @splat(0);
     // sym 1: STT_FILE ("apps/foo/x.c") at str offset 1
     std.mem.writeInt(u32, symtab[16..20], 1, .little);
     symtab[28] = 4; // STT_FILE

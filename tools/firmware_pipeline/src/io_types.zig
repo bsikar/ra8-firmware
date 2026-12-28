@@ -3,9 +3,16 @@
 //!
 //! Bounded image acquisition types shared between `firmware_pipeline_io` and CLI entry points.
 
-pub const IoStatus = u8;
-pub const k_firmware_pipeline_io_ok: IoStatus = 0;
-pub const k_firmware_pipeline_io_failed: IoStatus = 2;
+pub const IoStatus = enum(u8) {
+    ok = 0,
+    failed = 2,
+};
+
+pub const SeekOrigin = enum(i32) {
+    set = 0,
+    cur = 1,
+    end = 2,
+};
 
 pub const Image = struct {
     bytes: ?[*]u8 = null,
@@ -15,7 +22,7 @@ pub const Image = struct {
 pub const IoOps = struct {
     context: ?*anyopaque = null,
     open: ?*const fn (?*anyopaque, []const u8) ?*anyopaque = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, i64, i32) i32 = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, i64, SeekOrigin) i32 = null,
     tell: ?*const fn (?*anyopaque, ?*anyopaque) i64 = null,
     allocate: ?*const fn (?*anyopaque, usize) ?*anyopaque = null,
     read: ?*const fn (?*anyopaque, ?*anyopaque, usize, ?*anyopaque) usize = null,

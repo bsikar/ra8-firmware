@@ -22,7 +22,7 @@ fn read(spec: fixture.Spec, image: *fixture.Image) !?layout.Layout {
 }
 
 test "the two ranges are the linker script's four symbols" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const ranges = (try read(.{}, &image)).?;
     try testing.expectEqual(Address.code_start, ranges.code.start);
     try testing.expectEqual(Address.code_end, ranges.code.end);
@@ -31,12 +31,12 @@ test "the two ranges are the linker script's four symbols" {
 }
 
 test "an image that does not name its ranges is not a module" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     try testing.expectEqual(null, try read(.{ .without_ranges = true }, &image));
 }
 
 test "a code address is code, with or without the Thumb bit" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const ranges = (try read(.{}, &image)).?;
     try testing.expectEqual(layout.Region.code, ranges.region(Address.code_start));
     try testing.expectEqual(layout.Region.code, ranges.region(Address.double));
@@ -45,7 +45,7 @@ test "a code address is code, with or without the Thumb bit" {
 }
 
 test "a data address is data" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const ranges = (try read(.{}, &image)).?;
     try testing.expectEqual(layout.Region.data, ranges.region(Address.data_start));
     try testing.expectEqual(layout.Region.data, ranges.region(Address.counter));
@@ -53,7 +53,7 @@ test "a data address is data" {
 }
 
 test "anything else is outside, and each range ends before its end address" {
-    var image: fixture.Image = undefined;
+    var image: fixture.Image = .{};
     const ranges = (try read(.{}, &image)).?;
     const outside = [_]u32{
         0,                      Address.code_start - 1, Address.code_end,

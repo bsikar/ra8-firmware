@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared host static library (`libra8_core_hal.a`) and fake-MMIO constructor
-//! object (`ra8_fake_mmap.o`).
+//! Shared host mock/support archives, Zig library archives, and fake-MMIO
+//! constructor object (`ra8_fake_mmap.o`).
 //!
-//! Compiles every first-party C library source, host mock, and vendored SOUP
-//! decoder once, matching `tests/cmake/library_sources.cmake` and
-//! `tests/cmake/core_hal.cmake`. `ra8_fake_mmap.c` is compiled as a standalone
-//! object so its `[[gnu::constructor]]` is unconditionally linked into every
-//! host test binary even when the test does not directly reference a symbol
-//! from it.
+//! `ra8_fake_mmap.zig` is compiled as a standalone object so its init-section
+//! constructor is unconditionally linked into every host test binary even when
+//! the test does not directly reference a symbol from it.
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -18,7 +15,6 @@ const mocks_support = @import("mocks_support.zig");
 const zig_libs = @import("zig_libs.zig");
 
 pub const CoreHalBundle = struct {
-    lib: ?*std.Build.Step.Compile,
     mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
     fixture_objs: [2]*std.Build.Step.Compile,
@@ -29,18 +25,14 @@ pub const CoreHalBundle = struct {
     zig_archives: zig_libs.ZigArchives,
     c6proto: workspace.Package,
 
-    /// Build `libra8_core_hal.a`, `ra8_fake_mmap.o`, and all migrated Zig archives once.
+    /// Build `ra8_fake_mmap.o`, mock/support libraries, and all Zig archives once.
     pub fn init(
         b: *std.Build,
         target: std.Build.ResolvedTarget,
-        c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
     ) CoreHalBundle {
         const c6proto = workspace.dependency(b, "ra8_c6proto", .{ .target = target, .optimize = zig_optimize });
         const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
-
-        _ = c_optimize;
-        const lib: ?*std.Build.Step.Compile = null;
 
         const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, c6proto);
         const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, c6proto, false);
@@ -67,7 +59,6 @@ pub const CoreHalBundle = struct {
         }
 
         return .{
-            .lib = lib,
             .mocks_lib = mocks_lib,
             .fake_mmap_obj = fake_mmap_obj,
             .fixture_objs = fixture_objs,
@@ -80,7 +71,7 @@ pub const CoreHalBundle = struct {
         };
     }
 
-    /// Attach `ra8_fake_mmap.o`, `libra8_core_hal.a`, all standard Zig archives,
+    /// Attach `ra8_fake_mmap.o`, mock/support libraries, all standard Zig archives,
     /// libc/libm, and the Linux host image base pin to a test executable.
     pub fn attach(
         self: CoreHalBundle,
@@ -89,7 +80,6 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAll(exe.root_module);
         if (exe.root_module.root_source_file != null) {
@@ -108,7 +98,6 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAllReflowV2(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});

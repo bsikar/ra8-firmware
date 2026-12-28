@@ -84,7 +84,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -92,7 +92,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     const fuzz_bench_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
         .link_libc = true,
     });
     fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
@@ -106,7 +106,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
 
     return .{
@@ -138,7 +138,7 @@ fn attachNativeImports(
             test_mod.addImport("ra8_usb_core", b.createModule(.{
                 .root_source_file = repo.path(b, "../libs/drivers/ra8_usb_core/src/root.zig"),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
             }));
             break :blk false;
         },
@@ -154,7 +154,7 @@ fn attachNativeImports(
             test_mod.addImport("fw_xz", b.createModule(.{
                 .root_source_file = repo.path(b, "../libs/codecs/fw_xz/src/root.zig"),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
             }));
             break :blk false;
         },
@@ -162,7 +162,7 @@ fn attachNativeImports(
             test_mod.addImport("fw_webp_core", b.createModule(.{
                 .root_source_file = repo.path(b, "../libs/codecs/fw_webp/src/core/root.zig"),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
             }));
             break :blk false;
         },
@@ -170,7 +170,7 @@ fn attachNativeImports(
             test_mod.addImport("fw_imgdec_codec", b.createModule(.{
                 .root_source_file = repo.path(b, "../libs/codecs/fw_imgdec/src/codec/root.zig"),
                 .target = ctx.target,
-                .optimize = ctx.c_optimize,
+                .optimize = ctx.host_optimize,
             }));
             break :blk false;
         },
@@ -215,7 +215,7 @@ fn wireOneSpec(
         const tm = b.createModule(.{
             .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
@@ -237,7 +237,7 @@ fn wireOneSpec(
     const test_mod = b.createModule(.{
         .root_source_file = repo.path(b, spec.root_source),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
         .link_libc = true,
         .sanitize_c = .off,
     });

@@ -101,13 +101,12 @@ fn matchTableHeader(line_in: []const u8) ?TableBlockHeader {
     if (!std.mem.startsWith(u8, rest, "Pin list for the ")) return null;
     rest = rest["Pin list for the ".len..];
 
-    var kind: model.TableKind = undefined;
-    if (std.mem.startsWith(u8, rest, "Standard product")) {
-        kind = .standard;
+    const kind: model.TableKind = if (std.mem.startsWith(u8, rest, "Standard product")) blk: {
         rest = rest["Standard product".len..];
-    } else if (std.mem.startsWith(u8, rest, "SiP product")) {
-        kind = .sip;
+        break :blk .standard;
+    } else if (std.mem.startsWith(u8, rest, "SiP product")) blk: {
         rest = rest["SiP product".len..];
+        break :blk .sip;
     } else return null;
 
     rest = std.mem.trimStart(u8, rest, " \t");

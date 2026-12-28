@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
-
-//! Zig port of `tools/firmware_pipeline/tests/src/test_cli.c`.
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for `firmware_pipeline` CLI argument validation.
 
 const std = @import("std");
 const cli = @import("cli");
@@ -16,8 +16,8 @@ test "firmware_pipeline cli argument policy borrows valid path and rejects inval
     const blank = [_]?[]const u8{ app, empty };
 
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_ok,
-        cli.priv_firmware_pipeline_parse_args(&valid, &path),
+        cli.CliStatus.ok,
+        cli.parseArgs(&valid, &path),
     );
     const chosen = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(image.ptr, chosen.ptr);
@@ -25,24 +25,24 @@ test "firmware_pipeline cli argument policy borrows valid path and rejects inval
 
     path = "sentinel";
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(missing[0..1], &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(missing[0..1], &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(&missing, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(&missing, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(&blank, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(&blank, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(null, &path),
+        cli.CliStatus.usage,
+        cli.parseArgs(null, &path),
     );
     try std.testing.expectEqual(
-        cli.k_firmware_pipeline_cli_usage,
-        cli.priv_firmware_pipeline_parse_args(&valid, null),
+        cli.CliStatus.usage,
+        cli.parseArgs(&valid, null),
     );
     const preserved = path orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(u8, 's'), preserved[0]);

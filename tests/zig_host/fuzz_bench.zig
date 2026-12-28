@@ -5,7 +5,7 @@
 //!
 //! All registered pure-Zig fuzz suites live as native Zig `b.addTest` artifacts in `fuzz_tests.zig`
 //! (run via `zig build test -Dsuite=fuzz` or `zig build fuzz`). The benchmarks
-//! compile `bench/src/*.zig` directly against `libra8_core_hal.a` and
+//! compile `bench/src/*.zig` directly against `CoreHalBundle` and
 //! `fuzz_bench_api.zig`.
 
 const std = @import("std");
@@ -30,7 +30,7 @@ fn createFuzzBenchCompatModule(
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
@@ -38,7 +38,7 @@ fn createFuzzBenchCompatModule(
     const compat_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
-        .optimize = ctx.c_optimize,
+        .optimize = ctx.host_optimize,
         .link_libc = true,
     });
     compat_mod.addImport("host_common_api", host_common_api_mod);
@@ -72,7 +72,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
         const mod = b.createModule(.{
             .root_source_file = repo.path(b, "bench/tests/ra8_bench_output.zig"),
             .target = ctx.target,
-            .optimize = ctx.c_optimize,
+            .optimize = ctx.host_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });

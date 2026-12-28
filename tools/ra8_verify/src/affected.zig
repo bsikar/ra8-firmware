@@ -317,7 +317,7 @@ pub fn computeAffected(
 
         const repo_dir_abs = try fs_util.joinRel(arena, repo_root, rel_dir);
         const dir_base = std.fs.path.basename(rel_dir);
-        var app_diag: std.zon.parse.Diagnostics = undefined;
+        var app_diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
         const meta = app_zon.loadAppMeta(gpa, arena, io, repo_dir_abs, dir_base, &app_diag) catch app_zon.AppMeta{
             .has_app_zon = false,
             .name = dir_base,
@@ -329,7 +329,7 @@ pub fn computeAffected(
 
         if (try parity.resolveVerifyZonPath(arena, io, repo_root, verify_overlay, rel_dir)) |vp| {
             if (fs_util.readFileAllocZ(arena, io, vp)) |zsrc| {
-                var vdiag: std.zon.parse.Diagnostics = undefined;
+                var vdiag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
                 if (schema.parseVerifyZon(gpa, arena, zsrc, &vdiag)) |vm| {
                     if (vm.eil.display) |d| golden_file = d.golden_file;
                     has_faults = vm.eil.fault_scenarios.len > 0;

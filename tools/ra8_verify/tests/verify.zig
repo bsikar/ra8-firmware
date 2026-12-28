@@ -104,7 +104,7 @@ test "schema round-trip parse and serialize with fixtures and fault scenarios" {
         \\}
     ;
 
-    var diag: std.zon.parse.Diagnostics = undefined;
+    var diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const parsed = try rv.schema.parseVerifyZon(gpa, arena, src, &diag);
     try std.testing.expectEqual(@as(u32, 1), parsed.schema_version);
     try std.testing.expectEqual(rv.schema.VerifyMode.uart_scrape, parsed.shared.mode);
@@ -118,7 +118,7 @@ test "schema round-trip parse and serialize with fixtures and fault scenarios" {
     const emitted_z = try arena.allocSentinel(u8, emitted.len, 0);
     @memcpy(emitted_z[0..emitted.len], emitted);
 
-    var diag2: std.zon.parse.Diagnostics = undefined;
+    var diag2: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const reparsed = try rv.schema.parseVerifyZon(gpa, arena, emitted_z, &diag2);
     try std.testing.expectEqualStrings(parsed.shared.expect.?, reparsed.shared.expect.?);
     try std.testing.expectEqual(parsed.eil.budgets.max_virtual_ms, reparsed.eil.budgets.max_virtual_ms);
@@ -145,7 +145,7 @@ test "schema monotonicity rejects shared overrides placed inside .eil" {
         \\}
     ;
 
-    var diag: std.zon.parse.Diagnostics = undefined;
+    var diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     try std.testing.expectError(error.ParseZon, rv.schema.parseVerifyZon(gpa, arena, illegal, &diag));
 }
 
@@ -187,7 +187,7 @@ test "app_zon native std.zon parser extracts verification metadata and ignores u
         \\}
     ;
 
-    var diag: std.zon.parse.Diagnostics = undefined;
+    var diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const meta = try rv.app_zon.parseAppZonSource(gpa, arena, app_src, "fallback", &diag);
     try std.testing.expect(meta.has_app_zon);
     try std.testing.expectEqualStrings("tz_dualcore_demo", meta.name);
@@ -932,7 +932,7 @@ test "inline-NS TrustZone sets has_ns without ns_elf_rel while separate-NS emits
         \\}
     );
 
-    var diag: std.zon.parse.Diagnostics = undefined;
+    var diag: std.zon.parse.Diagnostics = .{ .errors = &.{} };
     const inline_meta = try rv.app_zon.loadAppMeta(
         alloc,
         arena,
