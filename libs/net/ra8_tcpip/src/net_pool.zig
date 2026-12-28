@@ -279,17 +279,9 @@ pub fn nx_packet_data_retrieve(
     pkt_opt: ?*const nt.NxPacket,
     buf_opt: ?*anyopaque,
     copied_opt: ?*usize,
-) callconv(.c) u32 {
+) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     return nx_packet_data_extract_offset(pkt, 0, buf_opt, pkt.nx_packet_length, copied_opt);
-}
-
-pub export fn _nxe_packet_data_retrieve(
-    pkt_opt: ?*const nt.NxPacket,
-    buf_opt: ?*anyopaque,
-    copied_opt: ?*usize,
-) callconv(.c) u32 {
-    return nx_packet_data_retrieve(pkt_opt, buf_opt, copied_opt);
 }
 
 pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*usize) callconv(.c) u32 {

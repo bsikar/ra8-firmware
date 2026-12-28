@@ -8,7 +8,10 @@
 const std = @import("std");
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_rpc_c.zig");
+const rpc_wait = @import("internal/rpc_wait.zig");
+const tlv = @import("internal/tlv.zig");
 
 const c = header.c;
 const schema = c6proto.schema;
@@ -22,10 +25,8 @@ fn stage(link: *c.Link, req: *const schema.RpcMessage) c.Ra8Err {
     const packed_len = codec_rpc.encodedRpcSize(req) catch return Err.invalid_size;
     if (packed_len > max_payload) return Err.invalid_size;
 
-    const payload: [*]u8 = link.tx[header_bytes..].ptr;
-    var body_at: u16 = 0;
-    const opened = c.priv_c6link_tlv_open(payload, max_payload, @intCast(packed_len), &body_at);
-    if (opened != Err.ok) return opened;
+    const payload = link.tx[header_bytes..][0..max_payload];
+    const body_at = tlv.open(payload, @intCast(packed_len)) orelse return Err.invalid_size;
     const start: usize = @intCast(body_at);
     const out = link.tx[header_bytes + start .. header_bytes + start + packed_len];
     const encoded = codec_rpc.encodeRpc(req, out) catch return Err.validation_failed;
@@ -51,8 +52,14 @@ pub fn call(
     take_ctx: ?*anyopaque,
 ) c.Ra8Err {
     if (take == null) return Err.null_ptr;
-    const issuable = c.priv_c6link_rpc_issuable(link.open, link.wait.armed, link.tx_len);
-    if (issuable != Err.ok) return issuable;
+    rpc_wait.issuable(
+        link.open,
+        .{ .uid = link.wait.uid, .resp_id = link.wait.resp_id, .armed = link.wait.armed },
+        link.tx_len,
+    ) catch |e| return switch (e) {
+        error.NotInitialized => Err.not_initialized,
+        error.Busy => Err.busy,
+    };
 
     link.next_uid +%= 1;
     req.uid = link.next_uid;
@@ -71,7 +78,7 @@ pub fn call(
     link.wait.armed = true;
 
     var stats = std.mem.zeroes(c.Stats);
-    const pumped = c.priv_c6link_pump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
+    const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
     const got = link.wait.satisfied;
     const result = link.wait.result;
     clear(link);

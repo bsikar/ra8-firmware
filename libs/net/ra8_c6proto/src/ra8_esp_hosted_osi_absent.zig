@@ -5,9 +5,9 @@
 
 const abi = @import("esp_hosted_types");
 
-const esp_hosted_tag: [*:0]const u8 = "H_absent";
+const esp_hosted_tag: [:0]const u8 = "H_absent";
 
-fn absentSlot(slot: [*:0]const u8) i32 {
+fn absentSlot(slot: [:0]const u8) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,

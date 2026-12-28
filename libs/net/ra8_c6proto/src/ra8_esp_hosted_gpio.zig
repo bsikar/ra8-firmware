@@ -6,7 +6,7 @@
 const std = @import("std");
 const abi = @import("esp_hosted_types");
 
-const gpio_tag: [*:0]const u8 = "eh_gpio";
+const gpio_tag: [:0]const u8 = "eh_gpio";
 const unwired_pin: u32 = 0xFFFFFFFF;
 const mode_input: u32 = 0;
 const mode_output: u32 = 1;
@@ -148,7 +148,7 @@ fn configGpioAsInterrupt(
     if (intr_type > abi.k_ra8_icu_irqmd_low) return abi.RET_INVALID;
     if (findIrqRow(pin) < row_max) return abi.RET_FAIL;
 
-    const irq_num = abi.ra8_esp_hosted_pin_irq_num(pin);
+    const irq_num = abi.pinIrqNum(pin);
     const sense: u8 = @intCast(intr_type);
     const err = if (irq_num == abi.k_ra8_esp_hosted_irq_none)
         abi.priv_ra8_esp_hosted_gpio_edge_register(pin, sense, handler, arg)

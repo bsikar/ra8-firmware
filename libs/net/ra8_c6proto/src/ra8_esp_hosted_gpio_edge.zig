@@ -6,7 +6,7 @@
 const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
-const edge_tag: [*:0]const u8 = "eh_edge";
+const edge_tag: [:0]const u8 = "eh_edge";
 const row_max: usize = abi.k_ra8_esp_hosted_gpio_row_max;
 const edge_low: u8 = 0;
 const edge_high: u8 = 1;

@@ -9,9 +9,6 @@ const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types");
 
-extern fn printf(fmt: [*:0]const u8, ...) callconv(.c) i32;
-extern fn fflush(stream: ?*anyopaque) callconv(.c) i32;
-extern fn ra8_ipif_dhcp(ipif: ?*nt.Ra8Ipif, out: ?*fw_wifi.Lease) callconv(.c) u16;
 extern var _nx_ip_created_count: nt.ULONG;
 
 var g_pass: i32 = 0;
@@ -24,21 +21,20 @@ var app_stack: [131072]u8 align(8) = @splat(0);
 var dhcp_block: nt.NxDhcp = .{};
 var app_thread: nt.TxThread = .{};
 
-fn check(idx: i32, cond: bool, what: [*:0]const u8) void {
+fn check(idx: u32, cond: bool, what: []const u8) void {
     if (cond) {
         g_pass += 1;
-        _ = printf("PASS %2d: %s\n", idx, what);
+        std.debug.print("PASS {d:2}: {s}\n", .{ idx, what });
     } else {
         g_fail += 1;
-        _ = printf("FAIL %2d: %s\n", idx, what);
-        _ = fflush(null);
+        std.debug.print("FAIL {d:2}: {s}\n", .{ idx, what });
     }
 }
 
-fn dn(tag: [*:0]const u8, ipif: *nt.Ra8Ipif) void {
+fn dn(tag: []const u8, ipif: *nt.Ra8Ipif) void {
     _ = nt._tx_thread_sleep(10);
     const e = nt.ra8_ipif_down(ipif);
-    _ = printf("  down %s -> 0x%x, ip_created_count=%lu\n", tag, @as(u32, e), _nx_ip_created_count);
+    std.debug.print("  down {s} -> 0x{x}, ip_created_count={d}\n", .{ tag, @as(u32, e), _nx_ip_created_count });
 }
 
 fn fakeDriver(req_opt: ?*nt.NxIpDriver) callconv(.c) void {
@@ -133,14 +129,14 @@ fn checkDhcpPath() void {
     st = nt.nx_ip_status_check(&d1_ipif.ip, nt.NX_IP_ADDRESS_RESOLVED, &actual, 100);
     check(13, st == nt.NX_NOT_SUCCESSFUL, "timed status check after sleep returns 0x43 clean");
     st = nt.nx_dhcp_delete(&dhcp_block);
-    _ = printf("  harness dhcp_delete -> 0x%x\n", st);
+    std.debug.print("  harness dhcp_delete -> 0x{x}\n", .{st});
     dn("d1", &d1_ipif);
 
     cfg = makeCfg();
     e = nt.ra8_ipif_up(&d2_ipif, &cfg);
     var lease: fw_wifi.Lease = undefined;
     @memset(std.mem.asBytes(&lease), 0xAA);
-    e = ra8_ipif_dhcp(&d2_ipif, &lease);
+    e = nt.ra8_ipif_dhcp(&d2_ipif, &lease);
     check(
         14,
         e == fw_core.err.k_ra8_err_timeout and !lease.bound and lease.ip == 0 and lease.mask == 0 and lease.gateway == 0 and lease.dhcp_server == 0,
@@ -154,8 +150,7 @@ fn runTests(_: nt.ULONG) callconv(.c) void {
     checkUdpPath();
     checkDhcpPath();
 
-    _ = printf("%d/%d PASS, %d FAIL\n", g_pass, g_pass + g_fail, g_fail);
-    _ = fflush(null);
+    std.debug.print("{d}/{d} PASS, {d} FAIL\n", .{ g_pass, g_pass + g_fail, g_fail });
     std.process.exit(if (g_fail == 0) 0 else 1);
 }
 

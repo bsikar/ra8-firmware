@@ -6,7 +6,7 @@
 const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
-const sync_tag: [*:0]const u8 = "ESPH_SYNC";
+const sync_tag: [:0]const u8 = "ESPH_SYNC";
 const sem_initial: tx.ULONG = 1;
 const max_mutexes: usize = abi.k_ra8_esp_hosted_max_mutexes;
 const max_sems: usize = abi.k_ra8_esp_hosted_max_semaphores;
@@ -22,28 +22,16 @@ const SyncState = struct {
 var sync_state: SyncState = .{};
 
 fn findMutexIdx(handle: ?*anyopaque) u32 {
-    return abi.priv_ra8_esp_hosted_rtos_slot_index(
-        handle,
-        &sync_state.mutexes,
-        @sizeOf(tx.TxMutex),
-        @intCast(max_mutexes),
-        &sync_state.mutex_used,
-    );
+    return abi.rtosSlotIndex(handle, &sync_state.mutexes, @sizeOf(tx.TxMutex), &sync_state.mutex_used);
 }
 
 fn findSemIdx(handle: ?*anyopaque) u32 {
-    return abi.priv_ra8_esp_hosted_rtos_slot_index(
-        handle,
-        &sync_state.sems,
-        @sizeOf(tx.TxSemaphore),
-        @intCast(max_sems),
-        &sync_state.sem_used,
-    );
+    return abi.rtosSlotIndex(handle, &sync_state.sems, @sizeOf(tx.TxSemaphore), &sync_state.sem_used);
 }
 
 fn hCreateMutex() callconv(.c) ?*anyopaque {
     if (!sync_state.ready) return null;
-    const idx = abi.priv_ra8_esp_hosted_rtos_slot_take(&sync_state.mutex_used, @intCast(max_mutexes));
+    const idx = abi.rtosSlotTake(&sync_state.mutex_used);
     if (idx == @as(u32, @intCast(max_mutexes))) {
         abi.ra8_log_emit_error(sync_tag, "mutex table exhausted");
         return null;
@@ -58,7 +46,7 @@ fn hCreateMutex() callconv(.c) ?*anyopaque {
 fn hLockMutex(handle: ?*anyopaque, timeout_ms: i32) callconv(.c) i32 {
     const idx = findMutexIdx(handle);
     if (idx == @as(u32, @intCast(max_mutexes))) return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms));
+    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout_ms));
     return if (tx.mutexGet(&sync_state.mutexes[idx], ticks) == tx.TX_SUCCESS)
         abi.RET_OK
     else
@@ -87,7 +75,7 @@ fn hDestroyMutex(handle: ?*anyopaque) callconv(.c) i32 {
 
 fn hCreateSemaphore(max_count: i32) callconv(.c) ?*anyopaque {
     if (!sync_state.ready or max_count <= 0) return null;
-    const idx = abi.priv_ra8_esp_hosted_rtos_slot_take(&sync_state.sem_used, @intCast(max_sems));
+    const idx = abi.rtosSlotTake(&sync_state.sem_used);
     if (idx == @as(u32, @intCast(max_sems))) {
         abi.ra8_log_emit_error(sync_tag, "semaphore table exhausted");
         return null;
@@ -102,7 +90,7 @@ fn hCreateSemaphore(max_count: i32) callconv(.c) ?*anyopaque {
 fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: i32) callconv(.c) i32 {
     const idx = findSemIdx(handle);
     if (idx == @as(u32, @intCast(max_sems))) return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms));
+    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout_ms));
     return if (tx.semaphoreGet(&sync_state.sems[idx], ticks) == tx.TX_SUCCESS)
         abi.RET_OK
     else

@@ -6,9 +6,9 @@
 const std = @import("std");
 const abi = @import("esp_hosted_types");
 
-const osi_tag: [*:0]const u8 = "C6OSI";
-const esp_hosted_tag: [*:0]const u8 = "H_osi";
-const event_base_wifi: [*:0]const u8 = "WIFI_EVENT";
+const osi_tag: [:0]const u8 = "C6OSI";
+const esp_hosted_tag: [:0]const u8 = "H_osi";
+const event_base_wifi: [:0]const u8 = "WIFI_EVENT";
 const queue_depth: u16 = abi.H_TRANSPORT_QUEUE_SIZE;
 const spi_mode_val: u8 = 3;
 

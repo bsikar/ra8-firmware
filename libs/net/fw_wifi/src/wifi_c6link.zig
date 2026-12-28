@@ -16,7 +16,7 @@ const core = implementation.core;
 const types = @import("fw_wifi_types.zig");
 
 /// Component tag on this backend's log lines, matching `RA8_WIFI_C6_TAG`.
-const tag: [*:0]const u8 = "WIFI-C6";
+const tag: [:0]const u8 = "WIFI-C6";
 
 const fw_core = @import("fw_core");
 const c6_abi = @import("fw_c6link").abi;
@@ -53,7 +53,7 @@ fn fw_c6link_wifi_scan(link: ?*anyopaque, out: ?[*]implementation.ApInfo, max: u
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.
-fn nullPtr(message: [*:0]const u8) u16 {
+fn nullPtr(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return core.err_null_ptr;
 }
@@ -190,7 +190,7 @@ fn opScan(ctx: ?*anyopaque, out: ?[*]core.Ap, max: u16, count: ?*u16) callconv(.
     }
 
     const kept: u16 = @min(reported, max);
-    implementation.normalizeScanRecords(records, raw, kept);
+    implementation.normalizeScanRecords(records[0..kept], raw[0..kept]);
     if (kept < max) {
         @memset(records[kept..max], core.Ap.empty);
     }

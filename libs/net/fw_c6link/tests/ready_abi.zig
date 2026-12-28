@@ -5,7 +5,8 @@
 //! and identity request, both supplied here through the C ABI.
 
 const std = @import("std");
-const ready = @import("ready_abi");
+const lib = @import("c6link_lib");
+const ready = lib.ready;
 
 const c = @import("c6link_h");
 
@@ -31,20 +32,19 @@ const Script = struct {
 
 var script: Script = .{};
 
-export fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16 {
-    const handle = link.?;
+fn pumpHook(handle: *c.Link, max_transactions: u16, stats: *c.Stats) u16 {
     script.staged_len = handle.tx_len;
     script.staged_if = handle.tx_if;
     script.budget = max_transactions;
-    stats.?.transfers = 3;
+    stats.transfers = 3;
     const verdict = script.verdicts[@min(script.pumps, script.verdicts.len - 1)];
     script.pumps += 1;
     return verdict;
 }
 
-export fn fw_c6link_fw_version(_: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err {
+fn fwVersionHook(_: *c.Link, out: *c.FwVersion) c.Ra8Err {
     script.fw_calls += 1;
-    out.?.* = std.mem.zeroes(c.FwVersion);
+    out.* = std.mem.zeroes(c.FwVersion);
     return @intCast(script.fw_verdict);
 }
 
@@ -53,6 +53,8 @@ fn code(err: c.Ra8Err) u16 {
 }
 
 fn openLink() c.Link {
+    lib.pump.test_hook = pumpHook;
+    lib.fw.test_hook = fwVersionHook;
     var link = std.mem.zeroes(c.Link);
     link.open = true;
     return link;

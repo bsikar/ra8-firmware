@@ -259,11 +259,11 @@ pub fn copyAp(out: *core.Ap, info: *const ApInfo) void {
 /// Normalize `n` scanned `ApInfo` records into facade `Ap` storage.
 /// Reading each source element by value before writing `dst[i]` makes
 /// same-address conversion well-defined when a caller's buffer backs both.
-pub fn normalizeScanRecords(dst: [*]core.Ap, src: [*]const ApInfo, n: u16) void {
-    var i: u16 = 0;
-    while (i < n) : (i += 1) {
-        const snapshot = src[i];
-        copyAp(&dst[i], &snapshot);
+pub fn normalizeScanRecords(dst: []core.Ap, src: []const ApInfo) void {
+    const n = @min(dst.len, src.len);
+    for (dst[0..n], src[0..n]) |*d, s| {
+        const snapshot = s;
+        copyAp(d, &snapshot);
     }
 }
 
@@ -457,7 +457,7 @@ test "normalizeScanRecords copies multiple scanned records to facade storage" {
     @memset(src[1].ssid[0..c6.ssid_max], 'k');
 
     var dst: [2]core.Ap = .{ core.Ap.empty, core.Ap.empty };
-    normalizeScanRecords(&dst, &src, 2);
+    normalizeScanRecords(&dst, &src);
 
     try std.testing.expectEqualSlices(u8, &src[0].bssid.octet, &dst[0].bssid.octet);
     try std.testing.expectEqualStrings("benc", dst[0].ssid[0..dst[0].ssid_len]);
@@ -488,8 +488,8 @@ test "normalizeScanRecords handles same-address in-place conversion cleanly" {
     buf[1].authmode = 2;
     @memcpy(buf[1].ssid[0..3], "ap1");
 
-    const as_ap: [*]core.Ap = @ptrCast(@alignCast(&buf));
-    normalizeScanRecords(as_ap, &buf, 2);
+    const as_ap: []core.Ap = @as([*]core.Ap, @ptrCast(@alignCast(&buf)))[0..buf.len];
+    normalizeScanRecords(as_ap, &buf);
 
     try std.testing.expectEqualStrings("ap0", as_ap[0].ssid[0..as_ap[0].ssid_len]);
     try std.testing.expectEqual(@as(i8, -60), as_ap[0].rssi);

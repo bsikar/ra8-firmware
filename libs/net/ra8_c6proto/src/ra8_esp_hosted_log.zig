@@ -1,26 +1,19 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ESP-IDF logging compatibility bridge onto `ra8_log` and `ra8_esp_hosted_fmt`.
+//! Runtime-filtered log bridge from esp-hosted onto `fw_core` `ra8_log`.
 
-const builtin = @import("builtin");
+const std = @import("std");
 const abi = @import("esp_hosted_types");
+const fmt_core = @import("esp_hosted_fmt_core.zig");
 
-const is_freestanding = builtin.os.tag == .freestanding;
-const line_max: usize = 160;
+const line_max: usize = abi.k_ra8_esp_hosted_log_line_max;
 const dump_bytes_max: u32 = 32;
 const dump_cost: usize = 3;
 const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;
-const default_tag: [*:0]const u8 = "C6LINK";
+const default_tag: [:0]const u8 = "C6LINK";
 
 var log_level: i32 = abi.ESP_LOG_INFO;
-
-extern fn priv_ra8_esp_hosted_fmt_vformat(
-    out: ?[*]u8,
-    cap: u32,
-    fmt: ?[*:0]const u8,
-    ap: abi.va.CValistParam,
-) callconv(.c) u32;
 
 fn emitLine(level: i32, tag: [*:0]const u8, line: [*:0]const u8) void {
     if (level <= abi.ESP_LOG_ERROR) {
@@ -56,8 +49,8 @@ pub export fn priv_ra8_esp_hosted_log_vwrite(
     const fmt = fmt_opt orelse return;
 
     var line: [line_max]u8 = @splat(0);
-    _ = priv_ra8_esp_hosted_fmt_vformat(&line, @intCast(line.len), fmt, ap_in);
-    emitLine(level, tag orelse default_tag, @ptrCast(&line));
+    _ = fmt_core.vformat(&line, std.mem.sliceTo(fmt, 0), ap_in);
+    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub export fn ra8_esp_hosted_log_write(
@@ -87,7 +80,7 @@ pub export fn ra8_esp_hosted_log_hexdump(
     for (0..shown) |i| {
         if (dump_cost >= line.len - pos) break;
         var nibbles: [digits_max + 2]u8 = @splat(0);
-        const digits = abi.priv_ra8_esp_hosted_fmt_utoa(
+        const digits = fmt_core.utoa(
             &nibbles,
             bytes[i],
             abi.k_ra8_esp_hosted_log_dump_radix,
@@ -105,7 +98,7 @@ pub export fn ra8_esp_hosted_log_hexdump(
         pos += 1;
     }
     line[pos] = 0;
-    emitLine(level, tag orelse default_tag, @ptrCast(&line));
+    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub export fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) callconv(.c) void {
@@ -123,7 +116,7 @@ pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
     abi.priv_ra8_esp_hosted_rtos_pool_stats(&available, &fragments);
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_INFO,
-        default_tag,
+        default_tag.ptr,
         "%s: pool free %u bytes in %u fragments",
         label orelse "(unnamed)",
         @as(u32, available),
@@ -134,7 +127,7 @@ pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
 pub export fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) callconv(.c) void {
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
-        default_tag,
+        default_tag.ptr,
         "%s: pool cannot serve %zu bytes",
         func orelse "(unnamed)",
         bytes,

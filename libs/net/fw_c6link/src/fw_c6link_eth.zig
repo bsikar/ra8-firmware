@@ -9,12 +9,11 @@ const std = @import("std");
 const tx_admit = @import("internal/tx_admit.zig");
 const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
+const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view of the handle.
 const c = header.c;
-
-extern fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16;
 
 comptime {
     if (tx_admit.Bound.max != c.k_ra8_c6link_max_payload) @compileError("max_payload drifted");
@@ -50,7 +49,7 @@ pub export fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) 
     handle.tx_if = send_if;
 
     var local = std.mem.zeroes(c.Stats);
-    const pumped = priv_c6link_pump(handle, c.k_ra8_c6link_hs_giveup, &local);
+    const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;
     if (pumped != Err.ok) return pumped;

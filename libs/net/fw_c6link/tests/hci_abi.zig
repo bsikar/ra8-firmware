@@ -5,7 +5,8 @@
 //! supplied here through the C ABI.
 
 const std = @import("std");
-const hci = @import("hci_abi");
+const lib = @import("c6link_lib");
+const hci = lib.hci;
 
 const c = @import("c6link_h");
 
@@ -33,8 +34,7 @@ const Script = struct {
 
 var script: Script = .{};
 
-export fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, _: ?*c.Stats) callconv(.c) u16 {
-    const handle = link.?;
+fn pumpHook(handle: *c.Link, max_transactions: u16, _: *c.Stats) u16 {
     script.pumps += 1;
     script.budget = max_transactions;
     script.staged_len = handle.tx_len;
@@ -55,6 +55,7 @@ fn code(err: c.Ra8Err) u16 {
 }
 
 fn openLink() c.Link {
+    lib.pump.test_hook = pumpHook;
     var link = std.mem.zeroes(c.Link);
     link.open = true;
     return link;

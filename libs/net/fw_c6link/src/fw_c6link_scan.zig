@@ -6,7 +6,9 @@
 const std = @import("std");
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const pump_mod = @import("fw_c6link_pump.zig");
 const record = @import("fw_c6link_ap_record.zig");
+const resp_mod = @import("fw_c6link_resp.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
@@ -25,8 +27,7 @@ pub const Id = struct {
 pub const done_rounds: u8 = 8;
 
 const Records = struct {
-    out: [*]c.ApInfo,
-    max: u16,
+    out: []c.ApInfo,
     count: u16 = 0,
 };
 
@@ -45,7 +46,8 @@ fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
         },
         else => return Err.protocol_error,
     };
-    return c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
+    const handle = take.link orelse return Err.null_ptr;
+    return resp_mod.record(handle, take.rpc_id, body.resp);
 }
 
 fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
@@ -58,7 +60,8 @@ fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
         },
         else => return Err.protocol_error,
     };
-    const reported = c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
+    const handle = take.link orelse return Err.null_ptr;
+    const reported = resp_mod.record(handle, take.rpc_id, body.resp);
     if (reported != Err.ok) return reported;
     if (body.number < 0) return Err.protocol_error;
     out.* = @intCast(@min(body.number, std.math.maxInt(u16)));
@@ -75,10 +78,11 @@ fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err
         },
         else => return Err.protocol_error,
     };
-    const reported = c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
+    const handle = take.link orelse return Err.null_ptr;
+    const reported = resp_mod.record(handle, take.rpc_id, body.resp);
     if (reported != Err.ok) return reported;
     const ap_slice = body.ap_records.slice();
-    const n = @min(ap_slice.len, recs.max);
+    const n = @min(ap_slice.len, recs.out.len);
     for (0..n) |i| {
         record.fill(&recs.out[i], &ap_slice[i]);
         recs.count +|= 1;
@@ -108,7 +112,7 @@ fn awaitDone(link: *c.Link) c.Ra8Err {
             return Err.timeout;
         }
         var stats = std.mem.zeroes(c.Stats);
-        const pumped = c.priv_c6link_pump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
+        const pumped = pump_mod.runPump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
         if (pumped != Err.ok and pumped != Err.hw_timeout) return pumped;
     }
     return Err.ok;
@@ -121,7 +125,7 @@ fn apNum(link: *c.Link, out: *u16) c.Ra8Err {
 
 fn fetch(link: *c.Link, recs: *Records) c.Ra8Err {
     var req = schema.RpcMessage.initCmd(0, .{ .wifi_scan_get_ap_records = .{
-        .number = recs.max,
+        .number = @intCast(recs.out.len),
     } });
     return call(link, &req, Id.records, .resp_wifi_scan_get_ap_records, takeRecords, recs);
 }
@@ -142,7 +146,7 @@ pub export fn fw_c6link_wifi_scan(
     const dst = records[0..max];
     @memset(dst, std.mem.zeroes(c.ApInfo));
 
-    var recs = Records{ .out = records, .max = max };
+    var recs = Records{ .out = dst };
     const result = run(handle, &recs);
     if (result != Err.ok) {
         @memset(dst, std.mem.zeroes(c.ApInfo));
@@ -161,7 +165,7 @@ fn run(link: *c.Link, recs: *Records) c.Ra8Err {
     var announced: u16 = 0;
     const counted = apNum(link, &announced);
     if (counted != Err.ok) return counted;
-    recs.max = @min(recs.max, announced);
-    if (recs.max == 0) return Err.ok;
+    recs.out = recs.out[0..@min(recs.out.len, announced)];
+    if (recs.out.len == 0) return Err.ok;
     return fetch(link, recs);
 }

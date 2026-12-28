@@ -6,7 +6,8 @@
 
 const std = @import("std");
 const c6proto = @import("c6proto");
-const call_abi = @import("call_abi");
+const lib = @import("c6link_lib");
+const call_abi = lib.call;
 const c = @import("c6link_rpc_h");
 
 const schema = c6proto.schema;
@@ -17,11 +18,10 @@ const timeout: c.Ra8Err = 0x108;
 const spi_error: c.Ra8Err = 0x208;
 const invalid_size: c.Ra8Err = 0x105;
 const busy: c.Ra8Err = 0x109;
+const not_initialized: c.Ra8Err = 0x10F;
 const null_ptr: c.Ra8Err = 0x504;
-const tlv_hdr: u16 = 4;
 
 const Script = struct {
-    issuable: c.Ra8Err = 0,
     pump_ret: c.Ra8Err = 0,
     satisfy: bool = true,
     wait_result: c.Ra8Err = 0,
@@ -32,29 +32,15 @@ const Script = struct {
 
 var script: Script = .{};
 
-export fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) callconv(.c) c.Ra8Err {
-    if (script.issuable != ok) return script.issuable;
-    return if (open and !armed and tx_len == 0) ok else busy;
-}
-
-export fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) c.Ra8Err {
-    _ = out;
-    if (@as(usize, tlv_hdr) + proto_len > cap) return invalid_size;
-    body_at.?.* = tlv_hdr;
-    return ok;
-}
-
-export fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) c.Ra8Err {
-    _ = max_transactions;
-    _ = stats;
-    const h = link.?;
+fn pumpHook(h: *c.Link, _: u16, _: *c.Stats) u16 {
     script.pumps += 1;
-    const start: usize = @as(usize, @intCast(c.k_ra8_c6link_header_bytes)) + tlv_hdr;
-    const body_len: usize = h.tx_len - tlv_hdr;
-    if (codec_rpc.decodeRpc(h.tx[start .. start + body_len])) |msg| {
-        script.decoded_id = msg.msg_id;
-        script.decoded_uid = msg.uid;
-    } else |_| {}
+    const hdr: usize = @intCast(c.k_ra8_c6link_header_bytes);
+    if (lib.tlv.body(h.tx[hdr..][0..h.tx_len])) |body| {
+        if (codec_rpc.decodeRpc(body)) |msg| {
+            script.decoded_id = msg.msg_id;
+            script.decoded_uid = msg.uid;
+        } else |_| {}
+    }
     if (script.satisfy) {
         h.wait.satisfied = true;
         h.wait.result = script.wait_result;
@@ -67,12 +53,13 @@ fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.Ra8Err {
 }
 
 fn openLink() c.Link {
+    lib.pump.test_hook = pumpHook;
     var link = std.mem.zeroes(c.Link);
     link.open = true;
     return link;
 }
 
-test "guards reject null, busy and issuable errors" {
+test "guards reject null, busy and closed link" {
     script = .{};
     var link = openLink();
     var req = schema.RpcMessage.initCmd(0, .wifi_start);
@@ -84,8 +71,8 @@ test "guards reject null, busy and issuable errors" {
     try std.testing.expectEqual(busy, call_abi.priv_c6link_rpc_call(&link, &req, 536, take, null));
 
     link.wait.armed = false;
-    script = .{ .issuable = 0x106 };
-    try std.testing.expectEqual(@as(c.Ra8Err, 0x106), call_abi.priv_c6link_rpc_call(&link, &req, 536, take, null));
+    link.open = false;
+    try std.testing.expectEqual(not_initialized, call_abi.priv_c6link_rpc_call(&link, &req, 536, take, null));
 }
 
 test "encodes message, stamps uid, returns wait result, wipes tx" {

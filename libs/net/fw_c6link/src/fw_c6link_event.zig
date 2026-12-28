@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c6proto = @import("c6proto");
+const emit_mod = @import("fw_c6link_emit.zig");
 const field = @import("fw_c6link_field.zig");
 const header = @import("c6link_rpc_c.zig");
 
@@ -53,13 +54,5 @@ fn decode(ev: *c.Event, msg: *const schema.RpcMessage) bool {
 pub fn dispatch(link: *c.Link, msg: *const schema.RpcMessage) void {
     if (msg.msg_id == .event_sta_scan_done) link.scan_done = true;
     var ev = std.mem.zeroes(c.Event);
-    if (decode(&ev, msg)) c.priv_c6link_emit(link, &ev);
-}
-
-/// `priv_c6link_rpc_event`: decode one announcement and emit it once.
-/// `msg_v` points to a `c6proto.schema.RpcMessage`.
-pub export fn priv_c6link_rpc_event(link: ?*c.Link, msg_v: ?*const anyopaque) callconv(.c) void {
-    const handle = link orelse return;
-    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return));
-    dispatch(handle, msg);
+    if (decode(&ev, msg)) emit_mod.emit(link, &ev);
 }

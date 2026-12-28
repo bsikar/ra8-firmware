@@ -9,6 +9,7 @@
 //! the offsets the C compiler gives them. Data frames go to the dispatcher in
 //! `fw_c6link_dispatch.zig`.
 
+const builtin = @import("builtin");
 const pump = @import("internal/pump.zig");
 const frame = @import("internal/frame.zig");
 const Err = @import("abi_err.zig");
@@ -83,6 +84,24 @@ const LinkPort = struct {
 /// Publishes `stats` on the handle for the dispatcher while the run lasts and
 /// clears it after. Returns `k_ra8_err_spi_error` when the transport faults and
 /// `k_ra8_err_hw_timeout` when nothing was clocked at all.
+pub const TestHook = *const fn (link: *c.Link, max_transactions: u16, stats: *c.Stats) u16;
+pub var test_hook: ?TestHook = null;
+
+/// Direct Zig entry point: clock up to `max_transactions` SPI transactions.
+pub fn runPump(link: *c.Link, max_transactions: u16, stats: *c.Stats) u16 {
+    if (comptime builtin.is_test) {
+        if (test_hook) |hook| return hook(link, max_transactions, stats);
+    }
+    link.stats = stats;
+    defer link.stats = null;
+
+    return switch (pump.run(LinkPort{ .link = link }, max_transactions, @ptrCast(stats))) {
+        .ok => Err.ok,
+        .bus_fault => Err.spi_error,
+        .timeout => Err.hw_timeout,
+    };
+}
+
 pub export fn priv_c6link_pump(
     link: ?*c.Link,
     max_transactions: u16,
@@ -90,12 +109,5 @@ pub export fn priv_c6link_pump(
 ) callconv(.c) u16 {
     const handle = link orelse return Err.null_ptr;
     const counters = stats orelse return Err.null_ptr;
-    handle.stats = counters;
-    defer handle.stats = null;
-
-    return switch (pump.run(LinkPort{ .link = handle }, max_transactions, @ptrCast(counters))) {
-        .ok => Err.ok,
-        .bus_fault => Err.spi_error,
-        .timeout => Err.hw_timeout,
-    };
+    return runPump(handle, max_transactions, counters);
 }

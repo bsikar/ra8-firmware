@@ -15,7 +15,7 @@ comptime {
     _ = host_shim_owner;
 }
 
-const mem_tag: [*:0]const u8 = "ESPH_MEM";
+const mem_tag: [:0]const u8 = "ESPH_MEM";
 const hdr_bytes: usize = 16;
 const hdr_magic: u32 = 0x52384D42;
 const align_none: usize = 1;
@@ -288,7 +288,7 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) callconv(.c) ?*anyopaque {
 fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     const item = item_opt orelse return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout));
+    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout));
     const rc = tx.queueSend(&slot.cb, item, ticks);
     if (rc == tx.TX_SUCCESS) {
         slot.enqueued += 1;
@@ -300,7 +300,7 @@ fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) ca
 fn hDequeueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     const item = item_opt orelse return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout));
+    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout));
     const rc = tx.queueReceive(&slot.cb, item, ticks);
     if (rc == tx.TX_SUCCESS) {
         if (slot.enqueued > 0) slot.enqueued -= 1;
@@ -356,9 +356,6 @@ pub export fn priv_ra8_esp_hosted_rtos_bind_pool(out_opt: ?*abi.HostedOsiFuncs) 
 
 const test_stubs = if (@import("builtin").is_test) struct {
     pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-    pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(ms: i32) callconv(.c) u32 {
-        return if (ms <= 0) 0 else @intCast(ms);
-    }
 } else struct {};
 comptime {
     _ = test_stubs;

@@ -7,6 +7,7 @@ const std = @import("std");
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const record = @import("fw_c6link_ap_record.zig");
+const resp_mod = @import("fw_c6link_resp.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
@@ -30,7 +31,8 @@ fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
         },
         else => return Err.protocol_error,
     };
-    const reported = c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
+    const handle = take.link orelse return Err.null_ptr;
+    const reported = resp_mod.record(handle, take.rpc_id, body.resp);
     if (reported != Err.ok) return reported;
     const rec = body.ap_record orelse return Err.protocol_error;
     record.fill(out, &rec);

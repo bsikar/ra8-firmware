@@ -14,15 +14,14 @@ const k_pool_suffix = "_pool";
 const k_ip_suffix = "_ip";
 const k_dhcp_suffix = "_dhcp";
 
-fn composeName(dst: *[nt.k_ra8_ipif_name_max]nt.CHAR, base: [*:0]const u8, suffix: []const u8) void {
-    const out: [*]u8 = @ptrCast(dst);
-    if (suffix.len + 1 > nt.k_ra8_ipif_name_max) {
+fn composeName(dst: *[nt.k_ra8_ipif_name_max]nt.CHAR, base: []const u8, suffix: []const u8) void {
+    const out: []u8 = @ptrCast(dst);
+    if (suffix.len + 1 > out.len) {
         out[0] = 0;
         return;
     }
-    const room = nt.k_ra8_ipif_name_max - suffix.len - 1;
-    var take: usize = 0;
-    while (take < room and base[take] != 0) : (take += 1) {}
+    const room = out.len - suffix.len - 1;
+    const take = @min(room, base.len);
     @memcpy(out[0..take], base[0..take]);
     @memcpy(out[take..][0..suffix.len], suffix);
     out[take + suffix.len] = 0;
@@ -96,7 +95,7 @@ pub export fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg
     const checked = checkCfg(cfg);
     if (checked != fw_core.err.k_ra8_ok) return checked;
 
-    const base: [*:0]const u8 = if (cfg.name) |n| n else k_default_name;
+    const base: []const u8 = if (cfg.name) |n| std.mem.sliceTo(n, 0) else k_default_name;
     composeName(&ipif.pool_name, base, k_pool_suffix);
     composeName(&ipif.ip_name, base, k_ip_suffix);
     composeName(&ipif.dhcp_name, base, k_dhcp_suffix);

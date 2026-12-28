@@ -8,12 +8,11 @@ const std = @import("std");
 const tx_admit = @import("internal/tx_admit.zig");
 const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
+const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view of the handle.
 const c = header.c;
-
-extern fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16;
 
 comptime {
     if (tx_admit.HciBound.max != c.k_ra8_c6link_hci_max_packet) {
@@ -25,10 +24,10 @@ comptime {
 const send_if: u8 = rx_route.If.hci;
 
 /// Admission check guarding the H4 indicator read until bounds pass.
-fn admitted(handle: *const c.Link, bytes: [*]const u8, len: u16) u16 {
+fn admitted(handle: *const c.Link, bytes: []const u8) u16 {
     if (!handle.open) return Err.not_initialized;
-    if (len < tx_admit.HciBound.min or len > tx_admit.HciBound.max) return Err.invalid_size;
-    tx_admit.admitHci(handle.open, len, bytes[0], handle.tx_len) catch |refusal| return switch (refusal) {
+    if (bytes.len < tx_admit.HciBound.min or bytes.len > tx_admit.HciBound.max) return Err.invalid_size;
+    tx_admit.admitHci(handle.open, @intCast(bytes.len), bytes[0], handle.tx_len) catch |refusal| return switch (refusal) {
         error.NotInitialized => Err.not_initialized,
         error.InvalidSize => Err.invalid_size,
         error.InvalidArg => Err.invalid_arg,
@@ -62,7 +61,7 @@ pub export fn fw_c6link_hci_send(
 ) callconv(.c) c.Ra8Err {
     const handle = link orelse return Err.null_ptr;
     const bytes = h4_pkt orelse return Err.null_ptr;
-    const verdict = admitted(handle, bytes, len);
+    const verdict = admitted(handle, bytes[0..len]);
     if (verdict != Err.ok) return verdict;
 
     const at = c.k_ra8_c6link_header_bytes;
@@ -73,7 +72,7 @@ pub export fn fw_c6link_hci_send(
     handle.tx_pkt_type = bytes[0];
 
     var local = std.mem.zeroes(c.Stats);
-    const pumped = priv_c6link_pump(handle, c.k_ra8_c6link_hs_giveup, &local);
+    const pumped = pump_mod.runPump(handle, c.k_ra8_c6link_hs_giveup, &local);
     const unsent = handle.tx_len != 0;
     handle.tx_len = 0;
     handle.tx_pkt_type = 0;

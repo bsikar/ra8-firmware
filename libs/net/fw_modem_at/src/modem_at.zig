@@ -3,17 +3,13 @@
 //!
 //! Exported entry points for `fw_modem_at`: the five public functions,
 //! the eight test-access helpers, the caller-owned `fw_modem_at_io_t` /
-//! `fw_modem_at_cfg_t` layouts, and the singleton module state the C held in
-//! `s_mod`. Guard order, log messages and `ra8_err_t` codes are preserved
-//! verbatim.
+//! `fw_modem_at_cfg_t` layouts, and the singleton module state.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const build_options = @import("build_options");
 const core = @import("internal/root.zig");
 
-/// Subset of `ra8_err_t` this library returns on its own behalf. Transport
-/// codes from `io.tx_byte` / `io.rx_byte` pass through untouched.
 const Err = struct {
     const ok: u16 = 0;
     const no_mem: u16 = 0x102;
@@ -24,9 +20,7 @@ const Err = struct {
     const null_ptr: u16 = 0x504;
 };
 
-/// `RA8_MODEM_AT_TAG` in the C.
-const tag: [*:0]const u8 = "MODEM_AT";
-
+const tag: [:0]const u8 = "MODEM_AT";
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// `fw_modem_at_urc_fn_t`.
@@ -66,7 +60,6 @@ comptime {
 
 const Table = core.UrcTable(UrcFn);
 
-/// `s_mod`: the singleton the C kept at file scope.
 const Module = struct {
     initialized: u8 = 0,
     cfg: Cfg = .{},
@@ -77,29 +70,34 @@ const Module = struct {
 
 var s_mod: Module = .{};
 
-/// Per-command wait context (`ra8_modem_wait_ctx_t`).
 const WaitCtx = struct {
-    cmd: ?[*]const u8,
-    expected_response: ?[*]const u8,
-    capture: ?[*]u8,
-    capture_len: usize,
+    cmd: ?[]const u8,
+    expected_response: ?[]const u8,
+    capture: ?[]u8,
     used: *usize,
-    seen_exp: *u8,
+    seen_exp: *bool,
 };
 
 fn io() *Io {
     return &s_mod.cfg.io;
 }
 
-/// `internal_tx_command`: the command bytes then the terminating CR.
-fn txCommand(s: [*]const u8) u16 {
+fn cStr(s: [*:0]const u8) [:0]const u8 {
+    return std.mem.sliceTo(s, 0);
+}
+
+fn optCStr(s: ?[*:0]const u8) ?[:0]const u8 {
+    const ptr = s orelse return null;
+    return std.mem.sliceTo(ptr, 0);
+}
+
+fn txCommand(s: []const u8) u16 {
     const tx = io().tx_byte orelse {
         ra8_log_emit_error(tag, "cfg->io.tx_byte");
         return Err.null_ptr;
     };
-    var i: usize = 0;
-    while (s[i] != 0) : (i += 1) {
-        const err = tx(io().ctx, s[i]);
+    for (s) |ch| {
+        const err = tx(io().ctx, ch);
         if (err != Err.ok) return err;
     }
     return tx(io().ctx, '\r');
@@ -110,33 +108,30 @@ fn nowMs() u32 {
     return now(io().ctx);
 }
 
-/// `internal_dispatch_urc`: call the first matching handler, if any.
-fn dispatchUrc(line: [*]const u8) u8 {
-    const slot = s_mod.urcs.match(line) orelse return 0;
-    const handler = slot.handler orelse return 0;
-    handler(@ptrCast(line), slot.ctx);
-    return 1;
+fn dispatchUrc(line: [:0]const u8) bool {
+    const slot = s_mod.urcs.match(line) orelse return false;
+    const handler = slot.handler orelse return false;
+    handler(line.ptr, slot.ctx);
+    return true;
 }
 
-/// `priv_modem_classify`, module-state half included: the URC table is only
-/// consulted when the line is not the prefix the caller is waiting for.
-fn classify(line: [*]const u8, cmd_echo: ?[*]const u8, expected_response: ?[*]const u8) core.LineKind {
-    if (line[0] == 0) return .empty;
+fn classify(line: [:0]const u8, cmd_echo: ?[]const u8, expected_response: ?[]const u8) core.LineKind {
+    if (line.len == 0) return .empty;
     if (cmd_echo) |echo| {
-        if (core.strEq(line, echo) != 0) return .echo;
+        if (core.strEq(line, echo)) return .echo;
     }
-    var is_err: u8 = 0;
-    if (core.classifyFinal(line, &is_err) != 0) {
-        return if (is_err != 0) .final_err else .final_ok;
+    switch (core.classifyFinal(line)) {
+        .ok => return .final_ok,
+        .err => return .final_err,
+        .none => {},
     }
-    if (core.payloadPrefixMatches(line, expected_response) == 0) {
-        if (dispatchUrc(line) != 0) return .urc;
+    if (!core.payloadPrefixMatches(line, expected_response)) {
+        if (dispatchUrc(line)) return .urc;
     }
     return .payload;
 }
 
-/// `internal_handle_line`.
-fn handleLine(line: [*]const u8, kind: core.LineKind, wc: *const WaitCtx) core.LineAction {
+fn handleLine(line: []const u8, kind: core.LineKind, wc: *const WaitCtx) core.LineAction {
     switch (kind) {
         .empty, .urc => return .cont,
         .echo => {
@@ -145,7 +140,7 @@ fn handleLine(line: [*]const u8, kind: core.LineKind, wc: *const WaitCtx) core.L
         },
         .final_ok => {
             s_mod.state = .done;
-            if (wc.seen_exp.* == 0) {
+            if (!wc.seen_exp.*) {
                 ra8_log_emit_error(tag, "OK without expected prefix");
                 return .done_err;
             }
@@ -156,17 +151,16 @@ fn handleLine(line: [*]const u8, kind: core.LineKind, wc: *const WaitCtx) core.L
             return .done_err;
         },
         .payload => {
-            if (core.payloadPrefixMatches(line, wc.expected_response) != 0) {
-                wc.seen_exp.* = 1;
+            if (core.payloadPrefixMatches(line, wc.expected_response)) {
+                wc.seen_exp.* = true;
             }
-            core.captureLine(line, wc.capture, wc.capture_len, wc.used);
+            core.captureLine(line, wc.capture, wc.used);
             if (s_mod.state == .await_echo) s_mod.state = .await_resp;
             return .cont;
         },
     }
 }
 
-/// `internal_pump_one`: one RX attempt, one accumulated byte, at most one line.
 fn pumpOne(wc: *const WaitCtx) core.LineAction {
     const rx = io().rx_byte orelse return .cont;
     var byte: u8 = 0;
@@ -175,27 +169,23 @@ fn pumpOne(wc: *const WaitCtx) core.LineAction {
     return handleLine(line, classify(line, wc.cmd, wc.expected_response), wc);
 }
 
-/// `internal_wait_response`: drive the accumulator until a final result code
-/// or the timeout budget.
 fn waitResponse(
-    cmd: ?[*]const u8,
-    expected_response: ?[*]const u8,
+    cmd: ?[]const u8,
+    expected_response: ?[]const u8,
     timeout_ms: u16,
-    capture: ?[*]u8,
-    capture_len: usize,
+    capture: ?[]u8,
 ) u16 {
     const start = nowMs();
     var used: usize = 0;
-    var seen_exp: u8 = core.seenExpSeed(expected_response);
-    if (core.captureShouldClear(capture, capture_len) != 0) {
-        capture.?[0] = 0;
+    var seen_exp: bool = core.seenExpSeed(expected_response);
+    if (capture) |buf| {
+        if (buf.len > 0) buf[0] = 0;
     }
     s_mod.state = .await_echo;
     const wc = WaitCtx{
         .cmd = cmd,
         .expected_response = expected_response,
         .capture = capture,
-        .capture_len = capture_len,
         .used = &used,
         .seen_exp = &seen_exp,
     };
@@ -220,8 +210,6 @@ fn waitResponse(
     }
 }
 
-/// `internal_validate_init_cfg`: NULL checks in the C's order, then the
-/// minimum buffer size.
 fn validateInitCfg(cfg: ?*const Cfg) u16 {
     const c = cfg orelse {
         ra8_log_emit_error(tag, "cfg");
@@ -254,7 +242,7 @@ pub export fn fw_modem_at_init(cfg: ?*const Cfg) callconv(.c) u16 {
     const verr = validateInitCfg(cfg);
     if (verr != Err.ok) return verr;
     s_mod.cfg = cfg.?.*;
-    s_mod.accum = .{ .buf = s_mod.cfg.line_buf, .cap = s_mod.cfg.line_buf_len, .len = 0 };
+    s_mod.accum = .{ .buf = s_mod.cfg.line_buf.?[0..s_mod.cfg.line_buf_len], .len = 0 };
     s_mod.state = .idle;
     s_mod.initialized = 1;
     s_mod.urcs.clear();
@@ -268,7 +256,7 @@ pub export fn fw_modem_at_send_cmd(
     timeout_ms: u16,
 ) callconv(.c) u16 {
     if (s_mod.initialized == 0) return Err.not_initialized;
-    const command = cmd orelse {
+    const command = optCStr(cmd) orelse {
         ra8_log_emit_error(tag, "cmd");
         return Err.null_ptr;
     };
@@ -277,10 +265,9 @@ pub export fn fw_modem_at_send_cmd(
     if (tx_err != Err.ok) return tx_err;
     return waitResponse(
         command,
-        expected_response,
+        optCStr(expected_response),
         core.effectiveTimeout(timeout_ms, s_mod.cfg.default_timeout_ms),
         null,
-        0,
     );
 }
 
@@ -291,7 +278,7 @@ pub export fn fw_modem_at_send_cmd_capture(
     timeout_ms: u16,
 ) callconv(.c) u16 {
     if (s_mod.initialized == 0) return Err.not_initialized;
-    const command = cmd orelse {
+    const command = optCStr(cmd) orelse {
         ra8_log_emit_error(tag, "cmd");
         return Err.null_ptr;
     };
@@ -300,7 +287,8 @@ pub export fn fw_modem_at_send_cmd_capture(
         return Err.null_ptr;
     };
     if (buf_len == 0) return Err.invalid_size;
-    out[0] = 0;
+    const out_slice = out[0..buf_len];
+    out_slice[0] = 0;
     s_mod.accum.reset();
     const tx_err = txCommand(command);
     if (tx_err != Err.ok) return tx_err;
@@ -308,8 +296,7 @@ pub export fn fw_modem_at_send_cmd_capture(
         command,
         null,
         core.effectiveTimeout(timeout_ms, s_mod.cfg.default_timeout_ms),
-        out,
-        buf_len,
+        out_slice,
     );
 }
 
@@ -319,7 +306,7 @@ pub export fn fw_modem_at_register_unsolicited_handler(
     ctx: ?*anyopaque,
 ) callconv(.c) u16 {
     if (s_mod.initialized == 0) return Err.not_initialized;
-    const pfx = prefix orelse {
+    const pfx = optCStr(prefix) orelse {
         ra8_log_emit_error(tag, "prefix");
         return Err.null_ptr;
     };
@@ -329,8 +316,8 @@ pub export fn fw_modem_at_register_unsolicited_handler(
     };
     const plen = core.strLen(pfx);
     if (plen == 0 or plen >= @as(u16, core.max_prefix_len)) return Err.invalid_size;
-    if (s_mod.urcs.replace(pfx, func, ctx) != 0) return Err.ok;
-    if (s_mod.urcs.insert(pfx, plen, func, ctx) != 0) return Err.ok;
+    if (s_mod.urcs.replace(pfx, func, ctx)) return Err.ok;
+    if (s_mod.urcs.insert(pfx, func, ctx)) return Err.ok;
     return Err.no_mem;
 }
 
@@ -347,22 +334,21 @@ pub export fn fw_modem_at_poll() callconv(.c) u16 {
     return Err.ok;
 }
 
-// Test-access surface (src/fw_modem_at_internal.h). Kept exported under the
-// same names so the untouched C MC/DC suites link against this archive.
+// Test-access surface kept for test-helper builds.
 
 pub fn priv_modem_str_len(s: [*:0]const u8) callconv(.c) u16 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.strLen(s);
+    return core.strLen(cStr(s));
 }
 
 pub fn priv_modem_starts_with(hay: [*:0]const u8, needle: [*:0]const u8) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.startsWith(hay, needle);
+    return @intFromBool(core.startsWith(cStr(hay), cStr(needle)));
 }
 
 pub fn priv_modem_str_eq(a: [*:0]const u8, b: [*:0]const u8) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.strEq(a, b);
+    return @intFromBool(core.strEq(cStr(a), cStr(b)));
 }
 
 pub fn priv_modem_classify(
@@ -371,7 +357,7 @@ pub fn priv_modem_classify(
     expected_response: ?[*:0]const u8,
 ) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return @backingInt(classify(line, cmd_echo, expected_response));
+    return @backingInt(classify(cStr(line), optCStr(cmd_echo), optCStr(expected_response)));
 }
 
 pub fn priv_modem_capture_line(
@@ -381,7 +367,8 @@ pub fn priv_modem_capture_line(
     used: ?*usize,
 ) callconv(.c) void {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    core.captureLine(line, capture, capture_len, used);
+    const cap_slice: ?[]u8 = if (capture) |ptr| ptr[0..capture_len] else null;
+    core.captureLine(cStr(line), cap_slice, used);
 }
 
 pub fn priv_modem_reset_line_should_clear(
@@ -389,7 +376,7 @@ pub fn priv_modem_reset_line_should_clear(
     line_buf_len: u16,
 ) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.resetLineShouldClear(line_buf, line_buf_len);
+    return @intFromBool(core.resetLineShouldClear(line_buf, line_buf_len));
 }
 
 pub fn priv_modem_payload_prefix_matches(
@@ -397,7 +384,7 @@ pub fn priv_modem_payload_prefix_matches(
     expected_response: ?[*:0]const u8,
 ) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.payloadPrefixMatches(line, expected_response);
+    return @intFromBool(core.payloadPrefixMatches(cStr(line), optCStr(expected_response)));
 }
 
 pub fn priv_modem_capture_should_clear(
@@ -405,7 +392,7 @@ pub fn priv_modem_capture_should_clear(
     capture_len: usize,
 ) callconv(.c) u8 {
     if (!builtin.is_test and !build_options.test_helpers) @compileError("test-only helper");
-    return core.captureShouldClear(capture, capture_len);
+    return @intFromBool(core.captureShouldClear(capture, capture_len));
 }
 
 comptime {
@@ -420,9 +407,6 @@ comptime {
         @export(&priv_modem_capture_should_clear, .{ .name = "priv_modem_capture_should_clear" });
     }
 }
-
-// Test accessors: the singleton is private, so the Zig ABI test reads it
-// through these instead of a second declaration.
 
 pub fn testState() *Module {
     if (!builtin.is_test) @compileError("test-only accessor");

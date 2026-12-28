@@ -37,13 +37,13 @@ const State = implementation.State;
 const Link = implementation.Link;
 
 /// Component tag on facade log lines.
-const tag: [*:0]const u8 = "WIFI";
+const tag: [:0]const u8 = "WIFI";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.
-fn nullPtr(message: [*:0]const u8) u16 {
+fn nullPtr(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return implementation.err_null_ptr;
 }
@@ -246,7 +246,7 @@ pub export fn fw_wifi_wait_ip(wifi: ?*Wifi, out: ?*Lease) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub fn fw_wifi_get_ip(wifi: ?*const Wifi, out: ?*Lease) callconv(.c) u16 {
+pub fn fw_wifi_get_ip(wifi: ?*const Wifi, out: ?*Lease) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     if (!handle.open) return implementation.err_not_initialized;

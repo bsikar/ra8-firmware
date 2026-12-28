@@ -5,7 +5,7 @@
 
 const abi = @import("esp_hosted_types");
 
-const esp_hosted_tag: [*:0]const u8 = "H_port";
+const esp_hosted_tag: [:0]const u8 = "H_port";
 const sci_channels_limit: u8 = 10;
 
 var port_ready: bool = false;

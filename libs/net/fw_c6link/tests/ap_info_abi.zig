@@ -2,13 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
 const c6proto = @import("c6proto");
-const ap_info = @import("ap_info_abi");
+const ap_info = @import("c6link_lib").ap_info;
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
 const schema = c6proto.schema;
-comptime {
-    _ = stub.exports;
-}
 
 var include_rec: bool = true;
 var ap_resp_code: i32 = 0;

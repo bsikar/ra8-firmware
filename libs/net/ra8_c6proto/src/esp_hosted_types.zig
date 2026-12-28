@@ -335,12 +335,26 @@ pub extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
 pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) Ra8Err;
 
 pub extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
-pub extern fn ra8_esp_hosted_pin_irq_num(pin: PortPin) callconv(.c) u8;
+const irq_kmod_sideband: u8 = 11;
+const irq_kmod_cs: u8 = 14;
+const irq_map = [_]struct { pin: u16, irq: u8 }{
+    .{ .pin = k_ra8_board_pmod1_irq, .irq = irq_kmod_sideband },
+    .{ .pin = k_ra8_board_pmod1_spi_cs, .irq = irq_kmod_cs },
+    .{ .pin = k_ra8_board_pmod1_reset, .irq = k_ra8_esp_hosted_irq_none },
+    .{ .pin = k_ra8_board_pmod1_gpio_a, .irq = k_ra8_esp_hosted_irq_none },
+    .{ .pin = k_ra8_board_pmod1_gpio_b, .irq = k_ra8_esp_hosted_irq_none },
+};
+
+pub fn pinIrqNum(pin: PortPin) u8 {
+    for (irq_map) |row| {
+        if (row.pin == pin) return row.irq;
+    }
+    return k_ra8_esp_hosted_irq_none;
+}
 pub extern fn ra8_esp_hosted_log_write(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void;
 pub extern fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void;
 
 pub extern fn priv_ra8_esp_hosted_log_vwrite(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ap: va.CValistParam) callconv(.c) void;
-pub extern fn priv_ra8_esp_hosted_fmt_utoa(buf: ?[*]u8, value: u64, base: u8, upper: bool) callconv(.c) u8;
 pub extern fn priv_ra8_esp_hosted_gpio_pin_interface() callconv(.c) *const Ra8PinInterface;
 pub extern fn priv_ra8_esp_hosted_gpio_edge_register(
     pin: PortPin,
@@ -366,12 +380,63 @@ pub extern fn priv_ra8_esp_hosted_rtos_pool_deinit() callconv(.c) Ra8Err;
 pub extern fn priv_ra8_esp_hosted_rtos_pool_stats(out_available: ?*u32, out_fragments: ?*u32) callconv(.c) void;
 pub extern fn priv_ra8_esp_hosted_rtos_sync_init() callconv(.c) Ra8Err;
 pub extern fn priv_ra8_esp_hosted_rtos_sync_deinit() callconv(.c) Ra8Err;
-pub extern fn priv_ra8_esp_hosted_rtos_slot_take(used: ?[*]bool, count: u32) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_slot_index(
-    handle: ?*const anyopaque,
-    base: ?*const anyopaque,
+const is_thumb = (@import("builtin").cpu.arch == .thumb);
+const rtos_tx_no_wait: u32 = 0;
+const rtos_tx_wait_forever: u32 = 0xFFFF_FFFF;
+pub const rtos_ms_per_tick: u32 = 1;
+
+fn irqSave() u32 {
+    if (comptime is_thumb) {
+        const primask = asm volatile ("mrs %[out], primask"
+            : [out] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return primask;
+    }
+    return 0;
+}
+
+fn irqRestore(primask: u32) void {
+    if (comptime is_thumb) {
+        if ((primask & 1) == 0) {
+            asm volatile ("cpsie i" ::: .{ .memory = true });
+        }
+    }
+}
+
+pub fn rtosSlotTake(used: []bool) u32 {
+    const saved = irqSave();
+    defer irqRestore(saved);
+    for (used, 0..) |*slot, i| {
+        if (!slot.*) {
+            slot.* = true;
+            return @intCast(i);
+        }
+    }
+    return @intCast(used.len);
+}
+
+pub fn rtosSlotIndex(
+    handle_opt: ?*const anyopaque,
+    base: *const anyopaque,
     stride: usize,
-    count: u32,
-    used: ?[*]const bool,
-) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32;
+    used: []const bool,
+) u32 {
+    const count: u32 = @intCast(used.len);
+    const handle = handle_opt orelse return count;
+    if (stride == 0) return count;
+    const target_addr = @intFromPtr(handle);
+    const base_addr = @intFromPtr(base);
+    for (used, 0..) |is_used, i| {
+        const byte_off = @import("std").math.mul(usize, i, stride) catch return count;
+        const slot_addr = @import("std").math.add(usize, base_addr, byte_off) catch return count;
+        if (slot_addr == target_addr and is_used) return @intCast(i);
+    }
+    return count;
+}
+
+pub fn rtosMsToTicks(timeout_ms: i32) u32 {
+    if (timeout_ms < 0) return rtos_tx_wait_forever;
+    if (timeout_ms == 0) return rtos_tx_no_wait;
+    return @as(u32, @intCast(timeout_ms)) / rtos_ms_per_tick;
+}

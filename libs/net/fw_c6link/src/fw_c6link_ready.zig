@@ -11,13 +11,12 @@ const caps = @import("internal/caps.zig");
 const frame = @import("internal/frame.zig");
 const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
+const fw_mod = @import("fw_c6link_fw.zig");
+const pump_mod = @import("fw_c6link_pump.zig");
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view of the handle and its results.
 const c = header.c;
-
-extern fn priv_c6link_pump(link: ?*c.Link, max_transactions: u16, stats: ?*c.Stats) callconv(.c) u16;
-extern fn fw_c6link_fw_version(link: ?*c.Link, out: ?*c.FwVersion) callconv(.c) c.Ra8Err;
 
 comptime {
     if (Err.invalid_arg != c.k_ra8_err_invalid_arg) @compileError("k_ra8_err_invalid_arg drifted");
@@ -43,7 +42,7 @@ pub export fn fw_c6link_poll(link: ?*c.Link, max_transactions: u16, stats: ?*c.S
     if (bad != Err.ok) return bad;
 
     var local = std.mem.zeroes(c.Stats);
-    const err = priv_c6link_pump(handle, max_transactions, &local);
+    const err = pump_mod.runPump(handle, max_transactions, &local);
     if (stats) |out| out.* = local;
     return err;
 }
@@ -61,7 +60,7 @@ fn announce(link: *c.Link, max_transactions: u16) u16 {
         link.tx_if = announce_if;
 
         var local = std.mem.zeroes(c.Stats);
-        verdict = priv_c6link_pump(link, max_transactions, &local);
+        verdict = pump_mod.runPump(link, max_transactions, &local);
         link.tx_len = 0;
         if (verdict != Err.hw_timeout) break;
     }
@@ -85,5 +84,5 @@ pub export fn fw_c6link_await_ready(
 
     const announced = announce(handle, max_transactions);
     if (announced != Err.ok) return announced;
-    return fw_c6link_fw_version(handle, dst);
+    return fw_mod.fwVersion(handle, dst);
 }

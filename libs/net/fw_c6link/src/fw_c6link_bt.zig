@@ -7,6 +7,7 @@
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
+const take_mod = @import("fw_c6link_take.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
@@ -41,7 +42,7 @@ fn featureControl(handle: *c.Link, command: schema.RpcFeatureCommand) c.Ra8Err {
         .option = .none,
     } });
     var take = c.TakeCtx{ .link = handle, .out = null, .rpc_id = Id.req };
-    return rpc_call.call(handle, &req, .resp_feature_control, c.priv_c6link_take_resp, &take);
+    return rpc_call.call(handle, &req, .resp_feature_control, take_mod.priv_c6link_take_resp, &take);
 }
 
 fn resetStaleController(handle: *c.Link) c.Ra8Err {

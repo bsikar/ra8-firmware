@@ -6,7 +6,8 @@
 //! RPC decoder is stood in for by an export below.
 
 const std = @import("std");
-const dispatch_abi = @import("dispatch_abi");
+const lib = @import("c6link_lib");
+const dispatch_abi = lib.dispatch;
 
 const c = @import("c6link_h");
 const c6link_c = dispatch_abi.header;
@@ -28,17 +29,15 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-export fn priv_c6link_rpc_consume(link: *c.Link, payload: [*]const u8, len: u16) callconv(.c) bool {
-    _ = link;
-    seen.rpc_len = len;
+fn consumeHook(_: *c.Link, payload: []const u8) bool {
+    seen.rpc_len = @intCast(payload.len);
     seen.rpc_first = payload[0];
     return true;
 }
 
-export fn priv_c6link_emit(link: *c.Link, ev: *const c.Event) callconv(.c) void {
-    _ = link;
+fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
     seen.emitted_count += 1;
-    seen.emitted_kind = ev.kind;
+    seen.emitted_kind = ev.?.kind;
 }
 
 fn receive(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) void {
@@ -54,8 +53,10 @@ fn receiveHci(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) vo
 }
 
 fn newLink() c.Link {
+    lib.consume.test_hook = consumeHook;
     var link = std.mem.zeroes(c.Link);
     link.rx[12] = 0x7E;
+    link.event_cb = onEvent;
     return link;
 }
 

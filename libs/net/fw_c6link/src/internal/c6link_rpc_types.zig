@@ -435,22 +435,6 @@ pub const Rpc = extern struct {
     unnamed_0: RpcPayload = std.mem.zeroes(RpcPayload),
 };
 
-pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*Link) void;
-pub extern fn priv_c6link_arena_reset(link: ?*Link) void;
-pub extern fn priv_c6link_bare_req(link: ?*Link, req_id: u32) Ra8Err;
-pub extern fn priv_c6link_copy_mac(dst: ?*Mac, src: ?*const ProtobufCBinaryData) bool;
-pub extern fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8;
-pub extern fn priv_c6link_emit(link: ?*Link, ev: ?*const Event) void;
-pub extern fn priv_c6link_pump(link: ?*Link, max_transactions: u16, stats: ?*Stats) Ra8Err;
-pub extern fn priv_c6link_resp(link: ?*Link, rpc_id: u32, resp: i32) Ra8Err;
-pub extern fn priv_c6link_rpc_answers(armed: bool, wait_uid: u32, wait_resp_id: u32, msg_uid: u32, msg_id: u32) bool;
-pub extern fn priv_c6link_rpc_call(link: ?*Link, req: ?*Rpc, resp_id: u32, take: TakeFn, take_ctx: ?*anyopaque) Ra8Err;
-pub extern fn priv_c6link_rpc_event(link: ?*Link, msg_v: ?*const anyopaque) void;
-pub extern fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) Ra8Err;
-pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) Ra8Err;
-pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) ?[*]const u8;
-pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) Ra8Err;
-
 pub const EventKind = c6.EventKind;
 pub const RPC_ID__Event_Heartbeat: i32 = 770;
 pub const RpcRespWifiInit = RpcRespStatus;
