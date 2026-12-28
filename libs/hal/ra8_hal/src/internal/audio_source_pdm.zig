@@ -11,7 +11,7 @@ const std = @import("std");
 /// because it arrives as a byte inside a caller-built configuration.
 pub const pdm_channel_count: u8 = 3;
 
-/// `k_pdm_source_alignment_mask`: PCM-S32LE buffers are 4-byte aligned.
+/// `pdm_source_alignment_mask`: PCM-S32LE buffers are 4-byte aligned.
 pub const pdm_alignment_mask: usize = 3;
 
 pub fn pdmBufferAligned(address: usize) bool {

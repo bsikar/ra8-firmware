@@ -21,7 +21,7 @@ pub fn addressByte(target_7b: u8) u8 {
 }
 
 /// `bus` provides clearBst, start, stop and sendAddress(u8) u16, the
-/// promoted `priv_i3c_i2c_*` helpers. Stop is best-effort on every exit.
+/// promoted `i3c_i2c *` helpers. Stop is best-effort on every exit.
 pub fn run(bus: anytype, bst: *const volatile u32, target_7b: u8, out_acked: *bool) u16 {
     out_acked.* = false;
     bus.clearBst();

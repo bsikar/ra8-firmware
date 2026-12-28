@@ -86,12 +86,12 @@ const dmreq_swreq: u8 = 1;
 const dmsts_act: u8 = 1 << 7;
 const dmast_dmst: u8 = 1;
 
-/// `priv_ra8_dmac_internal_mode_disables_dts`.
+/// `modeDisablesDts`.
 pub fn modeDisablesDts(normal_val: u32, repeat_block_val: u32, mode: u32) bool {
     return mode == normal_val or mode == repeat_block_val;
 }
 
-/// `priv_ra8_dmac_internal_dmint_extra_irq`.
+/// `dmintExtraIrq`.
 pub fn dmintExtraIrq(irq_each: bool, repeat_block_val: u32, mode: u32) bool {
     return irq_each and mode != repeat_block_val;
 }

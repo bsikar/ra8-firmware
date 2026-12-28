@@ -4,6 +4,7 @@
 //! DMA, runtime-PWM, and three-phase tests for ra8_gpt.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
@@ -78,16 +79,16 @@ fn makeThreePhaseCfg() c.Ra8GptThreePhaseCfg {
 
 test "ra8_gpt_write_dma: periods stream into GTPR" {
     prepW35();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const periods = [_]u32{ 0x11111111, 0x22222222, 0x33333333 };
     var dch: u8 = dma_ch_unset;
     gpt_dma_done = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_write_dma(
+        hal.direct.ra8_gpt_write_dma(
             channel_valid,
             &periods,
             @intCast(periods.len),
@@ -102,14 +103,14 @@ test "ra8_gpt_write_dma: periods stream into GTPR" {
     try std.testing.expectEqual(@as(u32, 0x33333333), reg.?.*.GTPR);
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), gpt_dma_done);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_release(dch));
 }
 
 test "ra8_gpt_read_dma: GTCNT streams into out_counts" {
     prepW35();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const reg = c.ra8_gpt(channel_valid);
     reg.?.*.GTCNT = probe_gtcnt;
@@ -119,7 +120,7 @@ test "ra8_gpt_read_dma: GTCNT streams into out_counts" {
     gpt_dma_done = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_read_dma(
+        hal.direct.ra8_gpt_read_dma(
             channel_valid,
             &out,
             @intCast(out.len),
@@ -133,49 +134,49 @@ test "ra8_gpt_read_dma: GTCNT streams into out_counts" {
     try std.testing.expectEqual(probe_gtcnt, out[1]);
     try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), gpt_dma_done);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_release(dch));
 }
 
 test "ra8_gpt_{write,read}_dma: arg validation" {
     prepW35();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     var dch: u8 = 0;
     const periods = [_]u32{0x1};
     var counts: [1]u32 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_write_dma(0, null, 1, null, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_write_dma(0, &periods, 1, null, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_read_dma(0, null, 1, null, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_read_dma(0, &counts, 1, null, null, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_gpt_write_dma(99, &periods, 1, null, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_gpt_read_dma(99, &counts, 1, null, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_gpt_write_dma(0, &periods, 0, null, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_gpt_read_dma(0, &counts, 0, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_write_dma(0, null, 1, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_write_dma(0, &periods, 1, null, null, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_read_dma(0, null, 1, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_read_dma(0, &counts, 1, null, null, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_gpt_write_dma(99, &periods, 1, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_gpt_read_dma(99, &counts, 1, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_gpt_write_dma(0, &periods, 0, null, null, &dch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_gpt_read_dma(0, &counts, 0, null, null, &dch));
 }
 
 test "gpt period_set buffers GTPBR" {
     prepW35();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_period_set(channel_valid, t2_period_2));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_period_set(channel_valid, t2_period_2));
     const reg = c.ra8_gpt(channel_valid);
     try std.testing.expectEqual(t2_period_2, reg.?.*.GTPBR);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_period_set(t2_ch_bad, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_period_set(t2_ch_bad, 0));
 }
 
 test "gpt duty_cycle_set routes to GTCCRC/GTCCRE + asserts GTBER" {
     prepW35();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_duty_cycle_set(channel_valid, c.k_ra8_gpt_pin_a, t2_duty_u));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_duty_cycle_set(channel_valid, c.k_ra8_gpt_pin_b, t2_duty_v));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_duty_cycle_set(channel_valid, c.k_ra8_gpt_pin_a, t2_duty_u));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_duty_cycle_set(channel_valid, c.k_ra8_gpt_pin_b, t2_duty_v));
 
     const reg = c.ra8_gpt(channel_valid);
     try std.testing.expectEqual(t2_duty_u, reg.?.*.GTCCR[2]);
@@ -185,9 +186,9 @@ test "gpt duty_cycle_set routes to GTCCRC/GTCCRE + asserts GTBER" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_duty_cycle_set(channel_valid, @as(c.Ra8GptPwmPin, 9), 0),
+        hal.direct.ra8_gpt_duty_cycle_set(channel_valid, @as(c.Ra8GptPwmPin, 9), 0),
     );
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_duty_cycle_set(t2_ch_bad, c.k_ra8_gpt_pin_a, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_duty_cycle_set(t2_ch_bad, c.k_ra8_gpt_pin_a, 0));
 }
 
 test "gpt counter_set writes GTCNT when stopped" {
@@ -195,22 +196,22 @@ test "gpt counter_set writes GTCNT when stopped" {
 
     var cfg = makeGptCfg();
     cfg.auto_start = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const reg = c.ra8_gpt(channel_valid);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_counter_set(channel_valid, 0xCAFE0000));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_counter_set(channel_valid, 0xCAFE0000));
     try std.testing.expectEqual(@as(u32, 0xCAFE0000), reg.?.*.GTCNT);
 
     reg.?.*.GTCR |= 0x00000001;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_counter_set(channel_valid, 0xDEADBEEF));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_counter_set(t2_ch_bad, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_gpt_counter_set(channel_valid, 0xDEADBEEF));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_counter_set(t2_ch_bad, 0));
 }
 
 test "gpt pwm_pin_configure pin A active-high + output enable + POEG" {
     prepW35();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const pin_cfg: c.Ra8GptPwmPinCfg = .{
         .output_enable = true,
@@ -220,7 +221,7 @@ test "gpt pwm_pin_configure pin A active-high + output enable + POEG" {
     };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_a, &pin_cfg),
+        hal.direct.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_a, &pin_cfg),
     );
 
     const reg = c.ra8_gpt(channel_valid);
@@ -234,7 +235,7 @@ test "gpt pwm_pin_configure pin B active-low + disabled output" {
     prepW35();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const pin_cfg: c.Ra8GptPwmPinCfg = .{
         .output_enable = false,
@@ -244,7 +245,7 @@ test "gpt pwm_pin_configure pin B active-low + disabled output" {
     };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_b, &pin_cfg),
+        hal.direct.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_b, &pin_cfg),
     );
 
     const reg = c.ra8_gpt(channel_valid);
@@ -253,15 +254,15 @@ test "gpt pwm_pin_configure pin B active-low + disabled output" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_a, null),
+        hal.direct.ra8_gpt_pwm_pin_configure(channel_valid, c.k_ra8_gpt_pin_a, null),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_pwm_pin_configure(channel_valid, @as(c.Ra8GptPwmPin, 5), &pin_cfg),
+        hal.direct.ra8_gpt_pwm_pin_configure(channel_valid, @as(c.Ra8GptPwmPin, 5), &pin_cfg),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_gpt_pwm_pin_configure(t2_ch_bad, c.k_ra8_gpt_pin_a, &pin_cfg),
+        hal.direct.ra8_gpt_pwm_pin_configure(t2_ch_bad, c.k_ra8_gpt_pin_a, &pin_cfg),
     );
 }
 
@@ -269,28 +270,28 @@ test "gpt dead_time_set programs GTDVU/GTDVD/GTDTCR" {
     prepW35();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_dead_time_set(channel_valid, t2_dt_rise, t2_dt_fall),
+        hal.direct.ra8_gpt_dead_time_set(channel_valid, t2_dt_rise, t2_dt_fall),
     );
     const reg = c.ra8_gpt(channel_valid);
     try std.testing.expectEqual(t2_dt_rise, reg.?.*.GTDVU);
     try std.testing.expectEqual(t2_dt_fall, reg.?.*.GTDVD);
     try std.testing.expectEqual(t2_gtdtcr_tde, reg.?.*.GTDTCR);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_dead_time_set(channel_valid, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_dead_time_set(channel_valid, 0, 0));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTDTCR);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_dead_time_set(t2_ch_bad, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_dead_time_set(t2_ch_bad, 0, 0));
 }
 
 test "gpt three_phase_open arms U/V/W via single GTSTR" {
     prepW35();
 
     const cfg = makeThreePhaseCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_open(&cfg));
 
     const u_reg = c.ra8_gpt(t2_ch_u);
     const expected_mask: u32 = (@as(u32, 1) << t2_ch_u) | (@as(u32, 1) << t2_ch_v) | (@as(u32, 1) << t2_ch_w);
@@ -300,8 +301,8 @@ test "gpt three_phase_open arms U/V/W via single GTSTR" {
         try std.testing.expectEqual(t2_period, reg.?.*.GTPR);
     }
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_three_phase_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_close());
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_close());
 }
 
 test "gpt three_phase_open rolls back V/W MSTP failures" {
@@ -313,7 +314,7 @@ test "gpt three_phase_open rolls back V/W MSTP failures" {
         c.k_ra8_ok,
         c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRE, fail_second_mstp_wait),
     );
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_gpt_three_phase_open(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_gpt0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_gpt1, &ref));
@@ -324,7 +325,7 @@ test "gpt three_phase_open rolls back V/W MSTP failures" {
         c.k_ra8_ok,
         c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRE, fail_third_mstp_wait),
     );
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.direct.ra8_gpt_three_phase_open(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_gpt0, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_gpt1, &ref));
@@ -333,19 +334,19 @@ test "gpt three_phase_open rolls back V/W MSTP failures" {
     try std.testing.expectEqual(@as(u8, 0), ref);
 
     prepW35();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_close());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_close());
 }
 
 test "gpt three_phase_set_duty writes GTCCRC/E on all 3 channels" {
     prepW35();
 
     const cfg = makeThreePhaseCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_open(&cfg));
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_three_phase_set_duty(t2_duty_u + 1, t2_duty_v + 1, t2_duty_w + 1),
+        hal.direct.ra8_gpt_three_phase_set_duty(t2_duty_u + 1, t2_duty_v + 1, t2_duty_w + 1),
     );
 
     const u_reg = c.ra8_gpt(t2_ch_u);
@@ -358,73 +359,73 @@ test "gpt three_phase_set_duty writes GTCCRC/E on all 3 channels" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_three_phase_set_duty(t2_duty_huge, 0, 0),
+        hal.direct.ra8_gpt_three_phase_set_duty(t2_duty_huge, 0, 0),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_close());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_close());
 }
 
 test "gpt three_phase_close issues a single GTSTP and tears down" {
     prepW35();
 
     const cfg = makeThreePhaseCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_three_phase_close());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_three_phase_close());
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_three_phase_close());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_three_phase_set_duty(0, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_gpt_three_phase_close());
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_gpt_three_phase_set_duty(0, 0, 0));
 }
 
 test "gpt three_phase_open / set_duty arg validation" {
     prepW35();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_gpt_three_phase_open(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_gpt_three_phase_open(null));
 
     var cfg = makeThreePhaseCfg();
     cfg.channels[1] = t2_ch_bad;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_gpt_three_phase_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_gpt_three_phase_open(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_three_phase_set_duty(0, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_gpt_three_phase_set_duty(0, 0, 0));
 }
 
 test "gpt write_dma MC/DC: channel>=cnt || count==0" {
     prepW35();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_init());
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
 
     const periods = [_]u32{0xAAAAAAAA};
     var dch: u8 = dma_ch_unset;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gpt_write_dma(channel_valid, &periods, 1, null, null, &dch),
+        hal.direct.ra8_gpt_write_dma(channel_valid, &periods, 1, null, null, &dch),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_dma_release(dch));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_write_dma(99, &periods, 1, null, null, &dch),
+        hal.direct.ra8_gpt_write_dma(99, &periods, 1, null, null, &dch),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gpt_write_dma(channel_valid, &periods, 0, null, null, &dch),
+        hal.direct.ra8_gpt_write_dma(channel_valid, &periods, 0, null, null, &dch),
     );
 }
 
 test "gpt dead_time_set MC/DC: rising!=0 || falling!=0" {
     prepW35();
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(channel_valid, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_init(channel_valid, &cfg));
     const reg = c.ra8_gpt(channel_valid);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_dead_time_set(channel_valid, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_dead_time_set(channel_valid, 0, 0));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTDTCR);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_dead_time_set(channel_valid, t2_dt_rise, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_dead_time_set(channel_valid, t2_dt_rise, 0));
     try std.testing.expectEqual(t2_gtdtcr_tde, reg.?.*.GTDTCR);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_dead_time_set(channel_valid, 0, t2_dt_fall));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_gpt_dead_time_set(channel_valid, 0, t2_dt_fall));
     try std.testing.expectEqual(t2_gtdtcr_tde, reg.?.*.GTDTCR);
 }

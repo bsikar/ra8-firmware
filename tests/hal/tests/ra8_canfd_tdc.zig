@@ -4,6 +4,7 @@
 //! Unit tests for ra8_canfd_set_tdc (CANFD Transmitter Delay Compensation).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const tdc_ch0: u8 = 0;
@@ -32,7 +33,7 @@ test "tdc enable: manual mode, offset=42 -> TDE|TDCOC|TDCO in FDCFG" {
         .manual = true,
         .offset = tdc_offset_a,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_tdc(tdc_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_set_tdc(tdc_ch0, &cfg));
 
     const fdcfg = reg.?.*.CFDC2[0].FDCFG;
     const tdco_got = (fdcfg >> @intCast(c.k_ra8_fdcfg_shift_tdco)) & c.k_ra8_fdcfg_mask_tdco;
@@ -53,7 +54,7 @@ test "tdc enable: measured mode (TDCOC=0), offset=10" {
         .manual = false,
         .offset = tdc_offset_b,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_tdc(tdc_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_set_tdc(tdc_ch0, &cfg));
 
     const fdcfg = reg.?.*.CFDC2[0].FDCFG;
     const tdco_got = (fdcfg >> @intCast(c.k_ra8_fdcfg_shift_tdco)) & c.k_ra8_fdcfg_mask_tdco;
@@ -74,7 +75,7 @@ test "tdc max offset 127 (7-bit cap) accepted" {
         .manual = true,
         .offset = tdc_offset_max,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_tdc(tdc_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_set_tdc(tdc_ch0, &cfg));
 
     const fdcfg = reg.?.*.CFDC2[0].FDCFG;
     const tdco_got = (fdcfg >> @intCast(c.k_ra8_fdcfg_shift_tdco)) & c.k_ra8_fdcfg_mask_tdco;
@@ -95,14 +96,14 @@ test "tdc disable: TDE cleared in FDCFG" {
         .manual = false,
         .offset = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_tdc(tdc_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_set_tdc(tdc_ch0, &cfg));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDC2[0].FDCFG & c.k_ra8_fdcfg_mask_tde);
 }
 
 test "tdc null cfg -> k_ra8_err_null_ptr" {
     prepTdc();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_canfd_set_tdc(tdc_ch0, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_canfd_set_tdc(tdc_ch0, null));
 }
 
 test "tdc bad channel -> k_ra8_err_null_ptr" {
@@ -113,7 +114,7 @@ test "tdc bad channel -> k_ra8_err_null_ptr" {
         .manual = false,
         .offset = tdc_offset_a,
     };
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_canfd_set_tdc(tdc_ch_bad, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_canfd_set_tdc(tdc_ch_bad, &cfg));
 }
 
 test "tdc offset=128 (overflow) -> k_ra8_err_invalid_arg" {
@@ -127,7 +128,7 @@ test "tdc offset=128 (overflow) -> k_ra8_err_invalid_arg" {
         .manual = true,
         .offset = tdc_offset_bad,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_canfd_set_tdc(tdc_ch0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_canfd_set_tdc(tdc_ch0, &cfg));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDC2[0].FDCFG);
 }
 
@@ -143,6 +144,6 @@ test "tdc channel 1 enable: FDCFG.TDE set" {
         .manual = false,
         .offset = tdc_offset_a,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_tdc(tdc_ch1, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_set_tdc(tdc_ch1, &cfg));
     try std.testing.expect((reg1.?.*.CFDC2[0].FDCFG & c.k_ra8_fdcfg_mask_tde) != 0);
 }

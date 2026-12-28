@@ -1,70 +1,30 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_elc_* (internal/elc.zig, RA8FW-547). Built as its
-//! own object in libra8_hal.a (RA8FW-542) so an image links only the units
-//! it calls.
+//! Archive C-ABI exports for stateless `elc` forwarding to `direct/elc.zig`.
 
-const common = @import("hal_common.zig");
-const elc = @import("internal/elc.zig");
-const val_ok = common.ok;
-const val_err_invalid_arg = common.err_invalid_arg;
-const val_err_out_of_range = common.err_out_of_range;
-const val_err_null_ptr = common.err_null_ptr;
-const ra8_log_emit_info = common.logInfo;
-const ra8_log_emit_error = common.logError;
-const ra8_log_emit_error_val = common.logErrorVal;
+const impl = @import("direct/elc.zig");
 
-/// `Ra8Mstp` k_ra8_mstp_elc: (k_ra8_mstp_reg_c << 8) | 14.
-const mstp_elc: u16 = (2 << 8) | 14;
-
-const tag = "ELC";
-const window: elc.Window = .{ .base = elc.base };
-
-/// `ra8_err_t ra8_elc_init(void)`.
 export fn ra8_elc_init() u16 {
-    ra8_log_emit_info(tag, "ra8_elc_init");
-    const err = common.ra8_mstp_enable(mstp_elc);
-    if (err != val_ok) {
-        ra8_log_emit_error(tag, "elc_init: mstp enable");
-        ra8_log_emit_error_val(tag, "Error", err);
-        return err;
-    }
-    elc.clearRoutes(window);
-    elc.setEnabled(window, true);
-    return val_ok;
+    return impl.ra8_elc_init();
 }
 
-/// `ra8_err_t ra8_elc_deinit(void)`.
 export fn ra8_elc_deinit() u16 {
-    elc.setEnabled(window, false);
-    return common.ra8_mstp_disable(mstp_elc);
+    return impl.ra8_elc_deinit();
 }
 
-/// `ra8_err_t ra8_elc_link(uint8_t elsr_index, Ra8ElcEvent event)`.
 export fn ra8_elc_link(elsr_index: u8, event: u16) u16 {
-    elc.link(window, elsr_index, event) catch return val_err_out_of_range;
-    return val_ok;
+    return impl.ra8_elc_link(elsr_index, event);
 }
 
-/// `ra8_err_t ra8_elc_unlink(uint8_t elsr_index)`.
 export fn ra8_elc_unlink(elsr_index: u8) u16 {
-    elc.unlink(window, elsr_index) catch return val_err_out_of_range;
-    return val_ok;
+    return impl.ra8_elc_unlink(elsr_index);
 }
 
-/// `ra8_err_t ra8_elc_software_trigger(uint8_t event_index)`.
 export fn ra8_elc_software_trigger(event_index: u8) u16 {
-    elc.trigger(window, event_index) catch return val_err_invalid_arg;
-    return val_ok;
+    return impl.ra8_elc_software_trigger(event_index);
 }
 
-/// `ra8_err_t ra8_elc_is_enabled(bool* out_enabled)`.
 export fn ra8_elc_is_enabled(out_enabled: ?*bool) u16 {
-    const out = out_enabled orelse {
-        ra8_log_emit_error(tag, "is_enabled out");
-        return val_err_null_ptr;
-    };
-    out.* = elc.isEnabled(window);
-    return val_ok;
+    return impl.ra8_elc_is_enabled(out_enabled);
 }

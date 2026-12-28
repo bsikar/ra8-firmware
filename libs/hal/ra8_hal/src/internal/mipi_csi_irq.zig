@@ -85,7 +85,7 @@ pub const State = struct {
     vc_format: [vc_count]u8 = @splat(0),
     vcie_saved: [vc_count]u32 = @splat(0),
 
-    /// priv_ra8_mipi_csi_detach_all_handlers: the error handler and the
+    /// detachAllHandlers: the error handler and the
     /// VC filter state survive, as in the C.
     pub fn detachAll(s: *State) void {
         s.rx = .{};

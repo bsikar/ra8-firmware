@@ -1,31 +1,27 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_drw_mve (RA8FW-1525): Helium MVE pixel-format converters.
+//! Archive C-ABI exports for stateless `drw_mve` forwarding to `direct/drw_mve.zig`.
 
-const common = @import("hal_common.zig");
+const impl = @import("direct/drw_mve.zig");
 const mve = @import("internal/drw_mve.zig");
 
-const tag = "DRW";
-
-const C = common.Log(tag);
-
 export fn ra8_drw_mve_rgb888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return mve.rgb888ToRgb565(C{}, src, dst, pixel_count);
+    return impl.ra8_drw_mve_rgb888_to_rgb565(src, dst, pixel_count);
 }
 
 export fn ra8_drw_mve_gray8_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return mve.gray8ToRgb565(C{}, src, dst, pixel_count);
+    return impl.ra8_drw_mve_gray8_to_rgb565(src, dst, pixel_count);
 }
 
 export fn ra8_drw_mve_rgba8888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return mve.rgba8888ToRgb565(C{}, src, dst, pixel_count);
+    return impl.ra8_drw_mve_rgba8888_to_rgb565(src, dst, pixel_count);
 }
 
 export fn ra8_drw_mve_convert_rect_to_rgb565(conv: ?*const mve.RectConv) u16 {
-    return mve.convertRectToRgb565(C{}, conv);
+    return impl.ra8_drw_mve_convert_rect_to_rgb565(conv);
 }
 
 export fn ra8_drw_mve_is_hardware_enabled() bool {
-    return mve.isHardwareEnabled();
+    return impl.ra8_drw_mve_is_hardware_enabled();
 }

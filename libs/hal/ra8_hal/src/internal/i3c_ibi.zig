@@ -28,7 +28,7 @@ const id_hot_join: u8 = 0x02;
 /// `ra8_i3c_ibi_t`.
 pub const Ibi = extern struct { address: u8, type: u8, payload_len: u8, payload: [8]u8, last: u8 };
 
-/// Neither SDR, DDR nor TS (`priv_ra8_i3c_internal_hdr_mode_invalid`).
+/// Neither SDR, DDR nor TS (`hdrModeInvalid`).
 pub fn hdrModeInvalid(sdr: u32, ddr: u32, ts: u32, mode: u32) bool {
     return mode != sdr and mode != ddr and mode != ts;
 }

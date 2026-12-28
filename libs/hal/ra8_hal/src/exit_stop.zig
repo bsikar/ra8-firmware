@@ -1,32 +1,22 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the one-line `*_exit_stop` wrappers (RA8FW-710).
-//! Module-stop control lives in mstp.zig behind externs.
+//! Archive C-ABI exports for `exit_stop` (kept external symbols only; pure-Zig implementation in `direct/exit_stop.zig`).
 
-const common = @import("hal_common.zig");
-const ids = @import("internal/exit_stop.zig");
+const impl = @import("direct/exit_stop.zig");
 
 export fn ra8_adc_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.adc16h);
+    return impl.ra8_adc_exit_stop();
 }
 
 export fn ra8_ceu_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.ceu);
+    return impl.ra8_ceu_exit_stop();
 }
 
 export fn ra8_eth_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.eswm);
+    return impl.ra8_eth_exit_stop();
 }
 
 export fn ra8_eth_gwca_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.eswm);
-}
-
-export fn ra8_glcdc_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.glcdc);
-}
-
-export fn ra8_i3c_exit_stop() u16 {
-    return common.ra8_mstp_enable(ids.i3c);
+    return impl.ra8_eth_gwca_exit_stop();
 }

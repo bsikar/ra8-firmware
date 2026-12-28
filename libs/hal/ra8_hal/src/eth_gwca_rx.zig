@@ -1,11 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_eth_gwca_rx_frame (RA8FW-856). Logic lives in
-//! internal/eth_gwca_rx.zig via hw_eth_gwca_rx.zig.
+//! Archive C-ABI exports for stateless `eth_gwca_rx` forwarding to `direct/eth_gwca_rx.zig`.
 
+const impl = @import("direct/eth_gwca_rx.zig");
 const q = @import("internal/eth_gwca_queue.zig");
-const hw = @import("hw_eth_gwca_rx.zig");
 
 export fn ra8_eth_gwca_rx_frame(
     chain: ?[*]volatile q.Desc,
@@ -16,5 +15,5 @@ export fn ra8_eth_gwca_rx_frame(
     slot_bytes: u32,
     out_len: ?*u32,
 ) u16 {
-    return hw.rxFrame(chain, ring_depth, head_idx, out_frame, out_capacity, slot_bytes, out_len);
+    return impl.ra8_eth_gwca_rx_frame(chain, ring_depth, head_idx, out_frame, out_capacity, slot_bytes, out_len);
 }

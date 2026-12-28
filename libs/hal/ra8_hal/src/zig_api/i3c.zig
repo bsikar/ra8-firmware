@@ -3,6 +3,7 @@
 //!
 //! Typed Zig facade over the `ra8_hal` I3C/I2C controller and peripheral ABI.
 
+const hal_abi = @import("../ra8_hal.zig").abi;
 const ccc_mod = @import("../internal/i3c_ccc.zig");
 const i2c_mod = @import("../internal/i3c_i2c.zig");
 const ibi_mod = @import("../internal/i3c_ibi.zig");
@@ -13,22 +14,44 @@ pub const I2cCfg = i2c_mod.Cfg;
 pub const Ibi = ibi_mod.Ibi;
 pub const PeripheralCfg = periph_mod.Cfg;
 
-extern fn ra8_i3c_init(channel: u8, cfg: ?*const anyopaque) callconv(.c) u16;
+const ra8_i3c_init = hal_abi.ra8_i3c_init;
 extern fn ra8_i3c_deinit(channel: u8) callconv(.c) u16;
-extern fn ra8_i3c_bus_enable(enable: bool) callconv(.c) u16;
-extern fn ra8_i3c_set_address(addr: u32) callconv(.c) u16;
-extern fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) callconv(.c) u16;
-extern fn ra8_i3c_get_status(out_mask: ?*u32) callconv(.c) u16;
-extern fn ra8_i3c_clear_status(mask: u32) callconv(.c) u16;
-extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) u16;
-extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) callconv(.c) u16;
+inline fn ra8_i3c_bus_enable(enable: bool) u16 {
+    return @import("../direct.zig").ra8_i3c_bus_enable(enable);
+}
+inline fn ra8_i3c_set_address(addr: u32) u16 {
+    return @import("../direct.zig").ra8_i3c_set_address(addr);
+}
+inline fn ra8_i3c_set_clock(channel: u8, bus_hz: u32, pclka_hz: u32) u16 {
+    return @import("../direct.zig").ra8_i3c_set_clock(channel, bus_hz, pclka_hz);
+}
+inline fn ra8_i3c_get_status(out_mask: ?*u32) u16 {
+    return @import("../direct.zig").ra8_i3c_get_status(out_mask);
+}
+inline fn ra8_i3c_clear_status(mask: u32) u16 {
+    return @import("../direct.zig").ra8_i3c_clear_status(mask);
+}
+const ra8_i3c_write = hal_abi.ra8_i3c_write;
+const ra8_i3c_read = hal_abi.ra8_i3c_read;
 extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16;
-extern fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) callconv(.c) u16;
-extern fn ra8_i3c_dynamic_address_assign(targets: ?[*]Target, count: u8) callconv(.c) u16;
-extern fn ra8_i3c_send_ccc(ccc: u8, target_addr: u8, payload: ?[*]const u8, len: u8) callconv(.c) u16;
-extern fn ra8_i3c_recv_ccc(ccc: u8, target_addr: u8, buf: ?[*]u8, max_len: u8, got_len: ?*u8) callconv(.c) u16;
-extern fn ra8_i3c_ibi_enable(target_addr: u8) callconv(.c) u16;
-extern fn ra8_i3c_ibi_read(out_ibi: ?*Ibi) callconv(.c) u16;
+inline fn ra8_i3c_scan(channel: u8, addr: u8, out_acked: ?*bool) u16 {
+    return @import("../direct.zig").ra8_i3c_scan(channel, addr, out_acked);
+}
+inline fn ra8_i3c_dynamic_address_assign(targets: ?[*]Target, count: u8) u16 {
+    return @import("../direct.zig").ra8_i3c_dynamic_address_assign(targets, count);
+}
+inline fn ra8_i3c_send_ccc(ccc: u8, target_addr: u8, payload: ?[*]const u8, len: u8) u16 {
+    return @import("../direct.zig").ra8_i3c_send_ccc(ccc, target_addr, payload, len);
+}
+inline fn ra8_i3c_recv_ccc(ccc: u8, target_addr: u8, buf: ?[*]u8, max_len: u8, got_len: ?*u8) u16 {
+    return @import("../direct.zig").ra8_i3c_recv_ccc(ccc, target_addr, buf, max_len, got_len);
+}
+inline fn ra8_i3c_ibi_enable(target_addr: u8) u16 {
+    return @import("../direct.zig").ra8_i3c_ibi_enable(target_addr);
+}
+inline fn ra8_i3c_ibi_read(out_ibi: ?*Ibi) u16 {
+    return @import("../direct.zig").ra8_i3c_ibi_read(out_ibi);
+}
 extern fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const I2cCfg) callconv(.c) u16;
 extern fn ra8_i3c_i2c_deinit(channel: u8) callconv(.c) u16;
 extern fn ra8_i3c_i2c_write(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32, restart: bool) callconv(.c) u16;

@@ -1,0 +1,25 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! HAL exports for ra8_sci_baud_calculate and the CCR encoders ra8_sci
+//! still calls (RA8FW-905). HUM Ch 38.2.6-38.2.8.
+
+const common = @import("../hal_common.zig");
+const cfg_mod = @import("../internal/sci_cfg.zig");
+
+const tag = "SCI";
+
+pub fn ra8_sci_baud_calculate(baud: u32, pclk_hz: u32, brr_out: ?*u16, clk_div_out: ?*u8) u16 {
+    const b = brr_out orelse {
+        common.logError(tag, "baud_calc: brr_out");
+        return common.err_null_ptr;
+    };
+    const c = clk_div_out orelse {
+        common.logError(tag, "baud_calc: clk_div_out");
+        return common.err_null_ptr;
+    };
+    const r = cfg_mod.baudCalculate(baud, pclk_hz) orelse return common.err_invalid_arg;
+    b.* = r.brr;
+    c.* = r.cks;
+    return common.ok;
+}

@@ -4,6 +4,7 @@
 //! Unit tests for the ADC_B self-diagnosis + die-temperature path.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const adc_selfdiag_code_a: u16 = 0xAAAA;
@@ -41,33 +42,33 @@ fn makeTsnCfg() c.Ra8TsnConfig {
 
 test "self_diagnose rejects null + bad mode" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     var code: u16 = 0;
     var pass: bool = true;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, null, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, null, &pass),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, null),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, null),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_self_diagnose(@as(c.Ra8AdcSelfdiagMode, 0), &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(@as(c.Ra8AdcSelfdiagMode, 0), &code, &pass),
     );
 }
 
 test "self_diagnose mode 1 ideal -> pass" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode1_ideal;
 
     var code: u16 = adc_selfdiag_code_max;
     var pass: bool = false;
-    const err = c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass);
+    const err = hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass);
 
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(u16, 0x0000), code);
@@ -92,14 +93,14 @@ test "self_diagnose mode 1 ideal -> pass" {
 
 test "self_diagnose mode 2/3 ideal -> pass" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode2_ideal;
     var code: u16 = 0;
     var pass: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_2, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_2, &code, &pass),
     );
     try std.testing.expectEqual(@as(u16, 0x8000), code);
     try std.testing.expect(pass);
@@ -107,7 +108,7 @@ test "self_diagnose mode 2/3 ideal -> pass" {
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode3_ideal;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_3, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_3, &code, &pass),
     );
     try std.testing.expectEqual(@as(u16, 0x7FFF), code);
     try std.testing.expect(pass);
@@ -115,28 +116,28 @@ test "self_diagnose mode 2/3 ideal -> pass" {
 
 test "self_diagnose ERR flag -> fail" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode1_ideal | c.k_ra8_adexdr_mask_err;
     var code: u16 = 0;
     var pass: bool = true;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(!pass);
 }
 
 test "self_diagnose timeout" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     c.ra8_adc_b_adsr().* = c.k_ra8_adsr_mask_adact0;
     var code: u16 = adc_selfdiag_code_a;
     var pass: bool = true;
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expectEqual(@as(u16, 0), code);
     try std.testing.expect(!pass);
@@ -144,22 +145,22 @@ test "self_diagnose timeout" {
 
 test "read_internal null out" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, null),
+        hal.direct.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, null),
     );
 }
 
 test "read_internal temp + vref happy" {
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
 
     c.ra8_adc_b_adexdr(test_adexdr_temp).?.* = test_temp_raw;
     var raw: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, &raw),
+        hal.direct.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, &raw),
     );
     try std.testing.expectEqual(test_temp_raw, raw);
 
@@ -172,7 +173,7 @@ test "read_internal temp + vref happy" {
     raw = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_int_ref_volt, &raw),
+        hal.direct.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_int_ref_volt, &raw),
     );
     try std.testing.expectEqual(test_vref_raw, raw);
     try std.testing.expect((c.ra8_adc_b_adrefcr().* & c.k_ra8_adrefcr_mask_vde) != 0);
@@ -183,7 +184,7 @@ test "die-temp closed loop -> 125000 mC" {
     _ = c.ra8_mstp_init();
 
     injectCalWords(test_cal_hi_125, test_cal_lo_n40);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
     const cfg = makeTsnCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
 
@@ -213,68 +214,68 @@ test "MC/DC: in_band AND, pass AND, supported_chan OR" {
     var pass: bool = false;
 
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode1_ideal;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(pass);
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_out_band_hi;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(!pass);
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_out_band_lo;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(!pass);
 
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode1_ideal;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(pass);
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_mode1_ideal | c.k_ra8_adexdr_mask_err;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(!pass);
 
     c.ra8_adc_b_adexdr(test_adexdr_selfdiag0).?.* = test_exd_out_band_hi;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
+        hal.direct.ra8_adc_self_diagnose(c.k_ra8_adc_selfdiag_mode_1, &code, &pass),
     );
     try std.testing.expect(!pass);
 
     c.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_adc_init());
     var raw: u16 = 0;
     c.ra8_adc_b_adexdr(test_adexdr_temp).?.* = test_temp_raw;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, &raw),
+        hal.direct.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_temperature, &raw),
     );
 
     c.ra8_adc_b_adexdr(test_adexdr_vref).?.* = test_vref_raw;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_int_ref_volt, &raw),
+        hal.direct.ra8_adc_read_internal_channel(c.k_ra8_adc_chan_int_ref_volt, &raw),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_adc_read_internal_channel(@as(c.Ra8AdcInternalChan, 0x66), &raw),
+        hal.direct.ra8_adc_read_internal_channel(@as(c.Ra8AdcInternalChan, 0x66), &raw),
     );
 }

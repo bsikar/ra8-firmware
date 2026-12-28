@@ -41,13 +41,27 @@ pub const DevInfo = devinfo_mod.DevInfo;
 pub const InfoHead = geom_mod.InfoHead;
 
 pub extern fn ra8_epaper_init(cfg: ?*const Cfg) callconv(.c) u16;
-pub extern fn ra8_epaper_bits_per_pixel(pf: u8) callconv(.c) u8;
-pub extern fn ra8_epaper_image_bytes(area: ?*const Area, pf: u8, out_bytes: ?*usize) callconv(.c) u16;
-pub extern fn ra8_epaper_area_is_aligned(area: ?*const Area, pf: u8) callconv(.c) bool;
-pub extern fn ra8_epaper_align_area(area: ?*Area, pf: u8, panel_width: u16) callconv(.c) u16;
-pub extern fn ra8_epaper_waveform_cfg_for_lut(lut_version: ?[*:0]const u8, out_cfg: ?*Waveform) callconv(.c) u16;
-pub extern fn ra8_epaper_validate_cfg(cfg: ?*const Cfg) callconv(.c) u16;
-pub extern fn ra8_epaper_geometry_agrees(info: ?*const DevInfo, cfg: ?*const Cfg) callconv(.c) bool;
+pub inline fn ra8_epaper_bits_per_pixel(pf: u8) u8 {
+    return @import("../direct.zig").ra8_epaper_bits_per_pixel(pf);
+}
+pub inline fn ra8_epaper_image_bytes(area: ?*const Area, pf: u8, out_bytes: ?*usize) u16 {
+    return @import("../direct.zig").ra8_epaper_image_bytes(area, pf, out_bytes);
+}
+pub inline fn ra8_epaper_area_is_aligned(area: ?*const Area, pf: u8) bool {
+    return @import("../direct.zig").ra8_epaper_area_is_aligned(area, pf);
+}
+pub inline fn ra8_epaper_align_area(area: ?*Area, pf: u8, panel_width: u16) u16 {
+    return @import("../direct.zig").ra8_epaper_align_area(area, pf, panel_width);
+}
+pub inline fn ra8_epaper_waveform_cfg_for_lut(lut_version: ?[*:0]const u8, out_cfg: ?*Waveform) u16 {
+    return @import("../direct.zig").ra8_epaper_waveform_cfg_for_lut(lut_version, out_cfg);
+}
+pub inline fn ra8_epaper_validate_cfg(cfg: ?*const Cfg) u16 {
+    return @import("../direct.zig").ra8_epaper_validate_cfg(cfg);
+}
+pub inline fn ra8_epaper_geometry_agrees(info: ?*const DevInfo, cfg: ?*const Cfg) bool {
+    return @import("../direct.zig").ra8_epaper_geometry_agrees(info, cfg);
+}
 pub extern fn ra8_epaper_dev_info(out_info: ?*DevInfo) callconv(.c) u16;
 const devinfo_unit = @import("../epaper_devinfo.zig");
 pub const ra8_epaper_decode_dev_info = devinfo_unit.ra8_epaper_decode_dev_info;

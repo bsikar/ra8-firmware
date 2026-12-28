@@ -28,14 +28,14 @@ fn host_program_devadd(reg: *volatile anyopaque, dev_addr: u8) void {
     };
     host_ctrl_mod.programDevadd(HcReg{ .ptr = reg }, dev_addr);
 }
-const pipe_quiesce = usb_core.priv_pipe_quiesce;
-const pipecfg_word = usb_core.priv_pipecfg_word;
-const pipebuf_word = usb_core.priv_pipebuf_word;
-const do_rmw16 = usb_core.priv_rmw16;
-const pipe_pid = usb_core.priv_pipe_pid;
-const select_cfifo = usb_core.priv_select_cfifo;
-const wait_frdy = usb_core.priv_wait_frdy;
-const fifo_read = usb_core.priv_fifo_read;
+const pipe_quiesce = usb_core.pipeQuiesce;
+const pipecfg_word = usb_core.pipecfgWord;
+const pipebuf_word = usb_core.pipebufWord;
+const do_rmw16 = usb_core.rmw16;
+const pipe_pid = usb_core.pipePid;
+const select_cfifo = usb_core.selectCfifo;
+const wait_frdy = usb_core.waitFrdy;
+const fifo_read = usb_core.fifoRead;
 extern fn ra8_usb_queue_in(speed: u8, pipe: u8, data: ?[*]const u8, len: u16) u16;
 
 fn regs(base: usize) *anyopaque {

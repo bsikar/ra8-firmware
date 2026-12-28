@@ -74,10 +74,6 @@ export fn ra8_mstp_is_stopped(id: u16, out_stopped: ?*bool) u16 {
     return mstp.stopped(Hw{}, &mod_gate, id, out_stopped);
 }
 
-export fn priv_ra8_mstp_ns_mask_internal(reg: u8) u32 {
-    return mstp.nsMask(Hw{}, reg);
-}
-
 comptime {
     if (mstp.ok != common.ok) @compileError("k_ra8_ok mismatch");
     if (mstp.err_invalid_arg != common.err_invalid_arg) @compileError("k_ra8_err_invalid_arg mismatch");

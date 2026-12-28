@@ -9,7 +9,7 @@ const dtc = @import("internal/dtc.zig");
 
 const tag = "DTC";
 
-extern fn ra8_cache_dcache_clean_by_addr(addr: *const anyopaque, size: u32) u16;
+const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 extern fn ra8_isr_set_dtc(slot: u16, enable: bool) u16;
 
 /// `ra8_dtc_ti_t`: the TI block at its 16-byte alignment.

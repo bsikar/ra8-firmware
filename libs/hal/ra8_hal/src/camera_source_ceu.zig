@@ -6,7 +6,7 @@
 //! as a `fw_camera_source_t` and DMA-writes into caller-owned storage.
 //!
 //! Two host suites reach the poll loop and the capture entry directly, so both
-//! are exported under the `priv_cam_ceu_` prefix and declared in
+//! are exported under the internal CEU camera prefix and declared in
 //! `fw_camera_source_ceu_private`; nothing else here is visible outside
 //! the archive.
 
@@ -254,7 +254,7 @@ pub export fn priv_cam_ceu_wait_for_frame(state: ?*State, out_bytes: ?*u32) call
 
 /// White-box seam: the capture entry, bypassing the facade's own guards.
 /// Declared in `fw_camera_source_ceu_private`.
-pub export fn ra8_hal_cam_ceu_capture(
+pub fn ra8_hal_cam_ceu_capture(
     state: ?*State,
     buffer: ?*const core.Buffer,
     out_frame: ?*core.Frame,

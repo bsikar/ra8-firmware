@@ -3,6 +3,7 @@
 //!
 //! Zig API bindings for `ra8_hal` USB internal host-test helpers and states.
 
+const hal_abi = @import("../ra8_hal.zig").abi;
 const hmsc_mod = @import("../internal/usb_hmsc.zig");
 const pmsc_mod = @import("../internal/usb_pmsc.zig");
 const scsi_mod = @import("../internal/usb_pmsc_scsi.zig");
@@ -33,7 +34,7 @@ pub extern var g_usb_pmsc_state: PmscState;
 
 pub extern fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) callconv(.c) void;
 const pmsc_scsi_unit = @import("../usb_pmsc_scsi.zig");
-pub fn priv_zero_bytes(dst: [*]u8, len: u32) void {
+pub fn zeroBytes(dst: [*]u8, len: u32) void {
     @memset(dst[0..len], 0);
 }
 pub const priv_handle_inquiry = pmsc_scsi_unit.priv_handle_inquiry;
@@ -89,9 +90,9 @@ pub const cdc = struct {
 };
 
 pub const device = struct {
-    extern fn ra8_usb_device_init(speed: u8) callconv(.c) u16;
-    extern fn ra8_usb_device_deinit(speed: u8) callconv(.c) u16;
-    extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
+    const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
+    const ra8_usb_device_deinit = hal_abi.ra8_usb_device_deinit;
+    const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
     extern fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) callconv(.c) u16;
 
     pub const init = ra8_usb_device_init;

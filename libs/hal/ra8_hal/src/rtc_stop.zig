@@ -3,7 +3,7 @@
 //!
 //! HAL exports for ra8_rtc_enter_stop/exit_stop and the RTC register wait
 //! (RA8FW-853). Logic lives in internal/rtc_stop.zig.
-//! priv_ra8_rtc_internal_wait_bit serves rtc_calendar.zig and rtc_init.zig.
+//! waitBit serves rtc_calendar.zig and rtc_init.zig.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");

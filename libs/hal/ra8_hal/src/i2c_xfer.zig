@@ -50,10 +50,6 @@ fn fail(message: [:0]const u8) u16 {
     return common.err_null_ptr;
 }
 
-export fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) bool {
-    return bus_hz == 0 or pclkb_hz == 0;
-}
-
 export fn ra8_i2c_write(channel: u8, addr7: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const r = regs(channel) orelse return fail("i2c_write: channel");
     const d = data orelse return fail("i2c_write: data");

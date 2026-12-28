@@ -1,42 +1,23 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the GLCDC layer, blend and CLUT functions in ra8_glcdc
-//! (RA8FW-604). The register sequences are in internal/glcdc_layer.zig.
+//! Archive C-ABI exports for `glcdc_layer` (kept external symbols only; pure-Zig implementation in `direct/glcdc_layer.zig`).
 
-const common = @import("hal_common.zig");
+const impl = @import("direct/glcdc_layer.zig");
 const layer = @import("internal/glcdc_layer.zig");
 
-const tag = "GLCDC";
-
-const Mmio = common.FixedMmio(layer.base);
-
-const C = common.Log(tag);
-
 export fn ra8_glcdc_set_layer2(cfg: ?*const layer.Layer2Cfg) u16 {
-    return layer.setLayer2(Mmio{}, C{}, cfg);
+    return impl.ra8_glcdc_set_layer2(cfg);
 }
 
 export fn ra8_glcdc_set_blend(mode: u8, global_alpha: u8) u16 {
-    return layer.setBlend(Mmio{}, mode, global_alpha);
+    return impl.ra8_glcdc_set_blend(mode, global_alpha);
 }
 
 export fn ra8_glcdc_set_background_color(argb: u32) u16 {
-    return layer.setBackgroundColor(Mmio{}, argb);
+    return impl.ra8_glcdc_set_background_color(argb);
 }
 
 export fn ra8_glcdc_layer1_show(fb_addr: usize) u16 {
-    return layer.layer1Show(Mmio{}, @truncate(fb_addr));
-}
-
-export fn ra8_glcdc_layer2_chroma_key_enable(key_rgb888: u32) u16 {
-    return layer.layer2ChromaKeyEnable(Mmio{}, key_rgb888);
-}
-
-export fn ra8_glcdc_layer2_show(fb_addr: usize, panel_x: u16, panel_y: u16, fb_w: u16, fb_h: u16) u16 {
-    return layer.layer2Show(Mmio{}, @truncate(fb_addr), panel_x, panel_y, fb_w, fb_h);
-}
-
-export fn ra8_glcdc_set_clut_double_buffered(layer_idx: u8, clut: ?[*]const u32, entries: u32, swap_now: bool) u16 {
-    return layer.setClutDoubleBuffered(Mmio{}, C{}, layer_idx, clut, entries, swap_now);
+    return impl.ra8_glcdc_layer1_show(fb_addr);
 }

@@ -1,155 +1,23 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_sci_lin (RA8FW-754). Logic is in
-//! internal/sci_lin.zig; this file owns the volatile SCI access, the polled
-//! waits and the byte I/O through ra8_sci_putc/getc_polling.
+//! Archive C-ABI exports for `sci_lin` (kept external symbols only; pure-Zig implementation in `direct/sci_lin.zig`).
 
-const builtin = @import("builtin");
-const common = @import("hal_common.zig");
+const impl = @import("direct/sci_lin.zig");
 const lin = @import("internal/sci_lin.zig");
 
-const tag = "LIN";
-const hw = Hw{};
-const ok = common.ok;
-const budget_long: u32 = 0x0004_0000;
-
-extern fn ra8_sci_init(channel: u8, cfg: *const lin.UartCfg) u16;
-extern fn ra8_sci_putc_polling(channel: u8, byte: u8) u16;
-extern fn ra8_sci_getc_polling(channel: u8, out: *u8) u16;
-
-const Hw = common.AbsMmio;
-
-fn wait(addr: usize, mask: u32, want_set: bool) u16 {
-    const reg: *volatile u32 = @ptrFromInt(addr);
-    var i: u32 = 0;
-    while (i < budget_long) : (i += 1) {
-        const cond = ((reg.* & mask) != 0) == want_set;
-        const done = common.waitEval(reg, i, cond);
-        if (done) return ok;
-    }
-    return common.err_hw_timeout;
-}
-
-/// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
-fn failed(err: u16, msg: [:0]const u8) bool {
-    if (err == ok) return false;
-    common.logError(tag, msg);
-    common.logErrorVal(tag, "Error", err);
-    return true;
-}
-
 export fn ra8_sci_lin_init(channel: u8, cfg: ?*const lin.Cfg) u16 {
-    const c = cfg orelse return common.nullPtr(tag, "lin_init: cfg");
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_init: channel out of range");
-    if (!lin.cfgOk(c.*)) return common.err_invalid_arg;
-    const err = ra8_sci_init(channel, &c.uart);
-    if (failed(err, "lin_init: base uart")) return err;
-    lin.programMode(hw, channel, c.role, c.timer_clk, c.break_field_len);
-    common.logInfoVal(tag, "lin_init channel", channel);
-    return ok;
-}
-
-export fn ra8_sci_lin_send_break(channel: u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_send_break: channel out of range");
-    const addr = lin.regAddr(channel, lin.off_xcr1);
-    hw.write32(addr, lin.xcr1_tcst);
-    return wait(addr, lin.xcr1_tcst, false);
+    return impl.ra8_sci_lin_init(channel, cfg);
 }
 
 export fn ra8_sci_lin_send_header(channel: u8, id: u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_send_header: channel out of range");
-    if (id > lin.id_max) return common.err_invalid_arg;
-    const brk = ra8_sci_lin_send_break(channel);
-    if (failed(brk, "lin_send_header: break")) return brk;
-    const sync = ra8_sci_putc_polling(channel, lin.sync_byte);
-    if (failed(sync, "lin_send_header: sync")) return sync;
-    const p = ra8_sci_putc_polling(channel, lin.pid(id));
-    if (failed(p, "lin_send_header: pid")) return p;
-    return ok;
-}
-
-export fn ra8_sci_lin_break_detected(channel: u8, out_detected: ?*bool) u16 {
-    const out = out_detected orelse return common.nullPtr(tag, "lin_break_detected: out_detected");
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_break_detected: channel out of range");
-    out.* = (hw.read32(lin.regAddr(channel, lin.off_xsr0)) & lin.xsr0_bfdf) != 0;
-    return ok;
-}
-
-export fn ra8_sci_lin_wait_break(channel: u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_wait_break: channel out of range");
-    return wait(lin.regAddr(channel, lin.off_xsr0), lin.xsr0_bfdf, true);
-}
-
-export fn ra8_sci_lin_clear_status(channel: u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_clear_status: channel out of range");
-    hw.write32(lin.regAddr(channel, lin.off_xfclr), lin.xfclr_default);
-    return ok;
-}
-
-fn lenOk(len: u8) bool {
-    return len != 0 and len <= lin.data_max;
+    return impl.ra8_sci_lin_send_header(channel, id);
 }
 
 export fn ra8_sci_lin_send_response(channel: u8, mode: u8, p: u8, data: ?[*]const u8, len: u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_send_response: channel out of range");
-    if (!lenOk(len)) return common.err_invalid_arg;
-    var sum: u8 = 0;
-    const cerr = ra8_sci_lin_checksum(mode, p, data, len, &sum);
-    if (failed(cerr, "lin_send_response: checksum")) return cerr;
-    const d = data orelse return common.nullPtr(tag, "lin_tx_buf: data");
-    for (d[0..len]) |byte| {
-        const err = ra8_sci_putc_polling(channel, byte);
-        if (failed(err, "lin_tx_buf")) {
-            _ = failed(err, "lin_send_response: data");
-            return err;
-        }
-    }
-    return ra8_sci_putc_polling(channel, sum);
-}
-
-export fn ra8_sci_lin_read_response(channel: u8, out_data: ?[*]u8, len: u8, out_checksum: ?*u8) u16 {
-    if (!lin.channelOk(channel)) return common.nullPtr(tag, "lin_read_response: channel out of range");
-    const d = out_data orelse return common.nullPtr(tag, "lin_read_response: out_data");
-    const sum = out_checksum orelse return common.nullPtr(tag, "lin_read_response: out_checksum");
-    if (!lenOk(len)) return common.err_invalid_arg;
-    for (d[0..len]) |*byte| {
-        const err = ra8_sci_getc_polling(channel, byte);
-        if (failed(err, "lin_rx_buf")) {
-            _ = failed(err, "lin_read_response: data");
-            return err;
-        }
-    }
-    return ra8_sci_getc_polling(channel, sum);
+    return impl.ra8_sci_lin_send_response(channel, mode, p, data, len);
 }
 
 export fn ra8_sci_lin_pid(id: u8) u8 {
-    return lin.pid(id);
-}
-
-export fn ra8_sci_lin_checksum(mode: u8, p: u8, data: ?[*]const u8, len: u8, out_checksum: ?*u8) u16 {
-    const out = out_checksum orelse return common.nullPtr(tag, "lin_checksum: out_checksum");
-    if (data == null and len != 0) return common.err_null_ptr;
-    if (mode > lin.checksum_enhanced) return common.err_invalid_arg;
-    const bytes: []const u8 = if (data) |d| d[0..len] else &.{};
-    out.* = lin.checksum(mode, p, bytes);
-    return ok;
-}
-
-export fn ra8_sci_lin_check_header(sync: u8, p: u8, out_id: ?*u8, out_valid: ?*bool) u16 {
-    const id = out_id orelse return common.nullPtr(tag, "lin_check_header: out_id");
-    const valid = out_valid orelse return common.nullPtr(tag, "lin_check_header: out_valid");
-    const h = lin.checkHeader(sync, p);
-    id.* = h.id;
-    valid.* = h.valid;
-    return ok;
-}
-
-export fn ra8_sci_lin_check_response(mode: u8, p: u8, data: ?[*]const u8, len: u8, received: u8, out_valid: ?*bool) u16 {
-    const valid = out_valid orelse return common.nullPtr(tag, "lin_check_response: out_valid");
-    var expected: u8 = 0;
-    const cerr = ra8_sci_lin_checksum(mode, p, data, len, &expected);
-    if (failed(cerr, "lin_check_response: checksum")) return cerr;
-    valid.* = expected == received;
-    return ok;
+    return impl.ra8_sci_lin_pid(id);
 }

@@ -4,6 +4,7 @@
 //! Unit tests for IIC_B target discovery, error status, and interrupt dispatch.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const ra8_i3c_i2c_test_target: u8 = 0x50;
@@ -32,11 +33,11 @@ fn stubIicBCb(ctx: ?*anyopaque, err_mask: u8) callconv(.c) void {
 test "ra8_i3c_i2c_scan: arg validation" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &iic_b_cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i3c_i2c_scan(0, ra8_i3c_i2c_test_target, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_i3c_i2c_scan(0, ra8_i3c_i2c_test_target, null));
     var acked: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_scan(ra8_i3c_i2c_test_ch_oor, ra8_i3c_i2c_test_target, &acked),
+        hal.direct.ra8_i3c_i2c_scan(ra8_i3c_i2c_test_ch_oor, ra8_i3c_i2c_test_target, &acked),
     );
 }
 
@@ -44,13 +45,13 @@ test "ra8_i3c_i2c_attach_handler: out-of-range channel rejected" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_attach_handler(ra8_i3c_i2c_test_ch_oor, stubIicBCb, null),
+        hal.direct.ra8_i3c_i2c_attach_handler(ra8_i3c_i2c_test_ch_oor, stubIicBCb, null),
     );
 }
 
 test "ra8_i3c_i2c_dispatch_eri: out-of-range channel is a no-op" {
     prep();
     iic_b_cb_count = 0;
-    c.ra8_i3c_i2c_dispatch_eri(ra8_i3c_i2c_test_ch_oor);
+    hal.direct.ra8_i3c_i2c_dispatch_eri(ra8_i3c_i2c_test_ch_oor);
     try std.testing.expectEqual(@as(i32, 0), iic_b_cb_count);
 }

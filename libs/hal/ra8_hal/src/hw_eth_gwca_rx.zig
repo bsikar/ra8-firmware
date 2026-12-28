@@ -11,7 +11,7 @@ const rx = @import("internal/eth_gwca_rx.zig");
 const tag = "ETHGWC";
 
 const ra8_eth_gwca_find_slot = @import("eth_gwca_queue.zig").ra8_eth_gwca_find_slot;
-extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
+const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 
 const Hw = struct {
     pub fn findSlot(_: Hw, chain: [*]volatile q.Desc, depth: u32, dt: u8, start: u32, out: *u32) u16 {

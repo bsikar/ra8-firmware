@@ -10,7 +10,7 @@ pub const off_bie: usize = 0x1D8;
 /// HUM 40.2 NTIE, p 2488.
 pub const off_ntie: usize = 0x1E8;
 
-/// `bus` provides stop and clearBst, the promoted `priv_i3c_i2c_*`
+/// `bus` provides stop and clearBst, the promoted `i3c_i2c *`
 /// helpers. Interrupts are masked first, mirroring the FSP abort path.
 pub fn run(bus: anytype, bie: *volatile u32, ntie: *volatile u32, bus_held: *bool) void {
     bie.* = 0;

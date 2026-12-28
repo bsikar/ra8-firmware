@@ -54,14 +54,30 @@ pub const ra8_etha_set_vlan_mode = cfg_unit.ra8_etha_set_vlan_mode;
 pub const ra8_etha_set_vlan_tag = cfg_unit.ra8_etha_set_vlan_tag;
 pub const ra8_etha_set_rx_tag_filter = cfg_unit.ra8_etha_set_rx_tag_filter;
 pub const ra8_etha_configure_cut_through = cfg_unit.ra8_etha_configure_cut_through;
-pub extern fn ra8_etha_configure_cbs(port: u8, tc: u8, enable: u8, param: ?*const CbsParam) callconv(.c) u16;
-pub extern fn ra8_etha_get_cbs_state(port: u8, tc: u8, enabled: ?*u8, gate_open: ?*u8, oper_param: ?*CbsParam) callconv(.c) u16;
-pub extern fn ra8_etha_set_tas_schedule(port: u8, queues: ?*const TasQueues, initial_gate_states: u8, cycle_time_ns: u32, start_time: u64) callconv(.c) u16;
-pub extern fn ra8_etha_tas_ram_reset(port: u8) callconv(.c) u16;
-pub extern fn ra8_etha_read_tas_entry(port: u8, address: u8, out: ?*TasEntry) callconv(.c) u16;
-pub extern fn ra8_etha_enable_tas(port: u8, enable: u8) callconv(.c) u16;
-pub extern fn ra8_etha_read_stats(port: u8, out: ?*Stats) callconv(.c) u16;
-pub extern fn ra8_etha_clear_stats(port: u8) callconv(.c) u16;
+pub inline fn ra8_etha_configure_cbs(port: u8, tc: u8, enable: u8, param: ?*const CbsParam) u16 {
+    return @import("../direct.zig").ra8_etha_configure_cbs(port, tc, enable, param);
+}
+pub inline fn ra8_etha_get_cbs_state(port: u8, tc: u8, enabled: ?*u8, gate_open: ?*u8, oper_param: ?*CbsParam) u16 {
+    return @import("../direct.zig").ra8_etha_get_cbs_state(port, tc, enabled, gate_open, oper_param);
+}
+pub inline fn ra8_etha_set_tas_schedule(port: u8, queues: ?*const TasQueues, initial_gate_states: u8, cycle_time_ns: u32, start_time: u64) u16 {
+    return @import("../direct.zig").ra8_etha_set_tas_schedule(port, queues, initial_gate_states, cycle_time_ns, start_time);
+}
+pub inline fn ra8_etha_tas_ram_reset(port: u8) u16 {
+    return @import("../direct.zig").ra8_etha_tas_ram_reset(port);
+}
+pub inline fn ra8_etha_read_tas_entry(port: u8, address: u8, out: ?*TasEntry) u16 {
+    return @import("../direct.zig").ra8_etha_read_tas_entry(port, address, out);
+}
+pub inline fn ra8_etha_enable_tas(port: u8, enable: u8) u16 {
+    return @import("../direct.zig").ra8_etha_enable_tas(port, enable);
+}
+pub inline fn ra8_etha_read_stats(port: u8, out: ?*Stats) u16 {
+    return @import("../direct.zig").ra8_etha_read_stats(port, out);
+}
+pub inline fn ra8_etha_clear_stats(port: u8) u16 {
+    return @import("../direct.zig").ra8_etha_clear_stats(port);
+}
 pub extern fn ra8_etha_descriptor_ring_init(port: u8, num_tx: u16, num_rx: u16, buffer_size: u16) callconv(.c) u16;
 pub extern fn ra8_etha_descriptor_ring_init_cfg(port: u8, cfg_in: ?*const RingCfg) callconv(.c) u16;
 pub extern fn ra8_etha_get_stats(port: u8, out: ?*PortStats) callconv(.c) u16;

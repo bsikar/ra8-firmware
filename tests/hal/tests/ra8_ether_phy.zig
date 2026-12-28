@@ -4,6 +4,7 @@
 //! Unit tests for ra8_ether_phy (generic MDIO PHY driver).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const phy_reset_wait_us: u16 = 100;
@@ -61,7 +62,7 @@ fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) c.Ra8Err
 
 fn prep() void {
     c.ra8_fake_mmap_reset();
-    _ = c.ra8_ether_phy_close();
+    _ = hal.direct.ra8_ether_phy_close();
     state_io = .{ .reset_reads_remaining = 1 };
 }
 
@@ -80,57 +81,57 @@ fn makeCfg() c.Ra8EtherPhyCfg {
 
 test "open rejects NULL cfg + NULL callbacks" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_open(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ether_phy_open(null));
     var cfg = makeCfg();
     cfg.io.read = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ether_phy_open(&cfg));
     cfg = makeCfg();
     cfg.io.write = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ether_phy_open(&cfg));
 }
 
 test "open rejects out-of-range PHY address" {
     prep();
     var cfg = makeCfg();
     cfg.phy_address = test_phy_addr_high + 1;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ether_phy_open(&cfg));
 }
 
 test "open / re-open / close" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_close());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_exists, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_close());
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, hal.direct.ra8_ether_phy_close());
 }
 
 test "mdio read / write round-trip" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ether_phy_mdio_write(test_reg_count, 0xABCD));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_mdio_write(5, 0xBEEF));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ether_phy_mdio_write(test_reg_count, 0xABCD));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_mdio_write(5, 0xBEEF));
 
     var v: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_mdio_read(5, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ether_phy_mdio_read(test_reg_count, &v));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_mdio_read(5, &v));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ether_phy_mdio_read(5, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.direct.ra8_ether_phy_mdio_read(test_reg_count, &v));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_mdio_read(5, &v));
     try std.testing.expectEqual(@as(u16, 0xBEEF), v);
 }
 
 test "link_status_get reflects BMSR + LPA" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     state_io.regs[1] = 0x0004 | 0x0020;
     state_io.regs[phy_reg_link_partner] = phy_ability_100_full;
 
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ether_phy_link_status_get(null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.direct.ra8_ether_phy_link_status_get(null));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
     try std.testing.expectEqual(c.k_ra8_ether_phy_speed_100f, link.speed);
@@ -139,32 +140,32 @@ test "link_status_get reflects BMSR + LPA" {
 test "auto_negotiate_start writes BMCR" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_auto_negotiate_start());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_auto_negotiate_start());
     try std.testing.expectEqual(@as(u16, 0x1200), state_io.regs[0]);
 }
 
 test "ops fail with not_initialized when closed" {
     prep();
     var v: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_mdio_read(0, &v));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_mdio_write(0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_auto_negotiate_start());
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.direct.ra8_ether_phy_mdio_read(0, &v));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.direct.ra8_ether_phy_mdio_write(0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.direct.ra8_ether_phy_auto_negotiate_start());
     var link: c.Ra8EtherPhyLink = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, hal.direct.ra8_ether_phy_link_status_get(&link));
 }
 
 test "ra8_ether_phy_link_status_get MC/DC: link_up && auto_neg_done" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_open(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_open(&cfg));
 
     var link: c.Ra8EtherPhyLink = .{};
 
     // V1: BMSR=0 -> link_up=0 -> C1=F, decision F. Speed stays no_link.
     state_io.regs[1] = 0x0000;
     state_io.regs[phy_reg_link_partner] = phy_ability_100_full;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 0), link.link_up);
     try std.testing.expectEqual(@as(u8, 0), link.auto_neg_done);
     try std.testing.expectEqual(c.k_ra8_ether_phy_speed_no_link, link.speed);
@@ -172,7 +173,7 @@ test "ra8_ether_phy_link_status_get MC/DC: link_up && auto_neg_done" {
     // V2: BMSR=link_up only (no an_complete) -> C1=T, C2=F. Decision F.
     state_io.regs[1] = 0x0004;
     state_io.regs[phy_reg_link_partner] = phy_ability_100_full;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 0), link.auto_neg_done);
     try std.testing.expectEqual(c.k_ra8_ether_phy_speed_no_link, link.speed);
@@ -180,7 +181,7 @@ test "ra8_ether_phy_link_status_get MC/DC: link_up && auto_neg_done" {
     // V3: BMSR=link_up | an_complete -> C1=T, C2=T. Decision T. LPA read.
     state_io.regs[1] = 0x0004 | 0x0020;
     state_io.regs[phy_reg_link_partner] = phy_ability_100_full;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ether_phy_link_status_get(&link));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_ether_phy_link_status_get(&link));
     try std.testing.expectEqual(@as(u8, 1), link.link_up);
     try std.testing.expectEqual(@as(u8, 1), link.auto_neg_done);
     try std.testing.expectEqual(c.k_ra8_ether_phy_speed_100f, link.speed);

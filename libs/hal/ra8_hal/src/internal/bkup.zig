@@ -67,7 +67,7 @@ pub const Status = extern struct {
     raw_vbtbpsr: u8 = 0,
 };
 
-/// `priv_ra8_bkup_internal_rmw8` against a register offset.
+/// `bkup rmw8` against a register offset.
 pub fn rmw8(regs: anytype, off: usize, mask: u8, enable: bool, unlock: u16) void {
     const live = regs.read8(off);
     regs.prcr(unlock);

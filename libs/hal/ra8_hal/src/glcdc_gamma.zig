@@ -1,41 +1,4 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_glcdc_set_gamma / ra8_glcdc_gamma_enable
-//! (internal/glcdc_gamma.zig, RA8FW-545). Built as its own object in
-//! libra8_hal.a (RA8FW-542) so an image links only the units it calls.
-
-const common = @import("hal_common.zig");
-const gamma = @import("internal/glcdc_gamma.zig");
-const val_ok = common.ok;
-const val_err_invalid_arg = common.err_invalid_arg;
-const val_err_null_ptr = common.err_null_ptr;
-const ra8_log_emit_info_val = common.logInfoVal;
-const ra8_log_emit_error = common.logError;
-
-const tag = "GLCDC";
-const window: gamma.Window = .{ .base = gamma.base };
-
-/// `ra8_err_t ra8_glcdc_set_gamma(ra8_glcdc_color_channel_t, const uint16_t* gain,
-/// const uint16_t* threshold, uint8_t count)`.
-export fn ra8_glcdc_set_gamma(channel: u8, gain: ?*const [gamma.lut_depth]u16, threshold: ?*const [gamma.lut_depth]u16, count: u8) u16 {
-    const gains = gain orelse {
-        ra8_log_emit_error(tag, "gain must not be nullptr");
-        return val_err_null_ptr;
-    };
-    const thresholds = threshold orelse {
-        ra8_log_emit_error(tag, "threshold must not be nullptr");
-        return val_err_null_ptr;
-    };
-    gamma.validate(channel, count) catch return val_err_invalid_arg;
-    gamma.writeTables(window, channel, gains, thresholds);
-    ra8_log_emit_info_val(tag, "set_gamma channel", channel);
-    return val_ok;
-}
-
-/// `ra8_err_t ra8_glcdc_gamma_enable(bool enable)`.
-export fn ra8_glcdc_gamma_enable(enable: bool) u16 {
-    gamma.setEnable(window, enable);
-    ra8_log_emit_info_val(tag, "gamma_enable", @intFromBool(enable));
-    return val_ok;
-}
+//! Direct pure-Zig HAL unit lives in `direct/glcdc_gamma.zig` (zero archive `export fn` emissions).

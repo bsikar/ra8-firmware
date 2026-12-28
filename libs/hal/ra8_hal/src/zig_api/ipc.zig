@@ -3,18 +3,19 @@
 //!
 //! Typed Zig facade over the `ra8_hal` dual-core IPC ABI.
 
+const hal_abi = @import("../ra8_hal.zig").abi;
 const ipc_mod = @import("../internal/ipc.zig");
 
 pub const Config = ipc_mod.Config;
 pub const Attr = ipc_mod.Attr;
 
-extern fn ra8_ipc_init(cfg: ?*const Config) callconv(.c) u16;
+const ra8_ipc_init = hal_abi.ra8_ipc_init;
 extern fn ra8_ipc_deinit(channel: u8) callconv(.c) u16;
 extern fn ra8_ipc_reset_fifo(channel: u8) callconv(.c) u16;
 extern fn ra8_ipc_set_event_mask(channel: u8, mask: u32) callconv(.c) u16;
 extern fn ra8_ipc_channel_for_send(core: u8, pair: u8, out_channel: ?*u8) callconv(.c) u16;
 extern fn ra8_ipc_channel_for_recv(core: u8, pair: u8, out_channel: ?*u8) callconv(.c) u16;
-extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) u16;
+const ra8_ipc_send_event = hal_abi.ra8_ipc_send_event;
 extern fn ra8_ipc_clear_event(channel: u8, event_id: u8) callconv(.c) u16;
 extern fn ra8_ipc_send_message(channel: u8, message: u32) callconv(.c) u16;
 extern fn ra8_ipc_send_message_retry(channel: u8, message: u32, max_retries: u16) callconv(.c) u16;
@@ -28,9 +29,11 @@ extern fn ra8_ipc_clear_errors(channel: u8) callconv(.c) u16;
 extern fn ra8_ipc_can_send(channel: u8, out_can_send: ?*bool) callconv(.c) u16;
 extern fn ra8_ipc_has_data(channel: u8, out_has_data: ?*bool) callconv(.c) u16;
 extern fn ra8_ipc_get_attribution(channel: u8, out_attr: ?*Attr) callconv(.c) u16;
-extern fn ra8_ipc_install_isr(unit: u8, priority: u8) callconv(.c) u16;
+const ra8_ipc_install_isr = hal_abi.ra8_ipc_install_isr;
 extern fn ra8_ipc_uninstall_isr(unit: u8) callconv(.c) u16;
-extern fn ra8_ipc_sem_try_take(sem_id: u8) callconv(.c) u16;
+inline fn ra8_ipc_sem_try_take(sem_id: u8) u16 {
+    return @import("../direct.zig").ra8_ipc_sem_try_take(sem_id);
+}
 
 pub fn init(cfg: *const Config) u16 {
     return ra8_ipc_init(cfg);

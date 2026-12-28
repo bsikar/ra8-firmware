@@ -4,6 +4,7 @@
 //! Unit tests for ra8_canfd (RA8D2 CANFD driver).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part1_api");
 
 const canfd_test_dlc_bad: u8 = 15;
@@ -122,7 +123,7 @@ test "canfd set_bitrate 500k happy" {
     const reg = c.ra8_canfd(ra8_canfd_test_channel_0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
-    const err = c.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_500k, 0);
+    const err = hal.direct.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_500k, 0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expect(reg.?.*.CFDC[0].NCFG != 0);
 }
@@ -134,7 +135,7 @@ test "canfd set_bitrate 250k nominal + 1M data" {
     const reg = c.ra8_canfd(ra8_canfd_test_channel_0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
-    const err = c.ra8_canfd_set_bitrate(
+    const err = hal.direct.ra8_canfd_set_bitrate(
         ra8_canfd_test_channel_0,
         ra8_test_bitrate_250k,
         ra8_test_bitrate_1m,
@@ -149,7 +150,7 @@ test "canfd set_bitrate rejects zero" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_zero, 0),
+        hal.direct.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_zero, 0),
     );
 }
 
@@ -158,7 +159,7 @@ test "canfd set_bitrate rejects unresolvable rate" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_invalid, 0),
+        hal.direct.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, ra8_test_bitrate_invalid, 0),
     );
 }
 
@@ -167,7 +168,7 @@ test "canfd set_bitrate rejects rate needing prescaler > 1024" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, 1, 0),
+        hal.direct.ra8_canfd_set_bitrate(ra8_canfd_test_channel_0, 1, 0),
     );
 }
 
@@ -182,7 +183,7 @@ test "canfd set_bitrate rejects bad data rate" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_bitrate(
+        hal.direct.ra8_canfd_set_bitrate(
             ra8_canfd_test_channel_0,
             ra8_test_bitrate_250k,
             ra8_test_bitrate_bad_data,
@@ -195,7 +196,7 @@ test "canfd set_bitrate rejects bad channel" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_set_bitrate(ra8_canfd_test_channel_bad, ra8_test_bitrate_500k, 0),
+        hal.direct.ra8_canfd_set_bitrate(ra8_canfd_test_channel_bad, ra8_test_bitrate_500k, 0),
     );
 }
 
@@ -212,7 +213,7 @@ test "canfd transmit standard frame happy" {
         frame.data[i] = @intCast(i + 1);
     }
 
-    const err = c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame);
+    const err = hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame);
     try std.testing.expectEqual(c.k_ra8_ok, err);
 
     const reg = c.ra8_canfd(ra8_canfd_test_channel_0);
@@ -236,14 +237,14 @@ test "canfd transmit TMTRF spin retry / full-budget legs" {
         c.k_ra8_ok,
         c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDTMSTS[0], 3),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame));
     c.ra8_fake_mmio_reset();
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_fake_mmio_fail_wait(&reg.?.*.CFDTMSTS[0]),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame));
     c.ra8_fake_mmio_reset();
 }
 
@@ -257,7 +258,7 @@ test "canfd transmit extended CAN-FD frame" {
     frame.is_fd = 1;
     frame.is_brs = 1;
 
-    const err = c.ra8_canfd_transmit(ra8_canfd_test_channel_1, &frame);
+    const err = hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_1, &frame);
     try std.testing.expectEqual(c.k_ra8_ok, err);
 
     const reg = c.ra8_canfd(ra8_canfd_test_channel_1);
@@ -271,7 +272,7 @@ test "canfd transmit rejects NULL frame" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_0, null),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, null),
     );
 }
 
@@ -280,7 +281,7 @@ test "canfd transmit rejects bad channel" {
     var frame: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_bad, &frame),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_bad, &frame),
     );
 }
 
@@ -290,7 +291,7 @@ test "canfd transmit rejects DLC > 15" {
     frame.dlc = 16;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
     );
 }
 
@@ -301,7 +302,7 @@ test "canfd transmit rejects 11-bit overflow" {
     frame.is_extended = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
     );
 }
 
@@ -312,7 +313,7 @@ test "canfd transmit rejects 29-bit overflow" {
     frame.is_extended = 1;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
     );
 }
 
@@ -323,7 +324,7 @@ test "canfd transmit rejects BRS without FD" {
     frame.is_brs = 1;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
+        hal.direct.ra8_canfd_transmit(ra8_canfd_test_channel_0, &frame),
     );
 }
 
@@ -336,7 +337,7 @@ test "canfd receive returns no_data on empty FIFO" {
     var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
-        c.ra8_canfd_receive(ra8_canfd_test_channel_0, &out),
+        hal.direct.ra8_canfd_receive(ra8_canfd_test_channel_0, &out),
     );
 }
 
@@ -354,7 +355,7 @@ test "canfd receive decodes standard frame" {
     reg.?.*.CFDRF[0].DF[3] = canfd_test_df3;
 
     var out: c.Ra8CanfdFrame = .{};
-    const err = c.ra8_canfd_receive(ra8_canfd_test_channel_0, &out);
+    const err = hal.direct.ra8_canfd_receive(ra8_canfd_test_channel_0, &out);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(ra8_test_std_id, out.id);
     try std.testing.expectEqual(@as(u8, 0), out.is_extended);
@@ -375,7 +376,7 @@ test "canfd receive decodes extended FD frame" {
     reg.?.*.CFDRF[0].FDSTS = c.k_ra8_canfd_fd_fdf | c.k_ra8_canfd_fd_brs;
 
     var out: c.Ra8CanfdFrame = .{};
-    const err = c.ra8_canfd_receive(ra8_canfd_test_channel_1, &out);
+    const err = hal.direct.ra8_canfd_receive(ra8_canfd_test_channel_1, &out);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
     try std.testing.expectEqual(ra8_test_ext_id, out.id);
@@ -388,7 +389,7 @@ test "canfd receive rejects NULL out" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_receive(ra8_canfd_test_channel_0, null),
+        hal.direct.ra8_canfd_receive(ra8_canfd_test_channel_0, null),
     );
 }
 
@@ -397,7 +398,7 @@ test "canfd receive rejects bad channel" {
     var out: c.Ra8CanfdFrame = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_receive(ra8_canfd_test_channel_bad, &out),
+        hal.direct.ra8_canfd_receive(ra8_canfd_test_channel_bad, &out),
     );
 }
 
@@ -409,7 +410,7 @@ test "canfd get_error_state happy" {
 
     var tx_err: u8 = 0;
     var rx_err: u8 = 0;
-    const err = c.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, &tx_err, &rx_err);
+    const err = hal.direct.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, &tx_err, &rx_err);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(ra8_test_expected_tec, tx_err);
     try std.testing.expectEqual(ra8_test_expected_rec, rx_err);
@@ -421,7 +422,7 @@ test "canfd get_error_state rejects NULL tx_err" {
     var rx_err: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, null, &rx_err),
+        hal.direct.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, null, &rx_err),
     );
 }
 
@@ -431,7 +432,7 @@ test "canfd get_error_state rejects NULL rx_err" {
     var tx_err: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, &tx_err, null),
+        hal.direct.ra8_canfd_get_error_state(ra8_canfd_test_channel_0, &tx_err, null),
     );
 }
 
@@ -442,6 +443,6 @@ test "canfd get_error_state rejects bad channel" {
     var rx_err: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_get_error_state(ra8_canfd_test_channel_bad, &tx_err, &rx_err),
+        hal.direct.ra8_canfd_get_error_state(ra8_canfd_test_channel_bad, &tx_err, &rx_err),
     );
 }

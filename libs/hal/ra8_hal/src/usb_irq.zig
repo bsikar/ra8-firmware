@@ -10,7 +10,7 @@ const irq = @import("internal/usb_irq.zig");
 const tag = "USB";
 
 const do_pick = @import("usb_core.zig").priv_pick;
-const usbhs_phy_bringup = @import("usb_phy.zig").priv_usbhs_phy_bringup;
+const usbhs_phy_bringup = @import("usb_phy.zig").usbhsPhyBringup;
 
 var handlers: irq.HandlerTable = .{};
 

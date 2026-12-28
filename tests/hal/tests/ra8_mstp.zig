@@ -4,6 +4,7 @@
 //! Unit tests for the ref-counted MSTP wrapper (ra8_mstp).
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 const c = @import("hal_part2_api");
 
 const t_module_sweep: u16 = 255;
@@ -11,8 +12,8 @@ const t_ref_unset: u8 = 0xFF;
 const t_psarb_usb_ns: u32 = 0x00001800;
 
 fn peekBit(id: c.Ra8Mstp) bool {
-    const reg: usize = @intCast(c.ra8_mstp_id_reg(id));
-    const bit: u5 = @intCast(c.ra8_mstp_id_bit(id));
+    const reg: usize = @intCast(hal.direct.ra8_mstp_id_reg(id));
+    const bit: u5 = @intCast(hal.direct.ra8_mstp_id_bit(id));
     const base: [*]const volatile u32 = @ptrCast(&c.ra8_mstp().*.MSTPCRA);
     return (base[reg] & (@as(u32, 1) << bit)) != 0;
 }
@@ -227,16 +228,16 @@ test "ra8_mstp_init: readback timeout on the last register surfaces" {
     c.ra8_fake_mmio_reset();
 }
 
-test "priv_ra8_mstp_ns_mask_internal: reads PSAR, 0 for MSTPCRA" {
+test "mstp nsMask: reads PSAR, 0 for MSTPCRA" {
     c.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(@as(u32, 0), c.priv_ra8_mstp_ns_mask_internal(@intCast(c.k_ra8_mstp_reg_a)));
+    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_a)));
 
     psarbPtr().* = t_psarb_usb_ns;
-    try std.testing.expectEqual(t_psarb_usb_ns, c.priv_ra8_mstp_ns_mask_internal(@intCast(c.k_ra8_mstp_reg_b)));
+    try std.testing.expectEqual(t_psarb_usb_ns, hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_b)));
 
     psarbPtr().* = 0;
-    try std.testing.expectEqual(@as(u32, 0), c.priv_ra8_mstp_ns_mask_internal(@intCast(c.k_ra8_mstp_reg_b)));
+    try std.testing.expectEqual(@as(u32, 0), hal.helpers.mstp.nsMask(@intCast(c.k_ra8_mstp_reg_b)));
 }
 
 test "ra8_mstp_init: succeeds with USB delegated Non-secure" {

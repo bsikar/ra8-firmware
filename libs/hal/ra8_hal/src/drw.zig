@@ -9,6 +9,7 @@ const common = @import("hal_common.zig");
 const alias = @import("internal/periph_alias.zig");
 const hw_gfx_pwr = @import("hw_lpm_graphics.zig");
 const drw = @import("internal/drw.zig");
+const draw = @import("internal/drw_draw.zig");
 
 const tag = "DRW";
 const base: usize = alias.of(drw.secure_base, options.periph_ns_alias);
@@ -29,24 +30,8 @@ const C = struct {
     pub const logErrorVal = common.Log(tag).logErrorVal;
 };
 
-export fn ra8_drw_texpitch_px() u32 {
-    return state.texpitch_px;
-}
-
-export fn ra8_drw_origin() u32 {
-    return state.origin;
-}
-
-export fn ra8_drw_rect_origin(rect: *const drw.Rect) u32 {
-    return state.rectOrigin(rect);
-}
-
 export fn priv_ra8_drw_internal_rect_off_surface(rect: *const drw.Rect) bool {
     return state.rectOffSurface(rect);
-}
-
-export fn ra8_drw_color1_write(argb8888: u32) void {
-    state.color1Write(Mmio{}, argb8888);
 }
 
 export fn ra8_drw_init(cfg: ?*const drw.Config) u16 {
@@ -131,4 +116,78 @@ export fn ra8_drw_clear_texture() u16 {
 
 export fn ra8_drw_load_clut(start_index: u8, entries: ?[*]const u32, count: u32) u16 {
     return state.loadClut(Mmio{}, C{}, start_index, entries, count);
+}
+
+const DrawC = struct {
+    pub fn texpitchPx(_: DrawC) u32 {
+        return state.texpitch_px;
+    }
+    pub fn origin(_: DrawC) u32 {
+        return state.origin;
+    }
+    pub fn rectOrigin(_: DrawC, rect: *const drw.Rect) u32 {
+        return state.rectOrigin(rect);
+    }
+    pub fn rectOffSurface(_: DrawC, rect: *const drw.Rect) bool {
+        return state.rectOffSurface(rect);
+    }
+    pub fn color1Write(_: DrawC, argb8888: u32) void {
+        state.color1Write(Mmio{}, argb8888);
+    }
+    pub fn programRectBbox(_: DrawC, rect: *const drw.Rect) void {
+        drw.programRectBbox(Mmio{}, rect);
+    }
+    pub const logError = common.Log(tag).logError;
+};
+
+export fn ra8_drw_fill_rect(rect: ?*const drw.Rect) u16 {
+    return draw.fillRect(Mmio{}, DrawC{}, rect);
+}
+
+export fn ra8_drw_blit_textured_subrect(rect: ?*const drw.Rect, src_x: u16, src_y: u16) u16 {
+    return draw.blitTexturedSubrect(Mmio{}, DrawC{}, rect, src_x, src_y);
+}
+
+export fn ra8_drw_blit_textured_rect(rect: ?*const drw.Rect) u16 {
+    return draw.blitTexturedSubrect(Mmio{}, DrawC{}, rect, 0, 0);
+}
+
+export fn ra8_drw_draw_line(line: ?*const draw.Line) u16 {
+    return draw.drawLine(Mmio{}, DrawC{}, line);
+}
+
+export fn ra8_drw_draw_triangle(tri: ?*const draw.Triangle) u16 {
+    return draw.drawTriangle(Mmio{}, DrawC{}, tri);
+}
+
+export fn ra8_drw_run_dlist(dlist_addr: ?[*]align(1) const u32) u16 {
+    return draw.runDlist(Mmio{}, dlist_addr);
+}
+
+export fn ra8_drw_dlist_begin(dl: ?*draw.Dlist, buf: ?[*]align(1) u32, cap_words: u32) u16 {
+    return draw.dlistBegin(DrawC{}, dl, buf, cap_words);
+}
+
+export fn ra8_drw_dlist_add_fill(dl: ?*draw.Dlist, rect: ?*const drw.Rect) u16 {
+    return draw.dlistAddFill(DrawC{}, dl, rect);
+}
+
+export fn ra8_drw_dlist_end(dl: ?*draw.Dlist) u16 {
+    return draw.dlistEnd(DrawC{}, dl);
+}
+
+export fn ra8_drw_dlist_run(dl: ?*const draw.Dlist) u16 {
+    return draw.dlistRun(Mmio{}, DrawC{}, dl);
+}
+
+export fn ra8_drw_perf_arm(event_ctr1: u16, event_ctr2: u16) u16 {
+    return draw.perfArm(Mmio{}, event_ctr1, event_ctr2);
+}
+
+export fn ra8_drw_perf_read(id: u8, out: ?*u32) u16 {
+    return draw.perfRead(Mmio{}, DrawC{}, id, out);
+}
+
+export fn ra8_drw_perf_reset(id: u8) u16 {
+    return draw.perfReset(Mmio{}, id);
 }

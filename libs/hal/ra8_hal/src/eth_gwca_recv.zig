@@ -1,38 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for ra8_eth_gwca_default_recv (RA8FW-857). Logic lives in
-//! internal/eth_gwca_recv.zig; it calls the ra8_eth_gwca_rx_frame and
-//! ra8_eth_gwca_reload_queue exports.
+//! Archive C-ABI exports for stateless `eth_gwca_recv` forwarding to `direct/eth_gwca_recv.zig`.
 
-const common = @import("hal_common.zig");
-const hw_cache = @import("hw_cache.zig");
-const hw_rx = @import("hw_eth_gwca_rx.zig");
+const impl = @import("direct/eth_gwca_recv.zig");
 const r = @import("internal/eth_gwca_recv.zig");
-const q = r.q;
-
-const tag = "ETHGWC";
-
-const ra8_eth_gwca_reload_queue = @import("eth_gwca_queue.zig").ra8_eth_gwca_reload_queue;
-extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
-
-const Hw = struct {
-    pub fn rxFrame(_: Hw, chain: ?[*]volatile q.Desc, depth: u32, head: *u32, out: ?[*]u8, cap: u32, slot_bytes: u32, out_len: ?*u32) u16 {
-        return hw_rx.rxFrame(chain, depth, head, out, cap, slot_bytes, out_len);
-    }
-    pub fn reloadQueue(_: Hw, qi: u32) u16 {
-        return ra8_eth_gwca_reload_queue(qi);
-    }
-    pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
-        return ra8_cache_dcache_clean_by_addr(addr, size);
-    }
-    pub fn dcacheInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
-        return hw_cache.dcacheInvalidateByAddr(addr, size);
-    }
-    pub const dsb = common.Ops("").dsb;
-    pub const nullPtr = common.Log(tag).nullPtr;
-};
 
 export fn ra8_eth_gwca_default_recv(state: ?*r.DefaultState, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) u16 {
-    return r.recv(Hw{}, state, out_frame, out_capacity, out_len);
+    return impl.ra8_eth_gwca_default_recv(state, out_frame, out_capacity, out_len);
 }

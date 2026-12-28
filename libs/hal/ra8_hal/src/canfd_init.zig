@@ -19,8 +19,8 @@ const off_ckcr: usize = 0x076;
 const chmdc_reset: u32 = 1;
 
 const canfd_mode = @import("canfd_mode.zig");
-const canfd_internal_open_channel = canfd_mode.priv_ra8_canfd_internal_open_channel;
-const canfd_internal_set_channel_mode = canfd_mode.priv_ra8_canfd_internal_set_channel_mode;
+const canfd_internal_open_channel = canfd_mode.openChannel;
+const canfd_internal_set_channel_mode = canfd_mode.setChannelMode;
 
 /// Static C flag `s_canfd_clock_inited`: the clock block runs once per boot.
 var clock_inited: bool = false;
