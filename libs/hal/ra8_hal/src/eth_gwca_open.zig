@@ -6,6 +6,8 @@
 //! the J-Link step globals defined in eth_gwca_bringup.zig.
 
 const common = @import("hal_common.zig");
+const hw_cache = @import("hw_cache.zig");
+const hw_mode = @import("hw_eth_gwca_mode.zig");
 const o = @import("internal/eth_gwca_open.zig");
 const q = @import("internal/eth_gwca_queue.zig");
 const recv = @import("internal/eth_gwca_recv.zig");
@@ -17,9 +19,7 @@ const gwca_q = @import("eth_gwca_queue.zig");
 const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
 const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
 extern fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16;
-extern fn ra8_eth_gwca_set_operation_mode(mode: u32) u16;
 extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
 extern var g_ra8_eth_gwca_open_step: u32;
@@ -39,7 +39,7 @@ const Hw = struct {
         return ra8_eth_gwca_bring_up(table, count);
     }
     pub fn setMode(_: Hw, opc: u32) u16 {
-        return ra8_eth_gwca_set_operation_mode(opc);
+        return hw_mode.setOperationMode(opc);
     }
     pub fn configureQueue(_: Hw, table: ?[*]volatile q.Desc, qi: u32, cfg: *const q.QueueCfg) u16 {
         return ra8_eth_gwca_configure_queue(table, qi, cfg);
@@ -51,7 +51,7 @@ const Hw = struct {
         return ra8_cache_dcache_clean_by_addr(addr, size);
     }
     pub fn dcacheCleanInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
-        return ra8_cache_dcache_clean_invalidate_by_addr(addr, size);
+        return hw_cache.dcacheCleanInvalidateByAddr(addr, size);
     }
     pub fn dsb(_: Hw) void {
         common.dsb();
@@ -64,13 +64,13 @@ const Hw = struct {
         const p: *volatile u32 = &g_ra8_eth_gwca_open_step;
         p.* = v;
     }
-    pub fn nullPtr(_: Hw, msg: [*:0]const u8) u16 {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
+        common.logError(tag, msg);
         return q.null_ptr;
     }
-    pub fn fail(_: Hw, msg: [*:0]const u8, code: u16) u16 {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn fail(_: Hw, msg: [:0]const u8, code: u16) u16 {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
         return code;
     }
 };

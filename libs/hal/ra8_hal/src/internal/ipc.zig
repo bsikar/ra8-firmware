@@ -405,8 +405,8 @@ const FakeHw = struct {
         self.regs[rel / ipc.channel_stride][(rel % ipc.channel_stride) / 4] = val;
     }
     pub fn barrier(_: *FakeHw) void {}
-    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
 };
 
 test "ipc Config layout, channel routing, NS alias, messaging, attribution" {

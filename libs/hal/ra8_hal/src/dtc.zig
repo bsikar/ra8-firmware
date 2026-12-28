@@ -9,8 +9,6 @@ const dtc = @import("internal/dtc.zig");
 
 const tag = "DTC";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_cache_dcache_clean_by_addr(addr: *const anyopaque, size: u32) u16;
 extern fn ra8_isr_set_dtc(slot: u16, enable: bool) u16;
 
@@ -46,10 +44,10 @@ const Mmio = struct {
 
 const C = struct {
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn cacheClean(_: C, addr: *const anyopaque, size: u32) u16 {
         return ra8_cache_dcache_clean_by_addr(addr, size);
@@ -57,19 +55,19 @@ const C = struct {
     pub fn isrSetDtc(_: C, slot: u16, enable: bool) u16 {
         return ra8_isr_set_dtc(slot, enable);
     }
-    pub fn nullPtr(_: C, msg: [*:0]const u8) u16 {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn nullPtr(_: C, msg: [:0]const u8) u16 {
+        common.logError(tag, msg);
         return common.k_ra8_err_null_ptr;
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logInfo(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn logInfo(_: C, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
 };
 

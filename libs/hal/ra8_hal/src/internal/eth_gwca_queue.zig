@@ -12,7 +12,7 @@ pub const no_data: u16 = 0x10A;
 pub const null_ptr: u16 = 0x504;
 pub const hw_timeout: u16 = 0x203;
 
-/// `ra8_gwdcc_dt_t` values (ra8_ether_regs.h).
+/// `Ra8GwdccDt` values (ra8_ether_regs.h).
 const dt_linkfix: u8 = 0;
 pub const dt_fempty: u8 = 4;
 pub const dt_fsingle: u8 = 8;
@@ -35,7 +35,7 @@ const dcp_max: u8 = 7;
 const ring_min_depth: u32 = 2;
 const ring_max_bytes: u32 = 2048;
 
-/// Mirror of `ra8_gwca_basic_descriptor_t`. The C struct packs volatile u8
+/// Mirror of `Ra8GwcaBasicDescriptor`. The C struct packs volatile u8
 /// bitfields: b1 = ds_h[3:0] | info0[7:4], b2 = err[2:0] | die[3] | dt[7:4].
 /// Byte read-modify-writes keep the access width GCC uses for the bitfields.
 pub const Desc = extern struct {
@@ -60,7 +60,7 @@ pub const QueueCfg = extern struct {
     chain_head: ?*anyopaque = null,
 };
 
-/// Mirror of `ra8_gwca_ext_descriptor_t`: the basic 8 bytes, then INFO1.
+/// Mirror of `Ra8GwcaExtDescriptor`: the basic 8 bytes, then INFO1.
 pub const ExtDesc = extern struct {
     base: Desc = .{},
     info1_lo: u32 = 0,
@@ -237,7 +237,7 @@ const Fake = struct {
     pub fn gwtrc(f: *Fake, idx: u1) *volatile u32 {
         return &f.gwtrc_regs[idx];
     }
-    pub fn nullPtr(f: *Fake, _: [*:0]const u8) u16 {
+    pub fn nullPtr(f: *Fake, _: [:0]const u8) u16 {
         f.nulls += 1;
         return test_sut.null_ptr;
     }
@@ -246,7 +246,7 @@ const Fake = struct {
         if (f.clear_at == iter) reg.* = reg.* & ~test_sut.gwdcc_balr;
         return (reg.* & test_sut.gwdcc_balr) == 0;
     }
-    pub fn logError(f: *Fake, _: [*:0]const u8) void {
+    pub fn logError(f: *Fake, _: [:0]const u8) void {
         f.errors += 1;
     }
 };

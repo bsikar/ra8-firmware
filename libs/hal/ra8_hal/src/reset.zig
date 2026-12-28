@@ -40,8 +40,8 @@ var initialized: bool = false;
 var cached_cause: u8 = rs.cause.unknown;
 var cached_raw: rs.Raw = .{};
 
-fn nullOut(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullOut(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return rs.codes.null_ptr;
 }
 
@@ -53,7 +53,7 @@ fn refresh() void {
 export fn ra8_reset_init() u16 {
     refresh();
     initialized = true;
-    common.ra8_log_emit_info_val(tag, "boot cause", cached_cause);
+    common.logInfoVal(tag, "boot cause", cached_cause);
     return ok;
 }
 
@@ -94,7 +94,7 @@ const host = struct {
 };
 
 export fn ra8_reset_software_reset() void {
-    common.ra8_log_emit_info(tag, "software reset");
+    common.logInfo(tag, "software reset");
     @as(*volatile u32, @ptrFromInt(rs.aircr_addr)).* = rs.aircr_reset;
     if (comptime on_target) {
         asm volatile ("dsb 0xF" ::: .{ .memory = true });
@@ -104,7 +104,7 @@ export fn ra8_reset_software_reset() void {
 
 export fn ra8_reset_set_source_mask(source: u8, disable: bool) u16 {
     const loc = rs.sourceLoc(source) orelse {
-        common.ra8_log_emit_error(tag, "set_source_mask: invalid reset source");
+        common.logError(tag, "set_source_mask: invalid reset source");
         return rs.codes.invalid_arg;
     };
     rs.setSourceMask(Hw{}, loc, disable);
@@ -114,7 +114,7 @@ export fn ra8_reset_set_source_mask(source: u8, disable: bool) u16 {
 export fn ra8_reset_get_source_mask(source: u8, disabled: ?*bool) u16 {
     const d = disabled orelse return nullOut("disabled must not be nullptr");
     const loc = rs.sourceLoc(source) orelse {
-        common.ra8_log_emit_error(tag, "get_source_mask: invalid reset source");
+        common.logError(tag, "get_source_mask: invalid reset source");
         return rs.codes.invalid_arg;
     };
     d.* = rs.sourceMasked(Hw{}, loc);

@@ -28,8 +28,8 @@ const Dsi = struct {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Dsi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Dsi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

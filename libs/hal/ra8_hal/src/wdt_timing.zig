@@ -10,8 +10,8 @@ const timing = @import("internal/wdt_timing.zig");
 
 const tag = "WDT";
 
-fn nullOut(message: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, message);
+fn nullOut(message: [:0]const u8) u16 {
+    common.logError(tag, message);
     return common.k_ra8_err_null_ptr;
 }
 

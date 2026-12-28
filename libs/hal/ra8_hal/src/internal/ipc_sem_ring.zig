@@ -157,7 +157,7 @@ pub fn ringInit(hw: anytype, ring_opt: ?*Ring) u16 {
     return ok;
 }
 
-fn nullErr(hw: anytype, msg: [*:0]const u8) u16 {
+fn nullErr(hw: anytype, msg: [:0]const u8) u16 {
     hw.err(msg);
     return null_ptr;
 }
@@ -272,7 +272,7 @@ const Fake = struct {
         self.event_n += 1;
         return ipc.ok;
     }
-    pub fn err(self: *Fake, _: [*:0]const u8) void {
+    pub fn err(self: *Fake, _: [:0]const u8) void {
         self.errs += 1;
     }
 };

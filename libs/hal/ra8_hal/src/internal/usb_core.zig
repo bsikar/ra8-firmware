@@ -166,8 +166,8 @@ pub fn pipeQuiesce(io: anytype, pipe_num: u8) void {
     io.rmw16(off_pipectr + idx, pid_nak, pid_mask);
 }
 
-fn fifoWriteHsHead(io: anytype, data: [*]const u8, len: u16) void {
-    const quads = len >> 2;
+fn fifoWriteHsHead(io: anytype, data: []const u8) void {
+    const quads = data.len >> 2;
     var i: usize = 0;
     while (i < quads) : (i += 1) {
         const word: u32 =
@@ -179,13 +179,13 @@ fn fifoWriteHsHead(io: anytype, data: [*]const u8, len: u16) void {
     }
 }
 
-fn fifoWriteHsTail(io: anytype, data: [*]const u8, len: u16) void {
-    const tail = len & 0x3;
+fn fifoWriteHsTail(io: anytype, data: []const u8) void {
+    const tail = data.len & 0x3;
     if (tail == 0) return;
 
     const sel_save = io.read16(off_cfifosel);
     const sel_base = sel_save & ~fifosel_mbw_msk;
-    var offset: usize = len & ~@as(u16, 0x3);
+    var offset: usize = data.len & ~@as(usize, 0x3);
 
     if ((tail & 0x2) != 0) {
         io.write16(off_cfifosel, sel_base | fifosel_mbw_16);
@@ -205,8 +205,8 @@ pub fn fifoWrite(io: anytype, is_hs: bool, data: ?[*]const u8, len: u16) void {
     if (len == 0) return;
     const ptr = data orelse return;
     if (is_hs) {
-        fifoWriteHsHead(io, ptr, len);
-        fifoWriteHsTail(io, ptr, len);
+        fifoWriteHsHead(io, ptr[0..len]);
+        fifoWriteHsTail(io, ptr[0..len]);
         return;
     }
     const even = len >> 1;
@@ -225,8 +225,8 @@ pub fn fifoWrite(io: anytype, is_hs: bool, data: ?[*]const u8, len: u16) void {
     }
 }
 
-fn fifoReadHsHead(io: anytype, data: [*]u8, len: u16) void {
-    const quads = len >> 2;
+fn fifoReadHsHead(io: anytype, data: []u8) void {
+    const quads = data.len >> 2;
     var i: usize = 0;
     while (i < quads) : (i += 1) {
         const word = io.read32(off_cfifo);
@@ -237,11 +237,11 @@ fn fifoReadHsHead(io: anytype, data: [*]u8, len: u16) void {
     }
 }
 
-fn fifoReadHsTail(io: anytype, data: [*]u8, len: u16) void {
-    const tail = len & 0x3;
+fn fifoReadHsTail(io: anytype, data: []u8) void {
+    const tail = data.len & 0x3;
     if (tail == 0) return;
     const word = io.read32(off_cfifo);
-    const off_base: usize = len & ~@as(u16, 0x3);
+    const off_base: usize = data.len & ~@as(usize, 0x3);
     const bytes = [4]u8{
         @truncate(word),
         @truncate(word >> 8),
@@ -257,8 +257,8 @@ fn fifoReadHsTail(io: anytype, data: [*]u8, len: u16) void {
 pub fn fifoRead(io: anytype, is_hs: bool, data: [*]u8, len: u16) void {
     if (len == 0) return;
     if (is_hs) {
-        fifoReadHsHead(io, data, len);
-        fifoReadHsTail(io, data, len);
+        fifoReadHsHead(io, data[0..len]);
+        fifoReadHsTail(io, data[0..len]);
         return;
     }
     const even = len >> 1;
@@ -357,7 +357,7 @@ const FakeIo = struct {
 
 const FakeOps = struct {
     errs: u32 = 0,
-    pub fn errVal(self: *FakeOps, _: [*:0]const u8, _: u32) void {
+    pub fn errVal(self: *FakeOps, _: [:0]const u8, _: u32) void {
         self.errs += 1;
     }
 };

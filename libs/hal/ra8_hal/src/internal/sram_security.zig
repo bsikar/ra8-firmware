@@ -18,7 +18,7 @@ pub const cpscu_base: usize = 0x4000_8000;
 
 pub const Error = error{InvalidArg};
 
-/// `r_sram_cpscu_regs_t`.
+/// `RSramCpscuRegs`.
 pub const Cpscu = extern struct {
     _r0: [0x10]u8,
     SRAMSAR: u32,

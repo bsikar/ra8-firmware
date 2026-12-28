@@ -23,8 +23,8 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

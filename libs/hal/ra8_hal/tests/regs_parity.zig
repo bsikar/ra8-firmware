@@ -109,11 +109,11 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
 }
 
 test "crc anonymous union and gwca descriptor field offsets match ABI" {
-    try std.testing.expectEqual(@as(usize, 4), @offsetOf(soc.crc.r_crc_regs_t, "dir"));
-    try std.testing.expectEqual(@as(usize, 8), @offsetOf(soc.crc.r_crc_regs_t, "dor"));
-    try std.testing.expectEqual(@as(usize, 4), @offsetOf(soc.ether.ra8_gwca_basic_descriptor_t, "ptr_l"));
-    try std.testing.expectEqual(@as(usize, 8), @offsetOf(soc.ether.ra8_gwca_ext_descriptor_t, "info1_lo"));
-    try std.testing.expectEqual(@as(usize, 12), @offsetOf(soc.ether.ra8_gwca_ext_descriptor_t, "info1_hi"));
+    try std.testing.expectEqual(@as(usize, 4), @offsetOf(soc.crc.RCrcRegs, "dir"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(soc.crc.RCrcRegs, "dor"));
+    try std.testing.expectEqual(@as(usize, 4), @offsetOf(soc.ether.Ra8GwcaBasicDescriptor, "ptr_l"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(soc.ether.Ra8GwcaExtDescriptor, "info1_lo"));
+    try std.testing.expectEqual(@as(usize, 12), @offsetOf(soc.ether.Ra8GwcaExtDescriptor, "info1_hi"));
 }
 
 test "multi-arg MMIO pointer addresses match hardware register map" {

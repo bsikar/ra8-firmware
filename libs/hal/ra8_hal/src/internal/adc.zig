@@ -439,9 +439,9 @@ const Ops = struct {
         return 0;
     }
     pub fn startupWait(_: *Ops) void {}
-    pub fn info(_: *Ops, _: [*:0]const u8) void {}
-    pub fn err(_: *Ops, _: [*:0]const u8) void {}
-    pub fn errCode(_: *Ops, _: [*:0]const u8, _: u16) void {}
+    pub fn info(_: *Ops, _: [:0]const u8) void {}
+    pub fn err(_: *Ops, _: [:0]const u8) void {}
+    pub fn errCode(_: *Ops, _: [:0]const u8, _: u16) void {}
 };
 
 test "adc init, readChannel, resolution, and scan groups" {

@@ -8,26 +8,45 @@
 
 const common = @import("hal_common.zig");
 const cmd = @import("internal/mipi_dsi_command.zig");
+const dsi_cmd = @import("internal/mipi_dsi_cmd.zig");
 const st = @import("internal/mipi_dsi_status.zig");
 
 const tag = "MIPI_DSI";
 
-extern fn ra8_mipi_dsi_send_short_packet(cmd_id: u8, vc: u8, param0: u8, param1: u8) u16;
-extern fn ra8_mipi_dsi_send_long_packet(cmd_id: u8, vc: u8, data: ?[*]const u8, tx_len: u16, low_power: bool) u16;
 extern fn ra8_mipi_dsi_ulps_enter(lanes: u8) u16;
 extern fn ra8_mipi_dsi_ulps_exit(lanes: u8) u16;
-extern fn ra8_mipi_dsi_link_status_get(out_status: ?*st.LinkStatus) u16;
+
+const dsi_base_addr: usize = 0x40346000;
+
+const DsiHw = struct {
+    pub fn read32(_: DsiHw, off: u16) u32 {
+        return @as(*volatile u32, @ptrFromInt(dsi_base_addr + off)).*;
+    }
+    pub fn write32(_: DsiHw, off: u16, value: u32) void {
+        @as(*volatile u32, @ptrFromInt(dsi_base_addr + off)).* = value;
+    }
+    pub fn err(_: DsiHw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
+    }
+    pub fn errMsg(_: DsiHw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
+    }
+    pub fn errVal(_: DsiHw, msg: [:0]const u8, value: u16) void {
+        common.logErrorVal(tag, msg, value);
+    }
+    pub fn setPendingRx(_: DsiHw, _: [*]u8, _: u16) void {}
+};
 
 const Tx = struct {
     pub fn short(_: Tx, dt: u8, vc: u8, p0: u8, p1: u8) u16 {
-        return ra8_mipi_dsi_send_short_packet(dt, vc, p0, p1);
+        return dsi_cmd.sendShortPacket(DsiHw{}, dt, vc, p0, p1);
     }
     pub fn long(_: Tx, dt: u8, vc: u8, data: ?[*]const u8, len: u16, low_power: bool) u16 {
-        return ra8_mipi_dsi_send_long_packet(dt, vc, data, len, low_power);
+        return dsi_cmd.sendLongPacket(DsiHw{}, dt, vc, data, len, low_power);
     }
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Tx, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Tx, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 
@@ -54,5 +73,5 @@ export fn ra8_mipi_dsi_exit_ulps() u16 {
 }
 
 export fn ra8_mipi_dsi_get_link_status(out: ?*st.LinkStatus) u16 {
-    return ra8_mipi_dsi_link_status_get(out);
+    return st.linkStatusGet(DsiHw{}, out);
 }

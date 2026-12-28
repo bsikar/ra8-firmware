@@ -65,7 +65,7 @@ const Fake = struct {
     pub fn read32(f: *Fake, off: u16) u32 {
         return f.regs[off / 4];
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
 };

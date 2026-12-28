@@ -24,10 +24,33 @@ pub const k_ra8_err_validation_failed: u16 = 0x501;
 pub const k_ra8_err_null_ptr: u16 = 0x504;
 
 pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
+pub extern fn ra8_log_emit_warn_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 pub extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+
+pub extern fn ra8_mstp_enable(id: u16) u16;
+pub extern fn ra8_mstp_disable(id: u16) u16;
+
+pub inline fn logWarn(tag: [:0]const u8, message: [:0]const u8) void {
+    ra8_log_emit_warn(tag.ptr, message.ptr);
+}
+pub inline fn logWarnVal(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
+    ra8_log_emit_warn_val(tag.ptr, message.ptr, value);
+}
+pub inline fn logInfo(tag: [:0]const u8, message: [:0]const u8) void {
+    ra8_log_emit_info(tag.ptr, message.ptr);
+}
+pub inline fn logInfoVal(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
+    ra8_log_emit_info_val(tag.ptr, message.ptr, value);
+}
+pub inline fn logError(tag: [:0]const u8, message: [:0]const u8) void {
+    ra8_log_emit_error(tag.ptr, message.ptr);
+}
+pub inline fn logErrorVal(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
+    ra8_log_emit_error_val(tag.ptr, message.ptr, value);
+}
 
 /// True when building host tests/simulators rather than freestanding Arm firmware.
 const builtin = @import("builtin");
@@ -67,11 +90,18 @@ pub inline fn isb() void {
 }
 
 const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
+    extern fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) bool;
+    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
 };
 
 /// Evaluate a bounded MMIO wait poll via `ra8_fake_mmio_wait_eval` off-target,
 /// or return `real_cond` directly on freestanding Arm targets.
-pub fn waitEval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool {
+pub fn waitEval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) bool {
     return if (hosted) seam.ra8_fake_mmio_wait_eval(reg, iter, real_cond) else real_cond;
+}
+
+/// Evaluate a bounded MMIO flag poll via `ra8_fake_mmio_poll` off-target,
+/// or return `flag_set` directly on freestanding Arm targets.
+pub fn mmioPoll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool {
+    return if (hosted) seam.ra8_fake_mmio_poll(reg, iter, flag_set) else flag_set;
 }

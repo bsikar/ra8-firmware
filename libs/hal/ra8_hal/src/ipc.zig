@@ -32,11 +32,11 @@ const Hw = struct {
             asm volatile ("dmb 0xF" ::: .{ .memory = true });
         }
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 

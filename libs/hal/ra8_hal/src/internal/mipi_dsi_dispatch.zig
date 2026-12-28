@@ -132,7 +132,7 @@ const Fake = struct {
         }
         f.regs[off / 4] = value;
     }
-    pub fn err(_: *Fake, _: [*:0]const u8) void {}
+    pub fn err(_: *Fake, _: [:0]const u8) void {}
     pub fn notify(f: *Fake, event: u8, mask: u32) void {
         f.events[f.calls] = event;
         f.calls += 1;

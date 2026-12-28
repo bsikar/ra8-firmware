@@ -10,7 +10,7 @@ const alias = @import("internal/periph_alias.zig");
 const phy = @import("internal/mipi_phy.zig");
 const timing = @import("internal/mipi_phy_timing.zig");
 
-const tag: [*:0]const u8 = "MIPI_PHY";
+const tag: [:0]const u8 = "MIPI_PHY";
 const mstp_c_addr: usize = alias.of(phy.mstp_base, options.periph_ns_alias) + phy.off_mstpcrc;
 
 var s_state: phy.State = .{};
@@ -30,14 +30,14 @@ const Hw = struct {
         const mstpc: *volatile u32 = @ptrFromInt(mstp_c_addr);
         mstpc.* = mstpc.* & ~(@as(u32, 1) << bit);
     }
-    pub fn logInfo(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn logInfo(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn logNull(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logNull(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, code);
+    pub fn logErr(_: Hw, msg: [:0]const u8, code: u16) void {
+        common.logErrorVal(tag, msg, code);
     }
 };
 
@@ -55,12 +55,12 @@ export fn ra8_mipi_phy_reset() u16 {
 
 export fn ra8_mipi_phy_recover_from_error(cfg: ?*const phy.Config) u16 {
     if (cfg == null) {
-        common.ra8_log_emit_error(tag, "recover: cfg must not be nullptr");
+        common.logError(tag, "recover: cfg must not be nullptr");
         return common.k_ra8_err_null_ptr;
     }
     const r_err = phy.reset(Hw{}, &s_state);
     if (r_err != common.k_ra8_ok) {
-        common.ra8_log_emit_error_val(tag, "recover: reset failed", r_err);
+        common.logErrorVal(tag, "recover: reset failed", r_err);
         return r_err;
     }
     return phy.init(Hw{}, &s_state, cfg);
@@ -68,7 +68,7 @@ export fn ra8_mipi_phy_recover_from_error(cfg: ?*const phy.Config) u16 {
 
 export fn ra8_mipi_phy_get_status(out_mask: ?*u32) u16 {
     const out = out_mask orelse {
-        common.ra8_log_emit_error(tag, "out_mask must not be nullptr");
+        common.logError(tag, "out_mask must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     out.* = Hw.read32(Hw{}, phy.off_sfr);

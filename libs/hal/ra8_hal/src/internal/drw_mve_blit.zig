@@ -287,7 +287,7 @@ const FakeOps = struct {
         self.convs += 1;
         return blit_mod.ok;
     }
-    pub fn logError(self: *FakeOps, _: [*:0]const u8) void {
+    pub fn logError(self: *FakeOps, _: [:0]const u8) void {
         self.errs += 1;
     }
 };

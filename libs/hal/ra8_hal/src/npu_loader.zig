@@ -10,8 +10,8 @@ const npu = @import("internal/npu.zig");
 const tag = "NPU-LOAD";
 
 const Ops = struct {
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

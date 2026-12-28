@@ -34,8 +34,8 @@ const Mmio = struct {
     }
 };
 
-fn fail(code: u16, msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn fail(code: u16, msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return code;
 }
 

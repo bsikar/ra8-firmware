@@ -44,7 +44,7 @@ export fn ra8_ssie_set_fifo_threshold(channel: u8, tx_threshold: u8, rx_threshol
     return ra8_ssie_set_thresholds(channel, tx_threshold, rx_threshold);
 }
 
-/// `pin` is ra8_port_pin_t (enum : uint16_t).
+/// `pin` is Ra8PortPin (enum : uint16_t).
 export fn ra8_gpio_release(pin: u16) u16 {
     return ra8_pin_validator_release(pin);
 }

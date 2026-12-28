@@ -27,8 +27,8 @@ const Mmio = struct {
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

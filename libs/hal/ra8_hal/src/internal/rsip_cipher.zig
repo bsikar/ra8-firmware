@@ -7,36 +7,32 @@
 
 pub const rsip = @import("rsip.zig");
 
-fn pushData(hw: anytype, in: [*]const u8, len: u32) void {
-    var i: u32 = 0;
+fn pushData(hw: anytype, in: []const u8) void {
+    var i: usize = 0;
     var lane: u8 = 0;
-    while (len - i >= 4) {
-        hw.write32(rsip.off_data_in0 + @as(u16, lane) * 4, rsip.packLe(in + i));
+    while (in.len - i >= 4) {
+        hw.write32(rsip.off_data_in0 + @as(u16, lane) * 4, rsip.packLe(in[i..].ptr));
         i += 4;
         lane = (lane + 1) & 3;
     }
-    if (i < len) {
+    if (i < in.len) {
         var tail: u32 = 0;
-        var b: u32 = 0;
-        const rem = len - i;
-        while (b < rem) : (b += 1) tail |= @as(u32, in[i + b]) << @intCast(b * 8);
+        for (in[i..], 0..) |byte, b| tail |= @as(u32, byte) << @intCast(b * 8);
         hw.write32(rsip.off_data_in0 + @as(u16, lane) * 4, tail);
     }
 }
 
-fn pullData(hw: anytype, out: [*]u8, len: u32) void {
-    var i: u32 = 0;
+fn pullData(hw: anytype, out: []u8) void {
+    var i: usize = 0;
     var lane: u8 = 0;
-    while (len - i >= 4) {
-        rsip.unpackLe(hw.read32(rsip.off_data_out0 + @as(u16, lane) * 4), out + i);
+    while (out.len - i >= 4) {
+        rsip.unpackLe(hw.read32(rsip.off_data_out0 + @as(u16, lane) * 4), out[i..].ptr);
         i += 4;
         lane = (lane + 1) & 3;
     }
-    if (i < len) {
+    if (i < out.len) {
         const word = hw.read32(rsip.off_data_out0 + @as(u16, lane) * 4);
-        var b: u32 = 0;
-        const rem = len - i;
-        while (b < rem) : (b += 1) out[i + b] = @truncate(word >> @intCast(b * 8));
+        for (out[i..], 0..) |*slot, b| slot.* = @truncate(word >> @intCast(b * 8));
     }
 }
 
@@ -48,7 +44,7 @@ fn oemInstall(hw: anytype, cmd: u32, iv_opt: ?[*]const u8, src_opt: ?[*]const u8
     if (iv_opt) |iv| {
         for (0..4) |w| hw.write32(rsip.off_oem_iv, rsip.packLe(iv + w * 4));
     }
-    if (src_opt) |src| pushData(hw, src, src_len);
+    if (src_opt) |src| pushData(hw, src[0..src_len]);
     hw.write32(rsip.off_mbox_op, cmd);
     const err = rsip.complete(hw, rsip.mask_isr_done);
     if (err != rsip.ok) return err;
@@ -131,11 +127,11 @@ pub fn aesCipher(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, mode:
     if (iv_opt) |iv| rsip.pushIvLanes(hw, rsip.off_sym_iv0, iv, 16);
     const cmd: u32 = (@as(u32, dir) << 16) | (@as(u32, mode) << 8) | alg_byte;
     hw.write32(rsip.off_sym_ctrl, cmd);
-    pushData(hw, in, len);
+    pushData(hw, in[0..len]);
     hw.write32(rsip.off_mbox_op, cmd);
     const err = rsip.complete(hw, rsip.mask_isr_done);
     if (err != rsip.ok) return err;
-    pullData(hw, out, len);
+    pullData(hw, out[0..len]);
     return rsip.ok;
 }
 
@@ -152,11 +148,11 @@ fn aeadRun(hw: anytype, key: *const rsip.Handle, alg_byte: u8, mode: u8, dir: u8
     }
     const cmd: u32 = (@as(u32, dir) << 16) | (@as(u32, mode) << 8) | alg_byte;
     hw.write32(rsip.off_sym_ctrl, cmd);
-    pushData(hw, in, in_len);
+    pushData(hw, in[0..in_len]);
     hw.write32(rsip.off_mbox_op, cmd);
     const err = rsip.complete(hw, rsip.mask_isr_done);
     if (err != rsip.ok) return err;
-    pullData(hw, out, in_len);
+    pullData(hw, out[0..in_len]);
     if (dir == 0) {
         for (0..4) |w| rsip.unpackLe(hw.read32(rsip.off_sym_tag), tag + w * 4);
     }
@@ -216,11 +212,11 @@ pub fn chacha20(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, dir: u
     hw.write32(rsip.off_sym_iv0 + 12, rsip.packLe(nonce + 8));
     const cmd: u32 = (@as(u32, dir) << 16) | (1 << 8) | 4;
     hw.write32(rsip.off_sym_ctrl, cmd);
-    pushData(hw, in, len);
+    pushData(hw, in[0..len]);
     hw.write32(rsip.off_mbox_op, cmd);
     const err = rsip.complete(hw, rsip.mask_isr_done);
     if (err != rsip.ok) return err;
-    pullData(hw, out, len);
+    pullData(hw, out[0..len]);
     return rsip.ok;
 }
 
@@ -266,7 +262,7 @@ pub fn poly1305(hw: anytype, guarded: bool, otk_opt: ?[*]const u8, msg_opt: ?[*]
     }
     hw.write32(rsip.off_sym_ctrl, 5);
     if (msg_opt) |msg| {
-        if (msg_len > 0) pushData(hw, msg, msg_len);
+        if (msg_len > 0) pushData(hw, msg[0..msg_len]);
     }
     hw.write32(rsip.off_mbox_op, 5);
     const err = rsip.complete(hw, rsip.mask_isr_done);
@@ -288,7 +284,7 @@ const MockHw = struct {
     pub fn pollBit(_: *MockHw, _: u16, _: u32, cond: bool) bool {
         return cond;
     }
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
 test "unguarded production mode fails closed, guarded stub runs" {

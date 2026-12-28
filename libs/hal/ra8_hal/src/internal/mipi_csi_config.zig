@@ -38,7 +38,7 @@ fn bit(on: bool, mask: u32) u32 {
 }
 
 /// Refuse a write that needs RXEN = 0; logs like RA8_RETURN_ON_ERROR.
-fn rejectIfRunning(csi: anytype, msg: [*:0]const u8) u16 {
+fn rejectIfRunning(csi: anytype, msg: [:0]const u8) u16 {
     if (csi.read32(off_mct3) & mct3_rxen == 0) return ok;
     csi.errVal(msg, invalid_state);
     return invalid_state;
@@ -109,7 +109,7 @@ const Fake = struct {
         f.writes += 1;
         f.regs[off / 4] = value;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, code: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, code: u16) void {
         f.errs += 1;
         f.last_code = code;
     }

@@ -10,9 +10,6 @@ const ev = @import("internal/xspi_events.zig");
 
 const tag = "XSPI";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 export var s_xspi_state: [ev.instance_count]ev.State = @splat(.{});
 
 const Regs = struct {
@@ -26,8 +23,8 @@ const Regs = struct {
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -62,10 +59,10 @@ export fn ra8_xspi_dispatch(instance: u8) void {
 
 export fn ra8_xspi_enter_stop(instance: u8) u16 {
     if (!ev.inRange(instance)) return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_disable(ev.mstp_ids[instance]);
+    return common.ra8_mstp_disable(ev.mstp_ids[instance]);
 }
 
 export fn ra8_xspi_exit_stop(instance: u8) u16 {
     if (!ev.inRange(instance)) return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_enable(ev.mstp_ids[instance]);
+    return common.ra8_mstp_enable(ev.mstp_ids[instance]);
 }

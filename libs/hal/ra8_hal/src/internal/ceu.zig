@@ -411,9 +411,9 @@ const FakeHw = struct {
     pub fn programFormat(_: *FakeHw, _: *const ceu.Config) void {}
     pub fn programGeometry(_: *FakeHw, _: *const ceu.Config) void {}
     pub fn programDestination(_: *FakeHw, _: *const ceu.Config) void {}
-    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
-    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeHw, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeHw, _: [:0]const u8, _: u32) void {}
 };
 
 test "ceu init, status snapshot, capture arm, plane b mirror, dma buffer" {

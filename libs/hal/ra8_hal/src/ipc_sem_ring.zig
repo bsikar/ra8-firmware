@@ -47,8 +47,8 @@ const Hw = struct {
     pub fn sendEvent(_: Hw, channel: u8, event_id: u8) u16 {
         return ra8_ipc_send_event(channel, event_id);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

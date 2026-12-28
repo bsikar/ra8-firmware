@@ -9,7 +9,7 @@ pub const ctme: u32 = 1 << 24;
 /// CFDC[0].CTR CTMS[1:0], bits [26:25].
 pub const ctms_shift: u5 = 25;
 pub const ctms_mask: u32 = 0x3 << ctms_shift;
-/// Highest `ra8_ctms_mode_t` (`k_ra8_ctms_self_test_1`).
+/// Highest `Ra8CtmsMode` (`k_ra8_ctms_self_test_1`).
 pub const ctms_max: u8 = 3;
 /// CFDC[0].CTR offset from the channel base.
 pub const off_ctr: usize = 0x004;
@@ -17,7 +17,7 @@ pub const off_ctr: usize = 0x004;
 pub const off_gfdcfg: usize = 0x0B0;
 pub const niso: u32 = 1 << 0;
 
-/// `ra8_chmdc_mode_t`.
+/// `Ra8ChmdcMode`.
 pub const Mode = enum(u32) { operation = 0, reset = 1, halt = 2 };
 
 /// MSTPC27 (CANFD0) and MSTPC26 (CANFD1), `k_ra8_mstp_canfd0/1`.

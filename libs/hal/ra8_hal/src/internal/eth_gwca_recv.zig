@@ -93,7 +93,7 @@ const Hw = struct {
         self.reloaded.* = qi;
         return self.reload_err;
     }
-    pub fn nullPtr(_: Hw, _: [*:0]const u8) u16 {
+    pub fn nullPtr(_: Hw, _: [:0]const u8) u16 {
         return q.null_ptr;
     }
 };

@@ -60,7 +60,7 @@ pub const bus_width_8bit: u8 = 8;
 pub const cmd_spin: u32 = 2_000_000;
 pub const fifo_spin: u32 = 1_000_000;
 
-/// Mirrors `r_sdhi_regs_t` word-for-word so MMIO field pointers match C offsets.
+/// Mirrors `RSdhiRegs` word-for-word so MMIO field pointers match C offsets.
 pub const Regs = extern struct {
     SD_CMD: u32,
     _r0: u32,

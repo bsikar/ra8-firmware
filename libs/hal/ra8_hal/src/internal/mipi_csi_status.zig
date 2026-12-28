@@ -155,7 +155,7 @@ const Fake = struct {
         f.writes += 1;
         f.regs[off / 4] = value;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
 };

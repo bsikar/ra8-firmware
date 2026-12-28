@@ -173,7 +173,7 @@ pub fn init(csi: anytype, maybe_cfg: ?*const Config) u16 {
     return ok;
 }
 
-fn fail(csi: anytype, msg: [*:0]const u8, rc: u16) u16 {
+fn fail(csi: anytype, msg: [:0]const u8, rc: u16) u16 {
     csi.errVal(msg, rc);
     return rc;
 }
@@ -231,17 +231,17 @@ const Fake = struct {
     pub fn write32(f: *Fake, off: u16, value: u32) void {
         f.regs[off / 4] = value;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, code: u16) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, code: u16) void {
         f.errs += 1;
         f.last_err = code;
     }
-    pub fn info(f: *Fake, _: [*:0]const u8) void {
+    pub fn info(f: *Fake, _: [:0]const u8) void {
         f.infos += 1;
     }
-    pub fn infoVal(f: *Fake, _: [*:0]const u8, value: u32) void {
+    pub fn infoVal(f: *Fake, _: [:0]const u8, value: u32) void {
         f.infos += 1;
         f.info_val = value;
     }

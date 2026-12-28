@@ -16,8 +16,8 @@ const Csi = struct {
     pub fn write32(_: Csi, off: u16, value: u32) void {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
-    pub fn err(_: Csi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Csi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

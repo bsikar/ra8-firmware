@@ -16,10 +16,9 @@ const off_convareast: usize = 0x0;
 const off_convaread: usize = 0x4;
 
 extern var s_dotf_state: [power.channel_count]state.ChanState;
-extern fn ra8_log_emit_warn_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -40,8 +39,8 @@ pub fn ra8_dotf_set_region(channel: u8, r: ?*const state.Region) u16 {
     const reg = r orelse return nullPtr("region must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     const err = region.set(&s_dotf_state, channel, reg);
-    if (err == region.conflict) ra8_log_emit_warn_val(tag, "set_region overlaps other channel", channel);
-    if (err == common.k_ra8_ok) common.ra8_log_emit_info_val(tag, "set_region staged channel", channel);
+    if (err == region.conflict) common.logWarnVal(tag, "set_region overlaps other channel", channel);
+    if (err == common.k_ra8_ok) common.logInfoVal(tag, "set_region staged channel", channel);
     return err;
 }
 

@@ -59,7 +59,7 @@ export fn ra8_gpio_toggle(pin: u16) u16 {
 
 export fn ra8_gpio_read(pin: u16, out_level: ?*u8) u16 {
     const out = out_level orelse {
-        common.ra8_log_emit_error(tag, "out_level must not be nullptr");
+        common.logError(tag, "out_level must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     const p = switch (gp.decode(pin)) {
@@ -82,6 +82,6 @@ export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
     gp.unlock(hw);
     hw.write32(addr, gp.withDscr(hw.read32(addr), dscr));
     gp.lock(hw);
-    common.ra8_log_emit_info_val(tag, "pin drive strength", pin);
+    common.logInfoVal(tag, "pin drive strength", pin);
     return ok;
 }

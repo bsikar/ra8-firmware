@@ -7,6 +7,7 @@
 //! Ch 27.2.5 "WDTCSTPR" p 1262, Ch 14.2.14/15 "NMIER"/"NMICLR" pp 542-544.
 
 const common = @import("hal_common.zig");
+const icu = @import("internal/icu.zig");
 const subs = @import("internal/wdt_subs.zig");
 
 const tag = "WDT";
@@ -19,10 +20,6 @@ const off_wdtcstpr: usize = 0x08;
 const cstpr_slcstp: u8 = 0x80;
 const status_all: u16 = 0xC000; // UNDFF bit 14 | REFEF bit 15
 const nmier_wdten: u32 = 0x2;
-
-extern fn ra8_icu_nmi_enable(mask: u32) u16;
-extern fn ra8_icu_nmi_disable(mask: u32) u16;
-extern fn ra8_icu_nmi_clear(mask: u32) u16;
 
 var table: subs.Table = .{};
 
@@ -41,11 +38,11 @@ export fn ra8_wdt_attach_handler(func: ?subs.EventFn, ctx: ?*anyopaque) u16 {
 
 export fn ra8_wdt_subscribe(func: ?subs.EventFn, ctx: ?*anyopaque, out_slot: ?*u8) u16 {
     const f = func orelse {
-        common.ra8_log_emit_error(tag, "fn must not be nullptr");
+        common.logError(tag, "fn must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     const slot = table.subscribe(f, ctx) catch {
-        common.ra8_log_emit_error(tag, "wdt_subscribe table full");
+        common.logError(tag, "wdt_subscribe table full");
         return k_ra8_err_no_mem;
     };
     if (out_slot) |out| out.* = slot;
@@ -77,21 +74,21 @@ export fn ra8_wdt_dispatch() void {
 export fn ra8_wdt_deinit() u16 {
     wdtcstpr().* = cstpr_slcstp;
     table.clear();
-    common.ra8_log_emit_info(tag, "wdt_deinit (sleep-stop set)");
+    common.logInfo(tag, "wdt_deinit (sleep-stop set)");
     return common.k_ra8_ok;
 }
 
 /// Clear any stale WDT NMI flag before unmasking the source.
 export fn ra8_wdt_install_nmi() u16 {
-    const rc = ra8_icu_nmi_clear(nmier_wdten);
-    if (rc != common.k_ra8_ok) return rc;
-    return ra8_icu_nmi_enable(nmier_wdten);
+    icu.nmiClear(icu.hardware(), nmier_wdten);
+    icu.nmiEnable(icu.hardware(), nmier_wdten);
+    return common.k_ra8_ok;
 }
 
 export fn ra8_wdt_uninstall_nmi() u16 {
-    const rc = ra8_icu_nmi_disable(nmier_wdten);
-    if (rc != common.k_ra8_ok) return rc;
-    return ra8_icu_nmi_clear(nmier_wdten);
+    icu.nmiDisable(icu.hardware(), nmier_wdten);
+    icu.nmiClear(icu.hardware(), nmier_wdten);
+    return common.k_ra8_ok;
 }
 
 export fn ra8_wdt_enter_stop() u16 {

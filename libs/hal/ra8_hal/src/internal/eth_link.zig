@@ -112,7 +112,7 @@ fn resync(phy: anytype, port: u8, out: *Link, resynced: *bool) u16 {
     return ok;
 }
 
-fn checked(phy: anytype, e: u16, msg: [*:0]const u8) u16 {
+fn checked(phy: anytype, e: u16, msg: [:0]const u8) u16 {
     if (e != ok) {
         phy.err(msg);
         phy.errVal("Error", e);
@@ -216,13 +216,13 @@ const Fake = struct {
     pub fn traceResync(f: *Fake, speed: u8, _: u8) void {
         f.speed_trace = speed;
     }
-    pub fn info(f: *Fake, _: [*:0]const u8) void {
+    pub fn info(f: *Fake, _: [:0]const u8) void {
         f.infos += 1;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
-    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+    pub fn errVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.errs += 1;
     }
 };

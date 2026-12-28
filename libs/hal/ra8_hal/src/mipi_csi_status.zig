@@ -10,11 +10,8 @@ const st = @import("internal/mipi_csi_status.zig");
 
 const tag = "MIPI_CSI";
 const base_addr: usize = 0x40347000;
-/// `ra8_mstp_t` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
+/// `Ra8Mstp` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
 const mstp_mipi_csi: u16 = (2 << 8) | 17;
-
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 const Csi = struct {
     pub fn read32(_: Csi, off: u16) u32 {
@@ -23,8 +20,8 @@ const Csi = struct {
     pub fn write32(_: Csi, off: u16, value: u32) void {
         @as(*volatile u32, @ptrFromInt(base_addr + off)).* = value;
     }
-    pub fn err(_: Csi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Csi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 
@@ -100,9 +97,9 @@ export fn ra8_mipi_csi_short_packet_re_enable_store() u16 {
 }
 
 export fn ra8_mipi_csi_enter_stop() u16 {
-    return ra8_mstp_disable(mstp_mipi_csi);
+    return common.ra8_mstp_disable(mstp_mipi_csi);
 }
 
 export fn ra8_mipi_csi_exit_stop() u16 {
-    return ra8_mstp_enable(mstp_mipi_csi);
+    return common.ra8_mstp_enable(mstp_mipi_csi);
 }

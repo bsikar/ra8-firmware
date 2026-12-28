@@ -259,8 +259,8 @@ const FakeOps = struct {
     pub fn dcpPid(self: *FakeOps, _: *FakeReg, pid: u16) void {
         self.dcp_pid = pid;
     }
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 test "queueIn, dcpInData, queueOut, rearm/park, setup, controlResponse" {

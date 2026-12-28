@@ -225,8 +225,8 @@ const Regs = struct {
 
 const Ops = struct {
     err: ?[]const u8 = null,
-    pub fn logError(self: *Ops, msg: [*:0]const u8) void {
-        self.err = std.mem.span(msg);
+    pub fn logError(self: *Ops, msg: [:0]const u8) void {
+        self.err = msg;
     }
 };
 

@@ -5,6 +5,7 @@
 //! the channel and forwards to ra8_i3c_i2c_*.
 
 const common = @import("hal_common.zig");
+const hw_periph = @import("hw_i3c_i2c_peripheral.zig");
 const compat = @import("internal/i3c_i2c_mode.zig");
 
 const tag = "I3C";
@@ -22,11 +23,6 @@ extern fn ra8_i3c_i2c_scan(channel: u8, addr: u8, out_acked: ?*bool) u16;
 extern fn ra8_i3c_i2c_get_errors(channel: u8, out_mask: ?*u8) u16;
 extern fn ra8_i3c_i2c_clear_errors(channel: u8) u16;
 extern fn ra8_i3c_i2c_abort(channel: u8) u16;
-extern fn ra8_i3c_i2c_peripheral_open(channel: u8, cfg: *const PeripheralCfg) u16;
-extern fn ra8_i3c_i2c_peripheral_close(channel: u8) u16;
-extern fn ra8_i3c_i2c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) u16;
-extern fn ra8_i3c_i2c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) u16;
-extern fn ra8_i3c_i2c_peripheral_status(channel: u8, out_mask: ?*u8) u16;
 
 fn guard(channel: u8) ?u16 {
     return compat.guard(&s_i3c_chan, channel);
@@ -61,32 +57,32 @@ export fn ra8_i3c_abort(channel: u8) u16 {
 /// marked I2C and initialized so the other peripheral calls pass the guard.
 export fn ra8_i3c_peripheral_open(channel: u8, cfg: ?*const PeripheralCfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "peripheral_open: cfg");
+        common.logError(tag, "peripheral_open: cfg");
         return common.k_ra8_err_null_ptr;
     };
     if (channel >= s_i3c_chan.len) return common.k_ra8_err_invalid_arg;
     const bcfg = PeripheralCfg{ .peripheral_addr_7b = c.peripheral_addr_7b, .general_call = c.general_call };
-    const rc = ra8_i3c_i2c_peripheral_open(channel, &bcfg);
+    const rc = hw_periph.open(channel, @ptrCast(&bcfg));
     if (rc == common.k_ra8_ok) s_i3c_chan[channel] = .{ .initialized = true, .mode = compat.mode_i2c };
     return rc;
 }
 
 export fn ra8_i3c_peripheral_close(channel: u8) u16 {
     if (guard(channel)) |rc| return rc;
-    return ra8_i3c_i2c_peripheral_close(channel);
+    return hw_periph.close(channel);
 }
 
 export fn ra8_i3c_peripheral_send(channel: u8, data: ?[*]const u8, len: u32) u16 {
     if (guard(channel)) |rc| return rc;
-    return ra8_i3c_i2c_peripheral_send(channel, data, len);
+    return hw_periph.send(channel, data, len);
 }
 
 export fn ra8_i3c_peripheral_receive(channel: u8, buf: ?[*]u8, len: u32) u16 {
     if (guard(channel)) |rc| return rc;
-    return ra8_i3c_i2c_peripheral_receive(channel, buf, len);
+    return hw_periph.receive(channel, buf, len);
 }
 
 export fn ra8_i3c_peripheral_status(channel: u8, out_mask: ?*u8) u16 {
     if (guard(channel)) |rc| return rc;
-    return ra8_i3c_i2c_peripheral_status(channel, out_mask);
+    return hw_periph.status(channel, out_mask);
 }

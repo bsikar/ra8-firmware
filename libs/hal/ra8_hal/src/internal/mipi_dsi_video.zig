@@ -217,7 +217,7 @@ const Fake = struct {
         f.wait_mask = mask;
         return if (f.regs[off / 4] & mask == want) vd.ok else hw_timeout;
     }
-    pub fn err(f: *Fake, _: [*:0]const u8) void {
+    pub fn err(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
     fn reg(f: *const Fake, off: u16) u32 {

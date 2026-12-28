@@ -44,8 +44,8 @@ const Dsi = struct {
         return priv_ra8_mipi_dsi_internal_wait_eq(regPtr(off), mask, expect);
     }
     /// RA8_CHECK_NULL_PTR's single log line.
-    pub fn err(_: Dsi, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Dsi, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

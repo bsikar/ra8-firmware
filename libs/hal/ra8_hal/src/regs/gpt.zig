@@ -2,17 +2,17 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `gpt` peripheral register definitions and MMIO accessors.
 
-pub const ra8_gpt_addr_t = usize;
-pub const k_ra8_gpt0_base_addr: ra8_gpt_addr_t = 0x40322000;
-pub const k_ra8_gpt_gtclk_addr: ra8_gpt_addr_t = 0x40323F10;
-pub const k_ra8_gpt_odc_base_addr: ra8_gpt_addr_t = 0x40324000;
-pub const k_ra8_gpt_ops_base_addr: ra8_gpt_addr_t = 0x40323F00;
+pub const Ra8GptAddr = usize;
+pub const k_ra8_gpt0_base_addr: Ra8GptAddr = 0x40322000;
+pub const k_ra8_gpt_gtclk_addr: Ra8GptAddr = 0x40323F10;
+pub const k_ra8_gpt_odc_base_addr: Ra8GptAddr = 0x40324000;
+pub const k_ra8_gpt_ops_base_addr: Ra8GptAddr = 0x40323F00;
 
-pub const ra8_gpt_limits_t = u16;
-pub const k_ra8_gpt_channel_count: ra8_gpt_limits_t = 14;
-pub const k_ra8_gpt_channel_stride: ra8_gpt_limits_t = 0x100;
+pub const Ra8GptLimits = u16;
+pub const k_ra8_gpt_channel_count: Ra8GptLimits = 14;
+pub const k_ra8_gpt_channel_stride: Ra8GptLimits = 0x100;
 
-pub const r_gpt_channel_regs_t = extern struct {
+pub const RGptChannelRegs = extern struct {
     GTWP: u32,
     GTSTR: u32,
     GTSTP: u32,
@@ -68,7 +68,10 @@ pub const r_gpt_channel_regs_t = extern struct {
     GTICCR: u32,
 };
 
-pub inline fn ra8_gpt(channel: u8) ?*volatile r_gpt_channel_regs_t {
+pub inline fn ra8_gpt(channel: u8) ?*volatile RGptChannelRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(k_ra8_gpt_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_gpt0_base_addr + (channel) * @as(usize, @intCast(k_ra8_gpt_channel_stride)))));
 }
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const r_gpt_channel_regs_t = RGptChannelRegs;

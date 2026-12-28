@@ -2,50 +2,50 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `icu` peripheral register definitions and MMIO accessors.
 
-pub const ra8_icu_addr_t = usize;
-pub const k_ra8_icu_base_addr: ra8_icu_addr_t = 0x40006000;
+pub const Ra8IcuAddr = usize;
+pub const k_ra8_icu_base_addr: Ra8IcuAddr = 0x40006000;
 
-pub const ra8_icu_limits_t = u16;
-pub const k_ra8_icu_num_ielsr: ra8_icu_limits_t = 96;
-pub const k_ra8_icu_num_irqs: ra8_icu_limits_t = 32;
-pub const k_ra8_icu_irqcra_count: ra8_icu_limits_t = 16;
-pub const k_ra8_icu_irqcrb_first: ra8_icu_limits_t = 16;
-pub const k_ra8_icu_irqcrb_offset: ra8_icu_limits_t = 4;
+pub const Ra8IcuLimits = u16;
+pub const k_ra8_icu_num_ielsr: Ra8IcuLimits = 96;
+pub const k_ra8_icu_num_irqs: Ra8IcuLimits = 32;
+pub const k_ra8_icu_irqcra_count: Ra8IcuLimits = 16;
+pub const k_ra8_icu_irqcrb_first: Ra8IcuLimits = 16;
+pub const k_ra8_icu_irqcrb_offset: Ra8IcuLimits = 4;
 
-pub const ra8_icu_off_t = u32;
-pub const k_ra8_icu_off_irqcra0: ra8_icu_off_t = 0x0000;
-pub const k_ra8_icu_off_nmicr: ra8_icu_off_t = 0x0010;
-pub const k_ra8_icu_off_irqcrb0: ra8_icu_off_t = 0x0014;
-pub const k_ra8_icu_off_intselr: ra8_icu_off_t = 0x0040;
-pub const k_ra8_icu_off_nmier: ra8_icu_off_t = 0x6100;
-pub const k_ra8_icu_off_nmiclr: ra8_icu_off_t = 0x6110;
-pub const k_ra8_icu_off_nmisr: ra8_icu_off_t = 0x6120;
-pub const k_ra8_icu_off_wupen0: ra8_icu_off_t = 0x61A0;
-pub const k_ra8_icu_off_wupen1: ra8_icu_off_t = 0x61A4;
-pub const k_ra8_icu_off_dslpwup: ra8_icu_off_t = 0x6210;
-pub const k_ra8_icu_off_delsr0: ra8_icu_off_t = 0x6280;
-pub const k_ra8_icu_off_ielsr0: ra8_icu_off_t = 0x6300;
+pub const Ra8IcuOff = u32;
+pub const k_ra8_icu_off_irqcra0: Ra8IcuOff = 0x0000;
+pub const k_ra8_icu_off_nmicr: Ra8IcuOff = 0x0010;
+pub const k_ra8_icu_off_irqcrb0: Ra8IcuOff = 0x0014;
+pub const k_ra8_icu_off_intselr: Ra8IcuOff = 0x0040;
+pub const k_ra8_icu_off_nmier: Ra8IcuOff = 0x6100;
+pub const k_ra8_icu_off_nmiclr: Ra8IcuOff = 0x6110;
+pub const k_ra8_icu_off_nmisr: Ra8IcuOff = 0x6120;
+pub const k_ra8_icu_off_wupen0: Ra8IcuOff = 0x61A0;
+pub const k_ra8_icu_off_wupen1: Ra8IcuOff = 0x61A4;
+pub const k_ra8_icu_off_dslpwup: Ra8IcuOff = 0x6210;
+pub const k_ra8_icu_off_delsr0: Ra8IcuOff = 0x6280;
+pub const k_ra8_icu_off_ielsr0: Ra8IcuOff = 0x6300;
 
-pub const ra8_icu_irqmd_t = u8;
-pub const k_ra8_icu_irqmd_falling: ra8_icu_irqmd_t = 0;
-pub const k_ra8_icu_irqmd_rising: ra8_icu_irqmd_t = 1;
-pub const k_ra8_icu_irqmd_both: ra8_icu_irqmd_t = 2;
-pub const k_ra8_icu_irqmd_low: ra8_icu_irqmd_t = 3;
+pub const Ra8IcuIrqmd = u8;
+pub const k_ra8_icu_irqmd_falling: Ra8IcuIrqmd = 0;
+pub const k_ra8_icu_irqmd_rising: Ra8IcuIrqmd = 1;
+pub const k_ra8_icu_irqmd_both: Ra8IcuIrqmd = 2;
+pub const k_ra8_icu_irqmd_low: Ra8IcuIrqmd = 3;
 
-pub const ra8_icu_fclksel_t = u8;
-pub const k_ra8_icu_fclksel_pclkb: ra8_icu_fclksel_t = 0;
-pub const k_ra8_icu_fclksel_pclkb_8: ra8_icu_fclksel_t = 1;
-pub const k_ra8_icu_fclksel_pclkb_32: ra8_icu_fclksel_t = 2;
-pub const k_ra8_icu_fclksel_pclkb_64: ra8_icu_fclksel_t = 3;
+pub const Ra8IcuFclksel = u8;
+pub const k_ra8_icu_fclksel_pclkb: Ra8IcuFclksel = 0;
+pub const k_ra8_icu_fclksel_pclkb_8: Ra8IcuFclksel = 1;
+pub const k_ra8_icu_fclksel_pclkb_32: Ra8IcuFclksel = 2;
+pub const k_ra8_icu_fclksel_pclkb_64: Ra8IcuFclksel = 3;
 
-pub const ra8_icu_irqcr_bit_t = u8;
-pub const k_ra8_icu_irqcr_bit_fclksel: ra8_icu_irqcr_bit_t = 4;
-pub const k_ra8_icu_irqcr_bit_flten: ra8_icu_irqcr_bit_t = 7;
+pub const Ra8IcuIrqcrBit = u8;
+pub const k_ra8_icu_irqcr_bit_fclksel: Ra8IcuIrqcrBit = 4;
+pub const k_ra8_icu_irqcr_bit_flten: Ra8IcuIrqcrBit = 7;
 
-pub const ra8_icu_irqcr_mask_t = u8;
-pub const k_ra8_icu_irqcr_mask_irqmd: ra8_icu_irqcr_mask_t = 0x03;
-pub const k_ra8_icu_irqcr_mask_fclksel: ra8_icu_irqcr_mask_t = 0x30;
-pub const k_ra8_icu_irqcr_mask_flten: ra8_icu_irqcr_mask_t = 0x80;
+pub const Ra8IcuIrqcrMask = u8;
+pub const k_ra8_icu_irqcr_mask_irqmd: Ra8IcuIrqcrMask = 0x03;
+pub const k_ra8_icu_irqcr_mask_fclksel: Ra8IcuIrqcrMask = 0x30;
+pub const k_ra8_icu_irqcr_mask_flten: Ra8IcuIrqcrMask = 0x80;
 
 pub inline fn ra8_icu_nmier() *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_icu_base_addr + k_ra8_icu_off_nmier)));
@@ -88,12 +88,16 @@ pub inline fn ra8_icu_irqcr(irq_num: u8) ?*volatile u8 {
     return @ptrFromInt(k_ra8_icu_base_addr + @as(usize, k_ra8_icu_off_irqcra0) + @as(usize, irq_num) + gap_bytes);
 }
 
-pub const ra8_ielsr_bit_t = u8;
-pub const k_ra8_ielsr_iels_shift: ra8_ielsr_bit_t = 0;
-pub const k_ra8_ielsr_ir_bit: ra8_ielsr_bit_t = 16;
-pub const k_ra8_ielsr_dtce_bit: ra8_ielsr_bit_t = 24;
+pub const Ra8IelsrBit = u8;
+pub const k_ra8_ielsr_iels_shift: Ra8IelsrBit = 0;
+pub const k_ra8_ielsr_ir_bit: Ra8IelsrBit = 16;
+pub const k_ra8_ielsr_dtce_bit: Ra8IelsrBit = 24;
 
-pub const ra8_ielsr_mask_t = u32;
-pub const k_ra8_ielsr_iels_mask: ra8_ielsr_mask_t = 0x000003FF;
-pub const k_ra8_ielsr_ir_mask: ra8_ielsr_mask_t = 0x00010000;
-pub const k_ra8_ielsr_dtce_mask: ra8_ielsr_mask_t = 0x01000000;
+pub const Ra8IelsrMask = u32;
+pub const k_ra8_ielsr_iels_mask: Ra8IelsrMask = 0x000003FF;
+pub const k_ra8_ielsr_ir_mask: Ra8IelsrMask = 0x00010000;
+pub const k_ra8_ielsr_dtce_mask: Ra8IelsrMask = 0x01000000;
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const ra8_icu_fclksel_t = Ra8IcuFclksel;
+pub const ra8_icu_irqmd_t = Ra8IcuIrqmd;

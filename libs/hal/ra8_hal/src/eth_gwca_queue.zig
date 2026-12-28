@@ -16,13 +16,6 @@ const off_gwtrc0: usize = 0x0200;
 const off_gwtrc1: usize = 0x0204;
 const off_gwdcc_base: usize = 0x0400;
 
-/// Host builds link the C fake-MMIO wait seam (ra8_hw_err.h) so the C
-/// suites can inject a stuck BALR. Freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Hw = struct {
     pub fn gwdcc(_: Hw, queue: u32) ?*volatile u32 {
         if (queue >= q.max_queues) return null;
@@ -31,16 +24,16 @@ const Hw = struct {
     pub fn gwtrc(_: Hw, idx: u1) *volatile u32 {
         return @ptrFromInt(gwca0_base + if (idx == 0) off_gwtrc0 else off_gwtrc1);
     }
-    pub fn nullPtr(_: Hw, msg: [*:0]const u8) u16 {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
+        common.logError(tag, msg);
         return q.null_ptr;
     }
     pub fn balrClear(_: Hw, reg: *volatile u32, iter: u32) bool {
         const cond = (reg.* & q.gwdcc_balr) == 0;
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(reg, iter, cond) else cond;
+        return common.waitEval(reg, iter, cond);
     }
-    pub fn logError(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

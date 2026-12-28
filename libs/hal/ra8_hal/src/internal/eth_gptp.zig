@@ -236,14 +236,14 @@ const Ops = struct {
         self.off += 1;
         return 0x55;
     }
-    pub fn logError(self: *Ops, msg: [*:0]const u8) void {
-        self.err = std.mem.span(msg);
+    pub fn logError(self: *Ops, msg: [:0]const u8) void {
+        self.err = msg;
     }
-    pub fn logInfo(self: *Ops, _: [*:0]const u8) void {
+    pub fn logInfo(self: *Ops, _: [:0]const u8) void {
         self.info += 1;
     }
-    pub fn fail(self: *Ops, msg: [*:0]const u8, code: u16) void {
-        self.err = std.mem.span(msg);
+    pub fn fail(self: *Ops, msg: [:0]const u8, code: u16) void {
+        self.err = msg;
         self.fail_code = code;
     }
 };

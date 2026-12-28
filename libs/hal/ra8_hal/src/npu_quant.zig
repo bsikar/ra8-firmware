@@ -10,7 +10,7 @@ const npu_quant = @import("internal/npu_quant.zig");
 const k_ra8_ok = common.k_ra8_ok;
 const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
 const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-const ra8_log_emit_error = common.ra8_log_emit_error;
+const ra8_log_emit_error = common.logError;
 
 const tag = "NPUQ";
 

@@ -154,8 +154,8 @@ pub fn readEnable(regs: anytype, c: anytype, ch: u8) u16 {
     return ok;
 }
 
-fn drain(regs: anytype, ch: u8, out: [*]i32, n: u32) void {
-    for (0..n) |i| out[i] = signExtend20(regs.read32(chOff(ch, pddrr)));
+fn drain(regs: anytype, ch: u8, out: []i32) void {
+    for (out) |*slot| slot.* = signExtend20(regs.read32(chOff(ch, pddrr)));
 }
 
 pub fn read(regs: anytype, c: anytype, ch: u8, out: ?[*]i32, max: u32, out_count: ?*u32) u16 {
@@ -173,7 +173,7 @@ pub fn read(regs: anytype, c: anytype, ch: u8, out: ?[*]i32, max: u32, out_count
         return err_invalid_arg;
     }
     const n = @min(regs.read32(chOff(ch, pddsr)) & 0xFF, max);
-    drain(regs, ch, dst, n);
+    drain(regs, ch, dst[0..n]);
     cnt.* = n;
     return ok;
 }
@@ -233,7 +233,7 @@ pub fn dataIsr(regs: anytype, streams: *const [ch_count]Stream, ch: u8) void {
     const cb = s.callback orelse return;
     const count = @min(regs.read32(chOff(ch, pddsr)) & 0xFF, fifo_depth);
     var samples: [fifo_depth]i32 = undefined;
-    drain(regs, ch, &samples, count);
+    drain(regs, ch, samples[0..count]);
     if (count != 0) cb(s.ctx, &samples, count);
 }
 
@@ -272,7 +272,7 @@ const Regs = struct {
 const Svc = struct {
     mstp_err: u16 = 0,
     isr_err: u16 = 0,
-    last_err: [*:0]const u8 = "",
+    last_err: [:0]const u8 = "",
     fails: u32 = 0,
     registered: ?u16 = null,
     reg_ch: u8 = 0xFF,
@@ -294,11 +294,11 @@ const Svc = struct {
         self.unregistered = event;
         return 0;
     }
-    pub fn info(_: *Svc, _: [*:0]const u8) void {}
-    pub fn err(self: *Svc, msg: [*:0]const u8) void {
+    pub fn info(_: *Svc, _: [:0]const u8) void {}
+    pub fn err(self: *Svc, msg: [:0]const u8) void {
         self.last_err = msg;
     }
-    pub fn fail(self: *Svc, msg: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Svc, msg: [:0]const u8, _: u16) void {
         self.last_err = msg;
         self.fails += 1;
     }

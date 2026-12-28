@@ -4,7 +4,7 @@
 //! RIIC target (peripheral) role (RA8FW-769). Every op takes a *volatile Regs, so host tests can drive
 //! a plain struct. HUM Ch 39.2 (registers) and Ch 39.3.5 (target flow).
 
-/// Mirror of r_i2c_regs_t (22 bytes, one byte per register).
+/// Mirror of RI2cRegs (22 bytes, one byte per register).
 pub const Regs = extern struct {
     iccr1: u8 = 0,
     iccr2: u8 = 0,

@@ -29,7 +29,7 @@ pub const Datetime = extern struct {
     second: u8,
 };
 
-/// Counter and alarm block, RTC base +0x00..+0x1F (`r_rtc_regs_t`).
+/// Counter and alarm block, RTC base +0x00..+0x1F (`RRtcRegs`).
 pub const Cal = extern struct {
     r64cnt: u8,
     _r0: u8,
@@ -137,7 +137,7 @@ const Hw = struct {
     pub fn wait(self: Hw, _: *volatile u8, _: u8, expect: u8) void {
         self.waits.append(std.testing.allocator, expect) catch unreachable;
     }
-    pub fn infoVal(self: Hw, _: [*:0]const u8, value: u32) void {
+    pub fn infoVal(self: Hw, _: [:0]const u8, value: u32) void {
         self.year.* = value;
     }
 };

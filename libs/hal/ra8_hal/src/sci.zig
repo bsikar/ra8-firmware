@@ -27,8 +27,6 @@ fn priv_ra8_sci_ccr3(c: *const anyopaque) u32 {
     return sci_cfg_mod.ccr3(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
 }
 const priv_ra8_sci_mstp_id = sci_ctl_mod.mstpId;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 const Hw = struct {
     pub fn read32(_: Hw, addr: usize) u32 {
@@ -56,10 +54,10 @@ const Hw = struct {
             : .{ .memory = true });
     }
     pub fn mstpEnable(_: Hw, channel: u8) u16 {
-        return ra8_mstp_enable(priv_ra8_sci_mstp_id(channel));
+        return common.ra8_mstp_enable(priv_ra8_sci_mstp_id(channel));
     }
     pub fn mstpDisable(_: Hw, channel: u8) u16 {
-        return ra8_mstp_disable(priv_ra8_sci_mstp_id(channel));
+        return common.ra8_mstp_disable(priv_ra8_sci_mstp_id(channel));
     }
     pub fn brr(_: Hw, pclk_hz: u32, baud: u32) u8 {
         return priv_ra8_sci_brr(pclk_hz, baud);
@@ -73,14 +71,14 @@ const Hw = struct {
     pub fn ccr3(_: Hw, cfg: *const anyopaque) u32 {
         return priv_ra8_sci_ccr3(cfg);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 

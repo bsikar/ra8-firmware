@@ -47,21 +47,21 @@ const Usb = struct {
     pub fn controlResponse(_: Usb, speed: u8, accept: bool) u16 {
         return ra8_usb_control_response(speed, accept);
     }
-    pub fn info(_: Usb, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Usb, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn err(_: Usb, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Usb, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Usb, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Usb, msg: [:0]const u8, value: u32) void {
+        common.logErrorVal(tag, msg, value);
     }
 };
 
 var state: cdc.State = .{};
 
-fn fail(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn fail(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

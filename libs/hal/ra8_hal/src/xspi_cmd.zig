@@ -12,11 +12,6 @@ const cmd = @import("internal/xspi_cmd.zig");
 const ev = @import("internal/xspi_events.zig");
 
 const tag = "XSPI";
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
-
 const Regs = struct {
     base: usize,
 
@@ -30,7 +25,7 @@ const Regs = struct {
         self.ptr(off).* = v;
     }
     pub fn poll(self: Regs, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_poll(self.ptr(cmd.off_ints), iter, cond) else cond;
+        return common.mmioPoll(self.ptr(cmd.off_ints), iter, cond);
     }
 };
 
@@ -40,7 +35,7 @@ fn regsOf(reg: *volatile anyopaque) Regs {
 
 fn instanceRegs(instance: u8) ?Regs {
     const b = ev.instanceBase(instance) orelse {
-        common.ra8_log_emit_error(tag, "instance out of range");
+        common.logError(tag, "instance out of range");
         return null;
     };
     return .{ .base = b };
@@ -48,7 +43,7 @@ fn instanceRegs(instance: u8) ?Regs {
 
 export fn ra8_xspi_flash_read_status(instance: u8, out_status: ?*u8) u16 {
     const out = out_status orelse {
-        common.ra8_log_emit_error(tag, "out_status must not be nullptr");
+        common.logError(tag, "out_status must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;
@@ -57,7 +52,7 @@ export fn ra8_xspi_flash_read_status(instance: u8, out_status: ?*u8) u16 {
 
 export fn ra8_xspi_flash_read_id(instance: u8, out_id: ?*u32) u16 {
     const out = out_id orelse {
-        common.ra8_log_emit_error(tag, "out_id must not be nullptr");
+        common.logError(tag, "out_id must not be nullptr");
         return common.k_ra8_err_null_ptr;
     };
     const regs = instanceRegs(instance) orelse return common.k_ra8_err_null_ptr;

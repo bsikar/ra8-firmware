@@ -6,6 +6,7 @@
 //! ULPT self-wake never pull ULPT or ISR symbols into their links.
 
 const common = @import("hal_common.zig");
+const hw_lpm = @import("hw_lpm.zig");
 const impl = @import("internal/lpm_ulpt.zig");
 
 const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
@@ -14,13 +15,6 @@ extern fn ra8_ulpt_init() u16;
 extern fn ra8_ulpt_start(channel: u8, period: u32) u16;
 extern fn ra8_ulpt_stop(channel: u8) u16;
 extern fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16;
-
-extern fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) u16;
-extern fn ra8_lpm_arm_wupen1_bits(bits: u32) u16;
-extern fn ra8_lpm_clear_wupen1_bits(bits: u32) u16;
-extern fn ra8_lpm_prcr_unlock() u16;
-extern fn ra8_lpm_prcr_relock() u16;
-extern fn ra8_lpm_enter_sleep(mode: u8) u16;
 
 extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
 extern fn ra8_isr_unregister(event: u16) u16;
@@ -38,7 +32,7 @@ const PrepareOps = struct {
         return ra8_ulpt_init();
     }
     pub fn keepLoco(_: PrepareOps, stop: bool) u16 {
-        return ra8_lpm_set_clock_stop(impl.clock_loco, stop);
+        return hw_lpm.setClockStop(impl.clock_loco, stop);
     }
     pub fn isrLookup(_: PrepareOps, event: u16, out_slot: *u16) u16 {
         return ra8_isr_lookup_slot(event, out_slot);
@@ -52,7 +46,7 @@ const PrepareOps = struct {
         return ra8_isr_register(event, active_cb, self.ctx, prio, &slot);
     }
     pub fn armWupen1(_: PrepareOps, bits: u32) u16 {
-        return ra8_lpm_arm_wupen1_bits(bits);
+        return hw_lpm.armWupen1Bits(bits);
     }
 };
 
@@ -71,13 +65,13 @@ const StandbyOps = struct {
         return common.waitEval(reg, iter, cond);
     }
     pub fn prcrUnlock(_: StandbyOps) u16 {
-        return ra8_lpm_prcr_unlock();
+        return hw_lpm.prcrUnlock();
     }
     pub fn prcrRelock(_: StandbyOps) u16 {
-        return ra8_lpm_prcr_relock();
+        return hw_lpm.prcrRelock();
     }
     pub fn enterSleep(_: StandbyOps, mode: u8) u16 {
-        return ra8_lpm_enter_sleep(mode);
+        return hw_lpm.enterSleep(mode);
     }
 };
 
@@ -86,7 +80,7 @@ const DisarmOps = struct {
         return ra8_ulpt_stop(ch);
     }
     pub fn clearWupen1(_: DisarmOps, bits: u32) u16 {
-        return ra8_lpm_clear_wupen1_bits(bits);
+        return hw_lpm.clearWupen1Bits(bits);
     }
     pub fn isrLookup(_: DisarmOps, event: u16, out_slot: *u16) u16 {
         return ra8_isr_lookup_slot(event, out_slot);

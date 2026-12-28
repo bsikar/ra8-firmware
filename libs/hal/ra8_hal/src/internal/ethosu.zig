@@ -51,7 +51,7 @@ pub fn check(a: Invoke) ArgError!void {
 }
 
 /// The log line the C adapter wrote for each rejection.
-pub fn message(err: ArgError) [*:0]const u8 {
+pub fn message(err: ArgError) [:0]const u8 {
     return switch (err) {
         error.NullDriver => "invoke: null driver",
         error.NullStream => "invoke: null command stream",
@@ -140,7 +140,7 @@ test "region count is bounded before any copy" {
 }
 
 test "every rejection has the C log line" {
-    try std.testing.expectEqualStrings("invoke: null driver", std.mem.span(shim.message(error.NullDriver)));
-    try std.testing.expectEqualStrings("invoke: too many regions", std.mem.span(shim.message(error.TooManyRegions)));
-    try std.testing.expectEqualStrings("invoke: null base_addr array", std.mem.span(shim.message(error.NullBases)));
+    try std.testing.expectEqualStrings("invoke: null driver", shim.message(error.NullDriver));
+    try std.testing.expectEqualStrings("invoke: too many regions", shim.message(error.TooManyRegions));
+    try std.testing.expectEqualStrings("invoke: null base_addr array", shim.message(error.NullBases));
 }

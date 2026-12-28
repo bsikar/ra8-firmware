@@ -10,8 +10,6 @@ const clock = @import("internal/spi_b_clock.zig");
 const events = @import("internal/spi_b_events.zig");
 const setup = @import("internal/spi_b_setup.zig");
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 const priv_ra8_spi_b_spbr = @import("internal/spi_b_clock.zig").spbr;
 /// Owned by src/spi_b_events.zig (RA8FW-894).
 extern var s_spi_state: [channel_count]events.State;
@@ -59,21 +57,21 @@ fn resetState(channel: u8, initialized: bool) void {
 
 export fn ra8_spi_init(channel: u8, cfg: ?*const setup.Cfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "spi_init: cfg");
+        common.logError(tag, "spi_init: cfg");
         return common.k_ra8_err_null_ptr;
     };
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
-    const mst = ra8_mstp_enable(mstp_ids[channel]);
+    const mst = common.ra8_mstp_enable(mstp_ids[channel]);
     if (mst != common.k_ra8_ok) {
-        common.ra8_log_emit_error(tag, "spi_init: mstp");
-        common.ra8_log_emit_error_val(tag, "Error", mst);
+        common.logError(tag, "spi_init: mstp");
+        common.logErrorVal(tag, "Error", mst);
         return mst;
     }
     put(channel, .spcr, 0);
     program(channel, c.*);
     put(channel, .spcr, setup.spcrController());
     resetState(channel, true);
-    common.ra8_log_emit_info_val(tag, "spi_init channel", channel);
+    common.logInfoVal(tag, "spi_init channel", channel);
     return common.k_ra8_ok;
 }
 
@@ -81,7 +79,7 @@ export fn ra8_spi_deinit(channel: u8) u16 {
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
     put(channel, .spcr, 0);
     resetState(channel, false);
-    return ra8_mstp_disable(mstp_ids[channel]);
+    return common.ra8_mstp_disable(mstp_ids[channel]);
 }
 
 /// Out-of-range is null_ptr here, not invalid_arg: the existing test contract.

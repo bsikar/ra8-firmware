@@ -5,12 +5,35 @@
 //! HOCO-for-USB helper lives in cgc_usb.zig.
 
 const common = @import("hal_common.zig");
+const cgc_mod = @import("internal/cgc.zig");
+const cgc_usb = @import("internal/cgc_usb.zig");
 const eswclk = @import("internal/cgc_eswclk.zig");
 
 const tag = "CGC";
 
-extern fn priv_ra8_cgc_ensure_hoco_running_for_usb_ck() u16;
-extern fn ra8_mstp_enable(id: u16) u16;
+const CgcOscsfRegs = struct {
+    fn sysPtr(comptime T: type, off: usize) *volatile T {
+        return @ptrFromInt(cgc_mod.system_base + off);
+    }
+    pub fn readSys8(_: @This(), off: usize) u8 {
+        return sysPtr(u8, off).*;
+    }
+    pub fn evalSys8(_: @This(), off: usize, iter: u32, cond: bool) bool {
+        return common.waitEval(sysPtr(u8, off), iter, cond);
+    }
+};
+
+const HocoOps = struct {
+    pub fn waitOscsfSet(_: HocoOps, bit: u8) u16 {
+        return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, true);
+    }
+    pub fn info(_: HocoOps, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
+    }
+    pub fn err(_: HocoOps, msg: [:0]const u8) void {
+        common.logError(tag, msg);
+    }
+};
 
 /// ESWCLK in Hz after the last successful init, 0 before.
 var hz: u32 = 0;
@@ -34,16 +57,16 @@ const Mmio = struct {
 
 const C = struct {
     pub fn hoco(_: C) u16 {
-        return priv_ra8_cgc_ensure_hoco_running_for_usb_ck();
+        return cgc_usb.ensureHocoRunning(Mmio{}, HocoOps{});
     }
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
-    pub fn info(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: C, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn err(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

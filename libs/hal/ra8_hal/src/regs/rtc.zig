@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `rtc` peripheral register definitions and MMIO accessors.
 
-pub const ra8_rtc_addr_t = usize;
-pub const k_ra8_rtc_base_addr: ra8_rtc_addr_t = 0x40202000;
+pub const Ra8RtcAddr = usize;
+pub const k_ra8_rtc_base_addr: Ra8RtcAddr = 0x40202000;
 
-pub const r_rtc_regs_t = extern struct {
+pub const RRtcRegs = extern struct {
     R64CNT: u8,
     _r0: u8,
     RSECCNT: u8,
@@ -54,37 +54,40 @@ pub const r_rtc_regs_t = extern struct {
     CP: [48]u8,
 };
 
-pub const ra8_rtc_layout_t = u8;
-pub const k_ra8_rtc_layout_size: ra8_rtc_layout_t = 0x80;
-pub const k_ra8_rtc_layout_off_rcr1: ra8_rtc_layout_t = 0x22;
-pub const k_ra8_rtc_layout_off_rcr2: ra8_rtc_layout_t = 0x24;
-pub const k_ra8_rtc_layout_off_rcr4: ra8_rtc_layout_t = 0x28;
-pub const k_ra8_rtc_layout_off_rfrh: ra8_rtc_layout_t = 0x2A;
-pub const k_ra8_rtc_layout_off_radj: ra8_rtc_layout_t = 0x2E;
-pub const k_ra8_rtc_layout_off_rtccr: ra8_rtc_layout_t = 0x40;
-pub const k_ra8_rtc_layout_off_cp: ra8_rtc_layout_t = 0x50;
+pub const Ra8RtcLayout = u8;
+pub const k_ra8_rtc_layout_size: Ra8RtcLayout = 0x80;
+pub const k_ra8_rtc_layout_off_rcr1: Ra8RtcLayout = 0x22;
+pub const k_ra8_rtc_layout_off_rcr2: Ra8RtcLayout = 0x24;
+pub const k_ra8_rtc_layout_off_rcr4: Ra8RtcLayout = 0x28;
+pub const k_ra8_rtc_layout_off_rfrh: Ra8RtcLayout = 0x2A;
+pub const k_ra8_rtc_layout_off_radj: Ra8RtcLayout = 0x2E;
+pub const k_ra8_rtc_layout_off_rtccr: Ra8RtcLayout = 0x40;
+pub const k_ra8_rtc_layout_off_cp: Ra8RtcLayout = 0x50;
 
-pub inline fn ra8_rtc() *volatile r_rtc_regs_t {
+pub inline fn ra8_rtc() *volatile RRtcRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_rtc_base_addr)));
 }
 
-pub const ra8_rcr1_bit_t = u8;
-pub const k_ra8_rcr1_bit_aie: ra8_rcr1_bit_t = 0;
-pub const k_ra8_rcr1_bit_cie: ra8_rcr1_bit_t = 1;
-pub const k_ra8_rcr1_bit_pie: ra8_rcr1_bit_t = 2;
-pub const k_ra8_rcr1_bit_rtcos: ra8_rcr1_bit_t = 3;
-pub const k_ra8_rcr1_bit_pes_lo: ra8_rcr1_bit_t = 4;
+pub const Ra8Rcr1Bit = u8;
+pub const k_ra8_rcr1_bit_aie: Ra8Rcr1Bit = 0;
+pub const k_ra8_rcr1_bit_cie: Ra8Rcr1Bit = 1;
+pub const k_ra8_rcr1_bit_pie: Ra8Rcr1Bit = 2;
+pub const k_ra8_rcr1_bit_rtcos: Ra8Rcr1Bit = 3;
+pub const k_ra8_rcr1_bit_pes_lo: Ra8Rcr1Bit = 4;
 
-pub const ra8_rcr2_bit_t = u8;
-pub const k_ra8_rcr2_bit_start: ra8_rcr2_bit_t = 0;
-pub const k_ra8_rcr2_bit_reset: ra8_rcr2_bit_t = 1;
-pub const k_ra8_rcr2_bit_adj30: ra8_rcr2_bit_t = 2;
-pub const k_ra8_rcr2_bit_rtcoe: ra8_rcr2_bit_t = 3;
-pub const k_ra8_rcr2_bit_aadje: ra8_rcr2_bit_t = 4;
-pub const k_ra8_rcr2_bit_aadjp: ra8_rcr2_bit_t = 5;
-pub const k_ra8_rcr2_bit_hr24: ra8_rcr2_bit_t = 6;
-pub const k_ra8_rcr2_bit_cntmd: ra8_rcr2_bit_t = 7;
+pub const Ra8Rcr2Bit = u8;
+pub const k_ra8_rcr2_bit_start: Ra8Rcr2Bit = 0;
+pub const k_ra8_rcr2_bit_reset: Ra8Rcr2Bit = 1;
+pub const k_ra8_rcr2_bit_adj30: Ra8Rcr2Bit = 2;
+pub const k_ra8_rcr2_bit_rtcoe: Ra8Rcr2Bit = 3;
+pub const k_ra8_rcr2_bit_aadje: Ra8Rcr2Bit = 4;
+pub const k_ra8_rcr2_bit_aadjp: Ra8Rcr2Bit = 5;
+pub const k_ra8_rcr2_bit_hr24: Ra8Rcr2Bit = 6;
+pub const k_ra8_rcr2_bit_cntmd: Ra8Rcr2Bit = 7;
 
-pub const ra8_rcr4_bit_t = u8;
-pub const k_ra8_rcr4_bit_rcksel: ra8_rcr4_bit_t = 0;
-pub const k_ra8_rcr4_bit_ropsel: ra8_rcr4_bit_t = 7;
+pub const Ra8Rcr4Bit = u8;
+pub const k_ra8_rcr4_bit_rcksel: Ra8Rcr4Bit = 0;
+pub const k_ra8_rcr4_bit_ropsel: Ra8Rcr4Bit = 7;
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const r_rtc_regs_t = RRtcRegs;

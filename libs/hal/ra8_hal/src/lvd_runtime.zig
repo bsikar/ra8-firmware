@@ -55,11 +55,11 @@ const Lvd = struct {
     pub fn readRi(_: Lvd, m: *const lvd_events.Map) u8 {
         return priv_ra8_lvd_internal_read_ri(m);
     }
-    pub fn errVal(_: Lvd, msg: [*:0]const u8, value: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Lvd, msg: [:0]const u8, value: u16) void {
+        common.logErrorVal(tag, msg, value);
     }
-    pub fn err(_: Lvd, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Lvd, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

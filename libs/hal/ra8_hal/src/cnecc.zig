@@ -33,23 +33,21 @@ const Hw = struct {
 const hw = Hw{};
 const IsrFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_isr_register(event: u16, handler: IsrFn, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
 extern fn ra8_isr_unregister(event: u16) u16;
 
 var st: cn.State = .{};
 
-fn nullOut(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullOut(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return cn.codes.null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
@@ -58,7 +56,7 @@ fn ctlAddr(instance: u8) usize {
 }
 
 fn apply(instance: u8, c: cn.InstanceCfg) u16 {
-    const rc = ra8_mstp_enable(cn.mstp_ids[instance]);
+    const rc = common.ra8_mstp_enable(cn.mstp_ids[instance]);
     if (failed(rc, "cnecc_init: mstp enable")) return rc;
     cn.applyRegs(hw, instance, c);
     st.resetCounts(instance);
@@ -78,7 +76,7 @@ export fn ra8_cnecc_init(cfg: ?*const cn.Config) u16 {
     }
     st.cfg = c.*;
     st.initialized = true;
-    common.ra8_log_emit_info(tag, "cnecc_init");
+    common.logInfo(tag, "cnecc_init");
     return ok;
 }
 
@@ -88,7 +86,7 @@ export fn ra8_cnecc_deinit() u16 {
     while (i < cn.count) : (i += 1) {
         hw.write16(cn.base(i) + cn.off.tmc, cn.tmc.test_disable);
         hw.write32(ctlAddr(i), cn.ctl.emca_unlock);
-        _ = ra8_mstp_disable(cn.mstp_ids[i]);
+        _ = common.ra8_mstp_disable(cn.mstp_ids[i]);
         st.clearCounts(i);
     }
     st.initialized = false;
@@ -206,7 +204,7 @@ export fn ra8_cnecc_attach_isr(priority: u8) u16 {
     var i: u8 = 0;
     while (i < cn.count) : (i += 1) {
         const ctx: ?*anyopaque = @ptrFromInt(i);
-        const rc = ra8_isr_register(cn.events[i], &ra8_cnecc_isr_handler, ctx, priority, null);
+        const rc = ra8_isr_register(cn.events[i], &cneccIsrHandler, ctx, priority, null);
         if (rc != ok) {
             var j: u8 = 0;
             while (j < i) : (j += 1) _ = ra8_isr_unregister(cn.events[j]);
@@ -223,7 +221,7 @@ export fn ra8_cnecc_detach_isr() u16 {
     return ok;
 }
 
-export fn ra8_cnecc_isr_handler(ctx: ?*anyopaque) void {
+fn cneccIsrHandler(ctx: ?*anyopaque) callconv(.c) void {
     const instance: u8 = @truncate(@intFromPtr(ctx) & 0xFF);
     if (instance >= cn.count) return;
     const c = hw.read32(ctlAddr(instance));
@@ -254,7 +252,7 @@ export fn ra8_cnecc_compute(addr: u32, len: u32, out_ecc: ?*u32) u16 {
     if (rc != ok) return rc;
     const p: [*]const u8 = @ptrFromInt(addr);
     out.* = cn.crc32(p[0..cn.alignedLen(len)]);
-    common.ra8_log_emit_info_val(tag, "compute ecc", out.*);
+    common.logInfoVal(tag, "compute ecc", out.*);
     return ok;
 }
 
@@ -263,7 +261,7 @@ export fn ra8_cnecc_verify(addr: u32, len: u32, expected_ecc: u32) u16 {
     const rc = ra8_cnecc_compute(addr, len, &got);
     if (failed(rc, "verify: compute failed")) return rc;
     if (got != expected_ecc) {
-        common.ra8_log_emit_error_val(tag, "verify mismatch", got);
+        common.logErrorVal(tag, "verify mismatch", got);
         return cn.codes.crc_mismatch;
     }
     return ok;

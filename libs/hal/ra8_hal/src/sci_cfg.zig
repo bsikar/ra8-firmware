@@ -11,11 +11,11 @@ const tag = "SCI";
 
 export fn ra8_sci_baud_calculate(baud: u32, pclk_hz: u32, brr_out: ?*u16, clk_div_out: ?*u8) u16 {
     const b = brr_out orelse {
-        common.ra8_log_emit_error(tag, "baud_calc: brr_out");
+        common.logError(tag, "baud_calc: brr_out");
         return common.k_ra8_err_null_ptr;
     };
     const c = clk_div_out orelse {
-        common.ra8_log_emit_error(tag, "baud_calc: clk_div_out");
+        common.logError(tag, "baud_calc: clk_div_out");
         return common.k_ra8_err_null_ptr;
     };
     const r = cfg_mod.baudCalculate(baud, pclk_hz) orelse return common.k_ra8_err_invalid_arg;

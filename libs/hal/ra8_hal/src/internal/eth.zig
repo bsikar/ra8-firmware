@@ -47,7 +47,7 @@ pub const step_fail_4: u32 = 0x14;
 pub const k_ra8_ok: u16 = 0;
 pub const k_ra8_err_invalid_arg: u16 = 0x103;
 
-/// Mirrors `r_eswm_regs_t`.
+/// Mirrors `REswmRegs`.
 pub const EswmRegs = extern struct {
     ESWM_CTRL: u32,
     ESWM_STS: u32,
@@ -87,7 +87,7 @@ pub const State = extern struct {
     stats: Stats = .{},
 };
 
-/// Mirrors `ra8_gwca_basic_descriptor_t` (8 bytes).
+/// Mirrors `Ra8GwcaBasicDescriptor` (8 bytes).
 pub const BasicDesc = extern struct {
     ds_l: u8 = 0,
     ds_h_info0: u8 = 0,
@@ -96,7 +96,7 @@ pub const BasicDesc = extern struct {
     ptr_l: u32 = 0,
 };
 
-/// Mirrors `ra8_gwca_ext_descriptor_t` (16 bytes).
+/// Mirrors `Ra8GwcaExtDescriptor` (16 bytes).
 pub const ExtDesc = extern struct {
     ds_l: u8 = 0,
     ds_h_info0: u8 = 0,

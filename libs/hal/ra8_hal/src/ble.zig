@@ -48,8 +48,8 @@ fn errOf(s: ble.Status) u16 {
 }
 
 /// RA8_CHECK_NULL_PTR: log the message, return null_ptr.
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -64,7 +64,7 @@ export fn ra8_ble_open(cfg: ?*const ble.Config) u16 {
     if (state.open) return common.k_ra8_err_invalid_arg;
     state.open = true;
     state.reset();
-    common.ra8_log_emit_info(tag, "BLE HCI transport open");
+    common.logInfo(tag, "BLE HCI transport open");
     return ok;
 }
 
@@ -72,7 +72,7 @@ export fn ra8_ble_close() u16 {
     if (!state.open) return common.k_ra8_err_invalid_arg;
     state.open = false;
     loopback = false;
-    common.ra8_log_emit_info(tag, "BLE HCI transport closed");
+    common.logInfo(tag, "BLE HCI transport closed");
     return ok;
 }
 

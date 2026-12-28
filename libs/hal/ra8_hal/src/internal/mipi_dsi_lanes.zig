@@ -131,7 +131,7 @@ const Fake = struct {
         if (f.n < f.writes.len) f.writes[f.n] = .{ .off = off, .value = value };
         f.n += 1;
     }
-    pub fn errMsg(f: *Fake, _: [*:0]const u8) void {
+    pub fn errMsg(f: *Fake, _: [:0]const u8) void {
         f.errs += 1;
     }
 };

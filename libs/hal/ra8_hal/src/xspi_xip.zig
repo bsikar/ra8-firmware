@@ -11,12 +11,6 @@ const xip = @import("internal/xspi_xip.zig");
 
 const tag = "XSPI";
 
-/// Host tests arm timeout failures through this seam; freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Regs = struct {
     base: usize,
 
@@ -30,7 +24,7 @@ const Regs = struct {
         self.ptr(off).* = v;
     }
     pub fn eval(self: Regs, off: usize, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(self.ptr(off), iter, cond) else cond;
+        return common.waitEval(self.ptr(off), iter, cond);
     }
 };
 
@@ -40,7 +34,7 @@ fn regs(instance: u8) ?Regs {
 }
 
 fn badInstance() u16 {
-    common.ra8_log_emit_error(tag, "instance out of range");
+    common.logError(tag, "instance out of range");
     return common.k_ra8_err_null_ptr;
 }
 

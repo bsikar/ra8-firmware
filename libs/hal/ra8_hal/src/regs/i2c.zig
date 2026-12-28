@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `i2c` peripheral register definitions and MMIO accessors.
 
-pub const ra8_i2c_addr_t = usize;
-pub const k_ra8_i2c0_base_addr: ra8_i2c_addr_t = 0x4025E000;
-pub const k_ra8_i2c_channel_stride: ra8_i2c_addr_t = 0x00000100;
+pub const Ra8I2cAddr = usize;
+pub const k_ra8_i2c0_base_addr: Ra8I2cAddr = 0x4025E000;
+pub const k_ra8_i2c_channel_stride: Ra8I2cAddr = 0x00000100;
 
-pub const ra8_i2c_limits_t = u16;
-pub const k_ra8_i2c_channel_count: ra8_i2c_limits_t = 3;
-pub const k_ra8_i2c_regs_block_bytes: ra8_i2c_limits_t = 22;
+pub const Ra8I2cLimits = u16;
+pub const k_ra8_i2c_channel_count: Ra8I2cLimits = 3;
+pub const k_ra8_i2c_regs_block_bytes: Ra8I2cLimits = 22;
 
-pub const r_i2c_regs_t = extern struct {
+pub const RI2cRegs = extern struct {
     ICCR1: u8,
     ICCR2: u8,
     ICMR1: u8,
@@ -35,130 +35,133 @@ pub const r_i2c_regs_t = extern struct {
     ICWUR2: u8,
 };
 
-pub const ra8_i2c_iccr1_t = u8;
-pub const k_ra8_i2c_iccr1_sdai_pos: ra8_i2c_iccr1_t = 0;
-pub const k_ra8_i2c_iccr1_scli_pos: ra8_i2c_iccr1_t = 1;
-pub const k_ra8_i2c_iccr1_sdao_pos: ra8_i2c_iccr1_t = 2;
-pub const k_ra8_i2c_iccr1_sclo_pos: ra8_i2c_iccr1_t = 3;
-pub const k_ra8_i2c_iccr1_sowp_pos: ra8_i2c_iccr1_t = 4;
-pub const k_ra8_i2c_iccr1_clo_pos: ra8_i2c_iccr1_t = 5;
-pub const k_ra8_i2c_iccr1_iicrst_pos: ra8_i2c_iccr1_t = 6;
-pub const k_ra8_i2c_iccr1_ice_pos: ra8_i2c_iccr1_t = 7;
+pub const Ra8I2cIccr1 = u8;
+pub const k_ra8_i2c_iccr1_sdai_pos: Ra8I2cIccr1 = 0;
+pub const k_ra8_i2c_iccr1_scli_pos: Ra8I2cIccr1 = 1;
+pub const k_ra8_i2c_iccr1_sdao_pos: Ra8I2cIccr1 = 2;
+pub const k_ra8_i2c_iccr1_sclo_pos: Ra8I2cIccr1 = 3;
+pub const k_ra8_i2c_iccr1_sowp_pos: Ra8I2cIccr1 = 4;
+pub const k_ra8_i2c_iccr1_clo_pos: Ra8I2cIccr1 = 5;
+pub const k_ra8_i2c_iccr1_iicrst_pos: Ra8I2cIccr1 = 6;
+pub const k_ra8_i2c_iccr1_ice_pos: Ra8I2cIccr1 = 7;
 
-pub const ra8_i2c_iccr2_t = u8;
-pub const k_ra8_i2c_iccr2_st_pos: ra8_i2c_iccr2_t = 1;
-pub const k_ra8_i2c_iccr2_rs_pos: ra8_i2c_iccr2_t = 2;
-pub const k_ra8_i2c_iccr2_sp_pos: ra8_i2c_iccr2_t = 3;
-pub const k_ra8_i2c_iccr2_trs_pos: ra8_i2c_iccr2_t = 5;
-pub const k_ra8_i2c_iccr2_mst_pos: ra8_i2c_iccr2_t = 6;
-pub const k_ra8_i2c_iccr2_bbsy_pos: ra8_i2c_iccr2_t = 7;
+pub const Ra8I2cIccr2 = u8;
+pub const k_ra8_i2c_iccr2_st_pos: Ra8I2cIccr2 = 1;
+pub const k_ra8_i2c_iccr2_rs_pos: Ra8I2cIccr2 = 2;
+pub const k_ra8_i2c_iccr2_sp_pos: Ra8I2cIccr2 = 3;
+pub const k_ra8_i2c_iccr2_trs_pos: Ra8I2cIccr2 = 5;
+pub const k_ra8_i2c_iccr2_mst_pos: Ra8I2cIccr2 = 6;
+pub const k_ra8_i2c_iccr2_bbsy_pos: Ra8I2cIccr2 = 7;
 
-pub const ra8_i2c_icmr1_t = u8;
-pub const k_ra8_i2c_icmr1_cks_pos: ra8_i2c_icmr1_t = 4;
-pub const k_ra8_i2c_icmr1_mtwp_pos: ra8_i2c_icmr1_t = 7;
+pub const Ra8I2cIcmr1 = u8;
+pub const k_ra8_i2c_icmr1_cks_pos: Ra8I2cIcmr1 = 4;
+pub const k_ra8_i2c_icmr1_mtwp_pos: Ra8I2cIcmr1 = 7;
 
-pub const ra8_i2c_icmr3_t = u8;
-pub const k_ra8_i2c_icmr3_ackbr_pos: ra8_i2c_icmr3_t = 2;
-pub const k_ra8_i2c_icmr3_ackbt_pos: ra8_i2c_icmr3_t = 3;
-pub const k_ra8_i2c_icmr3_ackwp_pos: ra8_i2c_icmr3_t = 4;
-pub const k_ra8_i2c_icmr3_rdrfs_pos: ra8_i2c_icmr3_t = 5;
-pub const k_ra8_i2c_icmr3_wait_pos: ra8_i2c_icmr3_t = 6;
-pub const k_ra8_i2c_icmr3_smbs_pos: ra8_i2c_icmr3_t = 7;
+pub const Ra8I2cIcmr3 = u8;
+pub const k_ra8_i2c_icmr3_ackbr_pos: Ra8I2cIcmr3 = 2;
+pub const k_ra8_i2c_icmr3_ackbt_pos: Ra8I2cIcmr3 = 3;
+pub const k_ra8_i2c_icmr3_ackwp_pos: Ra8I2cIcmr3 = 4;
+pub const k_ra8_i2c_icmr3_rdrfs_pos: Ra8I2cIcmr3 = 5;
+pub const k_ra8_i2c_icmr3_wait_pos: Ra8I2cIcmr3 = 6;
+pub const k_ra8_i2c_icmr3_smbs_pos: Ra8I2cIcmr3 = 7;
 
-pub const ra8_i2c_icfer_t = u8;
-pub const k_ra8_i2c_icfer_tmoe_pos: ra8_i2c_icfer_t = 0;
-pub const k_ra8_i2c_icfer_male_pos: ra8_i2c_icfer_t = 1;
-pub const k_ra8_i2c_icfer_nale_pos: ra8_i2c_icfer_t = 2;
-pub const k_ra8_i2c_icfer_sale_pos: ra8_i2c_icfer_t = 3;
-pub const k_ra8_i2c_icfer_nacke_pos: ra8_i2c_icfer_t = 4;
-pub const k_ra8_i2c_icfer_nfe_pos: ra8_i2c_icfer_t = 5;
-pub const k_ra8_i2c_icfer_scle_pos: ra8_i2c_icfer_t = 6;
-pub const k_ra8_i2c_icfer_fmpe_pos: ra8_i2c_icfer_t = 7;
+pub const Ra8I2cIcfer = u8;
+pub const k_ra8_i2c_icfer_tmoe_pos: Ra8I2cIcfer = 0;
+pub const k_ra8_i2c_icfer_male_pos: Ra8I2cIcfer = 1;
+pub const k_ra8_i2c_icfer_nale_pos: Ra8I2cIcfer = 2;
+pub const k_ra8_i2c_icfer_sale_pos: Ra8I2cIcfer = 3;
+pub const k_ra8_i2c_icfer_nacke_pos: Ra8I2cIcfer = 4;
+pub const k_ra8_i2c_icfer_nfe_pos: Ra8I2cIcfer = 5;
+pub const k_ra8_i2c_icfer_scle_pos: Ra8I2cIcfer = 6;
+pub const k_ra8_i2c_icfer_fmpe_pos: Ra8I2cIcfer = 7;
 
-pub const ra8_i2c_icier_t = u8;
-pub const k_ra8_i2c_icier_tmoie_pos: ra8_i2c_icier_t = 0;
-pub const k_ra8_i2c_icier_alie_pos: ra8_i2c_icier_t = 1;
-pub const k_ra8_i2c_icier_stie_pos: ra8_i2c_icier_t = 2;
-pub const k_ra8_i2c_icier_spie_pos: ra8_i2c_icier_t = 3;
-pub const k_ra8_i2c_icier_nakie_pos: ra8_i2c_icier_t = 4;
-pub const k_ra8_i2c_icier_rie_pos: ra8_i2c_icier_t = 5;
-pub const k_ra8_i2c_icier_teie_pos: ra8_i2c_icier_t = 6;
-pub const k_ra8_i2c_icier_tie_pos: ra8_i2c_icier_t = 7;
+pub const Ra8I2cIcier = u8;
+pub const k_ra8_i2c_icier_tmoie_pos: Ra8I2cIcier = 0;
+pub const k_ra8_i2c_icier_alie_pos: Ra8I2cIcier = 1;
+pub const k_ra8_i2c_icier_stie_pos: Ra8I2cIcier = 2;
+pub const k_ra8_i2c_icier_spie_pos: Ra8I2cIcier = 3;
+pub const k_ra8_i2c_icier_nakie_pos: Ra8I2cIcier = 4;
+pub const k_ra8_i2c_icier_rie_pos: Ra8I2cIcier = 5;
+pub const k_ra8_i2c_icier_teie_pos: Ra8I2cIcier = 6;
+pub const k_ra8_i2c_icier_tie_pos: Ra8I2cIcier = 7;
 
-pub const ra8_i2c_icsr2_t = u8;
-pub const k_ra8_i2c_icsr2_tmof_pos: ra8_i2c_icsr2_t = 0;
-pub const k_ra8_i2c_icsr2_al_pos: ra8_i2c_icsr2_t = 1;
-pub const k_ra8_i2c_icsr2_start_pos: ra8_i2c_icsr2_t = 2;
-pub const k_ra8_i2c_icsr2_stop_pos: ra8_i2c_icsr2_t = 3;
-pub const k_ra8_i2c_icsr2_nackf_pos: ra8_i2c_icsr2_t = 4;
-pub const k_ra8_i2c_icsr2_rdrf_pos: ra8_i2c_icsr2_t = 5;
-pub const k_ra8_i2c_icsr2_tend_pos: ra8_i2c_icsr2_t = 6;
-pub const k_ra8_i2c_icsr2_tdre_pos: ra8_i2c_icsr2_t = 7;
+pub const Ra8I2cIcsr2 = u8;
+pub const k_ra8_i2c_icsr2_tmof_pos: Ra8I2cIcsr2 = 0;
+pub const k_ra8_i2c_icsr2_al_pos: Ra8I2cIcsr2 = 1;
+pub const k_ra8_i2c_icsr2_start_pos: Ra8I2cIcsr2 = 2;
+pub const k_ra8_i2c_icsr2_stop_pos: Ra8I2cIcsr2 = 3;
+pub const k_ra8_i2c_icsr2_nackf_pos: Ra8I2cIcsr2 = 4;
+pub const k_ra8_i2c_icsr2_rdrf_pos: Ra8I2cIcsr2 = 5;
+pub const k_ra8_i2c_icsr2_tend_pos: Ra8I2cIcsr2 = 6;
+pub const k_ra8_i2c_icsr2_tdre_pos: Ra8I2cIcsr2 = 7;
 
-pub const ra8_i2c_icser_t = u8;
-pub const k_ra8_i2c_icser_sar0e_pos: ra8_i2c_icser_t = 0;
-pub const k_ra8_i2c_icser_sar1e_pos: ra8_i2c_icser_t = 1;
-pub const k_ra8_i2c_icser_sar2e_pos: ra8_i2c_icser_t = 2;
-pub const k_ra8_i2c_icser_gcae_pos: ra8_i2c_icser_t = 3;
-pub const k_ra8_i2c_icser_dide_pos: ra8_i2c_icser_t = 5;
-pub const k_ra8_i2c_icser_hoae_pos: ra8_i2c_icser_t = 7;
+pub const Ra8I2cIcser = u8;
+pub const k_ra8_i2c_icser_sar0e_pos: Ra8I2cIcser = 0;
+pub const k_ra8_i2c_icser_sar1e_pos: Ra8I2cIcser = 1;
+pub const k_ra8_i2c_icser_sar2e_pos: Ra8I2cIcser = 2;
+pub const k_ra8_i2c_icser_gcae_pos: Ra8I2cIcser = 3;
+pub const k_ra8_i2c_icser_dide_pos: Ra8I2cIcser = 5;
+pub const k_ra8_i2c_icser_hoae_pos: Ra8I2cIcser = 7;
 
-pub const ra8_i2c_icsr1_t = u8;
-pub const k_ra8_i2c_icsr1_aas0_pos: ra8_i2c_icsr1_t = 0;
-pub const k_ra8_i2c_icsr1_aas1_pos: ra8_i2c_icsr1_t = 1;
-pub const k_ra8_i2c_icsr1_aas2_pos: ra8_i2c_icsr1_t = 2;
-pub const k_ra8_i2c_icsr1_gca_pos: ra8_i2c_icsr1_t = 3;
-pub const k_ra8_i2c_icsr1_did_pos: ra8_i2c_icsr1_t = 5;
-pub const k_ra8_i2c_icsr1_hoa_pos: ra8_i2c_icsr1_t = 7;
+pub const Ra8I2cIcsr1 = u8;
+pub const k_ra8_i2c_icsr1_aas0_pos: Ra8I2cIcsr1 = 0;
+pub const k_ra8_i2c_icsr1_aas1_pos: Ra8I2cIcsr1 = 1;
+pub const k_ra8_i2c_icsr1_aas2_pos: Ra8I2cIcsr1 = 2;
+pub const k_ra8_i2c_icsr1_gca_pos: Ra8I2cIcsr1 = 3;
+pub const k_ra8_i2c_icsr1_did_pos: Ra8I2cIcsr1 = 5;
+pub const k_ra8_i2c_icsr1_hoa_pos: Ra8I2cIcsr1 = 7;
 
-pub const ra8_i2c_sarl_t = u8;
-pub const k_ra8_i2c_sarl_sva0_pos: ra8_i2c_sarl_t = 0;
-pub const k_ra8_i2c_sarl_sva_pos: ra8_i2c_sarl_t = 1;
+pub const Ra8I2cSarl = u8;
+pub const k_ra8_i2c_sarl_sva0_pos: Ra8I2cSarl = 0;
+pub const k_ra8_i2c_sarl_sva_pos: Ra8I2cSarl = 1;
 
-pub const ra8_i2c_saru_t = u8;
-pub const k_ra8_i2c_saru_fs_pos: ra8_i2c_saru_t = 0;
-pub const k_ra8_i2c_saru_sva_pos: ra8_i2c_saru_t = 1;
+pub const Ra8I2cSaru = u8;
+pub const k_ra8_i2c_saru_fs_pos: Ra8I2cSaru = 0;
+pub const k_ra8_i2c_saru_sva_pos: Ra8I2cSaru = 1;
 
-pub const ra8_i2c_mask_t = u8;
-pub const k_ra8_i2c_msk_iccr1_sowp: ra8_i2c_mask_t = (@as(u8, 1) << 4);
-pub const k_ra8_i2c_msk_iccr1_iicrst: ra8_i2c_mask_t = (@as(u8, 1) << 6);
-pub const k_ra8_i2c_msk_iccr1_ice: ra8_i2c_mask_t = (@as(u8, 1) << 7);
-pub const k_ra8_i2c_msk_iccr2_st: ra8_i2c_mask_t = (@as(u8, 1) << 1);
-pub const k_ra8_i2c_msk_iccr2_rs: ra8_i2c_mask_t = (@as(u8, 1) << 2);
-pub const k_ra8_i2c_msk_iccr2_sp: ra8_i2c_mask_t = (@as(u8, 1) << 3);
-pub const k_ra8_i2c_msk_iccr2_trs: ra8_i2c_mask_t = (@as(u8, 1) << 5);
-pub const k_ra8_i2c_msk_iccr2_mst: ra8_i2c_mask_t = (@as(u8, 1) << 6);
-pub const k_ra8_i2c_msk_iccr2_bbsy: ra8_i2c_mask_t = (@as(u8, 1) << 7);
-pub const k_ra8_i2c_msk_icmr3_ackbr: ra8_i2c_mask_t = (@as(u8, 1) << 2);
-pub const k_ra8_i2c_msk_icmr3_ackbt: ra8_i2c_mask_t = (@as(u8, 1) << 3);
-pub const k_ra8_i2c_msk_icmr3_ackwp: ra8_i2c_mask_t = (@as(u8, 1) << 4);
-pub const k_ra8_i2c_msk_icmr3_wait: ra8_i2c_mask_t = (@as(u8, 1) << 6);
-pub const k_ra8_i2c_msk_icfer_male: ra8_i2c_mask_t = (@as(u8, 1) << 1);
-pub const k_ra8_i2c_msk_icfer_nacke: ra8_i2c_mask_t = (@as(u8, 1) << 4);
-pub const k_ra8_i2c_msk_icfer_nfe: ra8_i2c_mask_t = (@as(u8, 1) << 5);
-pub const k_ra8_i2c_msk_icfer_scle: ra8_i2c_mask_t = (@as(u8, 1) << 6);
-pub const k_ra8_i2c_msk_icfer_fmpe: ra8_i2c_mask_t = (@as(u8, 1) << 7);
-pub const k_ra8_i2c_msk_icsr2_al: ra8_i2c_mask_t = (@as(u8, 1) << 1);
-pub const k_ra8_i2c_msk_icsr2_stop: ra8_i2c_mask_t = (@as(u8, 1) << 3);
-pub const k_ra8_i2c_msk_icsr2_nackf: ra8_i2c_mask_t = (@as(u8, 1) << 4);
-pub const k_ra8_i2c_msk_icsr2_rdrf: ra8_i2c_mask_t = (@as(u8, 1) << 5);
-pub const k_ra8_i2c_msk_icsr2_tend: ra8_i2c_mask_t = (@as(u8, 1) << 6);
-pub const k_ra8_i2c_msk_icsr2_tdre: ra8_i2c_mask_t = (@as(u8, 1) << 7);
-pub const k_ra8_i2c_msk_icmr1_mtwp: ra8_i2c_mask_t = (@as(u8, 1) << 7);
+pub const Ra8I2cMask = u8;
+pub const k_ra8_i2c_msk_iccr1_sowp: Ra8I2cMask = (@as(u8, 1) << 4);
+pub const k_ra8_i2c_msk_iccr1_iicrst: Ra8I2cMask = (@as(u8, 1) << 6);
+pub const k_ra8_i2c_msk_iccr1_ice: Ra8I2cMask = (@as(u8, 1) << 7);
+pub const k_ra8_i2c_msk_iccr2_st: Ra8I2cMask = (@as(u8, 1) << 1);
+pub const k_ra8_i2c_msk_iccr2_rs: Ra8I2cMask = (@as(u8, 1) << 2);
+pub const k_ra8_i2c_msk_iccr2_sp: Ra8I2cMask = (@as(u8, 1) << 3);
+pub const k_ra8_i2c_msk_iccr2_trs: Ra8I2cMask = (@as(u8, 1) << 5);
+pub const k_ra8_i2c_msk_iccr2_mst: Ra8I2cMask = (@as(u8, 1) << 6);
+pub const k_ra8_i2c_msk_iccr2_bbsy: Ra8I2cMask = (@as(u8, 1) << 7);
+pub const k_ra8_i2c_msk_icmr3_ackbr: Ra8I2cMask = (@as(u8, 1) << 2);
+pub const k_ra8_i2c_msk_icmr3_ackbt: Ra8I2cMask = (@as(u8, 1) << 3);
+pub const k_ra8_i2c_msk_icmr3_ackwp: Ra8I2cMask = (@as(u8, 1) << 4);
+pub const k_ra8_i2c_msk_icmr3_wait: Ra8I2cMask = (@as(u8, 1) << 6);
+pub const k_ra8_i2c_msk_icfer_male: Ra8I2cMask = (@as(u8, 1) << 1);
+pub const k_ra8_i2c_msk_icfer_nacke: Ra8I2cMask = (@as(u8, 1) << 4);
+pub const k_ra8_i2c_msk_icfer_nfe: Ra8I2cMask = (@as(u8, 1) << 5);
+pub const k_ra8_i2c_msk_icfer_scle: Ra8I2cMask = (@as(u8, 1) << 6);
+pub const k_ra8_i2c_msk_icfer_fmpe: Ra8I2cMask = (@as(u8, 1) << 7);
+pub const k_ra8_i2c_msk_icsr2_al: Ra8I2cMask = (@as(u8, 1) << 1);
+pub const k_ra8_i2c_msk_icsr2_stop: Ra8I2cMask = (@as(u8, 1) << 3);
+pub const k_ra8_i2c_msk_icsr2_nackf: Ra8I2cMask = (@as(u8, 1) << 4);
+pub const k_ra8_i2c_msk_icsr2_rdrf: Ra8I2cMask = (@as(u8, 1) << 5);
+pub const k_ra8_i2c_msk_icsr2_tend: Ra8I2cMask = (@as(u8, 1) << 6);
+pub const k_ra8_i2c_msk_icsr2_tdre: Ra8I2cMask = (@as(u8, 1) << 7);
+pub const k_ra8_i2c_msk_icmr1_mtwp: Ra8I2cMask = (@as(u8, 1) << 7);
 
-pub const ra8_i2c_peripheral_mask_t = u8;
-pub const k_ra8_i2c_msk_icser_sar0e: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 0);
-pub const k_ra8_i2c_msk_icser_sar1e: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 1);
-pub const k_ra8_i2c_msk_icser_sar2e: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 2);
-pub const k_ra8_i2c_msk_icser_gcae: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 3);
-pub const k_ra8_i2c_msk_icsr1_aas0: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 0);
-pub const k_ra8_i2c_msk_icsr1_aas1: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 1);
-pub const k_ra8_i2c_msk_icsr1_aas2: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 2);
-pub const k_ra8_i2c_msk_icsr1_gca: ra8_i2c_peripheral_mask_t = (@as(u8, 1) << 3);
-pub const k_ra8_i2c_msk_icsr1_match: ra8_i2c_peripheral_mask_t = ((@as(u8, 1) << 0) | (@as(u8, 1) << 1) | (@as(u8, 1) << 2) | (@as(u8, 1) << 3));
+pub const Ra8I2cPeripheralMask = u8;
+pub const k_ra8_i2c_msk_icser_sar0e: Ra8I2cPeripheralMask = (@as(u8, 1) << 0);
+pub const k_ra8_i2c_msk_icser_sar1e: Ra8I2cPeripheralMask = (@as(u8, 1) << 1);
+pub const k_ra8_i2c_msk_icser_sar2e: Ra8I2cPeripheralMask = (@as(u8, 1) << 2);
+pub const k_ra8_i2c_msk_icser_gcae: Ra8I2cPeripheralMask = (@as(u8, 1) << 3);
+pub const k_ra8_i2c_msk_icsr1_aas0: Ra8I2cPeripheralMask = (@as(u8, 1) << 0);
+pub const k_ra8_i2c_msk_icsr1_aas1: Ra8I2cPeripheralMask = (@as(u8, 1) << 1);
+pub const k_ra8_i2c_msk_icsr1_aas2: Ra8I2cPeripheralMask = (@as(u8, 1) << 2);
+pub const k_ra8_i2c_msk_icsr1_gca: Ra8I2cPeripheralMask = (@as(u8, 1) << 3);
+pub const k_ra8_i2c_msk_icsr1_match: Ra8I2cPeripheralMask = ((@as(u8, 1) << 0) | (@as(u8, 1) << 1) | (@as(u8, 1) << 2) | (@as(u8, 1) << 3));
 
-pub inline fn ra8_i2c_regs(channel: u8) ?*volatile r_i2c_regs_t {
+pub inline fn ra8_i2c_regs(channel: u8) ?*volatile RI2cRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(@as(u16, k_ra8_i2c_channel_count)))) return null;
     const base: usize = @as(usize, k_ra8_i2c0_base_addr) + (@as(usize, channel) * @as(usize, k_ra8_i2c_channel_stride));
     return @ptrFromInt(@as(usize, @intCast(base)));
 }
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const r_i2c_regs_t = RI2cRegs;

@@ -23,10 +23,6 @@ const off_initvtor: usize = 0x044;
 const off_waitcr: usize = 0x054;
 const off_actcsr: usize = 0x064;
 
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 var fake: dc.Fake = .{};
 
 fn actcsrTestKey() callconv(.c) *const volatile anyopaque {
@@ -62,10 +58,10 @@ const Hw = struct {
         @as(*volatile u32, @ptrFromInt(ctrl_base + off_initvtor)).* = value;
     }
     pub fn actPoll(_: Hw, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(&fake.actcsr, iter, cond) else cond;
+        return common.waitEval(&fake.actcsr, iter, cond);
     }
-    pub fn logError(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

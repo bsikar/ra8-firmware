@@ -45,8 +45,8 @@ const Lvd = struct {
     pub fn cr0Rmw(_: Lvd, m: *const ev.Map, clear_mask: u8, set_bits: u8) void {
         priv_ra8_lvd_internal_cr0_rmw(m, clear_mask, set_bits);
     }
-    pub fn errVal(_: Lvd, msg: [*:0]const u8, value: u16) void {
-        common.ra8_log_emit_error_val(tag, msg, value);
+    pub fn errVal(_: Lvd, msg: [:0]const u8, value: u16) void {
+        common.logErrorVal(tag, msg, value);
     }
 };
 

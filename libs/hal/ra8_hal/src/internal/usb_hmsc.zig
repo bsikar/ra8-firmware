@@ -371,9 +371,9 @@ const FakeOps = struct {
         if (out_rx_opt) |r| r.* = n;
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 fn fillCsw(dst: *[64]u8, tag: u32, status: u8) void {

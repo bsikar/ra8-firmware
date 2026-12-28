@@ -6,16 +6,15 @@
 //! in eth_link.zig; ra8_eth_exit_stop stays in exit_stop.zig.
 
 const common = @import("hal_common.zig");
+const hw_mode = @import("hw_eth_gwca_mode.zig");
 const eth = @import("internal/eth.zig");
 
-const tag: [*:0]const u8 = "ETH";
+const tag: [:0]const u8 = "ETH";
 const ok = common.k_ra8_ok;
 const hosted = common.hosted;
 
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_etha_set_mode(port: u8, mode: u8) u16;
 extern fn ra8_rmac_set_mac_address(port: u8, mac: *const [6]u8) u16;
 extern fn ra8_rmac_deinit(port: u8) u16;
@@ -24,7 +23,6 @@ extern fn ra8_eth_mfwd_route_queue(mac_port: u8, rx_queue_idx: u8) u16;
 extern fn ra8_eth_gwca_default_open(state: *eth.GwcaDefaultState) u16;
 extern fn ra8_eth_gwca_default_send(state: *eth.GwcaDefaultState, frame: [*]const u8, len: u32) u16;
 extern fn ra8_eth_gwca_default_recv(state: *eth.GwcaDefaultState, out_frame: [*]u8, cap: u32, out_len: *u32) u16;
-extern fn ra8_eth_gwca_set_operation_mode(mode: u32) u16;
 extern fn ra8_eth_gwca_deinit() u16;
 extern fn ra8_eth_link_status(out_status: *eth.Link) u16;
 extern fn ra8_delay_ms(ms: u32) void;
@@ -57,14 +55,14 @@ inline fn txPoolPtr() [*]u8 {
     return if (comptime hosted) @ptrFromInt(eth.host_tx_pool_addr) else @ptrCast(&tx_pool_storage);
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
-fn logErr(err: u16, msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", err);
+fn logErr(err: u16, msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", err);
     return err;
 }
 
@@ -109,11 +107,11 @@ fn populateGwcaState(cfg: *const eth.Cfg) void {
 
 fn openPrep(cfg: *const eth.Cfg) u16 {
     if (cfg.channel > 1) {
-        common.ra8_log_emit_error(tag, "open: channel out of range");
+        common.logError(tag, "open: channel out of range");
         return common.k_ra8_err_invalid_arg;
     }
     if (eth.resolveSizes(cfg) == null) return common.k_ra8_err_invalid_arg;
-    const mst_err = ra8_mstp_enable(eth.mstp_eswm);
+    const mst_err = common.ra8_mstp_enable(eth.mstp_eswm);
     if (mst_err != ok) return mst_err;
     return bringUpRmac(cfg);
 }
@@ -141,14 +139,14 @@ fn openGwcaPath() u16 {
 }
 
 export fn ra8_eth_init() u16 {
-    const mst_err = ra8_mstp_enable(eth.mstp_eswm);
+    const mst_err = common.ra8_mstp_enable(eth.mstp_eswm);
     if (mst_err != ok) return logErr(mst_err, "eth_init: mstp enable");
     const reg = eswmReg();
     reg.ESWM_CTRL = 0;
     reg.ESWM_STS = 0;
     reg.ESWM_IE = 0;
     reg.ESWM_ICLR = 0;
-    common.ra8_log_emit_info(tag, "eth_init (ESWM)");
+    common.logInfo(tag, "eth_init (ESWM)");
     return ok;
 }
 
@@ -158,7 +156,7 @@ export fn ra8_eth_deinit() u16 {
     reg.ESWM_IE = 0;
     eth_fn = null;
     eth_ctx = null;
-    return ra8_mstp_disable(eth.mstp_eswm);
+    return common.ra8_mstp_disable(eth.mstp_eswm);
 }
 
 export fn ra8_eth_get_status(out_opt: ?*u32) u16 {
@@ -191,7 +189,7 @@ export fn ra8_eth_dispatch() void {
 
 export fn ra8_eth_enter_stop() u16 {
     eswmReg().ESWM_CTRL = 0;
-    return ra8_mstp_disable(eth.mstp_eswm);
+    return common.ra8_mstp_disable(eth.mstp_eswm);
 }
 
 export fn ra8_eth_open(cfg_opt: ?*const eth.Cfg) u16 {
@@ -214,18 +212,18 @@ export fn ra8_eth_open(cfg_opt: ?*const eth.Cfg) u16 {
     s_eth_state.stats = .{};
     var link: eth.Link = .{};
     _ = ra8_eth_link_status(&link);
-    common.ra8_log_emit_info(tag, "eth_open: gwca rings ready");
+    common.logInfo(tag, "eth_open: gwca rings ready");
     return ok;
 }
 
 export fn ra8_eth_close() u16 {
     if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
-    const mode_err = ra8_eth_gwca_set_operation_mode(eth.gwmc_opc_disable);
+    const mode_err = hw_mode.setOperationMode(eth.gwmc_opc_disable);
     const rmac_err = ra8_rmac_deinit(eth.channelToPort(s_eth_state.cfg.channel));
     const gwca_err = ra8_eth_gwca_deinit();
     s_eth_state.opened = 0;
     g_eth_mac_speed_resynced = false;
-    const mstp_err = ra8_mstp_disable(eth.mstp_eswm);
+    const mstp_err = common.ra8_mstp_disable(eth.mstp_eswm);
     if (mode_err != ok) return mode_err;
     if (rmac_err != ok) return rmac_err;
     if (gwca_err != ok) return gwca_err;
@@ -236,7 +234,7 @@ export fn ra8_eth_write(buf_opt: ?[*]const u8, len: u32) u16 {
     const buf = buf_opt orelse return nullPtr("write: buf must not be nullptr");
     if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
     if (len < eth.min_frame or len > eth.max_frame) {
-        common.ra8_log_emit_error(tag, "write: frame length out of range");
+        common.logError(tag, "write: frame length out of range");
         return common.k_ra8_err_invalid_arg;
     }
     const err = ra8_eth_gwca_default_send(&gwca_state, buf, len);

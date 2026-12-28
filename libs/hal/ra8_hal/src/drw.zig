@@ -7,14 +7,11 @@
 const options = @import("ra8_hal_options");
 const common = @import("hal_common.zig");
 const alias = @import("internal/periph_alias.zig");
+const hw_gfx_pwr = @import("hw_lpm_graphics.zig");
 const drw = @import("internal/drw.zig");
 
 const tag = "DRW";
 const base: usize = alias.of(drw.secure_base, options.periph_ns_alias);
-
-extern fn ra8_lpm_graphics_power_on(timeout_iters: u32) u16;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 var state: drw.State = .{};
 
@@ -32,25 +29,25 @@ const Mmio = struct {
 
 const C = struct {
     pub fn lpmGraphicsPowerOn(_: C, timeout_iters: u32) u16 {
-        return ra8_lpm_graphics_power_on(timeout_iters);
+        return hw_gfx_pwr.powerOn(timeout_iters);
     }
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn logInfoVal(_: C, msg: [*:0]const u8, v: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, v);
+    pub fn logInfoVal(_: C, msg: [:0]const u8, v: u32) void {
+        common.logInfoVal(tag, msg, v);
     }
-    pub fn logWarn(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_warn(tag, msg);
+    pub fn logWarn(_: C, msg: [:0]const u8) void {
+        common.logWarn(tag, msg);
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logErrorVal(_: C, msg: [*:0]const u8, v: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, v);
+    pub fn logErrorVal(_: C, msg: [:0]const u8, v: u32) void {
+        common.logErrorVal(tag, msg, v);
     }
 };
 

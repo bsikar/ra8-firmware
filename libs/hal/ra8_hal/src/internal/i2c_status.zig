@@ -11,7 +11,7 @@ pub const base_addr: usize = 0x4025E000;
 pub const channel_stride: usize = 0x100;
 /// HUM Ch 39.1, p 2367 (3 channels).
 pub const channel_count: u8 = 3;
-/// ICSR2 offset in r_i2c_regs_t (HUM 39.2.10, p 2384).
+/// ICSR2 offset in RI2cRegs (HUM 39.2.10, p 2384).
 pub const off_icsr2: usize = 0x09;
 
 /// HUM 39.2.10 ICSR2.TMOF, p 2384.

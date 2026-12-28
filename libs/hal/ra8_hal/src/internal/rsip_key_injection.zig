@@ -32,33 +32,33 @@ fn mixByte(state: u64, b: u8) u64 {
     return xorshift(state ^ b);
 }
 
-fn computeMac(buf: [*]const u8, len: u32, mac_out: *[wrapped_mac_bytes]u8) void {
+fn computeMac(buf: []const u8, mac_out: *[wrapped_mac_bytes]u8) void {
     var state = ki_seed;
-    for (0..len) |i| state = mixByte(state, buf[i]);
-    for (0..wrapped_mac_bytes) |i| {
+    for (buf) |byte| state = mixByte(state, byte);
+    for (mac_out) |*slot| {
         state = xorshift(state);
-        mac_out[i] = @truncate(state);
+        slot.* = @truncate(state);
     }
 }
 
-fn fillMgmtInfo(mgmt: [*]u8, raw: [*]const u8, len: u32) void {
-    var state = ki_seed ^ len;
-    for (0..len) |i| state = mixByte(state, raw[i]);
-    for (0..wrapped_mgmt_info_bytes) |i| {
+fn fillMgmtInfo(mgmt: *[wrapped_mgmt_info_bytes]u8, raw: []const u8) void {
+    var state = ki_seed ^ @as(u32, @intCast(raw.len));
+    for (raw) |byte| state = mixByte(state, byte);
+    for (mgmt) |*slot| {
         state = xorshift(state);
-        mgmt[i] = @truncate(state);
+        slot.* = @truncate(state);
     }
 }
 
-fn pack(dst: [*]u8, tag_val: u32, payload: [*]const u8, payload_len: u32) void {
-    for (0..wrapped_max_total) |i| dst[i] = 0;
+fn pack(dst: *[wrapped_max_total]u8, tag_val: u32, payload: []const u8) void {
+    @memset(dst, 0);
     rsip.unpackLe(tag_val, dst);
-    fillMgmtInfo(dst + 4, payload, payload_len);
-    for (0..payload_len) |i| dst[20 + i] = payload[i];
+    fillMgmtInfo(dst[4..][0..wrapped_mgmt_info_bytes], payload);
+    @memcpy(dst[20..][0..payload.len], payload);
     const mac_off = wrapped_max_total - wrapped_mac_bytes;
     var mac: [wrapped_mac_bytes]u8 = undefined;
-    computeMac(dst, mac_off, &mac);
-    for (0..wrapped_mac_bytes) |i| dst[mac_off + i] = mac[i];
+    computeMac(dst[0..mac_off], &mac);
+    @memcpy(dst[mac_off..][0..wrapped_mac_bytes], &mac);
 }
 
 pub fn injectAes(hw: anytype, guarded: bool, buf_opt: ?[*]u8, raw_opt: ?[*]const u8, key_bits: u16) u16 {
@@ -77,7 +77,7 @@ pub fn injectAes(hw: anytype, guarded: bool, buf_opt: ?[*]u8, raw_opt: ?[*]const
         256 => 32,
         else => return rsip.err_invalid_arg,
     };
-    pack(buf, wrapped_type_aes, raw, key_len);
+    pack(buf[0..wrapped_max_total], wrapped_type_aes, raw[0..key_len]);
     return rsip.ok;
 }
 
@@ -107,7 +107,7 @@ pub fn injectRsa(hw: anytype, guarded: bool, buf_opt: ?[*]u8, mod_opt: ?[*]const
     var payload: [wrapped_max_payload]u8 = @splat(0);
     for (0..mod_bytes) |i| payload[i] = mod_p[i];
     for (0..exp_bytes) |i| payload[mod_bytes + i] = exp_p[i];
-    pack(buf, wrapped_type_rsa_pub, &payload, mod_bytes + exp_bytes);
+    pack(buf[0..wrapped_max_total], wrapped_type_rsa_pub, payload[0 .. mod_bytes + exp_bytes]);
     return rsip.ok;
 }
 
@@ -130,7 +130,7 @@ pub fn injectEcc(hw: anytype, guarded: bool, buf_opt: ?[*]u8, curve: u8, raw_opt
     };
     const len = if (is_private) lens.priv else lens.pub_l;
     const tag_val = if (is_private) wrapped_type_ecc_priv else wrapped_type_ecc_pub;
-    pack(buf, tag_val, raw, len);
+    pack(buf[0..wrapped_max_total], tag_val, raw[0..len]);
     return rsip.ok;
 }
 
@@ -144,7 +144,7 @@ pub fn validate(hw: anytype, guarded: bool, buf_opt: ?[*]const u8, expected_type
     if (tag_val != expected_type) return rsip.err_invalid_arg;
     const mac_off = wrapped_max_total - wrapped_mac_bytes;
     var mac: [wrapped_mac_bytes]u8 = @splat(0);
-    computeMac(buf, mac_off, &mac);
+    computeMac(buf[0..mac_off], &mac);
     return if (hw.ctEqual(buf + mac_off, &mac, wrapped_mac_bytes)) rsip.ok else rsip.err_hw_error;
 }
 
@@ -157,7 +157,7 @@ const MockHw = struct {
         for (0..len) |i| diff |= a[i] ^ b[i];
         return diff == 0;
     }
-    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
 test "key_injection fails closed when unguarded and roundtrips wrapped AES/ECC keys" {

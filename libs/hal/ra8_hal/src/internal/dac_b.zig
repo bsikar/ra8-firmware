@@ -45,7 +45,7 @@ pub fn clamp(value: u16) u16 {
 }
 
 /// RA8_RETURN_ON_ERROR: on error, log `msg` (then the code) and hand it up.
-fn check(ops: anytype, err: u16, msg: [*:0]const u8) ?u16 {
+fn check(ops: anytype, err: u16, msg: [:0]const u8) ?u16 {
     if (err == ok) return null;
     ops.fail(msg, err);
     return err;
@@ -65,7 +65,7 @@ fn disableChannel(regs: anytype, ch: u8) void {
 }
 
 /// Release both module stops, DAC_B0 first, logging `msg0`/`msg1` on error.
-fn mstpOn(ops: anytype, msg0: [*:0]const u8, msg1: [*:0]const u8) u16 {
+fn mstpOn(ops: anytype, msg0: [:0]const u8, msg1: [:0]const u8) u16 {
     if (check(ops, ops.mstpEnable(mstp_dac0), msg0)) |e| return e;
     if (check(ops, ops.mstpEnable(mstp_dac1), msg1)) |e| return e;
     return ok;
@@ -208,14 +208,14 @@ const Ops = struct {
         self.nd += 1;
         return if (id == dac.mstp_dac0) 0x55 else 0x66;
     }
-    pub fn info(self: *Ops, _: [*:0]const u8) void {
+    pub fn info(self: *Ops, _: [:0]const u8) void {
         self.infos += 1;
     }
-    pub fn infoVal(self: *Ops, _: [*:0]const u8, value: u32) void {
+    pub fn infoVal(self: *Ops, _: [:0]const u8, value: u32) void {
         self.last_val = value;
     }
-    pub fn fail(self: *Ops, msg: [*:0]const u8, err: u16) void {
-        self.fail_msg = std.mem.span(msg);
+    pub fn fail(self: *Ops, msg: [:0]const u8, err: u16) void {
+        self.fail_msg = msg;
         self.fail_err = err;
     }
 };

@@ -10,10 +10,10 @@ const br = @import("internal/i2c_bitrate.zig");
 const st = @import("internal/i2c_status.zig");
 
 /// Owned by i2c_xfer.zig, declared in ra8_i2c_internal.h.
-extern const g_i2c_tag: [*:0]const u8;
+const tag: [:0]const u8 = "I2C";
 extern fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) bool;
 
-/// r_i2c_regs_t offsets.
+/// RI2cRegs offsets.
 const off_icmr1: usize = 0x02;
 const off_icbrl: usize = 0x10;
 const off_icbrh: usize = 0x11;
@@ -50,7 +50,7 @@ export fn ra8_i2c_set_clock(channel: u8, bus_hz: u32, pclkb_hz: u32) u16 {
     return common.k_ra8_ok;
 }
 
-fn nullArg(message: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(g_i2c_tag, message);
+fn nullArg(message: [:0]const u8) u16 {
+    common.logError(tag, message);
     return common.k_ra8_err_null_ptr;
 }

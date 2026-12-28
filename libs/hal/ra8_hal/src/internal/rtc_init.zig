@@ -140,13 +140,13 @@ const Hw = struct {
     pub fn running(self: Hw, _: *volatile u8, _: u8) bool {
         return self.box.osc_ok;
     }
-    pub fn info(self: Hw, _: [*:0]const u8) void {
+    pub fn info(self: Hw, _: [:0]const u8) void {
         self.put("info");
     }
-    pub fn infoVal(self: Hw, _: [*:0]const u8, value: u32) void {
+    pub fn infoVal(self: Hw, _: [:0]const u8, value: u32) void {
         self.putf("info{d}", .{value});
     }
-    pub fn err(self: Hw, _: [*:0]const u8) void {
+    pub fn err(self: Hw, _: [:0]const u8) void {
         self.put("err");
     }
 };

@@ -12,8 +12,6 @@ const dma = @import("internal/dma.zig");
 const tag = "CEU";
 var s_state: ceu.State = .{};
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_dmac_start(channel: u8, cfg: *const dma.Config) u16;
 const ceu_init_regs = @import("ceu_init_regs.zig");
 const priv_ra8_ceu_min_stride_bytes = ceu_init_regs.priv_ra8_ceu_min_stride_bytes;
@@ -32,10 +30,10 @@ const Hw = struct {
         return common.waitEval(@as(*const volatile anyopaque, @ptrFromInt(ceu.base_addr + off)), iter, cond);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn dmacStart(_: Hw, channel: u8, cfg: *const dma.Config) u16 {
         return ra8_dmac_start(channel, cfg);
@@ -52,14 +50,14 @@ const Hw = struct {
     pub fn programDestination(_: Hw, cfg: *const ceu_regs.Config) void {
         priv_ra8_ceu_program_destination(cfg);
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
 };
 
@@ -107,7 +105,7 @@ export fn ra8_ceu_dispatch() void {
 
 export fn ra8_ceu_enter_stop() u16 {
     Hw.write32(Hw{}, ceu.off_capsr, ceu.capsr_cpkil);
-    return ra8_mstp_disable(ceu.mstp_ceu);
+    return common.ra8_mstp_disable(ceu.mstp_ceu);
 }
 
 export fn ra8_ceu_capture_arm(buffer: ?[*]u8) u16 {

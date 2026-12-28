@@ -9,9 +9,6 @@ const spi = @import("internal/sci_spi.zig");
 
 const tag = "SCI_SPI";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 fn reg(channel: u8, offset: usize) *volatile u32 {
     return @ptrFromInt(spi.regAddr(channel, offset));
 }
@@ -31,14 +28,14 @@ fn applyRate(channel: u8, baud_hz: u32, pclk_hz: u32) void {
 
 export fn ra8_sci_spi_init(channel: u8, cfg: ?*const spi.Cfg) u16 {
     const c = cfg orelse {
-        common.ra8_log_emit_error(tag, "spi_init: cfg");
+        common.logError(tag, "spi_init: cfg");
         return common.k_ra8_err_null_ptr;
     };
     if (!spi.channelOk(channel) or c.baud_hz == 0) return common.k_ra8_err_invalid_arg;
-    const err = ra8_mstp_enable(spi.mstpId(channel));
+    const err = common.ra8_mstp_enable(spi.mstpId(channel));
     if (err != common.k_ra8_ok) {
-        common.ra8_log_emit_error(tag, "spi_init: mstp");
-        common.ra8_log_emit_error_val(tag, "Error", err);
+        common.logError(tag, "spi_init: mstp");
+        common.logErrorVal(tag, "Error", err);
         return err;
     }
     reg(channel, spi.off_ccr0).* = 0;
@@ -54,7 +51,7 @@ export fn ra8_sci_spi_init(channel: u8, cfg: ?*const spi.Cfg) u16 {
 export fn ra8_sci_spi_deinit(channel: u8) u16 {
     if (!spi.channelOk(channel)) return common.k_ra8_err_invalid_arg;
     reg(channel, spi.off_ccr0).* = 0;
-    return ra8_mstp_disable(spi.mstpId(channel));
+    return common.ra8_mstp_disable(spi.mstpId(channel));
 }
 
 /// CCR0 drops while CKS/BRR change, then TE/RE come back as they were.
@@ -70,7 +67,7 @@ export fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16 {
 
 export fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) u16 {
     if (!spi.channelOk(channel)) {
-        common.ra8_log_emit_error(tag, "spi_xfer8: channel out of range");
+        common.logError(tag, "spi_xfer8: channel out of range");
         return common.k_ra8_err_null_ptr;
     }
     const csr = reg(channel, spi.off_csr);

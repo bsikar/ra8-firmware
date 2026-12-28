@@ -4,13 +4,14 @@
 //! HAL exports for the e-paper geometry helpers (internal/epaper_geom.zig,
 //! RA8FW-569). Built as its own object in libra8_hal.a (RA8FW-542).
 
+const std = @import("std");
 const common = @import("hal_common.zig");
 const geom = @import("internal/epaper_geom.zig");
 
 const tag = "EPAPER";
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -44,7 +45,7 @@ export fn ra8_epaper_align_area(area: ?*geom.Area, pf: u8, panel_width: u16) u16
 export fn ra8_epaper_waveform_cfg_for_lut(lut_version: ?[*:0]const u8, out_cfg: ?*geom.Waveform) u16 {
     const lut = lut_version orelse return nullPtr("waveform_cfg: lut null");
     const out = out_cfg orelse return nullPtr("waveform_cfg: out null");
-    out.* = geom.waveformForLut(lut);
+    out.* = geom.waveformForLut(std.mem.span(lut));
     return common.k_ra8_ok;
 }
 

@@ -12,15 +12,9 @@ const s = @import("internal/rtc_stop.zig");
 /// `k_ra8_rtc_base_addr` (ra8_rtc_regs.h); RCR2 +0x24.
 const rcr2_addr: usize = 0x40202000 + 0x24;
 
-/// Host builds go through the C fake-MMIO wait seam (ra8_hw_err.h).
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Hw = struct {
     pub fn eval(_: Hw, reg: *volatile u8, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(reg, iter, cond) else cond;
+        return common.waitEval(reg, iter, cond);
     }
 };
 

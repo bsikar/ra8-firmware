@@ -290,10 +290,10 @@ const FakeOps = struct {
         }
         return cgc_usb.ok;
     }
-    pub fn info(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn infoVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn info(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 test "pll2Enable validates arguments and honors idempotency" {

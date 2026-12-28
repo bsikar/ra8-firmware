@@ -87,8 +87,8 @@ const Hw = struct {
     pub fn dsb(self: Hw) void {
         self.dsb_calls.* += 1;
     }
-    pub fn nullPtr(self: Hw, msg: [*:0]const u8) u16 {
-        self.last.* = std.mem.span(msg);
+    pub fn nullPtr(self: Hw, msg: [:0]const u8) u16 {
+        self.last.* = msg;
         return q.null_ptr;
     }
 };

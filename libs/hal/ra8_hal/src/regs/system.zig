@@ -2,97 +2,97 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `system` peripheral register definitions and MMIO accessors.
 
-pub const ra8_system_addr_t = usize;
-pub const k_ra8_system_base_addr: ra8_system_addr_t = 0x4001E000;
+pub const Ra8SystemAddr = usize;
+pub const k_ra8_system_base_addr: Ra8SystemAddr = 0x4001E000;
 
-pub const ra8_system_offset_t = u16;
-pub const k_ra8_sys_off_vscr: ra8_system_offset_t = 0x014;
-pub const k_ra8_sys_off_sckdivcr: ra8_system_offset_t = 0x020;
-pub const k_ra8_sys_off_sckdivcr2: ra8_system_offset_t = 0x024;
-pub const k_ra8_sys_off_sckscr: ra8_system_offset_t = 0x026;
-pub const k_ra8_sys_off_pllcr: ra8_system_offset_t = 0x02A;
-pub const k_ra8_sys_off_moscr: ra8_system_offset_t = 0x032;
-pub const k_ra8_sys_off_hococr: ra8_system_offset_t = 0x036;
-pub const k_ra8_sys_off_oscsf: ra8_system_offset_t = 0x03C;
-pub const k_ra8_sys_off_pll2cr: ra8_system_offset_t = 0x04A;
-pub const k_ra8_sys_off_pllccr2: ra8_system_offset_t = 0x04C;
-pub const k_ra8_sys_off_pll2ccr2: ra8_system_offset_t = 0x04E;
-pub const k_ra8_sys_off_scickdivcr: ra8_system_offset_t = 0x054;
-pub const k_ra8_sys_off_scickcr: ra8_system_offset_t = 0x055;
-pub const k_ra8_sys_off_eswckdivcr: ra8_system_offset_t = 0x0D5;
-pub const k_ra8_sys_off_eswpckdivcr: ra8_system_offset_t = 0x0D6;
-pub const k_ra8_sys_off_eswckcr: ra8_system_offset_t = 0x0DB;
-pub const k_ra8_sys_off_eswpckcr: ra8_system_offset_t = 0x0DC;
-pub const k_ra8_sys_off_usbckdivcr: ra8_system_offset_t = 0x06C;
-pub const k_ra8_sys_off_octackdivcr: ra8_system_offset_t = 0x06D;
-pub const k_ra8_sys_off_canfdckdivcr: ra8_system_offset_t = 0x06E;
-pub const k_ra8_sys_off_usb60ckdivcr: ra8_system_offset_t = 0x06F;
-pub const k_ra8_sys_off_usbckcr: ra8_system_offset_t = 0x074;
-pub const k_ra8_sys_off_octackcr: ra8_system_offset_t = 0x075;
-pub const k_ra8_sys_off_canfdckcr: ra8_system_offset_t = 0x076;
-pub const k_ra8_sys_off_usb60ckcr: ra8_system_offset_t = 0x077;
-pub const k_ra8_sys_off_moscwtcr: ra8_system_offset_t = 0x0A2;
-pub const k_ra8_sys_off_pdctreswm: ra8_system_offset_t = 0x118;
-pub const k_ra8_sys_off_pllccr: ra8_system_offset_t = 0x0AC;
-pub const k_ra8_sys_off_rstsr1: ra8_system_offset_t = 0x0C0;
-pub const k_ra8_sys_off_pll2ccr: ra8_system_offset_t = 0x0C8;
-pub const k_ra8_sys_off_prcr: ra8_system_offset_t = 0x3FA;
-pub const k_ra8_sys_off_rstsr0: ra8_system_offset_t = 0xA40;
-pub const k_ra8_sys_off_rstsr2: ra8_system_offset_t = 0xA44;
-pub const k_ra8_sys_off_lococr: ra8_system_offset_t = 0x400;
-pub const k_ra8_sys_off_sosccr: ra8_system_offset_t = 0xC00;
-pub const k_ra8_sys_off_somcr: ra8_system_offset_t = 0xC01;
+pub const Ra8SystemOffset = u16;
+pub const k_ra8_sys_off_vscr: Ra8SystemOffset = 0x014;
+pub const k_ra8_sys_off_sckdivcr: Ra8SystemOffset = 0x020;
+pub const k_ra8_sys_off_sckdivcr2: Ra8SystemOffset = 0x024;
+pub const k_ra8_sys_off_sckscr: Ra8SystemOffset = 0x026;
+pub const k_ra8_sys_off_pllcr: Ra8SystemOffset = 0x02A;
+pub const k_ra8_sys_off_moscr: Ra8SystemOffset = 0x032;
+pub const k_ra8_sys_off_hococr: Ra8SystemOffset = 0x036;
+pub const k_ra8_sys_off_oscsf: Ra8SystemOffset = 0x03C;
+pub const k_ra8_sys_off_pll2cr: Ra8SystemOffset = 0x04A;
+pub const k_ra8_sys_off_pllccr2: Ra8SystemOffset = 0x04C;
+pub const k_ra8_sys_off_pll2ccr2: Ra8SystemOffset = 0x04E;
+pub const k_ra8_sys_off_scickdivcr: Ra8SystemOffset = 0x054;
+pub const k_ra8_sys_off_scickcr: Ra8SystemOffset = 0x055;
+pub const k_ra8_sys_off_eswckdivcr: Ra8SystemOffset = 0x0D5;
+pub const k_ra8_sys_off_eswpckdivcr: Ra8SystemOffset = 0x0D6;
+pub const k_ra8_sys_off_eswckcr: Ra8SystemOffset = 0x0DB;
+pub const k_ra8_sys_off_eswpckcr: Ra8SystemOffset = 0x0DC;
+pub const k_ra8_sys_off_usbckdivcr: Ra8SystemOffset = 0x06C;
+pub const k_ra8_sys_off_octackdivcr: Ra8SystemOffset = 0x06D;
+pub const k_ra8_sys_off_canfdckdivcr: Ra8SystemOffset = 0x06E;
+pub const k_ra8_sys_off_usb60ckdivcr: Ra8SystemOffset = 0x06F;
+pub const k_ra8_sys_off_usbckcr: Ra8SystemOffset = 0x074;
+pub const k_ra8_sys_off_octackcr: Ra8SystemOffset = 0x075;
+pub const k_ra8_sys_off_canfdckcr: Ra8SystemOffset = 0x076;
+pub const k_ra8_sys_off_usb60ckcr: Ra8SystemOffset = 0x077;
+pub const k_ra8_sys_off_moscwtcr: Ra8SystemOffset = 0x0A2;
+pub const k_ra8_sys_off_pdctreswm: Ra8SystemOffset = 0x118;
+pub const k_ra8_sys_off_pllccr: Ra8SystemOffset = 0x0AC;
+pub const k_ra8_sys_off_rstsr1: Ra8SystemOffset = 0x0C0;
+pub const k_ra8_sys_off_pll2ccr: Ra8SystemOffset = 0x0C8;
+pub const k_ra8_sys_off_prcr: Ra8SystemOffset = 0x3FA;
+pub const k_ra8_sys_off_rstsr0: Ra8SystemOffset = 0xA40;
+pub const k_ra8_sys_off_rstsr2: Ra8SystemOffset = 0xA44;
+pub const k_ra8_sys_off_lococr: Ra8SystemOffset = 0x400;
+pub const k_ra8_sys_off_sosccr: Ra8SystemOffset = 0xC00;
+pub const k_ra8_sys_off_somcr: Ra8SystemOffset = 0xC01;
 
-pub const ra8_vscr_bit_t = u32;
-pub const k_ra8_vscr_bit_vscm: ra8_vscr_bit_t = (@as(u32, 1) << 0);
-pub const k_ra8_vscr_bit_vscmtsf: ra8_vscr_bit_t = (@as(u32, 1) << 4);
+pub const Ra8VscrBit = u32;
+pub const k_ra8_vscr_bit_vscm: Ra8VscrBit = (@as(u32, 1) << 0);
+pub const k_ra8_vscr_bit_vscmtsf: Ra8VscrBit = (@as(u32, 1) << 4);
 
-pub const ra8_moscr_bit_t = u8;
-pub const k_ra8_moscr_mostp_mask: ra8_moscr_bit_t = (@as(u8, 1) << 0);
+pub const Ra8MoscrBit = u8;
+pub const k_ra8_moscr_mostp_mask: Ra8MoscrBit = (@as(u8, 1) << 0);
 
-pub const ra8_sosccr_bit_t = u8;
-pub const k_ra8_sosccr_sostp_mask: ra8_sosccr_bit_t = (@as(u8, 1) << 0);
+pub const Ra8SosccrBit = u8;
+pub const k_ra8_sosccr_sostp_mask: Ra8SosccrBit = (@as(u8, 1) << 0);
 
-pub const ra8_somcr_drv_t = u8;
-pub const k_ra8_somcr_drv_standard: ra8_somcr_drv_t = 0x0;
-pub const k_ra8_somcr_drv_lp1: ra8_somcr_drv_t = 0x1;
-pub const k_ra8_somcr_drv_lp2: ra8_somcr_drv_t = 0x2;
-pub const k_ra8_somcr_drv_lp3: ra8_somcr_drv_t = 0x3;
+pub const Ra8SomcrDrv = u8;
+pub const k_ra8_somcr_drv_standard: Ra8SomcrDrv = 0x0;
+pub const k_ra8_somcr_drv_lp1: Ra8SomcrDrv = 0x1;
+pub const k_ra8_somcr_drv_lp2: Ra8SomcrDrv = 0x2;
+pub const k_ra8_somcr_drv_lp3: Ra8SomcrDrv = 0x3;
 
-pub const ra8_lococr_bit_t = u8;
-pub const k_ra8_lococr_lcstp_mask: ra8_lococr_bit_t = (@as(u8, 1) << 0);
+pub const Ra8LococrBit = u8;
+pub const k_ra8_lococr_lcstp_mask: Ra8LococrBit = (@as(u8, 1) << 0);
 
-pub const ra8_oscsf_bit_t = u8;
-pub const k_ra8_oscsf_bit_hocosf: ra8_oscsf_bit_t = 0;
-pub const k_ra8_oscsf_bit_moscsf: ra8_oscsf_bit_t = 3;
-pub const k_ra8_oscsf_bit_pll1sf: ra8_oscsf_bit_t = 5;
-pub const k_ra8_oscsf_bit_pll2sf: ra8_oscsf_bit_t = 6;
+pub const Ra8OscsfBit = u8;
+pub const k_ra8_oscsf_bit_hocosf: Ra8OscsfBit = 0;
+pub const k_ra8_oscsf_bit_moscsf: Ra8OscsfBit = 3;
+pub const k_ra8_oscsf_bit_pll1sf: Ra8OscsfBit = 5;
+pub const k_ra8_oscsf_bit_pll2sf: Ra8OscsfBit = 6;
 
-pub const ra8_prcr_t = u16;
-pub const k_ra8_prcr_key: ra8_prcr_t = 0xA500;
-pub const k_ra8_prcr_grp0_cgc: ra8_prcr_t = 0x0001;
-pub const k_ra8_prcr_grp1_lpm: ra8_prcr_t = 0x0002;
-pub const k_ra8_prcr_grp3_pvd: ra8_prcr_t = 0x0008;
-pub const k_ra8_prcr_grp4_sar: ra8_prcr_t = 0x0010;
-pub const k_ra8_prcr_grp5_rst: ra8_prcr_t = 0x0020;
-pub const k_ra8_prcr_unlock_cgc: ra8_prcr_t = (k_ra8_prcr_key | k_ra8_prcr_grp0_cgc);
-pub const k_ra8_prcr_unlock_lpm: ra8_prcr_t = (k_ra8_prcr_key | k_ra8_prcr_grp1_lpm);
-pub const k_ra8_prcr_unlock_pvd: ra8_prcr_t = (k_ra8_prcr_key | k_ra8_prcr_grp3_pvd);
-pub const k_ra8_prcr_unlock_sar: ra8_prcr_t = (k_ra8_prcr_key | k_ra8_prcr_grp4_sar);
-pub const k_ra8_prcr_unlock_rst: ra8_prcr_t = (k_ra8_prcr_key | k_ra8_prcr_grp5_rst);
-pub const k_ra8_prcr_lock_all: ra8_prcr_t = k_ra8_prcr_key;
+pub const Ra8Prcr = u16;
+pub const k_ra8_prcr_key: Ra8Prcr = 0xA500;
+pub const k_ra8_prcr_grp0_cgc: Ra8Prcr = 0x0001;
+pub const k_ra8_prcr_grp1_lpm: Ra8Prcr = 0x0002;
+pub const k_ra8_prcr_grp3_pvd: Ra8Prcr = 0x0008;
+pub const k_ra8_prcr_grp4_sar: Ra8Prcr = 0x0010;
+pub const k_ra8_prcr_grp5_rst: Ra8Prcr = 0x0020;
+pub const k_ra8_prcr_unlock_cgc: Ra8Prcr = (k_ra8_prcr_key | k_ra8_prcr_grp0_cgc);
+pub const k_ra8_prcr_unlock_lpm: Ra8Prcr = (k_ra8_prcr_key | k_ra8_prcr_grp1_lpm);
+pub const k_ra8_prcr_unlock_pvd: Ra8Prcr = (k_ra8_prcr_key | k_ra8_prcr_grp3_pvd);
+pub const k_ra8_prcr_unlock_sar: Ra8Prcr = (k_ra8_prcr_key | k_ra8_prcr_grp4_sar);
+pub const k_ra8_prcr_unlock_rst: Ra8Prcr = (k_ra8_prcr_key | k_ra8_prcr_grp5_rst);
+pub const k_ra8_prcr_lock_all: Ra8Prcr = k_ra8_prcr_key;
 
-pub const ra8_rstsr0_bit_t = u8;
-pub const k_ra8_rstsr0_bit_porf: ra8_rstsr0_bit_t = 0;
-pub const k_ra8_rstsr0_bit_lvd0: ra8_rstsr0_bit_t = 1;
-pub const k_ra8_rstsr0_bit_lvd1: ra8_rstsr0_bit_t = 2;
-pub const k_ra8_rstsr0_bit_lvd2: ra8_rstsr0_bit_t = 3;
+pub const Ra8Rstsr0Bit = u8;
+pub const k_ra8_rstsr0_bit_porf: Ra8Rstsr0Bit = 0;
+pub const k_ra8_rstsr0_bit_lvd0: Ra8Rstsr0Bit = 1;
+pub const k_ra8_rstsr0_bit_lvd1: Ra8Rstsr0Bit = 2;
+pub const k_ra8_rstsr0_bit_lvd2: Ra8Rstsr0Bit = 3;
 
-pub const ra8_rstsr2_bit_t = u8;
-pub const k_ra8_rstsr2_bit_cwsf: ra8_rstsr2_bit_t = 0;
-pub const k_ra8_rstsr2_bit_iwdtrf: ra8_rstsr2_bit_t = 1;
-pub const k_ra8_rstsr2_bit_wdtrf: ra8_rstsr2_bit_t = 2;
-pub const k_ra8_rstsr2_bit_swrf: ra8_rstsr2_bit_t = 3;
+pub const Ra8Rstsr2Bit = u8;
+pub const k_ra8_rstsr2_bit_cwsf: Ra8Rstsr2Bit = 0;
+pub const k_ra8_rstsr2_bit_iwdtrf: Ra8Rstsr2Bit = 1;
+pub const k_ra8_rstsr2_bit_wdtrf: Ra8Rstsr2Bit = 2;
+pub const k_ra8_rstsr2_bit_swrf: Ra8Rstsr2Bit = 3;
 
 pub inline fn ra8_sys_vscr() *volatile u32 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_vscr)));
@@ -182,21 +182,21 @@ pub inline fn ra8_sys_rstsr2() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_rstsr2)));
 }
 
-pub const ra8_usbckcr_bit_t = u8;
-pub const k_ra8_usbckcr_shift_sel: ra8_usbckcr_bit_t = 0;
-pub const k_ra8_usbckcr_mask_sel: ra8_usbckcr_bit_t = 0x0F;
-pub const k_ra8_usbckcr_bit_sreq: ra8_usbckcr_bit_t = 6;
-pub const k_ra8_usbckcr_bit_srdy: ra8_usbckcr_bit_t = 7;
+pub const Ra8UsbckcrBit = u8;
+pub const k_ra8_usbckcr_shift_sel: Ra8UsbckcrBit = 0;
+pub const k_ra8_usbckcr_mask_sel: Ra8UsbckcrBit = 0x0F;
+pub const k_ra8_usbckcr_bit_sreq: Ra8UsbckcrBit = 6;
+pub const k_ra8_usbckcr_bit_srdy: Ra8UsbckcrBit = 7;
 
-pub const ra8_usbcksel_t = u8;
-pub const k_ra8_usbcksel_hoco: ra8_usbcksel_t = 0;
-pub const k_ra8_usbcksel_main: ra8_usbcksel_t = 3;
-pub const k_ra8_usbcksel_pll1p: ra8_usbcksel_t = 5;
-pub const k_ra8_usbcksel_pll2p: ra8_usbcksel_t = 6;
-pub const k_ra8_usbcksel_pll1q: ra8_usbcksel_t = 7;
-pub const k_ra8_usbcksel_pll1r: ra8_usbcksel_t = 8;
-pub const k_ra8_usbcksel_pll2q: ra8_usbcksel_t = 9;
-pub const k_ra8_usbcksel_pll2r: ra8_usbcksel_t = 10;
+pub const Ra8Usbcksel = u8;
+pub const k_ra8_usbcksel_hoco: Ra8Usbcksel = 0;
+pub const k_ra8_usbcksel_main: Ra8Usbcksel = 3;
+pub const k_ra8_usbcksel_pll1p: Ra8Usbcksel = 5;
+pub const k_ra8_usbcksel_pll2p: Ra8Usbcksel = 6;
+pub const k_ra8_usbcksel_pll1q: Ra8Usbcksel = 7;
+pub const k_ra8_usbcksel_pll1r: Ra8Usbcksel = 8;
+pub const k_ra8_usbcksel_pll2q: Ra8Usbcksel = 9;
+pub const k_ra8_usbcksel_pll2r: Ra8Usbcksel = 10;
 
 pub inline fn ra8_sys_usbckdivcr() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_usbckdivcr)));
@@ -230,23 +230,23 @@ pub inline fn ra8_sys_octackdivcr() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_octackdivcr)));
 }
 
-pub const ra8_eswcksel_t = u8;
-pub const k_ra8_eswcksel_hoco: ra8_eswcksel_t = 0;
-pub const k_ra8_eswcksel_moco: ra8_eswcksel_t = 1;
-pub const k_ra8_eswcksel_loco: ra8_eswcksel_t = 2;
-pub const k_ra8_eswcksel_main: ra8_eswcksel_t = 3;
-pub const k_ra8_eswcksel_pll1p: ra8_eswcksel_t = 5;
-pub const k_ra8_eswcksel_pll2p: ra8_eswcksel_t = 6;
-pub const k_ra8_eswcksel_pll1q: ra8_eswcksel_t = 7;
-pub const k_ra8_eswcksel_pll1r: ra8_eswcksel_t = 8;
-pub const k_ra8_eswcksel_pll2q: ra8_eswcksel_t = 9;
-pub const k_ra8_eswcksel_pll2r: ra8_eswcksel_t = 10;
+pub const Ra8Eswcksel = u8;
+pub const k_ra8_eswcksel_hoco: Ra8Eswcksel = 0;
+pub const k_ra8_eswcksel_moco: Ra8Eswcksel = 1;
+pub const k_ra8_eswcksel_loco: Ra8Eswcksel = 2;
+pub const k_ra8_eswcksel_main: Ra8Eswcksel = 3;
+pub const k_ra8_eswcksel_pll1p: Ra8Eswcksel = 5;
+pub const k_ra8_eswcksel_pll2p: Ra8Eswcksel = 6;
+pub const k_ra8_eswcksel_pll1q: Ra8Eswcksel = 7;
+pub const k_ra8_eswcksel_pll1r: Ra8Eswcksel = 8;
+pub const k_ra8_eswcksel_pll2q: Ra8Eswcksel = 9;
+pub const k_ra8_eswcksel_pll2r: Ra8Eswcksel = 10;
 
-pub const ra8_eswckcr_bit_t = u8;
-pub const k_ra8_eswckcr_shift_sel: ra8_eswckcr_bit_t = 0;
-pub const k_ra8_eswckcr_mask_sel: ra8_eswckcr_bit_t = 0x0F;
-pub const k_ra8_eswckcr_bit_sreq: ra8_eswckcr_bit_t = 6;
-pub const k_ra8_eswckcr_bit_srdy: ra8_eswckcr_bit_t = 7;
+pub const Ra8EswckcrBit = u8;
+pub const k_ra8_eswckcr_shift_sel: Ra8EswckcrBit = 0;
+pub const k_ra8_eswckcr_mask_sel: Ra8EswckcrBit = 0x0F;
+pub const k_ra8_eswckcr_bit_sreq: Ra8EswckcrBit = 6;
+pub const k_ra8_eswckcr_bit_srdy: Ra8EswckcrBit = 7;
 
 pub inline fn ra8_sys_eswckcr() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_eswckcr)));
@@ -264,10 +264,10 @@ pub inline fn ra8_sys_eswpckdivcr() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_eswpckdivcr)));
 }
 
-pub const ra8_pdctreswm_bit_t = u8;
-pub const k_ra8_pdctr_bit_pdde: ra8_pdctreswm_bit_t = 0;
-pub const k_ra8_pdctr_bit_pdcsf: ra8_pdctreswm_bit_t = 6;
-pub const k_ra8_pdctr_bit_pdpgsf: ra8_pdctreswm_bit_t = 7;
+pub const Ra8PdctreswmBit = u8;
+pub const k_ra8_pdctr_bit_pdde: Ra8PdctreswmBit = 0;
+pub const k_ra8_pdctr_bit_pdcsf: Ra8PdctreswmBit = 6;
+pub const k_ra8_pdctr_bit_pdpgsf: Ra8PdctreswmBit = 7;
 
 pub inline fn ra8_sys_pdctreswm() *volatile u8 {
     return @ptrFromInt(@as(usize, (k_ra8_system_base_addr + k_ra8_sys_off_pdctreswm)));

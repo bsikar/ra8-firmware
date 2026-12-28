@@ -5,15 +5,9 @@
 //! lives in internal/canfd_mode.zig. The priv_ names are kept so the C
 //! init and the canfd, ctrl, timing and filter ABIs link unchanged.
 
+const common = @import("hal_common.zig");
 const builtin = @import("builtin");
 const mode = @import("internal/canfd_mode.zig");
-
-/// Host builds link the C fake-MMIO wait seam (ra8_hw_err.h) so the C
-/// suites can hold a status bit. Freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
 
 const Hw = struct {
     base: usize,
@@ -32,7 +26,7 @@ const Hw = struct {
         var i: u32 = 0;
         while (i < mode.spin) : (i += 1) {
             const cond = ((reg.* & mask) != 0) == set;
-            if (if (hosted) seam.ra8_fake_mmio_wait_eval(reg, i, cond) else cond) return true;
+            if (common.waitEval(reg, i, cond)) return true;
         }
         return false;
     }

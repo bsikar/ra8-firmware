@@ -34,15 +34,15 @@ const CBus = struct {
         const rd_n = std.math.cast(u32, rd.len) orelse return common.k_ra8_err_invalid_size;
         return transfer_fn(b.ops.ctx, addr, wr.ptr, wr_n, rd.ptr, rd_n);
     }
-    pub fn logError(_: CBus, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: CBus, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 
 var state: sm.Smbus(CBus) = .{};
 
-fn fail(msg: [*:0]const u8, code: u16) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn fail(msg: [:0]const u8, code: u16) u16 {
+    common.logError(tag, msg);
     return code;
 }
 

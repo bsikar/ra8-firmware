@@ -365,9 +365,9 @@ const MockHw = struct {
     pub fn unstopMstp(self: *MockHw, mode: u8) void {
         self.unstopped_mode = mode;
     }
-    pub fn logInfo(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logNull(_: *MockHw, _: [*:0]const u8) void {}
-    pub fn logErr(_: *MockHw, _: [*:0]const u8, _: u16) void {}
+    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logNull(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logErr(_: *MockHw, _: [:0]const u8, _: u16) void {}
 };
 
 test "init programs DSI host registers and rejects bad lanes" {

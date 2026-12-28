@@ -54,7 +54,7 @@ const Hw = struct {
 };
 
 export fn ra8_isr_init() u16 {
-    common.ra8_log_emit_info(tag, "ra8_isr_init");
+    common.logInfo(tag, "ra8_isr_init");
     const irq = common.irqSave();
     defer common.irqRestore(irq);
     isr.init(&pool, Hw{});
@@ -63,13 +63,13 @@ export fn ra8_isr_init() u16 {
 
 export fn ra8_isr_register(event: u16, handler: ?isr.Handler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16 {
     const h = handler orelse {
-        common.ra8_log_emit_error(tag, "handler must not be NULL");
+        common.logError(tag, "handler must not be NULL");
         return common.k_ra8_err_null_ptr;
     };
     const irq = common.irqSave();
     const err = isr.register(&pool, Hw{}, event, h, ctx, priority, out_slot);
     common.irqRestore(irq);
-    if (err == isr.err_no_mem) common.ra8_log_emit_error(tag, "no free slot");
+    if (err == isr.err_no_mem) common.logError(tag, "no free slot");
     return err;
 }
 
@@ -89,7 +89,7 @@ export fn ra8_isr_set_priority(event: u16, priority: u8) u16 {
 
 export fn ra8_isr_lookup_slot(event: u16, out_slot: ?*u16) u16 {
     const o = out_slot orelse {
-        common.ra8_log_emit_error(tag, "out_slot must not be NULL");
+        common.logError(tag, "out_slot must not be NULL");
         return common.k_ra8_err_null_ptr;
     };
     o.* = isr.findEvent(&pool, event);

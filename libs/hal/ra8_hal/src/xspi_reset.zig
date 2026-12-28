@@ -11,9 +11,6 @@ const rst = @import("internal/xspi_reset.zig");
 const tag = "XSPI";
 
 const xspi_cmd_mod = @import("internal/xspi_cmd.zig");
-const xspi_poll_seam = struct {
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
-};
 const XspiCmdRegs = struct {
     base: usize,
     fn ptr(self: @This(), off: usize) *volatile u32 {
@@ -26,7 +23,7 @@ const XspiCmdRegs = struct {
         self.ptr(off).* = v;
     }
     pub fn poll(self: @This(), iter: u32, cond: bool) bool {
-        return if (common.hosted) xspi_poll_seam.ra8_fake_mmio_poll(self.ptr(xspi_cmd_mod.off_ints), iter, cond) else cond;
+        return common.mmioPoll(self.ptr(xspi_cmd_mod.off_ints), iter, cond);
     }
 };
 fn priv_ra8_xspi_kick_command(reg: *volatile anyopaque) u16 {
@@ -48,7 +45,7 @@ const Ops = struct {
 };
 
 fn badInstance() u16 {
-    common.ra8_log_emit_error(tag, "instance out of range");
+    common.logError(tag, "instance out of range");
     return common.k_ra8_err_null_ptr;
 }
 

@@ -44,8 +44,8 @@ const Mmio = struct {
 };
 
 const Ops = struct {
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

@@ -212,9 +212,9 @@ const FakeOps = struct {
         r.write16(0x000, 0x0081);
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 var cb_calls: u32 = 0;

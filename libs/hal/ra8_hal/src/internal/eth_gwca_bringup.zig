@@ -16,7 +16,7 @@ pub const linkfix_max_entries: u32 = 32;
 /// `k_ra8_gwdcc_dt_lempty`: queue disabled.
 pub const dt_lempty: u8 = 12;
 
-/// `ra8_gwmc_opc_t`.
+/// `Ra8GwmcOpc`.
 pub const opc_disable: u32 = 1;
 pub const opc_config: u32 = 2;
 pub const opc_operation: u32 = 3;
@@ -103,7 +103,7 @@ const b = @This();
 
 const Log = struct {
     count: *u32,
-    pub fn logError(self: Log, _: [*:0]const u8) void {
+    pub fn logError(self: Log, _: [:0]const u8) void {
         self.count.* += 1;
     }
 };

@@ -166,7 +166,7 @@ const Regs = struct {
 
 const Log = struct {
     n: u32 = 0,
-    pub fn logError(self: *Log, _: [*:0]const u8) void {
+    pub fn logError(self: *Log, _: [:0]const u8) void {
         self.n += 1;
     }
 };

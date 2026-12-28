@@ -9,9 +9,6 @@ const gptp = @import("internal/eth_gptp.zig");
 
 const tag = "ETHGPT";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 /// `ra8_eth_gptp_cfg_t`.
 const Cfg = extern struct { clk_hz: u32 };
 
@@ -30,25 +27,25 @@ const Mmio = struct {
 
 const C = struct {
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: C, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn logInfo(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn logInfo(_: C, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

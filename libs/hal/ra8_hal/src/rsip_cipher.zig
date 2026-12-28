@@ -8,7 +8,7 @@ const options = @import("ra8_hal_options");
 const rsip = @import("internal/rsip.zig");
 const cipher = @import("internal/rsip_cipher.zig");
 
-const tag: [*:0]const u8 = "RSIP";
+const tag: [:0]const u8 = "RSIP";
 const guarded = options.insecure_stub_crypto or options.off_target;
 
 const Hw = struct {
@@ -24,8 +24,8 @@ const Hw = struct {
     pub fn pollBit(_: Hw, off: u16, iter: u32, cond: bool) bool {
         return common.waitEval(reg32(off), iter, cond);
     }
-    pub fn logErr(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logErr(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
 };
 

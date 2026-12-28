@@ -2,45 +2,45 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `iwdt` peripheral register definitions and MMIO accessors.
 
-pub const ra8_iwdt_addr_t = usize;
-pub const k_ra8_iwdt_base_addr: ra8_iwdt_addr_t = 0x40202200;
+pub const Ra8IwdtAddr = usize;
+pub const k_ra8_iwdt_base_addr: Ra8IwdtAddr = 0x40202200;
 
-pub const ra8_iwdt_refresh_t = u8;
-pub const k_ra8_iwdt_refresh_a: ra8_iwdt_refresh_t = 0x00;
-pub const k_ra8_iwdt_refresh_b: ra8_iwdt_refresh_t = 0xFF;
+pub const Ra8IwdtRefresh = u8;
+pub const k_ra8_iwdt_refresh_a: Ra8IwdtRefresh = 0x00;
+pub const k_ra8_iwdt_refresh_b: Ra8IwdtRefresh = 0xFF;
 
-pub const ra8_iwdt_iwdtcr_layout_t = u16;
-pub const k_ra8_iwdt_mask_tops: ra8_iwdt_iwdtcr_layout_t = 0x0003;
-pub const k_ra8_iwdt_mask_cks: ra8_iwdt_iwdtcr_layout_t = 0x000F;
-pub const k_ra8_iwdt_mask_rpes: ra8_iwdt_iwdtcr_layout_t = 0x0003;
-pub const k_ra8_iwdt_mask_rpss: ra8_iwdt_iwdtcr_layout_t = 0x0003;
-pub const k_ra8_iwdt_shift_tops: ra8_iwdt_iwdtcr_layout_t = 0;
-pub const k_ra8_iwdt_shift_cks: ra8_iwdt_iwdtcr_layout_t = 4;
-pub const k_ra8_iwdt_shift_rpes: ra8_iwdt_iwdtcr_layout_t = 8;
-pub const k_ra8_iwdt_shift_rpss: ra8_iwdt_iwdtcr_layout_t = 12;
+pub const Ra8IwdtIwdtcrLayout = u16;
+pub const k_ra8_iwdt_mask_tops: Ra8IwdtIwdtcrLayout = 0x0003;
+pub const k_ra8_iwdt_mask_cks: Ra8IwdtIwdtcrLayout = 0x000F;
+pub const k_ra8_iwdt_mask_rpes: Ra8IwdtIwdtcrLayout = 0x0003;
+pub const k_ra8_iwdt_mask_rpss: Ra8IwdtIwdtcrLayout = 0x0003;
+pub const k_ra8_iwdt_shift_tops: Ra8IwdtIwdtcrLayout = 0;
+pub const k_ra8_iwdt_shift_cks: Ra8IwdtIwdtcrLayout = 4;
+pub const k_ra8_iwdt_shift_rpes: Ra8IwdtIwdtcrLayout = 8;
+pub const k_ra8_iwdt_shift_rpss: Ra8IwdtIwdtcrLayout = 12;
 
-pub const ra8_iwdt_iwdtsr_layout_t = u16;
-pub const k_ra8_iwdt_sr_cnt_mask: ra8_iwdt_iwdtsr_layout_t = 0x3FFF;
-pub const k_ra8_iwdt_sr_undff: ra8_iwdt_iwdtsr_layout_t = 0x4000;
-pub const k_ra8_iwdt_sr_refef: ra8_iwdt_iwdtsr_layout_t = 0x8000;
-pub const k_ra8_iwdt_sr_status_shift: ra8_iwdt_iwdtsr_layout_t = 14;
+pub const Ra8IwdtIwdtsrLayout = u16;
+pub const k_ra8_iwdt_sr_cnt_mask: Ra8IwdtIwdtsrLayout = 0x3FFF;
+pub const k_ra8_iwdt_sr_undff: Ra8IwdtIwdtsrLayout = 0x4000;
+pub const k_ra8_iwdt_sr_refef: Ra8IwdtIwdtsrLayout = 0x8000;
+pub const k_ra8_iwdt_sr_status_shift: Ra8IwdtIwdtsrLayout = 14;
 
-pub const ra8_iwdt_iwdtrcr_layout_t = u8;
-pub const k_ra8_iwdt_rcr_rstirqs: ra8_iwdt_iwdtrcr_layout_t = 0x80;
+pub const Ra8IwdtIwdtrcrLayout = u8;
+pub const k_ra8_iwdt_rcr_rstirqs: Ra8IwdtIwdtrcrLayout = 0x80;
 
-pub const ra8_iwdt_iwdtcstpr_layout_t = u8;
-pub const k_ra8_iwdt_cstpr_slcstp: ra8_iwdt_iwdtcstpr_layout_t = 0x80;
+pub const Ra8IwdtIwdtcstprLayout = u8;
+pub const k_ra8_iwdt_cstpr_slcstp: Ra8IwdtIwdtcstprLayout = 0x80;
 
-pub const ra8_iwdt_ofs0_layout_t = u32;
-pub const k_ra8_iwdt_ofs0_shift_strt: ra8_iwdt_ofs0_layout_t = 1;
-pub const k_ra8_iwdt_ofs0_shift_tops: ra8_iwdt_ofs0_layout_t = 2;
-pub const k_ra8_iwdt_ofs0_shift_cks: ra8_iwdt_ofs0_layout_t = 4;
-pub const k_ra8_iwdt_ofs0_mask_strt: ra8_iwdt_ofs0_layout_t = 0x00000002;
-pub const k_ra8_iwdt_ofs0_mask_tops: ra8_iwdt_ofs0_layout_t = 0x00000003;
-pub const k_ra8_iwdt_ofs0_mask_cks: ra8_iwdt_ofs0_layout_t = 0x0000000F;
-pub const k_ra8_iwdt_ofs0_mask_nmi: ra8_iwdt_ofs0_layout_t = 0x00001000;
+pub const Ra8IwdtOfs0Layout = u32;
+pub const k_ra8_iwdt_ofs0_shift_strt: Ra8IwdtOfs0Layout = 1;
+pub const k_ra8_iwdt_ofs0_shift_tops: Ra8IwdtOfs0Layout = 2;
+pub const k_ra8_iwdt_ofs0_shift_cks: Ra8IwdtOfs0Layout = 4;
+pub const k_ra8_iwdt_ofs0_mask_strt: Ra8IwdtOfs0Layout = 0x00000002;
+pub const k_ra8_iwdt_ofs0_mask_tops: Ra8IwdtOfs0Layout = 0x00000003;
+pub const k_ra8_iwdt_ofs0_mask_cks: Ra8IwdtOfs0Layout = 0x0000000F;
+pub const k_ra8_iwdt_ofs0_mask_nmi: Ra8IwdtOfs0Layout = 0x00001000;
 
-pub const r_iwdt_regs_t = extern struct {
+pub const RIwdtRegs = extern struct {
     IWDTRR: u8,
     _r0: u8,
     IWDTCR: u16,
@@ -52,7 +52,7 @@ pub const r_iwdt_regs_t = extern struct {
     _r3: u16,
 };
 
-pub inline fn ra8_iwdt() *volatile r_iwdt_regs_t {
+pub inline fn ra8_iwdt() *volatile RIwdtRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_iwdt_base_addr)));
 }
 
@@ -61,3 +61,6 @@ pub inline fn ra8_iwdt_refresh() void {
     w.IWDTRR = k_ra8_iwdt_refresh_a;
     w.IWDTRR = k_ra8_iwdt_refresh_b;
 }
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const r_iwdt_regs_t = RIwdtRegs;

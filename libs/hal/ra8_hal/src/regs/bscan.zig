@@ -2,26 +2,26 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `bscan` peripheral register definitions and MMIO accessors.
 
-pub const ra8_bscan_width_t = u8;
-pub const k_ra8_bscan_jtir_bits: ra8_bscan_width_t = 4;
-pub const k_ra8_bscan_jtidr_bits: ra8_bscan_width_t = 32;
-pub const k_ra8_bscan_jtbpr_bits: ra8_bscan_width_t = 1;
+pub const Ra8BscanWidth = u8;
+pub const k_ra8_bscan_jtir_bits: Ra8BscanWidth = 4;
+pub const k_ra8_bscan_jtidr_bits: Ra8BscanWidth = 32;
+pub const k_ra8_bscan_jtbpr_bits: Ra8BscanWidth = 1;
 
-pub const ra8_bscan_reset_t = u32;
-pub const k_ra8_bscan_jtir_reset: ra8_bscan_reset_t = 0x0E;
-pub const k_ra8_bscan_jtidr_reset: ra8_bscan_reset_t = 0x085DA447;
+pub const Ra8BscanReset = u32;
+pub const k_ra8_bscan_jtir_reset: Ra8BscanReset = 0x0E;
+pub const k_ra8_bscan_jtidr_reset: Ra8BscanReset = 0x085DA447;
 
-pub const ra8_bscan_instr_t = u8;
-pub const k_ra8_bscan_instr_extest: ra8_bscan_instr_t = 0x0;
-pub const k_ra8_bscan_instr_sample_preload: ra8_bscan_instr_t = 0x1;
-pub const k_ra8_bscan_instr_idcode: ra8_bscan_instr_t = 0x3;
-pub const k_ra8_bscan_instr_clamp: ra8_bscan_instr_t = 0x5;
-pub const k_ra8_bscan_instr_highz: ra8_bscan_instr_t = 0x6;
-pub const k_ra8_bscan_instr_bypass: ra8_bscan_instr_t = 0xF;
+pub const Ra8BscanInstr = u8;
+pub const k_ra8_bscan_instr_extest: Ra8BscanInstr = 0x0;
+pub const k_ra8_bscan_instr_sample_preload: Ra8BscanInstr = 0x1;
+pub const k_ra8_bscan_instr_idcode: Ra8BscanInstr = 0x3;
+pub const k_ra8_bscan_instr_clamp: Ra8BscanInstr = 0x5;
+pub const k_ra8_bscan_instr_highz: Ra8BscanInstr = 0x6;
+pub const k_ra8_bscan_instr_bypass: Ra8BscanInstr = 0xF;
 
-pub const ra8_bscan_pin_t = u8;
-pub const k_ra8_bscan_pin_tck: ra8_bscan_pin_t = 0;
-pub const k_ra8_bscan_pin_tms: ra8_bscan_pin_t = 1;
-pub const k_ra8_bscan_pin_tdi: ra8_bscan_pin_t = 2;
-pub const k_ra8_bscan_pin_tdo: ra8_bscan_pin_t = 3;
-pub const k_ra8_bscan_pin_count: ra8_bscan_pin_t = 4;
+pub const Ra8BscanPin = u8;
+pub const k_ra8_bscan_pin_tck: Ra8BscanPin = 0;
+pub const k_ra8_bscan_pin_tms: Ra8BscanPin = 1;
+pub const k_ra8_bscan_pin_tdi: Ra8BscanPin = 2;
+pub const k_ra8_bscan_pin_tdo: Ra8BscanPin = 3;
+pub const k_ra8_bscan_pin_count: Ra8BscanPin = 4;

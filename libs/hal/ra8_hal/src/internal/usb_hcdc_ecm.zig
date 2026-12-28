@@ -303,9 +303,9 @@ const FakeOps = struct {
         inout_len.* = 64;
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 test "hcdc_ecm step, pipe-failure seams (call 1 and call 2), parseMac, filters" {

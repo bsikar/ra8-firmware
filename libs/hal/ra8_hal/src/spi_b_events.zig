@@ -10,9 +10,6 @@ const common = @import("hal_common.zig");
 const clock = @import("internal/spi_b_clock.zig");
 const events = @import("internal/spi_b_events.zig");
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 const channel_count: u8 = 2;
 const bases = [channel_count]usize{ 0x4035_C000, 0x4035_C100 };
 const mstp_ids = [channel_count]u16{ (1 << 8) | 19, (1 << 8) | 18 }; // MSTPB19 SPI0, MSTPB18 SPI1
@@ -38,12 +35,12 @@ export fn ra8_spi_attach_transfer_handler(channel: u8, cb: ?events.CompleteFn, c
 export fn ra8_spi_enter_stop(channel: u8) u16 {
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
     reg(channel, spcr_off).* = 0;
-    return ra8_mstp_disable(mstp_ids[channel]);
+    return common.ra8_mstp_disable(mstp_ids[channel]);
 }
 
 export fn ra8_spi_exit_stop(channel: u8) u16 {
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
-    return ra8_mstp_enable(mstp_ids[channel]);
+    return common.ra8_mstp_enable(mstp_ids[channel]);
 }
 
 /// Placeholder until NVIC wiring routes SPTI; the C was a no-op too.

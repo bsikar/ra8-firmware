@@ -32,7 +32,7 @@ pub const Domain = enum(u8) {
     mriclk = 9,
 };
 
-/// `ra8_mstp_t`, a packed `(register << 8) | bit` module-stop identifier.
+/// `Ra8Mstp`, a packed `(register << 8) | bit` module-stop identifier.
 /// Only the bases this table names are spelled out; the host test suite
 /// verifies parity against `libs/hal/ra8_hal/src/regs` MSTP definitions.
 pub const Mstp = struct {

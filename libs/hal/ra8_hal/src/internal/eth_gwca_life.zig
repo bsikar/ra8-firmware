@@ -77,10 +77,10 @@ const Ops = struct {
         self.log.append(std.testing.allocator, 'D') catch unreachable;
         return 0;
     }
-    pub fn fail(self: Ops, _: [*:0]const u8, _: u16) void {
+    pub fn fail(self: Ops, _: [:0]const u8, _: u16) void {
         self.log.append(std.testing.allocator, 'F') catch unreachable;
     }
-    pub fn info(self: Ops, _: [*:0]const u8) void {
+    pub fn info(self: Ops, _: [:0]const u8) void {
         self.log.append(std.testing.allocator, 'I') catch unreachable;
     }
     pub fn clearHandler(self: Ops) void {

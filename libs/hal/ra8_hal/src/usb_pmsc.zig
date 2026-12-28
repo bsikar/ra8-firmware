@@ -38,8 +38,8 @@ comptime {
     if (@offsetOf(scsi.State, "last_data_len") != size - 4) @compileError("last_data_len offset drifted");
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -72,7 +72,7 @@ export fn ra8_usb_pmsc_attach_storage(storage: ?*const scsi.Storage) u16 {
     if (s.get_capacity == null) return nullPtr("attach_storage: get_capacity");
     if (s.get_inquiry == null) return nullPtr("attach_storage: get_inquiry");
     pmsc.attach(&g_usb_pmsc_state, s);
-    common.ra8_log_emit_info(tag, "storage attached");
+    common.logInfo(tag, "storage attached");
     return common.k_ra8_ok;
 }
 
@@ -80,14 +80,14 @@ export fn ra8_usb_pmsc_init(speed: u8) u16 {
     if (speed != pmsc.speed_fs and speed != pmsc.speed_hs) return common.k_ra8_err_invalid_arg;
     const usb_err = ra8_usb_device_init(speed);
     if (usb_err != common.k_ra8_ok) {
-        common.ra8_log_emit_error_val(tag, "ra8_usb_device_init failed", usb_err);
+        common.logErrorVal(tag, "ra8_usb_device_init failed", usb_err);
         return k_ra8_err_hw_init_failed;
     }
     pmsc.resetForInit(&g_usb_pmsc_state, speed);
     const mp = pmsc.bulkMaxPacket(speed);
     _ = ra8_usb_configure_endpoint(speed, pipe_bulk_in, ep_bulk_in, ep_dir_in, ep_type_bulk, mp);
     _ = ra8_usb_configure_endpoint(speed, pipe_bulk_out, ep_bulk_out, ep_dir_out, ep_type_bulk, mp);
-    common.ra8_log_emit_info_val(tag, "device-MSC ready", speed);
+    common.logInfoVal(tag, "device-MSC ready", speed);
     return common.k_ra8_ok;
 }
 

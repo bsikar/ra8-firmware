@@ -12,8 +12,8 @@ const sec = @import("internal/bkup_security.zig");
 const k_ra8_ok = common.k_ra8_ok;
 const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
 const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-const ra8_log_emit_error = common.ra8_log_emit_error;
-const ra8_log_emit_error_val = common.ra8_log_emit_error_val;
+const ra8_log_emit_error = common.logError;
+const ra8_log_emit_error_val = common.logErrorVal;
 
 /// `g_bkup_tag` (src/ra8_bkup.c).
 const tag = "BKUP";
@@ -24,13 +24,13 @@ fn block() sec.Block {
 }
 
 /// `RA8_RETURN_ON_ERROR` with invalid_arg.
-fn logReturn(msg: [*:0]const u8) void {
+fn logReturn(msg: [:0]const u8) void {
     ra8_log_emit_error(tag, msg);
     ra8_log_emit_error_val(tag, "Error", k_ra8_err_invalid_arg);
 }
 
 /// The inner per-boundary line the C validator logged, if any.
-fn innerMessage(err: sec.Error) ?[*:0]const u8 {
+fn innerMessage(err: sec.Error) ?[:0]const u8 {
     return switch (err) {
         error.BadBbfsar => null,
         error.BadSaba => "security_apply: saba bad",

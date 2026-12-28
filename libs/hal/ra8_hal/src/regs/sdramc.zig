@@ -2,29 +2,29 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `sdramc` peripheral register definitions and MMIO accessors.
 
-pub const ra8_sdramc_addr_t = usize;
-pub const k_ra8_sdramc_base_addr: ra8_sdramc_addr_t = 0x40003C00;
-pub const k_ra8_sdram_base_addr: ra8_sdramc_addr_t = 0x68000000;
-pub const k_ra8_system_sdckocr_addr: ra8_sdramc_addr_t = 0x4001E053;
+pub const Ra8SdramcAddr = usize;
+pub const k_ra8_sdramc_base_addr: Ra8SdramcAddr = 0x40003C00;
+pub const k_ra8_sdram_base_addr: Ra8SdramcAddr = 0x68000000;
+pub const k_ra8_system_sdckocr_addr: Ra8SdramcAddr = 0x4001E053;
 
-pub const ra8_sdram_geom_t = u32;
-pub const k_ra8_sdram_size_bytes: ra8_sdram_geom_t = 0x04000000;
+pub const Ra8SdramGeom = u32;
+pub const k_ra8_sdram_size_bytes: Ra8SdramGeom = 0x04000000;
 
-pub const ra8_sdramc_off_t = u8;
-pub const k_ra8_sdramc_off_sdccr: ra8_sdramc_off_t = 0x00;
-pub const k_ra8_sdramc_off_sdcmod: ra8_sdramc_off_t = 0x01;
-pub const k_ra8_sdramc_off_sdamod: ra8_sdramc_off_t = 0x02;
-pub const k_ra8_sdramc_off_sdself: ra8_sdramc_off_t = 0x10;
-pub const k_ra8_sdramc_off_sdrfcr: ra8_sdramc_off_t = 0x14;
-pub const k_ra8_sdramc_off_sdrfen: ra8_sdramc_off_t = 0x16;
-pub const k_ra8_sdramc_off_sdicr: ra8_sdramc_off_t = 0x20;
-pub const k_ra8_sdramc_off_sdir: ra8_sdramc_off_t = 0x24;
-pub const k_ra8_sdramc_off_sdadr: ra8_sdramc_off_t = 0x40;
-pub const k_ra8_sdramc_off_sdtr: ra8_sdramc_off_t = 0x44;
-pub const k_ra8_sdramc_off_sdmod: ra8_sdramc_off_t = 0x48;
-pub const k_ra8_sdramc_off_sdsr: ra8_sdramc_off_t = 0x50;
+pub const Ra8SdramcOff = u8;
+pub const k_ra8_sdramc_off_sdccr: Ra8SdramcOff = 0x00;
+pub const k_ra8_sdramc_off_sdcmod: Ra8SdramcOff = 0x01;
+pub const k_ra8_sdramc_off_sdamod: Ra8SdramcOff = 0x02;
+pub const k_ra8_sdramc_off_sdself: Ra8SdramcOff = 0x10;
+pub const k_ra8_sdramc_off_sdrfcr: Ra8SdramcOff = 0x14;
+pub const k_ra8_sdramc_off_sdrfen: Ra8SdramcOff = 0x16;
+pub const k_ra8_sdramc_off_sdicr: Ra8SdramcOff = 0x20;
+pub const k_ra8_sdramc_off_sdir: Ra8SdramcOff = 0x24;
+pub const k_ra8_sdramc_off_sdadr: Ra8SdramcOff = 0x40;
+pub const k_ra8_sdramc_off_sdtr: Ra8SdramcOff = 0x44;
+pub const k_ra8_sdramc_off_sdmod: Ra8SdramcOff = 0x48;
+pub const k_ra8_sdramc_off_sdsr: Ra8SdramcOff = 0x50;
 
-pub const r_sdramc_regs_t = extern struct {
+pub const RSdramcRegs = extern struct {
     SDCCR: u8,
     SDCMOD: u8,
     SDAMOD: u8,
@@ -46,7 +46,7 @@ pub const r_sdramc_regs_t = extern struct {
     SDSR: u8,
 };
 
-pub inline fn ra8_sdramc() *volatile r_sdramc_regs_t {
+pub inline fn ra8_sdramc() *volatile RSdramcRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_sdramc_base_addr)));
 }
 

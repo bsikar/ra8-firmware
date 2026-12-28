@@ -174,7 +174,7 @@ const FakeIo = struct {
     pub fn delayMs(self: *FakeIo, ms: u32) void {
         self.delay_ms_calls += ms;
     }
-    pub fn err(_: *FakeIo, _: [*:0]const u8) void {}
+    pub fn err(_: *FakeIo, _: [:0]const u8) void {}
 };
 
 test "usbhsPhyBringup success and lock timeout" {

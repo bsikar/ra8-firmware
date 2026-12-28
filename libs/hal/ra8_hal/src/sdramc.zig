@@ -47,11 +47,11 @@ const Hw = struct {
     pub fn zeroBss(_: Hw) u16 {
         return ra8_boot_zero_sdram_bss();
     }
-    pub fn err(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Hw, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn info(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
 };
 

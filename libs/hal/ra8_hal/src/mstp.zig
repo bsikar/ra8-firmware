@@ -14,16 +14,12 @@ const options = @import("ra8_hal_options");
 const alias = @import("internal/periph_alias.zig");
 const mstp = @import("internal/mstp.zig");
 
-const tag: [*:0]const u8 = "MSTP";
+const tag: [:0]const u8 = "MSTP";
 const hosted = builtin.os.tag != .freestanding;
 
-/// The r_mstp_regs_t block: the Secure alias, or the NS alias under the
+/// The RMstpRegs block: the Secure alias, or the NS alias under the
 /// option (the C picked the same base with RA8_PERIPH_NS_ALIAS).
 const base: usize = alias.of(0x4020_3000, options.periph_ns_alias);
-
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
 
 const Hw = struct {
     pub fn regPtr(reg: u8) *volatile u32 {
@@ -42,16 +38,16 @@ const Hw = struct {
     }
     pub fn poll(_: Hw, reg: u8, iter: u32, cond: bool) bool {
         if (!hosted) return cond;
-        return seam.ra8_fake_mmio_wait_eval(regPtr(reg), iter, cond);
+        return common.waitEval(regPtr(reg), iter, cond);
     }
-    pub fn info(_: Hw, message: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, message);
+    pub fn info(_: Hw, message: [:0]const u8) void {
+        common.logInfo(tag, message);
     }
-    pub fn err(_: Hw, message: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, message);
+    pub fn err(_: Hw, message: [:0]const u8) void {
+        common.logError(tag, message);
     }
-    pub fn errVal(_: Hw, message: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_error_val(tag, message, value);
+    pub fn errVal(_: Hw, message: [:0]const u8, value: u32) void {
+        common.logErrorVal(tag, message, value);
     }
 };
 

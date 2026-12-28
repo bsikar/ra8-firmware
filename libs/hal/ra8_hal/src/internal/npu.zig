@@ -140,7 +140,7 @@ pub fn reset(hw: anytype, ops: anytype, st: *State) u16 {
     return ok;
 }
 
-pub fn readReg(hw: anytype, ops: anytype, st: *const State, off: usize, out_opt: ?*u32, msg: [*:0]const u8, err_msg: [*:0]const u8) u16 {
+pub fn readReg(hw: anytype, ops: anytype, st: *const State, off: usize, out_opt: ?*u32, msg: [:0]const u8, err_msg: [:0]const u8) u16 {
     const out = out_opt orelse {
         ops.err(msg);
         return null_ptr;
@@ -361,9 +361,9 @@ const Ops = struct {
         self.mstp_id = id;
         return self.mstp_err;
     }
-    pub fn info(_: *Ops, _: [*:0]const u8) void {}
-    pub fn err(_: *Ops, _: [*:0]const u8) void {}
-    pub fn errCode(_: *Ops, _: [*:0]const u8, _: u16) void {}
+    pub fn info(_: *Ops, _: [:0]const u8) void {}
+    pub fn err(_: *Ops, _: [:0]const u8) void {}
+    pub fn errCode(_: *Ops, _: [:0]const u8, _: u16) void {}
     pub fn wfi(self: *Ops) void {
         self.wfi_count += 1;
     }

@@ -19,8 +19,6 @@ const off_convaread: usize = 0x4;
 extern var s_dotf_state: [power.channel_count]state.ChanState;
 extern var s_dotf_fn: ?handler.EventFn;
 extern var s_dotf_ctx: ?*anyopaque;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 fn word(addr: usize) *volatile u32 {
     return @ptrFromInt(addr);
@@ -28,10 +26,10 @@ fn word(addr: usize) *volatile u32 {
 
 const Hw = struct {
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn channelReset(_: Hw, ch: u8) void {
         const base = status.base + @as(usize, ch) * status.stride;
@@ -49,12 +47,12 @@ const Hw = struct {
         s_dotf_fn = null;
         s_dotf_ctx = null;
     }
-    pub fn fail(_: Hw, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: Hw, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
-    pub fn info(_: Hw, msg: [*:0]const u8) void {
-        common.ra8_log_emit_info(tag, msg);
+    pub fn info(_: Hw, msg: [:0]const u8) void {
+        common.logInfo(tag, msg);
     }
 };
 

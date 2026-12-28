@@ -14,17 +14,16 @@ const hs_lpsts_addr: usize = alias.of(core.usb_hs_base, options.periph_ns_alias)
 
 const usb_core = @import("usb_core.zig");
 const priv_pick = usb_core.priv_pick;
-extern fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16;
-extern fn priv_usbfs_module_bringup(reg: *volatile anyopaque) u16;
-extern fn priv_usb_init_common(reg: *volatile anyopaque) void;
+const usb_phy = @import("usb_phy.zig");
+const priv_usbhs_phy_bringup = usb_phy.priv_usbhs_phy_bringup;
+const priv_usbfs_module_bringup = usb_phy.priv_usbfs_module_bringup;
+const priv_usb_init_common = usb_phy.priv_usb_init_common;
 const priv_select_cfifo = usb_core.priv_select_cfifo;
 const priv_pipe_quiesce = usb_core.priv_pipe_quiesce;
 const priv_pipecfg_word = usb_core.priv_pipecfg_word;
 const priv_pipebuf_word = usb_core.priv_pipebuf_word;
 const priv_pipe_pid = usb_core.priv_pipe_pid;
 const priv_dcp_pid = usb_core.priv_dcp_pid;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 export var g_syscfg_after_phy_bringup: u16 = 0;
 export var g_lpsts_after_phy_bringup: u16 = 0;
@@ -65,10 +64,10 @@ const Ops = struct {
         return .{ .ptr = ptr };
     }
     pub fn mstpEnable(_: Ops, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Ops, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
     pub fn usbhsPhyBringup(_: Ops, reg: Reg) u16 {
         return priv_usbhs_phy_bringup(reg.ptr);
@@ -100,14 +99,14 @@ const Ops = struct {
     pub fn dcpPid(_: Ops, reg: Reg, pid: u16) void {
         priv_dcp_pid(reg.ptr, pid);
     }
-    pub fn infoVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, val);
+    pub fn infoVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logInfoVal(tag, msg, val);
     }
-    pub fn err(_: Ops, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: Ops, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn errVal(_: Ops, msg: [*:0]const u8, val: u32) void {
-        common.ra8_log_emit_error_val(tag, msg, val);
+    pub fn errVal(_: Ops, msg: [:0]const u8, val: u32) void {
+        common.logErrorVal(tag, msg, val);
     }
 };
 

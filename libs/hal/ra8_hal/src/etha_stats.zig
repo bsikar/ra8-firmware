@@ -5,6 +5,7 @@
 //! slots are defined in etha_life.zig; the logic is in internal/etha_stats.zig.
 
 const common = @import("hal_common.zig");
+const hw_phy = @import("hw_rmac_phy.zig");
 const st = @import("internal/etha_stats.zig");
 
 const tag = "ETHA";
@@ -16,10 +17,6 @@ const Slot = extern struct { cb: ?*const anyopaque, ctx: ?*anyopaque, stats: st.
 const RingCfg = extern struct { num_tx: u16, num_rx: u16, buffer_size: u16 };
 
 extern var s_etha_slots: [port_bases.len]Slot;
-extern fn ra8_rmac_phy_reset(port: u8, phy_addr: u8) u16;
-extern fn ra8_rmac_phy_set_advertise(port: u8, phy_addr: u8, caps: u16) u16;
-extern fn ra8_rmac_phy_auto_neg_start(port: u8, phy_addr: u8) u16;
-extern fn ra8_rmac_phy_auto_neg_wait(port: u8, phy_addr: u8, timeout_ms: u32, out: *anyopaque) u16;
 
 comptime {
     if (@sizeOf(st.Stats) != 28) @compileError("ra8_etha_port_stats_t is 28 bytes");
@@ -39,31 +36,31 @@ const Mmio = struct {
 };
 
 const C = struct {
-    pub fn logError(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn logError(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
     pub fn phyReset(_: C, port: u8, addr: u8) u16 {
-        return ra8_rmac_phy_reset(port, addr);
+        return hw_phy.reset(port, addr);
     }
     pub fn phySetAdvertise(_: C, port: u8, addr: u8, caps: u16) u16 {
-        return ra8_rmac_phy_set_advertise(port, addr, caps);
+        return hw_phy.setAdvertise(port, addr, caps);
     }
     pub fn phyAutoNegStart(_: C, port: u8, addr: u8) u16 {
-        return ra8_rmac_phy_auto_neg_start(port, addr);
+        return hw_phy.autoNegStart(port, addr);
     }
     pub fn phyAutoNegWait(_: C, port: u8, addr: u8, ms: u32, out: *anyopaque) u16 {
-        return ra8_rmac_phy_auto_neg_wait(port, addr, ms, out);
+        return hw_phy.autoNegWait(port, addr, ms, @ptrCast(@alignCast(out)));
     }
 };
 
-fn portOk(p: u8, msg: [*:0]const u8) bool {
+fn portOk(p: u8, msg: [:0]const u8) bool {
     if (p < port_bases.len) return true;
-    common.ra8_log_emit_error(tag, msg);
+    common.logError(tag, msg);
     return false;
 }
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

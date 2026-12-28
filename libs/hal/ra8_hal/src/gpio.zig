@@ -40,8 +40,8 @@ const Hw = struct {
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 
@@ -55,24 +55,24 @@ fn decode(pin: u16) Decoded {
 }
 
 /// Range check, then claim for `owner`; returns the decoded pin or an error.
-fn claim(pin: u16, owner: [*:0]const u8) Decoded {
+fn claim(pin: u16, owner: [:0]const u8) Decoded {
     const d = decode(pin);
     if (d == .err) return d;
-    const err = ra8_pin_validator_claim(pin, owner);
+    const err = ra8_pin_validator_claim(pin, owner.ptr);
     if (err != ok) return .{ .err = err };
     return d;
 }
 
-fn initPin(pin: u16, value: u32, msg: [*:0]const u8) u16 {
+fn initPin(pin: u16, value: u32, msg: [:0]const u8) u16 {
     const p = switch (claim(pin, tag)) {
         .pin => |v| v,
         .err => |e| {
-            common.ra8_log_emit_error_val(tag, "claim failed", e);
+            common.logErrorVal(tag, "claim failed", e);
             return e;
         },
     };
     gp.program(Hw{}, gp.pfsAddr(p), &.{value});
-    common.ra8_log_emit_info_val(tag, msg, pin);
+    common.logInfoVal(tag, msg, pin);
     return ok;
 }
 
@@ -90,12 +90,12 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) u1
     if (d == .err) return d.err;
     const err = ra8_pin_validator_claim(pin, who);
     if (err != ok) {
-        common.ra8_log_emit_error_val(tag, "peripheral claim failed", err);
+        common.logErrorVal(tag, "peripheral claim failed", err);
         return err;
     }
     const steps = gp.routeSteps(psel);
     gp.program(Hw{}, gp.pfsAddr(d.pin), &steps);
-    common.ra8_log_emit_info_val(tag, "peripheral route pin", pin);
+    common.logInfoVal(tag, "peripheral route pin", pin);
     return ok;
 }
 
@@ -117,7 +117,7 @@ export fn ra8_gpio_attach_irq(pin: u16, irq_num: u8, cfg: ?*const IrqCfg, handle
         _ = ra8_pin_validator_release(pin);
         return err;
     }
-    common.ra8_log_emit_info_val(tag, "attach irq pin", pin);
+    common.logInfoVal(tag, "attach irq pin", pin);
     return ok;
 }
 
@@ -127,7 +127,7 @@ export fn ra8_gpio_detach_irq(pin: u16, irq_num: u8) u16 {
     if (err != ok) return err;
     _ = ra8_icu_configure_irq_pin(irq_num, &icu_off);
     _ = ra8_pin_validator_release(pin);
-    common.ra8_log_emit_info_val(tag, "detach irq pin", pin);
+    common.logInfoVal(tag, "detach irq pin", pin);
     return ok;
 }
 

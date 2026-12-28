@@ -11,12 +11,6 @@ const st = @import("internal/dotf_status.zig");
 
 const tag = "DOTF";
 
-/// Host tests arm timeout failures through this seam; freestanding builds never see it.
-const hosted = builtin.os.tag != .freestanding;
-const seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;
-};
-
 const Reg = struct {
     p: *volatile u32,
     pub fn read(self: Reg) u32 {
@@ -26,12 +20,12 @@ const Reg = struct {
         self.p.* = v;
     }
     pub fn eval(self: Reg, iter: u32, cond: bool) bool {
-        return if (hosted) seam.ra8_fake_mmio_wait_eval(self.p, iter, cond) else cond;
+        return common.waitEval(self.p, iter, cond);
     }
 };
 
-fn nullPtr(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullPtr(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return common.k_ra8_err_null_ptr;
 }
 

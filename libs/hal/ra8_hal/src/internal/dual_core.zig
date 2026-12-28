@@ -131,7 +131,7 @@ const Rec = struct {
         r.polls += 1;
         return cond;
     }
-    pub fn logError(r: *Rec, _: [*:0]const u8) void {
+    pub fn logError(r: *Rec, _: [:0]const u8) void {
         r.errors += 1;
     }
 };

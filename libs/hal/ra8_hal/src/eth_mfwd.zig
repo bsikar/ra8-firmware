@@ -10,14 +10,12 @@ const mfwd = @import("internal/eth_mfwd.zig");
 const k_ra8_ok = common.k_ra8_ok;
 const k_ra8_err_invalid_arg = common.k_ra8_err_invalid_arg;
 const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
-const ra8_log_emit_info = common.ra8_log_emit_info;
-const ra8_log_emit_error = common.ra8_log_emit_error;
-const ra8_log_emit_error_val = common.ra8_log_emit_error_val;
+const ra8_log_emit_info = common.logInfo;
+const ra8_log_emit_error = common.logError;
+const ra8_log_emit_error_val = common.logErrorVal;
 
-/// `ra8_mstp_t` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
+/// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 
 /// `ra8_eth_mfwd_event_fn_t`.
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
@@ -30,7 +28,7 @@ var handler_ctx: ?*anyopaque = null;
 
 /// `ra8_err_t ra8_eth_mfwd_init(void)`.
 export fn ra8_eth_mfwd_init() u16 {
-    const err = ra8_mstp_enable(mstp_eswm);
+    const err = common.ra8_mstp_enable(mstp_eswm);
     if (err != k_ra8_ok) {
         ra8_log_emit_error(tag, "mfwd_init: mstp enable");
         ra8_log_emit_error_val(tag, "Error", err);
@@ -46,7 +44,7 @@ export fn ra8_eth_mfwd_deinit() u16 {
     mfwd.quiesce(window);
     handler_fn = null;
     handler_ctx = null;
-    return ra8_mstp_disable(mstp_eswm);
+    return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_get_status(uint32_t* out_mask)`.
@@ -84,12 +82,12 @@ export fn ra8_eth_mfwd_dispatch() void {
 /// `ra8_err_t ra8_eth_mfwd_enter_stop(void)`.
 export fn ra8_eth_mfwd_enter_stop() u16 {
     window.reg(mfwd.off_ctrl).* = 0;
-    return ra8_mstp_disable(mstp_eswm);
+    return common.ra8_mstp_disable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_exit_stop(void)`.
 export fn ra8_eth_mfwd_exit_stop() u16 {
-    return ra8_mstp_enable(mstp_eswm);
+    return common.ra8_mstp_enable(mstp_eswm);
 }
 
 /// `ra8_err_t ra8_eth_mfwd_set_forwarding_masks(const uint8_t port_masks[3])`.

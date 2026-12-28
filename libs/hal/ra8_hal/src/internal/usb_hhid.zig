@@ -153,8 +153,8 @@ pub fn attachCallback(st: *State, on_attach: ?AttachFn, ctx: ?*anyopaque) u16 {
     return ok;
 }
 
-fn dcpInDrain(ops: anytype, speed: u8, out: [*]u8, max_len: u16) u16 {
-    if (max_len == 0) return 0;
+fn dcpInDrain(ops: anytype, speed: u8, out: []u8) u16 {
+    if (out.len == 0) return 0;
     const reg = ops.pick(speed) orelse return 0;
     reg.write16(0x020, 0x0420); // CFIFOSEL: pipe=0, MBW=16, ISEL=1
     var ready = false;
@@ -167,7 +167,7 @@ fn dcpInDrain(ops: anytype, speed: u8, out: [*]u8, max_len: u16) u16 {
     }
     if (!ready) return 0;
     const available = reg.read16(0x022) & 0x0FFF;
-    const take = @min(available, max_len);
+    const take: u16 = @min(available, @as(u16, @intCast(out.len)));
     const even = take >> 1;
     var j: usize = 0;
     while (j < even) : (j += 1) {
@@ -216,7 +216,7 @@ pub fn getReport(
     out_n.* = 0;
     const setup_err = ops.hostSetupRequest(st.speed, &setup);
     if (setup_err != ok) return setup_err;
-    out_n.* = dcpInDrain(ops, st.speed, buf, max_len);
+    out_n.* = dcpInDrain(ops, st.speed, buf[0..max_len]);
     return ok;
 }
 
@@ -383,9 +383,9 @@ const FakeOps = struct {
         inout_len.* = n;
         return 0;
     }
-    pub fn infoVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
-    pub fn err(_: *FakeOps, _: [*:0]const u8) void {}
-    pub fn errVal(_: *FakeOps, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
+    pub fn err(_: *FakeOps, _: [:0]const u8) void {}
+    pub fn errVal(_: *FakeOps, _: [:0]const u8, _: u32) void {}
 };
 
 test "hhid lifecycle, step machine, pipe-failure seam, and transfers" {

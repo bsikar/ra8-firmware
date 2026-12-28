@@ -13,7 +13,7 @@ pub const channel_stride: usize = 0x100;
 /// HUM Ch 39.1, p 2367 (3 channels).
 pub const channel_count: u8 = 3;
 
-/// r_i2c_regs_t offsets.
+/// RI2cRegs offsets.
 pub const off_iccr1: usize = 0x00;
 pub const off_icmr1: usize = 0x02;
 const off_icfer: usize = 0x05;

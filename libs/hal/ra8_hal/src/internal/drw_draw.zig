@@ -411,7 +411,7 @@ const FakeOps = struct {
         self.last_color1 = argb;
     }
     pub fn programRectBbox(_: *FakeOps, _: anytype) void {}
-    pub fn logError(self: *FakeOps, _: [*:0]const u8) void {
+    pub fn logError(self: *FakeOps, _: [:0]const u8) void {
         self.errs += 1;
     }
 };

@@ -14,8 +14,6 @@ const ok = gpt.codes.ok;
 const invalid_arg = gpt.codes.invalid_arg;
 const invalid_state = gpt.codes.invalid_state;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_dma_request(req: *const dma.Request, out_channel: *u8) u16;
 
 const State = struct {
@@ -46,15 +44,15 @@ const Hw = struct {
 const hw = Hw{};
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
-fn failed(rc: u16, msg: [*:0]const u8) bool {
+fn failed(rc: u16, msg: [:0]const u8) bool {
     if (rc == ok) return false;
-    common.ra8_log_emit_error(tag, msg);
-    common.ra8_log_emit_error_val(tag, "Error", rc);
+    common.logError(tag, msg);
+    common.logErrorVal(tag, "Error", rc);
     return true;
 }
 
-fn nullFail(msg: [*:0]const u8) u16 {
-    common.ra8_log_emit_error(tag, msg);
+fn nullFail(msg: [:0]const u8) u16 {
+    common.logError(tag, msg);
     return gpt.codes.null_ptr;
 }
 
@@ -73,10 +71,10 @@ fn clockInit() void {
 export fn ra8_gpt_start_free_run(channel: u8, period: u32) u16 {
     const r = reg(channel) orelse return nullFail("channel out of range");
     clockInit();
-    const rc = ra8_mstp_enable(gpt.mstp_ids[channel]);
+    const rc = common.ra8_mstp_enable(gpt.mstp_ids[channel]);
     if (failed(rc, "gpt_start: mstp enable")) return rc;
     gpt.startFreeRun(hw, r, channel, period);
-    common.ra8_log_emit_info_val(tag, "start channel", channel);
+    common.logInfoVal(tag, "start channel", channel);
     return ok;
 }
 
@@ -107,11 +105,11 @@ export fn ra8_gpt_init(channel: u8, cfg: ?*const gpt.Cfg) u16 {
     const c = cfg orelse return nullFail("cfg must not be nullptr");
     const r = reg(channel) orelse return nullFail("channel out of range");
     clockInit();
-    const rc = ra8_mstp_enable(gpt.mstp_ids[channel]);
+    const rc = common.ra8_mstp_enable(gpt.mstp_ids[channel]);
     if (failed(rc, "gpt_init: mstp enable")) return rc;
     gpt.initRegs(hw, r, channel, c);
     state[channel].configured = true;
-    common.ra8_log_emit_info_val(tag, "init channel", channel);
+    common.logInfoVal(tag, "init channel", channel);
     return ok;
 }
 
@@ -122,7 +120,7 @@ export fn ra8_gpt_deinit(channel: u8) u16 {
     hw.write32(r + gpt.off.gtcr, 0);
     gpt.lock(hw, r);
     state[channel] = .{};
-    _ = ra8_mstp_disable(gpt.mstp_ids[channel]);
+    _ = common.ra8_mstp_disable(gpt.mstp_ids[channel]);
     return ok;
 }
 
@@ -165,12 +163,12 @@ export fn ra8_gpt_attach_handler(channel: u8, func: ?gpt.EventFn, ctx: ?*anyopaq
 export fn ra8_gpt_enter_stop(channel: u8) u16 {
     const r = reg(channel) orelse return invalid_arg;
     gpt.guarded(hw, r, gpt.off.gtstp, gpt.bit(channel));
-    return ra8_mstp_disable(gpt.mstp_ids[channel]);
+    return common.ra8_mstp_disable(gpt.mstp_ids[channel]);
 }
 
 export fn ra8_gpt_exit_stop(channel: u8) u16 {
     if (channel >= gpt.channel_count) return invalid_arg;
-    return ra8_mstp_enable(gpt.mstp_ids[channel]);
+    return common.ra8_mstp_enable(gpt.mstp_ids[channel]);
 }
 
 /// Word-wide DMA between memory and one fixed GPT register.
@@ -296,7 +294,7 @@ export fn ra8_gpt_three_phase_open(cfg: ?*const gpt.ThreePhaseCfg) u16 {
     // One GTSTR write on the U channel starts all three on the same edge.
     gpt.guarded(hw, r0, gpt.off.gtstr, phase.mask);
     phase.open = true;
-    common.ra8_log_emit_info_val(tag, "three_phase open mask", phase.mask);
+    common.logInfoVal(tag, "three_phase open mask", phase.mask);
     return ok;
 }
 

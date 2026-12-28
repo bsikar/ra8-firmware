@@ -27,7 +27,7 @@ pub const halt_sts: u32 = 1 << 1;
 const rfcc_default: u32 = (1 << 8) | (7 << 4);
 pub const rfe: u32 = 1 << 0;
 
-/// Channel (`ra8_chmdc_mode_t`) and global (`k_ra8_gctr_value_*`) share values.
+/// Channel (`Ra8ChmdcMode`) and global (`k_ra8_gctr_value_*`) share values.
 pub const operation: u32 = 0;
 pub const reset: u32 = 1;
 pub const halt: u32 = 2;

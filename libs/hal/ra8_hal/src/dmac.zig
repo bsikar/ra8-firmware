@@ -14,9 +14,6 @@ const dmac0_base: usize = 0x4000A000;
 const channel_stride: usize = 0x40;
 const dma_shared_base: usize = 0x4000A800;
 
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_mstp_disable(id: u16) u16;
-
 var slots: dmac.Slots = .{};
 
 const Hw = struct {
@@ -28,21 +25,21 @@ const Hw = struct {
         return @ptrFromInt(dma_shared_base);
     }
     pub fn mstpEnable(_: Hw, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
     pub fn mstpDisable(_: Hw, id: u16) u16 {
-        return ra8_mstp_disable(id);
+        return common.ra8_mstp_disable(id);
     }
-    pub fn nullPtr(_: Hw, msg: [*:0]const u8) u16 {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn nullPtr(_: Hw, msg: [:0]const u8) u16 {
+        common.logError(tag, msg);
         return dmac.null_ptr;
     }
-    pub fn fail(_: Hw, msg: [*:0]const u8, err: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", err);
+    pub fn fail(_: Hw, msg: [:0]const u8, err: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", err);
     }
-    pub fn infoVal(_: Hw, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: Hw, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
 };
 

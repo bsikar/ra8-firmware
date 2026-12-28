@@ -13,8 +13,8 @@ const k_ra8_err_invalid_state = common.k_ra8_err_invalid_state;
 const k_ra8_err_not_supported = common.k_ra8_err_not_supported;
 const k_ra8_err_exists = common.k_ra8_err_exists;
 const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
-const ra8_log_emit_info_val = common.ra8_log_emit_info_val;
-const ra8_log_emit_error = common.ra8_log_emit_error;
+const ra8_log_emit_info_val = common.logInfoVal;
+const ra8_log_emit_error = common.logError;
 
 const l3sw_tag = "L3SW";
 var l3sw_state: layer3_switch.State = .{};

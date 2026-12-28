@@ -54,7 +54,7 @@ pub fn window(start: u32, len: u32) ?Region {
 }
 
 /// RA8_RETURN_ON_ERROR: on error, log `msg` (then the code) and hand it up.
-fn check(ops: anytype, err: u16, msg: [*:0]const u8) ?u16 {
+fn check(ops: anytype, err: u16, msg: [:0]const u8) ?u16 {
     if (err == ok) return null;
     ops.fail(msg, err);
     return err;
@@ -121,7 +121,7 @@ const Fake = struct {
     calls: [16][]const u8 = undefined,
     count: usize = 0,
     fail_at: ?usize = null,
-    logged: [8][*:0]const u8 = undefined,
+    logged: [8][:0]const u8 = undefined,
     logs: usize = 0,
     region: test_sut.Region = undefined,
 
@@ -159,7 +159,7 @@ const Fake = struct {
     pub fn mstpDisable(self: *Fake, _: u16) u16 {
         return self.hit("mstp_off");
     }
-    pub fn fail(self: *Fake, msg: [*:0]const u8, _: u16) void {
+    pub fn fail(self: *Fake, msg: [:0]const u8, _: u16) void {
         self.logged[self.logs] = msg;
         self.logs += 1;
     }
@@ -200,7 +200,7 @@ test "open rejects a bad channel before touching hardware" {
     const cfg = cfgFor(2, true);
     try std.testing.expectEqual(@as(u16, 0x103), test_sut.open(&f, &cfg));
     try std.testing.expectEqual(@as(usize, 0), f.count);
-    try std.testing.expectEqualStrings("open: validate_init", std.mem.span(f.logged[0]));
+    try std.testing.expectEqualStrings("open: validate_init", f.logged[0]);
 }
 
 test "open stops at a failing step and logs inner then outer" {
@@ -209,8 +209,8 @@ test "open stops at a failing step and logs inner then outer" {
     try std.testing.expectEqual(@as(u16, 0x104), test_sut.open(&f, &cfg));
     try std.testing.expectEqual(@as(usize, 3), f.count);
     try std.testing.expectEqual(@as(usize, 2), f.logs);
-    try std.testing.expectEqualStrings("open: set_iv", std.mem.span(f.logged[0]));
-    try std.testing.expectEqualStrings("open: stage", std.mem.span(f.logged[1]));
+    try std.testing.expectEqualStrings("open: set_iv", f.logged[0]);
+    try std.testing.expectEqualStrings("open: stage", f.logged[1]);
 }
 
 test "window needs a non-empty 4 KiB-aligned span and ends inclusive" {
@@ -246,5 +246,5 @@ test "exitStop stops at the first enable error" {
     var f = Fake{ .fail_at = 1 };
     try std.testing.expectEqual(@as(u16, 0x104), test_sut.exitStop(&f));
     try std.testing.expectEqual(@as(usize, 1), f.count);
-    try std.testing.expectEqualStrings("exit_stop: mstp enable failed", std.mem.span(f.logged[0]));
+    try std.testing.expectEqualStrings("exit_stop: mstp enable failed", f.logged[0]);
 }

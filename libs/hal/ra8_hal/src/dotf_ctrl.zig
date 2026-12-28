@@ -18,7 +18,7 @@ extern var s_dotf_state: [power.channel_count]state.ChanState;
 pub fn ra8_dotf_enable(channel: u8) u16 {
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     ctrl.enable(&s_dotf_state[channel], Regs.of(channel));
-    common.ra8_log_emit_info_val(tag, "enable channel", channel);
+    common.logInfoVal(tag, "enable channel", channel);
     return common.k_ra8_ok;
 }
 

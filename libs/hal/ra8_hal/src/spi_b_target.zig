@@ -9,8 +9,6 @@ const tgt = @import("internal/spi_b_target.zig");
 
 const tag = "SPI_B_TGT";
 
-extern fn ra8_mstp_enable(id: u16) u16;
-
 const Mmio = struct {
     fn reg(ch: u8, off: usize) *volatile u32 {
         return @ptrFromInt(tgt.base0 + @as(usize, ch) * tgt.stride + off);
@@ -25,17 +23,17 @@ const Mmio = struct {
 
 const C = struct {
     pub fn mstpEnable(_: C, id: u16) u16 {
-        return ra8_mstp_enable(id);
+        return common.ra8_mstp_enable(id);
     }
-    pub fn infoVal(_: C, msg: [*:0]const u8, value: u32) void {
-        common.ra8_log_emit_info_val(tag, msg, value);
+    pub fn infoVal(_: C, msg: [:0]const u8, value: u32) void {
+        common.logInfoVal(tag, msg, value);
     }
-    pub fn err(_: C, msg: [*:0]const u8) void {
-        common.ra8_log_emit_error(tag, msg);
+    pub fn err(_: C, msg: [:0]const u8) void {
+        common.logError(tag, msg);
     }
-    pub fn fail(_: C, msg: [*:0]const u8, code: u16) void {
-        common.ra8_log_emit_error(tag, msg);
-        common.ra8_log_emit_error_val(tag, "Error", code);
+    pub fn fail(_: C, msg: [:0]const u8, code: u16) void {
+        common.logError(tag, msg);
+        common.logErrorVal(tag, "Error", code);
     }
 };
 

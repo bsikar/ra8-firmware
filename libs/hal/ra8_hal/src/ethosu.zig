@@ -26,7 +26,7 @@ var ready: bool = false;
 pub export fn ethosu_reserve_driver() ?*shim.Driver {
     if (!ready) {
         if (ra8_npu_init() != common.k_ra8_ok) {
-            common.ra8_log_emit_error(tag, "reserve: npu_init failed");
+            common.logError(tag, "reserve: npu_init failed");
             return null;
         }
         ready = true;
@@ -56,7 +56,7 @@ pub export fn ethosu_invoke_v3(
         .count = num_base_addr,
     };
     shim.check(args) catch |e| {
-        common.ra8_log_emit_error(tag, shim.message(e));
+        common.logError(tag, shim.message(e));
         return ret_err;
     };
     const job = shim.buildJob(args);
@@ -70,13 +70,13 @@ pub export fn ethosu_invoke_v3(
 /// initialised so the next reserve re-hands the same context.
 pub export fn ethosu_release_driver(drv: ?*shim.Driver) void {
     const d = drv orelse {
-        common.ra8_log_emit_error(tag, "release: null driver");
+        common.logError(tag, "release: null driver");
         return;
     };
     d.reserved = false;
 }
 
-fn fail(msg: [*:0]const u8) i32 {
-    common.ra8_log_emit_error(tag, msg);
+fn fail(msg: [:0]const u8) i32 {
+    common.logError(tag, msg);
     return ret_err;
 }

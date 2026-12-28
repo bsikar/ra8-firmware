@@ -57,7 +57,7 @@ const Fake = struct {
         }
         return cond;
     }
-    pub fn logError(self: Fake, msg: [*:0]const u8) void {
+    pub fn logError(self: Fake, msg: [:0]const u8) void {
         _ = msg;
         self.errors.* += 1;
     }
@@ -68,7 +68,7 @@ const Never = struct {
     pub fn eval(_: Never, _: *volatile u32, _: u32, _: bool) bool {
         return false;
     }
-    pub fn logError(self: Never, _: [*:0]const u8) void {
+    pub fn logError(self: Never, _: [:0]const u8) void {
         self.errors.* += 1;
     }
 };

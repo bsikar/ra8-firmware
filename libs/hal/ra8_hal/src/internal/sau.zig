@@ -22,7 +22,7 @@ const attr_nsc: u8 = 1;
 /// True in a freestanding image, false in a host test binary.
 pub const on_target = builtin.os.tag == .freestanding;
 
-/// Mirrors `r_sau_regs_t`.
+/// Mirrors `RSauRegs`.
 pub const Regs = extern struct {
     ctrl: u32,
     type: u32,

@@ -420,13 +420,13 @@ const Ops = struct {
     pub fn sramWaitState(self: *Ops, _: u32, _: u32) u16 {
         return self.sram_err;
     }
-    pub fn info(self: *Ops, _: [*:0]const u8) void {
+    pub fn info(self: *Ops, _: [:0]const u8) void {
         self.infos += 1;
     }
-    pub fn infoVal(self: *Ops, _: [*:0]const u8, _: u32) void {
+    pub fn infoVal(self: *Ops, _: [:0]const u8, _: u32) void {
         self.infos += 1;
     }
-    pub fn errVal(self: *Ops, _: [*:0]const u8, _: u32) void {
+    pub fn errVal(self: *Ops, _: [:0]const u8, _: u32) void {
         self.errs += 1;
     }
 };

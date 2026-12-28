@@ -2,16 +2,16 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `dmac` peripheral register definitions and MMIO accessors.
 
-pub const ra8_dmac_addr_t = usize;
-pub const k_ra8_dmac0_base_addr: ra8_dmac_addr_t = 0x4000A000;
-pub const k_ra8_dma_base_addr: ra8_dmac_addr_t = 0x4000A800;
+pub const Ra8DmacAddr = usize;
+pub const k_ra8_dmac0_base_addr: Ra8DmacAddr = 0x4000A000;
+pub const k_ra8_dma_base_addr: Ra8DmacAddr = 0x4000A800;
 
-pub const ra8_dmac_limits_t = u8;
-pub const k_ra8_dmac_channel_count: ra8_dmac_limits_t = 8;
-pub const k_ra8_dmac_channel_stride: ra8_dmac_limits_t = 0x40;
-pub const k_ra8_dmac_tail_padding: ra8_dmac_limits_t = 0x0C;
+pub const Ra8DmacLimits = u8;
+pub const k_ra8_dmac_channel_count: Ra8DmacLimits = 8;
+pub const k_ra8_dmac_channel_stride: Ra8DmacLimits = 0x40;
+pub const k_ra8_dmac_tail_padding: Ra8DmacLimits = 0x0C;
 
-pub const r_dmac_channel_regs_t = extern struct {
+pub const RDmacChannelRegs = extern struct {
     DMSAR: u32,
     DMDAR: u32,
     DMCRA: u32,
@@ -36,13 +36,13 @@ pub const r_dmac_channel_regs_t = extern struct {
     _r5: [k_ra8_dmac_tail_padding]u8,
 };
 
-pub const ra8_dma_shared_limits_t = u8;
-pub const k_ra8_dma_delsr_count: ra8_dma_shared_limits_t = 8;
-pub const k_ra8_dma_pad0_words: ra8_dma_shared_limits_t = 3;
-pub const k_ra8_dma_pad1_words: ra8_dma_shared_limits_t = 11;
-pub const k_ra8_dma_pad2_words: ra8_dma_shared_limits_t = 15;
+pub const Ra8DmaSharedLimits = u8;
+pub const k_ra8_dma_delsr_count: Ra8DmaSharedLimits = 8;
+pub const k_ra8_dma_pad0_words: Ra8DmaSharedLimits = 3;
+pub const k_ra8_dma_pad1_words: Ra8DmaSharedLimits = 11;
+pub const k_ra8_dma_pad2_words: Ra8DmaSharedLimits = 15;
 
-pub const r_dma_shared_regs_t = extern struct {
+pub const RDmaSharedRegs = extern struct {
     DMAST: u8,
     _r0: u8,
     _r1: u16,
@@ -56,116 +56,119 @@ pub const r_dma_shared_regs_t = extern struct {
     DELSR: [k_ra8_dma_delsr_count]u32,
 };
 
-pub const ra8_dmtmd_pos_t = u16;
-pub const k_ra8_dmtmd_dctg_pos: ra8_dmtmd_pos_t = 0;
-pub const k_ra8_dmtmd_sz_pos: ra8_dmtmd_pos_t = 8;
-pub const k_ra8_dmtmd_tkp_pos: ra8_dmtmd_pos_t = 10;
-pub const k_ra8_dmtmd_dts_pos: ra8_dmtmd_pos_t = 12;
-pub const k_ra8_dmtmd_md_pos: ra8_dmtmd_pos_t = 14;
+pub const Ra8DmtmdPos = u16;
+pub const k_ra8_dmtmd_dctg_pos: Ra8DmtmdPos = 0;
+pub const k_ra8_dmtmd_sz_pos: Ra8DmtmdPos = 8;
+pub const k_ra8_dmtmd_tkp_pos: Ra8DmtmdPos = 10;
+pub const k_ra8_dmtmd_dts_pos: Ra8DmtmdPos = 12;
+pub const k_ra8_dmtmd_md_pos: Ra8DmtmdPos = 14;
 
-pub const ra8_dmtmd_mask_t = u16;
-pub const k_ra8_dmtmd_dctg_mask: ra8_dmtmd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_dctg_pos));
-pub const k_ra8_dmtmd_sz_mask: ra8_dmtmd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_sz_pos));
-pub const k_ra8_dmtmd_tkp_mask: ra8_dmtmd_mask_t = (@as(u16, 0x1) << @intCast(k_ra8_dmtmd_tkp_pos));
-pub const k_ra8_dmtmd_dts_mask: ra8_dmtmd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_dts_pos));
-pub const k_ra8_dmtmd_md_mask: ra8_dmtmd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_md_pos));
+pub const Ra8DmtmdMask = u16;
+pub const k_ra8_dmtmd_dctg_mask: Ra8DmtmdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_dctg_pos));
+pub const k_ra8_dmtmd_sz_mask: Ra8DmtmdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_sz_pos));
+pub const k_ra8_dmtmd_tkp_mask: Ra8DmtmdMask = (@as(u16, 0x1) << @intCast(k_ra8_dmtmd_tkp_pos));
+pub const k_ra8_dmtmd_dts_mask: Ra8DmtmdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_dts_pos));
+pub const k_ra8_dmtmd_md_mask: Ra8DmtmdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmtmd_md_pos));
 
-pub const ra8_dmtmd_dctg_t = u16;
-pub const k_ra8_dmtmd_dctg_software: ra8_dmtmd_dctg_t = 0x0;
-pub const k_ra8_dmtmd_dctg_hardware: ra8_dmtmd_dctg_t = 0x1;
+pub const Ra8DmtmdDctg = u16;
+pub const k_ra8_dmtmd_dctg_software: Ra8DmtmdDctg = 0x0;
+pub const k_ra8_dmtmd_dctg_hardware: Ra8DmtmdDctg = 0x1;
 
-pub const ra8_dmtmd_sz_t = u16;
-pub const k_ra8_dmtmd_sz_byte: ra8_dmtmd_sz_t = 0x0;
-pub const k_ra8_dmtmd_sz_half: ra8_dmtmd_sz_t = 0x1;
-pub const k_ra8_dmtmd_sz_word: ra8_dmtmd_sz_t = 0x2;
-pub const k_ra8_dmtmd_sz_long: ra8_dmtmd_sz_t = 0x3;
+pub const Ra8DmtmdSz = u16;
+pub const k_ra8_dmtmd_sz_byte: Ra8DmtmdSz = 0x0;
+pub const k_ra8_dmtmd_sz_half: Ra8DmtmdSz = 0x1;
+pub const k_ra8_dmtmd_sz_word: Ra8DmtmdSz = 0x2;
+pub const k_ra8_dmtmd_sz_long: Ra8DmtmdSz = 0x3;
 
-pub const ra8_dmtmd_dts_t = u16;
-pub const k_ra8_dmtmd_dts_dest_repeat: ra8_dmtmd_dts_t = 0x0;
-pub const k_ra8_dmtmd_dts_src_repeat: ra8_dmtmd_dts_t = 0x1;
-pub const k_ra8_dmtmd_dts_none: ra8_dmtmd_dts_t = 0x2;
+pub const Ra8DmtmdDts = u16;
+pub const k_ra8_dmtmd_dts_dest_repeat: Ra8DmtmdDts = 0x0;
+pub const k_ra8_dmtmd_dts_src_repeat: Ra8DmtmdDts = 0x1;
+pub const k_ra8_dmtmd_dts_none: Ra8DmtmdDts = 0x2;
 
-pub const ra8_dmtmd_md_t = u16;
-pub const k_ra8_dmtmd_md_normal: ra8_dmtmd_md_t = 0x0;
-pub const k_ra8_dmtmd_md_repeat: ra8_dmtmd_md_t = 0x1;
-pub const k_ra8_dmtmd_md_block: ra8_dmtmd_md_t = 0x2;
-pub const k_ra8_dmtmd_md_repeat_block: ra8_dmtmd_md_t = 0x3;
+pub const Ra8DmtmdMd = u16;
+pub const k_ra8_dmtmd_md_normal: Ra8DmtmdMd = 0x0;
+pub const k_ra8_dmtmd_md_repeat: Ra8DmtmdMd = 0x1;
+pub const k_ra8_dmtmd_md_block: Ra8DmtmdMd = 0x2;
+pub const k_ra8_dmtmd_md_repeat_block: Ra8DmtmdMd = 0x3;
 
-pub const ra8_dmint_pos_t = u8;
-pub const k_ra8_dmint_darie_pos: ra8_dmint_pos_t = 0;
-pub const k_ra8_dmint_sarie_pos: ra8_dmint_pos_t = 1;
-pub const k_ra8_dmint_rptie_pos: ra8_dmint_pos_t = 2;
-pub const k_ra8_dmint_esie_pos: ra8_dmint_pos_t = 3;
-pub const k_ra8_dmint_dtie_pos: ra8_dmint_pos_t = 4;
+pub const Ra8DmintPos = u8;
+pub const k_ra8_dmint_darie_pos: Ra8DmintPos = 0;
+pub const k_ra8_dmint_sarie_pos: Ra8DmintPos = 1;
+pub const k_ra8_dmint_rptie_pos: Ra8DmintPos = 2;
+pub const k_ra8_dmint_esie_pos: Ra8DmintPos = 3;
+pub const k_ra8_dmint_dtie_pos: Ra8DmintPos = 4;
 
-pub const ra8_dmint_mask_t = u8;
-pub const k_ra8_dmint_darie_mask: ra8_dmint_mask_t = (@as(u8, 0x1) << @intCast(k_ra8_dmint_darie_pos));
-pub const k_ra8_dmint_sarie_mask: ra8_dmint_mask_t = (@as(u8, 0x1) << @intCast(k_ra8_dmint_sarie_pos));
-pub const k_ra8_dmint_rptie_mask: ra8_dmint_mask_t = (@as(u8, 0x1) << @intCast(k_ra8_dmint_rptie_pos));
-pub const k_ra8_dmint_esie_mask: ra8_dmint_mask_t = (@as(u8, 0x1) << @intCast(k_ra8_dmint_esie_pos));
-pub const k_ra8_dmint_dtie_mask: ra8_dmint_mask_t = (@as(u8, 0x1) << @intCast(k_ra8_dmint_dtie_pos));
+pub const Ra8DmintMask = u8;
+pub const k_ra8_dmint_darie_mask: Ra8DmintMask = (@as(u8, 0x1) << @intCast(k_ra8_dmint_darie_pos));
+pub const k_ra8_dmint_sarie_mask: Ra8DmintMask = (@as(u8, 0x1) << @intCast(k_ra8_dmint_sarie_pos));
+pub const k_ra8_dmint_rptie_mask: Ra8DmintMask = (@as(u8, 0x1) << @intCast(k_ra8_dmint_rptie_pos));
+pub const k_ra8_dmint_esie_mask: Ra8DmintMask = (@as(u8, 0x1) << @intCast(k_ra8_dmint_esie_pos));
+pub const k_ra8_dmint_dtie_mask: Ra8DmintMask = (@as(u8, 0x1) << @intCast(k_ra8_dmint_dtie_pos));
 
-pub const ra8_dmamd_pos_t = u16;
-pub const k_ra8_dmamd_dara_pos: ra8_dmamd_pos_t = 0;
-pub const k_ra8_dmamd_dadr_pos: ra8_dmamd_pos_t = 5;
-pub const k_ra8_dmamd_dm_pos: ra8_dmamd_pos_t = 6;
-pub const k_ra8_dmamd_sara_pos: ra8_dmamd_pos_t = 8;
-pub const k_ra8_dmamd_sadr_pos: ra8_dmamd_pos_t = 13;
-pub const k_ra8_dmamd_sm_pos: ra8_dmamd_pos_t = 14;
+pub const Ra8DmamdPos = u16;
+pub const k_ra8_dmamd_dara_pos: Ra8DmamdPos = 0;
+pub const k_ra8_dmamd_dadr_pos: Ra8DmamdPos = 5;
+pub const k_ra8_dmamd_dm_pos: Ra8DmamdPos = 6;
+pub const k_ra8_dmamd_sara_pos: Ra8DmamdPos = 8;
+pub const k_ra8_dmamd_sadr_pos: Ra8DmamdPos = 13;
+pub const k_ra8_dmamd_sm_pos: Ra8DmamdPos = 14;
 
-pub const ra8_dmamd_mask_t = u16;
-pub const k_ra8_dmamd_dara_mask: ra8_dmamd_mask_t = (@as(u16, 0x1F) << @intCast(k_ra8_dmamd_dara_pos));
-pub const k_ra8_dmamd_dadr_mask: ra8_dmamd_mask_t = (@as(u16, 0x1) << @intCast(k_ra8_dmamd_dadr_pos));
-pub const k_ra8_dmamd_dm_mask: ra8_dmamd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmamd_dm_pos));
-pub const k_ra8_dmamd_sara_mask: ra8_dmamd_mask_t = (@as(u16, 0x1F) << @intCast(k_ra8_dmamd_sara_pos));
-pub const k_ra8_dmamd_sadr_mask: ra8_dmamd_mask_t = (@as(u16, 0x1) << @intCast(k_ra8_dmamd_sadr_pos));
-pub const k_ra8_dmamd_sm_mask: ra8_dmamd_mask_t = (@as(u16, 0x3) << @intCast(k_ra8_dmamd_sm_pos));
+pub const Ra8DmamdMask = u16;
+pub const k_ra8_dmamd_dara_mask: Ra8DmamdMask = (@as(u16, 0x1F) << @intCast(k_ra8_dmamd_dara_pos));
+pub const k_ra8_dmamd_dadr_mask: Ra8DmamdMask = (@as(u16, 0x1) << @intCast(k_ra8_dmamd_dadr_pos));
+pub const k_ra8_dmamd_dm_mask: Ra8DmamdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmamd_dm_pos));
+pub const k_ra8_dmamd_sara_mask: Ra8DmamdMask = (@as(u16, 0x1F) << @intCast(k_ra8_dmamd_sara_pos));
+pub const k_ra8_dmamd_sadr_mask: Ra8DmamdMask = (@as(u16, 0x1) << @intCast(k_ra8_dmamd_sadr_pos));
+pub const k_ra8_dmamd_sm_mask: Ra8DmamdMask = (@as(u16, 0x3) << @intCast(k_ra8_dmamd_sm_pos));
 
-pub const ra8_dmamd_addr_mode_t = u16;
-pub const k_ra8_dmamd_addr_fixed: ra8_dmamd_addr_mode_t = 0x0;
-pub const k_ra8_dmamd_addr_offset: ra8_dmamd_addr_mode_t = 0x1;
-pub const k_ra8_dmamd_addr_increment: ra8_dmamd_addr_mode_t = 0x2;
-pub const k_ra8_dmamd_addr_decrement: ra8_dmamd_addr_mode_t = 0x3;
+pub const Ra8DmamdAddrMode = u16;
+pub const k_ra8_dmamd_addr_fixed: Ra8DmamdAddrMode = 0x0;
+pub const k_ra8_dmamd_addr_offset: Ra8DmamdAddrMode = 0x1;
+pub const k_ra8_dmamd_addr_increment: Ra8DmamdAddrMode = 0x2;
+pub const k_ra8_dmamd_addr_decrement: Ra8DmamdAddrMode = 0x3;
 
-pub const ra8_dmcnt_bits_t = u8;
-pub const k_ra8_dmcnt_dte_pos: ra8_dmcnt_bits_t = 0;
-pub const k_ra8_dmcnt_dte_mask: ra8_dmcnt_bits_t = 0x1;
+pub const Ra8DmcntBits = u8;
+pub const k_ra8_dmcnt_dte_pos: Ra8DmcntBits = 0;
+pub const k_ra8_dmcnt_dte_mask: Ra8DmcntBits = 0x1;
 
-pub const ra8_dmreq_bits_t = u8;
-pub const k_ra8_dmreq_swreq_pos: ra8_dmreq_bits_t = 0;
-pub const k_ra8_dmreq_clrs_pos: ra8_dmreq_bits_t = 4;
-pub const k_ra8_dmreq_swreq_mask: ra8_dmreq_bits_t = (@as(u8, 0x1) << @intCast(k_ra8_dmreq_swreq_pos));
-pub const k_ra8_dmreq_clrs_mask: ra8_dmreq_bits_t = (@as(u8, 0x1) << @intCast(k_ra8_dmreq_clrs_pos));
+pub const Ra8DmreqBits = u8;
+pub const k_ra8_dmreq_swreq_pos: Ra8DmreqBits = 0;
+pub const k_ra8_dmreq_clrs_pos: Ra8DmreqBits = 4;
+pub const k_ra8_dmreq_swreq_mask: Ra8DmreqBits = (@as(u8, 0x1) << @intCast(k_ra8_dmreq_swreq_pos));
+pub const k_ra8_dmreq_clrs_mask: Ra8DmreqBits = (@as(u8, 0x1) << @intCast(k_ra8_dmreq_clrs_pos));
 
-pub const ra8_dmsts_bits_t = u8;
-pub const k_ra8_dmsts_esif_pos: ra8_dmsts_bits_t = 0;
-pub const k_ra8_dmsts_dtif_pos: ra8_dmsts_bits_t = 4;
-pub const k_ra8_dmsts_act_pos: ra8_dmsts_bits_t = 7;
-pub const k_ra8_dmsts_esif_mask: ra8_dmsts_bits_t = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_esif_pos));
-pub const k_ra8_dmsts_dtif_mask: ra8_dmsts_bits_t = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_dtif_pos));
-pub const k_ra8_dmsts_act_mask: ra8_dmsts_bits_t = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_act_pos));
+pub const Ra8DmstsBits = u8;
+pub const k_ra8_dmsts_esif_pos: Ra8DmstsBits = 0;
+pub const k_ra8_dmsts_dtif_pos: Ra8DmstsBits = 4;
+pub const k_ra8_dmsts_act_pos: Ra8DmstsBits = 7;
+pub const k_ra8_dmsts_esif_mask: Ra8DmstsBits = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_esif_pos));
+pub const k_ra8_dmsts_dtif_mask: Ra8DmstsBits = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_dtif_pos));
+pub const k_ra8_dmsts_act_mask: Ra8DmstsBits = (@as(u8, 0x1) << @intCast(k_ra8_dmsts_act_pos));
 
-pub const ra8_dmast_bits_t = u8;
-pub const k_ra8_dmast_dmst_pos: ra8_dmast_bits_t = 0;
-pub const k_ra8_dmast_dmst_mask: ra8_dmast_bits_t = 0x1;
+pub const Ra8DmastBits = u8;
+pub const k_ra8_dmast_dmst_pos: Ra8DmastBits = 0;
+pub const k_ra8_dmast_dmst_mask: Ra8DmastBits = 0x1;
 
-pub const ra8_dmcra_bits_t = u32;
-pub const k_ra8_dmcra_low_pos: ra8_dmcra_bits_t = 0;
-pub const k_ra8_dmcra_low_mask: ra8_dmcra_bits_t = @as(u32, 0x3FF) << @intCast(k_ra8_dmcra_low_pos);
-pub const k_ra8_dmcra_high_pos: ra8_dmcra_bits_t = 16;
-pub const k_ra8_dmcra_high_mask: ra8_dmcra_bits_t = @as(u32, 0x3FF) << @intCast(k_ra8_dmcra_high_pos);
+pub const Ra8DmcraBits = u32;
+pub const k_ra8_dmcra_low_pos: Ra8DmcraBits = 0;
+pub const k_ra8_dmcra_low_mask: Ra8DmcraBits = @as(u32, 0x3FF) << @intCast(k_ra8_dmcra_low_pos);
+pub const k_ra8_dmcra_high_pos: Ra8DmcraBits = 16;
+pub const k_ra8_dmcra_high_mask: Ra8DmcraBits = @as(u32, 0x3FF) << @intCast(k_ra8_dmcra_high_pos);
 
-pub const ra8_dmbs_bits_t = u32;
-pub const k_ra8_dmbs_low_pos: ra8_dmbs_bits_t = 0;
-pub const k_ra8_dmbs_low_mask: ra8_dmbs_bits_t = @as(u32, 0xFFFF) << @intCast(k_ra8_dmbs_low_pos);
-pub const k_ra8_dmbs_high_pos: ra8_dmbs_bits_t = 16;
-pub const k_ra8_dmbs_high_mask: ra8_dmbs_bits_t = @as(u32, 0xFFFF) << @intCast(k_ra8_dmbs_high_pos);
+pub const Ra8DmbsBits = u32;
+pub const k_ra8_dmbs_low_pos: Ra8DmbsBits = 0;
+pub const k_ra8_dmbs_low_mask: Ra8DmbsBits = @as(u32, 0xFFFF) << @intCast(k_ra8_dmbs_low_pos);
+pub const k_ra8_dmbs_high_pos: Ra8DmbsBits = 16;
+pub const k_ra8_dmbs_high_mask: Ra8DmbsBits = @as(u32, 0xFFFF) << @intCast(k_ra8_dmbs_high_pos);
 
-pub inline fn ra8_dmac(channel: u8) ?*volatile r_dmac_channel_regs_t {
+pub inline fn ra8_dmac(channel: u8) ?*volatile RDmacChannelRegs {
     if (@as(u32, @intCast(channel)) >= @as(u32, @intCast(k_ra8_dmac_channel_count))) return null;
     return @ptrFromInt((@as(usize, k_ra8_dmac0_base_addr + (channel) * @as(usize, @intCast(k_ra8_dmac_channel_stride)))));
 }
 
-pub inline fn ra8_dma_shared() *volatile r_dma_shared_regs_t {
+pub inline fn ra8_dma_shared() *volatile RDmaSharedRegs {
     return @ptrFromInt(@as(usize, @intCast(k_ra8_dma_base_addr)));
 }
+
+// Phase B compat aliases for external callers outside libs/hal.
+pub const r_dmac_channel_regs_t = RDmacChannelRegs;
