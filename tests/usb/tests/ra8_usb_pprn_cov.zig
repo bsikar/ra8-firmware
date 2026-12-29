@@ -20,7 +20,7 @@ const test_pprn_mstp_saturate: u16 = 255;
 
 var cb_calls: i32 = 0;
 
-fn testFailCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn testFailCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     _ = setup;
     cb_calls += 1;

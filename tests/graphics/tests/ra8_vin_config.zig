@@ -34,7 +34,7 @@ fn prep() void {
     vin_cb_last_ctx = null;
 }
 
-fn stubVinCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubVinCb(ctx: ?*anyopaque, mask: u32) void {
     vin_cb_count += 1;
     vin_cb_last_mask = mask;
     vin_cb_last_ctx = ctx;

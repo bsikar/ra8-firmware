@@ -86,7 +86,7 @@ const test_vendor = [8]u8{ 'A', 'C', 'M', 'E', ' ', ' ', ' ', ' ' };
 const test_product = [16]u8{ 'T', 'E', 'S', 'T', 'D', 'R', 'V', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ' };
 const test_revision = [4]u8{ '1', '.', '0', '0' };
 
-fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callconv(.c) fw_err.Err {
+fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) fw_err.Err {
     _ = ctx;
     storage_state.read_calls += 1;
     storage_state.last_lba = lba;
@@ -99,7 +99,7 @@ fn stubReadBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callc
     return fw_err.ok;
 }
 
-fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) callconv(.c) fw_err.Err {
+fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) fw_err.Err {
     _ = ctx;
     storage_state.write_calls += 1;
     storage_state.last_lba = lba;
@@ -110,7 +110,7 @@ fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8
     return fw_err.ok;
 }
 
-fn stubGetCapacity(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn stubGetCapacity(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     storage_state.capacity_calls += 1;
     block_count.* = test_pmsc_block_count;
@@ -118,7 +118,7 @@ fn stubGetCapacity(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callco
     return fw_err.ok;
 }
 
-fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) callconv(.c) fw_err.Err {
+fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) fw_err.Err {
     _ = ctx;
     storage_state.inquiry_calls += 1;
     for (test_vendor, 0..) |ch, i| {

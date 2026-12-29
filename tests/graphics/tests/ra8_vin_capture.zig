@@ -29,7 +29,7 @@ fn prep() void {
     _ = hal.abi.ra8_mstp_init();
 }
 
-fn stubVinFrame(ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) callconv(.c) void {
+fn stubVinFrame(ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) void {
     vin_frame_count += 1;
     vin_frame_last_buf = buf;
     vin_frame_last_len = len;

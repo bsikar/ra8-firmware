@@ -24,7 +24,7 @@ const sample_desc = [test_desc_len]u8{ 0x09, 0x02, 0x12, 0x00, 0x01, 0x01, 0x00,
 var setup_cb_calls: i32 = 0;
 var setup_cb_return_code: fw_err.Err = fw_err.ok;
 
-fn testSetupCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn testSetupCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     _ = setup;
     setup_cb_calls += 1;

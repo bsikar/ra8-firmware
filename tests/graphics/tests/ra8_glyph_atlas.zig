@@ -53,7 +53,7 @@ var state_dims: [t_cells]fw_mem.glyph_atlas.Dims = @splat(.{});
 var state_buckets: [t_buckets]i32 = @splat(0);
 var render_calls: u32 = 0;
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }
@@ -65,7 +65,7 @@ fn tRender(
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     render_calls += 1;
     @memset(cell.?[0..cell_bytes], 0);

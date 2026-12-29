@@ -72,9 +72,9 @@ pub const composite_class_misc: u8 = 0xEF;
 pub const composite_subclass_common: u8 = 0x02;
 pub const composite_protocol_iad: u8 = 0x01;
 
-pub const CompositeInitFn = ?*const fn (?*anyopaque) callconv(.c) fw_err.Err;
-pub const CompositeSetupFn = ?*const fn (?*anyopaque, *const hal.usb.Setup) callconv(.c) fw_err.Err;
-pub const CompositeCloseFn = ?*const fn (?*anyopaque) callconv(.c) fw_err.Err;
+pub const CompositeInitFn = ?*const fn (?*anyopaque) fw_err.Err;
+pub const CompositeSetupFn = ?*const fn (?*anyopaque, *const hal.usb.Setup) fw_err.Err;
+pub const CompositeCloseFn = ?*const fn (?*anyopaque) fw_err.Err;
 
 pub const CompositeClass = extern struct {
     interface_number_first: u8 = 0,

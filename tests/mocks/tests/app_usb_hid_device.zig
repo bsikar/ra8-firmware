@@ -17,7 +17,7 @@ const test_usb_report_len: u16 = 8;
 var last_event_mask: u16 = 0;
 var last_event_speed: defs.Ra8UsbSpeed = usb_pal.speed_fs;
 
-fn testUsbEventCb(ctx: ?*anyopaque, speed: defs.Ra8UsbSpeed, event_mask: u16) callconv(.c) void {
+fn testUsbEventCb(ctx: ?*anyopaque, speed: defs.Ra8UsbSpeed, event_mask: u16) void {
     _ = ctx;
     last_event_speed = speed;
     last_event_mask |= event_mask;

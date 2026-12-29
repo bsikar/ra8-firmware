@@ -83,7 +83,7 @@ var state_meta: [t_cells]fw_mem.keycache.Cell = undefined;
 var state_buckets: [t_buckets]i32 = @splat(0);
 var decode_calls: u32 = 0;
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }
@@ -95,7 +95,7 @@ fn tDecode(
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     decode_calls += 1;
     @memset(cell.?[0..cell_bytes], 0);
@@ -120,7 +120,7 @@ fn tDecodeFail(
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     _ = key;
     _ = cell;

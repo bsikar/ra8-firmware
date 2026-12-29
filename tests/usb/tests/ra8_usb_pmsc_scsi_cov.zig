@@ -30,7 +30,7 @@ const test_partial_read: u32 = 100;
 
 const test_error: fw_err.Err = fw_err.hw_error;
 
-fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callconv(.c) fw_err.Err {
+fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -38,7 +38,7 @@ fn cbReadOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callconv(.
     return fw_err.ok;
 }
 
-fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callconv(.c) fw_err.Err {
+fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -46,7 +46,7 @@ fn cbReadErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]u8) callconv(
     return fw_err.hw_error;
 }
 
-fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) callconv(.c) fw_err.Err {
+fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -54,7 +54,7 @@ fn cbWriteOk(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) cal
     return fw_err.ok;
 }
 
-fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) callconv(.c) fw_err.Err {
+fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = block_count;
@@ -62,35 +62,35 @@ fn cbWriteErr(ctx: ?*anyopaque, lba: u32, block_count: u32, buf: [*]const u8) ca
     return fw_err.hw_error;
 }
 
-fn cbCapNormal(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn cbCapNormal(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     block_count.* = test_block_count;
     block_size.* = test_block_size;
     return fw_err.ok;
 }
 
-fn cbCapErr(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn cbCapErr(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     block_count.* = 0;
     block_size.* = 0;
     return fw_err.hw_error;
 }
 
-fn cbCapBsZero(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn cbCapBsZero(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     block_count.* = test_block_count;
     block_size.* = 0;
     return fw_err.ok;
 }
 
-fn cbCapCountZero(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn cbCapCountZero(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     block_count.* = 0;
     block_size.* = test_block_size;
     return fw_err.ok;
 }
 
-fn cbInqOk(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) callconv(.c) fw_err.Err {
+fn cbInqOk(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) fw_err.Err {
     _ = ctx;
     _ = vendor8;
     _ = product16;
@@ -98,7 +98,7 @@ fn cbInqOk(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8)
     return fw_err.ok;
 }
 
-fn cbInqErr(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) callconv(.c) fw_err.Err {
+fn cbInqErr(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) fw_err.Err {
     _ = ctx;
     _ = vendor8;
     _ = product16;

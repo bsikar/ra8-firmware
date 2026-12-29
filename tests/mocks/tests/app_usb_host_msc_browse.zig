@@ -20,7 +20,7 @@ const test_hmsc_bogus_speed: defs.Ra8UsbSpeed = 9;
 var test_hmsc_attach_ctx: usize = 0;
 var test_hmsc_attach_device: defs.Ra8UsbHmscDevice = .{};
 
-fn testHmscOnAttach(ctx: ?*anyopaque, device: ?*const defs.Ra8UsbHmscDevice) callconv(.c) void {
+fn testHmscOnAttach(ctx: ?*anyopaque, device: ?*const defs.Ra8UsbHmscDevice) void {
     test_hmsc_attach_ctx = @intFromPtr(ctx);
     if (device != null) {
         test_hmsc_attach_device = device.?.*;

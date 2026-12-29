@@ -18,7 +18,7 @@ const test_ucdc_echo_payload: u16 = 8;
 var ucdc_event_mask: u16 = 0;
 var ucdc_event_speed: defs.Ra8UsbSpeed = usb_pal.speed_fs;
 
-fn testUcdcEventCb(ctx: ?*anyopaque, speed: defs.Ra8UsbSpeed, event_mask: u16) callconv(.c) void {
+fn testUcdcEventCb(ctx: ?*anyopaque, speed: defs.Ra8UsbSpeed, event_mask: u16) void {
     _ = ctx;
     ucdc_event_speed = speed;
     ucdc_event_mask |= event_mask;

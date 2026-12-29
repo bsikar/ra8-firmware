@@ -41,13 +41,13 @@ var cdc_state: TestClassState = .{};
 var hid_state: TestClassState = .{};
 var msc_state: TestClassState = .{};
 
-fn cdcInit(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn cdcInit(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     cdc_state.init_calls += 1;
     return fw_err.ok;
 }
 
-fn cdcSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn cdcSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     cdc_state.setup_calls += 1;
     cdc_state.last_w_index = setup.w_index;
@@ -55,19 +55,19 @@ fn cdcSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.E
     return fw_err.ok;
 }
 
-fn cdcClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn cdcClose(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     cdc_state.close_calls += 1;
     return fw_err.ok;
 }
 
-fn hidInit(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn hidInit(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     hid_state.init_calls += 1;
     return fw_err.ok;
 }
 
-fn hidSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn hidSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     hid_state.setup_calls += 1;
     hid_state.last_w_index = setup.w_index;
@@ -75,19 +75,19 @@ fn hidSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.E
     return fw_err.ok;
 }
 
-fn hidClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn hidClose(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     hid_state.close_calls += 1;
     return fw_err.ok;
 }
 
-fn mscInit(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn mscInit(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     msc_state.init_calls += 1;
     return fw_err.ok;
 }
 
-fn mscSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn mscSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     msc_state.setup_calls += 1;
     msc_state.last_w_index = setup.w_index;
@@ -95,7 +95,7 @@ fn mscSetup(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.E
     return fw_err.ok;
 }
 
-fn mscClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn mscClose(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     msc_state.close_calls += 1;
     return fw_err.ok;

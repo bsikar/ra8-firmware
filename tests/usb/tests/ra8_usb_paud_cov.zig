@@ -26,7 +26,7 @@ const desc_blob = [test_paud_desc_len]u8{ 0x09, 0x04, 0x00, 0x00 };
 var cb_calls: i32 = 0;
 var cb_return: fw_err.Err = fw_err.ok;
 
-fn paudCovCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) callconv(.c) fw_err.Err {
+fn paudCovCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
     _ = ctx;
     _ = setup;
     cb_calls += 1;
