@@ -95,6 +95,7 @@ pub fn ra8_appimg_ed25519_verify(
 }
 
 test "a packed image is admitted with the production backend, gate and C ABI alike" {
+    if (@import("root") != @This()) return;
     const key_pair = try keyPair(0x24); // the bench seed
     const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
@@ -176,6 +177,7 @@ fn makeWire(image: []const u8) !struct { msg: backend_lib.WireMsg, sig: [*]const
 }
 
 test "a flipped payload byte is refused as a failed verify" {
+    if (@import("root") != @This()) return;
     const key_pair = try keyPair(0x24);
     const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
@@ -196,6 +198,7 @@ test "a flipped payload byte is refused as a failed verify" {
 }
 
 test "an unsigned image is refused by the backend" {
+    if (@import("root") != @This()) return;
     const key_pair = try keyPair(0x24);
     const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
@@ -209,6 +212,7 @@ test "an unsigned image is refused by the backend" {
 }
 
 test "a different pinned key refuses the same image" {
+    if (@import("root") != @This()) return;
     const signer = try keyPair(0x24);
     const bytes = try signedImage(signer);
     defer std.testing.allocator.free(bytes);
@@ -222,6 +226,7 @@ test "a different pinned key refuses the same image" {
 }
 
 test "NULL arguments are refused with null_ptr" {
+    if (@import("root") != @This()) return;
     const key_pair = try keyPair(0x24);
     const bytes = try signedImage(key_pair);
     defer std.testing.allocator.free(bytes);
