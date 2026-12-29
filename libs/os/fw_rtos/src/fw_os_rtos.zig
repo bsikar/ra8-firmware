@@ -50,7 +50,7 @@ pub const SemStorage = extern struct {
 
 pub const ThreadCfgC = extern struct {
     name: ?[*:0]const u8 = null,
-    entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    entry: ?*const fn (?*anyopaque) void = null,
     arg: ?*anyopaque = null,
     stack: ?*anyopaque = null,
     stack_bytes: usize = 0,
@@ -106,7 +106,7 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
 
     const InternalThread = struct {
         tid: cfg_mod.ThreadId = cfg_mod.invalid_tid,
-        entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
+        entry: ?*const fn (?*anyopaque) void = null,
         arg: ?*anyopaque = null,
         magic: u32 = 0,
     };

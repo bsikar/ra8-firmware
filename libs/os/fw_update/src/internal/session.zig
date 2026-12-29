@@ -14,30 +14,30 @@ const ptr_bytes = @sizeOf(*anyopaque);
 const ptr_align = @alignOf(*anyopaque);
 
 pub const StorageIface = extern struct {
-    prepare: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
-    write: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16 = null,
-    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16 = null,
+    prepare: ?*const fn (?*anyopaque, u32) u16 = null,
+    write: ?*const fn (?*anyopaque, u32, [*]const u8, u32) u16 = null,
+    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
 pub const CryptoIface = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16 = null,
-    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16 = null,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16 = null,
+    sha256_init: ?*const fn (?*anyopaque) u16 = null,
+    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) u16 = null,
+    sha256_final: ?*const fn (?*anyopaque, [*]u8) u16 = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
 pub const RollbackIface = extern struct {
-    read_floor: ?*const fn (?*anyopaque, *u32) callconv(.c) u16 = null,
-    commit_floor: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
+    read_floor: ?*const fn (?*anyopaque, *u32) u16 = null,
+    commit_floor: ?*const fn (?*anyopaque, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
 pub const CommitIface = extern struct {
-    commit: ?*const fn (?*anyopaque, u32, u32, bool, u8) callconv(.c) u16 = null,
-    confirm: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    rollback: ?*const fn (?*anyopaque, u16) callconv(.c) u16 = null,
+    commit: ?*const fn (?*anyopaque, u32, u32, bool, u8) u16 = null,
+    confirm: ?*const fn (?*anyopaque) u16 = null,
+    rollback: ?*const fn (?*anyopaque, u16) u16 = null,
     ctx: ?*anyopaque = null,
 };
 

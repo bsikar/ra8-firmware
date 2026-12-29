@@ -61,7 +61,7 @@ pub const RA8_MAGIC: ULONG = 0x5A525458;
 pub const TxTimerInternal = extern struct {
     tx_timer_internal_remaining_ticks: ULONG = 0,
     tx_timer_internal_re_initialize_ticks: ULONG = 0,
-    tx_timer_internal_timeout_function: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_timer_internal_timeout_function: ?*const fn (ULONG) void = null,
     tx_timer_internal_timeout_param: ULONG = 0,
     tx_timer_internal_active_next: ?*TxTimerInternal = null,
     tx_timer_internal_active_previous: ?*TxTimerInternal = null,
@@ -94,10 +94,10 @@ pub const TxThread = extern struct {
     tx_thread_delayed_suspend: UINT = 0,
     tx_thread_suspending: UINT = 0,
     tx_thread_preempt_threshold: UINT = 0,
-    tx_thread_entry: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_thread_entry: ?*const fn (ULONG) void = null,
     tx_thread_entry_parameter: ULONG = 0,
     tx_thread_timer: TxTimerInternal = .{},
-    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) callconv(.c) void = null,
+    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) void = null,
     tx_thread_suspend_control_block: ?*anyopaque = null,
     tx_thread_suspended_next: ?*TxThread = null,
     tx_thread_suspended_previous: ?*TxThread = null,
@@ -329,12 +329,12 @@ fn tickThreadLoop(_: ?*anyopaque) callconv(.c) ?*anyopaque {
         s_ticks += 1;
         _tx_timer_system_clock +%= 1;
 
-        const TimerDue = struct { cb: *const fn (ULONG) callconv(.c) void, param: ULONG };
+        const TimerDue = struct { cb: *const fn (ULONG) void, param: ULONG };
         const ThreadDue = struct {
             tp: *TxThread,
-            cleanup: ?*const fn (*TxThread, ULONG) callconv(.c) void,
+            cleanup: ?*const fn (*TxThread, ULONG) void,
             seq: ULONG,
-            tcb: ?*const fn (ULONG) callconv(.c) void,
+            tcb: ?*const fn (ULONG) void,
             param: ULONG,
         };
         var due_timers: [max_timers]TimerDue = undefined;
@@ -395,32 +395,32 @@ fn tickThreadLoop(_: ?*anyopaque) callconv(.c) ?*anyopaque {
     }
 }
 
-pub fn _tx_thread_interrupt_disable() callconv(.c) UINT {
+pub fn _tx_thread_interrupt_disable() UINT {
     return @intCast(lockAcquire());
 }
 
-pub fn _tx_thread_interrupt_restore(prev: UINT) callconv(.c) void {
+pub fn _tx_thread_interrupt_restore(prev: UINT) void {
     lockRestore(@intCast(prev));
 }
 
-pub fn _tx_thread_interrupt_control(new_posture: UINT) callconv(.c) UINT {
+pub fn _tx_thread_interrupt_control(new_posture: UINT) UINT {
     if (new_posture != 0) return @intCast(lockAcquire());
     const prev = lockAcquire();
     lockRestore(0);
     return @intCast(prev);
 }
 
-pub fn _tx_thread_get_system_state() callconv(.c) ULONG {
+pub fn _tx_thread_get_system_state() ULONG {
     return _tx_thread_system_state;
 }
 
-pub fn _tx_time_get() callconv(.c) ULONG {
+pub fn _tx_time_get() ULONG {
     const prev = lockAcquire();
     defer lockRestore(prev);
     return @truncate(s_ticks);
 }
 
-pub fn _tx_time_set(new_time: ULONG) callconv(.c) void {
+pub fn _tx_time_set(new_time: ULONG) void {
     const prev = lockAcquire();
     defer lockRestore(prev);
     s_ticks = @intCast(new_time);
@@ -434,7 +434,7 @@ pub fn setAppDefine(cb: ?AppDefineFn) void {
     s_app_define = cb;
 }
 
-pub fn _tx_initialize_kernel_enter() callconv(.c) void {
+pub fn _tx_initialize_kernel_enter() void {
     _tx_thread_system_state = 1;
     if (s_app_define) |app_def| {
         app_def(&s_unused_mem);
@@ -452,14 +452,14 @@ pub fn _tx_initialize_kernel_enter() callconv(.c) void {
 }
 
 // Threads
-pub fn _tx_thread_identify() callconv(.c) ?*TxThread {
+pub fn _tx_thread_identify() ?*TxThread {
     return tl_self_thread orelse _tx_thread_current_ptr;
 }
 
 pub fn _tx_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -467,7 +467,7 @@ pub fn _tx_thread_create(
     preempt_threshold: UINT,
     time_slice: ULONG,
     auto_start: UINT,
-) callconv(.c) UINT {
+) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const entry_fn = entry_function orelse return TX_PTR_ERROR;
     const prev = lockAcquire();
@@ -509,7 +509,7 @@ pub fn _tx_thread_create(
 pub fn _txe_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -518,12 +518,12 @@ pub fn _txe_thread_create(
     time_slice: ULONG,
     auto_start: UINT,
     thread_cb_size: UINT,
-) callconv(.c) UINT {
+) UINT {
     if (thread_cb_size != @sizeOf(TxThread)) return TX_THREAD_ERROR;
     return _tx_thread_create(thread_opt, name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
 }
 
-pub fn _tx_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_delete(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -534,11 +534,11 @@ pub fn _tx_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _txe_thread_delete(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_delete(thread_opt: ?*TxThread) UINT {
     return _tx_thread_delete(thread_opt);
 }
 
-pub fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
+pub fn _tx_thread_sleep(timer_ticks: ULONG) UINT {
     const prev = lockAcquire();
     defer lockRestore(prev);
     const self = _tx_thread_identify();
@@ -564,12 +564,12 @@ pub fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub fn _tx_thread_relinquish() callconv(.c) void {
+pub fn _tx_thread_relinquish() void {
     const ts = c.timespec{ .sec = 0, .nsec = 100_000 };
     _ = c.nanosleep(&ts, null);
 }
 
-pub fn _tx_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_resume(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -578,11 +578,11 @@ pub fn _tx_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _txe_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_resume(thread_opt: ?*TxThread) UINT {
     return _tx_thread_resume(thread_opt);
 }
 
-pub fn _tx_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_suspend(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -593,11 +593,11 @@ pub fn _tx_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
     }
     return TX_SUCCESS;
 }
-pub fn _txe_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_suspend(thread_opt: ?*TxThread) UINT {
     return _tx_thread_suspend(thread_opt);
 }
 
-pub fn _tx_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_terminate(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -615,11 +615,11 @@ pub fn _tx_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
     }
     return TX_SUCCESS;
 }
-pub fn _txe_thread_terminate(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_terminate(thread_opt: ?*TxThread) UINT {
     return _tx_thread_terminate(thread_opt);
 }
 
-pub fn _tx_thread_reset(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_reset(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -628,11 +628,11 @@ pub fn _tx_thread_reset(thread_opt: ?*TxThread) callconv(.c) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _txe_thread_reset(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_reset(thread_opt: ?*TxThread) UINT {
     return _tx_thread_reset(thread_opt);
 }
 
-pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -647,7 +647,7 @@ pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _txe_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
+pub fn _txe_thread_wait_abort(thread_opt: ?*TxThread) UINT {
     return _tx_thread_wait_abort(thread_opt);
 }
 
@@ -661,7 +661,7 @@ pub fn _tx_thread_info_get(
     time_slice: ?*ULONG,
     next_thread: ?*?*TxThread,
     next_suspended_thread: ?*?*TxThread,
-) callconv(.c) UINT {
+) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC) return TX_THREAD_ERROR;
     if (name) |p| p.* = tp.tx_thread_name;
@@ -684,36 +684,36 @@ pub fn _txe_thread_info_get(
     time_slice: ?*ULONG,
     next_thread: ?*?*TxThread,
     next_suspended_thread: ?*?*TxThread,
-) callconv(.c) UINT {
+) UINT {
     return _tx_thread_info_get(thread_opt, name, state, run_count, priority, preemption_threshold, time_slice, next_thread, next_suspended_thread);
 }
 
-pub fn _tx_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority: ?*UINT) callconv(.c) UINT {
+pub fn _tx_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority: ?*UINT) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (old_priority) |p| p.* = tp.tx_thread_priority;
     tp.tx_thread_priority = new_priority;
     return TX_SUCCESS;
 }
-pub fn _txe_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority: ?*UINT) callconv(.c) UINT {
+pub fn _txe_thread_priority_change(thread_opt: ?*TxThread, new_priority: UINT, old_priority: ?*UINT) UINT {
     return _tx_thread_priority_change(thread_opt, new_priority, old_priority);
 }
-pub fn _tx_thread_preemption_change(thread_opt: ?*TxThread, new_t: UINT, old_t: ?*UINT) callconv(.c) UINT {
+pub fn _tx_thread_preemption_change(thread_opt: ?*TxThread, new_t: UINT, old_t: ?*UINT) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (old_t) |p| p.* = tp.tx_thread_preempt_threshold;
     tp.tx_thread_preempt_threshold = new_t;
     return TX_SUCCESS;
 }
-pub fn _txe_thread_preemption_change(thread_opt: ?*TxThread, new_t: UINT, old_t: ?*UINT) callconv(.c) UINT {
+pub fn _txe_thread_preemption_change(thread_opt: ?*TxThread, new_t: UINT, old_t: ?*UINT) UINT {
     return _tx_thread_preemption_change(thread_opt, new_t, old_t);
 }
-pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_s: ULONG, old_s: ?*ULONG) callconv(.c) UINT {
+pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_s: ULONG, old_s: ?*ULONG) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (old_s) |p| p.* = tp.tx_thread_time_slice;
     tp.tx_thread_time_slice = new_s;
     return TX_SUCCESS;
 }
 
-pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) void {
+pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) void {
     const tp = thread_opt orelse return;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -732,7 +732,7 @@ pub fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) void {
     }
 }
 
-pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) callconv(.c) void {
+pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) void {
     const tp = thread_opt orelse return;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -742,8 +742,8 @@ pub fn _tx_thread_system_resume(thread_opt: ?*TxThread) callconv(.c) void {
     lockNotify();
 }
 
-pub fn _tx_thread_system_preempt_check() callconv(.c) void {}
-pub fn _tx_thread_timeout(_: ULONG) callconv(.c) void {}
+pub fn _tx_thread_system_preempt_check() void {}
+pub fn _tx_thread_timeout(_: ULONG) void {}
 
 pub const sync = @import("posix_sync.zig");
 

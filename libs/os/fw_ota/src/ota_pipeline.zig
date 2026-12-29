@@ -234,14 +234,14 @@ fn stateFromCtx(ctx: ?*anyopaque) ?*State {
     return @ptrCast(@alignCast(raw));
 }
 
-fn otaPrepare(ctx: ?*anyopaque, total_bytes: u32) callconv(.c) u16 {
+fn otaPrepare(ctx: ?*anyopaque, total_bytes: u32) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     const cfg = st.activeCfg() orelse return impl.err.not_initialized;
     st.resetDownloadScratch();
     return cfg.flash.erase.?(cfg.flash.ctx, cfg.flash.inactive_bank_addr, total_bytes);
 }
 
-fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     const slice = data[0..len];
 
@@ -287,7 +287,7 @@ fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv
     return st.flashProgram(offset, slice);
 }
 
-fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     if (!st.bundle_mode) {
         return st.flashReadback(offset, dst[0..len]);
@@ -322,19 +322,19 @@ fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c)
     return Err.ok.raw();
 }
 
-fn otaReadFloor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) u16 {
+fn otaReadFloor(ctx: ?*anyopaque, out_floor: *u32) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     out_floor.* = st.floor;
     return Err.ok.raw();
 }
 
-fn otaCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) u16 {
+fn otaCommitFloor(ctx: ?*anyopaque, new_floor: u32) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     if (new_floor > st.floor) st.floor = new_floor;
     return Err.ok.raw();
 }
 
-fn otaCommit(ctx: ?*anyopaque, _: u32, bank_idx: u32, _: bool, _: u8) callconv(.c) u16 {
+fn otaCommit(ctx: ?*anyopaque, _: u32, bank_idx: u32, _: bool, _: u8) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     const cfg = st.activeCfg() orelse return impl.err.not_initialized;
     if (bank_idx > std.math.maxInt(u8)) return Err.invalid_arg.raw();

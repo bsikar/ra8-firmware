@@ -56,7 +56,7 @@ fn envReset(initial_floor: u32) void {
     s_env = .{ .floor = initial_floor };
 }
 
-fn mockPrepare(ctx: ?*anyopaque, hint: u32) callconv(.c) u16 {
+fn mockPrepare(ctx: ?*anyopaque, hint: u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     if (hint > test_buf_bytes) return err_mod.Err.invalid_size.raw();
     @memset(env.storage[0..hint], 0xFF);
@@ -65,26 +65,26 @@ fn mockPrepare(ctx: ?*anyopaque, hint: u32) callconv(.c) u16 {
     return err_mod.Err.ok.raw();
 }
 
-fn mockWrite(ctx: ?*anyopaque, off: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn mockWrite(ctx: ?*anyopaque, off: u32, data: [*]const u8, len: u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     @memcpy(env.storage[off..][0..len], data[0..len]);
     return err_mod.Err.ok.raw();
 }
 
-fn mockReadback(ctx: ?*anyopaque, off: u32, out: [*]u8, len: u32) callconv(.c) u16 {
+fn mockReadback(ctx: ?*anyopaque, off: u32, out: [*]u8, len: u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     @memcpy(out[0..len], env.storage[off..][0..len]);
     return err_mod.Err.ok.raw();
 }
 
-fn mockShaInit(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockShaInit(ctx: ?*anyopaque) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     @memset(&env.hash_acc, 0x5A);
     env.hash_pos = 0;
     return err_mod.Err.ok.raw();
 }
 
-fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
     while (i < len) : (i += 1) {
@@ -95,7 +95,7 @@ fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16
     return err_mod.Err.ok.raw();
 }
 
-fn mockShaFinal(ctx: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+fn mockShaFinal(ctx: ?*anyopaque, out: [*]u8) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     @memcpy(out[0..pl.sha256_bytes], &env.hash_acc);
     return err_mod.Err.ok.raw();
@@ -107,7 +107,7 @@ fn mockEcdsaVerify(
     digest: [*]const u8,
     sig: [*]const u8,
     sig_len: u32,
-) callconv(.c) u16 {
+) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     if (env.force_sig_fail or pubkey != test_pubkey or sig_len < pl.sha256_bytes) {
         return err_mod.Err.validation_failed.raw();
@@ -118,20 +118,20 @@ fn mockEcdsaVerify(
         err_mod.Err.validation_failed.raw();
 }
 
-fn mockReadFloor(ctx: ?*anyopaque, out_ver: *u32) callconv(.c) u16 {
+fn mockReadFloor(ctx: ?*anyopaque, out_ver: *u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     out_ver.* = env.floor;
     return err_mod.Err.ok.raw();
 }
 
-fn mockCommitFloor(ctx: ?*anyopaque, new_ver: u32) callconv(.c) u16 {
+fn mockCommitFloor(ctx: ?*anyopaque, new_ver: u32) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     env.commit_floor_calls += 1;
     if (new_ver > env.floor) env.floor = new_ver;
     return err_mod.Err.ok.raw();
 }
 
-fn mockCommit(ctx: ?*anyopaque, _: u32, _: u32, is_trial: bool, trial_budget: u8) callconv(.c) u16 {
+fn mockCommit(ctx: ?*anyopaque, _: u32, _: u32, is_trial: bool, trial_budget: u8) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     env.last_commit_is_trial = is_trial;
     env.last_trial_budget = trial_budget;
@@ -139,13 +139,13 @@ fn mockCommit(ctx: ?*anyopaque, _: u32, _: u32, is_trial: bool, trial_budget: u8
     return err_mod.Err.ok.raw();
 }
 
-fn mockConfirm(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockConfirm(ctx: ?*anyopaque) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     env.confirm_calls += 1;
     return err_mod.Err.ok.raw();
 }
 
-fn mockRollback(ctx: ?*anyopaque, reason: u16) callconv(.c) u16 {
+fn mockRollback(ctx: ?*anyopaque, reason: u16) u16 {
     const env: *TestEnv = @ptrCast(@alignCast(ctx.?));
     env.rollback_calls += 1;
     env.last_rollback_reason = reason;
@@ -615,15 +615,15 @@ test "verifyBundleSession detects TOCTOU header mutation between header and meta
         hash_pos: u32 = 0,
         rollback_calls: u32 = 0,
 
-        fn prep(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+        fn prep(_: ?*anyopaque, _: u32) u16 {
             return err_mod.Err.ok.raw();
         }
-        fn wr(ctx: ?*anyopaque, off: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+        fn wr(ctx: ?*anyopaque, off: u32, data: [*]const u8, len: u32) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             @memcpy(self.buf[off .. off + len], data[0..len]);
             return err_mod.Err.ok.raw();
         }
-        fn rb(ctx: ?*anyopaque, off: u32, out: [*]u8, len: u32) callconv(.c) u16 {
+        fn rb(ctx: ?*anyopaque, off: u32, out: [*]u8, len: u32) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             self.read_calls += 1;
             @memcpy(out[0..len], self.buf[off .. off + len]);
@@ -632,13 +632,13 @@ test "verifyBundleSession detects TOCTOU header mutation between header and meta
             }
             return err_mod.Err.ok.raw();
         }
-        fn hInit(ctx: ?*anyopaque) callconv(.c) u16 {
+        fn hInit(ctx: ?*anyopaque) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             @memset(&self.hash_acc, 0);
             self.hash_pos = 0;
             return err_mod.Err.ok.raw();
         }
-        fn hUpd(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+        fn hUpd(ctx: ?*anyopaque, data: [*]const u8, len: u32) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             for (0..len) |i| {
                 self.hash_acc[self.hash_pos % pl.sha256_bytes] ^= data[i];
@@ -646,25 +646,25 @@ test "verifyBundleSession detects TOCTOU header mutation between header and meta
             }
             return err_mod.Err.ok.raw();
         }
-        fn hFin(ctx: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+        fn hFin(ctx: ?*anyopaque, out: [*]u8) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             @memcpy(out[0..pl.sha256_bytes], &self.hash_acc);
             return err_mod.Err.ok.raw();
         }
-        fn ecdsa(_: ?*anyopaque, _: u32, _: [*]const u8, _: [*]const u8, _: u32) callconv(.c) u16 {
+        fn ecdsa(_: ?*anyopaque, _: u32, _: [*]const u8, _: [*]const u8, _: u32) u16 {
             return err_mod.Err.ok.raw();
         }
-        fn rFloor(_: ?*anyopaque, out: *u32) callconv(.c) u16 {
+        fn rFloor(_: ?*anyopaque, out: *u32) u16 {
             out.* = 0;
             return err_mod.Err.ok.raw();
         }
-        fn cFloor(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+        fn cFloor(_: ?*anyopaque, _: u32) u16 {
             return err_mod.Err.ok.raw();
         }
-        fn cmt(_: ?*anyopaque, _: u32, _: u32, _: bool, _: u8) callconv(.c) u16 {
+        fn cmt(_: ?*anyopaque, _: u32, _: u32, _: bool, _: u8) u16 {
             return err_mod.Err.ok.raw();
         }
-        fn rbCb(ctx: ?*anyopaque, _: u16) callconv(.c) u16 {
+        fn rbCb(ctx: ?*anyopaque, _: u16) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             self.rollback_calls += 1;
             return err_mod.Err.ok.raw();

@@ -94,14 +94,14 @@ fn testResetHook() void {
     reset_hook_calls += 1;
 }
 
-fn netOpen(_: ?*anyopaque, _: [*:0]const u8, out_len: *u32) callconv(.c) u16 {
+fn netOpen(_: ?*anyopaque, _: [*:0]const u8, out_len: *u32) u16 {
     model.open_calls += 1;
     if (model.open_status != ok) return model.open_status;
     out_len.* = model.advertised_len;
     return ok;
 }
 
-fn netRead(_: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) callconv(.c) u16 {
+fn netRead(_: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) u16 {
     if (model.read_status != ok) return model.read_status;
     if (model.starve) {
         out_got.* = 0;
@@ -116,19 +116,19 @@ fn netRead(_: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) callconv(.c) u16
     return ok;
 }
 
-fn netClose(_: ?*anyopaque) callconv(.c) u16 {
+fn netClose(_: ?*anyopaque) u16 {
     model.close_calls += 1;
     return ok;
 }
 
-fn shaInit(_: ?*anyopaque) callconv(.c) u16 {
+fn shaInit(_: ?*anyopaque) u16 {
     model.sha_init_calls += 1;
     if (model.sha_init_status != ok) return model.sha_init_status;
     model.fed_len = 0;
     return ok;
 }
 
-fn shaUpdate(_: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn shaUpdate(_: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     if (model.sha_update_status != ok) return model.sha_update_status;
     const take = @min(@as(usize, len), model.fed.len - model.fed_len);
     @memcpy(model.fed[model.fed_len..][0..take], data[0..take]);
@@ -136,7 +136,7 @@ fn shaUpdate(_: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
     return ok;
 }
 
-fn shaFinal(_: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+fn shaFinal(_: ?*anyopaque, out: [*]u8) u16 {
     if (model.sha_final_status != ok) return model.sha_final_status;
     @memcpy(out[0..32], &model.digest);
     return ok;
@@ -148,19 +148,19 @@ fn ecdsaVerify(
     digest: [*]const u8,
     _: [*]const u8,
     sig_len: u32,
-) callconv(.c) u16 {
+) u16 {
     model.ecdsa_pubkey = pubkey;
     model.ecdsa_sig_len = sig_len;
     @memcpy(&model.signed_material, digest[0..32]);
     return model.ecdsa_status;
 }
 
-fn flashErase(_: ?*anyopaque, _: u32, _: u32) callconv(.c) u16 {
+fn flashErase(_: ?*anyopaque, _: u32, _: u32) u16 {
     model.erase_calls += 1;
     return model.erase_status;
 }
 
-fn flashProgram(_: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn flashProgram(_: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) u16 {
     if (model.program_status != ok) return model.program_status;
     const at: usize = @intCast(addr);
     const take = @min(@as(usize, len), model.bank.len - at);
@@ -169,14 +169,14 @@ fn flashProgram(_: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) callconv
     return ok;
 }
 
-fn flashSetStartup(_: ?*anyopaque, index: u8, enable: bool) callconv(.c) u16 {
+fn flashSetStartup(_: ?*anyopaque, index: u8, enable: bool) u16 {
     if (model.set_startup_status != ok) return model.set_startup_status;
     model.startup_index = index;
     model.startup_enabled = enable;
     return ok;
 }
 
-fn flashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn flashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) u16 {
     if (model.readback_status != ok) return model.readback_status;
     const at: usize = @intCast(addr);
     const take = @min(@as(usize, len), model.bank.len - at);
@@ -184,7 +184,7 @@ fn flashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv(.c) u
     return ok;
 }
 
-fn onProgress(snapshot: ?*const anyopaque) callconv(.c) void {
+fn onProgress(snapshot: ?*const anyopaque) void {
     model.progress_calls += 1;
     const typed: *const impl.Progress = @ptrCast(@alignCast(snapshot.?));
     model.last_progress = typed.*;
@@ -733,7 +733,7 @@ var real_sha_active: bool = false;
 var real_ecdsa_expect: [32]u8 = @splat(0);
 var real_ecdsa_check: bool = false;
 
-fn realShaInit(_: ?*anyopaque) callconv(.c) u16 {
+fn realShaInit(_: ?*anyopaque) u16 {
     model.sha_init_calls += 1;
     if (model.sha_init_status != ok) return model.sha_init_status;
     real_sha_ctx = std.crypto.hash.sha2.Sha256.init(.{});
@@ -741,13 +741,13 @@ fn realShaInit(_: ?*anyopaque) callconv(.c) u16 {
     return ok;
 }
 
-fn realShaUpdate(_: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn realShaUpdate(_: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     if (model.sha_update_status != ok) return model.sha_update_status;
     real_sha_ctx.update(data[0..len]);
     return ok;
 }
 
-fn realShaFinal(_: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+fn realShaFinal(_: ?*anyopaque, out: [*]u8) u16 {
     if (model.sha_final_status != ok) return model.sha_final_status;
     var digest: [32]u8 = undefined;
     real_sha_ctx.final(&digest);
@@ -762,7 +762,7 @@ fn realEcdsaVerify(
     digest: [*]const u8,
     _: [*]const u8,
     sig_len: u32,
-) callconv(.c) u16 {
+) u16 {
     model.ecdsa_pubkey = pubkey;
     model.ecdsa_sig_len = sig_len;
     @memcpy(&model.signed_material, digest[0..32]);
@@ -1013,7 +1013,7 @@ test "RA8U bundle rejects tampered payload, bad signature, missing fw_app, and d
 test "raw download >= header_bytes keeps page-aligned flash writes intact" {
     reset();
     const StrictMram = struct {
-        fn program(_: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+        fn program(_: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) u16 {
             if ((addr & 31) != 0) return impl.err.invalid_arg;
             if ((len & 31) != 0) return impl.err.invalid_arg;
             return flashProgram(null, addr, data, len);

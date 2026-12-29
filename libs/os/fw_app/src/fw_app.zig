@@ -75,13 +75,13 @@ pub const WidgetEvent = opaque {};
 
 /// App lifecycle callbacks (`fw_app_vtable_t`).
 pub const Vtable = extern struct {
-    init: ?*const fn (app: *App) callconv(.c) u16 = null,
-    on_enter: ?*const fn (app: *App) callconv(.c) void = null,
-    tick: ?*const fn (app: *App) callconv(.c) void = null,
-    render: ?*const fn (app: *const App) callconv(.c) void = null,
-    on_input: ?*const fn (app: *App, event: *const WidgetEvent) callconv(.c) bool = null,
-    on_leave: ?*const fn (app: *App) callconv(.c) void = null,
-    deinit: ?*const fn (app: *App) callconv(.c) void = null,
+    init: ?*const fn (app: *App) u16 = null,
+    on_enter: ?*const fn (app: *App) void = null,
+    tick: ?*const fn (app: *App) void = null,
+    render: ?*const fn (app: *const App) void = null,
+    on_input: ?*const fn (app: *App, event: *const WidgetEvent) bool = null,
+    on_leave: ?*const fn (app: *App) void = null,
+    deinit: ?*const fn (app: *App) void = null,
 };
 
 /// One app instance and its metadata (`fw_app_t`, caller-owned static).

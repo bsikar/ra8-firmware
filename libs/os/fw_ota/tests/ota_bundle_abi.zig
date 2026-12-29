@@ -41,14 +41,14 @@ fn testResetHook() void {
     s_reset_calls += 1;
 }
 
-fn mockNetOpen(ctx: ?*anyopaque, _: [*:0]const u8, out_len: *u32) callconv(.c) u16 {
+fn mockNetOpen(ctx: ?*anyopaque, _: [*:0]const u8, out_len: *u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     out_len.* = env.advertised_len_override orelse @as(u32, @intCast(env.stream.len));
     env.stream_pos = 0;
     return err_code.ok;
 }
 
-fn mockNetRead(ctx: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) callconv(.c) u16 {
+fn mockNetRead(ctx: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     const left = env.stream.len - env.stream_pos;
     const take = @min(left, cap);
@@ -60,18 +60,18 @@ fn mockNetRead(ctx: ?*anyopaque, dst: [*]u8, cap: u32, out_got: *u32) callconv(.
     return err_code.ok;
 }
 
-fn mockNetClose(_: ?*anyopaque) callconv(.c) u16 {
+fn mockNetClose(_: ?*anyopaque) u16 {
     return err_code.ok;
 }
 
-fn mockShaInit(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockShaInit(ctx: ?*anyopaque) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     env.sha_acc = 0x811C9DC5;
     env.sha_count = 0;
     return err_code.ok;
 }
 
-fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
     while (i < len) : (i += 1) {
@@ -82,7 +82,7 @@ fn mockShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16
     return err_code.ok;
 }
 
-fn mockShaFinal(ctx: ?*anyopaque, out_digest: [*]u8) callconv(.c) u16 {
+fn mockShaFinal(ctx: ?*anyopaque, out_digest: [*]u8) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
     while (i < fw_ota.sha256_bytes) : (i += 1) {
@@ -105,21 +105,21 @@ fn mockEcdsa(
     _: [*]const u8,
     _: [*]const u8,
     sig_len: u32,
-) callconv(.c) u16 {
+) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     if (pubkey != test_pubkey) return err_code.validation_failed;
     env.ecdsa_sig_len = sig_len;
     return if (env.reject_sig) err_code.validation_failed else err_code.ok;
 }
 
-fn mockFlashErase(ctx: ?*anyopaque, _: u32, len: u32) callconv(.c) u16 {
+fn mockFlashErase(ctx: ?*anyopaque, _: u32, len: u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     if (len > test_bank_bytes) return err_code.invalid_size;
     @memset(&env.bank, 0xFF);
     return err_code.ok;
 }
 
-fn mockFlashProgram(ctx: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn mockFlashProgram(ctx: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     const off: usize = addr - test_bank_addr;
     if (off + len > test_bank_bytes) return err_code.invalid_size;
@@ -128,14 +128,14 @@ fn mockFlashProgram(ctx: ?*anyopaque, addr: u32, data: [*]const u8, len: u32) ca
     return err_code.ok;
 }
 
-fn mockFlashSetStartup(ctx: ?*anyopaque, idx: u8, enable: bool) callconv(.c) u16 {
+fn mockFlashSetStartup(ctx: ?*anyopaque, idx: u8, enable: bool) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     env.startup_idx = idx;
     env.startup_en = enable;
     return err_code.ok;
 }
 
-fn mockFlashReadback(ctx: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn mockFlashReadback(ctx: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) u16 {
     const env: *OtaBundleEnv = @ptrCast(@alignCast(ctx.?));
     const off: usize = addr - test_bank_addr;
     if (off + len > test_bank_bytes) return err_code.invalid_size;

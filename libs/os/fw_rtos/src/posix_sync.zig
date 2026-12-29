@@ -54,7 +54,7 @@ const lockWait = root.lockWait;
 const timedOut = root.timedOut;
 
 // Mutexes
-pub fn _tx_mutex_create(mutex_opt: ?*TxMutex, name_ptr: ?[*:0]u8, inherit: UINT) callconv(.c) UINT {
+pub fn _tx_mutex_create(mutex_opt: ?*TxMutex, name_ptr: ?[*:0]u8, inherit: UINT) UINT {
     const mp = mutex_opt orelse return TX_MUTEX_ERROR;
     mp.* = .{};
     mp.tx_mutex_id = TX_MUTEX_ID;
@@ -62,11 +62,11 @@ pub fn _tx_mutex_create(mutex_opt: ?*TxMutex, name_ptr: ?[*:0]u8, inherit: UINT)
     mp.tx_mutex_inherit = inherit;
     return TX_SUCCESS;
 }
-pub fn _txe_mutex_create(mutex_opt: ?*TxMutex, name_ptr: ?[*:0]u8, inherit: UINT, sz: UINT) callconv(.c) UINT {
+pub fn _txe_mutex_create(mutex_opt: ?*TxMutex, name_ptr: ?[*:0]u8, inherit: UINT, sz: UINT) UINT {
     if (sz != @sizeOf(TxMutex)) return TX_MUTEX_ERROR;
     return _tx_mutex_create(mutex_opt, name_ptr, inherit);
 }
-pub fn _tx_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
+pub fn _tx_mutex_delete(mutex_opt: ?*TxMutex) UINT {
     const mp = mutex_opt orelse return TX_MUTEX_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -78,7 +78,7 @@ pub fn _tx_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
 pub fn _txe_mutex_delete(mutex_opt: ?*TxMutex) UINT {
     return _tx_mutex_delete(mutex_opt);
 }
-pub fn _tx_mutex_get(mutex_opt: ?*TxMutex, wait_option: ULONG) callconv(.c) UINT {
+pub fn _tx_mutex_get(mutex_opt: ?*TxMutex, wait_option: ULONG) UINT {
     const mp = mutex_opt orelse return TX_MUTEX_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -94,10 +94,10 @@ pub fn _tx_mutex_get(mutex_opt: ?*TxMutex, wait_option: ULONG) callconv(.c) UINT
     mp.tx_mutex_ownership_count += 1;
     return TX_SUCCESS;
 }
-pub fn _txe_mutex_get(mutex_opt: ?*TxMutex, wait_option: ULONG) callconv(.c) UINT {
+pub fn _txe_mutex_get(mutex_opt: ?*TxMutex, wait_option: ULONG) UINT {
     return _tx_mutex_get(mutex_opt, wait_option);
 }
-pub fn _tx_mutex_put(mutex_opt: ?*TxMutex) callconv(.c) UINT {
+pub fn _tx_mutex_put(mutex_opt: ?*TxMutex) UINT {
     const mp = mutex_opt orelse return TX_MUTEX_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -110,7 +110,7 @@ pub fn _tx_mutex_put(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     }
     return TX_SUCCESS;
 }
-pub fn _txe_mutex_put(mutex_opt: ?*TxMutex) callconv(.c) UINT {
+pub fn _txe_mutex_put(mutex_opt: ?*TxMutex) UINT {
     return _tx_mutex_put(mutex_opt);
 }
 pub fn _tx_mutex_info_get(mutex_opt: ?*TxMutex, name: ?*?[*:0]u8, count: ?*ULONG, owner: ?*?*TxThread, first_s: ?*?*TxThread, susp_cnt: ?*ULONG, next_m: ?*?*TxMutex) UINT {
@@ -132,7 +132,7 @@ pub fn _tx_mutex_prioritize(mutex_opt: ?*TxMutex) UINT {
 }
 
 // Semaphores
-pub fn _tx_semaphore_create(sem_opt: ?*TxSemaphore, name_ptr: ?[*:0]u8, initial_count: ULONG) callconv(.c) UINT {
+pub fn _tx_semaphore_create(sem_opt: ?*TxSemaphore, name_ptr: ?[*:0]u8, initial_count: ULONG) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     sp.* = .{};
     sp.tx_semaphore_id = TX_SEMAPHORE_ID;
@@ -140,11 +140,11 @@ pub fn _tx_semaphore_create(sem_opt: ?*TxSemaphore, name_ptr: ?[*:0]u8, initial_
     sp.tx_semaphore_count = initial_count;
     return TX_SUCCESS;
 }
-pub fn _txe_semaphore_create(sem_opt: ?*TxSemaphore, name_ptr: ?[*:0]u8, initial_count: ULONG, sz: UINT) callconv(.c) UINT {
+pub fn _txe_semaphore_create(sem_opt: ?*TxSemaphore, name_ptr: ?[*:0]u8, initial_count: ULONG, sz: UINT) UINT {
     if (sz != @sizeOf(TxSemaphore)) return TX_SEMAPHORE_ERROR;
     return _tx_semaphore_create(sem_opt, name_ptr, initial_count);
 }
-pub fn _tx_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
+pub fn _tx_semaphore_delete(sem_opt: ?*TxSemaphore) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -156,7 +156,7 @@ pub fn _tx_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
 pub fn _txe_semaphore_delete(sem_opt: ?*TxSemaphore) UINT {
     return _tx_semaphore_delete(sem_opt);
 }
-pub fn _tx_semaphore_get(sem_opt: ?*TxSemaphore, wait_option: ULONG) callconv(.c) UINT {
+pub fn _tx_semaphore_get(sem_opt: ?*TxSemaphore, wait_option: ULONG) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -170,10 +170,10 @@ pub fn _tx_semaphore_get(sem_opt: ?*TxSemaphore, wait_option: ULONG) callconv(.c
     sp.tx_semaphore_count -= 1;
     return TX_SUCCESS;
 }
-pub fn _txe_semaphore_get(sem_opt: ?*TxSemaphore, wait_option: ULONG) callconv(.c) UINT {
+pub fn _txe_semaphore_get(sem_opt: ?*TxSemaphore, wait_option: ULONG) UINT {
     return _tx_semaphore_get(sem_opt, wait_option);
 }
-pub fn _tx_semaphore_put(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
+pub fn _tx_semaphore_put(sem_opt: ?*TxSemaphore) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -182,7 +182,7 @@ pub fn _tx_semaphore_put(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _txe_semaphore_put(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
+pub fn _txe_semaphore_put(sem_opt: ?*TxSemaphore) UINT {
     return _tx_semaphore_put(sem_opt);
 }
 pub fn _tx_semaphore_ceiling_put(sem_opt: ?*TxSemaphore, ceiling: ULONG) UINT {
@@ -194,7 +194,7 @@ pub fn _tx_semaphore_ceiling_put(sem_opt: ?*TxSemaphore, ceiling: ULONG) UINT {
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _tx_semaphore_info_get(sem_opt: ?*TxSemaphore, name: ?*?[*:0]u8, cur: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_s: ?*?*TxSemaphore) callconv(.c) UINT {
+pub fn _tx_semaphore_info_get(sem_opt: ?*TxSemaphore, name: ?*?[*:0]u8, cur: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_s: ?*?*TxSemaphore) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -296,7 +296,7 @@ pub fn _tx_event_flags_info_get(group_opt: ?*TxEventFlagsGroup, name: ?*?[*:0]u8
 }
 
 // Queues (using TxQueue's embedded ring indices)
-pub fn _tx_queue_create(qp_opt: ?*TxQueue, name_ptr: ?[*:0]u8, msg_sz: UINT, q_start: ?*anyopaque, q_bytes: ULONG) callconv(.c) UINT {
+pub fn _tx_queue_create(qp_opt: ?*TxQueue, name_ptr: ?[*:0]u8, msg_sz: UINT, q_start: ?*anyopaque, q_bytes: ULONG) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const sp = q_start orelse return TX_PTR_ERROR;
     if (msg_sz == 0 or msg_sz > 16) return TX_SIZE_ERROR;
@@ -317,7 +317,7 @@ pub fn _txe_queue_create(qp_opt: ?*TxQueue, name_ptr: ?[*:0]u8, msg_sz: UINT, q_
     if (sz != @sizeOf(TxQueue)) return TX_QUEUE_ERROR;
     return _tx_queue_create(qp_opt, name_ptr, msg_sz, q_start, q_bytes);
 }
-pub fn _tx_queue_delete(qp_opt: ?*TxQueue) callconv(.c) UINT {
+pub fn _tx_queue_delete(qp_opt: ?*TxQueue) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -358,7 +358,7 @@ fn qSend(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front: bool) UI
     lockNotify();
     return TX_SUCCESS;
 }
-pub fn _tx_queue_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _tx_queue_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: ULONG) UINT {
     return qSend(qp_opt orelse return TX_QUEUE_ERROR, src, wait_option, false);
 }
 pub fn _txe_queue_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: ULONG) UINT {
@@ -370,7 +370,7 @@ pub fn _tx_queue_front_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: UL
 pub fn _txe_queue_front_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: ULONG) UINT {
     return _tx_queue_front_send(qp_opt, src, wait_option);
 }
-pub fn _tx_queue_receive(qp_opt: ?*TxQueue, dst_opt: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _tx_queue_receive(qp_opt: ?*TxQueue, dst_opt: ?*anyopaque, wait_option: ULONG) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const dst_p = dst_opt orelse return TX_PTR_ERROR;
     const dst: [*]u8 = @ptrCast(dst_p);
@@ -396,7 +396,7 @@ pub fn _tx_queue_receive(qp_opt: ?*TxQueue, dst_opt: ?*anyopaque, wait_option: U
 pub fn _txe_queue_receive(qp_opt: ?*TxQueue, dst: ?*anyopaque, wait_option: ULONG) UINT {
     return _tx_queue_receive(qp_opt, dst, wait_option);
 }
-pub fn _tx_queue_flush(qp_opt: ?*TxQueue) callconv(.c) UINT {
+pub fn _tx_queue_flush(qp_opt: ?*TxQueue) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -411,7 +411,7 @@ pub fn _tx_queue_flush(qp_opt: ?*TxQueue) callconv(.c) UINT {
 pub fn _txe_queue_flush(qp_opt: ?*TxQueue) UINT {
     return _tx_queue_flush(qp_opt);
 }
-pub fn _tx_queue_info_get(qp_opt: ?*TxQueue, name: ?*?[*:0]u8, enq: ?*ULONG, avail: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_q: ?*?*TxQueue) callconv(.c) UINT {
+pub fn _tx_queue_info_get(qp_opt: ?*TxQueue, name: ?*?[*:0]u8, enq: ?*ULONG, avail: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_q: ?*?*TxQueue) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -433,7 +433,7 @@ pub fn _tx_queue_prioritize(qp_opt: ?*TxQueue) UINT {
 }
 
 // Timers
-pub fn _tx_timer_create(tm_opt: ?*TxTimer, name_ptr: ?[*:0]u8, cb: ?*const fn (ULONG) callconv(.c) void, param: ULONG, init_t: ULONG, resch_t: ULONG, auto_act: UINT) callconv(.c) UINT {
+pub fn _tx_timer_create(tm_opt: ?*TxTimer, name_ptr: ?[*:0]u8, cb: ?*const fn (ULONG) void, param: ULONG, init_t: ULONG, resch_t: ULONG, auto_act: UINT) UINT {
     const tm = tm_opt orelse return 0x15;
     if (init_t == 0) return 0x15;
     const prev = lockAcquire();
@@ -464,7 +464,7 @@ pub fn _txe_timer_create(tm_opt: ?*TxTimer, name_ptr: ?[*:0]u8, cb: ?*const fn (
     if (sz != @sizeOf(TxTimer)) return 0x15;
     return _tx_timer_create(tm_opt, name_ptr, cb, param, init_t, resch_t, auto_act);
 }
-pub fn _tx_timer_delete(tm_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _tx_timer_delete(tm_opt: ?*TxTimer) UINT {
     const tm = tm_opt orelse return 0x15;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -477,7 +477,7 @@ pub fn _tx_timer_delete(tm_opt: ?*TxTimer) callconv(.c) UINT {
 pub fn _txe_timer_delete(tm_opt: ?*TxTimer) UINT {
     return _tx_timer_delete(tm_opt);
 }
-pub fn _tx_timer_activate(tm_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _tx_timer_activate(tm_opt: ?*TxTimer) UINT {
     const tm = tm_opt orelse return 0x15;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -491,7 +491,7 @@ pub fn _tx_timer_activate(tm_opt: ?*TxTimer) callconv(.c) UINT {
 pub fn _txe_timer_activate(tm_opt: ?*TxTimer) UINT {
     return _tx_timer_activate(tm_opt);
 }
-pub fn _tx_timer_deactivate(tm_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _tx_timer_deactivate(tm_opt: ?*TxTimer) UINT {
     const tm = tm_opt orelse return 0x15;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -502,7 +502,7 @@ pub fn _tx_timer_deactivate(tm_opt: ?*TxTimer) callconv(.c) UINT {
 pub fn _txe_timer_deactivate(tm_opt: ?*TxTimer) UINT {
     return _tx_timer_deactivate(tm_opt);
 }
-pub fn _tx_timer_change(tm_opt: ?*TxTimer, init_t: ULONG, resch_t: ULONG) callconv(.c) UINT {
+pub fn _tx_timer_change(tm_opt: ?*TxTimer, init_t: ULONG, resch_t: ULONG) UINT {
     const tm = tm_opt orelse return 0x15;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -514,7 +514,7 @@ pub fn _tx_timer_change(tm_opt: ?*TxTimer, init_t: ULONG, resch_t: ULONG) callco
 pub fn _txe_timer_change(tm_opt: ?*TxTimer, init_t: ULONG, resch_t: ULONG) UINT {
     return _tx_timer_change(tm_opt, init_t, resch_t);
 }
-pub fn _tx_timer_info_get(tm_opt: ?*TxTimer, name: ?*?[*:0]u8, active: ?*UINT, rem: ?*ULONG, resch: ?*ULONG, next_t: ?*?*TxTimer) callconv(.c) UINT {
+pub fn _tx_timer_info_get(tm_opt: ?*TxTimer, name: ?*?[*:0]u8, active: ?*UINT, rem: ?*ULONG, resch: ?*ULONG, next_t: ?*?*TxTimer) UINT {
     const tm = tm_opt orelse return 0x15;
     const prev = lockAcquire();
     defer lockRestore(prev);
@@ -536,7 +536,7 @@ const BlockHdr = extern struct { magic: usize, pool: ?*TxBlockPool, used: usize 
 const byte_magic: usize = 0x5A48_4259;
 const block_magic: usize = 0x5A48_424C;
 
-pub fn _tx_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?*anyopaque, sz: ULONG) callconv(.c) UINT {
+pub fn _tx_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?*anyopaque, sz: ULONG) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
     _ = start_p;
     bp.* = .{};
@@ -546,11 +546,11 @@ pub fn _tx_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?
     bp.tx_byte_pool_size = sz;
     return TX_SUCCESS;
 }
-pub fn _txe_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?*anyopaque, sz: ULONG, cb_sz: UINT) callconv(.c) UINT {
+pub fn _txe_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?*anyopaque, sz: ULONG, cb_sz: UINT) UINT {
     if (cb_sz != @sizeOf(TxBytePool)) return TX_POOL_ERROR;
     return _tx_byte_pool_create(bp_opt, name_ptr, start_p, sz);
 }
-pub fn _tx_byte_pool_delete(bp_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _tx_byte_pool_delete(bp_opt: ?*TxBytePool) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
     bp.tx_byte_pool_id = 0;
     return TX_SUCCESS;
@@ -558,7 +558,7 @@ pub fn _tx_byte_pool_delete(bp_opt: ?*TxBytePool) callconv(.c) UINT {
 pub fn _txe_byte_pool_delete(bp_opt: ?*TxBytePool) UINT {
     return _tx_byte_pool_delete(bp_opt);
 }
-pub fn _tx_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz: ULONG, wait_opt: ULONG) callconv(.c) UINT {
+pub fn _tx_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz: ULONG, wait_opt: ULONG) UINT {
     _ = wait_opt;
     const bp = bp_opt orelse return TX_POOL_ERROR;
     const out = mem_opt orelse return TX_PTR_ERROR;
@@ -573,10 +573,10 @@ pub fn _tx_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz: ULONG
     out.* = @ptrFromInt(@intFromPtr(raw) + @sizeOf(ByteHdr));
     return TX_SUCCESS;
 }
-pub fn _txe_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz: ULONG, wait_opt: ULONG) callconv(.c) UINT {
+pub fn _txe_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz: ULONG, wait_opt: ULONG) UINT {
     return _tx_byte_allocate(bp_opt, mem_opt, sz, wait_opt);
 }
-pub fn _tx_byte_release(ptr_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _tx_byte_release(ptr_opt: ?*anyopaque) UINT {
     const ptr = ptr_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(ByteHdr)) return TX_PTR_ERROR;
@@ -591,10 +591,10 @@ pub fn _tx_byte_release(ptr_opt: ?*anyopaque) callconv(.c) UINT {
     c.free(raw);
     return TX_SUCCESS;
 }
-pub fn _txe_byte_release(ptr_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _txe_byte_release(ptr_opt: ?*anyopaque) UINT {
     return _tx_byte_release(ptr_opt);
 }
-pub fn _tx_byte_pool_info_get(bp_opt: ?*TxBytePool, name: ?*?[*:0]u8, avail: ?*ULONG, frags: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_p: ?*?*TxBytePool) callconv(.c) UINT {
+pub fn _tx_byte_pool_info_get(bp_opt: ?*TxBytePool, name: ?*?[*:0]u8, avail: ?*ULONG, frags: ?*ULONG, first_s: ?*?*TxThread, susp: ?*ULONG, next_p: ?*?*TxBytePool) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
     if (name) |p| p.* = bp.tx_byte_pool_name;
     if (avail) |p| p.* = bp.tx_byte_pool_available;
