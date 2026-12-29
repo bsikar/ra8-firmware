@@ -23,7 +23,7 @@ fn ulptRegs(ch: u8) *volatile soc.ulpt.RUlptRegs {
     return @ptrCast(soc.ulpt.ra8_ulpt(ch).?);
 }
 
-fn stubUlptCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubUlptCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     ulpt_cb_count += 1;
     ulpt_cb_last_ch = ch;

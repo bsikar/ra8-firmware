@@ -41,7 +41,7 @@ fn eventCb(
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
-) callconv(.c) void {
+) void {
     event.calls += 1;
     event.ctx = ctx;
     event.event_id = event_id;
@@ -64,7 +64,7 @@ fn eventBase() []const u8 {
     return std.mem.sliceTo(&event.base, 0);
 }
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     _ = byte;
 }
@@ -78,8 +78,8 @@ fn logDeinit() void {
     fw_core.log.setByteSink(null, null);
 }
 
-const CtxBufferRowFn = *const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) c_int;
-const SdioRowFn = *const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int;
+const CtxBufferRowFn = *const fn (?*anyopaque, ?[*]u8, u16) c_int;
+const SdioRowFn = *const fn (?*anyopaque, u32, ?[*]u8, u16, bool) c_int;
 
 fn driveCtxBufferRow(row: CtxBufferRowFn) !void {
     var ctx: u8 = 0;

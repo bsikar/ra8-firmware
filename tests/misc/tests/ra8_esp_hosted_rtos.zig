@@ -37,12 +37,12 @@ fn cleanupPort() void {
     }
 }
 
-fn timerCb(arg: ?*anyopaque) callconv(.c) void {
+fn timerCb(arg: ?*anyopaque) void {
     _ = arg;
     timer_hits += 1;
 }
 
-fn threadBody(arg: ?*const anyopaque) callconv(.c) void {
+fn threadBody(arg: ?*const anyopaque) void {
     thread_arg_seen = arg;
 }
 

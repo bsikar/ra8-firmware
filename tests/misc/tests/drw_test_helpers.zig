@@ -95,7 +95,7 @@ pub const Ra8DrwGradient = extern struct {
     color2_argb8888: u32 = 0,
 };
 
-pub const Ra8DrwEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8DrwEventFn = ?*const fn (?*anyopaque, u32) void;
 
 // DFU, Decompression Limits, Comic, EPUB, and Miniz
 

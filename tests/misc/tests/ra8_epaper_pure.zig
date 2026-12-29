@@ -24,7 +24,7 @@ const test_lut_word0: usize = 12;
 const test_lut_word1: usize = 13;
 const test_offgrid_w: u16 = 40;
 
-fn pureBusXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) err.Err {
+fn pureBusXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) err.Err {
     _ = ctx;
     _ = tx;
     if (rx != null) {

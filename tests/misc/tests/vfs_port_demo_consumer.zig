@@ -59,7 +59,7 @@ fn bind() !void {
     try std.testing.expectEqual(c.ok, c.fw_fs_ra8_vfs_init(&fs, &adapter, &cfg));
 }
 
-fn validateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
+fn validateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) c.Ra8Err {
     _ = ctx;
     var actual: [consumer_staged.len]u8 = @splat(0);
     var got: u32 = 0;

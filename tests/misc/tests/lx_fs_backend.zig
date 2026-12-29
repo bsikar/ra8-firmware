@@ -37,7 +37,7 @@ fn resetLevelx() !void {
     );
 }
 
-fn roundtripListCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn roundtripListCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;
@@ -80,7 +80,7 @@ test "lx_fs_backend: capacity = blocks * (phys_per_block - 1)" {
     try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var block_count: u64 = 0;
     var block_size: u32 = 0;
-    const raw_get_cap: *const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) c.Ra8Err = @ptrCast(be.get_capacity.?);
+    const raw_get_cap: *const fn (?*anyopaque, ?*u64, ?*u32) c.Ra8Err = @ptrCast(be.get_capacity.?);
     try std.testing.expectEqual(c.null_ptr, raw_get_cap(be.ctx, null, &block_size));
     try std.testing.expectEqual(c.null_ptr, raw_get_cap(be.ctx, &block_count, null));
     try std.testing.expectEqual(c.ok, be.get_capacity.?(be.ctx, &block_count, &block_size));
@@ -126,8 +126,8 @@ test "lx_fs_backend: range guards + injected write fault" {
     var be: c.Ra8FsBackend = .{};
     try std.testing.expectEqual(c.ok, c.lx_fs_backend_bind(&nor_flash, &be));
     var buf: [lxfsbe_sector_bytes]u8 = @splat(0);
-    const raw_read: *const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) c.Ra8Err = @ptrCast(be.read_block.?);
-    const raw_write: *const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) c.Ra8Err = @ptrCast(be.write_block.?);
+    const raw_read: *const fn (?*anyopaque, u64, u32, ?[*]u8) c.Ra8Err = @ptrCast(be.read_block.?);
+    const raw_write: *const fn (?*anyopaque, u64, u32, ?[*]const u8) c.Ra8Err = @ptrCast(be.write_block.?);
     try std.testing.expectEqual(c.null_ptr, raw_read(null, 0, 1, &buf));
     try std.testing.expectEqual(c.null_ptr, raw_read(be.ctx, 0, 1, null));
     try std.testing.expectEqual(c.null_ptr, raw_write(null, 0, 1, &buf));

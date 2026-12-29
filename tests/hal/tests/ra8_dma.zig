@@ -25,7 +25,7 @@ fn resetState() !void {
     complete_last_ctx = 0;
 }
 
-fn stubComplete(ctx: ?*anyopaque) callconv(.c) void {
+fn stubComplete(ctx: ?*anyopaque) void {
     complete_count += 1;
     if (ctx) |p| {
         const val_ptr: *const i32 = @ptrCast(@alignCast(p));

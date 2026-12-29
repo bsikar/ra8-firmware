@@ -169,7 +169,7 @@ pub const Ra8CsEntryHdr = fw_cache_store.EntryHeader;
 pub const fw_cache_store_init = fw_cache_store.fw_cache_store_init;
 pub const fw_cache_store_put = fw_cache_store.fw_cache_store_put;
 pub const fw_cache_store_get = fw_cache_store.fw_cache_store_get;
-pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, dst: [*]u8, len: u32) callconv(.c) Ra8Err {
+pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, dst: [*]u8, len: u32) Ra8Err {
     return fw_cache_store.fw_cache_store_read(ctx, offset, dst, len);
 }
 pub const fw_cache_store_evict = fw_cache_store.fw_cache_store_evict;
@@ -191,7 +191,7 @@ pub fn ra8_vsource_init(vs: *Ra8Vsource, table: [*]Ra8VsourceObj, cap: u16) Ra8E
 pub fn ra8_vsource_add_paged(vs: *Ra8Vsource, read_fn: fw_mem.vsource.ReadFn, ctx: ?*anyopaque, base: u64, size_bytes: u64, out_id: *u32) Ra8Err {
     return fw_mem.vsource.addPaged(vs, read_fn, ctx, base, size_bytes, out_id).code();
 }
-pub fn ra8_vsource_loader(ctx: ?*anyopaque, obj_id: u32, page_idx: u32, dst: ?[*]u8, page_bytes: u32) callconv(.c) Ra8Err {
+pub fn ra8_vsource_loader(ctx: ?*anyopaque, obj_id: u32, page_idx: u32, dst: ?[*]u8, page_bytes: u32) Ra8Err {
     const vs: *const Ra8Vsource = @ptrCast(@alignCast(ctx orelse return null_ptr));
     const out = dst orelse return null_ptr;
     return fw_mem.vsource.load(vs, obj_id, page_idx, out[0..page_bytes]).code();

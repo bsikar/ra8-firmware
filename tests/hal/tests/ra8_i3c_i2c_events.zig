@@ -26,7 +26,7 @@ fn prep() void {
     _ = hal.abi.ra8_mstp_init();
 }
 
-fn stubIicBCb(ctx: ?*anyopaque, err_mask: u8) callconv(.c) void {
+fn stubIicBCb(ctx: ?*anyopaque, err_mask: u8) void {
     _ = ctx;
     iic_b_cb_count += 1;
     iic_b_cb_err = @intCast(err_mask);

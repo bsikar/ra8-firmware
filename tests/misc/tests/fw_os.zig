@@ -18,7 +18,7 @@ const TestBodyRecord = struct {
 
 var body: TestBodyRecord = .{};
 
-fn bodyHelper(arg: ?*anyopaque) callconv(.c) void {
+fn bodyHelper(arg: ?*anyopaque) void {
     body.calls += 1;
     body.seen = arg;
 }

@@ -51,7 +51,7 @@ fn zeroCneccStatus() hal.cnecc.Status {
     };
 }
 
-fn stubCneccCb(ctx: ?*anyopaque, instance: u8, is_2bit: bool, err_addr: u16) callconv(.c) void {
+fn stubCneccCb(ctx: ?*anyopaque, instance: u8, is_2bit: bool, err_addr: u16) void {
     cb_count += 1;
     cb_last_instance = instance;
     cb_last_is_2bit = is_2bit;

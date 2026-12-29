@@ -24,7 +24,7 @@ const test_xspi_xip_read_cmd: u8 = 0xEB;
 var xspi_cb_count: u32 = 0;
 var xspi_cb_last_mask: u32 = 0;
 
-fn stubXspiCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubXspiCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     xspi_cb_count += 1;
     xspi_cb_last_mask = mask;

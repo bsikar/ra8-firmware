@@ -30,7 +30,7 @@ var gpt_cb_count: u32 = 0;
 var gpt_cb_last_mask: u32 = 0;
 var gpt_cb_last_ctx: ?*anyopaque = null;
 
-fn stubGptCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubGptCb(ctx: ?*anyopaque, mask: u32) void {
     gpt_cb_count += 1;
     gpt_cb_last_mask = mask;
     gpt_cb_last_ctx = ctx;

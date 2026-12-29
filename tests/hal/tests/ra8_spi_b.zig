@@ -22,7 +22,7 @@ const test_channel_oor: u8 = 2;
 var spei_calls: u32 = 0;
 var spei_last_mask: u8 = 0;
 
-fn stubSpeiCb(ctx: ?*anyopaque, mask: u8) callconv(.c) void {
+fn stubSpeiCb(ctx: ?*anyopaque, mask: u8) void {
     _ = ctx;
     spei_calls += 1;
     spei_last_mask = mask;

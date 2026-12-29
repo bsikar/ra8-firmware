@@ -31,13 +31,13 @@ var agt_cb_count: u32 = 0;
 var agt_cb_last_ch: u8 = 0;
 var cas_cb_count: u32 = 0;
 
-fn stubAgtCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubAgtCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     agt_cb_count += 1;
     agt_cb_last_ch = ch;
 }
 
-fn stubCasCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubCasCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     _ = ch;
     cas_cb_count += 1;

@@ -389,7 +389,7 @@ test "drw dlist begin/add rejects" {
     var dl: hal.drw.Dlist = .{ .buf = null, .cap_words = 0, .count = 0, .overflow = false, .terminated = false };
     try std.testing.expectEqual(c.null_ptr, hal.drw.ra8_drw_dlist_begin(null, &buf, drw_dl_cap));
     try std.testing.expectEqual(c.null_ptr, hal.drw.ra8_drw_dlist_begin(&dl, null, drw_dl_cap));
-    const dlist_begin_unaligned: *const fn (?*hal.drw.Dlist, ?*align(1) u32, u32) callconv(.c) c.Ra8Err =
+    const dlist_begin_unaligned: *const fn (?*hal.drw.Dlist, ?*align(1) u32, u32) c.Ra8Err =
         @ptrCast(&hal.drw.ra8_drw_dlist_begin);
     const unaligned: ?*align(1) u32 = @ptrFromInt(ra8_drw_test_dlist_addr | 0x1);
     try std.testing.expectEqual(

@@ -30,7 +30,7 @@ comptime {
 var dtc_cb_count: u32 = 0;
 var dtc_cb_last_mask: u16 = 0;
 
-fn stubDtcCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn stubDtcCb(ctx: ?*anyopaque, mask: u16) void {
     _ = ctx;
     dtc_cb_count += 1;
     dtc_cb_last_mask = mask;

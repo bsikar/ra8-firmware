@@ -65,7 +65,7 @@ fn prepPec(pec_enabled: bool) !void {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_smbus_init(&cfg));
 }
 
-fn stubAlert(ctx: ?*anyopaque, target_7b: u8, status: u8) callconv(.c) void {
+fn stubAlert(ctx: ?*anyopaque, target_7b: u8, status: u8) void {
     alert_count += 1;
     alert_addr = target_7b;
     alert_stat = status;

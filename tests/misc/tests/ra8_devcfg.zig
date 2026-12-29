@@ -32,7 +32,7 @@ fn dcMockBlank() void {
     ra8_devcfg.ra8_devcfg_reset();
 }
 
-fn dcMockRead(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) err.Err {
+fn dcMockRead(offset: u32, dst: ?[*]u8, len: u32) err.Err {
     if (dst == null) {
         return err.null_ptr;
     }
@@ -44,7 +44,7 @@ fn dcMockRead(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) err.Err {
     return err.ok;
 }
 
-fn dcMockWrite(offset: u32, src: ?[*]const u8, len: u32) callconv(.c) err.Err {
+fn dcMockWrite(offset: u32, src: ?[*]const u8, len: u32) err.Err {
     if (src == null) {
         return err.null_ptr;
     }
@@ -296,8 +296,8 @@ test "devcfg: extra-MRAM default store" {
         err.out_of_range,
         ds.*.write.?(past, &scratch, dc_scratch_len),
     );
-    const raw_read: *const fn (u32, ?[*]u8, u32) callconv(.c) ra8_devcfg.RawErr = @ptrCast(ds.read.?);
-    const raw_write: *const fn (u32, ?[*]const u8, u32) callconv(.c) ra8_devcfg.RawErr = @ptrCast(ds.write.?);
+    const raw_read: *const fn (u32, ?[*]u8, u32) ra8_devcfg.RawErr = @ptrCast(ds.read.?);
+    const raw_write: *const fn (u32, ?[*]const u8, u32) ra8_devcfg.RawErr = @ptrCast(ds.write.?);
     try std.testing.expectEqual(err.null_ptr, raw_read(0, null, dc_scratch_len));
     try std.testing.expectEqual(err.null_ptr, raw_write(0, null, dc_scratch_len));
 }

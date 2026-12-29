@@ -17,7 +17,7 @@ var poeg_cb_count: u32 = 0;
 var poeg_cb_last_mask: u32 = 0;
 var poeg_cb_last_ctx: ?*anyopaque = null;
 
-fn stubPoegCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubPoegCb(ctx: ?*anyopaque, mask: u32) void {
     poeg_cb_count += 1;
     poeg_cb_last_mask = mask;
     poeg_cb_last_ctx = ctx;

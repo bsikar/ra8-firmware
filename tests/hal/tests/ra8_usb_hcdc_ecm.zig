@@ -26,7 +26,7 @@ fn prep() void {
     attach_last_ctx = null;
 }
 
-fn stubOnAttach(ctx: ?*anyopaque, device: ?*const ht.Ra8UsbHcdcEcmDevice) callconv(.c) void {
+fn stubOnAttach(ctx: ?*anyopaque, device: ?*const ht.Ra8UsbHcdcEcmDevice) void {
     attach_count += 1;
     attach_last_ctx = ctx;
     attach_last_device = device.?.*;

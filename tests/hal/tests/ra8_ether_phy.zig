@@ -27,7 +27,7 @@ const TestIoState = struct {
 
 var state_io: TestIoState = .{};
 
-fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) fw_core.err.Err {
+fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) fw_core.err.Err {
     _ = phy;
     const st: *TestIoState = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
@@ -48,7 +48,7 @@ fn busRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) fw_core.
     return fw_core.err.ok;
 }
 
-fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) fw_core.err.Err {
+fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) fw_core.err.Err {
     _ = phy;
     const st: *TestIoState = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {

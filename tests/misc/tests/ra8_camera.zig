@@ -40,7 +40,7 @@ const TFaultCtx = struct {
     calls: u32 = 0,
 };
 
-fn tFaultGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.Ra8Err {
+fn tFaultGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) c.Ra8Err {
     _ = ctx;
     out_info.?.* = .{
         .frame_bytes_max = t_tiny_frame,
@@ -56,7 +56,7 @@ fn tFaultCapture(
     ctx: ?*anyopaque,
     buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     _ = buffer;
     const fault: *TFaultCtx = @ptrCast(@alignCast(ctx.?));
     fault.calls += 1;
@@ -69,7 +69,7 @@ fn tFaultEncode(
     input: ?*const cam.Frame,
     output_buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     _ = input;
     _ = output_buffer;
     const fault: *TFaultCtx = @ptrCast(@alignCast(ctx.?));

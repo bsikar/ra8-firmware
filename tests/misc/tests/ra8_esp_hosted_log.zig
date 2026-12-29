@@ -37,7 +37,7 @@ fn vaArgFor(
     };
 }
 
-fn sink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn sink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     if (sink_len < t_log_sink_cap - 1) {
         sink_buf[sink_len] = byte;

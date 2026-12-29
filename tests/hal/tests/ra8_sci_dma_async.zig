@@ -47,12 +47,12 @@ const cfg: ht.Ra8SciCfg = .{
 var dma_complete_count: i32 = 0;
 var async_tx_cb_count: i32 = 0;
 
-fn stubDmaDone(ctx: ?*anyopaque) callconv(.c) void {
+fn stubDmaDone(ctx: ?*anyopaque) void {
     _ = ctx;
     dma_complete_count += 1;
 }
 
-fn stubAsyncTxVisibility(ctx: ?*anyopaque, byte: ?*u8) callconv(.c) bool {
+fn stubAsyncTxVisibility(ctx: ?*anyopaque, byte: ?*u8) bool {
     _ = ctx;
     _ = byte;
     async_tx_cb_count += 1;

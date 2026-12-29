@@ -18,7 +18,7 @@ const castr_to_caicr_shift: u3 = 4;
 var cac_cb_count: u32 = 0;
 var cac_cb_last_mask: u8 = 0;
 
-fn stubCacCb(ctx: ?*anyopaque, mask: u8) callconv(.c) void {
+fn stubCacCb(ctx: ?*anyopaque, mask: u8) void {
     _ = ctx;
     cac_cb_count += 1;
     cac_cb_last_mask = mask;

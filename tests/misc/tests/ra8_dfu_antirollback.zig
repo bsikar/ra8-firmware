@@ -19,7 +19,7 @@ var mock_commit_result: err_mod.Err = 0;
 var mock_commit_called: bool = false;
 var mock_committed: u32 = 0;
 
-fn mockRead(out_min_version: ?*u32) callconv(.c) err_mod.Err {
+fn mockRead(out_min_version: ?*u32) err_mod.Err {
     if (out_min_version == null) {
         return err_mod.null_ptr;
     }
@@ -27,7 +27,7 @@ fn mockRead(out_min_version: ?*u32) callconv(.c) err_mod.Err {
     return mock_read_result;
 }
 
-fn mockCommit(new_version: u32) callconv(.c) err_mod.Err {
+fn mockCommit(new_version: u32) err_mod.Err {
     mock_committed = new_version;
     mock_commit_called = true;
     return mock_commit_result;

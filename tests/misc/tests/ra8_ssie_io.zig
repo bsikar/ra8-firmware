@@ -31,7 +31,7 @@ fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
     return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 
-fn stubSsieCb(ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) callconv(.c) void {
+fn stubSsieCb(ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) void {
     _ = ctx;
     ssie_cb_count += 1;
     ssie_cb_last_ch = channel;

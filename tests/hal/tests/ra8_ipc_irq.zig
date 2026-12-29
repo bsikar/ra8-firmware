@@ -36,7 +36,7 @@ var ipc_nmi_cb_count: u32 = 0;
 var ipc_nmi_cb_last_unit: u8 = ipc_ch_unset;
 var ipc_nmi_cb_last_ctx: ?*anyopaque = null;
 
-fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callconv(.c) void {
+fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) void {
     ipc_cb_count += 1;
     ipc_cb_last_channel = channel;
     ipc_cb_last_event_mask = event_mask;
@@ -44,14 +44,14 @@ fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callc
     ipc_cb_last_ctx = ctx;
 }
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) void {
     ipc_irq_cb_count += 1;
     ipc_irq_cb_last_channel = channel;
     ipc_irq_cb_last_event = @intCast(event_id);
     ipc_irq_cb_last_ctx = ctx;
 }
 
-fn stubIpcNmiCb(ctx: ?*anyopaque, unit: u8) callconv(.c) void {
+fn stubIpcNmiCb(ctx: ?*anyopaque, unit: u8) void {
     ipc_nmi_cb_count += 1;
     ipc_nmi_cb_last_unit = unit;
     ipc_nmi_cb_last_ctx = ctx;

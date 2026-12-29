@@ -113,7 +113,7 @@ fn writeBook(fs: *c.FwFs) !void {
     try std.testing.expectEqual(c.ok, c.fw_fs_close(&file));
 }
 
-fn validateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
+fn validateStage(ctx: ?*anyopaque, staged: ?*c.FwFsFile) c.Ra8Err {
     const want: *const E2eExpect = @ptrCast(@alignCast(ctx.?));
     var buf: [e2e_chunk]u8 = undefined;
     var off: u32 = 0;
@@ -140,7 +140,7 @@ fn captureEntry(
     ctx: ?*anyopaque,
     entry: ?*const c.FwFsDirent,
     out_continue: ?*bool,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const listing: *E2eListing = @ptrCast(@alignCast(ctx.?));
     const name_len: usize = entry.?.*.name_bytes;
     if ((listing.count < e2e_list_cap) and (name_len < e2e_name_cap)) {

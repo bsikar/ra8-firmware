@@ -23,7 +23,7 @@ fn cgcTestReset() void {
     mocks.ra8_fake_mmio_reset();
 }
 
-fn stubOstdHandler(ctx: ?*anyopaque) callconv(.c) void {
+fn stubOstdHandler(ctx: ?*anyopaque) void {
     ostd_count += 1;
     if (ctx) |ptr| {
         const val_ptr: *const i32 = @ptrCast(@alignCast(ptr));

@@ -49,7 +49,7 @@ fn makeCfg() p.Ra8I2cPeripheralCfg {
     };
 }
 
-fn recordCb(ctx: ?*anyopaque, event: p.Ra8I2cPeripheralEvent) callconv(.c) void {
+fn recordCb(ctx: ?*anyopaque, event: p.Ra8I2cPeripheralEvent) void {
     cb_event = event;
     cb_ctx = ctx;
     cb_count += 1;

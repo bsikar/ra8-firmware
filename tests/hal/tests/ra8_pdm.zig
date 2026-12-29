@@ -82,7 +82,7 @@ var frame_last: fw_audio.Frame = .{};
 var frame_samples: [t_src_samples]i32 = @splat(0);
 var frame_ctx_ok: bool = true;
 
-fn streamCallback(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) callconv(.c) void {
+fn streamCallback(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) void {
     if (@intFromPtr(ctx) != @intFromPtr(&stream_calls)) {
         stream_ctx_ok = false;
     }
@@ -91,7 +91,7 @@ fn streamCallback(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) callconv
     stream_first = samples.?[0];
 }
 
-fn frameCallback(ctx: ?*anyopaque, frame: ?*const fw_audio.Frame) callconv(.c) void {
+fn frameCallback(ctx: ?*anyopaque, frame: ?*const fw_audio.Frame) void {
     if (@intFromPtr(ctx) != @intFromPtr(&frame_calls)) {
         frame_ctx_ok = false;
     }

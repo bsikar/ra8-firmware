@@ -215,7 +215,7 @@ pub const Ra8CeuBuffers = extern struct {
     bundle_size_bytes: u32 = 0,
 };
 
-pub const Ra8CeuEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Ra8CeuEventFn = ?*const fn (?*anyopaque, u32) void;
 
 pub const FwCameraSourceCeuCfg = extern struct {
     ceu: Ra8CeuConfig = .{},

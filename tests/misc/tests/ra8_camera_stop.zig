@@ -20,7 +20,7 @@ const TestStopCtx = struct {
     calls: u32 = 0,
 };
 
-fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.Ra8Err {
+fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) c.Ra8Err {
     _ = ctx;
     out_info.?.* = .{
         .frame_bytes_max = stop_frame_bytes,
@@ -36,14 +36,14 @@ fn testStopCapture(
     ctx: ?*anyopaque,
     buffer: ?*const cam.Buffer,
     out_frame: ?*cam.Frame,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     _ = ctx;
     _ = buffer;
     _ = out_frame;
     return c.not_supported;
 }
 
-fn testStopStop(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn testStopStop(ctx: ?*anyopaque) c.Ra8Err {
     const fixture: *TestStopCtx = @ptrCast(@alignCast(ctx.?));
     fixture.calls += 1;
     return fixture.result;

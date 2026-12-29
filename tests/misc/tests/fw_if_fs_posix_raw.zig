@@ -115,7 +115,7 @@ fn scriptRead(
     buffer: ?[*]u8,
     capacity: u32,
     out_errno: ?*c_int,
-) callconv(.c) i64 {
+) i64 {
     if (ctx == null or buffer == null or out_errno == null) {
         return -1;
     }
@@ -178,7 +178,7 @@ fn captureHelper(
     ctx: ?*anyopaque,
     entry: ?*const c.FwFsDirent,
     out_continue: ?*bool,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     if (ctx == null or entry == null or out_continue == null) {
         return c.null_ptr;
     }
@@ -245,7 +245,7 @@ fn expectReadError(
     try std.testing.expect(!complete);
 }
 
-fn guardValidator(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
+fn guardValidator(ctx: ?*anyopaque, staged: ?*c.FwFsFile) c.Ra8Err {
     _ = ctx;
     _ = staged;
     return c.ok;

@@ -30,7 +30,7 @@ var ceu_cb_count: u32 = 0;
 var ceu_cb_last_mask: u32 = 0;
 var ceu_cb_last_ctx: ?*anyopaque = null;
 
-fn stubCeuCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubCeuCb(ctx: ?*anyopaque, mask: u32) void {
     ceu_cb_count += 1;
     ceu_cb_last_mask = mask;
     ceu_cb_last_ctx = ctx;

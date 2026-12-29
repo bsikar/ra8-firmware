@@ -45,7 +45,7 @@ const t2_ch_bad: u8 = 200;
 
 var gpt_dma_done: i32 = 0;
 
-fn stubGptDmaDone(ctx: ?*anyopaque) callconv(.c) void {
+fn stubGptDmaDone(ctx: ?*anyopaque) void {
     _ = ctx;
     gpt_dma_done += 1;
 }

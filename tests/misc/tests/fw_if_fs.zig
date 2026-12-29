@@ -61,7 +61,7 @@ fn expectFile(fs: *const c.FwFs, path: [:0]const u8, expected: []const u8) !void
     try std.testing.expectEqual(c.ok, c.fw_fs_close(&file));
 }
 
-fn validateExact(ctx: ?*anyopaque, staged: ?*c.FwFsFile) callconv(.c) c.Ra8Err {
+fn validateExact(ctx: ?*anyopaque, staged: ?*c.FwFsFile) c.Ra8Err {
     const expected: *const ValidatorCtx = @ptrCast(@alignCast(ctx.?));
     if (expected.reject) {
         return c.protocol_error;
@@ -85,7 +85,7 @@ fn countEntry(
     ctx: ?*anyopaque,
     entry: ?*const c.FwFsDirent,
     out_continue: ?*bool,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const list: *ListCtx = @ptrCast(@alignCast(ctx.?));
     list.count += 1;
     if (entry.?.*.node_type == c.fw_fs_node_directory) {
@@ -99,7 +99,7 @@ fn stopEntry(
     ctx: ?*anyopaque,
     entry: ?*const c.FwFsDirent,
     out_continue: ?*bool,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const list: *ListCtx = @ptrCast(@alignCast(ctx.?));
     _ = entry;
     list.count += 1;

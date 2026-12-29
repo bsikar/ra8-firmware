@@ -52,13 +52,13 @@ var err_calls: u32 = 0;
 var err_last: ht.Ra8MipiCsiErrorReport = .{};
 var err_last_ctx: ?*anyopaque = null;
 
-fn stubEventCb(ctx: ?*anyopaque, rxst: u32) callconv(.c) void {
+fn stubEventCb(ctx: ?*anyopaque, rxst: u32) void {
     cb_count += 1;
     cb_last_rxst = rxst;
     cb_last_ctx = ctx;
 }
 
-fn stubDlCb(ctx: ?*anyopaque, lane: u8, mask: u32) callconv(.c) void {
+fn stubDlCb(ctx: ?*anyopaque, lane: u8, mask: u32) void {
     _ = ctx;
     if (lane < 2) {
         dl_calls[lane] += 1;
@@ -66,7 +66,7 @@ fn stubDlCb(ctx: ?*anyopaque, lane: u8, mask: u32) callconv(.c) void {
     }
 }
 
-fn stubVcCb(ctx: ?*anyopaque, vc: u8, mask: u32) callconv(.c) void {
+fn stubVcCb(ctx: ?*anyopaque, vc: u8, mask: u32) void {
     _ = ctx;
     const idx: usize = if (vc == t_vc_broadcast) 16 else vc;
     if (idx < t_vc_slots) {
@@ -75,19 +75,19 @@ fn stubVcCb(ctx: ?*anyopaque, vc: u8, mask: u32) callconv(.c) void {
     }
 }
 
-fn stubPmCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubPmCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     pm_calls += 1;
     pm_last_mask = mask;
 }
 
-fn stubGstCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubGstCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     gst_calls += 1;
     gst_last_mask = mask;
 }
 
-fn stubErrCb(ctx: ?*anyopaque, report: ?*const ht.Ra8MipiCsiErrorReport) callconv(.c) void {
+fn stubErrCb(ctx: ?*anyopaque, report: ?*const ht.Ra8MipiCsiErrorReport) void {
     err_calls += 1;
     err_last_ctx = ctx;
     if (report != null) {

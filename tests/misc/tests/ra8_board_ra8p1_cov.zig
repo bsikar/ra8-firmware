@@ -145,7 +145,7 @@ fn resetMock() void {
     installHooks();
 }
 
-fn switchCallback(ctx: ?*anyopaque) callconv(.c) void {
+fn switchCallback(ctx: ?*anyopaque) void {
     _ = ctx;
 }
 

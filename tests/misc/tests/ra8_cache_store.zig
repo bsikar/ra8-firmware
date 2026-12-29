@@ -43,7 +43,7 @@ fn fill(buf: []u8, seed: u8) void {
     }
 }
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

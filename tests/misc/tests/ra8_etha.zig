@@ -39,7 +39,7 @@ var etha_cb_eaeis1: u32 = 0;
 var etha_cb_eaeis2: u32 = 0;
 var etha_cb_last_port: soc.etha.Ra8EthaPort = 0;
 
-fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.Ra8EthaPort, s0: u32, s1: u32, s2: u32) callconv(.c) void {
+fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.Ra8EthaPort, s0: u32, s1: u32, s2: u32) void {
     _ = ctx;
     etha_cb_count += 1;
     etha_cb_eaeis0 = s0;

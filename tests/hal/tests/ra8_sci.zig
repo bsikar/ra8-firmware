@@ -23,13 +23,13 @@ var tx_seq_idx: usize = 0;
 
 const tx_payload = [_]u8{ 0x10, 0x20, 0x30 };
 
-fn stubRx(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn stubRx(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     rx_count += 1;
     rx_last = @as(i32, byte);
 }
 
-fn stubTx(ctx: ?*anyopaque, byte: ?*u8) callconv(.c) bool {
+fn stubTx(ctx: ?*anyopaque, byte: ?*u8) bool {
     _ = ctx;
     if (tx_seq_idx >= tx_payload.len) {
         return false;

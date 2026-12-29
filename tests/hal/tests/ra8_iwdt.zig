@@ -17,7 +17,7 @@ const iwdt_status_counter: u16 = 0x1234;
 var iwdt_cb_count: u32 = 0;
 var iwdt_cb_last_mask: u16 = 0;
 
-fn stubIwdtCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn stubIwdtCb(ctx: ?*anyopaque, mask: u16) void {
     _ = ctx;
     iwdt_cb_count += 1;
     iwdt_cb_last_mask = mask;

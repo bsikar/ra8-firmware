@@ -33,7 +33,7 @@ fn errorSource(err: err_mod.Err) err_mod.Err {
     return err;
 }
 
-fn logByteSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logByteSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     if (byte == '\n') {
         log_lines += 1;

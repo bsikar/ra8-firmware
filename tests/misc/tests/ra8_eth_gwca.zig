@@ -47,7 +47,7 @@ comptime {
 var gwca_cb_count: u32 = 0;
 var gwca_cb_last_mask: u32 = 0;
 
-fn stubGwcaCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubGwcaCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     gwca_cb_count += 1;
     gwca_cb_last_mask = mask;

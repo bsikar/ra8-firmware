@@ -21,7 +21,7 @@ const probe_word: u32 = 0xDEADBEEF;
 var cb_count: u32 = 0;
 var cb_mask: u32 = 0;
 
-fn stubCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     cb_count += 1;
     cb_mask = mask;

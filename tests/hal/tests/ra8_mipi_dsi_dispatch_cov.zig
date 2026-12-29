@@ -30,7 +30,7 @@ var cov_cb_count: u32 = 0;
 var cov_cb_last_event: ht.Ra8MipiDsiEvent = ht.ra8_mipi_dsi_event_phy;
 var cov_cb_last_mask: u32 = 0;
 
-fn stubCovCb(ctx: ?*anyopaque, event: ht.Ra8MipiDsiEvent, status_mask: u32) callconv(.c) void {
+fn stubCovCb(ctx: ?*anyopaque, event: ht.Ra8MipiDsiEvent, status_mask: u32) void {
     _ = ctx;
     cov_cb_count += 1;
     cov_cb_last_event = event;

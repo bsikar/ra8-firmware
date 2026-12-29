@@ -39,7 +39,7 @@ var bkup_cb_count: u32 = 0;
 var bkup_cb_last_flags: u8 = 0;
 var bkup_cb_last_ctx: ?*anyopaque = null;
 
-fn stubBkupCb(ctx: ?*anyopaque, tamper_flags: u8) callconv(.c) void {
+fn stubBkupCb(ctx: ?*anyopaque, tamper_flags: u8) void {
     bkup_cb_count += 1;
     bkup_cb_last_flags = tamper_flags;
     bkup_cb_last_ctx = ctx;

@@ -26,7 +26,7 @@ const ra8_dac_b_test_max: u16 = 0x0FFF;
 var dac_cb_count: u32 = 0;
 var dac_cb_last_ch: u8 = 0;
 
-fn stubDacCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubDacCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     dac_cb_count += 1;
     dac_cb_last_ch = ch;

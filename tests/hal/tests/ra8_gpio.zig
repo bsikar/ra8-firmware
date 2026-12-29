@@ -30,7 +30,7 @@ fn resetState() void {
     fw_core.pin_validator.reset();
 }
 
-fn stubIrqHandler(ctx: ?*anyopaque) callconv(.c) void {
+fn stubIrqHandler(ctx: ?*anyopaque) void {
     irq_fire_count += 1;
     last_irq_ctx = ctx;
 }

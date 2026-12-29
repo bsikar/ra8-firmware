@@ -16,7 +16,7 @@ const mfwd_probe_sts_wide: u32 = 0xFEEDFACE;
 var mfwd_cb_count: u32 = 0;
 var mfwd_cb_last_mask: u32 = 0;
 
-fn stubMfwdCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubMfwdCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     mfwd_cb_count += 1;
     mfwd_cb_last_mask = mask;
