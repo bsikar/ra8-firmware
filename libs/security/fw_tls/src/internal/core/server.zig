@@ -161,8 +161,41 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
         app_start: usize = 0,
         app_end: usize = 0,
 
+        /// Initializes a `TlsServer` directly in place without staging an ~18.5 KiB
+        /// struct temporary on the caller's stack (critical for RTOS threads).
+        pub fn initInPlace(self: *Self, provider: *Crypto, cfg: ServerConfig) void {
+            comptime std.debug.assert(@typeInfo(Self).@"struct".field_names.len == 25);
+            self.provider = provider;
+            self.cfg = cfg;
+            self.suite = null;
+            self.key_schedule = null;
+            self.transcript = c.Hasher.init(.sha256);
+            self.read_cipher = .{};
+            self.write_cipher = .{};
+            @memset(&self.client_sni, 0);
+            self.client_sni_len = 0;
+            @memset(&self.negotiated_alpn_buf, 0);
+            self.negotiated_alpn_len = 0;
+            self.resumed = false;
+            self.sent_hrr = false;
+            self.resumption_master_secret = .{};
+            self.requested_client_cert = false;
+            self.client_cert_verified = false;
+            self.client_pubkey = null;
+            self.connected = false;
+            self.tx_buf = undefined;
+            self.rx_buf = undefined;
+            self.plain_buf = undefined;
+            self.hs_buf = undefined;
+            self.hs_len = 0;
+            self.app_start = 0;
+            self.app_end = 0;
+        }
+
         pub fn init(provider: *Crypto, cfg: ServerConfig) Self {
-            return .{ .provider = provider, .cfg = cfg };
+            var self: Self = undefined;
+            self.initInPlace(provider, cfg);
+            return self;
         }
 
         pub fn deinit(self: *Self) void {
@@ -1222,5 +1255,58 @@ const hrr_frag_tests = struct {
         const opened = try rec.openRecord(&prov, &rx, &hdr, &ct_and_tag, &plain_out);
         try std.testing.expectEqual(rec.ContentType.application_data, opened.content_type);
         try std.testing.expectEqualStrings(pt, opened.data);
+    }
+
+    test "TlsServer.initInPlace matches init() and overwrites dirty storage cleanly" {
+        const SmallCfg: cli.BufferConfig = .{ .record_buf_size = 512, .hs_buf_size = 512 };
+        const Server = srv.TlsServer(crypto.SoftwareProvider, SmallCfg);
+
+        var rng = crypto.DeterministicRng.init(@splat(0x47));
+        var prov = crypto.SoftwareProvider.init(&rng);
+        const cfg: srv.ServerConfig = .{
+            .cert_chain_ders = &.{},
+            .signer = .{ .ed25519 = @splat(0x11) },
+            .alpn_protocols = &.{"http/1.1"},
+            .ticket_lifetime = 7200,
+        };
+
+        var in_place: Server = undefined;
+        @memset(std.mem.asBytes(&in_place), 0x5A);
+        in_place.initInPlace(&prov, cfg);
+        defer in_place.deinit();
+
+        var by_val = Server.init(&prov, cfg);
+        defer by_val.deinit();
+
+        try std.testing.expectEqual(by_val.provider, in_place.provider);
+        try std.testing.expectEqual(by_val.cfg.ticket_lifetime, in_place.cfg.ticket_lifetime);
+        try std.testing.expectEqual(by_val.cfg.alpn_protocols.len, in_place.cfg.alpn_protocols.len);
+        try std.testing.expectEqual(by_val.suite, in_place.suite);
+        try std.testing.expect(in_place.key_schedule == null);
+        try std.testing.expect(by_val.key_schedule == null);
+
+        var d_a: [c.Hasher.max_digest_len]u8 = undefined;
+        var d_b: [c.Hasher.max_digest_len]u8 = undefined;
+        try std.testing.expectEqualSlices(u8, by_val.transcript.peekDigest(&d_a), in_place.transcript.peekDigest(&d_b));
+
+        try std.testing.expectEqual(by_val.read_cipher, in_place.read_cipher);
+        try std.testing.expectEqual(by_val.write_cipher, in_place.write_cipher);
+        try std.testing.expectEqualSlices(u8, &by_val.client_sni, &in_place.client_sni);
+        try std.testing.expectEqual(by_val.client_sni_len, in_place.client_sni_len);
+        try std.testing.expectEqualSlices(u8, &by_val.negotiated_alpn_buf, &in_place.negotiated_alpn_buf);
+        try std.testing.expectEqual(by_val.negotiated_alpn_len, in_place.negotiated_alpn_len);
+        try std.testing.expectEqual(by_val.resumed, in_place.resumed);
+        try std.testing.expectEqual(by_val.sent_hrr, in_place.sent_hrr);
+        try std.testing.expectEqual(by_val.resumption_master_secret, in_place.resumption_master_secret);
+        try std.testing.expectEqual(by_val.requested_client_cert, in_place.requested_client_cert);
+        try std.testing.expectEqual(by_val.client_cert_verified, in_place.client_cert_verified);
+        try std.testing.expect(in_place.client_pubkey == null);
+        try std.testing.expectEqual(by_val.connected, in_place.connected);
+        try std.testing.expectEqual(by_val.hs_len, in_place.hs_len);
+        try std.testing.expectEqual(by_val.app_start, in_place.app_start);
+        try std.testing.expectEqual(by_val.app_end, in_place.app_end);
+        try std.testing.expect(in_place.sni() == null);
+        try std.testing.expect(in_place.negotiatedAlpn() == null);
+        try std.testing.expect(!in_place.isResumed());
     }
 };

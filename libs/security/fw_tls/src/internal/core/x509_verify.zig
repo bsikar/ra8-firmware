@@ -40,6 +40,11 @@ pub const TrustStore = struct {
     anchors: [max_trust_anchors]?x509.Certificate = @splat(null),
     count: usize = 0,
 
+    pub fn resetInPlace(self: *TrustStore) void {
+        for (&self.anchors) |*slot| slot.* = null;
+        self.count = 0;
+    }
+
     pub fn addDer(self: *TrustStore, der: []const u8) VerifyError!void {
         if (self.count >= max_trust_anchors) return VerifyError.TrustStoreFull;
         const cert = x509.parseDer(der) catch return VerifyError.MalformedCertificate;

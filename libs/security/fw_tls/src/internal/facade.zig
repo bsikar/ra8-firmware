@@ -36,6 +36,15 @@ pub const Slot = struct {
     pub fn initBlank() Slot {
         return .{};
     }
+
+    pub fn resetInPlace(self: *Slot) void {
+        self.cfg = .{};
+        if (@hasDecl(backend.SlotState, "resetInPlace")) {
+            self.state.resetInPlace();
+        } else {
+            self.state = .{};
+        }
+    }
 };
 
 const Sessions = pool.Pool(Slot, Limits.max_sessions);
