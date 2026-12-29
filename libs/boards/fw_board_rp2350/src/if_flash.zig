@@ -158,33 +158,33 @@ pub const FlashDevice = struct {
     }
 };
 
-fn ifaceRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn ifaceRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const dev: *const FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
     const ptr = buf orelse return blockdev.err_null_ptr;
     const byte_len: usize = @as(usize, count) * logical_block_bytes;
     return dev.readBlocks(lba, count, ptr[0..byte_len]);
 }
 
-fn ifaceWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn ifaceWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const dev: *FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
     const ptr = buf orelse return blockdev.err_null_ptr;
     const byte_len: usize = @as(usize, count) * logical_block_bytes;
     return dev.writeBlocks(lba, count, ptr[0..byte_len]);
 }
 
-fn ifaceErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn ifaceErase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
     const dev: *FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
     return dev.eraseBlocks(lba, count);
 }
 
-fn ifaceGetCaps(ctx: ?*const anyopaque, out: ?*blockdev.Caps) callconv(.c) u16 {
+fn ifaceGetCaps(ctx: ?*const anyopaque, out: ?*blockdev.Caps) u16 {
     const dev: *const FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
     const dst = out orelse return blockdev.err_null_ptr;
     dst.* = dev.caps();
     return blockdev.err_ok;
 }
 
-fn ifaceSync(ctx: ?*anyopaque) callconv(.c) u16 {
+fn ifaceSync(ctx: ?*anyopaque) u16 {
     const dev: *FlashDevice = @ptrCast(@alignCast(ctx orelse return blockdev.err_null_ptr));
     dev.sync_ops += 1;
     return blockdev.err_ok;

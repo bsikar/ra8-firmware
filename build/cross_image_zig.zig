@@ -315,10 +315,9 @@ pub fn zigEntryWithBoot(
         \\const fw_arch = @import("fw_arch_armv8m");
         \\const ra8_hal = @import("ra8_hal");
         \\const freestanding = @import("freestanding");
-        \\const Startup = vector_table.BindStartup(app_main, system_init.systemInit);
-        \\export fn ra8_isr_dispatch(slot: u16) callconv(.c) void {
-        \\    ra8_hal.abi.ra8_isr_dispatch(slot);
-        \\}
+        \\const Startup = vector_table.BindStartupWith(app_main, system_init.systemInit, .{
+        \\    .isr_dispatch = ra8_hal.abi.ra8_isr_dispatch,
+        \\});
         \\export fn ra8_systick_default() callconv(.c) void {
         \\    fw_core.time.systickHandler();
         \\}
@@ -391,7 +390,14 @@ pub fn zigWeakVectorsObject(
 ) std.Build.LazyPath {
     const weak_src = b.addWriteFiles().add("ra8_weak_vectors.zig",
         \\const vector_table = @import("vector_table");
-        \\comptime { vector_table.exportWeakHandlers(); }
+        \\fn defaultSysTickBridge() callconv(.naked) void {
+        \\    asm volatile ("b ra8_systick_default");
+        \\}
+        \\comptime {
+        \\    vector_table.exportWeakHandlersWith(.{
+        \\        .sys_tick = &defaultSysTickBridge,
+        \\    });
+        \\}
         \\
     );
     const weak_mod = armMod(b, weak_src, target, optimize);

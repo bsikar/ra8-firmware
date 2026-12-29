@@ -186,18 +186,18 @@ pub const Controller = struct {
     }
 };
 
-fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: i2c.Config) callconv(.c) core.Err {
+fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: i2c.Config) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.configureBus(index, cfg);
 }
 
-fn ifaceWrite(ctx: ?*anyopaque, index: u8, target: u8, bytes: ?[*]const u8, len: usize) callconv(.c) core.Err {
+fn ifaceWrite(ctx: ?*anyopaque, index: u8, target: u8, bytes: ?[*]const u8, len: usize) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const ptr = bytes orelse return core.err_invalid_arg;
     return ctrl.writeBytes(index, target, ptr[0..len], true);
 }
 
-fn ifaceRead(ctx: ?*anyopaque, index: u8, target: u8, out: ?[*]u8, len: usize) callconv(.c) core.Err {
+fn ifaceRead(ctx: ?*anyopaque, index: u8, target: u8, out: ?[*]u8, len: usize) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const ptr = out orelse return core.err_invalid_arg;
     return ctrl.readBytes(index, target, ptr[0..len]);
@@ -209,14 +209,14 @@ pub const vtable: i2c.Iface = .{
     .read = &ifaceRead,
 };
 
-fn busWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn busWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     if (len == 0) return core.ok;
     const ptr = data orelse return core.err_invalid_arg;
     return ctrl.writeBytes(ctrl.bus_ops_index, addr, ptr[0..len], send_stop);
 }
 
-fn busRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
+fn busRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     if (len == 0) return core.ok;
     const ptr = data orelse return core.err_invalid_arg;
@@ -230,7 +230,7 @@ fn busTransfer(
     wr_len: u32,
     rd: ?[*]u8,
     rd_len: u32,
-) callconv(.c) u16 {
+) u16 {
     if (wr_len > 0) {
         const rc = busWrite(ctx, addr, wr, wr_len, rd_len == 0);
         if (rc != core.ok) return rc;

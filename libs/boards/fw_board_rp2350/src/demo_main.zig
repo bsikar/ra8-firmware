@@ -32,7 +32,7 @@ var uart_ctrl: board.if_uart.Controller = board.if_uart.Controller.init(board.if
 var spi_ctrl: board.if_spi.Controller = board.if_spi.Controller.init(board.if_spi.default_peri_clk_hz, true);
 var i2c_ctrl: board.if_i2c.Controller = board.if_i2c.Controller.init(board.if_i2c.default_peri_clk_hz, true);
 
-fn demoWorker(_: usize) callconv(.c) void {
+fn demoWorker(_: usize) void {
     while (true) {
         board.context_switch.pendContextSwitch();
         if (comptime board.startup.is_cortex_m33) {

@@ -28,7 +28,7 @@ pub const SciCfg = extern struct {
     pclk_hz: u32,
 };
 
-pub const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const IsrHandler = ?*const fn (?*anyopaque) void;
 
 /// Injectable HAL/board hooks for RA8P1 board services.
 pub const BoardHooks = struct {

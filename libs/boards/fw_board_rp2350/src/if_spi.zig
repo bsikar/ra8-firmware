@@ -137,12 +137,12 @@ pub const Controller = struct {
     }
 };
 
-fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: spi.Config) callconv(.c) core.Err {
+fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: spi.Config) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.configureBus(index, cfg);
 }
 
-fn ifaceWrite(ctx: ?*anyopaque, index: u8, bytes: ?[*]const u8, len: usize) callconv(.c) core.Err {
+fn ifaceWrite(ctx: ?*anyopaque, index: u8, bytes: ?[*]const u8, len: usize) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const ptr = bytes orelse return core.err_invalid_arg;
     for (0..len) |i| {
@@ -160,7 +160,7 @@ fn ifaceExchange(
     tx: ?[*]const u8,
     rx: ?[*]u8,
     len: usize,
-) callconv(.c) core.Err {
+) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const tx_p = tx orelse return core.err_invalid_arg;
     const rx_p = rx orelse return core.err_invalid_arg;
@@ -179,7 +179,7 @@ pub const vtable: spi.Iface = .{
     .exchange = &ifaceExchange,
 };
 
-fn busXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
+fn busXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const got = ctrl.transferByte(ctrl.bus_ops_index, tx) catch |e| return switch (e) {
         error.NotFound => core.err_not_found,
