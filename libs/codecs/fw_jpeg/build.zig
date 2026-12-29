@@ -106,29 +106,14 @@ pub fn build(b: *std.Build) void {
     const imgdec_tests = b.addTest(.{ .root_module = policy_module });
     test_step.dependOn(&b.addRunArtifact(imgdec_tests).step);
 
-    const encoder_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/encode.zig"),
+    const root_test_module = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    for ([_][]const u8{ "spec", "dct", "quant", "huffman", "sink", "entropy" }) |name| {
-        encoder_test_module.addImport(name, built.get(name).?);
-    }
-    const encoder_tests = b.addTest(.{ .root_module = encoder_test_module });
-    test_step.dependOn(&b.addRunArtifact(encoder_tests).step);
-
-    const decoder_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/decode.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    for ([_][]const u8{
-        "spec", "bitreader", "huffdec",  "idct",     "ycc",
-        "dims", "dec_ctx",   "segments", "dispatch", "block",
-        "mcu",  "whole",     "stream",
-    }) |name| {
-        decoder_test_module.addImport(name, built.get(name).?);
-    }
-    const decoder_tests = b.addTest(.{ .root_module = decoder_test_module });
-    test_step.dependOn(&b.addRunArtifact(decoder_tests).step);
+    for (internal_modules) |entry| root_test_module.addImport(entry.name, built.get(entry.name).?);
+    root_test_module.addImport("fw_core", core_mod);
+    root_test_module.addImport("fw_imgdec", imgdec_mod);
+    const root_tests = b.addTest(.{ .root_module = root_test_module });
+    test_step.dependOn(&b.addRunArtifact(root_tests).step);
 }

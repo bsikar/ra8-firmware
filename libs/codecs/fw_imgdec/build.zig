@@ -91,37 +91,34 @@ pub fn build(b: *std.Build) void {
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
     freestanding_step.dependOn(&arm_lib.step);
 
-    const codec_test_roots = [_][]const u8{
-        "tests/codec/inflate.zig",
-        "tests/codec/bmp.zig",
-        "tests/codec/png.zig",
-        "tests/codec/jpeg.zig",
-        "tests/codec/gif.zig",
-        "tests/codec/abi.zig",
-        "tests/codec/adversarial_oom.zig",
-        "tests/codec/fuzz.zig",
-    };
-    const backend_mod = b.createModule(.{
+    const fixtures_mod = b.createModule(.{
+        .root_source_file = b.path("tests/codec/fixtures.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    _ = codec_mod;
+
+    const codec_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/codec/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    codec_test_mod.addImport("fixtures", fixtures_mod);
+    const codec_tests = b.addTest(.{ .root_module = codec_test_mod });
+    const run_codec_tests = b.addRunArtifact(codec_tests);
+    ra8_build.configureHostTestRun(b, test_step, codec_tests, run_codec_tests);
+    test_step.dependOn(&run_codec_tests.step);
+
+    const backend_test_mod = b.createModule(.{
         .root_source_file = b.path("src/imgdec_codec.zig"),
         .target = target,
         .optimize = optimize,
     });
-    for (codec_test_roots) |root_path| {
-        const tm = b.createModule(.{
-            .root_source_file = b.path(root_path),
-            .target = target,
-            .optimize = optimize,
-        });
-        if (std.mem.eql(u8, root_path, "tests/codec/abi.zig")) {
-            tm.addImport("fw_imgdec_codec_abi", backend_mod);
-        } else {
-            tm.addImport("codec", codec_mod);
-        }
-        const tests = b.addTest(.{ .root_module = tm });
-        const run_tests = b.addRunArtifact(tests);
-        ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
-        test_step.dependOn(&run_tests.step);
-    }
+    backend_test_mod.addImport("fixtures", fixtures_mod);
+    const backend_tests = b.addTest(.{ .root_module = backend_test_mod });
+    const run_backend_tests = b.addRunArtifact(backend_tests);
+    ra8_build.configureHostTestRun(b, test_step, backend_tests, run_backend_tests);
+    test_step.dependOn(&run_backend_tests.step);
 
     const codec_inline = [_][]const u8{
         "src/codec/types.zig",

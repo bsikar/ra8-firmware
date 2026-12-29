@@ -1,9 +1,5 @@
 {
   "test_roots": [
-    "tests/unit.zig",
-    "tests/golden.zig",
-    "tests/fuzz.zig",
-    "tests/opentype.zig",
     "src/root.zig"
   ],
   "covered_sources": [
@@ -16,11 +12,7 @@
     "src/glyf.zig",
     "src/flatten.zig",
     "src/raster.zig",
-    "src/root.zig",
-    "tests/unit.zig",
-    "tests/golden.zig",
-    "tests/fuzz.zig",
-    "tests/opentype.zig"
+    "src/root.zig"
   ],
   "minimum_tests": 17
 }

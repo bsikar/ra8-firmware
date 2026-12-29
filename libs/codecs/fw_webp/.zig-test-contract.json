@@ -1,10 +1,7 @@
 {
   "test_roots": [
-    "tests/fuzz.zig",
-    "tests/golden.zig",
     "src/fw_webp.zig",
-    "tests/unit.zig",
-    "tests/adversarial_oom.zig"
+    "src/core/root.zig"
   ],
   "covered_sources": [
     "src/core/alph.zig",

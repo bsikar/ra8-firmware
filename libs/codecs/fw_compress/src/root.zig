@@ -19,3 +19,7 @@ pub const toErrCode = impl.toErrCode;
 pub const abi = impl.abi;
 pub const compressRawAbi = impl.compressRawAbi;
 pub const decompressRawAbi = impl.decompressRawAbi;
+
+test {
+    _ = impl;
+}

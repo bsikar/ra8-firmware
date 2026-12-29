@@ -1,8 +1,7 @@
 {
   "test_roots": [
     "src/internal/imgdec.zig",
-    "tests/encode.zig",
-    "tests/decode.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/internal/bitreader.zig",
@@ -31,9 +30,7 @@
     "src/jpeg_encode.zig",
     "src/jpeg_archive_export.zig",
     "src/jpeg_imgdec.zig",
-    "src/root.zig",
-    "tests/decode.zig",
-    "tests/encode.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/dct.zig": [

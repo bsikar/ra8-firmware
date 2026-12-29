@@ -4,13 +4,13 @@
 //! Deterministic Pillow/libwebp-generated golden WebP fixtures and
 //! ground-truth RGBA SHA-256 digests.
 
-const webp = @import("fw_webp");
+pub const GoldenFormat = enum { vp8, vp8l };
 
 pub const GoldenCase = struct {
     name: []const u8,
     width: u32,
     height: u32,
-    format: webp.Format,
+    format: GoldenFormat,
     has_alpha: bool,
     data: []const u8,
     rgba_sha256: [32]u8,

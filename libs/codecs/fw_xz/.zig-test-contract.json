@@ -1,9 +1,6 @@
 {
   "test_roots": [
-    "src/root.zig",
-    "tests/fw_xz.zig",
-    "tests/fw_xz_edge.zig",
-    "tests/fw_xz_fuzz.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/bcj.zig",
@@ -13,10 +10,7 @@
     "src/lzma2.zig",
     "src/root.zig",
     "src/stream.zig",
-    "src/vli.zig",
-    "tests/fw_xz.zig",
-    "tests/fw_xz_edge.zig",
-    "tests/fw_xz_fuzz.zig"
+    "src/vli.zig"
   ],
   "minimum_tests": 39
 }

@@ -30,36 +30,24 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const core_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz.zig"),
+    _ = fw_xz_mod;
+    const inline_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    core_test_mod.addImport("fw_xz", fw_xz_mod);
-    core_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
-    const core_tests = b.addTest(.{ .root_module = core_test_mod });
-    test_step.dependOn(&b.addRunArtifact(core_tests).step);
-
-    const edge_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz_edge.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    edge_test_mod.addImport("fw_xz", fw_xz_mod);
-    edge_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
-    const edge_tests = b.addTest(.{ .root_module = edge_test_mod });
-    test_step.dependOn(&b.addRunArtifact(edge_tests).step);
-
-    const fuzz_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_xz_fuzz.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    fuzz_test_mod.addImport("fw_xz", fw_xz_mod);
-    fuzz_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
-    const fuzz_tests = b.addTest(.{ .root_module = fuzz_test_mod });
-    test_step.dependOn(&b.addRunArtifact(fuzz_tests).step);
-
-    const inline_tests = b.addTest(.{ .root_module = fw_xz_mod });
+    inline_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
+    const fx_files = [_][]const u8{
+        "arm_bcj",         "arm_bcj_off",  "thumb_bcj",   "thumb_bcj_off", "bcj_chain",
+        "multi_block",     "uncomp_chunk", "check_none",  "empty",         "concat",
+        "small_dict_wrap", "lc0_lp4_pb4",  "lc4_lp0_pb0",
+    };
+    for (fx_files) |fx| {
+        inline_test_mod.addAnonymousImport(
+            b.fmt("fx_{s}", .{fx}),
+            .{ .root_source_file = b.path(b.fmt("tests/fixtures/{s}.xz", .{fx})) },
+        );
+    }
+    const inline_tests = b.addTest(.{ .root_module = inline_test_mod });
     test_step.dependOn(&b.addRunArtifact(inline_tests).step);
 }

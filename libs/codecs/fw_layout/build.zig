@@ -41,15 +41,6 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(unit_tests).step);
 
-    const suite_mod = b.createModule(.{
-        .root_source_file = b.path("tests/layout.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    suite_mod.addImport("fw_layout", fw_layout_mod);
-    const suite_tests = b.addTest(.{ .root_module = suite_mod });
-    test_step.dependOn(&b.addRunArtifact(suite_tests).step);
-
     // Freestanding Cortex-M85 codegen verification (zero heap, zero libc/OS)
     const arm_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
