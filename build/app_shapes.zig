@@ -295,8 +295,7 @@ pub fn collect(b: *std.Build) []Entry {
 
 pub const step_description = "Hold the committed app-shape ledger to the tree's own app.zon manifests";
 
-pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, emit_app_zon: bool) Summary {
-    _ = emit_app_zon;
+pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step) Summary {
     const entries = collect(b);
     const generated = b.addWriteFiles().add("app_shape_ledger.tsv", renderLedger(b.allocator, entries) catch @panic("OOM"));
     const install = b.addInstallFileWithDir(generated, .prefix, "app_shape_ledger.tsv");

@@ -33,18 +33,6 @@ test "anything that is not a -D flag is not a define" {
     try std.testing.expect(middleware.splitDefine("-mcpu=cortex-m85") == null);
 }
 
-test "a Zig source's object is named after its file, like the C ones" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const source: middleware.ZigSource = .{
-        .path = "libs/os/fw_rtos/src/runtime.zig",
-        .cpu = &std.Target.arm.cpu.cortex_m85,
-    };
-    const name = try std.fmt.allocPrint(arena.allocator(), "{s}.o", .{std.fs.path.stem(source.path)});
-    try std.testing.expectEqualStrings("runtime.o", name);
-}
-
-test "fw_rtos and middleware carry zero legacy archive zig_sources" {
-    try std.testing.expectEqual(@as(usize, 0), middleware.fw_rtos.zig_sources.len);
-    try std.testing.expectEqual(@as(usize, 0), middleware.fw_rtos.zig_archives.len);
+test "fw_rtos carries zero legacy C defines" {
+    try std.testing.expectEqual(@as(usize, 0), middleware.fw_rtos.public_defines.len);
 }

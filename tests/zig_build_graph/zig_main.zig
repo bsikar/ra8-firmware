@@ -59,7 +59,6 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "rtos_fpu_context",
         "dfu_bootloader",
         "rpc_ring_dualcore",
-        "ra8_box_pair_c",
         "ota_ab_orchestration",
         "usb_printer_vendor",
         "dfu_copy_to_run",

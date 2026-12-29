@@ -42,7 +42,6 @@ const ns_linker_script = @import("build/ns_linker_script.zig");
 pub const command_surface = @import("build/command_surface.zig");
 pub const app_manifest = @import("build/app_manifest.zig");
 pub const app_shapes = @import("build/app_shapes.zig");
-pub const archives = @import("build/archives.zig");
 pub const codec_suites = @import("build/codec_suites.zig");
 pub const tcpip_host = @import("build/tcpip_host.zig");
 pub const zig_lib_tests = @import("build/zig_lib_tests.zig");
@@ -277,7 +276,6 @@ pub fn build(b: *std.Build) void {
     const gen_tool_step = b.step("gen-tool", tools.gen_tool_desc);
     const gen_check_step = b.step("gen-check", tools.gen_check_desc);
     tools.addGenTools(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
-    const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all registered apps under zig-out/app_zon/") orelse false;
     const checks_step = b.step("checks", build_checks.step_description);
     build_checks.add(b, checks_step, zig_test_step, target, optimize);
     const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
@@ -286,7 +284,7 @@ pub fn build(b: *std.Build) void {
     const dfu_step = b.step("dfu-tool", tools.dfu_step_desc);
     tools.addDfuTool(b, dfu_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
-    const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
+    const shape_summary = app_shapes.add(b, shapes_step, test_step);
 
     const parity_step = b.step("parity", "Print the cross-build app manifest");
 

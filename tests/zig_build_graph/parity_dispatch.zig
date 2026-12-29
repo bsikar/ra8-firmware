@@ -29,20 +29,18 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expectEqual(@as(usize, 0), empty.len);
 }
 
-test "levelx_standalone exports LX_STANDALONE_ENABLE without fw_rtos or legacy archives" {
+test "levelx_standalone requires no fw_rtos and exports no legacy C defines" {
     const record = mw.find("levelx_standalone") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 0), record.requires.len);
-    try std.testing.expectEqual(@as(usize, 0), record.zig_archives.len);
+    try std.testing.expectEqual(@as(usize, 0), record.public_defines.len);
 }
 
-test "levelx and netxduo require fw_rtos and carry zero legacy archive shims" {
+test "levelx and netxduo require fw_rtos and export no legacy C defines" {
     const lx = mw.find("levelx") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqualStrings("fw_rtos", lx.requires[0]);
-    try std.testing.expectEqual(@as(usize, 0), lx.zig_sources.len);
-    try std.testing.expectEqual(@as(usize, 0), lx.zig_archives.len);
+    try std.testing.expectEqual(@as(usize, 0), lx.public_defines.len);
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqualStrings("fw_rtos", nx.requires[0]);
-    try std.testing.expectEqual(@as(usize, 0), nx.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 0), nx.zig_archives.len);
+    try std.testing.expectEqual(@as(usize, 0), nx.public_defines.len);
 }

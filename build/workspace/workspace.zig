@@ -22,7 +22,6 @@ pub const Options = struct {
     dlm_lockdown_opt_in: ?bool = null,
     allow_test_signing_key: ?bool = null,
     appimg_pubkey_hex: ?[]const u8 = null,
-    abi_prefix: ?[]const u8 = null,
     test_helpers: ?bool = null,
     reflow_v2_engine: ?bool = null,
     widget_debug_record_cap: ?usize = null,
@@ -45,15 +44,6 @@ pub const Spec = struct {
     name: []const u8,
     root: []const u8,
     build_fn: BuildFn,
-};
-
-pub const LibOpts = struct {
-    sections: bool = false,
-    pic: bool = true,
-    /// `host_only` bundles compiler_rt on hosted targets so host binaries do
-    /// not miss Zig runtime helpers while avoiding soft-float libm shadowing
-    /// newlib on Cortex-M (RA8FW-943).
-    bundle_rt: enum { host_only, never, always } = .host_only,
 };
 
 pub const Entry = struct {
@@ -170,39 +160,6 @@ pub const PkgBuilder = struct {
 
     pub fn exportModule(self: *PkgBuilder, name: []const u8, m: *std.Build.Module) void {
         self.entry.modules.put(name, m) catch @panic("OOM");
-    }
-
-    pub fn addLibrary(
-        self: *PkgBuilder,
-        lib_opts: std.Build.LibraryOptions,
-    ) *std.Build.Step.Compile {
-        const lib = self.b.addLibrary(lib_opts);
-        self.exportArtifact(lib_opts.name, lib);
-        return lib;
-    }
-
-    pub fn staticLib(
-        self: *PkgBuilder,
-        name: []const u8,
-        root_mod: *std.Build.Module,
-        opts: LibOpts,
-    ) *std.Build.Step.Compile {
-        const lib = self.addLibrary(.{
-            .name = name,
-            .linkage = .static,
-            .root_module = root_mod,
-        });
-        lib.bundle_compiler_rt = switch (opts.bundle_rt) {
-            .host_only => !self.isFreestanding(),
-            .never => false,
-            .always => true,
-        };
-        if (opts.pic) lib.root_module.pic = true;
-        if (opts.sections) {
-            lib.link_function_sections = true;
-            lib.link_data_sections = true;
-        }
-        return lib;
     }
 
     pub fn exportArtifact(self: *PkgBuilder, name: []const u8, art: *std.Build.Step.Compile) void {

@@ -25,7 +25,7 @@ fn buildFwNpu(pb: *ws.PkgBuilder) void {
     const vela_mod = pb.addModule("npu_vela", .{
         .root_source_file = pb.path("src/vela.zig"),
     });
-    const pkg_mod = pb.addModule("fw_npu", .{
+    _ = pb.addModule("fw_npu", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
@@ -33,8 +33,6 @@ fn buildFwNpu(pb: *ws.PkgBuilder) void {
             .{ .name = "npu_vela", .module = vela_mod },
         },
     });
-    const abi_mod = pb.mod("src/fw_npu.zig", &.{.{ .name = "fw_npu", .module = pkg_mod }}, true);
-    _ = pb.staticLib("fw_npu", abi_mod, .{});
 }
 
 fn buildFwTtf(pb: *ws.PkgBuilder) void {
@@ -43,10 +41,6 @@ fn buildFwTtf(pb: *ws.PkgBuilder) void {
         .target = pb.target,
         .optimize = pb.optimize,
     });
-    const root_mod = pb.mod("src/root.zig", &.{}, true);
-    _ = pb.staticLib("fw_ttf", root_mod, .{ .sections = true });
-    _ = pb.staticLib("fw_ttf_font_api", root_mod, .{ .sections = true });
-    _ = pb.staticLib("fw_ttf_arena_api", root_mod, .{ .sections = true });
 }
 
 fn buildFwImgdec(pb: *ws.PkgBuilder) void {
@@ -62,8 +56,6 @@ fn buildFwImgdec(pb: *ws.PkgBuilder) void {
         .optimize = pb.optimize,
         .imports = &.{.{ .name = "fw_mem", .module = mem_mod }},
     });
-    const lib_mod = pb.mod("src/root.zig", &.{.{ .name = "fw_mem", .module = mem_mod }}, true);
-    _ = pb.staticLib("fw_imgdec", lib_mod, .{});
 }
 
 fn buildFwDeflate(pb: *ws.PkgBuilder) void {
@@ -72,10 +64,6 @@ fn buildFwDeflate(pb: *ws.PkgBuilder) void {
         .target = pb.target,
         .optimize = pb.optimize,
     });
-    const root_mod = pb.mod("src/root.zig", &.{}, true);
-    _ = pb.staticLib("fw_deflate", root_mod, .{});
-    _ = pb.staticLib("fw_deflate_core_api", root_mod, .{ .sections = true });
-    _ = pb.staticLib("fw_deflate_archive_api", root_mod, .{ .sections = true });
 }
 
 fn buildFwUnarch(pb: *ws.PkgBuilder) void {
@@ -99,25 +87,16 @@ fn buildFwUnarch(pb: *ws.PkgBuilder) void {
         .optimize = pb.optimize,
         .imports = &unarch_imps,
     });
-    _ = pb.staticLib("unarch_io", pb.mod("src/unarch_io.zig", &.{}, true), .{});
-    _ = pb.staticLib("unarch_tar", pb.mod("src/unarch_tar.zig", &unarch_imps, true), .{});
-    _ = pb.staticLib("unarch_gzip", pb.mod("src/unarch_gzip.zig", &unarch_imps, true), .{});
-    _ = pb.staticLib("unarch_xz", pb.mod("src/unarch_xz.zig", &unarch_imps, true), .{});
-    _ = pb.staticLib("unarch_xz_pool", pb.mod("src/unarch_xz_pool.zig", &unarch_imps, null), .{ .pic = false });
 }
 
 fn buildFwCompress(pb: *ws.PkgBuilder) void {
     const def_mod = pb.depMod("fw_deflate", "fw_deflate");
-    _ = pb.staticLib("miniz", def_mod, .{ .sections = true });
-    _ = pb.staticLib("miniz_archive", def_mod, .{ .sections = true });
-    _ = pb.staticLib("miniz_host", def_mod, .{ .sections = true });
     _ = pb.addModule("fw_compress", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .imports = &.{.{ .name = "fw_deflate", .module = def_mod }},
     });
-    _ = pb.staticLib("fw_compress", pb.mod("src/fw_compress.zig", &.{.{ .name = "fw_deflate", .module = def_mod }}, true), .{});
 }
 
 fn buildFwWebp(pb: *ws.PkgBuilder) void {
@@ -137,11 +116,6 @@ fn buildFwWebp(pb: *ws.PkgBuilder) void {
             .{ .name = "fw_imgdec", .module = imgdec_mod },
         },
     });
-    const lib_mod = pb.mod("src/root.zig", &.{
-        .{ .name = "fw_core", .module = core_mod },
-        .{ .name = "fw_imgdec", .module = imgdec_mod },
-    }, true);
-    _ = pb.staticLib("fw_webp", lib_mod, .{});
 }
 
 fn buildFontToC(pb: *ws.PkgBuilder) void {

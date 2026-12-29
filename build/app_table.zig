@@ -453,14 +453,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        .name = "ra8_box_pair_c",
-        .dir = "examples/ek_ra8d2/ra8_box_pair_c",
-        .libraries = &.{"fw_box"},
-        .zig_libraries = &.{"fw_box"},
-        .zig_main = "src/main.zig",
-        .stack_bytes = 4096,
-    },
-    .{
         .name = "ota_ab_orchestration",
         .dir = "examples/ek_ra8d2/ota_ab_orchestration",
         .libraries = &.{ "ra8_board_ek_ra8d2", "fw_ota" },

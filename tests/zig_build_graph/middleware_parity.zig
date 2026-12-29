@@ -18,8 +18,8 @@ test "middleware resolve expands requires once in dependency order" {
     try std.testing.expectEqualStrings("netxduo", mws[2].name);
     try std.testing.expectEqualStrings("fw_tls", mws[3].name);
 
-    const opts = middleware.appLinkOptions(a, mws);
-    try std.testing.expectEqual(@as(usize, 0), opts.len);
+    const defs = middleware.appDefines(a, mws);
+    try std.testing.expectEqual(@as(usize, 0), defs.len);
 }
 
 test "all known pure-Zig middleware records are discoverable via find" {
