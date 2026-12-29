@@ -47,8 +47,20 @@ pub const secure = struct {
 
 pub const log = struct {
     pub const ByteSinkFn = zig_api.runtime.log.ByteSink;
+    pub const level = zig_api.runtime.log.level;
 
     pub const init = zig_api.runtime.log.init;
+    pub const emitPlainSlice = zig_api.runtime.log.emitPlainSlice;
+    pub const emitUnsignedSlice = zig_api.runtime.log.emitUnsignedSlice;
+    pub const emitSignedSlice = zig_api.runtime.log.emitSignedSlice;
+    pub const logError = zig_api.runtime.log.logError;
+    pub const logWarn = zig_api.runtime.log.logWarn;
+    pub const logInfo = zig_api.runtime.log.logInfo;
+    pub const logDebug = zig_api.runtime.log.logDebug;
+    pub const logErrorVal = zig_api.runtime.log.logErrorVal;
+    pub const logWarnVal = zig_api.runtime.log.logWarnVal;
+    pub const logInfoVal = zig_api.runtime.log.logInfoVal;
+    pub const logDebugVal = zig_api.runtime.log.logDebugVal;
     pub const emitError = zig_api.runtime.log.emitError;
     pub const emitWarn = zig_api.runtime.log.emitWarn;
     pub const emitInfo = zig_api.runtime.log.emitInfo;
@@ -59,6 +71,10 @@ pub const log = struct {
     pub const emitDebugVal = zig_api.runtime.log.emitDebugVal;
     pub const setByteSink = zig_api.runtime.log.setByteSink;
 
+    pub inline fn errToStrSlice(code: err.Err) [:0]const u8 {
+        return err.toStr(code);
+    }
+
     pub inline fn errToStr(code: err.Err) [*:0]const u8 {
         return err.toStr(code).ptr;
     }
@@ -67,6 +83,19 @@ pub const log = struct {
         return Logger.externCompat();
     }
 };
+
+pub const logError = log.logError;
+pub const logWarn = log.logWarn;
+pub const logInfo = log.logInfo;
+pub const logDebug = log.logDebug;
+pub const logErrorVal = log.logErrorVal;
+pub const logWarnVal = log.logWarnVal;
+pub const logInfoVal = log.logInfoVal;
+pub const logDebugVal = log.logDebugVal;
+
+pub inline fn errToStrSlice(code: err.Err) [:0]const u8 {
+    return log.errToStrSlice(code);
+}
 
 pub inline fn errToStr(code: err.Err) [*:0]const u8 {
     return log.errToStr(code);
@@ -210,12 +239,12 @@ test "Assert checks passing invariants, unwraps non-null, and routes reports" {
 
     assert_if.check(true, "TEST", "ok", 0);
     var value: u32 = 99;
-    const ptr = assert_if.checkNotNull(*u32, &value, "TEST", "null", 0x504);
+    const ptr = assert_if.checkNotNull(*u32, &value, "TEST", "null", fw_core.err.null_ptr);
     try testing.expectEqual(@as(u32, 99), ptr.*);
 
-    assert_if.report("DRV", "crc", 0x405);
+    assert_if.report("DRV", "crc", fw_core.err.crc_mismatch);
     try testing.expectEqual(@as(u32, 1), rec.reports);
-    try testing.expectEqual(@as(u16, 0x405), rec.last_code);
+    try testing.expectEqual(fw_core.err.crc_mismatch, rec.last_code);
 
     try testing.expectEqual(noreturn, @typeInfo(@TypeOf(di.Assert.fail)).@"fn".return_type.?);
 }
@@ -225,11 +254,11 @@ test "ErrorSink.fromLogger forwards non-fatal reports with default substitutes" 
     const logger = di.Logger.fromType(RecordingLogger, &rec);
     const sink = di.ErrorSink.fromLogger(&logger);
 
-    sink.report("I2C", "nack", 0x407);
+    sink.report("I2C", "nack", fw_core.err.nack);
     try testing.expectEqualStrings("I2C", rec.tagSlice());
     try testing.expectEqualStrings("nack=1031", rec.msgSlice());
 
-    sink.report("", "", 0x501);
+    sink.report("", "", fw_core.err.validation_failed);
     try testing.expectEqualStrings("ERR_SINK", rec.tagSlice());
     try testing.expectEqualStrings("(no message)=1281", rec.msgSlice());
 
@@ -272,6 +301,80 @@ test "fw_core facade routes DI, err, decomp, and native secure without C archive
     svc.logger.debug("FACADE", "ok");
     try testing.expectEqual(@as(u32, 0), svc.clock.nowMs());
     svc.assert.check(true, "FACADE", "ok", 0);
+}
+
+test "fw_core slice-native logging frames sub-slices and preserves [*:0] compat" {
+    const Capture = struct {
+        buf: [128]u8 = @splat(0),
+        len: usize = 0,
+
+        fn put(ctx: ?*anyopaque, byte: u8) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            if (self.len < self.buf.len) {
+                self.buf[self.len] = byte;
+                self.len += 1;
+            }
+        }
+
+        fn reset(self: *@This()) void {
+            self.len = 0;
+        }
+
+        fn slice(self: *const @This()) []const u8 {
+            return self.buf[0..self.len];
+        }
+    };
+
+    var cap = Capture{};
+    fw_core.log.setByteSink(Capture.put, @ptrCast(&cap));
+    defer fw_core.log.setByteSink(null, null);
+
+    // Non-NUL-terminated sub-slices prove slice-native APIs never read past .len.
+    const raw = [_]u8{ 'S', 'P', 'I', 'b', 'u', 's', 'y', '!' };
+    const tag = raw[0..3];
+    const msg = raw[3..7];
+
+    fw_core.logError(tag, msg);
+    try testing.expectEqualStrings("[SPI] ERROR: busy\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logWarn(tag, msg);
+    try testing.expectEqualStrings("[SPI] WARN: busy\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logInfo(tag, msg);
+    try testing.expectEqualStrings("[SPI] INFO: busy\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logDebug(tag, msg);
+    try testing.expectEqualStrings("[SPI] DEBUG: busy\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logErrorVal(tag, msg, 0xFFFF_FFFF);
+    try testing.expectEqualStrings("[SPI] ERROR: busy=4294967295\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logWarnVal(tag, msg, 42);
+    try testing.expectEqualStrings("[SPI] WARN: busy=42\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logInfoVal(tag, msg, 0);
+    try testing.expectEqualStrings("[SPI] INFO: busy=0\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.logDebugVal(tag, msg, std.math.minInt(i32));
+    try testing.expectEqualStrings("[SPI] DEBUG: busy=-2147483648\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.log.emitPlainSlice("TRACE", tag, msg);
+    try testing.expectEqualStrings("[SPI] TRACE: busy\r\n", cap.slice());
+
+    cap.reset();
+    fw_core.log.emitInfo("COMPAT", "legacy");
+    try testing.expectEqualStrings("[COMPAT] INFO: legacy\r\n", cap.slice());
+
+    try testing.expectEqualStrings("invalid_arg", fw_core.errToStrSlice(fw_core.err.invalid_arg));
+    try testing.expectEqualStrings("invalid_arg", std.mem.span(fw_core.errToStr(fw_core.err.invalid_arg)));
 }
 
 const std = @import("std");

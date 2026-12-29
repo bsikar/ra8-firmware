@@ -4,14 +4,7 @@
 //! Pure-Zig pin validator unit (zero `export fn`, zero `extern fn`).
 
 const registry = @import("pin_validator_registry");
-
-const err = struct {
-    pub const ok: u16 = 0;
-    pub const gpio_conflict: u16 = 0x205;
-    pub const gpio_invalid_port: u16 = 0x206;
-    pub const gpio_invalid_pin: u16 = 0x207;
-    pub const null_ptr: u16 = 0x504;
-};
+const err = @import("err");
 
 var state: registry.Registry = .{};
 

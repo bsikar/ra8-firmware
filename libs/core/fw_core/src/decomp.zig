@@ -7,11 +7,12 @@
 pub const policy = @import("decomp_policy");
 pub const budget = @import("decomp_budget");
 pub const zip = @import("decomp_zip_eocd");
+const core_err = @import("err");
 
 pub const err = struct {
-    pub const ok: u16 = 0;
-    pub const invalid_arg: u16 = 0x103;
-    pub const null_ptr: u16 = 0x504;
+    pub const ok: u16 = core_err.ok;
+    pub const invalid_arg: u16 = core_err.invalid_arg;
+    pub const null_ptr: u16 = core_err.null_ptr;
     pub const decomp_output: u16 = 0xD01;
     pub const decomp_ratio: u16 = 0xD02;
     pub const decomp_entries: u16 = 0xD03;

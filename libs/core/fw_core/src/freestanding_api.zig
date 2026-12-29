@@ -5,7 +5,7 @@
 
 const fs = @import("freestanding_unit");
 
-pub const rand_max: c_int = 0x7FFF_FFFF;
+pub const rand_max: i32 = 0x7FFF_FFFF;
 
 pub const memset = fs.memset;
 pub const memcpy = fs.memcpy;

@@ -45,23 +45,32 @@ pub const QueueRef = struct {
 
 pub const api: tx.Api = .{ .send = send, .receive = receive, .info_get = infoGet };
 
-fn moduleSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
-    if (comptime is_armv8m_target) {
-        return asm volatile ("svc #2"
-            : [ret] "={r0}" (-> i32),
-            : [k] "{r0}" (kind),
-              [a0] "{r1}" (arg0),
-              [a1] "{r2}" (arg1),
-              [a2] "{r3}" (arg2),
-            : .{ .memory = true, .r12 = true, .lr = true });
-    }
-    return -1;
+const SvcKind = enum(u32) {
+    queue_send = 6,
+    queue_recv = 7,
+    queue_info = 13,
+    queue_create = 14,
+};
+
+const SvcError = error{
+    UnsupportedTarget,
+};
+
+fn invokeSvc(kind: SvcKind, arg0: u32, arg1: u32, arg2: u32) SvcError!i32 {
+    if (comptime !is_armv8m_target) return error.UnsupportedTarget;
+    return asm volatile ("svc #2"
+        : [ret] "={r0}" (-> i32),
+        : [k] "{r0}" (@backingInt(kind)),
+          [a0] "{r1}" (arg0),
+          [a1] "{r2}" (arg1),
+          [a2] "{r3}" (arg2),
+        : .{ .memory = true, .r12 = true, .lr = true });
 }
 
 /// Allocate a kernel-managed RMOD IPC queue via `SVC #2` (`SyscallKind.queue_create = 14`),
 /// returning a non-null `Handle` (`qid + 1`) or `null` on failure.
 pub fn moduleCreateQueue(msg_bytes: u32) ?*anyopaque {
-    const qid = moduleSvc(14, msg_bytes, 0, 0);
+    const qid = invokeSvc(.queue_create, msg_bytes, 0, 0) catch return null;
     if (qid < 0) return null;
     return @ptrFromInt(@as(usize, @intCast(qid)) + 1);
 }
@@ -71,11 +80,9 @@ const ModuleQueueInfo = extern struct {
     available: u32 = 0,
 };
 
-fn mapSvcStatus(rc: i32) tx.Ulong {
-    if (rc == 0) return tx.Status.success;
-    if (rc == @as(i32, @intCast(tx.Status.queue_empty))) return tx.Status.queue_empty;
-    if (rc == @as(i32, @intCast(tx.Status.queue_full))) return tx.Status.queue_full;
-    return 0xFF;
+fn mapSvcCall(kind: SvcKind, arg0: u32, arg1: u32, arg2: u32) tx.Ulong {
+    const rc = invokeSvc(kind, arg0, arg1, arg2) catch return tx.Status.failure;
+    return tx.statusFromReturnCode(rc);
 }
 
 /// Returns a `Dispatcher` backed by `fw_rtos` `SVC #2` syscalls for
@@ -83,40 +90,41 @@ fn mapSvcStatus(rc: i32) tx.Ulong {
 pub fn moduleDispatcher(comptime msg_bytes: u32) Dispatcher {
     const S = struct {
         fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) tx.Ulong {
-            const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return 0xFF else return 0xFF;
+            const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return tx.Status.failure else return tx.Status.failure;
             switch (request) {
                 Request.queue_send => {
-                    if (p2 == 0) return 0xFF;
-                    const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
-                    return mapSvcStatus(moduleSvc(6, qid, p2_u32, msg_bytes));
+                    if (p2 == 0) return tx.Status.failure;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return tx.Status.failure;
+                    return mapSvcCall(.queue_send, qid, p2_u32, msg_bytes);
                 },
                 Request.queue_receive => {
-                    if (p2 == 0) return 0xFF;
-                    const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
-                    return mapSvcStatus(moduleSvc(7, qid, p2_u32, msg_bytes));
+                    if (p2 == 0) return tx.Status.failure;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return tx.Status.failure;
+                    return mapSvcCall(.queue_recv, qid, p2_u32, msg_bytes);
                 },
                 Request.queue_info_get => {
-                    const p3_addr = std.math.cast(usize, p3) orelse return 0xFF;
-                    if (p3_addr == 0 or (p3_addr % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                    const p3_addr = std.math.cast(usize, p3) orelse return tx.Status.failure;
+                    if (p3_addr == 0 or (p3_addr % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
                     const extra: *[Extra.words]tx.Ulong = @ptrFromInt(p3_addr);
                     var info = ModuleQueueInfo{};
-                    const rc = moduleSvc(13, qid, @intFromPtr(&info), 0);
-                    if (rc != 0) return 0xFF;
+                    const info_addr = std.math.cast(u32, @intFromPtr(&info)) orelse return tx.Status.failure;
+                    const rc = invokeSvc(.queue_info, qid, info_addr, 0) catch return tx.Status.failure;
+                    tx.decodeReturnCode(rc) catch return tx.Status.failure;
                     if (extra[Extra.enqueued] != 0) {
-                        const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return 0xFF;
-                        if ((ea % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                        const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return tx.Status.failure;
+                        if ((ea % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
                         const out: *tx.Ulong = @ptrFromInt(ea);
                         out.* = info.enqueued;
                     }
                     if (extra[Extra.available_storage] != 0) {
-                        const aa = std.math.cast(usize, extra[Extra.available_storage]) orelse return 0xFF;
-                        if ((aa % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                        const aa = std.math.cast(usize, extra[Extra.available_storage]) orelse return tx.Status.failure;
+                        if ((aa % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
                         const out: *tx.Ulong = @ptrFromInt(aa);
                         out.* = info.available;
                     }
                     return tx.Status.success;
                 },
-                else => return 0xFF,
+                else => return tx.Status.failure,
             }
         }
     };
@@ -331,6 +339,13 @@ test "any other status takes the queue down and the dispatcher is not asked agai
 
     bench.bound.clear();
     try queue.send("abcdefgh");
+}
+
+test "moduleCreateQueue returns null and moduleDispatcher fails cleanly on host" {
+    try testing.expectEqual(@as(?*anyopaque, null), mod_self.moduleCreateQueue(8));
+    const disp = mod_self.moduleDispatcher(8);
+    try testing.expectEqual(@as(tx.Ulong, tx.Status.failure), disp(mod_self.Request.queue_send, 0, 0, 0));
+    try testing.expectEqual(@as(tx.Ulong, tx.Status.failure), disp(999, 1, 0, 0));
 }
 
 test "a request the manager does not serve takes the queue down too" {

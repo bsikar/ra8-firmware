@@ -41,23 +41,71 @@ fn put(byte: u8) void {
     itm.put(byte);
 }
 
-pub fn emit(level_name: []const u8, tag: [*:0]const u8, message: [*:0]const u8) void {
+pub fn emitSlice(level_name: []const u8, tag: []const u8, message: []const u8) void {
     if (!ready()) return;
-    line.plain(put, level_name, std.mem.span(tag), std.mem.span(message));
+    line.plain(put, level_name, tag, message);
+}
+
+pub fn emitUnsignedSlice(level_name: []const u8, tag: []const u8, message: []const u8, value: u32) void {
+    if (!ready()) return;
+    line.withUnsigned(put, level_name, tag, message, value);
+}
+
+pub fn emitSignedSlice(level_name: []const u8, tag: []const u8, message: []const u8, value: i32) void {
+    if (!ready()) return;
+    line.withSigned(put, level_name, tag, message, value);
+}
+
+pub fn logError(tag: []const u8, message: []const u8) void {
+    emitSlice(level.err, tag, message);
+}
+
+pub fn logWarn(tag: []const u8, message: []const u8) void {
+    emitSlice(level.warn, tag, message);
+}
+
+pub fn logInfo(tag: []const u8, message: []const u8) void {
+    emitSlice(level.info, tag, message);
+}
+
+pub fn logDebug(tag: []const u8, message: []const u8) void {
+    emitSlice(level.debug, tag, message);
+}
+
+pub fn logErrorVal(tag: []const u8, message: []const u8, value: u32) void {
+    emitUnsignedSlice(level.err, tag, message, value);
+}
+
+pub fn logWarnVal(tag: []const u8, message: []const u8, value: u32) void {
+    emitUnsignedSlice(level.warn, tag, message, value);
+}
+
+pub fn logInfoVal(tag: []const u8, message: []const u8, value: u32) void {
+    emitUnsignedSlice(level.info, tag, message, value);
+}
+
+pub fn logDebugVal(tag: []const u8, message: []const u8, value: i32) void {
+    emitSignedSlice(level.debug, tag, message, value);
+}
+
+pub fn emit(level_name: []const u8, tag: [*:0]const u8, message: [*:0]const u8) void {
+    emitSlice(level_name, std.mem.span(tag), std.mem.span(message));
 }
 
 pub fn emitUnsigned(level_name: []const u8, tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-    if (!ready()) return;
-    line.withUnsigned(put, level_name, std.mem.span(tag), std.mem.span(message), value);
+    emitUnsignedSlice(level_name, std.mem.span(tag), std.mem.span(message), value);
 }
 
 pub fn emitSigned(level_name: []const u8, tag: [*:0]const u8, message: [*:0]const u8, value: i32) void {
-    if (!ready()) return;
-    line.withSigned(put, level_name, std.mem.span(tag), std.mem.span(message), value);
+    emitSignedSlice(level_name, std.mem.span(tag), std.mem.span(message), value);
+}
+
+pub fn errToStrSlice(err_code: i32) [:0]const u8 {
+    return err_names.lookup(err_code);
 }
 
 pub fn errToStr(err_code: i32) [*:0]const u8 {
-    return err_names.lookup(err_code).ptr;
+    return errToStrSlice(err_code).ptr;
 }
 
 test "unsigned formats zero as a single digit" {
@@ -179,6 +227,33 @@ test "no code appears twice, which would make the first row shadow the second" {
             try std.testing.expect(entry.code != later.code);
         }
     }
+}
+
+fn captureSink(_: ?*anyopaque, byte: u8) void {
+    capture(byte);
+}
+
+test "log unit slice-native helpers frame non-NUL sub-slices through byte sink" {
+    setByteSink(captureSink, null);
+    defer setByteSink(null, null);
+
+    const backing = [_]u8{ 'I', '2', 'C', 'n', 'a', 'c', 'k', '!' };
+    const tag = backing[0..3];
+    const msg = backing[3..7];
+
+    captureReset();
+    logError(tag, msg);
+    try std.testing.expectEqualStrings("[I2C] ERROR: nack\r\n", captured_line());
+
+    captureReset();
+    logWarnVal(tag, msg, 7);
+    try std.testing.expectEqualStrings("[I2C] WARN: nack=7\r\n", captured_line());
+
+    captureReset();
+    logDebugVal(tag, msg, -9);
+    try std.testing.expectEqualStrings("[I2C] DEBUG: nack=-9\r\n", captured_line());
+
+    try std.testing.expectEqualStrings("nack", errToStrSlice(0x407));
 }
 
 const format = @import("log_format");

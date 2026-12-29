@@ -309,6 +309,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     exported_err.addImport("log_err_names", log_err_names);
+    pin_validator_unit.addImport("err", exported_err);
+    time_unit.addImport("err", exported_err);
+    decomp_unit.addImport("err", exported_err);
 
     const exported_decomp = b.addModule("decomp", .{
         .root_source_file = b.path("src/internal/decomp/root.zig"),
@@ -354,6 +357,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     boot_region_unit.addImport("boot_region", boot_region);
+    boot_region_unit.addImport("err", exported_err);
 
     zig_api_mod.addImport("fault_crashlog", fault_crashlog);
     zig_api_mod.addImport("fault_record", fault_record);
