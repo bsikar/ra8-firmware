@@ -2,7 +2,7 @@
 
 Zero-heap interactive diagnostics shell (`RA8FW-1812`) over a pluggable
 `Services` vtable for USB-CDC/UART consoles (see
-[`libs/README.md`](../README.md) for build/test conventions):
+[`libs/README.md`](../../README.md) for build/test conventions):
 
 - **Commands:** `ps`, `top`, `mem`, `df`, `ls`, `cat`, `ping`, `netstat`,
   `dmesg`, `reboot`, `help`.

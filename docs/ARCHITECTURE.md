@@ -17,7 +17,7 @@ The layer diagram above is the dependency stack. This is the same firmware seen 
 running system -- two cores, two TrustZone worlds, a companion radio, and the four
 boundary mechanisms that carry traffic between them.
 
-<img src="diagrams/system_map.svg" alt="RA8 system map: cores, TrustZone worlds, the mailbox, the ESP32-C6 over SPI, and the three apps/ source categories" width="100%">
+<img src="diagrams/system_map.svg" alt="RA8 system map: cores, TrustZone worlds, the mailbox, the ESP32-C6 over SPI, and the domain-grouped libs/, flattened examples/, and tools/ source layout" width="100%">
 
 ## Where code lives
 
@@ -57,7 +57,7 @@ the default.
 ### The build
 
 The root Zig build graph (`build.zig` + `build/`) discovers every app
-through its `app.zon` manifest (and `scripts/dev/ra8_apps.py`). All cross-build
+through its `app.zon` manifest (indexed by `tools/ra8_dev` via `scripts/dev/ra8_dev.sh`). All cross-build
 wiring lives in `build/`, so the per-app manifest only declares metadata and dependencies:
 
 ```zon
@@ -108,7 +108,7 @@ forwards to `ra8_exception_report()` for a full SCB dump.
 `fw_core` defines the vtables a driver injects through --
 `ra8_pin_interface_t`, `ra8_time_interface_t` and `ra8_error_interface_t`,
 with production instances
-`default_pin_interface` (`libs/hal/ra8_hal/src/gpio.zig`), SysTick time
+`default_pin_interface` (`libs/hal/ra8_hal/src/direct/gpio.zig`), SysTick time
 interfaces, and `ErrorSink` (`libs/core/fw_core/src/di.zig`). A driver that wants to be unit-testable takes them in
 its `init()` config and calls through the vtable rather than reaching for a
 global; tests plug in mocks that record every call.

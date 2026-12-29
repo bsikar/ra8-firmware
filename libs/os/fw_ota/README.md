@@ -1,7 +1,7 @@
 # fw_ota -- `fw_ota` vs `ra8_dfu`
 
 Both update firmware; they operate at different stages and never layer on top
-of each other (see [`libs/README.md`](../README.md)):
+of each other (see [`libs/README.md`](../../README.md)):
 
 | | `fw_ota` | `ra8_dfu` |
 |---|---|---|

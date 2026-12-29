@@ -27,7 +27,7 @@ scripts (`check_portability.py`) and data/fixture directories stay flat.
 
 | Category | Role & Notes |
 | :--- | :--- |
-| **Emulation & EIL** | Unmodified-ELF emulation lives in [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) (pinned in `ci/ci-config.json`); `tools/eil_harness` and `tools/ra8_emu_hil` drive emulation smoke and HIL checks. |
+| **Emulation & EIL** | Unmodified-ELF emulation lives in [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) (pinned in `tools/eil_harness/build.zig.zon`); `tools/eil_harness` and `tools/ra8_emu_hil` drive emulation smoke and HIL checks. |
 | **Image & asset builders** | `tools/exfat_mkimage` and `tools/mkfontimg` build FAT/exFAT volumes through `fw_fs`; `tools/font_to_c` embeds `.ttf` assets; `tools/ra8_gen` generates SBOM, pinouts, blue-noise masks, and fixtures; `tools/vela` emits offline Ethos-U55 `.npub` streams (nothing Vela emits is linked into firmware). |
 | **Verification & CI** | `tools/ra8_build_checks`, `tools/ra8_ci_tools`, `tools/ra8_size_gates`, `tools/ra8_verify`, and `tools/check_rtos_module_relocs` enforce size, relocation, portability, and test gates. |
 | **Flashing & MCP** | `tools/ra8_dfu_tool`, `tools/gen_jlink_w4`, `tools/merge_ihex`, `tools/ra8_dev`, and [`tools/mcp`](mcp/README.md) support flashing, firmware packaging, and stdio MCP workflows. |

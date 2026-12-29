@@ -82,6 +82,5 @@ refused call never reaches the backend:
 
 `abi.version` matches the `.fwapp` header's `api_version_current` (pinned by a
 unit test). Requests are strictly append-only: never reuse or renumber an
-existing request ID. Host coverage lives in
-`libs/os/fw_app/tests/app_api.zig` and
-`libs/os/fw_app/tests/app_api_refusal.zig`.
+existing request ID. Host coverage lives in the inline unit tests of
+`libs/os/fw_app/src/internal/app_api.zig`.

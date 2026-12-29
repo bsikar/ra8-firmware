@@ -180,9 +180,9 @@ mathematical real-time cycle ceiling per 1024-sample stereo frame is:
 
 ## 7. Conformance Test Vectors & Reproducible Verification Commands
 
-### 7.1 Deterministic Harness Test Coverage (`libs/drivers/fw_audio/tests/harness/`)
+### 7.1 Deterministic Harness Test Coverage (`libs/drivers/fw_audio/src/harness/`)
 
-- **`sink.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
+- **`sink_adapters.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
   `writeAllFrames` stall timeout (`err.hw_timeout`), `PcmCaptureSink` rate-switch/
   pause/underrun/overrun tracking, `WavSink` canonical 44-byte RIFF/WAVE header
   for PCM & IEEE float32 + mid-stream rate-switch rejection, `EmulatorTapSink`

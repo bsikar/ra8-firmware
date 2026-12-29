@@ -290,10 +290,10 @@ correction:
   larger declared region changes what `Reset_Handler` must copy, zero and
   ECC-initialize before the first read of those blocks. That audit has not been
   done.
-- 64 KB is what `ra8_emulator` maps (`k_dtcm_end == 0x20010000` in
-  `inc/emu_memmap.h` in `bsikar/ra8-emulator`), so expanding the linker region without
-  the emulator would silently split host and target behaviour.
-- The HIL-validated images under `examples/ek_ra8d2/hw_validated/` were all
+- 64 KB is what `ra8-emulator` / `ra8-target-model` maps (`0x20010000` DTCM end
+  in `bsikar/ra8-target-model`), so expanding the linker region without
+  the target model and emulator would silently split host and target behaviour.
+- The HIL-validated images under `examples/ek_ra8d2/` were all
   linked against the 64 KB windows. Re-linking them is a re-validation, which
   needs a board.
 
@@ -324,9 +324,9 @@ exceeds capacity, so the distinction cannot quietly erode.
   L1 I/D caches behind `RA8_BOOT_ENABLE_CACHE_MPU`, while explicitly recording
   that M33 C-Cache / S-Cache are external bus caches disabled by default (not a
   cacheless core).
-- `libs/boards/ra8_board_ra8p1/tests/memmap.zig` and
-  the retired C-era board coverage tests cross-pin the board headers,
-  linker scripts, and `ra8_device.h` capacities; final on-silicon verification
+- `tests/core/tests/ra8_device_geometry.zig` and `libs/boards/ra8_board_ra8p1/src/`
+  cross-pin the board memory-map constants, linker scripts, and silicon
+  capacities; final on-silicon verification
   waits on RA8P1 hardware.
 
 ### Known drift left alone, on purpose

@@ -15,7 +15,7 @@ TXD8 is `PD02` and RXD8 is `PD03`, both at `PFS PSEL = psel_sci_async`
 (0x04). They are wired straight to the J-Link OB and cannot be re-routed at
 runtime; the board-side fact lives in `libs/boards/ra8_board_ek_ra8d2`, and the
 chip-side ball map is
-[`docs/pinouts/ra8d2_bga289_mipi.txt`](../../../../../docs/pinouts/ra8d2_bga289_mipi.txt).
+[`docs/pinouts/ra8d2_bga289_mipi.txt`](../../../docs/pinouts/ra8d2_bga289_mipi.txt).
 Flow control is wired too (PD04 RTS, PD05 CTS); the demo runs without it.
 
 LED1 is P600. The console pins are routed by `ra8_pfs_route_peripheral` rather

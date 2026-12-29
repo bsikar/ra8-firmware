@@ -39,4 +39,4 @@ usb_fs). HS host: SW4-8 to Host via the U15 expander, PD07 high so U18 powers
 J7, P4_08 VBUS sense (PSEL usb_hs). Console on PD_02/PD_03, SCI8.
 
 The device side uses PID `0x0014`; see the shared
-[USB identifier policy](../../USB_IDS.md).
+[USB identifier policy](../USB_IDS.md).

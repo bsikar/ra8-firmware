@@ -1,7 +1,7 @@
 # ra8_ble_host
 
 First-party freestanding Bluetooth Low Energy (Core v5.3/v5.4) host stack
-(`RA8FW-1634`, `RA8FW-1743..1749`). See [`libs/README.md`](../README.md) for
+(`RA8FW-1634`, `RA8FW-1743..1749`). See [`libs/README.md`](../../README.md) for
 build/test conventions.
 
 ## Modules
@@ -14,7 +14,7 @@ build/test conventions.
 ## ESP32-C6 on EK-RA8D2 BLE HIL Checklist (`RA8FW-1749`)
 
 > **Status: PENDING PHYSICAL HARDWARE.** Host/virtual `ra8_c6proto` SPI-HCI
-> bridge tests pass (`tests/c6proto_bridge.zig`); live ESP32-C6 RF HIL on
+> bridge tests pass (`src/ble_hci_c6link.zig`, `c6proto_bridge_tests`); live ESP32-C6 RF HIL on
 > EK-RA8D2 (`star-hil`) remains pending physical bench execution.
 
 - [ ] SPI link + `ESP_PRIV_EVENT_INIT` + `Req_FeatureControl(BT_INIT, BT_ENABLE)`

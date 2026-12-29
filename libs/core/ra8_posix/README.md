@@ -3,8 +3,8 @@
 Host-side POSIX adapters binding the portable `libs/core/if` filesystem and
 `libs/core/ra8_io` stream seams onto a root-confined host directory, allowing host
 tools and unit tests to exercise the same storage interfaces as target
-firmware. See [`libs/README.md`](../README.md) and
-[`docs/ARCH_HOSTED.md`](../../docs/ARCH_HOSTED.md).
+firmware. See [`libs/README.md`](../../README.md) and
+[`docs/ARCH_HOSTED.md`](../../../docs/ARCH_HOSTED.md).
 
 ## Modules (`src/`)
 

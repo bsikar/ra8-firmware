@@ -3,8 +3,8 @@
 Composition-root adapter binding a mounted `ra8_io_vfs` volume into the
 portable `libs/core/if` filesystem facade (`fw_fs_ra8_vfs_init()`), so portable
 consumers use plain paths (`/books/a.cbz`) without seeing mount prefixes or
-storage media. See [`libs/README.md`](../README.md) and
-[`libs/core/if/README.md`](../if/README.md).
+storage media. See [`libs/README.md`](../../README.md) and
+[`libs/core/if/README.md`](../../core/if/README.md).
 
 ## Contract
 

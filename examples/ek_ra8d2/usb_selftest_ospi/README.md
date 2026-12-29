@@ -43,4 +43,4 @@ OSPI: OCTA pins (PSEL 0x1C), xSPI CS1 (IS25LX512M). FS device: P4_07 VBUS sense,
 P5_00 VBUSEN GPIO LOW, P8_14/P8_15 data (PSEL usb_fs). HS host: SW4-8 Host via
 the U15 expander, PD07 HIGH (U18 powers J7), P4_08 VBUS sense (PSEL usb_hs).
 Console: PD_02/PD_03 SCI8. Device identifiers follow the shared
-[USB identifier policy](../../../USB_IDS.md).
+[USB identifier policy](../USB_IDS.md).

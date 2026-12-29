@@ -1,77 +1,43 @@
-# Paired HIL Examples
+# Paired HIL Examples & Verification Conventions
 
-This document defines the directory structure, build wiring, flashing
-commands, shared behavior contract, and HIL-discovery conventions for
-paired example applications exercising the same Zig library ABI.
+> **Note (`ADR-0024` & flattened `examples/`):** Historical C and Rust paired
+> consumers (`<pair>_c`, `<pair>_rust`) and the `hw_validated/` / `hw_pending/`
+> directory tiers have been retired (see
+> [`docs/adr/0024-retire-non-zig-first-party-consumers.md`](adr/0024-retire-non-zig-first-party-consumers.md)).
+> All first-party examples are pure Zig in a flat per-board layout under
+> `examples/`, and declarative verification uses per-app `verify.zon` manifests
+> validated by [`tools/ra8_verify`](../tools/ra8_verify/README.md).
 
 ---
 
 ## Purpose
 
-A paired example proves that one pure-Zig library (`libs/<lib>/src/`)
-delivers identical behavior across peer firmware clients on the EK-RA8D2 bench
-and in headless emulation (`ra8_emulator`).
-Both clients execute the exact same canonical behavior vectors rather than
-maintaining separate test suites.
+A paired or cross-checked example proves that one pure-Zig library
+(`libs/<domain>/<pkg>/src/`) delivers identical behavior across peer firmware
+clients (or EIL vs live HIL silicon) on the EK-RA8D2 bench and in headless
+emulation (`ra8-emulator`). Peer clients execute the exact same canonical
+behavior vectors rather than maintaining separate test suites.
 
 ---
 
 ## Directory Layout
 
-The layout of every paired example is dictated by discovery conventions:
-
-1. Automated HIL runs discover examples at depth 1 inside
-   `examples/ek_ra8d2/hw_validated/hil/`.
-2. Every immediate subdirectory
-   of `examples/ek_ra8d2/hw_validated/hil/` carries its own `hil.conf`.
-3. `scripts/dev/ra8_apps.py` indexes firmware apps by each directory holding an
-   `app.zon`, and first-party source files inside `examples/` live under `src/`.
-
-Because nesting language subdirectories under `hw_validated/hil/` would either
-break discovery or trigger missing-manifest failures, every paired example uses
-two peer directories at depth 1 inside the validation tier:
+Every firmware example lives in a flat per-board directory:
 
 ```text
-examples/ek_ra8d2/<tier>/
-  <pair>_c/
-    app.zon
-    README.md
-    hil.conf
-    src/
-      main.zig
-  <pair>_rust/
-    Cargo.toml        (plus Rust crate/build files when target toolchain lands)
-    README.md
-    hil.conf
-    src/
-      main.rs
+examples/ek_ra8d2/<app>/
+  app.zon
+  verify.zon
+  README.md
+  src/
+    main.zig
 ```
 
-### Tier Lifecycle (`examples/ek_ra8d2/`)
-
-1. **Bringup (`examples/ek_ra8d2/hw_pending/`)**: new clients start here until
-   they pass both local builds and physical bench validation. Every `hil.conf` under `examples/` follows the typed manifest
-   schema.
-2. **Bench Promotion (`examples/ek_ra8d2/hw_validated/hil/`)**: once both paired
-   clients pass bench verification on EK-RA8D2 hardware, promote the
-   peer directories together into `examples/ek_ra8d2/hw_validated/hil/` via
-   `git mv` and regenerate the build-graph shape ledger.
-
-### Shared Behavior Contract (historical)
-
-Behavior specifications are shared in one directory per pair rather than
-duplicated inside the two example apps:
-
-```text
-<shared-contract-dir>/
-  <pair>/
-    README.md          Human-readable contract, state setup, and assertions
-    vectors.json       Canonical machine-readable inputs and expected results
-    vectors.zig        Zig projection verified against vectors.json
-```
-
-Both clients MUST evaluate every vector defined in the shared pair contract and
-report PASS only when all vectors match expected return codes and outputs.
+1. `tools/ra8_dev` (`scripts/dev/ra8_dev.sh`) and the root Zig build graph
+   (`build.zig` + `build/`) discover apps by their `app.zon` manifests.
+2. `tools/ra8_verify` validates every app's `verify.zon` contract against
+   `ci/hil-lanes.json` and `app.zon`, keeping EIL and HIL oracles strictly
+   aligned (`EIL == HIL` `.shared` section plus optional `.eil` extensions).
 
 ---
 
@@ -79,35 +45,11 @@ report PASS only when all vectors match expected return codes and outputs.
 
 ### Root Zig Build Graph
 
-Firmware images built through the root `build.zig` graph are declared as
-`CrossApp` entries in `build/app_table_tail.zig`:
-
-- `.name`: matches the directory basename (`<pair>_c` or `<pair>_rust`).
-- `.dir`: repository-relative path to the client directory.
-- `.board`: `"libs/boards/ra8_board_ek_ra8d2"`, paired with its linker script.
-- `.libraries` and `.zig_libraries`: declare the target Zig library and any
-  compiled C dependencies; include-only companion headers (or shared vector
-  headers) belong in `.local.include_dirs` unless
-  the companion archive itself is registered in `build.zig.zon`.
-
-Useful root Zig build commands (`just/zig.just`):
-
-- `just zig::arm` -- cross-build every registered ARM image (ELF, HEX, BIN in
-  `zig-out/arm/`).
-- `just zig::shapes` -- verify `build/app_shape_ledger.tsv`
-  matches all `app.zon` declarations in the tree (`zig build shapes`).
-- `just zig::test` -- run host build-graph and Zig unit suites.
-
-### Zig and `just`
-
-C clients provide an `app.zon` manifest declaring `.name`, `.stack_bytes`,
-`.libs`, and `.local`, and link Zig library archives from `build.zig.zon`.
-Header-only extra include directories (such as the pair's shared vector
-headers) are listed under `.local.include_dirs`.
-
 - Single app build: `just apps::build <app>` or `zig build arm -Dapp=<app>`
-  (emits ELF, HEX, BIN, and MAP under `zig-out/arm/` and checks
-  freestanding runtime compliance via `scripts/checks/check_freestanding_runtime.py`).
+  (emits ELF, HEX, BIN, and MAP under `zig-out/arm/` and checks freestanding
+  runtime compliance via `scripts/checks/check_freestanding_runtime.py`).
+- Cross-build every registered ARM image: `just zig::arm`.
+- Run host build-graph and Zig unit suites: `just zig::test`.
 
 ---
 
@@ -124,36 +66,19 @@ headers) are listed under `.local.include_dirs`.
 - Flash a prebuilt image directly from `zig-out/`:
   `scripts/dev/flash.sh <path-to-hex>`.
 
-### Automated HIL Execution
+### Automated EIL & HIL Verification
 
-Automated hardware validation for `examples/ek_ra8d2/hw_validated/hil/`
-builds each discovered app into `<app_dir>/build/` and programs the target
-board from `<app_dir>/build/<app>.hex` using J-Link before attaching
-its UART/RTT/J-Link check.
-
----
-
-## HIL Discovery and Manifest Contract
-
-- **Discovery scope**: every immediate subdirectory of
-  `examples/ek_ra8d2/hw_validated/hil/` requires a `hil.conf`.
-- **Typed manifest schema**: every `hil.conf` in `examples/` (across all tiers,
-  including `hw_pending/`) uses the typed manifest schema (`HIL_MODE`,
-  `HIL_EXPECT`, `HIL_EXPECT_NEGATIVE`, `HIL_TIMEOUT_S`). Unknown keys, `..`
-  traversals, symlinks, and backslashes are rejected.
-- **Active verification policy**: functional pair examples must declare an
-  active oracle such as `HIL_MODE=uart_scrape`, never bare `HIL_MODE=alive`
-  (reserved strictly for intentional fault tests marked with
-  `HIL_FAULT_EXPECTED=1`).
-- **UART verdict contract**: both `<pair>_c/hil.conf` and `<pair>_rust/hil.conf`
-  should assert the same UART verdict format over SCI8 at `115200` baud:
-  - Keep `HIL_EXPECT` at least 12 characters long (`HIL_EXPECT_SHORT_OK` off by
-    default).
-  - Ensure `HIL_EXPECT` does not match any failure, panic, or error `.rodata`
-    literal compiled into the image.
-  - Include a failure marker covered by `HIL_EXPECT_NEGATIVE` so failing builds
-    fail immediately instead of timing out.
-- **Emulator parity**: before bench promotion into `hw_validated/hil/`, run the
-  built ELF binaries through `ra8_emulator` (`zig build eil -Dboard=ek-ra8d2`
-  for validated HIL apps) to verify the `HIL_EXPECT` line is emitted cleanly on
-  SCI8 with zero negative matches or CPU faults.
+- **Manifest contract (`verify.zon`):** Every app under `examples/` declares
+  its board lane(s), verification mode (such as `.uart_scrape`), positive
+  `expect` verdict, negative failure markers, and timeout in `verify.zon`
+  (see [`tools/ra8_verify/docs/VERIFY_ZON.md`](../tools/ra8_verify/docs/VERIFY_ZON.md)).
+- **Active verification policy:** Functional examples declare an active oracle
+  such as `.uart_scrape`, never bare `.alive` (reserved for intentional fault
+  tests).
+- **UART verdict contract:** Assert a clear, unambiguous PASS line over SCI8 at
+  `115200` baud that does not collide with failure/panic literals, paired with
+  negative markers so failing builds abort immediately instead of timing out.
+- **Emulator parity:** Run the built ELF through `ra8-emulator`
+  (`zig build eil -Dboard=ek-ra8d2` or `just apps::emulator::run <app>`) to
+  verify the expected verdict line is emitted cleanly on SCI8 with zero
+  negative matches or CPU faults before bench runs.

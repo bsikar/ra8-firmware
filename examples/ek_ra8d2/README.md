@@ -6,13 +6,10 @@ TFT, an OV5640 camera, 64 MB Octo-SPI flash and 64 MB SDRAM, J7 Ethernet, the
 J10 J-Link OB on SCI8 VCOM, J11 Full-Speed and J12 High-Speed USB Type-C, and
 the MIPI-DSI / Pmod / Arduino headers with no shields fitted.
 
-They are filed by hardware sign-off status:
+Apps live in a flat per-app directory layout under `examples/ek_ra8d2/<app>/`,
+each with its own `app.zon` build manifest and `verify.zon` EIL/HIL verification
+contract (see [`tools/ra8_verify/README.md`](../../tools/ra8_verify/README.md)).
+Shared USB VID/PID allocations are documented in [`USB_IDS.md`](USB_IDS.md).
 
-| | |
-|---|---|
-| [`hw_validated/`](hw_validated/README.md) | Carries recorded EVM validation evidence; rerun the named harness before claiming the current commit passes. |
-| [`hw_pending/`](hw_pending/README.md) | Compiles and passes CI; not yet confirmed on hardware. |
-| [`hil_needs_revalidation/`](hil_needs_revalidation/README.md) | Was validated, then failed a recorded bench run and needs another. |
-
-`just apps::build <appname>` from the repo root builds any of them -- the name works
-whichever subtier the app lives in.
+`just apps::build <appname>` from the repo root builds any of them, and
+`just apps::example::list` lists all available examples.

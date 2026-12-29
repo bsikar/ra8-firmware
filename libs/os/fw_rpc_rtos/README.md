@@ -2,7 +2,7 @@
 
 RTOS message-queue binding implementing `fw_rpc.Queue` for
 `rpc.QueueTransport`, isolating RTOS queue calls out of `fw_rpc` (see
-[`libs/README.md`](../README.md) and [`libs/fw_rpc/README.md`](../fw_rpc/README.md)).
+[`libs/README.md`](../../README.md) and [`bsikar/fw-rpc`](https://github.com/bsikar/fw-rpc)).
 
 ## Resident vs Loadable Module Sides
 

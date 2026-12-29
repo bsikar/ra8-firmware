@@ -33,7 +33,7 @@ Separation is enforced at compile time and in emulation:
 
 ### 3.1 Cortex-M85 Helium/MVE (Shared Across RA8D2 and RA8P1)
 
-- **Graphics pixel conversion (`libs/hal/ra8_hal/src/drw_mve.zig`,
+- **Graphics pixel conversion (`libs/hal/ra8_hal/src/direct/drw_mve.zig`,
   `libs/hal/ra8_hal/src/internal/drw_mve.zig`):** Predicated MVE gather-and-pack loops
   (`vctp16q`, `vshrq_n_u16`, `vshlq_n_u16`, `vstrhq_p_u16`) converting
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
