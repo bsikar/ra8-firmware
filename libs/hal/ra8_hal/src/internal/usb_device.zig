@@ -118,9 +118,12 @@ pub fn getStatus(ops: anytype, speed: u8, out_mask: ?*u16) u16 {
     return core.ok;
 }
 
+/// Race-free W0C clear of INTSTS0 bits: write 0 only to the requested bits
+/// and 1 to all others so concurrent status flags are not wiped
+/// (HUM Ch 36.2.16 p 1987 Note 1, R01UH1065EJ).
 pub fn clearStatus(ops: anytype, speed: u8, mask: u16) u16 {
     const reg = ops.pick(speed) orelse return err_invalid_arg;
-    reg.write16(core.off_intsts0, reg.read16(core.off_intsts0) & ~mask);
+    reg.write16(core.off_intsts0, ~mask);
     return core.ok;
 }
 
@@ -326,4 +329,14 @@ test "configureEndpoint and stallEndpoint validate arguments" {
     try std.testing.expectEqual(@as(u16, 0), dev.stallEndpoint(&ops, 0, 0));
     try std.testing.expectEqual(@as(u16, 2), ops.dcp_pid);
     try std.testing.expectEqual(dev.err_invalid_arg, dev.stallEndpoint(&ops, 0, 10));
+}
+
+test "clearStatus writes ~mask directly without W0C RMW flag wipe" {
+    var ops = FakeOps{};
+    // Pre-populate only DVST (bit 12); CTRT (bit 11) and VALID (bit 3) are 0.
+    // A buggy RMW would write 0 to CTRT/VALID and wipe concurrent events.
+    ops.fs.write16(0x040, 0x1000);
+    try std.testing.expectEqual(@as(u16, 0), dev.clearStatus(&ops, 0, 0x1000));
+    try std.testing.expectEqual(~@as(u16, 0x1000), ops.fs.read16(0x040));
+    try std.testing.expectEqual(dev.err_invalid_arg, dev.clearStatus(&ops, 9, 0x1000));
 }

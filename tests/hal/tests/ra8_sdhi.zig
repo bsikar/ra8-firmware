@@ -357,3 +357,27 @@ test "sdhi write_block propagates a staged BWE timeout" {
     const buf: [t_block_len]u8 = @splat(0);
     try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_sdhi_write_block(inst_0, 0, &buf, 1));
 }
+
+test "sdhi W0C SD_INFO1 clears preserve other flags without RMW or zero-wipe" {
+    const info1_w0c_mask: u32 = 0x0000_031D;
+    prep();
+    const reg = soc.sdhi.ra8_sdhi(inst_0).?;
+
+    // clear_status writes 1 to un-cleared W0C bits even when SD_INFO1 reads 0.
+    reg.*.SD_INFO1 = 0;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_sdhi_clear_status(inst_0, sdhi_srv_rspend));
+    try std.testing.expectEqual(info1_w0c_mask & ~sdhi_srv_rspend, reg.*.SD_INFO1);
+
+    // send_command clears only RSPEND via W0C mask.
+    reg.*.SD_INFO1 = sdhi_srv_rspend;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_sdhi_send_command(inst_0, 0x01, 0, null));
+    try std.testing.expectEqual(info1_w0c_mask & ~sdhi_srv_rspend, reg.*.SD_INFO1);
+
+    // dispatch writes W0C ~snapshot instead of 0 so concurrent flags survive.
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_sdhi_attach_handler(stubSdhiCb, null));
+    reg.*.SD_INFO1 = sdhi_srv_rspend;
+    hal.direct.ra8_sdhi_dispatch(inst_0);
+    try std.testing.expectEqual(@as(u32, 1), sdhi_cb_count);
+    try std.testing.expectEqual(sdhi_srv_rspend, sdhi_cb_last_mask);
+    try std.testing.expectEqual(info1_w0c_mask & ~sdhi_srv_rspend, reg.*.SD_INFO1);
+}

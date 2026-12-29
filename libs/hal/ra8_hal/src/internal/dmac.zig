@@ -85,6 +85,9 @@ const dmcnt_dte: u8 = 1;
 const dmreq_swreq: u8 = 1;
 const dmsts_act: u8 = 1 << 7;
 const dmast_dmst: u8 = 1;
+/// Bounded poll budget for DMSTS.ACT == 0 before gating MSTP in stop()
+/// (HUM Ch 17.2.14 DMCNT, Ch 17.2.16 DMSTS, R01UH1065EJ).
+pub const stop_poll_limit: u32 = 100_000;
 
 /// `modeDisablesDts`.
 pub fn modeDisablesDts(normal_val: u32, repeat_block_val: u32, mode: u32) bool {
@@ -187,15 +190,24 @@ pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
     }
     programChannel(reg, cfg);
     ops.dmast().* = dmast_dmst;
+    ops.dsb();
     reg.dmcnt = dmcnt_dte;
     ops.infoVal("dmac_start ch", channel);
     return ok;
 }
 
-/// `ra8_dmac_stop`: clear DTE and drop the MSTP reference from start.
+/// `ra8_dmac_stop`: barrier, clear DTE, wait for DMSTS.ACT == 0 so no
+/// in-flight bus transfer is truncated, then drop the MSTP reference from
+/// start (HUM Ch 17.2.14 DMCNT, Ch 17.2.16 DMSTS, R01UH1065EJ).
 pub fn stop(ops: anytype, channel: u8) u16 {
     const reg = ops.channel(channel) orelse return out_of_range;
+    ops.dsb();
     reg.dmcnt = 0;
+    const idle_err = waitIdle(ops, channel, stop_poll_limit);
+    if (idle_err != ok) {
+        ops.fail("dmac_stop: DMSTS.ACT timeout", idle_err);
+        return idle_err;
+    }
     return ops.mstpDisable(mstp_dmac0_dtc0);
 }
 
@@ -226,9 +238,10 @@ pub fn setAddressMode(ops: anytype, channel: u8, src_mode: u8, dest_mode: u8) u1
     return ok;
 }
 
-/// `ra8_dmac_software_trigger` (HUM 17.2.15 DMREQ).
+/// `ra8_dmac_software_trigger` (HUM Ch 17.2.15 DMREQ, R01UH1065EJ).
 pub fn softwareTrigger(ops: anytype, channel: u8) u16 {
     const reg = ops.channel(channel) orelse return out_of_range;
+    ops.dsb();
     reg.dmreq = dmreq_swreq;
     return ok;
 }
@@ -296,6 +309,10 @@ const Fake = struct {
     nulls: u8 = 0,
     fails: u8 = 0,
     infos: u8 = 0,
+    dsb_calls: u32 = 0,
+    dmcnt_at_dsb: u8 = 0xFF,
+    dmreq_at_dsb: u8 = 0xFF,
+    watch_ch: u8 = 0,
 
     pub fn channel(f: *Fake, ch: u8) ?*volatile dmac.ChannelRegs {
         if (ch >= dmac.channel_count) return null;
@@ -323,6 +340,11 @@ const Fake = struct {
     }
     pub fn infoVal(f: *Fake, _: [:0]const u8, _: u32) void {
         f.infos += 1;
+    }
+    pub fn dsb(f: *Fake) void {
+        f.dsb_calls += 1;
+        f.dmcnt_at_dsb = f.regs[f.watch_ch].dmcnt;
+        f.dmreq_at_dsb = f.regs[f.watch_ch].dmreq;
     }
 };
 
@@ -403,14 +425,40 @@ test "start returns the MSTP error and leaves the channel alone" {
     try expectEqual(@as(u8, 0), f.dmast_reg);
 }
 
-test "stop clears DTE and drops the MSTP reference" {
-    var f = Fake{};
+test "stop barriers, clears DTE, polls DMSTS.ACT == 0, and drops MSTP reference" {
+    var f = Fake{ .watch_ch = 2 };
     f.regs[2].dmcnt = dmac.dmcnt_dte;
     try expectEqual(dmac.ok, dmac.stop(&f, 2));
+    try expectEqual(@as(u32, 1), f.dsb_calls);
+    try expectEqual(dmac.dmcnt_dte, f.dmcnt_at_dsb);
     try expectEqual(@as(u8, 0), f.regs[2].dmcnt);
     try expectEqual(@as(u8, 1), f.mstp_off);
     try expectEqual(dmac.out_of_range, dmac.stop(&f, 9));
     try expectEqual(@as(u8, 1), f.mstp_off);
+}
+
+test "stop refuses to gate MSTP and returns hw_timeout when DMSTS.ACT stays set" {
+    var f = Fake{ .watch_ch = 3 };
+    f.regs[3].dmcnt = dmac.dmcnt_dte;
+    f.regs[3].dmsts = dmac.dmsts_act;
+    try expectEqual(dmac.hw_timeout, dmac.stop(&f, 3));
+    try expectEqual(@as(u8, 0), f.regs[3].dmcnt);
+    try expectEqual(@as(u8, 0), f.mstp_off);
+    try expectEqual(@as(u8, 1), f.fails);
+}
+
+test "start and softwareTrigger issue dsb before writing DMCNT/DMREQ" {
+    var f = Fake{ .watch_ch = 1 };
+    const cfg = dmac.Config{ .src = 0x2000_0000, .dst = 0x2000_0100, .count = 4 };
+    try expectEqual(dmac.ok, dmac.start(&f, 1, &cfg));
+    try expectEqual(@as(u32, 1), f.dsb_calls);
+    try expectEqual(@as(u8, 0), f.dmcnt_at_dsb);
+    try expectEqual(dmac.dmcnt_dte, f.regs[1].dmcnt);
+
+    try expectEqual(dmac.ok, dmac.softwareTrigger(&f, 1));
+    try expectEqual(@as(u32, 2), f.dsb_calls);
+    try expectEqual(@as(u8, 0), f.dmreq_at_dsb);
+    try expectEqual(dmac.dmreq_swreq, f.regs[1].dmreq);
 }
 
 test "start_repeat and start_block force the mode on a copy" {

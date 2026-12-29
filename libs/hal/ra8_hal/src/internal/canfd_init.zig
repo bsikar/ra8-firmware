@@ -64,9 +64,16 @@ pub fn init(hw: anytype, channel: u8, done: *bool) u16 {
         hw.fail("canfd_init: mstp enable", mst);
         return mst;
     }
-    hw.waitGramInit(channel);
+    if (!hw.waitGramInit(channel)) {
+        hw.err("canfd_init: GRAMINIT timeout");
+        _ = hw.mstpDisable(ctrl.mstp_ids[channel]);
+        return hw_timeout;
+    }
     const open = hw.openChannel(channel);
-    if (open != 0) return open;
+    if (open != 0) {
+        _ = hw.mstpDisable(ctrl.mstp_ids[channel]);
+        return open;
+    }
     hw.infoVal("canfd_init ch", channel);
     return 0;
 }
@@ -77,7 +84,7 @@ pub fn deinit(hw: anytype, channel: u8) u16 {
         return null_ptr;
     }
     _ = hw.channelReset(channel);
-    return 0;
+    return hw.mstpDisable(ctrl.mstp_ids[channel]);
 }
 
 const std = @import("std");
@@ -86,7 +93,11 @@ const ini = @This();
 const Fake = struct {
     srdy_fail: ?bool = null,
     mstp_rc: u16 = 0,
+    mstp_disable_rc: u16 = 0,
+    graminit_fail: bool = false,
     open_rc: u16 = 0,
+    last_mstp_enable_id: u16 = 0,
+    last_mstp_disable_id: u16 = 0,
     ckcr: [4]u8 = undefined,
     nck: usize = 0,
     trail: [64]u8 = undefined,
@@ -113,12 +124,18 @@ const Fake = struct {
         return self.srdy_fail != set;
     }
     pub fn mstpEnable(self: *Fake, id: u16) u16 {
-        _ = id;
+        self.last_mstp_enable_id = id;
         self.mark('M');
         return self.mstp_rc;
     }
-    pub fn waitGramInit(self: *Fake, _: u8) void {
+    pub fn mstpDisable(self: *Fake, id: u16) u16 {
+        self.last_mstp_disable_id = id;
+        self.mark('m');
+        return self.mstp_disable_rc;
+    }
+    pub fn waitGramInit(self: *Fake, _: u8) bool {
         self.mark('G');
+        return !self.graminit_fail;
     }
     pub fn openChannel(self: *Fake, _: u8) u16 {
         self.mark('O');
@@ -176,12 +193,26 @@ test "init reports a bad channel, MSTP and open failures" {
     try std.testing.expectEqualStrings("Mf", g.trail[0..g.n]);
     var h = Fake{ .open_rc = 0x203 };
     try std.testing.expectEqual(@as(u16, 0x203), ini.init(&h, 0, &done));
-    try std.testing.expectEqualStrings("MGO", h.trail[0..h.n]);
+    try std.testing.expectEqualStrings("MGOm", h.trail[0..h.n]);
+    try std.testing.expectEqual(ctrl.mstp_ids[0], h.last_mstp_disable_id);
 }
 
-test "deinit parks the channel in reset" {
+test "init returns hw_timeout and releases MSTP when GRAMINIT times out" {
+    var done = true;
+    var f = Fake{ .graminit_fail = true };
+    try std.testing.expectEqual(ini.hw_timeout, ini.init(&f, 1, &done));
+    try std.testing.expectEqualStrings("MGem", f.trail[0..f.n]);
+    try std.testing.expectEqual(ctrl.mstp_ids[1], f.last_mstp_enable_id);
+    try std.testing.expectEqual(ctrl.mstp_ids[1], f.last_mstp_disable_id);
+}
+
+test "deinit parks the channel in reset and drops MSTP refcount" {
     var f = Fake{};
     try std.testing.expectEqual(@as(u16, 0), ini.deinit(&f, 1));
-    try std.testing.expectEqualStrings("R", f.trail[0..f.n]);
+    try std.testing.expectEqualStrings("Rm", f.trail[0..f.n]);
+    try std.testing.expectEqual(ctrl.mstp_ids[1], f.last_mstp_disable_id);
+    var g = Fake{ .mstp_disable_rc = 0x104 };
+    try std.testing.expectEqual(@as(u16, 0x104), ini.deinit(&g, 0));
+    try std.testing.expectEqual(ctrl.mstp_ids[0], g.last_mstp_disable_id);
     try std.testing.expectEqual(@as(u16, 0x504), ini.deinit(&f, 2));
 }

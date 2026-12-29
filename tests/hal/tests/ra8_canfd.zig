@@ -449,3 +449,39 @@ test "canfd get_error_state rejects bad channel" {
         hal.direct.ra8_canfd_get_error_state(ra8_canfd_test_channel_bad, &tx_err, &rx_err),
     );
 }
+
+test "canfd init GRAMINIT timeout returns hw_timeout and does not leak MSTP" {
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
+
+    const reg = soc.canfd.ra8_canfd(ra8_canfd_test_channel_0).?;
+    reg.*.CFDGSTS = @as(u32, 1) << @intCast(soc.canfd.ra8_gsts_bit_graminit);
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(soc.system.ra8_sys_canfdckcr(), 0));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.*.CFDGSTS));
+
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.abi.ra8_canfd_init(ra8_canfd_test_channel_0));
+    var stopped: bool = false;
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_is_stopped(soc.mstp.ra8_mstp_canfd0, &stopped));
+    try std.testing.expect(stopped);
+}
+
+test "canfd init + deinit balances MSTP refcount" {
+    mocks.ra8_fake_mmap_reset();
+    mocks.ra8_fake_mmio_reset();
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
+
+    const reg = soc.canfd.ra8_canfd(ra8_canfd_test_channel_0).?;
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(soc.system.ra8_sys_canfdckcr(), 0));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_canfd_init(ra8_canfd_test_channel_0));
+    var stopped: bool = true;
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_is_stopped(soc.mstp.ra8_mstp_canfd0, &stopped));
+    try std.testing.expect(!stopped);
+
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_canfd_deinit(ra8_canfd_test_channel_0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_is_stopped(soc.mstp.ra8_mstp_canfd0, &stopped));
+    try std.testing.expect(stopped);
+}

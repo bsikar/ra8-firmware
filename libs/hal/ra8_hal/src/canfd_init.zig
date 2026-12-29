@@ -53,13 +53,17 @@ const Hw = struct {
         return false;
     }
     pub const mstpEnable = common.Log(tag).mstpEnable;
-    /// Bounded, silent: the C loop just stops polling on expiry.
-    pub fn waitGramInit(_: Hw, channel: u8) void {
+    pub const mstpDisable = common.Log(tag).mstpDisable;
+    /// Bounded poll waiting for CFDGSTS.GRAMINIT (bit 3) to clear
+    /// (HUM Ch 41 p 2730, R01UH1065EJ).
+    pub fn waitGramInit(_: Hw, channel: u8) bool {
         const gsts: *volatile u32 = @ptrFromInt(tdc.channel_bases[channel] + ini.off_gsts);
         var i: u32 = 0;
         while (i < ini.graminit_spin) : (i += 1) {
-            if (gsts.* & ini.graminit == 0) return;
+            const cond = (gsts.* & ini.graminit) == 0;
+            if (common.waitEval(gsts, i, cond)) return true;
         }
+        return false;
     }
     pub fn openChannel(_: Hw, channel: u8) u16 {
         return canfd_internal_open_channel(chan(channel));

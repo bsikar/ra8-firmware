@@ -13,6 +13,10 @@ pub const off_nsdvad: usize = 0xB4;
 pub const off_ntibivctl: usize = 0xB8;
 pub const off_nibiqp: usize = 0x17C;
 const ntst_ibiqeff: u32 = 0x4;
+/// W0C flags in I3C NTST (HUM Ch 40.2.50 p 2498-2500, R01UH1065EJ):
+/// TDBEF0(0), RDBFF0(1), IBIQEFF(2), CMDQEF(3), RSPQFF(4), TABTF(5),
+/// TEF(9), RSQFF(20). Reserved bits must be written 0.
+const ntst_w0c_mask: u32 = 0x0010_023F;
 const bctl_slve: u32 = 0x0001_0000;
 const bctl_buse: u32 = 0x8000_0000;
 
@@ -75,7 +79,8 @@ pub fn ibiRead(regs: anytype, out: *Ibi) bool {
     out.payload = @splat(0);
     if (n > 0) ccc.fifoRead(regs, out.payload[0..n]);
     out.last = @truncate((status >> 24) & 1);
-    regs.write32(ccc.off_ntst, regs.read32(ccc.off_ntst) & ~ntst_ibiqeff);
+    // Race-free W0C clear of IBIQEFF only (HUM Ch 40.2.50 p 2498-2500).
+    regs.write32(ccc.off_ntst, ntst_w0c_mask & ~ntst_ibiqeff);
     return true;
 }
 
@@ -105,7 +110,8 @@ const Regs = struct {
     pub fn write32(self: *Regs, off: usize, v: u32) void {
         switch (off) {
             0x14 => self.bctl = v,
-            0x1E0 => self.ntst = v,
+            // NTST is write-0-to-clear in hardware (HUM Ch 40.2.50).
+            0x1E0 => self.ntst &= v,
             else => {},
         }
         self.log[self.n] = .{ @intCast(off), v };
@@ -152,4 +158,16 @@ test "IBI read: empty queue, then a clamped payload" {
     try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 }, &out.payload);
     try std.testing.expectEqual(@as(u8, 1), out.last);
     try std.testing.expectEqual(@as(u32, 0x3), r.ntst);
+    try std.testing.expectEqual([2]u32{ 0x1E0, ibi.ntst_w0c_mask & ~ibi.ntst_ibiqeff }, r.log[0]);
+}
+
+test "IBI read clears IBIQEFF with W0C mask preserving concurrent NTST flags" {
+    var out: ibi.Ibi = undefined;
+    // Only IBIQEFF is set initially; other W0C bits (e.g. RSPQFF, TEF, RSQFF)
+    // are 0 and must receive 1 in the write word so concurrent flags are not wiped.
+    var r = Regs{ .ntst = ibi.ntst_ibiqeff, .nibiqp = 0x0000_0200 };
+    try std.testing.expect(ibi.ibiRead(&r, &out));
+    try std.testing.expectEqual(@as(usize, 1), r.n);
+    try std.testing.expectEqual([2]u32{ 0x1E0, ibi.ntst_w0c_mask & ~ibi.ntst_ibiqeff }, r.log[0]);
+    try std.testing.expectEqual(@as(u32, 0), r.ntst);
 }
