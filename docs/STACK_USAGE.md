@@ -63,8 +63,8 @@ no `alloca()`). `bounded` is acceptable when the bound is enum-derived.
 ## The aggregator
 
 `tools/ra8_size_gates` (via `zig build stack-usage`) inspects emitted stack frame reports for
-per-app `build*/` tree beneath `examples/` (apps nest 2-4 levels deep,
-e.g. `examples/ek_ra8d2/hw_validated/hil/<app>/build/`), parses every
+per-app `build*/` tree beneath `examples/` (e.g. `examples/ek_ra8d2/<app>/build/`),
+parses every
 frame, and emits:
 
 * `build/stack_usage.csv` -- one row per function, sortable in any

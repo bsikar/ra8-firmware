@@ -122,4 +122,4 @@ document in the same change.
 
 The libraries this contract is implemented across, and how they couple:
 
-<img src="diagrams/book_pipeline.svg" alt="Book pipeline coupling map: import and compile above, EPUB and the container in the middle, JOF and the codecs below" width="100%">
+<img src="diagrams/book_pipeline.svg" alt="Book pipeline coupling map: reader packages in bsikar/ra8-dap-ereader above and shared codecs in libs/codecs/ below" width="100%">

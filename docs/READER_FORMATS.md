@@ -46,7 +46,7 @@ live in their owning repositories rather than `ra8-firmware`:
 - **E-Reader & DAP Product Firmware ([`bsikar/ra8-dap-ereader`](https://github.com/bsikar/ra8-dap-ereader)):**
   Owns the reader application UI, EPUB/CBZ/PDF integration, annotations/stats
   persistence, and the SD-streamable `.RDIC` offline EN/JA dictionary format.
-- **PDF & DjVu Engines (`bsikar/fw-pdf`):**
+- **PDF & DjVu Engines ([`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf)):**
   Owns pure-Zig freestanding PDF and DjVu parsing and tile rendering.
 - **Offline Manga/Document Translation ([`bsikar/fw-translate`](https://github.com/bsikar/fw-translate)):**
   Owns the `TMNT` / `TRN1` / `NPU1` translation pipeline and host model builders.

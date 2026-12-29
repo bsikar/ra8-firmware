@@ -25,7 +25,7 @@ style reference**.
 First-party code is **100% Zig** (0 `.c` and 0 `.h` files), permanently locked
 to zero non-Zig files by `scripts/checks/check_language_ledger.py`.
 
-Every first-party Zig package under `libs/`, `apps/`, `examples/`, `tests/`,
+Every first-party Zig package under `libs/`, `examples/`, `tests/`,
 and `tools/` uses the same layout:
 
 - `src/` owns implementation modules (`src/root.zig` is the package entry point;
@@ -40,7 +40,7 @@ and `tools/` uses the same layout:
   - `libs/core/fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
     exception handling).
   - `libs/core/ra8_posix/` -- host-side POSIX filesystem and stream adapters.
-  - `libs/core/if/` and `libs/if_ra8_*` -- hardware-neutral interfaces and RA8
+  - `libs/core/if/` and `libs/hal/if_ra8_*` -- hardware-neutral interfaces and RA8
     chip adapters.
 
 Do not add compatibility path fallbacks or dead flat `pub const X = mod.X;`

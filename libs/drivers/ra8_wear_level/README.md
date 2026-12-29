@@ -1,8 +1,8 @@
 # ra8_wear_level
 
 First-party freestanding NOR/NAND flash wear-leveling block store (`RA8FW-1611`;
-see [`libs/README.md`](../README.md) and
-[`libs/core/fw_ftl/README.md`](../fw_ftl/README.md) for medium selection):
+see [`libs/README.md`](../../README.md) and
+[`libs/core/fw_ftl/README.md`](../../core/fw_ftl/README.md) for medium selection):
 
 - **Zero heap:** All mapping caches, erase-count arrays, bad-block tables, and
   scratch buffers are caller-supplied bounded slices.

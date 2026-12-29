@@ -142,7 +142,7 @@ writing to whatever holds a number. The flash size, mode and frequency come from
 `pins.env` as well; a wrong flash size is the other common bring-up failure.
 
 The root `just apps::build` recipe validates and loads the gitignored
-`wifi.env` beside its template before CMake. Keep the real credentials outside this repository in an operator-owned local file (never commit secrets).
+`wifi.env` beside its template before invoking `zig build`. Keep the real credentials outside this repository in an operator-owned local file (never commit secrets).
 
 ## Flashing is not evidence
 
@@ -151,7 +151,7 @@ not the harness and the SW4 mux are right -- which is exactly the trap the
 outage above fell into. Prove the image on the bench instead, running the C6
 tier in triage order: `c6_spi_probe` (the wire), `c6_hosted_init` (the port),
 `c6_fw_version` (the protocol). See
-[`../../examples/ek_ra8d2/hw_validated/c6/README.md`](../../examples/ek_ra8d2/hw_validated/c6/README.md).
+[`c6_spi_probe`](../../examples/ek_ra8d2/c6_spi_probe/README.md), [`c6_hosted_init`](../../examples/ek_ra8d2/c6_hosted_init/README.md), and [`c6_fw_version`](../../examples/ek_ra8d2/c6_fw_version/README.md).
 
 `c6_fw_version` is the app that settles "did the right firmware land". It sends
 a real esp-hosted RPC, decodes the response with the vendored protobuf codec,

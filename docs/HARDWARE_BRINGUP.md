@@ -11,8 +11,8 @@ bite the next person the same way.
 
 **This document is not a status board.** The authoritative statement of
 what runs on silicon is the `ra8-ci` HIL suite, which verifies every board's
-validated examples (e.g., `examples/ek_ra8d2/hw_validated/hil/`) against their
-`hil.conf` manifests. Hand-flashing apps and eyeballing the halted PC does not
+validated examples (under `examples/ek_ra8d2/`, `examples/fpb_ra8e1/`, and
+`examples/fpb_ra4t1/`) against their `verify.zon` manifests. Hand-flashing apps and eyeballing the halted PC does not
 scale, and it produced at least one false bug report (see "What a
 halt-PC sample proves", below).
 

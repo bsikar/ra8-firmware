@@ -20,5 +20,5 @@ zig build run -- convert --out-dir /tmp/verify-staged
 zig build run -- check-parity --verify-overlay /tmp/verify-staged
 zig build run -- diff-legacy --verify-overlay /tmp/verify-staged
 zig build run -- manifest export-json --verify-overlay /tmp/verify-staged --out /tmp/manifest.json
-zig build run -- affected --verify-overlay /tmp/verify-staged --changed examples/ek_ra8d2/hw_validated/hil/import_reader/verify.zon --json
+zig build run -- affected --verify-overlay /tmp/verify-staged --changed examples/ek_ra8d2/blink/verify.zon --json
 ```

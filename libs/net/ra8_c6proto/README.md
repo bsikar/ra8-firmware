@@ -1,7 +1,7 @@
 # ra8_c6proto
 
 First-party freestanding ESP-Hosted MCU SPI transport framing and fixed-schema
-Protobuf3 RPC codec (`RA8FW-1613`). See [`libs/README.md`](../README.md) for
+Protobuf3 RPC codec (`RA8FW-1613`). See [`libs/README.md`](../../README.md) for
 build/test conventions and [`libs/net/fw_c6link/README.md`](../fw_c6link/README.md)
 for the upper link boundary.
 

@@ -1,7 +1,7 @@
 # fw_wifi -- `fw_wifi` vs `fw_c6link`
 
 Radio-agnostic Wi-Fi station facade over an `fw_wifi_backend_t` vtable (see
-[`libs/README.md`](../README.md)):
+[`libs/README.md`](../../README.md)):
 
 | | `fw_wifi` | `fw_c6link` |
 |---|---|---|

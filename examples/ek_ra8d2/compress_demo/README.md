@@ -6,7 +6,7 @@ device, bridge it to `fw_fs`, format and mount a FAT12 volume and register it in
 the VFS, then compress a payload, write the compressed blob through the VFS,
 read it back, inflate it, and require the result to be byte-identical to the
 original. This mirrors the firmware's real compress-on-write /
-decompress-on-read path -- the `.rabook` RBKC chunk streams -- routed entirely
+decompress-on-read path -- bounded streaming DEFLATE payloads via `fw_compress` -- routed entirely
 through the unified fabric.
 
 **The compression is heap-free.** This firmware traps `_sbrk`, so the compressor

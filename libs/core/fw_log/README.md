@@ -1,7 +1,7 @@
 # fw_log
 
 Structured kernel logger, persistent crashdump recorder, and power-state
-governor (pure freestanding Zig; see [`libs/README.md`](../README.md) for
+governor (pure freestanding Zig; see [`libs/README.md`](../../README.md) for
 build/test conventions):
 
 - **`src/ring_log.zig` (`RA8FW-1813`):** Fixed-capacity ring-buffer logger with

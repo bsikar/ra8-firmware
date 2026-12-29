@@ -1,6 +1,6 @@
 # RA8 `.fwapp` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.fwapp` v3 package format, the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), and versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
+This document specifies the signed `.fwapp` v3 package format, the capability and path sandboxes (`libs/os/fw_rtos/src/grant.zig`, `libs/os/fw_app/src/internal/package_v3.zig`, `libs/os/fw_app/src/internal/api/sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), and versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
@@ -67,7 +67,7 @@ Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which
 
 ## 3. Capability Model & Permission Sandbox
 
-Implemented in `libs/os/fw_rtos/src/cap_sandbox.zig` (`SandboxTable`) and shared bit-for-bit with `package_v3.CapMask`.
+Enforced via `libs/os/fw_app/src/internal/package_v3.zig` (`CapMask`), `libs/os/fw_app/src/internal/api/sandbox.zig` (storage path confinement), and `libs/os/fw_rtos/src/grant.zig` (kernel capability grants).
 
 | Bit | Mask | Name | Scope |
 |----:|------|------|-------|
@@ -187,14 +187,14 @@ complete freestanding module examples.
 Run the in-repo host unit, conformance, integration, and freestanding Cortex-M85 compile checks:
 
 ```bash
-# Capability sandbox standalone tests
-zig test libs/os/fw_rtos/src/cap_sandbox.zig
+# RTOS grant table & fault containment tests
+(cd libs/os/fw_rtos && zig build test -j1)
 
 # fw_app: v3 package, ABI version-skew, dual-slot installer, watchdog, lifecycle integration
 (cd libs/os/fw_app && zig build test -j1)
 
 # Format check
-zig fmt --check libs/os/fw_app libs/os/fw_rtos/src/cap_sandbox.zig
+zig fmt --check libs/os/fw_app libs/os/fw_rtos/src/grant.zig
 ```
 
-> **Note on EIL (`ra8-emulator`):** The in-repo suite in `libs/os/fw_app/tests/app_lifecycle_integration.zig` validates full hot-load, crash isolation, and permission denial deterministically on the host. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.
+> **Note on EIL (`ra8-emulator`):** The in-repo suite in `libs/os/fw_app/src/internal/app_runtime.zig` validates full hot-load, crash isolation, and permission denial deterministically on the host. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.
