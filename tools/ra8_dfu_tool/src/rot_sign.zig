@@ -44,13 +44,13 @@ pub fn signedMaterial(img_version: u32, digest: [32]u8) [36]u8 {
 
 pub fn buildSignedImage(
     allocator: std.mem.Allocator,
-    priv_scalar32: [32]u8,
+    secret_scalar32: [32]u8,
     body: []const u8,
     img_version: u32,
     io: std.Io,
 ) ![]u8 {
     if (body.len == 0 or body.len > body_max) return error.BadBodyLen;
-    var sk = try Ecdsa.SecretKey.fromBytes(priv_scalar32);
+    var sk = try Ecdsa.SecretKey.fromBytes(secret_scalar32);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&sk));
     var kp = try Ecdsa.KeyPair.fromSecretKey(sk);
     defer std.crypto.secureZero(u8, std.mem.asBytes(&kp));

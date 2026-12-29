@@ -229,14 +229,14 @@ fn parseHexFieldBytes(alloc: std.mem.Allocator, text: []const u8, label: []const
     return bytes.toOwnedSlice(alloc);
 }
 
-fn extractKeyMaterial(alloc: std.mem.Allocator, io: std.Io, priv_pem: []const u8) !struct { scalar: [32]u8, pubkey: [65]u8 } {
-    const res = try fs_util.runCmd(alloc, io, &.{ "openssl", "ec", "-in", priv_pem, "-text", "-noout" }, null);
+fn extractKeyMaterial(alloc: std.mem.Allocator, io: std.Io, secret_pem: []const u8) !struct { scalar: [32]u8, pubkey: [65]u8 } {
+    const res = try fs_util.runCmd(alloc, io, &.{ "openssl", "ec", "-in", secret_pem, "-text", "-noout" }, null);
     if (res.term != .exited or res.term.exited != 0) return error.OpenSslFailed;
-    const priv_raw = try parseHexFieldBytes(alloc, res.stdout, "priv:");
-    defer std.crypto.secureZero(u8, priv_raw);
+    const secret_raw = try parseHexFieldBytes(alloc, res.stdout, "priv:");
+    defer std.crypto.secureZero(u8, secret_raw);
     const pub_raw = try parseHexFieldBytes(alloc, res.stdout, "pub:");
     if (pub_raw.len != pubkey_bytes or pub_raw[0] != 0x04) return error.InvalidPubkey;
-    var trimmed_priv = priv_raw;
+    var trimmed_priv = secret_raw;
     while (trimmed_priv.len > privkey_bytes and trimmed_priv[0] == 0) {
         trimmed_priv = trimmed_priv[1..];
     }
@@ -296,7 +296,7 @@ pub fn run(
     }
 
     if (std.mem.eql(u8, sub, "provision")) {
-        var priv_pem: ?[]const u8 = null;
+        var secret_pem: ?[]const u8 = null;
         var existing_pem: ?[]const u8 = null;
         var pub_pem: ?[]const u8 = null;
         var pub_bin: ?[]const u8 = null;
@@ -313,7 +313,7 @@ pub fn run(
             const a = rest[i];
             if (std.mem.eql(u8, a, "--priv-pem") and i + 1 < rest.len) {
                 i += 1;
-                priv_pem = rest[i];
+                secret_pem = rest[i];
             } else if (std.mem.eql(u8, a, "--existing-priv-pem") and i + 1 < rest.len) {
                 i += 1;
                 existing_pem = rest[i];
@@ -344,12 +344,12 @@ pub fn run(
                 force = true;
             }
         }
-        if (existing_pem != null and priv_pem != null) {
+        if (existing_pem != null and secret_pem != null) {
             try stderr.writeAll("dfu-enc-key provision: --priv-pem and --existing-priv-pem are mutually exclusive\n");
             try stderr.flush();
             return 2;
         }
-        const active_pem = existing_pem orelse priv_pem orelse {
+        const active_pem = existing_pem orelse secret_pem orelse {
             try stderr.writeAll("dfu-enc-key provision: --priv-pem or --existing-priv-pem required\n");
             try stderr.flush();
             return 2;

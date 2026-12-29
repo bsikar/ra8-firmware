@@ -115,7 +115,7 @@ TFLITE_TYPE_BYTES = {
     16: 1,  # UINT4 (packed; Vela does not use it for arenas)
 }
 
-# BASEPn region base-pointer pairs the Ethos-U55 exposes (k_ra8_npu_region_count).
+# BASEPn region base-pointer pairs the Ethos-U55 exposes (npu.region_count).
 MAX_REGIONS = 8
 
 # Pinned Vela accelerator argument (see tools/vela/README.md and the uv lock).
@@ -197,7 +197,7 @@ def pack_blob(regions: list[dict], cmd: bytes, accel: int) -> bytes:
             a forward slot, itself, or a slot of a different size.
     """
     if len(regions) > MAX_REGIONS:
-        msg = f"too many regions: {len(regions)} > {MAX_REGIONS} (k_ra8_npu_region_count)"
+        msg = f"too many regions: {len(regions)} > {MAX_REGIONS} (npu.region_count)"
         raise ValueError(msg)
     if len(cmd) == 0:
         msg = "command stream must not be empty (cmd_bytes > 0)"
@@ -294,7 +294,7 @@ def _stream_note(desc: dict) -> list[str]:
         ]
     return [
         "The command stream here is the documented SE55 stand-in convention",
-        "(ra8_npu_fake_cmd.h), NOT a real Vela program -- see vela_gen.py.",
+        "(libs/hal/ra8_hal/src/internal/npu.zig), NOT a real Vela program -- see vela_gen.py.",
     ]
 
 
@@ -327,10 +327,10 @@ def emit_header(desc: dict, blob: bytes) -> str:
         " * @details",
         *(f" * {line}" for line in _provenance_note(desc)),
         " *",
-        " * A '.npub' Ethos-U55 model container (see libs/hal/ra8_hal/inc/ra8_npu_blob.h):",
+        " * A '.npub' Ethos-U55 model container (see libs/hal/ra8_hal/src/internal/npu_loader.zig):",
         " * an Ethos-U55 command stream plus its tensor region layout, baked as a byte",
-        " * array the firmware links and the on-target loader (ra8_npu_loader.h) maps",
-        " * into an ra8_npu_job_t.",
+        " * array the firmware links and the on-target loader (libs/hal/ra8_hal/src/npu_loader.zig) maps",
+        " * into an NpuJob.",
         " *",
         *(f" * {line}" for line in _stream_note(desc)),
         " *",
