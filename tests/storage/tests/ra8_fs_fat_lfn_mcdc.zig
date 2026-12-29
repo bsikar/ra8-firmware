@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, lt_block_size);
 const fs_int = @import("fw_fs_internal.zig");
 
 const lt_block_size: u32 = 512;
@@ -40,62 +42,14 @@ const lt_term16_lo: u16 = 0x00;
 
 const lfn_char_off = [lt_lfn_chars]usize{ 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lt_block_size);
-    const len: usize = @intCast(count * lt_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lt_block_size);
-    const len: usize = @intCast(count * lt_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = lt_block_size;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @truncate(v & lt_byte_mask);
-    p[off + 1] = @truncate((v >> 8) & lt_byte_mask);
-}
-
-fn put32(p: []u8, off: usize, v: u32) void {
-    p[off] = @truncate(v & lt_byte_mask);
-    p[off + 1] = @truncate((v >> 8) & lt_byte_mask);
-    p[off + 2] = @truncate((v >> 16) & lt_byte_mask);
-    p[off + 3] = @truncate((v >> lt_shift_byte3) & lt_byte_mask);
-}
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
+const put32 = mem_disk.put32;
 
 fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
+    disk.free();
 }
 
 fn buildFat16Volume() !void {
@@ -183,7 +137,7 @@ test "fw_fs MC/DC: slot_is_free marker (perm || used)" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const ent1: usize = @intCast(c.ra8_fs_dir_entry_bytes);
     const root_off: usize = @intCast(h.?.first_root_lba * lt_block_size);
-    const root = disk.bytes.?[root_off .. root_off + lt_block_size];
+    const root = disk.bytes[root_off .. root_off + lt_block_size];
     var loc: c.DirLoc = .{};
     loc.is_root = 1;
 
@@ -212,7 +166,7 @@ test "fw_fs MC/DC: dir_find_long_sector (lname && name_ieq)" {
     const csum = sfnChecksum(&ab11);
     const eb: usize = @intCast(c.ra8_fs_dir_entry_bytes);
     const root_off: usize = @intCast(h.?.first_root_lba * lt_block_size);
-    const root = disk.bytes.?[root_off .. root_off + lt_block_size];
+    const root = disk.bytes[root_off .. root_off + lt_block_size];
     plantLfnEntry(root[0..eb], 1, csum, "AB.EPUB");
     plantShortEntry(root[eb .. eb * 2], &ab11, 0);
     plantShortEntry(root[eb * 2 .. eb * 3], &cd11, 0);

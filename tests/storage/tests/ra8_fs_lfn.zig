@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, block_size_val);
 
 const sfn_name_bytes: usize = 11;
 const bpb_off_bytes_per_sec: usize = 11;
@@ -42,54 +44,18 @@ const dir_entry_len: usize = 32;
 const alias83 = [11]u8{ 'M', 'Y', 'B', 'O', 'O', 'K', '~', '1', 'E', 'P', 'U' };
 const char_off = [13]usize{ 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
 const ListdirCapture = struct {
     last: [name_buf_bytes]u8 = @splat(0),
     count: u8 = 0,
 };
 
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * block_size_val);
-    const len: usize = @intCast(count * block_size_val);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * block_size_val);
-    const len: usize = @intCast(count * block_size_val);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = block_size_val;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @intCast(v & byte_mask);
-    p[off + 1] = @intCast((v >> 8) & byte_mask);
+fn freeVolume() void {
+    disk.free();
 }
 
 fn sfnChecksum(name83: []const u8) u8 {
@@ -99,13 +65,6 @@ fn sfnChecksum(name83: []const u8) u8 {
         sum = @truncate(carry + @as(u32, sum >> 1) + @as(u32, ch));
     }
     return sum;
-}
-
-fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
 }
 
 fn buildVolumeWithLfn() !void {

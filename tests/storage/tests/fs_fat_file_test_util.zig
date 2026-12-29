@@ -4,8 +4,10 @@
 //! Shared fixture for `test_ra8_fs_fat_file_{open,err}_cov`.
 
 const std = @import("std");
+const mem_disk = @import("mem_disk_fixture.zig");
 
 pub fn forC(comptime C: type) type {
+    const md = mem_disk.forC(C, 512);
     return struct {
         pub const bpb_off_bytes_per_sec: u16 = 11;
         pub const bpb_off_sec_per_clus: u16 = 13;
@@ -26,87 +28,21 @@ pub fn forC(comptime C: type) type {
         pub const cov_blocks_exfat: u32 = 131072;
         pub const cov_reads_inf: u32 = 0xFFFFFFFF;
 
-        pub const MemDisk = struct {
-            bytes: []u8 = &.{},
-            block_count: u32 = 0,
-            byte_count: u32 = 0,
-        };
-
+        pub const MemDisk = mem_disk.MemDisk;
         pub var disk: MemDisk = .{};
-
-        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
-            const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
-            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.ok;
-        }
-
-        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
-            return C.ok;
-        }
-
-        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
-            const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            block_count.?.* = d.block_count;
-            block_size.?.* = cov_block_size;
-            return C.ok;
-        }
-
-        pub const state_backend: C.Ra8FsBackend = .{
-            .read_block = @ptrCast(&memRead),
-            .write_block = @ptrCast(&memWrite),
-            .get_capacity = @ptrCast(&memCapacity),
-            .ctx = &disk,
-        };
-
-        pub const InjectDisk = struct {
-            bytes: []u8 = &.{},
-            block_count: u32 = 0,
-            byte_count: u32 = 0,
-            reads_left: u32 = 0,
-            writes_fail: u8 = 0,
-        };
-
+        pub const memRead = md.read;
+        pub const memWrite = md.write;
+        pub const memCapacity = md.capacity;
+        pub const InjectDisk = mem_disk.InjectDisk;
         pub var inject: InjectDisk = .{};
+        pub const injRead = md.injRead;
+        pub const injWrite = md.injWrite;
+        pub const injCapacity = md.injCapacity;
 
-        pub fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
-            const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (d.reads_left == 0) return C.hw_error;
-            if (d.reads_left != cov_reads_inf) d.reads_left -= 1;
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
-            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.ok;
-        }
-
-        pub fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
-            const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (d.writes_fail != 0) return C.hw_error;
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * cov_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * cov_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
-            return C.ok;
-        }
-
-        pub fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
-            const d: *const InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            block_count.?.* = d.block_count;
-            block_size.?.* = cov_block_size;
-            return C.ok;
-        }
+        pub const state_backend: C.Ra8FsBackend = md.backend(&disk);
 
         pub fn put16(p: [*]u8, off: u32, v: u16) void {
-            p[off] = @intCast(v & byte_mask);
-            p[off + 1] = @intCast((v >> 8) & byte_mask);
+            mem_disk.put16(p[0 .. off + 2], off, v);
         }
 
         pub fn buildFat16Volume() void {
@@ -139,10 +75,7 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn freeVolume() void {
-            if (disk.bytes.len > 0) {
-                std.testing.allocator.free(disk.bytes);
-                disk.bytes = &.{};
-            }
+            disk.free();
         }
 
         pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {

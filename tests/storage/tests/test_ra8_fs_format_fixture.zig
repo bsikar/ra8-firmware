@@ -4,8 +4,10 @@
 //! RAM-backed block device and helpers shared by the formatter tests.
 
 const std = @import("std");
+const mem_disk = @import("mem_disk_fixture.zig");
 
 pub fn forC(comptime C: type) type {
+    const md = mem_disk.forC(C, 512);
     return struct {
         pub const fmt_fill_unformatted: u8 = 0xA5;
 
@@ -35,49 +37,18 @@ pub fn forC(comptime C: type) type {
 
         pub const exfat_test_part_lba: u32 = 2048;
 
-        pub const MemDisk = struct {
-            bytes: []u8 = &.{},
-            block_count: u32 = 0,
-        };
-
         pub const ListCtx = extern struct {
             count: u32 = 0,
             last: [C.ra8_fs_short_name_len]u8 = @splat(0),
         };
 
+        pub const MemDisk = mem_disk.MemDisk;
         pub var disk: MemDisk = .{};
+        pub const memRead = md.read;
+        pub const memWrite = md.write;
+        pub const memCapacity = md.capacity;
 
-        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * fmt_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * fmt_block_size;
-            @memcpy((buf orelse return C.null_ptr)[0..n], d.bytes[off..][0..n]);
-            return C.ok;
-        }
-
-        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            if (lba + count > d.block_count) return C.out_of_range;
-            const n: usize = @as(usize, count) * fmt_block_size;
-            const off: usize = @as(usize, @intCast(lba)) * fmt_block_size;
-            @memcpy(d.bytes[off..][0..n], (buf orelse return C.null_ptr)[0..n]);
-            return C.ok;
-        }
-
-        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
-            const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
-            block_count.?.* = d.block_count;
-            block_size.?.* = fmt_block_size;
-            return C.ok;
-        }
-
-        pub const backend: C.Ra8FsBackend = .{
-            .read_block = @ptrCast(&memRead),
-            .write_block = @ptrCast(&memWrite),
-            .get_capacity = @ptrCast(&memCapacity),
-            .ctx = &disk,
-        };
+        pub const backend: C.Ra8FsBackend = md.backend(&disk);
 
         pub var sink_boot: [fmt_block_size]u8 = @splat(0);
         pub var sink_vbr: [fmt_block_size]u8 = @splat(0);
@@ -195,10 +166,7 @@ pub fn forC(comptime C: type) type {
         };
 
         pub fn freeVolume() void {
-            if (disk.bytes.len > 0) {
-                std.testing.allocator.free(disk.bytes);
-                disk.bytes = &.{};
-            }
+            disk.free();
         }
 
         pub fn allocGarbageCard(blocks: u32) void {

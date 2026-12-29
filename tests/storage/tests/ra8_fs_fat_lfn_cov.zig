@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, lcov_blk_sz);
 const fs_int = @import("fw_fs_internal.zig");
 
 const sfn_name_bytes: usize = 11;
@@ -47,87 +49,19 @@ const del_stride: usize = 32;
 const alias83 = [11]u8{ 'M', 'Y', 'B', 'O', 'O', 'K', '~', '1', 'E', 'P', 'U' };
 const lfn_char_off = [13]usize{ 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
-const InjectDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-    reads_left: u32 = 0,
-    writes_fail: u8 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var state_disk: MemDisk = .{};
+const state_backend: c.Ra8FsBackend = md.backend(&state_disk);
+const InjectDisk = mem_disk.InjectDisk;
+const injRead = md.injRead;
+const injWrite = md.injWrite;
+const injCapacity = md.injCapacity;
+const put16 = mem_disk.put16;
+
+fn freeVol() void {
+    state_disk.free();
+}
 var inject: InjectDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lcov_blk_sz);
-    const len: usize = @intCast(count * lcov_blk_sz);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lcov_blk_sz);
-    const len: usize = @intCast(count * lcov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = lcov_blk_sz;
-    return c.ok;
-}
-
-const state_backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &state_disk,
-};
-
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.reads_left == 0) return c.hw_error;
-    if (d.reads_left != lcov_reads_inf) d.reads_left -= 1;
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lcov_blk_sz);
-    const len: usize = @intCast(count * lcov_blk_sz);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.writes_fail != 0) return c.hw_error;
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * lcov_blk_sz);
-    const len: usize = @intCast(count * lcov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = lcov_blk_sz;
-    return c.ok;
-}
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @intCast(v & byte_mask);
-    p[off + 1] = @intCast((v >> 8) & byte_mask);
-}
 
 fn sfnChecksum(name83: []const u8) u8 {
     var sum: u8 = 0;
@@ -136,13 +70,6 @@ fn sfnChecksum(name83: []const u8) u8 {
         sum = @truncate(hi + @as(u32, sum >> 1) + @as(u32, ch));
     }
     return sum;
-}
-
-fn freeVol() void {
-    if (state_disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        state_disk.bytes = null;
-    }
 }
 
 fn buildFat16Vol() !void {
@@ -186,7 +113,7 @@ fn stampLfnEntry(slot: []u8, csum: u8) void {
 fn buildVolLfnGood() !void {
     try buildFat16Vol();
     const root_off: usize = lcov_root_lba * lcov_blk_sz;
-    const root = state_disk.bytes.?[root_off .. root_off + lcov_blk_sz];
+    const root = state_disk.bytes[root_off .. root_off + lcov_blk_sz];
     stampLfnEntry(root[0..32], sfnChecksum(&alias83));
     const sfn = root[32..64];
     @memcpy(sfn[0..sfn_name_bytes], &alias83);
@@ -198,7 +125,7 @@ fn buildVolLfnGood() !void {
 fn buildVolLfnBadCsum() !void {
     try buildFat16Vol();
     const root_off: usize = lcov_root_lba * lcov_blk_sz;
-    const root = state_disk.bytes.?[root_off .. root_off + lcov_blk_sz];
+    const root = state_disk.bytes[root_off .. root_off + lcov_blk_sz];
     const bad_csum = sfnChecksum(&alias83) ^ csum_scramble;
     stampLfnEntry(root[0..32], bad_csum);
     const sfn = root[32..64];
@@ -211,7 +138,7 @@ fn buildVolLfnBadCsum() !void {
 fn buildVolAllDeleted() !void {
     try buildFat16Vol();
     const root_off: usize = lcov_root_lba * lcov_blk_sz;
-    const root = state_disk.bytes.?[root_off .. root_off + lcov_blk_sz];
+    const root = state_disk.bytes[root_off .. root_off + lcov_blk_sz];
     for (0..del_entries) |i| {
         root[i * del_stride] = del_marker;
     }
@@ -393,7 +320,7 @@ test "fw_fs LFN cov: cyclic FAT guard -> protocol_error" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
 
-    const disk = state_disk.bytes.?;
+    const disk = state_disk.bytes;
     disk[lcov_fat1_off + lcov_fat_cl2lo] = lcov_cy_b;
     disk[lcov_fat1_off + lcov_fat_cl2lo + lcov_fat_hi] = 0;
     disk[lcov_fat1_off + lcov_fat_cl3lo] = lcov_cy_c;

@@ -1,5 +1,7 @@
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, disk_block_size);
 
 const bpb_off_bytes_per_sec: usize = 11;
 const bpb_off_sec_per_clus: usize = 13;
@@ -20,62 +22,13 @@ const disk_block_size: usize = 512;
 const disk_blocks_fat16: usize = 8 * 1024;
 const disk_byte_count: usize = disk_blocks_fat16 * disk_block_size;
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *const MemDisk = @ptrCast(@alignCast(ctx));
-    if (lba + count > d.block_count) {
-        return c.out_of_range;
-    }
-    const bytes = d.bytes orelse return c.not_initialized;
-    const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
-    const n: usize = @as(usize, count) * disk_block_size;
-    @memcpy(buf.?[0..n], bytes[off .. off + n]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx));
-    if (lba + count > d.block_count) {
-        return c.out_of_range;
-    }
-    const bytes = d.bytes orelse return c.not_initialized;
-    const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
-    const n: usize = @as(usize, count) * disk_block_size;
-    @memcpy(bytes[off .. off + n], buf.?[0..n]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *const MemDisk = @ptrCast(@alignCast(ctx));
-    block_count.?.* = d.block_count;
-    block_size.?.* = @intCast(disk_block_size);
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @truncate(v);
-    p[off + 1] = @truncate(v >> 8);
-}
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
 
 fn freeVolume() void {
-    if (disk.bytes) |b| {
-        std.testing.allocator.free(b);
-        disk.bytes = null;
-        disk.block_count = 0;
-    }
+    disk.free();
 }
 
 fn buildFat16Volume() ![]u8 {

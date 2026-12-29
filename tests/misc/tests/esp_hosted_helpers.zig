@@ -11,13 +11,13 @@ pub const tx = ep.tx;
 
 pub const ra8_pin_none: u16 = 0xFFFF;
 pub const HOSTED_MEM_ALIGNMENT_64: usize = 64;
-pub const DFLT_TASK_PRIO: c_int = 12;
-pub const DFLT_TASK_STACK_SIZE: c_int = 4096;
-pub const H_HS_VAL_INACTIVE: c_int = 0;
-pub const H_DR_VAL_INACTIVE: c_int = 0;
-pub const H_RESET_VAL_ACTIVE: c_int = 0;
-pub const H_ENABLE: c_int = 1;
-pub const H_DISABLE: c_int = 0;
+pub const DFLT_TASK_PRIO: i32 = 12;
+pub const DFLT_TASK_STACK_SIZE: i32 = 4096;
+pub const H_HS_VAL_INACTIVE: i32 = 0;
+pub const H_DR_VAL_INACTIVE: i32 = 0;
+pub const H_RESET_VAL_ACTIVE: i32 = 0;
+pub const H_ENABLE: i32 = 1;
+pub const H_DISABLE: i32 = 0;
 pub const tx_shim_magic: u32 = 0x54585348;
 
 pub inline fn ra8Pin(port: anytype, pin: anytype) u16 {
@@ -37,9 +37,9 @@ pub inline fn gpioPort(pin_code: anytype) ?*anyopaque {
     return if (port == 0) null else @ptrFromInt(port);
 }
 
-pub inline fn gpioPin(pin_code: anytype) c_int {
+pub inline fn gpioPin(pin_code: anytype) i32 {
     const code: u16 = @intCast(pin_code);
-    return if (code == ra8_pin_none) -1 else @as(c_int, ra8PinPin(code));
+    return if (code == ra8_pin_none) -1 else @as(i32, ra8PinPin(code));
 }
 
 pub fn txShim() *tx.TxShimState {

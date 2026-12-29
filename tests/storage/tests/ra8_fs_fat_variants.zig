@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, block_size_val);
 
 const sfn_name_bytes: usize = 11;
 const bpb_off_bytes_per_sec: usize = 11;
@@ -45,30 +47,20 @@ const fat16_fat_secs: u32 = 32;
 const fat32_fat_secs: u32 = 512;
 const fat_root_entries: u32 = 16;
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
 const ListCtx = struct {
     count: u32 = 0,
     total_size: u64 = 0,
     last_name: [c.ra8_fs_short_name_len]u8 = @splat(0),
 };
 
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
+const put32 = mem_disk.put32;
 
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @truncate(v & byte_mask);
-    p[off + 1] = @truncate((v >> 8) & byte_mask);
-}
-
-fn put32(p: []u8, off: usize, v: u32) void {
-    p[off] = @truncate(v & byte_mask);
-    p[off + 1] = @truncate((v >> 8) & byte_mask);
-    p[off + 2] = @truncate((v >> 16) & byte_mask);
-    p[off + 3] = @truncate((v >> shift_byte3) & byte_mask);
+fn freeVolume() void {
+    disk.free();
 }
 
 fn get32(p: []const u8, off: usize) u32 {
@@ -76,13 +68,6 @@ fn get32(p: []const u8, off: usize) u32 {
         (@as(u32, p[off + 1]) << 8) |
         (@as(u32, p[off + 2]) << 16) |
         (@as(u32, p[off + 3]) << shift_byte3);
-}
-
-fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
 }
 
 fn allocVolume(blocks: u32) !void {
@@ -94,40 +79,8 @@ fn allocVolume(blocks: u32) !void {
     disk.block_count = blocks;
 }
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * block_size_val);
-    const len: usize = @intCast(count * block_size_val);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * block_size_val);
-    const len: usize = @intCast(count * block_size_val);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = block_size_val;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
 fn buildCommonBpb(blocks: u32, fat_secs: u32, root_entries: u32) void {
-    const bpb = disk.bytes.?;
+    const bpb = disk.bytes;
     put16(bpb, bpb_off_bytes_per_sec, @intCast(block_size_val));
     bpb[bpb_off_sec_per_clus] = 1;
     put16(bpb, bpb_off_rsvd_sec_cnt, 1);
@@ -151,7 +104,7 @@ fn writeFat32EntryRaw(cluster: u32, value: u32) void {
     const off: usize = cluster * 4;
     for (0..2) |i| {
         const idx = ((1 + (i * fat32_fat_secs)) * block_size_val) + off;
-        put32(disk.bytes.?, idx, value);
+        put32(disk.bytes, idx, value);
     }
 }
 
@@ -168,8 +121,8 @@ fn buildFat16Volume() !void {
 fn buildFat32Volume() !void {
     try allocVolume(fat32_blocks);
     buildCommonBpb(fat32_blocks, 0, 0);
-    put32(disk.bytes.?, bpb_off_fat_sz32, fat32_fat_secs);
-    put32(disk.bytes.?, bpb_off_root_clus, 2);
+    put32(disk.bytes, bpb_off_fat_sz32, fat32_fat_secs);
+    put32(disk.bytes, bpb_off_root_clus, 2);
     writeFat32EntryRaw(2, fat32_eoc);
 }
 
@@ -239,7 +192,7 @@ test "fw_fs FAT32: write/read preserves high reserved FAT nibble" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, payload.len));
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
-    const fat_entry3 = get32(disk.bytes.?, (1 * block_size_val) + (3 * 4));
+    const fat_entry3 = get32(disk.bytes, (1 * block_size_val) + (3 * 4));
     try std.testing.expectEqual(@as(u32, 0xA0000000), fat_entry3 & 0xF0000000);
     try std.testing.expectEqual(@as(u32, 4), fat_entry3 & 0x0FFFFFFF);
 
@@ -280,7 +233,7 @@ test "fw_fs FAT32: root walker skips deleted/LFN and follows chain" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
     const root0_off: usize = @intCast(h.?.first_data_lba * block_size_val);
-    const root0 = disk.bytes.?[root0_off .. root0_off + block_size_val];
+    const root0 = disk.bytes[root0_off .. root0_off + block_size_val];
     for (0..16) |e| {
         const raw = [sfn_name_bytes]u8{
             'E',
@@ -302,7 +255,7 @@ test "fw_fs FAT32: root walker skips deleted/LFN and follows chain" {
     root0[32 + dir_off_attr] = c.ra8_fs_attr_lfn;
 
     const root1_off: usize = @intCast((h.?.first_data_lba + 2) * block_size_val);
-    const root1 = disk.bytes.?[root1_off .. root1_off + c.ra8_fs_dir_entry_bytes];
+    const root1 = disk.bytes[root1_off .. root1_off + c.ra8_fs_dir_entry_bytes];
     fillShortEntry(root1, "TAIL    TXT", c.ra8_fs_attr_archive, var_short_entry_size);
 
     var ctx: ListCtx = .{};
