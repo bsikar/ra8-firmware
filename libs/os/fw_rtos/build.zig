@@ -79,13 +79,12 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(hooks_tests).step);
 
     const test_files = [_][]const u8{
-        "tests/scheduler.zig",
-        "tests/sync.zig",
-        "tests/isolation.zig",
-        "tests/module_fw_os.zig",
-        "tests/pi_deadlock_stress.zig",
-        "tests/mpu_fault_torture.zig",
-        "tests/ipc_ring_soak.zig",
+        "src/scheduler.zig",
+        "src/sync.zig",
+        "src/mpu.zig",
+        "src/fw_os_rtos.zig",
+        "src/fault_contain.zig",
+        "src/ipc_ring.zig",
     };
 
     for (test_files) |path| {
@@ -94,7 +93,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        test_mod.addImport("fw_rtos", rtos_mod);
+        test_mod.addImport("rtos_options", rtos_opts_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);

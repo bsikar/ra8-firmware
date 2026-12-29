@@ -9,11 +9,6 @@ const abi = @import("abi");
 const surface_paint = @import("surface_paint");
 const gfx = @import("fw_gfx");
 
-comptime {
-    _ = @import("host_box_shims.zig");
-    _ = @import("host_box_shims.zig").Shims(abi);
-}
-
 const golden = @embedFile("golden/surface_widgets.ppm");
 const golden_path = "tests/golden/surface_widgets.ppm";
 

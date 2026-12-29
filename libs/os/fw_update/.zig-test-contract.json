@@ -1,12 +1,13 @@
 {
   "test_roots": [
-    "tests/pipeline.zig",
+    "src/internal/pipeline.zig",
     "src/internal/bundle.zig",
-    "tests/reconcile.zig",
+    "src/internal/reconcile.zig",
     "src/internal/err.zig",
     "src/update.zig",
     "src/bundle.zig",
-    "src/reconcile.zig"
+    "src/reconcile.zig",
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/bundle.zig",
@@ -17,9 +18,7 @@
     "src/internal/session.zig",
     "src/reconcile.zig",
     "src/root.zig",
-    "src/update.zig",
-    "tests/pipeline.zig",
-    "tests/reconcile.zig"
+    "src/update.zig"
   ],
   "standalone_source_args": {
     "src/bundle.zig": [
@@ -184,36 +183,6 @@
       "--dep",
       "session",
       "-Mupdate_api=src/update.zig",
-      "--dep",
-      "err",
-      "--dep",
-      "pipeline",
-      "--dep",
-      "session",
-      "-Mbundle=src/internal/bundle.zig",
-      "--dep",
-      "err",
-      "--dep",
-      "pipeline",
-      "-Msession=src/internal/session.zig",
-      "--dep",
-      "err",
-      "-Mpipeline=src/internal/pipeline.zig",
-      "-Merr=src/internal/err.zig"
-    ],
-    "tests/reconcile.zig": [
-      "--dep",
-      "err",
-      "--dep",
-      "bundle",
-      "--dep",
-      "reconcile",
-      "-Mroot=tests/reconcile.zig",
-      "--dep",
-      "err",
-      "--dep",
-      "bundle",
-      "-Mreconcile=src/internal/reconcile.zig",
       "--dep",
       "err",
       "--dep",

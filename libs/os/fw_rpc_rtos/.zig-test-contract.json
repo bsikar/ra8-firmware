@@ -1,22 +1,15 @@
 {
   "test_roots": [
-    "tests/queue.zig",
-    "tests/session.zig",
-    "tests/module.zig",
-    "tests/module_session.zig"
+    "src/queue.zig",
+    "src/module.zig",
+    "src/fw_rpc_rtos.zig"
   ],
   "covered_sources": [
     "src/api.zig",
     "src/kernel.zig",
     "src/module.zig",
     "src/queue.zig",
-    "src/fw_rpc_rtos.zig",
-    "tests/fake_dispatcher.zig",
-    "tests/fake_threadx.zig",
-    "tests/module_session.zig",
-    "tests/module.zig",
-    "tests/queue.zig",
-    "tests/session.zig"
+    "src/fw_rpc_rtos.zig"
   ],
   "minimum_tests": 37
 }

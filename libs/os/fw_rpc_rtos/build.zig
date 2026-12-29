@@ -27,10 +27,9 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_rpc_rtos tests");
 
     const roots = [_][]const u8{
-        "tests/queue.zig",
-        "tests/session.zig",
-        "tests/module.zig",
-        "tests/module_session.zig",
+        "src/queue.zig",
+        "src/module.zig",
+        "src/fw_rpc_rtos.zig",
     };
     for (roots) |root| {
         const test_module = b.createModule(.{
@@ -39,7 +38,6 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         test_module.addImport("fw_rpc", rpc.module("fw_rpc"));
-        test_module.addImport("fw_rpc_rtos", module);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }

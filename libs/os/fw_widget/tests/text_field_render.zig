@@ -7,11 +7,6 @@ const std = @import("std");
 const abi = @import("abi");
 const host = @import("host");
 
-comptime {
-    _ = @import("host_box_shims.zig");
-    _ = @import("host_box_shims.zig").Shims(abi);
-}
-
 const field_empty_expected = @embedFile("golden/text_field_empty.ppm");
 const field_mid_expected = @embedFile("golden/text_field_mid.ppm");
 const field_full_expected = @embedFile("golden/text_field_full.ppm");
