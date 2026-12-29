@@ -732,7 +732,7 @@ test "v3 containers packed by appimg_pack admit on v3 host while legacy v1/v2 ar
     }, &code, &.{}, &icon, kp);
     try std.testing.expectEqualSlices(u8, "FWAP", packed_v3[0..4]);
     const admitted_appimg = try appimg_pack.gate.verify(
-        appimg_pack.hostBackend(&pubkey, rt.appimg.Capability.known),
+        appimg_pack.hostBackend(&pubkey, api.appimg.Capability.known),
         packed_v3,
     );
     try std.testing.expectEqual(pkg.abi_major, admitted_appimg.abi_major);
