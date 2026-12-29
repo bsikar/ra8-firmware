@@ -108,7 +108,7 @@ test "a packed image is admitted with the production backend, gate and C ABI ali
     try std.testing.expectEqual(@as(u16, 0), c_verdict);
 }
 
-const pack = @import("appimg_pack.zig");
+const pack = @import("appimg_pack");
 const backend_lib = @This();
 const gate = pack.gate;
 const appimg = gate.image;

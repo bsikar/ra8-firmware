@@ -14,7 +14,7 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    _ = b.addModule("npu_vela", .{
+    const vela_module = b.addModule("npu_vela", .{
         .root_source_file = b.path("src/vela.zig"),
     });
 
@@ -22,6 +22,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "npu_vela", .module = vela_module },
+        },
     });
 
     const abi_module = b.createModule(.{
@@ -43,6 +46,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,
+        .imports = &.{
+            .{ .name = "npu_vela", .module = vela_module },
+        },
     });
     const m85_abi = b.createModule(.{
         .root_source_file = b.path("src/fw_npu.zig"),

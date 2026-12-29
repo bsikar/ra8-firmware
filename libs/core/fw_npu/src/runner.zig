@@ -11,7 +11,7 @@ const std = @import("std");
 const mmio = @import("mmio.zig");
 const ops = @import("ops.zig");
 const tflite = @import("tflite.zig");
-const vela = @import("vela.zig");
+const vela = @import("npu_vela");
 
 pub const max_tensors: usize = 64;
 pub const max_channels: usize = 256;

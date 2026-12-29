@@ -9,7 +9,7 @@ pub const version = "0.1.0";
 
 pub const flatbuffer = @import("flatbuffer.zig");
 pub const tflite = @import("tflite.zig");
-pub const vela = @import("vela.zig");
+pub const vela = @import("npu_vela");
 pub const mmio = @import("mmio.zig");
 pub const quant = @import("quant.zig");
 pub const ops = @import("ops.zig");

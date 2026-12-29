@@ -75,6 +75,11 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_module })).step);
 
+    const appimg_pack_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/appimg_pack.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     inline for (.{
         "src/internal/root.zig",
         "src/internal/appimg.zig",
@@ -90,12 +95,16 @@ pub fn build(b: *std.Build) void {
         "src/internal/watchdog_supervisor.zig",
         "src/internal/app_runtime.zig",
     }) |src_path| {
+        const unit_mod = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        if (std.mem.eql(u8, src_path, "src/internal/ed25519_backend.zig")) {
+            unit_mod.addImport("appimg_pack", appimg_pack_test_mod);
+        }
         const unit = b.addTest(.{
-            .root_module = b.createModule(.{
-                .root_source_file = b.path(src_path),
-                .target = target,
-                .optimize = optimize,
-            }),
+            .root_module = unit_mod,
         });
         test_step.dependOn(&b.addRunArtifact(unit).step);
     }
