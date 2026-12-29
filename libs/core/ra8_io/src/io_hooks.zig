@@ -359,10 +359,48 @@ pub const VfsCompressHooks = struct {
     write: *const fn (?[*:0]const u8, ?[*]const u8, u32, ?*anyopaque, u32, ?[*]u8, u32, ?*u32) u16 = defaultWrite,
     read: *const fn (?[*:0]const u8, ?[*]u8, u32, ?[*]u8, u32, ?*u32) u16 = defaultRead,
 
-    fn defaultWrite(_: ?[*:0]const u8, _: ?[*]const u8, _: u32, _: ?*anyopaque, _: u32, _: ?[*]u8, _: u32, _: ?*u32) u16 {
+    fn defaultWrite(
+        path: ?[*:0]const u8,
+        src: ?[*]const u8,
+        src_len: u32,
+        scratch: ?*anyopaque,
+        scratch_len: u32,
+        blob_buf: ?[*]u8,
+        blob_cap: u32,
+        out_blob_len: ?*u32,
+    ) u16 {
+        if (comptime has_platform) {
+            return @import("ra8_vfs_compress.zig").ra8_vfs_compress_write(
+                path,
+                src,
+                src_len,
+                scratch,
+                scratch_len,
+                blob_buf,
+                blob_cap,
+                out_blob_len,
+            );
+        }
         return err_not_supported;
     }
-    fn defaultRead(_: ?[*:0]const u8, _: ?[*]u8, _: u32, _: ?[*]u8, _: u32, _: ?*u32) u16 {
+    fn defaultRead(
+        path: ?[*:0]const u8,
+        blob_buf: ?[*]u8,
+        blob_cap: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        out_len: ?*u32,
+    ) u16 {
+        if (comptime has_platform) {
+            return @import("ra8_vfs_compress.zig").ra8_vfs_compress_read(
+                path,
+                blob_buf,
+                blob_cap,
+                out,
+                out_cap,
+                out_len,
+            );
+        }
         return err_not_supported;
     }
 };

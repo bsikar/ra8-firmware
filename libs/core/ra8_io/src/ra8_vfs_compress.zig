@@ -16,7 +16,8 @@
 
 const std = @import("std");
 
-const io_err = ra8_io.err;
+const io_err = @import("err.zig");
+const vfs_mod = @import("ra8_io_vfs.zig");
 
 pub const Ra8Err = io_err.Err;
 pub const ra8_ok: Ra8Err = io_err.ok;
@@ -24,7 +25,6 @@ pub const ra8_err_invalid_size: Ra8Err = io_err.invalid_size;
 pub const ra8_err_null_ptr: Ra8Err = io_err.null_ptr;
 
 const fw_fs = @import("fw_fs");
-const ra8_io = @import("ra8_io");
 const compress = @import("fw_compress");
 
 const ra8_fs_mode_read: u8 = fw_fs.mode_read;
@@ -40,7 +40,7 @@ pub const Hooks = struct {
     decompress_fn: *const fn (?[*]const u8, u32, ?[*]u8, u32, ?*u32) Ra8Err = defaultDecompress,
 
     fn defaultVfsOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
-        return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
+        return vfs_mod.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
     }
     fn defaultFsClose(file: ?*FsFile) Ra8Err {
         return fw_fs.abi.ra8_fs_close(file);

@@ -138,6 +138,7 @@ fn buildRa8Io(pb: *ws.PkgBuilder) void {
         .{ .name = "ra8_usb_pal", .module = pb.depMod("ra8_usb_pal", "ra8_usb_pal") },
         .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },
         .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
+        .{ .name = "fw_compress", .module = pb.depMod("fw_compress", "fw_compress") },
     };
     _ = pb.addModule("ra8_io", .{
         .root_source_file = pb.path("src/ra8_io.zig"),
