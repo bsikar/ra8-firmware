@@ -44,6 +44,19 @@ pub fn writeFile(io: std.Io, path: []const u8, data: []const u8) !void {
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = data });
 }
 
+pub fn writePublicFile(io: std.Io, path: []const u8, data: []const u8) !void {
+    if (std.fs.path.dirname(path)) |parent| {
+        if (parent.len > 0) try std.Io.Dir.cwd().createDirPath(io, parent);
+    }
+    const f = try std.Io.Dir.cwd().createFile(io, path, .{
+        .truncate = true,
+        .permissions = .fromMode(0o644),
+    });
+    defer f.close(io);
+    try f.writeStreamingAll(io, data);
+    f.setPermissions(io, .fromMode(0o644)) catch {};
+}
+
 pub fn writeSecretFile(io: std.Io, path: []const u8, data: []const u8, force: bool) !void {
     if (!force and fileExists(io, path)) return error.FileAlreadyExists;
     if (std.fs.path.dirname(path)) |parent| {

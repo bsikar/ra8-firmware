@@ -36,7 +36,7 @@ artifact, and only earns an entry here).
 | Magic | Format | Home | Producer | Specification |
 |-------|--------|------|----------|---------------|
 | `NPU1` | `.npub` Ethos-U55 model container | `libs/core/fw_npu`, `libs/hal/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
-| `ROT1` | Root-of-trust signed-image trailer | `libs/security/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
+| `ROT1` | Root-of-trust signed-image trailer | `libs/security/ra8_dfu` | `tools/ra8_dfu_tool` (`rot-sign`) | [`ROT1.md`](ROT1.md) |
 | `NSR1` | Non-Secure image RoT header | `libs/security/ra8_tz_secure_boot` | `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
 | `FWAP` | `.fwapp` signed RTOS module container | `libs/os/fw_app` | `libs/os/fw_app/tools/fwapp_pack.zig` | [`FWAP.md`](FWAP.md) |
 
@@ -166,7 +166,7 @@ digraph fmt_layers {
   edge [fontname="Helvetica", fontsize=9, color="#5a7ca6"];
 
   src   [label="Source artifacts\n(.tflite, .elf,\nmodule .bin)"];
-  host  [label="Host producer\n(vela_gen, rot_sign,\nfwapp_pack)", fillcolor="#dff0e4", color="#5f9e72"];
+  host  [label="Host producer\n(vela_gen, ra8_dfu_tool,\nfwapp_pack)", fillcolor="#dff0e4", color="#5f9e72"];
   fmt   [label="First-party\nbinary format\n(NPU1/ROT1/\nNSR1/FWAP)", fillcolor="#fbf0d9", color="#b8913f"];
   dev   [label="On-device reader\n(bounded RAM,\nzero alloc,\nfail-closed)", fillcolor="#f7e4e4", color="#b06a6a"];
 

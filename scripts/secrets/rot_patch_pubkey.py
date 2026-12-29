@@ -5,7 +5,8 @@
 
 Rewrites the single ``root_public_key`` array initialiser in
 ``libs/security/ra8_rot/src/rot.zig`` from a snippet emitted by
-``scripts/secrets/rot_sign.py keygen --pubkey-zig`` (or legacy ``--pubkey-c``).
+``tools/ra8_dfu_tool`` (``scripts/ci/ra8_dfu_tool.sh keygen --pubkey-zig`` or
+legacy ``--pubkey-c``).
 """
 
 from __future__ import annotations
@@ -43,7 +44,9 @@ def patch(rot_zig: str, snippet_path: str) -> None:
 def main(argv: list[str]) -> int:
     """CLI entry: patch(argv[1] = rot.zig, argv[2] = pubkey snippet)."""
     if len(argv) != _ARGC:
-        sys.stderr.write("usage: rot_patch_pubkey.py <libs/security/ra8_rot/src/rot.zig> <pubkey-snippet>\n")
+        sys.stderr.write(
+            "usage: rot_patch_pubkey.py <libs/security/ra8_rot/src/rot.zig> <pubkey-snippet>\n"
+        )
         return 2
     patch(argv[1], argv[2])
     return 0

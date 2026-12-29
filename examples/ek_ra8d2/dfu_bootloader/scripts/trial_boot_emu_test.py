@@ -15,7 +15,7 @@ ra8_emulator (--cpu zig) to verify:
   and launches Slot A to run cleanly at k_ra8_dfu_run_base (0x22020000), marking
   0x22010000 with 0x9710C0DE.
 
-If --key is supplied, payloads are signed via scripts/secrets/rot_sign.py and
+If --key is supplied, payloads are signed via tools/ra8_dfu_tool (rot-sign) and
 the bootloader ELF is left untouched. Otherwise an ephemeral P-256 test keypair
 is generated in memory and its SEC1 public point replaces root_public_key in a
 temporary copy of the bootloader ELF only.
@@ -134,18 +134,24 @@ def sign_with_ephemeral_key(body: bytes, img_version: int) -> bytes:
     return body + trailer
 
 
+def _dfu_tool_cmd(repo_root: Path) -> list[str]:
+    """Resolve the Zig ``ra8_dfu_tool`` binary or its on-demand launcher script."""
+    env_bin = os.environ.get("RA8_DFU_TOOL", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
+    return ["/bin/bash", "-p", str(repo_root / "scripts" / "ci" / "ra8_dfu_tool.sh")]
+
+
 def sign_with_pem(repo_root: Path, key_path: Path, body: bytes, img_version: int) -> bytes:
-    """Sign body using scripts/secrets/rot_sign.py and a PEM private key."""
-    rot_sign = repo_root / "scripts" / "secrets" / "rot_sign.py"
+    """Sign body using tools/ra8_dfu_tool (rot-sign) and a PEM private key."""
     with tempfile.TemporaryDirectory() as td:
         body_path = Path(td) / "body.bin"
         out_path = Path(td) / "signed.bin"
         body_path.write_bytes(body)
-        subprocess.run(  # noqa: S603 -- fixed argv invoking in-repo rot_sign.py
+        subprocess.run(  # noqa: S603 -- fixed argv invoking in-repo ra8_dfu_tool
             [
-                sys.executable,
-                str(rot_sign),
-                "sign",
+                *_dfu_tool_cmd(repo_root),
+                "rot-sign",
                 "--key",
                 str(key_path),
                 "--image",
@@ -162,7 +168,7 @@ def sign_with_pem(repo_root: Path, key_path: Path, body: bytes, img_version: int
 
 def read_prod_pubkey(repo_root: Path) -> bytes:
     """Extract the 65-byte root_public_key constant from libs/security/ra8_rot/src/rot.zig."""
-    rot_zig = repo_root / "libs" / "ra8_rot" / "src" / "rot.zig"
+    rot_zig = repo_root / "libs" / "security" / "ra8_rot" / "src" / "rot.zig"
     text = rot_zig.read_text(encoding="ascii")
     m = re.search(r"const\s+root_public_key\s*=.*?\{(.*?)\};", text, re.DOTALL)
     if not m:
@@ -472,7 +478,7 @@ def run_selftest(repo_root: Path) -> None:
 def _find_repo_root() -> Path:
     cur = Path(__file__).resolve().parent
     while cur != cur.parent:
-        if (cur / "libs" / "ra8_rot" / "src" / "rot.zig").is_file():
+        if (cur / "libs" / "security" / "ra8_rot" / "src" / "rot.zig").is_file():
             return cur
         cur = cur.parent
     msg = "repository root not found from script location"

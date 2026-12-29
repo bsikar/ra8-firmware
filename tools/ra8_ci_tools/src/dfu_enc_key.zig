@@ -236,9 +236,13 @@ fn extractKeyMaterial(alloc: std.mem.Allocator, io: std.Io, priv_pem: []const u8
     defer std.crypto.secureZero(u8, priv_raw);
     const pub_raw = try parseHexFieldBytes(alloc, res.stdout, "pub:");
     if (pub_raw.len != pubkey_bytes or pub_raw[0] != 0x04) return error.InvalidPubkey;
+    var trimmed_priv = priv_raw;
+    while (trimmed_priv.len > privkey_bytes and trimmed_priv[0] == 0) {
+        trimmed_priv = trimmed_priv[1..];
+    }
     var scalar: [32]u8 = @splat(0);
-    if (priv_raw.len == 0 or priv_raw.len > privkey_bytes) return error.InvalidP256Scalar;
-    @memcpy(scalar[privkey_bytes - priv_raw.len ..], priv_raw);
+    if (trimmed_priv.len == 0 or trimmed_priv.len > privkey_bytes) return error.InvalidP256Scalar;
+    @memcpy(scalar[privkey_bytes - trimmed_priv.len ..], trimmed_priv);
     if (!validateP256Scalar(&scalar)) {
         std.crypto.secureZero(u8, &scalar);
         return error.InvalidP256Scalar;
@@ -340,6 +344,11 @@ pub fn run(
                 force = true;
             }
         }
+        if (existing_pem != null and priv_pem != null) {
+            try stderr.writeAll("dfu-enc-key provision: --priv-pem and --existing-priv-pem are mutually exclusive\n");
+            try stderr.flush();
+            return 2;
+        }
         const active_pem = existing_pem orelse priv_pem orelse {
             try stderr.writeAll("dfu-enc-key provision: --priv-pem or --existing-priv-pem required\n");
             try stderr.flush();
@@ -350,21 +359,23 @@ pub fn run(
             if (gen.term != .exited or gen.term.exited != 0) return 1;
             try fs_util.writeSecretFile(io, active_pem, gen.stdout, force);
         }
-        const km = try extractKeyMaterial(alloc, io, active_pem);
+        var km = try extractKeyMaterial(alloc, io, active_pem);
+        defer std.crypto.secureZero(u8, &km.scalar);
         const rec = try buildOtpRecord(&km.scalar, &km.pubkey, key_id, dev_only);
         if (pub_pem) |pp| {
             const pub_res = try fs_util.runCmd(alloc, io, &.{ "openssl", "ec", "-in", active_pem, "-pubout" }, null);
             if (pub_res.term != .exited or pub_res.term.exited != 0) return 1;
-            try fs_util.writeFile(io, pp, pub_res.stdout);
+            try fs_util.writePublicFile(io, pp, pub_res.stdout);
         }
-        if (pub_bin) |pb| try fs_util.writeFile(io, pb, &km.pubkey);
+        if (pub_bin) |pb| try fs_util.writePublicFile(io, pb, &km.pubkey);
         if (otp_bin) |ob| try fs_util.writeSecretFile(io, ob, &rec, force);
         if (otp_hex) |oh| {
             const hex_txt = try renderIhex(alloc, &rec, otp_addr);
             try fs_util.writeSecretFile(io, oh, hex_txt, force);
         }
         if (dev_hdr) |dh| {
-            const hdr_txt = try renderDevCHeader(alloc, &rec, pubkeyFingerprint(&km.pubkey));
+            const dev_rec = try buildOtpRecord(&km.scalar, &km.pubkey, key_id, true);
+            const hdr_txt = try renderDevCHeader(alloc, &dev_rec, pubkeyFingerprint(&km.pubkey));
             try fs_util.writeSecretFile(io, dh, hdr_txt, force);
         }
         try stdout.writeAll("dfu-enc-key: provisioned cleanly.\n");

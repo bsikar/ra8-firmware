@@ -22,5 +22,5 @@ app branched away and the anti-rollback commit stuck.
 
 The signed payload fixture in `src/` is generated from `dfu_copy_to_run`'s payload via
 `examples/ek_ra8d2/dfu_copy_to_run/scripts/build_payload.sh` and
-`scripts/secrets/rot_sign.py`. Regenerate and re-sign it whenever that payload
+`tools/ra8_dfu_tool` (`rot-sign`). Regenerate and re-sign it whenever that payload
 changes.
