@@ -31,7 +31,7 @@ build app="" build_type="RelWithDebInfo":
     if [ -z "{{ app }}" ]; then
         echo "Error: Please specify a firmware application to build."
         echo ""
-        python3 scripts/dev/ra8_apps.py list --all
+        /bin/bash -p scripts/dev/ra8_dev.sh apps list --all
         exit 1
     fi
     if [ "{{ app }}" = "all" ]; then
@@ -99,10 +99,10 @@ build app="" build_type="RelWithDebInfo":
     raise SystemExit(1)
     PY_ZIG_APP
     }
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-    toolchain="$(python3 scripts/dev/ra8_apps.py toolchain "{{ app }}")"
-    build_dir="$(python3 scripts/dev/ra8_apps.py build-dir "{{ app }}")"
-    app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir "{{ app }}")"
+    toolchain="$(/bin/bash -p scripts/dev/ra8_dev.sh apps toolchain "{{ app }}")"
+    build_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps build-dir "{{ app }}")"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
         app_name="${zig_entry%%$'\t'*}"
         app_dir="${zig_entry#*$'\t'}"

@@ -79,7 +79,7 @@ else
   # structural union checker intentionally does not import this helper.
   while IFS= read -r -d '' config; do
     apps+=("$config")
-  done < <(python3 "$REPO_ROOT/scripts/dev/ra8_apps.py" matrix --nul)
+  done < <(/bin/bash -p "$REPO_ROOT/scripts/dev/ra8_dev.sh" apps matrix --nul)
 fi
 
 if [ "${#apps[@]}" -eq 0 ]; then
@@ -205,7 +205,7 @@ build_one_app() {
   local record="$1" separator=$'\034' index app app_name log_file status_file rc
   index="${record%%"$separator"*}"
   app="${record#*"$separator"}"
-  app_name="$(python3 "$REPO_ROOT/scripts/dev/ra8_apps.py" name "$app")" || return 2
+  app_name="$(/bin/bash -p "$REPO_ROOT/scripts/dev/ra8_dev.sh" apps name "$app")" || return 2
   printf -v index '%04d' "$index"
   log_file="$LOG_DIR/${index}-${app_name}.log"
   status_file="$STATUS_DIR/$index"
@@ -345,7 +345,7 @@ if [ "$fail_count" -gt 0 ]; then
   for i in "${!apps[@]}"; do
     printf -v status_slot '%04d' "$i"
     if [ "${results[$i]}" != "PASS" ]; then
-      app_name="$(python3 "$REPO_ROOT/scripts/dev/ra8_apps.py" name "${apps[$i]}" 2>/dev/null || echo unknown)"
+      app_name="$(/bin/bash -p "$REPO_ROOT/scripts/dev/ra8_dev.sh" apps name "${apps[$i]}" 2>/dev/null || echo unknown)"
       log_file="$LOG_DIR/${status_slot}-${app_name}.log"
       echo "--- ${apps[$i]} ($log_file) ---" >&2
       tail -n 40 "$log_file" >&2 || true
