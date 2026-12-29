@@ -13,7 +13,7 @@ models on CPU0; **RA8P1** owns all offline ML inference across Helium/MVE and
 Ethos-U55-256 (see the Responsibility Matrix below).
 
 Separation is enforced at compile time and in emulation:
-- `libs/ra8_target_model/` and build options gate all NPU code behind
+- `libs/boards/ra8_board_ra8p1/`, `libs/hal/ra8_hal/`, and build options gate all NPU code behind
   `RA8_HAS_NPU` and `RA8_HAS_NPUCLK`, enabled only under `-DRA8_DEVICE_RA8P1`
   (`build/device.zig` or an `ra8p1` entry in
   `build/app_table.zig`).

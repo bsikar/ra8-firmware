@@ -1,6 +1,6 @@
 # Ring and World tagging
 
-Source files in `libs/hal/ra8_hal/`, `libs/ra8_*_pal/`, `libs/security/ra8_nsc/`, and
+Source files in `libs/hal/ra8_hal/`, `libs/drivers/ra8_*_pal/`, `libs/net/ra8_net_pal/`, `libs/security/ra8_nsc/`, and
 `libs/security/fw_secure_app/` declare their architectural ring and TrustZone world in
 their module doc header (`//!`):
 
@@ -19,8 +19,8 @@ Lower ring = closer to the metal; higher ring = consumer of lower-ring services.
 
 | Ring | Layer | Where it lives | What it does |
 |---:|---|---|---|
-| **A** | Arch | `libs/core/fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/core/fw_arch_armv8m/README.md`](../libs/fw_arch_armv8m/README.md). |
-| **0** | BSP | `libs/hal/ra8_hal/src/boot/` (shared RA8 Cortex-M85 boot default) + `libs/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.zig` / linker-script overrides | Vector table, `SystemInit`, linker script, `.data` copy and `.bss` zero. Apps inherit SoC and board defaults unless they explicitly diverge. |
+| **A** | Arch | `libs/core/fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/core/fw_arch_armv8m/README.md`](../libs/core/fw_arch_armv8m/README.md). |
+| **0** | BSP | `libs/hal/ra8_hal/src/boot/` (shared RA8 Cortex-M85 boot default) + `libs/boards/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/boards/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.zig` / linker-script overrides | Vector table, `SystemInit`, linker script, `.data` copy and `.bss` zero. Apps inherit SoC and board defaults unless they explicitly diverge. |
 | **1** | Core fundamentals | `libs/core/fw_core/` | Pure-Zig freestanding utilities with no hardware dependencies (error codes, log, time, pin validator, freestanding memory/string primitives). Compiles identically on host and target. |
 | **2** | Register layer & neutral interfaces | `libs/hal/ra8_hal/src/regs/*.zig` (SoC registers) and `libs/core/if/src/` (neutral hardware interfaces) | Hand-written register definitions derived from the HUM (`libs/hal/ra8_hal/src/regs/`) and hardware-neutral interface seams (`libs/core/if/`). |
 | **3** | HAL drivers | `libs/hal/ra8_hal/src/*.zig` and `libs/if_ra8_*/` | Hardware Abstraction Layer. Programs peripherals via Ring-2 register definitions (`libs/hal/ra8_hal/src/regs/`). |

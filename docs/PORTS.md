@@ -1,8 +1,8 @@
 # Port and Interface Catalog
 
 A **port** in this tree is a hardware-neutral seam under `libs/core/if/` that
-portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
-or host adapters (`libs/if_ra8_*`, `libs/boards/fw_board_rp2350/`,
+portable `fw_*` libraries under `libs/` depend on, backed by one or more chip-specific
+or host adapters (`libs/hal/if_ra8_*`, `libs/boards/fw_board_rp2350/`,
 `libs/core/ra8_io/`, `libs/core/ra8_posix/`).
 
 <img src="diagrams/io_fabric.svg" alt="I/O fabric coupling map: ra8_io, libs/core/if seams, fw_fs, and storage/bus adapters" width="100%">
@@ -41,11 +41,11 @@ Rules that hold for every port:
   Zig error unions for pure-Zig internal callers).
 - Ports with heterogeneous backends expose `_get_caps()`, returning an immutable
   capability snapshot from a complete binding.
-- The board package (`libs/ra8_board_*`, `libs/board_*`) owns pins, clock
+- The board package (`libs/boards/ra8_board_*`, `libs/boards/fw_board_*`) owns pins, clock
   profiles, memory map, and backend selection; the neutral interface does not.
 - Ring and World placement follows [`docs/RING_AND_WORLD.md`](RING_AND_WORLD.md):
-  neutral interfaces are Ring 2, chip/board adapters (`libs/if_ra8_*`,
-  `libs/board_*`) are Ring 3.
+  neutral interfaces are Ring 2, chip/board adapters (`libs/hal/if_ra8_*`,
+  `libs/boards/fw_board_*`) are Ring 3.
 
 ## Pure-Zig interface inventory
 
@@ -86,12 +86,12 @@ zero C sources:
 Two scripts enforce portability across the repository:
 
 1. **`scripts/checks/check_portability_gate.py`** (RA8FW-1827):
-   - Scans all portable packages (`libs/fw_*`, `libs/core/if`) and
+   - Scans all portable packages (`fw_*` under `libs/`, `libs/core/if`) and
      non-Renesas boards (`libs/board_*`) for Renesas/RA8 package dependencies,
      `@import("ra8_*")`, C interop (`@import("c")`, `@cImport`), and hardcoded
      RA8 silicon/board addresses in production `src/`.
    - Uses a strictly shrinking `KNOWN_BASELINE_FINDINGS` baseline for the 4
-     pre-existing `libs/fw_*` packages that still carry legacy RA8/Armv8-M
+     pre-existing `fw_*` packages under `libs/` that still carry legacy RA8/Armv8-M
      defaults (`fw_core` -> `fw_arch_armv8m` fault record, `fw_npu` RA8P1 default
      MMIO base `0x4014_0000`, `fw_rpc` RA8D2 IPC/shared SRAM bases, `fw_rtos`
      EK-RA8D2 shared SRAM / TZ preset constants). Any new violation or stale
@@ -115,7 +115,7 @@ A port is complete when:
 2. At least one chip adapter (`libs/if_ra8_*`, `libs/board_*`) and/or host
    adapter (`libs/core/ra8_posix/`) implements it.
 3. Heterogeneous backends expose `_get_caps()`.
-4. Board packages (`libs/ra8_board_*`, `libs/board_*`) own pin maps, clock
+4. Board packages (`libs/boards/ra8_board_*`, `libs/boards/fw_board_*`) own pin maps, clock
    profiles, memory maps, and backend wiring.
 5. Unit tests live inline starting at the first column-0 `test` block (or in
    `tests/` for multi-module/fixture suites) and pass under `zig build test`.
@@ -136,7 +136,7 @@ as a template when porting this firmware stack to a new microcontroller family.
   - `fw_if_api.gpio` (LED / reset / chip-select lines)
   - `fw_if_api.spi` + `fw_if.spi_bus_ops` and `fw_if_api.i2c` + `fw_if.i2c_bus_ops` (off-chip peripherals)
   - `fw_if.blockdev` (on-chip or QSPI flash partition)
-- Never copy or import anything from `libs/ra8_*` or `libs/if_ra8_*`.
+- Never copy or import anything from `libs/*/ra8_*` or `libs/hal/if_ra8_*`.
 
 ### Step 2: Create the board package skeleton (`libs/board_<mcu>/`)
 

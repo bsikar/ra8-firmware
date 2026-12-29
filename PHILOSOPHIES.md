@@ -22,8 +22,8 @@ At first glance the repository name looks single-chip, but architecturally
 **this is a chip-agnostic library platform born on one microcontroller.**
 Point any audit at "which libraries touch a hardware register?" and the answer
 is lopsided: register coupling lives inside `libs/hal/ra8_hal/` and board/chip
-adapters (`ra8_*`, `if_ra8_*`), while the majority of the tree (`libs/fw_*`,
-`libs/core/if/`, `apps/shared_libs/fw_*`) touches no silicon register at all and
+adapters (`ra8_*`, `if_ra8_*`), while the majority of the tree (portable `fw_*`
+packages and `libs/core/if/`) touches no silicon register at all and
 runs unchanged on a development host. Code that runs on a laptop cannot, by
 construction, be chip-bound.
 
@@ -39,14 +39,14 @@ counts or file paths. Operational coding rules and style gates live in
 
 Every package in the tree plays one of three roles:
 
-1. **Agnostic logic (`libs/fw_*`, `libs/core/if/`, `apps/shared_libs/fw_*`).**
+1. **Agnostic logic (portable `fw_*` packages under `libs/`, `libs/core/if/`).**
    Freestanding pure-Zig logic solving a problem over an interface without
    naming a peripheral: text reflow, book/PDF/comic readers, 2D graphics,
    FAT/exFAT filesystem, FTL, memory arenas, codecs, RTOS, TLS 1.3, audio DSP,
    and bus-agnostic sensor drivers. These move to another MCU or Linux host
    with a recompile.
-2. **The port / HAL seam (`libs/hal/ra8_hal/`, `libs/security/ra8_nsc/`, `libs/ra8_board_*`,
-   `libs/if_ra8_*`).** Code that programs *this* silicon's registers, boots
+2. **The port / HAL seam (`libs/hal/ra8_hal/`, `libs/security/ra8_nsc/`,
+   `libs/boards/ra8_board_*`, `libs/hal/if_ra8_*`).** Code that programs *this* silicon's registers, boots
    *this* core, and binds chip peripherals onto neutral ports. This is the thin
    skin rewritten when changing chips.
 3. **External / SOUP boundary (`docs/third_party/`, `coprocessor/`).** Historically a
@@ -159,14 +159,14 @@ filled by thin per-chip adapters that we own completely.
 ## Vocabulary ladder -- BSP, HAL, FSP, and libs
 
 - **BSP (Board Support Package):** Board, package, and pinout specifics --
-  vector table, boot init, linker map, and pin tables (`libs/ra8_board_*`,
+  vector table, boot init, linker map, and pin tables (`libs/boards/ra8_board_*`,
   `libs/hal/ra8_hal/src/boot/`). Answers *"what board am I on?"*
 - **HAL (Hardware Abstraction Layer):** Register layouts and peripheral drivers
   (`libs/hal/ra8_hal/`). Answers *"how do I drive this silicon?"*
 - **FSP (Flexible Software Package):** Renesas's vendor SDK bundling BSP + HAL
   + middleware + code generation. Explicitly declined and used as reference
   material only.
-- **libs (`libs/fw_*`, `libs/core/if/`):** Chip-blind logic above the HAL that
+- **libs (portable `fw_*` packages, `libs/core/if/`):** Chip-blind logic above the HAL that
   survives a silicon change untouched.
 
 ---

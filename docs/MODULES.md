@@ -11,7 +11,7 @@ External build/co-processor components are documented as SOUP under
 ## In-Tree Zig Module Composition
 
 All first-party Zig packages (`libs/core/fw_arch_armv8m`, `libs/core/ra8_posix`,
-`libs/ra8_*`, `libs/fw_*`, `libs/if*`, `apps/shared_libs/*`) live strictly
+`libs/{core,os,drivers,boards,hal,codecs,net,security}/*`) live strictly
 in-tree (0 first-party `.c`/`.h` files), wired via `build.zig.zon` path
 dependencies and direct Zig `@import`s. `export fn ... callconv(.c)` is
 retained only at linker, ISR, TrustZone NSC, and cross-unit ABI boundaries
@@ -69,7 +69,7 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
   `ra8_nsc_ota` (`libs/os/fw_ota/src/fw_ota.zig`).
 - `fw_c6link`: Single integration boundary to the ESP32-C6 co-processor over a
   pluggable transport seam (`libs/net/fw_c6link/src/fw_c6link.zig`; see
-  [`libs/net/fw_c6link/README.md`](../libs/fw_c6link/README.md)).
+  [`libs/net/fw_c6link/README.md`](../libs/net/fw_c6link/README.md)).
 - `fw_modem_at`: Cellular AT command parser and URC dispatcher over injected
   byte-I/O and time callbacks (`libs/net/fw_modem_at/src/modem_at.zig`).
 
@@ -77,7 +77,7 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
 - `fw_fs`: First-party FAT12/FAT16/FAT32 + exFAT filesystem over a swappable
   block-device seam (`libs/core/fw_fs/src/root.zig`).
 - `ra8_io`: Central peripheral-agnostic I/O fabric (block devices, VFS mounts,
-  SPI/I2C bus facades, streams; [`libs/core/ra8_io/README.md`](../libs/ra8_io/README.md)).
+  SPI/I2C bus facades, streams; [`libs/core/ra8_io/README.md`](../libs/core/ra8_io/README.md)).
 - `fw_ftl` / `ra8_wear_level`: On-chip MRAM FTL and pure-Zig NOR/NAND
   wear-leveling store (`libs/core/fw_ftl/`, `libs/drivers/ra8_wear_level/`).
 
@@ -88,7 +88,7 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
   and [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md)). Standalone PDF/DjVu and
   offline translation packages live in [`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf)
   and [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
-- `apps/shared_libs/fw_epub`, `fw_reflow`, `fw_layout`, `fw_book`, `fw_comic`,
+- `libs/codecs/fw_layout` (e-reader packages `fw_epub`, `fw_reflow`, `fw_book`, `fw_comic` moved to `bsikar/ra8-dap-ereader`),
   `fw_jof`: App-shared portable content pipeline packages.
 - `fw_power_profile` & `fw_wdt_supervisor`: Power-rail region markers and
   per-thread watchdog check-in supervision (`libs/drivers/fw_power_profile/`,

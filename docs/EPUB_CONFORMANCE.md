@@ -8,14 +8,14 @@
 
 The reader is a grayscale e-ink reading device (Kindle / Kobo class). It is **not**
 a web browser: there is no runtime DOM, no JavaScript, no media. Rendering is a
-zero-allocation, bounded, MC/DC-testable text-flow engine (`apps/shared_libs/fw_reflow`) fed
-by a zero-heap EPUB container parser (`apps/shared_libs/fw_epub`).
+zero-allocation, bounded, MC/DC-testable text-flow engine (`fw_reflow`, now in `bsikar/ra8-dap-ereader`) fed
+by a zero-heap EPUB container parser (`fw_epub`, now in `bsikar/ra8-dap-ereader`).
 
 ---
 
 ## 1. Container / package surface (accepted)
 
-Parsed by `apps/shared_libs/fw_epub` (first-party Zig `fw_deflate` for ZIP and `fw_xml`
+Parsed by `fw_epub` (now in `bsikar/ra8-dap-ereader`; uses first-party Zig `fw_deflate` for ZIP and `fw_xml`
 for XML), zero-heap:
 
 | Surface | Support |
@@ -38,7 +38,7 @@ opened" page; it never aborts the book.
 ## 2. XHTML element subset (rendered)
 
 The `reflow` v1 tokenizer recognizes the tags below
-(`apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.zig`). This list is the **ratified element
+(`fw_reflow/src/reflow_tokenize_lex.zig` in `bsikar/ra8-dap-ereader`). This list is the **ratified element
 contract**:
 
 - **Block:** `<p>`, `<h1>`..`<h6>`, `<blockquote>`, `<ul>`, `<ol>`, `<li>`, `<hr>`.
@@ -112,9 +112,9 @@ Each unsupported feature has one defined behavior. None is undefined.
 
 | Contract clause | Source of truth |
 |-----------------|-----------------|
-| Container / package | `apps/shared_libs/fw_epub/` |
-| Element subset + flow-through | `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.zig` (tag table) |
-| Block/heading/inline layout | `apps/shared_libs/fw_reflow/src/reflow_layout.zig` |
+| Container / package | `fw_epub/` (`bsikar/ra8-dap-ereader`) |
+| Element subset + flow-through | `fw_reflow/src/reflow_tokenize_lex.zig` (`bsikar/ra8-dap-ereader`) |
+| Block/heading/inline layout | `fw_reflow/src/reflow_layout.zig` (`bsikar/ra8-dap-ereader`) |
 | v2 CSS/box layout | `libs/codecs/fw_layout/` (`fw_reflow_v2`) |
 
 Changes to the accepted element set or a degradation behavior must update this

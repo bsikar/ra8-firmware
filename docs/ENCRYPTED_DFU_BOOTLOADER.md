@@ -239,7 +239,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 pins `.min_build_type = .relwithdebinfo` in
 `build/app_table_tail.zig`.
 
-### 4.1 Measured Baselines and Key-Slot Delta (`arm-none-eabi-gcc 15.2.1`)
+### 4.1 Historical Measured Baselines and Key-Slot Delta (pre-Zig-migration reference)
 
 | Configuration | Compiler Flags | Baseline MRAM | With Key-Slot Read | Delta | Remaining Headroom |
 |---|---|---:|---:|---:|---:|
@@ -251,14 +251,14 @@ pins `.min_build_type = .relwithdebinfo` in
 
 To preserve wide margin inside the 128 KiB bank, the decryption path MUST keep
 `libs/security/fw_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
-minimal -- reusing `p256-m` and `SHA-256` without pulling in multi-curve
-`ecp`/`bignum`, `MBEDTLS_PK_*`, or `MBEDTLS_ASN1_*`:
+minimal -- reusing P-256 and SHA-256 without pulling in multi-curve
+ECP/bignum, PK wrappers, or ASN.1 layers:
 
 | Component | Implementation Strategy | Projected Flash Overhead |
 |---|---|---:|
 | Key-slot abstraction + OTP read + boot probe | Already linked (`libs/security/ra8_rot`, measured above) | 2,496 B (measured) |
 | ECIES-P256 ECDH (`Z = ECDH(d_dev, Q_e)`) | `p256-m` (`PSA_WANT_ALG_ECDH` / `p256_ecdh_shared_secret`, reuses existing P-256 point math) | 1,500 -- 2,500 B |
-| `HKDF-SHA256` + `HMAC-SHA256` | Compact RFC 5869 + RFC 2104 over existing `ra8_rsip_sha256` / `MBEDTLS_SHA256_SMALLER` | 1,500 -- 2,500 B |
+| `HKDF-SHA256` + `HMAC-SHA256` | Compact RFC 5869 + RFC 2104 over existing `ra8_rsip_sha256` / compact pure-Zig SHA-256 | 1,500 -- 2,500 B |
 | `AES-128-CTR` stream cipher | Compact forward-only AES-128 (encrypt key schedule + 16-byte CTR counter) | 2,000 -- 3,500 B |
 | Encrypted envelope parser + streaming copy-to-run decryptor | Decrypt-on-copy into `k_ra8_dfu_run_base` (`libs/security/ra8_rot_launch` + `libs/security/ra8_dfu`) | 2,000 -- 3,000 B |
 | **Total additional decryption pipeline** | | **7,000 -- 11,500 B** |

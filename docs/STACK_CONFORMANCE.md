@@ -117,7 +117,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.8 Adversarial Media & Book Resilience (`RA8FW-1757`)
 
-- **Paths:** `libs/codecs/fw_imgdec/`, `libs/codecs/fw_webp/`, `apps/shared_libs/fw_reflow/`
+- **Paths:** `libs/codecs/fw_imgdec/`, `libs/codecs/fw_webp/` (`fw_reflow` moved to `bsikar/ra8-dap-ereader`)
 - **Hardening deliverables:**
   - **`fw_imgdec` (`libs/codecs/fw_imgdec/tests/codec/adversarial_oom.zig`):**
     - Spec-valid RFC 1950/1951 DEFLATE zip bomb (>150x expansion from <1 KiB input) tested directly and embedded in PNG `IDAT`, verifying bounded memory and `DestinationTooSmall` rejection.
@@ -127,7 +127,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
     - Huge `VP8X` (`16,777,216^2`), `VP8L` (`16,384^2`), `VP8` (`16,383^2`), and `RIFF` `0xFFFF_FFFF` length-overflow bombs.
     - VP8L recursive transform flood & corrupt lossless `ALPH` payload rejection.
     - Tight-scratch OOM sweep (`0..8 KiB`) across all golden fixtures verifying zero scratch leaks and clean subsequent decode.
-  - **`fw_reflow` (`apps/shared_libs/fw_reflow/tests/reflow_adversarial_oom.zig`):**
+  - **`fw_reflow` (`fw_reflow/tests/reflow_adversarial_oom.zig` in `bsikar/ra8-dap-ereader`):**
     - Deeply nested XHTML (500 and 2,000 nested `<div>` levels) with zero stack overflow and clean reset recovery.
     - XML Billion-Laughs `<!ENTITY>` expansion & malformed numeric entity floods (`&#x10FFFF;`, `&#999999999999999999;`, 64 KiB entity stream).
     - Static pool saturation (256 KiB unbroken text payload, 10,000 `<a>` link flood) with exact bounds preservation and clean recovery.
@@ -164,11 +164,11 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 # Adversarial media & book OOM resilience suites
 (cd libs/codecs/fw_imgdec && zig build test -j1 && zig build freestanding-check -j1)
 (cd libs/codecs/fw_webp && zig build test -j1 && zig build check-freestanding -j1)
-(cd apps/shared_libs/fw_reflow && zig build test -j1)
+# fw_reflow moved to bsikar/ra8-dap-ereader
 
 # Repository-wide formatting, file-size, comment, and pure-Zig ledger gates
-zig fmt --check libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp apps/shared_libs/fw_reflow
-python3 scripts/checks/check_file_size.py libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp apps/shared_libs/fw_reflow
+zig fmt --check libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp
+python3 scripts/checks/check_file_size.py libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp
 python3 scripts/checks/check_language_ledger.py
 ```
 

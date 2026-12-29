@@ -154,6 +154,6 @@ its UART/RTT/J-Link check.
   - Include a failure marker covered by `HIL_EXPECT_NEGATIVE` so failing builds
     fail immediately instead of timing out.
 - **Emulator parity**: before bench promotion into `hw_validated/hil/`, run the
-  built ELF binaries through `ra8_emulator` (`scripts/emu/eil_all.sh`
+  built ELF binaries through `ra8_emulator` (`zig build eil -Dboard=ek-ra8d2`
   for validated HIL apps) to verify the `HIL_EXPECT` line is emitted cleanly on
   SCI8 with zero negative matches or CPU faults.

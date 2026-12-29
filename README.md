@@ -27,7 +27,7 @@ just apps::emulator::run <app>  # boot it on the emulator, no board
 just tests::build  # host unit tests
 ```
 
-Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`zig build` + LLD); on a fresh clone run `just setup` for the repo-local Python environment and git hooks (see [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The emulator commit is pinned in `ci/ci-config.json` and auto-resolved by `scripts/emu/resolve_emulator.sh` (override with `RA8_EMULATOR` or `RA8_EMULATOR_DIR`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, `--debug`, and `serve`).
+Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`zig build` + LLD); on a fresh clone run `just setup` for the repo-local Python environment and git hooks (see [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The emulator package is pinned in `tools/eil_harness/build.zig.zon` and run via `zig build eil` (`just apps::emulator::eil`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, `--debug`, and `serve`).
 
 ## Hardware
 

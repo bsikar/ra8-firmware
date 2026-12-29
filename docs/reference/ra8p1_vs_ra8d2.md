@@ -4,7 +4,7 @@ Technical reference for the RA8 multi-chip build (both `R7KA8D2KFLCAC` and
 `R7KA8P1KFLCAC` from one tree). This file is the durable memory-map /
 register-base map; the **plan, rationale, and follow-ups live in the GitHub
 epic** (search issues for "RA8P1 support: RA8D2-vs-RA8P1 difference analysis").
-The device-selection code is the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`).
+The device-selection code is the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`).
 
 ## Document numbers
 
@@ -23,7 +23,7 @@ device-conditional edits; only new peripherals get new headers.
 
 ## Device selection
 
-The build selects exactly one device through the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`):
+The build selects exactly one device through the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`):
 
 | Define | Set by | Meaning |
 |--------|--------|---------|
@@ -145,7 +145,7 @@ no such peripheral.** Verified by full-text search of both primary manuals:
   bases (ETHA0 `0x403CA000`, etc.).
 
 Consequently there is no `RA8_HAS_ETHERC_EDMAC` flag in
-the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`), no `ra8_etherc` / `ra8_edmac` driver, and no
+the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`), no `ra8_etherc` / `ra8_edmac` driver, and no
 ra8_emulator ETHERC model to add. Because the "MAC" that motivated the "#21 large-
 frame TX defect is a different IP" angle does not exist, that angle is moot: the
 RA8P1's clean-vs-defect Ethernet story is identical to the RA8D2's R-Switch.
@@ -277,7 +277,7 @@ SRAM + 256 KB M85 TCM + no M33 TCM = the same 2048 KB (DS Table 1.15 p 11).
 
 ### Silicon capacity is not supported allocation
 
-the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`) now keeps the two apart:
+the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`) now keeps the two apart:
 `ra8_device_mem_capacity_t` holds the capacities above;
 `ra8_device_mem_size_t` holds what this firmware declares. The M85 TCM entries
 in the second **stay at the 64 KB per-bank floor** that every app's

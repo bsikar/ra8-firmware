@@ -109,7 +109,7 @@ docs/                  Durable reference docs, architecture, diagrams, and PDFs
 1. Create `examples/<board>/<tier>/.../<newapp>/` with `src/main.zig`,
    `app.zon` (`.name`, `.stack_bytes`, `.description`, `.libs`/`.uses`), and
    `README.md` (add `hil.conf` only for HIL/EIL).
-2. Reuse `libs/ra8_board_<board>/` for vector tables, boot code, and linker
+2. Reuse `libs/boards/ra8_board_<board>/` for vector tables, boot code, and linker
    scripts.
 3. Run `just apps::build <newapp>` -- discovery is automatic without editing
    the root `build.zig`.
