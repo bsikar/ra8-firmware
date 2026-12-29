@@ -18,4 +18,4 @@ the golden input is copied into the input region (BASEP3), then
 `ra8_cgc_npuclk_init()` (`/2` = 500 MHz `SCKDIVCR2.NPUCLK`), `ra8_isr_register(ELC_EVENT_NPU_IRQ, ra8_npu_irq_handler, ...)`, `ra8_npu_submit()`, `ra8_npu_irq_arm()`, `ra8_npu_run()`, and `ra8_npu_wait_irq()`. The console prints
 `npu_vela_conv: PASS` only when all 256 output bytes (BASEP4) equal the golden.
 
-Verified under `ra8_emulator --part ra8p1` via `scripts/emu/smoke.sh --target ra8p1` and `just apps::emulator::smoke_ra8p1`.
+Verified under `ra8_emulator --part ra8p1` via `zig build eil -Dboard=ra8p1 -Donly=npu_vela_conv` and `just apps::emulator::ra8p1`.

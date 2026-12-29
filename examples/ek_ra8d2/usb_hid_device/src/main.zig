@@ -127,7 +127,7 @@ const UxSlaveClassHidEvent = extern struct {
 const UxSlaveClassHidParameter = extern struct {
     ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) void = null,
     ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_device_class_hid_parameter_report_address: [*]u8,
+    ux_device_class_hid_parameter_report_address: [*]const u8,
     ux_device_class_hid_parameter_report_id: u32 = 0,
     ux_device_class_hid_parameter_report_length: u32 = 0,
     ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
@@ -195,7 +195,7 @@ var hid_class: ?*anyopaque = null;
 pub export var g_usb_hid_match: u32 = 0;
 pub export var g_usb_hid_mismatch: u32 = 0;
 
-var report_descriptor = [_]u8{
+const report_descriptor = [_]u8{
     0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01,
     0xA1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29, 0x03,
     0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75, 0x01,

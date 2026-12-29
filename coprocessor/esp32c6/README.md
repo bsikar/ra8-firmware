@@ -19,11 +19,12 @@ in the pinned `esp_hosted` package (`build.zig.zon`), `port/esp-hosted/` and
 GPIO numbers, the RA8D2 pins and Pmod1 / J26 holes they land on, the flash
 parameters and the bench cabling -- and it is a plain `KEY=value` fragment so
 `build.sh` and `flash.sh` can source it. `sdkconfig.defaults` restates the same
-pin numbers in Kconfig syntax because that is the only form esp-idf reads;
-`scripts/checks/check_c6_pin_config.py` diffs the two, in the `pre-commit-checks`
-gate, in the git hook (pure text compare -- no esp-idf needed) and again on the
-build host before every build; `build.sh` runs it before fetching. A third copy in this prose is exactly the drift
-that checker exists to remove, which is why there is no pin table on this page.
+pin numbers in Kconfig syntax because that is the only form esp-idf reads.
+(The former `scripts/checks/check_c6_pin_config.py` parity script was removed
+in `RA8FW-953`, so keep `pins.env` and `sdkconfig.defaults` in sync when
+editing pins; `scripts/hil/hil_lane_guard.py validate` checks `RA8_SW4_*`
+switch parity against `ci/hil-lanes.json`.) A third copy in this prose is
+exactly the drift to avoid, which is why there is no pin table on this page.
 
 `sdkconfig.defaults` is therefore derived but deliberately not generated: it is
 kept byte-stable because the bench-proven image was built from exactly those
@@ -51,8 +52,8 @@ Worse, esp-hosted-mcu ships Kconfig **presets for Espressif's own dev boards**,
 and selecting one **overrides the SPI pin leaves**. With any board but the
 "none" selection, every pin the tree specifies is silently ignored and the C6
 comes up on the preset's pins instead. That failure has the same expensive shape
-as a pin typo, so the selection is recorded in `pins.env` too, and the checker
-compares the enabled `CONFIG_ESP_HOST_DEV_BOARD_<X>` symbol's *suffix* rather
+as a pin typo, so the selection is recorded in `pins.env` too; keep the
+enabled `CONFIG_ESP_HOST_DEV_BOARD_<X>` symbol's *suffix* matching rather
 than merely asserting that some such symbol exists. Comparing the suffix is what
 catches the worse of the two drifts -- the selection moving to a *different*
 board, which still produces a working build driving the wrong pins.
@@ -103,9 +104,8 @@ the pinned upstream, cleans, and builds. The fetched upstream clone is
 git-ignored: it is SOUP, fetched at build time and never committed.
 
 **There is no `menuconfig` step, and running one is a mistake.** The
-configuration is `sdkconfig.defaults` plus the checker that verifies it against
-`pins.env` -- two committed files and a gate, which is what makes a pin change
-reviewable and a pin drift catchable. `menuconfig` writes a `sdkconfig` that is
+configuration is `sdkconfig.defaults` matched against `pins.env` -- two
+committed files, which is what makes a pin change reviewable. `menuconfig` writes a `sdkconfig` that is
 not committed and that the next build deletes, so a change made that way
 survives exactly until someone rebuilds, and until then the tree says one thing
 while the flashed image does another.
@@ -156,7 +156,6 @@ tier in triage order: `c6_spi_probe` (the wire), `c6_hosted_init` (the port),
 `c6_fw_version` is the app that settles "did the right firmware land". It sends
 a real esp-hosted RPC, decodes the response with the vendored protobuf codec,
 and asserts the co-processor's reported version against the version macros of
-the **vendored host driver** -- the same value `pins.env` pins and the pin
-checker holds the two ends to. Bump the vendor pin without reflashing the C6, or
+the **vendored host driver** -- the same value `pins.env` pins. Bump the vendor pin without reflashing the C6, or
 reflash without bumping the pin, and that app goes red on purpose instead of the
 mismatch surfacing later as unexplained RPC timeouts.

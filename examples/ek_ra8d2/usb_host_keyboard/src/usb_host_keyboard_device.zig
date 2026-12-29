@@ -18,7 +18,7 @@ var dbg_dev_sent: u32 = 0;
 var dbg_dev_step: u32 = 0;
 var dbg_dev_err: u32 = 0;
 
-var report_descriptor = [_]u8{
+const report_descriptor = [_]u8{
     0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07,
     0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01,
     0x75, 0x01, 0x95, 0x08, 0x81, 0x02, 0x95, 0x01,
@@ -124,7 +124,7 @@ fn hidUsbOpen() u32 {
     var hid_params: abi.HidParam = .{
         .activate = hidActivate,
         .deactivate = hidDeactivate,
-        .report_address = &report_descriptor,
+        .report_address = @constCast(&report_descriptor),
         .report_length = report_descriptor.len,
         .get_callback = hidGetCallback,
     };
