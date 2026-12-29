@@ -60,7 +60,7 @@ fn internalReadBlock(
     lba: u64,
     count: u32,
     buf_opt: ?[*]u8,
-) callconv(.c) fw_fs.Err {
+) fw_fs.Err {
     const raw_ctx = ctx_opt orelse {
         emitErr("ctx");
         return fw_core.err.null_ptr;
@@ -107,7 +107,7 @@ fn internalWriteBlock(
     lba: u64,
     count: u32,
     buf_opt: ?[*]const u8,
-) callconv(.c) fw_fs.Err {
+) fw_fs.Err {
     const raw_ctx = ctx_opt orelse {
         emitErr("ctx");
         return fw_core.err.null_ptr;
@@ -150,7 +150,7 @@ fn internalGetCapacity(
     ctx_opt: ?*anyopaque,
     block_count_opt: ?*u64,
     block_size_opt: ?*u32,
-) callconv(.c) fw_fs.Err {
+) fw_fs.Err {
     const raw_ctx = ctx_opt orelse {
         emitErr("ctx");
         return fw_core.err.null_ptr;

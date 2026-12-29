@@ -88,7 +88,7 @@ pub const TxSemaphore = [if (is_64) 12 else 7]usize;
 pub const TxThread = [if (is_64) 48 else 44]usize;
 
 const usb_rtos_opts = @import("usb_rtos_options");
-pub const ThreadEntryFn = *const fn (usize) callconv(.c) void;
+pub const ThreadEntryFn = *const fn (usize) void;
 
 pub const RtosOps = struct {
     semaphore_create: ?*const fn (*TxSemaphore, [*:0]u8, usize) u32 = null,
@@ -252,7 +252,7 @@ pub const UxSlaveTransfer = extern struct {
     ux_slave_transfer_request_transfer_length: usize = 0,
     ux_slave_transfer_request_completion_code: usize = 0,
     ux_slave_transfer_request_phase: usize = 0,
-    ux_slave_transfer_request_completion_function: ?*const fn (?*UxSlaveTransfer) callconv(.c) void = null,
+    ux_slave_transfer_request_completion_function: ?*const fn (?*UxSlaveTransfer) void = null,
     ux_slave_transfer_request_semaphore: TxSemaphore = @splat(0),
     ux_slave_transfer_request_timeout: usize = 0,
     ux_slave_transfer_request_force_zlp: usize = 0,
@@ -285,7 +285,7 @@ pub const UxSlaveClassCommand = extern struct {
     ux_slave_class_command_interface_number: ?*anyopaque = null,
 };
 
-pub const ClassEntryFn = *const fn (?*UxSlaveClassCommand) callconv(.c) u32;
+pub const ClassEntryFn = *const fn (?*UxSlaveClassCommand) u32;
 
 pub const UxSlaveClass = extern struct {
     ux_slave_class_name: [UX_MAX_CLASS_NAME_LEN + 1]u8 = @splat(0),
@@ -324,7 +324,7 @@ pub const UxSlaveDevice = extern struct {
     ux_slave_device_power_state: usize = 0,
 };
 
-pub const DcdFn = *const fn (?*UxSlaveDcd, u32, ?*anyopaque) callconv(.c) u32;
+pub const DcdFn = *const fn (?*UxSlaveDcd, u32, ?*anyopaque) u32;
 
 pub const UxSlaveDcd = extern struct {
     ux_slave_dcd_status: u32 = 0,
@@ -364,15 +364,15 @@ pub const UxSystemSlave = extern struct {
     ux_system_slave_device_dfu_transfer_size: usize = 0,
     ux_system_slave_device_dfu_state_machine: usize = 0,
     ux_system_slave_device_dfu_mode: usize = 0,
-    ux_system_slave_change_function: ?*const fn (usize) callconv(.c) u32 = null,
+    ux_system_slave_change_function: ?*const fn (usize) u32 = null,
     ux_system_slave_device_vendor_request: usize = 0,
-    ux_system_slave_device_vendor_request_function: ?*const fn (usize, usize, usize, usize, ?[*]u8, ?*usize) callconv(.c) u32 = null,
+    ux_system_slave_device_vendor_request_function: ?*const fn (usize, usize, usize, usize, ?[*]u8, ?*usize) u32 = null,
 };
 
 pub const UxSlaveClassCdcAcmParameter = extern struct {
-    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) void = null,
 };
 
 pub const UxSlaveClassHidEvent = extern struct {
@@ -383,13 +383,13 @@ pub const UxSlaveClassHidEvent = extern struct {
 };
 
 pub const UxSlaveClassHidParameter = extern struct {
-    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) void = null,
     ux_device_class_hid_parameter_report_address: ?[*]u8 = null,
     ux_device_class_hid_parameter_report_id: usize = 0,
     ux_device_class_hid_parameter_report_length: usize = 0,
-    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) callconv(.c) u32 = null,
-    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) callconv(.c) u32 = null,
+    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
+    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
 };
 
 pub const UxSlaveClassStorageLun = extern struct {
@@ -404,17 +404,17 @@ pub const UxSlaveClassStorageLun = extern struct {
     ux_slave_class_storage_last_session_state: usize = 0,
     ux_slave_class_storage_prevent_medium_removal: usize = 0,
     ux_slave_class_storage_medium_loaded_status: usize = 0,
-    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, usize, usize, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, usize, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_notification: ?*const fn (?*anyopaque, usize, usize, usize, *?[*]u8, *usize) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_start_stop: ?*const fn (?*anyopaque, usize, usize, usize, usize) callconv(.c) u32 = null,
+    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) u32 = null,
+    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) u32 = null,
+    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, usize, usize, usize, *usize) u32 = null,
+    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, usize, usize, *usize) u32 = null,
+    ux_slave_class_storage_media_notification: ?*const fn (?*anyopaque, usize, usize, usize, *?[*]u8, *usize) u32 = null,
+    ux_slave_class_storage_media_start_stop: ?*const fn (?*anyopaque, usize, usize, usize, usize) u32 = null,
 };
 
 pub const UxSlaveClassStorageParameter = extern struct {
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
     ux_slave_class_storage_parameter_number_lun: usize = 0,
     ux_slave_class_storage_parameter_lun: [UX_MAX_SLAVE_LUN]UxSlaveClassStorageLun = .{ .{}, .{} },
     ux_slave_class_storage_parameter_vendor_id: ?[*]u8 = null,
@@ -434,8 +434,8 @@ pub const UxSlaveClassStorage = extern struct {
     ux_slave_class_storage_scsi_tag: usize = 0,
     ux_slave_class_storage_csw_residue: usize = 0,
     ux_slave_class_storage_csw_status: usize = 0,
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
     ux_slave_class_storage_vendor_id: ?[*]u8 = null,
     ux_slave_class_storage_product_id: ?[*]u8 = null,
     ux_slave_class_storage_product_rev: ?[*]u8 = null,
@@ -447,12 +447,12 @@ pub const UxSlaveClassStorage = extern struct {
 pub const UxSlaveClassDfuParameter = extern struct {
     ux_slave_class_dfu_parameter_will_detach: usize = 0,
     ux_slave_class_dfu_parameter_capabilities: usize = 0,
-    ux_slave_class_dfu_parameter_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_dfu_parameter_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_dfu_parameter_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_dfu_parameter_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) callconv(.c) u32 = null,
-    ux_slave_class_dfu_parameter_get_status: ?*const fn (?*anyopaque, *usize) callconv(.c) u32 = null,
-    ux_slave_class_dfu_parameter_notify: ?*const fn (?*anyopaque, usize) callconv(.c) u32 = null,
+    ux_slave_class_dfu_parameter_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_dfu_parameter_instance_deactivate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_dfu_parameter_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32 = null,
+    ux_slave_class_dfu_parameter_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32 = null,
+    ux_slave_class_dfu_parameter_get_status: ?*const fn (?*anyopaque, *usize) u32 = null,
+    ux_slave_class_dfu_parameter_notify: ?*const fn (?*anyopaque, usize) u32 = null,
     ux_slave_class_dfu_parameter_framework: ?[*]u8 = null,
     ux_slave_class_dfu_parameter_framework_length: usize = 0,
 };

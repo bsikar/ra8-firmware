@@ -51,9 +51,9 @@ pub const CfgError = enum(u16) {
 pub const RawErr = u16;
 
 /// Backing-store read seam (`ra8_devcfg_read_fn_t`).
-pub const ReadFn = *const fn (offset: u32, dst: [*]u8, len: u32) callconv(.c) RawErr;
+pub const ReadFn = *const fn (offset: u32, dst: [*]u8, len: u32) RawErr;
 /// Backing-store write seam (`ra8_devcfg_write_fn_t`).
-pub const WriteFn = *const fn (offset: u32, src: [*]const u8, len: u32) callconv(.c) RawErr;
+pub const WriteFn = *const fn (offset: u32, src: [*]const u8, len: u32) RawErr;
 
 /// Dependency-injection vtable for the record backing store
 /// (`ra8_devcfg_store_t`).

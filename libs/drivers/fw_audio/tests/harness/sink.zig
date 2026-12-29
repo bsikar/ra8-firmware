@@ -26,16 +26,16 @@ fn tapListener(ctx: ?*anyopaque, hdr: *const adapters.EmulatorTapHeader, words: 
     state.last_magic = hdr.magic;
 }
 
-fn stalledWrite(_: ?*anyopaque, _: ?*const anyopaque, _: u32, out_written: ?*u32) callconv(.c) u16 {
+fn stalledWrite(_: ?*anyopaque, _: ?*const anyopaque, _: u32, out_written: ?*u32) u16 {
     out_written.?.* = 0;
     return sink_mod.err.ok;
 }
 
-fn okConfigure(_: ?*anyopaque, _: ?*const sink_mod.StreamSpec) callconv(.c) u16 {
+fn okConfigure(_: ?*anyopaque, _: ?*const sink_mod.StreamSpec) u16 {
     return sink_mod.err.ok;
 }
 
-fn okStop(_: ?*anyopaque) callconv(.c) u16 {
+fn okStop(_: ?*anyopaque) u16 {
     return sink_mod.err.ok;
 }
 

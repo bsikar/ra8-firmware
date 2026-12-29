@@ -98,7 +98,7 @@ pub fn _ux_dcd_ra8_usb_function(
     dcd: ?*ux.UxSlaveDcd,
     function: u32,
     parameter: ?*anyopaque,
-) callconv(.c) u32 {
+) u32 {
     _ = dcd;
     if (state.dcd.state == state.ux_dcd_ra8_usb_state_uninit) {
         return ux.UX_CONTROLLER_UNKNOWN;

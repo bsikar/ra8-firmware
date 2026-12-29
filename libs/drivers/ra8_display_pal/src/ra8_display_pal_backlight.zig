@@ -12,7 +12,7 @@ const tag_policy = "display.backlight_policy";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
-pub const EnableFn = *const fn (?*anyopaque, u8) callconv(.c) u16;
+pub const EnableFn = *const fn (?*anyopaque, u8) u16;
 
 /// Mirrors `fw_pwm_ch_t`.
 pub const PwmCh = extern struct {
@@ -29,13 +29,13 @@ pub const PwmCaps = extern struct {
 
 /// Mirrors `fw_pwm_iface_t`.
 pub const PwmIface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, *PwmCaps) callconv(.c) u16,
-    open: ?*const fn (?*anyopaque, PwmCh, u32, u8) callconv(.c) u16,
-    close: ?*const fn (?*anyopaque, PwmCh) callconv(.c) u16,
-    start: ?*const fn (?*anyopaque, PwmCh) callconv(.c) u16,
-    stop: ?*const fn (?*anyopaque, PwmCh) callconv(.c) u16,
-    set_period: ?*const fn (?*anyopaque, PwmCh, u32) callconv(.c) u16,
-    set_duty: ?*const fn (?*anyopaque, PwmCh, u32) callconv(.c) u16,
+    get_caps: ?*const fn (?*anyopaque, *PwmCaps) u16,
+    open: ?*const fn (?*anyopaque, PwmCh, u32, u8) u16,
+    close: ?*const fn (?*anyopaque, PwmCh) u16,
+    start: ?*const fn (?*anyopaque, PwmCh) u16,
+    stop: ?*const fn (?*anyopaque, PwmCh) u16,
+    set_period: ?*const fn (?*anyopaque, PwmCh, u32) u16,
+    set_duty: ?*const fn (?*anyopaque, PwmCh, u32) u16,
 };
 
 /// Mirrors `fw_pwm_t` (`bound` uses `u8` to match C `_Bool` width).

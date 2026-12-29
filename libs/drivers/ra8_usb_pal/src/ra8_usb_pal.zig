@@ -8,8 +8,8 @@ pub const Err = u16;
 pub const device_port_fs: u8 = 0;
 pub const device_port_hs: u8 = 1;
 
-pub const ErrorCb = *const fn (system_level: u32, system_context: u32, error_code: u32) callconv(.c) void;
-pub const ClassEntryFn = *const fn (command: ?*anyopaque) callconv(.c) u32;
+pub const ErrorCb = *const fn (system_level: u32, system_context: u32, error_code: u32) void;
+pub const ClassEntryFn = *const fn (command: ?*anyopaque) u32;
 
 pub const ClassDriver = extern struct {
     name: ?[*:0]const u8 = null,
@@ -17,8 +17,8 @@ pub const ClassDriver = extern struct {
 };
 
 pub const StackOps = extern struct {
-    system_init: ?*const fn (pool: ?*anyopaque, pool_bytes: u32) callconv(.c) Err = null,
-    error_cb_register: ?*const fn (error_cb: ?ErrorCb) callconv(.c) Err = null,
+    system_init: ?*const fn (pool: ?*anyopaque, pool_bytes: u32) Err = null,
+    error_cb_register: ?*const fn (error_cb: ?ErrorCb) Err = null,
     device_stack_init: ?*const fn (
         hs_device_fw: ?[*]u8,
         hs_device_fw_len: u32,
@@ -28,15 +28,15 @@ pub const StackOps = extern struct {
         strings_fw_len: u32,
         langid_fw: ?[*]u8,
         langid_fw_len: u32,
-    ) callconv(.c) Err = null,
+    ) Err = null,
     class_register: ?*const fn (
         class_name: [*:0]const u8,
         class_entry: ClassEntryFn,
         configuration: u8,
         interface: u8,
         class_param: ?*anyopaque,
-    ) callconv(.c) Err = null,
-    dcd_open: ?*const fn (port: u8) callconv(.c) Err = null,
+    ) Err = null,
+    dcd_open: ?*const fn (port: u8) Err = null,
 };
 
 pub const speed_fs: u8 = 0;

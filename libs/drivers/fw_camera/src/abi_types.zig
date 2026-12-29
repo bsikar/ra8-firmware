@@ -24,10 +24,10 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) callconv(.c) u16;
-pub const CaptureFn = *const fn (?*anyopaque, ?*const Buffer, ?*Frame) callconv(.c) u16;
-pub const StopFn = *const fn (?*anyopaque) callconv(.c) u16;
-pub const EncodeFn = *const fn (?*anyopaque, ?*const Frame, ?*const Buffer, ?*Frame) callconv(.c) u16;
+pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) u16;
+pub const CaptureFn = *const fn (?*anyopaque, ?*const Buffer, ?*Frame) u16;
+pub const StopFn = *const fn (?*anyopaque) u16;
+pub const EncodeFn = *const fn (?*anyopaque, ?*const Frame, ?*const Buffer, ?*Frame) u16;
 
 /// `struct fw_camera_source_iface`. `stop` is optional: a backend that
 /// supplies no row makes `fw_camera_source_stop` report not-initialized

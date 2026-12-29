@@ -51,12 +51,12 @@ fn nullPtr(which_tag: [:0]const u8, message: [:0]const u8) u16 {
 /// row is optional here because the C struct holds plain function pointers a
 /// caller may leave null, and `display_init` rejects a missing `init`.
 pub const BackendIface = extern struct {
-    init: ?*const fn (cfg: ?*const Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 = null,
-    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 = null,
-    get_framebuffer: ?*const fn (ctx: ?*anyopaque, out: ?*Fb) callconv(.c) u16 = null,
-    flush: ?*const fn (ctx: ?*anyopaque, rect: Rect, hint: u8) callconv(.c) u16 = null,
-    clear: ?*const fn (ctx: ?*anyopaque, color: u32) callconv(.c) u16 = null,
-    deinit: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
+    init: ?*const fn (cfg: ?*const Config, out_ctx: ?*?*anyopaque) u16 = null,
+    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) u16 = null,
+    get_framebuffer: ?*const fn (ctx: ?*anyopaque, out: ?*Fb) u16 = null,
+    flush: ?*const fn (ctx: ?*anyopaque, rect: Rect, hint: u8) u16 = null,
+    clear: ?*const fn (ctx: ?*anyopaque, color: u32) u16 = null,
+    deinit: ?*const fn (ctx: ?*anyopaque) u16 = null,
 };
 
 /// `display_cfg_t`, the descriptor a caller hands `display_init`.

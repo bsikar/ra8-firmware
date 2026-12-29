@@ -28,7 +28,7 @@ const Fault = struct {
 var fault: Fault = .{};
 var pixels: [64]u8 = @splat(0);
 
-fn faultGetInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
+fn faultGetInfo(ctx: ?*anyopaque, out_info: ?*core.Info) u16 {
     _ = ctx;
     fault.info_calls += 1;
     out_info.?.* = .{
@@ -41,7 +41,7 @@ fn faultGetInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
     return err.ok;
 }
 
-fn faultCapture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) callconv(.c) u16 {
+fn faultCapture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) u16 {
     _ = ctx;
     _ = buffer;
     fault.calls += 1;
@@ -49,7 +49,7 @@ fn faultCapture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core
     return fault.result;
 }
 
-fn faultStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn faultStop(ctx: ?*anyopaque) u16 {
     _ = ctx;
     fault.stop_calls += 1;
     return fault.result;
@@ -60,7 +60,7 @@ fn faultEncode(
     input: ?*const core.Frame,
     output_buffer: ?*const core.Buffer,
     out_frame: ?*core.Frame,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     _ = input;
     _ = output_buffer;

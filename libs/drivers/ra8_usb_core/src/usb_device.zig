@@ -324,8 +324,8 @@ pub fn _ux_device_stack_initialize(
     str_len: usize,
     lang_fw: ?[*]u8,
     lang_len: usize,
-    change_fn: ?*const fn (usize) callconv(.c) u32,
-) callconv(.c) u32 {
+    change_fn: ?*const fn (usize) u32,
+) u32 {
     const slave = sys.system_slave orelse return t.UX_ERROR;
     slave.ux_system_slave_device_framework_high_speed = hs_fw;
     slave.ux_system_slave_device_framework_length_high_speed = hs_len;
@@ -354,7 +354,7 @@ pub fn _ux_device_stack_class_register(
     configuration_number: usize,
     interface_number: usize,
     parameter: ?*anyopaque,
-) callconv(.c) u32 {
+) u32 {
     const slave = sys.system_slave orelse return t.UX_ERROR;
     const name = class_name orelse return t.UX_ERROR;
     const entry = class_entry_function orelse return t.UX_ERROR;
@@ -384,7 +384,7 @@ pub fn _ux_device_stack_class_register(
     return t.UX_ERROR;
 }
 
-pub fn _ux_device_stack_disconnect() callconv(.c) u32 {
+pub fn _ux_device_stack_disconnect() u32 {
     const slave = sys.system_slave orelse return t.UX_ERROR;
     teardownConfiguration(slave);
     slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ATTACHED;
@@ -422,7 +422,7 @@ pub fn transferRequest(
 
 pub fn _ux_device_stack_control_request_process(
     transfer_request: ?*t.UxSlaveTransfer,
-) callconv(.c) u32 {
+) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
     const slave = sys.system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;

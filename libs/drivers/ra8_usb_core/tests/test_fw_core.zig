@@ -11,3 +11,7 @@ pub const log = struct {
     pub fn emitInfo(_: [*:0]const u8, _: [*:0]const u8) void {}
     pub fn emitError(_: [*:0]const u8, _: [*:0]const u8) void {}
 };
+
+pub const time = struct {
+    pub fn setUsbHook(_: ?*const fn () void) void {}
+};

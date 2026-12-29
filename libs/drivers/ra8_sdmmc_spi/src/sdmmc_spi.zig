@@ -404,12 +404,12 @@ pub const FsBackend = core.FsBackend;
 /// vtable in declaration order so the layout matches what the C side hands
 /// back through the pointer.
 const PinInterface = extern struct {
-    output_init: *const fn (ctx: ?*anyopaque, pin: u16, init_level: u8) callconv(.c) u16,
-    input_init: *const fn (ctx: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16,
-    write: *const fn (ctx: ?*anyopaque, pin: u16, level: u8) callconv(.c) u16,
-    read: *const fn (ctx: ?*anyopaque, pin: u16, out_level: ?*u8) callconv(.c) u16,
-    toggle: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
-    release: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
+    output_init: ?*const fn (ctx: ?*anyopaque, pin: u16, init_level: u8) u16,
+    input_init: ?*const fn (ctx: ?*anyopaque, pin: u16, pull: u8) u16,
+    write: ?*const fn (ctx: ?*anyopaque, pin: u16, level: u8) u16,
+    read: ?*const fn (ctx: ?*anyopaque, pin: u16, out_level: ?*u8) u16,
+    toggle: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
+    release: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
     ctx: ?*anyopaque,
 };
 
@@ -431,7 +431,7 @@ const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
 /// under the C.
 var s_sci_ctx: core.SciBusCtx = .{};
 
-fn sciTransportSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
+fn sciTransportSetClock(ctx: ?*anyopaque, hz: u32) u16 {
     const raw = ctx orelse {
         ra8_log_emit_error(tag, "ctx");
         return core.err.null_ptr;
@@ -440,17 +440,17 @@ fn sciTransportSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
     return ra8_sci_spi_set_clock(c.channel, hz, c.pclka_hz);
 }
 
-fn sciTransportCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+fn sciTransportCs(ctx: ?*anyopaque, asserted: bool) u16 {
     const raw = ctx orelse {
         ra8_log_emit_error(tag, "ctx");
         return core.err.null_ptr;
     };
     const c: *const core.SciBusCtx = @ptrCast(@alignCast(raw));
     const pins = ra8_pin_interface_default();
-    return pins.write(pins.ctx, c.cs, if (asserted) core.level.low else core.level.high);
+    return pins.write.?(pins.ctx, c.cs, if (asserted) core.level.low else core.level.high);
 }
 
-fn sciTransportXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+fn sciTransportXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     const raw = ctx orelse {
         ra8_log_emit_error(tag, "ctx");
         return core.err.null_ptr;
@@ -470,7 +470,7 @@ fn sciTransportBringup(channel: u8, pclk_hz: u32, pins: *const SciPins) u16 {
     code = ra8_pfs_route_peripheral(pins.copi, core.psel_sci_async, "sdspi.copi");
     if (code != core.err.ok) return code;
     const pin_if = ra8_pin_interface_default();
-    code = pin_if.output_init(pin_if.ctx, pins.cs, core.level.high);
+    code = pin_if.output_init.?(pin_if.ctx, pins.cs, core.level.high);
     if (code != core.err.ok) return code;
     const spi_cfg: core.SciSpiCfg = .{
         .baud_hz = core.clock_init_hz,
@@ -692,7 +692,7 @@ fn readMultiStop() u16 {
     return waitNotBusy();
 }
 
-pub fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) u16 {
     const dst = buf orelse {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
@@ -824,7 +824,7 @@ fn writeMultiStream(buf: []const u8, count: u32) u16 {
     return waitNotBusy();
 }
 
-pub fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) u16 {
     const src = buf orelse {
         ra8_log_emit_error(tag, "buf is null");
         return core.err.null_ptr;
@@ -858,7 +858,7 @@ pub fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callc
 
 // Erase and queries
 
-pub fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
     if (!getState().initialized) return core.err.invalid_state;
     if (count == 0) return core.err.invalid_arg;
     if (!core.multiBlockInRange(getState().capacity_blocks, lba, count)) {
@@ -886,7 +886,7 @@ pub fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 {
     return core.err.ok;
 }
 
-pub fn ra8_sdmmc_spi_get_capacity(out_blocks: ?*u32) callconv(.c) u16 {
+pub fn ra8_sdmmc_spi_get_capacity(out_blocks: ?*u32) u16 {
     const out = out_blocks orelse {
         ra8_log_emit_error(tag, "out_blocks is null");
         return core.err.null_ptr;
@@ -908,27 +908,27 @@ pub fn ra8_sdmmc_spi_get_card_type(out_type: ?*u8) u16 {
 
 // fw_fs backend adapter
 
-fn fsReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn fsReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) u16 {
     _ = ctx;
     const dst = buf orelse return core.err.null_ptr;
     if (!core.fsLbaFits(lba)) return core.err.out_of_range;
     return ra8_sdmmc_spi_read_blocks(@truncate(lba), dst, count);
 }
 
-fn fsWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn fsWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) u16 {
     _ = ctx;
     const src = buf orelse return core.err.null_ptr;
     if (!core.fsLbaFits(lba)) return core.err.out_of_range;
     return ra8_sdmmc_spi_write_blocks(@truncate(lba), src, count);
 }
 
-fn fsEraseBlock(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) u16 {
+fn fsEraseBlock(ctx: ?*anyopaque, lba: u64, count: u64) u16 {
     _ = ctx;
     if (!core.fsLbaFits(lba) or !core.fsLbaFits(count)) return core.err.out_of_range;
     return ra8_sdmmc_spi_erase_blocks(@truncate(lba), @truncate(count));
 }
 
-fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) u16 {
+fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) u16 {
     _ = ctx;
     const count_out = block_count orelse return core.err.null_ptr;
     const size_out = block_size orelse return core.err.null_ptr;
@@ -993,11 +993,11 @@ const MockSpi = struct {
     }
 };
 
-fn mockSetClock(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+fn mockSetClock(_: ?*anyopaque, _: u32) u16 {
     return core.err.ok;
 }
 
-fn mockCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+fn mockCs(ctx: ?*anyopaque, asserted: bool) u16 {
     const m: *MockSpi = @ptrCast(@alignCast(ctx.?));
     m.cs_calls += 1;
     if (m.fail_cs_on_call) |n| {
@@ -1010,7 +1010,7 @@ fn mockCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
     return core.err.ok;
 }
 
-fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     const m: *MockSpi = @ptrCast(@alignCast(ctx.?));
     if (m.fail_xfer_after) |limit| {
         if (m.xfer_calls >= limit) return MockSpi.err_transport;

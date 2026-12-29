@@ -9,7 +9,7 @@ const state = @import("state.zig");
 const ra8_hal = state.ra8_hal;
 const soc = state.soc;
 
-pub const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
+pub const IsrHandler = *const fn (?*anyopaque) void;
 
 fn isrBumpCounts(intsts0: u16) void {
     if ((intsts0 & (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_dvst))) != 0) {
@@ -45,7 +45,7 @@ fn eventMask() u16 {
         soc.usb.ra8_intsts0_mask_valid;
 }
 
-pub fn usbfsIsr(ctx: ?*anyopaque) callconv(.c) void {
+pub fn usbfsIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     state.volInc(u32, &state.isr_invocations);
 
@@ -85,7 +85,7 @@ fn ackSpurious(speed: u8, intsts0: u16) void {
     state.volInc(u32, &state.dcd_irq_spurious_mask_count);
 }
 
-pub fn usbhsIsr(ctx: ?*anyopaque) callconv(.c) void {
+pub fn usbhsIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     state.volInc(u32, &state.isr_invocations);
 
@@ -119,7 +119,7 @@ pub fn pickIsr(speed: u8) IsrHandler {
     return if (speed == ra8_hal.usb.speed_hs) &usbhsIsr else &usbfsIsr;
 }
 
-pub fn eventCb(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void {
+pub fn eventCb(ctx: ?*anyopaque, speed: u8, status_mask: u16) void {
     _ = ctx;
     irq.ux_dcd_ra8_usb_irq(speed, status_mask);
 }

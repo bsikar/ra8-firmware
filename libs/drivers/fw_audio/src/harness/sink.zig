@@ -158,13 +158,13 @@ pub const SinkStats = extern struct {
     pause_count: u32 = 0,
 };
 
-pub const ConfigureFn = *const fn (?*anyopaque, ?*const StreamSpec) callconv(.c) u16;
-pub const WriteFramesFn = *const fn (?*anyopaque, ?*const anyopaque, u32, ?*u32) callconv(.c) u16;
-pub const DrainFn = *const fn (?*anyopaque) callconv(.c) u16;
-pub const PauseFn = *const fn (?*anyopaque, bool) callconv(.c) u16;
-pub const StopFn = *const fn (?*anyopaque) callconv(.c) u16;
-pub const GetCapsFn = *const fn (?*anyopaque, ?*SinkCapabilities) callconv(.c) u16;
-pub const GetStatsFn = *const fn (?*anyopaque, ?*SinkStats) callconv(.c) u16;
+pub const ConfigureFn = *const fn (?*anyopaque, ?*const StreamSpec) u16;
+pub const WriteFramesFn = *const fn (?*anyopaque, ?*const anyopaque, u32, ?*u32) u16;
+pub const DrainFn = *const fn (?*anyopaque) u16;
+pub const PauseFn = *const fn (?*anyopaque, bool) u16;
+pub const StopFn = *const fn (?*anyopaque) u16;
+pub const GetCapsFn = *const fn (?*anyopaque, ?*SinkCapabilities) u16;
+pub const GetStatsFn = *const fn (?*anyopaque, ?*SinkStats) u16;
 
 /// `ra8_audio_sink_ops`: hardware-neutral C-ABI playback backend vtable.
 pub const ra8_audio_sink_ops = extern struct {
@@ -360,7 +360,7 @@ fn nullCast(ctx: ?*anyopaque) ?*NullSink {
     return @ptrCast(@alignCast(raw));
 }
 
-fn nullConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) callconv(.c) u16 {
+fn nullConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     const spec = spec_ptr orelse return err.null_ptr;
     const rc = spec.validate();
@@ -379,7 +379,7 @@ fn nullWriteFrames(
     data: ?*const anyopaque,
     frame_count: u32,
     out_written: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     const written_ptr = out_written orelse return err.null_ptr;
     written_ptr.* = 0;
@@ -395,13 +395,13 @@ fn nullWriteFrames(
     return err.ok;
 }
 
-fn nullDrain(ctx: ?*anyopaque) callconv(.c) u16 {
+fn nullDrain(ctx: ?*anyopaque) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     return err.ok;
 }
 
-fn nullPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
+fn nullPause(ctx: ?*anyopaque, paused: bool) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     if (paused and !self.paused) self.stats.pause_count += 1;
@@ -409,14 +409,14 @@ fn nullPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
     return err.ok;
 }
 
-fn nullStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn nullStop(ctx: ?*anyopaque) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     self.configured = false;
     self.paused = false;
     return err.ok;
 }
 
-fn nullGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
+fn nullGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) u16 {
     _ = nullCast(ctx) orelse return err.null_ptr;
     const caps = out_caps orelse return err.null_ptr;
     caps.* = .{
@@ -433,7 +433,7 @@ fn nullGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 
     return err.ok;
 }
 
-fn nullGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) callconv(.c) u16 {
+fn nullGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) u16 {
     const self = nullCast(ctx) orelse return err.null_ptr;
     const out = out_stats orelse return err.null_ptr;
     out.* = self.stats;

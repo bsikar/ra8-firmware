@@ -99,7 +99,7 @@ var pal_last_mask: u16 = 0;
 var pal_last_speed: u8 = 0xFF;
 var pal_last_ctx: ?*anyopaque = null;
 
-fn palEvent(ctx: ?*anyopaque, speed: u8, event_mask: u16) callconv(.c) void {
+fn palEvent(ctx: ?*anyopaque, speed: u8, event_mask: u16) void {
     pal_event_count += 1;
     pal_last_ctx = ctx;
     pal_last_speed = speed;

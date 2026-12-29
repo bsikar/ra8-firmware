@@ -19,7 +19,7 @@ fn encode(
     input: ?*const core.Frame,
     output_buffer: ?*const core.Buffer,
     out_frame: ?*core.Frame,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     _ = output_buffer;
     const source_frame = input orelse return err.null_ptr;

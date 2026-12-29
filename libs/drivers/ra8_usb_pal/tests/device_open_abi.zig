@@ -95,14 +95,14 @@ const Spy = struct {
         seq_len += 1;
     }
 
-    fn systemInit(pool: ?*anyopaque, pool_bytes: u32) callconv(.c) u16 {
+    fn systemInit(pool: ?*anyopaque, pool_bytes: u32) u16 {
         _ = pool;
         _ = pool_bytes;
         push('S');
         return system_err;
     }
 
-    fn errorCbReg(cb: ?open_abi.ErrorCb) callconv(.c) u16 {
+    fn errorCbReg(cb: ?open_abi.ErrorCb) u16 {
         push('E');
         last_cb = cb;
         return error_reg_err;
@@ -117,7 +117,7 @@ const Spy = struct {
         strings_len: u32,
         langid_fw: ?[*]u8,
         langid_len: u32,
-    ) callconv(.c) u16 {
+    ) u16 {
         _ = hs_fw;
         _ = fs_fw;
         _ = strings_fw;
@@ -136,7 +136,7 @@ const Spy = struct {
         cfg_num: u8,
         if_num: u8,
         param: ?*anyopaque,
-    ) callconv(.c) u16 {
+    ) u16 {
         _ = name;
         _ = entry;
         push('R');
@@ -146,7 +146,7 @@ const Spy = struct {
         return class_err;
     }
 
-    fn dcdOpen(port: u8) callconv(.c) u16 {
+    fn dcdOpen(port: u8) u16 {
         push('O');
         last_port = port;
         return dcd_err;
@@ -157,12 +157,12 @@ const Spy = struct {
     }
 };
 
-fn fakeClassEntry(command: ?*anyopaque) callconv(.c) u32 {
+fn fakeClassEntry(command: ?*anyopaque) u32 {
     _ = command;
     return 0;
 }
 
-fn fakeErrorCb(_: u32, _: u32, _: u32) callconv(.c) void {}
+fn fakeErrorCb(_: u32, _: u32, _: u32) void {}
 
 const driver = open_abi.CClassDriver{
     .name = "test_class_cdc",

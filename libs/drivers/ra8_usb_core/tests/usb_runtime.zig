@@ -36,7 +36,7 @@ fn mockSemGet(sem: *t.TxSemaphore, _: usize) u32 {
     if (sem[0] > 0) sem[0] -= 1;
     return 0;
 }
-fn mockThreadCreate(_: *t.TxThread, _: [*:0]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) u32 {
+fn mockThreadCreate(_: *t.TxThread, _: [*:0]u8, _: *const fn (usize) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) u32 {
     return 0;
 }
 fn mockThreadTerminate(_: *t.TxThread) u32 {
@@ -62,7 +62,7 @@ fn installTxHooks() void {
     };
 }
 
-fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) callconv(.c) u32 {
+fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) u32 {
     switch (func) {
         t.UX_DCD_SET_DEVICE_ADDRESS => s_dcd_addr = @intFromPtr(param),
         t.UX_DCD_CREATE_ENDPOINT => s_created_eps += 1,
@@ -109,7 +109,7 @@ test "usb_runtime: system init, utility descriptor parse, and Chapter 9 enumerat
 
     const State = struct {
         var activated: bool = false;
-        fn onActivate(_: ?*anyopaque) callconv(.c) void {
+        fn onActivate(_: ?*anyopaque) void {
             activated = true;
         }
     };
@@ -148,12 +148,12 @@ test "usb_runtime: dfu class dnload, notify, and status flow" {
     const DfuHooks = struct {
         var wrote: u32 = 0;
         var ended: bool = false;
-        fn writeFn(_: ?*anyopaque, _: usize, _: [*]u8, len: usize, st: *usize) callconv(.c) u32 {
+        fn writeFn(_: ?*anyopaque, _: usize, _: [*]u8, len: usize, st: *usize) u32 {
             wrote += @truncate(len);
             st.* = 0;
             return t.UX_SUCCESS;
         }
-        fn notifyFn(_: ?*anyopaque, n: usize) callconv(.c) u32 {
+        fn notifyFn(_: ?*anyopaque, n: usize) u32 {
             if (n == 0x02) ended = true;
             return t.UX_SUCCESS;
         }

@@ -25,7 +25,7 @@ fn stateOf(ctx: *anyopaque) ?*const MemoryState {
     return @ptrCast(@alignCast(ctx));
 }
 
-fn memoryGetInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) callconv(.c) u16 {
+fn memoryGetInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) u16 {
     const context = ctx orelse return abi.err.null_ptr;
     const out = out_info orelse return abi.err.null_ptr;
     const state = stateOf(context) orelse return abi.err.invalid_arg;
@@ -44,7 +44,7 @@ fn memoryCapture(
     ctx: ?*anyopaque,
     buffer: ?*const abi.Buffer,
     out_frame: ?*abi.Frame,
-) callconv(.c) u16 {
+) u16 {
     const context = ctx orelse return abi.err.null_ptr;
     const span = buffer orelse return abi.err.null_ptr;
     const out = out_frame orelse return abi.err.null_ptr;
@@ -62,7 +62,7 @@ fn memoryCapture(
     return abi.err.ok;
 }
 
-fn memoryStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn memoryStop(ctx: ?*anyopaque) u16 {
     if (ctx == null) return abi.err.null_ptr;
     return abi.err.ok;
 }

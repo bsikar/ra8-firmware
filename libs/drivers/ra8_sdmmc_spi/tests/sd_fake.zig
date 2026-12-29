@@ -267,13 +267,13 @@ pub const Card = struct {
 
 var g_card: ?*Card = null;
 
-pub fn cardSetClock(_: ?*anyopaque, hz: u32) callconv(.c) u16 {
+pub fn cardSetClock(_: ?*anyopaque, hz: u32) u16 {
     const card = g_card.?;
     card.clock_log.append(card.allocator, hz) catch return err_transport;
     return err_ok;
 }
 
-pub fn cardCs(_: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+pub fn cardCs(_: ?*anyopaque, asserted: bool) u16 {
     const card = g_card.?;
     card.cs_calls += 1;
     if (card.fail_cs_on_call) |n| {
@@ -283,7 +283,7 @@ pub fn cardCs(_: ?*anyopaque, asserted: bool) callconv(.c) u16 {
     return err_ok;
 }
 
-pub fn cardXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+pub fn cardXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     const card = g_card.?;
     card.xfer_calls += 1;
     if (card.fail_bulk_reads and tx == null) return err_transport;
@@ -382,46 +382,46 @@ fn mockPfsRoutePeripheral(pin: u16, sel: u8, owner: ?[*:0]const u8) u16 {
 /// GPIO fakes used to, so the driver suite still asserts on `output_init`
 /// and `gpio_writes`.
 const PinInterface = extern struct {
-    output_init: *const fn (ctx: ?*anyopaque, pin: u16, init_level: u8) callconv(.c) u16,
-    input_init: *const fn (ctx: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16,
-    write: *const fn (ctx: ?*anyopaque, pin: u16, lvl: u8) callconv(.c) u16,
-    read: *const fn (ctx: ?*anyopaque, pin: u16, out_lvl: *u8) callconv(.c) u16,
-    toggle: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
-    release: *const fn (ctx: ?*anyopaque, pin: u16) callconv(.c) u16,
+    output_init: ?*const fn (ctx: ?*anyopaque, pin: u16, init_level: u8) u16,
+    input_init: ?*const fn (ctx: ?*anyopaque, pin: u16, pull: u8) u16,
+    write: ?*const fn (ctx: ?*anyopaque, pin: u16, lvl: u8) u16,
+    read: ?*const fn (ctx: ?*anyopaque, pin: u16, out_lvl: *u8) u16,
+    toggle: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
+    release: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
     ctx: ?*anyopaque,
 };
 
-fn pinOutputInit(ctx: ?*anyopaque, pin: u16, init_level: u8) callconv(.c) u16 {
+fn pinOutputInit(ctx: ?*anyopaque, pin: u16, init_level: u8) u16 {
     _ = ctx;
     if (g_hal.output_init_fail) return err_hal;
     g_hal.output_init = .{ pin, init_level };
     return err_ok;
 }
 
-fn pinWrite(ctx: ?*anyopaque, pin: u16, lvl: u8) callconv(.c) u16 {
+fn pinWrite(ctx: ?*anyopaque, pin: u16, lvl: u8) u16 {
     _ = ctx;
     g_hal.gpio_writes[g_hal.gpio_writes_len] = .{ pin, lvl };
     g_hal.gpio_writes_len += 1;
     return err_ok;
 }
 
-fn pinInputInit(ctx: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16 {
+fn pinInputInit(ctx: ?*anyopaque, pin: u16, pull: u8) u16 {
     _ = .{ ctx, pin, pull };
     return err_ok;
 }
 
-fn pinRead(ctx: ?*anyopaque, pin: u16, out_lvl: *u8) callconv(.c) u16 {
+fn pinRead(ctx: ?*anyopaque, pin: u16, out_lvl: *u8) u16 {
     _ = .{ ctx, pin };
     out_lvl.* = 0;
     return err_ok;
 }
 
-fn pinToggle(ctx: ?*anyopaque, pin: u16) callconv(.c) u16 {
+fn pinToggle(ctx: ?*anyopaque, pin: u16) u16 {
     _ = .{ ctx, pin };
     return err_ok;
 }
 
-fn pinRelease(ctx: ?*anyopaque, pin: u16) callconv(.c) u16 {
+fn pinRelease(ctx: ?*anyopaque, pin: u16) u16 {
     _ = .{ ctx, pin };
     return err_ok;
 }

@@ -52,7 +52,7 @@ const Fake = struct {
     seen_buffer: ?*const abi.Buffer = null,
     seen_ctx: ?*anyopaque = null,
 
-    fn getInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) callconv(.c) u16 {
+    fn getInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) u16 {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         self.info_calls += 1;
         if (self.info_status != 0) return self.info_status;
@@ -64,7 +64,7 @@ const Fake = struct {
         ctx: ?*anyopaque,
         buffer: ?*const abi.Buffer,
         out_frame: ?*abi.Frame,
-    ) callconv(.c) u16 {
+    ) u16 {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         self.capture_calls += 1;
         if (self.capture_status != 0) return self.capture_status;
@@ -78,7 +78,7 @@ const Fake = struct {
         buffer: ?*const abi.Buffer,
         callback: ?abi.FrameCallback,
         callback_ctx: ?*anyopaque,
-    ) callconv(.c) u16 {
+    ) u16 {
         _ = callback;
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         if (self.stream_status != 0) return self.stream_status;
@@ -88,7 +88,7 @@ const Fake = struct {
         return 0;
     }
 
-    fn stop(ctx: ?*anyopaque) callconv(.c) u16 {
+    fn stop(ctx: ?*anyopaque) u16 {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         self.stop_calls += 1;
         return self.stop_status;
@@ -111,7 +111,7 @@ fn sourceFor(fake: *Fake) abi.Source {
     return .{ .iface = &fake_iface, .ctx = @ptrCast(fake) };
 }
 
-fn noopCallback(ctx: ?*anyopaque, frame: ?*const abi.Frame) callconv(.c) void {
+fn noopCallback(ctx: ?*anyopaque, frame: ?*const abi.Frame) void {
     _ = ctx;
     _ = frame;
 }

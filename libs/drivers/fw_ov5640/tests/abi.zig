@@ -71,7 +71,7 @@ const Mock = struct {
 
 var mock: Mock = .{};
 
-fn mockRead(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) callconv(.c) u16 {
+fn mockRead(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) u16 {
     _ = ctx;
     mock.read_count += 1;
     if (mock.forced_read_error != 0) return mock.forced_read_error;
@@ -83,7 +83,7 @@ fn mockRead(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) callconv(.
     return 0;
 }
 
-fn mockWrite(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) callconv(.c) u16 {
+fn mockWrite(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) u16 {
     _ = ctx;
     if (mock.write_count == mock.fail_write_at) return nack;
     if (!mock.present(address)) return nack;
@@ -95,7 +95,7 @@ fn mockWrite(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) callconv(.c) u1
     return 0;
 }
 
-fn mockDelay(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
+fn mockDelay(ctx: ?*anyopaque, milliseconds: u32) void {
     _ = ctx;
     if (mock.delay_count < mock.delays.len) mock.delays[mock.delay_count] = milliseconds;
     mock.delay_count += 1;

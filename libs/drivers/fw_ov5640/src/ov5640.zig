@@ -36,11 +36,11 @@ const tag = "ov5640";
 const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// `fw_ov5640_read_fn_t`.
-pub const ReadFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) callconv(.c) u16;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) u16;
 /// `fw_ov5640_write_fn_t`.
-pub const WriteFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, value: u8) callconv(.c) u16;
+pub const WriteFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, value: u8) u16;
 /// `fw_ov5640_delay_fn_t`.
-pub const DelayFn = *const fn (ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
+pub const DelayFn = *const fn (ctx: ?*anyopaque, milliseconds: u32) void;
 
 /// `fw_ov5640_bus_t`: the caller-owned transport and timing interface.
 pub const Bus = extern struct {

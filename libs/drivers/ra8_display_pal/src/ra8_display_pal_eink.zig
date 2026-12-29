@@ -131,7 +131,7 @@ fn loadRect(ctx: *const implementation.Ctx, rect: core.Rect) u16 {
 
 // Vtable rows
 
-fn einkInit(cfg: ?*const Cfg, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
+fn einkInit(cfg: ?*const Cfg, out_ctx: ?*?*anyopaque) u16 {
     const c = cfg orelse return core.err_null_ptr;
     const out = out_ctx orelse return core.err_null_ptr;
     const v = implementation.validateCfg(viewOf(c));
@@ -155,21 +155,21 @@ fn einkInit(cfg: ?*const Cfg, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn einkGetCaps(ctx: ?*const implementation.Ctx, out: ?*core.Caps) callconv(.c) u16 {
+fn einkGetCaps(ctx: ?*const implementation.Ctx, out: ?*core.Caps) u16 {
     const c = ctx orelse return core.err_null_ptr;
     const o = out orelse return core.err_null_ptr;
     o.* = c.caps;
     return core.err_ok;
 }
 
-fn einkGetFramebuffer(ctx: ?*implementation.Ctx, out: ?*core.Fb) callconv(.c) u16 {
+fn einkGetFramebuffer(ctx: ?*implementation.Ctx, out: ?*core.Fb) u16 {
     const c = ctx orelse return core.err_null_ptr;
     const o = out orelse return core.err_null_ptr;
     o.* = c.fb;
     return core.err_ok;
 }
 
-fn einkFlush(ctx: ?*implementation.Ctx, rect: core.Rect, hint: u8) callconv(.c) u16 {
+fn einkFlush(ctx: ?*implementation.Ctx, rect: core.Rect, hint: u8) u16 {
     const c = ctx orelse return core.err_null_ptr;
     const v = implementation.checkRect(c.caps, rect);
     if (v != core.err_ok) return v;
@@ -181,7 +181,7 @@ fn einkFlush(ctx: ?*implementation.Ctx, rect: core.Rect, hint: u8) callconv(.c) 
 
 /// Per the PAL contract `display_clear` only writes the framebuffer; the
 /// caller follows with `display_flush`. So this mirrors the LCD backend.
-fn einkClear(ctx: ?*implementation.Ctx, color: u32) callconv(.c) u16 {
+fn einkClear(ctx: ?*implementation.Ctx, color: u32) u16 {
     const c = ctx orelse return core.err_null_ptr;
     const raw_pixels = c.fb.pixels orelse return core.err_null_ptr;
     const pixels: [*]u16 = @ptrCast(@alignCast(raw_pixels));
@@ -193,7 +193,7 @@ fn einkClear(ctx: ?*implementation.Ctx, color: u32) callconv(.c) u16 {
 
 /// Sleep the panel, which returns the driver to its uninitialised state so a
 /// fresh init works, then drop the context.
-fn einkDeinit(ctx: ?*implementation.Ctx) callconv(.c) u16 {
+fn einkDeinit(ctx: ?*implementation.Ctx) u16 {
     const c = ctx orelse return core.err_null_ptr;
     const err = ra8_epaper_sleep();
     c.* = implementation.released(c.*);
@@ -204,12 +204,12 @@ fn einkDeinit(ctx: ?*implementation.Ctx) callconv(.c) u16 {
 
 /// `display_backend_iface_t` for the IT8951 e-paper panel.
 const Iface = extern struct {
-    init: *const fn (?*const Cfg, ?*?*anyopaque) callconv(.c) u16,
-    get_caps: *const fn (?*const implementation.Ctx, ?*core.Caps) callconv(.c) u16,
-    get_framebuffer: *const fn (?*implementation.Ctx, ?*core.Fb) callconv(.c) u16,
-    flush: *const fn (?*implementation.Ctx, core.Rect, u8) callconv(.c) u16,
-    clear: *const fn (?*implementation.Ctx, u32) callconv(.c) u16,
-    deinit: *const fn (?*implementation.Ctx) callconv(.c) u16,
+    init: ?*const fn (?*const Cfg, ?*?*anyopaque) u16,
+    get_caps: ?*const fn (?*const implementation.Ctx, ?*core.Caps) u16,
+    get_framebuffer: ?*const fn (?*implementation.Ctx, ?*core.Fb) u16,
+    flush: ?*const fn (?*implementation.Ctx, core.Rect, u8) u16,
+    clear: ?*const fn (?*implementation.Ctx, u32) u16,
+    deinit: ?*const fn (?*implementation.Ctx) u16,
 };
 
 pub const backend_eink_it8951: Iface = .{

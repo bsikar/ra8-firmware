@@ -20,8 +20,8 @@ const err_null_ptr: u16 = 0x504;
 /// The seams as the header declares them: `uint8_t*`, which C may pass NULL
 /// through. `ra8_devcfg_store_t` spells them non-optional on the Zig side, so
 /// the null-argument cases below go through these views of the same pointers.
-const ReadNullable = *const fn (u32, ?[*]u8, u32) callconv(.c) u16;
-const WriteNullable = *const fn (u32, ?[*]const u8, u32) callconv(.c) u16;
+const ReadNullable = *const fn (u32, ?[*]u8, u32) u16;
+const WriteNullable = *const fn (u32, ?[*]const u8, u32) u16;
 
 fn backends() struct { read: ReadNullable, write: WriteNullable } {
     const s = store.ra8_devcfg_default_store();

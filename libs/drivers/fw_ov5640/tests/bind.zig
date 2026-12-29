@@ -54,7 +54,7 @@ const FakeBus = struct {
         delays = 0;
     }
 
-    fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+    fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
         cookie_seen = ctx;
         last_addr = addr;
         last_write_len = len;
@@ -63,11 +63,11 @@ const FakeBus = struct {
         return write_status;
     }
 
-    fn read(_: ?*anyopaque, _: u8, _: ?[*]u8, _: u32) callconv(.c) u16 {
+    fn read(_: ?*anyopaque, _: u8, _: ?[*]u8, _: u32) u16 {
         return 0;
     }
 
-    fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+    fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
         cookie_seen = ctx;
         last_addr = addr;
         last_wr_len = wr_len;
@@ -84,7 +84,7 @@ const FakeBus = struct {
     }
 };
 
-fn fakeDelay(_: ?*anyopaque, _: u32) callconv(.c) void {
+fn fakeDelay(_: ?*anyopaque, _: u32) void {
     FakeBus.delays += 1;
 }
 

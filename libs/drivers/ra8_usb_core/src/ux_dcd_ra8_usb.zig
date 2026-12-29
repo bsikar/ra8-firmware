@@ -188,7 +188,7 @@ pub fn ux_dcd_ra8_usb_uninitialize() u16 {
 }
 
 /// Query the DCD bridge lifecycle state.
-pub fn ux_dcd_ra8_usb_state() callconv(.c) u8 {
+pub fn ux_dcd_ra8_usb_state() u8 {
     return state.dcd.state;
 }
 
@@ -198,18 +198,18 @@ var port_error_cb: ?usb_pal.ErrorCb = null;
 var port_class_entry: ?usb_pal.ClassEntryFn = null;
 var port_class_name: [64]u8 = @splat(0);
 
-fn portErrorTrampoline(system_level: u32, system_context: u32, error_code: u32) callconv(.c) void {
+fn portErrorTrampoline(system_level: u32, system_context: u32, error_code: u32) void {
     if (port_error_cb) |cb| {
         cb(system_level, system_context, error_code);
     }
 }
 
-fn portClassTrampoline(command: ?*ux.UxSlaveClassCommand) callconv(.c) u32 {
+fn portClassTrampoline(command: ?*ux.UxSlaveClassCommand) u32 {
     const entry = port_class_entry orelse return ux.UX_ERROR;
     return entry(@ptrCast(command));
 }
 
-fn portSystemInit(pool: ?*anyopaque, pool_bytes: u32) callconv(.c) u16 {
+fn portSystemInit(pool: ?*anyopaque, pool_bytes: u32) u16 {
     if (pool == null or pool_bytes == 0) {
         return fw_core.err.invalid_arg;
     }
@@ -219,7 +219,7 @@ fn portSystemInit(pool: ?*anyopaque, pool_bytes: u32) callconv(.c) u16 {
         fw_core.err.invalid_state;
 }
 
-fn portErrorCbRegister(error_cb: ?usb_pal.ErrorCb) callconv(.c) u16 {
+fn portErrorCbRegister(error_cb: ?usb_pal.ErrorCb) u16 {
     port_error_cb = error_cb;
     if (error_cb != null) {
         runtime_hooks.errorCallbackRegister(&portErrorTrampoline);
@@ -238,7 +238,7 @@ fn portDeviceStackInit(
     strings_fw_len: u32,
     langid_fw: ?[*]u8,
     langid_fw_len: u32,
-) callconv(.c) u16 {
+) u16 {
     const status = runtime_hooks.deviceStackInitialize(
         hs_device_fw,
         hs_device_fw_len,
@@ -259,7 +259,7 @@ fn portClassRegister(
     configuration: u8,
     interface: u8,
     class_param: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     const param = class_param orelse return fw_core.err.invalid_arg;
 
     const name = std.mem.sliceTo(class_name_z, 0);
@@ -280,7 +280,7 @@ fn portClassRegister(
     return if (status == ux.UX_SUCCESS) fw_core.err.ok else fw_core.err.invalid_state;
 }
 
-fn portDcdOpen(port: u8) callconv(.c) u16 {
+fn portDcdOpen(port: u8) u16 {
     const speed: u8 = if (port == usb_pal.device_port_hs)
         ra8_hal.usb.speed_hs
     else

@@ -32,7 +32,7 @@ var mock_stall_calls: u32 = 0;
 var mock_last_stalled_ep: ?*ux.UxSlaveEndpoint = null;
 var mock_stack_xfer_calls: u32 = 0;
 var mock_last_stack_xfer_len: usize = 0;
-var mock_err_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null;
+var mock_err_cb: ?*const fn (u32, u32, u32) void = null;
 
 var mock_hal_init_rc: u16 = fw_core.err.ok;
 var mock_isr_slot: u16 = 7;
@@ -68,7 +68,7 @@ var mock_read_setup_pkt: ra8_hal.usb.Setup = .{};
 var mock_chg_fn_calls: u32 = 0;
 var mock_chg_fn_last: usize = 0;
 
-fn mockChangeFn(new_state: usize) callconv(.c) u32 {
+fn mockChangeFn(new_state: usize) u32 {
     mock_chg_fn_calls += 1;
     mock_chg_fn_last = new_state;
     return ux.UX_SUCCESS;
@@ -88,11 +88,11 @@ fn mockUxSystemInitialize(_: ?*anyopaque, sz: usize, _: ?*anyopaque, _: usize) u
     return if (sz > 0) ux.UX_SUCCESS else ux.UX_ERROR;
 }
 
-fn mockUxErrorCallbackRegister(cb: ?*const fn (u32, u32, u32) callconv(.c) void) void {
+fn mockUxErrorCallbackRegister(cb: ?*const fn (u32, u32, u32) void) void {
     mock_err_cb = cb;
 }
 
-fn mockUxDeviceStackInitialize(_: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?*const fn (usize) callconv(.c) u32) u32 {
+fn mockUxDeviceStackInitialize(_: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?*const fn (usize) u32) u32 {
     return ux.UX_SUCCESS;
 }
 
@@ -505,7 +505,7 @@ test "ux_device_port_stack_ops opens USBX stack cleanly" {
     try std.testing.expectEqual(fw_core.err.ok, ops.device_stack_init.?(&mock_hs_fw, 64, &mock_fs_fw, 64, &mock_hs_fw, 1, &mock_fs_fw, 1));
     var dummy_param: u32 = 1;
     const dummy_entry = struct {
-        fn run(_: ?*anyopaque) callconv(.c) u32 {
+        fn run(_: ?*anyopaque) u32 {
             return ux.UX_SUCCESS;
         }
     }.run;

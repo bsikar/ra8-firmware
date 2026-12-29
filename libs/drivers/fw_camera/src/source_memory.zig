@@ -21,7 +21,7 @@ comptime {
 }
 
 /// Source vtable row: report the fixed frame's native geometry.
-fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
+fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) u16 {
     const raw = ctx orelse return err.null_ptr;
     const info = out_info orelse return err.null_ptr;
     const state: *const State = @ptrCast(@alignCast(raw));
@@ -36,7 +36,7 @@ fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
 }
 
 /// Source vtable row: copy the fixed frame into the caller's capture buffer.
-fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) callconv(.c) u16 {
+fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) u16 {
     const raw = ctx orelse return err.null_ptr;
     const span = buffer orelse return err.null_ptr;
     const out = out_frame orelse return err.null_ptr;
@@ -55,7 +55,7 @@ fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Fram
 /// Source vtable row: forget the borrowed frame. This backend owns no
 /// peripheral, so releasing it only drops the caller's frame view; the row
 /// exists so every source answers `fw_camera_source_stop` the same way.
-fn stop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn stop(ctx: ?*anyopaque) u16 {
     const raw = ctx orelse return err.not_initialized;
     const state: *State = @ptrCast(@alignCast(raw));
     state.* = .{};
