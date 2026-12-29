@@ -30,19 +30,21 @@ pub const EntryHeader = implementation.EntryHeader;
 /// LevelX logical-sector size.
 pub const sector_bytes = implementation.sector_bytes;
 
-/// Raw `ra8_err` as it crosses the ABI.
-pub const RawErr = u16;
+const core_err = @import("fw_core").err;
 
-pub const ok: RawErr = 0;
-pub const err_no_mem: RawErr = 0x102;
-pub const err_invalid_size: RawErr = 0x105;
-pub const err_not_found: RawErr = 0x106;
-pub const err_busy: RawErr = 0x109;
-pub const err_exists: RawErr = 0x10C;
-pub const err_not_initialized: RawErr = 0x10F;
-pub const err_hw_init_failed: RawErr = 0x201;
-pub const err_out_of_range: RawErr = 0x208;
-pub const err_null_ptr: RawErr = 0x504;
+/// Raw `ra8_err` as it crosses the ABI.
+pub const RawErr = core_err.Err;
+
+pub const ok: RawErr = core_err.ok;
+pub const err_no_mem: RawErr = core_err.no_mem;
+pub const err_invalid_size: RawErr = core_err.invalid_size;
+pub const err_not_found: RawErr = core_err.not_found;
+pub const err_busy: RawErr = core_err.busy;
+pub const err_exists: RawErr = core_err.exists;
+pub const err_not_initialized: RawErr = core_err.not_initialized;
+pub const err_hw_init_failed: RawErr = core_err.hw_init_failed;
+pub const err_out_of_range: RawErr = core_err.out_of_range;
+pub const err_null_ptr: RawErr = core_err.null_ptr;
 
 /// Session open or crashed.
 pub const clean_dirty: u32 = 0;
@@ -102,8 +104,8 @@ pub const MountOps = struct {
     sector_read: *const fn (?*const Store, u32, ?[*]u8) RawErr = mount_impl.sectorRead,
     sector_write: *const fn (?*Store, u32, ?[*]const u8) RawErr = mount_impl.sectorWrite,
     sector_release: *const fn (?*Store, u32) RawErr = mount_impl.sectorRelease,
-    index_find: *const fn (?*const Store, u32) i32 = mount_impl.indexFind,
-    index_add: *const fn (?*Store, u32, u32, u16, u32, bool) i32 = mount_impl.indexAdd,
+    index_find: *const fn (?*const Store, u32) ?usize = mount_impl.findIndexSlot,
+    index_add: *const fn (?*Store, u32, u32, u16, u32, bool) ?usize = mount_impl.addIndexSlot,
     super_write: *const fn (?*Store, u32) RawErr = mount_impl.superWrite,
     dir_save: *const fn (?*Store, ?*u32) RawErr = mount_impl.dirSave,
     nor_close: *const fn (?*anyopaque) u32 = mount_impl.norClose,
@@ -157,7 +159,7 @@ fn putCheck(store_arg: ?*const Store, key: u32, data: ?[*]const u8, len: u32, ou
     if (data == null) return reject("data", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     if (len == 0) return err_invalid_size;
-    if (mount_ops.index_find(store, key) >= 0) return err_exists;
+    if (mount_ops.index_find(store, key) != null) return err_exists;
     if (indexUsed(store) >= store.index_cap) return err_no_mem;
     const count = implementation.runLength(len) orelse return err_invalid_size;
     if (@as(u64, store.live_sectors) + count > store.data_capacity) return err_no_mem;
@@ -313,7 +315,7 @@ pub fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, len:
         writeEntry(store, start, store.next_seq, key, payload[0..len], @intCast(count)),
         "write",
     )) |code| return code;
-    if (mount_ops.index_add(store, key, start, @intCast(count), len, false) < 0) {
+    if (mount_ops.index_add(store, key, start, @intCast(count), len, false) == null) {
         return err_no_mem;
     }
     store.live_sectors += count;
@@ -326,9 +328,8 @@ pub fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*Read
     const store = store_arg orelse return reject("store", err_null_ptr);
     const reader = out_reader orelse return reject("out_reader", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = mount_ops.index_find(store, key);
-    if (slot < 0) return err_not_found;
-    const entry = (store.index.?)[@intCast(slot)];
+    const slot = mount_ops.index_find(store, key) orelse return err_not_found;
+    const entry = (store.index.?)[slot];
     if (entry.sector_count < 2) return err_out_of_range;
     if (@as(u64, entry.start_sector) + entry.sector_count > store.logical_sectors) return err_out_of_range;
     reader.* = .{
@@ -359,9 +360,8 @@ pub fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32)
 pub fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = mount_ops.index_find(store, key);
-    if (slot < 0) return err_not_found;
-    const entry = &(store.index.?)[@intCast(slot)];
+    const slot = mount_ops.index_find(store, key) orelse return err_not_found;
+    const entry = &(store.index.?)[slot];
     if (implementation.isPinned(entry.*)) return err_busy;
     if (propagate(markDirty(store), "dirty")) |code| return code;
     if (propagate(releaseRun(store, entry.start_sector, entry.sector_count), "release")) |code| {
@@ -376,10 +376,9 @@ pub fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
 pub fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
-    const slot = mount_ops.index_find(store, key);
-    if (slot < 0) return err_not_found;
+    const slot = mount_ops.index_find(store, key) orelse return err_not_found;
     if (propagate(markDirty(store), "dirty")) |code| return code;
-    const entry = &(store.index.?)[@intCast(slot)];
+    const entry = &(store.index.?)[slot];
     if (pin) {
         entry.flags |= implementation.flag_pinned;
     } else {
@@ -837,8 +836,8 @@ var mapped: [total_sectors]bool = @splat(false);
 var index_slots: [4]Entry = @splat(Entry{});
 var test_staging: [sector_bytes]u8 = @splat(0);
 
-/// -1 means unlimited; otherwise the number of sector writes still allowed.
-var write_budget: i32 = -1;
+/// null means unlimited; otherwise the number of sector writes still allowed.
+var write_budget: ?u32 = null;
 var release_fails: bool = false;
 var super_writes: u32 = 0;
 var last_clean: u32 = 0xFFFF_FFFF;
@@ -863,7 +862,7 @@ fn resetMedium() void {
     mapped = @splat(false);
     index_slots = @splat(Entry{});
     test_staging = @splat(0);
-    write_budget = -1;
+    write_budget = null;
     release_fails = false;
     super_writes = 0;
     last_clean = 0xFFFF_FFFF;
@@ -921,8 +920,10 @@ fn mockSectorWrite(store: ?*Store, sector: u32, in512: ?[*]const u8) u16 {
     if (store == null) return abi.err_null_ptr;
     const src = in512 orelse return abi.err_null_ptr;
     if (sector >= total_sectors) return abi.err_hw_init_failed;
-    if (write_budget == 0) return abi.err_hw_init_failed;
-    if (write_budget > 0) write_budget -= 1;
+    if (write_budget) |*rem| {
+        if (rem.* == 0) return abi.err_hw_init_failed;
+        rem.* -= 1;
+    }
     @memcpy(&medium[sector], src[0..sector_bytes]);
     mapped[sector] = true;
     return abi.ok;
@@ -936,16 +937,14 @@ fn mockSectorRelease(store: ?*Store, sector: u32) u16 {
     return abi.ok;
 }
 
-fn mockIndexFind(store: ?*const Store, key: u32) i32 {
-    const handle = store orelse return -1;
-    const base = handle.index orelse return -1;
-    var slot: u16 = 0;
-    while (slot < handle.index_cap) : (slot += 1) {
-        const entry = base[slot];
+fn mockIndexFind(store: ?*const Store, key: u32) ?usize {
+    const handle = store orelse return null;
+    const base = handle.index orelse return null;
+    for (base[0..handle.index_cap], 0..) |entry, slot| {
         if ((entry.flags & 1) == 0) continue;
-        if (entry.key == key) return @intCast(slot);
+        if (entry.key == key) return slot;
     }
-    return -1;
+    return null;
 }
 
 fn mockIndexAdd(
@@ -955,22 +954,21 @@ fn mockIndexAdd(
     sector_count: u16,
     byte_len: u32,
     pinned: bool,
-) i32 {
-    const handle = store orelse return -1;
-    const base = handle.index orelse return -1;
-    var slot: u16 = 0;
-    while (slot < handle.index_cap) : (slot += 1) {
-        if ((base[slot].flags & 1) != 0) continue;
-        base[slot] = .{
+) ?usize {
+    const handle = store orelse return null;
+    const base = handle.index orelse return null;
+    for (base[0..handle.index_cap], 0..) |*entry, slot| {
+        if ((entry.flags & 1) != 0) continue;
+        entry.* = .{
             .key = key,
             .start_sector = start_sector,
             .byte_len = byte_len,
             .sector_count = sector_count,
             .flags = if (pinned) 0b11 else 0b01,
         };
-        return @intCast(slot);
+        return slot;
     }
-    return -1;
+    return null;
 }
 
 fn mockSuperWrite(store: ?*Store, clean: u32) u16 {

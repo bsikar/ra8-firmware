@@ -153,8 +153,27 @@ pub const HttpClient = struct {
     requests_on_conn: u32 = 0,
     pin_verifier: ?tls_pin.TlsPinVerifier = null,
 
+    /// Initialize an `HttpClient` in place without returning a 2+ KiB struct by value.
+    pub fn initInPlace(self: *HttpClient, transport: Transport) void {
+        self.transport = transport;
+        self.rx_pos = 0;
+        self.rx_len = 0;
+        self.head = .{};
+        self.body_bytes_read = 0;
+        self.body_done = true;
+        self.chunk_state = .done;
+        self.chunk_remaining = 0;
+        self.chunk_trailers_seen = 0;
+        self.connection_reusable = true;
+        self.protocol_faulted = false;
+        self.requests_on_conn = 0;
+        self.pin_verifier = null;
+    }
+
     pub fn init(transport: Transport) HttpClient {
-        return .{ .transport = transport };
+        var client: HttpClient = undefined;
+        client.initInPlace(transport);
+        return client;
     }
 
     /// Attach an optional OPDS TLS-pinning verifier hook.
@@ -253,12 +272,29 @@ pub const HttpClient = struct {
         if (self.protocol_faulted or !self.connection_reusable) return HttpError.ConnectionClosed;
         if (!self.body_done) return HttpError.UnreadBody;
 
-        var req_buf: [1024]u8 = undefined;
-        const wire_hdr = try formatRequest(req, &req_buf);
-        self.transport.writeAll(self.transport.ptr, wire_hdr) catch |err| {
-            self.connection_reusable = false;
-            return err;
-        };
+        // Format the request header inside the unused tail of `self.rx_buf`
+        // rather than reserving a 1 KiB buffer on the RTOS thread stack.
+        self.compactRx();
+        const max_req_hdr: usize = 1024;
+        const avail = self.rx_buf.len - self.rx_len;
+        if (avail >= max_req_hdr) {
+            const wire_hdr = try formatRequest(req, self.rx_buf[self.rx_len..][0..max_req_hdr]);
+            self.transport.writeAll(self.transport.ptr, wire_hdr) catch |err| {
+                self.connection_reusable = false;
+                return err;
+            };
+        } else if (formatRequest(req, self.rx_buf[self.rx_len..])) |wire_hdr| {
+            self.transport.writeAll(self.transport.ptr, wire_hdr) catch |err| {
+                self.connection_reusable = false;
+                return err;
+            };
+        } else |err| switch (err) {
+            HttpError.BufferTooSmall => {
+                // Rare >1 KiB pipelined-RX case: stream validated header lines without a 1 KiB stack buffer.
+                try self.writeRequestStreamed(req, max_req_hdr);
+            },
+            else => return err,
+        }
         if (req.body.len > 0) {
             self.transport.writeAll(self.transport.ptr, req.body) catch |err| {
                 self.connection_reusable = false;
@@ -557,6 +593,88 @@ pub const HttpClient = struct {
             out[pos] = b[0];
             pos += 1;
         }
+    }
+
+    noinline fn writeRequestStreamed(self: *HttpClient, req: Request, max_total: usize) HttpError!void {
+        if (req.host.len == 0 or req.path.len == 0 or req.path[0] != '/') {
+            return HttpError.InvalidRequest;
+        }
+        if (!isCleanHeaderValue(req.host) or !isCleanRequestTarget(req.path)) {
+            return HttpError.HeaderInjection;
+        }
+        if (req.headers.len > MAX_REQ_HEADERS) return HttpError.InvalidRequest;
+        if (req.range) |r| {
+            if (r.end_inclusive < r.start) return HttpError.InvalidRequest;
+        }
+        if (req.if_none_match) |inm| {
+            if (inm.len > 0 and !isCleanHeaderValue(inm)) return HttpError.HeaderInjection;
+        }
+        if (req.authorization) |auth| {
+            if (!isCleanHeaderValue(auth)) return HttpError.HeaderInjection;
+        }
+        if (req.content_type) |ct| {
+            if (!isCleanHeaderValue(ct)) return HttpError.HeaderInjection;
+        }
+        for (req.headers) |h| {
+            if (h.name.len == 0 or !isCleanHeaderName(h.name) or !isCleanHeaderValue(h.value)) {
+                return HttpError.HeaderInjection;
+            }
+        }
+
+        const conn_hdr = if (req.close_connection) "close" else "keep-alive";
+        var total: usize = 0;
+        var line_buf: [256]u8 = undefined;
+
+        const first = std.fmt.bufPrint(&line_buf, "{s} {s} HTTP/1.1\r\nHost: {s}\r\nConnection: {s}\r\n", .{
+            req.method.wireName(),
+            req.path,
+            req.host,
+            conn_hdr,
+        }) catch return HttpError.BufferTooSmall;
+        try self.writeCheckedHeaderChunk(first, &total, max_total);
+
+        if (req.range) |r| {
+            const line = std.fmt.bufPrint(&line_buf, "Range: bytes={d}-{d}\r\n", .{ r.start, r.end_inclusive }) catch
+                return HttpError.BufferTooSmall;
+            try self.writeCheckedHeaderChunk(line, &total, max_total);
+        }
+        if (req.if_none_match) |inm| {
+            if (inm.len > 0) {
+                const line = std.fmt.bufPrint(&line_buf, "If-None-Match: {s}\r\n", .{inm}) catch
+                    return HttpError.BufferTooSmall;
+                try self.writeCheckedHeaderChunk(line, &total, max_total);
+            }
+        }
+        if (req.authorization) |auth| {
+            const line = std.fmt.bufPrint(&line_buf, "Authorization: {s}\r\n", .{auth}) catch
+                return HttpError.BufferTooSmall;
+            try self.writeCheckedHeaderChunk(line, &total, max_total);
+        }
+        if (req.content_type) |ct| {
+            const line = std.fmt.bufPrint(&line_buf, "Content-Type: {s}\r\n", .{ct}) catch
+                return HttpError.BufferTooSmall;
+            try self.writeCheckedHeaderChunk(line, &total, max_total);
+        }
+        if (req.body.len > 0 or req.method == .post or req.method == .put) {
+            const line = std.fmt.bufPrint(&line_buf, "Content-Length: {d}\r\n", .{req.body.len}) catch
+                return HttpError.BufferTooSmall;
+            try self.writeCheckedHeaderChunk(line, &total, max_total);
+        }
+        for (req.headers) |h| {
+            const line = std.fmt.bufPrint(&line_buf, "{s}: {s}\r\n", .{ h.name, h.value }) catch
+                return HttpError.BufferTooSmall;
+            try self.writeCheckedHeaderChunk(line, &total, max_total);
+        }
+        try self.writeCheckedHeaderChunk("\r\n", &total, max_total);
+    }
+
+    fn writeCheckedHeaderChunk(self: *HttpClient, chunk: []const u8, total: *usize, max_total: usize) HttpError!void {
+        if (total.* + chunk.len > max_total) return HttpError.BufferTooSmall;
+        total.* += chunk.len;
+        self.transport.writeAll(self.transport.ptr, chunk) catch |err| {
+            self.connection_reusable = false;
+            return err;
+        };
     }
 
     fn compactRx(self: *HttpClient) void {
@@ -1038,6 +1156,28 @@ test "HttpClient rejects non-digit status codes and parses query-only redirect a
         .host = "opds.example.org",
         .path = "/feed",
     }, 2));
+}
+
+test "HttpClient.initInPlace initializes without by-value copy and handles pipelined responses" {
+    var tr = MockHttpTransport{};
+    tr.pushRx("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK");
+    tr.pushRx("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nNEXT");
+
+    var client: comms.HttpClient = undefined;
+    client.initInPlace(tr.transport());
+
+    const h1 = try client.send(.{ .host = "opds.example.org", .path = "/one" });
+    try testing.expectEqual(@as(u16, 200), h1.status_code);
+    var body1: [8]u8 = undefined;
+    const n1 = try client.readBody(&body1);
+    try testing.expectEqualStrings("OK", body1[0..n1]);
+    try testing.expect(client.canReuseConnection());
+
+    const h2 = try client.send(.{ .host = "opds.example.org", .path = "/two" });
+    try testing.expectEqual(@as(u16, 200), h2.status_code);
+    var body2: [8]u8 = undefined;
+    const n2 = try client.readBody(&body2);
+    try testing.expectEqualStrings("NEXT", body2[0..n2]);
 }
 
 const comms = @import("root.zig");

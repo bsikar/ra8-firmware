@@ -106,6 +106,11 @@ pub const Esp32C6 = struct {
     timeout_count: u32 = 0,
     tls_pin_verifier: ?tls_pin.TlsPinVerifier = null,
 
+    /// Initialize an `Esp32C6` driver in place without returning the struct by value.
+    pub fn initInPlace(self: *Esp32C6, cfg: Esp32C6Config) void {
+        self.* = .{ .cfg = cfg };
+    }
+
     pub fn init(cfg: Esp32C6Config) Esp32C6 {
         return .{ .cfg = cfg };
     }
@@ -164,20 +169,53 @@ pub const Esp32C6 = struct {
     }
 
     /// Scan visible Wi-Fi networks (`+CWLAP:`) and sort strongest RSSI first.
+    /// Parses `+CWLAP:` responses incrementally line-by-line in a 128-byte buffer
+    /// instead of staging a 1.5 KiB full-scan buffer on the RTOS thread stack.
     pub fn scanNetworks(self: *Esp32C6, out: []ScanEntry) WifiError![]ScanEntry {
         if (self.state == .off) return WifiError.NotPowered;
-        var resp: [1536]u8 = undefined;
-        const body = try self.execCommand("AT+CWLAP\r\n", &resp);
+        self.cfg.link.writeAll("AT+CWLAP\r\n") catch |err| return self.mapBusError(err);
 
+        const start_ms = self.cfg.clock.nowMs(self.cfg.clock.ptr);
+        var line_buf: [128]u8 = undefined;
+        var len: usize = 0;
+        var idle_polls: u32 = 0;
         var count: usize = 0;
-        var lines = std.mem.splitScalar(u8, body, '\n');
-        while (lines.next()) |raw_line| {
-            const line = std.mem.trim(u8, raw_line, " \r\t");
-            if (!std.mem.startsWith(u8, line, "+CWLAP:(")) continue;
-            if (count >= out.len) break;
-            if (parseCwlapLine(line)) |entry| {
-                out[count] = entry;
-                count += 1;
+
+        scan_loop: while (true) {
+            if (len >= line_buf.len) return WifiError.BufferTooSmall;
+            const n = self.cfg.link.read(self.cfg.link.ptr, line_buf[len..]) catch |err|
+                return self.mapBusError(err);
+            if (n > 0) {
+                len += n;
+                idle_polls = 0;
+                while (std.mem.indexOfScalar(u8, line_buf[0..len], '\n')) |nl| {
+                    const line = std.mem.trim(u8, line_buf[0..nl], " \r\t");
+                    const consumed = nl + 1;
+                    if (std.mem.eql(u8, line, "OK") or std.mem.eql(u8, line, "SEND OK")) {
+                        break :scan_loop;
+                    }
+                    if (std.mem.eql(u8, line, "ERROR") or std.mem.eql(u8, line, "FAIL")) {
+                        return WifiError.CommandFailed;
+                    }
+                    if (std.mem.startsWith(u8, line, "+CWLAP:(") and count < out.len) {
+                        if (parseCwlapLine(line)) |entry| {
+                            out[count] = entry;
+                            count += 1;
+                        }
+                    }
+                    const rem = len - consumed;
+                    if (rem > 0) {
+                        std.mem.copyForwards(u8, line_buf[0..rem], line_buf[consumed..len]);
+                    }
+                    len = rem;
+                }
+            } else {
+                idle_polls += 1;
+                self.cfg.clock.sleepMs(self.cfg.clock.ptr, 5);
+                if (self.cfg.clock.nowMs(self.cfg.clock.ptr) - start_ms >= self.cfg.cmd_timeout_ms or idle_polls > 400) {
+                    self.timeout_count += 1;
+                    return WifiError.Timeout;
+                }
             }
         }
 
@@ -660,6 +698,38 @@ test "Esp32C6 timeout detection and hardware-reset recovery" {
     try testing.expectEqual(comms.WifiState.ready, wifi.state);
     try testing.expectEqual(@as(u32, 1), wifi.reset_recoveries);
     try testing.expect(rst.transitions >= rst_before + 2);
+}
+
+test "Esp32C6.initInPlace and streaming scanNetworks handle fragmented multi-AP output" {
+    var link = comms.bus.MockLinkTransport{};
+    var pwr = comms.bus.MockGpioPin{};
+    var rst = comms.bus.MockGpioPin{};
+    var clk = comms.bus.MockClock{};
+
+    var wifi: comms.Esp32C6 = undefined;
+    wifi.initInPlace(.{
+        .link = link.transport(),
+        .pwr_en = pwr.pin(),
+        .reset_n = rst.pin(),
+        .clock = clk.clock(),
+    });
+    link.max_read_chunk = 4;
+    link.queueRx("OK\r\nOK\r\nOK\r\n");
+    try wifi.powerUp();
+
+    link.clearRx();
+    link.max_read_chunk = 7;
+    link.queueRx(
+        "+CWLAP:(3,\"AP_One\",-70,\"00:11:22:33:44:01\",1)\r\n" ++
+            "+CWLAP:(6,\"AP_Strong\",-39,\"00:11:22:33:44:02\",6)\r\n" ++
+            "+CWLAP:(0,\"AP_Weak\",-91,\"00:11:22:33:44:03\",11)\r\n" ++
+            "OK\r\n",
+    );
+    var scan_buf: [2]comms.ScanEntry = undefined;
+    const nets = try wifi.scanNetworks(&scan_buf);
+    try testing.expectEqual(@as(usize, 2), nets.len);
+    try testing.expectEqualStrings("AP_Strong", nets[0].ssid());
+    try testing.expectEqualStrings("AP_One", nets[1].ssid());
 }
 
 const comms = @import("root.zig");

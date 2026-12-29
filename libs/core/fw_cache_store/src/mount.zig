@@ -34,10 +34,12 @@ pub const RawErr = abi.RawErr;
 
 const sector_bytes = implementation.sector_bytes;
 
+const core_err = @import("fw_core").err;
+
 /// Invalid-argument status code (`0x103`), not needed by the runtime half.
-pub const err_invalid_arg: RawErr = 0x103;
+pub const err_invalid_arg: RawErr = core_err.invalid_arg;
 /// Invalid-state status code (`0x104`), raised by an inconsistent checkpoint.
-pub const err_invalid_state: RawErr = 0x104;
+pub const err_invalid_state: RawErr = core_err.invalid_state;
 
 /// Superblock tag 'R','C','S','1'.
 pub const super_magic: u32 = 0x52435331;
@@ -134,9 +136,9 @@ pub const NorOps = struct {
     format: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn, ?*anyopaque) u32 = defaultNorFormat,
     open: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn) u32 = defaultNorOpen,
     close: *const fn (?*anyopaque) u32 = defaultNorClose,
-    sector_read: *const fn (?*anyopaque, c_ulong, ?*anyopaque) u32 = defaultNorSectorRead,
-    sector_write: *const fn (?*anyopaque, c_ulong, ?*anyopaque) u32 = defaultNorSectorWrite,
-    sector_release: *const fn (?*anyopaque, c_ulong) u32 = defaultNorSectorRelease,
+    sector_read: *const fn (?*anyopaque, u32, ?*anyopaque) u32 = defaultNorSectorRead,
+    sector_write: *const fn (?*anyopaque, u32, ?*anyopaque) u32 = defaultNorSectorWrite,
+    sector_release: *const fn (?*anyopaque, u32) u32 = defaultNorSectorRelease,
 };
 
 fn defaultNorInitialize() u32 {
@@ -151,13 +153,13 @@ fn defaultNorOpen(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) u
 fn defaultNorClose(flash: ?*anyopaque) u32 {
     return wl_nor.fw_wl_nor_close(@ptrCast(@alignCast(flash)));
 }
-fn defaultNorSectorRead(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32 {
+fn defaultNorSectorRead(flash: ?*anyopaque, sector: u32, buffer: ?*anyopaque) u32 {
     return wl_nor.fw_wl_nor_sector_read(@ptrCast(@alignCast(flash)), sector, buffer);
 }
-fn defaultNorSectorWrite(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32 {
+fn defaultNorSectorWrite(flash: ?*anyopaque, sector: u32, buffer: ?*anyopaque) u32 {
     return wl_nor.fw_wl_nor_sector_write(@ptrCast(@alignCast(flash)), sector, buffer);
 }
-fn defaultNorSectorRelease(flash: ?*anyopaque, sector: c_ulong) u32 {
+fn defaultNorSectorRelease(flash: ?*anyopaque, sector: u32) u32 {
     return wl_nor.fw_wl_nor_sector_release(@ptrCast(@alignCast(flash)), sector);
 }
 
@@ -247,28 +249,28 @@ pub fn sectorRelease(store_arg: ?*Store, sector: u32) RawErr {
     return abi.ok;
 }
 
-/// Slot holding `key`, or -1 when absent.
-pub fn indexFind(store_arg: ?*const Store, key: u32) i32 {
-    const store = store_arg orelse return -1;
-    const base = store.index orelse return -1;
-    const slot = implementation.findKey(base[0..store.index_cap], key) orelse return -1;
-    return @intCast(slot);
+const no_slot: i32 = -1;
+
+/// Slot holding `key`, or `null` when absent.
+pub fn findIndexSlot(store_arg: ?*const Store, key: u32) ?usize {
+    const store = store_arg orelse return null;
+    const base = store.index orelse return null;
+    const slot = implementation.findKey(base[0..store.index_cap], key) orelse return null;
+    return slot;
 }
 
-/// Claim the first free index slot, or -1 when the index is full.
-pub fn indexAdd(
+/// Claim the first free index slot, or `null` when the index is full.
+pub fn addIndexSlot(
     store_arg: ?*Store,
     key: u32,
     start_sector: u32,
     sector_count: u16,
     byte_len: u32,
     pinned: bool,
-) i32 {
-    const store = store_arg orelse return -1;
-    const base = store.index orelse return -1;
-    var slot: u16 = 0;
-    while (slot < store.index_cap) : (slot += 1) {
-        const entry = &base[slot];
+) ?usize {
+    const store = store_arg orelse return null;
+    const base = store.index orelse return null;
+    for (base[0..store.index_cap], 0..) |*entry, slot| {
         if (implementation.inUse(entry.*)) continue;
         var flags: u8 = implementation.flag_in_use;
         if (pinned) flags |= implementation.flag_pinned;
@@ -280,9 +282,29 @@ pub fn indexAdd(
             .flags = flags,
             .reserved = 0,
         };
-        return @intCast(slot);
+        return slot;
     }
-    return -1;
+    return null;
+}
+
+/// Public ABI wrapper: slot holding `key`, or `no_slot` (`-1`) when absent.
+pub fn indexFind(store_arg: ?*const Store, key: u32) i32 {
+    return if (findIndexSlot(store_arg, key)) |slot| @intCast(slot) else no_slot;
+}
+
+/// Public ABI wrapper: claim the first free index slot, or `no_slot` (`-1`) when full.
+pub fn indexAdd(
+    store_arg: ?*Store,
+    key: u32,
+    start_sector: u32,
+    sector_count: u16,
+    byte_len: u32,
+    pinned: bool,
+) i32 {
+    return if (addIndexSlot(store_arg, key, start_sector, sector_count, byte_len, pinned)) |slot|
+        @intCast(slot)
+    else
+        no_slot;
 }
 
 // Superblock
@@ -406,16 +428,16 @@ fn dirUnpackSector(store: *Store, in512: *const [sector_bytes]u8, loaded: *u32, 
         if (ent.sector_count == 0) return err_invalid_state;
         if (ent.start_sector < store.log_start) return err_invalid_state;
         if (@as(u64, ent.start_sector) + ent.sector_count > store.logical_sectors) return err_invalid_state;
-        if (indexFind(store, ent.key) >= 0) return err_invalid_state;
+        if (findIndexSlot(store, ent.key) != null) return err_invalid_state;
         const pinned = (ent.flags & implementation.flag_pinned) != 0;
-        if (indexAdd(
+        if (addIndexSlot(
             store,
             ent.key,
             ent.start_sector,
             ent.sector_count,
             ent.byte_len,
             pinned,
-        ) < 0) return err_invalid_state;
+        ) == null) return err_invalid_state;
         store.live_sectors = std.math.add(u32, store.live_sectors, ent.sector_count) catch return err_invalid_state;
         loaded.* += 1;
     }
@@ -464,17 +486,16 @@ fn hdrRead(store: *Store, s: u32, out_hdr: *EntryHeader) bool {
 fn scanAccept(store: *Store, h: *const EntryHeader, max_seq: *u32) void {
     const pinned = (h.flags & implementation.flag_pinned) != 0;
     // Write-once: a duplicate key on flash is ignored (keep the first).
-    if (indexFind(store, h.key) >= 0) return;
-    const slot = indexAdd(
+    if (findIndexSlot(store, h.key) != null) return;
+    // Index full: stop indexing further entries.
+    _ = addIndexSlot(
         store,
         h.key,
         h.start_sector,
         h.sector_count,
         h.byte_len,
         pinned,
-    );
-    // Index full: stop indexing further entries.
-    if (slot < 0) return;
+    ) orelse return;
     store.live_sectors +|= h.sector_count;
     if (h.seq > max_seq.*) max_seq.* = h.seq;
 }
@@ -1456,11 +1477,11 @@ const writeSuperAt = fake.writeSuperAt;
 
 fn CacheFakeFor(comptime mount_mod: type) type {
     return struct {
-        const ok: u16 = 0;
-        const err_invalid_size: u16 = 0x105;
-        const err_not_found: u16 = 0x106;
-        const err_hw_init_failed: u16 = 0x201;
-        const err_null_ptr: u16 = 0x504;
+        const ok: u16 = abi.ok;
+        const err_invalid_size: u16 = abi.err_invalid_size;
+        const err_not_found: u16 = abi.err_not_found;
+        const err_hw_init_failed: u16 = abi.err_hw_init_failed;
+        const err_null_ptr: u16 = abi.err_null_ptr;
 
         const medium_sectors: u32 = 96;
 
@@ -1536,7 +1557,7 @@ fn CacheFakeFor(comptime mount_mod: type) type {
 
             fn mockNorSectorRead(
                 flash: ?*anyopaque,
-                sector: c_ulong,
+                sector: u32,
                 buffer: ?*anyopaque,
             ) u32 {
                 _ = flash;
@@ -1551,7 +1572,7 @@ fn CacheFakeFor(comptime mount_mod: type) type {
 
             fn mockNorSectorWrite(
                 flash: ?*anyopaque,
-                sector: c_ulong,
+                sector: u32,
                 buffer: ?*anyopaque,
             ) u32 {
                 _ = flash;
@@ -1564,7 +1585,7 @@ fn CacheFakeFor(comptime mount_mod: type) type {
                 return 0;
             }
 
-            fn mockNorSectorRelease(flash: ?*anyopaque, sector: c_ulong) u32 {
+            fn mockNorSectorRelease(flash: ?*anyopaque, sector: u32) u32 {
                 _ = flash;
                 if (forced_release_rc != 0) return forced_release_rc;
                 const index: usize = @intCast(sector);

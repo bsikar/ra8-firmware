@@ -20,9 +20,9 @@ pub fn build(b: *std.Build) void {
         \\pub fn fw_wl_nor_format(_: ?*anyopaque, _: ?[*:0]u8, _: ?*const anyopaque, _: ?*anyopaque) u32 { return 1; }
         \\pub fn fw_wl_nor_open(_: ?*anyopaque, _: ?[*:0]u8, _: ?*const anyopaque) u32 { return 1; }
         \\pub fn fw_wl_nor_close(_: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_read(_: ?*anyopaque, _: c_ulong, _: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_write(_: ?*anyopaque, _: c_ulong, _: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_release(_: ?*anyopaque, _: c_ulong) u32 { return 1; }
+        \\pub fn fw_wl_nor_sector_read(_: ?*anyopaque, _: u32, _: ?*anyopaque) u32 { return 1; }
+        \\pub fn fw_wl_nor_sector_write(_: ?*anyopaque, _: u32, _: ?*anyopaque) u32 { return 1; }
+        \\pub fn fw_wl_nor_sector_release(_: ?*anyopaque, _: u32) u32 { return 1; }
         \\
     );
     const wl_nor_stub = b.createModule(.{

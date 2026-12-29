@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig Armv8-M SCB fault-status, VTOR, and trace-enable helpers.
-//! Temporary C-ABI compatibility exports live in `compat_exports.zig`.
 
 const scb = @import("fault_scb");
 const arch_options = @import("arch_options");
@@ -32,9 +31,19 @@ pub fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
     }
 }
 
-const err = struct {
-    pub const ok: i32 = 0;
-    pub const null_ptr: i32 = 0x504;
+/// Typed status codes mapped to canonical `fw_core.err` values when built
+/// inside the workspace (`arch_options.has_fw_core`), or matching standalone
+/// `u16` discriminants when `fw_arch_armv8m` is built below Ring 0 without
+/// `fw_core`.
+pub const StatusCode = enum(u16) {
+    ok = if (arch_options.has_fw_core) @import("fw_core").err.ok else 0,
+    invalid_arg = if (arch_options.has_fw_core) @import("fw_core").err.invalid_arg else 0x103,
+    out_of_range = if (arch_options.has_fw_core) @import("fw_core").err.out_of_range else 0x208,
+    null_ptr = if (arch_options.has_fw_core) @import("fw_core").err.null_ptr else 0x504,
+
+    pub inline fn toAbiCode(self: StatusCode) i32 {
+        return @backingInt(self);
+    }
 };
 
 const tag: [*:0]const u8 = "ra8_scb";
@@ -42,8 +51,8 @@ const tag: [*:0]const u8 = "ra8_scb";
 pub fn readFaultStatusCode(out: ?*scb.FaultStatus) i32 {
     const slot = out orelse {
         emitError(tag, "read_fault_status: out");
-        return err.null_ptr;
+        return StatusCode.null_ptr.toAbiCode();
     };
     slot.* = scb.readFaultStatus();
-    return err.ok;
+    return StatusCode.ok.toAbiCode();
 }
