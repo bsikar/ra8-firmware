@@ -256,102 +256,161 @@ pub const LitLenTable = DecodeTable(max_litlen_syms, max_code_bits, 9);
 pub const DistTable = DecodeTable(max_dist_syms, max_code_bits, 7);
 pub const CodeLenTable = DecodeTable(max_cl_syms, max_cl_bits, 7);
 
+/// Precomputed canonical LSB-first fixed Huffman literal/length codes (MRAM).
+pub const fixed_litlen_codes: [max_litlen_syms]u16 = blk: {
+    @setEvalBranchQuota(20000);
+    var codes: [max_litlen_syms]u16 = undefined;
+    assignCanonicalCodes(max_code_bits, &fixed_litlen_lengths, &codes);
+    break :blk codes;
+};
+
+/// Precomputed canonical LSB-first fixed Huffman distance codes (MRAM).
+pub const fixed_dist_codes: [max_dist_syms]u16 = blk: {
+    @setEvalBranchQuota(5000);
+    var codes: [max_dist_syms]u16 = undefined;
+    assignCanonicalCodes(max_code_bits, &fixed_dist_lengths, &codes);
+    break :blk codes;
+};
+
+/// Precomputed fixed Huffman literal/length decode table (MRAM).
+pub const fixed_litlen_table: LitLenTable = blk: {
+    @setEvalBranchQuota(50000);
+    var tbl: LitLenTable = .{};
+    tbl.build(&fixed_litlen_lengths, false) catch unreachable;
+    break :blk tbl;
+};
+
+/// Precomputed fixed Huffman distance decode table (MRAM).
+pub const fixed_dist_table: DistTable = blk: {
+    @setEvalBranchQuota(10000);
+    var tbl: DistTable = .{};
+    tbl.build(&fixed_dist_lengths, false) catch unreachable;
+    break :blk tbl;
+};
+
 pub fn initFixedLitLenTable(table: *LitLenTable) void {
-    table.build(&fixed_litlen_lengths, false) catch unreachable;
+    table.* = fixed_litlen_table;
 }
 
 pub fn initFixedDistTable(table: *DistTable) void {
-    table.build(&fixed_dist_lengths, false) catch unreachable;
+    table.* = fixed_dist_table;
 }
 
-const SymFreq = struct {
-    sym: u16,
-    freq: u32,
-};
+/// Reusable scratch buffers for `buildCodeLengthsWithScratch` (8 * max_syms bytes).
+pub fn BuildScratch(comptime max_syms: usize) type {
+    return struct {
+        active_sym: [max_syms]u16,
+        active_freq: [max_syms]u32,
+        int_node: [max_syms]u16,
+    };
+}
 
-/// Generate length-limited canonical Huffman code lengths (1..max_bits)
-/// using a two-queue Huffman tree and exact Kraft-preserving tree splitting.
-pub fn buildCodeLengths(
-    comptime max_syms: usize,
+/// Generate length-limited canonical Huffman code lengths (1..max_bits) using
+/// caller-provided scratch (Moffat-Katajainen in-place two-queue merge +
+/// internal-node-only in-place depth calculation + exact Kraft-preserving split).
+pub fn buildCodeLengthsWithScratch(
     freqs: []const u32,
     out_lengths: []u8,
     comptime max_bits: u5,
+    active_sym: []u16,
+    active_freq: []u32,
+    int_node: []u16,
 ) void {
-    std.debug.assert(freqs.len <= max_syms and out_lengths.len >= freqs.len);
+    std.debug.assert(freqs.len <= active_sym.len and freqs.len <= active_freq.len and freqs.len <= int_node.len);
+    std.debug.assert(freqs.len <= 16384 and out_lengths.len >= freqs.len);
     @memset(out_lengths[0..freqs.len], 0);
 
-    var active: [max_syms]SymFreq = undefined;
     var n: usize = 0;
+    var total_freq: u64 = 0;
     for (freqs, 0..) |f, sym| {
         if (f > 0) {
-            active[n] = .{ .sym = @intCast(sym), .freq = f };
+            active_sym[n] = @intCast(sym);
+            active_freq[n] = f;
+            total_freq += f;
             n += 1;
         }
     }
 
     if (n == 0) return;
     if (n == 1) {
-        out_lengths[active[0].sym] = 1;
+        out_lengths[active_sym[0]] = 1;
         return;
     }
 
+    // Scale down only if sum of caller-supplied u32 frequencies would overflow u32.
+    if (total_freq > std.math.maxInt(u32)) {
+        var shift: u5 = 0;
+        var scaled_total: u64 = total_freq;
+        while (scaled_total > std.math.maxInt(u32)) {
+            shift += 1;
+            scaled_total = 0;
+            for (active_freq[0..n]) |f| {
+                scaled_total += @max(@as(u32, 1), f >> shift);
+            }
+        }
+        for (active_freq[0..n]) |*f| {
+            f.* = @max(@as(u32, 1), f.* >> shift);
+        }
+    }
+
     for (1..n) |i| {
-        const key = active[i];
+        const key_sym = active_sym[i];
+        const key_freq = active_freq[i];
         var j = i;
-        while (j > 0 and (active[j - 1].freq > key.freq or
-            (active[j - 1].freq == key.freq and active[j - 1].sym > key.sym)))
+        while (j > 0 and (active_freq[j - 1] > key_freq or
+            (active_freq[j - 1] == key_freq and active_sym[j - 1] > key_sym)))
         {
-            active[j] = active[j - 1];
+            active_sym[j] = active_sym[j - 1];
+            active_freq[j] = active_freq[j - 1];
             j -= 1;
         }
-        active[j] = key;
+        active_sym[j] = key_sym;
+        active_freq[j] = key_freq;
     }
 
-    var weight: [2 * max_syms]u64 = undefined;
-    var parent: [2 * max_syms]u16 = undefined;
-    var depth: [2 * max_syms]u16 = undefined;
-
-    for (0..n) |i| {
-        weight[i] = active[i].freq;
-        parent[i] = 0;
-    }
-
+    // In-place Moffat-Katajainen two-queue merge: after step w pops two nodes,
+    // leaf_idx >= w + 2 > w, so active_freq[w] is strictly consumed and reused
+    // for internal node w's combined weight. int_node[w] packs (leaf_children << 14)
+    // in bits 14..15 and its parent internal-node index in bits 0..13.
     var leaf_idx: usize = 0;
-    var int_read: usize = n;
-    var int_write: usize = n;
+    var int_read: usize = 0;
+    var int_write: usize = 0;
 
     for (0..n - 1) |_| {
-        var pair: [2]usize = undefined;
-        for (0..2) |k| {
+        var w_sum: u32 = 0;
+        var lc: u16 = 0;
+        for (0..2) |_| {
             const has_leaf = leaf_idx < n;
             const has_int = int_read < int_write;
-            if (has_leaf and (!has_int or weight[leaf_idx] <= weight[int_read])) {
-                pair[k] = leaf_idx;
+            if (has_leaf and (!has_int or active_freq[leaf_idx] <= active_freq[int_read])) {
+                w_sum += active_freq[leaf_idx];
                 leaf_idx += 1;
+                lc += 1;
             } else {
-                pair[k] = int_read;
+                w_sum += active_freq[int_read];
+                int_node[int_read] |= @as(u16, @intCast(int_write));
                 int_read += 1;
             }
         }
-        weight[int_write] = weight[pair[0]] + weight[pair[1]];
-        parent[pair[0]] = @intCast(int_write);
-        parent[pair[1]] = @intCast(int_write);
-        parent[int_write] = 0;
+        active_freq[int_write] = w_sum;
+        int_node[int_write] = lc << 14;
         int_write += 1;
     }
 
+    // Reverse pass converts parent indices to depths in-place and tallies leaf depths.
     const root = int_write - 1;
-    depth[root] = 0;
-    var idx: usize = root;
+    var bl_count: [max_bits + 1]u16 = @splat(0);
+    var idx: usize = root + 1;
     while (idx > 0) {
         idx -= 1;
-        depth[idx] = depth[parent[idx]] + 1;
-    }
-
-    var bl_count: [max_bits + 1]u16 = @splat(0);
-    for (0..n) |i| {
-        const d: usize = @min(depth[i], @as(u16, max_bits));
-        bl_count[d] += 1;
+        const entry = int_node[idx];
+        const lc: u16 = entry >> 14;
+        const d: u16 = if (idx == root) 0 else int_node[entry & 0x3FFF] + 1;
+        int_node[idx] = d;
+        if (lc > 0) {
+            const leaf_d: usize = @min(d + 1, @as(u16, max_bits));
+            bl_count[leaf_d] += lc;
+        }
     }
 
     const max_kraft: u32 = @as(u32, 1) << max_bits;
@@ -376,9 +435,28 @@ pub fn buildCodeLengths(
         var rem = bl_count[b];
         while (rem > 0) : (rem -= 1) {
             sym_cursor -= 1;
-            out_lengths[active[sym_cursor].sym] = @intCast(b);
+            out_lengths[active_sym[sym_cursor]] = @intCast(b);
         }
     }
+}
+
+/// Generate length-limited canonical Huffman code lengths (1..max_bits)
+/// using a two-queue Huffman tree and exact Kraft-preserving tree splitting.
+pub fn buildCodeLengths(
+    comptime max_syms: usize,
+    freqs: []const u32,
+    out_lengths: []u8,
+    comptime max_bits: u5,
+) void {
+    var scratch: BuildScratch(max_syms) = undefined;
+    buildCodeLengthsWithScratch(
+        freqs,
+        out_lengths,
+        max_bits,
+        &scratch.active_sym,
+        &scratch.active_freq,
+        &scratch.int_node,
+    );
 }
 
 /// Compute LSB-first bit-reversed canonical Huffman codes from bit lengths.
@@ -411,4 +489,54 @@ pub fn assignCanonicalCodes(
         next_code[len] = c + 1;
         out_codes[sym] = bits.reverseBits(c, @intCast(len));
     }
+}
+
+test "buildCodeLengths handles u32-overflowing sums and comptime fixed tables match runtime" {
+    var rt_lit_codes: [max_litlen_syms]u16 = undefined;
+    var rt_dist_codes: [max_dist_syms]u16 = undefined;
+    assignCanonicalCodes(max_code_bits, &fixed_litlen_lengths, &rt_lit_codes);
+    assignCanonicalCodes(max_code_bits, &fixed_dist_lengths, &rt_dist_codes);
+    try std.testing.expectEqualSlices(u16, &rt_lit_codes, &fixed_litlen_codes);
+    try std.testing.expectEqualSlices(u16, &rt_dist_codes, &fixed_dist_codes);
+
+    var rt_lit_tbl: LitLenTable = .{};
+    try rt_lit_tbl.build(&fixed_litlen_lengths, false);
+    try std.testing.expectEqualSlices(u16, &rt_lit_tbl.fast, &fixed_litlen_table.fast);
+    try std.testing.expectEqualSlices(u16, &rt_lit_tbl.symbols, &fixed_litlen_table.symbols);
+
+    var rt_dist_tbl: DistTable = .{};
+    try rt_dist_tbl.build(&fixed_dist_lengths, false);
+    try std.testing.expectEqualSlices(u16, &rt_dist_tbl.fast, &fixed_dist_table.fast);
+
+    // Sum exceeds std.math.maxInt(u32) -> scaling guard prevents u32 overflow.
+    var huge_freqs: [max_active_litlen_syms]u32 = @splat(0);
+    for (0..16) |i| {
+        huge_freqs[i] = 0x4000_0000;
+    }
+    var lens: [max_active_litlen_syms]u8 = undefined;
+    buildCodeLengths(max_active_litlen_syms, &huge_freqs, &lens, max_code_bits);
+    for (0..16) |i| {
+        try std.testing.expectEqual(@as(u8, 4), lens[i]);
+    }
+
+    // Degenerate 0, 1, 2, 3 active symbols.
+    var small_freqs: [8]u32 = @splat(0);
+    var small_lens: [8]u8 = undefined;
+    buildCodeLengths(8, &small_freqs, &small_lens, max_code_bits);
+    for (small_lens) |l| try std.testing.expectEqual(@as(u8, 0), l);
+
+    small_freqs[3] = 5;
+    buildCodeLengths(8, &small_freqs, &small_lens, max_code_bits);
+    try std.testing.expectEqual(@as(u8, 1), small_lens[3]);
+
+    small_freqs[7] = 5;
+    buildCodeLengths(8, &small_freqs, &small_lens, max_code_bits);
+    try std.testing.expectEqual(@as(u8, 1), small_lens[3]);
+    try std.testing.expectEqual(@as(u8, 1), small_lens[7]);
+
+    small_freqs[1] = 20;
+    buildCodeLengths(8, &small_freqs, &small_lens, max_code_bits);
+    try std.testing.expectEqual(@as(u8, 1), small_lens[1]);
+    try std.testing.expectEqual(@as(u8, 2), small_lens[3]);
+    try std.testing.expectEqual(@as(u8, 2), small_lens[7]);
 }

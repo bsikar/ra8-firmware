@@ -154,8 +154,8 @@ const ChunkScan = struct {
     has_idat: bool = false,
 };
 
-fn scanChunks(data: []const u8, hdr: PngHeader, opts: DecodeOptions) DecodeError!ChunkScan {
-    var result: ChunkScan = .{};
+fn scanChunks(data: []const u8, hdr: PngHeader, opts: DecodeOptions, result: *ChunkScan) DecodeError!void {
+    result.* = .{};
     var pos: usize = 33; // right after IHDR
     var seen_idat = false;
     var idat_ended = false;
@@ -247,7 +247,6 @@ fn scanChunks(data: []const u8, hdr: PngHeader, opts: DecodeOptions) DecodeError
 
     if (!seen_idat or !seen_iend) return error.TruncatedData;
     if (hdr.color_type == 3 and !result.palette.has_plte) return error.CorruptData;
-    return result;
 }
 
 const IdatSource = struct {
@@ -462,10 +461,12 @@ pub fn decodeRows(
     sink: RowSink,
 ) DecodeError!ImageInfo {
     const hdr = try parseIhdr(data, opts);
-    const scan = try scanChunks(data, hdr, opts);
 
     const m = scratch.mark();
     defer scratch.rewind(m);
+
+    const scan = try scratch.create(ChunkScan);
+    try scanChunks(data, hdr, opts, scan);
 
     var idat_src = IdatSource{ .data = data, .pos = scan.first_idat_offset };
     const inf = try inflate.Inflater.initZlib(scratch, idat_src.source(), opts.verify_adler32);

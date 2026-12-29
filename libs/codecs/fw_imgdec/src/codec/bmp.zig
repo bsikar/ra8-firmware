@@ -286,13 +286,15 @@ pub fn decodeRows(
     const row_bytes_len: usize = @as(usize, hdr.width) * @as(usize, dst_bpp);
     const row_out = try scratch.alloc(u8, row_bytes_len);
 
-    var palette: [256][4]u8 = undefined;
+    var palette: ?*[256][4]u8 = null;
     if (hdr.bpp <= 8) {
-        loadPalette(data, hdr, &palette);
+        const pal = try scratch.create([256][4]u8);
+        loadPalette(data, hdr, pal);
+        palette = pal;
     }
 
     if (hdr.compression == bi_rle8 or hdr.compression == bi_rle4) {
-        try decodeRleRows(data, hdr, &palette, scratch, opts, row_out, sink);
+        try decodeRleRows(data, hdr, palette.?, scratch, opts, row_out, sink);
         return .{
             .format = .bmp,
             .width = hdr.width,
@@ -324,7 +326,7 @@ pub fn decodeRows(
         const src_off = @as(usize, hdr.pixel_offset) + @as(usize, file_y) * file_row_stride;
         const src_row = data[src_off .. src_off + file_row_stride];
 
-        convertUncompressedRow(src_row, hdr, &palette, use_32_alpha, opts.pixel_format, row_out);
+        convertUncompressedRow(src_row, hdr, palette, use_32_alpha, opts.pixel_format, row_out);
         try sink.emit(dst_y, row_out);
     }
 
@@ -342,7 +344,7 @@ pub fn decodeRows(
 fn convertUncompressedRow(
     src_row: []const u8,
     hdr: BmpHeader,
-    palette: *const [256][4]u8,
+    palette: ?*const [256][4]u8,
     use_alpha: bool,
     fmt: types.PixelFormat,
     row_out: []u8,
@@ -351,34 +353,38 @@ fn convertUncompressedRow(
     const w: usize = hdr.width;
     switch (hdr.bpp) {
         1 => {
+            const pal = palette.?;
             while (x < w) : (x += 1) {
                 const byte = src_row[x >> 3];
                 const bit: u3 = @intCast(7 - (x & 7));
                 const idx = (byte >> bit) & 1;
-                const c = palette[idx];
+                const c = pal[idx];
                 pixel.writeRgbaPixel(row_out, x, fmt, c[0], c[1], c[2], 255);
             }
         },
         2 => {
+            const pal = palette.?;
             while (x < w) : (x += 1) {
                 const byte = src_row[x >> 2];
                 const shift: u3 = @intCast((3 - (x & 3)) * 2);
                 const idx = (byte >> shift) & 3;
-                const c = palette[idx];
+                const c = pal[idx];
                 pixel.writeRgbaPixel(row_out, x, fmt, c[0], c[1], c[2], 255);
             }
         },
         4 => {
+            const pal = palette.?;
             while (x < w) : (x += 1) {
                 const byte = src_row[x >> 1];
                 const idx = if ((x & 1) == 0) (byte >> 4) else (byte & 0x0F);
-                const c = palette[idx];
+                const c = pal[idx];
                 pixel.writeRgbaPixel(row_out, x, fmt, c[0], c[1], c[2], 255);
             }
         },
         8 => {
+            const pal = palette.?;
             while (x < w) : (x += 1) {
-                const c = palette[src_row[x]];
+                const c = pal[src_row[x]];
                 pixel.writeRgbaPixel(row_out, x, fmt, c[0], c[1], c[2], 255);
             }
         },

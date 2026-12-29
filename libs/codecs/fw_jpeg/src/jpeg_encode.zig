@@ -6,18 +6,17 @@
 //! `internal/` modules; this file owns the exported symbol, the argument
 //! guards, the `ra8_err` mapping and the module-static working set.
 //!
-//! The working set is static for the same reason it was in C: the project
-//! budgets stack with `-Wstack-usage` and forbids the heap, so the strip
-//! buffers and the 2 KiB of Huffman look-ups cannot live on the caller's
-//! stack. That is what makes this entry point non-re-entrant, which is the
-//! documented single-threaded contract; every call zeroes its state on
-//! entry, so sequential reuse leaks nothing.
+//! The working set is static so the 2 KiB of Huffman look-ups do not sit on
+//! the caller's stack while keeping heap usage at zero. Encoding streams one
+//! 16x16 MCU at a time directly from the source RGB buffer with no full-width
+//! YCbCr strip buffers in static SRAM. That keeps the entry point non-re-entrant
+//! under its documented single-threaded contract; every call zeroes its state
+//! on entry, so sequential reuse leaks nothing.
 
 const std = @import("std");
 const spec = @import("spec");
 const quant = @import("quant");
 const color = @import("color");
-const sampling = @import("sampling");
 const huffman = @import("huffman");
 const headers = @import("headers");
 const entropy = @import("entropy");
@@ -45,86 +44,71 @@ const Encoder = struct {
     tables: huffman.Set = .{},
 };
 
-const strip_samples = spec.Mcu.dim * spec.Limits.max_width;
-
 var state: Encoder = .{};
-var strip_luma: [strip_samples]i32 = @splat(0);
-var strip_cb: [strip_samples]i32 = @splat(0);
-var strip_cr: [strip_samples]i32 = @splat(0);
-var strip_rgb: [spec.Limits.rgb_channels * spec.Limits.max_width]u8 = @splat(0);
 
-/// Fill the three YCbCr strips for the 16 rows starting at `top`, replicating
-/// the right and bottom source edges out to the padded width.
-fn convertStrip(rgb: []const u8, width: usize, height: usize, padded_w: usize, top: usize) void {
-    for (0..spec.Mcu.dim) |row| {
-        const source_y = @min(top + row, height - 1);
+/// Encode one 16x16 MCU directly from packed RGB888 (edge-clamped at image
+/// borders): four 8x8 luma blocks followed by one 4:2:0 sub-sampled Cb block
+/// and one Cr block. Each source pixel is converted to YCbCr once.
+fn encodeMcu(
+    encoder: *Encoder,
+    rgb: []const u8,
+    width: usize,
+    height: usize,
+    mcu_x: usize,
+    mcu_y: usize,
+) void {
+    const half = spec.Block.dim;
+    var block: [spec.Block.size]i32 = undefined;
+    var cb_sum: [spec.Block.size]u16 = @splat(0);
+    var cr_sum: [spec.Block.size]u16 = @splat(0);
 
-        for (0..padded_w) |column| {
-            const source_x = @min(column, width - 1);
-            const from = ((source_y * width) + source_x) * spec.Limits.rgb_channels;
-            const to = column * spec.Limits.rgb_channels;
-            strip_rgb[to] = rgb[from];
-            strip_rgb[to + 1] = rgb[from + 1];
-            strip_rgb[to + 2] = rgb[from + 2];
+    for (0..2) |by| {
+        for (0..2) |bx| {
+            for (0..half) |r| {
+                const source_y = @min(mcu_y + (by * half) + r, height - 1);
+                const row_base = source_y * width;
+                const chroma_r = (by * 4) + (r >> 1);
+                for (0..half) |c| {
+                    const source_x = @min(mcu_x + (bx * half) + c, width - 1);
+                    const from = (row_base + source_x) * spec.Limits.rgb_channels;
+                    const ycc = color.pixelToYcc(rgb[from], rgb[from + 1], rgb[from + 2]);
+                    block[(r * half) + c] = ycc.y - spec.Block.level_offset;
+
+                    const chroma_idx = (chroma_r * half) + (bx * 4) + (c >> 1);
+                    cb_sum[chroma_idx] += @intCast(ycc.cb);
+                    cr_sum[chroma_idx] += @intCast(ycc.cr);
+                }
+            }
+            entropy.emitBlock(
+                &encoder.sink,
+                &block,
+                &encoder.quant_luma,
+                &encoder.predictors[0],
+                &encoder.tables.dc_luma,
+                &encoder.tables.ac_luma,
+            );
         }
+    }
 
-        const base = row * padded_w;
-        color.rowToYcc(
-            strip_rgb[0 .. padded_w * spec.Limits.rgb_channels],
-            strip_luma[base..][0..padded_w],
-            strip_cb[base..][0..padded_w],
-            strip_cr[base..][0..padded_w],
+    for ([_]struct { sums: *const [spec.Block.size]u16, component: usize }{
+        .{ .sums = &cb_sum, .component = 1 },
+        .{ .sums = &cr_sum, .component = 2 },
+    }) |chroma| {
+        for (&block, chroma.sums) |*slot, sum| {
+            slot.* = @as(i32, sum >> 2) - spec.Block.level_offset;
+        }
+        entropy.emitBlock(
+            &encoder.sink,
+            &block,
+            &encoder.quant_chroma,
+            &encoder.predictors[chroma.component],
+            &encoder.tables.dc_chroma,
+            &encoder.tables.ac_chroma,
         );
     }
 }
 
-/// Encode every 16x16 MCU across one converted strip: four luma blocks, then
-/// one sub-sampled Cb and one Cr.
-fn encodeStrip(encoder: *Encoder, padded_w: usize) void {
-    const half = spec.Block.dim;
-    var x: usize = 0;
-    while (x < padded_w) : (x += spec.Mcu.dim) {
-        var block: [spec.Block.size]i32 = undefined;
-
-        for (0..2) |by| {
-            for (0..2) |bx| {
-                sampling.luma(
-                    &strip_luma,
-                    padded_w,
-                    spec.Mcu.dim,
-                    x + (bx * half),
-                    by * half,
-                    &block,
-                );
-                entropy.emitBlock(
-                    &encoder.sink,
-                    &block,
-                    &encoder.quant_luma,
-                    &encoder.predictors[0],
-                    &encoder.tables.dc_luma,
-                    &encoder.tables.ac_luma,
-                );
-            }
-        }
-
-        for ([_]struct { plane: []const i32, component: usize }{
-            .{ .plane = &strip_cb, .component = 1 },
-            .{ .plane = &strip_cr, .component = 2 },
-        }) |chroma| {
-            sampling.chroma420(chroma.plane, padded_w, spec.Mcu.dim, x, 0, &block);
-            entropy.emitBlock(
-                &encoder.sink,
-                &block,
-                &encoder.quant_chroma,
-                &encoder.predictors[chroma.component],
-                &encoder.tables.dc_chroma,
-                &encoder.tables.ac_chroma,
-            );
-        }
-    }
-}
-
-/// Drive a whole encode: tables, headers, the strip loop, then the closing
+/// Drive a whole encode: tables, headers, the per-MCU loop, then the closing
 /// flush and EOI.
 fn run(encoder: *Encoder, rgb: []const u8, width: u16, height: u16, quality: u8) Error {
     // Checked before anything is written, and on the un-narrowed value, so an
@@ -151,8 +135,10 @@ fn run(encoder: *Encoder, rgb: []const u8, width: u16, height: u16, quality: u8)
 
     var top: usize = 0;
     while (top < padded_h) : (top += spec.Mcu.dim) {
-        convertStrip(rgb, width, height, padded_w, top);
-        encodeStrip(encoder, padded_w);
+        var x: usize = 0;
+        while (x < padded_w) : (x += spec.Mcu.dim) {
+            encodeMcu(encoder, rgb, width, height, x, top);
+        }
     }
 
     encoder.sink.flushBits();

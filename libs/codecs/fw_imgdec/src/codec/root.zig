@@ -172,6 +172,7 @@ test {
     _ = types;
     _ = scratch_mod;
     _ = pixel;
+    _ = inflate;
     _ = jpeg_idct;
 }
 

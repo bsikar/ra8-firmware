@@ -21,21 +21,37 @@ pub const Coefficient = struct {
     pub const shift: u5 = 16;
 };
 
+/// Single YCbCr sample triplet in [0..255], with chroma carrying the +128 offset.
+pub const Ycc = struct {
+    y: i32,
+    cb: i32,
+    cr: i32,
+};
+
+/// Convert one RGB888 pixel into Y, Cb and Cr samples in [0..255].
+pub inline fn pixelToYcc(r_u8: u8, g_u8: u8, b_u8: u8) Ycc {
+    const r: i32 = r_u8;
+    const g: i32 = g_u8;
+    const b: i32 = b_u8;
+    return .{
+        .y = ((Coefficient.y_r * r) + (Coefficient.y_g * g) + (Coefficient.y_b * b)) >>
+            Coefficient.shift,
+        .cb = (((Coefficient.cb_r * r) + (Coefficient.cb_g * g) + (Coefficient.cb_b * b)) >>
+            Coefficient.shift) + spec.Block.level_offset,
+        .cr = (((Coefficient.cr_r * r) + (Coefficient.cr_g * g) + (Coefficient.cr_b * b)) >>
+            Coefficient.shift) + spec.Block.level_offset,
+    };
+}
+
 /// Convert one packed RGB888 row into Y, Cb and Cr rows. The three output
 /// slices set the pixel count, so they must be the same length and `rgb` must
 /// hold three bytes per pixel. Chroma carries the +128 level offset.
 pub fn rowToYcc(rgb: []const u8, y: []i32, cb: []i32, cr: []i32) void {
     for (y, cb, cr, 0..) |*luma, *blue, *red, i| {
         const px = i * spec.Limits.rgb_channels;
-        const r: i32 = rgb[px];
-        const g: i32 = rgb[px + 1];
-        const b: i32 = rgb[px + 2];
-
-        luma.* = ((Coefficient.y_r * r) + (Coefficient.y_g * g) + (Coefficient.y_b * b)) >>
-            Coefficient.shift;
-        blue.* = (((Coefficient.cb_r * r) + (Coefficient.cb_g * g) + (Coefficient.cb_b * b)) >>
-            Coefficient.shift) + spec.Block.level_offset;
-        red.* = (((Coefficient.cr_r * r) + (Coefficient.cr_g * g) + (Coefficient.cr_b * b)) >>
-            Coefficient.shift) + spec.Block.level_offset;
+        const ycc = pixelToYcc(rgb[px], rgb[px + 1], rgb[px + 2]);
+        luma.* = ycc.y;
+        blue.* = ycc.cb;
+        red.* = ycc.cr;
     }
 }

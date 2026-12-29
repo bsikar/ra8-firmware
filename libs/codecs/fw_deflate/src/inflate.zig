@@ -129,6 +129,42 @@ pub const Inflater = struct {
         }
     }
 
+    fn pushWindowSlice(self: *Inflater, src: []const u8) void {
+        if (src.len == 0) return;
+        if (src.len >= window_size) {
+            @memcpy(&self.window, src[src.len - window_size ..]);
+            self.window_pos = 0;
+            self.window_filled = window_size;
+            return;
+        }
+        const first = @min(src.len, window_size - self.window_pos);
+        @memcpy(self.window[self.window_pos .. self.window_pos + first], src[0..first]);
+        const rest = src.len - first;
+        if (rest > 0) {
+            @memcpy(self.window[0..rest], src[first..]);
+        }
+        self.window_pos = (self.window_pos + src.len) & window_mask;
+        self.window_filled = @min(window_size, self.window_filled + src.len);
+    }
+
+    fn fillWindowByte(self: *Inflater, b: u8, count: usize) void {
+        if (count == 0) return;
+        if (count >= window_size) {
+            @memset(&self.window, b);
+            self.window_pos = 0;
+            self.window_filled = window_size;
+            return;
+        }
+        const first = @min(count, window_size - self.window_pos);
+        @memset(self.window[self.window_pos .. self.window_pos + first], b);
+        const rest = count - first;
+        if (rest > 0) {
+            @memset(self.window[0..rest], b);
+        }
+        self.window_pos = (self.window_pos + count) & window_mask;
+        self.window_filled = @min(window_size, self.window_filled + count);
+    }
+
     /// Advance decompression using `src` input bytes and `dst` output buffer.
     pub fn step(self: *Inflater, src: []const u8, dst: []u8) InflateError!StepResult {
         var in_pos: usize = 0;
@@ -198,9 +234,7 @@ pub const Inflater = struct {
                     if (got == 0) {
                         return .{ .consumed = in_pos, .written = out_pos, .status = .need_input };
                     }
-                    for (dst[out_pos .. out_pos + got]) |b| {
-                        self.pushWindowByte(b);
-                    }
+                    self.pushWindowSlice(dst[out_pos .. out_pos + got]);
                     out_pos += got;
                     self.stored_remaining -= @intCast(got);
                     if (self.stored_remaining == 0) {
@@ -398,13 +432,39 @@ pub const Inflater = struct {
                     }
                     const todo = @min(@as(usize, self.match_len), dst.len - out_pos);
                     const dist: usize = self.match_dist;
-                    for (0..todo) |_| {
-                        const src_idx = (self.window_pos -% dist) & window_mask;
-                        const b = self.window[src_idx];
-                        dst[out_pos] = b;
-                        out_pos += 1;
-                        self.pushWindowByte(b);
+                    if (dist == 1) {
+                        const b = self.window[(self.window_pos -% 1) & window_mask];
+                        @memset(dst[out_pos .. out_pos + todo], b);
+                        self.fillWindowByte(b, todo);
+                    } else if (dist >= todo) {
+                        const src_start = (self.window_pos -% dist) & window_mask;
+                        const first = @min(todo, window_size - src_start);
+                        @memcpy(dst[out_pos .. out_pos + first], self.window[src_start .. src_start + first]);
+                        const rest = todo - first;
+                        if (rest > 0) {
+                            @memcpy(dst[out_pos + first .. out_pos + todo], self.window[0..rest]);
+                        }
+                        self.pushWindowSlice(dst[out_pos .. out_pos + todo]);
+                    } else {
+                        const src_start = (self.window_pos -% dist) & window_mask;
+                        const first = @min(dist, window_size - src_start);
+                        @memcpy(dst[out_pos .. out_pos + first], self.window[src_start .. src_start + first]);
+                        const rest = dist - first;
+                        if (rest > 0) {
+                            @memcpy(dst[out_pos + first .. out_pos + dist], self.window[0..rest]);
+                        }
+                        var copied: usize = dist;
+                        while (copied < todo) {
+                            const chunk = @min(copied, todo - copied);
+                            @memcpy(
+                                dst[out_pos + copied .. out_pos + copied + chunk],
+                                dst[out_pos .. out_pos + chunk],
+                            );
+                            copied += chunk;
+                        }
+                        self.pushWindowSlice(dst[out_pos .. out_pos + todo]);
                     }
+                    out_pos += todo;
                     self.match_len -= @intCast(todo);
                     if (self.match_len == 0) {
                         self.state = .decode_symbol;
