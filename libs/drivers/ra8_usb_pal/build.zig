@@ -63,65 +63,31 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    abi_test_module.addImport("test_fw_core", test_core_mod);
-    abi_test_module.addImport("test_ra8_hal", test_hal_mod);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+    const abi_tests = b.addTest(.{ .root_module = abi_module });
 
     const desc_abi_module = b.createModule(.{
         .root_source_file = b.path("src/usb_desc.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const desc_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/desc_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    desc_abi_test_module.addImport("desc_abi", desc_abi_module);
-    const desc_abi_tests = b.addTest(.{ .root_module = desc_abi_test_module });
+    const desc_abi_tests = b.addTest(.{ .root_module = desc_abi_module });
 
     const compose_abi_module = b.createModule(.{
         .root_source_file = b.path("src/usb_compose.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const compose_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/compose_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    compose_abi_test_module.addImport("compose_abi", compose_abi_module);
-    const compose_abi_tests = b.addTest(.{ .root_module = compose_abi_test_module });
+    const compose_abi_tests = b.addTest(.{ .root_module = compose_abi_module });
 
     const device_open_abi_module = b.createModule(.{
         .root_source_file = b.path("src/usb_device_open.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const device_open_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/device_open_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    device_open_abi_test_module.addImport("open_abi", device_open_abi_module);
-    const device_open_abi_tests = b.addTest(.{ .root_module = device_open_abi_test_module });
+    const device_open_abi_tests = b.addTest(.{ .root_module = device_open_abi_module });
 
     const test_step = b.step("test", "Run Zig ra8_usb_pal tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
-    const usb_pal_inline_mod = b.createModule(.{
-        .imports = test_pal_imports,
-        .root_source_file = b.path("src/usb_pal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const usb_pal_inline_tests = b.addTest(.{ .root_module = usb_pal_inline_mod });
-    test_step.dependOn(&b.addRunArtifact(usb_pal_inline_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(desc_abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(compose_abi_tests).step);

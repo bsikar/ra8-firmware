@@ -45,55 +45,22 @@ pub fn build(b: *std.Build) void {
         .{ .name = "build_config", .module = build_config_mod },
     };
 
-    const abi_module = b.createModule(.{
+    const internal_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const internal_tests = b.addTest(.{ .root_module = internal_mod });
+
+    const sdmmc_mod = b.createModule(.{
         .imports = test_imports,
         .root_source_file = b.path("src/sdmmc_spi.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    abi_test_module.addImport("test_fw_core", test_core_mod);
-    abi_test_module.addImport("test_ra8_hal", test_hal_mod);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+    const sdmmc_tests = b.addTest(.{ .root_module = sdmmc_mod });
 
-    const driver_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/driver.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    driver_test_module.addImport("abi", abi_module);
-    driver_test_module.addImport("test_fw_core", test_core_mod);
-    driver_test_module.addImport("test_ra8_hal", test_hal_mod);
-    const driver_tests = b.addTest(.{ .root_module = driver_test_module });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("abi", abi_module);
-    internal_test_module.addImport("test_fw_core", test_core_mod);
-    internal_test_module.addImport("test_ra8_hal", test_hal_mod);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
-    const run_driver_tests = b.addRunArtifact(driver_tests);
     const test_step = b.step("test", "Run Zig ra8_sdmmc_spi tests");
-    test_step.dependOn(&run_internal_tests.step);
-    const sdmmc_inline_mod = b.createModule(.{
-        .imports = test_imports,
-        .root_source_file = b.path("src/sdmmc_spi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const sdmmc_inline_tests = b.addTest(.{ .root_module = sdmmc_inline_mod });
-    test_step.dependOn(&b.addRunArtifact(sdmmc_inline_tests).step);
-    test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&run_driver_tests.step);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(sdmmc_tests).step);
 }

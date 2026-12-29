@@ -62,5 +62,19 @@ comptime {
 }
 
 test {
+    _ = descriptor;
     _ = ra8_hal_adapter;
+    _ = device.stack;
+    _ = device.cdc_acm;
+    _ = device.msc_bot;
+    _ = device.hid;
+    _ = device.dfu;
+    _ = device.uac_audio;
+    _ = device.uac2_audio;
+    _ = device.composite;
+    _ = host.hub;
+    _ = host.hid;
+    _ = host.cdc_ecm;
+    _ = sim.virtual_hub;
+    _ = sim.usbip;
 }

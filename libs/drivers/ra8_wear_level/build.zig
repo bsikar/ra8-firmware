@@ -19,13 +19,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/levelx_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_mod.addImport("ra8_wear_level", core_mod);
-
     const lx_mod = b.addModule("ra8_wear_level_nor", .{
         .root_source_file = b.path("src/nor_flash_api.zig"),
         .target = target,
@@ -66,10 +59,28 @@ pub fn build(b: *std.Build) void {
         .root_module = xspi_drv_mod,
     });
 
+    const test_core_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const sim_mod = b.createModule(.{
+        .root_source_file = b.path("tests/sim.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    sim_mod.addImport("ra8_wear_level", test_core_mod);
+    test_core_mod.addImport("sim", sim_mod);
+
     const test_step = b.step("test", "Run ra8_wear_level unit, simulation, and fault-injection tests");
     test_step.dependOn(&xspi_drv_obj.step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
-    for ([_][]const u8{ "src/types.zig", "src/bbt.zig", "src/lx_abi_types.zig" }) |src_path| {
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_core_mod })).step);
+
+    for ([_][]const u8{
+        "src/types.zig",
+        "src/bbt.zig",
+        "src/lx_abi_types.zig",
+    }) |src_path| {
         const m = b.createModule(.{
             .root_source_file = b.path(src_path),
             .target = target,
@@ -78,31 +89,14 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
-    for ([_][]const u8{
-        "tests/nor.zig",
-        "tests/nand.zig",
-        "tests/fault.zig",
-        "tests/c_abi.zig",
-        "tests/power_cut_10k.zig",
-        "tests/wear_bbt_enospc.zig",
-    }) |tf| {
-        const tm = b.createModule(.{
-            .root_source_file = b.path(tf),
-            .target = target,
-            .optimize = optimize,
-        });
-        tm.addImport("ra8_wear_level", core_mod);
-        tm.addImport("c_abi", abi_mod);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
-    }
-
-    const pt_mod = b.createModule(.{
-        .root_source_file = b.path("tests/levelx_port.zig"),
+    const abi_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/levelx_api.zig"),
         .target = target,
         .optimize = optimize,
     });
-    pt_mod.addImport("fw_core", fw_core_mod);
-    pt_mod.addImport("fw_fs", fw_fs_mod);
-    pt_mod.addImport("lx_fs_backend", fs_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pt_mod })).step);
+    abi_test_mod.addImport("ra8_wear_level", test_core_mod);
+    abi_test_mod.addImport("sim", sim_mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_test_mod })).step);
+
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fs_mod })).step);
 }
