@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, fio_block_size);
 
 const bpb_off_bytes_per_sec: usize = 11;
 const bpb_off_sec_per_clus: usize = 13;
@@ -31,98 +33,19 @@ const fio_small_write: u32 = 4;
 const fio_reads_walk_get: u32 = 0;
 const fio_reads_walk_set: u32 = 4;
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
-const InjectDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-    reads_left: u32 = 0,
-    fail_read_lba: u64 = 0,
-    fail_write_lba: u64 = 0,
-    writes_fail: u8 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-var inject: InjectDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * fio_block_size);
-    const len: usize = @intCast(count * fio_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * fio_block_size);
-    const len: usize = @intCast(count * fio_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = fio_block_size;
-    return c.ok;
-}
-
-const state_backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.fail_read_lba != fio_lba_none and lba == d.fail_read_lba) return c.hw_error;
-    if (d.reads_left == 0) return c.hw_error;
-    if (d.reads_left != fio_reads_inf) d.reads_left -= 1;
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * fio_block_size);
-    const len: usize = @intCast(count * fio_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.writes_fail != 0) return c.hw_error;
-    if (d.fail_write_lba != fio_lba_none and lba == d.fail_write_lba) return c.hw_error;
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * fio_block_size);
-    const len: usize = @intCast(count * fio_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = fio_block_size;
-    return c.ok;
-}
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @intCast(v & byte_mask);
-    p[off + 1] = @intCast((v >> 8) & byte_mask);
-}
+const state_backend: c.Ra8FsBackend = md.backend(&disk);
+const InjectDisk = mem_disk.InjectDisk;
+const injRead = md.injRead;
+const injWrite = md.injWrite;
+const injCapacity = md.injCapacity;
+const put16 = mem_disk.put16;
 
 fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
+    disk.free();
 }
+var inject: InjectDisk = .{};
 
 fn buildFat16Volume() !void {
     freeVolume();
@@ -149,8 +72,8 @@ fn useInject(h: *c.Ra8FsMount, reads_left: u32, fail_read_lba: u64, fail_write_l
         .block_count = disk.block_count,
         .byte_count = disk.byte_count,
         .reads_left = reads_left,
-        .fail_read_lba = fail_read_lba,
-        .fail_write_lba = fail_write_lba,
+        .fail_read_lba = if (fail_read_lba == fio_lba_none) null else fail_read_lba,
+        .fail_write_lba = if (fail_write_lba == fio_lba_none) null else fail_write_lba,
         .writes_fail = writes_fail,
     };
     h.backend.read_block = injRead;
@@ -308,8 +231,8 @@ test "ra8_fs_fileio: read walk hits EOC" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
     h = null;
     const fat_byte: usize = @intCast((fat0_lba * fio_block_size) + (first_cluster * 2));
-    disk.bytes.?[fat_byte] = fio_fat16_eoc_byte;
-    disk.bytes.?[fat_byte + 1] = fio_fat16_eoc_byte;
+    disk.bytes[fat_byte] = fio_fat16_eoc_byte;
+    disk.bytes[fat_byte + 1] = fio_fat16_eoc_byte;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
     try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, "REOC.BIN", c.ra8_fs_mode_read, &f));
 

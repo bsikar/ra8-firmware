@@ -144,7 +144,7 @@ pub const ra8_io_vfs_mount = ra8_io.abi.ra8_io_vfs_mount;
 pub const ra8_io_vfs_unmount = ra8_io.abi.ra8_io_vfs_unmount;
 
 // ---- LevelX & lx_fs_backend & lx_nor_fake_ram ------------------------------
-pub const UINT = c_uint;
+pub const UINT = u32;
 pub const LX_SUCCESS: UINT = 0;
 pub const LX_NOR_FLASH = wl_nor.LX_NOR_FLASH;
 pub const lx_nor_flash_initialize = wl_nor.fw_wl_nor_initialize;

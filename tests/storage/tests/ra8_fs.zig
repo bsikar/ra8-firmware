@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, disk_block_size);
 
 const bpb_off_bytes_per_sec: usize = 11;
 const bpb_off_sec_per_clus: usize = 13;
@@ -35,59 +37,22 @@ const disk_blocks_fat12: u32 = 256;
 const disk_blocks_fat16: u32 = 8 * 1024;
 const disk_blocks_fat32: u32 = 67000;
 
-const MemDisk = struct {
-    bytes: []u8 = &.{},
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-var listdir_count: u32 = 0;
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
-    const len: usize = @as(usize, count) * disk_block_size;
-    @memcpy(buf.?[0..len], d.bytes[off..][0..len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @as(usize, @intCast(lba)) * disk_block_size;
-    const len: usize = @as(usize, count) * disk_block_size;
-    @memcpy(d.bytes[off..][0..len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *const MemDisk = @ptrCast(@alignCast(ctx));
-    block_count.?.* = d.block_count;
-    block_size.?.* = disk_block_size;
-    return c.ok;
-}
-
-const backend = c.Ra8FsBackend{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .erase_blocks = null,
-    .ctx = &disk,
-};
+const backend: c.Ra8FsBackend = md.backend(&disk);
 
 fn put16(p: ?[*]u8, off: usize, v: u16) void {
-    p.?[off] = @intCast(v & 0xFF);
-    p.?[off + 1] = @intCast((v >> 8) & 0xFF);
+    mem_disk.put16(p.?[0 .. off + 2], off, v);
 }
 
 fn put32(p: ?[*]u8, off: usize, v: u32) void {
-    p.?[off] = @intCast(v & byte_mask);
-    p.?[off + 1] = @intCast((v >> 8) & byte_mask);
-    p.?[off + 2] = @intCast((v >> 16) & byte_mask);
-    p.?[off + 3] = @intCast((v >> shift_byte3) & byte_mask);
+    mem_disk.put32(p.?[0 .. off + 4], off, v);
 }
+
+fn freeDisk() void {
+    disk.free();
+}
+var listdir_count: u32 = 0;
 
 const FatGeom = struct {
     total: u32,
@@ -106,13 +71,6 @@ fn buildVolumeGeometry(target: c.Ra8FsType) FatGeom {
         return .{ .total = disk_blocks_fat16, .spc = 1, .rsvd = 1, .fats = 2, .root_ents = 16, .fat_sz = 32, .root_clus = 0 };
     }
     return .{ .total = disk_blocks_fat32, .spc = 1, .rsvd = 32, .fats = 2, .root_ents = 0, .fat_sz = fs_fat32_sectors_per_fat, .root_clus = 2 };
-}
-
-fn freeDisk() void {
-    if (disk.bytes.len > 0) {
-        std.testing.allocator.free(disk.bytes);
-        disk.bytes = &.{};
-    }
 }
 
 fn buildVolume(target: c.Ra8FsType) !void {

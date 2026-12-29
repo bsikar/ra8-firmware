@@ -138,7 +138,7 @@ fn mockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) err.Err {
     return err.ok;
 }
 
-fn mockUsleep(usec: c_uint) c_uint {
+fn mockUsleep(usec: u32) u32 {
     seen_cs_setup_us = usec;
     logEvent(.usleep);
     return usec;

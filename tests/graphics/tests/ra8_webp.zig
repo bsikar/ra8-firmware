@@ -222,7 +222,7 @@ test "fw_webp_decode_rgba: output-size MC/DC" {
 test "fw_webp_decode_rgba: stride > INT_MAX rejected" {
     var arena = internalFreshArena();
     var fb: [fb_bytes]u8 = @splat(0);
-    const huge_stride: usize = @as(usize, @intCast(std.math.maxInt(c_int))) + 1;
+    const huge_stride: usize = @as(usize, @intCast(std.math.maxInt(i32))) + 1;
     const huge_cap: usize = @as(usize, 1) << 40;
     try std.testing.expectEqual(
         fw_err.range_check_failed,

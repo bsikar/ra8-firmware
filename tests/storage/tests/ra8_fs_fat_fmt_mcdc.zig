@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, disk_block_size);
 const fs_int = @import("fw_fs_internal.zig");
 
 const disk_block_size: u32 = 512;
@@ -22,12 +24,13 @@ const ClrCtx = struct {
     erase_ok: bool = true,
 };
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
+const backend: c.Ra8FsBackend = md.backend(&disk);
+
+fn freeVolume() void {
+    disk.free();
+}
 
 fn scratchPut16(off: usize, v: u16) void {
     c.fs_scratch[off] = @intCast(v & fmt_byte_mask);
@@ -60,45 +63,6 @@ fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err 
     const clr: *ClrCtx = @ptrCast(@alignCast(ctx.?));
     clr.write_calls += 1;
     return c.ok;
-}
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = disk_block_size;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
 }
 
 fn allocCard(blocks: u32) !void {

@@ -77,8 +77,8 @@ fn logDeinit() void {
     fw_core.log.setByteSink(null, null);
 }
 
-const CtxBufferRowFn = *const fn (?*anyopaque, ?[*]u8, u16) c_int;
-const SdioRowFn = *const fn (?*anyopaque, u32, ?[*]u8, u16, bool) c_int;
+const CtxBufferRowFn = *const fn (?*anyopaque, ?[*]u8, u16) i32;
+const SdioRowFn = *const fn (?*anyopaque, u32, ?[*]u8, u16, bool) i32;
 
 fn driveCtxBufferRow(row: CtxBufferRowFn) !void {
     var ctx: u8 = 0;
@@ -343,10 +343,10 @@ test "osi default spi configuration" {
     defer logDeinit();
     const cfg = ep.osi.esp_hosted_get_default_spi_config();
 
-    try std.testing.expectEqual(@as(c_int, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_chip_select)), cfg.pin_cs.pin);
-    try std.testing.expectEqual(@as(c_int, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_copi)), cfg.pin_mosi.pin);
-    try std.testing.expectEqual(@as(c_int, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_cipo)), cfg.pin_miso.pin);
-    try std.testing.expectEqual(@as(c_int, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_sck)), cfg.pin_sclk.pin);
+    try std.testing.expectEqual(@as(i32, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_chip_select)), cfg.pin_cs.pin);
+    try std.testing.expectEqual(@as(i32, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_copi)), cfg.pin_mosi.pin);
+    try std.testing.expectEqual(@as(i32, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_cipo)), cfg.pin_miso.pin);
+    try std.testing.expectEqual(@as(i32, esp.ra8PinPin(ep.types.ra8_esp_hosted_pin_sck)), cfg.pin_sclk.pin);
 
     try std.testing.expectEqual(cfg.pin_sclk.port, cfg.pin_cs.port);
     try std.testing.expectEqual(cfg.pin_miso.port, cfg.pin_mosi.port);

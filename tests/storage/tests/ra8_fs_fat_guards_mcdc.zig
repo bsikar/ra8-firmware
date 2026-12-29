@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, disk_block_size);
 
 const disk_block_size: u32 = 512;
 const disk_blocks_fat16: u32 = 8 * 1024;
@@ -29,55 +31,13 @@ const bpb_sig_lo: u8 = 0x55;
 const bpb_sig_hi: u8 = 0xAA;
 const byte_mask: u16 = 0xFF;
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = disk_block_size;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @intCast(v & byte_mask);
-    p[off + 1] = @intCast((v >> 8) & byte_mask);
-}
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
 
 fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
+    disk.free();
 }
 
 fn buildFat16Volume() !void {

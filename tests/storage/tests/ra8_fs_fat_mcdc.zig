@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, disk_block_size);
 
 const bpb_sig_lo: u8 = 0x55;
 const bpb_sig_hi: u8 = 0xAA;
@@ -55,68 +57,19 @@ const read_chunk: u32 = 256;
 
 const lfn_char_off = [lfn_chars_per_entry]usize{ 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: usize = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * disk_block_size);
-    const len: usize = @intCast(count * disk_block_size);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = disk_block_size;
-    return c.ok;
-}
-
-const backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @truncate(v & byte_mask);
-    p[off + 1] = @truncate((v >> 8) & byte_mask);
-}
-
-fn put32(p: []u8, off: usize, v: u32) void {
-    p[off] = @truncate(v & byte_mask);
-    p[off + 1] = @truncate((v >> 8) & byte_mask);
-    p[off + 2] = @truncate((v >> 16) & byte_mask);
-    p[off + 3] = @truncate((v >> shift_byte3) & byte_mask);
-}
+const backend: c.Ra8FsBackend = md.backend(&disk);
+const put16 = mem_disk.put16;
+const put32 = mem_disk.put32;
 
 fn freeVolume() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
+    disk.free();
 }
 
 fn allocCard(blocks: u32) !void {
     freeVolume();
-    disk.byte_count = @as(usize, blocks) * @as(usize, disk_block_size);
+    disk.byte_count = blocks * disk_block_size;
     const buf = try std.testing.allocator.alloc(u8, disk.byte_count);
     @memset(buf, 0);
     disk.bytes = buf;
@@ -125,7 +78,7 @@ fn allocCard(blocks: u32) !void {
 
 fn buildFat16Volume() !void {
     try allocCard(disk_blocks_fat16);
-    const bpb = disk.bytes.?;
+    const bpb = disk.bytes;
     put16(bpb, bpb_off_bytes_per_sec, @intCast(disk_block_size));
     bpb[bpb_off_sec_per_clus] = 1;
     put16(bpb, bpb_off_rsvd, fat16_rsvd);
@@ -188,7 +141,7 @@ test "fw_fs MC/DC: LFN name compare length arms" {
     const short11 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&short11);
     const root_off = fat16_root_lba * disk_block_size;
-    const root = disk.bytes.?[root_off .. root_off + disk_block_size];
+    const root = disk.bytes[root_off .. root_off + disk_block_size];
     plantLfnEntry(root[0..dir_entry_bytes], 1, true, csum, "AB.EPUB", lfn_term16);
     plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
 
@@ -211,7 +164,7 @@ test "fw_fs MC/DC: LFN terminator (val==0 || val==pad)" {
         try buildFat16Volume();
         var h: ?*c.Ra8FsMount = null;
         try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
-        const root = disk.bytes.?[root_off .. root_off + disk_block_size];
+        const root = disk.bytes[root_off .. root_off + disk_block_size];
         plantLfnEntry(root[0..dir_entry_bytes], 1, true, csum, "AB.EPUB", pad_val);
         plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
         var f: ?*c.Ra8FsFile = null;
@@ -238,7 +191,7 @@ test "fw_fs MC/DC: LFN order range (order<1 || order>19)" {
         try buildFat16Volume();
         var h: ?*c.Ra8FsMount = null;
         try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
-        const root = disk.bytes.?[root_off .. root_off + disk_block_size];
+        const root = disk.bytes[root_off .. root_off + disk_block_size];
         plantLfnEntry(root[0..dir_entry_bytes], tc.order, true, csum, "AB.EPUB", lfn_term16);
         plantShortEntry(root[dir_entry_bytes .. dir_entry_bytes * 2], &short11, 0);
         var f: ?*c.Ra8FsFile = null;

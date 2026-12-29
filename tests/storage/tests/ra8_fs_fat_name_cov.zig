@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("fs_test_bridge.zig");
+const mem_disk = @import("mem_disk_fixture.zig");
+const md = mem_disk.forC(c, ncov_blk_sz);
 const fs_int = @import("fw_fs_internal.zig");
 
 const ncov_sfn_name_len: usize = 11;
@@ -20,92 +22,19 @@ const ncov_fat16_spc1: u32 = 8 * 1024;
 const ncov_reads_inf: u32 = 0xFFFFFFFF;
 const byte_mask: u16 = 0xFF;
 
-const MemDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-};
-
-const InjectDisk = struct {
-    bytes: ?[]u8 = null,
-    block_count: u32 = 0,
-    byte_count: u32 = 0,
-    reads_left: u32 = 0,
-};
-
+const MemDisk = mem_disk.MemDisk;
 var disk: MemDisk = .{};
-var inject: InjectDisk = .{};
-
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * ncov_blk_sz);
-    const len: usize = @intCast(count * ncov_blk_sz);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * ncov_blk_sz);
-    const len: usize = @intCast(count * ncov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = ncov_blk_sz;
-    return c.ok;
-}
-
-const state_backend: c.Ra8FsBackend = .{
-    .read_block = memRead,
-    .write_block = memWrite,
-    .get_capacity = memCapacity,
-    .ctx = &disk,
-};
-
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (d.reads_left == 0) return c.hw_error;
-    if (d.reads_left != ncov_reads_inf) d.reads_left -= 1;
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * ncov_blk_sz);
-    const len: usize = @intCast(count * ncov_blk_sz);
-    @memcpy(buf.?[0..len], d.bytes.?[off .. off + len]);
-    return c.ok;
-}
-
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > d.block_count) return c.out_of_range;
-    const off: usize = @intCast(lba * ncov_blk_sz);
-    const len: usize = @intCast(count * ncov_blk_sz);
-    @memcpy(d.bytes.?[off .. off + len], buf.?[0..len]);
-    return c.ok;
-}
-
-fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
-    const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
-    block_count.?.* = d.block_count;
-    block_size.?.* = ncov_blk_sz;
-    return c.ok;
-}
-
-fn put16(p: []u8, off: usize, v: u16) void {
-    p[off] = @intCast(v & byte_mask);
-    p[off + 1] = @intCast((v >> 8) & byte_mask);
-}
+const state_backend: c.Ra8FsBackend = md.backend(&disk);
+const InjectDisk = mem_disk.InjectDisk;
+const injRead = md.injRead;
+const injWrite = md.injWrite;
+const injCapacity = md.injCapacity;
+const put16 = mem_disk.put16;
 
 fn freeVol() void {
-    if (disk.bytes) |buf| {
-        std.testing.allocator.free(buf);
-        disk.bytes = null;
-    }
+    disk.free();
 }
+var inject: InjectDisk = .{};
 
 fn buildFat16Vol() !void {
     freeVol();
@@ -260,8 +189,8 @@ test "dir_walk_next_sector: FAT read failure" {
 test "dir_walk_next_sector: cycle guard" {
     defer freeVol();
     try buildFat16Vol();
-    disk.bytes.?[ncov_fat1_byte_off + 4] = 0x03;
-    disk.bytes.?[ncov_fat1_byte_off + ncov_fat16_ent2_hi] = 0x00;
+    disk.bytes[ncov_fat1_byte_off + 4] = 0x03;
+    disk.bytes[ncov_fat1_byte_off + ncov_fat16_ent2_hi] = 0x00;
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&state_backend, &h));
     const saved_coc = h.?.count_of_clusters;
