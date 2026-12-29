@@ -16,6 +16,14 @@ pub const options = @import("usb_dcd_options");
 pub const is_freestanding = builtin.os.tag == .freestanding;
 pub const is_thumb = builtin.cpu.arch == .thumb;
 
+/// Gate JLink-only diagnostic history/trace rings (~700 B SRAM) off on
+/// freestanding firmware builds unless explicitly enabled via
+/// `usb_dcd_options.enable_diag`, while keeping them active on host and tests.
+pub const enable_diag: bool = if (@hasDecl(options, "enable_diag"))
+    options.enable_diag
+else
+    !is_freestanding or builtin.is_test;
+
 pub const ra8_usb_dcd_controller_id: u8 = 99;
 pub const ra8_usb_dcd_isr_prio: u8 = 8;
 pub const nvic_iser_base: usize = 0xE000E100;
@@ -163,8 +171,8 @@ pub var ctrl_out_wlen: u16 = 0;
 pub var ctrl_out_rx: u32 = 0;
 pub var ctrl_out_done: bool = false;
 pub var last_dispatched_setup_fp: u64 = 0;
-pub var dispatched_fp_ring: [4]u64 = @splat(0);
-pub var dispatched_fp_ring_idx: u8 = 0;
+pub var dispatched_fp_ring: [if (enable_diag) 4 else 0]u64 = @splat(0);
+pub var dispatched_fp_ring_idx: if (enable_diag) u8 else void = if (enable_diag) 0 else {};
 pub var state_at_dispatch: u8 = 0;
 
 pub var busreset_rearm_count: u32 = 0;
@@ -183,23 +191,23 @@ pub var last_dispatched_usbreq: u16 = 0;
 
 pub var dvst_irq_count: u32 = 0;
 pub var dvstctr0_at_first_dvst: ?u16 = null;
-pub var rhst_history: [ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
-pub var rhst_history_count: u32 = 0;
-pub var dvstctr0_history: [ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
-pub var dvstctr0_history_count: u32 = 0;
-pub var intsts1_history: [ra8_usb_dcd_rhst_hist_n]u16 = @splat(0);
-pub var dvst_state_history: [ra8_usb_dcd_rhst_hist_n]u8 = @splat(0);
-pub var dvst_state_history_count: u32 = 0;
+pub var rhst_history: [if (enable_diag) ra8_usb_dcd_rhst_hist_n else 0]u8 = @splat(0);
+pub var rhst_history_count: if (enable_diag) u32 else void = if (enable_diag) 0 else {};
+pub var dvstctr0_history: [if (enable_diag) ra8_usb_dcd_rhst_hist_n else 0]u16 = @splat(0);
+pub var dvstctr0_history_count: if (enable_diag) u32 else void = if (enable_diag) 0 else {};
+pub var intsts1_history: [if (enable_diag) ra8_usb_dcd_rhst_hist_n else 0]u16 = @splat(0);
+pub var dvst_state_history: [if (enable_diag) ra8_usb_dcd_rhst_hist_n else 0]u8 = @splat(0);
+pub var dvst_state_history_count: if (enable_diag) u32 else void = if (enable_diag) 0 else {};
 
 pub var ctrt_irq_count: u32 = 0;
 pub var intsts0_last_dispatch: u16 = 0;
 pub var intsts0_valid_count: u32 = 0;
 pub var intsts0_ctrt_count: u32 = 0;
-pub var intsts0_snapshot: [ra8_usb_dcd_intsts0_hist_n]u16 = @splat(0);
-pub var intsts0_snapshot_count: u32 = 0;
-pub var ctsq_history: [ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
+pub var intsts0_snapshot: [if (enable_diag) ra8_usb_dcd_intsts0_hist_n else 0]u16 = @splat(0);
+pub var intsts0_snapshot_count: if (enable_diag) u32 else void = if (enable_diag) 0 else {};
+pub var ctsq_history: [if (enable_diag) ra8_usb_dcd_intsts0_hist_n else 0]u8 = @splat(0);
 pub var intsts0_observed_or: u16 = 0;
-pub var dvsq_history: [ra8_usb_dcd_intsts0_hist_n]u8 = @splat(0);
+pub var dvsq_history: [if (enable_diag) ra8_usb_dcd_intsts0_hist_n else 0]u8 = @splat(0);
 pub var dcd_auto_echo_drain_ok: u32 = 0;
 pub var dcd_auto_echo_drain_skip: u32 = 0;
 pub var dcd_auto_echo_tx_ok: u32 = 0;
@@ -207,9 +215,9 @@ pub var dcd_auto_echo_tx_err: u32 = 0;
 pub var dcd_auto_echo_last_len: u16 = 0;
 
 pub var usb_irq_slot: u16 = 0;
-var trace_buf: [dcd_trace_entries]u32 = @splat(0);
-var trace_ts: [dcd_trace_entries]u32 = @splat(0);
-var trace_seq: u32 = 0;
+var trace_buf: [if (enable_diag) dcd_trace_entries else 0]u32 = @splat(0);
+var trace_ts: [if (enable_diag) dcd_trace_entries else 0]u32 = @splat(0);
+var trace_seq: if (enable_diag) u32 else void = if (enable_diag) 0 else {};
 
 // Host-test mock registers & NVIC state (dead-stripped on freestanding ARM).
 pub var host_regs_fs: soc.usb.RUsbRegs = .{};
@@ -294,6 +302,7 @@ pub inline fn nvicPend(slot: u16) void {
 
 /// Append one packed event into the JLink-readable event trace ring.
 pub fn traceEvent(kind: u8, code: u8, length: u16) void {
+    if (comptime !enable_diag) return;
     const seq = volRead(u32, &trace_seq);
     const slot: usize = @intCast(seq % dcd_trace_entries);
     const packed_word: u32 = (@as(u32, kind) << dcd_trace_kind_shift) |
@@ -305,10 +314,12 @@ pub fn traceEvent(kind: u8, code: u8, length: u16) void {
 }
 
 pub fn traceLen() u32 {
+    if (comptime !enable_diag) return 0;
     return volRead(u32, &trace_seq);
 }
 
 pub fn traceAt(slot: usize) u32 {
+    if (comptime !enable_diag) return 0;
     return volRead(u32, &trace_buf[slot]);
 }
 
@@ -358,8 +369,10 @@ fn exportDcdAndSetup() void {
     _ = &ctrl_out_rx;
     _ = &ctrl_out_done;
     _ = &last_dispatched_setup_fp;
-    _ = &dispatched_fp_ring;
-    _ = &dispatched_fp_ring_idx;
+    if (comptime enable_diag) {
+        _ = &dispatched_fp_ring;
+        _ = &dispatched_fp_ring_idx;
+    }
     _ = &state_at_dispatch;
     _ = &busreset_rearm_count;
     _ = &dcpctr_after_rearm;
@@ -379,22 +392,26 @@ fn exportHistoryAndEcho() void {
     _ = &last_dispatched_usbreq;
     _ = &dvst_irq_count;
     _ = &dvstctr0_at_first_dvst;
-    _ = &rhst_history;
-    _ = &rhst_history_count;
-    _ = &dvstctr0_history;
-    _ = &dvstctr0_history_count;
-    _ = &intsts1_history;
-    _ = &dvst_state_history;
-    _ = &dvst_state_history_count;
+    if (comptime enable_diag) {
+        _ = &rhst_history;
+        _ = &rhst_history_count;
+        _ = &dvstctr0_history;
+        _ = &dvstctr0_history_count;
+        _ = &intsts1_history;
+        _ = &dvst_state_history;
+        _ = &dvst_state_history_count;
+    }
     _ = &ctrt_irq_count;
     _ = &intsts0_last_dispatch;
     _ = &intsts0_valid_count;
     _ = &intsts0_ctrt_count;
-    _ = &intsts0_snapshot;
-    _ = &intsts0_snapshot_count;
-    _ = &ctsq_history;
     _ = &intsts0_observed_or;
-    _ = &dvsq_history;
+    if (comptime enable_diag) {
+        _ = &intsts0_snapshot;
+        _ = &intsts0_snapshot_count;
+        _ = &ctsq_history;
+        _ = &dvsq_history;
+    }
     _ = &dcd_auto_echo_drain_ok;
     _ = &dcd_auto_echo_drain_skip;
     _ = &dcd_auto_echo_tx_ok;

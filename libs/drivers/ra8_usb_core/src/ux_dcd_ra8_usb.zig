@@ -816,4 +816,18 @@ const usbx_port_tests = struct {
         try std.testing.expectEqual(fw_core.err.ok, ops.dcd_open.?(usb_pal.device_port_fs));
         try std.testing.expectEqual(state.ux_dcd_ra8_usb_state_ready, dcd.ux_dcd_ra8_usb_state());
     }
+
+    test "ux_dcd diag rings are active on host tests and record trace events" {
+        comptime std.debug.assert(state.enable_diag);
+        installPortHooks();
+        resetHarness();
+        const before = state.traceLen();
+        state.traceEvent(state.dcd_trace_kind_setup, 0x06, 0x0100);
+        try std.testing.expectEqual(before +% 1, state.traceLen());
+        const slot: usize = @intCast(before % state.dcd_trace_entries);
+        const expected: u32 = (@as(u32, state.dcd_trace_kind_setup) << state.dcd_trace_kind_shift) |
+            (@as(u32, 0x06) << state.dcd_trace_code_shift) |
+            0x0100;
+        try std.testing.expectEqual(expected, state.traceAt(slot));
+    }
 };

@@ -79,9 +79,11 @@ fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64, captured_setup: ra8_hal.u
     var setup = captured_setup;
     state.volInc(u32, &state.setup_dispatch_count);
     state.volWrite(u64, &state.last_dispatched_setup_fp, fingerprint);
-    const ring_idx = state.volRead(u8, &state.dispatched_fp_ring_idx);
-    state.volWrite(u64, &state.dispatched_fp_ring[ring_idx], fingerprint);
-    state.volWrite(u8, &state.dispatched_fp_ring_idx, (ring_idx +% 1) & 0x03);
+    if (comptime state.enable_diag) {
+        const ring_idx = state.volRead(u8, &state.dispatched_fp_ring_idx);
+        state.volWrite(u64, &state.dispatched_fp_ring[ring_idx], fingerprint);
+        state.volWrite(u8, &state.dispatched_fp_ring_idx, (ring_idx +% 1) & 0x03);
+    }
 
     if (runtime_hooks.slave()) |slave| {
         const dev = &slave.ux_system_slave_device;

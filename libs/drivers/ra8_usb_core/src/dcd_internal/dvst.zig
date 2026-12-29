@@ -23,6 +23,7 @@ pub fn mapDvsqToUxState(dvsq: u16) usize {
 }
 
 fn recordHistory(dvsq: u16) void {
+    if (comptime !state.enable_diag) return;
     const count = state.volRead(u32, &state.dvst_state_history_count);
     const dvst_slot: usize = @intCast(count % state.ra8_usb_dcd_rhst_hist_n);
     var entry_state: u8 = @intCast(state.dcd_trace_nibble);
@@ -95,10 +96,12 @@ pub fn irqDvstPrelude(speed: u8, intsts0: u16) void {
         state.dvstctr0_at_first_dvst = dvstctr0;
     }
     const rhst: u8 = @truncate(dvstctr0 & state.ra8_usb_dvsq_field_mask);
-    const rhst_cnt = state.volRead(u32, &state.rhst_history_count);
-    const hist_slot: usize = @intCast(rhst_cnt % state.ra8_usb_dcd_rhst_hist_n);
-    state.volWrite(u8, &state.rhst_history[hist_slot], rhst);
-    state.volWrite(u32, &state.rhst_history_count, rhst_cnt +% 1);
+    if (comptime state.enable_diag) {
+        const rhst_cnt = state.volRead(u32, &state.rhst_history_count);
+        const hist_slot: usize = @intCast(rhst_cnt % state.ra8_usb_dcd_rhst_hist_n);
+        state.volWrite(u8, &state.rhst_history[hist_slot], rhst);
+        state.volWrite(u32, &state.rhst_history_count, rhst_cnt +% 1);
+    }
     trackSpeed(rhst);
     handleDvst(speed, intsts0);
 }

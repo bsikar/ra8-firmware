@@ -175,16 +175,16 @@ fn llTransportSend(_: ?*anyopaque, h4_pkt: []const u8) types.BleError!void {
             const buf = ble_transport_alloc_evt(0) orelse return error.OutOfResources;
             const dst: [*]u8 = @ptrCast(buf);
             @memcpy(dst[0..payload.len], payload);
-            if (ble_transport_to_ll_cmd_impl(buf) != 0) return error.TransportFailed;
+            if (ble_transport_to_ll_cmd_impl(buf) != abi.nimble_ok) return error.TransportFailed;
         },
         h4_acl => {
             const payload = h4_pkt[1..];
             const om = ble_transport_alloc_acl_from_ll() orelse return error.OutOfResources;
-            if (os_mbuf_append(om, payload.ptr, @intCast(payload.len)) != 0) {
+            mbufAppend(om, payload.ptr, @intCast(payload.len)) catch {
                 _ = os_mbuf_free_chain(om);
                 return error.BufferTooSmall;
-            }
-            if (ble_transport_to_ll_acl_impl(om) != 0) return error.TransportFailed;
+            };
+            if (ble_transport_to_ll_acl_impl(om) != abi.nimble_ok) return error.TransportFailed;
         },
         else => return error.InvalidPacketType,
     }
@@ -295,8 +295,8 @@ fn rxEventCb(ev_opt: ?*anyopaque) void {
     }
 }
 
-fn pushRxPacket(h4_pkt: []const u8) i32 {
-    if (h4_pkt.len == 0 or h4_pkt.len > evt_buf_cap) return -1;
+fn pushRxPacket(h4_pkt: []const u8) types.BleError!void {
+    if (h4_pkt.len == 0 or h4_pkt.len > evt_buf_cap) return error.InvalidLength;
     const crit = ble_npl_hw_enter_critical();
     var found: ?usize = null;
     for (&s_rx_slots, 0..) |*slot, i| {
@@ -309,10 +309,9 @@ fn pushRxPacket(h4_pkt: []const u8) i32 {
         }
     }
     ble_npl_hw_exit_critical(crit);
-    const idx = found orelse return -1;
+    const idx = found orelse return error.OutOfResources;
     ble_npl_event_init(&s_rx_slots[idx].ev, @ptrCast(&rxEventCb), null);
     ble_npl_eventq_put(&s_dflt_eventq, &s_rx_slots[idx].ev);
-    return 0;
 }
 
 pub fn ble_transport_alloc_evt(_: i32) ?*anyopaque {
@@ -372,68 +371,82 @@ pub fn os_mbuf_len(om_opt: ?*const OsMbuf) u16 {
     return om.om_len;
 }
 
-pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
-    const om = om_opt orelse return -1;
-    if (len == 0) return 0;
-    const data: [*]const u8 = @ptrCast(data_opt orelse return -1);
-    const buf = om.om_data orelse return -1;
-    if (@as(usize, om.om_len) + @as(usize, len) > mbuf_cap) return -1;
+fn mbufAppend(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) types.BleError!void {
+    const om = om_opt orelse return error.InvalidParameter;
+    if (len == 0) return;
+    const data: [*]const u8 = @ptrCast(data_opt orelse return error.InvalidParameter);
+    const buf = om.om_data orelse return error.InvalidParameter;
+    if (@as(usize, om.om_len) + @as(usize, len) > mbuf_cap) return error.BufferTooSmall;
     @memcpy(buf[om.om_len .. om.om_len + len], data[0..len]);
     om.om_len += len;
     if (om.om_omp) |hdr| hdr.omp_len = om.om_len;
-    return 0;
+}
+
+pub fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
+    return abi.toNimbleStatus(mbufAppend(om_opt, data_opt, len));
+}
+
+fn mbufCopydata(om_opt: ?*const OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) types.BleError!void {
+    const om = om_opt orelse return error.InvalidParameter;
+    if (off < 0 or len < 0) return error.InvalidParameter;
+    const uoff: usize = @intCast(off);
+    const ulen: usize = @intCast(len);
+    if (ulen == 0) return;
+    if (uoff + ulen > om.om_len) return error.InvalidLength;
+    const src = om.om_data orelse return error.InvalidParameter;
+    const dst: [*]u8 = @ptrCast(dst_opt orelse return error.InvalidParameter);
+    @memcpy(dst[0..ulen], src[uoff .. uoff + ulen]);
 }
 
 pub fn os_mbuf_copydata(om_opt: ?*const OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) i32 {
-    const om = om_opt orelse return -1;
-    if (off < 0 or len < 0) return -1;
-    const uoff: usize = @intCast(off);
-    const ulen: usize = @intCast(len);
-    if (ulen == 0) return 0;
-    if (uoff + ulen > om.om_len) return -1;
-    const src = om.om_data orelse return -1;
-    const dst: [*]u8 = @ptrCast(dst_opt orelse return -1);
-    @memcpy(dst[0..ulen], src[uoff .. uoff + ulen]);
-    return 0;
+    return abi.toNimbleStatus(mbufCopydata(om_opt, off, len, dst_opt));
 }
 
 pub fn os_mbuf_free_chain(om_opt: ?*OsMbuf) i32 {
-    const om = om_opt orelse return 0;
+    const om = om_opt orelse return abi.nimble_ok;
     const addr = @intFromPtr(om);
     const crit = ble_npl_hw_enter_critical();
     defer ble_npl_hw_exit_critical(crit);
     for (&s_mbufs, 0..) |*slot, i| {
         if (addr == @intFromPtr(slot)) {
             s_mbuf_used[i] = false;
-            return 0;
+            return abi.nimble_ok;
         }
     }
-    return 0;
+    return abi.nimble_ok;
 }
 
-pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) i32 {
-    const buf = buf_opt orelse return -1;
+fn toHsEvt(buf_opt: ?*anyopaque) types.BleError!void {
+    const buf = buf_opt orelse return error.InvalidParameter;
     defer ble_transport_free(buf);
     const src: [*]const u8 = @ptrCast(buf);
     const params_len: usize = src[1];
-    if (2 + params_len >= evt_buf_cap) return -1;
+    if (2 + params_len >= evt_buf_cap) return error.BufferTooSmall;
     var pkt: [evt_buf_cap]u8 = undefined;
     pkt[0] = h4_evt;
     @memcpy(pkt[1 .. 3 + params_len], src[0 .. 2 + params_len]);
-    return pushRxPacket(pkt[0 .. 3 + params_len]);
+    try pushRxPacket(pkt[0 .. 3 + params_len]);
 }
 
-pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) i32 {
-    const om = om_opt orelse return -1;
+pub fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) i32 {
+    return abi.toNimbleStatus(toHsEvt(buf_opt));
+}
+
+fn toHsAcl(om_opt: ?*OsMbuf) types.BleError!void {
+    const om = om_opt orelse return error.InvalidParameter;
     defer _ = os_mbuf_free_chain(om);
     const total: usize = om.om_len;
-    if (1 + total > evt_buf_cap) return -1;
+    if (1 + total > evt_buf_cap) return error.BufferTooSmall;
     var pkt: [evt_buf_cap]u8 = undefined;
     pkt[0] = h4_acl;
     if (total > 0) {
-        if (os_mbuf_copydata(om, 0, @intCast(total), &pkt[1]) != 0) return -1;
+        try mbufCopydata(om, 0, @intCast(total), &pkt[1]);
     }
-    return pushRxPacket(pkt[0 .. 1 + total]);
+    try pushRxPacket(pkt[0 .. 1 + total]);
+}
+
+pub fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) i32 {
+    return abi.toNimbleStatus(toHsAcl(om_opt));
 }
 
 pub fn nimble_port_get_dflt_eventq() ?*anyopaque {
@@ -473,19 +486,22 @@ pub fn ble_hs_id_infer_auto(_: i32, out_addr_type_opt: ?*u8) i32 {
     return 0;
 }
 
-pub fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i32) i32 {
-    const dst = out_id_addr_opt orelse return -1;
+fn copyIdAddr(out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i32) types.BleError!void {
+    const dst = out_id_addr_opt orelse return error.InvalidParameter;
     const addr = s_host.gap_sm.ownAddr();
     @memcpy(dst[0..6], &addr.bytes);
     if (out_is_nrpa_opt) |nrpa| nrpa.* = 0;
-    return 0;
 }
 
-pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) i32 {
-    const f = fields_opt orelse return -1;
+pub fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*i32) i32 {
+    return abi.toNimbleStatus(copyIdAddr(out_id_addr_opt, out_is_nrpa_opt));
+}
+
+fn setAdvFields(fields_opt: ?[*]const u8) types.BleError!void {
+    const f = fields_opt orelse return error.InvalidParameter;
     var b = gap.AdBuilder{};
     const flags = f[0];
-    if (flags != 0) b.addFlags(flags) catch return -1;
+    if (flags != 0) try b.addFlags(flags);
 
     const uuids_ptr = readUsizeAt(f[0..if (is_64) 200 else 104], if (is_64) 8 else 4);
     const num_uuids16 = f[if (is_64) 16 else 8];
@@ -495,7 +511,7 @@ pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) i32 {
         var vals: [12]u16 = undefined;
         const n: usize = @min(num_uuids16, vals.len);
         for (0..n) |i| vals[i] = arr[i].value;
-        b.addUuid16List(vals[0..n], uuids_complete) catch return -1;
+        try b.addUuid16List(vals[0..n], uuids_complete);
     }
 
     const name_ptr = readUsizeAt(f[0..if (is_64) 200 else 104], if (is_64) 56 else 28);
@@ -503,11 +519,32 @@ pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) i32 {
     const name_complete = (f[if (is_64) 65 else 33] & 1) != 0;
     if (name_ptr != 0 and name_len > 0) {
         const ns: [*]const u8 = @ptrFromInt(name_ptr);
-        b.addName(ns[0..name_len], name_complete) catch return -1;
+        try b.addName(ns[0..name_len], name_complete);
     }
 
-    s_host.gap_sm.setAdvertisingData(b.slice()) catch return -1;
-    return 0;
+    try s_host.gap_sm.setAdvertisingData(b.slice());
+}
+
+pub fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) i32 {
+    return abi.toNimbleStatus(setAdvFields(fields_opt));
+}
+
+fn startAdv(
+    adv_params_opt: ?*const BleGapAdvParams,
+    cb_opt: ?GapEventFn,
+    cb_arg: ?*anyopaque,
+) types.BleError!void {
+    s_gap_cb = cb_opt;
+    s_gap_arg = cb_arg;
+    var p = hci.AdvParams{};
+    if (adv_params_opt) |ap| {
+        if (ap.itvl_min != 0) p.interval_min = ap.itvl_min;
+        if (ap.itvl_max != 0) p.interval_max = ap.itvl_max;
+        if (ap.channel_map != 0) p.channel_map = ap.channel_map;
+        p.filter_policy = ap.filter_policy;
+    }
+    try s_host.gap_sm.startAdvertising(p, &s_host.flow);
+    _ = try s_host.pumpTx();
 }
 
 pub fn ble_gap_adv_start(
@@ -518,33 +555,28 @@ pub fn ble_gap_adv_start(
     cb_opt: ?GapEventFn,
     cb_arg: ?*anyopaque,
 ) i32 {
-    s_gap_cb = cb_opt;
-    s_gap_arg = cb_arg;
-    var p = hci.AdvParams{};
-    if (adv_params_opt) |ap| {
-        if (ap.itvl_min != 0) p.interval_min = ap.itvl_min;
-        if (ap.itvl_max != 0) p.interval_max = ap.itvl_max;
-        if (ap.channel_map != 0) p.channel_map = ap.channel_map;
-        p.filter_policy = ap.filter_policy;
-    }
-    s_host.gap_sm.startAdvertising(p, &s_host.flow) catch return -1;
-    _ = s_host.pumpTx() catch return -1;
-    return 0;
+    return abi.toNimbleStatus(startAdv(adv_params_opt, cb_opt, cb_arg));
+}
+
+fn stopAdv() types.BleError!void {
+    try s_host.gap_sm.stopAdvertising(&s_host.flow);
+    _ = try s_host.pumpTx();
 }
 
 pub fn ble_gap_adv_stop() i32 {
-    s_host.gap_sm.stopAdvertising(&s_host.flow) catch return -1;
-    _ = s_host.pumpTx() catch return -1;
-    return 0;
+    return abi.toNimbleStatus(stopAdv());
 }
 
-pub fn ble_gap_conn_find(handle: u16, out_desc_opt: ?*BleGapConnDesc) i32 {
-    const out = out_desc_opt orelse return -1;
-    const conn = s_host.gap_sm.findConnConst(@truncate(handle)) orelse return -1;
+fn findConn(handle: u16, out_desc_opt: ?*BleGapConnDesc) types.BleError!void {
+    const out = out_desc_opt orelse return error.InvalidParameter;
+    const conn = s_host.gap_sm.findConnConst(@truncate(handle)) orelse return error.NotFound;
     out.* = .{};
     @memcpy(out.bytes[12..18], &conn.peer_addr.bytes);
     writeIntAt(u16, &out.bytes, 32, conn.handle);
-    return 0;
+}
+
+pub fn ble_gap_conn_find(handle: u16, out_desc_opt: ?*BleGapConnDesc) i32 {
+    return abi.toNimbleStatus(findConn(handle, out_desc_opt));
 }
 
 fn ensureServices() void {
@@ -567,8 +599,8 @@ pub fn ble_svc_bas_init() void {
     ensureServices();
 }
 
-pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) i32 {
-    const src = name_opt orelse return -1;
+fn setDeviceName(name_opt: ?[*:0]const u8) types.BleError!void {
+    const src = name_opt orelse return error.InvalidParameter;
     var n: usize = 0;
     while (n < s_dev_name.len - 1 and src[n] != 0) : (n += 1) {
         s_dev_name[n] = src[n];
@@ -576,21 +608,27 @@ pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) i32 {
     s_dev_name[n] = 0;
     s_dev_name_len = @intCast(n);
     if (s_services_inited and s_host.db.device_name_handle != 0) {
-        s_host.db.setValue(s_host.db.device_name_handle, s_dev_name[0..s_dev_name_len]) catch return -1;
+        try s_host.db.setValue(s_host.db.device_name_handle, s_dev_name[0..s_dev_name_len]);
     }
-    return 0;
+}
+
+pub fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) i32 {
+    return abi.toNimbleStatus(setDeviceName(name_opt));
+}
+
+fn setBatteryLevel(level: u8) types.BleError!void {
+    s_battery_pct = level;
+    if (s_services_inited and s_host.db.battery_level_handle != 0) {
+        try s_host.db.setBatteryLevel(level);
+    }
 }
 
 pub fn ble_svc_bas_battery_level_set(level: u8) i32 {
-    s_battery_pct = level;
-    if (s_services_inited and s_host.db.battery_level_handle != 0) {
-        s_host.db.setBatteryLevel(level) catch return -1;
-    }
-    return 0;
+    return abi.toNimbleStatus(setBatteryLevel(level));
 }
 
 pub fn ble_store_config_read(_: i32, _: ?*const anyopaque, _: ?*anyopaque) i32 {
-    return -1;
+    return abi.toNimbleStatus(error.NotFound);
 }
 
 pub fn ble_store_config_write(_: i32, _: ?*const anyopaque) i32 {
@@ -672,6 +710,15 @@ const runtime_tests = struct {
         var out: [4]u8 = @splat(0);
         try std.testing.expectEqual(@as(i32, 0), compat.os_mbuf_copydata(om, 0, 4, &out));
         try std.testing.expectEqualSlices(u8, &payload, &out);
-        try std.testing.expectEqual(@as(i32, 0), compat.os_mbuf_free_chain(om));
+        try std.testing.expectEqual(compat.abi.nimble_ok, compat.os_mbuf_free_chain(om));
+
+        // Verify typed internal errors translate cleanly at NimBLE C-ABI boundary.
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.os_mbuf_append(null, &payload, payload.len));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.os_mbuf_copydata(null, 0, 1, &out));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_hs_id_copy_addr(0, null, null));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_gap_adv_set_fields(null));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_gap_conn_find(0x1234, null));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_svc_gap_device_name_set(null));
+        try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_store_config_read(0, null, null));
     }
 };

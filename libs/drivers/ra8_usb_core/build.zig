@@ -7,7 +7,7 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
+fn addFreestandingChecks(b: *std.Build) void {
     // Freestanding Cortex-M85 compile check to prove zero OS/heap dependencies.
     const cm85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
@@ -49,8 +49,13 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     cm85_dcd_mod.addImport("ra8_regs", cm85_ra8_regs);
     cm85_dcd_mod.addImport("ra8_usb_pal", cm85_usb_pal);
     cm85_dcd_mod.addImport("usb_types", cm85_ux_types_mod);
+    const cm85_dcd_opts = b.addOptions();
+    cm85_dcd_opts.addOption(bool, "polled_only", false);
+    cm85_dcd_opts.addOption(bool, "ns_alias", false);
+    cm85_dcd_opts.addOption(bool, "log_info", false);
+    cm85_dcd_opts.addOption(bool, "enable_diag", false);
     cm85_dcd_mod.addImport("ra8_usb_core_runtime", cm85_compat_mod);
-    cm85_dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
+    cm85_dcd_mod.addImport("usb_dcd_options", cm85_dcd_opts.createModule());
     const cm85_inq_mod = b.createModule(.{
         .root_source_file = b.path("src/ux_device_class_storage_inquiry.zig"),
         .target = cm85_target,
@@ -175,10 +180,16 @@ pub fn build(b: *std.Build) void {
     const ra8_regs_mod = ra8_hal_dep.module("ra8_regs");
     const ra8_usb_pal_mod = b.dependency("ra8_usb_pal", .{ .target = target, .optimize = optimize }).module("ra8_usb_pal");
 
+    const enable_diag_opt = b.option(
+        bool,
+        "enable-diag",
+        "Enable USB DCD diagnostic history and trace rings",
+    ) orelse !is_freestanding;
     const dcd_opts = b.addOptions();
     dcd_opts.addOption(bool, "polled_only", false);
     dcd_opts.addOption(bool, "ns_alias", false);
     dcd_opts.addOption(bool, "log_info", false);
+    dcd_opts.addOption(bool, "enable_diag", enable_diag_opt);
     const dcd_opts_mod = dcd_opts.createModule();
 
     _ = b.addModule("ux_dcd_ra8_usb", .{
@@ -196,6 +207,6 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    addFreestandingChecks(b, dcd_opts_mod);
+    addFreestandingChecks(b);
     addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, usb_types_mod, fw_core_mod, ra8_hal_mod, ra8_regs_mod, ra8_usb_pal_mod, dcd_opts_mod);
 }
