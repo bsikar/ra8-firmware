@@ -22,7 +22,7 @@ first failing step parks the CPU.
 ## Hardware
 
 The six SDHI1_B bus pins are on port 4, pins 0..5, all routed to
-`PSEL = k_ra8_psel_sdhi`:
+`PSEL = psel_sdhi`:
 
 | Port-4 pin | SDHI signal |
 |------------|-------------|

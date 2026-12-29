@@ -13,17 +13,17 @@ across a full power cycle too.
 
 ## Hardware-verified two-boot survival (PRCR.PRC1 + SYSRESETREQ)
 
-Early failures (`rw=BAD`) came from `libs/hal/ra8_hal/src/ra8_bkup.c` issuing
+Early failures (`rw=BAD`) came from `libs/hal/ra8_hal/src/bkup.zig` issuing
 writes while SYSC `PRCR.PRC1` was locked (HUM Ch 13.1 Table 13.1 p 520-521);
 a write to a protected `VBT*` register while its group is locked is dropped
 silently. The old `OFS1.PVDAS` option-byte hypothesis is superseded: EK-RA8D2
 ties `VBATT` to `VCC`, and `VBTBKRn` is writable and retained once `PRC1` is
 unlocked and `VBTBER.VBAE = 1` is set with the >= 500 ns settle.
 
-On Boot 1 (`cause != k_ra8_reset_cause_software`), the demo verifies words
+On Boot 1 (`cause != reset_cause.software`), the demo verifies words
 `0..29`, plants the sentinel (`0x600DCAFE`) and `boot=1`, prints
 `bkup: rw=ok survived=N boot=1`, and issues `ra8_reset_software_reset()`.
-On Boot 2 (`k_ra8_reset_cause_software`), it observes the retained sentinel,
+On Boot 2 (`reset_cause.software`), it observes the retained sentinel,
 increments `boot=2`, and emits `bkup: rw=ok survived=Y boot=2` at 1 Hz.
 
 `ra8_emulator` also models `PRCR.PRC1` gating and retains `VBTBKRn`

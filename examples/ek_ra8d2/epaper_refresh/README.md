@@ -32,7 +32,7 @@ silicon would.
 
 These are **not** stock EK-RA8D2 board facts, which is why they live in the app
 rather than the board layer. They match the pins the emulator's IT8951 model
-drives; change the `k_ep_reset_pin` / `k_ep_hrdy_pin` enums (and the emulator's
+drives; change the `ep_reset_pin` / `ep_hrdy_pin` enums (and the emulator's
 matching enums) for a different carrier.
 
 | Signal        | Pin        | Direction | Notes                                  |

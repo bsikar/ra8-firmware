@@ -5,7 +5,7 @@ which covers the IWDT.
 
 First boot reads a power-on cause, arms the WWDT with reset-on-expiry, refreshes
 it for a couple of seconds, then stops. The WWDT underflows and trips an
-internal reset. The second boot reads `k_ra8_reset_cause_wdt0` back out of
+internal reset. The second boot reads `reset_cause.wdt0` back out of
 `RSTSR1.WDTRF`, prints that it was reset by the watchdog, and parks.
 
 The gate scrapes for the *second* boot's banner, so a pass requires both halves:

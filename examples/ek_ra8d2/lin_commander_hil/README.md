@@ -20,8 +20,8 @@ node** to answer subscribe frames.
 Without that partner this app exercises only the commander transmit path; a logic
 analyzer on `P801` can confirm the break / SYNC / PID / data / checksum framing at
 the UART level. The responder detection path is proven by host unit tests
-(`tests/hal/src/test_ra8_sci_lin.c`), not on silicon. Nothing off-target models the
+(`tests/hal/tests/ra8_sci_lin.zig`), not on silicon. Nothing off-target models the
 Simple-LIN registers (break-field timer, `XSR0.BFDF` detection) either.
 
-Before a real exchange will work, `k_lin_hil_break_len` (XCR2.BFLW) has to be
+Before a real exchange will work, `lin_hil_break_len` (XCR2.BFLW) has to be
 tuned to the actual SCICLK so the break is at least 13 bit-times at the bus baud.

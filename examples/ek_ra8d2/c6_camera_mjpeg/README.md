@@ -27,7 +27,7 @@ Measured on the repository rig, and the reason this app sits under
 - The same application delivered 1.50 FPS at 5 MHz, which is what the rate
   change was for.
 
-Those figures were measured when `k_c6_cam_sck_hz` was raised from 5 MHz to
+Those figures were measured when `c6_cam_sck_hz` was raised from 5 MHz to
 10 MHz and are not a claim about the current commit; a current-pass claim needs
 a dated `just hil::c6` result, as the tier README says.
 

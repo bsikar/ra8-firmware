@@ -2,7 +2,7 @@
 
 SPI_B internal-loopback test. Brings up `ra8_spi` on channel 0 at 1 MHz, mode 0,
 MSB first, then sets SPCR2.SPLP (HUM Ch 43.2.5 p 2889,
-`k_ra8_spcr2_mask_splp`) so COPI is fed back into CIPO inside the chip -- no
+`spcr2_mask_splp`) so COPI is fed back into CIPO inside the chip -- no
 external wiring, no second device.
 
 Each cycle walks a 16-byte pattern through `ra8_spi_xfer8` and compares RX

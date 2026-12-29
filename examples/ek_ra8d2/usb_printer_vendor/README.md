@@ -24,10 +24,10 @@ layers. The pure SETUP router and descriptor tables live in
 
 | Net           | Pin    | Source                          |
 |---------------|--------|---------------------------------|
-| USB_FS_VBUS   | P4_07  | `k_ra8_board_usbfs_pin_vbus`    |
-| USB_FS_VBUSEN | P5_00  | `k_ra8_board_usbfs_pin_vbusen`  |
-| USB_FS_DP     | P8_14  | `k_ra8_board_usbfs_pin_dp`      |
-| USB_FS_DM     | P8_15  | `k_ra8_board_usbfs_pin_dm`      |
+| USB_FS_VBUS   | P4_07  | `usbfs_pin_vbus`    |
+| USB_FS_VBUSEN | P5_00  | `usbfs_pin_vbusen`  |
+| USB_FS_DP     | P8_14  | `usbfs_pin_dp`      |
+| USB_FS_DM     | P8_15  | `usbfs_pin_dm`      |
 
 ## Blocked on
 

@@ -11,7 +11,7 @@ Cryptographic backend selection is made observable in test output:
 no software fallback may be reported as a hardware KAT pass.
 
 1. **Observable Backend Query:**
-   The test queries `ra8_rsip_get_backend(k_ra8_rsip_op_sha256)`. When running the
+   The test queries `ra8_rsip_get_backend(rsip_op_sha256)`. When running the
    in-tree software implementation, it emits:
    ```
    rsip sha256: backend=software KAT OK
@@ -20,7 +20,7 @@ no software fallback may be reported as a hardware KAT pass.
 
 2. **TRNG Fail-Closed Verification:**
    The RSIP-E50D TRNG has no documented public register interface; `ra8_rsip_trng_read`
-   fails closed with `k_ra8_err_not_supported`. The test verifies that this error code
+   fails closed with `err.not_supported`. The test verifies that this error code
    is returned and that the output buffer remains unmutated, rather than accepting
    canned or predictable entropy.
 

@@ -14,7 +14,7 @@ The read-only `WRITE(10)` rejection is confirmed **once at the end**: the write
 STALLs the bulk-OUT pipe, so it has to run last.
 
 `hs_host` proves one clean pass; this proves the transport stays byte-perfect
-under sustained load. `k_selftest_soak_iters` sets the soak length -- bump it
+under sustained load. `soak_iters` sets the soak length -- bump it
 for a longer endurance run.
 
 Pinout and VID/PID are identical to `usb_selftest_hs_host`. Bench use only.

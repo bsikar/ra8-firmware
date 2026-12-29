@@ -13,7 +13,7 @@
 #   (CGC clock-gate + Sleep-mode WFI) -> M33 holds the page and, on each scripted
 #   touch, bumps turn_req + pokes IPC0 -> M85 WAKES, does the heavy next-page
 #   work, acks turn_ack, re-parks -> M33 re-renders (same deterministic CRC) and
-#   sets turn_done -> repeated k_erm33_max_turns (3) times -> both cores park.
+#   sets turn_done -> repeated erm33_max_turns (3) times -> both cores park.
 #
 # What this proves, using ONLY existing ra8_emulator mechanisms (dual-core + IPC +
 # WFI + SDRAM): the M85 really parks and is woken out of WFI by the M33's IPC
@@ -39,8 +39,8 @@ set -euo pipefail
 # whole handoff cycle. Re-baseline only if the page text/font/geometry changes.
 GOLDEN_CRC="${ERM33_GOLDEN_CRC:-C0BA74D3}"
 
-# Page-turn handoffs the M33 scripts (must match k_erm33_max_turns in
-# ereader_m33.h). The M85 logs one wake banner per turn and the final verdict
+# Page-turn handoffs the M33 scripts (must match erm33_max_turns in
+# src/main.zig and src/cpu1_main.zig). The M85 logs one wake banner per turn and the final verdict
 # carries this count.
 TURNS="${ERM33_TURNS:-3}"
 

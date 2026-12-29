@@ -17,7 +17,7 @@ A single RA8D2 core cannot both clock a **blocking** controller transfer and
 service its own target at the same time, so a two-channel self-loopback would
 deadlock without target interrupts. Hence the polled dispatch path and an
 external controller on the bus. The RIIC RXI / TXI / STPI interrupt event numbers
-live in FSP `bsp_elc.h`, which is not in this tree, so the fully
+live in FSP ELC event definitions, which is not in this tree, so the fully
 interrupt-driven single-board loopback is deliberately left until those event
 numbers are pinned down and bench-checked.
 
@@ -28,4 +28,4 @@ common ground, and roughly 2.2-4.7 kOhm pull-ups to 3V3 on both lines. A
 Raspberry Pi on `/dev/i2c-1` works. The on-wire target role is unverified on
 silicon, and nothing off-target can arbitrate it: the emulator models RIIC only
 as a controller. The driver logic is covered by host MC/DC tests in
-`tests/misc/src/test_ra8_riic_peripheral.c` instead.
+`tests/misc/tests/ra8_riic_peripheral.zig` instead.

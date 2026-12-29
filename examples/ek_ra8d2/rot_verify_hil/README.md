@@ -8,7 +8,7 @@ hardware. It runs the real `ra8_rot` verify chain against a signed fixture:
 2. The anti-rollback version bind, `SHA-256(img_version_le || body_digest)`
    (T5-05).
 3. An ECDSA-P256 signature check through tf-psa-crypto against the RoT public
-   key provisioned in `ra8_rot.c`.
+   key provisioned in `libs/security/ra8_rot/src/ra8_rot.zig`.
 
 It then flips one body byte and requires the tampered image to be **rejected**,
 so the pass covers both directions.

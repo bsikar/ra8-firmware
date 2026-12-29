@@ -1,7 +1,7 @@
 # gpt_one_shot_demo
 
 Runs board timer 0 as a one-shot through the board's timer port
-(`ra8_board_timer()`, `fw_if_timer.h`). On EK-RA8D2 that is GPT channel 0 in
+(`ra8_board_timer()`, `libs/core/if/src/fw_if_timer.zig`). On EK-RA8D2 that is GPT channel 0 in
 saw-wave one-shot mode (HUM Ch 25.2.1, GTCR.MD = 001b): the counter runs up to
 the period once, reports the wrap, then stops on its own. The loop starts the
 timer, polls `fw_timer_take_wrap` and starts it again, so a bench probe can
@@ -13,7 +13,7 @@ stops -- none of which a "did it fault?" liveness check would notice.
 
 The app names no GPT register or driver call. Which chip channel and clock
 divider back board timer 0 belongs to
-`libs/boards/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_gpt_profile.c`.
+`libs/boards/ra8_board_ek_ra8d2/src/internal/gpt_profile.zig`.
 
 ## Bench status
 

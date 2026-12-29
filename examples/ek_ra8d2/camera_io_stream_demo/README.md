@@ -23,8 +23,8 @@ stand in for both the codec and the sink. This app is that consumer.
    no host fake can do.
 3. Two refusals are checked, because the bridge's own contract is mostly about
    refusing:
-   - a NULL stream returns `k_ra8_err_null_ptr` and writes nothing;
-   - a sink two bytes too small returns the sink's `k_ra8_err_no_mem` and
+   - a NULL stream returns `err.null_ptr` and writes nothing;
+   - a sink two bytes too small returns the sink's `err.no_mem` and
      reports the accepted prefix, instead of reporting a short write as
      success.
 

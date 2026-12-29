@@ -1,6 +1,6 @@
 # `ra8_box_pair_zig`
 
-Freestanding pure Zig firmware client of the `fw_box` Zig C ABI
+Freestanding pure Zig firmware client of the `fw_box` Zig ABI
 (`libs/core/fw_box/src/`), alongside
 `examples/ek_ra8d2/ra8_box_pair_c/`.
 

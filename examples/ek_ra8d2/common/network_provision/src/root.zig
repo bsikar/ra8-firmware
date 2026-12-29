@@ -16,7 +16,7 @@ pub const timeout_ms_max: u32 = 60000;
 
 pub const prefix: *const [prefix_bytes]u8 = "RA8NET1:";
 
-/// Subset of `ra8_err_t` returned by `ra8_net_provision`.
+/// Subset of `fw_core` error codes returned by `ra8_net_provision`.
 pub const Err = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,
@@ -30,7 +30,7 @@ const text_printable_min: u8 = 0x20;
 const text_delete: u8 = 0x7F;
 const psk_bytes_min: usize = 8;
 
-/// ABI-compatible credential record (`ra8_net_credentials_t`).
+/// Extern-layout credential record for `ra8_net_provision`.
 pub const Credentials = extern struct {
     ssid: [ssid_bytes_max + 1]u8 = @splat(0),
     psk: [psk_bytes_max + 1]u8 = @splat(0),
@@ -60,7 +60,7 @@ pub const UartWriteFn = *const fn (?[*]const u8, usize) u16;
 pub const UartReadFn = *const fn (?[*]u8, usize, ?*usize) u16;
 pub const WaitFn = *const fn (u32) void;
 
-/// ABI-compatible UART byte-I/O callback table (`ra8_net_provision_uart_t`).
+/// Extern-layout UART byte-I/O callback table for `ra8_net_provision`.
 pub const Uart = extern struct {
     write: ?UartWriteFn,
     read: ?UartReadFn,
@@ -68,8 +68,8 @@ pub const Uart = extern struct {
 };
 
 comptime {
-    if (@sizeOf(Credentials) != 614) @compileError("ra8_net_credentials_t size mismatch");
-    if (@alignOf(Credentials) != 2) @compileError("ra8_net_credentials_t align mismatch");
+    if (@sizeOf(Credentials) != 614) @compileError("Credentials size mismatch");
+    if (@alignOf(Credentials) != 2) @compileError("Credentials align mismatch");
     if (@offsetOf(Credentials, "ssid") != 0) @compileError("ssid offset mismatch");
     if (@offsetOf(Credentials, "psk") != 33) @compileError("psk offset mismatch");
     if (@offsetOf(Credentials, "url") != 98) @compileError("url offset mismatch");
@@ -80,7 +80,7 @@ comptime {
 
 pub const ready_prompt_bytes = "ra8_net_provision: READY v1\r\n";
 
-/// Exported NUL-terminated prompt matching `extern const char k_ra8_net_provision_ready_prompt[]`.
+/// Exported NUL-terminated ready prompt (`ra8_net_provision_ready_prompt`).
 pub const ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u8 =
     (ready_prompt_bytes ++ "\x00").*;
 

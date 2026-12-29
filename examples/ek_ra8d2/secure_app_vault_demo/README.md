@@ -8,7 +8,7 @@ Copyright (c) 2026 Brighton Sikarskie
 First consumer of `libs/security/fw_secure_app` outside the security tests.
 
 The ereader app compiles the Ring 5 secure sources, but no application in the
-tree ever includes `key_vault.h` or `ota_commit.h`. This app calls both.
+tree ever includes `libs/security/fw_secure_app/src/internal/vault.zig` or `ota.zig`. This app calls both.
 
 ## What it checks
 
@@ -29,9 +29,9 @@ tree ever includes `key_vault.h` or `ota_commit.h`. This app calls both.
 `libs/security/fw_secure_app` only carries the vault body in an off-target or
 `RA8_INSECURE_STUB_CRYPTO` image. A normal target build is fail-closed:
 `fw_key_vault_init` and every other vault entry answer
-`k_ra8_err_not_supported`, a bad slot or a 24-byte KAK reads
+`err.not_supported`, a bad slot or a 24-byte KAK reads
 `not_supported` rather than `invalid_arg`, and null pointers are still
-screened first as `k_ra8_err_null_ptr`.
+screened first as `err.null_ptr`.
 
 The `vault`, `guards` and `kak` legs probe which side they are on and check
 that contract on a fail-closed image. The digest, slot-binding and KAK
@@ -42,13 +42,13 @@ round-trip rows in the table above are therefore proved by the off-target
 
 The commit and bank-config paths are shadow registers by design: the real
 OFS3 / BTFLG write is bench-gated and brick-risky, and on a silicon build
-both calls report `k_ra8_err_not_supported`. The `ota` leg accepts either
+both calls report `err.not_supported`. The `ota` leg accepts either
 answer, so it is honest on both build flavours rather than asserting a
 behaviour only the off-target build has.
 
 That cuts both ways, and the table above says so: on silicon
-`fw_ota_commit_swap_bank` returns `k_ra8_err_not_supported` and the leg
-returns `k_ra8_ok` there, *before* the bank-config write. So the masking row,
+`fw_ota_commit_swap_bank` returns `err.not_supported` and the leg
+returns `err.ok` there, *before* the bank-config write. So the masking row,
 and the pending / second-arm rows with it, are proved by the off-target build
 only. A bench run of this app confirms the refusals, not the shadow
 behaviour.
@@ -74,4 +74,4 @@ secure_app_vault_demo: ALL PASS
 
 - `libs/security/fw_secure_app/src/internal/vault.zig`
 - `libs/security/fw_secure_app/src/internal/ota.zig`
-- `tests/security/src/test_secure_app_key_import.c`
+- `tests/security/tests/secure_app_key_import.zig`

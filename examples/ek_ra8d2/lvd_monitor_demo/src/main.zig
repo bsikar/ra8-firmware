@@ -51,8 +51,8 @@ const Ra8LvdStatus = extern struct {
 };
 
 comptime {
-    if (@sizeOf(Ra8LvdCfg) != 10) @compileError("ra8_lvd_cfg_t");
-    if (@sizeOf(Ra8LvdStatus) != 2) @compileError("ra8_lvd_status_t");
+    if (@sizeOf(Ra8LvdCfg) != 10) @compileError("Ra8LvdCfg size mismatch");
+    if (@sizeOf(Ra8LvdStatus) != 2) @compileError("Ra8LvdStatus size mismatch");
 }
 
 fn ra8_lvd_channel_init(channel: u8, cfg: *const Ra8LvdCfg) Ra8Err {

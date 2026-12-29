@@ -12,7 +12,7 @@ inference:
 2. **Ethos-U55 Vela inference (`Conv2D`) and MMIO probes:** Initializes the NPU
    through `ra8_npu`, verifies `NPU_ID` (`0x10060000`), `NPU_CONFIG`
    (`0x00003008`), and `NPU_PROT` (`0x00000000`), loads the distilled Vela
-   `.npub` container (`tools/vela/generated/ra8_npu_model_conv_int8_vela.h`),
+   `.npub` container (`tools/vela/generated/ra8_npu_model_conv_int8_vela.zig`),
    submits `QBASE`/`QSIZE`/`BASEP0..4`, verifies pre-run `QREAD == 0`, executes
    the Vela `Conv2D` command stream, verifies `STATUS.cmd_end`, post-run
    `QREAD == 0x128`, `CMD.clear_irq`, and all 256 output bytes against the

@@ -25,13 +25,13 @@ at all. This app is that consumer.
 4. Replay is repeatable: the buffer is wiped and a second capture reproduces
    the same bytes, which is what makes the memory backend usable as a fixture.
 5. The undersized-buffer refusal is real, not advisory: a buffer one byte short
-   is rejected with `k_ra8_err_invalid_size` and the buffer is left untouched.
+   is rejected with `err.invalid_size` and the buffer is left untouched.
 6. The memory backend publishes no streaming operation, so
-   `fw_audio_source_stream_start` refuses with `k_ra8_err_not_supported` and
+   `fw_audio_source_stream_start` refuses with `err.not_supported` and
    the callback never fires. The facade's null-operation branch is unreached by
    any other app, because PDM implements every operation.
 7. `fw_audio_source_stop` unbinds the handle, and a `get_info` afterwards
-   fails `k_ra8_err_not_initialized` rather than reading freed state.
+   fails `err.not_initialized` rather than reading freed state.
 
 Each leg prints its own failure line, so a run says which one broke rather than
 just failing.

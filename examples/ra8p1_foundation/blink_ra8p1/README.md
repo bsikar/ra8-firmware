@@ -5,7 +5,7 @@ that `fw_core` and `ra8_hal` compile and link for the Renesas RA8P1, not just
 the RA8D2. Everything else in this tier stands on it.
 
 The RA8P1 toolchain file includes the RA8D2 one -- identical Cortex-M85
-compiler and flags -- and adds the device define that `ra8_device.h` reads to
+compiler and flags -- and adds the device define that the Zig target config reads to
 select the RA8P1 feature set. A `#error` guard in `src/main.zig` fails the build
 loudly if it is ever configured with the RA8D2 toolchain, so the two cannot be
 confused silently.

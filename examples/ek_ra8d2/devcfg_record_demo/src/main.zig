@@ -28,7 +28,7 @@ const schema_ver: u16 = 1;
 
 comptime {
     if (@sizeOf(devcfg.FactoryToken) != 140) {
-        @compileError("DevcfgFactoryToken must match 140-byte C ABI");
+        @compileError("DevcfgFactoryToken must match 140-byte extern ABI");
     }
 }
 

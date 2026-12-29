@@ -53,18 +53,18 @@ const not_initialized: i32 = 0x10F;
 const out_of_range: i32 = 0x208;
 const null_ptr: i32 = 0x504;
 
-// Verified cortex-m85 ABI: @sizeOf(fw_cache_store_t) == 44, inited @ 41.
+// Verified cortex-m85 ABI: @sizeOf(Store) == 44, inited @ 41.
 const Ra8CacheStore = extern struct {
     raw: [44]u8 align(4) = @splat(0),
 };
 const off_store_inited: usize = 41;
 
-// Verified cortex-m85 ABI: @sizeOf(fw_cache_store_entry_t) == 16.
+// Verified cortex-m85 ABI: @sizeOf(Entry) == 16.
 const Ra8CacheStoreEntry = extern struct {
     raw: [16]u8 align(4),
 };
 
-// Verified cortex-m85 ABI: @sizeOf(fw_cache_store_reader_t) == 16, byte_len @ 12.
+// Verified cortex-m85 ABI: @sizeOf(Reader) == 16, byte_len @ 12.
 const Ra8CacheStoreReader = extern struct {
     raw: [16]u8 align(4) = @splat(0),
 };

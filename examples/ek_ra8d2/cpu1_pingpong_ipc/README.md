@@ -24,7 +24,7 @@ inside the NS SRAM window, the M33 SAU bring-up needs no separate dedicated-bank
 region.
 
 Two globals separate the failure modes. `g_cpu1_pingpong_ipc_tz_step` reaching
-`k_ra8_tz_secure_boot_step_branched` says the BLXNS landed; if it stalls short
+`tz_secure_boot_step_branched` says the BLXNS landed; if it stalls short
 of that with IPCSAR holding its value, the BLXNS is wedging and SFSR in the
 SecureFault handler says why. `g_cpu1_pingpong_match` advancing says the IPC
 channels are actually draining; if it sits at zero after a good branch, the open

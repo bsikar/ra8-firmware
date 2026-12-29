@@ -6,7 +6,7 @@ configuration and reports live status once a second. `g_lvd_ok` /
 result for a headless J-Link probe; LED1 toggles on a healthy read and LED2 on a
 below-threshold one.
 
-The safety property is the design: the response is `k_ra8_lvd_response_none`, so
+The safety property is the design: the response is `lvd_response_none`, so
 no reset, no NMI and no maskable interrupt is ever armed. Watching a brown-out
 therefore cannot reset or brick the board, which means you can lower VCC toward
 the 2.80 V threshold with a bench supply and watch `PVDmSR.DET` latch the

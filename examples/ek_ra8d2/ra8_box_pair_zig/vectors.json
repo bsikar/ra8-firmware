@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "library": "fw_box",
-  "header": "libs/core/fw_box/inc/fw_box.h",
+  "header": "libs/core/fw_box/src/fw_box.zig",
   "constants": {
     "ra8_box_none": -1,
     "ra8_box_no_colour": 0,

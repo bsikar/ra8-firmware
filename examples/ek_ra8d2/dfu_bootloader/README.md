@@ -31,7 +31,7 @@ losing power mid-update leaves the previously valid copy intact.
 
 Boot decision and state arbitration live in `libs/security/ra8_dfu` (`ra8_dfu_boot_decide_trial`,
 `ra8_dfu_boot_state_pick`) with MC/DC unit tests in
-`tests/misc/src/test_ra8_dfu_boot.c` and `libs/security/ra8_dfu/tests/`.
+`tests/misc/tests/ra8_dfu_boot.zig` and `libs/security/ra8_dfu/tests/`.
 
 1. **DFU trigger / no valid slot:** Reads and clears the one-shot no-init SRAM
    trigger (`0xDF00B007`), then validates both slots (header magic, length,
@@ -43,16 +43,16 @@ Boot decision and state arbitration live in `libs/security/ra8_dfu` (`ra8_dfu_bo
    with WDT0 disarmed.
 3. **Trial boot:** After a USB-DFU commit, `blc_device_worker` writes
    `boot_state` for the newly programmed slot with `confirmed = 0` and
-   `tries_left = k_ra8_dfu_boot_state_default_tries` (`3`) before resetting.
+   `tries_left = default_tries` (`3`) before resetting.
    While `preferred` remains unconfirmed and `tries_left > 0`:
    - `dfu_bootloader` persists `tries_left - 1` into the alternate ping-pong page
      **before** launching so even an instant fault consumes a try.
    - `dfu_bootloader` arms WDT0 (`blc_arm_trial_watchdog_or_halt()`) in
-     reset-on-expiry mode (`k_ra8_wdt_timeout_16384`, `k_ra8_wdt_clkdiv_8192`,
+     reset-on-expiry mode (`wdt_timeout_16384`, `wdt_clkdiv_8192`,
      ~2.15 s timeout at 62.5 MHz PCLKB per HUM Ch 27.2.2 Table 27.2 p 1259,
      `RSTIRQS = 1`, `SLCSTP = 0` so WFI still counts down).
    - It then verifies the image trailer (`ra8_rot_verify_image`) and launches at
-     `k_ra8_dfu_run_base`.
+     `image.layout.run_base`.
 4. **Revert on exhausted tries:** If a trial image hangs, faults, or reboots
    without calling `ra8_dfu_confirm()`, WDT0 resets the MCU (`RSTSR1.WDTRF`).
    Once `tries_left == 0` with `confirmed == 0`, the next reset skips `preferred`
@@ -85,33 +85,33 @@ always recovers the device regardless of slot or metadata contents.
 
 To run across both confirmed and trial boots without reverting:
 
-1. **Link at `k_ra8_dfu_run_base` (`0x22020000`):** Every slot is copied to SRAM
+1. **Link at `image.layout.run_base` (`0x22020000`):** Every slot is copied to SRAM
    before execution (see "One image, either slot" below). Any MRAM-writing code
    (including `ra8_dfu_confirm()`) must execute from SRAM. See
    `payload/confirm_payload.zig`, `payload/confirm_payload.ld`, and
    `scripts/build_confirm_payload.sh` for a freestanding minimal reference image
    that links `ra8_dfu`, `ra8_hal`, `fw_core`, and
-   `ra8_flash.c`.
+   `libs/hal/ra8_hal/src/flash.zig`.
 2. **Initialize or preserve flash/MRAM access and run self-test:** Call
    `ra8_flash_init()` and run post-boot health checks (clock, comms, peripheral
    sanity) before confirming.
 3. **Feed or reset past the ~2.15 s trial watchdog:** On a trial boot, WDT0 is
    latched until reset (HUM Ch 27 write-once `WDTCR`/`WDTRCR`). If startup plus
    self-test takes close to ~2.15 s, call `ra8_wdt_refresh()` /
-   `ra8_wdt_refresh_for(k_ra8_wdt0)`. Once confirmed, either continue periodic
+   `ra8_wdt_refresh_for(wdt0)`. Once confirmed, either continue periodic
    WDT0 refreshes for the remainder of that boot or trigger a clean software
    reset so the next boot starts in confirmed mode with WDT0 disarmed.
 4. **Call `ra8_dfu_confirm()`:** Marks `confirmed = 1` in the ping-pong MRAM
-   record (`k_ra8_ok`). `ra8_dfu_confirm()` is idempotent and accepts
+   record (`err.ok`). `ra8_dfu_confirm()` is idempotent and accepts
    `tries_left == 0` if called during the final trial attempt before reset.
 
 ## One image, either slot (copy-to-run)
 
 A slot is staging only. On boot the bootloader copies `img_len` body bytes to
-`k_ra8_dfu_run_base` (`0x22020000`) and branches there via `ra8_dfu_launch`, so
+`image.layout.run_base` (`0x22020000`) and branches there via `ra8_dfu_launch`, so
 one payload binary runs identically from Slot A or Slot B without position-
 independent relocation (`ROPI`/`RWPI` breaks `.rodata` interface vtables). The
-header records `entry`, but the bootloader copies only to `k_ra8_dfu_run_base`
+header records `entry`, but the bootloader copies only to `image.layout.run_base`
 and drops to DFU if `ra8_dfu_run_target_valid` rejects the header.
 
 ## Staging and emulator test scripts
