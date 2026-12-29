@@ -3,12 +3,13 @@
 //! Pure-Zig RA8 `i3c` peripheral register definitions and MMIO accessors.
 
 pub const Ra8I3cAddr = usize;
+/// HUM R01UH1065EJ Ch 38: RA8D2/RA8P1 implement a single I3C0 instance at
+/// 0x4035_F000..0x4035_F214 (there is no I3C1).
 pub const ra8_i3c0_base_addr: Ra8I3cAddr = 0x4035F000;
-pub const ra8_i3c1_base_addr: Ra8I3cAddr = 0x4035F100;
 pub const ra8_i3c_base_addr: Ra8I3cAddr = ra8_i3c0_base_addr;
 
 pub const Ra8I3cLimits = u8;
-pub const ra8_i3c_instance_count: Ra8I3cLimits = 2;
+pub const ra8_i3c_instance_count: Ra8I3cLimits = 1;
 pub const ra8_i3c_pad_after_prts: Ra8I3cLimits = 3;
 pub const ra8_i3c_pad_after_msdvad: Ra8I3cLimits = 1;
 pub const ra8_i3c_pad_after_prsst: Ra8I3cLimits = 2;

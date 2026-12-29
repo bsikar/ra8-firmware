@@ -2,6 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `sram` peripheral register definitions and MMIO accessors.
 
+const common = @import("common.zig");
+
 pub const Ra8SramAddr = usize;
 pub const ra8_sram_base_addr: Ra8SramAddr = 0x40002000;
 pub const ra8_sram_base_addr_ns: Ra8SramAddr = 0x50002000;
@@ -10,6 +12,7 @@ pub const ra8_sram_cpscu_base_ns: Ra8SramAddr = 0x50008000;
 pub const ra8_sram_data_base_addr: Ra8SramAddr = 0x22000000;
 pub const ra8_sram_data_base_ns: Ra8SramAddr = 0x32000000;
 
+/// RA8D2 4-bank SRAM geometry (HUM R01UH1065EJ Ch 58: 3x512 KiB + 1x128 KiB).
 pub const Ra8SramBankOffset = u32;
 pub const ra8_sram_bank0_data_off: Ra8SramBankOffset = 0x00000000;
 pub const ra8_sram_bank1_data_off: Ra8SramBankOffset = 0x00080000;
@@ -17,6 +20,13 @@ pub const ra8_sram_bank2_data_off: Ra8SramBankOffset = 0x00100000;
 pub const ra8_sram_bank3_data_off: Ra8SramBankOffset = 0x00180000;
 pub const ra8_sram_bank012_size: Ra8SramBankOffset = 0x00080000;
 pub const ra8_sram_bank3_size: Ra8SramBankOffset = 0x00020000;
+
+/// RA8P1 2-bank SRAM geometry (HUM R01UH1064EJ0130 Sec 2.1.1: SRAM0 1024 KiB +
+/// SRAM1 640 KiB, total 1664 KiB; SRAMSABAR0..1 active, SRAMSABAR2..3 unused).
+pub const ra8p1_sram_bank0_data_off: Ra8SramBankOffset = 0x00000000;
+pub const ra8p1_sram_bank1_data_off: Ra8SramBankOffset = 0x00100000;
+pub const ra8p1_sram_bank0_size: Ra8SramBankOffset = 0x00100000;
+pub const ra8p1_sram_bank1_size: Ra8SramBankOffset = 0x000A0000;
 
 pub const Ra8SramEccRegionOff = u32;
 pub const ra8_sram_ecc_bank0_off: Ra8SramEccRegionOff = 0x001A0000;
@@ -27,7 +37,11 @@ pub const ra8_sram_ecc_bank012_sz: Ra8SramEccRegionOff = 0x00010000;
 pub const ra8_sram_ecc_bank3_sz: Ra8SramEccRegionOff = 0x00004000;
 
 pub const Ra8SramBankCount = u8;
+/// Maximum CPSCU SRAMSABAR slot width / RA8D2 bank count (4 banks).
 pub const ra8_sram_bank_count: Ra8SramBankCount = 4;
+pub const ra8d2_sram_bank_count: Ra8SramBankCount = 4;
+/// Active SRAM bank count on RA8P1 (SRAM0 1024 KiB + SRAM1 640 KiB).
+pub const ra8p1_sram_bank_count: Ra8SramBankCount = 2;
 
 pub const Ra8SramEarPair = u8;
 pub const ra8_sram_ear_pair_count: Ra8SramEarPair = 2;
@@ -122,6 +136,8 @@ pub const ra8_sram_sabar_bank0_full: Ra8SramSabarLimit = 0x00080000;
 pub const ra8_sram_sabar_bank1_full: Ra8SramSabarLimit = 0x00100000;
 pub const ra8_sram_sabar_bank2_full: Ra8SramSabarLimit = 0x00180000;
 pub const ra8_sram_sabar_bank3_full: Ra8SramSabarLimit = 0x001A0000;
+pub const ra8p1_sram_sabar_bank0_full: Ra8SramSabarLimit = 0x00100000;
+pub const ra8p1_sram_sabar_bank1_full: Ra8SramSabarLimit = 0x001A0000;
 
 pub const Ra8SramPad = u16;
 pub const ra8_sram_pad_wtsc_to_cr: Ra8SramPad = 7;
@@ -194,4 +210,69 @@ pub inline fn ra8_sram_bank_size_bytes(bank: u8) u32 {
 
 pub inline fn ra8_sram_bank_ecc_size_bytes(bank: u8) u32 {
     return if (bank == 3) ra8_sram_ecc_bank3_sz else ra8_sram_ecc_bank012_sz;
+}
+
+/// Active SRAM bank count for `dev` (4 on RA8D2, 2 on RA8P1).
+pub inline fn ra8_sram_bank_count_for(dev: common.Ra8Device) Ra8SramBankCount {
+    return switch (dev) {
+        .ra8d2 => ra8d2_sram_bank_count,
+        .ra8p1 => ra8p1_sram_bank_count,
+        .ra8e1, .ra4t1 => 1,
+    };
+}
+
+/// Bank data offset from SRAM base for `dev`, or `null` if `bank` does not exist.
+pub inline fn ra8_sram_bank_data_off_for(dev: common.Ra8Device, bank: u8) ?Ra8SramBankOffset {
+    return switch (dev) {
+        .ra8d2 => switch (bank) {
+            0 => ra8_sram_bank0_data_off,
+            1 => ra8_sram_bank1_data_off,
+            2 => ra8_sram_bank2_data_off,
+            3 => ra8_sram_bank3_data_off,
+            else => null,
+        },
+        .ra8p1 => switch (bank) {
+            0 => ra8p1_sram_bank0_data_off,
+            1 => ra8p1_sram_bank1_data_off,
+            else => null,
+        },
+        .ra8e1, .ra4t1 => if (bank == 0) 0 else null,
+    };
+}
+
+/// Bank data size in bytes for `dev`, or `null` if `bank` does not exist.
+pub inline fn ra8_sram_bank_size_bytes_for(dev: common.Ra8Device, bank: u8) ?u32 {
+    return switch (dev) {
+        .ra8d2 => switch (bank) {
+            0, 1, 2 => ra8_sram_bank012_size,
+            3 => ra8_sram_bank3_size,
+            else => null,
+        },
+        .ra8p1 => switch (bank) {
+            0 => ra8p1_sram_bank0_size,
+            1 => ra8p1_sram_bank1_size,
+            else => null,
+        },
+        .ra8e1 => if (bank == 0) 512 * 1024 else null,
+        .ra4t1 => if (bank == 0) 40 * 1024 else null,
+    };
+}
+
+/// All-Secure SRAMSABAR boundary value for `dev`/`bank`, or `null` if unsupported.
+pub inline fn ra8_sram_sabar_full_for(dev: common.Ra8Device, bank: u8) ?Ra8SramSabarLimit {
+    return switch (dev) {
+        .ra8d2 => switch (bank) {
+            0 => ra8_sram_sabar_bank0_full,
+            1 => ra8_sram_sabar_bank1_full,
+            2 => ra8_sram_sabar_bank2_full,
+            3 => ra8_sram_sabar_bank3_full,
+            else => null,
+        },
+        .ra8p1 => switch (bank) {
+            0 => ra8p1_sram_sabar_bank0_full,
+            1 => ra8p1_sram_sabar_bank1_full,
+            else => null,
+        },
+        .ra8e1, .ra4t1 => null,
+    };
 }

@@ -201,6 +201,10 @@ test "lpm set_dpsiegr" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_lpm_set_dpsiegr(soc.lpm.ra8_lpm_dpsier_idx_2, 0x10));
     try std.testing.expectEqual(@as(u8, 0x10), soc.lpm.ra8_lpm_sysc_reg8(soc.lpm.ra8_lpm_dpsiegr2_off).*);
 
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_lpm_set_dpsiegr(soc.lpm.ra8_lpm_dpsier_idx_3, 0x05));
+    try std.testing.expectEqual(@as(u8, 0x05), soc.lpm.ra8_lpm_sysc_reg8(soc.lpm.ra8_lpm_dpsiegr3_off).*);
+    try std.testing.expectEqual(@as(u8, 0x10), soc.lpm.ra8_lpm_sysc_reg8(soc.lpm.ra8_lpm_dpsiegr2_off).*);
+
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
         hal.direct.ra8_lpm_set_dpsiegr(@as(soc.lpm.Ra8LpmDpsierIdx, 4), 0xFF),

@@ -52,7 +52,7 @@ pub fn fileName(b: *std.Build, image_name: []const u8) []const u8 {
 /// Prose substitutions embedded in generated linker script comments for each
 /// Non-Secure execution layout (`sram_run` vs `xip`).
 const sram_run_rom_comment = "Load home in Secure MRAM (flasher writes physical MRAM here).";
-const xip_rom_comment = "Execute-in-place home: OSPI flash Non-secure alias (bit[28] = 1).";
+const xip_rom_comment = "Execute-in-place home: OSPI0 CS1 window (0x9000_0000, separate CS1 aperture; SAU/IDAU controls NS attribution).";
 const sram_run_mode_doc = "This target runs from SRAM: the Secure boot copies the whole NS image MRAM->SRAM2 (Non-secure alias) after SRAMSABAR2 marks SRAM2 Non-secure, then BLXNS-es to the reset vector.";
 const xip_mode_doc = "This target runs EXECUTE-IN-PLACE: .ns_vectors/.text/.rodata/.ARM.exidx live in OSPI at VMA == LMA, and ns_reset_handler copies only .data into SRAM. The Secure boot arms XIP and BLXNS-es; it does not copy the image.";
 

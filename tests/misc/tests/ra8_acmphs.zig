@@ -24,9 +24,9 @@ const soc = @import("ra8_regs");
 
 const acmphs_probe_cmpctl: u8 = 0xFF;
 const ra8_acmphs_test_ch_first: u8 = 0;
-const ra8_acmphs_test_ch_mid: u8 = 3;
-const ra8_acmphs_test_ch_last: u8 = 5;
-const ra8_acmphs_test_ch_bad: u8 = 6;
+const ra8_acmphs_test_ch_mid: u8 = 2;
+const ra8_acmphs_test_ch_last: u8 = 3;
+const ra8_acmphs_test_ch_bad: u8 = 4;
 const ra8_acmphs_test_ch_way: u8 = 200;
 
 var acmphs_cb_count: u32 = 0;
@@ -155,7 +155,7 @@ test "acmphs channel_init no filter + invert" {
     try std.testing.expect((reg.CMPCTL & @as(u8, @intCast(soc.acmphs.ra8_acmphs_mask_cinv))) != 0);
 }
 
-test "acmphs channel_init last channel (no MSTP)" {
+test "acmphs channel_init last channel" {
     prepW42();
     const cfg = makeCfg();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_channel_init(ra8_acmphs_test_ch_last, &cfg));
@@ -226,6 +226,7 @@ test "acmphs power transition" {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_enter_stop(ra8_acmphs_test_ch_first));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_exit_stop(ra8_acmphs_test_ch_first));
 
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_channel_init(ra8_acmphs_test_ch_last, &cfg));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_enter_stop(ra8_acmphs_test_ch_last));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_exit_stop(ra8_acmphs_test_ch_last));
 

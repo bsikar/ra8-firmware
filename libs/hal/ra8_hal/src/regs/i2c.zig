@@ -8,7 +8,11 @@ pub const ra8_i2c_channel_stride: Ra8I2cAddr = 0x00000100;
 
 pub const Ra8I2cLimits = u16;
 pub const ra8_i2c_channel_count: Ra8I2cLimits = 3;
-pub const ra8_i2c_regs_block_bytes: Ra8I2cLimits = 22;
+/// HUM R01UH1065EJ Ch 39.2: ICDRR at +0x13, reserved +0x14..+0x15, ICWUR at
+/// +0x16 and ICWUR2 at +0x17 (channel 0 only), total 24 bytes.
+pub const ra8_i2c_regs_block_bytes: Ra8I2cLimits = 24;
+pub const ra8_i2c_off_icwur: Ra8I2cLimits = 0x16;
+pub const ra8_i2c_off_icwur2: Ra8I2cLimits = 0x17;
 
 pub const RI2cRegs = extern struct {
     ICCR1: u8,
@@ -31,7 +35,10 @@ pub const RI2cRegs = extern struct {
     ICBRH: u8,
     ICDRT: u8,
     ICDRR: u8,
+    _r_icwur: [2]u8,
+    /// Wakeup unit control (IIC0 channel 0 only, +0x16; reserved on ch 1..2).
     ICWUR: u8,
+    /// Wakeup unit control 2 (IIC0 channel 0 only, +0x17; reserved on ch 1..2).
     ICWUR2: u8,
 };
 
@@ -161,4 +168,16 @@ pub inline fn ra8_i2c_regs(channel: u8) ?*volatile RI2cRegs {
     if (@as(u32, @intCast(@as(u16, channel))) >= @as(u32, @intCast(@as(u16, ra8_i2c_channel_count)))) return null;
     const base: usize = @as(usize, ra8_i2c0_base_addr) + (@as(usize, channel) * @as(usize, ra8_i2c_channel_stride));
     return @ptrFromInt(@as(usize, @intCast(base)));
+}
+
+/// ICWUR exists on IIC0 (channel 0) only at +0x16 (HUM R01UH1065EJ Ch 39.2).
+pub inline fn ra8_i2c_icwur(channel: u8) ?*volatile u8 {
+    if (channel != 0) return null;
+    return @ptrFromInt(ra8_i2c0_base_addr + @as(usize, ra8_i2c_off_icwur));
+}
+
+/// ICWUR2 exists on IIC0 (channel 0) only at +0x17 (HUM R01UH1065EJ Ch 39.2).
+pub inline fn ra8_i2c_icwur2(channel: u8) ?*volatile u8 {
+    if (channel != 0) return null;
+    return @ptrFromInt(ra8_i2c0_base_addr + @as(usize, ra8_i2c_off_icwur2));
 }

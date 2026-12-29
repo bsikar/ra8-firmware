@@ -260,3 +260,64 @@ test "multi-arg MMIO pointer addresses match hardware register map" {
         @intFromPtr(soc.rsip.fields.ra8_rsip_reg32(soc.rsip.offsets.ra8_rsip_off_ctrl)),
     );
 }
+
+test "audit register geometry and device guards hold" {
+    // I3C: single I3C0 instance, no colliding I3C1 base inside I3C0 block.
+    try std.testing.expectEqual(@as(u8, 1), soc.i3c.ra8_i3c_instance_count);
+    try std.testing.expect(!@hasDecl(soc.i3c, "ra8_i3c1_base_addr"));
+    try std.testing.expect(@sizeOf(soc.i3c.RI3cRegs) > 0x100);
+
+    // AGT (2 channels) and ACMPHS (4 channels).
+    try std.testing.expectEqual(@as(u16, 2), soc.agt.ra8_agt_channel_count);
+    try std.testing.expect(soc.agt.ra8_agt(1) != null);
+    try std.testing.expectEqual(@as(?*volatile soc.agt.RAgtRegs, null), soc.agt.ra8_agt(2));
+    try std.testing.expectEqual(@as(u16, 4), soc.acmphs.ra8_acmphs_channel_count);
+    try std.testing.expect(soc.acmphs.ra8_acmphs(3) != null);
+    try std.testing.expectEqual(@as(?*volatile soc.acmphs.RAcmphsRegs, null), soc.acmphs.ra8_acmphs(4));
+
+    // RIIC: ICWUR/ICWUR2 at +0x16/+0x17, channel 0 only.
+    try std.testing.expectEqual(@as(usize, 24), @sizeOf(soc.i2c.RI2cRegs));
+    try std.testing.expectEqual(@as(usize, 0x16), @offsetOf(soc.i2c.RI2cRegs, "ICWUR"));
+    try std.testing.expectEqual(@as(usize, 0x17), @offsetOf(soc.i2c.RI2cRegs, "ICWUR2"));
+    try std.testing.expectEqual(
+        soc.i2c.ra8_i2c0_base_addr + 0x16,
+        @intFromPtr(soc.i2c.ra8_i2c_icwur(0).?),
+    );
+    try std.testing.expectEqual(
+        soc.i2c.ra8_i2c0_base_addr + 0x17,
+        @intFromPtr(soc.i2c.ra8_i2c_icwur2(0).?),
+    );
+    try std.testing.expectEqual(@as(?*volatile u8, null), soc.i2c.ra8_i2c_icwur(1));
+    try std.testing.expectEqual(@as(?*volatile u8, null), soc.i2c.ra8_i2c_icwur2(2));
+
+    // DMAC DELSR lives in R_ICU 0x4000_C280, not RDmaSharedRegs.
+    try std.testing.expect(!@hasField(soc.dmac.RDmaSharedRegs, "DELSR"));
+    try std.testing.expectEqual(@as(usize, 0x4000_C280), @intFromPtr(soc.dmac.ra8_dma_delsr(0).?));
+    try std.testing.expectEqual(@intFromPtr(soc.icu.ra8_icu_delsr(0).?), @intFromPtr(soc.dmac.ra8_dma_delsr(0).?));
+    try std.testing.expectEqual(@as(?*volatile u32, null), soc.dmac.ra8_dma_delsr(8));
+
+    // LPM DPSIEGR3 offset is 0xA34.
+    try std.testing.expectEqual(@as(u16, 0xA34), soc.lpm.ra8_lpm_dpsiegr3_off);
+
+    // SRAM profile geometry: RA8D2 (4 banks) vs RA8P1 (2 banks).
+    try std.testing.expectEqual(@as(u8, 4), soc.sram.ra8_sram_bank_count_for(.ra8d2));
+    try std.testing.expectEqual(@as(u8, 2), soc.sram.ra8_sram_bank_count_for(.ra8p1));
+    try std.testing.expectEqual(@as(?u32, 0x0010_0000), soc.sram.ra8_sram_bank_size_bytes_for(.ra8p1, 0));
+    try std.testing.expectEqual(@as(?u32, 0x000A_0000), soc.sram.ra8_sram_bank_size_bytes_for(.ra8p1, 1));
+    try std.testing.expectEqual(@as(?u32, null), soc.sram.ra8_sram_bank_size_bytes_for(.ra8p1, 2));
+    try std.testing.expectEqual(@as(?u32, 0x0010_0000), soc.sram.ra8_sram_sabar_full_for(.ra8p1, 0));
+    try std.testing.expectEqual(@as(?u32, 0x001A_0000), soc.sram.ra8_sram_sabar_full_for(.ra8p1, 1));
+    try std.testing.expectEqual(@as(?u32, null), soc.sram.ra8_sram_sabar_full_for(.ra8p1, 2));
+
+    // Device guards for RA8D2-only offsets (MSTPE27, PRCR=0x3FA, IELSR=+0x6300).
+    try std.testing.expectEqual(@as(?u16, soc.mstp.ra8_mstp_gpt4_9), soc.mstp.ra8_mstp_gpt4_9_opt(.ra8d2));
+    try std.testing.expectEqual(@as(?u16, soc.mstp.ra8_mstp_gpt4_9), soc.mstp.ra8_mstp_gpt4_9_opt(.ra8p1));
+    try std.testing.expectEqual(@as(?u16, null), soc.mstp.ra8_mstp_gpt4_9_opt(.ra8e1));
+    try std.testing.expectEqual(@as(?u16, null), soc.mstp.ra8_mstp_gpt4_9_opt(.ra4t1));
+    try std.testing.expectEqual(@as(u16, 0x3FA), soc.system.ra8_sys_prcr_off_for(.ra8d2));
+    try std.testing.expectEqual(@as(u16, 0x3FE), soc.system.ra8_sys_prcr_off_for(.ra4t1));
+    try std.testing.expectEqual(@as(u32, 0x6300), soc.icu.ra8_icu_ielsr_off_for(.ra8d2));
+    try std.testing.expectEqual(@as(u32, 0x0300), soc.icu.ra8_icu_ielsr_off_for(.ra8e1));
+    try std.testing.expectEqual(@as(u32, 0x0300), soc.icu.ra8_icu_ielsr_off_for(.ra4t1));
+    try std.testing.expectEqual(@as(usize, 0x4000_6300), @intFromPtr(soc.icu.ra8_icu_ielsr_for(.ra8e1, 0).?));
+}

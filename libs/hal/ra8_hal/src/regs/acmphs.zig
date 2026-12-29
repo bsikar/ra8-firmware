@@ -6,7 +6,8 @@ pub const Ra8AcmphsAddr = usize;
 pub const ra8_acmphs0_base_addr: Ra8AcmphsAddr = 0x40236000;
 
 pub const Ra8AcmphsLimits = u16;
-pub const ra8_acmphs_channel_count: Ra8AcmphsLimits = 6;
+/// HUM R01UH1065EJ Ch 56: RA8D2/RA8P1 implement 4 ACMPHS channels (0..3).
+pub const ra8_acmphs_channel_count: Ra8AcmphsLimits = 4;
 pub const ra8_acmphs_channel_stride: Ra8AcmphsLimits = 0x100;
 pub const ra8_acmphs_reserved_mid: Ra8AcmphsLimits = 47;
 

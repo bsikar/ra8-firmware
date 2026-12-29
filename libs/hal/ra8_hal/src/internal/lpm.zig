@@ -31,7 +31,7 @@ pub const off = struct {
     pub const hocoldocr: usize = 0xB0C;
     pub const dpsier = [4]usize{ 0xA08, 0xA0C, 0xA10, 0xA14 };
     pub const dpsifr = [4]usize{ 0xA18, 0xA1C, 0xA20, 0xA24 };
-    pub const dpsiegr = [3]usize{ 0xA28, 0xA2C, 0xA30 };
+    pub const dpsiegr = [4]usize{ 0xA28, 0xA2C, 0xA30, 0xA34 };
     /// MOCOCR, HOCOCR, LOCOCR, MOSCCR, SOSCCR in ra8_lpm_clock_t order.
     pub const clock = [5]usize{ 0x038, 0x036, 0x400, 0x032, 0xC00 };
     pub const wupen0: usize = 0x1A0;
@@ -102,9 +102,9 @@ fn sleepdeepFor(mode: u8) bool {
     return mode != 0;
 }
 
-/// DPSIEGR3 is not exposed, so index 3 lands on DPSIEGR2 as in the C.
+/// Deep Standby Interrupt Edge Register offset for bank 0..3 (HUM R01UH1065EJ Ch 11.2: DPSIEGR0..3 at 0xA28..0xA34).
 pub fn edgeOff(idx: u8) usize {
-    return off.dpsiegr[@min(idx, 2)];
+    return off.dpsiegr[@min(idx, dpsi_count - 1)];
 }
 
 fn prcrValue(cur: u16, unlock: bool) u16 {
@@ -245,7 +245,7 @@ pub fn cause(hw: anytype) u64 {
 pub fn dpsiState(hw: anytype, en: *[4]u8, fl: *[4]u8, eg: *[3]u8) void {
     for (off.dpsier, 0..) |o, i| en[i] = hw.read8(sysc + o);
     for (off.dpsifr, 0..) |o, i| fl[i] = hw.read8(sysc + o);
-    for (off.dpsiegr, 0..) |o, i| eg[i] = hw.read8(sysc + o);
+    for (off.dpsiegr[0..3], 0..) |o, i| eg[i] = hw.read8(sysc + o);
 }
 
 const std = @import("std");
@@ -355,7 +355,7 @@ test "arm_dpsier writes the enable, reads then zeroes the flag" {
         .{ .addr = sysc + 0xA10, .val = 0x1F },
         .{ .addr = sysc + 0xA20, .val = 0 },
     });
-    try std.testing.expectEqual(@as(usize, 0xA30), lpm.edgeOff(3));
+    try std.testing.expectEqual(@as(usize, 0xA34), lpm.edgeOff(3));
     try std.testing.expectEqual(@as(usize, 0xA28), lpm.edgeOff(0));
 }
 

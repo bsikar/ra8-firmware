@@ -41,6 +41,7 @@ pub const BootOptions = struct {
     cache_via_hal: bool = false,
     cgc_before_tz: bool = false,
     ns_xip: bool = false,
+    is_ra8p1: bool = false,
 };
 
 pub fn bootOptions(app: CrossApp) BootOptions {
@@ -51,6 +52,7 @@ pub fn bootOptions(app: CrossApp) BootOptions {
         .cache_via_hal = app.cache_via_hal,
         .cgc_before_tz = app.cgc_before_tz,
         .ns_xip = app.ns_xip,
+        .is_ra8p1 = std.mem.eql(u8, app.board, "libs/boards/ra8_board_ra8p1"),
     };
 }
 

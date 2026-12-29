@@ -2,6 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `icu` peripheral register definitions and MMIO accessors.
 
+const common = @import("common.zig");
+
 pub const Ra8IcuAddr = usize;
 pub const ra8_icu_base_addr: Ra8IcuAddr = 0x40006000;
 
@@ -24,7 +26,11 @@ pub const ra8_icu_off_wupen0: Ra8IcuOff = 0x61A0;
 pub const ra8_icu_off_wupen1: Ra8IcuOff = 0x61A4;
 pub const ra8_icu_off_dslpwup: Ra8IcuOff = 0x6210;
 pub const ra8_icu_off_delsr0: Ra8IcuOff = 0x6280;
+/// RA8D2/RA8P1-only IELSR0 offset (+0x6300 -> 0x4000_C300, HUM R01UH1065EJ Ch 14.2).
+/// RA8E1 and RA4T1 place IELSR0 at +0x0300 (0x4000_6300).
 pub const ra8_icu_off_ielsr0: Ra8IcuOff = 0x6300;
+pub const ra8e1_icu_off_ielsr0: Ra8IcuOff = 0x0300;
+pub const ra4t1_icu_off_ielsr0: Ra8IcuOff = 0x0300;
 
 pub const Ra8IcuIrqmd = u8;
 pub const ra8_icu_irqmd_falling: Ra8IcuIrqmd = 0;
@@ -80,6 +86,21 @@ pub inline fn ra8_icu_delsr(index: u8) ?*volatile u32 {
 pub inline fn ra8_icu_ielsr(index: u16) ?*volatile u32 {
     if (@as(u32, @intCast(index)) >= @as(u32, @intCast(ra8_icu_num_ielsr))) return null;
     return @ptrFromInt((@as(usize, ra8_icu_base_addr + ra8_icu_off_ielsr0 + (index) * @as(usize, @sizeOf(u32)))));
+}
+
+/// Device-aware IELSR0 offset (+0x6300 on RA8D2/RA8P1; +0x0300 on RA8E1/RA4T1).
+pub inline fn ra8_icu_ielsr_off_for(dev: common.Ra8Device) Ra8IcuOff {
+    return switch (dev) {
+        .ra8d2, .ra8p1 => ra8_icu_off_ielsr0,
+        .ra8e1 => ra8e1_icu_off_ielsr0,
+        .ra4t1 => ra4t1_icu_off_ielsr0,
+    };
+}
+
+/// Device-aware IELSR register pointer (prevents +0x6300 misuse on RA8E1/RA4T1).
+pub inline fn ra8_icu_ielsr_for(dev: common.Ra8Device, index: u16) ?*volatile u32 {
+    if (@as(u32, @intCast(index)) >= @as(u32, @intCast(ra8_icu_num_ielsr))) return null;
+    return @ptrFromInt(ra8_icu_base_addr + @as(usize, ra8_icu_ielsr_off_for(dev)) + (@as(usize, index) * @sizeOf(u32)));
 }
 
 pub inline fn ra8_icu_irqcr(irq_num: u8) ?*volatile u8 {

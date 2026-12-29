@@ -21,7 +21,7 @@
  * M85 Caches (arch)     off/hal    16 KiB L1 I-cache + 16 KiB L1 D-cache (RA8_BOOT_ENABLE_CACHE_MPU)
  * M33 TCM    --         (CPU1)     64 KiB CTCM + 64 KiB STCM (carved out of 2 MiB island)
  * M33 Caches --         disabled   16 KiB C-Cache + 16 KiB S-Cache (Renesas external bus caches)
- * SRAM (ECC) 0x22000000 1664 KiB   User SRAM: SRAM0 1024K (less 256 B NOINIT) + SRAM1 640K (NS_SRAM);
+ * SRAM (ECC) 0x22000000 1664 KiB   User SRAM: SRAM0 1024K (less 256 B NOINIT) + SRAM1 640K (576K NS_SRAM + 64K SRAM_CPU1);
  *                                  2048 KiB island = 1664 KiB user + 256 KiB M85 TCM + 128 KiB M33 TCM
  * SDRAM      0x68000000 64 MiB     External SDRAM (EK board ceiling)
  *
@@ -87,8 +87,8 @@ MEMORY
      * (see libs/boards/ra8_board_ek_ra8d2/src/boot/ns_usb_handoff/trustzone_init.zig) so the CPU sees them as
      * Non-Secure aliases. With RA8_TRUSTZONE_ENABLE off the linker
      * is allowed to place sections in either region freely. */
-    NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 512K   /* bit-28 NS alias of upper MRAM (RA8FW-510) */
-    NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 640K   /* bit-28 NS alias of SRAM1 upper half; unused placeholder w/ TrustZone off */
+    NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 256K   /* bit-28 NS alias of [0x0208_0000, 0x020C_0000); disjoint from MRAM_CPU1 at 0x020C_0000 */
+    NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 576K   /* bit-28 NS alias of SRAM1 [0x2210_0000, 0x2219_0000); reserves top 64K for SRAM_CPU1 at 0x2219_0000 */
 }
 
 /*
@@ -163,6 +163,11 @@ SECTIONS
      * puts that dir on the linker's search path, so it is found by bare name.
      * It is empty unless the app asked for something; see SRAM_TEXT.
      */
+    /* SRAM_TEXT bounds, always defined even when no app asked (matching ek_ra8d2). */
+    PROVIDE(g_ra8_ls_ssram_text = 0);
+    PROVIDE(g_ra8_ls_esram_text = 0);
+    PROVIDE(g_ra8_ls_sram_text_load = 0);
+
     INCLUDE fw_app_pre_text.ld
 
     /* ---- Code + const data ---- */
@@ -267,17 +272,24 @@ SECTIONS
     .option_setting_otp_pbps_sec OTP_PBPS_SEC_ADDR : { KEEP(*(.option_setting_otp_pbps_sec)) } > OFS_OTP
     .option_setting_otp_zhuk OTP_ZHUK_ADDR : { KEEP(*(.option_setting_otp_zhuk)) } > OFS_OTP
 
+    /* ---- GOT: read-only, in MRAM ----
+     * The libraries build with pic = true, so Zig code reaches externs
+     * through GOT slots. This image is statically linked at fixed addresses,
+     * so every slot is a link-time constant: keeping it in MRAM makes it valid
+     * before Reset_Handler copies .data (matching ek_ra8d2, RA8FW-691). */
+    .got : ALIGN(4)
+    {
+        *(.got)
+        *(.got.*)
+        *(.got.plt)
+    } > MRAM
+
     /* ---- Initialised data: loaded from MRAM, lives in SRAM ---- */
     .data : ALIGN(4)
     {
         g_ra8_ls_sdata = .;
         *(.data)
         *(.data.*)
-        /* The GOT is initialised data too: left outside this section it
-         * lands past g_ra8_ls_edata, and Reset_Handler never copies it. */
-        *(.got)
-        *(.got.*)
-        *(.got.plt)
         g_ra8_ls_edata = .;
     } > SRAM AT > MRAM
 
@@ -384,8 +396,11 @@ ASSERT(g_ra8_ls_ebss + g_ra8_ls_stack_size <= g_ra8_ls_stack_top,
 ASSERT(g_ra8_ls_noinit_end <= ORIGIN(NOINIT) + LENGTH(NOINIT),
        "FATAL: .noinit crash-log record overran its 256-byte NOINIT region")
 
-/* RA8FW-549: Reset_Handler copies .data from its load address. A non-empty
- * span whose load symbol came out 0 would copy from address 0 and BusFault
- * before main, so refuse to link it. */
+/* RA8FW-549: Reset_Handler copies .data and .sram_text from their load
+ * addresses. A non-empty span whose load symbol came out 0 would copy from
+ * address 0 and BusFault before main, so refuse to link it. */
 ASSERT(g_ra8_ls_edata == g_ra8_ls_sdata || g_ra8_ls_sidata != 0,
        "FATAL: .data is not empty but its load address is 0")
+ASSERT(g_ra8_ls_esram_text == g_ra8_ls_ssram_text ||
+       g_ra8_ls_sram_text_load != 0,
+       "FATAL: .sram_text is not empty but its load address is 0")

@@ -67,3 +67,24 @@ pub const ra8_drive_low: Ra8PinDrive = 0;
 pub const ra8_drive_medium: Ra8PinDrive = 1;
 pub const ra8_drive_high: Ra8PinDrive = 2;
 pub const ra8_drive_highest: Ra8PinDrive = 3;
+
+/// Supported Renesas RA devices in this repository.
+/// `ra8d2` and `ra8p1` share the dual-core RA8 register map (HUM R01UH1065EJ /
+/// R01UH1064EJ0130); `ra8e1` and `ra4t1` differ on offsets such as MSTPE27,
+/// SYSC PRCR, and ICU IELSR.
+pub const Ra8Device = enum {
+    ra8d2,
+    ra8p1,
+    ra8e1,
+    ra4t1,
+};
+
+pub inline fn supportsRa8d2Map(dev: Ra8Device) bool {
+    return dev == .ra8d2 or dev == .ra8p1;
+}
+
+pub inline fn assertRa8d2Map(comptime dev: Ra8Device, comptime feature: []const u8) void {
+    if (!supportsRa8d2Map(dev)) {
+        @compileError(feature ++ " is RA8D2/RA8P1-only and invalid on RA8E1/RA4T1");
+    }
+}

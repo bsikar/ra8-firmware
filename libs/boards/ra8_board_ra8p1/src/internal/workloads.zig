@@ -172,8 +172,12 @@ test "RA8P1 linker script keeps 64K TCM floor and single-precision FPU header" {
     try std.testing.expect(std.mem.indexOf(u8, ld, "128 KiB ECC capacity") != null);
     try std.testing.expect(std.mem.indexOf(u8, ld, "SRAM (rwx) : ORIGIN = 0x22000000, LENGTH = 1024K - 256") != null);
     try std.testing.expect(std.mem.indexOf(u8, ld, "NOINIT (rw) : ORIGIN = 0x220FFF00, LENGTH = 256") != null);
-    try std.testing.expect(std.mem.indexOf(u8, ld, "NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 640K") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ld, "NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 256K") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ld, "NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 576K") != null);
     try std.testing.expect(std.mem.indexOf(u8, ld, "SDRAM (rwx) : ORIGIN = 0x68000000, LENGTH = 64M") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ld, "PROVIDE(g_ra8_ls_ssram_text = 0);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ld, ".got : ALIGN(4)") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ld, "FATAL: .sram_text is not empty but its load address is 0") != null);
 }
 
 test "RA8P1 CPU1 linker script and memory map record M33 TCM and bus caches" {

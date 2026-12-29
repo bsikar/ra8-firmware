@@ -29,6 +29,7 @@ pub const ra8_lpm_dpsifr3_off: Ra8LpmOff = 0xA24;
 pub const ra8_lpm_dpsiegr0_off: Ra8LpmOff = 0xA28;
 pub const ra8_lpm_dpsiegr1_off: Ra8LpmOff = 0xA2C;
 pub const ra8_lpm_dpsiegr2_off: Ra8LpmOff = 0xA30;
+pub const ra8_lpm_dpsiegr3_off: Ra8LpmOff = 0xA34;
 pub const ra8_lpm_pdctrgd_off: Ra8LpmOff = 0x110;
 pub const ra8_lpm_mosccr_off: Ra8LpmOff = 0x032;
 pub const ra8_lpm_hococr_off: Ra8LpmOff = 0x036;
