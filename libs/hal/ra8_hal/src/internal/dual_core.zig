@@ -37,8 +37,8 @@ fn waitAct(hw: anytype) u16 {
     return timeout;
 }
 
-/// Argument checks, then CPU1INITVTOR, CPU1WAITCR = 0 and the keyed
-/// ACTREQ, then a bounded poll for ACT (HUM Ch 2.9.1.9 p 130).
+/// Argument checks, cache clean, CPU1INITVTOR, DSB, CPU1WAITCR = 0, DSB, and
+/// the keyed ACTREQ, then a bounded poll for ACT (HUM Ch 2.9.1.9 p 130).
 pub fn release(hw: anytype, is_cpu0: bool, entry: ?*anyopaque, sp: ?*anyopaque) u16 {
     if (entry == null or sp == null) {
         hw.logError("release: NULL entry or sp");
@@ -57,8 +57,11 @@ pub fn release(hw: anytype, is_cpu0: bool, entry: ?*anyopaque, sp: ?*anyopaque) 
         hw.logError("release: caller is not CPU0");
         return not_supported;
     }
+    hw.cacheClean();
     hw.initvtorWrite(@truncate(e));
+    hw.dsb();
     hw.waitcrWrite(0);
+    hw.dsb();
     hw.actcsrWrite(actreq_word);
     return waitAct(hw);
 }
@@ -68,6 +71,7 @@ pub fn halt(hw: anytype, is_cpu0: bool) u16 {
         hw.logError("halt: caller is not CPU0");
         return not_supported;
     }
+    hw.dsb();
     hw.waitcrWrite(waitcr_cpuwait);
     return ok;
 }
@@ -99,7 +103,7 @@ const dc = @This();
 
 const Rec = struct {
     regs: dc.Fake = .{},
-    order: [4]u8 = undefined,
+    order: [8]u8 = undefined,
     n: usize = 0,
     polls: u32 = 0,
     errors: u8 = 0,
@@ -108,6 +112,12 @@ const Rec = struct {
     fn note(r: *Rec, c: u8) void {
         r.order[r.n] = c;
         r.n += 1;
+    }
+    pub fn cacheClean(r: *Rec) void {
+        r.note('c');
+    }
+    pub fn dsb(r: *Rec) void {
+        r.note('d');
     }
     pub fn actcsrRead(r: *Rec) u16 {
         return r.regs.actcsr;
@@ -150,11 +160,11 @@ test "release rejects null, misaligned and non-CPU0 callers before any write" {
     try std.testing.expectEqual(@as(u8, 5), r.errors);
 }
 
-test "release writes INITVTOR, WAITCR, ACTCSR in order and sees ACT" {
+test "release cleans cache, barriers, writes INITVTOR, WAITCR, ACTCSR in order and sees ACT" {
     var r = Rec{};
     r.regs.waitcr = dc.waitcr_cpuwait;
     try std.testing.expectEqual(dc.ok, dc.release(&r, true, test_entry, stack));
-    try std.testing.expectEqualSlices(u8, "vwa", r.order[0..r.n]);
+    try std.testing.expectEqualSlices(u8, "cvdwda", r.order[0..r.n]);
     try std.testing.expectEqual(@as(u32, 0x020C_0000), r.regs.initvtor);
     try std.testing.expectEqual(@as(u8, 0), r.regs.waitcr);
     try std.testing.expectEqual(@as(u32, 1), r.polls);
@@ -174,6 +184,7 @@ test "halt sets CPUWAIT and isRunning follows ACT and CPUWAIT" {
     r.regs.actcsr = dc.actcsr_act;
     try std.testing.expect(dc.isRunning(&r));
     try std.testing.expectEqual(dc.ok, dc.halt(&r, true));
+    try std.testing.expectEqualSlices(u8, "dw", r.order[0..r.n]);
     try std.testing.expectEqual(dc.waitcr_cpuwait, r.regs.waitcr);
     try std.testing.expect(!dc.isRunning(&r));
     try std.testing.expectEqual(dc.not_supported, dc.halt(&r, false));

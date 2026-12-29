@@ -267,7 +267,8 @@ test "canfd init GL_OPERATION timeout" {
     const reg = soc.canfd.ra8_canfd(ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(soc.system.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDGSTS, 1));
+    // Wait 0 is GRAMINIT, wait 1 is GL_RESET, wait 2 is GL_OPERATION.
+    try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDGSTS, 2));
 
     try std.testing.expectEqual(
         fw_core.err.hw_timeout,

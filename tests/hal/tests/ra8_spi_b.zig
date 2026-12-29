@@ -217,3 +217,68 @@ test "spi_b MC/DC dispatch_spei: mask && cb" {
     hal.direct.ra8_spi_dispatch_spei(test_channel_oor);
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_deinit(test_channel_0));
 }
+
+test "spi_b dispatch_spti and dispatch_spri clear SPSR flags and notify handler" {
+    prep();
+    const cfg: ht.Ra8SpiCfg = .{
+        .baud_hz = test_baud_hz,
+        .pclka_hz = test_pclka_hz,
+        .mode = ht.ra8_spi_mode_0,
+        .lsb_first = false,
+    };
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_init(test_channel_0, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_attach_transfer_handler(test_channel_0, stubSpeiCb, @ptrFromInt(0xBEEF)));
+
+    const regs = soc.spi.ra8_spi(test_channel_0).?;
+
+    // SPTI with SPTEF set clears SPTEFC and dispatches callback with err_mask=0.
+    regs.*.SPSR = @as(u32, soc.spi.ra8_spsr_mask_sptef);
+    regs.*.SPSRC = 0;
+    spei_calls = 0;
+    spei_last_mask = 0xFF;
+    hal.direct.ra8_spi_dispatch_spti(test_channel_0);
+    try std.testing.expectEqual(@as(u32, soc.spi.ra8_spsrc_mask_sptefc), regs.*.SPSRC);
+    try std.testing.expectEqual(@as(u32, 1), spei_calls);
+    try std.testing.expectEqual(@as(u8, 0), spei_last_mask);
+
+    // SPTI with SPTEF clear does nothing.
+    regs.*.SPSR = 0;
+    regs.*.SPSRC = 0;
+    spei_calls = 0;
+    hal.direct.ra8_spi_dispatch_spti(test_channel_0);
+    try std.testing.expectEqual(@as(u32, 0), regs.*.SPSRC);
+    try std.testing.expectEqual(@as(u32, 0), spei_calls);
+
+    // SPRI with SPRF set clears SPRFC and dispatches callback with err_mask=0.
+    regs.*.SPSR = @as(u32, soc.spi.ra8_spsr_mask_sprf);
+    regs.*.SPSRC = 0;
+    spei_calls = 0;
+    spei_last_mask = 0xFF;
+    hal.direct.ra8_spi_dispatch_spri(test_channel_0);
+    try std.testing.expectEqual(@as(u32, soc.spi.ra8_spsrc_mask_sprfc), regs.*.SPSRC);
+    try std.testing.expectEqual(@as(u32, 1), spei_calls);
+    try std.testing.expectEqual(@as(u8, 0), spei_last_mask);
+
+    // SPRI with SPRF clear does nothing.
+    regs.*.SPSR = 0;
+    regs.*.SPSRC = 0;
+    spei_calls = 0;
+    hal.direct.ra8_spi_dispatch_spri(test_channel_0);
+    try std.testing.expectEqual(@as(u32, 0), regs.*.SPSRC);
+    try std.testing.expectEqual(@as(u32, 0), spei_calls);
+
+    // Null handler still clears flags safely; out-of-range channel is a no-op.
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_attach_transfer_handler(test_channel_0, null, null));
+    regs.*.SPSR = @as(u32, soc.spi.ra8_spsr_mask_sptef);
+    regs.*.SPSRC = 0;
+    hal.direct.ra8_spi_dispatch_spti(test_channel_0);
+    try std.testing.expectEqual(@as(u32, soc.spi.ra8_spsrc_mask_sptefc), regs.*.SPSRC);
+    regs.*.SPSR = @as(u32, soc.spi.ra8_spsr_mask_sprf);
+    regs.*.SPSRC = 0;
+    hal.direct.ra8_spi_dispatch_spri(test_channel_0);
+    try std.testing.expectEqual(@as(u32, soc.spi.ra8_spsrc_mask_sprfc), regs.*.SPSRC);
+    hal.direct.ra8_spi_dispatch_spti(test_channel_oor);
+    hal.direct.ra8_spi_dispatch_spri(test_channel_oor);
+
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_deinit(test_channel_0));
+}

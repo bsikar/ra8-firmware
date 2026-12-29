@@ -32,6 +32,7 @@ const Hw = struct {
         common.logErrorVal(tag, "Error", err);
     }
     pub const infoVal = common.Log(tag).infoVal;
+    pub const dsb = common.Ops(tag).dsb;
 };
 
 pub fn ra8_dmac_start(channel: u8, cfg: ?*const dma.Config) u16 {

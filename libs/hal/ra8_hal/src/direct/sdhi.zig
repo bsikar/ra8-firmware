@@ -13,6 +13,11 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
         const tag: [:0]const u8 = "SDHI";
         const ok = common.ok;
         const hosted = common.hosted;
+        /// W0C flag bits in SD_INFO1 (HUM Ch 47.2.10 p 3129-3130, R01UH1065EJ):
+        /// RSPEND (0), ACEND (2), SDCDRM (3), SDCDIN (4), SDD3RM (8), SDD3IN (9).
+        /// Reserved bits must be written 0; un-cleared W0C flags must be written 1.
+        const info1_acend_mask: u32 = 0x0000_0004;
+        const info1_w0c_mask: u32 = 0x0000_031D;
 
         const EventFn = *const fn (ctx: ?*anyopaque, instance: u8, status_mask: u32) void;
 
@@ -46,7 +51,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             if (!pollBit(&reg.SD_INFO1, sdhi.info1_rspend_mask, sdhi.cmd_spin)) {
                 return common.err_hw_timeout;
             }
-            reg.SD_INFO1 = reg.SD_INFO1 & ~sdhi.info1_rspend_mask;
+            reg.SD_INFO1 = info1_w0c_mask & ~sdhi.info1_rspend_mask;
             return ok;
         }
 
@@ -65,7 +70,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
                 const stop_err = sendDataCmd(reg, sdhi.cmd_stop_transmission, 0);
                 if (stop_err != ok) return logErr(stop_err, "block_xfer: CMD12 timeout");
             }
-            reg.SD_INFO1 = 0;
+            reg.SD_INFO1 = info1_w0c_mask & ~(sdhi.info1_rspend_mask | info1_acend_mask);
             reg.SD_INFO2 = 0;
             return ok;
         }
@@ -120,7 +125,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
                 out_rsp[2] = reg.SD_RSP54;
                 out_rsp[3] = reg.SD_RSP76;
             }
-            reg.SD_INFO1 = reg.SD_INFO1 & ~sdhi.info1_rspend_mask;
+            reg.SD_INFO1 = info1_w0c_mask & ~sdhi.info1_rspend_mask;
             return ok;
         }
 
@@ -178,7 +183,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
 
         pub fn ra8_sdhi_clear_status(instance: u8, mask: u32) u16 {
             const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
-            reg.SD_INFO1 = reg.SD_INFO1 & ~mask;
+            reg.SD_INFO1 = info1_w0c_mask & ~mask;
             return ok;
         }
 
@@ -195,7 +200,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             const mask = reg.SD_INFO1;
             const cb = event_fn;
             const ctx = event_ctx;
-            reg.SD_INFO1 = 0;
+            reg.SD_INFO1 = info1_w0c_mask & ~mask;
             if (cb) |f| f(ctx, instance, mask);
         }
 

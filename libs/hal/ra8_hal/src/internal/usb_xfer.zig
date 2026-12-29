@@ -172,7 +172,9 @@ fn drainSetupRegs(reg: anytype, out: *core.SetupPacket) void {
     out.w_value = reg.read16(core.off_usbval);
     out.w_index = reg.read16(core.off_usbindx);
     out.w_length = reg.read16(core.off_usbleng);
-    reg.write16(core.off_intsts0, reg.read16(core.off_intsts0) & ~intsts0_mask_valid);
+    // Race-free W0C clear of VALID only; write 1 to all other bits
+    // (HUM Ch 36.2.16 p 1987 Note 1, R01UH1065EJ).
+    reg.write16(core.off_intsts0, ~intsts0_mask_valid);
 }
 
 pub fn readSetupIfValid(ops: anytype, speed: u8, out_setup: ?*core.SetupPacket) u16 {
@@ -308,4 +310,18 @@ test "queueIn, dcpInData, queueOut, rearm/park, setup, controlResponse" {
     try std.testing.expectEqual(@as(u8, 0x06), setup.b_request);
     try std.testing.expectEqual(@as(u16, 0), xfer.controlResponse(&ops, 0, true));
     try std.testing.expectEqual(xfer.dcpctr_ccpl, ops.fs.read16(0x060));
+}
+
+test "drainSetupRegs clears VALID via race-free W0C write ~VALID" {
+    var ops = FakeOps{};
+    var setup: SetupPacket = undefined;
+    // Only VALID is set; other W0C bits (CTRT/DVST/SOFR/RESM/VBINT) are 0.
+    ops.fs.write16(0x040, xfer.intsts0_mask_valid);
+    ops.fs.write16(0x054, 0x0500);
+    try std.testing.expectEqual(@as(u16, 0), xfer.readSetupIfValid(&ops, 0, @ptrCast(&setup)));
+    try std.testing.expectEqual(~xfer.intsts0_mask_valid, ops.fs.read16(0x040));
+
+    ops.fs.write16(0x040, 0x0000);
+    try std.testing.expectEqual(@as(u16, 0), xfer.readSetupUnconditional(&ops, 0, @ptrCast(&setup)));
+    try std.testing.expectEqual(~xfer.intsts0_mask_valid, ops.fs.read16(0x040));
 }
