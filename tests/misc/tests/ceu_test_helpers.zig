@@ -3,15 +3,15 @@
 
 //! Pure-Zig CEU & camera test helpers for `tests/misc/tests/ra8_{camera,ceu}*.zig`.
 
-const fw_core = @import("fw_core");
-const err = fw_core.err;
+const err = @import("fw_core").err;
+const common = @import("hal_mock_common.zig");
 const hal = @import("ra8_hal");
 const board = @import("ra8_board_ek_ra8d2");
 const ra8_io = @import("ra8_io");
 const fw_jpeg = @import("fw_jpeg");
 const mocks = @import("ra8_test_mocks");
 
-pub const Ra8Err = err.Err;
+pub const Ra8Err = common.Ra8Err;
 pub const ok = err.ok;
 pub const no_mem = err.no_mem;
 pub const invalid_arg = err.invalid_arg;
@@ -32,18 +32,12 @@ pub const ra8_fake_mmio_satisfy_after = mocks.ra8_fake_mmio_satisfy_after;
 pub const ra8_mstp_init = hal.abi.ra8_mstp_init;
 pub const ra8_cgc_get_clock_hz = hal.abi.ra8_cgc_get_clock_hz;
 
-pub const Ra8PortPin = u16;
+pub const Ra8PortPin = common.Ra8PortPin;
 pub const ra8_clock_id_pclkd: u8 = 6;
 pub const ra8_psel_ceu: u8 = 0x0F;
-pub inline fn RA8_PIN(port: anytype, pin: anytype) Ra8PortPin {
-    return (@as(u16, @intCast(port)) << 8) | @as(u16, @intCast(pin));
-}
-pub inline fn RA8_PIN_PORT(p: anytype) u8 {
-    return @intCast((@as(u16, @intCast(p)) >> 8) & 0xFF);
-}
-pub inline fn RA8_PIN_PIN(p: anytype) u8 {
-    return @intCast(@as(u16, @intCast(p)) & 0xFF);
-}
+pub const RA8_PIN = common.RA8_PIN;
+pub const RA8_PIN_PORT = common.RA8_PIN_PORT;
+pub const RA8_PIN_PIN = common.RA8_PIN_PIN;
 
 pub const ra8_board_cam_d0: Ra8PortPin = board.camera.pins.d0;
 pub const ra8_board_cam_d7: Ra8PortPin = board.camera.pins.d7;
