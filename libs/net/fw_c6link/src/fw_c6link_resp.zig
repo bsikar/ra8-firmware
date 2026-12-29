@@ -7,7 +7,7 @@
 //! stays in C for now (RA8FW-644).
 
 const Err = @import("abi_err.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 
 const c = header.c;
 

@@ -9,7 +9,7 @@ const std = @import("std");
 const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 const rpc_wait = @import("internal/rpc_wait.zig");
 const tlv = @import("internal/tlv.zig");
 

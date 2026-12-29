@@ -11,8 +11,8 @@ fn absentSlot(slot: [:0]const u8) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
-        "%s: transport not present on this board",
-        slot.ptr,
+        "{s}: transport not present on this board",
+        .{slot},
     );
     return abi.RET_FAIL;
 }

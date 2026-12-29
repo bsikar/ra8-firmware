@@ -62,10 +62,8 @@ fn eventWifiPost(
     return osiDispatchEvent(event_base_wifi, event_id, event_data, event_data_size);
 }
 
-fn hPrintf(level: i32, tag: ?[*:0]const u8, format: ?[*:0]const u8, ...) callconv(.c) void {
-    var ap = @cVaStart();
-    defer @cVaEnd(&ap);
-    abi.logVwrite(level, tag, format, abi.va.fromLocal(&ap));
+fn hPrintf(level: i32, tag: ?[*:0]const u8, msg: ?[*:0]const u8) void {
+    abi.logWritePlain(level, tag, msg);
 }
 
 fn hInitHook() void {
@@ -74,6 +72,7 @@ fn hInitHook() void {
             abi.ESP_LOG_ERROR,
             esp_hosted_tag,
             "core started before ra8_esp_hosted_port_init",
+            .{},
         );
         return;
     }
@@ -85,6 +84,7 @@ fn hRestartHost() i32 {
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
         "core asked for a host restart; declined by policy",
+        .{},
     );
     return abi.RET_FAIL;
 }
@@ -99,10 +99,8 @@ fn hConfigHostPowerSave(
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,
-        "host power save %u not enabled (pin %u level %d)",
-        @as(u32, power_save_type),
-        @as(u32, gpio_num),
-        level,
+        "host power save {d} not enabled (pin {d} level {d})",
+        .{ power_save_type, gpio_num, level },
     );
     return abi.RET_FAIL;
 }
@@ -111,8 +109,8 @@ fn hStartHostPowerSave(power_save_type: u32) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,
-        "host power save %u not enabled",
-        @as(u32, power_save_type),
+        "host power save {d} not enabled",
+        .{power_save_type},
     );
     return abi.RET_FAIL;
 }

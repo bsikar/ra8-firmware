@@ -21,7 +21,6 @@ const t_osi_lines_dual: u32 = 2;
 const t_osi_lines_quad: u32 = 4;
 const t_osi_event_id: i32 = 7;
 const t_osi_spi_mode: u8 = 3;
-const t_osi_printf_arg: c_int = 9;
 const t_osi_all_bits: u8 = 0xFF;
 
 const EventRecord = struct {
@@ -331,7 +330,7 @@ test "osi full binder and non-slice rows" {
     try std.testing.expectEqual(@as(i32, 3), event.event_id);
     try std.testing.expectEqual(err.ok, ep.osi.ra8_esp_hosted_port_set_event_cb(null, null));
 
-    table._h_printf.?(1, "H_t", "row %d", t_osi_printf_arg);
+    table._h_printf.?(1, "H_t", "row 9");
     table._h_hosted_init_hook.?();
 
     try std.testing.expectEqual(ep.types.RET_FAIL, table._h_restart_host.?());

@@ -9,7 +9,7 @@ const Err = @import("abi_err.zig");
 const field = @import("fw_c6link_field.zig");
 const resp_mod = @import("fw_c6link_resp.zig");
 const rpc_call = @import("fw_c6link_call.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 const sta_policy = @import("internal/sta_policy.zig");
 
 const c = header.c;

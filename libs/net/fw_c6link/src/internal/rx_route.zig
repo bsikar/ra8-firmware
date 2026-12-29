@@ -30,7 +30,7 @@ pub const If = struct {
 /// The one consumer a frame is offered to.
 ///
 /// `priv` handles `ESP_PRIV_IF` frames: validated `ESP_PRIV_EVENT_INIT`
-/// boot announcements are emitted as `k_ra8_c6link_event_boot` (RA8FW-276),
+/// boot announcements are emitted as `EventKind.boot` (RA8FW-276),
 /// while any non-INIT payload falls back to `unrouted` counting.
 pub const Route = enum(u8) {
     rpc = 0,

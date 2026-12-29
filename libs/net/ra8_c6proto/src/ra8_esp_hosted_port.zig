@@ -67,11 +67,11 @@ fn configureSideband() abi.Ra8Err {
     const dr = abi.ra8_esp_hosted_pin_data_ready;
 
     if (cfg_gpio(sidebandPort(hs), sidebandPin(hs), abi.H_GPIO_MODE_DEF_INPUT) != abi.RET_OK) {
-        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "handshake pin would not configure as an input");
+        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "handshake pin would not configure as an input", .{});
         return abi.gpio_conflict;
     }
     if (cfg_gpio(sidebandPort(dr), sidebandPin(dr), abi.H_GPIO_MODE_DEF_INPUT) != abi.RET_OK) {
-        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "data-ready pin would not configure as an input");
+        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "data-ready pin would not configure as an input", .{});
         return abi.gpio_conflict;
     }
     return abi.ok;
@@ -113,7 +113,7 @@ pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) abi.Ra
 
     const pin_err = portPinsCheck();
     if (pin_err != abi.ok) {
-        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "pin map is not self-consistent");
+        abi.ra8_esp_hosted_log_write(abi.ESP_LOG_ERROR, esp_hosted_tag, "pin map is not self-consistent", .{});
         return pin_err;
     }
 
@@ -127,9 +127,8 @@ pub fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg) abi.Ra
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_INFO,
         esp_hosted_tag,
-        "esp-hosted port up on SCI%u at %u Hz",
-        @as(u32, cfg.sci_channel),
-        @as(u32, cfg.sck_hz),
+        "esp-hosted port up on SCI{d} at {d} Hz",
+        .{ cfg.sci_channel, cfg.sck_hz },
     );
     return abi.ok;
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Runtime-filtered log bridge from esp-hosted onto `fw_core` `ra8_log`.
+//! Runtime-filtered pure-Zig log bridge from esp-hosted onto `fw_core` `ra8_log`.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
@@ -39,29 +39,34 @@ pub fn logAccepts(level: i32) bool {
     return (level > abi.ESP_LOG_NONE) and (level <= log_level);
 }
 
-pub fn logVwrite(
+pub fn logWritePlain(
     level: i32,
     tag: ?[*:0]const u8,
-    fmt_opt: ?[*:0]const u8,
-    ap_in: abi.va.CValistParam,
+    msg_opt: ?[*:0]const u8,
 ) void {
     if (!logAccepts(level)) return;
-    const fmt = fmt_opt orelse return;
+    const msg = msg_opt orelse return;
+    const src = std.mem.sliceTo(msg, 0);
 
     var line: [line_max]u8 = @splat(0);
-    _ = fmt_core.vformat(&line, std.mem.sliceTo(fmt, 0), ap_in);
+    const n = @min(src.len, line.len - 1);
+    @memcpy(line[0..n], src[0..n]);
+    line[n] = 0;
     emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub fn ra8_esp_hosted_log_write(
     level: i32,
     tag: ?[*:0]const u8,
-    fmt: ?[*:0]const u8,
-    ...,
-) callconv(.c) void {
-    var ap = @cVaStart();
-    defer @cVaEnd(&ap);
-    logVwrite(level, tag, fmt, abi.va.fromLocal(&ap));
+    comptime fmt_opt: ?[]const u8,
+    args: anytype,
+) void {
+    if (!logAccepts(level)) return;
+    const fmt = fmt_opt orelse return;
+
+    var line: [line_max]u8 = @splat(0);
+    _ = fmt_core.format(&line, fmt, args);
+    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub fn ra8_esp_hosted_log_hexdump(
@@ -117,10 +122,8 @@ pub fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) void {
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_INFO,
         default_tag.ptr,
-        "%s: pool free %u bytes in %u fragments",
-        label orelse "(unnamed)",
-        @as(u32, available),
-        @as(u32, fragments),
+        "{s}: pool free {d} bytes in {d} fragments",
+        .{ std.mem.sliceTo(label orelse "(unnamed)", 0), available, fragments },
     );
 }
 
@@ -128,8 +131,7 @@ pub fn ra8_esp_hosted_alloc_failed(func: ?[*:0]const u8, bytes: usize) void {
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         default_tag.ptr,
-        "%s: pool cannot serve %zu bytes",
-        func orelse "(unnamed)",
-        bytes,
+        "{s}: pool cannot serve {d} bytes",
+        .{ std.mem.sliceTo(func orelse "(unnamed)", 0), bytes },
     );
 }

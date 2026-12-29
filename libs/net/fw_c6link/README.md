@@ -17,7 +17,7 @@ The RA8 SPI/GPIO wire transport is bound by the caller via `libs/net/ra8_c6proto
 - **Zero heap:** Codec scratch uses a caller-supplied fixed bump buffer reset
   after every message (NASA P10 Rule 3).
 - **Co-processor protocol quirks:**
-  - `Event_ESPInit` surfaces as `k_ra8_c6link_event_boot`.
+  - `Event_ESPInit` surfaces as `EventKind.boot` (`c.event_boot`).
   - `esp-hosted-mcu` 2.12.11 sends `ESP_PRIV_IF` / `ESP_PRIV_EVENT_INIT` with a
     non-zero `if_num` checksummed as zero; only that exact boot frame shape is
     tolerated.

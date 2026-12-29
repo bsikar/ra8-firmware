@@ -6,7 +6,6 @@
 
 const err_mod = @import("err");
 const ra8_regs = @import("ra8_regs");
-pub const va = @import("esp_hosted_valist.zig");
 
 pub const Ra8Err = err_mod.Err;
 pub const ok = err_mod.ok;
@@ -270,7 +269,7 @@ pub const HostedOsiFuncs = extern struct {
     _h_bus_deinit: ?*const fn (?*anyopaque) i32 = null,
     _h_do_bus_transfer: ?*const fn (?*anyopaque) i32 = null,
     _h_event_wifi_post: ?*const fn (i32, ?*anyopaque, usize, u32) i32 = null,
-    _h_printf: ?*const fn (i32, ?[*:0]const u8, ?[*:0]const u8, ...) callconv(.c) void = null,
+    _h_printf: ?*const fn (i32, ?[*:0]const u8, ?[*:0]const u8) void = null,
     _h_hosted_init_hook: ?*const fn () void = null,
     _h_sdio_card_init: ?*const fn (?*anyopaque, bool) i32 = null,
     _h_sdio_card_deinit: ?*const fn (?*anyopaque) i32 = null,
@@ -556,7 +555,7 @@ pub fn pinIrqNum(pin: PortPin) u8 {
 pub const ra8_esp_hosted_log_write = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_log_write;
 pub const ra8_esp_hosted_mem_dump = @import("ra8_esp_hosted_log.zig").ra8_esp_hosted_mem_dump;
 
-pub const logVwrite = @import("ra8_esp_hosted_log.zig").logVwrite;
+pub const logWritePlain = @import("ra8_esp_hosted_log.zig").logWritePlain;
 pub const gpioPinInterface = @import("ra8_esp_hosted_gpio.zig").gpioPinInterface;
 pub const gpioEdgeRegister = @import("ra8_esp_hosted_gpio_edge.zig").gpioEdgeRegister;
 pub const gpioEdgeUnregister = @import("ra8_esp_hosted_gpio_edge.zig").gpioEdgeUnregister;

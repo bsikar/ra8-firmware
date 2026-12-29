@@ -8,7 +8,7 @@ const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const take_mod = @import("fw_c6link_take.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 const bare_rpc = @import("internal/bare_rpc.zig");
 
 const c = header.c;

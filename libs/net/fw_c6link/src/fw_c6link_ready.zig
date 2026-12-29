@@ -13,15 +13,15 @@ const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
 const fw_mod = @import("fw_c6link_fw.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view of the handle and its results.
 const c = header.c;
 
 comptime {
-    if (Err.invalid_arg != c.invalid_arg) @compileError("k_ra8_err_invalid_arg drifted");
-    if (Err.busy != c.busy) @compileError("k_ra8_err_busy drifted");
-    if (Err.hw_timeout != c.hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
+    if (Err.invalid_arg != c.invalid_arg) @compileError("Err.invalid_arg drifted");
+    if (Err.busy != c.busy) @compileError("Err.busy drifted");
+    if (Err.hw_timeout != c.hw_timeout) @compileError("Err.hw_timeout drifted");
     if (frame.Frame.bytes != c.ra8_c6link_frame_bytes) @compileError("frame size drifted");
 }
 

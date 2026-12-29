@@ -3,7 +3,7 @@
 
 //! Unit tests for `ra8_esp_hosted_fmt`.
 //! Drives `ep.fmt.fmtParse`, `ep.fmt.fmtUtoa`, and
-//! `ep.fmt.fmtVformat` across all MC/DC vectors.
+//! `ep.fmt.fmtFormat` across all MC/DC vectors.
 
 const std = @import("std");
 const ep = @import("ra8_c6proto").esp_port;
@@ -17,31 +17,12 @@ const t_fmt_u32_max: u32 = 4294967295;
 const t_fmt_hex_sample: u32 = 0xDEADBEEF;
 const t_fmt_size_sample: usize = 99;
 
-const t_fmt_int_sample: c_int = 42;
-const t_fmt_small_int_sample: c_int = 7;
-const t_fmt_wide_sample: c_int = 1234;
+const t_fmt_int_sample: i32 = 42;
+const t_fmt_small_int_sample: i32 = 7;
+const t_fmt_wide_sample: i32 = 1234;
 
-const t_fmt_i64_above_u32: c_ulong = 4294967296;
-const t_fmt_i64_below_neg_u32: c_longlong = -4294967296;
-
-fn vaArgFor(comptime Fn: type, comptime idx: usize, ap: *std.builtin.VaList) @typeInfo(Fn).@"fn".param_types[idx].? {
-    const Target = @typeInfo(Fn).@"fn".param_types[idx].?;
-    return switch (@typeInfo(Target)) {
-        .pointer => if (@typeInfo(std.builtin.VaList) == .pointer) @ptrCast(ap.*) else @ptrCast(ap),
-        else => @bitCast(ap.*),
-    };
-}
-
-fn format(out: ?[*]u8, cap: u32, fmt: ?[*:0]const u8, ...) callconv(.c) u32 {
-    var ap = @cVaStart();
-    defer @cVaEnd(&ap);
-    return ep.fmt.fmtVformat(
-        out,
-        cap,
-        fmt,
-        vaArgFor(@TypeOf(ep.fmt.fmtVformat), 3, &ap),
-    );
-}
+const t_fmt_u64_above_u32: u64 = 4294967296;
+const t_fmt_i64_below_neg_u32: i64 = -4294967296;
 
 fn assertText(want: []const u8, got: []const u8, written: u32) !void {
     try std.testing.expectEqualStrings(want, std.mem.sliceTo(got, 0));
@@ -174,54 +155,53 @@ test "fmt parse conversion set" {
     try std.testing.expect(!ep.fmt.fmtParse("08", &spec));
 }
 
-test "fmt vformat guards" {
+test "fmt format guards" {
     var line: [t_fmt_line_cap]u8 = @splat(0);
 
-    try std.testing.expectEqual(@as(u32, 1), format(&line, line.len, "x"));
+    try std.testing.expectEqual(@as(u32, 1), ep.fmt.fmtFormat(&line, line.len, "x", .{}));
     try assertText("x", &line, 1);
 
-    try std.testing.expectEqual(@as(u32, 0), format(null, line.len, "x"));
+    try std.testing.expectEqual(@as(u32, 0), ep.fmt.fmtFormat(null, line.len, "x", .{}));
 
     // Zero capacity must leave the buffer untouched.
     line[0] = 'Z';
-    try std.testing.expectEqual(@as(u32, 0), format(&line, 0, "x"));
+    try std.testing.expectEqual(@as(u32, 0), ep.fmt.fmtFormat(&line, 0, "x", .{}));
     try std.testing.expectEqual(@as(u8, 'Z'), line[0]);
 
     // Null format still NUL-terminates when cap > 0.
     line[0] = 'Z';
-    try std.testing.expectEqual(@as(u32, 0), format(&line, line.len, null));
+    try std.testing.expectEqual(@as(u32, 0), ep.fmt.fmtFormat(&line, line.len, null, .{}));
     try std.testing.expectEqual(@as(u8, 0), line[0]);
 }
 
-test "fmt vformat conversions" {
+test "fmt format conversions" {
     var line: [t_fmt_line_cap]u8 = @splat(0);
     var digits: [t_fmt_digits_cap]u8 = @splat(0);
 
-    try assertText("hello", &line, format(&line, line.len, "hello"));
-    try assertText("42", &line, format(&line, line.len, "%d", t_fmt_int_sample));
-    try assertText("-7", &line, format(&line, line.len, "%i", -t_fmt_small_int_sample));
-    try assertText("4294967295", &line, format(&line, line.len, "%u", t_fmt_u32_max));
-    try assertText("deadbeef", &line, format(&line, line.len, "%x", t_fmt_hex_sample));
-    try assertText("DEADBEEF", &line, format(&line, line.len, "%X", t_fmt_hex_sample));
-    try assertText("Z", &line, format(&line, line.len, "%c", @as(c_int, 'Z')));
-    try assertText("abc", &line, format(&line, line.len, "%s", @as(?[*]const u8, "abc")));
-    try assertText("(null)", &line, format(&line, line.len, "%s", @as(?[*]const u8, null)));
-    try assertText("%", &line, format(&line, line.len, "%%"));
+    try assertText("hello", &line, ep.fmt.fmtFormat(&line, line.len, "hello", .{}));
+    try assertText("42", &line, ep.fmt.fmtFormat(&line, line.len, "{d}", .{t_fmt_int_sample}));
+    try assertText("-7", &line, ep.fmt.fmtFormat(&line, line.len, "{d}", .{-t_fmt_small_int_sample}));
+    try assertText("4294967295", &line, ep.fmt.fmtFormat(&line, line.len, "{d}", .{t_fmt_u32_max}));
+    try assertText("deadbeef", &line, ep.fmt.fmtFormat(&line, line.len, "{x}", .{t_fmt_hex_sample}));
+    try assertText("DEADBEEF", &line, ep.fmt.fmtFormat(&line, line.len, "{X}", .{t_fmt_hex_sample}));
+    try assertText("Z", &line, ep.fmt.fmtFormat(&line, line.len, "{c}", .{@as(u8, 'Z')}));
+    try assertText("abc", &line, ep.fmt.fmtFormat(&line, line.len, "{s}", .{"abc"}));
+    try assertText("%", &line, ep.fmt.fmtFormat(&line, line.len, "%", .{}));
 
     try assertText(
         "4294967296",
         &line,
-        format(&line, line.len, "%lu", t_fmt_i64_above_u32),
+        ep.fmt.fmtFormat(&line, line.len, "{d}", .{t_fmt_u64_above_u32}),
     );
     try assertText(
         "-4294967296",
         &line,
-        format(&line, line.len, "%lld", t_fmt_i64_below_neg_u32),
+        ep.fmt.fmtFormat(&line, line.len, "{d}", .{t_fmt_i64_below_neg_u32}),
     );
     try assertText(
         "99",
         &line,
-        format(&line, line.len, "%zu", t_fmt_size_sample),
+        ep.fmt.fmtFormat(&line, line.len, "{d}", .{t_fmt_size_sample}),
     );
 
     const address: u64 = @intFromPtr(&line);
@@ -230,82 +210,67 @@ test "fmt vformat conversions" {
     try assertText(
         std.mem.sliceTo(&digits, 0),
         &line,
-        format(&line, line.len, "%p", @as(?*anyopaque, @ptrCast(&line))),
+        ep.fmt.fmtFormat(&line, line.len, "{x}", .{address}),
     );
 }
 
-test "fmt vformat negative extremes" {
+test "fmt format negative extremes" {
     var line: [t_fmt_line_cap]u8 = @splat(0);
 
     try assertText(
         "-2147483648",
         &line,
-        format(&line, line.len, "%d", @as(c_int, std.math.minInt(i32))),
+        ep.fmt.fmtFormat(&line, line.len, "{d}", .{std.math.minInt(i32)}),
     );
     try assertText(
         "2147483647",
         &line,
-        format(&line, line.len, "%d", @as(c_int, std.math.maxInt(i32))),
+        ep.fmt.fmtFormat(&line, line.len, "{d}", .{std.math.maxInt(i32)}),
     );
-    try assertText("-1", &line, format(&line, line.len, "%d", @as(c_int, -1)));
-    try assertText("0", &line, format(&line, line.len, "%d", @as(c_int, 0)));
+    try assertText("-1", &line, ep.fmt.fmtFormat(&line, line.len, "{d}", .{@as(i32, -1)}));
+    try assertText("0", &line, ep.fmt.fmtFormat(&line, line.len, "{d}", .{@as(i32, 0)}));
 }
 
-test "fmt vformat padding" {
+test "fmt format padding" {
     var line: [t_fmt_line_cap]u8 = @splat(0);
+    const u_sample: u32 = @intCast(t_fmt_int_sample);
+    const u_wide: u32 = @intCast(t_fmt_wide_sample);
 
-    try assertText("   42", &line, format(&line, line.len, "%5d", t_fmt_int_sample));
-    try assertText("00042", &line, format(&line, line.len, "%05d", t_fmt_int_sample));
-    try assertText("42   ", &line, format(&line, line.len, "%-5d", t_fmt_int_sample));
-    try assertText("42   ", &line, format(&line, line.len, "%-05d", t_fmt_int_sample));
+    try assertText("   42", &line, ep.fmt.fmtFormat(&line, line.len, "{d: >5}", .{u_sample}));
+    try assertText("00042", &line, ep.fmt.fmtFormat(&line, line.len, "{d:0>5}", .{u_sample}));
+    try assertText("42   ", &line, ep.fmt.fmtFormat(&line, line.len, "{d: <5}", .{u_sample}));
+    try assertText("   -7", &line, ep.fmt.fmtFormat(&line, line.len, "{d: >5}", .{-t_fmt_small_int_sample}));
 
-    try assertText("1234", &line, format(&line, line.len, "%1d", t_fmt_wide_sample));
+    try assertText("1234", &line, ep.fmt.fmtFormat(&line, line.len, "{d: >1}", .{u_wide}));
 
-    try assertText("      ab", &line, format(&line, line.len, "%8s", @as(?[*]const u8, "ab")));
-    try assertText("ab      ", &line, format(&line, line.len, "%-8s", @as(?[*]const u8, "ab")));
-    try assertText("   Z", &line, format(&line, line.len, "%4c", @as(c_int, 'Z')));
+    try assertText("      ab", &line, ep.fmt.fmtFormat(&line, line.len, "{s: >8}", .{"ab"}));
+    try assertText("ab      ", &line, ep.fmt.fmtFormat(&line, line.len, "{s: <8}", .{"ab"}));
+    try assertText("   Z", &line, ep.fmt.fmtFormat(&line, line.len, "{c: >4}", .{@as(u8, 'Z')}));
 }
 
-test "fmt vformat truncation" {
+test "fmt format truncation" {
     const cap: u32 = 4;
     var small: [cap]u8 = @splat(0);
 
-    const written = format(&small, cap, "abcdef");
+    const written = ep.fmt.fmtFormat(&small, cap, "abcdef", .{});
     try std.testing.expectEqual(cap - 1, written);
     try std.testing.expectEqual(@as(u8, 0), small[cap - 1]);
     try assertText("abc", &small, written);
 
-    const n = format(&small, cap, "%d", @as(c_int, 123456));
+    const n = ep.fmt.fmtFormat(&small, cap, "{d}", .{@as(i32, 123456)});
     try std.testing.expectEqual(cap - 1, n);
     try assertText("123", &small, n);
 
     small[0] = 'Z';
-    try std.testing.expectEqual(@as(u32, 0), format(&small, 1, "abc"));
+    try std.testing.expectEqual(@as(u32, 0), ep.fmt.fmtFormat(&small, 1, "abc", .{}));
     try std.testing.expectEqual(@as(u8, 0), small[0]);
 }
 
-test "fmt vformat unsupported conversion" {
-    var line: [t_fmt_line_cap]u8 = @splat(0);
+test "fmt format bounded string" {
+    var line: [ep.types.ra8_esp_hosted_fmt_width_max + 1]u8 = @splat(0);
+    var long_text: [t_fmt_long_str]u8 = @splat('a');
 
-    try assertText(
-        "%f|42",
-        &line,
-        format(&line, line.len, "%f|%d", t_fmt_int_sample),
-    );
-    try assertText(
-        "%n|7",
-        &line,
-        format(&line, line.len, "%n|%d", t_fmt_small_int_sample),
-    );
-    try assertText("end%", &line, format(&line, line.len, "end%"));
-}
-
-test "fmt vformat bounded string" {
-    var line: [t_fmt_line_cap]u8 = @splat(0);
-    var long_text: [t_fmt_long_str + 1]u8 = @splat(0);
-    @memset(long_text[0..t_fmt_long_str], 'a');
-
-    const written = format(&line, line.len, "%s", @as(?[*]const u8, &long_text));
+    const written = ep.fmt.fmtFormat(&line, line.len, "{s}", .{&long_text});
     try std.testing.expectEqual(@as(u32, ep.types.ra8_esp_hosted_fmt_width_max), written);
     try std.testing.expectEqual(@as(usize, ep.types.ra8_esp_hosted_fmt_width_max), std.mem.sliceTo(&line, 0).len);
     try std.testing.expectEqual(@as(u8, 'a'), line[0]);

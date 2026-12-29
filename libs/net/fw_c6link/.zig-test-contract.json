@@ -6,8 +6,8 @@
   ],
   "covered_sources": [
     "src/abi_err.zig",
-    "src/c6link_c.zig",
-    "src/c6link_rpc_c.zig",
+    "src/c6link_api.zig",
+    "src/c6link_rpc_api.zig",
     "src/internal/arena.zig",
     "src/internal/bare_rpc.zig",
     "src/internal/caps.zig",
@@ -54,18 +54,18 @@
     "src/fw_c6link_wifi.zig"
   ],
   "standalone_source_args": {
-    "src/c6link_c.zig": [
+    "src/c6link_api.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/c6link_c.zig",
+      "-Mroot=src/c6link_api.zig",
       "-Mc6link_h=src/internal/c6link_types.zig"
     ],
-    "src/c6link_rpc_c.zig": [
+    "src/c6link_rpc_api.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/c6link_rpc_c.zig",
+      "-Mroot=src/c6link_rpc_api.zig",
       "-Mc6link_h=src/internal/c6link_types.zig",
       "--dep",
       "c6link_h",

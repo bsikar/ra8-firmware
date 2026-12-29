@@ -13,7 +13,7 @@ const builtin = @import("builtin");
 const pump = @import("internal/pump.zig");
 const frame = @import("internal/frame.zig");
 const Err = @import("abi_err.zig");
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 const dispatcher = @import("fw_c6link_dispatch.zig");
 
 /// The public `fw_c6link` type view of the handle and its counters.
@@ -31,8 +31,8 @@ comptime {
     if (pump.Timing.hs_poll_ms != c.ra8_c6link_hs_poll_ms) @compileError("hs_poll_ms drifted");
     if (pump.Timing.hs_giveup != c.ra8_c6link_hs_giveup) @compileError("hs_giveup drifted");
     if (pump.Timing.gap_ms != c.ra8_c6link_gap_ms) @compileError("gap_ms drifted");
-    if (Err.spi_error != c.spi_error) @compileError("k_ra8_err_spi_error drifted");
-    if (Err.hw_timeout != c.hw_timeout) @compileError("k_ra8_err_hw_timeout drifted");
+    if (Err.spi_error != c.spi_error) @compileError("Err.spi_error drifted");
+    if (Err.hw_timeout != c.hw_timeout) @compileError("Err.hw_timeout drifted");
 }
 
 /// The open handle seen as a pump port.
@@ -82,8 +82,8 @@ const LinkPort = struct {
 /// `pumpAbi`: clock up to `max_transactions` transactions.
 ///
 /// Publishes `stats` on the handle for the dispatcher while the run lasts and
-/// clears it after. Returns `k_ra8_err_spi_error` when the transport faults and
-/// `k_ra8_err_hw_timeout` when nothing was clocked at all.
+/// clears it after. Returns `Err.spi_error` when the transport faults and
+/// `Err.hw_timeout` when nothing was clocked at all.
 pub const TestHook = *const fn (link: *c.Link, max_transactions: u16, stats: *c.Stats) u16;
 pub var test_hook: ?TestHook = null;
 
