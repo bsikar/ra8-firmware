@@ -3,6 +3,7 @@
 //!
 //! NetX Duo C-ABI IP / ARP / ICMP / DHCP runtime backed by `ra8_tcpip`.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const tcpip = @import("ra8_tcpip_stack");
 const nt = @import("net_types.zig");
@@ -13,7 +14,7 @@ const stack_mod = tcpip.stack;
 const tcp_mod = tcpip.tcp;
 const udp_mod = tcpip.udp;
 
-pub const max_ips: usize = 2;
+pub const max_ips: usize = if (builtin.target.os.tag == .freestanding) 1 else 2;
 pub const tick_step_ms: u64 = 10;
 pub const tick_sleep_ticks: usize = 10;
 /// `ipv4.zig` drops fragmented packets safely; full 1500-byte Ethernet MTU and
@@ -40,12 +41,7 @@ pub const IpSlot = struct {
     in_use: bool = false,
     ip_ptr: ?*nt.NxIp = null,
     driver: ?DriverFn = null,
-    stack: stack_mod.Stack = stack_mod.Stack.init(.{
-        .mac = types.MacAddr.zero,
-        .ip = types.Ipv4Addr.unspecified,
-        .subnet_mask = types.Ipv4Addr.unspecified,
-        .gateway = types.Ipv4Addr.unspecified,
-    }),
+    stack: stack_mod.Stack = std.mem.zeroes(stack_mod.Stack),
     arp_enabled: bool = false,
     udp_enabled: bool = false,
     tcp_enabled: bool = false,
@@ -54,14 +50,14 @@ pub const IpSlot = struct {
     dhcp_active: bool = false,
     dhcp_server: types.Ipv4Addr = types.Ipv4Addr.unspecified,
     running: bool = false,
-    worker_done: bool = true,
+    worker_done: bool = false,
     now_ms: u64 = 0,
     thread: [384]u8 align(16) = @splat(0),
     thread_created: bool = false,
     mutex: [128]u8 align(16) = @splat(0),
     mutex_created: bool = false,
-    mutex_name: [12]u8 = "nx_ip_mtx\x00\x00\x00".*,
-    thread_name: [12]u8 = "nx_ip_thr\x00\x00\x00".*,
+    mutex_name: [12]u8 = @splat(0),
+    thread_name: [12]u8 = @splat(0),
     tx_buf: [types.ethernet_frame_max]u8 = @splat(0),
 
     pub fn lock(self: *IpSlot) void {
@@ -80,8 +76,10 @@ const DhcpSlot = struct {
     started: bool = false,
 };
 
-pub var s_ip_slots: [max_ips]IpSlot = @splat(.{});
-var s_dhcp_slots: [2]DhcpSlot = @splat(.{});
+/// Zero-initialized so the static IP slot table resides in `.bss` (not `.data`/MRAM);
+/// `_nx_ip_create` initializes every active slot in place via `Stack.initInPlace`.
+pub var s_ip_slots: [max_ips]IpSlot = std.mem.zeroes([max_ips]IpSlot);
+var s_dhcp_slots: [max_ips]DhcpSlot = @splat(.{});
 var s_ping_seq: u16 = 1;
 
 pub fn findIpSlot(ip_opt: ?*const nt.NxIp) ?usize {
@@ -618,4 +616,19 @@ test "net_ip effective MTU and TCP MSS reconcile with Ethernet defaults" {
     try std.testing.expectEqual(@as(u16, 1460), effectiveTcpMss(1500));
     try std.testing.expectEqual(@as(u16, 1240), effectiveTcpMss(1280));
     try std.testing.expectEqual(@as(u16, 0), effectiveTcpMss(40));
+}
+
+test "net_ip IpSlot default representation is all-zero for .bss placement" {
+    const zero_slot: IpSlot = .{};
+    try std.testing.expect(!zero_slot.in_use);
+    try std.testing.expect(!zero_slot.worker_done);
+    try std.testing.expect(zero_slot.ip_ptr == null);
+    try std.testing.expect(zero_slot.driver == null);
+    try std.testing.expect(std.mem.allEqual(u8, &zero_slot.mutex_name, 0));
+    try std.testing.expect(std.mem.allEqual(u8, &zero_slot.thread_name, 0));
+    try std.testing.expectEqual(@as(u16, 0), zero_slot.stack.ip_id);
+    try std.testing.expect(zero_slot.stack.config.ip.isUnspecified());
+    try std.testing.expectEqual(@as(u64, 0), zero_slot.stack.arp.ttl_ms);
+    try std.testing.expectEqual(@as(u32, 0), zero_slot.stack.tcp_mgr.next_iss);
+    try std.testing.expectEqual(@as(u16, 0), zero_slot.stack.udp_store.next_ephemeral);
 }

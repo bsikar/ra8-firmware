@@ -285,9 +285,19 @@ pub fn encodeCloseFrame(
     }, payload[0 .. 2 + reason.len]);
 }
 
-/// Decode one RFC 6455 frame from `buf`. Returns `null` if more bytes are needed.
-/// Strictly enforces RSV==0, control frame constraints, and `expect_masked`.
-pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) types.Error!?DecodedFrame {
+const ParsedHeader = struct {
+    header: FrameHeader,
+    payload_offset: usize,
+    payload_len: usize,
+    frame_bytes: usize,
+};
+
+fn parseFrameHeader(
+    buf: []const u8,
+    expect_masked: bool,
+    max_data_payload: usize,
+    max_ctrl_payload: usize,
+) types.Error!?ParsedHeader {
     if (buf.len < 2) return null;
     const fin = (buf[0] & 0x80) != 0;
     const rsv: u3 = @truncate((buf[0] >> 4) & 0x07);
@@ -321,17 +331,10 @@ pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) type
         pos += 4;
     }
 
-    if (payload_len64 > payload_out.len) return error.MessageTooLarge;
+    const max_allowed = if (opcode.isControl()) max_ctrl_payload else max_data_payload;
+    if (payload_len64 > max_allowed) return error.MessageTooLarge;
     const plen: usize = @intCast(payload_len64);
     if (buf.len - pos < plen) return null;
-
-    if (masked) {
-        for (0..plen) |i| {
-            payload_out[i] = buf[pos + i] ^ mask_key[i & 3];
-        }
-    } else {
-        @memcpy(payload_out[0..plen], buf[pos .. pos + plen]);
-    }
 
     return .{
         .header = .{
@@ -342,8 +345,32 @@ pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) type
             .mask_key = mask_key,
             .payload_len = payload_len64,
         },
+        .payload_offset = pos,
         .payload_len = plen,
         .frame_bytes = pos + plen,
+    };
+}
+
+fn copyUnmask(dst: []u8, src: []const u8, masked: bool, mask_key: [4]u8) void {
+    if (masked) {
+        for (src, 0..) |b, i| {
+            dst[i] = b ^ mask_key[i & 3];
+        }
+    } else {
+        @memcpy(dst, src);
+    }
+}
+
+/// Decode one RFC 6455 frame from `buf`. Returns `null` if more bytes are needed.
+/// Strictly enforces RSV==0, control frame constraints, and `expect_masked`.
+pub fn decodeFrame(buf: []const u8, expect_masked: bool, payload_out: []u8) types.Error!?DecodedFrame {
+    const parsed = (try parseFrameHeader(buf, expect_masked, payload_out.len, payload_out.len)) orelse return null;
+    const raw = buf[parsed.payload_offset .. parsed.payload_offset + parsed.payload_len];
+    copyUnmask(payload_out[0..parsed.payload_len], raw, parsed.header.masked, parsed.header.mask_key);
+    return .{
+        .header = parsed.header,
+        .payload_len = parsed.payload_len,
+        .frame_bytes = parsed.frame_bytes,
     };
 }
 
@@ -375,26 +402,27 @@ pub fn MessageAssembler(comptime max_msg_len: usize) type {
 
         pub fn feed(self: *Self, wire_buf: []const u8) types.Error!struct { consumed: usize, event: Event } {
             const expect_masked = (self.role == .server);
-            var scratch: [max_msg_len]u8 = undefined;
-            const maybe = try decodeFrame(wire_buf, expect_masked, &scratch);
-            const dec = maybe orelse return .{ .consumed = 0, .event = .incomplete };
-            const payload = scratch[0..dec.payload_len];
+            const dec = (try parseFrameHeader(wire_buf, expect_masked, max_msg_len, self.ctrl_buf.len)) orelse {
+                return .{ .consumed = 0, .event = .incomplete };
+            };
+            const raw = wire_buf[dec.payload_offset .. dec.payload_offset + dec.payload_len];
+            const plen = dec.payload_len;
 
             switch (dec.header.opcode) {
                 .ping => {
-                    @memcpy(self.ctrl_buf[0..payload.len], payload);
-                    return .{ .consumed = dec.frame_bytes, .event = .{ .ping = self.ctrl_buf[0..payload.len] } };
+                    copyUnmask(self.ctrl_buf[0..plen], raw, dec.header.masked, dec.header.mask_key);
+                    return .{ .consumed = dec.frame_bytes, .event = .{ .ping = self.ctrl_buf[0..plen] } };
                 },
                 .pong => {
-                    @memcpy(self.ctrl_buf[0..payload.len], payload);
-                    return .{ .consumed = dec.frame_bytes, .event = .{ .pong = self.ctrl_buf[0..payload.len] } };
+                    copyUnmask(self.ctrl_buf[0..plen], raw, dec.header.masked, dec.header.mask_key);
+                    return .{ .consumed = dec.frame_bytes, .event = .{ .pong = self.ctrl_buf[0..plen] } };
                 },
                 .close => {
-                    if (payload.len == 1) return error.MalformedPacket;
-                    @memcpy(self.ctrl_buf[0..payload.len], payload);
-                    if (payload.len >= 2) {
+                    if (plen == 1) return error.MalformedPacket;
+                    copyUnmask(self.ctrl_buf[0..plen], raw, dec.header.masked, dec.header.mask_key);
+                    if (plen >= 2) {
                         const code = std.mem.readInt(u16, self.ctrl_buf[0..2], .big);
-                        const reason = self.ctrl_buf[2..payload.len];
+                        const reason = self.ctrl_buf[2..plen];
                         if (!std.unicode.utf8ValidateSlice(reason)) return error.MalformedPacket;
                         return .{ .consumed = dec.frame_bytes, .event = .{ .close = .{ .code = code, .reason = reason } } };
                     }
@@ -402,9 +430,9 @@ pub fn MessageAssembler(comptime max_msg_len: usize) type {
                 },
                 .text, .binary => {
                     if (self.in_fragment) return error.MalformedPacket;
-                    if (payload.len > max_msg_len) return error.MessageTooLarge;
-                    @memcpy(self.msg_buf[0..payload.len], payload);
-                    self.msg_len = payload.len;
+                    if (plen > max_msg_len) return error.MessageTooLarge;
+                    copyUnmask(self.msg_buf[0..plen], raw, dec.header.masked, dec.header.mask_key);
+                    self.msg_len = plen;
                     self.frag_opcode = dec.header.opcode;
                     if (!dec.header.fin) {
                         self.in_fragment = true;
@@ -414,9 +442,9 @@ pub fn MessageAssembler(comptime max_msg_len: usize) type {
                 },
                 .continuation => {
                     if (!self.in_fragment) return error.MalformedPacket;
-                    if (self.msg_len + payload.len > max_msg_len) return error.MessageTooLarge;
-                    @memcpy(self.msg_buf[self.msg_len .. self.msg_len + payload.len], payload);
-                    self.msg_len += payload.len;
+                    if (self.msg_len + plen > max_msg_len) return error.MessageTooLarge;
+                    copyUnmask(self.msg_buf[self.msg_len .. self.msg_len + plen], raw, dec.header.masked, dec.header.mask_key);
+                    self.msg_len += plen;
                     if (!dec.header.fin) {
                         return .{ .consumed = dec.frame_bytes, .event = .incomplete };
                     }
@@ -519,8 +547,17 @@ test "WebSocket fragmented message with interleaved Ping, masking enforcement, a
     try testing.expectEqual(@as(?u16, 1000), r4.event.close.code);
     try testing.expectEqualStrings("bye", r4.event.close.reason);
 
-    // Server MUST reject unmasked client frames (RFC 6455 §5.1).
+    // Server MUST reject unmasked client frames (RFC 6455 section 5.1).
     var bad: [32]u8 = undefined;
     const bad_len = try encodeFrame(&bad, .{ .fin = true, .opcode = .text, .masked = false }, "nope");
     try testing.expectError(error.MalformedPacket, srv.feed(bad[0..bad_len]));
+
+    // Control frames up to 125 B succeed even when max_msg_len < 125, and
+    // feed decodes directly into ctrl_buf without a stack scratch buffer.
+    var small_srv = MessageAssembler(16).init(.server);
+    var ping_wire: [140]u8 = undefined;
+    const ping_payload = "0123456789abcdef0123456789abcdef";
+    const ping_len = try encodeFrame(&ping_wire, .{ .fin = true, .opcode = .ping, .masked = true, .mask_key = mask }, ping_payload);
+    const pr = try small_srv.feed(ping_wire[0..ping_len]);
+    try testing.expectEqualStrings(ping_payload, pr.event.ping);
 }

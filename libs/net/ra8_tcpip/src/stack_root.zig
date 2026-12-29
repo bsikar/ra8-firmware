@@ -61,6 +61,7 @@ comptime {
 
 test {
     _ = packet_pool;
+    _ = @import("udp_store.zig");
     _ = checksum;
     _ = eth_arp;
     _ = icmp;

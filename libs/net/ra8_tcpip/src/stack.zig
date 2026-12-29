@@ -14,6 +14,7 @@ const ipv6 = @import("ipv6.zig");
 const icmp = @import("icmp.zig");
 const icmpv6_ndp = @import("icmpv6_ndp.zig");
 const udp = @import("udp.zig");
+const udp_store_mod = @import("udp_store.zig");
 const dhcp = @import("dhcp.zig");
 const dns = @import("dns.zig");
 const tcp_wire = @import("tcp_wire.zig");
@@ -58,17 +59,16 @@ pub const Stack = struct {
     arp_pending: [max_arp_pending]PendingArpPacket = @splat(.{}),
     arp: eth_arp.ArpTable = .{},
     ping: icmp.PingTracker = .{},
-    udp_sockets: udp.SocketTable = .{},
+    udp_store: udp_store_mod.SharedUdpStore = .{},
     dhcp_client: dhcp.DhcpClient,
     dns_resolver: dns.DnsResolver,
     tcp_mgr: tcp.TcpManager,
     slaac: icmpv6_ndp.SlaacState,
-    dual_udp: ipv6.DualUdpTable = .{},
     ipv6_enabled: bool = false,
     ip_id: u16 = 1,
     stats: Stats = .{},
     scratch_app: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = @splat(0),
-    scratch_l4: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = @splat(0),
+    scratch_l4: [types.ethernet_frame_max]u8 = @splat(0),
 
     pub fn init(config: types.NetConfig) Stack {
         const seed: u32 = (@as(u32, config.mac.bytes[2]) << 24) |
@@ -95,14 +95,12 @@ pub const Stack = struct {
         self.config = config;
         for (&self.pool.slots) |*s| s.generation = 1;
         self.arp.ttl_ms = eth_arp.ArpTable.default_ttl_ms;
-        for (&self.udp_sockets.sockets) |*s| s.generation = 1;
-        self.udp_sockets.next_ephemeral = udp.SocketTable.ephemeral_start;
+        self.udp_store.initInPlace();
         self.dhcp_client = dhcp.DhcpClient.init(config.mac, seed ^ 0x5241_3801);
         const dns_seed: u16 = @truncate(seed ^ 0x1357);
         self.dns_resolver.next_id = if (dns_seed == 0) 0x1000 else dns_seed;
         self.tcp_mgr.initInPlace(seed ^ 0x2468_ace1);
         self.slaac = icmpv6_ndp.SlaacState.init(config.mac);
-        for (&self.dual_udp.slots) |*s| s.generation = 1;
         self.ipv6_enabled = false;
         self.ip_id = 1;
     }
@@ -114,11 +112,11 @@ pub const Stack = struct {
 
     /// Bind a dual-stack (IPv4 + IPv6) UDP socket on `port`.
     pub fn dualUdpBind(self: *Stack, port: u16, v6_only: bool) types.Error!ipv6.DualUdpTable.Handle {
-        return self.dual_udp.bind(port, v6_only);
+        return self.udp_store.bindDual(port, v6_only);
     }
 
     pub fn dualUdpClose(self: *Stack, handle: ipv6.DualUdpTable.Handle) types.Error!void {
-        return self.dual_udp.close(handle);
+        return self.udp_store.closeDual(handle);
     }
 
     pub fn dualUdpRecvFrom(
@@ -126,7 +124,7 @@ pub const Stack = struct {
         handle: ipv6.DualUdpTable.Handle,
         out: []u8,
     ) types.Error!?ipv6.DualUdpTable.RxDatagram {
-        return self.dual_udp.recvFrom(handle, out);
+        return self.udp_store.recvFromDual(handle, out);
     }
 
     pub fn dualUdpSendTo(
@@ -178,13 +176,14 @@ pub const Stack = struct {
         }
 
         // 1. Drain inbound frames from link (bounded per poll to prevent livelock).
-        var rx_buf: [types.ethernet_frame_max]u8 = undefined;
+        // `scratch_l4` is only used by TX UDP encoders (never inside `injectFrame`),
+        // so reusing it here keeps 1,518 bytes off the caller's RTOS thread stack.
         var rx_count: usize = 0;
         while (rx_count < 16) : (rx_count += 1) {
-            const maybe_len = link.recvFrame(&rx_buf) catch break;
+            const maybe_len = link.recvFrame(&self.scratch_l4) catch break;
             const n = maybe_len orelse break;
-            if (n == 0 or n > rx_buf.len) continue;
-            self.injectFrame(rx_buf[0..n], now_ms);
+            if (n == 0 or n > self.scratch_l4.len) continue;
+            self.injectFrame(self.scratch_l4[0..n], now_ms);
         }
 
         // 2. Advance protocol timers and generate outbound protocol traffic.
@@ -313,11 +312,11 @@ pub const Stack = struct {
 
     /// Bind a UDP socket (pass `0` for ephemeral port).
     pub fn udpBind(self: *Stack, port: u16) types.Error!udp.SocketHandle {
-        return self.udp_sockets.bind(port);
+        return self.udp_store.bindV4(port);
     }
 
     pub fn udpUnbind(self: *Stack, handle: udp.SocketHandle) types.Error!void {
-        return self.udp_sockets.unbind(handle);
+        return self.udp_store.unbindV4(handle);
     }
 
     /// Send a UDP datagram from a bound socket handle.
@@ -329,12 +328,12 @@ pub const Stack = struct {
         now_ms: u64,
     ) types.Error!void {
         if (self.config.ip.isUnspecified()) return error.InvalidState;
-        const src_port = try self.udp_sockets.localPort(handle);
+        const src_port = try self.udp_store.localPortV4(handle);
         try self.sendUdpRaw(self.config.ip, dst.ip, src_port, dst.port, payload, now_ms);
     }
 
     pub fn udpRecvFrom(self: *Stack, handle: udp.SocketHandle, out_buf: []u8) types.Error!?udp.RecvResult {
-        return self.udp_sockets.recvFrom(handle, out_buf);
+        return self.udp_store.recvFromV4(handle, out_buf);
     }
 
     /// Start DHCPv4 lease acquisition.
@@ -542,8 +541,8 @@ pub const Stack = struct {
             if (handled) return;
         }
 
-        _ = self.udp_sockets.deliver(src_ip, dgram);
-        _ = self.dual_udp.deliver(dgram.header.dst_port, .{ .ip = .{ .v4 = src_ip }, .port = dgram.header.src_port }, dgram.payload);
+        _ = self.udp_store.deliverV4(src_ip, dgram);
+        _ = self.udp_store.deliverDual(dgram.header.dst_port, .{ .ip = .{ .v4 = src_ip }, .port = dgram.header.src_port }, dgram.payload);
     }
 
     fn handleIpv6Frame(self: *Stack, src_mac: types.MacAddr, payload: []const u8, now_ms: u64) void {
@@ -592,7 +591,7 @@ pub const Stack = struct {
                     return;
                 };
                 self.stats.udp_rx += 1;
-                _ = self.dual_udp.deliver(dgram.dst_port, .{ .ip = .{ .v6 = pkt.header.src }, .port = dgram.src_port }, dgram.payload);
+                _ = self.udp_store.deliverDual(dgram.dst_port, .{ .ip = .{ .v6 = pkt.header.src }, .port = dgram.src_port }, dgram.payload);
             },
             else => {
                 self.stats.rx_dropped_unhandled += 1;
