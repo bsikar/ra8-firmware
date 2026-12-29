@@ -28,10 +28,9 @@ const ra8_flash_arc_increment = hal_abi.ra8_flash_arc_increment;
 
 /// Mirrors `ra8_rot_antirollback_store_t`: two function pointers, either of
 /// which a caller may leave null, which is why the membrane checks both.
-// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `tests/misc/tests/ra8_dfu_antirollback.zig`).
 pub const Store = extern struct {
-    read: ?*const fn (out_min_version: ?*u32) callconv(.c) u16,
-    commit: ?*const fn (new_version: u32) callconv(.c) u16,
+    read: ?*const fn (out_min_version: ?*u32) u16,
+    commit: ?*const fn (new_version: u32) u16,
 };
 
 // durable --
@@ -71,7 +70,7 @@ const default_backend = if (off_target) HostArcBackend{} else HwArcBackend{};
 
 // default store --
 
-fn defaultRead(out_min_version: ?*u32) callconv(.c) u16 {
+fn defaultRead(out_min_version: ?*u32) u16 {
     const out = out_min_version orelse {
         ra8_log_emit_error(tag, "anti-rollback: out_min_version is NULL");
         return ar.Err.null_ptr;
@@ -84,7 +83,7 @@ fn defaultRead(out_min_version: ?*u32) callconv(.c) u16 {
     return err;
 }
 
-fn defaultCommit(new_version: u32) callconv(.c) u16 {
+fn defaultCommit(new_version: u32) u16 {
     const err = ar.commitArcFloor(default_backend, new_version);
     if (err != ar.Err.ok) {
         ra8_log_emit_error(tag, "anti-rollback: ARC_SEC commit failed");
@@ -113,7 +112,7 @@ fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool
         ra8_log_emit_error(tag, "anti-rollback: store->read is NULL");
         return ar.Err.null_ptr;
     };
-    const commit_opt: ?*const fn (new_version: u32) callconv(.c) u16 = if (commit_floor)
+    const commit_opt: ?*const fn (new_version: u32) u16 = if (commit_floor)
         s.commit orelse {
             ra8_log_emit_error(tag, "anti-rollback: store->commit is NULL");
             return ar.Err.null_ptr;

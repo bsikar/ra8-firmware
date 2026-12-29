@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
     nsc_opts.addOption([]const []const u8, "modules", &all_modules);
 
     _ = b.addModule("ra8_nsc", .{
-        .imports = &.{.{ .name = "fw_core", .module = fw_core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/ra8_nsc.zig"),
         .target = target,
         .optimize = optimize,

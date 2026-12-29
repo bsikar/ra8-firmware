@@ -27,8 +27,7 @@ const ra8_log_set_byte_sink = core.log.setByteSink;
 
 var s_initialized: bool = false;
 
-// Temporary W5A->W5C C-ABI callback matching `fw_core.log.ByteSinkFn`.
-fn uartLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn uartLogSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     _ = ra8_board_uart_console_write(@ptrCast(&byte), 1);
 }

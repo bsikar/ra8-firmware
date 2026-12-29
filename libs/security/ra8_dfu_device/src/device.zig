@@ -68,9 +68,9 @@ fn mediaStatus() usize {
 
 /// State lives here, so there is nothing to set up or tear down; a
 /// deactivate keeps the captured image for the worker to inspect.
-fn onActivate(_: ?*anyopaque) callconv(.c) void {}
+fn onActivate(_: ?*anyopaque) void {}
 
-fn onWrite(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, status: *usize) callconv(.c) u32 {
+fn onWrite(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, status: *usize) u32 {
     if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
         state.prog_err = device.err_invalid_size;
         status.* = usbx.media_status_error;
@@ -81,7 +81,7 @@ fn onWrite(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, status: *us
     return usbx.success;
 }
 
-fn onRead(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, actual: *usize) callconv(.c) u32 {
+fn onRead(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, actual: *usize) u32 {
     actual.* = 0;
     if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
         return usbx.success;
@@ -100,12 +100,12 @@ fn onRead(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, actual: *usi
     return usbx.success;
 }
 
-fn onGetStatus(_: ?*anyopaque, status: *usize) callconv(.c) u32 {
+fn onGetStatus(_: ?*anyopaque, status: *usize) u32 {
     status.* = mediaStatus();
     return usbx.success;
 }
 
-fn onNotify(_: ?*anyopaque, notification: usize) callconv(.c) u32 {
+fn onNotify(_: ?*anyopaque, notification: usize) u32 {
     if (notification == usbx.notification_end_download) state.manifest = true;
     return usbx.success;
 }

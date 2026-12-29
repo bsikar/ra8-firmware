@@ -127,8 +127,7 @@ fn validateCpu1Image(mram_base: usize, stack_top: usize) abi.Err {
     return abi.ok;
 }
 
-// Temporary W5A->W5C C-ABI callback matching `ra8_hal` `ra8_ipc_attach_event_handler`.
-fn ipc0WakeCb(ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void {
+fn ipc0WakeCb(ctx: ?*anyopaque, channel: u8, event_id: u8) void {
     _ = ctx;
     _ = channel;
     _ = event_id;

@@ -438,21 +438,20 @@ fn engineFromCtx(ctx: ?*anyopaque) ?*Engine {
     return @ptrCast(@alignCast(raw));
 }
 
-// Temporary W5A->W5C C-ABI callbacks matching sibling-owned `fw_update` (`upd_session.*Iface`).
-fn cbPrepare(ctx: ?*anyopaque, _: u32) callconv(.c) u16 {
+fn cbPrepare(ctx: ?*anyopaque, _: u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const be = eng.backend orelse return dfu_err.Err.invalid_state.raw();
     return be.prepare(be.ctx, eng.target_slot);
 }
 
-fn cbWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn cbWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     if (eng.bundle_mode) return eng.writeBundleSpan(offset, data[0..len]);
     const be = eng.backend orelse return dfu_err.Err.invalid_state.raw();
     return be.write(be.ctx, eng.target_slot, offset, data[0..len]);
 }
 
-fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const be = eng.backend orelse return dfu_err.Err.invalid_state.raw();
     if (!eng.bundle_mode) return be.read(be.ctx, eng.target_slot, offset, dst[0..len]);
@@ -501,19 +500,19 @@ fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) 
     return dfu_err.Err.ok.raw();
 }
 
-fn cbShaInit(ctx: ?*anyopaque) callconv(.c) u16 {
+fn cbShaInit(ctx: ?*anyopaque) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const c = eng.crypto orelse return dfu_err.Err.null_ptr.raw();
     return c.sha256_init.?(c.ctx);
 }
 
-fn cbShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn cbShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const c = eng.crypto orelse return dfu_err.Err.null_ptr.raw();
     return c.sha256_update.?(c.ctx, data, len);
 }
 
-fn cbShaFinal(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) u16 {
+fn cbShaFinal(ctx: ?*anyopaque, out32: [*]u8) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const c = eng.crypto orelse return dfu_err.Err.null_ptr.raw();
     return c.sha256_final.?(c.ctx, out32);
@@ -525,13 +524,13 @@ fn cbEcdsaVerify(
     digest32: [*]const u8,
     sig: [*]const u8,
     sig_len: u32,
-) callconv(.c) u16 {
+) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const c = eng.crypto orelse return dfu_err.Err.null_ptr.raw();
     return c.ecdsa_verify.?(c.ctx, pubkey, digest32, sig, sig_len);
 }
 
-fn cbReadFloor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) u16 {
+fn cbReadFloor(ctx: ?*anyopaque, out_floor: *u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     if (eng.rollback) |rb| {
         if (rb.read_floor) |rf| return rf(rb.ctx, out_floor);
@@ -540,7 +539,7 @@ fn cbReadFloor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) u16 {
     return dfu_err.Err.ok.raw();
 }
 
-fn cbCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) u16 {
+fn cbCommitFloor(ctx: ?*anyopaque, new_floor: u32) u16 {
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     if (eng.rollback) |rb| {
         if (rb.commit_floor) |cf| return cf(rb.ctx, new_floor);
@@ -549,11 +548,11 @@ fn cbCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) u16 {
     return dfu_err.Err.ok.raw();
 }
 
-fn cbCommit(_: ?*anyopaque, _: u32, _: u32, _: bool, _: u8) callconv(.c) u16 {
+fn cbCommit(_: ?*anyopaque, _: u32, _: u32, _: bool, _: u8) u16 {
     return dfu_err.Err.ok.raw();
 }
 
-fn cbConfirm(_: ?*anyopaque) callconv(.c) u16 {
+fn cbConfirm(_: ?*anyopaque) u16 {
     return dfu_err.Err.ok.raw();
 }
 

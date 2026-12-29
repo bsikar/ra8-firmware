@@ -154,12 +154,12 @@ test {
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-fn okSend(_: ?*anyopaque, _: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
+fn okSend(_: ?*anyopaque, _: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
     out_sent.?.* = len;
     return Status.ok;
 }
 
-fn okRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) u16 {
+fn okRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) u16 {
     if (len > 0) buf.?[0] = 0x16;
     out_received.?.* = @min(len, 1);
     return Status.ok;
