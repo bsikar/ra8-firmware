@@ -31,6 +31,8 @@ pub const Host = struct {
     blxns_target: u32 = 0,
     blxns_msp_ns: u32 = 0,
     vtor_ns: u32 = 0,
+    validate_count: u8 = 0,
+    rot_verify_count: u8 = 0,
     /// The last peripheral-security register written, and its value. PSAR
     /// addresses are a caller's argument rather than a fixed set, so the
     /// capture shadows whichever one the gate was pointed at.

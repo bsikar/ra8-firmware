@@ -90,15 +90,11 @@ comptime {
 comptime {
     // The Non-Secure Callable entry itself, authored as module assembly so
     // the section, the 32-byte NSC alignment and the SG word are all
-    // explicit. The prologue/epilogue mirror clang's expansion of a
-    // cmse_nonsecure_entry wrapper exactly: the Non-Secure caller's r7/lr
-    // are saved around the call, and on the way out r1-r3 and r12 are
-    // scrubbed with the (Non-Secure-known) return address, the flags are
-    // scrubbed the same way, and the return goes through bxns. r0 carries
-    // the verdict back; r4-r11 need no scrub because the body preserves
-    // them per the ABI. The backend is integer-only, so no FPU scrub is
-    // needed; an FPU-using backend must add vscclrm before this veneer
-    // ships with it.
+    // explicit. vstr FPCXTNS pushes 4 bytes; pushing {r6, r7, lr} adds 12
+    // bytes (16 bytes total) so the Secure SP stays 8-byte aligned per AAPCS
+    // on entry to the body. On return, s0-s15/VPR and r1-r3/ip/APSR are
+    // scrubbed before restoring FPCXTNS and returning via bxns; r0 carries
+    // the verdict back and r4-r11 are preserved by the AAPCS body.
     asm (
         \\.section .gnu.sgstubs,"ax",%progbits
         \\.p2align 5
@@ -108,9 +104,9 @@ comptime {
         \\ra8_nsc_appimg_ed25519_verify:
         \\.inst 0xE97FE97F // sg: the secure gateway
         \\vstr FPCXTNS, [sp, #-4]!
-        \\push {r7, lr}
+        \\push {r6, r7, lr}
         \\bl ra8_nsc_appimg_ed25519_verify_body
-        \\pop.w {r7, lr}
+        \\pop.w {r6, r7, lr}
         \\vscclrm {s0-s15, VPR}
         \\clrm {r1, r2, r3, ip, APSR}
         \\vldr FPCXTNS, [sp], #4

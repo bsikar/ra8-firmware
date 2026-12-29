@@ -7,7 +7,9 @@
 //!
 //! When `nsc_options.trust_zone` is true on a Thumb target:
 //! - `exportVeneer` emits the ARMv8.1-M naked CMSE entry sequence (`vstr FPCXTNS`,
-//!   `bl <name>_body`, `vscclrm`, `clrm`, `vldr FPCXTNS`, `bxns lr`) and exports
+//!   `push {r6, r7, lr}` for 16-byte / 8-byte AAPCS stack alignment,
+//!   `bl <name>_body`, `pop {r6, r7, lr}`, `vscclrm`, `clrm`, `vldr FPCXTNS`,
+//!   `bxns lr`) and exports
 //!   both `__acle_se_<name>` and `<name>` at that entry so GNU `ld --cmse-implib`
 //!   and `ld.lld --cmse-implib` synthesize the 8-byte `SG; B.W` stub in
 //!   `.gnu.sgstubs` and populate `*_cmse_import.o`.
@@ -47,7 +49,7 @@ fn rangeAccepts(p: u32, len: u32, start_info: u32, last_info: u32, require_rw: b
 }
 
 fn tta(addr: u32) u32 {
-    return asm ("tta %[out], %[in]"
+    return asm volatile ("tta %[out], %[in]"
         : [out] "=r" (-> u32),
         : [in] "r" (addr),
     );
@@ -93,11 +95,13 @@ pub fn exportVeneer(
             .u16_err => "r1, r2, r3, ip, APSR",
             .void_ret => "r0, r1, r2, r3, ip, APSR",
         };
+        // vstr FPCXTNS pushes 4 B; pushing 3 words (r6, r7, lr = 12 B) keeps
+        // the Secure SP 8-byte aligned (16 B total) on entry to the AAPCS body.
         const asm_str =
             "vstr FPCXTNS, [sp, #-4]!\n" ++
-            "push {r7, lr}\n" ++
+            "push {r6, r7, lr}\n" ++
             "bl " ++ body_name ++ "\n" ++
-            "pop {r7, lr}\n" ++
+            "pop {r6, r7, lr}\n" ++
             "vscclrm {s0-s15, VPR}\n" ++
             "clrm {" ++ clear_regs ++ "}\n" ++
             "vldr FPCXTNS, [sp], #4\n" ++
