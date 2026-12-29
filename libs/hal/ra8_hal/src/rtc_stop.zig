@@ -9,7 +9,7 @@ const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const s = @import("internal/rtc_stop.zig");
 
-/// `k_ra8_rtc_base_addr`; RCR2 +0x24.
+/// RTC peripheral base address; RCR2 at +0x24.
 const rcr2_addr: usize = 0x40202000 + 0x24;
 
 const Hw = struct {

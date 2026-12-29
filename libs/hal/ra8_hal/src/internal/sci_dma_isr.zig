@@ -6,7 +6,7 @@
 //! readRdr and writeTdr. HUM Ch 38.2.2 RDR p 2180, 38.2.3 TDR p 2181,
 //! 38.2.5 CCR0 p 2182. Mirrors FSP r_sci_b_uart txi_isr/rxi_isr.
 
-/// Byte transfers (`k_ra8_dmac_width_byte`, DMTMD.SZ = 00b).
+/// Byte transfers (DMTMD.SZ = 00b).
 const dma_width_byte: u8 = 0;
 /// CCR0.RIE, receive interrupt enable.
 pub const ccr0_rie: u32 = 1 << 16;

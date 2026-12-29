@@ -11,7 +11,7 @@ const s = @import("internal/ssie_stream.zig");
 const tag = "SSIE";
 
 inline fn ra8_ssie_runtime_ptr() *[s.channel_count]s.Runtime {
-    return @ptrCast(@alignCast(@import("ssie.zig").ra8_ssie_runtime_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("ssie.zig").ra8_ssie_runtime));
 }
 const ssie_mod = @import("internal/ssie.zig");
 fn ssie_internal_regs(channel: u8) ?*volatile anyopaque {

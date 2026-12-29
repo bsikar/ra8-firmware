@@ -21,7 +21,7 @@ const rpss: Field = .{ .shift = 26, .mask = 0x3 };
 const rstirqs: Field = .{ .shift = 28, .mask = 0x1 };
 const stpctl: Field = .{ .shift = 30, .mask = 0x1 };
 
-/// Union of the seven fields (`k_ra8_wdt_ofs_field_mask`).
+/// Union of the seven OFS0 WDT configuration fields.
 const field_mask: u32 = 0x5FFE0000;
 
 comptime {

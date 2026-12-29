@@ -7,7 +7,7 @@ const common = @import("hal_common.zig");
 const impl = @import("direct/xspi_events.zig");
 const ev = @import("internal/xspi_events.zig");
 
-pub const s_xspi_state_slot = common.SharedVar([ev.instance_count]ev.State, "__ra8_hal_xspi_events_s_xspi_state", @splat(.{}));
+pub var xspi_state: [ev.instance_count]ev.State = @splat(.{});
 
 pub fn ra8_xspi_get_status(instance: u8, out_mask: ?*u32) u16 {
     return impl.ra8_xspi_get_status(instance, out_mask);

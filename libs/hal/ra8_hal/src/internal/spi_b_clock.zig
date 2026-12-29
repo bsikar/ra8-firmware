@@ -30,7 +30,7 @@ const flag_map = [_]struct { spsr: u32, err: u8 }{
     .{ .spsr = 0x1000_0000, .err = 0x08 }, // UDRF -> underrun
 };
 
-/// SPSR error flags as the k_ra8_spi_err_* bit set.
+/// SPSR error flags mapped to the SPI error bit set.
 pub fn errMask(spsr: u32) u8 {
     var m: u8 = 0;
     for (flag_map) |f| {
@@ -61,7 +61,7 @@ test "SPCR3 keeps every bit outside SPBR" {
     try std.testing.expectEqual(@as(u32, 0x0700_1F0F), clock.withSpbr(0x0700_AB0F, 0x1F));
 }
 
-test "SPSR error flags map to the k_ra8_spi_err bits" {
+test "SPSR error flags map to the SPI error bits" {
     try std.testing.expectEqual(@as(u8, 0), clock.errMask(0xE080_0000));
     try std.testing.expectEqual(@as(u8, 0x0F), clock.errMask(0x1D00_0000));
     try std.testing.expectEqual(@as(u8, 0x02), clock.errMask(0x0400_0000));

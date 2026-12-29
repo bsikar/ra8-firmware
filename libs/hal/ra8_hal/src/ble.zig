@@ -14,28 +14,28 @@ const err_no_mem: u16 = 0x102;
 const EventFn = *const fn (ctx: ?*anyopaque, code: u8, params: [*]const u8, len: u8) void;
 const AclFn = *const fn (ctx: ?*anyopaque, handle: u16, payload: [*]const u8, len: u16) void;
 
-pub const state_slot = common.SharedVar(ble.State, "__ra8_hal_ble_state", .{});
-pub const bound_slot = common.SharedVar(ble.Transport, "__ra8_hal_ble_bound", .{});
-pub const loopback_slot = common.SharedVar(bool, "__ra8_hal_ble_loopback", false);
-pub const evt_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_ble_evt_fn", null);
-pub const evt_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_ble_evt_ctx", null);
-pub const acl_fn_slot = common.SharedVar(?AclFn, "__ra8_hal_ble_acl_fn", null);
-pub const acl_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_ble_acl_ctx", null);
+var state: ble.State = .{};
+var bound: ble.Transport = .{};
+var loopback: bool = false;
+var evt_fn: ?EventFn = null;
+var evt_ctx: ?*anyopaque = null;
+var acl_fn: ?AclFn = null;
+var acl_ctx: ?*anyopaque = null;
 
 fn loopbackActive() bool {
-    return if (comptime common.hosted) loopback_slot.ptr().* else false;
+    return if (comptime common.hosted) loopback else false;
 }
 
 fn transportBound() bool {
-    return bound_slot.ptr().*.send != null or loopbackActive();
+    return bound.send != null or loopbackActive();
 }
 
 const Sink = struct {
     pub fn event(_: Sink, code: u8, params: []const u8) void {
-        if (evt_fn_slot.ptr().*) |f| f(evt_ctx_slot.ptr().*, code, params.ptr, @intCast(params.len));
+        if (evt_fn) |f| f(evt_ctx, code, params.ptr, @intCast(params.len));
     }
     pub fn acl(_: Sink, handle: u16, payload: []const u8) void {
-        if (acl_fn_slot.ptr().*) |f| f(acl_ctx_slot.ptr().*, handle, payload.ptr, @intCast(payload.len));
+        if (acl_fn) |f| f(acl_ctx, handle, payload.ptr, @intCast(payload.len));
     }
 };
 
@@ -56,17 +56,17 @@ pub fn ra8_ble_open(cfg: ?*const ble.Config) u16 {
     const c = cfg orelse return common.nullPtr(tag, "cfg must not be NULL");
     const s = ble.cfgCheck(c.*);
     if (s != .ok) return errOf(s);
-    if (state_slot.ptr().*.open) return common.err_invalid_arg;
-    state_slot.ptr().*.open = true;
-    state_slot.ptr().*.reset();
+    if (state.open) return common.err_invalid_arg;
+    state.open = true;
+    state.reset();
     common.logInfo(tag, "BLE HCI transport open");
     return ok;
 }
 
 pub fn ra8_ble_close() u16 {
-    if (!state_slot.ptr().*.open) return common.err_invalid_arg;
-    state_slot.ptr().*.open = false;
-    loopback_slot.ptr().* = false;
+    if (!state.open) return common.err_invalid_arg;
+    state.open = false;
+    loopback = false;
     common.logInfo(tag, "BLE HCI transport closed");
     return ok;
 }
@@ -74,21 +74,21 @@ pub fn ra8_ble_close() u16 {
 pub fn ra8_ble_bind_transport(transport: ?*const ble.Transport) u16 {
     const t = transport orelse return common.nullPtr(tag, "transport must not be NULL");
     if (t.send == null) return common.nullPtr(tag, "transport.send must not be NULL");
-    bound_slot.ptr().* = t.*;
-    loopback_slot.ptr().* = false;
+    bound = t.*;
+    loopback = false;
     return ok;
 }
 
 pub fn ra8_ble_unbind_transport() u16 {
-    bound_slot.ptr().* = .{};
-    loopback_slot.ptr().* = false;
+    bound = .{};
+    loopback = false;
     return ok;
 }
 
 pub fn ra8_ble_rx_push(h4_pkt: ?[*]const u8, len: u16) u16 {
     const pkt = h4_pkt orelse return common.nullPtr(tag, "h4_pkt must not be NULL");
-    if (!state_slot.ptr().*.open or !transportBound()) return common.err_not_initialized;
-    return switch (state_slot.ptr().*.pushRx(pkt[0..len])) {
+    if (!state.open or !transportBound()) return common.err_not_initialized;
+    return switch (state.pushRx(pkt[0..len])) {
         .ok => ok,
         .invalid_arg => common.err_invalid_arg,
         .no_mem => err_no_mem,
@@ -96,55 +96,55 @@ pub fn ra8_ble_rx_push(h4_pkt: ?[*]const u8, len: u16) u16 {
 }
 
 pub fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) u16 {
-    if (!state_slot.ptr().*.open) return common.err_not_initialized;
+    if (!state.open) return common.err_not_initialized;
     if (params == null and params_len > 0) return common.err_null_ptr;
-    if (bound_slot.ptr().*.send) |send_fn| {
+    if (bound.send) |send_fn| {
         var frame: [ble.max_cmd_packet]u8 = @splat(0);
         const total = ble.frameCommand(&frame, opcode, bytes(params, params_len));
-        return send_fn(bound_slot.ptr().*.ctx, &frame, total);
+        return send_fn(bound.ctx, &frame, total);
     }
     if (loopbackActive()) {
-        state_slot.ptr().*.sendCommand(opcode, bytes(params, params_len));
+        state.sendCommand(opcode, bytes(params, params_len));
         return ok;
     }
     return common.err_not_initialized;
 }
 
 pub fn ra8_ble_hci_send_acl_data(handle: u16, payload: ?[*]const u8, len: u16) u16 {
-    if (!state_slot.ptr().*.open) return common.err_not_initialized;
+    if (!state.open) return common.err_not_initialized;
     if (payload == null and len > 0) return common.err_null_ptr;
     if (len > ble.max_acl_payload) return common.err_invalid_arg;
-    if (bound_slot.ptr().*.send) |send_fn| {
+    if (bound.send) |send_fn| {
         var frame: [ble.max_acl_packet]u8 = @splat(0);
         const total = ble.frameAcl(&frame, handle, bytes(payload, len));
-        return send_fn(bound_slot.ptr().*.ctx, &frame, total);
+        return send_fn(bound.ctx, &frame, total);
     }
     if (loopbackActive()) {
-        state_slot.ptr().*.sendAcl(handle, bytes(payload, len));
+        state.sendAcl(handle, bytes(payload, len));
         return ok;
     }
     return common.err_not_initialized;
 }
 
 pub fn ra8_ble_attach_event_handler(f: ?EventFn, ctx: ?*anyopaque) u16 {
-    evt_fn_slot.ptr().* = f;
-    evt_ctx_slot.ptr().* = ctx;
+    evt_fn = f;
+    evt_ctx = ctx;
     return ok;
 }
 
 pub fn ra8_ble_attach_acl_handler(f: ?AclFn, ctx: ?*anyopaque) u16 {
-    acl_fn_slot.ptr().* = f;
-    acl_ctx_slot.ptr().* = ctx;
+    acl_fn = f;
+    acl_ctx = ctx;
     return ok;
 }
 
 pub fn ra8_ble_dispatch() u16 {
-    if (!state_slot.ptr().*.open or !transportBound()) return common.err_not_initialized;
-    if (bound_slot.ptr().*.poll) |poll_fn| {
-        const poll_err = poll_fn(bound_slot.ptr().*.ctx);
+    if (!state.open or !transportBound()) return common.err_not_initialized;
+    if (bound.poll) |poll_fn| {
+        const poll_err = poll_fn(bound.ctx);
         if (poll_err != ok) return poll_err;
     }
-    return errOf(state_slot.ptr().*.dispatch(Sink{}));
+    return errOf(state.dispatch(Sink{}));
 }
 
 pub fn ra8_ble_set_random_address(addr: ?[*]const u8) u16 {
@@ -168,7 +168,7 @@ pub fn ra8_ble_set_advertising_enable(enable: u8) u16 {
 
 pub fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) u16 {
     if (!ble.scanWindowOk(interval, window)) return common.err_invalid_arg;
-    if (!state_slot.ptr().*.open) return common.err_not_initialized;
+    if (!state.open) return common.err_not_initialized;
     const params = ble.scanParams(active, interval, window);
     const err = ra8_ble_hci_send_command(ble.op_scan_params, &params, params.len);
     if (err != ok) return err;
@@ -178,24 +178,24 @@ pub fn ra8_ble_scan_start(active: u8, interval: u16, window: u16) u16 {
 
 /// RA8_TEST_HELPER: host-only opt-in enabling in-memory loopback transport.
 pub fn testBindLoopback() u16 {
-    bound_slot.ptr().* = .{};
-    loopback_slot.ptr().* = true;
+    bound = .{};
+    loopback = true;
     return ok;
 }
 
 /// Test-only helper exported for host integration tests.
 pub fn testResetCapture() void {
-    state_slot.ptr().*.reset();
+    state.reset();
 }
 
 /// RA8_TEST_HELPER: NULL or empty leaves the cursor alone.
 pub fn testInjectRx(data: ?[*]const u8, len: u16) void {
     const d = data orelse return;
-    state_slot.ptr().*.inject(d[0..len]);
+    state.inject(d[0..len]);
 }
 
 /// RA8_TEST_HELPER: the capture buffer, with its length when asked.
 pub fn testTxCapture(out_len: ?*u16) [*]const u8 {
-    if (out_len) |p| p.* = state_slot.ptr().*.tx_len;
-    return &state_slot.ptr().*.tx;
+    if (out_len) |p| p.* = state.tx_len;
+    return &state.tx;
 }

@@ -17,11 +17,11 @@ const ExtDesc = q.ExtDesc;
 pub const dt_fempty: u8 = 4;
 /// The DS field is 12 bits, so a TX slot is at most 2048 bytes.
 pub const tx_ext_max_bytes: u32 = 2048;
-/// `k_ra8_gwmc_opc_config` and `k_ra8_gwmc_opc_operation`.
+/// GWMC operation modes: CONFIG and OPERATION.
 pub const opc_config: u32 = 2;
 pub const opc_operation: u32 = 3;
 
-/// `k_ra8_eth_gwca_step_fail_N`.
+/// Failure step code encoding (`0x10 + N`).
 pub fn stepFail(n: u32) u32 {
     return 0x10 | n;
 }

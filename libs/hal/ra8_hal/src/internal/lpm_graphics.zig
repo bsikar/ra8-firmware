@@ -8,7 +8,7 @@ const prcr = @import("prcr.zig");
 /// Re-exported for the host tests (the test module sees only this root).
 pub const prcr_mod = prcr;
 
-/// SYSC base (`k_ra8_lpm_sysc_base_addr`).
+/// SYSC register block base address.
 pub const base: usize = 0x4001E000;
 pub const off_mococr: usize = 0x038;
 pub const off_pdctrgd: usize = 0x110;
@@ -22,7 +22,7 @@ pub const clock_stop_mask: u8 = 0x01;
 pub const pdcsf_mask: u8 = 0x40;
 /// PDPGSF @ bit 7: 1 = domain gated off.
 pub const pdpgsf_mask: u8 = 0x80;
-/// `k_ra8_lpm_pd_timeout_default`.
+/// Default power-domain transition poll timeout.
 pub const timeout_default: u32 = 100_000;
 
 /// Each failure edge of the C sequence, in order.

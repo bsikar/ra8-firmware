@@ -9,9 +9,9 @@ pub const max_regions = 4;
 pub const iv_words = 4;
 pub const no_region: u8 = 0xFF;
 pub const reg00_disable: u32 = 0;
-/// k_ra8_dotf_key_size_128 (REG00 key-size field, FSP default).
+/// 128-bit key size (REG00 key-size field, FSP default).
 pub const key_size_128: u32 = 0x0200_0000;
-/// k_ra8_dotf_sca_standard.
+/// Standard SCA mode.
 pub const sca_standard: u8 = 1;
 
 /// ra8_dotf_region_t.

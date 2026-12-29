@@ -12,7 +12,7 @@ const tag = "CANFD";
 /// `Ra8ChmdcMode`.
 const chmdc_operation: u32 = 0;
 const chmdc_reset: u32 = 1;
-/// `k_ra8_clock_id_pclka`.
+/// PCLKA clock ID.
 const clock_id_pclka: u8 = 3;
 
 const canfd_internal_set_channel_mode = @import("../canfd_mode.zig").setChannelMode;

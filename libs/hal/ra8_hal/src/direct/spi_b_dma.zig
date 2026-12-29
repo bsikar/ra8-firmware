@@ -10,7 +10,7 @@ const dma = @import("../internal/spi_b_dma.zig");
 
 const tag = "SPI_B";
 
-pub const rx_ctx_slot = common.SharedVar([dma.channel_count]dma.RxCtx, "__ra8_hal_direct_spi_b_dma_rx_ctx", @splat(.{}));
+var rx_ctx: [dma.channel_count]dma.RxCtx = @splat(.{});
 
 inline fn ra8_dma_request(_p0: *const dma.Request, _p1: *u8) u16 {
     const target = @import("../dma.zig").ra8_dma_request;
@@ -57,5 +57,5 @@ pub fn ra8_spi_read_dma(channel: u8, out_buf: ?[*]u8, len: u16, on_complete: ?dm
         }
         return common.err_invalid_arg;
     }
-    return dma.readDma(Hw{}, &rx_ctx_slot.ptr().*[channel], channel, out_buf, len, on_complete, ctx, rxComplete, out_dma_channel);
+    return dma.readDma(Hw{}, &rx_ctx[channel], channel, out_buf, len, on_complete, ctx, rxComplete, out_dma_channel);
 }

@@ -27,7 +27,7 @@ pub const cfclr_rdrfc: u32 = 1 << 31;
 pub const cfclr_default: u32 = 0x9D070010;
 pub const rdr_data8: u32 = 0xFF;
 pub const idle_byte: u8 = 0xFF;
-/// k_ra8_hw_budget_long, about 100 us at 1 GHz.
+/// Long hardware poll budget, about 100 us at 1 GHz.
 pub const wait_budget: u32 = 0x00040000;
 
 const cks_max: u32 = 3;
@@ -53,7 +53,7 @@ pub fn regAddr(channel: u8, offset: usize) usize {
     return base + @as(usize, channel) * stride + offset;
 }
 
-/// MSTPB31..22 (k_ra8_mstp_reg_b = 1) for SCI0..SCI9.
+/// MSTPB31..22 (MSTPCRB = 1) for SCI0..SCI9.
 pub fn mstpId(channel: u8) u16 {
     return (1 << 8) | (31 - @as(u16, channel));
 }

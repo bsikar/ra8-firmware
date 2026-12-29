@@ -18,7 +18,7 @@ const wait_frdy = usb_core.waitFrdy;
 const fifo_read = usb_core.fifoRead;
 const dcp_push_chunk = usb_core.dcpPushChunk;
 
-pub const host_ctrl_stage_slot = common.SharedVar(u8, "__ra8_hal_usb_host_ctrl_host_ctrl_stage", 0);
+var host_ctrl_stage: u8 = 0;
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -69,7 +69,7 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_host_ctrl_stage() u8 {
-    return @as(*const volatile u8, @ptrCast(&host_ctrl_stage_slot.ptr().*)).*;
+    return @as(*const volatile u8, @ptrCast(&host_ctrl_stage)).*;
 }
 
 pub fn ra8_usb_dcp_out_arm(speed: u8) u16 {
@@ -87,5 +87,5 @@ pub fn ra8_usb_host_control_xfer(
     data_len: u16,
     out_received: ?*u16,
 ) u16 {
-    return hc.controlXfer(Ops{}, speed, setup, data, data_len, out_received, @ptrCast(&host_ctrl_stage_slot.ptr().*));
+    return hc.controlXfer(Ops{}, speed, setup, data, data_len, out_received, @ptrCast(&host_ctrl_stage));
 }

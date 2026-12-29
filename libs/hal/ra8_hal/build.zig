@@ -74,7 +74,6 @@ pub fn build(b: *std.Build) void {
     options.addOption(u32, "ofs1_sec", ofs1_sec_val);
     const dlm_opt_in = b.option(bool, "dlm_lockdown_opt_in", "Enable DLM debug-port lockdown opt-in") orelse false;
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    options.addOption(u8, "state_mode", 0);
     options.addOption(bool, "has_core_arch", false);
     const options_module = options.createModule();
     const archive_options = b.addOptions();
@@ -84,7 +83,6 @@ pub fn build(b: *std.Build) void {
     archive_options.addOption(u32, "ofs1", ofs1_val);
     archive_options.addOption(u32, "ofs1_sec", ofs1_sec_val);
     archive_options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    archive_options.addOption(u8, "state_mode", 0);
     archive_options.addOption(bool, "has_core_arch", false);
     const archive_options_module = archive_options.createModule();
     _ = b.addModule("ra8_hal", .{

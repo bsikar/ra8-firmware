@@ -55,7 +55,7 @@ inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) 
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
 }
 
-pub const state_slot = common.SharedVar(ecm.State, "__ra8_hal_usb_hcdc_ecm_state", .{});
+var state: ecm.State = .{};
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -91,29 +91,29 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_hcdc_ecm_init(speed: u8) u16 {
-    return ecm.init(Ops{}, &state_slot.ptr().*, speed);
+    return ecm.init(Ops{}, &state, speed);
 }
 pub fn ra8_usb_hcdc_ecm_close() u16 {
-    return ecm.close(Ops{}, &state_slot.ptr().*);
+    return ecm.close(Ops{}, &state);
 }
 pub fn ra8_usb_hcdc_ecm_attach_callback(on_attach: ?ecm.AttachFn, ctx: ?*anyopaque) u16 {
-    return ecm.attachCallback(&state_slot.ptr().*, on_attach, ctx);
+    return ecm.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_hcdc_ecm_send_frame(buf: ?[*]const u8, len: u16) u16 {
-    return ecm.sendFrame(Ops{}, &state_slot.ptr().*, buf, len);
+    return ecm.sendFrame(Ops{}, &state, buf, len);
 }
 pub fn ra8_usb_hcdc_ecm_recv_frame(buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return ecm.recvFrame(Ops{}, &state_slot.ptr().*, buf, max_len, got_len);
+    return ecm.recvFrame(Ops{}, &state, buf, max_len, got_len);
 }
 pub fn ra8_usb_hcdc_ecm_set_packet_filter(filter_mask: u16) u16 {
-    return ecm.setPacketFilter(Ops{}, &state_slot.ptr().*, filter_mask);
+    return ecm.setPacketFilter(Ops{}, &state, filter_mask);
 }
 pub fn ra8_usb_hcdc_ecm_get_link_status(out_link: ?*u8) u16 {
-    return ecm.getLinkStatus(Ops{}, &state_slot.ptr().*, out_link);
+    return ecm.getLinkStatus(Ops{}, &state, out_link);
 }
 pub fn ra8_usb_hcdc_ecm_parse_mac(chars: ?[*]const u8, out_mac: ?[*]u8) u16 {
     return ecm.parseMac(Ops{}, chars, out_mac);
 }
 pub fn ra8_usb_hcdc_ecm_step() u16 {
-    return ecm.step(Ops{}, &state_slot.ptr().*);
+    return ecm.step(Ops{}, &state);
 }

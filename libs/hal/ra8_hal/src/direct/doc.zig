@@ -10,7 +10,7 @@ const doc = @import("../internal/doc.zig");
 const tag = "DOC";
 const block = doc.Block{};
 
-/// `k_ra8_mstp_doc`: (k_ra8_mstp_reg_c << 8) | 13.
+/// DOC MSTP ID: (MSTPCRC << 8) | 13.
 const mstp_doc: u16 = (2 << 8) | 13;
 
 /// `ra8_err_t ra8_doc_init(void)`.

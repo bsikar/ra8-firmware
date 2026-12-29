@@ -31,7 +31,7 @@ const pdde: u8 = 1 << 0;
 const pdcsf: u8 = 1 << 6;
 const pdpgsf: u8 = 1 << 7;
 
-/// MSTPC28 ETHPHYCLK: (k_ra8_mstp_reg_c << 8) | 28.
+/// MSTPC28 ETHPHYCLK: (MSTPCRC << 8) | 28.
 const mstp_ethphyclk: u16 = (2 << 8) | 28;
 pub const poll_limit: u32 = 200_000;
 pub const eswclk_hz: u32 = 250_000_000;

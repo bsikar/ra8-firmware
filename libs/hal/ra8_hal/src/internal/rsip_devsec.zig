@@ -32,11 +32,11 @@ const off_debug_level: usize = 0x00C4;
 
 /// CTRL.DPA_ARM bit.
 pub const mask_ctrl_dpa_arm: u32 = 0x0000_0008;
-/// Union of all tamper sources (k_ra8_rsip_tamper_src_all).
+/// Union of all RSIP tamper event sources.
 const tamper_src_all: u32 = 0x0007_003F;
-/// Highest lifecycle state (k_ra8_rsip_life_rma).
+/// Highest RSIP device lifecycle state (RMA).
 const life_rma: u32 = 5;
-/// Highest debug level (k_ra8_rsip_debug_al2).
+/// Highest RSIP debug authentication level (AL2).
 const debug_al2: u8 = 2;
 
 pub const ok: u16 = 0;

@@ -10,9 +10,9 @@ pub const pf_2bpp: u8 = 1;
 pub const pf_4bpp: u8 = 2;
 pub const pf_8bpp: u8 = 3;
 
-/// `k_ra8_epaper_align_1bpp_px`: the 32-pixel X/W grid for 1 bpp.
+/// 32-pixel X/W alignment grid for 1 bpp e-paper transfers.
 pub const align_1bpp_px: u32 = 32;
-/// `k_ra8_epaper_wf_mode_max`.
+/// Maximum valid e-paper waveform mode.
 pub const wf_mode_max: u8 = 7;
 pub const panel_max_dim: u16 = 4096;
 

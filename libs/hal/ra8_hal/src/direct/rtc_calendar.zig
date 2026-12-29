@@ -9,7 +9,7 @@ const common = @import("../hal_common.zig");
 const c = @import("../internal/rtc_calendar.zig");
 
 const tag = "RTC";
-/// `k_ra8_rtc_base_addr`; RCR2 +0x24.
+/// RTC peripheral base address; RCR2 at +0x24.
 const rtc_base: usize = 0x40202000;
 
 const rtc_stop_mod = @import("../internal/rtc_stop.zig");

@@ -19,9 +19,9 @@ pub const off_clfcr: usize = 0x60;
 pub const off_cdocr: usize = 0x64;
 pub const off_cetcr: usize = 0x74;
 
-/// `k_ra8_ceu_fmt_data_enable` (variable-length JPEG framing).
+/// CEU data-enable format (variable-length JPEG framing).
 pub const fmt_data_enable: u8 = 2;
-/// `k_ra8_ceu_capture_continuous`.
+/// CEU continuous capture mode.
 pub const capture_continuous: u8 = 1;
 
 pub const ByteSwap = extern struct { swap_8_bit: bool = false, swap_16_bit: bool = false, swap_32_bit: bool = false };

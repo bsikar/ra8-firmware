@@ -32,7 +32,7 @@ const HocoOps = struct {
 };
 
 /// ESWCLK in Hz after the last successful init, 0 before.
-pub const hz_slot = common.SharedVar(u32, "__ra8_hal_cgc_eswclk_hz", 0);
+var hz: u32 = 0;
 
 /// R_SYSTEM byte and half-word registers by offset.
 const Mmio = struct {
@@ -55,11 +55,11 @@ const C = struct {
 };
 
 pub fn ra8_cgc_eswclk_init() u16 {
-    return eswclk.init(Mmio{}, C{}, &hz_slot.ptr().*);
+    return eswclk.init(Mmio{}, C{}, &hz);
 }
 
 pub fn ra8_cgc_eswclk_hz(out_hz: ?*u32) u16 {
     const out = out_hz orelse return common.err_null_ptr;
-    out.* = hz_slot.ptr().*;
+    out.* = hz;
     return common.ok;
 }

@@ -38,7 +38,7 @@ const swm: u8 = 0x20;
 pub const adf_all: u8 = 0x07;
 const ie_all: u8 = 0x07;
 const vbtmnsel: u8 = 0x01;
-/// Highest legal VDETLVL (`k_ra8_bkup_vdet_1p75v`).
+/// Highest legal VDETLVL (1.75 V threshold).
 pub const max_vdet_level: u8 = 5;
 /// VDETLVL 110b, the no-switch "initial value" (HUM 12.3.7.3).
 const no_switch_lvl: u8 = 0x06;

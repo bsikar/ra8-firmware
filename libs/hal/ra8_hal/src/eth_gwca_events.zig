@@ -9,13 +9,13 @@ const common = @import("hal_common.zig");
 const ev = @import("internal/eth_gwca_events.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr`.
+/// GWCA0 peripheral base address.
 const gwca0_base: usize = 0x403CE000;
 
 /// Active event callback; null means none.
-pub const ra8_gwca_fn_slot = common.SharedVar(?ev.EventFn, "__ra8_hal_eth_gwca_events_ra8_gwca_fn", null);
+pub var ra8_gwca_fn: ?ev.EventFn = null;
 /// Context handed to s_gwca_fn.
-pub const ra8_gwca_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_gwca_events_ra8_gwca_ctx", null);
+pub var ra8_gwca_ctx: ?*anyopaque = null;
 
 fn regs() *volatile ev.Regs {
     return @ptrFromInt(gwca0_base);
@@ -38,11 +38,11 @@ pub fn ra8_eth_gwca_clear_status(mask: u32) u16 {
 pub fn ra8_eth_gwca_attach_handler(f: ?ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    ra8_gwca_fn_slot.ptr().* = f;
-    ra8_gwca_ctx_slot.ptr().* = ctx;
+    ra8_gwca_fn = f;
+    ra8_gwca_ctx = ctx;
     return common.ok;
 }
 
 pub fn ra8_eth_gwca_dispatch() void {
-    ev.dispatch(regs(), ra8_gwca_fn_slot.ptr().*, ra8_gwca_ctx_slot.ptr().*);
+    ev.dispatch(regs(), ra8_gwca_fn, ra8_gwca_ctx);
 }

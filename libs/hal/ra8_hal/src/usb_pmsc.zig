@@ -42,7 +42,7 @@ inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8
 
 /// `ra8_usb_pmsc_state_data_t g_usb_pmsc_state`, shared with usb_pmsc_scsi.zig
 /// and read by the C tests through ra8_usb_pmsc_internal.
-pub const g_usb_pmsc_state_slot = common.SharedExternVar(scsi.State, "g_usb_pmsc_state", .{});
+pub var usb_pmsc_state: scsi.State = .{};
 
 comptime {
     const host = @sizeOf(usize) == 8;
@@ -55,33 +55,33 @@ comptime {
 
 pub fn ra8_usb_pmsc_feed_cbw(cbw: ?[*]const u8) u16 {
     const c = cbw orelse return common.nullPtr(tag, "feed_cbw: cbw");
-    return pmsc.feedCbw(&g_usb_pmsc_state_slot.ptr().*, c);
+    return pmsc.feedCbw(&usb_pmsc_state, c);
 }
 
 pub fn ra8_usb_pmsc_dispatch_command(data_buf: ?[*]u8, data_buf_capacity: u32, data_len: ?*u32, csw_status: ?*u8) u16 {
     const buf = data_buf orelse return common.nullPtr(tag, "dispatch: data_buf");
     const len = data_len orelse return common.nullPtr(tag, "dispatch: data_len");
     const csw = csw_status orelse return common.nullPtr(tag, "dispatch: csw_status");
-    return pmsc.dispatch(&g_usb_pmsc_state_slot.ptr().*, buf, data_buf_capacity, len, csw);
+    return pmsc.dispatch(&usb_pmsc_state, buf, data_buf_capacity, len, csw);
 }
 
 pub fn ra8_usb_pmsc_build_csw(csw_status: u8, residue: u32, out_csw: ?[*]u8) u16 {
     const out = out_csw orelse return common.nullPtr(tag, "build_csw: out_csw");
-    return pmsc.buildCsw(&g_usb_pmsc_state_slot.ptr().*, csw_status, residue, out);
+    return pmsc.buildCsw(&usb_pmsc_state, csw_status, residue, out);
 }
 
 pub fn ra8_usb_pmsc_step() u16 {
-    return pmsc.step(&g_usb_pmsc_state_slot.ptr().*);
+    return pmsc.step(&usb_pmsc_state);
 }
 
 pub fn ra8_usb_pmsc_attach_storage(storage: ?*const scsi.Storage) u16 {
-    if (!g_usb_pmsc_state_slot.ptr().*.initialized) return common.err_invalid_state;
+    if (!usb_pmsc_state.initialized) return common.err_invalid_state;
     const s = storage orelse return common.nullPtr(tag, "attach_storage: storage");
     if (s.read_block == null) return common.nullPtr(tag, "attach_storage: read_block");
     if (s.write_block == null) return common.nullPtr(tag, "attach_storage: write_block");
     if (s.get_capacity == null) return common.nullPtr(tag, "attach_storage: get_capacity");
     if (s.get_inquiry == null) return common.nullPtr(tag, "attach_storage: get_inquiry");
-    pmsc.attach(&g_usb_pmsc_state_slot.ptr().*, s);
+    pmsc.attach(&usb_pmsc_state, s);
     common.logInfo(tag, "storage attached");
     return common.ok;
 }
@@ -93,7 +93,7 @@ pub fn ra8_usb_pmsc_init(speed: u8) u16 {
         common.logErrorVal(tag, "ra8_usb_device_init failed", usb_err);
         return err_hw_init_failed;
     }
-    pmsc.resetForInit(&g_usb_pmsc_state_slot.ptr().*, speed);
+    pmsc.resetForInit(&usb_pmsc_state, speed);
     const mp = pmsc.bulkMaxPacket(speed);
     _ = ra8_usb_configure_endpoint(speed, pipe_bulk_in, ep_bulk_in, ep_dir_in, ep_type_bulk, mp);
     _ = ra8_usb_configure_endpoint(speed, pipe_bulk_out, ep_bulk_out, ep_dir_out, ep_type_bulk, mp);
@@ -102,10 +102,10 @@ pub fn ra8_usb_pmsc_init(speed: u8) u16 {
 }
 
 pub fn ra8_usb_pmsc_close() u16 {
-    if (!g_usb_pmsc_state_slot.ptr().*.initialized) return common.err_invalid_state;
-    const speed = g_usb_pmsc_state_slot.ptr().*.speed;
+    if (!usb_pmsc_state.initialized) return common.err_invalid_state;
+    const speed = usb_pmsc_state.speed;
     _ = ra8_usb_device_attach(speed, false);
     const err = ra8_usb_device_deinit(speed);
-    pmsc.markClosed(&g_usb_pmsc_state_slot.ptr().*);
+    pmsc.markClosed(&usb_pmsc_state);
     return err;
 }

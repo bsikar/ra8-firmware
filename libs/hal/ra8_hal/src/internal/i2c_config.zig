@@ -36,16 +36,16 @@ pub const icfer_nacke: u8 = 1 << 4;
 pub const icfer_scle: u8 = 1 << 6;
 /// HUM 39.2.6 ICFER.FMPE, p 2378.
 pub const icfer_fmpe: u8 = 1 << 7;
-/// `k_ra8_i2c_speed_fast_plus`.
+/// Maximum supported I2C speed mode (Fast-mode Plus).
 pub const fast_plus_hz: u32 = 1_000_000;
 
-/// `k_ra8_mstp_reg_b`.
+/// MSTP register B selector.
 const mstp_reg_b: u16 = 1;
 
 /// Bit-rate register values from the RA8FW-695 solver.
 pub const Rate = struct { cks: u8, brh: u8, brl: u8 };
 
-/// `k_ra8_mstp_iicN`: IIC0 = MSTPB9, IIC1 = MSTPB8, IIC2 = MSTPB7
+/// IIC MSTP IDs: IIC0 = MSTPB9, IIC1 = MSTPB8, IIC2 = MSTPB7
 /// (HUM Ch 11.2.7 "MSTPCRB", p 444). Out-of-range channels map to IIC2,
 /// as the C did; callers range-check first.
 pub fn mstpId(channel: u8) u16 {
@@ -87,7 +87,7 @@ pub fn applyInit(regs: [*]volatile u8, rate: Rate, fast_plus: bool) void {
 const std = @import("std");
 const test_sut = @This();
 
-test "mstpId follows k_ra8_mstp_iicN" {
+test "mstpId follows IIC MSTP register packing" {
     try std.testing.expectEqual(@as(u16, 0x109), test_sut.mstpId(0));
     try std.testing.expectEqual(@as(u16, 0x108), test_sut.mstpId(1));
     try std.testing.expectEqual(@as(u16, 0x107), test_sut.mstpId(2));

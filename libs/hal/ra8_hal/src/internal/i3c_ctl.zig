@@ -5,7 +5,7 @@
 //! was part of ra8_i3c). Pure: the I3C block comes in as a `regs` value
 //! (read32/write32 by offset); the exports live in src/i3c_ctl.zig.
 
-/// R_I3C0 (`k_ra8_i3c0_base_addr`).
+/// R_I3C0 peripheral base address.
 pub const base: usize = 0x4035_F000;
 
 pub const off_cectl: usize = 0x10;

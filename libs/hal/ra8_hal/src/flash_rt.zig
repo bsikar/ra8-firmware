@@ -24,7 +24,7 @@ comptime {
 }
 
 pub inline fn ra8_flash_rt_ptr() *Runtime {
-    return @ptrCast(@alignCast(@import("flash.zig").ra8_flash_rt_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("flash.zig").ra8_flash_rt));
 }
 pub const tag: [:0]const u8 = "FLASH";
 

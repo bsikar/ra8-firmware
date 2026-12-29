@@ -45,7 +45,7 @@ inline fn ra8_usb_control_response(_p0: u8, _p1: bool) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 
-pub const state_slot = common.SharedVar(pvnd.State, "__ra8_hal_usb_pvnd_state", .{});
+var state: pvnd.State = .{};
 
 /// Binds internal/usb_pvnd.zig to the C primitives and the log sink.
 const C = struct {
@@ -76,29 +76,29 @@ const C = struct {
 };
 
 pub fn ra8_usb_pvnd_init(speed: u8) u16 {
-    return state_slot.ptr().*.init(C{}, speed);
+    return state.init(C{}, speed);
 }
 
 pub fn ra8_usb_pvnd_close() u16 {
-    return state_slot.ptr().*.close(C{});
+    return state.close(C{});
 }
 
 pub fn ra8_usb_pvnd_set_descriptors(desc: ?[*]const u8, len: u16) u16 {
-    return state_slot.ptr().*.setDescriptors(C{}, desc, len);
+    return state.setDescriptors(C{}, desc, len);
 }
 
 pub fn ra8_usb_pvnd_send(data: ?[*]const u8, len: u16) u16 {
-    return state_slot.ptr().*.send(C{}, data, len);
+    return state.send(C{}, data, len);
 }
 
 pub fn ra8_usb_pvnd_recv(buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return state_slot.ptr().*.recv(C{}, buf, max_len, got_len);
+    return state.recv(C{}, buf, max_len, got_len);
 }
 
 pub fn ra8_usb_pvnd_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
-    return state_slot.ptr().*.attachSetupHandler(cb, ctx);
+    return state.attachSetupHandler(cb, ctx);
 }
 
 pub fn ra8_usb_pvnd_handle_setup(setup: ?*const pvnd.Setup) u16 {
-    return state_slot.ptr().*.handleSetup(C{}, setup);
+    return state.handleSetup(C{}, setup);
 }

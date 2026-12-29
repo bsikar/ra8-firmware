@@ -10,7 +10,7 @@ const common = @import("../hal_common.zig");
 const r = @import("../internal/rtc_init.zig");
 
 const tag = "RTC";
-/// `k_ra8_rtc_base_addr` and `k_ra8_system_base_addr`.
+/// RTC and R_SYSTEM peripheral base addresses.
 const rtc_base: usize = 0x40202000;
 const sys_base: usize = 0x4001E000;
 

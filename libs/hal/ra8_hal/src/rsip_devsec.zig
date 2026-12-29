@@ -6,7 +6,7 @@
 //! command path round-trips the host register fake and exists only on hosted
 //! builds (the C keyed the same split on RA8_INSECURE_STUB_CRYPTO ||
 //! RA8_OFF_TARGET); freestanding image builds are fail-closed: every entry
-//! point returns k_ra8_err_not_supported and writes no fabricated state. The
+//! point returns `err_not_supported` and writes no fabricated state. The
 //! RSIP window sits at 0x403B0000.
 
 const builtin = @import("builtin");

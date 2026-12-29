@@ -11,7 +11,7 @@ const ops = @import("../internal/mipi_phy_ops.zig");
 
 const tag = "MIPI_PHY";
 
-pub const dual_mode_slot = common.SharedVar(ops.Dual, "__ra8_hal_direct_mipi_phy_ops_dual_mode", .off);
+var dual_mode: ops.Dual = .off;
 
 const mipi_timing_mod = @import("../internal/mipi_phy_timing.zig");
 fn mipi_phy_compute_freq(pll: *const anyopaque, mosc_mhz: u8) u32 {
@@ -96,16 +96,16 @@ pub fn ra8_mipi_phy_get_active_mode() u8 {
 }
 
 pub fn ra8_mipi_phy_set_dual_mode(mode: u8) u16 {
-    dual_mode_slot.ptr().* = ops.dualFromInt(mode) orelse return common.err_invalid_arg;
+    dual_mode = ops.dualFromInt(mode) orelse return common.err_invalid_arg;
     return common.ok;
 }
 
 pub fn ra8_mipi_phy_get_dual_mode() u8 {
-    return @backingInt(dual_mode_slot.ptr().*);
+    return @backingInt(dual_mode);
 }
 
 pub fn ra8_mipi_phy_dual_mode_can_acquire(requestor: u8) bool {
-    return ops.canAcquire(dual_mode_slot.ptr().*, requestor);
+    return ops.canAcquire(dual_mode, requestor);
 }
 
 pub fn ra8_mipi_phy_set_pclka_freq_hz(hz: u32) u16 {

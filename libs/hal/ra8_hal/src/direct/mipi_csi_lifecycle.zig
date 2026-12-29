@@ -10,7 +10,7 @@ const lc = @import("../internal/mipi_csi_lifecycle.zig");
 
 const tag = "MIPI_CSI";
 const base_addr: usize = 0x40347000;
-/// `Ra8Mstp` k_ra8_mstp_mipi_csi: (k_ra8_mstp_reg_c << 8) | 17.
+/// MIPI-CSI MSTP ID: (MSTPCRC << 8) | 17.
 const mstp_mipi_csi: u16 = (2 << 8) | 17;
 
 const ra8_mipi_csi_detach_all_handlers = @import("mipi_csi_irq.zig").ra8_mipi_csi_detach_all_handlers;

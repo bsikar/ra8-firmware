@@ -62,7 +62,7 @@ const State = struct {
     initialized: bool = false,
 };
 
-pub const state_slot = common.SharedVar(State, "__ra8_hal_sdcard_state", .{});
+var state: State = .{};
 
 /// RA8_RETURN_ON_ERROR: the message, then "Error" with the code.
 fn logFailed(err: u16, msg: [:0]const u8) bool {
@@ -115,14 +115,14 @@ fn negotiateWidth(instance: u8, width: u8, rca: u16) void {
 
 pub fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
     const c = cfg orelse return common.nullPtr(tag, "cfg");
-    if (state_slot.ptr().*.initialized) return common.err_invalid_state;
+    if (state.initialized) return common.err_invalid_state;
     var on = Online{};
     const on_err = cardOnline(c.instance, &on);
     if (on_err != ok) return on_err;
     negotiateWidth(c.instance, c.bus_width, on.rca);
     const clk = ra8_sdhi_set_clock(c.instance, sd.default_clk_div);
     if (logFailed(clk, "set_clock")) return clk;
-    state_slot.ptr().* = .{
+    state = .{
         .capacity_blocks = on.blocks,
         .rca = on.rca,
         .kind = sd.classify(on.high_capacity, on.blocks),
@@ -135,8 +135,8 @@ pub fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
 
 fn checkRange(lba: u32, count: u32) u16 {
     if (count == 0) return common.err_invalid_arg;
-    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
-    if (!sd.rangeValid(lba, count, state_slot.ptr().*.capacity_blocks)) return common.err_out_of_range;
+    if (!state.initialized) return common.err_invalid_state;
+    if (!sd.rangeValid(lba, count, state.capacity_blocks)) return common.err_out_of_range;
     return ok;
 }
 
@@ -144,36 +144,36 @@ pub fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) u16 {
     const b = buf orelse return common.nullPtr(tag, "buf");
     const err = checkRange(lba, count);
     if (err != ok) return err;
-    return ra8_sdhi_read_block(state_slot.ptr().*.instance, sd.cardAddress(state_slot.ptr().*.kind, lba), b, count);
+    return ra8_sdhi_read_block(state.instance, sd.cardAddress(state.kind, lba), b, count);
 }
 
 pub fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) u16 {
     const b = buf orelse return common.nullPtr(tag, "buf");
     const err = checkRange(lba, count);
     if (err != ok) return err;
-    return ra8_sdhi_write_block(state_slot.ptr().*.instance, sd.cardAddress(state_slot.ptr().*.kind, lba), b, count);
+    return ra8_sdhi_write_block(state.instance, sd.cardAddress(state.kind, lba), b, count);
 }
 
 pub fn ra8_sdcard_get_capacity(out_blocks: ?*u32) u16 {
     const out = out_blocks orelse return common.nullPtr(tag, "out_blocks");
-    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
-    out.* = state_slot.ptr().*.capacity_blocks;
+    if (!state.initialized) return common.err_invalid_state;
+    out.* = state.capacity_blocks;
     return ok;
 }
 
 pub fn ra8_sdcard_get_type(out_type: ?*u8) u16 {
     const out = out_type orelse return common.nullPtr(tag, "out_type");
-    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
-    out.* = state_slot.ptr().*.kind;
+    if (!state.initialized) return common.err_invalid_state;
+    out.* = state.kind;
     return ok;
 }
 
 /// State clears before the SDHI release; a release failure (MSTP timeout)
 /// reports invalid_state, as the C did.
 pub fn ra8_sdcard_deinit() u16 {
-    if (!state_slot.ptr().*.initialized) return ok;
-    const inst = state_slot.ptr().*.instance;
-    state_slot.ptr().* = .{};
+    if (!state.initialized) return ok;
+    const inst = state.instance;
+    state = .{};
     if (ra8_sdhi_deinit(inst) != ok) return common.err_invalid_state;
     return ok;
 }

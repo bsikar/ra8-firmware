@@ -22,13 +22,13 @@ inline fn ra8_isr_unregister(_p0: u16) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 
-pub const streams_slot = common.SharedVar([pdm.ch_count]pdm.Stream, "__ra8_hal_pdm_streams", @splat(.{}));
+var streams: [pdm.ch_count]pdm.Stream = @splat(.{});
 
 const Mmio = common.FixedMmio(pdm.base);
 
 fn dataIsr(ctx: ?*anyopaque) void {
     const ch: u8 = @truncate(@intFromPtr(ctx));
-    pdm.dataIsr(Mmio{}, &streams_slot.ptr().*, ch);
+    pdm.dataIsr(Mmio{}, &streams, ch);
 }
 
 const C = struct {
@@ -73,13 +73,13 @@ pub fn ra8_pdm_read(ch: u8, out: ?[*]i32, max: u32, out_count: ?*u32) u16 {
 }
 
 pub fn ra8_pdm_stream_enable(ch: u8, cb: ?pdm.DataFn, ctx: ?*anyopaque, priority: u8) u16 {
-    return pdm.streamEnable(Mmio{}, C{}, &streams_slot.ptr().*, ch, cb, ctx, priority);
+    return pdm.streamEnable(Mmio{}, C{}, &streams, ch, cb, ctx, priority);
 }
 
 pub fn ra8_pdm_stream_disable(ch: u8) u16 {
-    return pdm.streamDisable(Mmio{}, C{}, &streams_slot.ptr().*, ch);
+    return pdm.streamDisable(Mmio{}, C{}, &streams, ch);
 }
 
 pub fn ra8_pdm_stop(ch: u8) u16 {
-    return pdm.stop(Mmio{}, C{}, &streams_slot.ptr().*, ch);
+    return pdm.stop(Mmio{}, C{}, &streams, ch);
 }

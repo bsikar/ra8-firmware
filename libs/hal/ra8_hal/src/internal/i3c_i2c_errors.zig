@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! I3C legacy-I2C controller error flags (RA8FW-693): decode BST into the
-//! `k_ra8_i3c_i2c_err_*` mask and clear the latched error bits. Works on
+//! I3C/I2C error masks and clear helpers for latched error bits. Works on
 //! the BST word by pointer so host tests can use a plain u32.
 
 /// HUM 40.2 BST.NACKDF, p 2482.
@@ -14,7 +14,7 @@ pub const bst_todf: u32 = 1 << 20;
 /// Every BST flag that `decode` reports.
 pub const clear_mask: u32 = bst_alf | bst_nackdf | bst_todf;
 
-/// `k_ra8_i3c_i2c_err_*`.
+/// I3C/I2C error bit flags.
 pub const Err = struct {
     pub const none: u8 = 0x00;
     pub const arb_lost: u8 = 0x01;
@@ -59,6 +59,6 @@ test "clear drops only the error flags" {
     try std.testing.expectEqual(e.Err.none, e.decode(word));
 }
 
-test "masks match inc/ra8_i3c_i2c_regs.h" {
+test "masks match I3C I2C error register bits" {
     try std.testing.expectEqual(@as(u32, 0x0011_0010), e.clear_mask);
 }

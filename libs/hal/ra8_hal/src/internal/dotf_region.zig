@@ -20,7 +20,7 @@ pub const conflict: u16 = 0x408;
 /// CONVAREAST/CONVAREAD hold only bits [31:12] (HUM 45.3.1/45.3.2).
 pub const addr_mask: u32 = 0xFFFF_F000;
 
-/// k_ra8_dotf{0,1}_window_{lo,hi}: DOTF0 pairs with XSPI0, DOTF1 with XSPI1.
+/// DOTF address windows: DOTF0 pairs with XSPI0, DOTF1 with XSPI1.
 const window_lo = [power.channel_count]u32{ 0x8000_0000, 0x7000_0000 };
 const window_hi = [power.channel_count]u32{ 0x9FFF_FFFF, 0x7FFF_FFFF };
 

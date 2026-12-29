@@ -5,7 +5,7 @@
 //! ra8_rtc, now deleted). Exports live in src/rtc_events.zig. RCR1 holds the
 //! AIE/CIE/PIE bits 0..2 (HUM Ch 26.2.20 p 1231).
 
-/// `k_ra8_rtc_irq_all`: alarm | carry | periodic.
+/// All RTC interrupt sources: alarm | carry | periodic.
 pub const irq_all: u8 = 0x07;
 
 /// `ra8_rtc_event_fn_t`.

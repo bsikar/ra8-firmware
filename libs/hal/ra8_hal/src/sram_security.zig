@@ -26,10 +26,10 @@ const tag = "SRAM";
 const none: [sec.bank_count]?ErrFn = @splat(null);
 const no_ctx: [sec.bank_count]?*anyopaque = @splat(null);
 
-pub const ra8_sram_on_error_slot = common.SharedVar(?ErrFn, "__ra8_hal_sram_security_ra8_sram_on_error", null);
-pub const ra8_sram_on_error_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_sram_security_ra8_sram_on_error_ctx", null);
-pub const ra8_sram_on_error_bank_slot = common.SharedVar([sec.bank_count]?ErrFn, "__ra8_hal_sram_security_ra8_sram_on_error_bank", none);
-pub const ra8_sram_on_error_bank_ctx_slot = common.SharedVar([sec.bank_count]?*anyopaque, "__ra8_hal_sram_security_ra8_sram_on_error_bank_ctx", no_ctx);
+pub var ra8_sram_on_error: ?ErrFn = null;
+pub var ra8_sram_on_error_ctx: ?*anyopaque = null;
+pub var ra8_sram_on_error_bank: [sec.bank_count]?ErrFn = none;
+pub var ra8_sram_on_error_bank_ctx: [sec.bank_count]?*anyopaque = no_ctx;
 
 fn cpscu() *volatile sec.Cpscu {
     return @ptrFromInt(sec.cpscu_base);
@@ -59,8 +59,8 @@ pub fn ra8_sram_attach_handler(func: ?ErrFn, ctx: ?*anyopaque) u16 {
         ra8_log_emit_error(tag, "fn must not be nullptr");
         return val_err_null_ptr;
     };
-    ra8_sram_on_error_slot.ptr().* = f;
-    ra8_sram_on_error_ctx_slot.ptr().* = ctx;
+    ra8_sram_on_error = f;
+    ra8_sram_on_error_ctx = ctx;
     return val_ok;
 }
 
@@ -71,8 +71,8 @@ pub fn ra8_sram_attach_bank_handler(bank: u8, func: ?ErrFn, ctx: ?*anyopaque) u1
         return val_err_null_ptr;
     };
     if (bank >= sec.bank_count) return val_err_invalid_arg;
-    ra8_sram_on_error_bank_slot.ptr().*[bank] = f;
-    ra8_sram_on_error_bank_ctx_slot.ptr().*[bank] = ctx;
+    ra8_sram_on_error_bank[bank] = f;
+    ra8_sram_on_error_bank_ctx[bank] = ctx;
     return val_ok;
 }
 
@@ -80,11 +80,11 @@ pub fn ra8_sram_attach_bank_handler(bank: u8, func: ?ErrFn, ctx: ?*anyopaque) u1
 /// the global handler first, then the bank's.
 pub fn ra8_sram_dispatch(bank: u8, is_2bit: bool, err_addr: usize) void {
     if (bank >= sec.bank_count) return;
-    const global_fn = ra8_sram_on_error_slot.ptr().*;
-    const global_ctx = ra8_sram_on_error_ctx_slot.ptr().*;
+    const global_fn = ra8_sram_on_error;
+    const global_ctx = ra8_sram_on_error_ctx;
     if (global_fn) |f| f(global_ctx, bank, is_2bit, err_addr);
-    const bank_fn = ra8_sram_on_error_bank_slot.ptr().*[bank];
-    const bank_ctx = ra8_sram_on_error_bank_ctx_slot.ptr().*[bank];
+    const bank_fn = ra8_sram_on_error_bank[bank];
+    const bank_ctx = ra8_sram_on_error_bank_ctx[bank];
     if (bank_fn) |f| f(bank_ctx, bank, is_2bit, err_addr);
 }
 

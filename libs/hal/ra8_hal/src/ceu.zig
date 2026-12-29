@@ -10,7 +10,7 @@ const ceu_regs = @import("internal/ceu_init_regs.zig");
 const dma = @import("internal/dma.zig");
 
 const tag = "CEU";
-pub const state_slot = common.SharedVar(ceu.State, "__ra8_hal_ceu_state", .{});
+var state: ceu.State = .{};
 
 inline fn ra8_dmac_start(_p0: u8, _p1: *const dma.Config) u16 {
     const target = @import("dmac.zig").ra8_dmac_start;
@@ -52,11 +52,11 @@ const Hw = struct {
 };
 
 pub fn ra8_ceu_init(cfg: ?*const ceu_regs.Config) u16 {
-    return ceu.init(Hw{}, &state_slot.ptr().*, cfg);
+    return ceu.init(Hw{}, &state, cfg);
 }
 
 pub fn ra8_ceu_deinit() u16 {
-    return ceu.deinit(Hw{}, &state_slot.ptr().*);
+    return ceu.deinit(Hw{}, &state);
 }
 
 pub fn ra8_ceu_reset() u16 {
@@ -80,17 +80,17 @@ pub fn ra8_ceu_data_size_get(out_bytes: ?*u32) u16 {
 }
 
 pub fn ra8_ceu_interrupts_set(mask: u32) u16 {
-    return ceu.interruptsSet(Hw{}, &state_slot.ptr().*, mask);
+    return ceu.interruptsSet(Hw{}, &state, mask);
 }
 
 pub fn ra8_ceu_attach_handler(func: ?ceu.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.func = func;
-    state_slot.ptr().*.ctx = ctx;
+    state.func = func;
+    state.ctx = ctx;
     return ceu.ok;
 }
 
 pub fn ra8_ceu_dispatch() void {
-    ceu.dispatch(Hw{}, &state_slot.ptr().*);
+    ceu.dispatch(Hw{}, &state);
 }
 
 pub fn ra8_ceu_enter_stop() u16 {
@@ -99,11 +99,11 @@ pub fn ra8_ceu_enter_stop() u16 {
 }
 
 pub fn ra8_ceu_capture_arm(buffer: ?[*]u8) u16 {
-    return ceu.captureArm(Hw{}, &state_slot.ptr().*, buffer);
+    return ceu.captureArm(Hw{}, &state, buffer);
 }
 
 pub fn ra8_ceu_capture_start_ex(bufs: ?*const ceu.Buffers) u16 {
-    return ceu.captureStartEx(Hw{}, &state_slot.ptr().*, bufs);
+    return ceu.captureStartEx(Hw{}, &state, bufs);
 }
 
 pub fn ra8_ceu_capture_disarm() u16 {
@@ -157,9 +157,9 @@ pub fn ra8_ceu_dma_pump(channel: u8, src: ?[*]const u8, dst: ?[*]u8, bytes: u32)
 }
 
 pub fn ra8_ceu_set_dma_buffer(buf: ?[*]u8, len: u32) u16 {
-    return ceu.setDmaBuffer(Hw{}, &state_slot.ptr().*, buf, len);
+    return ceu.setDmaBuffer(Hw{}, &state, buf, len);
 }
 
 pub fn ra8_ceu_capture_start(num_frames: u32) u16 {
-    return ceu.captureStart(Hw{}, &state_slot.ptr().*, num_frames);
+    return ceu.captureStart(Hw{}, &state, num_frames);
 }

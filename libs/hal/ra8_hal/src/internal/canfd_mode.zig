@@ -7,7 +7,7 @@
 
 const afl = @import("canfd_afl.zig");
 
-/// `k_ra8_canfd_spin`; `k_ra8_err_hw_timeout`.
+/// CANFD mode-transition poll budget; timeout returns `err_hw_timeout`.
 pub const spin: u32 = 20000;
 pub const hw_timeout: u16 = 0x203;
 
@@ -27,7 +27,7 @@ pub const halt_sts: u32 = 1 << 1;
 const rfcc_default: u32 = (1 << 8) | (7 << 4);
 pub const rfe: u32 = 1 << 0;
 
-/// Channel (`Ra8ChmdcMode`) and global (`k_ra8_gctr_value_*`) share values.
+/// Channel (CHMDC) and global (GCTR) mode encodings share values.
 pub const operation: u32 = 0;
 pub const reset: u32 = 1;
 pub const halt: u32 = 2;

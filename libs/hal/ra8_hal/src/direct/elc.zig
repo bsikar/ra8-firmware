@@ -15,7 +15,7 @@ const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
 
-/// `Ra8Mstp` k_ra8_mstp_elc: (k_ra8_mstp_reg_c << 8) | 14.
+/// ELC MSTP ID: (MSTPCRC << 8) | 14.
 const mstp_elc: u16 = (2 << 8) | 14;
 
 const tag = "ELC";

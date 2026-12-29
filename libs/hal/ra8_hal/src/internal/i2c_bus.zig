@@ -25,7 +25,7 @@ pub const icsr2_tdre: u8 = 1 << 7;
 /// START, STOP, NACKF and AL are W0C; clear() writes them back as 0.
 pub const clear_mask: u8 = icsr2_start | icsr2_stop | icsr2_nackf | icsr2_al;
 
-/// `k_ra8_i2c_poll_limit`: spins per flag wait.
+/// Spin budget per I2C status-flag wait.
 pub const poll_limit: u32 = 200000;
 
 pub const busy: u16 = 0x109;

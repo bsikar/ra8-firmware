@@ -5,7 +5,7 @@
 //! ethosu_invoke_v3 argument checks and the ra8_npu_job_t it submits.
 //! The HAL exports live in ethosu.zig.
 
-/// `k_ra8_npu_region_count`: BASEPn region pairs in one job.
+/// Number of BASEPn address region pairs in one NPU job.
 pub const max_regions: usize = 8;
 
 /// Mirror of `ra8_npu_job_t`.

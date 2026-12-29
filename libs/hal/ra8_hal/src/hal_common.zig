@@ -403,34 +403,6 @@ pub fn fakeMmioWrite1Clear32(reg: *volatile u32, w1c_mask: u32, value: u32) void
     reg.* = (prev & ~(value & w1c_mask)) | (value & ~w1c_mask);
 }
 
-/// Pure-Zig single-unit singleton storage (zero `@export` / `@extern`).
-pub fn SharedVarAligned(
-    comptime T: type,
-    comptime align_bytes: ?usize,
-    comptime sym_name: []const u8,
-    comptime init_val: T,
-) type {
-    const A = align_bytes orelse @alignOf(T);
-    return struct {
-        pub const name: []const u8 = sym_name;
-        var storage: T align(A) = init_val;
-        pub inline fn ptr() *align(A) T {
-            comptime {
-                if (name.len == 0) @compileError("SharedVarAligned requires non-empty name");
-            }
-            return &storage;
-        }
-    };
-}
-
-pub fn SharedVar(comptime T: type, comptime sym_name: []const u8, comptime init_val: T) type {
-    return SharedVarAligned(T, null, sym_name, init_val);
-}
-
-pub fn SharedExternVar(comptime T: type, comptime sym_name: []const u8, comptime init_val: T) type {
-    return SharedVar(T, sym_name, init_val);
-}
-
 pub inline fn castPtr(comptime Child: type, v: anytype) Child {
     if (@typeInfo(@TypeOf(v)) == .@"fn") {
         return @ptrCast(&v);

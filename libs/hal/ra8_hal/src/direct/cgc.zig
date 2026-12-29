@@ -15,7 +15,7 @@ inline fn ra8_sram_set_wait_state_for_clock(_p0: u32, _p1: u32) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 
-pub const state_slot = common.SharedVar(cgc.State, "__ra8_hal_direct_cgc_state", .{});
+var state: cgc.State = .{};
 
 const Regs = struct {
     fn sysPtr(comptime T: type, off: usize) *volatile T {
@@ -69,7 +69,7 @@ const Ops = struct {
 };
 
 pub fn ra8_cgc_init() u16 {
-    return cgc.init(Regs{}, Ops{}, &state_slot.ptr().*);
+    return cgc.init(Regs{}, Ops{}, &state);
 }
 
 pub fn ra8_cgc_npuclk_init() u16 {
@@ -81,21 +81,21 @@ pub fn ra8_cgc_use_hoco() u16 {
 }
 
 pub fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) u16 {
-    return cgc.getClockHz(&state_slot.ptr().*, id, out_hz);
+    return cgc.getClockHz(&state, id, out_hz);
 }
 
 pub fn ra8_cgc_switch_pll1_target(new_cpuclk_hz: u32) u16 {
-    return cgc.switchPll1Target(Regs{}, Ops{}, &state_slot.ptr().*, new_cpuclk_hz);
+    return cgc.switchPll1Target(Regs{}, Ops{}, &state, new_cpuclk_hz);
 }
 
 pub fn ra8_cgc_enable_stop_detection(handler: ?cgc.OstdFn, ctx: ?*anyopaque) u16 {
-    return cgc.enableStopDetection(Ops{}, &state_slot.ptr().*, handler, ctx);
+    return cgc.enableStopDetection(Ops{}, &state, handler, ctx);
 }
 
 pub fn ra8_cgc_disable_stop_detection() u16 {
-    return cgc.disableStopDetection(Ops{}, &state_slot.ptr().*);
+    return cgc.disableStopDetection(Ops{}, &state);
 }
 
 pub fn ra8_cgc_fake_trigger_stop_detection() void {
-    cgc.fakeTriggerStopDetection(&state_slot.ptr().*);
+    cgc.fakeTriggerStopDetection(&state);
 }

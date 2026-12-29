@@ -11,13 +11,13 @@ const st = @import("internal/etha_stats.zig");
 const tag = "ETHA";
 const port_bases = [_]usize{ 0x403C_A000, 0x403C_C000 };
 
-/// `ra8_etha_slot_t`; only `stats` is touched here.
+/// Per-port ETHA runtime slot; only `stats` is touched here.
 const Slot = extern struct { cb: ?*const anyopaque, ctx: ?*anyopaque, stats: st.Stats };
 /// `ra8_etha_ring_cfg_t`.
 const RingCfg = extern struct { num_tx: u16, num_rx: u16, buffer_size: u16 };
 
 inline fn ra8_etha_slots_ptr() *[port_bases.len]Slot {
-    return @ptrCast(@alignCast(@import("etha_life.zig").ra8_etha_slots_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("etha_life.zig").ra8_etha_slots));
 }
 
 comptime {

@@ -32,7 +32,7 @@ const cdfs_enabled: u8 = 1;
 pub const level_low: u8 = 0;
 pub const level_high: u8 = 1;
 
-/// MSTPD28..25 (k_ra8_mstp_reg_d = 3) for channels 0..3; 4 and 5 have
+/// MSTPD28..25 (MSTPCRD = 3) for channels 0..3; 4 and 5 have
 /// no module-stop bit on this package.
 pub const mstp_ids = [_]u16{ (3 << 8) | 28, (3 << 8) | 27, (3 << 8) | 26, (3 << 8) | 25 };
 

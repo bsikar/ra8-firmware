@@ -18,7 +18,7 @@ const actcsr_actreq: u16 = 1 << 0;
 const actcsr_act: u16 = 1 << 7;
 pub const actcsr_key_shift: u4 = 8;
 pub const actcsr_key: u16 = 0xA5;
-/// `k_ra8_dual_core_release_poll_max`.
+/// Maximum poll iterations waiting for CPU1 release.
 const release_poll_max: u32 = 1_000_000;
 /// CPU1INITVTOR wants a 128 B aligned vector table; the stack is AAPCS 8 B.
 pub const align_vtor: usize = 128;

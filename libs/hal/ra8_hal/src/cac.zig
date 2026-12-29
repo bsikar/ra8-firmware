@@ -11,14 +11,14 @@ const cac = @import("internal/cac.zig");
 const tag = "CAC";
 const block = cac.Block{};
 
-/// `k_ra8_mstp_cac`: (k_ra8_mstp_reg_c << 8) | 0, MSTPC0.
+/// CAC MSTP ID: (MSTPCRC << 8) | 0 (MSTPC0).
 const mstp_cac: u16 = 2 << 8;
 
 /// `ra8_cac_event_fn_t`.
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) void;
 
-pub const handler_slot = common.SharedVar(?EventFn, "__ra8_hal_cac_handler", null);
-pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_cac_handler_ctx", null);
+var handler: ?EventFn = null;
+var handler_ctx: ?*anyopaque = null;
 
 /// `ra8_err_t ra8_cac_init(uint16_t upper, uint16_t lower)`.
 pub fn ra8_cac_init(upper: u16, lower: u16) u16 {
@@ -43,8 +43,8 @@ pub fn ra8_cac_measure(out_count: ?*u16) u16 {
 /// `ra8_err_t ra8_cac_deinit(void)`.
 pub fn ra8_cac_deinit() u16 {
     block.shutdown();
-    handler_slot.ptr().* = null;
-    handler_ctx_slot.ptr().* = null;
+    handler = null;
+    handler_ctx = null;
     return common.ra8_mstp_disable(mstp_cac);
 }
 
@@ -63,15 +63,15 @@ pub fn ra8_cac_clear_status(mask: u8) u16 {
 
 /// `ra8_err_t ra8_cac_attach_handler(ra8_cac_event_fn_t fn, void* ctx)`.
 pub fn ra8_cac_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    handler_slot.ptr().* = func;
-    handler_ctx_slot.ptr().* = ctx;
+    handler = func;
+    handler_ctx = ctx;
     return common.ok;
 }
 
 /// `void ra8_cac_dispatch(void)`: acknowledge, then call the handler.
 pub fn ra8_cac_dispatch() void {
     const mask = block.takePending();
-    if (handler_slot.ptr().*) |f| f(handler_ctx_slot.ptr().*, mask);
+    if (handler) |f| f(handler_ctx, mask);
 }
 
 /// `ra8_err_t ra8_cac_enter_stop(void)`.

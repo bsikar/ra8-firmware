@@ -35,7 +35,7 @@ const Cfg = extern struct {
 };
 
 inline fn ra8_i2c_state_ptr() *[channel_count]State {
-    return @ptrCast(@alignCast(@import("i2c_xfer.zig").ra8_i2c_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("i2c_xfer.zig").ra8_i2c_state));
 }
 const tag: [:0]const u8 = "I2C";
 

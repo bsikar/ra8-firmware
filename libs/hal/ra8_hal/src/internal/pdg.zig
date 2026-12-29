@@ -31,7 +31,7 @@ pub const gpt0_base: usize = 0x4032_2000;
 pub const gpt_stride: usize = 0x100;
 pub const gtwp_unlock: u32 = 0xA500;
 pub const gtwp_lock: u32 = 0xA501;
-/// MSTPD6 (k_ra8_mstp_pdg).
+/// MSTPD6 (PDG module stop bit).
 pub const mstp_pdg: u16 = (3 << 8) | 6;
 
 pub const channel_count: u8 = 4;

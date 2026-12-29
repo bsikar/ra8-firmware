@@ -11,14 +11,14 @@ const common = @import("hal_common.zig");
 const bkup = @import("internal/bkup.zig");
 
 const tag = "BKUP";
-/// `k_ra8_bkup_vbae_settle_iters`: >= 500 ns at 1 GHz (HUM Ch 12.2.6).
+/// VBAE settle spin count: >= 500 ns at 1 GHz (HUM Ch 12.2.6).
 const vbae_settle_iters: u32 = 1000;
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) void;
 
-pub const ra8_bkup_initialized_slot = common.SharedVar(bool, "__ra8_hal_bkup_ra8_bkup_initialized", false);
-pub const bkup_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_bkup_bkup_fn", null);
-pub const bkup_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_bkup_bkup_ctx", null);
+pub var ra8_bkup_initialized: bool = false;
+var bkup_fn: ?EventFn = null;
+var bkup_ctx: ?*anyopaque = null;
 
 const Mmio = struct {
     fn ptr(comptime T: type, off: usize) *volatile T {
@@ -45,10 +45,10 @@ const C = struct {
         while (i < vbae_settle_iters) : (i += 1) asm volatile ("nop");
     }
     pub fn setInitialized(_: C, value: bool) void {
-        ra8_bkup_initialized_slot.ptr().* = value;
+        ra8_bkup_initialized = value;
     }
     pub fn isInitialized(_: C) bool {
-        return ra8_bkup_initialized_slot.ptr().*;
+        return ra8_bkup_initialized;
     }
     pub fn dispatch(_: C, flags: u8) void {
         ra8_bkup_dispatch(flags);
@@ -98,13 +98,13 @@ pub fn ra8_bkup_get_voltage_monitor_enabled(enabled_out: ?*bool) u16 {
     return bkup.getVoltageMonitor(Mmio{}, C{}, enabled_out);
 }
 pub fn ra8_bkup_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    bkup_fn_slot.ptr().* = func;
-    bkup_ctx_slot.ptr().* = ctx;
+    bkup_fn = func;
+    bkup_ctx = ctx;
     return bkup.ok;
 }
 pub fn ra8_bkup_isr_handle() u16 {
     return bkup.isrHandle(Mmio{}, C{});
 }
 pub fn ra8_bkup_dispatch(tamper_flags: u8) void {
-    if (bkup_fn_slot.ptr().*) |func| func(bkup_ctx_slot.ptr().*, tamper_flags);
+    if (bkup_fn) |func| func(bkup_ctx, tamper_flags);
 }

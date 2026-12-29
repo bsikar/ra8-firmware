@@ -8,7 +8,7 @@
 
 const ev = @import("xspi_events.zig");
 
-/// `k_ra8_xspi_ckcr_spin`, `k_ra8_xspi_reset_spin`.
+/// xSPI clock-control and reset poll budgets.
 pub const ckcr_spin: u32 = 262144;
 pub const reset_spin: u32 = 100000;
 /// OCTACKCR: source MOCO, SREQ bit 6, SRDY bit 7.

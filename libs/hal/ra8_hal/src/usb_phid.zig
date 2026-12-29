@@ -46,7 +46,7 @@ inline fn ra8_usb_control_response(_p0: u8, _p1: bool) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 
-pub const state_slot = common.SharedVar(phid.State, "__ra8_hal_usb_phid_state", .{});
+var state: phid.State = .{};
 
 /// Binds internal/usb_phid.zig to the C primitives and the log sink.
 const C = struct {
@@ -77,38 +77,38 @@ const C = struct {
 };
 
 pub fn ra8_usb_phid_init(speed: u8) u16 {
-    return state_slot.ptr().*.init(C{}, speed);
+    return state.init(C{}, speed);
 }
 
 pub fn ra8_usb_phid_close() u16 {
-    return state_slot.ptr().*.close(C{});
+    return state.close(C{});
 }
 
 pub fn ra8_usb_phid_set_descriptors(report: ?[*]const u8, report_len: u16, hid: ?[*]const u8, hid_len: u16) u16 {
-    return state_slot.ptr().*.setDescriptors(C{}, report, report_len, hid, hid_len);
+    return state.setDescriptors(C{}, report, report_len, hid, hid_len);
 }
 
 pub fn ra8_usb_phid_send_report(report_id: u8, payload: ?[*]const u8, len: u16) u16 {
-    return state_slot.ptr().*.sendReport(C{}, report_id, payload, len);
+    return state.sendReport(C{}, report_id, payload, len);
 }
 
 pub fn ra8_usb_phid_recv_report(report_id: u8, buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
     _ = report_id; // informational: the Report descriptor declares the IDs
-    return state_slot.ptr().*.recvReport(C{}, buf, max_len, got_len);
+    return state.recvReport(C{}, buf, max_len, got_len);
 }
 
 pub fn ra8_usb_phid_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
-    return state_slot.ptr().*.attachSetupHandler(cb, ctx);
+    return state.attachSetupHandler(cb, ctx);
 }
 
 pub fn ra8_usb_phid_handle_setup(setup: ?*const pvnd.Setup) u16 {
-    return state_slot.ptr().*.handleSetup(C{}, setup);
+    return state.handleSetup(C{}, setup);
 }
 
 pub fn ra8_usb_phid_get_idle(out: ?*u8) u16 {
-    return state_slot.ptr().*.getIdle(C{}, out);
+    return state.getIdle(C{}, out);
 }
 
 pub fn ra8_usb_phid_get_protocol(out: ?*u8) u16 {
-    return state_slot.ptr().*.getProtocol(C{}, out);
+    return state.getProtocol(C{}, out);
 }

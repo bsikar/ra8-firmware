@@ -11,7 +11,7 @@ const state = @import("internal/dotf_state.zig");
 const status = @import("internal/dotf_status.zig");
 
 /// Per-channel state, zeroed like the C static it replaces.
-pub const ra8_dotf_state_slot = common.SharedVar([power.channel_count]state.ChanState, "__ra8_hal_dotf_state_ra8_dotf_state", @splat(.{}));
+pub var ra8_dotf_state: [power.channel_count]state.ChanState = @splat(.{});
 
 const Reg = struct {
     p: *volatile u32,
@@ -23,6 +23,6 @@ const Reg = struct {
 pub fn ra8_dotf_clear_status(channel: u8) u16 {
     if (!power.channelInRange(channel)) return common.err_invalid_arg;
     const r = Reg{ .p = @ptrFromInt(status.reg00(channel)) };
-    state.clearStatus(r, &ra8_dotf_state_slot.ptr().*[channel]);
+    state.clearStatus(r, &ra8_dotf_state[channel]);
     return common.ok;
 }

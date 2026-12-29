@@ -22,7 +22,7 @@ pub const adc16h = id(3, 21);
 const std = @import("std");
 const test_sut = @This();
 
-test "ids match the ra8_mstp_regs.h packing" {
+test "ids match the MSTP register packing" {
     try std.testing.expectEqual(@as(u16, 0x0104), test_sut.i3c);
     try std.testing.expectEqual(@as(u16, 0x0204), test_sut.glcdc);
     try std.testing.expectEqual(@as(u16, 0x0210), test_sut.ceu);

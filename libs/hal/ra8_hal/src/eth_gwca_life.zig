@@ -10,19 +10,19 @@ const events = @import("internal/eth_gwca_events.zig");
 const life = @import("internal/eth_gwca_life.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr` and `k_ra8_mfwd_base_addr`.
+/// GWCA0 and MFWD peripheral base addresses.
 const gwca0_base: usize = 0x403CE000;
 const mfwd_base: usize = 0x403C0000;
 /// FWPC10 (GWCA agent), FWPC11 (ETHA0), FWPC12 (ETHA1).
 const off_fwpc = [3]usize{ 0x104, 0x114, 0x124 };
-/// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
+/// ESWM MSTP ID: (MSTPCRC << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 
 inline fn ra8_gwca_fn_ptr() *?events.EventFn {
-    return @ptrCast(@alignCast(@import("eth_gwca_events.zig").ra8_gwca_fn_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("eth_gwca_events.zig").ra8_gwca_fn));
 }
 inline fn ra8_gwca_ctx_ptr() *?*anyopaque {
-    return @ptrCast(@alignCast(@import("eth_gwca_events.zig").ra8_gwca_ctx_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("eth_gwca_events.zig").ra8_gwca_ctx));
 }
 
 const Ops = struct {

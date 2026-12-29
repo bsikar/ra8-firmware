@@ -10,7 +10,7 @@ const common = @import("hal_common.zig");
 const q = @import("internal/eth_gwca_queue.zig");
 
 const tag = "ETHGWC";
-/// `k_ra8_gwca0_base_addr` and the GWCA offsets.
+/// GWCA0 base address and register offsets.
 const gwca0_base: usize = 0x403CE000;
 const off_gwtrc0: usize = 0x0200;
 const off_gwtrc1: usize = 0x0204;

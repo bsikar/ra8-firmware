@@ -13,7 +13,7 @@ const tag = "SCI";
 const freestanding = builtin.os.tag == .freestanding;
 
 inline fn ra8_sci_state_ptr() *[sci.channel_count]sd.State {
-    return @ptrCast(@alignCast(@import("../sci.zig").ra8_sci_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../sci.zig").ra8_sci_state));
 }
 
 const sci_cfg_mod = @import("../internal/sci_cfg.zig");

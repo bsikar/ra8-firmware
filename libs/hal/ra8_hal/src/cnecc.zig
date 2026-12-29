@@ -28,7 +28,7 @@ inline fn ra8_isr_unregister(_p0: u16) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 
-pub const st_slot = common.SharedVar(cn.State, "__ra8_hal_cnecc_st", .{});
+var st: cn.State = .{};
 
 fn nullOut(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -51,7 +51,7 @@ fn apply(instance: u8, c: cn.InstanceCfg) u16 {
     const rc = common.ra8_mstp_enable(cn.mstp_ids[instance]);
     if (failed(rc, "cnecc_init: mstp enable")) return rc;
     cn.applyRegs(hw, instance, c);
-    st_slot.ptr().*.resetCounts(instance);
+    st.resetCounts(instance);
     return ok;
 }
 
@@ -66,22 +66,22 @@ pub fn ra8_cnecc_init(cfg: ?*const cn.Config) u16 {
         const rc = apply(i, c.instances[i]);
         if (failed(rc, "cnecc_init apply")) return rc;
     }
-    st_slot.ptr().*.cfg = c.*;
-    st_slot.ptr().*.initialized = true;
+    st.cfg = c.*;
+    st.initialized = true;
     common.logInfo(tag, "cnecc_init");
     return ok;
 }
 
 pub fn ra8_cnecc_deinit() u16 {
-    if (st_slot.ptr().*.isr_attached) _ = ra8_cnecc_detach_isr();
+    if (st.isr_attached) _ = ra8_cnecc_detach_isr();
     var i: u8 = 0;
     while (i < cn.count) : (i += 1) {
         hw.write16(cn.base(i) + cn.off.tmc, cn.tmc.test_disable);
         hw.write32(ctlAddr(i), cn.ctl.emca_unlock);
         _ = common.ra8_mstp_disable(cn.mstp_ids[i]);
-        st_slot.ptr().*.clearCounts(i);
+        st.clearCounts(i);
     }
-    st_slot.ptr().*.initialized = false;
+    st.initialized = false;
     return ok;
 }
 
@@ -104,10 +104,10 @@ pub fn ra8_cnecc_enter_standby() u16 {
 }
 
 pub fn ra8_cnecc_exit_standby() u16 {
-    if (!st_slot.ptr().*.initialized) return cn.codes.not_initialized;
+    if (!st.initialized) return cn.codes.not_initialized;
     var i: u8 = 0;
     while (i < cn.count) : (i += 1) {
-        const rc = apply(i, st_slot.ptr().*.cfg.instances[i]);
+        const rc = apply(i, st.cfg.instances[i]);
         if (failed(rc, "cnecc_exit_standby apply")) return rc;
     }
     return ok;
@@ -116,15 +116,15 @@ pub fn ra8_cnecc_exit_standby() u16 {
 pub fn ra8_cnecc_set_irq_enables(instance: u8, irq_1bit: bool, irq_2bit: bool) u16 {
     if (instance >= cn.count) return invalid_arg;
     rmw(instance, cn.irqBits(irq_1bit, irq_2bit), cn.ctl.irq_all);
-    st_slot.ptr().*.cfg.instances[instance].irq_1bit = irq_1bit;
-    st_slot.ptr().*.cfg.instances[instance].irq_2bit = irq_2bit;
+    st.cfg.instances[instance].irq_1bit = irq_1bit;
+    st.cfg.instances[instance].irq_2bit = irq_2bit;
     return ok;
 }
 
 pub fn ra8_cnecc_set_correction_permission(instance: u8, correct_1bit: bool) u16 {
     if (instance >= cn.count) return invalid_arg;
     rmw(instance, if (correct_1bit) 0 else cn.ctl.ec1ecp, cn.ctl.ec1ecp);
-    st_slot.ptr().*.cfg.instances[instance].correct_1bit = correct_1bit;
+    st.cfg.instances[instance].correct_1bit = correct_1bit;
     return ok;
 }
 
@@ -135,26 +135,26 @@ pub fn ra8_cnecc_get_status(instance: u8, out: ?*cn.Status) u16 {
     const c = hw.read32(b + cn.off.ctl);
     const t = hw.read16(b + cn.off.tmc);
     const ead = hw.read32(b + cn.off.ead);
-    p.* = cn.decode(c, t, ead, st_slot.ptr().*.counts[instance]);
+    p.* = cn.decode(c, t, ead, st.counts[instance]);
     return ok;
 }
 
 pub fn ra8_cnecc_get_counters(instance: u8, out: ?*cn.Counters) u16 {
     const p = out orelse return nullOut("out must not be nullptr");
     if (instance >= cn.count) return invalid_arg;
-    p.* = st_slot.ptr().*.counts[instance];
+    p.* = st.counts[instance];
     return ok;
 }
 
 pub fn ra8_cnecc_reset_counters(instance: u8) u16 {
     if (instance >= cn.count) return invalid_arg;
-    st_slot.ptr().*.resetCounts(instance);
+    st.resetCounts(instance);
     return ok;
 }
 
 pub fn ra8_cnecc_set_counter_mirror(instance: u8, mirror: ?*cn.Counters) u16 {
     if (instance >= cn.count) return invalid_arg;
-    st_slot.ptr().*.setMirror(instance, mirror);
+    st.setMirror(instance, mirror);
     return ok;
 }
 
@@ -186,8 +186,8 @@ pub fn ra8_cnecc_test_mode_active(instance: u8, out: ?*bool) u16 {
 
 pub fn ra8_cnecc_attach_handler(f: ?cn.ErrorFn, ctx: ?*anyopaque) u16 {
     const h = f orelse return nullOut("fn must not be nullptr");
-    st_slot.ptr().*.handler = h;
-    st_slot.ptr().*.ctx = ctx;
+    st.handler = h;
+    st.ctx = ctx;
     return ok;
 }
 
@@ -203,13 +203,13 @@ pub fn ra8_cnecc_attach_isr(priority: u8) u16 {
             return rc;
         }
     }
-    st_slot.ptr().*.isr_attached = true;
+    st.isr_attached = true;
     return ok;
 }
 
 pub fn ra8_cnecc_detach_isr() u16 {
     for (cn.events) |e| _ = ra8_isr_unregister(e);
-    st_slot.ptr().*.isr_attached = false;
+    st.isr_attached = false;
     return ok;
 }
 
@@ -218,18 +218,18 @@ fn cneccIsrHandler(ctx: ?*anyopaque) void {
     if (instance >= cn.count) return;
     const c = hw.read32(ctlAddr(instance));
     const addr: u16 = @truncate(hw.read32(cn.base(instance) + cn.off.ead) & cn.ead_mask);
-    if (c & cn.ctl.ecer2f != 0) st_slot.ptr().*.dispatch(instance, true, addr);
-    if (c & cn.ctl.ecer1f != 0) st_slot.ptr().*.dispatch(instance, false, addr);
-    if (c & cn.ctl.ecovff != 0) st_slot.ptr().*.dispatchOverflow(instance);
+    if (c & cn.ctl.ecer2f != 0) st.dispatch(instance, true, addr);
+    if (c & cn.ctl.ecer1f != 0) st.dispatch(instance, false, addr);
+    if (c & cn.ctl.ecovff != 0) st.dispatchOverflow(instance);
     hw.write32(ctlAddr(instance), cn.ctl.clear_all);
 }
 
 pub fn ra8_cnecc_dispatch(instance: u8, is_2bit: bool, err_addr: u16) void {
-    st_slot.ptr().*.dispatch(instance, is_2bit, err_addr);
+    st.dispatch(instance, is_2bit, err_addr);
 }
 
 pub fn ra8_cnecc_dispatch_overflow(instance: u8) void {
-    st_slot.ptr().*.dispatchOverflow(instance);
+    st.dispatchOverflow(instance);
 }
 
 pub fn ra8_cnecc_open() u16 {

@@ -21,7 +21,7 @@ const cstpr_slcstp: u8 = 0x80;
 const status_all: u16 = 0xC000; // UNDFF bit 14 | REFEF bit 15
 const nmier_wdten: u32 = 0x2;
 
-pub const table_slot = common.SharedVar(subs.Table, "__ra8_hal_direct_wdt_subs_table", .{});
+var table: subs.Table = .{};
 
 fn wdtsr() *volatile u16 {
     return @ptrFromInt(wdt0_base + off_wdtsr);
@@ -32,7 +32,7 @@ fn wdtcstpr() *volatile u8 {
 }
 
 pub fn ra8_wdt_attach_handler(func: ?subs.EventFn, ctx: ?*anyopaque) u16 {
-    table_slot.ptr().*.attach(func, ctx);
+    table.attach(func, ctx);
     return common.ok;
 }
 
@@ -41,7 +41,7 @@ pub fn ra8_wdt_subscribe(func: ?subs.EventFn, ctx: ?*anyopaque, out_slot: ?*u8) 
         common.logError(tag, "fn must not be nullptr");
         return common.err_null_ptr;
     };
-    const slot = table_slot.ptr().*.subscribe(f, ctx) catch {
+    const slot = table.subscribe(f, ctx) catch {
         common.logError(tag, "wdt_subscribe table full");
         return err_no_mem;
     };
@@ -50,7 +50,7 @@ pub fn ra8_wdt_subscribe(func: ?subs.EventFn, ctx: ?*anyopaque, out_slot: ?*u8) 
 }
 
 pub fn ra8_wdt_unsubscribe(slot: u8) u16 {
-    table_slot.ptr().*.unsubscribe(slot) catch |err| return switch (err) {
+    table.unsubscribe(slot) catch |err| return switch (err) {
         error.BadSlot => common.err_invalid_arg,
         else => err_not_found,
     };
@@ -58,7 +58,7 @@ pub fn ra8_wdt_unsubscribe(slot: u8) u16 {
 }
 
 pub fn ra8_wdt_subscriber_count() u8 {
-    return table_slot.ptr().*.count();
+    return table.count();
 }
 
 /// Snapshot the flags, clear them (write-0-to-clear), then notify.
@@ -66,14 +66,14 @@ pub fn ra8_wdt_dispatch() void {
     const reg = wdtsr();
     const mask = reg.* & status_all;
     reg.* = reg.* & ~mask;
-    table_slot.ptr().*.notify(mask);
+    table.notify(mask);
 }
 
 /// The WDT cannot be disarmed once started; halting it in Sleep is the
 /// strongest "off" available.
 pub fn ra8_wdt_deinit() u16 {
     wdtcstpr().* = cstpr_slcstp;
-    table_slot.ptr().*.clear();
+    table.clear();
     common.logInfo(tag, "wdt_deinit (sleep-stop set)");
     return common.ok;
 }

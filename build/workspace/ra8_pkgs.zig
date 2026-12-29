@@ -92,7 +92,6 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     mod_opts.addOption(u32, "ofs1", ofs1_val);
     mod_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
     mod_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    mod_opts.addOption(u8, "state_mode", 0);
     mod_opts.addOption(bool, "has_fw_ov5640", true);
     mod_opts.addOption(bool, "has_core_arch", true);
     const opts_mod = mod_opts.createModule();

@@ -26,7 +26,7 @@ comptime {
     if (@offsetOf(dtc.Ti, "cra") != 0x0E) @compileError("CRA must sit at +0x0E");
 }
 
-pub const state_slot = common.SharedVar(dtc.State, "__ra8_hal_dtc_state", .{});
+var state: dtc.State = .{};
 
 const Mmio = common.FixedMmio(dtc.base_addr);
 
@@ -49,15 +49,15 @@ const C = struct {
 };
 
 pub fn ra8_dtc_init(base: ?*anyopaque) u16 {
-    return state_slot.ptr().*.init(Mmio{}, C{}, base);
+    return state.init(Mmio{}, C{}, base);
 }
 
 pub fn ra8_dtc_deinit() u16 {
-    return state_slot.ptr().*.deinit(Mmio{}, C{});
+    return state.deinit(Mmio{}, C{});
 }
 
 pub fn ra8_dtc_enable() u16 {
-    return state_slot.ptr().*.enable(Mmio{}, C{});
+    return state.enable(Mmio{}, C{});
 }
 
 pub fn ra8_dtc_disable() u16 {
@@ -65,7 +65,7 @@ pub fn ra8_dtc_disable() u16 {
 }
 
 pub fn ra8_dtc_reconfigure(base: ?*anyopaque) u16 {
-    return state_slot.ptr().*.reconfigure(Mmio{}, C{}, base);
+    return state.reconfigure(Mmio{}, C{}, base);
 }
 
 pub fn ra8_dtc_get_status(out: ?*u16) u16 {
@@ -81,11 +81,11 @@ pub fn ra8_dtc_clear_status(mask: u16) u16 {
 pub fn ra8_dtc_attach_handler(f: ?dtc.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return state_slot.ptr().*.attach(f, ctx);
+    return state.attach(f, ctx);
 }
 
 pub fn ra8_dtc_dispatch() void {
-    state_slot.ptr().*.dispatch(Mmio{});
+    state.dispatch(Mmio{});
 }
 
 pub fn ra8_dtc_describe(cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
@@ -93,7 +93,7 @@ pub fn ra8_dtc_describe(cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
 }
 
 pub fn ra8_dtc_bind_activation(slot: u16, cfg: ?*const dtc.Cfg, ti: ?*TiSlot) u16 {
-    return state_slot.ptr().*.bind(C{}, slot, cfg, if (ti) |t| &t.ti else null);
+    return state.bind(C{}, slot, cfg, if (ti) |t| &t.ti else null);
 }
 
 pub fn ra8_dtc_enter_stop() u16 {

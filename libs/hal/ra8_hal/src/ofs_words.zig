@@ -3,9 +3,8 @@
 //!
 //! Option-setting words for the RA8 boot ROM (RA8FW-845): the 32-bit
 //! constants the boot ROM reads directly out of MRAM before the Cortex-M85
-//! reset vector runs. This unit owns the `.option_setting_*` placement; the
-//! former C emitter `ra8_ofs.c` is deleted, so there is exactly one owner.
-//! The byte-for-byte section proof against the C emitter (RA8FW-845 step 3)
+//! reset vector runs. This unit is the single owner of the `.option_setting_*`
+//! placement (RA8FW-845).
 //! fixed the values before the C path was removed.
 //!
 //! Placement follows the former C emitter's `RA8_SECTION` exactly: on host
@@ -21,9 +20,9 @@
 //! the per-app variant key so two apps never share one archive.
 //!
 //! Section layout is fixed by `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld`
-//! (`OFS_CFG` / `OFS_OTP` regions) and pinned at the HUM addresses recorded
-//! in `ra8_ofs.h`. The eight `otp_sacc*` sections in that script are
-//! deliberately not emitted here or in the C: no value is ever written to
+//! (`OFS_CFG` / `OFS_OTP` regions) and pinned at the HUM addresses.
+//! The eight `otp_sacc*` sections in that script are
+//! deliberately not emitted here: no value is ever written to
 //! OTP words without the byte-for-byte proof.
 
 const builtin = @import("builtin");
@@ -33,7 +32,7 @@ const options = @import("ra8_hal_options");
 /// Arm freestanding image. Host builds keep the values testable but place
 /// nothing (freestanding ARM images only).
 const on_silicon = builtin.cpu.arch.isArm() and builtin.os.tag == .freestanding;
-/// The OFS word inventory from `ra8_ofs.h`: both supported parts carry the
+/// The OFS word inventory: both supported parts carry the
 /// identical OFS0 / OFS1 / OFS2 / OFS3 quartet (RA8D2 HUM R01UH1065EJ0130
 /// Ch 7.2.1 p 280 / Ch 7.2.6 p 287; RA8P1 HUM R01UH1064EJ0130 Ch 7.2.6
 /// p 288), so the count is device-invariant. The remaining section words
@@ -90,7 +89,7 @@ comptime {
 const std = @import("std");
 const ofs_words = @This();
 
-test "the OFS quartet inventory matches ra8_ofs.h" {
+test "the OFS quartet inventory matches the RA8 HUM" {
     try std.testing.expectEqual(@as(usize, 4), ofs_words.ofs_word_count);
 }
 

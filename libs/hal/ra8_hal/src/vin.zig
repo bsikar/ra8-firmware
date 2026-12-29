@@ -8,7 +8,7 @@ const common = @import("hal_common.zig");
 const vin = @import("internal/vin.zig");
 
 const tag = "VIN";
-pub const state_slot = common.SharedVar(vin.State, "__ra8_hal_vin_state", .{});
+var state: vin.State = .{};
 
 const Hw = struct {
     pub const read32 = common.FixedMmio(vin.base_addr).read32;
@@ -29,7 +29,7 @@ pub fn ra8_vin_init(cfg: ?*const vin.Config) u16 {
 }
 
 pub fn ra8_vin_deinit() u16 {
-    return vin.deinit(Hw{}, &state_slot.ptr().*);
+    return vin.deinit(Hw{}, &state);
 }
 
 pub fn ra8_vin_reset() u16 {
@@ -163,13 +163,13 @@ pub fn ra8_vin_set_scanline_compare(line: u16) u16 {
 }
 
 pub fn ra8_vin_attach_handler(func: ?vin.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.ev_fn = func;
-    state_slot.ptr().*.ev_ctx = ctx;
+    state.ev_fn = func;
+    state.ev_ctx = ctx;
     return vin.ok;
 }
 
 pub fn ra8_vin_dispatch() void {
-    vin.dispatch(Hw{}, &state_slot.ptr().*);
+    vin.dispatch(Hw{}, &state);
 }
 
 pub fn ra8_vin_enter_stop() u16 {
@@ -183,7 +183,7 @@ pub fn ra8_vin_exit_stop() u16 {
 }
 
 pub fn ra8_vin_capture_start(buf: ?*anyopaque, w: u16, h: u16, format: u8) u16 {
-    return vin.captureStart(Hw{}, &state_slot.ptr().*, buf, w, h, format);
+    return vin.captureStart(Hw{}, &state, buf, w, h, format);
 }
 
 pub fn ra8_vin_capture_stop() u16 {
@@ -195,7 +195,7 @@ pub fn ra8_vin_set_window(x: u16, y: u16, w: u16, h: u16) u16 {
 }
 
 pub fn ra8_vin_attach_frame_handler(func: ?vin.FrameFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.frame_fn = func;
-    state_slot.ptr().*.frame_ctx = ctx;
+    state.frame_fn = func;
+    state.frame_ctx = ctx;
     return vin.ok;
 }

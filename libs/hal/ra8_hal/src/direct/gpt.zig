@@ -32,9 +32,9 @@ const ThreePhase = struct {
     open: bool = false,
 };
 
-pub const state_slot = common.SharedVar([gpt.channel_count]State, "__ra8_hal_direct_gpt_state", @splat(.{}));
-pub const phase_slot = common.SharedVar(ThreePhase, "__ra8_hal_direct_gpt_phase", ThreePhase{});
-pub const clock_on_slot = common.SharedVar(bool, "__ra8_hal_direct_gpt_clock_on", false);
+var state: [gpt.channel_count]State = @splat(.{});
+var phase: ThreePhase = ThreePhase{};
+var clock_on: bool = false;
 
 const Hw = common.AbsMmio;
 
@@ -60,9 +60,9 @@ fn reg(channel: u8) ?usize {
 /// GTCLKCR must be programmed before MSTPCR is cleared, or per-channel
 /// writes silently drop.
 fn clockInit() void {
-    if (clock_on_slot.ptr().*) return;
+    if (clock_on) return;
     hw.write32(gpt.gtclkcr, gpt.gtclkcr_bpen);
-    clock_on_slot.ptr().* = true;
+    clock_on = true;
 }
 
 pub fn ra8_gpt_start_free_run(channel: u8, period: u32) u16 {
@@ -83,7 +83,7 @@ pub fn ra8_gpt_stop(channel: u8) u16 {
 
 pub fn ra8_gpt_start(channel: u8) u16 {
     const r = reg(channel) orelse return nullFail("channel out of range");
-    if (!state_slot.ptr().*[channel].configured) return invalid_state;
+    if (!state[channel].configured) return invalid_state;
     gpt.unlock(hw, r);
     gpt.orIn(hw, r + gpt.off.gtcr, gpt.gtcr_cst);
     hw.write32(r + gpt.off.gtstr, gpt.bit(channel));
@@ -105,7 +105,7 @@ pub fn ra8_gpt_init(channel: u8, cfg: ?*const gpt.Cfg) u16 {
     const rc = common.ra8_mstp_enable(gpt.mstp_ids[channel]);
     if (failed(rc, "gpt_init: mstp enable")) return rc;
     gpt.initRegs(hw, r, channel, c);
-    state_slot.ptr().*[channel].configured = true;
+    state[channel].configured = true;
     common.logInfoVal(tag, "init channel", channel);
     return ok;
 }
@@ -116,7 +116,7 @@ pub fn ra8_gpt_deinit(channel: u8) u16 {
     hw.write32(r + gpt.off.gtstp, gpt.bit(channel));
     hw.write32(r + gpt.off.gtcr, 0);
     gpt.lock(hw, r);
-    state_slot.ptr().*[channel] = .{};
+    state[channel] = .{};
     _ = common.ra8_mstp_disable(gpt.mstp_ids[channel]);
     return ok;
 }
@@ -152,8 +152,8 @@ pub fn ra8_gpt_clear_status(channel: u8, mask: u32) u16 {
 
 pub fn ra8_gpt_attach_handler(channel: u8, func: ?gpt.EventFn, ctx: ?*anyopaque) u16 {
     if (channel >= gpt.channel_count) return invalid_arg;
-    state_slot.ptr().*[channel].func = func;
-    state_slot.ptr().*[channel].ctx = ctx;
+    state[channel].func = func;
+    state[channel].ctx = ctx;
     return ok;
 }
 
@@ -275,33 +275,33 @@ fn openPhases(cfg: *const gpt.ThreePhaseCfg) u16 {
             return rc;
         }
         mask |= gpt.bit(ch);
-        phase_slot.ptr().*.channels[i] = ch;
+        phase.channels[i] = ch;
     }
-    phase_slot.ptr().*.mask = mask;
+    phase.mask = mask;
     return ok;
 }
 
 pub fn ra8_gpt_three_phase_open(cfg: ?*const gpt.ThreePhaseCfg) u16 {
     const c = cfg orelse return nullFail("three_phase cfg must not be nullptr");
-    if (phase_slot.ptr().*.open) return invalid_state;
+    if (phase.open) return invalid_state;
     for (c.channels) |ch| if (ch >= gpt.channel_count) return invalid_arg;
     const r0 = reg(c.channels[0]) orelse return invalid_arg;
     const rc = openPhases(c);
     if (rc != ok) return rc;
     // One GTSTR write on the U channel starts all three on the same edge.
-    gpt.guarded(hw, r0, gpt.off.gtstr, phase_slot.ptr().*.mask);
-    phase_slot.ptr().*.open = true;
-    common.logInfoVal(tag, "three_phase open mask", phase_slot.ptr().*.mask);
+    gpt.guarded(hw, r0, gpt.off.gtstr, phase.mask);
+    phase.open = true;
+    common.logInfoVal(tag, "three_phase open mask", phase.mask);
     return ok;
 }
 
 pub fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) u16 {
-    if (!phase_slot.ptr().*.open) return invalid_state;
-    const r0 = reg(phase_slot.ptr().*.channels[0]) orelse return invalid_state;
+    if (!phase.open) return invalid_state;
+    const r0 = reg(phase.channels[0]) orelse return invalid_state;
     const duties = [_]u32{ u_duty, v_duty, w_duty };
     const period = hw.read32(r0 + gpt.off.gtpr);
     for (duties) |d| if (d > period) return invalid_arg;
-    for (phase_slot.ptr().*.channels, duties) |ch, d| {
+    for (phase.channels, duties) |ch, d| {
         const rc = reg(ch) orelse return invalid_state;
         gpt.phaseDuty(hw, rc, d);
     }
@@ -309,20 +309,20 @@ pub fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) u16 {
 }
 
 pub fn ra8_gpt_three_phase_close() u16 {
-    if (!phase_slot.ptr().*.open) return invalid_state;
-    if (reg(phase_slot.ptr().*.channels[0])) |r0| {
-        gpt.guarded(hw, r0, gpt.off.gtstp, phase_slot.ptr().*.mask);
+    if (!phase.open) return invalid_state;
+    if (reg(phase.channels[0])) |r0| {
+        gpt.guarded(hw, r0, gpt.off.gtstp, phase.mask);
     }
-    for (phase_slot.ptr().*.channels) |ch| _ = ra8_gpt_deinit(ch);
-    phase_slot.ptr().*.mask = 0;
-    phase_slot.ptr().*.open = false;
+    for (phase.channels) |ch| _ = ra8_gpt_deinit(ch);
+    phase.mask = 0;
+    phase.open = false;
     return ok;
 }
 
 fn dispatch(channel: u8, status_mask: u32) void {
     const r = reg(channel) orelse return;
     gpt.clearFlags(hw, r, status_mask);
-    const s = state_slot.ptr().*[channel];
+    const s = state[channel];
     if (s.func) |f| f(s.ctx, status_mask);
 }
 

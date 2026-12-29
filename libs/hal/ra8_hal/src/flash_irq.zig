@@ -3,7 +3,7 @@
 //!
 //! HAL exports for the IRQ, window, erase/write, blank-check and status parts of
 //! ra8_flash (RA8FW-758). Logic is in
-//! internal/flash_irq.zig. ra8_flash still owns g_flash_rt, tag,
+//! internal/flash_irq.zig. `flash.zig` owns `ra8_flash_rt`, tag,
 //! the block primitives and the soft-window check.
 
 const builtin = @import("builtin");
@@ -33,7 +33,7 @@ comptime {
 }
 
 inline fn ra8_flash_rt_ptr() *Runtime {
-    return @ptrCast(@alignCast(@import("flash.zig").ra8_flash_rt_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("flash.zig").ra8_flash_rt));
 }
 const tag: [:0]const u8 = "FLASH";
 inline fn ra8_flash_erase_block(_p0: u32, _p1: u8) u16 {

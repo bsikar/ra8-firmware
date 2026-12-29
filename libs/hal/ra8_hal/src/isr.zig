@@ -17,7 +17,7 @@ const nvic_ipr: usize = 0xE000_E400;
 const prio_shift: u3 = 4;
 const icu_ielsr0: usize = 0x4000_6000 + 0x6300;
 
-pub const pool_slot = common.SharedVar(isr.Pool, "__ra8_hal_isr_pool", @splat(.{}));
+var pool: isr.Pool = @splat(.{});
 
 fn nvicWord(base: usize, n: u16) void {
     const reg: *volatile u32 = @ptrFromInt(base + @as(usize, n / 32) * 4);
@@ -57,7 +57,7 @@ pub fn ra8_isr_init() u16 {
     common.logInfo(tag, "ra8_isr_init");
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    isr.init(&pool_slot.ptr().*, Hw{});
+    isr.init(&pool, Hw{});
     return common.ok;
 }
 
@@ -67,7 +67,7 @@ pub fn ra8_isr_register(event: u16, handler: ?isr.Handler, ctx: ?*anyopaque, pri
         return common.err_null_ptr;
     };
     const irq = common.irqSave();
-    const err = isr.register(&pool_slot.ptr().*, Hw{}, event, h, ctx, priority, out_slot);
+    const err = isr.register(&pool, Hw{}, event, h, ctx, priority, out_slot);
     common.irqRestore(irq);
     if (err == isr.err_no_mem) common.logError(tag, "no free slot");
     return err;
@@ -76,15 +76,15 @@ pub fn ra8_isr_register(event: u16, handler: ?isr.Handler, ctx: ?*anyopaque, pri
 pub fn ra8_isr_unregister(event: u16) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return isr.unregister(&pool_slot.ptr().*, Hw{}, event);
+    return isr.unregister(&pool, Hw{}, event);
 }
 
 pub fn ra8_isr_dispatch(slot: u16) void {
-    isr.dispatch(&pool_slot.ptr().*, Hw{}, slot);
+    isr.dispatch(&pool, Hw{}, slot);
 }
 
 pub fn ra8_isr_set_priority(event: u16, priority: u8) u16 {
-    return isr.setPriority(&pool_slot.ptr().*, Hw{}, event, priority);
+    return isr.setPriority(&pool, Hw{}, event, priority);
 }
 
 pub fn ra8_isr_lookup_slot(event: u16, out_slot: ?*u16) u16 {
@@ -92,10 +92,10 @@ pub fn ra8_isr_lookup_slot(event: u16, out_slot: ?*u16) u16 {
         common.logError(tag, "out_slot must not be NULL");
         return common.err_null_ptr;
     };
-    o.* = isr.findEvent(&pool_slot.ptr().*, event) orelse 0xFFFF;
+    o.* = isr.findEvent(&pool, event) orelse 0xFFFF;
     return common.ok;
 }
 
 pub fn ra8_isr_set_dtc(slot: u16, enable: bool) u16 {
-    return isr.setDtc(&pool_slot.ptr().*, Hw{}, slot, enable);
+    return isr.setDtc(&pool, Hw{}, slot, enable);
 }

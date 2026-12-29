@@ -31,8 +31,8 @@ fn cgc_wait_oscsf_clear(bit: u8) u16 {
     return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, false);
 }
 
-pub const usb60ckcr_probe_slot = common.SharedVar(u8, "__ra8_hal_cgc_usb_usb60ckcr_probe", 0);
-pub const pll2_status_probe_slot = common.SharedVar(u8, "__ra8_hal_cgc_usb_pll2_status_probe", 0);
+var usb60ckcr_probe: u8 = 0;
+var pll2_status_probe: u8 = 0;
 
 const Mmio = struct {
     pub const read8 = common.FixedMmio(cgc_usb.system_base).read8;
@@ -75,7 +75,7 @@ pub fn ra8_cgc_usbhs_pll_enable() u16 {
     return cgc_usb.usbhsPllEnable(
         Mmio{},
         Ops{},
-        @ptrCast(&usb60ckcr_probe_slot.ptr().*),
-        @ptrCast(&pll2_status_probe_slot.ptr().*),
+        @ptrCast(&usb60ckcr_probe),
+        @ptrCast(&pll2_status_probe),
     );
 }

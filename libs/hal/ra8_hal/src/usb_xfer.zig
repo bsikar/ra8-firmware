@@ -19,24 +19,24 @@ const dcp_push_chunk = usb_core.dcpPushChunk;
 const pipe_pid = usb_core.pipePid;
 const dcp_pid = usb_core.dcpPid;
 
-pub const ra8_dcp_push_count_slot = common.SharedVar(u32, "__ra8_hal_usb_xfer_ra8_dcp_push_count", 0);
-pub const ra8_dcp_dcpctr_pre_push_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_dcpctr_pre_push", 0);
-pub const ra8_dcp_dcpctr_post_push_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_dcpctr_post_push", 0);
-pub const ra8_dcp_cfifoctr_pre_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_cfifoctr_pre", 0);
-pub const ra8_dcp_cfifoctr_post_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_cfifoctr_post", 0);
-pub const ra8_dcp_last_len_slot = common.SharedVar(u16, "__ra8_hal_usb_xfer_ra8_dcp_last_len", 0);
-pub const g_dcp_last_err_slot = common.SharedExternVar(u8, "g_dcp_last_err", 0);
+var ra8_dcp_push_count: u32 = 0;
+var ra8_dcp_dcpctr_pre_push: u16 = 0;
+var ra8_dcp_dcpctr_post_push: u16 = 0;
+var ra8_dcp_cfifoctr_pre: u16 = 0;
+var ra8_dcp_cfifoctr_post: u16 = 0;
+var ra8_dcp_last_len: u16 = 0;
+pub var dcp_last_err: u8 = 0;
 
-pub const probes_slot = common.SharedVar(xfer.DcpProbes, "__ra8_hal_usb_xfer_probes", .{});
+var probes: xfer.DcpProbes = .{};
 
 fn syncOutProbes() void {
-    @as(*volatile u32, @ptrCast(&ra8_dcp_push_count_slot.ptr().*)).* = probes_slot.ptr().*.push_count;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_pre_push_slot.ptr().*)).* = probes_slot.ptr().*.dcpctr_pre_push;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_post_push_slot.ptr().*)).* = probes_slot.ptr().*.dcpctr_post_push;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_pre_slot.ptr().*)).* = probes_slot.ptr().*.cfifoctr_pre;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_post_slot.ptr().*)).* = probes_slot.ptr().*.cfifoctr_post;
-    @as(*volatile u16, @ptrCast(&ra8_dcp_last_len_slot.ptr().*)).* = probes_slot.ptr().*.last_len;
-    @as(*volatile u8, @ptrCast(&g_dcp_last_err_slot.ptr().*)).* = probes_slot.ptr().*.last_err;
+    @as(*volatile u32, @ptrCast(&ra8_dcp_push_count)).* = probes.push_count;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_pre_push)).* = probes.dcpctr_pre_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_dcpctr_post_push)).* = probes.dcpctr_post_push;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_pre)).* = probes.cfifoctr_pre;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_cfifoctr_post)).* = probes.cfifoctr_post;
+    @as(*volatile u16, @ptrCast(&ra8_dcp_last_len)).* = probes.last_len;
+    @as(*volatile u8, @ptrCast(&dcp_last_err)).* = probes.last_err;
 }
 
 const Reg = struct {
@@ -89,8 +89,8 @@ pub fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16) u
 }
 
 pub fn ra8_usb_dcp_in_data(speed: u8, data: ?[*]const u8, len: u16) u16 {
-    probes_slot.ptr().*.last_err = g_dcp_last_err_slot.ptr().*;
-    const r = xfer.dcpInData(Ops{}, speed, data, len, &probes_slot.ptr().*);
+    probes.last_err = dcp_last_err;
+    const r = xfer.dcpInData(Ops{}, speed, data, len, &probes);
     syncOutProbes();
     return r;
 }

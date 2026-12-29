@@ -3,20 +3,20 @@
 //!
 //! CANFD Transmitter Delay Compensation (RA8FW-532).
 
-/// CANFD channel bases (`k_ra8_canfd0_base_addr`, `k_ra8_canfd1_base_addr`).
+/// CANFD0 and CANFD1 peripheral base addresses.
 /// HUM Ch 41 p 2702.
 pub const channel_bases = [_]usize{ 0x4038_0000, 0x4038_2000 };
 /// CFDC2[0].FDCFG: CFDC2 at 0x100, FDCFG at +0x04. HUM Ch 41 "CFDCnFDCFG" p 2788.
 pub const off_fdcfg: usize = 0x104;
 
-/// TDCO[14:8]: 7-bit offset (`k_ra8_fdcfg_mask_tdco`, `k_ra8_fdcfg_shift_tdco`).
+/// TDCO[14:8]: 7-bit transmitter delay compensation offset mask and shift.
 pub const tdco_mask: u32 = 0x7F;
 pub const tdco_shift: u5 = 8;
 /// TDCOC[15]: use TDCO instead of the measured value.
 const tdcoc: u32 = 1 << 15;
 /// TDE[16]: TDC enable.
 const tde: u32 = 1 << 16;
-/// Largest TDCO (`k_ra8_canfd_tdc_offset_max`).
+/// Largest valid 7-bit TDCO offset.
 pub const offset_max: u8 = 127;
 
 /// `ra8_canfd_tdc_cfg_t`.

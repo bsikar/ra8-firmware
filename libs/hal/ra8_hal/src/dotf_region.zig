@@ -16,7 +16,7 @@ const off_convareast: usize = 0x0;
 const off_convaread: usize = 0x4;
 
 inline fn ra8_dotf_state_ptr() *[power.channel_count]state.ChanState {
-    return @ptrCast(@alignCast(@import("dotf_state.zig").ra8_dotf_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("dotf_state.zig").ra8_dotf_state));
 }
 
 const Regs = struct {

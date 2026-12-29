@@ -8,7 +8,7 @@ const common = @import("../hal_common.zig");
 const ctl = @import("../internal/i3c_ctl.zig");
 
 const tag = "I3C";
-/// `Ra8Mstp` k_ra8_mstp_i3c: (k_ra8_mstp_reg_b << 8) | 4.
+/// I3C MSTP ID: (MSTPCRB << 8) | 4.
 const mstp_i3c: u16 = (1 << 8) | 4;
 
 const Mmio = common.FixedMmio(ctl.base);

@@ -53,14 +53,14 @@ pub fn installCmd(size: u16) u32 {
     };
 }
 
-pub const EccParams = struct { alg: u32, priv_bytes: u32 };
+pub const EccParams = struct { alg: u32, secret_key_bytes: u32 };
 
 pub fn eccParams(curve: u8) ?EccParams {
     return switch (curve) {
-        2 => .{ .alg = 23, .priv_bytes = 32 },
-        3 => .{ .alg = 25, .priv_bytes = 48 },
-        4 => .{ .alg = 37, .priv_bytes = 66 },
-        9 => .{ .alg = 35, .priv_bytes = 32 },
+        2 => .{ .alg = 23, .secret_key_bytes = 32 },
+        3 => .{ .alg = 25, .secret_key_bytes = 48 },
+        4 => .{ .alg = 37, .secret_key_bytes = 66 },
+        9 => .{ .alg = 35, .secret_key_bytes = 32 },
         else => null,
     };
 }
@@ -97,8 +97,8 @@ test "installCmd maps 2048/3072/4096 and leaves 1024 invalid" {
 
 test "eccParams for the four supported curves" {
     try std.testing.expectEqual(@as(u32, 23), test_sut.eccParams(2).?.alg);
-    try std.testing.expectEqual(@as(u32, 48), test_sut.eccParams(3).?.priv_bytes);
-    try std.testing.expectEqual(@as(u32, 66), test_sut.eccParams(4).?.priv_bytes);
+    try std.testing.expectEqual(@as(u32, 48), test_sut.eccParams(3).?.secret_key_bytes);
+    try std.testing.expectEqual(@as(u32, 66), test_sut.eccParams(4).?.secret_key_bytes);
     try std.testing.expectEqual(@as(u32, 35), test_sut.eccParams(9).?.alg);
     try std.testing.expect(test_sut.eccParams(8) == null);
     try std.testing.expect(test_sut.eccParams(0) == null);

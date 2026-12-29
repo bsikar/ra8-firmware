@@ -14,7 +14,7 @@ const draw = @import("internal/drw_draw.zig");
 const tag = "DRW";
 const base: usize = alias.of(drw.secure_base, options.periph_ns_alias);
 
-pub const state_slot = common.SharedVar(drw.State, "__ra8_hal_drw_state", .{});
+var state: drw.State = .{};
 
 const Mmio = common.FixedMmio(base);
 
@@ -31,108 +31,108 @@ const C = struct {
 };
 
 pub fn rectOffSurface(rect: *const drw.Rect) bool {
-    return state_slot.ptr().*.rectOffSurface(rect);
+    return state.rectOffSurface(rect);
 }
 
 pub fn ra8_drw_init(cfg: ?*const drw.Config) u16 {
-    return state_slot.ptr().*.init(Mmio{}, C{}, cfg);
+    return state.init(Mmio{}, C{}, cfg);
 }
 
 pub fn ra8_drw_deinit() u16 {
-    return state_slot.ptr().*.deinit(Mmio{}, C{});
+    return state.deinit(Mmio{}, C{});
 }
 
 pub fn ra8_drw_get_status(out_mask: ?*u32) u16 {
-    return state_slot.ptr().*.getStatus(Mmio{}, C{}, out_mask);
+    return state.getStatus(Mmio{}, C{}, out_mask);
 }
 
 pub fn ra8_drw_get_hwrevision(out: ?*u32) u16 {
-    return state_slot.ptr().*.getHwRevision(Mmio{}, C{}, out);
+    return state.getHwRevision(Mmio{}, C{}, out);
 }
 
 pub fn ra8_drw_clear_status(mask: u32) u16 {
-    return state_slot.ptr().*.clearStatus(Mmio{}, mask);
+    return state.clearStatus(Mmio{}, mask);
 }
 
 pub fn ra8_drw_set_irq_enables(enable_mask: u32) u16 {
-    return state_slot.ptr().*.setIrqEnables(Mmio{}, enable_mask);
+    return state.setIrqEnables(Mmio{}, enable_mask);
 }
 
 pub fn ra8_drw_attach_handler(fn_cb: ?drw.EventFn, ctx: ?*anyopaque) u16 {
-    return state_slot.ptr().*.attachHandler(fn_cb, ctx);
+    return state.attachHandler(fn_cb, ctx);
 }
 
 pub fn ra8_drw_dispatch() void {
-    state_slot.ptr().*.dispatch(Mmio{});
+    state.dispatch(Mmio{});
 }
 
 pub fn ra8_drw_wait_idle(poll_budget: u32) u16 {
-    return state_slot.ptr().*.waitIdle(Mmio{}, C{}, poll_budget);
+    return state.waitIdle(Mmio{}, C{}, poll_budget);
 }
 
 pub fn ra8_drw_enter_stop() u16 {
-    return state_slot.ptr().*.enterStop(Mmio{}, C{});
+    return state.enterStop(Mmio{}, C{});
 }
 
 pub fn ra8_drw_exit_stop() u16 {
-    return state_slot.ptr().*.exitStop(C{});
+    return state.exitStop(C{});
 }
 
 pub fn ra8_drw_reset() u16 {
-    return state_slot.ptr().*.reset(Mmio{});
+    return state.reset(Mmio{});
 }
 
 pub fn ra8_drw_cache_flush(flush_fb: bool, flush_texture: bool) u16 {
-    return state_slot.ptr().*.cacheFlush(Mmio{}, C{}, flush_fb, flush_texture);
+    return state.cacheFlush(Mmio{}, C{}, flush_fb, flush_texture);
 }
 
 pub fn ra8_drw_set_gradient(grad: ?*const drw.Gradient) u16 {
-    return state_slot.ptr().*.setGradient(Mmio{}, C{}, grad);
+    return state.setGradient(Mmio{}, C{}, grad);
 }
 
 pub fn ra8_drw_set_pattern(pattern_byte: u8) u16 {
-    return state_slot.ptr().*.setPattern(Mmio{}, pattern_byte);
+    return state.setPattern(Mmio{}, pattern_byte);
 }
 
 pub fn ra8_drw_set_pattern_enable(enable: bool, source_from_l5: bool) u16 {
-    return state_slot.ptr().*.setPatternEnable(Mmio{}, enable, source_from_l5);
+    return state.setPatternEnable(Mmio{}, enable, source_from_l5);
 }
 
 pub fn ra8_drw_set_blend(blend: ?*const drw.Blend) u16 {
-    return state_slot.ptr().*.setBlend(Mmio{}, C{}, blend);
+    return state.setBlend(Mmio{}, C{}, blend);
 }
 
 pub fn ra8_drw_set_color_key(key_rgb: u32, enable: bool) u16 {
-    return state_slot.ptr().*.setColorKey(Mmio{}, key_rgb, enable);
+    return state.setColorKey(Mmio{}, key_rgb, enable);
 }
 
 pub fn ra8_drw_set_texture(tex: ?*const drw.Texture) u16 {
-    return state_slot.ptr().*.setTexture(Mmio{}, C{}, tex);
+    return state.setTexture(Mmio{}, C{}, tex);
 }
 
 pub fn ra8_drw_clear_texture() u16 {
-    return state_slot.ptr().*.clearTexture(Mmio{});
+    return state.clearTexture(Mmio{});
 }
 
 pub fn ra8_drw_load_clut(start_index: u8, entries: ?[*]const u32, count: u32) u16 {
-    return state_slot.ptr().*.loadClut(Mmio{}, C{}, start_index, entries, count);
+    return state.loadClut(Mmio{}, C{}, start_index, entries, count);
 }
 
 const DrawC = struct {
     pub fn texpitchPx(_: DrawC) u32 {
-        return state_slot.ptr().*.texpitch_px;
+        return state.texpitch_px;
     }
     pub fn origin(_: DrawC) u32 {
-        return state_slot.ptr().*.origin;
+        return state.origin;
     }
     pub fn rectOrigin(_: DrawC, rect: *const drw.Rect) u32 {
-        return state_slot.ptr().*.rectOrigin(rect);
+        return state.rectOrigin(rect);
     }
     pub fn rectOffSurface(_: DrawC, rect: *const drw.Rect) bool {
-        return state_slot.ptr().*.rectOffSurface(rect);
+        return state.rectOffSurface(rect);
     }
     pub fn color1Write(_: DrawC, argb8888: u32) void {
-        state_slot.ptr().*.color1Write(Mmio{}, argb8888);
+        state.color1Write(Mmio{}, argb8888);
     }
     pub fn programRectBbox(_: DrawC, rect: *const drw.Rect) void {
         drw.programRectBbox(Mmio{}, rect);

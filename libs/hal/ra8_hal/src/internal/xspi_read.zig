@@ -11,7 +11,7 @@ const cmd = @import("xspi_cmd.zig");
 const addr_space_3byte: u32 = 0x100_0000;
 /// CDD0 + CDD1 carry 8 data bytes per manual command.
 pub const max_chunk: u32 = 8;
-/// `k_ra8_xspi_max_xfer`: bytes per read/program call.
+/// Maximum bytes per xSPI read/program call.
 pub const max_xfer: u32 = 4096;
 pub const op_read: u8 = 0x03;
 pub const invalid_arg: u16 = 0x103;

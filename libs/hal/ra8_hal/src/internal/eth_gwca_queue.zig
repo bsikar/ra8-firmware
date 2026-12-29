@@ -24,9 +24,9 @@ const gwdcc_sl: u32 = 1 << 10;
 const gwdcc_dqt: u32 = 1 << 11;
 pub const gwdcc_dcp_shift: u5 = 16;
 pub const gwdcc_dcp_mask: u32 = 0x7 << 16;
-/// GWDCC.BALR, `k_ra8_gwdcc_balr`.
+/// GWDCC.BALR bit (big-endian/little-endian).
 pub const gwdcc_balr: u32 = 1 << 24;
-/// `k_ra8_eth_gwca_balr_spin`.
+/// GWDCC.BALR acknowledgment poll budget.
 const balr_spin: u32 = 2_000_000;
 
 pub const max_queues: u32 = 32;

@@ -8,7 +8,7 @@ const crc = @import("../internal/crc.zig");
 
 const tag = "CRC";
 const block = crc.Block{};
-/// k_ra8_mstp_crc: MSTPCRC bit 1 (k_ra8_mstp_reg_c = 2).
+/// CRC MSTP ID: MSTPCRC bit 1 (register C = 2).
 const mstp_crc: u16 = (2 << 8) | 1;
 
 pub fn ra8_crc_init(poly: u8) u16 {

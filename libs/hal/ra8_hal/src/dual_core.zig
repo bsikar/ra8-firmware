@@ -17,44 +17,44 @@ const hosted = builtin.os.tag != .freestanding;
 /// CPU1 is the Cortex-M33 (the C keyed this on RA8_BUILD_FOR_CPU1).
 const is_cpu0 = !std.mem.eql(u8, builtin.cpu.model.name, "cortex_m33");
 
-/// `k_ra8_dual_core_ctrl_base_addr` and the CPU1 register offsets.
+/// Dual-core control block base address and CPU1 register offsets.
 const ctrl_base: usize = 0x4000F000;
 const off_initvtor: usize = 0x044;
 const off_waitcr: usize = 0x054;
 const off_actcsr: usize = 0x064;
 
-pub const fake_slot = common.SharedVar(dc.Fake, "__ra8_hal_dual_core_fake", .{});
+var fake: dc.Fake = .{};
 
 pub fn actcsrTestKey() *const volatile anyopaque {
-    return &fake_slot.ptr().*.actcsr;
+    return &fake.actcsr;
 }
 
 const Hw = struct {
     pub fn actcsrRead(_: Hw) u16 {
-        if (hosted) return fake_slot.ptr().*.actcsr;
+        if (hosted) return fake.actcsr;
         return @as(*volatile u16, @ptrFromInt(ctrl_base + off_actcsr)).*;
     }
     pub fn actcsrWrite(_: Hw, value: u16) void {
-        if (hosted) return fake_slot.ptr().*.writeActcsr(value);
+        if (hosted) return fake.writeActcsr(value);
         @as(*volatile u16, @ptrFromInt(ctrl_base + off_actcsr)).* = value;
     }
     pub fn waitcrRead(_: Hw) u8 {
-        if (hosted) return fake_slot.ptr().*.waitcr;
+        if (hosted) return fake.waitcr;
         return @as(*volatile u8, @ptrFromInt(ctrl_base + off_waitcr)).*;
     }
     pub fn waitcrWrite(_: Hw, value: u8) void {
-        if (hosted) return fake_slot.ptr().*.writeWaitcr(value);
+        if (hosted) return fake.writeWaitcr(value);
         @as(*volatile u8, @ptrFromInt(ctrl_base + off_waitcr)).* = value;
     }
     pub fn initvtorWrite(_: Hw, value: u32) void {
         if (hosted) {
-            fake_slot.ptr().*.initvtor = value;
+            fake.initvtor = value;
             return;
         }
         @as(*volatile u32, @ptrFromInt(ctrl_base + off_initvtor)).* = value;
     }
     pub fn actPoll(_: Hw, iter: u32, cond: bool) bool {
-        return common.waitEval(&fake_slot.ptr().*.actcsr, iter, cond);
+        return common.waitEval(&fake.actcsr, iter, cond);
     }
     pub const logError = common.Log(tag).logError;
 };

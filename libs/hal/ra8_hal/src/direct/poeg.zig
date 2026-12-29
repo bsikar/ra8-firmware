@@ -10,7 +10,7 @@ const poeg = @import("../internal/poeg.zig");
 
 const tag = "POEG";
 
-pub const slots_slot = common.SharedVar([poeg.group_count]poeg.Slot, "__ra8_hal_direct_poeg_slots", @splat(.{}));
+var slots: [poeg.group_count]poeg.Slot = @splat(.{});
 
 const Mmio = struct {
     fn reg(group: u8) *volatile u32 {
@@ -40,7 +40,7 @@ pub fn ra8_poeg_init(group: u8, cfg: ?*const poeg.Cfg) u16 {
 }
 
 pub fn ra8_poeg_deinit(group: u8) u16 {
-    return poeg.deinit(Mmio{}, C{}, &slots_slot.ptr().*, group);
+    return poeg.deinit(Mmio{}, C{}, &slots, group);
 }
 
 pub fn ra8_poeg_trigger_stop(group: u8) u16 {
@@ -58,7 +58,7 @@ pub fn ra8_poeg_clear_status(group: u8, mask: u32) u16 {
 pub fn ra8_poeg_attach_handler(group: u8, handler: poeg.Handler, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return poeg.attachHandler(&slots_slot.ptr().*, group, handler, ctx);
+    return poeg.attachHandler(&slots, group, handler, ctx);
 }
 
 pub fn ra8_poeg_enter_stop(group: u8) u16 {
@@ -70,5 +70,5 @@ pub fn ra8_poeg_exit_stop(group: u8) u16 {
 }
 
 pub fn ra8_poeg_dispatch(group: u8) void {
-    poeg.dispatch(Mmio{}, &slots_slot.ptr().*, group);
+    poeg.dispatch(Mmio{}, &slots, group);
 }
