@@ -54,14 +54,14 @@ Where each column comes from:
 | `ra8_cgc` | 7 | 13 | 17 | 40 |
 | `ra8_cnecc` | 4 | 24 | 4 | 1 |
 | `ra8_coerced` | 1 | 138 | 113 | 79 |
-| `ra8_common` | 1 | 0 | 0 | 0 |
+| `ra8_common` | 1 | 2 | 0 | 0 |
 | `ra8_comms` | 1 | 59 | 26 | 29 |
 | `ra8_crc` | 3 | 16 | 74 | 9 |
 | `ra8_dac_b` | 3 | 32 | 4 | 4 |
 | `ra8_direct` | 2 | 9 | 0 | 0 |
 | `ra8_dlm` | 3 | 10 | 1 | 1 |
 | `ra8_dma` | 2 | 11 | 7 | 1 |
-| `ra8_dmac` | 3 | 33 | 31 | 13 |
+| `ra8_dmac` | 3 | 34 | 30 | 13 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
 | `ra8_drw` | 9 | 48 | 4 | 3 |
@@ -90,7 +90,7 @@ Where each column comes from:
 | `ra8_hw_usb_host_bulk` | 1 | 18 | 0 | 0 |
 | `ra8_i2c` | 12 | 21 | 8 | 1 |
 | `ra8_i3c` | 24 | 22 | 11 | 5 |
-| `ra8_icu` | 3 | 27 | 11 | 3 |
+| `ra8_icu` | 3 | 29 | 11 | 3 |
 | `ra8_ipc` | 6 | 11 | 7 | 1 |
 | `ra8_isr` | 4 | 18 | 17 | 50 |
 | `ra8_iwdt` | 3 | 17 | 3 | 2 |
@@ -135,7 +135,7 @@ Where each column comes from:
 | `ra8_standalone_boot_options` | 1 | 0 | 0 | 0 |
 | `ra8_storage` | 1 | 53 | 9 | 6 |
 | `ra8_sys` | 2 | 43 | 0 | 0 |
-| `ra8_system` | 2 | 40 | 22 | 1 |
+| `ra8_system` | 2 | 42 | 22 | 1 |
 | `ra8_touch` | 3 | 9 | 0 | 0 |
 | `ra8_trustzone_init` | 1 | 1 | 0 | 0 |
 | `ra8_tsn` | 3 | 11 | 1 | 0 |

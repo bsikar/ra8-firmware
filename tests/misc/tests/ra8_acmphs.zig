@@ -226,6 +226,7 @@ test "acmphs power transition" {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_enter_stop(ra8_acmphs_test_ch_first));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_exit_stop(ra8_acmphs_test_ch_first));
 
+    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_channel_init(ra8_acmphs_test_ch_last, &cfg));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_enter_stop(ra8_acmphs_test_ch_last));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_exit_stop(ra8_acmphs_test_ch_last));
 
