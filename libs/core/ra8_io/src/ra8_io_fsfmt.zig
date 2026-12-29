@@ -396,3 +396,200 @@ pub fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16
     }
     return err_not_found;
 }
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    //
+    // The format registry (RA8FW-738): built-in registration, the type map,
+    // probe order, the register-time contract checks, and the built-in
+    // directory wrappers over a stubbed fw_fs.
+
+    const io = @import("test_root.zig");
+    const fsfmt = io.fsfmt;
+    const ut_ns = io.vfs_namespace;
+    const fs = @import("fs_stubs.zig");
+    var errors_logged: u32 = 0;
+    var backend: [5]usize = @splat(0);
+
+    fn probe_op(_: *const anyopaque) bool {
+        return true;
+    }
+    fn noop_op() u16 {
+        return 0;
+    }
+    fn path_op(_: ?*anyopaque, _: [*:0]const u8) u16 {
+        return 0;
+    }
+    fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ut_ns.FsStat) u16 {
+        return 0;
+    }
+    fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ut_ns.ListdirCb, _: ?*anyopaque) u16 {
+        return 0;
+    }
+    const base_ops = ut_ns.Ops{
+        .probe = @ptrCast(&probe_op),
+        .mount = @ptrCast(&noop_op),
+        .unmount = @ptrCast(&noop_op),
+        .open = @ptrCast(&noop_op),
+        .close = @ptrCast(&noop_op),
+        .read = @ptrCast(&noop_op),
+        .seek = @ptrCast(&noop_op),
+        .tell = @ptrCast(&noop_op),
+        .size = @ptrCast(&noop_op),
+        .stat = &stat_op,
+        .listdir = &listdir_op,
+    };
+    const fake = ut_ns.Format{ .name = "fake", .ops = &base_ops };
+
+    var seen: u32 = 0;
+    var seen_size: u64 = 0;
+    fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) void {
+        std.debug.assert(name.?[0] == 'a' and attr == 0x20);
+        seen += 1;
+        seen_size += size;
+    }
+
+    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+        errors_logged += 1;
+    }
+    // The other units in the same archive need these to link; unused here.
+    fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
+    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+    fn reset() !void {
+        fs.reset();
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_init());
+        errors_logged = 0;
+    }
+
+    fn builtin(t: i32) !*const ut_ns.Format {
+        var out: ?*const ut_ns.Format = null;
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_get_builtin(t, &out));
+        return out.?;
+    }
+
+    test "the type map hands back the shared FAT format and exFAT" {
+        installTestHooks();
+        const fat = try builtin(fsfmt.fs_type_fat12);
+        try std.testing.expectEqual(fat, try builtin(fsfmt.fs_type_fat16));
+        try std.testing.expectEqual(fat, try builtin(fsfmt.fs_type_fat32));
+        const exfat = try builtin(fsfmt.fs_type_exfat);
+        try std.testing.expect(fat != exfat);
+        try std.testing.expectEqualStrings("fat", std.mem.span(fat.name.?));
+        try std.testing.expectEqual(fsfmt.fat_max_name_utf8, fat.caps.max_name_len);
+        try std.testing.expectEqual(fsfmt.exfat_max_name_utf8, exfat.caps.max_name_len);
+        try std.testing.expectEqual(@as(u32, 648), exfat.caps.directory_workspace_bytes);
+        try std.testing.expectEqual(@as(u8, 8), exfat.caps.directory_workspace_align);
+        var out: ?*const ut_ns.Format = null;
+        try std.testing.expectEqual(ut_ns.err_invalid_arg, fsfmt.ra8_io_fsfmt_get_builtin(0, &out));
+        try std.testing.expectEqual(ut_ns.err_null_ptr, fsfmt.ra8_io_fsfmt_get_builtin(fsfmt.fs_type_exfat, null));
+    }
+
+    test "probe asks exFAT, then FAT, then registered formats" {
+        installTestHooks();
+        try reset();
+        var out: ?*const ut_ns.Format = null;
+        try std.testing.expectEqual(ut_ns.err_not_found, fsfmt.ra8_io_fsfmt_probe(&backend, &out));
+        fs.probe_type = fsfmt.fs_type_exfat;
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_probe(&backend, &out));
+        try std.testing.expectEqual(try builtin(fsfmt.fs_type_exfat), out.?);
+        fs.probe_type = fsfmt.fs_type_fat16;
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_probe(&backend, &out));
+        try std.testing.expectEqual(try builtin(fsfmt.fs_type_fat16), out.?);
+        fs.probe_type = fsfmt.fs_type_unknown;
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_register(&fake));
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_probe(&backend, &out));
+        try std.testing.expectEqual(&fake, out.?);
+        try std.testing.expectEqual(ut_ns.err_null_ptr, fsfmt.ra8_io_fsfmt_probe(null, &out));
+        try std.testing.expectEqual(ut_ns.err_null_ptr, fsfmt.ra8_io_fsfmt_probe(&backend, null));
+    }
+
+    test "the registry holds eight formats" {
+        installTestHooks();
+        try reset();
+        for (2..fsfmt.max_formats) |_| try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_register(&fake));
+        try std.testing.expectEqual(ut_ns.err_no_mem, fsfmt.ra8_io_fsfmt_register(&fake));
+    }
+
+    fn expectRefused(rc: u16, f: ut_ns.Format) !void {
+        try reset();
+        try std.testing.expectEqual(rc, fsfmt.ra8_io_fsfmt_register(&f));
+        try std.testing.expect(errors_logged > 0 or rc == ut_ns.err_invalid_arg);
+    }
+
+    test "register refuses missing operations and capability mismatches" {
+        installTestHooks();
+        try expectRefused(ut_ns.err_null_ptr, .{ .ops = &base_ops });
+        var ops = base_ops;
+        ops.probe = null;
+        try expectRefused(ut_ns.err_null_ptr, .{ .name = "x", .ops = &ops });
+        ops = base_ops;
+        ops.listdir = null;
+        try expectRefused(ut_ns.err_null_ptr, .{ .name = "x", .ops = &ops });
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &base_ops, .caps = .{ .supports_streaming_write = true } });
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &base_ops, .caps = .{ .supports_mkdir = true } });
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &base_ops, .caps = .{ .atomic_rename = true } });
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &base_ops, .caps = .{ .supports_dir_cursor = true } });
+        ops = base_ops;
+        ops.sync = @ptrCast(&noop_op);
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &ops, .caps = .{ .durable_sync = true } });
+        try reset();
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_register(&.{ .name = "x", .ops = &ops, .caps = .{ .supports_sync = true, .durable_sync = true } }));
+        try std.testing.expectEqual(ut_ns.err_null_ptr, fsfmt.ra8_io_fsfmt_register(null));
+    }
+
+    test "a directory cursor needs a power-of-two workspace alignment" {
+        installTestHooks();
+        var ops = base_ops;
+        ops.dir_open = (try builtin(fsfmt.fs_type_exfat)).ops.dir_open;
+        ops.dir_next = (try builtin(fsfmt.fs_type_exfat)).ops.dir_next;
+        ops.dir_close = (try builtin(fsfmt.fs_type_exfat)).ops.dir_close;
+        const caps = ut_ns.Caps{ .supports_dir_cursor = true, .directory_workspace_bytes = 64, .max_open_directories = 1, .directory_workspace_align = 3 };
+        try expectRefused(ut_ns.err_invalid_arg, .{ .name = "x", .ops = &ops, .caps = caps });
+        var good = caps;
+        good.directory_workspace_align = 4;
+        try reset();
+        try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_register(&.{ .name = "x", .ops = &ops, .caps = good }));
+    }
+
+    test "the built-in listdir walks every entry and closes the cursor" {
+        installTestHooks();
+        try reset();
+        const ops = (try builtin(fsfmt.fs_type_fat32)).ops;
+        fs.dir_entries = 3;
+        seen = 0;
+        seen_size = 0;
+        try std.testing.expectEqual(ut_ns.ok, ops.listdir.?(null, "/", &count_cb, null));
+        try std.testing.expectEqual(@as(u32, 3), seen);
+        try std.testing.expectEqual(@as(u64, 21), seen_size);
+        try std.testing.expectEqual(@as(u32, 1), fs.dir_closes);
+    }
+
+    test "the built-in dir_open needs room for a whole cursor" {
+        installTestHooks();
+        try reset();
+        const ops = (try builtin(fsfmt.fs_type_exfat)).ops;
+        var state: fsfmt.FsDir = .{};
+        try std.testing.expectEqual(ut_ns.err_no_mem, ops.dir_open.?(null, "/", &state, 64));
+        try std.testing.expectEqual(ut_ns.ok, ops.dir_open.?(null, "/", &state, @sizeOf(fsfmt.FsDir)));
+        try std.testing.expect(state.is_open);
+        try std.testing.expectEqual(ut_ns.ok, ops.dir_close.?(&state));
+        try std.testing.expect(!state.is_open);
+        var mount: ?*anyopaque = null;
+        const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) u16 = @ptrCast(ops.mount.?);
+        try std.testing.expectEqual(ut_ns.err_not_supported, mount_fn(&backend, &mount));
+    }
+
+    comptime {
+        _ = @import("fs_stubs.zig");
+        _ = @import("fs_stubs.zig").Exports;
+    }
+
+    fn installTestHooks() void {
+        io.hooks.log.emit_error = ut_ra8_log_emit_error;
+        io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
+        io.hooks.log.emit_error_val = ut_ra8_log_emit_error_val;
+    }
+};

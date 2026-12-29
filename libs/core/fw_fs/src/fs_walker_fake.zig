@@ -8,10 +8,10 @@
 //! `slots` entries; the FAT side is one 512-byte sector.
 
 const std = @import("std");
-const al = @import("fw_fs").alloc;
-const c = @import("fw_fs").c;
-const fs = @import("fw_fs");
-const st = @import("fw_fs").fat_state;
+const al = @import("root.zig").alloc;
+const c = @import("root.zig").c;
+const fs = @import("root.zig");
+const st = @import("root.zig").fat_state;
 const entry_bytes = 32;
 
 pub const slots = 8;
@@ -210,7 +210,7 @@ pub fn lay83(at: usize, sfn11: *const [11]u8, attr: u8, first_cluster: u32) void
 /// 0x40 flag on the physically first), then the 8.3 entry `sfn11` with the
 /// archive attribute. What a mounted FAT directory actually looks like.
 pub fn layLongName(name: []const u8, comptime sfn11: *const [11]u8, at: usize) void {
-    const lf = @import("fw_fs").lfn;
+    const lf = @import("root.zig").lfn;
     const csum = lf.sfn_checksum(sfn11);
     const groups: u32 = @intCast((name.len + 12) / 13);
     var units: [247]u16 = @splat(0);

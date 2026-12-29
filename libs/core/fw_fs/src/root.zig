@@ -92,8 +92,5 @@ comptime {
 }
 
 test {
-    _ = alloc;
-    _ = check;
     _ = exfat_hash;
-    _ = fat_bytes;
 }

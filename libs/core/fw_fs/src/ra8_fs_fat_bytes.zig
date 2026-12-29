@@ -61,3 +61,26 @@ test "sector arena serves four distinct, stable role buffers" {
     try std.testing.expectEqual(f2, sec_fat2());
     try std.testing.expectEqual(io, sec_io());
 }
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const std = @import("std");
+    const fs = @import("root.zig");
+
+    test "public sector role accessors match the exposed arena pointers" {
+        const ab = fs.fat_bytes;
+        const w = ab.sec_walk();
+        const io = ab.sec_io();
+        try std.testing.expectEqual(@as([*]u8, ab.walk_sector), w);
+        try std.testing.expectEqual(@as([*]u8, ab.io_sector), io);
+        try std.testing.expect(ab.fat_sector != ab.fat2_sector);
+        try std.testing.expect(w != io);
+    }
+
+    comptime {
+        _ = @import("fs_walker_fake.zig");
+    }
+};

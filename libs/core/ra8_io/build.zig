@@ -110,53 +110,49 @@ pub fn build(b: *std.Build) void {
     const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "fw_c6link", .module = c6link_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod } } }) });
     test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
-        "tests/log.zig",
-        "tests/stream_ram.zig",
-        "tests/stream_uart.zig",
-        "tests/stream_usbcdc.zig",
-        "tests/spi_bus.zig",
-        "tests/spi_bus_spi_b.zig",
-        "tests/spi_bus_sci_spi.zig",
-        "tests/blockdev_sdram.zig",
-        "tests/blockdev_usbmsc.zig",
-        "tests/i2c_bus_riic.zig",
-        "tests/i2c_bus_i3c.zig",
-        "tests/i2c_bus.zig",
-        "tests/netif.zig",
-        "tests/netif_net_pal.zig",
-        "tests/netif_c6link.zig",
-        "tests/blockdev_sdhi.zig",
-        "tests/stream_blockdev.zig",
-        "tests/blockdev_sdspi.zig",
-        "tests/blockdev_ram.zig",
-        "tests/blockdev.zig",
-        "tests/blockdev_mram.zig",
-        "tests/blockdev_cache.zig",
-        "tests/blockdev_vsource.zig",
-        "tests/blockdev_xspi.zig",
-        "tests/vfs_namespace.zig",
-        "tests/vfs.zig",
-        "tests/fsfmt.zig",
-        "tests/stream.zig",
+        "src/ra8_io_log.zig",
+        "src/ra8_io_stream_ram.zig",
+        "src/ra8_io_stream_uart.zig",
+        "src/ra8_io_stream_usbcdc.zig",
+        "src/ra8_io_spi_bus.zig",
+        "src/ra8_io_spi_bus_spi_b.zig",
+        "src/ra8_io_spi_bus_sci_spi.zig",
+        "src/blockdev_sdram.zig",
+        "src/ra8_io_blockdev_usbmsc.zig",
+        "src/ra8_io_i2c_bus_riic.zig",
+        "src/ra8_io_i2c_bus_i3c.zig",
+        "src/ra8_io_i2c_bus.zig",
+        "src/ra8_io_netif.zig",
+        "src/ra8_io_netif_net_pal.zig",
+        "src/ra8_io_netif_c6link.zig",
+        "src/ra8_io_blockdev_sdhi.zig",
+        "src/ra8_io_stream_blockdev.zig",
+        "src/ra8_io_blockdev_sdspi.zig",
+        "src/ra8_io_blockdev_ram.zig",
+        "src/ra8_io_blockdev.zig",
+        "src/ra8_io_blockdev_mram.zig",
+        "src/ra8_io_blockdev_cache.zig",
+        "src/ra8_io_blockdev_vsource.zig",
+        "src/ra8_io_blockdev_xspi.zig",
+        "src/ra8_io_vfs_namespace.zig",
+        "src/ra8_io_vfs.zig",
+        "src/ra8_io_fsfmt.zig",
+        "src/ra8_io_stream.zig",
     };
-    const test_root = b.createModule(.{
-        .root_source_file = b.path("src/test_root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_root.addImport("io_options", io_opts_mod);
-    test_root.addImport("fw_if", fw_if_mod);
-    test_root.addImport("ra8_sdmmc_spi", sdmmc_mod);
-    test_root.addImport("ra8_usb_pal", usb_pal_mod);
-    test_root.addImport("fw_c6link", c6link_mod);
-    test_root.addImport("ra8_net_pal", net_pal_mod);
     for (roots) |path| {
         const test_module = b.createModule(.{
             .root_source_file = b.path(path),
             .target = target,
             .optimize = optimize,
+            .imports = &.{
+                .{ .name = "io_options", .module = io_opts_mod },
+                .{ .name = "fw_if", .module = fw_if_mod },
+                .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod },
+                .{ .name = "ra8_usb_pal", .module = usb_pal_mod },
+                .{ .name = "fw_c6link", .module = c6link_mod },
+                .{ .name = "ra8_net_pal", .module = net_pal_mod },
+            },
         });
-        test_module.addImport("ra8_io", test_root);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
