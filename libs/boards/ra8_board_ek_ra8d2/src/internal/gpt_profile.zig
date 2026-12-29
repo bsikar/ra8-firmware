@@ -9,6 +9,7 @@
 //! are timers. Board index is the subscript, chip channel is the value.
 
 const gpt = @import("gpt_types.zig");
+pub const hooks = @import("hooks.zig");
 const seam = @import("gpt_hal.zig");
 const vocab = @import("vocab.zig");
 
@@ -17,6 +18,9 @@ pub const TimerCh = gpt.TimerCh;
 pub const PwmCh = gpt.PwmCh;
 pub const FwTimer = gpt.FwTimer;
 pub const FwPwm = gpt.FwPwm;
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 
 /// `k_ra8_psel_gpt0` / `vocab.Psel.gpt0` (HUM Ch 20.6 "Register settings for
 /// input/output pin function (PORT5)" p 861): 00011b, GTIOCnA/B timer I/O.
@@ -73,51 +77,51 @@ fn chipTimer() *const gpt.TimerIface {
     return seam.fw_timer_ra8_iface();
 }
 
-fn timerCaps(ctx: ?*anyopaque, out: *gpt.TimerCaps) callconv(.c) ErrCode {
+fn timerCaps(ctx: ?*anyopaque, out: *gpt.TimerCaps) ErrCode {
     _ = ctx;
-    const err = chipTimer().get_caps(null, out);
+    const err = chipTimer().get_caps.?(null, out);
     if (err == ok) out.channel_count = timer_count;
     return err;
 }
 
-fn timerOpen(ctx: ?*anyopaque, ch: TimerCh, mode: u8, period: u32) callconv(.c) ErrCode {
+fn timerOpen(ctx: ?*anyopaque, ch: TimerCh, mode: u8, period: u32) ErrCode {
     _ = ctx;
-    return chipTimer().open(null, timerChip(ch), mode, period);
+    return chipTimer().open.?(null, timerChip(ch), mode, period);
 }
 
-fn timerClose(ctx: ?*anyopaque, ch: TimerCh) callconv(.c) ErrCode {
+fn timerClose(ctx: ?*anyopaque, ch: TimerCh) ErrCode {
     _ = ctx;
-    return chipTimer().close(null, timerChip(ch));
+    return chipTimer().close.?(null, timerChip(ch));
 }
 
-fn timerStart(ctx: ?*anyopaque, ch: TimerCh) callconv(.c) ErrCode {
+fn timerStart(ctx: ?*anyopaque, ch: TimerCh) ErrCode {
     _ = ctx;
-    return chipTimer().start(null, timerChip(ch));
+    return chipTimer().start.?(null, timerChip(ch));
 }
 
-fn timerStop(ctx: ?*anyopaque, ch: TimerCh) callconv(.c) ErrCode {
+fn timerStop(ctx: ?*anyopaque, ch: TimerCh) ErrCode {
     _ = ctx;
-    return chipTimer().stop(null, timerChip(ch));
+    return chipTimer().stop.?(null, timerChip(ch));
 }
 
-fn timerRead(ctx: ?*anyopaque, ch: TimerCh, out: *u32) callconv(.c) ErrCode {
+fn timerRead(ctx: ?*anyopaque, ch: TimerCh, out: *u32) ErrCode {
     _ = ctx;
-    return chipTimer().read(null, timerChip(ch), out);
+    return chipTimer().read.?(null, timerChip(ch), out);
 }
 
-fn timerSetPeriod(ctx: ?*anyopaque, ch: TimerCh, period: u32) callconv(.c) ErrCode {
+fn timerSetPeriod(ctx: ?*anyopaque, ch: TimerCh, period: u32) ErrCode {
     _ = ctx;
-    return chipTimer().set_period(null, timerChip(ch), period);
+    return chipTimer().set_period.?(null, timerChip(ch), period);
 }
 
-fn timerCapture(ctx: ?*anyopaque, ch: TimerCh, out: *u32) callconv(.c) ErrCode {
+fn timerCapture(ctx: ?*anyopaque, ch: TimerCh, out: *u32) ErrCode {
     _ = ctx;
-    return chipTimer().capture_read(null, timerChip(ch), out);
+    return chipTimer().capture_read.?(null, timerChip(ch), out);
 }
 
-fn timerTakeWrap(ctx: ?*anyopaque, ch: TimerCh, out: *bool) callconv(.c) ErrCode {
+fn timerTakeWrap(ctx: ?*anyopaque, ch: TimerCh, out: *bool) ErrCode {
     _ = ctx;
-    return chipTimer().take_wrap(null, timerChip(ch), out);
+    return chipTimer().take_wrap.?(null, timerChip(ch), out);
 }
 
 const timer_iface: gpt.TimerIface = .{
@@ -142,51 +146,51 @@ fn chipPwm() *const gpt.PwmIface {
     return seam.fw_pwm_ra8_iface();
 }
 
-fn pwmCaps(ctx: ?*anyopaque, out: *gpt.PwmCaps) callconv(.c) ErrCode {
+fn pwmCaps(ctx: ?*anyopaque, out: *gpt.PwmCaps) ErrCode {
     _ = ctx;
-    const err = chipPwm().get_caps(null, out);
+    const err = chipPwm().get_caps.?(null, out);
     if (err == ok) out.channel_count = pwm_count;
     return err;
 }
 
 /// Route the pin first, so a refused pin never reaches the counter, and hand
 /// it back if the adapter then refuses the open.
-fn pwmOpen(ctx: ?*anyopaque, ch: PwmCh, period: u32, pol: u8) callconv(.c) ErrCode {
+fn pwmOpen(ctx: ?*anyopaque, ch: PwmCh, period: u32, pol: u8) ErrCode {
     _ = ctx;
     const row = pwm_rows[ch.index];
     const routed = seam.ra8_pfs_route_peripheral(row.pin, psel_gtioc, row.owner);
     if (routed != ok) return routed;
-    const err = chipPwm().open(null, pwmChip(ch), period, pol);
+    const err = chipPwm().open.?(null, pwmChip(ch), period, pol);
     if (err != ok) _ = seam.ra8_pin_validator_release(row.pin);
     return err;
 }
 
 /// Release the pin only once the counter is closed.
-fn pwmClose(ctx: ?*anyopaque, ch: PwmCh) callconv(.c) ErrCode {
+fn pwmClose(ctx: ?*anyopaque, ch: PwmCh) ErrCode {
     _ = ctx;
-    const err = chipPwm().close(null, pwmChip(ch));
+    const err = chipPwm().close.?(null, pwmChip(ch));
     if (err != ok) return err;
     return seam.ra8_pin_validator_release(pwm_rows[ch.index].pin);
 }
 
-fn pwmStart(ctx: ?*anyopaque, ch: PwmCh) callconv(.c) ErrCode {
+fn pwmStart(ctx: ?*anyopaque, ch: PwmCh) ErrCode {
     _ = ctx;
-    return chipPwm().start(null, pwmChip(ch));
+    return chipPwm().start.?(null, pwmChip(ch));
 }
 
-fn pwmStop(ctx: ?*anyopaque, ch: PwmCh) callconv(.c) ErrCode {
+fn pwmStop(ctx: ?*anyopaque, ch: PwmCh) ErrCode {
     _ = ctx;
-    return chipPwm().stop(null, pwmChip(ch));
+    return chipPwm().stop.?(null, pwmChip(ch));
 }
 
-fn pwmSetPeriod(ctx: ?*anyopaque, ch: PwmCh, period: u32) callconv(.c) ErrCode {
+fn pwmSetPeriod(ctx: ?*anyopaque, ch: PwmCh, period: u32) ErrCode {
     _ = ctx;
-    return chipPwm().set_period(null, pwmChip(ch), period);
+    return chipPwm().set_period.?(null, pwmChip(ch), period);
 }
 
-fn pwmSetDuty(ctx: ?*anyopaque, ch: PwmCh, duty: u32) callconv(.c) ErrCode {
+fn pwmSetDuty(ctx: ?*anyopaque, ch: PwmCh, duty: u32) ErrCode {
     _ = ctx;
-    return chipPwm().set_duty(null, pwmChip(ch), duty);
+    return chipPwm().set_duty.?(null, pwmChip(ch), duty);
 }
 
 const pwm_iface: gpt.PwmIface = .{

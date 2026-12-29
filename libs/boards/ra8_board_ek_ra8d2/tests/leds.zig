@@ -12,26 +12,31 @@ var toggles: u32 = 0;
 var init_calls: u32 = 0;
 var err_to_return: u16 = 0;
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     init_calls += 1;
     last_pin = pin;
     last_level = init_level;
     return err_to_return;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     last_pin = pin;
     last_level = level;
     return err_to_return;
 }
 
-export fn ra8_gpio_toggle(pin: u16) u16 {
+fn mockGpioToggle(pin: u16) u16 {
     toggles += 1;
     last_pin = pin;
     return err_to_return;
 }
 
 fn reset() void {
+    leds.setHooks(.{
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_write = &mockGpioWrite,
+        .gpio_toggle = &mockGpioToggle,
+    });
     last_pin = 0xFFFF;
     last_level = 0xFFFF_FFFF;
     toggles = 0;

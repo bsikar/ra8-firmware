@@ -6,6 +6,10 @@
 //! SCCB at all, so this is the first thing the camera path does.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const pins = @import("camera_pins.zig");
 const vocab = @import("vocab.zig");
 

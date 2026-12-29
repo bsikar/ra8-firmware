@@ -8,6 +8,10 @@
 
 const busy_wait = @import("busy_wait.zig");
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const pins = @import("eth_pins.zig");
 const vocab = @import("vocab.zig");
 

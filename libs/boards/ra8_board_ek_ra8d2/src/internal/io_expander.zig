@@ -9,6 +9,10 @@
 //! SW4 layout latched.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const io_exp_bus = @import("io_exp_bus.zig");
 const vocab = @import("vocab.zig");
 

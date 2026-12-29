@@ -10,9 +10,14 @@
 //! exactly as in the C this replaces.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
 
 const ErrCode = hal.ErrCode;
 const ok: ErrCode = 0;
+
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 
 /// Panel geometry and link rate (J32, 2 lanes).
 pub const h_active: u16 = 480;
@@ -24,77 +29,12 @@ pub const line_rate_mbps: u16 = 480;
 pub const pclka_mhz: u8 = 60;
 pub const pll_nmul: u16 = 48;
 
-/// Mirrors `ra8_mipi_phy_pll_t`; enums are carried as their u8 storage.
-pub const PhyPll = extern struct {
-    idiv: u8,
-    pmul: u8,
-    nfmul: u8,
-    nmul_int: u16,
-};
-
-/// Mirrors `ra8_mipi_phy_timing_t`.
-pub const PhyTiming = extern struct {
-    tinit: u32,
-    tclkprep: u8 = 0,
-    tclksett: u8 = 0,
-    tclkmiss: u8 = 0,
-    thsprep: u8 = 0,
-    thssett: u8 = 0,
-    tclkzero: u8 = 0,
-    tclkpre: u8 = 0,
-    tclkpost: u8 = 0,
-    tclktrl: u8 = 0,
-    thszero: u8 = 0,
-    thstrl: u8 = 0,
-    thsexit: u8 = 0,
-    tlpx: u8 = 0,
-};
-
-/// Mirrors `ra8_mipi_phy_config_t`.
-pub const PhyConfig = extern struct {
-    mode: u8,
-    pclka_mhz: u8,
-    line_rate_mbps: u16,
-    lane_count: u8,
-    clk_mode: u8,
-    eotp: u8,
-    pll: PhyPll,
-    escdiv: u8,
-    p_timing: *const PhyTiming,
-};
-
-/// Mirrors `ra8_mipi_dsi_timing_t`.
-pub const DsiTiming = extern struct {
-    clock_stop_time: u16 = 0,
-    clock_beforehand_time: u8 = 0,
-    clock_keep_time: u8 = 0,
-    go_lp_and_back: u16 = 0,
-};
-
-/// Mirrors `ra8_mipi_dsi_timeouts_t`.
-pub const DsiTimeouts = extern struct {
-    hs_tx_timeout: u32 = 0,
-    lp_rx_host_timeout: u32 = 0,
-    turnaround_timeout: u32 = 0,
-    bta_timeout: u32 = 0,
-    lp_rw_timeout: u32 = 0,
-    hs_rw_timeout: u32 = 0,
-};
-
-/// Mirrors `ra8_mipi_dsi_config_t`.
-pub const DsiConfig = extern struct {
-    lane_count: u8,
-    clock_mode: u8,
-    max_return_packet_size: u16,
-    ulps_wakeup_period: u8,
-    ecc_check_enable: bool,
-    eotp_enable: bool,
-    scramble_enable: bool,
-    tearing_detect_enable: bool,
-    crc_check_vc_mask: u8,
-    timing: DsiTiming,
-    timeouts: DsiTimeouts,
-};
+pub const PhyPll = hooks.MipiPhyPll;
+pub const PhyTiming = hooks.MipiPhyTiming;
+pub const PhyConfig = hooks.MipiPhyConfig;
+pub const DsiTiming = hooks.MipiDsiTiming;
+pub const DsiTimeouts = hooks.MipiDsiTimeouts;
+pub const DsiConfig = hooks.MipiDsiConfig;
 
 comptime {
     if (@sizeOf(PhyPll) != 6) @compileError("PhyPll must match ra8_mipi_phy_pll_t");
@@ -157,12 +97,17 @@ pub const dsi_config = DsiConfig{
 
 const hal_abi = @import("ra8_hal").abi;
 fn ra8_mipi_phy_init(cfg: *const PhyConfig) ErrCode {
+    if (hooks.get().mipi_phy_init) |cb| return cb(cfg);
     return hal_abi.ra8_mipi_phy_init(cfg);
 }
 fn ra8_mipi_dsi_init(cfg: *const DsiConfig) ErrCode {
+    if (hooks.get().mipi_dsi_init) |cb| return cb(cfg);
     return hal_abi.ra8_mipi_dsi_init(cfg);
 }
-const ra8_mipi_dsi_hs_clock_start = hal_abi.ra8_mipi_dsi_hs_clock_start;
+fn ra8_mipi_dsi_hs_clock_start() ErrCode {
+    if (hooks.get().mipi_dsi_hs_clock_start) |cb| return cb();
+    return hal_abi.ra8_mipi_dsi_hs_clock_start();
+}
 
 /// PHY, then the DSI link layer, then the HS clock; the first failure is
 /// returned and nothing after it runs.

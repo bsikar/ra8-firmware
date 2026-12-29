@@ -18,11 +18,14 @@ var routed: usize = 0;
 var fail_at: usize = 0xFF;
 
 fn reset() void {
+    pdm_pins.setHooks(.{
+        .pfs_route_peripheral = &mockPfsRoute,
+    });
     routed = 0;
     fail_at = 0xFF;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     if (routed == fail_at) return Err.gpio_conflict;
     routed_pins[routed] = pin;
     routed_psel[routed] = psel;

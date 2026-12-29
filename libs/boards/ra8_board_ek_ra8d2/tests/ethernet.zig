@@ -66,6 +66,22 @@ fn note(tag: u8) void {
 }
 
 fn reset() void {
+    ethernet.setHooks(.{
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_write = &mockGpioWrite,
+        .pfs_route_peripheral = &mockPfsRoute,
+        .pfs_set_drive_strength = &mockPfsDrive,
+        .cgc_eswclk_init = &mockEswclkInit,
+        .cgc_eswclk_hz = &mockEswclkHz,
+        .mstp_enable = &mockMstpEnable,
+        .eth_coma_bringup = &mockComaBringup,
+        .etha_init = &mockEthaInit,
+        .etha_set_mode = &mockEthaSetMode,
+        .eth_rgmii_select = &mockRgmiiSelect,
+        .rmac_init = &mockRmacInit,
+        .rmac_mdio_c22_write = &mockMdioWrite,
+        .rmac_mdio_c22_read = &mockMdioRead,
+    });
     routed_len = 0;
     drive_len = 0;
     modes_len = 0;
@@ -91,20 +107,20 @@ fn reset() void {
     rmac_cfg = null;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     _ = pin;
     _ = init_level;
     note(step_gpio);
     return gpio_init_err;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     _ = pin;
     _ = level;
     return 0;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     _ = owner;
     note(step_route);
     if (route_err != 0) return route_err;
@@ -113,7 +129,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return 0;
 }
 
-export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
+fn mockPfsDrive(pin: u16, dscr: u8) u16 {
     if (drive_err != 0) return drive_err;
     try_record: {
         if (dscr != 1) break :try_record;
@@ -123,27 +139,27 @@ export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
     return 0;
 }
 
-export fn ra8_cgc_eswclk_init() u16 {
+fn mockEswclkInit() u16 {
     note(step_eswm);
     return eswclk_init_err;
 }
 
-export fn ra8_cgc_eswclk_hz(out_hz: *u32) u16 {
+fn mockEswclkHz(out_hz: *u32) u16 {
     if (eswclk_hz_err != 0) return eswclk_hz_err;
     out_hz.* = eswclk_hz;
     return 0;
 }
 
-export fn ra8_mstp_enable(id: u16) u16 {
+fn mockMstpEnable(id: u16) u16 {
     mstp_id = id;
     return mstp_err;
 }
 
-export fn ra8_eth_coma_bringup() u16 {
+fn mockComaBringup() u16 {
     return coma_err;
 }
 
-export fn ra8_etha_init(port: u8, cfg: *const EthaCfg) u16 {
+fn mockEthaInit(port: u8, cfg: *const ethernet.hooks.EthaConfig) u16 {
     note(step_etha_init);
     etha_port = port;
     etha_cfg_mode = cfg.initial_mode;
@@ -170,7 +186,7 @@ const RmacCfg = extern struct {
     mdc_hz: u32,
 };
 
-export fn ra8_etha_set_mode(port: u8, mode: u8) u16 {
+fn mockEthaSetMode(port: u8, mode: u8) u16 {
     etha_port = port;
     if (etha_mode_err != 0) return etha_mode_err;
     modes[modes_len] = mode;
@@ -178,13 +194,13 @@ export fn ra8_etha_set_mode(port: u8, mode: u8) u16 {
     return 0;
 }
 
-export fn ra8_eth_rgmii_select(port: u8) u16 {
+fn mockRgmiiSelect(port: u8) u16 {
     note(step_rgmii);
     rgmii_port = port;
     return rgmii_select_err;
 }
 
-export fn ra8_rmac_init(port: u8, cfg: *const RmacCfg) u16 {
+fn mockRmacInit(port: u8, cfg: *const ethernet.hooks.RmacConfig) u16 {
     note(step_rmac);
     rmac_port = port;
     rmac_cfg = .{
@@ -200,7 +216,7 @@ export fn ra8_rmac_init(port: u8, cfg: *const RmacCfg) u16 {
     return rmac_err;
 }
 
-export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
+fn mockMdioWrite(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
     _ = port;
     _ = phy_addr;
     _ = reg_addr;
@@ -209,7 +225,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
     return mdio_err;
 }
 
-export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u16 {
+fn mockMdioRead(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u16 {
     _ = port;
     _ = phy_addr;
     _ = reg_addr;

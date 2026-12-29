@@ -18,7 +18,7 @@ var chip_rate_calls: usize = 0;
 var chip_gate_calls: usize = 0;
 var last_chip: Module = .{ .kind = 0, .index = 0 };
 
-fn chipRate(ctx: ?*anyopaque, module: Module, out_hz: *u32) callconv(.c) ErrCode {
+fn chipRate(ctx: ?*anyopaque, module: Module, out_hz: *u32) ErrCode {
     _ = ctx;
     last_chip = module;
     chip_rate_calls += 1;
@@ -26,7 +26,7 @@ fn chipRate(ctx: ?*anyopaque, module: Module, out_hz: *u32) callconv(.c) ErrCode
     return 0;
 }
 
-fn chipGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
+fn chipGate(ctx: ?*anyopaque, module: Module, on: bool) ErrCode {
     _ = ctx;
     _ = on;
     last_chip = module;
@@ -34,7 +34,7 @@ fn chipGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
     return 0;
 }
 
-fn chipHas(ctx: ?*anyopaque, module: Module, out_present: *bool) callconv(.c) ErrCode {
+fn chipHas(ctx: ?*anyopaque, module: Module, out_present: *bool) ErrCode {
     _ = ctx;
     _ = module;
     out_present.* = true;
@@ -47,15 +47,22 @@ const chip_iface: clock_profile.Iface = .{
     .has_module = chipHas,
 };
 
-export fn fw_clock_ra8_iface() *const clock_profile.Iface {
+fn mockClockRa8Iface() *const clock_profile.Iface {
     return &chip_iface;
 }
 
-export fn fw_clock_bind(clk: *clock_profile.FwClock, iface: *const clock_profile.Iface, ctx: ?*anyopaque) ErrCode {
+fn mockClockBind(clk: *clock_profile.FwClock, iface: *const clock_profile.Iface, ctx: ?*anyopaque) ErrCode {
     bind_calls += 1;
     bound_iface = @ptrCast(iface);
     clk.* = .{ .iface = iface, .ctx = ctx, .bound = true };
     return 0;
+}
+
+fn installHooks() void {
+    clock_profile.setHooks(.{
+        .fw_clock_ra8_iface = &mockClockRa8Iface,
+        .fw_clock_bind = &mockClockBind,
+    });
 }
 
 test "a null out is refused" {
@@ -120,6 +127,7 @@ test "counts match the wiring" {
 }
 
 test "binding refuses a null handle and otherwise reaches fw_clock_bind" {
+    installHooks();
     bind_calls = 0;
     try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.invalid_arg)), clock_profile.bind(null));
     try std.testing.expectEqual(@as(usize, 0), bind_calls);
@@ -131,6 +139,7 @@ test "binding refuses a null handle and otherwise reaches fw_clock_bind" {
 }
 
 test "the board handle binds once and is reused" {
+    installHooks();
     bind_calls = 0;
     const first = clock_profile.handle();
     const second = clock_profile.handle();
@@ -139,34 +148,37 @@ test "the board handle binds once and is reused" {
 }
 
 test "a board-numbered read reaches the chip binding translated" {
+    installHooks();
     chip_rate_calls = 0;
     var clk: clock_profile.FwClock = .{};
     _ = clock_profile.bind(&clk);
     var hz: u32 = 0;
     const module: Module = .{ .kind = Kind.uart, .index = 3 };
-    try std.testing.expectEqual(@as(ErrCode, 0), clk.iface.?.rate_for(null, module, &hz));
+    try std.testing.expectEqual(@as(ErrCode, 0), clk.iface.?.rate_for.?(null, module, &hz));
     try std.testing.expectEqual(@as(u8, 8), last_chip.index);
     try std.testing.expectEqual(@as(u32, 125_000_000), hz);
 }
 
 test "an unwired module never reaches the chip binding" {
+    installHooks();
     chip_gate_calls = 0;
     var clk: clock_profile.FwClock = .{};
     _ = clock_profile.bind(&clk);
     const module: Module = .{ .kind = Kind.spi, .index = 0 };
-    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.not_found)), clk.iface.?.set_gate(null, module, true));
+    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.not_found)), clk.iface.?.set_gate.?(null, module, true));
     try std.testing.expectEqual(@as(usize, 0), chip_gate_calls);
 }
 
 test "presence is answered from the board wiring, not the chip" {
+    installHooks();
     var clk: clock_profile.FwClock = .{};
     _ = clock_profile.bind(&clk);
     var present: bool = false;
     const wired: Module = .{ .kind = Kind.uart, .index = 2 };
-    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.ok)), clk.iface.?.has_module(null, wired, &present));
+    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.ok)), clk.iface.?.has_module.?(null, wired, &present));
     try std.testing.expect(present);
 
     const unwired: Module = .{ .kind = Kind.can, .index = 0 };
-    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.ok)), clk.iface.?.has_module(null, unwired, &present));
+    try std.testing.expectEqual(@as(ErrCode, @intCast(clock_profile.Err.ok)), clk.iface.?.has_module.?(null, unwired, &present));
     try std.testing.expect(!present);
 }

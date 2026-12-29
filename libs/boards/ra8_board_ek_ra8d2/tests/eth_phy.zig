@@ -28,6 +28,12 @@ var last_port: u8 = 0xFF;
 var last_addr: u8 = 0xFF;
 
 fn reset() void {
+    eth_phy.setHooks(.{
+        .rmac_mdio_c22_write = &mockMdioWrite,
+        .rmac_mdio_c22_read = &mockMdioRead,
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_write = &mockGpioWrite,
+    });
     writes_len = 0;
     reads_len = 0;
     write_err = 0;
@@ -44,7 +50,7 @@ fn reset() void {
     last_addr = 0xFF;
 }
 
-export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
+fn mockMdioWrite(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
     last_port = port;
     last_addr = phy_addr;
     if (write_err != 0) return write_err;
@@ -53,7 +59,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
     return 0;
 }
 
-export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u16 {
+fn mockMdioRead(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u16 {
     last_port = port;
     last_addr = phy_addr;
     if (read_err != 0) return read_err;
@@ -71,14 +77,14 @@ export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value
     return 0;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     if (gpio_init_err != 0) return gpio_init_err;
     gpio_pin = pin;
     gpio_level = init_level;
     return 0;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     if (gpio_write_err != 0) return gpio_write_err;
     gpio_pin = pin;
     gpio_write_level = level;

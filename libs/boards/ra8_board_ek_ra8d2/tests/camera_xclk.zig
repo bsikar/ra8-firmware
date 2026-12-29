@@ -45,6 +45,13 @@ fn note(s: Step) void {
 }
 
 fn reset() void {
+    camera_xclk.setHooks(.{
+        .cgc_get_clock_hz = &mockCgcGetClockHz,
+        .gpt_init = &mockGptInit,
+        .gpt_pwm_pin_configure = &mockGptPwmPinCfg,
+        .pfs_route_peripheral = &mockPfsRoute,
+        .pfs_set_drive_strength = &mockPfsDrive,
+    });
     steps = 0;
     pclkd_hz = 240_000_000;
     clock_err = Err.ok;
@@ -54,7 +61,7 @@ fn reset() void {
     drive_err = Err.ok;
 }
 
-export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
+fn mockCgcGetClockHz(id: u8, out_hz: *u32) u16 {
     _ = id;
     note(.clock);
     if (clock_err != Err.ok) return clock_err;
@@ -62,7 +69,7 @@ export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
     return Err.ok;
 }
 
-export fn ra8_gpt_init(channel: u8, cfg: *const anyopaque) u16 {
+fn mockGptInit(channel: u8, cfg: *const camera_xclk.hooks.GptCfg) u16 {
     const c: *const extern struct {
         mode: u8,
         prescaler: u8,
@@ -82,7 +89,7 @@ export fn ra8_gpt_init(channel: u8, cfg: *const anyopaque) u16 {
     return init_err;
 }
 
-export fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const anyopaque) u16 {
+fn mockGptPwmPinCfg(channel: u8, pin: u8, cfg: *const camera_xclk.hooks.GptPwmPinCfg) u16 {
     const c: *const extern struct {
         output_enable: bool,
         polarity: u8,
@@ -96,7 +103,7 @@ export fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const anyopaque)
     return pin_err;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     note(.route);
     seen_route_pin = pin;
     seen_psel = psel;
@@ -104,7 +111,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return route_err;
 }
 
-export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
+fn mockPfsDrive(pin: u16, dscr: u8) u16 {
     note(.drive);
     seen_drive_pin = pin;
     seen_dscr = dscr;

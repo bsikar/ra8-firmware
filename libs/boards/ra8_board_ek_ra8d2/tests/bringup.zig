@@ -82,10 +82,12 @@ fn testHooks() bringup.BoardHooks {
     };
 }
 
-test "bringup rejects null cfg and unknown LED bits" {
-    try std.testing.expectEqual(bringup.Err.invalid_arg, bringup.runWithHooks(testHooks(), null, null));
+test "bringup rejects null cfg, null out, and unknown LED bits" {
+    var rates: bringup.Rates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
+    try std.testing.expectEqual(bringup.Err.null_ptr, bringup.runWithHooks(testHooks(), null, &rates));
     const bad = bringup.Cfg{ .console_baud = 0, .leds_mask = 0x10, .enable_interrupts = false };
-    try std.testing.expectEqual(bringup.Err.invalid_arg, bringup.runWithHooks(testHooks(), &bad, null));
+    try std.testing.expectEqual(bringup.Err.null_ptr, bringup.runWithHooks(testHooks(), &bad, null));
+    try std.testing.expectEqual(bringup.Err.invalid_arg, bringup.runWithHooks(testHooks(), &bad, &rates));
 }
 
 test "bringup executes prologue in strict dependency order and returns live rates" {
@@ -112,6 +114,7 @@ test "bringup stops before enabling interrupts if an LED init fails" {
         .leds_mask = bringup.Leds.all,
         .enable_interrupts = true,
     };
-    try std.testing.expectEqual(bringup.Err.gpio_conflict, bringup.runWithHooks(testHooks(), &cfg, null));
+    var rates: bringup.Rates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
+    try std.testing.expectEqual(bringup.Err.gpio_conflict, bringup.runWithHooks(testHooks(), &cfg, &rates));
     try std.testing.expectEqualStrings("CMGGT01", Log.order[0..Log.count]);
 }

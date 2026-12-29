@@ -5,6 +5,7 @@
 //! UM Table 25 p 32. SW3 is wired to chip RESET_L and is not readable.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
@@ -12,6 +13,12 @@ const Io = vocab.Io;
 const Level = vocab.Level;
 const Pin = vocab.Pin;
 const Sw = vocab.Sw;
+
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
+pub const IcuIrqCfg = hal.IcuIrqCfg;
+pub const IsrHandler = hal.IsrHandler;
 
 /// SW1 -> P009 / IRQ13-DS, SW2 -> P008 / IRQ12-DS.
 pub const pins = [_]u16{ Pin.pack(0, 9), Pin.pack(0, 8) };
@@ -50,7 +57,7 @@ pub fn read(sw: u8, out_pressed: *u8) u16 {
 
 /// Falling-edge detect with the digital filter sampling at PCLKB, then the
 /// ELC event routed to an IELSR slot and its NVIC line enabled.
-pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) void, ctx: ?*anyopaque) u16 {
     const handler = cb orelse return Err.invalid_arg;
     if (sw >= pins.len) return Err.invalid_arg;
 

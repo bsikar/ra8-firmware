@@ -18,25 +18,30 @@ var init_err: u16 = 0;
 var colour_err: u16 = 0;
 var start_err: u16 = 0;
 
-export fn ra8_glcdc_init(cfg: *const backdrop.Cfg) u16 {
+fn mockGlcdcInit(cfg: *const backdrop.Cfg) u16 {
     last_cfg = cfg.*;
     init_calls += 1;
     return init_err;
 }
 
-export fn ra8_glcdc_set_background_color(argb: u32) u16 {
+fn mockGlcdcSetBg(argb: u32) u16 {
     if (colour_calls < colours.len) colours[colour_calls] = argb;
     colour_calls += 1;
     return colour_err;
 }
 
-export fn ra8_glcdc_start(enable: bool) u16 {
+fn mockGlcdcStart(enable: bool) u16 {
     if (start_calls < starts.len) starts[start_calls] = enable;
     start_calls += 1;
     return start_err;
 }
 
 fn reset() void {
+    backdrop.setHooks(.{
+        .glcdc_init = &mockGlcdcInit,
+        .glcdc_set_background_color = &mockGlcdcSetBg,
+        .glcdc_start = &mockGlcdcStart,
+    });
     init_calls = 0;
     colour_calls = 0;
     start_calls = 0;

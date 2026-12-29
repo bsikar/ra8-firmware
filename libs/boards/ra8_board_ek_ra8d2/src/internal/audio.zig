@@ -7,6 +7,10 @@
 const audio_pins = @import("audio_pins.zig");
 const audio_word = @import("audio_word.zig");
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const vocab = @import("vocab.zig");
 
 const Audio = vocab.Audio;

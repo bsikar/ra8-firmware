@@ -46,8 +46,18 @@ var as_ops_called: bool = false;
 
 fn reset() void {
     camera.setHooks(.{
-        .i2c_bus_bind_riic = @ptrCast(&fakeI2cBindRiic),
-        .i2c_bus_as_ops = @ptrCast(&fakeI2cAsOps),
+        .i2c_bus_bind_riic = &fakeI2cBindRiic,
+        .i2c_bus_as_ops = &fakeI2cAsOps,
+        .pfs_route_peripheral = &mockPfsRoute,
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_write = &mockGpioWrite,
+        .delay_ms = &mockDelayMs,
+        .i2c_write = &mockI2cWrite,
+        .i2c_init = &mockI2cInit,
+        .gpio_input_init = &mockGpioInputInit,
+        .gpio_read = &mockGpioRead,
+        .gpio_release = &mockGpioRelease,
+        .mpc_set_open_drain = &mockMpcOpenDrain,
     });
     routed = 0;
     route_fail_at = 0xFF;
@@ -63,7 +73,7 @@ fn reset() void {
     bind_channel = 0xFF;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     if (routed == route_fail_at) return Err.not_found;
     routed_pins[routed] = pin;
     routed += 1;
@@ -72,19 +82,19 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return Err.ok;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     gpio_init_pin = pin;
     gpio_init_level = init_level;
     return gpio_init_err;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     gpio_write_pin = pin;
     gpio_write_level = level;
     return gpio_write_err;
 }
 
-export fn ra8_delay_ms(milliseconds: u32) void {
+fn mockDelayMs(milliseconds: u32) void {
     delays[delay_count] = milliseconds;
     delay_count += 1;
 }
@@ -96,7 +106,7 @@ const u15_addr_7b: u8 = 0x43;
 const u15_reg_iodir: u8 = 0x03;
 const u15_reg_output: u8 = 0x05;
 
-export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u16 {
+fn mockI2cWrite(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u16 {
     _ = channel;
     _ = send_stop;
     if (latch_err != Err.ok) return latch_err;
@@ -109,43 +119,43 @@ export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize,
     return Err.ok;
 }
 
-export fn ra8_i2c_init(channel: u8, cfg: *const extern struct { bus_hz: u32, pclkb_hz: u32 }) u16 {
+fn mockI2cInit(channel: u8, cfg: *const camera.hooks.I2cCfg) u16 {
     _ = channel;
     _ = cfg;
     return Err.ok;
 }
 
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
+fn mockGpioInputInit(pin: u16, pull: u8) u16 {
     _ = pin;
     _ = pull;
     return Err.ok;
 }
 
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
+fn mockGpioRead(pin: u16, out_level: *u8) u16 {
     _ = pin;
     out_level.* = 1;
     return Err.ok;
 }
 
-export fn ra8_gpio_release(pin: u16) u16 {
+fn mockGpioRelease(pin: u16) u16 {
     _ = pin;
     return Err.ok;
 }
 
-export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u16 {
+fn mockMpcOpenDrain(port: u8, pin_index: u8, enable: bool) u16 {
     _ = port;
     _ = pin_index;
     _ = enable;
     return Err.ok;
 }
 
-fn fakeI2cBindRiic(bus: *anyopaque, channel: u8) callconv(.c) u16 {
+fn fakeI2cBindRiic(bus: *camera.hooks.IoI2cBus, channel: u8) u16 {
     bind_bus = bus;
     bind_channel = channel;
     return bind_err;
 }
 
-fn fakeI2cAsOps(bus: *const anyopaque, out: *anyopaque) callconv(.c) u16 {
+fn fakeI2cAsOps(bus: *const camera.hooks.IoI2cBus, out: *camera.hooks.I2cBusOps) u16 {
     _ = out;
     as_ops_bus = bus;
     as_ops_called = true;

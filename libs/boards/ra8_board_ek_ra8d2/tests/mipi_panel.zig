@@ -24,21 +24,26 @@ fn record(call: u8) u16 {
     return if (count - 1 == fail_at) err_timeout else 0;
 }
 
-export fn ra8_mipi_phy_init(cfg: *const mipi_panel.PhyConfig) u16 {
+fn mockMipiPhyInit(cfg: *const mipi_panel.PhyConfig) u16 {
     seen_phy = cfg;
     return record(call_phy);
 }
 
-export fn ra8_mipi_dsi_init(cfg: *const mipi_panel.DsiConfig) u16 {
+fn mockMipiDsiInit(cfg: *const mipi_panel.DsiConfig) u16 {
     seen_dsi = cfg;
     return record(call_dsi);
 }
 
-export fn ra8_mipi_dsi_hs_clock_start() u16 {
+fn mockMipiDsiHsClockStart() u16 {
     return record(call_clock);
 }
 
 fn reset() void {
+    mipi_panel.setHooks(.{
+        .mipi_phy_init = &mockMipiPhyInit,
+        .mipi_dsi_init = &mockMipiDsiInit,
+        .mipi_dsi_hs_clock_start = &mockMipiDsiHsClockStart,
+    });
     count = 0;
     fail_at = 0xFF;
     seen_phy = null;

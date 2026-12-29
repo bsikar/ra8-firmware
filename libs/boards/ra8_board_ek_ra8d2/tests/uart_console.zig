@@ -10,13 +10,7 @@
 const std = @import("std");
 const uart = @import("uart_console");
 
-const SciCfg = extern struct {
-    baud: u32,
-    data_bits: u8,
-    parity: u8,
-    stop_bits: u8,
-    pclk_hz: u32,
-};
+const SciCfg = uart.hooks.SciCfg;
 
 var pclka_hz: u32 = 125_000_000;
 var clock_result: u16 = 0;
@@ -31,13 +25,13 @@ var rx_queue: []const u8 = &.{};
 var rx_taken: usize = 0;
 var flush_calls: usize = 0;
 
-export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
+fn mockCgcGetClockHz(id: u8, out_hz: *u32) u16 {
     _ = id;
     out_hz.* = pclka_hz;
     return clock_result;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     _ = psel;
     _ = owner;
     routed[routed_len] = pin;
@@ -45,13 +39,13 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return route_result;
 }
 
-export fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u16 {
+fn mockSciInit(channel: u8, cfg: *const SciCfg) u16 {
     _ = channel;
     last_cfg = cfg.*;
     return sci_result;
 }
 
-export fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) u16 {
+fn mockSciWritePolling(channel: u8, data: [*]const u8, len: u32) u16 {
     _ = channel;
     for (data[0..len]) |byte| {
         written[written_len] = byte;
@@ -60,7 +54,7 @@ export fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) u16 {
     return 0;
 }
 
-export fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) u16 {
+fn mockSciGetcPolling(channel: u8, out_byte: *u8) u16 {
     _ = channel;
     if (rx_taken >= rx_queue.len) return 0x10B;
     out_byte.* = rx_queue[rx_taken];
@@ -68,13 +62,21 @@ export fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) u16 {
     return 0;
 }
 
-export fn ra8_sci_flush(channel: u8) u16 {
+fn mockSciFlush(channel: u8) u16 {
     _ = channel;
     flush_calls += 1;
     return 0;
 }
 
 fn reset() void {
+    uart.setHooks(.{
+        .cgc_get_clock_hz = &mockCgcGetClockHz,
+        .pfs_route_peripheral = &mockPfsRoute,
+        .sci_init = &mockSciInit,
+        .sci_write_polling = &mockSciWritePolling,
+        .sci_getc_polling = &mockSciGetcPolling,
+        .sci_flush = &mockSciFlush,
+    });
     pclka_hz = 125_000_000;
     clock_result = 0;
     route_result = 0;

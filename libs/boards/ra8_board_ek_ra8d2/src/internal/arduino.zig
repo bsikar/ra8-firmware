@@ -7,6 +7,10 @@
 //! passes to the GPIO layer; the board's contribution is the mode vocabulary.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const vocab = @import("vocab.zig");
 
 const Arduino = vocab.Arduino;

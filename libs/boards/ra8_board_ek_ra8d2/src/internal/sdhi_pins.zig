@@ -5,6 +5,10 @@
 //! these are for an adapter on the headers.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;

@@ -17,7 +17,7 @@ var delay_count: usize = 0;
 var route_fail_at: usize = 0xFF;
 var gpio_err: u16 = 0;
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     _ = owner;
     if (routed_count < routed.len) {
         routed[routed_count] = pin;
@@ -27,26 +27,32 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return if (routed_count - 1 == route_fail_at) 0x305 else 0;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     gpio_steps += 1;
     last_gpio_pin = pin;
     last_gpio_level = init_level;
     return gpio_err;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     gpio_steps += 1;
     last_gpio_pin = pin;
     last_gpio_level = level;
     return gpio_err;
 }
 
-export fn ra8_delay_ms(milliseconds: u32) void {
+fn mockDelayMs(milliseconds: u32) void {
     if (delay_count < delays.len) delays[delay_count] = milliseconds;
     delay_count += 1;
 }
 
 fn reset() void {
+    xspi_pins.setHooks(.{
+        .pfs_route_peripheral = &mockPfsRoute,
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_write = &mockGpioWrite,
+        .delay_ms = &mockDelayMs,
+    });
     routed_count = 0;
     gpio_steps = 0;
     delay_count = 0;

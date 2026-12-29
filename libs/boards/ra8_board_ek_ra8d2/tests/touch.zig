@@ -19,25 +19,9 @@ const Err = struct {
     const not_initialized: u32 = 0x10F;
 };
 
-const I2cBusOps = extern struct {
-    write: ?*const anyopaque,
-    read: ?*const anyopaque,
-    transfer: ?*const anyopaque,
-    ctx: ?*anyopaque,
-};
-
-const I3cCfg = extern struct {
-    mode: u8,
-    bus_hz: u32,
-    pclka_hz: u32,
-};
-
-const TouchCfg = extern struct {
-    bus: I2cBusOps,
-    target_7b: u8,
-    irq_pin: u8,
-    max_points: u8,
-};
+const I2cBusOps = touch.hooks.I2cBusOps;
+const I3cCfg = touch.hooks.I3cCfg;
+const TouchCfg = touch.hooks.TouchCfg;
 
 /// Call order, so the sequence itself is asserted and not just its parts.
 const Step = enum { clock, i3c, bind, as_ops, open };
@@ -78,8 +62,11 @@ const marker: I2cBusOps = .{
 
 fn reset() void {
     touch.setHooks(.{
-        .i2c_bus_bind_i3c = @ptrCast(&fakeI2cBindI3c),
-        .i2c_bus_as_ops = @ptrCast(&fakeI2cAsOps),
+        .cgc_get_clock_hz = &mockCgcGetClockHz,
+        .i3c_init = &mockI3cInit,
+        .i2c_bus_bind_i3c = &fakeI2cBindI3c,
+        .i2c_bus_as_ops = &fakeI2cAsOps,
+        .touch_open = &mockTouchOpen,
     });
     step_count = 0;
     clock_id = 0xFFFF;
@@ -102,7 +89,7 @@ fn reset() void {
     };
 }
 
-export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
+fn mockCgcGetClockHz(id: u8, out_hz: *u32) u16 {
     note(.clock);
     clock_id = id;
     if (clock_err != Err.ok) return clock_err;
@@ -110,21 +97,21 @@ export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
     return Err.ok;
 }
 
-export fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u16 {
+fn mockI3cInit(channel: u8, cfg: *const I3cCfg) u16 {
     note(.i3c);
     i3c_channel = channel;
     i3c_cfg = cfg.*;
     return i3c_err;
 }
 
-fn fakeI2cBindI3c(bus: *anyopaque, channel: u8) callconv(.c) u16 {
+fn fakeI2cBindI3c(bus: *touch.hooks.IoI2cBus, channel: u8) u16 {
     note(.bind);
     bind_bus = bus;
     bind_channel = channel;
     return bind_err;
 }
 
-fn fakeI2cAsOps(bus: *const anyopaque, out: *I2cBusOps) callconv(.c) u16 {
+fn fakeI2cAsOps(bus: *const touch.hooks.IoI2cBus, out: *I2cBusOps) u16 {
     note(.as_ops);
     as_ops_bus = bus;
     if (as_ops_err != Err.ok) return as_ops_err;
@@ -132,7 +119,7 @@ fn fakeI2cAsOps(bus: *const anyopaque, out: *I2cBusOps) callconv(.c) u16 {
     return Err.ok;
 }
 
-export fn ra8_touch_open(cfg: *const TouchCfg) u16 {
+fn mockTouchOpen(cfg: *const TouchCfg) u16 {
     note(.open);
     opened = cfg.*;
     return open_err;
