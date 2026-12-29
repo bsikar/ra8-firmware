@@ -1,9 +1,9 @@
 {
   "test_roots": [
-    "src/secure_app.zig",
-    "tests/abi.zig"
+    "src/fw_secure_app.zig"
   ],
   "covered_sources": [
+    "src/fw_secure_app.zig",
     "src/internal/aes.zig",
     "src/internal/cmac.zig",
     "src/internal/key_handle.zig",
@@ -12,9 +12,7 @@
     "src/internal/standalone_build_config.zig",
     "src/internal/trng.zig",
     "src/internal/vault.zig",
-    "src/internal/vocab.zig",
-    "src/secure_app.zig",
-    "tests/abi.zig"
+    "src/internal/vocab.zig"
   ],
   "standalone_source_args": {
     "src/internal/key_import.zig": [
@@ -41,10 +39,10 @@
       "-Mroot=src/internal/vault.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
-    "src/secure_app.zig": [
+    "src/fw_secure_app.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/secure_app.zig",
+      "-Mroot=src/fw_secure_app.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

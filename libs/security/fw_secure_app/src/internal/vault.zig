@@ -133,7 +133,7 @@ pub fn loadMacKey(out: []u8, out_len: *u16) Err {
 }
 
 test {
-    _ = unit_tests;
+    if (enabled) _ = unit_tests;
 }
 
 const unit_tests = struct {

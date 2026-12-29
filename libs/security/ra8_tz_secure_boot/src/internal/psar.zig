@@ -54,3 +54,38 @@ pub fn merged(current: u32, ns_mask: u32) u32 {
 pub fn settled(seen: u32, ns_mask: u32) bool {
     return seen & ns_mask == ns_mask;
 }
+
+test "psar: a null address is refused before the gate opens" {
+    const std = @import("std");
+    try std.testing.expectEqual(Plan{ .reject = regs.Err.invalid_arg }, plan(0, 0xF));
+}
+
+test "psar: an empty mask observes without opening the gate" {
+    const std = @import("std");
+    try std.testing.expectEqual(Plan.observe, plan(0x4020_4004, 0));
+}
+
+test "psar: a real request carries its bits through" {
+    const std = @import("std");
+    try std.testing.expectEqual(Plan{ .apply = 0xF0 }, plan(0x4020_4004, 0xF0));
+    try std.testing.expectEqual(Plan{ .reject = regs.Err.invalid_arg }, plan(0x4000_0000, 0xF0));
+    try std.testing.expectEqual(Plan{ .reject = regs.Err.invalid_arg }, plan(0x4020_4005, 0xF0));
+}
+
+test "psar: merging only ever adds bits" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(u32, 0b1111), merged(0b1100, 0b0011));
+    try std.testing.expectEqual(@as(u32, 0b1100), merged(0b1100, 0b1100));
+}
+
+test "psar: a read-back settles only once every requested bit is set" {
+    const std = @import("std");
+    try std.testing.expect(settled(0b1111, 0b0011));
+    try std.testing.expect(!settled(0b1101, 0b0011));
+    try std.testing.expect(settled(0, 0));
+}
+
+test "psar: the spin bound is a real bound" {
+    const std = @import("std");
+    try std.testing.expect(regs.Psar.readback_spins > 0);
+}

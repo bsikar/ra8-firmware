@@ -58,3 +58,17 @@ pub const Err = struct {
     pub const validation_failed: ErrCode = 0x501;
     pub const null_ptr: ErrCode = 0x504;
 };
+
+test "regs: PRCR open carries the key and PRC4, close carries the key alone" {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(u16, 0xA510), Prcr.open);
+    try std.testing.expectEqual(@as(u16, 0xA500), Prcr.close);
+    try std.testing.expectEqual(@as(u16, 0), Prcr.close & Prcr.prc4);
+}
+
+test "regs: NS RoT magic reads NSR1 in a byte dump" {
+    const std = @import("std");
+    var bytes: [4]u8 = undefined;
+    std.mem.writeInt(u32, &bytes, NsRot.magic, .little);
+    try std.testing.expectEqualSlices(u8, "NSR1", &bytes);
+}

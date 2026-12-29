@@ -92,3 +92,108 @@ pub const board_map: Partition = .{
     .sau_region_count = board_regions.len,
     .sau_all_ns = false,
 };
+
+test "partition: the board map validates against the silicon it is written for" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.ok, validate(&board_map, 8));
+    try std.testing.expectEqual(@as(u8, 4), board_map.sau_region_count);
+    try std.testing.expect(!board_map.sau_all_ns);
+    try std.testing.expect(board_map.sram_boundary == null);
+}
+
+test "partition: a count the silicon cannot serve is not supported" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.not_supported, validate(&board_map, 3));
+    try std.testing.expectEqual(regs.Err.ok, validate(&board_map, 4));
+}
+
+test "partition: a non-zero count with no table is a null pointer" {
+    const std = @import("std");
+    const cfg: Partition = .{
+        .sau_regions = null,
+        .sram_boundary = null,
+        .sau_region_count = 2,
+        .sau_all_ns = false,
+    };
+    try std.testing.expectEqual(regs.Err.null_ptr, validate(&cfg, 8));
+}
+
+test "partition: an empty descriptor is legal and asks for nothing" {
+    const std = @import("std");
+    const cfg: Partition = .{
+        .sau_regions = null,
+        .sram_boundary = null,
+        .sau_region_count = 0,
+        .sau_all_ns = false,
+    };
+    try std.testing.expectEqual(regs.Err.ok, validate(&cfg, 0));
+}
+
+test "partition: base and size must both sit on the 32-byte granule" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(.{
+        .base = 0x02080010,
+        .size = 0x80000,
+        .attr = .ns,
+    }));
+    try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(.{
+        .base = 0x02080000,
+        .size = 0x80010,
+        .attr = .ns,
+    }));
+}
+
+test "partition: a zero-size window is rejected" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(.{
+        .base = 0x02080000,
+        .size = 0,
+        .attr = .ns,
+    }));
+}
+
+test "partition: a window may touch the top of the address space but not cross it" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.ok, validateRegion(.{
+        .base = 0xFFFFF000,
+        .size = 0x1000,
+        .attr = .ns,
+    }));
+    try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(.{
+        .base = 0xFFFFF000,
+        .size = 0x2000,
+        .attr = .ns,
+    }));
+}
+
+test "partition: an unnamed attribute is a caller error" {
+    const std = @import("std");
+    try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(.{
+        .base = 0x02080000,
+        .size = 0x80000,
+        .attr = @fromBackingInt(@intCast(9)),
+    }));
+}
+
+test "partition: an SRAM boundary must be 4 KB aligned in every bank" {
+    const std = @import("std");
+    const good = [_]u32{ 0, 0x2000, 0x4000, 0x6000 };
+    const bad = [_]u32{ 0, 0x2000, 0x2001, 0x6000 };
+    var cfg = board_map;
+    cfg.sram_boundary = &good;
+    try std.testing.expectEqual(regs.Err.ok, validate(&cfg, 8));
+    cfg.sram_boundary = &bad;
+    try std.testing.expectEqual(regs.Err.invalid_arg, validate(&cfg, 8));
+}
+
+test "partition: validateRegion rejects 64-bit base near maxInt(usize) without overflowing" {
+    const std = @import("std");
+    if (@sizeOf(usize) == 8) {
+        const huge: SauRegion = .{
+            .base = std.math.maxInt(usize) & ~@as(usize, Limits.sau_granule - 1),
+            .size = Limits.sau_granule,
+            .attr = .ns,
+        };
+        try std.testing.expectEqual(regs.Err.invalid_arg, validateRegion(huge));
+    }
+}

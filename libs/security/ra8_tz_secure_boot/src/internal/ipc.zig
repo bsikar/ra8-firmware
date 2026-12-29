@@ -77,3 +77,57 @@ pub fn cpu1Pingpong() Attribution {
     cfg.target[@backingInt(Target.channel2)].world = .non_secure;
     return cfg;
 }
+
+test "ipc: a zeroed map encodes to the cold-reset word pair" {
+    const std = @import("std");
+    const words = encode(.{});
+    try std.testing.expectEqual(@as(u32, 0), words.ipcsar);
+    try std.testing.expectEqual(@as(u32, 0), words.ipcpar);
+}
+
+test "ipc: each target lands on its own bit, and the two registers share the layout" {
+    const std = @import("std");
+    for (shifts, 0..) |shift, index| {
+        var cfg: Attribution = .{};
+        cfg.target[index].world = .non_secure;
+        cfg.target[index].access = .unprivileged;
+        const words = encode(cfg);
+        try std.testing.expectEqual(@as(u32, 1) << shift, words.ipcsar);
+        try std.testing.expectEqual(@as(u32, 1) << shift, words.ipcpar);
+    }
+}
+
+test "ipc: world and access are answered independently" {
+    const std = @import("std");
+    var cfg: Attribution = .{};
+    cfg.target[@backingInt(Target.sem_high)].world = .non_secure;
+    const words = encode(cfg);
+    try std.testing.expectEqual(@as(u32, 1) << 1, words.ipcsar);
+    try std.testing.expectEqual(@as(u32, 0), words.ipcpar);
+}
+
+test "ipc: cpu1_pingpong hands out channel0 and channel2 only" {
+    const std = @import("std");
+    const words = encode(cpu1Pingpong());
+    try std.testing.expectEqual((@as(u32, 1) << 16) | (@as(u32, 1) << 18), words.ipcsar);
+    try std.testing.expectEqual(@as(u32, 0), words.ipcpar);
+}
+
+test "ipc: an out-of-range byte is rejected before it can be encoded" {
+    const std = @import("std");
+    var cfg: Attribution = .{};
+    cfg.target[0].world = @fromBackingInt(@intCast(7));
+    try std.testing.expect(!valid(cfg));
+    try std.testing.expect(valid(.{}));
+}
+
+test "ipc: every shift is distinct" {
+    const std = @import("std");
+    var seen: u32 = 0;
+    for (shifts) |shift| {
+        const bit = @as(u32, 1) << shift;
+        try std.testing.expectEqual(@as(u32, 0), seen & bit);
+        seen |= bit;
+    }
+    _ = regs.Err.ok;
+}

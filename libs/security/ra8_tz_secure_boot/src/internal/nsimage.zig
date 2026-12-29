@@ -62,3 +62,36 @@ test "signedBodyLenBounded and signedBodyLen reject bad magic cleanly" {
     try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img));
     try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
 }
+
+test "nsimage: a well-formed header reports its body length" {
+    var img: [0x80]u8 = @splat(0);
+    placeNsHeader(&img, regs.NsRot.magic, 0x4000);
+    try std.testing.expectEqual(@as(u32, 0x4000), signedBodyLen(&img));
+}
+
+test "nsimage: a wrong magic denies, whatever the length field says" {
+    var img: [0x80]u8 = @splat(0);
+    placeNsHeader(&img, 0xDEADBEEF, 0x4000);
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
+}
+
+test "nsimage: an unwritten image denies" {
+    const img: [0x80]u8 = @splat(0);
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
+}
+
+test "nsimage: a zero body length is itself the deny sentinel" {
+    var img: [0x80]u8 = @splat(0);
+    placeNsHeader(&img, regs.NsRot.magic, 0);
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
+}
+
+test "nsimage: the header sits just past the 16-slot vector table" {
+    try std.testing.expectEqual(@as(usize, 16 * 4), regs.NsRot.header_offset);
+    try std.testing.expectEqual(@as(usize, 8), @sizeOf(Header));
+}
+
+fn placeNsHeader(buffer: []u8, magic: u32, body_len: u32) void {
+    std.mem.writeInt(u32, buffer[regs.NsRot.header_offset..][0..4], magic, .little);
+    std.mem.writeInt(u32, buffer[regs.NsRot.header_offset + 4 ..][0..4], body_len, .little);
+}

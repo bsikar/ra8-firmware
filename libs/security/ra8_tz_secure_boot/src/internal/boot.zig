@@ -101,3 +101,46 @@ test "Host PRCR unlock counter saturates instead of wrapping back to balanced" {
     try std.testing.expectEqual(@as(u32, 0xCAFE_BABE), cap.read32(0x4020_4004));
     try std.testing.expectEqual(@as(u32, 0), cap.read32(regs.Addr.ipcsar));
 }
+
+test "boot: a full gate cycle leaves the capture balanced" {
+    const std = @import("std");
+    reset();
+    host.write16(regs.Prcr.open);
+    host.write32(regs.Addr.ipcsar, 0xABCD);
+    host.write32(regs.Addr.ipcpar, 0x1234);
+    host.write16(regs.Prcr.close);
+    try std.testing.expectEqual(@as(u32, 0xABCD), host.ipcsar_value);
+    try std.testing.expectEqual(@as(u32, 0x1234), host.ipcpar_value);
+    try std.testing.expectEqual(@as(u8, 1), host.prcr_unlock_count);
+    try std.testing.expect(host.balanced());
+    try std.testing.expectEqual(regs.Prcr.close, host.prcr_s_last);
+}
+
+test "boot: an address outside the documented set lands in the PSAR shadow" {
+    const std = @import("std");
+    reset();
+    host.write32(0x4000_0000, 0xDEAD);
+    try std.testing.expectEqual(@as(u32, 0), host.ipcsar_value);
+    try std.testing.expectEqual(@as(u32, 0), host.vtor_ns);
+    try std.testing.expectEqual(@as(u32, 0xDEAD), host.read32(0x4000_0000));
+}
+
+test "boot: the PSAR shadow reads back only the address it was written at" {
+    const std = @import("std");
+    reset();
+    host.write32(0x4000_8000, 0x30);
+    try std.testing.expectEqual(@as(u32, 0x30), host.read32(0x4000_8000));
+    try std.testing.expectEqual(@as(u32, 0), host.read32(0x4000_9000));
+}
+
+test "boot: reset clears a dirtied capture" {
+    const std = @import("std");
+    reset();
+    host.write16(regs.Prcr.open);
+    host.vtor_ns = 0x2008_0000;
+    step = .blxns_armed;
+    reset();
+    try std.testing.expectEqual(Step.idle, step);
+    try std.testing.expectEqual(@as(u32, 0), host.vtor_ns);
+    try std.testing.expect(host.balanced());
+}
