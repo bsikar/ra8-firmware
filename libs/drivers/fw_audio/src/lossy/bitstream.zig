@@ -253,10 +253,23 @@ pub fn crc16MpegUpdateBits(crc_in: u16, value: u32, nbits: u5) u16 {
     return crc;
 }
 
+const crc16_mpeg_table: [256]u16 = blk: {
+    @setEvalBranchQuota(4000);
+    var tbl: [256]u16 = undefined;
+    for (0..256) |i| {
+        var c: u16 = @as(u16, @intCast(i)) << 8;
+        for (0..8) |_| {
+            c = if ((c & 0x8000) != 0) (c << 1) ^ 0x8005 else (c << 1);
+        }
+        tbl[i] = c;
+    }
+    break :blk tbl;
+};
+
 pub fn crc16MpegUpdateBytes(crc_in: u16, data: []const u8) u16 {
     var crc = crc_in;
     for (data) |b| {
-        crc = crc16MpegUpdateBits(crc, b, 8);
+        crc = (crc << 8) ^ crc16_mpeg_table[@as(u8, @truncate(crc >> 8)) ^ b];
     }
     return crc;
 }

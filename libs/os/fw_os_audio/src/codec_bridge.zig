@@ -324,7 +324,7 @@ pub const AacBridge = struct {
         self.data = data;
         self.audio_offset = sync.offset;
         self.pos = sync.offset;
-        self.aac = lossy.aac.AacDecoder.init(sync.header.sample_rate_idx, @intCast(ch));
+        self.aac.initInPlace(sync.header.sample_rate_idx, @intCast(ch));
         self.cached_frames = 0;
         self.cached_channels = ch;
         self.cached_cursor = 0;
@@ -670,7 +670,7 @@ test "FlacBridge decodes real FLAC bitstream and feeds DspAudioPipeline" {
 }
 
 const audio = @import("root.zig");
-const vectors = @import("fw_audio_lossy_vectors");
+const vectors = lossy.test_vectors;
 
 fn buildSyntheticConstantFlac(out: []u8, sample_l: i16, sample_r: i16) []const u8 {
     // Valid minimal FLAC stream: "fLaC" + last STREAMINFO (34B) + 1 stereo 16-bit 192-sample CONSTANT frame

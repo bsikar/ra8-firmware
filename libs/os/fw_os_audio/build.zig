@@ -25,9 +25,6 @@ pub fn build(b: *std.Build) void {
     const fw_audio_lossy_mod = b.createModule(.{
         .root_source_file = fw_audio_dep.path("src/lossy/root.zig"),
     });
-    const fw_audio_lossy_vectors_mod = b.createModule(.{
-        .root_source_file = fw_audio_dep.path("tests/lossy/real_vectors.zig"),
-    });
 
     const core_imports = [_]std.Build.Module.Import{
         .{ .name = "fw_rpc", .module = fw_rpc_mod },
@@ -59,7 +56,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
             .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
             .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
-            .{ .name = "fw_audio_lossy_vectors", .module = fw_audio_lossy_vectors_mod },
         },
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
