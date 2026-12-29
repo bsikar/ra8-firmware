@@ -308,6 +308,13 @@ pub var flag_used: [max_flags]bool = @splat(false);
 
 pub var queue_objs: [max_queues]QueueSlot = @splat(.{});
 pub var timer_objs: [max_timers]TimerSlot = @splat(.{});
+pub var active_timer_count: u8 = 0;
+
+pub fn setTimerActive(slot: *TimerSlot, active: bool) void {
+    if (slot.active == active) return;
+    slot.active = active;
+    if (active) active_timer_count += 1 else active_timer_count -= 1;
+}
 
 pub var _tx_thread_current_ptr: ?*TxThread = null;
 pub var _tx_thread_preempt_disable: UINT = 0;
@@ -316,10 +323,6 @@ pub var _tx_timer_system_clock: ULONG = 0;
 pub var _tx_timer_thread: TxThread = .{};
 /// Idiomatic Zig SysTick readiness flag; updated via `setSystickReady`.
 pub var systick_ready: bool = false;
-/// Thin C-ABI compat mirrors for `build/middleware.zig`, `fw_core` weak tick
-/// hooks, and `tz_nsc_cgc_usb` until `@fw-final-integrator` removes them.
-pub var g_ra8_rtos_systick_ready: u32 = 0;
-pub var g_ra8_threadx_systick_ready: u32 = 0;
 
 pub fn isSystickReady() bool {
     return systick_ready;
@@ -331,9 +334,6 @@ pub fn setAppDefine(cb: ?*const fn (first_unused_memory: ?*anyopaque) void) void
 
 pub fn setSystickReady(ready: bool) void {
     systick_ready = ready;
-    const raw: u32 = @intFromBool(ready);
-    g_ra8_rtos_systick_ready = raw;
-    g_ra8_threadx_systick_ready = raw;
     if (comptime rtos_options.has_fw_core) {
         @import("fw_core").time.setRtosTickHook(if (ready) &ra8_rtos_timer_tick else null);
     }
@@ -365,6 +365,7 @@ pub fn resetForTest() void {
     flag_used = @splat(false);
     queue_objs = @splat(.{});
     timer_objs = @splat(.{});
+    active_timer_count = 0;
     _tx_thread_current_ptr = null;
     _tx_thread_preempt_disable = 0;
     _tx_thread_system_state = 0;
@@ -441,6 +442,12 @@ pub fn _tx_initialize_kernel_enter() void {
 }
 
 fn advanceTimers() void {
+    // Fast-path idle 1 kHz ticks: skip critical section and 128 B stack frame.
+    if (@atomicLoad(u8, &active_timer_count, .monotonic) == 0) return;
+    advanceTimersSlow();
+}
+
+noinline fn advanceTimersSlow() void {
     const Due = struct { cb: *const fn (ULONG) void, param: ULONG };
     var due: [max_timers]Due = undefined;
     var due_n: usize = 0;
@@ -453,7 +460,7 @@ fn advanceTimers() void {
             if (slot.reschedule != 0) {
                 slot.remaining = slot.reschedule;
             } else {
-                slot.active = false;
+                setTimerActive(slot, false);
             }
             if (slot.ptr) |tp| {
                 tp.tx_timer_internal.tx_timer_internal_remaining_ticks = slot.remaining;
@@ -959,11 +966,28 @@ const unit_tests = struct {
         tx._tx_timer_interrupt();
         tx._tx_timer_interrupt();
         try std.testing.expectEqual(@as(u32, 4), timer_hits);
+        try std.testing.expectEqual(@as(u8, 1), tx.active_timer_count);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_deactivate(&t));
+        try std.testing.expectEqual(@as(u8, 0), tx.active_timer_count);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_deactivate(&t));
+        try std.testing.expectEqual(@as(u8, 0), tx.active_timer_count);
         tx._tx_timer_interrupt();
         tx._tx_timer_interrupt();
         try std.testing.expectEqual(@as(u32, 4), timer_hits);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_delete(&t));
+
+        var oneshot: tx.TxTimer = .{};
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_timer_create(&oneshot, null, &onTestTimer, 7, 1, 0, tx.TX_NO_ACTIVATE, @sizeOf(tx.TxTimer)));
+        try std.testing.expectEqual(@as(u8, 0), tx.active_timer_count);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx.sync_impl._tx_timer_activate(&oneshot));
+        try std.testing.expectEqual(@as(u8, 1), tx.active_timer_count);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx.sync_impl._tx_timer_activate(&oneshot));
+        try std.testing.expectEqual(@as(u8, 1), tx.active_timer_count);
+        tx._tx_timer_interrupt();
+        try std.testing.expectEqual(@as(u32, 11), timer_hits);
+        try std.testing.expectEqual(@as(u8, 0), tx.active_timer_count);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_delete(&oneshot));
+        try std.testing.expectEqual(@as(u8, 0), tx.active_timer_count);
     }
 
     test "rtos_runtime byte pool coalesce and block pool" {
@@ -1079,7 +1103,6 @@ const unit_tests = struct {
         defer rtos.hooks.reset();
 
         try std.testing.expect(!tx.isSystickReady());
-        try std.testing.expectEqual(@as(u32, 0), tx.g_ra8_rtos_systick_ready);
 
         rtos.hooks.set(.{
             .on_app_define = &Probe.onApp,
@@ -1093,7 +1116,6 @@ const unit_tests = struct {
         tx._tx_initialize_kernel_enter();
         try std.testing.expect(Probe.app_defined);
         try std.testing.expect(tx.isSystickReady());
-        try std.testing.expectEqual(@as(u32, 1), tx.g_ra8_rtos_systick_ready);
         try std.testing.expectEqual(@as(u32, 1), Probe.ready_events);
 
         tx.Port.systickHandler();

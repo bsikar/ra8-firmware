@@ -1,19 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fixed ThreadX byte-pool allocator, message queues, and host ThreadX shim owner.
+//! Fixed ThreadX byte-pool allocator and message queues.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
 const tx = @import("esp_hosted_tx.zig");
-
-// On host tests, this translation unit owns the single fake-kernel state object.
-const host_shim_owner = if (!tx.is_freestanding) struct {
-    pub var g_ra8_esp_hosted_tx_shim: tx.TxShimState = .{};
-} else struct {};
-comptime {
-    _ = host_shim_owner;
-}
 
 const mem_tag: [:0]const u8 = "ESPH_MEM";
 const hdr_bytes: usize = 16;
