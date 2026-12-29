@@ -76,12 +76,12 @@ fn primeIicB() void {
     reg.?.*.BCST = regs.i3c_i2c.ra8_i3c_i2c_msk_bcst_bfref;
 }
 
-fn trampWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) fw_err.Err {
+fn trampWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) fw_err.Err {
     const real: *const ra8_io.i2c_bus.Ops = @ptrCast(@alignCast(ctx.?));
     return real.write.?(real.ctx, addr, data, len, send_stop);
 }
 
-fn trampRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) fw_err.Err {
+fn trampRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) fw_err.Err {
     const real: *const ra8_io.i2c_bus.Ops = @ptrCast(@alignCast(ctx.?));
     return real.read.?(real.ctx, addr, data, len);
 }
@@ -111,7 +111,7 @@ fn trampTransfer(
     wr_len: u32,
     rd: ?[*]u8,
     rd_len: u32,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     const real: *const ra8_io.i2c_bus.Ops = @ptrCast(@alignCast(ctx.?));
     const reg = trampDecodeReg(wr, wr_len);
     if (script_pid_armed and reg == regs.touch_gt911.ra8_touch_gt911_reg_product) {
@@ -154,7 +154,7 @@ fn prep() !void {
     };
 }
 
-fn touchCb(ctx: ?*anyopaque) callconv(.c) void {
+fn touchCb(ctx: ?*anyopaque) void {
     cb_count += 1;
     cb_last_ctx = ctx;
 }

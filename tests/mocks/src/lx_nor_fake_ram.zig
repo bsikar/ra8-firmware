@@ -3,9 +3,9 @@
 
 //! RAM-backed LevelX NOR driver for host tests.
 //!
-//! W5C boundary: the four internal driver callbacks (`internalRead`,
-//! `internalWrite`, `internalBlockErase`, `internalBlockErasedVerify`) keep
-//! `callconv(.c)` to match `lx_abi_types.LX_NOR_FLASH` callback pointer types.
+//! The four internal driver callbacks (`internalRead`, `internalWrite`,
+//! `internalBlockErase`, `internalBlockErasedVerify`) use Zig's native
+//! calling convention to match `lx_abi_types.LX_NOR_FLASH`.
 
 const lx = @import("ra8_wear_level").lx_abi_types;
 
@@ -18,7 +18,7 @@ var s_fake_backing: [total_words]lx.ULONG = @splat(0);
 var s_fake_sector_buf: [lx.lx_nor_sector_size]lx.ULONG = @splat(0);
 var s_fake_fail_writes: u32 = 0;
 
-fn internalRead(flash_address: ?*lx.ULONG, destination: ?*lx.ULONG, words: lx.ULONG) callconv(.c) lx.UINT {
+fn internalRead(flash_address: ?*lx.ULONG, destination: ?*lx.ULONG, words: lx.ULONG) lx.UINT {
     const src_ptr: [*]lx.ULONG = @ptrCast(flash_address orelse return lx.lx_error);
     const dst_ptr: [*]lx.ULONG = @ptrCast(destination orelse return lx.lx_error);
     var i: usize = 0;
@@ -28,7 +28,7 @@ fn internalRead(flash_address: ?*lx.ULONG, destination: ?*lx.ULONG, words: lx.UL
     return lx.lx_success;
 }
 
-fn internalWrite(flash_address: ?*lx.ULONG, source: ?*lx.ULONG, words: lx.ULONG) callconv(.c) lx.UINT {
+fn internalWrite(flash_address: ?*lx.ULONG, source: ?*lx.ULONG, words: lx.ULONG) lx.UINT {
     const dst_ptr: [*]lx.ULONG = @ptrCast(flash_address orelse return lx.lx_error);
     const src_ptr: [*]lx.ULONG = @ptrCast(source orelse return lx.lx_error);
     if (s_fake_fail_writes != 0) {
@@ -42,7 +42,7 @@ fn internalWrite(flash_address: ?*lx.ULONG, source: ?*lx.ULONG, words: lx.ULONG)
     return lx.lx_success;
 }
 
-fn internalBlockErase(block: lx.ULONG, erase_count: lx.ULONG) callconv(.c) lx.UINT {
+fn internalBlockErase(block: lx.ULONG, erase_count: lx.ULONG) lx.UINT {
     _ = erase_count;
     if (block >= total_blocks) {
         return lx.lx_error;
@@ -55,7 +55,7 @@ fn internalBlockErase(block: lx.ULONG, erase_count: lx.ULONG) callconv(.c) lx.UI
     return lx.lx_success;
 }
 
-fn internalBlockErasedVerify(block: lx.ULONG) callconv(.c) lx.UINT {
+fn internalBlockErasedVerify(block: lx.ULONG) lx.UINT {
     if (block >= total_blocks) {
         return lx.lx_error;
     }

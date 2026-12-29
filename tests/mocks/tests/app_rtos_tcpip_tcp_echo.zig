@@ -21,7 +21,7 @@ var last_eth_event_ctx: ?*anyopaque = null;
 
 const test_netx_mac = [6]u8{ 0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
 
-fn testNetxEthEventCb(ctx: ?*anyopaque, event_mask: u32) callconv(.c) void {
+fn testNetxEthEventCb(ctx: ?*anyopaque, event_mask: u32) void {
     last_eth_event_ctx = ctx;
     last_eth_event_mask |= event_mask;
 }

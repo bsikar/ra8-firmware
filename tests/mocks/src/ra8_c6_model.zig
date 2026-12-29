@@ -4,10 +4,9 @@
 //! Modelled ESP32-C6 co-processor behind `fw_c6link`, using native
 //! `fw_c6link.proto.{schema,codec_rpc,spi_frame}` (zero C-ABI exports/externs).
 //!
-//! W5C boundary: the three `fw_c6link.Transport` callbacks (`internalTransfer`,
-//! `internalHandshake`, `internalDelay`) keep `callconv(.c)` until
-//! `libs/net/fw_c6link/src/internal/c6link_types.zig` drops `callconv(.c)` on
-//! `Transport` function pointers.
+//! The three `fw_c6link.Transport` callbacks (`internalTransfer`,
+//! `internalHandshake`, `internalDelay`) use Zig's native calling convention
+//! to match `fw_c6link.Transport` function pointers.
 
 const std = @import("std");
 const err = @import("fw_core").err;
@@ -487,7 +486,7 @@ fn internalObserve(tx: [*]const u8) void {
     internalAnswer(&req);
 }
 
-fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) err.Err {
+fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) err.Err {
     _ = ctx;
     assertCond(len == frame_bytes, "frame_bytes == len");
     if (s_c6.fail_transfer) return err.spi_error;
@@ -506,7 +505,7 @@ fn internalTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) ca
     return err.ok;
 }
 
-fn internalHandshake(ctx: ?*anyopaque) callconv(.c) bool {
+fn internalHandshake(ctx: ?*anyopaque) bool {
     _ = ctx;
     if (s_c6.hs_quiet_polls != 0) {
         s_c6.hs_quiet_polls -= 1;
@@ -515,7 +514,7 @@ fn internalHandshake(ctx: ?*anyopaque) callconv(.c) bool {
     return s_c6.handshake;
 }
 
-fn internalDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn internalDelay(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     s_c6.delays += 1;
     s_c6.last_delay_ms = ms;

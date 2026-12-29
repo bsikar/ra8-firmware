@@ -24,7 +24,7 @@ const test_hkbd_pin_rxd: defs.Ra8PortPin = (@as(u16, defs.ra8_port_13) << 8) | @
 var test_hkbd_attach_ctx: usize = 0;
 var test_hkbd_attach_device: defs.Ra8UsbHhidDevice = .{};
 
-fn testHkbdOnAttach(ctx: ?*anyopaque, device: ?*const defs.Ra8UsbHhidDevice) callconv(.c) void {
+fn testHkbdOnAttach(ctx: ?*anyopaque, device: ?*const defs.Ra8UsbHhidDevice) void {
     test_hkbd_attach_ctx = @intFromPtr(ctx);
     if (device != null) {
         test_hkbd_attach_device = device.?.*;

@@ -20,7 +20,7 @@ const test_pmsc_vendor_len: usize = 8;
 const test_pmsc_product_len: usize = 16;
 const test_pmsc_revision_len: usize = 4;
 
-fn stubReadBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]u8) callconv(.c) fw_err.Err {
+fn stubReadBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     const total: usize = @as(usize, count) * @as(usize, test_pmsc_blk_size);
@@ -31,7 +31,7 @@ fn stubReadBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]u8) callconv(.c
     return fw_err.ok;
 }
 
-fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]const u8) callconv(.c) fw_err.Err {
+fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]const u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = count;
@@ -39,14 +39,14 @@ fn stubWriteBlock(ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]const u8) call
     return fw_err.ok;
 }
 
-fn stubGetCapacity(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) callconv(.c) fw_err.Err {
+fn stubGetCapacity(ctx: ?*anyopaque, block_count: *u32, block_size: *u32) fw_err.Err {
     _ = ctx;
     block_count.* = test_pmsc_blk_count;
     block_size.* = test_pmsc_blk_size;
     return fw_err.ok;
 }
 
-fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) callconv(.c) fw_err.Err {
+fn stubGetInquiry(ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) fw_err.Err {
     _ = ctx;
     @memset(vendor8[0..test_pmsc_vendor_len], ' ');
     @memset(product16[0..test_pmsc_product_len], ' ');

@@ -43,7 +43,7 @@ const test_usb_dcp_max_packet: u16 = 64;
 var usb_cb_count: u32 = 0;
 var usb_cb_last_mask: u16 = 0;
 
-fn stubUsbCb(ctx: ?*anyopaque, speed: u8, mask: u16) callconv(.c) void {
+fn stubUsbCb(ctx: ?*anyopaque, speed: u8, mask: u16) void {
     _ = ctx;
     _ = speed;
     usb_cb_count += 1;

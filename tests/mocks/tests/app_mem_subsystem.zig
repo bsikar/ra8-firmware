@@ -102,7 +102,7 @@ fn crc32Byte(crc_in: u32, b: u8) u32 {
     return crc;
 }
 
-fn backingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) fw_err.Err {
+fn backingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) fw_err.Err {
     _ = ctx;
     if (buf == null) {
         return fw_err.null_ptr;
@@ -114,7 +114,7 @@ fn backingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c
     return fw_err.ok;
 }
 
-fn failingBackingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) fw_err.Err {
+fn failingBackingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) fw_err.Err {
     _ = ctx;
     if (buf == null) {
         return fw_err.null_ptr;
@@ -136,7 +136,7 @@ fn tileDecode(
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     @memset(cell.?[0..cell_bytes], 0);
     cell.?[0] = @truncate(key.?.*.tile_x);

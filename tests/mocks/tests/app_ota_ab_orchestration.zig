@@ -60,7 +60,7 @@ var image_good: [t_image_bytes]u8 = @splat(0);
 var image_bad: [t_image_bytes]u8 = @splat(0);
 var good_digest: [fw_ota.sha256_bytes]u8 = @splat(0);
 
-fn tNetOpen(ctx: ?*anyopaque, url: ?[*:0]const u8, out_len: ?*u32) callconv(.c) fw_err.Err {
+fn tNetOpen(ctx: ?*anyopaque, url: ?[*:0]const u8, out_len: ?*u32) fw_err.Err {
     _ = url;
     const n: *TNet = @ptrCast(@alignCast(ctx.?));
     n.pos = 0;
@@ -68,7 +68,7 @@ fn tNetOpen(ctx: ?*anyopaque, url: ?[*:0]const u8, out_len: ?*u32) callconv(.c) 
     return fw_err.ok;
 }
 
-fn tNetRead(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, out_len: ?*u32) callconv(.c) fw_err.Err {
+fn tNetRead(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, out_len: ?*u32) fw_err.Err {
     const n: *TNet = @ptrCast(@alignCast(ctx.?));
     const rem: u32 = n.len - n.pos;
     const k: u32 = @min(rem, cap);
@@ -80,20 +80,20 @@ fn tNetRead(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, out_len: ?*u32) callconv(.c
     return fw_err.ok;
 }
 
-fn tNetClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn tNetClose(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     return fw_err.ok;
 }
 
-fn tShaInit(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn tShaInit(ctx: ?*anyopaque) fw_err.Err {
     return hal.abi.ra8_rsip_sha256_init(@ptrCast(@alignCast(ctx.?)));
 }
 
-fn tShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) callconv(.c) fw_err.Err {
+fn tShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) fw_err.Err {
     return hal.abi.ra8_rsip_sha256_update(@ptrCast(@alignCast(ctx.?)), data, len);
 }
 
-fn tShaFinal(ctx: ?*anyopaque, out: ?[*]u8) callconv(.c) fw_err.Err {
+fn tShaFinal(ctx: ?*anyopaque, out: ?[*]u8) fw_err.Err {
     return hal.abi.ra8_rsip_sha256_final(@ptrCast(@alignCast(ctx.?)), out);
 }
 
@@ -103,7 +103,7 @@ fn tEcdsa(
     bound: ?[*]const u8,
     sig: ?[*]const u8,
     sig_len: u32,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     _ = bound;
     _ = sig;
@@ -113,25 +113,25 @@ fn tEcdsa(
     return fw_err.ok;
 }
 
-fn tFlashErase(ctx: ?*anyopaque, addr: u32, len: u32) callconv(.c) fw_err.Err {
+fn tFlashErase(ctx: ?*anyopaque, addr: u32, len: u32) fw_err.Err {
     _ = ctx;
     @memset(state_flash.bank[addr .. addr + len], t_byte_all_ones);
     return fw_err.ok;
 }
 
-fn tFlashProgram(ctx: ?*anyopaque, addr: u32, src: ?[*]const u8, len: u32) callconv(.c) fw_err.Err {
+fn tFlashProgram(ctx: ?*anyopaque, addr: u32, src: ?[*]const u8, len: u32) fw_err.Err {
     _ = ctx;
     @memcpy(state_flash.bank[addr .. addr + len], src.?[0..len]);
     return fw_err.ok;
 }
 
-fn tFlashReadback(ctx: ?*anyopaque, addr: u32, dst: ?[*]u8, len: u32) callconv(.c) fw_err.Err {
+fn tFlashReadback(ctx: ?*anyopaque, addr: u32, dst: ?[*]u8, len: u32) fw_err.Err {
     _ = ctx;
     @memcpy(dst.?[0..len], state_flash.bank[addr .. addr + len]);
     return fw_err.ok;
 }
 
-fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) callconv(.c) fw_err.Err {
+fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) fw_err.Err {
     _ = ctx;
     _ = persistent;
     state_flash.set_startup_called = true;

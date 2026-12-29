@@ -72,7 +72,7 @@ fn buildMr() u32 {
     return (@as(u32, mra) << t_arm_mra_bpos) | (@as(u32, mrb) << t_arm_mrb_bpos);
 }
 
-fn armStubHandler(ctx: ?*anyopaque) callconv(.c) void {
+fn armStubHandler(ctx: ?*anyopaque) void {
     _ = ctx;
 }
 

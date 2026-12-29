@@ -26,18 +26,18 @@ var scan_fixture: [4]fw_wifi.impl.Ap = @splat(.{});
 var scan_fixture_count: u16 = 0;
 var close_calls: u32 = 0;
 
-fn mOk(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn mOk(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     return fw_err.ok;
 }
 
-fn mClose(ctx: ?*anyopaque) callconv(.c) fw_err.Err {
+fn mClose(ctx: ?*anyopaque) fw_err.Err {
     _ = ctx;
     close_calls += 1;
     return fw_err.ok;
 }
 
-fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c) fw_err.Err {
+fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) fw_err.Err {
     _ = ctx;
     _ = ssid;
     _ = psk;
@@ -47,13 +47,13 @@ fn mJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*]const u8) callconv(.c)
     return fw_err.ok;
 }
 
-fn mService(ctx: ?*anyopaque, out: ?*u8) callconv(.c) fw_err.Err {
+fn mService(ctx: ?*anyopaque, out: ?*u8) fw_err.Err {
     _ = ctx;
     out.?.* = if (link_up) @as(u8, 1) else @as(u8, 0);
     return fw_err.ok;
 }
 
-fn mGetMac(ctx: ?*anyopaque, out: ?*fw_wifi.Mac) callconv(.c) fw_err.Err {
+fn mGetMac(ctx: ?*anyopaque, out: ?*fw_wifi.Mac) fw_err.Err {
     _ = ctx;
     out.?.* = .{ .octet = @splat(0) };
     out.?.*.octet[0] = t_mac_first;
@@ -61,7 +61,7 @@ fn mGetMac(ctx: ?*anyopaque, out: ?*fw_wifi.Mac) callconv(.c) fw_err.Err {
     return fw_err.ok;
 }
 
-fn mGetAp(ctx: ?*anyopaque, out: ?*fw_wifi.impl.Ap) callconv(.c) fw_err.Err {
+fn mGetAp(ctx: ?*anyopaque, out: ?*fw_wifi.impl.Ap) fw_err.Err {
     _ = ctx;
     out.?.* = .{};
     out.?.*.channel = t_channel;
@@ -69,7 +69,7 @@ fn mGetAp(ctx: ?*anyopaque, out: ?*fw_wifi.impl.Ap) callconv(.c) fw_err.Err {
     return fw_err.ok;
 }
 
-fn mScan(ctx: ?*anyopaque, out: ?[*]fw_wifi.impl.Ap, max: u16, count: ?*u16) callconv(.c) fw_err.Err {
+fn mScan(ctx: ?*anyopaque, out: ?[*]fw_wifi.impl.Ap, max: u16, count: ?*u16) fw_err.Err {
     _ = ctx;
     if (scan_ret != fw_err.ok) {
         count.?.* = 0;
@@ -84,7 +84,7 @@ fn mScan(ctx: ?*anyopaque, out: ?[*]fw_wifi.impl.Ap, max: u16, count: ?*u16) cal
     return fw_err.ok;
 }
 
-fn mIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn mIdle(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     _ = ms;
 }
@@ -103,7 +103,7 @@ const mock: fw_wifi.Backend = .{
     .idle = mIdle,
 };
 
-fn mIpBind(ctx: ?*anyopaque, mac: ?*const fw_wifi.Mac, out: ?*fw_wifi.Lease) callconv(.c) fw_err.Err {
+fn mIpBind(ctx: ?*anyopaque, mac: ?*const fw_wifi.Mac, out: ?*fw_wifi.Lease) fw_err.Err {
     _ = ctx;
     _ = mac;
     if (ip_ret != fw_err.ok) {

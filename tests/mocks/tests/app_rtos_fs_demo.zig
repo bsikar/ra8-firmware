@@ -22,7 +22,7 @@ fn resetWorld() void {
     soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
-fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) fw_err.Err {
+fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     if (buf == null) {
@@ -33,7 +33,7 @@ fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.
     return fw_err.ok;
 }
 
-fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) fw_err.Err {
+fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) fw_err.Err {
     _ = ctx;
     _ = lba;
     _ = count;
@@ -41,7 +41,7 @@ fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) cal
     return fw_err.ok;
 }
 
-fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) fw_err.Err {
+fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) fw_err.Err {
     _ = ctx;
     if (block_count == null or block_size == null) {
         return fw_err.null_ptr;

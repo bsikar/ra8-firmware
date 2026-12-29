@@ -17,7 +17,7 @@ const test_fslx_block_count: u64 = 256;
 const test_fslx_block_size: u32 = 512;
 const test_fslx_sci_chan: u8 = 8;
 
-fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) err.Err {
+fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) err.Err {
     _ = ctx;
     _ = lba;
     if (buf == null) {
@@ -28,7 +28,7 @@ fn mockReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.
     return err.ok;
 }
 
-fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) err.Err {
+fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) err.Err {
     _ = ctx;
     _ = lba;
     _ = count;
@@ -36,7 +36,7 @@ fn mockWriteBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) cal
     return err.ok;
 }
 
-fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) err.Err {
+fn mockGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) err.Err {
     _ = ctx;
     if (block_count == null or block_size == null) {
         return err.null_ptr;
