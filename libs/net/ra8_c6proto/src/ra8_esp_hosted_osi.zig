@@ -11,6 +11,7 @@ const esp_hosted_tag: [:0]const u8 = "H_osi";
 const event_base_wifi: [:0]const u8 = "WIFI_EVENT";
 const queue_depth: u16 = abi.H_TRANSPORT_QUEUE_SIZE;
 const spi_mode_val: u8 = 3;
+const unwired_pin_num: i32 = -1;
 
 var event_cb: abi.Ra8EspHostedEventCb = null;
 var event_ctx: ?*anyopaque = null;
@@ -29,16 +30,24 @@ pub fn ra8_esp_hosted_port_set_event_cb(
     return abi.ok;
 }
 
+fn dispatchEventImpl(
+    base_opt: ?[*:0]const u8,
+    event_id: i32,
+    data: ?*const anyopaque,
+    data_len: usize,
+) abi.OsiError!void {
+    const cb = event_cb orelse return error.Failed;
+    if (data == null and data_len != 0) return error.InvalidArg;
+    cb(event_ctx, base_opt orelse "", event_id, data, data_len);
+}
+
 pub fn osiDispatchEvent(
     base_opt: ?[*:0]const u8,
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
 ) i32 {
-    const cb = event_cb orelse return abi.RET_FAIL;
-    if (data == null and data_len != 0) return abi.RET_INVALID;
-    cb(event_ctx, base_opt orelse "", event_id, data, data_len);
-    return abi.RET_OK;
+    return abi.osiResult(dispatchEventImpl(base_opt, event_id, data, data_len));
 }
 
 fn eventPost(
@@ -49,7 +58,7 @@ fn eventPost(
     ticks_to_wait: u32,
 ) i32 {
     _ = ticks_to_wait;
-    return osiDispatchEvent(event_base, event_id, event_data, event_data_size);
+    return abi.osiResult(dispatchEventImpl(event_base, event_id, event_data, event_data_size));
 }
 
 fn eventWifiPost(
@@ -59,7 +68,7 @@ fn eventWifiPost(
     ticks_to_wait: u32,
 ) i32 {
     _ = ticks_to_wait;
-    return osiDispatchEvent(event_base_wifi, event_id, event_data, event_data_size);
+    return abi.osiResult(dispatchEventImpl(event_base_wifi, event_id, event_data, event_data_size));
 }
 
 fn hPrintf(level: i32, tag: ?[*:0]const u8, msg: ?[*:0]const u8) void {
@@ -79,14 +88,34 @@ fn hInitHook() void {
     abi.ra8_esp_hosted_mem_dump("hosted_init_hook");
 }
 
-fn hRestartHost() i32 {
+fn restartHostImpl() abi.OsiError!void {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
         "core asked for a host restart; declined by policy",
         .{},
     );
-    return abi.RET_FAIL;
+    return error.Failed;
+}
+
+fn hRestartHost() i32 {
+    return abi.osiResult(restartHostImpl());
+}
+
+fn configHostPowerSaveImpl(
+    power_save_type: u32,
+    gpio_port: ?*anyopaque,
+    gpio_num: u32,
+    level: i32,
+) abi.OsiError!void {
+    _ = gpio_port;
+    abi.ra8_esp_hosted_log_write(
+        abi.ESP_LOG_WARN,
+        esp_hosted_tag,
+        "host power save {d} not enabled (pin {d} level {d})",
+        .{ power_save_type, gpio_num, level },
+    );
+    return error.Failed;
 }
 
 fn hConfigHostPowerSave(
@@ -95,24 +124,21 @@ fn hConfigHostPowerSave(
     gpio_num: u32,
     level: i32,
 ) i32 {
-    _ = gpio_port;
-    abi.ra8_esp_hosted_log_write(
-        abi.ESP_LOG_WARN,
-        esp_hosted_tag,
-        "host power save {d} not enabled (pin {d} level {d})",
-        .{ power_save_type, gpio_num, level },
-    );
-    return abi.RET_FAIL;
+    return abi.osiResult(configHostPowerSaveImpl(power_save_type, gpio_port, gpio_num, level));
 }
 
-fn hStartHostPowerSave(power_save_type: u32) i32 {
+fn startHostPowerSaveImpl(power_save_type: u32) abi.OsiError!void {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,
         "host power save {d} not enabled",
         .{power_save_type},
     );
-    return abi.RET_FAIL;
+    return error.Failed;
+}
+
+fn hStartHostPowerSave(power_save_type: u32) i32 {
+    return abi.osiResult(startHostPowerSaveImpl(power_save_type));
 }
 
 pub fn osiIsComplete(table_opt: ?*const abi.HostedOsiFuncs) bool {
@@ -152,7 +178,7 @@ pub fn osiBindAll(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {
 }
 
 fn gpioPinFromCode(pin_opt: ?u16) abi.GpioPin {
-    const pin_code = pin_opt orelse return .{ .port = @ptrFromInt(0xFF), .pin = -1 };
+    const pin_code = pin_opt orelse return .{ .port = @ptrFromInt(0xFF), .pin = unwired_pin_num };
     return .{
         .port = @ptrFromInt((pin_code >> 8) & 0xFF),
         .pin = @intCast(pin_code & 0xFF),

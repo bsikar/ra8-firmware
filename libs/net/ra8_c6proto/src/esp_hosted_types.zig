@@ -105,17 +105,66 @@ pub const RA8_LOG_LEVEL_INFO: u8 = 3;
 pub const RA8_LOG_LEVEL_DEBUG: u8 = 4;
 pub const RA8_LOG_LEVEL: u8 = RA8_LOG_LEVEL_WARN;
 
-pub const ESP_LOG_NONE: i32 = 0;
-pub const ESP_LOG_ERROR: i32 = 1;
-pub const ESP_LOG_WARN: i32 = 2;
-pub const ESP_LOG_INFO: i32 = 3;
-pub const ESP_LOG_DEBUG: i32 = 4;
-pub const ESP_LOG_VERBOSE: i32 = 5;
+pub const EspLogLevel = enum(i32) {
+    none = 0,
+    err = 1,
+    warn = 2,
+    info = 3,
+    debug = 4,
+    verbose = 5,
 
-pub const RET_OK: i32 = 0;
-pub const RET_FAIL: i32 = -1;
-pub const RET_INVALID: i32 = -2;
-pub const RET_FAIL_TIMEOUT: i32 = -3;
+    pub fn fromRaw(raw: i32) EspLogLevel {
+        if (raw <= @backingInt(EspLogLevel.none)) return .none;
+        if (raw >= @backingInt(EspLogLevel.verbose)) return .verbose;
+        return @fromBackingInt(raw);
+    }
+};
+
+pub const ESP_LOG_NONE: i32 = @backingInt(EspLogLevel.none);
+pub const ESP_LOG_ERROR: i32 = @backingInt(EspLogLevel.err);
+pub const ESP_LOG_WARN: i32 = @backingInt(EspLogLevel.warn);
+pub const ESP_LOG_INFO: i32 = @backingInt(EspLogLevel.info);
+pub const ESP_LOG_DEBUG: i32 = @backingInt(EspLogLevel.debug);
+pub const ESP_LOG_VERBOSE: i32 = @backingInt(EspLogLevel.verbose);
+
+pub const OsiError = error{
+    InvalidArg,
+    Failed,
+    Timeout,
+};
+
+pub const OsiStatus = enum(i32) {
+    ok = 0,
+    fail = -1,
+    invalid = -2,
+    timeout = -3,
+};
+
+pub const RET_OK: i32 = @backingInt(OsiStatus.ok);
+pub const RET_FAIL: i32 = @backingInt(OsiStatus.fail);
+pub const RET_INVALID: i32 = @backingInt(OsiStatus.invalid);
+pub const RET_FAIL_TIMEOUT: i32 = @backingInt(OsiStatus.timeout);
+
+pub fn osiErrorCode(err: OsiError) i32 {
+    return switch (err) {
+        error.InvalidArg => RET_INVALID,
+        error.Failed => RET_FAIL,
+        error.Timeout => RET_FAIL_TIMEOUT,
+    };
+}
+
+pub fn osiResult(res: OsiError!void) i32 {
+    res catch |err| return osiErrorCode(err);
+    return RET_OK;
+}
+
+pub fn osiValue(res: OsiError!i32) i32 {
+    return res catch |err| osiErrorCode(err);
+}
+
+pub fn osiFromRa8Err(err: Ra8Err) OsiError!void {
+    if (err != ok) return error.Failed;
+}
 
 pub const H_GPIO_MODE_DEF_INPUT: u32 = 0;
 pub const H_GPIO_MODE_DEF_OUTPUT: u32 = 1;
@@ -135,9 +184,15 @@ pub const H_SPI_HD_CONFIG_2_DATA_LINES: u32 = 2;
 pub const H_SPI_HD_CONFIG_4_DATA_LINES: u32 = 4;
 pub const MAX_TRANSPORT_BUFFER_SIZE: u32 = 1600;
 
-pub const HOSTED_WAKEUP_UNDEFINED: i32 = 0;
-pub const HOSTED_WAKEUP_NORMAL_REBOOT: i32 = 1;
-pub const HOSTED_WAKEUP_DEEP_SLEEP: i32 = 2;
+pub const WakeupReason = enum(i32) {
+    undefined = 0,
+    normal_reboot = 1,
+    deep_sleep = 2,
+};
+
+pub const HOSTED_WAKEUP_UNDEFINED: i32 = @backingInt(WakeupReason.undefined);
+pub const HOSTED_WAKEUP_NORMAL_REBOOT: i32 = @backingInt(WakeupReason.normal_reboot);
+pub const HOSTED_WAKEUP_DEEP_SLEEP: i32 = @backingInt(WakeupReason.deep_sleep);
 
 pub const ra8_esp_hosted_gpio_row_max: usize = 4;
 pub const ra8_esp_hosted_gpio_poll_ms_default: u16 = 2;
@@ -600,16 +655,38 @@ fn irqRestore(primask: u32) void {
     }
 }
 
-pub fn rtosSlotTake(used: []bool) u32 {
+pub fn rtosSlotTakeOpt(used: []bool) ?usize {
     const saved = irqSave();
     defer irqRestore(saved);
     for (used, 0..) |*slot, i| {
         if (!slot.*) {
             slot.* = true;
-            return @intCast(i);
+            return i;
         }
     }
-    return @intCast(used.len);
+    return null;
+}
+
+pub fn rtosSlotTake(used: []bool) u32 {
+    return if (rtosSlotTakeOpt(used)) |i| @intCast(i) else @intCast(used.len);
+}
+
+pub fn rtosSlotIndexOpt(
+    handle_opt: ?*const anyopaque,
+    base: *const anyopaque,
+    stride: usize,
+    used: []const bool,
+) ?usize {
+    const handle = handle_opt orelse return null;
+    if (stride == 0) return null;
+    const target_addr = @intFromPtr(handle);
+    const base_addr = @intFromPtr(base);
+    for (used, 0..) |is_used, i| {
+        const byte_off = @import("std").math.mul(usize, i, stride) catch return null;
+        const slot_addr = @import("std").math.add(usize, base_addr, byte_off) catch return null;
+        if (slot_addr == target_addr and is_used) return i;
+    }
+    return null;
 }
 
 pub fn rtosSlotIndex(
@@ -618,17 +695,7 @@ pub fn rtosSlotIndex(
     stride: usize,
     used: []const bool,
 ) u32 {
-    const count: u32 = @intCast(used.len);
-    const handle = handle_opt orelse return count;
-    if (stride == 0) return count;
-    const target_addr = @intFromPtr(handle);
-    const base_addr = @intFromPtr(base);
-    for (used, 0..) |is_used, i| {
-        const byte_off = @import("std").math.mul(usize, i, stride) catch return count;
-        const slot_addr = @import("std").math.add(usize, base_addr, byte_off) catch return count;
-        if (slot_addr == target_addr and is_used) return @intCast(i);
-    }
-    return count;
+    return if (rtosSlotIndexOpt(handle_opt, base, stride, used)) |i| @intCast(i) else @intCast(used.len);
 }
 
 pub fn rtosMsToTicks(timeout_ms: i32) u32 {

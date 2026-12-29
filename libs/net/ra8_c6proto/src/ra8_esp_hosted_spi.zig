@@ -137,11 +137,15 @@ fn busInit() ?*anyopaque {
     return &spi_bus;
 }
 
-fn busDeinit(bus_handle: ?*anyopaque) i32 {
+fn busDeinitImpl(bus_handle: ?*anyopaque) abi.OsiError!void {
     if (bus_handle == null or bus_handle != @as(?*anyopaque, @ptrCast(&spi_bus))) {
-        return abi.RET_INVALID;
+        return error.InvalidArg;
     }
-    return if (spiClose() == abi.ok) abi.RET_OK else abi.RET_FAIL;
+    try abi.osiFromRa8Err(spiClose());
+}
+
+fn busDeinit(bus_handle: ?*anyopaque) i32 {
+    return abi.osiResult(busDeinitImpl(bus_handle));
 }
 
 fn csSetupDelay() void {
@@ -150,31 +154,33 @@ fn csSetupDelay() void {
     _ = usleep_fn(cs_setup_us);
 }
 
-fn doBusTransfer(transfer_context: ?*anyopaque) i32 {
-    const ctx_ptr = transfer_context orelse return abi.RET_INVALID;
+fn doBusTransferImpl(transfer_context: ?*anyopaque) abi.OsiError!void {
+    const ctx_ptr = transfer_context orelse return error.InvalidArg;
     if (!std.mem.isAligned(@intFromPtr(ctx_ptr), @alignOf(abi.HostedTransportContext))) {
-        return abi.RET_INVALID;
+        return error.InvalidArg;
     }
     const ctx: *abi.HostedTransportContext = @ptrCast(@alignCast(ctx_ptr));
-    if (ctx.tx_buf == null or ctx.rx_buf == null) return abi.RET_INVALID;
+    if (ctx.tx_buf == null or ctx.rx_buf == null) return error.InvalidArg;
     if (ctx.tx_buf_size == 0 or ctx.tx_buf_size > abi.MAX_TRANSPORT_BUFFER_SIZE) {
-        return abi.RET_INVALID;
+        return error.InvalidArg;
     }
-    const bus = activeBus() orelse return abi.RET_FAIL;
+    const bus = activeBus() orelse return error.Failed;
 
     const pif = activePinIf();
-    const write_fn = pif.write orelse return abi.RET_FAIL;
-    if (write_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_low) != abi.ok) {
-        return abi.RET_FAIL;
-    }
+    const write_fn = pif.write orelse return error.Failed;
+    try abi.osiFromRa8Err(write_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_low));
     csSetupDelay();
     const err = abi.ra8_io_spi_bus_write_read(bus, ctx.tx_buf, ctx.rx_buf, ctx.tx_buf_size, abi.ra8_spi_width_8);
     const cs_err = write_fn(pif.ctx, abi.ra8_esp_hosted_pin_chip_select, abi.ra8_level_high);
     if (err != abi.ok) {
         abi.ra8_log_emit_error_val(spi_tag, "frame transfer failed", err);
-        return abi.RET_FAIL;
+        return error.Failed;
     }
-    return if (cs_err == abi.ok) abi.RET_OK else abi.RET_FAIL;
+    try abi.osiFromRa8Err(cs_err);
+}
+
+fn doBusTransfer(transfer_context: ?*anyopaque) i32 {
+    return abi.osiResult(doBusTransferImpl(transfer_context));
 }
 
 pub fn spiBind(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {

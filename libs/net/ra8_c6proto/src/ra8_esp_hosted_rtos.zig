@@ -28,14 +28,14 @@ const ThreadSlot = struct {
     cb: tx.TxThread = .{},
     entry: ?ThreadEntryFn = null,
     arg: ?*anyopaque = null,
-    name: [name_max - 1:0]tx.CHAR = @splat(0),
+    name: [name_max - 1:0]u8 = @splat(0),
 };
 
 const TimerSlot = struct {
     cb: tx.TxTimer = .{},
     cb_fn: ?TimerCbFn = null,
     arg: ?*anyopaque = null,
-    name: [name_max - 1:0]tx.CHAR = @splat(0),
+    name: [name_max - 1:0]u8 = @splat(0),
 };
 
 const RtosState = struct {
@@ -90,14 +90,14 @@ pub fn rtosSlotIndex(
     return abi.rtosSlotIndex(handle_opt, base, stride, used[0..count]);
 }
 
-fn copyName(dst: *[name_max - 1:0]tx.CHAR, src_opt: ?[]const u8) void {
+fn copyName(dst: *[name_max - 1:0]u8, src_opt: ?[]const u8) void {
     dst.* = @splat(0);
     const src = src_opt orelse return;
     const n = @min(src.len, name_max - 1);
     @memcpy(dst[0..n], src[0..n]);
 }
 
-fn threadEntry(index: tx.ULONG) void {
+fn threadEntry(index: tx.TxWord) void {
     if (index >= max_threads) return;
     const idx: usize = @intCast(index);
     if (rtos_state.thread_used[idx]) {
@@ -105,7 +105,7 @@ fn threadEntry(index: tx.ULONG) void {
     }
 }
 
-fn timerExpiry(index: tx.ULONG) void {
+fn timerExpiry(index: tx.TxWord) void {
     if (index >= max_timers) return;
     const idx: usize = @intCast(index);
     if (rtos_state.timer_used[idx]) {
@@ -145,11 +145,10 @@ fn hThreadCreate(
     const start_routine = start_opt orelse return null;
     if (tstack_size < tx.TX_MINIMUM_STACK or tstack_size > thread_stack_bytes) return null;
 
-    const idx = rtosSlotTake(&rtos_state.thread_used, @intCast(max_threads));
-    if (idx == @as(u32, @intCast(max_threads))) {
+    const idx = abi.rtosSlotTakeOpt(&rtos_state.thread_used) orelse {
         abi.ra8_log_emit_error(rtos_tag, "thread table exhausted");
         return null;
-    }
+    };
     const slot = &rtos_state.threads[idx];
     slot.entry = start_routine;
     slot.arg = sr_arg;
@@ -158,11 +157,11 @@ fn hThreadCreate(
         &slot.cb,
         &slot.name,
         threadEntry,
-        @as(tx.ULONG, idx),
+        @intCast(idx),
         &thread_stacks[idx],
-        @as(tx.ULONG, tstack_size),
-        @as(tx.UINT, @intCast(tprio)),
-        @as(tx.UINT, @intCast(tprio)),
+        @intCast(tstack_size),
+        tprio,
+        tprio,
         tx.TX_NO_TIME_SLICE,
         tx.TX_AUTO_START,
     ) != tx.TX_SUCCESS) {
@@ -176,24 +175,31 @@ fn hThreadCreate(
     return slot;
 }
 
-fn hThreadCancel(thread_handle: ?*anyopaque) i32 {
-    const idx = rtosSlotIndex(
+fn threadCancelImpl(thread_handle: ?*anyopaque) abi.OsiError!void {
+    const idx = abi.rtosSlotIndexOpt(
         thread_handle,
         &rtos_state.threads,
         @sizeOf(ThreadSlot),
-        @intCast(max_threads),
         &rtos_state.thread_used,
-    );
-    if (idx == @as(u32, @intCast(max_threads))) return abi.RET_INVALID;
-    var rc: i32 = abi.RET_OK;
-    if (tx.threadTerminate(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
-    if (tx.threadDelete(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
+    ) orelse return error.InvalidArg;
+
+    var failed = false;
+    tx.checkStatus(tx.threadTerminate(&rtos_state.threads[idx].cb)) catch {
+        failed = true;
+    };
+    tx.checkStatus(tx.threadDelete(&rtos_state.threads[idx].cb)) catch {
+        failed = true;
+    };
     const saved = irqSave();
     rtos_state.threads[idx].entry = null;
     rtos_state.threads[idx].arg = null;
     rtos_state.thread_used[idx] = false;
     irqRestore(saved);
-    return rc;
+    if (failed) return error.Failed;
+}
+
+fn hThreadCancel(thread_handle: ?*anyopaque) i32 {
+    return abi.osiResult(threadCancelImpl(thread_handle));
 }
 
 fn hThreadYield() void {
@@ -202,27 +208,27 @@ fn hThreadYield() void {
 
 fn hMsleep(mseconds: u32) u32 {
     if (rtos_state.ready) {
-        _ = tx.threadSleep(@as(tx.ULONG, @intCast(mseconds)) *| @as(tx.ULONG, ms_per_tick));
+        _ = tx.threadSleep(@as(tx.TxWord, @intCast(mseconds)) *| @as(tx.TxWord, ms_per_tick));
     }
     return mseconds;
 }
 
 fn hSleep(seconds: u32) u32 {
-    _ = hMsleep(seconds *| @as(u32, ms_per_sec));
+    _ = hMsleep(seconds *| ms_per_sec);
     return seconds;
 }
 
 fn hUsleep(useconds: u32) u32 {
     if (useconds == 0) return 0;
-    const whole_ms: u32 = @as(u32, @intCast(useconds)) / us_per_ms;
-    const rem_us: u32 = @as(u32, @intCast(useconds)) % us_per_ms;
+    const whole_ms = useconds / us_per_ms;
+    const rem_us = useconds % us_per_ms;
     if (whole_ms > 0) _ = hMsleep(whole_ms);
     spinUs(rem_us);
     return useconds;
 }
 
 fn hBlockingDelay(number: u32) u32 {
-    const iters: u32 = @min(@as(u32, @intCast(number)), delay_iters_max);
+    const iters = @min(number, delay_iters_max);
     var sink: u32 = 0;
     for (0..delay_iters_max) |i| {
         if (i >= iters) break;
@@ -243,22 +249,21 @@ fn hTimerStart(
     if (timer_type != abi.H_TIMER_TYPE_ONESHOT and timer_type != abi.H_TIMER_TYPE_PERIODIC) {
         return null;
     }
-    const idx = rtosSlotTake(&rtos_state.timer_used, @intCast(max_timers));
-    if (idx == @as(u32, @intCast(max_timers))) {
+    const idx = abi.rtosSlotTakeOpt(&rtos_state.timer_used) orelse {
         abi.ra8_log_emit_error(rtos_tag, "timer table exhausted");
         return null;
-    }
+    };
     const slot = &rtos_state.timers[idx];
     slot.cb_fn = timeout_handler;
     slot.arg = arg;
     copyName(&slot.name, if (name) |p| std.mem.sliceTo(p, 0) else null);
-    const ticks: tx.ULONG = @intCast(rtosMsToTicks(duration_ms));
-    const repeat: tx.ULONG = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
+    const ticks: tx.TxWord = @intCast(rtosMsToTicks(duration_ms));
+    const repeat: tx.TxWord = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
     if (tx.timerCreate(
         &slot.cb,
         &slot.name,
         timerExpiry,
-        @as(tx.ULONG, idx),
+        @intCast(idx),
         ticks,
         repeat,
         tx.TX_AUTO_ACTIVATE,
@@ -273,24 +278,31 @@ fn hTimerStart(
     return slot;
 }
 
-fn hTimerStop(timer_handle: ?*anyopaque) i32 {
-    const idx = rtosSlotIndex(
+fn timerStopImpl(timer_handle: ?*anyopaque) abi.OsiError!void {
+    const idx = abi.rtosSlotIndexOpt(
         timer_handle,
         &rtos_state.timers,
         @sizeOf(TimerSlot),
-        @intCast(max_timers),
         &rtos_state.timer_used,
-    );
-    if (idx == @as(u32, @intCast(max_timers))) return abi.RET_INVALID;
-    var rc: i32 = abi.RET_OK;
-    if (tx.timerDeactivate(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
-    if (tx.timerDelete(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
+    ) orelse return error.InvalidArg;
+
+    var failed = false;
+    tx.checkStatus(tx.timerDeactivate(&rtos_state.timers[idx].cb)) catch {
+        failed = true;
+    };
+    tx.checkStatus(tx.timerDelete(&rtos_state.timers[idx].cb)) catch {
+        failed = true;
+    };
     const saved = irqSave();
     rtos_state.timers[idx].cb_fn = null;
     rtos_state.timers[idx].arg = null;
     rtos_state.timer_used[idx] = false;
     irqRestore(saved);
-    return rc;
+    if (failed) return error.Failed;
+}
+
+fn hTimerStop(timer_handle: ?*anyopaque) i32 {
+    return abi.osiResult(timerStopImpl(timer_handle));
 }
 
 fn hGetTimeMs() u64 {
@@ -344,13 +356,17 @@ pub fn rtosDeinit() abi.Ra8Err {
     }
     var worst: abi.Ra8Err = abi.ok;
     for (0..max_timers) |i| {
-        if (rtos_state.timer_used[i] and hTimerStop(&rtos_state.timers[i]) != abi.RET_OK) {
-            worst = abi.rtos_error;
+        if (rtos_state.timer_used[i]) {
+            timerStopImpl(&rtos_state.timers[i]) catch {
+                worst = abi.rtos_error;
+            };
         }
     }
     for (0..max_threads) |i| {
-        if (rtos_state.thread_used[i] and hThreadCancel(&rtos_state.threads[i]) != abi.RET_OK) {
-            worst = abi.rtos_error;
+        if (rtos_state.thread_used[i]) {
+            threadCancelImpl(&rtos_state.threads[i]) catch {
+                worst = abi.rtos_error;
+            };
         }
     }
     if (abi.rtosSyncDeinit() != abi.ok) worst = abi.rtos_error;
