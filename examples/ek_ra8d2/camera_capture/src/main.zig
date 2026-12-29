@@ -192,8 +192,12 @@ var camera_source_state = Ra8CameraSourceCeuState{};
 var camera_frame = Ra8CameraFrame{};
 var camera_capture: [cam_image.cam_uyvy_frame_bytes]u8 align(cam_cache_line) = @splat(0);
 
-extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) u16;
-extern fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16;
+fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) u16 {
+    return hal.abi.ra8_i2c_scan(channel, peripheral_7b, out_acked);
+}
+fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
+    return hal.abi.ra8_i2c_transfer(channel, peripheral_7b, @ptrCast(wr), wr_len, @ptrCast(rd), rd_len);
+}
 fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) u16 {
     return ov5640.bindI2c(@ptrCast(@alignCast(out_dev)), @ptrCast(@alignCast(out_ctx)), @ptrCast(@alignCast(ops)), delay_ms);
 }
@@ -459,10 +463,18 @@ const VinModuleStatus = extern struct {
     latest_frame_buffer: u8 = 0,
 };
 
-extern fn ra8_ceu_get_status(out_mask: ?*u32) callconv(.c) u16;
-extern fn ra8_vin_exit_stop() callconv(.c) u16;
-extern fn ra8_vin_get_module_status(out_status: ?*VinModuleStatus) callconv(.c) u16;
-extern fn ra8_vin_enter_stop() callconv(.c) u16;
+fn ra8_ceu_get_status(out_mask: ?*u32) u16 {
+    return hal.abi.ra8_ceu_get_status(out_mask);
+}
+fn ra8_vin_exit_stop() u16 {
+    return hal.abi.ra8_vin_exit_stop();
+}
+fn ra8_vin_get_module_status(out_status: ?*VinModuleStatus) u16 {
+    return hal.abi.ra8_vin_get_module_status(out_status);
+}
+fn ra8_vin_enter_stop() u16 {
+    return hal.abi.ra8_vin_enter_stop();
+}
 
 pub export var g_cam_ceu_status: u32 = 0;
 pub export var g_cam_vin_status: u32 = 0;

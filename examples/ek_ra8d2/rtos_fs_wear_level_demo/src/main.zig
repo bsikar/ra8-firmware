@@ -192,7 +192,7 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
     demoPrint("[fslx] done\r\n");
 }
 
-export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     _ = fw_wl_nor_initialize();
     _ = tx_rt._txe_mutex_create(@ptrCast(@alignCast(&fs_mutex)), &mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
@@ -207,6 +207,7 @@ pub fn main() void {
     if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fslx] booting RTOS + fw_fs wear-levelling...\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

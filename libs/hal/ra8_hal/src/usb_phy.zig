@@ -11,7 +11,7 @@ const phy = @import("internal/usb_phy.zig");
 const tag = "USB";
 const hs_base: usize = alias.of(0x4035_1000, options.periph_ns_alias);
 
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = common.delayMs;
 
 const Io = struct {
     base: usize,

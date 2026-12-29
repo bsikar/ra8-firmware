@@ -103,6 +103,31 @@ pub const archive_free_libs = [_][]const u8{
     "fw_drv_power",
     "fw_drv_rtc",
     "fw_drv_sensors",
+    // Wave 5C: dissolved bridges and newly archive-free libs
+    "fw_ov5640",
+    "fw_audio",
+    "ra8_rot_launch",
+    "if_ra8_vfs",
+    "fw_board_rp2350",
+    "ra8_mpu",
+    "if_ra8_cgc",
+    "if_ra8_gpt",
+    "ra8_nsc",
+    "fw_fs",
+    "fw_mem",
+    "if",
+    "ra8_posix",
+    "ra8_io",
+    "fw_core",
+    "fw_arch_armv8m",
+    "fw_rtos",
+    "ra8_hal",
+    "ra8_board_ek_ra8d2",
+    "ra8_board_ra8p1",
+    "ra8_board_fpb_ra4t1",
+    "ra8_board_fpb_ra8e1",
+    "ra8_c6_camera_server",
+    "ra8_net_provision",
 };
 
 const ArchiveRef = struct { dep: []const u8, artifact: []const u8 };
@@ -275,7 +300,7 @@ test "isArchiveFree skips dissolved Wave 1 pure-Zig libs and keeps documented br
     try std.testing.expect(isArchiveFree("fw_secure_app"));
     try std.testing.expect(isArchiveFree("ra8_tz_secure_boot"));
     try std.testing.expect(isArchiveFree("fw_app"));
-    try std.testing.expectEqual(@as(usize, 68), archive_free_libs.len);
+    try std.testing.expectEqual(@as(usize, 92), archive_free_libs.len);
     // Wave 5A pure-Zig libs:
     try std.testing.expect(isArchiveFree("fw_diag"));
     try std.testing.expect(isArchiveFree("fw_log"));
@@ -293,9 +318,19 @@ test "isArchiveFree skips dissolved Wave 1 pure-Zig libs and keeps documented br
     try std.testing.expect(isArchiveFree("fw_drv_power"));
     try std.testing.expect(isArchiveFree("fw_drv_rtc"));
     try std.testing.expect(isArchiveFree("fw_drv_sensors"));
-    // Remaining documented Wave 1 bridges (`ra8_hal` / `c6_camera_server` externs):
-    try std.testing.expect(!isArchiveFree("fw_ov5640"));
-    try std.testing.expect(!isArchiveFree("fw_audio"));
-    try std.testing.expect(!isArchiveFree("fw_core"));
-    try std.testing.expect(!isArchiveFree("ra8_io"));
+    // Wave 5C newly archive-free libs:
+    try std.testing.expect(isArchiveFree("fw_ov5640"));
+    try std.testing.expect(isArchiveFree("fw_audio"));
+    try std.testing.expect(isArchiveFree("ra8_rot_launch"));
+    try std.testing.expect(isArchiveFree("if_ra8_vfs"));
+    try std.testing.expect(isArchiveFree("ra8_mpu"));
+    try std.testing.expect(isArchiveFree("if_ra8_cgc"));
+    try std.testing.expect(isArchiveFree("if_ra8_gpt"));
+    try std.testing.expect(isArchiveFree("fw_core"));
+    try std.testing.expect(isArchiveFree("fw_arch_armv8m"));
+    try std.testing.expect(isArchiveFree("fw_rtos"));
+    try std.testing.expect(isArchiveFree("ra8_hal"));
+    try std.testing.expect(isArchiveFree("ra8_board_ek_ra8d2"));
+    try std.testing.expect(isArchiveFree("ra8_board_ra8p1"));
+    try std.testing.expect(isArchiveFree("ra8_io"));
 }

@@ -10,7 +10,7 @@ const c = @import("fw_if_fs_helpers.zig");
 const is_linux = builtin.os.tag == .linux;
 const is_darwin = builtin.os.tag == .macos;
 const has_raw_support = is_linux or is_darwin;
-const has_close_wrap = is_linux and @hasDecl(c, "RA8_POSIX_CLOSE_WRAP_TEST");
+const has_close_wrap = has_raw_support;
 
 const test_root_bytes: usize = 64;
 const test_record_bytes: usize = 512;
@@ -73,24 +73,14 @@ const file_bytes = [_]u8{ 'r', 'a', '8' };
 
 var close_failure_fd: c_int = -1;
 
-const LinuxCloseWrap = struct {
-    extern fn __real_close(fd: c_int) callconv(.c) c_int;
-
-    export fn __wrap_close(fd: c_int) callconv(.c) c_int {
-        const result = __real_close(fd);
-        if (fd == close_failure_fd) {
-            close_failure_fd = -1;
-            std.c._errno().* = c.EIO;
-            return -1;
-        }
-        return result;
+fn closeHook(fd: c_int) c_int {
+    const result = std.posix.system.close(fd);
+    if (fd == close_failure_fd) {
+        close_failure_fd = -1;
+        std.c._errno().* = c.EIO;
+        return -1;
     }
-};
-
-comptime {
-    if (has_close_wrap) {
-        _ = &LinuxCloseWrap.__wrap_close;
-    }
+    return result;
 }
 
 fn recordAlign(bytes: u16) u16 {
@@ -766,6 +756,8 @@ fn wrapCase9() !void {
 
 fn wrapCase10() !void {
     if (comptime !has_close_wrap) return;
+    c.setCloseHook(&closeHook);
+    defer c.setCloseHook(null);
     var fixture: PosixFixture = .{};
     try fixtureInit(&fixture);
 
@@ -807,6 +799,8 @@ fn wrapCase10() !void {
 
 fn wrapCase11() !void {
     if (comptime !has_close_wrap) return;
+    c.setCloseHook(&closeHook);
+    defer c.setCloseHook(null);
     var primary_fd = c.open2("/dev/null", c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
     try std.testing.expect(primary_fd >= 0);
     try std.testing.expectEqual(

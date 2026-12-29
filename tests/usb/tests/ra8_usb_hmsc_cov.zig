@@ -21,7 +21,7 @@ fn prep() void {
 }
 
 fn markAttached() void {
-    hal.usb.g_usb_hmsc_state.attached = true;
+    hal.usb.hmscState().attached = true;
 }
 
 test "inquiry (attached) builds CDB + pushes CBW, bulk-OUT wait times out" {

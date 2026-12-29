@@ -232,7 +232,7 @@ pub fn selftestDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &dbg_fw_fs_addr).* = @intFromPtr(&device_framework_fs);
     @as(*volatile u32, &dbg_fw_hs_addr).* = @intFromPtr(&device_framework_hs);
     while (true) {
-        if (abi._ux_system_slave) |slave| {
+        if (@import("ra8_usb_core_runtime").system.system_slave) |slave| {
             const base = @intFromPtr(slave);
             const dev_st = @as(*volatile u32, @ptrFromInt(base + 32)).*;
             @as(*volatile u32, &dbg_dev_state).* = dev_st;

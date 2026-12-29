@@ -1,113 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! First-party Zig library archives for the host unit test build.
-//!
-//! Instantiates every Zig library dependency once via `workspace.dependency(b, ...)` and
-//! links the workspace archive set required by the host test suites.
+//! Pure-Zig workspace module registry for the host unit test build.
+//! Zero legacy C-ABI `.a` archives are built or linked by host test suites.
 
 const std = @import("std");
 const workspace = @import("../../build/workspace/all.zig");
 
-const ArchiveSpec = struct {
-    dep: []const u8,
-    artifact: []const u8,
-};
-
-/// Standard host Zig archives linked by all `ra8_core_hal`-based host tests.
-/// Multi-artifact packages (`epub`, `unarch`, `compress`) are fetched once and
-/// contribute all of their installed archives.
-const standard_archive_specs = [_]ArchiveSpec{
-    .{ .dep = "fw_power_profile", .artifact = "fw_power_profile" },
-    .{ .dep = "fw_epd_cal", .artifact = "fw_epd_cal" },
-    .{ .dep = "fw_touch_cal", .artifact = "fw_touch_cal" },
-    .{ .dep = "ra8_devcfg", .artifact = "ra8_devcfg" },
-    .{ .dep = "fw_batt", .artifact = "fw_batt" },
-    .{ .dep = "fw_ui", .artifact = "fw_ui" },
-    .{ .dep = "fw_app", .artifact = "fw_app" },
-    .{ .dep = "fw_wdt_supervisor", .artifact = "fw_wdt_supervisor" },
-    .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
-    .{ .dep = "fw_c6link", .artifact = "fw_c6link" },
-    .{ .dep = "ra8_ble_host", .artifact = "ra8_nimble_c6link" },
-    .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_host" },
-    .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
-    .{ .dep = "ra8_nsc", .artifact = "ra8_nsc" },
-    .{ .dep = "ra8_net_provision", .artifact = "ra8_net_provision" },
-    .{ .dep = "fw_lsm6dso", .artifact = "fw_lsm6dso" },
-    .{ .dep = "ra8_board_ek_ra8d2", .artifact = "ra8_board_ek_ra8d2" },
-    .{ .dep = "ra8_hal", .artifact = "ra8_hal" },
-    .{ .dep = "ra8_io", .artifact = "vfs_compress" },
-    .{ .dep = "fw_compress", .artifact = "fw_compress" },
-    .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" },
-    .{ .dep = "ra8_io", .artifact = "ra8_io" },
-    .{ .dep = "fw_fs", .artifact = "fw_fs" },
-    .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
-    .{ .dep = "fw_keyboard", .artifact = "fw_keyboard" },
-    .{ .dep = "fw_audio", .artifact = "fw_audio" },
-    .{ .dep = "fw_wifi", .artifact = "fw_wifi" },
-    .{ .dep = "fw_ov5640", .artifact = "fw_ov5640" },
-    .{ .dep = "if_ra8_vfs", .artifact = "if_ra8_vfs" },
-    .{ .dep = "fw_camera", .artifact = "fw_camera" },
-    .{ .dep = "if", .artifact = "if" },
-    .{ .dep = "if_ra8_cgc", .artifact = "if_ra8_cgc" },
-    .{ .dep = "if_ra8_gpt", .artifact = "if_ra8_gpt" },
-    .{ .dep = "fw_ftl", .artifact = "fw_ftl" },
-    .{ .dep = "ra8_sdmmc_spi", .artifact = "ra8_sdmmc_spi" },
-    .{ .dep = "ra8_display_pal", .artifact = "ra8_display_pal" },
-    .{ .dep = "fw_ota", .artifact = "fw_ota" },
-    .{ .dep = "ra8_tz_secure_boot", .artifact = "ra8_tz_secure_boot" },
-    .{ .dep = "ra8_rot", .artifact = "ra8_rot" },
-    .{ .dep = "ra8_dfu", .artifact = "ra8_dfu_boot" },
-    .{ .dep = "fw_camera_io", .artifact = "fw_camera_io" },
-    .{ .dep = "fw_xml", .artifact = "fw_xml" },
-    .{ .dep = "fw_net_policy", .artifact = "fw_net_policy" },
-    .{ .dep = "fw_webp", .artifact = "fw_webp" },
-    .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" },
-    .{ .dep = "fw_ttf", .artifact = "fw_ttf_arena_api" },
-    .{ .dep = "fw_crypto", .artifact = "fw_crypto" },
-    .{ .dep = "fw_tls", .artifact = "fw_tls" },
-    .{ .dep = "fw_secure_app", .artifact = "fw_secure_app" },
-    .{ .dep = "fw_mem", .artifact = "fw_mem" },
-    .{ .dep = "fw_widget", .artifact = "fw_widget" },
-    .{ .dep = "fw_box", .artifact = "fw_box" },
-    .{ .dep = "fw_gfx", .artifact = "fw_gfx" },
-    .{ .dep = "fw_jpeg", .artifact = "fw_jpeg" },
-    .{ .dep = "fw_core", .artifact = "fw_core_zig" },
-    .{ .dep = "fw_arch_armv8m", .artifact = "fw_arch_armv8m" },
-    .{ .dep = "fw_unarch", .artifact = "unarch_io" },
-    .{ .dep = "fw_unarch", .artifact = "unarch_tar" },
-    .{ .dep = "fw_unarch", .artifact = "unarch_gzip" },
-    .{ .dep = "fw_unarch", .artifact = "unarch_xz" },
-    .{ .dep = "fw_unarch", .artifact = "unarch_xz_pool" },
-};
-
 pub const ZigArchives = struct {
-    /// All standard host Zig static libraries (including `fw_modem_at_test_helpers`
-    standard: []const *std.Build.Step.Compile,
-    /// `fw_core` freestanding primitives built with `-Dabi-prefix=ra8_`.
-    core_freestanding_prefixed: *std.Build.Step.Compile,
-    /// `ra8_board_ra8p1` built with `-Dabi-prefix=ra8p1_test_`.
-    board_ra8p1_prefixed: *std.Build.Step.Compile,
-    /// `fw_cache_store` (depends on LevelX symbols, linked only by LevelX suites).
-    cache_store: *std.Build.Step.Compile,
-    /// Individual named archives needed by standalone/minimal targets.
-    fw_fs: *std.Build.Step.Compile,
-    fw_core_zig: *std.Build.Step.Compile,
-    fw_arch_armv8m: *std.Build.Step.Compile,
-    ra8_io: *std.Build.Step.Compile,
-    fw_mem: *std.Build.Step.Compile,
-    fw_if_fs: *std.Build.Step.Compile,
-    ra8_posix: *std.Build.Step.Compile,
+    /// Empty slice retained for caller compatibility (zero `.a` archives).
+    standard: []const *std.Build.Step.Compile = &.{},
     ra8_posix_mod: *std.Build.Module,
-    ra8_posix_test: *std.Build.Step.Compile,
     ra8_posix_test_mod: *std.Build.Module,
-    fw_wifi: *std.Build.Step.Compile,
-    ra8_nimble_c6link: *std.Build.Step.Compile,
+    ra8_board_ra8p1_mod: *std.Build.Module,
     ra8_ble_host_dep: workspace.Package,
-    fw_app: *std.Build.Step.Compile,
-    ra8_devcfg: *std.Build.Step.Compile,
-    ra8_rot: *std.Build.Step.Compile,
-    ra8_dfu_boot: *std.Build.Step.Compile,
     fw_update_bundle: *std.Build.Module,
     fw_update_pipeline: *std.Build.Module,
     fw_core_mod: *std.Build.Module,
@@ -141,122 +47,72 @@ pub const ZigArchives = struct {
     fw_xml_mod: *std.Build.Module,
     ra8_io_mod: *std.Build.Module,
     ra8_usb_pal_mod: *std.Build.Module,
+    ra8_devcfg_mod: *std.Build.Module,
+    ra8_rot_mod: *std.Build.Module,
 
-    /// Build the full set of migrated Zig archives and the `fw_c6link` protobuf soup.
     pub fn init(
         b: *std.Build,
         target: std.Build.ResolvedTarget,
         optimize: std.lang.Optimize,
-        c6proto: workspace.Package,
+        _: workspace.Package,
     ) ZigArchives {
-        var deps = std.StringHashMap(workspace.Package).init(b.allocator);
-        var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
-
-        // Test-helper variant of fw_modem_at (carries both public ABI and priv_modem_* helpers).
-        const modem_dep = workspace.dependency(b, "fw_modem_at", .{
-            .target = target,
-            .optimize = optimize,
-            .test_helpers = true,
-        });
-        list.append(b.allocator, modem_dep.artifact("fw_modem_at_test_helpers")) catch @panic("OOM");
-
-        for (standard_archive_specs) |spec| {
-            const gop = deps.getOrPut(spec.dep) catch @panic("OOM");
-            if (!gop.found_existing) {
-                gop.value_ptr.* = workspace.dependency(b, spec.dep, .{
-                    .target = target,
-                    .optimize = optimize,
-                });
-            }
-            list.append(b.allocator, gop.value_ptr.*.artifact(spec.artifact)) catch @panic("OOM");
-        }
-
-        // Pure-Zig ESP-Hosted framing and RPC protobuf codec.
-        list.append(b.allocator, c6proto.artifact("ra8_c6proto")) catch @panic("OOM");
-
-        const core_prefixed_dep = workspace.dependency(b, "fw_core", .{
-            .target = target,
-            .optimize = optimize,
-            .abi_prefix = "ra8_",
-        });
-        const ra8p1_prefixed_dep = workspace.dependency(b, "ra8_board_ra8p1", .{
-            .target = target,
-            .optimize = optimize,
-            .abi_prefix = "ra8p1_test_",
-        });
-        const cache_store_dep = workspace.dependency(b, "fw_cache_store", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        const ra8_posix_dep = workspace.dependency(b, "ra8_posix", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        const fw_update_dep = workspace.dependency(b, "fw_update", .{
-            .target = target,
-            .optimize = optimize,
-        });
+        const dep_opts: workspace.Options = .{ .target = target, .optimize = optimize };
+        const fw_core_dep = workspace.dependency(b, "fw_core", dep_opts);
+        const ra8_hal_dep = workspace.dependency(b, "ra8_hal", dep_opts);
+        const ra8_posix_dep = workspace.dependency(b, "ra8_posix", dep_opts);
         const ra8_posix_test_dep = workspace.dependency(b, "ra8_posix", .{
             .target = target,
             .optimize = optimize,
             .posix_test = true,
         });
+        const fw_update_dep = workspace.dependency(b, "fw_update", dep_opts);
+        const fw_widget_dep = workspace.dependency(b, "fw_widget", dep_opts);
+        const fw_fs_mod = workspace.dependency(b, "fw_fs", dep_opts).module("fw_fs");
+        const fw_mem_mod = workspace.dependency(b, "fw_mem", dep_opts).module("fw_mem");
+        const fw_imgdec_mod = workspace.dependency(b, "fw_imgdec", dep_opts).module("fw_imgdec");
+        const fw_jpeg_mod = workspace.dependency(b, "fw_jpeg", dep_opts).module("fw_jpeg");
+        const fw_deflate_mod = workspace.dependency(b, "fw_deflate", dep_opts).module("fw_deflate");
 
         return .{
-            .standard = list.toOwnedSlice(b.allocator) catch @panic("OOM"),
-            .core_freestanding_prefixed = core_prefixed_dep.artifact("fw_core"),
-            .board_ra8p1_prefixed = ra8p1_prefixed_dep.artifact("ra8_board_ra8p1"),
-            .cache_store = cache_store_dep.artifact("fw_cache_store"),
-            .fw_fs = deps.get("fw_fs").?.artifact("fw_fs"),
-            .fw_core_zig = deps.get("fw_core").?.artifact("fw_core_zig"),
-            .fw_arch_armv8m = deps.get("fw_arch_armv8m").?.artifact("fw_arch_armv8m"),
-            .ra8_io = deps.get("ra8_io").?.artifact("ra8_io"),
-            .fw_mem = deps.get("fw_mem").?.artifact("fw_mem"),
-            .fw_if_fs = deps.get("if").?.artifact("if"),
-            .ra8_posix = ra8_posix_dep.artifact("ra8_posix"),
             .ra8_posix_mod = ra8_posix_dep.module("ra8_posix"),
-            .ra8_posix_test = ra8_posix_test_dep.artifact("ra8_posix"),
             .ra8_posix_test_mod = ra8_posix_test_dep.module("ra8_posix"),
-            .fw_wifi = deps.get("fw_wifi").?.artifact("fw_wifi"),
-            .ra8_nimble_c6link = deps.get("ra8_ble_host").?.artifact("ra8_nimble_c6link"),
-            .ra8_ble_host_dep = deps.get("ra8_ble_host").?,
-            .fw_app = deps.get("fw_app").?.artifact("fw_app"),
-            .ra8_devcfg = deps.get("ra8_devcfg").?.artifact("ra8_devcfg"),
-            .ra8_rot = deps.get("ra8_rot").?.artifact("ra8_rot"),
-            .ra8_dfu_boot = deps.get("ra8_dfu").?.artifact("ra8_dfu_boot"),
+            .ra8_board_ra8p1_mod = workspace.dependency(b, "ra8_board_ra8p1", dep_opts).module("ra8_board_ra8p1"),
+            .ra8_ble_host_dep = workspace.dependency(b, "ra8_ble_host", dep_opts),
             .fw_update_bundle = fw_update_dep.module("bundle"),
             .fw_update_pipeline = fw_update_dep.module("pipeline"),
-            .fw_core_mod = deps.get("fw_core").?.module("fw_core"),
-            .ra8_freestanding_prefixed_mod = core_prefixed_dep.module("ra8_freestanding"),
-            .ra8_board_ek_ra8d2_mod = deps.get("ra8_board_ek_ra8d2").?.module("ra8_board_ek_ra8d2"),
-            .compress_mod = deps.get("fw_compress").?.module("fw_compress"),
-            .deflate_mod = deps.get("fw_deflate").?.module("fw_deflate"),
-            .imgdec_mod = deps.get("fw_imgdec").?.module("fw_imgdec"),
-            .jpeg_mod = deps.get("fw_jpeg").?.module("fw_jpeg"),
-            .unarch_mod = deps.get("fw_unarch").?.module("fw_unarch"),
-            .mem_mod = deps.get("fw_mem").?.module("fw_mem"),
-            .fs_mod = deps.get("fw_fs").?.module("fw_fs"),
-            .fw_fs_mod = deps.get("fw_fs").?.module("fw_fs"),
-            .fw_box_mod = deps.get("fw_box").?.module("fw_box"),
-            .fw_ui_mod = deps.get("fw_ui").?.module("fw_ui"),
-            .fw_keyboard_mod = deps.get("fw_keyboard").?.module("fw_keyboard"),
-            .fw_ota_mod = deps.get("fw_ota").?.module("fw_ota"),
-            .fw_app_mod = deps.get("fw_app").?.module("fw_app"),
-            .fw_widget_mod = deps.get("fw_widget").?.module("fw_widget"),
-            .fw_wdt_supervisor_mod = deps.get("fw_wdt_supervisor").?.module("fw_wdt_supervisor"),
-            .fw_gfx_mod = deps.get("fw_gfx").?.module("fw_gfx"),
-            .fw_mem_mod = deps.get("fw_mem").?.module("fw_mem"),
-            .fw_imgdec_mod = deps.get("fw_imgdec").?.module("fw_imgdec"),
-            .fw_webp_mod = deps.get("fw_webp").?.module("fw_webp"),
-            .fw_jpeg_mod = deps.get("fw_jpeg").?.module("fw_jpeg"),
-            .fw_deflate_mod = deps.get("fw_deflate").?.module("fw_deflate"),
-            .widget_paint_abi_mod = deps.get("fw_widget").?.module("widget_paint_abi"),
-            .sdmmc_mod = deps.get("ra8_sdmmc_spi").?.module("ra8_sdmmc_spi"),
-            .ra8_hal_mod = deps.get("ra8_hal").?.module("ra8_hal"),
-            .ra8_regs_mod = deps.get("ra8_hal").?.module("ra8_regs"),
-            .fw_xml_mod = deps.get("fw_xml").?.module("fw_xml"),
-            .ra8_io_mod = deps.get("ra8_io").?.module("ra8_io"),
-            .ra8_usb_pal_mod = deps.get("ra8_usb_pal").?.module("ra8_usb_pal"),
+            .fw_core_mod = fw_core_dep.module("fw_core"),
+            .ra8_freestanding_prefixed_mod = fw_core_dep.module("ra8_freestanding"),
+            .ra8_board_ek_ra8d2_mod = workspace.dependency(b, "ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2"),
+            .compress_mod = workspace.dependency(b, "fw_compress", dep_opts).module("fw_compress"),
+            .deflate_mod = fw_deflate_mod,
+            .imgdec_mod = fw_imgdec_mod,
+            .jpeg_mod = fw_jpeg_mod,
+            .unarch_mod = workspace.dependency(b, "fw_unarch", dep_opts).module("fw_unarch"),
+            .mem_mod = fw_mem_mod,
+            .fs_mod = fw_fs_mod,
+            .fw_fs_mod = fw_fs_mod,
+            .fw_box_mod = workspace.dependency(b, "fw_box", dep_opts).module("fw_box"),
+            .fw_ui_mod = workspace.dependency(b, "fw_ui", dep_opts).module("fw_ui"),
+            .fw_keyboard_mod = workspace.dependency(b, "fw_keyboard", dep_opts).module("fw_keyboard"),
+            .fw_ota_mod = workspace.dependency(b, "fw_ota", dep_opts).module("fw_ota"),
+            .fw_app_mod = workspace.dependency(b, "fw_app", dep_opts).module("fw_app"),
+            .fw_widget_mod = fw_widget_dep.module("fw_widget"),
+            .fw_wdt_supervisor_mod = workspace.dependency(b, "fw_wdt_supervisor", dep_opts).module("fw_wdt_supervisor"),
+            .fw_gfx_mod = workspace.dependency(b, "fw_gfx", dep_opts).module("fw_gfx"),
+            .fw_mem_mod = fw_mem_mod,
+            .fw_imgdec_mod = fw_imgdec_mod,
+            .fw_webp_mod = workspace.dependency(b, "fw_webp", dep_opts).module("fw_webp"),
+            .fw_jpeg_mod = fw_jpeg_mod,
+            .fw_deflate_mod = fw_deflate_mod,
+            .widget_paint_abi_mod = fw_widget_dep.module("widget_paint_abi"),
+            .sdmmc_mod = workspace.dependency(b, "ra8_sdmmc_spi", dep_opts).module("ra8_sdmmc_spi"),
+            .ra8_hal_mod = ra8_hal_dep.module("ra8_hal"),
+            .ra8_regs_mod = ra8_hal_dep.module("ra8_regs"),
+            .fw_xml_mod = workspace.dependency(b, "fw_xml", dep_opts).module("fw_xml"),
+            .ra8_io_mod = workspace.dependency(b, "ra8_io", dep_opts).module("ra8_io"),
+            .ra8_usb_pal_mod = workspace.dependency(b, "ra8_usb_pal", dep_opts).module("ra8_usb_pal"),
+            .ra8_devcfg_mod = workspace.dependency(b, "ra8_devcfg", dep_opts).module("ra8_devcfg"),
+            .ra8_rot_mod = workspace.dependency(b, "ra8_rot", dep_opts).module("ra8_rot"),
         };
     }
 
@@ -281,19 +137,6 @@ pub const ZigArchives = struct {
         mod.addImport("fw_fs", self.fw_fs_mod);
     }
 
-    /// Link all standard host Zig archives (plus c6link protobuf soup) into `mod`.
-    pub fn linkAll(self: ZigArchives, mod: *std.Build.Module) void {
-        for (self.standard) |lib| {
-            mod.linkLibrary(lib);
-        }
-    }
-
-    /// Link all standard host Zig archives, swapping `fw_reflow_parse` (v1)
-    pub fn linkAllReflowV2(self: ZigArchives, mod: *std.Build.Module) void {
-        for (self.standard) |lib| {
-            if (std.mem.eql(u8, lib.name, "fw_reflow_parse")) {} else {
-                mod.linkLibrary(lib);
-            }
-        }
-    }
+    pub fn linkAll(_: ZigArchives, _: *std.Build.Module) void {}
+    pub fn linkAllReflowV2(_: ZigArchives, _: *std.Build.Module) void {}
 };

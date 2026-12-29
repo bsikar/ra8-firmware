@@ -84,15 +84,18 @@ const FwAudioSourcePdmState = extern struct {
     streaming: bool = false,
 };
 
-// COMPAT(@w5a-integrator): `buildC6CamServer` in `build/workspace/ra8_pkgs.zig`
-// does not yet wire `@import("fw_audio")` into `c6_camera_server`.
-extern fn fw_audio_source_stream_start(
+const fw_audio = @import("fw_audio");
+inline fn fw_audio_source_stream_start(
     source: ?*FwAudioSource,
     buffer: ?*const FwAudioBuffer,
     cb: ?FwAudioFrameCallback,
     ctx: ?*anyopaque,
-) callconv(.c) Ra8Err;
-extern fn fw_audio_source_stop(source: ?*FwAudioSource) callconv(.c) Ra8Err;
+) Ra8Err {
+    return fw_audio.sourceStreamStart(@ptrCast(@alignCast(source)), @ptrCast(@alignCast(buffer)), @ptrCast(cb), ctx);
+}
+inline fn fw_audio_source_stop(source: ?*FwAudioSource) Ra8Err {
+    return fw_audio.sourceStop(@ptrCast(@alignCast(source)));
+}
 
 var audio_source: FwAudioSource = undefined;
 var audio_state: FwAudioSourcePdmState = undefined;

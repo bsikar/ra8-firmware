@@ -8,7 +8,7 @@ const lvd_events = @import("../internal/lvd_events.zig");
 
 pub const ChannelMap = lvd_events.Map;
 
-pub extern var g_lvd_map: [4]ChannelMap;
+pub const g_lvd_map = @import("../lvd.zig").ra8_lvd_map;
 
 const LvdHw = struct {
     pub fn read8(_: @This(), a: usize) u8 {
@@ -18,8 +18,8 @@ const LvdHw = struct {
         @as(*volatile u8, @ptrFromInt(a)).* = v;
     }
 };
-pub const priv_ra8_lvd_internal_reject_hvd_after = lvd_mod.rejectHvdAfter;
-pub const priv_ra8_lvd_internal_set_ri_bit = lvd_mod.setRiBit;
+pub const rejectHvdAfter = lvd_mod.rejectHvdAfter;
+pub const setRiBit = lvd_mod.setRiBit;
 pub fn channelToIdx(channel: u8, out_idx: *u8) u16 {
     out_idx.* = lvd_mod.channelIdx(channel) orelse return lvd_mod.codes.invalid_arg;
     return lvd_mod.codes.ok;

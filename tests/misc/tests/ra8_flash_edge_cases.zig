@@ -115,14 +115,14 @@ test "flash config_set_write returns hw_timeout if MRDY never asserts" {
 }
 
 test "flash MC/DC: window_allows_pure AND" {
-    try std.testing.expect(hal.flash.priv_ra8_flash_internal_window_allows_pure(0x100, 16, 0, 0));
-    try std.testing.expect(hal.flash.priv_ra8_flash_internal_window_allows_pure(0xFFFFFFFF, 1, 0, 0));
+    try std.testing.expect(hal.flash.windowAllowsPure(0x100, 16, 0, 0));
+    try std.testing.expect(hal.flash.windowAllowsPure(0xFFFFFFFF, 1, 0, 0));
 
-    try std.testing.expect(hal.flash.priv_ra8_flash_internal_window_allows_pure(0x200, 16, 0x100, 0x300));
-    try std.testing.expect(!hal.flash.priv_ra8_flash_internal_window_allows_pure(0x50, 16, 0x100, 0x300));
+    try std.testing.expect(hal.flash.windowAllowsPure(0x200, 16, 0x100, 0x300));
+    try std.testing.expect(!hal.flash.windowAllowsPure(0x50, 16, 0x100, 0x300));
 
-    try std.testing.expect(!hal.flash.priv_ra8_flash_internal_window_allows_pure(0x2F0, 32, 0, 0x300));
-    try std.testing.expect(hal.flash.priv_ra8_flash_internal_window_allows_pure(0x2F0, 16, 0, 0x300));
+    try std.testing.expect(!hal.flash.windowAllowsPure(0x2F0, 32, 0, 0x300));
+    try std.testing.expect(hal.flash.windowAllowsPure(0x2F0, 16, 0, 0x300));
 }
 
 test "flash MC/DC: wait_buffer_ready AND (line 150)" {
@@ -131,32 +131,32 @@ test "flash MC/DC: wait_buffer_ready AND (line 150)" {
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(
         soc.flash.ra8_mrcps_mask_prgbsyc | soc.flash.ra8_mrcps_mask_abuffull,
     );
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitBufferReadyCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_prgbsyc);
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitBufferReadyCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_abuffull);
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitBufferReadyCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = 0;
-    try std.testing.expectEqual(err.ok, hal.flash.priv_ra8_flash_internal_wait_buffer_ready_call(2));
+    try std.testing.expectEqual(err.ok, hal.flash.waitBufferReadyCall(2));
 }
 
 test "flash MC/DC: wait_commit_done AND (line 181)" {
     mocks.ra8_fake_mmap_reset();
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = 0;
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitCommitDoneCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(
         soc.flash.ra8_mrcps_mask_abufemp | soc.flash.ra8_mrcps_mask_prgbsyc,
     );
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitCommitDoneCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_prgbsyc);
-    try std.testing.expectEqual(err.hw_timeout, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.waitCommitDoneCall(2));
 
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrcps)).* = @intCast(soc.flash.ra8_mrcps_mask_abufemp);
-    try std.testing.expectEqual(err.ok, hal.flash.priv_ra8_flash_internal_wait_commit_done_call(2));
+    try std.testing.expectEqual(err.ok, hal.flash.waitCommitDoneCall(2));
 }

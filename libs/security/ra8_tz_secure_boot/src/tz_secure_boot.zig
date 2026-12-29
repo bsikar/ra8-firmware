@@ -342,7 +342,3 @@ pub fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) regs.
         },
     }
 }
-
-comptime {
-    _ = @import("compat_exports.zig");
-}

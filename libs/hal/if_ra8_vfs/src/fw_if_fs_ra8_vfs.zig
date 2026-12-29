@@ -925,7 +925,3 @@ pub const ZigVfsAdapter = struct {
         return sp;
     }
 };
-
-comptime {
-    _ = @import("compat_exports.zig");
-}

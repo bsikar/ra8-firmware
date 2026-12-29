@@ -38,11 +38,21 @@ const RiicTargetCtx = struct {
     rx: [riic_target_buf_len]u8,
 };
 
-extern fn ra8_i2c_peripheral_attach_handler(channel: u8, func: EventFn, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_i2c_peripheral_init(channel: u8, cfg: *const I2cPeripheralCfg) callconv(.c) u16;
-extern fn ra8_i2c_peripheral_receive(channel: u8, buf: [*]u8, capacity: u32, out_received: *u32) callconv(.c) u16;
-extern fn ra8_i2c_peripheral_transmit(channel: u8, data: [*]const u8, len: u32, out_sent: *u32) callconv(.c) u16;
-extern fn ra8_i2c_peripheral_dispatch(channel: u8) callconv(.c) void;
+fn ra8_i2c_peripheral_attach_handler(channel: u8, func: EventFn, ctx: ?*anyopaque) u16 {
+    return hal.abi.ra8_i2c_peripheral_attach_handler(channel, @ptrCast(func), ctx);
+}
+fn ra8_i2c_peripheral_init(channel: u8, cfg: *const I2cPeripheralCfg) u16 {
+    return hal.abi.ra8_i2c_peripheral_init(channel, cfg);
+}
+fn ra8_i2c_peripheral_receive(channel: u8, buf: [*]u8, capacity: u32, out_received: *u32) u16 {
+    return hal.abi.ra8_i2c_peripheral_receive(channel, @ptrCast(buf), capacity, out_received);
+}
+fn ra8_i2c_peripheral_transmit(channel: u8, data: [*]const u8, len: u32, out_sent: *u32) u16 {
+    return hal.abi.ra8_i2c_peripheral_transmit(channel, @ptrCast(data), len, out_sent);
+}
+fn ra8_i2c_peripheral_dispatch(channel: u8) void {
+    hal.abi.ra8_i2c_peripheral_dispatch(channel);
+}
 
 const msg_armed = "riic-target: armed 0x42 poll-dispatch\r\n";
 const msg_rx = "riic-target: write serviced\r\n";

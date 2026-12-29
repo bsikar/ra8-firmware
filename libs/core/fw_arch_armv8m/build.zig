@@ -18,6 +18,9 @@ pub fn build(b: *std.Build) void {
     const image_build = target.result.os.tag == .freestanding;
     const unwind: ?std.lang.UnwindTables = if (image_build) .none else null;
 
+    const arch_opts = b.addOptions();
+    arch_opts.addOption(bool, "has_fw_core", false);
+    const arch_opts_mod = arch_opts.createModule();
     const fault_scb = b.createModule(.{
         .root_source_file = b.path("src/internal/scb.zig"),
         .target = target,
@@ -55,6 +58,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     scb_unit.addImport("fault_scb", fault_scb);
+    scb_unit.addImport("arch_options", arch_opts_mod);
 
     const systick_unit = b.createModule(.{
         .root_source_file = b.path("src/systick.zig"),
@@ -71,6 +75,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     exception_unit.addImport("fault_scb", fault_scb);
+    exception_unit.addImport("arch_options", arch_opts_mod);
     exception_unit.addImport("fault_record", fault_record);
     exception_unit.addImport("fault_decode", fault_decode);
     exception_unit.addImport("fault_halt", fault_halt);

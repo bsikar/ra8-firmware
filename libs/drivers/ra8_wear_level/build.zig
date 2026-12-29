@@ -49,11 +49,14 @@ pub fn build(b: *std.Build) void {
     fs_mod.addImport("fw_core", fw_core_mod);
     fs_mod.addImport("fw_fs", fw_fs_mod);
 
+    const wl_opts = b.addOptions();
+    wl_opts.addOption(bool, "has_board", false);
     const xspi_drv_mod = b.addModule("ra8_lx_xspi", .{
         .root_source_file = b.path("src/lx_nor_driver_ra8_xspi.zig"),
         .target = target,
         .optimize = optimize,
     });
+    xspi_drv_mod.addOptions("wear_level_options", wl_opts);
     xspi_drv_mod.addImport("ra8_wear_level", core_mod);
     xspi_drv_mod.addImport("fw_core", fw_core_mod);
     xspi_drv_mod.addImport("ra8_hal", ra8_hal_mod);

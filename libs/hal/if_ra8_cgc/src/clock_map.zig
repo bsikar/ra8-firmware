@@ -27,10 +27,10 @@ pub const Module = @import("fw_if_api").clock.Module;
 
 /// `fw_clock_ra8_row_t`.
 pub const Row = extern struct {
-    domain: u8,
-    gate: u16,
-    has_domain: bool,
-    has_gate: bool,
+    domain: u8 = 0,
+    gate: u16 = 0,
+    has_domain: bool = false,
+    has_gate: bool = false,
 };
 
 // The C header's placeholders for a row that carries no domain and no gate.

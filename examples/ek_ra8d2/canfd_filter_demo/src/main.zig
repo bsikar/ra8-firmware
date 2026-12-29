@@ -30,9 +30,13 @@ const Ra8CanfdFrame = extern struct {
     data: [64]u8 = @splat(0),
 };
 
-extern fn ra8_canfd_init(ch: u8) callconv(.c) u16;
+fn ra8_canfd_init(ch: u8) u16 {
+    return hal.abi.ra8_canfd_init(ch);
+}
 const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
-extern fn ra8_canfd_filter_set(slot: u16, id: u32, mask: u32, dlc: u8) callconv(.c) u16;
+fn ra8_canfd_filter_set(slot: u16, id: u32, mask: u32, dlc: u8) u16 {
+    return hal.abi.ra8_canfd_filter_set(slot, id, mask, dlc);
+}
 const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
 const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;
 const ra8_canfd_receive = hal.direct.ra8_canfd_receive;

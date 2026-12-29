@@ -11,8 +11,6 @@ const hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
 
-extern var g_dcp_last_err: u8;
-
 const t_nrdysts_all: u16 = 0xFFFF;
 const test_usb_speed_bogus: u16 = 9;
 const test_usb_pipe_ok: u16 = 1;
@@ -30,7 +28,7 @@ fn prep() void {
 test "ra8_usb_dcp_in_data rejects bogus speed and stamps g_dcp_last_err" {
     prep();
 
-    const dcp_err: *volatile u8 = @volatileCast(&g_dcp_last_err);
+    const dcp_err: *volatile u8 = @volatileCast(hal.usb.dcpLastErr());
     dcp_err.* = 0;
     const buf = [4]u8{ 0x11, 0x22, 0x33, 0x44 };
     try std.testing.expectEqual(

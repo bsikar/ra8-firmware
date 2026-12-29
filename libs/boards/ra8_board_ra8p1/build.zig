@@ -34,6 +34,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const zig_api_mod = b.addModule("ra8_board_ra8p1", .{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/zig_api.zig"),
         .target = target,
         .optimize = optimize,

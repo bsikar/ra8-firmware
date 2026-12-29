@@ -192,15 +192,15 @@ test "default_open propagates RX ring input failures" {
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.rx_depth = 1;
     try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 
     prep();
     st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.rx_pool = null;
     try std.testing.expectEqual(err.null_ptr, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 }
 
 test "default_open bad tx_depth" {
@@ -214,8 +214,8 @@ test "default_open bad tx_depth" {
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.tx_depth = 1;
     try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 }
 
 test "default_open bad tx_slot_bytes" {
@@ -229,8 +229,8 @@ test "default_open bad tx_slot_bytes" {
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.tx_slot_bytes = gwca_slot_bytes_over_max;
     try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 }
 
 test "default_open bad linkfix_count" {
@@ -244,8 +244,8 @@ test "default_open bad linkfix_count" {
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.linkfix_count = gwca_linkfix_over_max;
     try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_3, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_3, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 }
 
 test "default_open bad rx_queue_index" {
@@ -259,7 +259,7 @@ test "default_open bad rx_queue_index" {
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     st.rx_queue_index = gwca_queue_index_over_max;
     try std.testing.expectEqual(err.invalid_arg, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.openStep());
 }
 
 test "default_open happy path" {
@@ -272,7 +272,7 @@ test "default_open happy path" {
 
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_ok_3, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_ok_3, hal.eth_gwca.openStep());
     try std.testing.expectEqual(@as(u32, 0), st.rx_head);
     try std.testing.expectEqual(@as(u32, 0), st.tx_tail);
 }
@@ -292,6 +292,6 @@ test "default_open init saturation" {
 
     var st = makeValidState(&state_linkfix, &state_rx_chain, &state_rx_pool, &state_tx_chain, &state_tx_pool);
     try std.testing.expectEqual(err.invalid_state, hal.eth_gwca.ra8_eth_gwca_default_open(&st));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_pre_step);
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_open_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.preStep());
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.openStep());
 }

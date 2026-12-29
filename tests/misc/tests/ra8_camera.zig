@@ -346,7 +346,7 @@ test "camera CEU VBP overrides CPE" {
     state.initialized = true;
 
     var captured_bytes: u32 = 0;
-    try std.testing.expectEqual(c.hw_error, cam.ceuWaitForFrame(&state, &captured_bytes));
+    try std.testing.expectEqual(c.hw_error, @import("ra8_hal").abi.ceuWaitForFrame(&state, &captured_bytes));
     try std.testing.expectEqual(@as(u32, 0), captured_bytes);
     try std.testing.expectEqual(events, state.last_events);
 }

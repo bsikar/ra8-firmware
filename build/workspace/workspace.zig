@@ -133,9 +133,13 @@ pub const PkgBuilder = struct {
     }
 
     pub fn depMod(self: *PkgBuilder, dep_name: []const u8, mod_name: []const u8) *std.Build.Module {
+        const ns_dep = std.mem.eql(u8, dep_name, "ra8_hal") or
+            std.mem.eql(u8, dep_name, "ra8_usb_pal") or
+            std.mem.eql(u8, dep_name, "ra8_usb_core");
         return self.dependency(dep_name, .{
             .target = self.target,
             .optimize = self.optimize,
+            .periph_ns_alias = if (ns_dep) self.opts.periph_ns_alias else null,
         }).module(mod_name);
     }
 

@@ -179,7 +179,7 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
     demoPrint("[lx] done\r\n");
 }
 
-export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     _ = fw_wl_nor_initialize();
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&threadEntry), 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
@@ -191,6 +191,7 @@ pub fn main() void {
     if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[lx] booting RTOS + wear-levelling...\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

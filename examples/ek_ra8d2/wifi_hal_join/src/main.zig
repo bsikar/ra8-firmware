@@ -5,6 +5,7 @@
 
 const tx_rt = @import("ra8_c6proto").tx_types;
 const core_fw = @import("fw_core");
+const net_prov = @import("network_provision");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
@@ -93,8 +94,12 @@ fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) u16 {
 fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) u16 {
     return fw_wifi.abi.fw_wifi_c6link_setup(self, cfg, out_wcfg);
 }
-extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
-extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
+fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) u16 {
+    return net_prov.ra8_net_provision_receive(@ptrCast(uart), timeout_ms, @ptrCast(out));
+}
+fn ra8_net_provision_clear(creds: *Ra8NetCredentials) void {
+    net_prov.ra8_net_provision_clear(@ptrCast(creds));
+}
 const nx_ether_driver_c6_rx = nt.nx_ether_driver_c6_rx;
 
 var cpuclk_hz: u32 = 0;
@@ -287,7 +292,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     heartbeat(ok);
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -306,5 +311,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.wifi_hal_print_banner(cpuclk_hz, pclka_hz_val);
     console.wifi_hal_puts("wifi_hal: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

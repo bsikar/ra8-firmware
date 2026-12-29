@@ -106,7 +106,7 @@ pub const eth = struct {
     pub const coma = eth_api.coma;
     pub const gptp = eth_api.gptp;
     pub const mfwd = eth_api.mfwd;
-    pub const priv_ra8_rmac_phy_internal_speed_ok = eth_api.priv_ra8_rmac_phy_internal_speed_ok;
+    pub const rmacPhySpeedOk = eth_api.rmacPhySpeedOk;
     const impl = @import("internal/eth.zig");
     const rmac_impl = @import("internal/rmac.zig");
     const etha_impl = @import("internal/etha_life.zig");
@@ -135,6 +135,9 @@ pub const sau = struct {
     pub const Region = impl.Region;
     pub const Cfg = impl.Cfg;
 };
+
+pub const FakeMmioHooks = hal_common.FakeMmioHooks;
+pub const setFakeMmioHooks = hal_common.setFakeMmioHooks;
 
 pub const abi = struct {
     pub inline fn ra8_dma_dispatch_complete(_p0: u8) void {
@@ -299,6 +302,11 @@ pub const abi = struct {
         const target = @import("camera_source_ceu.zig").fw_camera_source_ceu_init;
         const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
         return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
+    }
+    pub inline fn ceuWaitForFrame(_p0: ?*anyopaque, _p1: ?*u32) Err {
+        const target = @import("camera_source_ceu.zig").waitForFrameCeu;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), _p1));
     }
     pub inline fn fw_camera_ov5640_open(_p0: ?*anyopaque, _p1: ?*anyopaque, _p2: ?*anyopaque, _p3: u8, _p4: ?*const anyopaque) Err {
         const target = @import("camera_ov5640_open.zig").fw_camera_ov5640_open;
@@ -487,6 +495,12 @@ pub const abi = struct {
     pub inline fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) Err {
         return direct.ra8_sci_spi_xfer(channel, tx, rx, len);
     }
+    pub inline fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) Err {
+        return @import("sci_spi.zig").ra8_sci_spi_xfer8(channel, tx, rx);
+    }
+    pub inline fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) Err {
+        return @import("spi_b_clock.zig").ra8_spi_set_clock(channel, baud_hz, pclka_hz);
+    }
 
     // RSIP / Flash / SAU / SRAM
     pub inline fn ra8_rsip_get_backend(_p0: u8) u8 {
@@ -642,12 +656,49 @@ pub const abi = struct {
     }
 
     // Cache / HW / SCB / Flash / USB / Display / Sensors / Security / Dual-core
+    // FPU probe & Ethos-U driver shim
+    pub inline fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) f64 {
+        return @import("fpu_probe.zig").ra8_fpu_dp_madd(a, b, c);
+    }
+    pub inline fn ethosu_reserve_driver() ?*anyopaque {
+        return @ptrCast(@import("ethosu.zig").ethosu_reserve_driver());
+    }
+    pub inline fn ethosu_invoke_v3(
+        drv: ?*anyopaque,
+        custom_data_ptr: ?*const anyopaque,
+        custom_data_size: i32,
+        base_addr: ?[*]const u64,
+        base_addr_size: ?[*]const usize,
+        num_base_addr: i32,
+        pmu_events: ?*anyopaque,
+    ) i32 {
+        const target = @import("ethosu.zig").ethosu_invoke_v3;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return target(
+            hal_common.coerceArg(P[0].?, drv),
+            hal_common.coerceArg(P[1].?, custom_data_ptr),
+            custom_data_size,
+            base_addr,
+            base_addr_size,
+            num_base_addr,
+            pmu_events,
+        );
+    }
+    pub inline fn ethosu_release_driver(drv: ?*anyopaque) void {
+        const target = @import("ethosu.zig").ethosu_release_driver;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        target(hal_common.coerceArg(P[0].?, drv));
+    }
+
+    pub const ra8_cache_dcache_invalidate_all = sys.cache.ra8_cache_dcache_invalidate_all;
+    pub const ra8_cache_icache_enable = sys.cache.ra8_cache_icache_enable;
+    pub const ra8_cache_dcache_enable = sys.cache.ra8_cache_dcache_enable;
     pub const ra8_cache_dcache_clean_by_addr = sys.cache.ra8_cache_dcache_clean_by_addr;
     pub const ra8_cache_dcache_invalidate_by_addr = sys.cache.ra8_cache_dcache_invalidate_by_addr;
     pub const ra8_cache_dcache_clean_invalidate_by_addr = sys.cache.ra8_cache_dcache_clean_invalidate_by_addr;
-    pub extern fn ra8_hw_dsb() callconv(.c) void;
-    pub extern fn ra8_hw_isb() callconv(.c) void;
-    pub extern fn ra8_scb_set_vtor(base: usize) callconv(.c) void;
+    pub const ra8_hw_dsb = hal_common.dsb;
+    pub const ra8_hw_isb = hal_common.isb;
+    pub const ra8_scb_set_vtor = hal_common.scbSetVtor;
     pub inline fn ra8_flash_open(cfg: ?*const anyopaque) Err {
         return direct.ra8_flash_open(cfg);
     }

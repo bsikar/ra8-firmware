@@ -60,8 +60,3 @@ pub const ra8_fake_world_reset = fake_world.reset;
 pub const ra8_fake_world_mark_ns = fake_world.markNs;
 pub const ra8_fake_world_mark_s = fake_world.markS;
 pub const ra8_fake_world_check_ns_range = fake_world.checkNsRange;
-
-comptime {
-    _ = host_asm_stub;
-    _ = fake_mmio;
-}

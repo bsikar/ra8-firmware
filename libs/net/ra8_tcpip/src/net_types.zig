@@ -174,6 +174,7 @@ pub const _txe_mutex_create = tx._txe_mutex_create;
 pub const _tx_mutex_delete = tx._tx_mutex_delete;
 pub const _tx_mutex_get = tx._tx_mutex_get;
 pub const _tx_mutex_put = tx._tx_mutex_put;
+pub const setAppDefine = tx.setAppDefine;
 pub const _tx_initialize_kernel_enter = tx._tx_initialize_kernel_enter;
 
 pub const NxNetifBackendOps = extern struct {

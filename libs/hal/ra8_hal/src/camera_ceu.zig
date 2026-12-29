@@ -132,12 +132,24 @@ comptime {
     std.debug.assert(@sizeOf(Buffers) == std.mem.alignForward(usize, (ptr_bytes * 8) + 4, ptr_bytes));
 }
 
+pub const Hooks = struct {
+    init: ?*const fn (*const Config) u16 = null,
+    deinit: ?*const fn () u16 = null,
+    reset: ?*const fn () u16 = null,
+    clear_status: ?*const fn (u32) u16 = null,
+    status_snapshot: ?*const fn (*Status) u16 = null,
+    capture_start_ex: ?*const fn (*const Buffers) u16 = null,
+};
+
+var hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    hooks = next;
+}
+
 /// Claim the CEU and program one capture descriptor: Closed to Idle.
 pub inline fn ra8_ceu_init(_p0: *const Config) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (*const Config) callconv(.c) u16, .{ .name = "ra8_ceu_init" });
-        return ext(_p0);
-    }
+    if (hooks.init) |cb| return cb(_p0);
     const target = @import("ceu.zig").ra8_ceu_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
@@ -145,30 +157,21 @@ pub inline fn ra8_ceu_init(_p0: *const Config) u16 {
 
 /// Release the CEU claim: Idle to Closed.
 pub inline fn ra8_ceu_deinit() u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_ceu_deinit" });
-        return ext();
-    }
+    if (hooks.deinit) |cb| return cb();
     const target = @import("ceu.zig").ra8_ceu_deinit;
     return common.coerceRet(u16, target());
 }
 
 /// Software-reset an in-flight capture: Capturing to Idle.
 pub inline fn ra8_ceu_reset() u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_ceu_reset" });
-        return ext();
-    }
+    if (hooks.reset) |cb| return cb();
     const target = @import("ceu.zig").ra8_ceu_reset;
     return common.coerceRet(u16, target());
 }
 
 /// Clear the named CETCR event latches.
 pub inline fn ra8_ceu_clear_status(_p0: u32) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u32) callconv(.c) u16, .{ .name = "ra8_ceu_clear_status" });
-        return ext(_p0);
-    }
+    if (hooks.clear_status) |cb| return cb(_p0);
     const target = @import("ceu.zig").ra8_ceu_clear_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
@@ -176,10 +179,7 @@ pub inline fn ra8_ceu_clear_status(_p0: u32) u16 {
 
 /// Copy the sticky CETCR latches into caller-owned storage.
 pub inline fn ra8_ceu_status_snapshot(_p0: *Status) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (*Status) callconv(.c) u16, .{ .name = "ra8_ceu_status_snapshot" });
-        return ext(_p0);
-    }
+    if (hooks.status_snapshot) |cb| return cb(_p0);
     const target = @import("ceu.zig").ra8_ceu_status_snapshot;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
@@ -187,10 +187,7 @@ pub inline fn ra8_ceu_status_snapshot(_p0: *Status) u16 {
 
 /// Program a capture buffer bundle and start one capture: Idle to Capturing.
 pub inline fn ra8_ceu_capture_start_ex(_p0: *const Buffers) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (*const Buffers) callconv(.c) u16, .{ .name = "ra8_ceu_capture_start_ex" });
-        return ext(_p0);
-    }
+    if (hooks.capture_start_ex) |cb| return cb(_p0);
     const target = @import("ceu.zig").ra8_ceu_capture_start_ex;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));

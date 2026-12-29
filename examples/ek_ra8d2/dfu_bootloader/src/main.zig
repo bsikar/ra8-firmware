@@ -199,8 +199,9 @@ fn ra8_dfu_slot_valid(slot: Ra8DfuSlot) bool {
 fn ra8_dfu_read_header(slot: Ra8DfuSlot, out_hdr: *Ra8DfuImgHdr) Ra8Err {
     return dfu.abi.ra8_dfu_read_header(@fromBackingInt(slot), @ptrCast(@alignCast(out_hdr)));
 }
-extern fn ra8_dfu_launch(base: usize, img_len: u32, entry: u32) void;
-extern fn ra8_dfu_launch_trial(base: usize, img_len: u32, entry: u32) void;
+const rot_launch = @import("ra8_rot_launch");
+const ra8_dfu_launch = rot_launch.launch;
+const ra8_dfu_launch_trial = rot_launch.launchTrial;
 fn ra8_dfu_boot_state_read(out_state: *Ra8DfuBootState) Ra8Err {
     return dfu.abi.ra8_dfu_boot_state_read(@ptrCast(@alignCast(out_state)));
 }
@@ -390,7 +391,7 @@ fn blc_device_worker(arg: u32) callconv(.c) void {
     }
 }
 
-export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     tx_kernel_up = true;
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &device_thread_name, @ptrCast(&blc_device_worker), 0, &device_stack, blc_thread_stack, blc_dev_priority, blc_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
@@ -517,6 +518,7 @@ pub fn main() noreturn {
     blc_attach_bundle_hooks();
     _ = blc_print("dfu-bootloader: no bootable slot -- entering DFU\r\n");
     ra8_dfu_device_set_target(plan.dfu_target);
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     blc_panic_halt();
 }

@@ -378,7 +378,7 @@ fn dfu_host_worker(arg: u32) callconv(.c) void {
     }
 }
 
-export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
     _ = first_unused_memory;
     tx_kernel_up = true;
@@ -414,6 +414,7 @@ fn dfu_setup_or_halt() void {
 pub fn main() noreturn {
     dfu_setup_or_halt();
     hal.isr.enableGlobals();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     dfu_panic_halt();
 }

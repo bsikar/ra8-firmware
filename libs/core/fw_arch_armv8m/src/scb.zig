@@ -5,6 +5,7 @@
 //! Temporary C-ABI compatibility exports live in `compat_exports.zig`.
 
 const scb = @import("fault_scb");
+const arch_options = @import("arch_options");
 
 pub const FaultStatus = scb.FaultStatus;
 pub const readFaultStatus = scb.readFaultStatus;
@@ -20,19 +21,14 @@ pub fn setLogErrorHook(hook: ?ErrorLogFn) void {
     log_error_hook = hook;
 }
 
-/// Emit an error diagnostic via the injected hook, falling back to weak
-/// `ra8_log_emit_error` until W5C wires `fw_core.Logger` directly.
+/// Emit an error diagnostic via the injected hook or direct `fw_core.log`.
 pub fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
     if (log_error_hook) |hook| {
         hook(tag_str, message);
         return;
     }
-    if (comptime !@import("builtin").is_test) {
-        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8) callconv(.c) void, .{
-            .name = "ra8_log_emit_error",
-            .linkage = .weak,
-        });
-        if (sym) |f| f(tag_str, message);
+    if (comptime arch_options.has_fw_core) {
+        @import("fw_core").log.emitError(tag_str, message);
     }
 }
 

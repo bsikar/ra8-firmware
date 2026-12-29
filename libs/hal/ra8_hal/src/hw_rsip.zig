@@ -15,7 +15,7 @@ const tag: [:0]const u8 = "RSIP";
 const ki_tag: [:0]const u8 = "RSIP_KI";
 pub const guarded = options.insecure_stub_crypto or options.off_target;
 
-extern fn fw_ct_equal(a: *const anyopaque, b: *const anyopaque, len: usize) bool;
+const fw_ct_equal = common.ctEqual;
 
 pub const Hw = struct {
     fn reg32(off: u16) *volatile u32 {

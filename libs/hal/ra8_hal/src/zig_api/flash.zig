@@ -5,10 +5,18 @@
 
 pub const maci_log_cap: usize = 32;
 
-pub extern var g_ra8_flash_maci_cmd8_log: [maci_log_cap]u8;
-pub extern var g_ra8_flash_maci_cmd8_len: u32;
-pub extern var g_ra8_flash_maci_cmd16_log: [maci_log_cap]u16;
-pub extern var g_ra8_flash_maci_cmd16_len: u32;
+pub fn maciCmd8Log() *[maci_log_cap]u8 {
+    return @import("../flash.zig").maci_cmd8_log_slot.ptr();
+}
+pub fn maciCmd8Len() *u32 {
+    return @import("../flash.zig").maci_cmd8_len_slot.ptr();
+}
+pub fn maciCmd16Log() *[maci_log_cap]u16 {
+    return @import("../flash.zig").maci_cmd16_log_slot.ptr();
+}
+pub fn maciCmd16Len() *u32 {
+    return @import("../flash.zig").maci_cmd16_len_slot.ptr();
+}
 
 pub inline fn ra8_flash_internal_maci_log_reset() void {
     const target = @import("../flash.zig").maciLogReset;
@@ -16,7 +24,7 @@ pub inline fn ra8_flash_internal_maci_log_reset() void {
 }
 const flash_mod = @import("../internal/flash.zig");
 const common_mod = @import("../hal_common.zig");
-pub fn priv_ra8_flash_internal_wait_buffer_ready_call(limit: u32) u16 {
+pub fn waitBufferReadyCall(limit: u32) u16 {
     const reg: *volatile u8 = @ptrFromInt(flash_mod.regAddr(flash_mod.off_mrcps));
     var i: u32 = 0;
     while (i < limit) : (i += 1) {
@@ -24,7 +32,7 @@ pub fn priv_ra8_flash_internal_wait_buffer_ready_call(limit: u32) u16 {
     }
     return common_mod.err_hw_timeout;
 }
-pub fn priv_ra8_flash_internal_wait_commit_done_call(limit: u32) u16 {
+pub fn waitCommitDoneCall(limit: u32) u16 {
     const reg: *volatile u8 = @ptrFromInt(flash_mod.regAddr(flash_mod.off_mrcps));
     var i: u32 = 0;
     while (i < limit) : (i += 1) {
@@ -32,4 +40,4 @@ pub fn priv_ra8_flash_internal_wait_commit_done_call(limit: u32) u16 {
     }
     return common_mod.err_hw_timeout;
 }
-pub const priv_ra8_flash_internal_window_allows_pure = flash_mod.windowAllows;
+pub const windowAllowsPure = flash_mod.windowAllows;

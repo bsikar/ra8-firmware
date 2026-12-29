@@ -57,10 +57,18 @@ comptime {
     if (@sizeOf(Ra8SramStatus) != 36) @compileError("ra8_sram_status_t");
 }
 
-extern fn ra8_sram_init(cfg: *const Ra8SramConfig) callconv(.c) Ra8Err;
-extern fn ra8_sram_self_test(bank: u8, offset: u32, two_bit: bool, out_caught: *bool) callconv(.c) Ra8Err;
-extern fn ra8_sram_get_status(out_st: *Ra8SramStatus) callconv(.c) Ra8Err;
-extern fn ra8_sram_clear_status(esr_mask: u16) callconv(.c) Ra8Err;
+fn ra8_sram_init(cfg: *const Ra8SramConfig) Ra8Err {
+    return hal.abi.ra8_sram_init(cfg);
+}
+fn ra8_sram_self_test(bank: u8, offset: u32, two_bit: bool, out_caught: *bool) Ra8Err {
+    return hal.abi.ra8_sram_self_test(bank, offset, two_bit, out_caught);
+}
+fn ra8_sram_get_status(out_st: *Ra8SramStatus) Ra8Err {
+    return hal.abi.ra8_sram_get_status(out_st);
+}
+fn ra8_sram_clear_status(esr_mask: u16) Ra8Err {
+    return hal.abi.ra8_sram_clear_status(esr_mask);
+}
 
 pub export var g_mecc_1bit_caught: u32 = 0;
 pub export var g_mecc_2bit_caught: u32 = 0;

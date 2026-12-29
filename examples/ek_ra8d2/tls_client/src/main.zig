@@ -128,6 +128,7 @@ fn fw_tls_crypto_init() PsaStatus {
 }
 
 inline fn _tx_initialize_kernel_enter() noreturn {
+    net_types.setAppDefine(&txApplicationDefine);
     net_types._tx_initialize_kernel_enter();
     while (true) {}
 }
@@ -512,7 +513,7 @@ fn demoThreadEntry(_: u32) callconv(.c) void {
     demoPrint("[tls] done\r\n");
 }
 
-pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(_: ?*anyopaque) void {
     _ = tx_rt._tx_byte_pool_create(@ptrCast(@alignCast(&byte_pool)), &byte_pool_name, &byte_pool_memory, @intCast(byte_pool_memory.len));
     _nx_system_initialize();
     _ = _txe_thread_create(&demo_thread, &thread_name, demoThreadEntry, 0, &demo_stack, @intCast(demo_stack.len), demo_app_thread_pri, demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));

@@ -34,7 +34,7 @@ fn uartLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 }
 
 // Permanent TrustZone CMSE NSC entry veneer (AAPCS across SG gateway).
-fn periphInit() callconv(.c) abi.Err {
+pub fn periphInit() callconv(.c) abi.Err {
     if (s_initialized) return abi.ok;
 
     var err = ra8_mstp_init();

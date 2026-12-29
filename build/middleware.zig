@@ -25,15 +25,7 @@ pub const Middleware = struct {
 
 pub const fw_rtos: Middleware = .{
     .name = "fw_rtos",
-    .zig_sources = &.{
-        .{ .path = "libs/os/fw_rtos/src/runtime.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
-    },
     .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
-    .link_options = &.{
-        "-Wl,--undefined=_tx_timer_interrupt",
-        "-Wl,--undefined=g_ra8_rtos_systick_ready",
-        "-Wl,--undefined=g_ra8_threadx_systick_ready",
-    },
 };
 
 pub const usbx: Middleware = .{
@@ -46,49 +38,35 @@ pub const levelx_standalone: Middleware = .{
     .name = "levelx_standalone",
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
 };
 
 pub const levelx: Middleware = .{
     .name = "levelx",
     .requires = &.{"fw_rtos"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
-    .zig_sources = &.{.{
-        .path = "libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
-        .cpu = &std.Target.arm.cpu.cortex_m85,
-    }},
 };
 
 pub const netxduo: Middleware = .{
     .name = "netxduo",
     .requires = &.{"fw_rtos"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_runtime" }},
 };
 
 pub const mbedtls: Middleware = .{
     .name = "mbedtls",
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
 };
 
 pub const esp_hosted: Middleware = .{
     .name = "esp_hosted",
     .requires = &.{"fw_rtos"},
     .link_objects = true,
-    .zig_archives = &.{
-        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto" },
-        .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
-    },
-    .zig_libraries = &.{"ra8_io"},
 };
 
 pub const nimble: Middleware = .{
     .name = "nimble",
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .requires = &.{"fw_rtos"},
-    .zig_archives = &.{.{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_runtime" }},
     .zig_sources = &.{},
     .link_objects = true,
 };
@@ -181,9 +159,14 @@ fn addZigObject(b: *std.Build, source: ZigSource) std.Build.LazyPath {
         const root = @import("root");
         if (comptime @hasDecl(root, "dependencies")) {
             const dep_args: workspace.Options = .{ .target = target, .optimize = .ReleaseSmall };
+            const wl_opts = b.addOptions();
+            wl_opts.addOption(bool, "has_board", true);
+            module.addOptions("wear_level_options", wl_opts);
+            module.addImport("ra8_wear_level", workspace.dependency(b, "ra8_wear_level", dep_args).module("ra8_wear_level"));
             module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
             module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
             module.addImport("ra8_regs", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_regs"));
+            module.addImport("ra8_board_ek_ra8d2", workspace.dependency(b, "ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
         }
     }
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });

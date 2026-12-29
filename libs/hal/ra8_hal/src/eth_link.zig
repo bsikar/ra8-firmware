@@ -32,7 +32,7 @@ inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = common.delayMs;
 
 pub const ra8_eth_phy_bmsr_after_wait_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_phy_bmsr_after_wait", 0);
 pub const ra8_eth_anlpar_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_anlpar", 0);

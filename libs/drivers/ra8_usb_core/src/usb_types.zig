@@ -87,19 +87,106 @@ pub const UX_THREAD_PRIORITY_CLASS: u32 = 20;
 pub const TxSemaphore = [if (is_64) 12 else 7]usize;
 pub const TxThread = [if (is_64) 48 else 44]usize;
 
-pub const rtos_compat = @import("rtos_compat.zig");
-pub const RtosOps = rtos_compat.RtosOps;
-pub const setRtosOps = rtos_compat.setRtosOps;
-pub const resetRtosOps = rtos_compat.resetRtosOps;
+const usb_rtos_opts = @import("usb_rtos_options");
+pub const ThreadEntryFn = *const fn (usize) callconv(.c) void;
 
-pub const _tx_semaphore_create = rtos_compat.semaphoreCreate;
-pub const _tx_semaphore_delete = rtos_compat.semaphoreDelete;
-pub const _tx_semaphore_put = rtos_compat.semaphorePut;
-pub const _tx_semaphore_get = rtos_compat.semaphoreGet;
-pub const _tx_thread_create = rtos_compat.threadCreate;
-pub const _tx_thread_terminate = rtos_compat.threadTerminate;
-pub const _tx_thread_delete = rtos_compat.threadDelete;
-pub const _tx_thread_sleep = rtos_compat.threadSleep;
+pub const RtosOps = struct {
+    semaphore_create: ?*const fn (*TxSemaphore, [*:0]u8, usize) u32 = null,
+    semaphore_delete: ?*const fn (*TxSemaphore) u32 = null,
+    semaphore_put: ?*const fn (*TxSemaphore) u32 = null,
+    semaphore_get: ?*const fn (*TxSemaphore, usize) u32 = null,
+    thread_create: ?*const fn (*TxThread, [*:0]u8, ThreadEntryFn, usize, ?*anyopaque, usize, u32, u32, usize, u32) u32 = null,
+    thread_terminate: ?*const fn (*TxThread) u32 = null,
+    thread_delete: ?*const fn (*TxThread) u32 = null,
+    thread_sleep: ?*const fn (usize) u32 = null,
+};
+
+var rtos_ops: RtosOps = .{};
+
+pub fn setRtosOps(next: RtosOps) void {
+    rtos_ops = next;
+}
+
+pub fn resetRtosOps() void {
+    rtos_ops = .{};
+}
+
+pub fn _tx_semaphore_create(sem: *TxSemaphore, name: [*:0]u8, initial_count: usize) u32 {
+    if (rtos_ops.semaphore_create) |f| return f(sem, name, initial_count);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime").sync._tx_semaphore_create(@ptrCast(@alignCast(sem)), name, initial_count);
+    }
+    return 0;
+}
+
+pub fn _tx_semaphore_delete(sem: *TxSemaphore) u32 {
+    if (rtos_ops.semaphore_delete) |f| return f(sem);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime").sync._tx_semaphore_delete(@ptrCast(@alignCast(sem)));
+    }
+    return 0;
+}
+
+pub fn _tx_semaphore_put(sem: *TxSemaphore) u32 {
+    if (rtos_ops.semaphore_put) |f| return f(sem);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime").sync._tx_semaphore_put(@ptrCast(@alignCast(sem)));
+    }
+    return 0;
+}
+
+pub fn _tx_semaphore_get(sem: *TxSemaphore, wait_opt: usize) u32 {
+    if (rtos_ops.semaphore_get) |f| return f(sem, wait_opt);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime").sync._tx_semaphore_get(@ptrCast(@alignCast(sem)), wait_opt);
+    }
+    return 0;
+}
+
+pub fn _tx_thread_create(
+    thread: *TxThread,
+    name: [*:0]u8,
+    entry_fn: ThreadEntryFn,
+    entry_input: usize,
+    stack_start: ?*anyopaque,
+    stack_size: usize,
+    priority: u32,
+    preempt_threshold: u32,
+    time_slice: usize,
+    auto_start: u32,
+) u32 {
+    if (rtos_ops.thread_create) |f| {
+        return f(thread, name, entry_fn, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
+    }
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime")._tx_thread_create(@ptrCast(@alignCast(thread)), name, entry_fn, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
+    }
+    return 0;
+}
+
+pub fn _tx_thread_terminate(thread: *TxThread) u32 {
+    if (rtos_ops.thread_terminate) |f| return f(thread);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime")._tx_thread_terminate(@ptrCast(@alignCast(thread)));
+    }
+    return 0;
+}
+
+pub fn _tx_thread_delete(thread: *TxThread) u32 {
+    if (rtos_ops.thread_delete) |f| return f(thread);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime")._tx_thread_delete(@ptrCast(@alignCast(thread)));
+    }
+    return 0;
+}
+
+pub fn _tx_thread_sleep(ticks: usize) u32 {
+    if (rtos_ops.thread_sleep) |f| return f(ticks);
+    if (comptime usb_rtos_opts.has_rtos_runtime) {
+        return @import("rtos_runtime")._tx_thread_sleep(ticks);
+    }
+    return 0;
+}
 
 pub const UxEndpointDescriptor = extern struct {
     bLength: u8 = 0,

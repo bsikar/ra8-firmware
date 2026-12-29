@@ -30,8 +30,15 @@ pub const devsel_shift: u16 = 12;
 pub const devsel_field_mask: u16 = 0x000F;
 pub const pipemaxp_mxps: u16 = 0x07FF;
 
-pub extern var g_usb_hmsc_state: HmscState;
-pub extern var g_usb_pmsc_state: PmscState;
+pub fn hmscState() *HmscState {
+    return @import("../usb_hmsc.zig").g_usb_hmsc_state_slot.ptr();
+}
+pub fn pmscState() *PmscState {
+    return @import("../usb_pmsc.zig").g_usb_pmsc_state_slot.ptr();
+}
+pub fn dcpLastErr() *u8 {
+    return @import("../usb_xfer.zig").g_dcp_last_err_slot.ptr();
+}
 
 pub inline fn ra8_usb_cdc_test_apply_line_coding(_p0: ?[*]const u8, _p1: u16) void {
     const target = @import("../usb_cdc.zig").ra8_usb_cdc_test_apply_line_coding;
@@ -42,12 +49,12 @@ const pmsc_scsi_unit = @import("../usb_pmsc_scsi.zig");
 pub fn zeroBytes(dst: [*]u8, len: u32) void {
     @memset(dst[0..len], 0);
 }
-pub const priv_handle_inquiry = pmsc_scsi_unit.handleInquiry;
-pub const priv_handle_read_capacity = pmsc_scsi_unit.handleReadCapacity;
-pub const priv_handle_request_sense = pmsc_scsi_unit.handleRequestSense;
-pub const priv_handle_mode_sense = pmsc_scsi_unit.handleModeSense;
-pub const priv_handle_read10 = pmsc_scsi_unit.handleRead10;
-pub const priv_handle_write10 = pmsc_scsi_unit.handleWrite10;
+pub const handleInquiry = pmsc_scsi_unit.handleInquiry;
+pub const handleReadCapacity = pmsc_scsi_unit.handleReadCapacity;
+pub const handleRequestSense = pmsc_scsi_unit.handleRequestSense;
+pub const handleModeSense = pmsc_scsi_unit.handleModeSense;
+pub const handleRead10 = pmsc_scsi_unit.handleRead10;
+pub const handleWrite10 = pmsc_scsi_unit.handleWrite10;
 
 pub const speed_fs: u8 = 0;
 pub const speed_hs: u8 = 1;

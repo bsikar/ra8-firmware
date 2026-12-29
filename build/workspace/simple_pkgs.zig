@@ -38,7 +38,6 @@ const SimpleSpec = struct {
     off_target_opt: bool = false,
     insecure_stub_opt: bool = false,
     freestanding_check: bool = false,
-    shared_archive_state: bool = false,
 };
 
 const simple_table = [_]SimpleSpec{
@@ -187,10 +186,8 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/security/fw_secure_app",
         .mod_src = "src/fw_secure_app.zig",
         .mod_target_bound = true,
-        .lib_src = "src/secure_app.zig",
         .off_target_opt = true,
         .insecure_stub_opt = true,
-        .shared_archive_state = true,
     },
     .{
         .name = "fw_touch_cal",
@@ -275,11 +272,11 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/hal/ra8_mpu",
         .mod_src = "src/ra8_mpu.zig",
         .mod_target_bound = true,
-        .lib_src = "src/mpu.zig",
-        .lib_deps = &.{
+        .mod_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
+        .lib_uses_mod = true,
         .off_target_opt = true,
     },
     .{
@@ -296,7 +293,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .shared_archive_state = true,
     },
     .{
         .name = "ra8_net_pal",
@@ -307,12 +303,8 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .lib_src = "src/net_pal.zig",
-        .lib_deps = &.{
-            .{ .dep = "fw_core", .mod = "fw_core" },
-            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
-        },
-        .shared_archive_state = true,
+        .lib_uses_mod = true,
+        .off_target_opt = true,
     },
     .{
         .name = "ra8_sdmmc_spi",
@@ -328,7 +320,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .shared_archive_state = true,
     },
     .{
         .name = "ra8_sdfont",
@@ -384,17 +375,15 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
             for (s.mod_deps) |d| {
                 primary_mod.addImport(d.as orelse d.mod, pb.depMod(d.dep, d.mod));
             }
-            if (s.off_target_opt or s.insecure_stub_opt or s.shared_archive_state) {
+            if (s.off_target_opt or s.insecure_stub_opt) {
                 const mod_opts = pb.b.addOptions();
+                mod_opts.addOption([]const u8, "pkg_id", s.name);
                 if (s.off_target_opt) {
                     mod_opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
+                    mod_opts.addOption(bool, "use_fake_bus", false);
                 }
                 if (s.insecure_stub_opt) {
                     mod_opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
-                }
-                if (s.shared_archive_state) {
-                    mod_opts.addOption([]const u8, "pkg", s.name);
-                    mod_opts.addOption(bool, "use_archive_state", true);
                 }
                 primary_mod.addOptions("build_config", mod_opts);
             }
@@ -415,17 +404,15 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                 for (s.lib_deps) |d| {
                     m.addImport(d.as orelse d.mod, pb.depMod(d.dep, d.mod));
                 }
-                if (s.off_target_opt or s.insecure_stub_opt or s.shared_archive_state) {
+                if (s.off_target_opt or s.insecure_stub_opt) {
                     const opts = pb.b.addOptions();
+                    opts.addOption([]const u8, "pkg_id", s.name);
                     if (s.off_target_opt) {
                         opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
+                        opts.addOption(bool, "use_fake_bus", false);
                     }
                     if (s.insecure_stub_opt) {
                         opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
-                    }
-                    if (s.shared_archive_state) {
-                        opts.addOption([]const u8, "pkg", s.name);
-                        opts.addOption(bool, "use_archive_state", false);
                     }
                     m.addOptions("build_config", opts);
                 }

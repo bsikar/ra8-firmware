@@ -6,7 +6,6 @@
 //! logger as link-time seams so host suites substitute their own.
 
 const builtin = @import("builtin");
-const build_config = @import("build_config");
 const std = @import("std");
 const core = @import("internal/root.zig");
 
@@ -61,11 +60,7 @@ const State = struct {
 };
 
 var local_state: State = .{};
-const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
-extern fn ra8_usb_pal_state() callconv(.c) *State;
-
 fn getState() *State {
-    if (comptime use_archive_state) return ra8_usb_pal_state();
     return &local_state;
 }
 
@@ -300,24 +295,6 @@ pub fn testState() *State {
 pub fn testUsbEventHandler() UsbEventFn {
     if (!@import("builtin").is_test) @compileError("test-only");
     return internalUsbEvent;
-}
-
-fn bridgeState() callconv(.c) *State {
-    return &local_state;
-}
-
-comptime {
-    if (!builtin.is_test) {
-        if (use_archive_state) {
-            @export(&bridgeState, .{ .name = "ra8_usb_pal_state", .linkage = .weak });
-        } else {
-            @export(&ra8_usb_pal_init, .{ .name = "ra8_usb_pal_init" });
-            @export(&ra8_usb_pal_ep_open, .{ .name = "ra8_usb_pal_ep_open" });
-            @export(&ra8_usb_pal_ep_send, .{ .name = "ra8_usb_pal_ep_send" });
-            @export(&ra8_usb_pal_ep_recv, .{ .name = "ra8_usb_pal_ep_recv" });
-            @export(&bridgeState, .{ .name = "ra8_usb_pal_state" });
-        }
-    }
 }
 
 test "shouldDispatchEvent covers all three MC/DC vectors" {

@@ -5,6 +5,7 @@
 
 const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
+const net_prov = @import("network_provision");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -166,8 +167,12 @@ fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) u16 {
 fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) callconv(.c) void {
     nt.nx_ether_driver_c6_rx(ctx, frame, len);
 }
-extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
-extern fn ra8_net_provision_clear(credentials: *Ra8NetCredentials) callconv(.c) void;
+fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) u16 {
+    return net_prov.ra8_net_provision_receive(@ptrCast(uart), timeout_ms, @ptrCast(out));
+}
+fn ra8_net_provision_clear(credentials: *Ra8NetCredentials) void {
+    net_prov.ra8_net_provision_clear(@ptrCast(credentials));
+}
 
 var cpuclk_hz: u32 = 0;
 var pclka_hz_val: u32 = 0;
@@ -379,7 +384,7 @@ fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
     c6JoinHeartbeat(ok);
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -398,6 +403,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_join_print_banner(cpuclk_hz, pclka_hz_val);
     con.c6_join_puts("c6_join: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     c6JoinPanicHalt();
 }

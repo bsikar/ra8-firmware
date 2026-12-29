@@ -521,10 +521,10 @@ test "step from DATA_TX advances to CSW_TX" {
         fw_err.ok,
         hal.abi.ra8_usb_pmsc_dispatch_command(&data, test_pmsc_buf_capacity, &data_len, &status),
     );
-    try std.testing.expectEqual(hal.usb.pmsc_state_data_tx, hal.usb.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_data_tx, hal.usb.pmscState().bot_state);
 
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.pmscState().bot_state);
 }
 
 test "step from CSW_TX rewinds to IDLE" {
@@ -538,10 +538,10 @@ test "step from CSW_TX rewinds to IDLE" {
     bad_cbw[2] = t_bad_sig_b2;
     bad_cbw[3] = t_bad_sig_b3;
     try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pmsc_feed_cbw(&bad_cbw));
-    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.pmscState().bot_state);
 
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(hal.usb.pmsc_state_idle, hal.usb.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_idle, hal.usb.pmscState().bot_state);
 }
 
 test "init maps a device_init failure to hw_init_failed" {

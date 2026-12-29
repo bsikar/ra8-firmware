@@ -6,7 +6,206 @@
 //! `ra8_tcpip`.
 
 const builtin = @import("builtin");
-const compat = @import("tx_compat_exports.zig").tx;
+const tx_opts = @import("tx_types_options");
+
+const compat = struct {
+    const t = @This();
+    const use_rtos = tx_opts.rtos_backend == 1;
+    const use_posix = tx_opts.rtos_backend == 2;
+
+    fn rt() type {
+        return if (use_rtos) @import("rtos_runtime") else @import("posix_runtime");
+    }
+
+    pub fn threadCreate(
+        thread_ptr: ?*TxThread,
+        name_ptr: ?[*:0]CHAR,
+        entry_function: ?*const fn (ULONG) callconv(.c) void,
+        entry_input: ULONG,
+        stack_start: ?*anyopaque,
+        stack_size: ULONG,
+        priority: UINT,
+        preempt_threshold: UINT,
+        time_slice: ULONG,
+        auto_start: UINT,
+    ) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt()._tx_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
+    }
+    pub fn txeThreadCreate(
+        thread_ptr: ?*TxThread,
+        name_ptr: ?[*:0]CHAR,
+        entry_function: ?*const fn (ULONG) callconv(.c) void,
+        entry_input: ULONG,
+        stack_start: ?*anyopaque,
+        stack_size: ULONG,
+        priority: UINT,
+        preempt_threshold: UINT,
+        time_slice: ULONG,
+        auto_start: UINT,
+        cb_size: UINT,
+    ) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt()._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, cb_size);
+    }
+    pub fn threadTerminate(thread_ptr: ?*TxThread) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt()._tx_thread_terminate(@ptrCast(@alignCast(thread_ptr)));
+    }
+    pub fn threadDelete(thread_ptr: ?*TxThread) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt()._tx_thread_delete(@ptrCast(@alignCast(thread_ptr)));
+    }
+    pub fn threadSleep(timer_ticks: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt()._tx_thread_sleep(timer_ticks);
+    }
+    pub fn threadRelinquish() void {
+        if (comptime !use_rtos and !use_posix) return;
+        rt()._tx_thread_relinquish();
+    }
+    pub fn threadIdentify() ?*TxThread {
+        if (comptime !use_rtos and !use_posix) return null;
+        return @ptrCast(@alignCast(rt()._tx_thread_identify()));
+    }
+    pub fn mutexCreate(mutex_ptr: ?*TxMutex, name_ptr: ?[*:0]CHAR, inherit: UINT) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_mutex_create(@ptrCast(@alignCast(mutex_ptr)), name_ptr, inherit);
+    }
+    pub fn txeMutexCreate(mutex_ptr: ?*TxMutex, name_ptr: ?[*:0]CHAR, inherit: UINT, cb_size: UINT) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._txe_mutex_create(@ptrCast(@alignCast(mutex_ptr)), name_ptr, inherit, cb_size);
+    }
+    pub fn mutexDelete(mutex_ptr: ?*TxMutex) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_mutex_delete(@ptrCast(@alignCast(mutex_ptr)));
+    }
+    pub fn mutexGet(mutex_ptr: ?*TxMutex, wait_option: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_mutex_get(@ptrCast(@alignCast(mutex_ptr)), wait_option);
+    }
+    pub fn mutexPut(mutex_ptr: ?*TxMutex) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_mutex_put(@ptrCast(@alignCast(mutex_ptr)));
+    }
+    pub fn semaphoreCreate(sem_ptr: ?*TxSemaphore, name_ptr: ?[*:0]CHAR, initial_count: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_create(@ptrCast(@alignCast(sem_ptr)), name_ptr, initial_count);
+    }
+    pub fn semaphoreDelete(sem_ptr: ?*TxSemaphore) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_delete(@ptrCast(@alignCast(sem_ptr)));
+    }
+    pub fn semaphoreGet(sem_ptr: ?*TxSemaphore, wait_option: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_get(@ptrCast(@alignCast(sem_ptr)), wait_option);
+    }
+    pub fn semaphorePut(sem_ptr: ?*TxSemaphore) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_put(@ptrCast(@alignCast(sem_ptr)));
+    }
+    pub fn semaphoreCeilingPut(sem_ptr: ?*TxSemaphore, ceiling: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_ceiling_put(@ptrCast(@alignCast(sem_ptr)), ceiling);
+    }
+    pub fn queueCreate(q_ptr: ?*TxQueue, name_ptr: ?[*:0]CHAR, message_size: UINT, queue_start: ?*anyopaque, queue_size: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_create(@ptrCast(@alignCast(q_ptr)), name_ptr, message_size, queue_start, queue_size);
+    }
+    pub fn queueDelete(q_ptr: ?*TxQueue) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_delete(@ptrCast(@alignCast(q_ptr)));
+    }
+    pub fn queueSend(q_ptr: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_send(@ptrCast(@alignCast(q_ptr)), source_ptr, wait_option);
+    }
+    pub fn queueReceive(q_ptr: ?*TxQueue, dest_ptr: ?*anyopaque, wait_option: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_receive(@ptrCast(@alignCast(q_ptr)), dest_ptr, wait_option);
+    }
+    pub fn queueFlush(q_ptr: ?*TxQueue) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_flush(@ptrCast(@alignCast(q_ptr)));
+    }
+    pub fn timerCreate(
+        timer_ptr: ?*TxTimer,
+        name_ptr: ?[*:0]CHAR,
+        expiration_function: ?*const fn (ULONG) callconv(.c) void,
+        expiration_input: ULONG,
+        initial_ticks: ULONG,
+        reschedule_ticks: ULONG,
+        auto_activate: UINT,
+    ) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_create(@ptrCast(@alignCast(timer_ptr)), name_ptr, expiration_function, expiration_input, initial_ticks, reschedule_ticks, auto_activate);
+    }
+    pub fn timerDelete(timer_ptr: ?*TxTimer) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_delete(@ptrCast(@alignCast(timer_ptr)));
+    }
+    pub fn timerActivate(timer_ptr: ?*TxTimer) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_activate(@ptrCast(@alignCast(timer_ptr)));
+    }
+    pub fn timerDeactivate(timer_ptr: ?*TxTimer) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_deactivate(@ptrCast(@alignCast(timer_ptr)));
+    }
+    pub fn timerChange(timer_ptr: ?*TxTimer, initial_ticks: ULONG, reschedule_ticks: ULONG) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_change(@ptrCast(@alignCast(timer_ptr)), initial_ticks, reschedule_ticks);
+    }
+    pub fn timeGet() ULONG {
+        if (comptime !use_rtos and !use_posix) return 0;
+        return rt()._tx_time_get();
+    }
+    pub fn bytePoolCreate(pool: ?*TxBytePool, name: ?[*:0]CHAR, start: ?*anyopaque, size: ULONG) UINT {
+        if (comptime use_rtos) return @import("rtos_runtime").pool._tx_byte_pool_create(@ptrCast(@alignCast(pool)), name, start, size);
+        if (comptime use_posix) return @import("posix_runtime").sync._tx_byte_pool_create(@ptrCast(@alignCast(pool)), name, start, size);
+        return TX_SUCCESS;
+    }
+    pub fn bytePoolDelete(pool: ?*TxBytePool) UINT {
+        if (comptime use_rtos) return @import("rtos_runtime").pool._tx_byte_pool_delete(@ptrCast(@alignCast(pool)));
+        if (comptime use_posix) return @import("posix_runtime").sync._tx_byte_pool_delete(@ptrCast(@alignCast(pool)));
+        return TX_SUCCESS;
+    }
+    pub fn byteAllocate(pool: ?*TxBytePool, out: ?*?*anyopaque, size: ULONG, wait: ULONG) UINT {
+        if (comptime use_rtos) return @import("rtos_runtime").pool._tx_byte_allocate(@ptrCast(@alignCast(pool)), out, size, wait);
+        if (comptime use_posix) return @import("posix_runtime").sync._tx_byte_allocate(@ptrCast(@alignCast(pool)), out, size, wait);
+        return TX_NO_MEMORY;
+    }
+    pub fn byteRelease(mem: ?*anyopaque) UINT {
+        if (comptime use_rtos) return @import("rtos_runtime").pool._tx_byte_release(mem);
+        if (comptime use_posix) return @import("posix_runtime").sync._tx_byte_release(mem);
+        return TX_SUCCESS;
+    }
+    pub fn bytePoolInfoGet(pool: ?*TxBytePool, name: ?*?[*:0]CHAR, avail: ?*ULONG, frags: ?*ULONG, first_s: ?*anyopaque, susp: ?*ULONG, next_p: ?*?*TxBytePool) UINT {
+        if (comptime use_rtos) return @import("rtos_runtime").pool._tx_byte_pool_info_get(@ptrCast(@alignCast(pool)), name, avail, frags, @ptrCast(@alignCast(first_s)), susp, @ptrCast(@alignCast(next_p)));
+        if (comptime use_posix) return @import("posix_runtime").sync._tx_byte_pool_info_get(@ptrCast(@alignCast(pool)), name, avail, frags, @ptrCast(@alignCast(first_s)), susp, @ptrCast(@alignCast(next_p)));
+        return TX_SUCCESS;
+    }
+    pub fn threadInterruptControl(new_posture: UINT) UINT {
+        if (comptime !use_rtos and !use_posix) return 0;
+        return rt()._tx_thread_interrupt_control(new_posture);
+    }
+    pub fn initializeKernelEnter() void {
+        if (comptime !use_rtos and !use_posix) return;
+        rt()._tx_initialize_kernel_enter();
+    }
+    pub fn semaphoreInfoGet(semaphore_ptr: ?*TxSemaphore, name: ?*?[*:0]CHAR, current_value: ?*ULONG, first_suspended: ?*?*TxThread, suspended_count: ?*ULONG, next_semaphore: ?*?*TxSemaphore) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_semaphore_info_get(@ptrCast(@alignCast(semaphore_ptr)), name, current_value, @ptrCast(@alignCast(first_suspended)), suspended_count, @ptrCast(@alignCast(next_semaphore)));
+    }
+    pub fn queueInfoGet(queue_ptr: ?*TxQueue, name: ?*?[*:0]CHAR, enqueued: ?*ULONG, available_storage: ?*ULONG, first_suspended: ?*?*TxThread, suspended_count: ?*ULONG, next_queue: ?*?*TxQueue) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_queue_info_get(@ptrCast(@alignCast(queue_ptr)), name, enqueued, available_storage, @ptrCast(@alignCast(first_suspended)), suspended_count, @ptrCast(@alignCast(next_queue)));
+    }
+    pub fn timerInfoGet(timer_ptr: ?*TxTimer, name: ?*?[*:0]CHAR, active: ?*UINT, remaining_ticks: ?*ULONG, reschedule_ticks: ?*ULONG, next_timer: ?*?*TxTimer) UINT {
+        if (comptime !use_rtos and !use_posix) return TX_SUCCESS;
+        return rt().sync._tx_timer_info_get(@ptrCast(@alignCast(timer_ptr)), name, active, remaining_ticks, reschedule_ticks, @ptrCast(@alignCast(next_timer)));
+    }
+};
 
 pub const ULONG = usize;
 pub const UINT = u32;
@@ -546,6 +745,12 @@ pub fn _tx_thread_interrupt_control(new_posture: UINT) UINT {
     if (active_ops.thread_interrupt_control) |f| return f(new_posture);
     if (comptime builtin.is_test) return 0;
     return compat.threadInterruptControl(new_posture);
+}
+
+pub fn setAppDefine(cb: ?*const fn (?*anyopaque) void) void {
+    if (comptime compat.use_rtos or compat.use_posix) {
+        compat.rt().setAppDefine(cb);
+    }
 }
 
 pub fn _tx_initialize_kernel_enter() void {

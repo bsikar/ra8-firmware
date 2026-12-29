@@ -242,7 +242,7 @@ fn hostEntry(arg: u32) callconv(.c) void {
     nimble_port_run();
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     console.c6_ble_nimble_console_lock_init();
     const cfg = Ra8EspHostedPortCfg{
@@ -262,5 +262,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.c6_ble_nimble_print_banner(cpuclk_hz, pclka_hz_val);
     console.c6_ble_nimble_puts("c6_nimble: entering ThreadX\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

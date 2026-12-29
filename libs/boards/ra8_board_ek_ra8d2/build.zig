@@ -36,13 +36,16 @@ pub fn build(b: *std.Build) void {
     ) orelse false;
 
     const build_options = b.addOptions();
+    build_options.addOption(bool, "has_ra8_io", false);
     build_options.addOption(bool, "boot_cache_mpu", boot_cache_mpu);
 
     const facade_mod = b.addModule("ra8_board_ek_ra8d2", .{
-        .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
+        .imports = board_imports,
+        .root_source_file = b.path("src/board_api.zig"),
         .target = target,
         .optimize = optimize,
     });
+    facade_mod.addOptions("build_config", build_options);
 
     const library_module = b.createModule(.{
         .imports = board_imports,
@@ -279,7 +282,8 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        if (suite.needs_config) under_test.addOptions("build_config", build_options);
+        _ = suite.needs_config;
+        under_test.addOptions("build_config", build_options);
         const test_module = if (suite.root) |test_root| blk: {
             const tm = b.createModule(.{
                 .root_source_file = b.path(test_root),
@@ -297,13 +301,4 @@ pub fn build(b: *std.Build) void {
         .root_module = facade_mod,
     });
     test_step.dependOn(&b.addRunArtifact(facade_tests).step);
-    const board_api_mod = b.createModule(.{
-        .imports = board_imports,
-        .root_source_file = b.path("src/board_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    board_api_mod.addOptions("build_config", build_options);
-    const board_api_tests = b.addTest(.{ .root_module = board_api_mod });
-    test_step.dependOn(&b.addRunArtifact(board_api_tests).step);
 }

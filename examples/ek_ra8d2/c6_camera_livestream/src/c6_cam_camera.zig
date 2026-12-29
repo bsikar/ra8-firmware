@@ -44,7 +44,7 @@ const sw_cam_mode_settle_ms: u32 = 100;
 const sw_cam_poll_ms: u32 = 5;
 const sw_cam_poll_attempts: u32 = 800;
 
-const C6CamFrameTiming = cam.C6CamFrameTiming;
+const C6CamFrameTiming = @import("c6_camera_server").net.C6CamFrameTiming;
 const Ra8I2cBusOps = cam.Ra8I2cBusOps;
 const Ra8Ov5640 = cam.Ra8Ov5640;
 const Ra8Ov5640I2cCtx = cam.Ra8Ov5640I2cCtx;
@@ -137,7 +137,7 @@ fn sourceConfig() Ra8CameraSourceCeuCfg {
     };
 }
 
-pub export fn c6_cam_camera_init() callconv(.c) u16 {
+pub fn c6_cam_camera_init() u16 {
     var err = board.camera.xclkStart(sw_cam_xclk_hz);
     if (err != ok) return err;
     err = board.camera.selectParallel();
@@ -164,11 +164,11 @@ pub export fn c6_cam_camera_init() callconv(.c) u16 {
     return camera.fw_camera_codec_jpeg_sw_init(@ptrCast(&codec), @ptrCast(&codec_state), @ptrCast(&codec_cfg));
 }
 
-pub export fn c6_cam_camera_capture_jpeg(
-    out_jpeg: ?*?[*]const u8,
+pub fn c6_cam_camera_capture_jpeg(
+    out_jpeg: ?*?*const u8,
     out_bytes: ?*u32,
     out_timing: ?*C6CamFrameTiming,
-) callconv(.c) u16 {
+) u16 {
     const out_ptr = out_jpeg orelse return null_ptr;
     const out_len = out_bytes orelse return null_ptr;
     const timing = out_timing orelse return null_ptr;
@@ -199,19 +199,26 @@ pub export fn c6_cam_camera_capture_jpeg(
     timing.encode_ms = core.time.ms() -% capture_end;
     if (err != ok) return err;
 
-    out_ptr.* = encoded.data;
+    out_ptr.* = @ptrCast(encoded.data);
     out_len.* = encoded.bytes;
     return ok;
 }
 
-pub export fn c6_cam_camera_description() callconv(.c) [*:0]const u8 {
+pub fn c6_cam_camera_description() [*:0]const u8 {
     return "frame=640x480 UYVY software-codec=320x240 JPEG";
 }
 
-pub export fn c6_cam_camera_report_last_error() callconv(.c) void {
+pub fn c6_cam_camera_report_last_error() void {
     var events: u32 = 0;
     if (fw_camera_source_ceu_get_last_events(&source_state, &events) == ok) {
         c6_cam_puts(" ceu_events=");
         c6_cam_put_u32(events);
     }
 }
+
+pub const camera_ops: @import("c6_camera_server").CameraOps = .{
+    .init = c6_cam_camera_init,
+    .capture_jpeg = c6_cam_camera_capture_jpeg,
+    .description = c6_cam_camera_description,
+    .report_last_error = c6_cam_camera_report_last_error,
+};

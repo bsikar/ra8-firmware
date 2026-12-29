@@ -52,9 +52,13 @@ const Ra8NpuStatus = extern struct {
     fault: bool = false,
 };
 
-extern fn ra8_npu_read_status(out: *Ra8NpuStatus) callconv(.c) u16;
-extern fn ethosu_reserve_driver() callconv(.c) ?*anyopaque;
-extern fn ethosu_invoke_v3(
+fn ra8_npu_read_status(out: *Ra8NpuStatus) u16 {
+    return hal.abi.ra8_npu_read_status(out);
+}
+fn ethosu_reserve_driver() ?*anyopaque {
+    return hal.abi.ethosu_reserve_driver();
+}
+fn ethosu_invoke_v3(
     drv: ?*anyopaque,
     custom_data_ptr: ?*const anyopaque,
     custom_data_size: i32,
@@ -62,8 +66,12 @@ extern fn ethosu_invoke_v3(
     base_addr_size: ?[*]const usize,
     num_base_addr: i32,
     user_arg: ?*anyopaque,
-) callconv(.c) i32;
-extern fn ethosu_release_driver(drv: ?*anyopaque) callconv(.c) void;
+) i32 {
+    return hal.abi.ethosu_invoke_v3(drv, custom_data_ptr, custom_data_size, @ptrCast(base_addr), @ptrCast(base_addr_size), num_base_addr, user_arg);
+}
+fn ethosu_release_driver(drv: ?*anyopaque) void {
+    hal.abi.ethosu_release_driver(drv);
+}
 
 var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
 var npu_weights: [npu_smoke_arena_bytes]u8 = @splat(0);

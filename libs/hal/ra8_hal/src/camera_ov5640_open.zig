@@ -8,6 +8,7 @@
 //! mismatched hand-written descriptor can no longer reach a silent frame
 //! timeout.
 
+const hal_options = @import("ra8_hal_options");
 const common = @import("hal_common.zig");
 const abi = @import("camera_abi_types");
 
@@ -19,16 +20,46 @@ pub const Source = abi.Source;
 /// `fw_ov5640_mode_t`: the sensor output mode's ABI width.
 pub const Mode = u8;
 
-extern fn fw_ov5640_probe(dev: ?*anyopaque, out_id: ?*u16) callconv(.c) u16;
-extern fn fw_ov5640_configure(dev: ?*anyopaque, mode: Mode) callconv(.c) u16;
-inline fn fw_camera_source_ceu_init(_p0: ?*Source, _p1: ?*anyopaque, _p2: ?*const anyopaque) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (?*Source, ?*anyopaque, ?*const anyopaque) callconv(.c) u16, .{ .name = "fw_camera_source_ceu_init" });
-        return ext(_p0, _p1, _p2);
+/// Optional pure-Zig DI hooks for host tests verifying bring-up order and fault
+/// short-circuiting without linker symbol interposition.
+pub const Hooks = struct {
+    probe: *const fn (dev: ?*anyopaque, out_id: ?*u16) u16,
+    configure: *const fn (dev: ?*anyopaque, mode: Mode) u16,
+    ceu_init: *const fn (source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) u16,
+};
+
+var s_hooks: ?Hooks = null;
+
+pub fn setHooks(hooks: ?Hooks) void {
+    s_hooks = hooks;
+}
+
+const has_fw_ov5640 = @hasDecl(hal_options, "has_fw_ov5640") and hal_options.has_fw_ov5640;
+
+fn callProbe(dev: ?*anyopaque, out_id: ?*u16) u16 {
+    if (s_hooks) |h| return h.probe(dev, out_id);
+    if (comptime has_fw_ov5640) {
+        return @import("fw_ov5640").abi.fw_ov5640_probe(dev, out_id);
     }
-    const target = @import("camera_source_ceu.zig").fw_camera_source_ceu_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
+    return err.not_supported;
+}
+
+fn callConfigure(dev: ?*anyopaque, mode: Mode) u16 {
+    if (s_hooks) |h| return h.configure(dev, mode);
+    if (comptime has_fw_ov5640) {
+        return @import("fw_ov5640").abi.fw_ov5640_configure(dev, mode);
+    }
+    return err.not_supported;
+}
+
+fn callCeuInit(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) u16 {
+    if (s_hooks) |h| return h.ceu_init(source, state, cfg);
+    if (comptime has_fw_ov5640) {
+        const target = @import("camera_source_ceu.zig").fw_camera_source_ceu_init;
+        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+        return common.coerceRet(u16, target(common.coerceArg(P[0].?, source), common.coerceArg(P[1].?, state), common.coerceArg(P[2].?, cfg)));
+    }
+    return err.not_supported;
 }
 
 /// Probe the sensor, program one validated output mode, then bind the CEU
@@ -54,11 +85,11 @@ pub fn fw_camera_ov5640_open(
     const config = cfg orelse return err.null_ptr;
 
     var chip_id: u16 = 0;
-    const probe_err = fw_ov5640_probe(dev, &chip_id);
+    const probe_err = callProbe(dev, &chip_id);
     if (probe_err != err.ok) return probe_err;
 
-    const configure_err = fw_ov5640_configure(dev, mode);
+    const configure_err = callConfigure(dev, mode);
     if (configure_err != err.ok) return configure_err;
 
-    return fw_camera_source_ceu_init(handle, backend, config);
+    return callCeuInit(handle, backend, config);
 }

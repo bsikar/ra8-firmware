@@ -301,7 +301,7 @@ fn demoWorker(arg: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     var sem_name = "cdc_active".*;
     var thread_name = "usb_cdc_echo".*;
     _ = first_unused_memory;
@@ -324,5 +324,6 @@ pub fn main() void {
     core.log.init();
     core.log.emitInfo("TZSECONLY", "tz_secure_only_usb_fs boot, CGC PLL2 enable OK");
     hal.isr.enableGlobals();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

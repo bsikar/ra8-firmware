@@ -20,11 +20,14 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
+    const cm85_rtos_opts = b.addOptions();
+    cm85_rtos_opts.addOption(bool, "has_rtos_runtime", false);
     const cm85_ux_types_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_types.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
+    cm85_ux_types_mod.addOptions("usb_rtos_options", cm85_rtos_opts);
     const cm85_compat_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_runtime.zig"),
         .target = cm85_target,
@@ -181,11 +184,14 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
+    const usb_rtos_opts = b.addOptions();
+    usb_rtos_opts.addOption(bool, "has_rtos_runtime", false);
     const usb_types_mod = b.addModule("usb_types", .{
         .root_source_file = b.path("src/usb_types.zig"),
         .target = target,
         .optimize = optimize,
     });
+    usb_types_mod.addOptions("usb_rtos_options", usb_rtos_opts);
 
     const usb_mod = b.addModule("ra8_usb_core", .{
         .root_source_file = b.path("src/root.zig"),

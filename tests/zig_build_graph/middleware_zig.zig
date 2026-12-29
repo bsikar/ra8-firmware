@@ -44,7 +44,7 @@ test "a Zig source's object is named after its file, like the C ones" {
     try std.testing.expectEqualStrings("runtime.o", name);
 }
 
-test "fw_rtos carries runtime.zig as a first-party Zig source" {
-    try std.testing.expectEqual(@as(usize, 1), middleware.fw_rtos.zig_sources.len);
-    try std.testing.expectEqualStrings("libs/os/fw_rtos/src/runtime.zig", middleware.fw_rtos.zig_sources[0].path);
+test "fw_rtos and middleware carry zero legacy archive zig_sources" {
+    try std.testing.expectEqual(@as(usize, 0), middleware.fw_rtos.zig_sources.len);
+    try std.testing.expectEqual(@as(usize, 0), middleware.fw_rtos.zig_archives.len);
 }

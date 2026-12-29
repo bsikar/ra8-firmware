@@ -7,7 +7,6 @@
 const std = @import("std");
 const fw_if = @import("fw_if");
 const types = @import("ra8_io_types.zig");
-const compat = @import("compat_exports.zig");
 
 pub const hooks = @import("io_hooks.zig");
 pub const log = @import("ra8_io_log.zig");
@@ -47,8 +46,4 @@ comptime {
     std.debug.assert(@sizeOf(types.blockdev.Caps) == @sizeOf(fw_if.blockdev.Caps));
     std.debug.assert(@sizeOf(types.i2c.BusOps) == @sizeOf(fw_if.i2c_bus_ops.BusOps));
     std.debug.assert(@sizeOf(types.spi.BusOps) == @sizeOf(fw_if.spi_bus_ops.BusOps));
-    if (!@import("builtin").is_test) {
-        _ = compat.stream_exports;
-        _ = compat.full_exports;
-    }
 }

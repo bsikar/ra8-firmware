@@ -81,9 +81,15 @@ pub export var g_ecc_heartbeat: u32 = 0;
 
 var ecc_buf: ?[*]volatile u32 = null;
 
-extern fn ra8_sram_init(cfg: ?*const Ra8SramConfig) callconv(.c) u16;
-extern fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) callconv(.c) u16;
-extern fn ra8_sram_get_status(out_status: ?*Ra8SramStatus) callconv(.c) u16;
+fn ra8_sram_init(cfg: ?*const Ra8SramConfig) u16 {
+    return hal.abi.ra8_sram_init(cfg);
+}
+fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) u16 {
+    return hal.abi.ra8_sram_get_bank_info(bank, out_info);
+}
+fn ra8_sram_get_status(out_status: ?*Ra8SramStatus) u16 {
+    return hal.abi.ra8_sram_get_status(out_status);
+}
 
 fn panicHalt() noreturn {
     while (true) {

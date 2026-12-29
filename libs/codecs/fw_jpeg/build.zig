@@ -72,7 +72,7 @@ pub fn build(b: *std.Build) void {
     jpeg_mod.addImport("fw_imgdec", imgdec_mod);
 
     const root_module = b.createModule(.{
-        .root_source_file = b.path("src/jpeg_archive_export.zig"),
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

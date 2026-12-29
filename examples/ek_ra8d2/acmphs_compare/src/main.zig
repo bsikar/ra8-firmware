@@ -18,7 +18,9 @@ const AcmphsCfg = extern struct {
     invert_out: bool,
 };
 
-extern fn ra8_acmphs_channel_init(ch: u8, cfg: *const AcmphsCfg) callconv(.c) u16;
+fn ra8_acmphs_channel_init(ch: u8, cfg: *const AcmphsCfg) u16 {
+    return hal.abi.ra8_acmphs_channel_init(ch, cfg);
+}
 
 pub export var g_acmphs_compare_tick: u32 = 0;
 

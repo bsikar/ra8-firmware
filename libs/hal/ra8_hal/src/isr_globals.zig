@@ -5,13 +5,14 @@
 //! ra8_isr. Prototypes stay in `ra8_isr`.
 
 const builtin = @import("builtin");
+const common = @import("hal_common.zig");
 const gate = @import("internal/isr_globals.zig");
 
 const hosted = builtin.os.tag != .freestanding;
 
 /// Host seam from ra8_hw_intrinsics; on target those are static inline.
-extern fn ra8_hw_irq_enable() void;
-extern fn ra8_hw_irq_disable() void;
+const ra8_hw_irq_enable = common.hwIrqEnable;
+const ra8_hw_irq_disable = common.hwIrqDisable;
 
 const Hw = struct {
     pub fn irqEnable() void {

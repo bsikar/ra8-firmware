@@ -827,7 +827,30 @@ pub const abi = struct {
         return @import("fs.zig").fw_fs_bind(out, namespace_iface, stream_iface, transaction_iface, ctx, caps);
     }
 
-    pub fn fw_fs_close(file: ?*File) Err {
-        return @import("fs.zig").fw_fs_close(file);
-    }
+    pub const fw_fs_path_validate = @import("fs.zig").fw_fs_path_validate;
+    pub const fw_fs_get_caps = @import("fs.zig").fw_fs_get_caps;
+    pub const fw_fs_stat = @import("fs.zig").fw_fs_stat;
+    pub const fw_fs_listdir = @import("fs.zig").fw_fs_listdir;
+    pub const fw_fs_mkdir = @import("fs.zig").fw_fs_mkdir;
+    pub const fw_fs_unlink = @import("fs.zig").fw_fs_unlink;
+    pub const fw_fs_rmdir = @import("fs.zig").fw_fs_rmdir;
+    pub const fw_fs_rename = @import("fs.zig").fw_fs_rename;
+    pub const fw_fs_space = @import("fs.zig").fw_fs_space;
+    pub const fw_fs_dir_open = @import("fs.zig").fw_fs_dir_open;
+    pub const fw_fs_dir_next = @import("fs.zig").fw_fs_dir_next;
+    pub const fw_fs_dir_close = @import("fs.zig").fw_fs_dir_close;
+    pub const fw_fs_open = @import("fs.zig").fw_fs_open;
+    pub const fw_fs_read = @import("fs.zig").fw_fs_read;
+    pub const fw_fs_write = @import("fs.zig").fw_fs_write;
+    pub const fw_fs_seek = @import("fs.zig").fw_fs_seek;
+    pub const fw_fs_tell = @import("fs.zig").fw_fs_tell;
+    pub const fw_fs_file_size = @import("fs.zig").fw_fs_file_size;
+    pub const fw_fs_sync = @import("fs.zig").fw_fs_sync;
+    pub const fw_fs_close = @import("fs.zig").fw_fs_close;
+    pub const fw_fs_transaction_begin = @import("fs.zig").fw_fs_transaction_begin;
+    pub const fw_fs_transaction_write = @import("fs.zig").fw_fs_transaction_write;
+    pub const fw_fs_transaction_seek = @import("fs.zig").fw_fs_transaction_seek;
+    pub const fw_fs_transaction_validate = @import("fs.zig").fw_fs_transaction_validate;
+    pub const fw_fs_transaction_commit = @import("fs.zig").fw_fs_transaction_commit;
+    pub const fw_fs_transaction_abort = @import("fs.zig").fw_fs_transaction_abort;
 };

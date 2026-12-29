@@ -16,7 +16,7 @@ const not_initialized = pdg.codes.not_initialized;
 
 const EventFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
-extern fn ra8_hw_nop() void;
+const ra8_hw_nop = common.hwNop;
 
 pub const event_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_direct_pdg_event_fn", null);
 pub const event_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_direct_pdg_event_ctx", null);

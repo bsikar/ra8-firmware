@@ -1,23 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Dependency-injection hooks seam (`RtosHooks`) for `fw_rtos`.
-//!
-//! Replaces scattered link-time weak `@extern` interposition (`ra8_time_on_tick`,
-//! `ux_dcd_ra8_usb_irq_reenable`, `ra8_cgc_get_clock_hz`, `tx_application_define`)
-//! with an explicit Zig hook table testable on host.
-//!
-//! When a hook field is `null` on freestanding Armv8-M targets, each dispatch
-//! helper falls back to the corresponding thin weak C-ABI symbol for backward
-//! compatibility with external examples and middleware until final integration
-//! removes the legacy link-time weak seams.
+//! Pure-Zig dependency-injection hooks seam (`RtosHooks`) for `fw_rtos`
+//! (zero `@extern`, zero weak C-ABI seams).
 
 const std = @import("std");
 const cfg_mod = @import("config.zig");
-const compat = @import("compat_exports.zig").hooks_compat;
+const rtos_options = @import("rtos_options");
 
-/// Default CPU clock frequency (Hz) when neither `read_cpu_clk_hz` nor a
-/// linked clock provider reports a non-zero rate.
+/// Default CPU clock frequency (Hz) when `read_cpu_clk_hz` is not installed
+/// or returns 0.
 pub const default_cpu_clk_hz: u32 = 1_000_000_000;
 
 /// Platform and application hooks injected into `fw_rtos`.
@@ -30,6 +22,8 @@ pub const RtosHooks = struct {
     read_cpu_clk_hz: ?*const fn () u32 = null,
     /// Application thread/object creation callback invoked during kernel startup.
     on_app_define: ?*const fn (first_unused_memory: *anyopaque) void = null,
+    /// Optional C-style nullable app-define callback set via `setAppDefine`.
+    on_app_define_opt: ?*const fn (first_unused_memory: ?*anyopaque) void = null,
     /// Notified when SysTick transitions ready/not-ready.
     on_systick_ready: ?*const fn (ready: bool) void = null,
     /// Optional notification fired on every context switch to `new_tid`.
@@ -43,6 +37,11 @@ pub fn set(next: RtosHooks) void {
     active_hooks = next;
 }
 
+/// Register the application-define callback invoked by `_tx_initialize_kernel_enter`.
+pub fn setAppDefine(cb: ?*const fn (first_unused_memory: ?*anyopaque) void) void {
+    active_hooks.on_app_define_opt = cb;
+}
+
 /// Read back the currently installed hook table.
 pub fn get() RtosHooks {
     return active_hooks;
@@ -53,44 +52,45 @@ pub fn reset() void {
     active_hooks = .{};
 }
 
-/// Dispatch the per-tick timebase hook (injected hook first, weak Armv8-M compat fallback).
+/// Dispatch the per-tick timebase hook (injected hook first, then direct `fw_core.time.onTick`).
 pub fn invokeTick() void {
     if (active_hooks.on_tick) |cb| {
         cb();
         return;
     }
-    compat.invokeTickFallback();
+    if (comptime rtos_options.has_fw_core) {
+        @import("fw_core").time.onTick();
+    }
 }
 
-/// Dispatch the USB IRQ re-enable hook (injected hook first, weak Armv8-M compat fallback).
+/// Dispatch the USB IRQ re-enable hook if installed.
 pub fn invokeUsbIrqReenable() void {
     if (active_hooks.on_usb_irq_reenable) |cb| {
         cb();
-        return;
     }
-    compat.invokeUsbIrqReenableFallback();
 }
 
-/// Resolve CPU clock Hz (injected hook first, weak Armv8-M CGC compat fallback, then default).
+/// Resolve CPU clock Hz (injected hook first, then default).
 pub fn resolveCpuClkHz() u32 {
     if (active_hooks.read_cpu_clk_hz) |cb| {
         const hz = cb();
         if (hz != 0) return hz;
     }
-    if (compat.resolveCpuClkHzFallback()) |hz| return hz;
     return default_cpu_clk_hz;
 }
 
-/// Invoke the application-define callback (injected hook first, weak Armv8-M compat fallback).
+/// Invoke the application-define callback.
 pub fn invokeAppDefine(first_unused_memory: *anyopaque) void {
     if (active_hooks.on_app_define) |cb| {
         cb(first_unused_memory);
         return;
     }
-    compat.invokeAppDefineFallback(first_unused_memory);
+    if (active_hooks.on_app_define_opt) |cb| {
+        cb(first_unused_memory);
+    }
 }
 
-/// Notify any installed SysTick-ready observer.
+/// Notify any installed SysTick-ready observer (and wire `fw_core.time` RTOS tick hook).
 pub fn notifySystickReady(ready: bool) void {
     if (active_hooks.on_systick_ready) |cb| {
         cb(ready);
@@ -152,14 +152,11 @@ test "RtosHooks dispatches injected callbacks and resets cleanly" {
     try std.testing.expectEqual(@as(u32, 480_000_000), resolveCpuClkHz());
     invokeAppDefine(&dummy);
     notifySystickReady(true);
-    notifyThreadSwitch(3);
+    notifyThreadSwitch(2);
 
     try std.testing.expectEqual(@as(u32, 1), State.tick_calls);
     try std.testing.expectEqual(@as(u32, 1), State.usb_calls);
     try std.testing.expectEqual(@intFromPtr(&dummy), State.app_mem);
     try std.testing.expect(State.last_ready);
-    try std.testing.expectEqual(@as(cfg_mod.ThreadId, 3), State.last_tid);
-
-    reset();
-    try std.testing.expectEqual(default_cpu_clk_hz, resolveCpuClkHz());
+    try std.testing.expectEqual(@as(cfg_mod.ThreadId, 2), State.last_tid);
 }

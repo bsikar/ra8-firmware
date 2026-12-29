@@ -25,6 +25,7 @@ const glcdc_impl = @import("internal/glcdc.zig");
 const gpt_profile_impl = @import("internal/gpt_profile.zig");
 const gpt_types = @import("internal/gpt_types.zig");
 const hal = @import("internal/hal.zig");
+const glcdc_pins = @import("internal/glcdc_pins.zig");
 const hooks_mod = @import("internal/hooks.zig");
 const io_expander_impl = @import("internal/io_expander.zig");
 const leds_impl = @import("internal/leds.zig");
@@ -44,6 +45,9 @@ const vocab = @import("internal/vocab.zig");
 const xspi_pins_impl = @import("internal/xspi_pins.zig");
 
 pub const abi = struct {
+    pub const ra8_board_ethernet_init = ethernet_impl.init;
+    pub const ra8_board_io_expander_set_octospi_active = io_expander_impl.setOctospiActive;
+    pub const ra8_board_xspi_pins_init = xspi_pins_impl.init;
     pub fn ra8_board_lcd_panel_power_on() u16 {
         return panel_impl.powerOn();
     }
@@ -239,6 +243,7 @@ pub const shared_ram = struct {
 };
 
 pub const camera = struct {
+    pub const pins = @import("internal/camera_pins.zig");
     pub fn xclkStart(frequency_hz: u32) u16 {
         return camera_xclk_impl.start(frequency_hz);
     }
@@ -404,6 +409,9 @@ pub const switches = struct {
 };
 
 pub const panel = struct {
+    pub const glcdc_rgb888_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb888;
+    pub const glcdc_rgb666_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb666;
+    pub const glcdc_rgb565_pins: []const glcdc_pins.Entry = &glcdc_pins.rgb565;
     pub fn glcdcInit(fmt: u8) u16 {
         return glcdc_impl.init(fmt);
     }

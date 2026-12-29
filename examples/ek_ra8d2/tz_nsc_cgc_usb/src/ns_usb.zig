@@ -4,8 +4,7 @@ const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 const usb_types = @import("usb_types");
-const net_types = @import("net_types");
-const tx_types = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 
 const ra8_usb_speed_fs: u8 = 0;
 const ra8_usb_device_port_fs: u8 = 0;
@@ -143,13 +142,11 @@ comptime {
 }
 
 extern var g_tz_nsc_cgc_usb_match: u32;
-extern var s_ns_host_thread: [tx_thread_size]u8;
-extern var s_ns_host_stack: [ns_host_stack_bytes]u8;
-extern var s_ns_host_thread_name: [11:0]u8;
-extern fn ns_host_worker(arg: u32) callconv(.c) void;
+const ns_host = @import("ns_usb_host.zig");
+const ns_host_worker = ns_host.ns_host_worker;
 
 fn _tx_time_get() u32 {
-    return @intCast(tx_types._tx_time_get());
+    return @intCast(rtos_rt._tx_time_get());
 }
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
@@ -164,7 +161,7 @@ inline fn _txe_thread_create(
     auto_start: u32,
     tcb_size: u32,
 ) u32 {
-    return net_types._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
+    return rtos_rt._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
 }
 
 fn ux_device_port_stack_ops() *const anyopaque {
@@ -180,14 +177,6 @@ pub export var g_tz_usb_state: u32 = 0;
 pub export var g_tz_usb_configured: u32 = 0;
 pub export var g_tz_usb_dispatch_count: u32 = 0;
 pub export var g_tz_usb_intsts_or: u32 = 0;
-
-pub export fn ra8_delay_ms(ms: u32) callconv(.c) void {
-    _ = usb_types._tx_thread_sleep(if (ms == 0) 1 else ms);
-}
-
-pub export fn ra8_time_ms() callconv(.c) u32 {
-    return _tx_time_get();
-}
 
 var ns_usb_thread: [tx_thread_size]u8 align(4) = @splat(0);
 var ns_usb_stack: [ns_usb_thread_stack]u8 align(8) = @splat(0);
@@ -333,7 +322,7 @@ fn ns_usb_worker(arg: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+pub fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     _ = _txe_thread_create(
         &ns_usb_thread,
@@ -349,11 +338,11 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
         tx_thread_size,
     );
     _ = _txe_thread_create(
-        &s_ns_host_thread,
-        @ptrCast(&s_ns_host_thread_name),
+        &ns_host.s_ns_host_thread,
+        @ptrCast(&ns_host.s_ns_host_thread_name),
         ns_host_worker,
         0,
-        &s_ns_host_stack,
+        &ns_host.s_ns_host_stack,
         ns_host_stack_bytes,
         ns_usb_thread_prio,
         ns_usb_thread_prio,

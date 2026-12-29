@@ -143,7 +143,7 @@ fn wifiHalSettle(wifi: *Ra8Wifi, budget: u32) bool {
     return st.associated;
 }
 
-pub export fn wifi_hal_join_run(cfg_opt: ?*const WifiHalRunCfg, out_opt: ?*WifiHalResult) callconv(.c) bool {
+pub fn wifi_hal_join_run(cfg_opt: ?*const WifiHalRunCfg, out_opt: ?*WifiHalResult) bool {
     const out = out_opt orelse return false;
     out.* = .{};
     out.init_err = not_initialized;
@@ -175,7 +175,7 @@ pub export fn wifi_hal_join_run(cfg_opt: ?*const WifiHalRunCfg, out_opt: ?*WifiH
     return true;
 }
 
-pub export fn wifi_hal_scan_run(cfg_opt: ?*const WifiHalScanCfg, out_opt: ?*WifiHalScanResult) callconv(.c) bool {
+pub fn wifi_hal_scan_run(cfg_opt: ?*const WifiHalScanCfg, out_opt: ?*WifiHalScanResult) bool {
     const out = out_opt orelse return false;
     out.* = .{};
     out.init_err = not_initialized;

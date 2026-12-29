@@ -72,6 +72,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     freestanding_unit.addOptions("build_options", build_options);
+    freestanding_api_mod.addImport("freestanding_unit", freestanding_unit);
     inline for (freestanding_units) |unit| {
         freestanding_unit.addImport(b.fmt("freestanding_{s}", .{unit}), freestanding_modules.get(unit).?);
     }

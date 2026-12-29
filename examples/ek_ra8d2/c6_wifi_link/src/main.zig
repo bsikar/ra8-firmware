@@ -144,7 +144,7 @@ fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) u16 {
     return c6link.abi.fw_c6link_wifi_mac(link, out);
 }
 fn fw_c6link_wifi_scan(link: *Ra8C6link, out: [*]Ra8C6linkApInfo, max: u16, count: *u16) u16 {
-    return c6link.abi.fw_c6link_wifi_scan(link, @ptrCast(&out), max, count);
+    return c6link.abi.fw_c6link_wifi_scan(link, @ptrCast(out), max, count);
 }
 fn fw_c6link_capture_bind(
     cap: *Ra8C6linkCapture,
@@ -384,7 +384,7 @@ fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
     c6WifiHeartbeat(station);
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = c6_wifi_pclka_hz,
@@ -403,6 +403,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_wifi_print_banner(c6_wifi_cpuclk_hz, c6_wifi_pclka_hz);
     con.c6_wifi_puts("c6_wifi: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     c6WifiPanicHalt();
 }

@@ -65,7 +65,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
         test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("fw_gfx", ctx.bundle.zig_archives.fw_gfx_mod);
         test_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);

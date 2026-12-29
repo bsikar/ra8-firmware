@@ -15,7 +15,6 @@ const zig_libs = @import("zig_libs.zig");
 
 pub const CoreHalBundle = struct {
     ra8_test_mocks_mod: *std.Build.Module,
-    mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
     fixture_objs: [2]*std.Build.Step.Compile,
     fw_os_host_mod: *std.Build.Module,
@@ -42,7 +41,6 @@ pub const CoreHalBundle = struct {
             archives.ra8_hal_mod,
             archives.ra8_regs_mod,
         );
-        const mocks_lib = mocks_support.buildTestMocksLib(b, ra8_test_mocks_mod);
         const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, false);
 
         const fw_c6link_mod = workspace.dependency(b, "fw_c6link", .{ .target = target, .optimize = zig_optimize }).module("fw_c6link");
@@ -73,7 +71,6 @@ pub const CoreHalBundle = struct {
 
         return .{
             .ra8_test_mocks_mod = ra8_test_mocks_mod,
-            .mocks_lib = mocks_lib,
             .fake_mmap_obj = fake_mmap_obj,
             .fixture_objs = fixture_objs,
             .fw_os_host_mod = fw_os_host_mod,
@@ -112,13 +109,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.mocks_lib);
-        for (self.zig_archives.standard) |lib| {
-            if (skip_archive) |skip| {
-                if (std.mem.eql(u8, lib.name, skip)) continue;
-            }
-            exe.root_module.linkLibrary(lib);
-        }
+        _ = skip_archive;
         if (exe.root_module.root_source_file != null) {
             exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
@@ -136,7 +127,6 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAllReflowV2(exe.root_module);
         if (exe.root_module.root_source_file != null) {
             exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);

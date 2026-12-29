@@ -212,7 +212,7 @@ fn setHocoStop(stop: bool) abi.Err {
 }
 
 // Permanent TrustZone CMSE NSC entry veneers (AAPCS across SG gateway).
-fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.Err {
+pub fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.Err {
     var err = validateCpu1Image(cpu1_mram_base, cpu1_stack_top);
     if (err != abi.ok) return err;
     err = armIpc();
@@ -231,7 +231,7 @@ fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.Err {
     return ra8_cpu1_release(@ptrFromInt(cpu1_mram_base), @ptrFromInt(cpu1_stack_top));
 }
 
-fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
+pub fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
     const woken_ptr = out_woken orelse return nullErr("park_m85: out_woken");
     if (max_wake_iters < 1 or max_wake_iters > dc_max_wake_iters_cap) return abi.invalid_arg;
     if (!cmse.nsRangeRW(woken_ptr, @sizeOf(u32))) return abi.invalid_arg;
@@ -271,7 +271,7 @@ fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
     return err;
 }
 
-fn notifyCpu1() callconv(.c) abi.Err {
+pub fn notifyCpu1() callconv(.c) abi.Err {
     hwDsb();
     return ra8_ipc_send_event(dc_ipc_ch_cpu0_to_1, ra8_ipc_irq_event_0);
 }

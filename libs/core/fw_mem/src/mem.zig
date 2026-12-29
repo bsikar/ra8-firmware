@@ -7,11 +7,6 @@
 
 const std = @import("std");
 const fw_mem = @import("fw_mem.zig");
-const compat_exports = @import("compat_exports.zig");
-
-comptime {
-    _ = compat_exports;
-}
 
 test "fw_mem pure-Zig arena and slab entry points enforce nulls and lifecycle" {
     const testing = std.testing;

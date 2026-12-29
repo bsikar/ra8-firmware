@@ -8,9 +8,12 @@
 
 pub const std = @import("std");
 const builtin = @import("builtin");
-pub const rtos = @import("root.zig");
+pub const rtos = @import("fw_rtos");
+const rtos_options = @import("rtos_options");
 
 pub const cfg_mod = rtos.config;
+pub const sync = @import("runtime_sync.zig");
+pub const pool = @import("runtime_pool.zig");
 const is_arm = (builtin.cpu.arch == .thumb or builtin.cpu.arch == .arm) and builtin.os.tag == .freestanding;
 
 pub const compat_cfg = rtos.KernelConfig{
@@ -306,20 +309,24 @@ pub var flag_used: [max_flags]bool = @splat(false);
 pub var queue_objs: [max_queues]QueueSlot = @splat(.{});
 pub var timer_objs: [max_timers]TimerSlot = @splat(.{});
 
-pub export var _tx_thread_current_ptr: ?*TxThread = null;
-pub export var _tx_thread_preempt_disable: UINT = 0;
-pub export var _tx_thread_system_state: ULONG = 0;
-pub export var _tx_timer_system_clock: ULONG = 0;
-pub export var _tx_timer_thread: TxThread = .{};
+pub var _tx_thread_current_ptr: ?*TxThread = null;
+pub var _tx_thread_preempt_disable: UINT = 0;
+pub var _tx_thread_system_state: ULONG = 0;
+pub var _tx_timer_system_clock: ULONG = 0;
+pub var _tx_timer_thread: TxThread = .{};
 /// Idiomatic Zig SysTick readiness flag; updated via `setSystickReady`.
 pub var systick_ready: bool = false;
 /// Thin C-ABI compat mirrors for `build/middleware.zig`, `fw_core` weak tick
 /// hooks, and `tz_nsc_cgc_usb` until `@fw-final-integrator` removes them.
-pub export var g_ra8_rtos_systick_ready: u32 = 0;
-pub export var g_ra8_threadx_systick_ready: u32 = 0;
+pub var g_ra8_rtos_systick_ready: u32 = 0;
+pub var g_ra8_threadx_systick_ready: u32 = 0;
 
 pub fn isSystickReady() bool {
     return systick_ready;
+}
+
+pub fn setAppDefine(cb: ?*const fn (first_unused_memory: ?*anyopaque) void) void {
+    rtos.hooks.setAppDefine(cb);
 }
 
 pub fn setSystickReady(ready: bool) void {
@@ -327,6 +334,9 @@ pub fn setSystickReady(ready: bool) void {
     const raw: u32 = @intFromBool(ready);
     g_ra8_rtos_systick_ready = raw;
     g_ra8_threadx_systick_ready = raw;
+    if (comptime rtos_options.has_fw_core) {
+        @import("fw_core").time.setRtosTickHook(if (ready) &ra8_rtos_timer_tick else null);
+    }
     rtos.hooks.notifySystickReady(ready);
 }
 
@@ -817,12 +827,9 @@ pub fn _tx_thread_timeout(_: ULONG) void {}
 const sync_impl = @import("runtime_sync.zig");
 const pool_impl = @import("runtime_pool.zig");
 
-const compat_exports = @import("compat_exports.zig");
-
 comptime {
     _ = sync_impl;
     _ = pool_impl;
-    _ = compat_exports.tx_exports;
 }
 
 pub const _txe_mutex_create = sync_impl._txe_mutex_create;

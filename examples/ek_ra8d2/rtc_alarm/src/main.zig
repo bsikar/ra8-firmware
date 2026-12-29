@@ -39,8 +39,12 @@ const ra8_rtc_set = hal.abi.ra8_rtc_set;
 const ra8_rtc_get = hal.abi.ra8_rtc_get;
 const ra8_rtc_set_alarm = hal.abi.ra8_rtc_set_alarm;
 const ra8_rtc_set_irq_enable = hal.abi.ra8_rtc_set_irq_enable;
-extern fn ra8_rtc_get_status(out_mask: *u8) callconv(.c) u16;
-extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) u16;
+fn ra8_rtc_get_status(out_mask: *u8) u16 {
+    return hal.abi.ra8_rtc_get_status(out_mask);
+}
+fn ra8_rtc_clear_status(mask: u8) u16 {
+    return hal.abi.ra8_rtc_clear_status(mask);
+}
 
 const rtc_demo_boot_msg = "rtc: boot\r\n";
 const rtc_demo_log_msg = "rtc: alarm fired\r\n";

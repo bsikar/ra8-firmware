@@ -455,7 +455,7 @@ fn wlun_device_worker(arg: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const kup: *volatile bool = &tx_kernel_up;
     kup.* = true;
@@ -529,6 +529,7 @@ fn wlunSetupOrHalt() void {
 pub fn main() void {
     wlunSetupOrHalt();
     hal.isr.enableGlobals();
+    net_types.setAppDefine(&txApplicationDefine);
     net_types._tx_initialize_kernel_enter();
     wlunPanicHalt();
 }

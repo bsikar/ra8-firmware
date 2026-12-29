@@ -45,22 +45,22 @@ const board = struct {
 };
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
-fn backlightInit(initial_on: bool) callconv(.c) abi.Err {
+pub fn backlightInit(initial_on: bool) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_board_backlight_init(initial_on);
 }
 
-fn backlightSet(on: bool) callconv(.c) abi.Err {
+pub fn backlightSet(on: bool) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_board_backlight_set(on);
 }
 
-fn backlightSetBrightness(percent: u8) callconv(.c) abi.Err {
+pub fn backlightSetBrightness(percent: u8) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_board_backlight_set_brightness(percent);
 }
 
-fn backlightGetCaps(out_caps: ?*abi.BacklightCaps) callconv(.c) abi.Err {
+pub fn backlightGetCaps(out_caps: ?*abi.BacklightCaps) callconv(.c) abi.Err {
     const caps_ptr = out_caps orelse return nullErr("backlight_get_caps: out_caps");
     if (!cmse.nsRangeRW(caps_ptr, @sizeOf(abi.BacklightCaps))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
@@ -71,13 +71,13 @@ fn backlightGetCaps(out_caps: ?*abi.BacklightCaps) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn swInit(sw_id: u8) callconv(.c) abi.Err {
+pub fn swInit(sw_id: u8) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     if (sw_id >= ra8_board_sw_count) return abi.invalid_arg;
     return board.ra8_board_sw_init(sw_id);
 }
 
-fn swRead(sw_id: u8, out_pressed: ?*bool) callconv(.c) abi.Err {
+pub fn swRead(sw_id: u8, out_pressed: ?*bool) callconv(.c) abi.Err {
     const pressed_ptr = out_pressed orelse return nullErr("sw_read: out_pressed");
     if (!cmse.nsRangeRW(pressed_ptr, @sizeOf(bool))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
@@ -89,28 +89,28 @@ fn swRead(sw_id: u8, out_pressed: ?*bool) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn lcdPanelPowerOn() callconv(.c) abi.Err {
+pub fn lcdPanelPowerOn() callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_board_lcd_panel_power_on();
 }
 
-fn lcdPanelResetInit(high: bool) callconv(.c) abi.Err {
+pub fn lcdPanelResetInit(high: bool) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_gpio_output_init(ra8_board_lcd_reset_l, if (high) ra8_level_high else ra8_level_low);
 }
 
-fn lcdPanelResetWrite(high: bool) callconv(.c) abi.Err {
+pub fn lcdPanelResetWrite(high: bool) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     return board.ra8_gpio_write(ra8_board_lcd_reset_l, if (high) ra8_level_high else ra8_level_low);
 }
 
-fn boardGlcdcInit(fmt: u8) callconv(.c) abi.Err {
+pub fn boardGlcdcInit(fmt: u8) callconv(.c) abi.Err {
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     if (fmt > ra8_board_glcdc_fmt_rgb565) return abi.invalid_arg;
     return board.ra8_board_glcdc_init(fmt);
 }
 
-fn boardTouchOpen(cfg: ?*const abi.TouchCfg) callconv(.c) abi.Err {
+pub fn boardTouchOpen(cfg: ?*const abi.TouchCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("board_touch_open: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.TouchCfg))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
@@ -118,7 +118,7 @@ fn boardTouchOpen(cfg: ?*const abi.TouchCfg) callconv(.c) abi.Err {
     return board.ra8_board_touch_open(&board_cfg);
 }
 
-fn touchRead(out_points: ?[*]abi.TouchPoint, max_count: u8, out_got_count: ?*u8) callconv(.c) abi.Err {
+pub fn touchRead(out_points: ?[*]abi.TouchPoint, max_count: u8, out_got_count: ?*u8) callconv(.c) abi.Err {
     const got_ptr = out_got_count orelse return nullErr("touch_read: out_got_count");
     if (!cmse.nsRangeRW(got_ptr, @sizeOf(u8))) return abi.invalid_arg;
     if (max_count == 0) return abi.invalid_arg;

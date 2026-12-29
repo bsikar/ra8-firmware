@@ -68,7 +68,7 @@ fn releaseCpu1() void {
     rel_post.* = rel_err;
 }
 
-export fn ra8_trustzone_init() callconv(.c) void {
+pub fn trustzoneInit() void {
     const step_post: *volatile u8 = &g_cpu1_pingpong_ipc_tz_step;
     const ipcsar_post: *volatile u32 = &g_cpu1_pingpong_ipc_ipcsar_post;
 

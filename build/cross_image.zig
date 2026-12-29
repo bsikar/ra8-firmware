@@ -7,7 +7,6 @@
 //! firmware images.
 
 const std = @import("std");
-const workspace = @import("workspace/all.zig");
 const app_local = @import("app_local.zig");
 const app_zig_source = @import("app_zig_source.zig");
 const archives = @import("archives.zig");
@@ -29,13 +28,6 @@ const rtos_module_check = @import("rtos_module_check.zig");
 const rtos_module_target = @import("rtos_module_target.zig");
 
 const CrossApp = cross_sources.CrossApp;
-
-const universal_zig_libs = [_][]const u8{
-    "ra8_usb_pal",
-    "ra8_net_pal",
-    "fw_secure_app",
-    "ra8_hal",
-};
 
 pub const ArmTools = cross_build.Tools;
 pub const findArmTools = cross_build.findTools;
@@ -108,19 +100,6 @@ pub fn addCrossBuildSelected(
     for (selected) |app| {
         addCrossAppWithExtra(b, arm_step, tools, budget_checker, app, globals, null);
     }
-}
-
-fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_type.Globals) []const std.Build.LazyPath {
-    const m33_target = b.resolveTargetQuery(cpu1_image.zig_target_query);
-    var out: std.ArrayList(std.Build.LazyPath) = .empty;
-    for (image.zig_libraries) |lib_name| {
-        out.append(b.allocator, archives.depArchive(b, lib_name, m33_target, globals.configuration.zig_optimize)) catch @panic("OOM");
-    }
-    for (image.zig_archives) |entry| {
-        const dep = workspace.dependency(b, entry.dep, .{ .target = m33_target, .optimize = globals.configuration.zig_optimize });
-        out.append(b.allocator, dep.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
-    }
-    return out.toOwnedSlice(b.allocator) catch @panic("OOM");
 }
 
 fn moduleToolchain(tools: cross_build.Tools) middleware.Toolchain {
@@ -222,97 +201,12 @@ pub fn addCrossAppWithExtra(
     const arm_target = b.resolveTargetQuery(cross_sources.zig_target_query);
     const opt = app_globals.configuration.zig_optimize;
 
-    var arc_list: std.ArrayList(std.Build.LazyPath) = .empty;
-    var seen = std.StringHashMap(void).init(b.allocator);
-    var names_core = false;
-    var names_board = false;
-    const board_lib = archives.boardNameFor(app.board);
-
-    for (app.zig_libraries) |lib_name| {
-        if (std.mem.eql(u8, lib_name, archives.core_lib_name)) names_core = true;
-        if (std.mem.eql(u8, lib_name, board_lib)) names_board = true;
-        const dep = workspace.dependency(b, lib_name, .{
-            .target = arm_target,
-            .optimize = opt,
-            .dlm_lockdown_opt_in = if (std.mem.eql(u8, lib_name, "ra8_hal")) app_globals.dlm_lockdown_opt_in else null,
-        });
-        arc_list.append(b.allocator, dep.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
-    }
-    if (!names_core) arc_list.append(b.allocator, archives.depArchive(b, archives.core_lib_name, arm_target, opt)) catch @panic("OOM");
-    arc_list.append(b.allocator, archives.depArchive(b, archives.arch_lib_name, arm_target, opt)) catch @panic("OOM");
-
-    for (universal_zig_libs) |uni_lib| {
-        if (hasStr(app.zig_libraries, uni_lib) or hasStr(app.off_target_libs, uni_lib)) continue;
-        if (!archives.contributesArchive(b, uni_lib)) continue;
-        const dep = workspace.dependency(b, uni_lib, .{
-            .target = arm_target,
-            .optimize = opt,
-            .dlm_lockdown_opt_in = if (std.mem.eql(u8, uni_lib, "ra8_hal")) app_globals.dlm_lockdown_opt_in else null,
-        });
-        arc_list.append(b.allocator, dep.artifact(uni_lib).getEmittedBin()) catch @panic("OOM");
-    }
-
-    if (!names_board and archives.hasBoard(b, app.board)) {
-        arc_list.append(b.allocator, archives.depArchive(b, board_lib, arm_target, opt)) catch @panic("OOM");
-    }
-    for ([_][]const u8{ archives.chip_clock_adapter, archives.chip_gpt_adapter }) |adapter| {
-        if (archives.hasChipAdapter(b, adapter) and !hasStr(app.zig_libraries, adapter)) {
-            arc_list.append(b.allocator, archives.depArchive(b, adapter, arm_target, opt)) catch @panic("OOM");
-        }
-    }
-    if (archives.hasInterface(b) and !hasStr(app.zig_libraries, archives.interface_name) and !hasStr(app.libraries, archives.interface_name)) {
-        arc_list.append(b.allocator, archives.depArchive(b, archives.interface_name, arm_target, opt)) catch @panic("OOM");
-    }
-
-    for (app.local.zig_archives) |entry| {
-        seen.put(b.fmt("{s}|{s}", .{ entry.dep, entry.artifact }), {}) catch @panic("OOM");
-        const dep = workspace.dependency(b, entry.dep, .{ .target = arm_target, .optimize = opt });
-        arc_list.append(b.allocator, dep.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
-    }
-    archives.appendLibraryArchives(b, &arc_list, &seen, app.libraries, app.zig_libraries, arm_target, opt, app_globals.production_build, board_lib, archives.core_lib_name);
-
-    for (app.off_target_libs) |library| {
-        if (std.mem.eql(u8, library, board_lib) or std.mem.eql(u8, library, archives.core_lib_name) or hasStr(app.zig_libraries, library)) continue;
-        if (!archives.contributesArchive(b, library)) continue;
-        const dep = workspace.dependency(b, library, .{ .target = arm_target, .optimize = opt, .off_target = true });
-        arc_list.append(b.allocator, dep.artifact(library).getEmittedBin()) catch @panic("OOM");
-    }
-    if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "fw_jpeg") and archives.contributesArchive(b, "fw_jpeg")) {
-        arc_list.append(b.allocator, archives.depArchive(b, "fw_jpeg", arm_target, opt)) catch @panic("OOM");
-    }
-    if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "ra8_io") and !cross_sources.declaresLibrary(app, "ra8_io_bus")) {
-        arc_list.append(b.allocator, archives.depArchive(b, "ra8_io", arm_target, opt)) catch @panic("OOM");
-    }
-    for (cross_sources.library_aliases) |alias| {
-        const archive = alias.zig_archive orelse continue;
-        if (!cross_sources.declaresLibrary(app, alias.name)) continue;
-        var superseded = false;
-        for (alias.superseded_by) |fuller| if (cross_sources.declaresLibrary(app, fuller)) {
-            superseded = true;
-        };
-        if (!superseded) arc_list.append(b.allocator, archives.depArchive(b, archive, arm_target, opt)) catch @panic("OOM");
-    }
-
+    // Zero legacy C-ABI `.a` archives: all first-party libraries are compiled
+    // directly as native Zig modules into the single per-image entry object.
     const middlewares = middleware.resolve(b.allocator, app.uses);
-    var mw_archives: std.ArrayList(std.Build.LazyPath) = .empty;
-    var mw_objects: std.ArrayList(std.Build.LazyPath) = .empty;
-    const mw_tc = cross_build.middlewareToolchain(tools);
+    var uses_rtos = false;
     for (middlewares) |mw| {
-        if (mw.link_objects) {
-            mw_objects.appendSlice(b.allocator, middleware.addObjects(b, mw)) catch @panic("OOM");
-        } else {
-            mw_archives.append(b.allocator, middleware.add(b, mw, mw_tc)) catch @panic("OOM");
-        }
-        for (mw.zig_libraries) |library| {
-            if (std.mem.eql(u8, library, board_lib) or std.mem.eql(u8, library, archives.core_lib_name) or
-                cross_sources.declaresLibrary(app, library) or hasStr(&universal_zig_libs, library) or
-                hasStr(app.zig_libraries, library) or !archives.contributesArchive(b, library)) continue;
-            arc_list.append(b.allocator, archives.depArchive(b, library, arm_target, opt)) catch @panic("OOM");
-        }
-        for (mw.zig_archives) |entry| {
-            const dep = workspace.dependency(b, entry.dep, .{ .target = arm_target, .optimize = opt });
-            mw_archives.append(b.allocator, dep.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
-        }
+        if (std.mem.eql(u8, mw.name, "fw_rtos")) uses_rtos = true;
     }
 
     var zig_app_defs: std.ArrayList([]const u8) = .empty;
@@ -324,9 +218,20 @@ pub fn addCrossAppWithExtra(
     const boot_units = cross_sources.crossBootZigUnits(b, app);
     var vt_unit: ?[]const u8 = null;
     var sys_unit: ?[]const u8 = null;
+    var tz_unit: ?[]const u8 = null;
+    var extra_boot: std.ArrayList([]const u8) = .empty;
     for (boot_units) |unit| {
-        if (std.mem.endsWith(u8, unit, "/vector_table.zig")) vt_unit = unit else if (std.mem.endsWith(u8, unit, "/system_init.zig")) sys_unit = unit;
+        if (std.mem.endsWith(u8, unit, "/vector_table.zig")) {
+            vt_unit = unit;
+        } else if (std.mem.endsWith(u8, unit, "/system_init.zig")) {
+            sys_unit = unit;
+        } else if (std.mem.endsWith(u8, unit, "/trustzone_init.zig")) {
+            tz_unit = unit;
+        } else {
+            extra_boot.append(b.allocator, unit) catch @panic("OOM");
+        }
     }
+    const nsc_opts = cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface);
     const fused_boot = app.zig_main != null and vt_unit != null and sys_unit != null;
     const app_policy: cross_image_zig.AppBuildPolicy = .{
         .production_build = app_globals.production_build,
@@ -335,20 +240,33 @@ pub fn addCrossAppWithExtra(
     };
     if (app.zig_main) |root| {
         const main_obj = if (fused_boot)
-            cross_image_zig.zigEntryWithBoot(b, app, root, vt_unit.?, sys_unit.?, arm_target, opt, app_policy)
+            cross_image_zig.zigEntryWithBoot(
+                b,
+                app,
+                root,
+                vt_unit.?,
+                sys_unit.?,
+                tz_unit,
+                extra_boot.items,
+                nsc_opts,
+                uses_rtos,
+                arm_target,
+                opt,
+                app_policy,
+            )
         else
             cross_image_zig.zigMain(b, app, root, arm_target, opt, app_policy);
         objects.append(b.allocator, main_obj) catch @panic("OOM");
     }
     if (fused_boot) {
         objects.append(b.allocator, cross_image_zig.zigWeakVectorsObject(b, app, vt_unit.?, arm_target, opt)) catch @panic("OOM");
-    }
-    for (boot_units) |unit| {
-        if (fused_boot and (std.mem.eql(u8, unit, vt_unit.?) or std.mem.eql(u8, unit, sys_unit.?))) continue;
-        objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, opt)) catch @panic("OOM");
-    }
-    if (cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface)) |nsc_opts| {
-        objects.append(b.allocator, cross_image_zig.zigNscObject(b, app, nsc_opts, arm_target, opt)) catch @panic("OOM");
+    } else {
+        for (boot_units) |unit| {
+            objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, opt)) catch @panic("OOM");
+        }
+        if (nsc_opts) |opts| {
+            objects.append(b.allocator, cross_image_zig.zigNscObject(b, app, opts, arm_target, opt)) catch @panic("OOM");
+        }
     }
     for (app.local.zig_objects) |zig_rel| {
         objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, opt, app_policy)) catch @panic("OOM");
@@ -368,12 +286,9 @@ pub fn addCrossAppWithExtra(
         .size = tools.size,
         .app = .{ .name = app.name, .dir = app.dir, .board = app.board },
         .image = image,
-        .core_archive = archives.coreForCpu(b, &std.Target.arm.cpu.cortex_m33, opt),
-        .arch_archive = archives.archForCpu(b, &std.Target.arm.cpu.cortex_m33, opt),
         .global_link_flags = app_globals.link_flags,
         .zig_optimize = opt,
         .extra_objects = txmModuleObjects(b, image.txm_module, tools, app_globals),
-        .zig_archives = cpu1ZigArchives(b, image, app_globals),
         .zigcc = tools.zigcc,
     }) else null;
 
@@ -405,18 +320,12 @@ pub fn addCrossAppWithExtra(
     for (fwappModuleObjects(b, arm_step, app.fwapp_module, tools, app_globals)) |blob| link.addFileArg(blob);
     for (fwappModulesObjects(b, arm_step, app.fwapp_modules, tools, app_globals)) |blob| link.addFileArg(blob);
     for (objects.items) |object| link.addFileArg(object);
-    for (mw_objects.items) |object| link.addFileArg(object);
-    if (cross_sources.declaresLibrary(app, "ra8_io") or cross_sources.declaresLibrary(app, "ra8_io_bus") or cross_sources.declaresLibrary(app, "fw_camera")) {
-        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{ "-Wl,-u,ra8_io_i2c_bus_as_ops", "-Wl,-u,ra8_io_i2c_bus_bind_i3c", "-Wl,-u,ra8_io_i2c_bus_bind_riic" });
+
+    if (extra_archive) |archive| {
+        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
+        link.addFileArg(archive);
+        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     }
-    if (cross_sources.declaresLibrary(app, "ra8_io")) {
-        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,-u,ra8_io_stream_uart_init"});
-    }
-    lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
-    if (extra_archive) |archive| link.addFileArg(archive);
-    for (mw_archives.items) |archive| link.addFileArg(archive);
-    for (arc_list.items) |archive| link.addFileArg(archive);
-    lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85) else link.addArg("-lgcc");
     if (archives.needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
@@ -442,19 +351,11 @@ pub fn addCrossAppWithExtra(
 
     if (app.ns) |image| {
         var ctx = cross_build.nsContext(b, tools, app, image, app_globals, global_defines);
-        ctx.core_archive = archives.depArchive(b, archives.core_lib_name, arm_target, opt);
-        ctx.arch_archive = archives.depArchive(b, archives.arch_lib_name, arm_target, opt);
-        ctx.library_archives = ns_image.resolveArchives(b, image, arm_target, opt);
-        ctx.middleware_archive = if (image.uses.len != 0) middleware.add(b, ctx.middleware, mw_tc) else null;
+
         ctx.implib = implib;
         ctx.secure_elf = elf;
         ctx.merge_tool = ns_image.mergeTool(b);
         ns_image.add(b, arm_step, ctx);
     }
     lld_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
-}
-
-fn hasStr(slice: []const []const u8, target_str: []const u8) bool {
-    for (slice) |s| if (std.mem.eql(u8, s, target_str)) return true;
-    return false;
 }

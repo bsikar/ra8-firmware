@@ -99,7 +99,9 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
 }
 const ra8_flash_init = hal.abi.ra8_flash_init;
 const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
-extern fn ra8_flash_erase_block(addr: u32, world: u8) callconv(.c) u16;
+fn ra8_flash_erase_block(addr: u32, world: u8) u16 {
+    return hal.abi.ra8_flash_erase_block(addr, world);
+}
 const ra8_flash_write_block = hal.abi.ra8_flash_write_block;
 const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
 inline fn ra8_rsip_sha256_init(ctx: *RsipSha256Ctx) u16 {

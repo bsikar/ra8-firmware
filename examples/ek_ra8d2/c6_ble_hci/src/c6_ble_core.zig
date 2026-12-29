@@ -4,6 +4,7 @@
 //! Hardware-free BLE HCI bring-up orchestration over ble_hci_c6link.
 
 const c6link = @import("fw_c6link");
+const hal = @import("ra8_hal");
 const ble = @import("ra8_ble_host");
 const ok: u16 = 0;
 const not_initialized: u16 = 271;
@@ -105,13 +106,27 @@ fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6lin
 fn fw_c6link_close(link: *anyopaque) u16 {
     return c6link.abi.fw_c6link_close(link);
 }
-extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
-extern fn ra8_ble_close() callconv(.c) u16;
-extern fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_ble_dispatch() callconv(.c) u16;
-extern fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) callconv(.c) u16;
-extern fn ra8_ble_set_advertising_data(data: [*]const u8, len: u8) callconv(.c) u16;
-extern fn ra8_ble_set_advertising_enable(enable: u8) callconv(.c) u16;
+fn ra8_ble_open(cfg: *const Ra8BleConfig) u16 {
+    return hal.abi.ra8_ble_open(cfg);
+}
+fn ra8_ble_close() u16 {
+    return hal.abi.ra8_ble_close();
+}
+fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void, ctx: ?*anyopaque) u16 {
+    return hal.abi.ra8_ble_attach_event_handler(@ptrCast(cb), ctx);
+}
+fn ra8_ble_dispatch() u16 {
+    return hal.abi.ra8_ble_dispatch();
+}
+fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) u16 {
+    return hal.abi.ra8_ble_hci_send_command(opcode, @ptrCast(params), params_len);
+}
+fn ra8_ble_set_advertising_data(data: [*]const u8, len: u8) u16 {
+    return hal.abi.ra8_ble_set_advertising_data(@ptrCast(data), len);
+}
+fn ra8_ble_set_advertising_enable(enable: u8) u16 {
+    return hal.abi.ra8_ble_set_advertising_enable(enable);
+}
 const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
 const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;
 
@@ -218,7 +233,7 @@ fn runAdvSequence(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, out: *C6BleResul
     return true;
 }
 
-pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResult) callconv(.c) bool {
+pub fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResult) bool {
     const out = out_opt orelse return false;
     out.* = .{};
     out.open_err = not_initialized;

@@ -241,6 +241,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     const fw_wifi_mod = workspace.dependency(b, "fw_wifi", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_wifi");
     const ra8_mpu_mod = workspace.dependency(b, "ra8_mpu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_mpu");
     const fw_arch_armv8m_mod = workspace.dependency(b, "fw_arch_armv8m", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_arch_armv8m");
+    const ra8_nsc_mod = workspace.dependency(b, "ra8_nsc", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_nsc");
 
     var count: usize = 0;
 
@@ -273,6 +274,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
         test_mod.addImport("ra8_mpu", ra8_mpu_mod);
         test_mod.addImport("fw_arch_armv8m", fw_arch_armv8m_mod);
+        test_mod.addImport("ra8_nsc", ra8_nsc_mod);
 
         for (spec.zig_imports) |zi| {
             const zig_mod = b.createModule(.{

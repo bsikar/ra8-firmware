@@ -38,7 +38,7 @@ fn flushConsole() void {
 }
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
-fn idlePrepare() callconv(.c) abi.Err {
+pub fn idlePrepare() callconv(.c) abi.Err {
     if (s_nsc_lpm_ready) return abi.ok;
 
     const cfg = abi.LpmConfig{
@@ -63,7 +63,7 @@ fn idlePrepare() callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn standbyMs(period_ms: u32) callconv(.c) abi.Err {
+pub fn standbyMs(period_ms: u32) callconv(.c) abi.Err {
     var ticks: u32 = 0;
     var err = ra8_lpm_ulpt_ms_to_ticks(period_ms, &ticks);
     if (err != abi.ok) return err;
@@ -82,12 +82,12 @@ fn standbyMs(period_ms: u32) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn idleDisarm() callconv(.c) abi.Err {
+pub fn idleDisarm() callconv(.c) abi.Err {
     s_nsc_lpm_ready = false;
     return ra8_lpm_ulpt_wake_disarm();
 }
 
-fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
+pub fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
     const dst = out_count orelse {
         abi.ra8_log_emit_error(s_tag, "lpm_get_wake_count: out_count");
         return abi.null_ptr;

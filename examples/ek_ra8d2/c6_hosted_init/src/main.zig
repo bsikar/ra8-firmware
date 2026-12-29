@@ -104,7 +104,7 @@ fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
     c6HostedHeartbeat();
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     if (ra8_esp_hosted_port_set_event_cb(&rep.c6_hosted_on_event, null) != ok) {
         con.c6_hosted_puts("c6_hosted_init: event handler registration refused\r\n");
@@ -127,6 +127,7 @@ pub fn main() void {
     rep.c6_hosted_print_banner(c6_hosted_cpuclk_hz, c6_hosted_pclka_hz);
     rep.c6_hosted_print_pin_map();
     con.c6_hosted_puts("c6_hosted_init: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     c6HostedPanicHalt();
 }

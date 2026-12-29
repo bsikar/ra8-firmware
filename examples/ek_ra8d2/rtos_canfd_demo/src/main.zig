@@ -51,7 +51,9 @@ inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 const ra8_board_led_toggle = board.leds.toggle;
-extern fn ra8_canfd_init(channel: u8) callconv(.c) u16;
+fn ra8_canfd_init(channel: u8) u16 {
+    return hal.abi.ra8_canfd_init(channel);
+}
 const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
 const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
 const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;

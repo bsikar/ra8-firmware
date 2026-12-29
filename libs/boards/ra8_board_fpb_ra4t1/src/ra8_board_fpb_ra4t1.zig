@@ -187,10 +187,6 @@ pub const uartWriteU32 = ra8_board_fpb_ra4t1_uart_write_u32;
 pub const cpuid = ra8_board_fpb_ra4t1_cpuid;
 pub const delayCycles = ra8_board_fpb_ra4t1_delay_cycles;
 
-comptime {
-    if (!@import("builtin").is_test) _ = @import("compat_exports.zig");
-}
-
 test "fpb_ra4t1 helpers" {
     try std.testing.expectEqual(@as(u32, (1 << 23) | (1 << 7)), ledPcntr1Val(true));
     try std.testing.expectEqual(@as(u32, 1 << 7), ledPcntr1Val(false));

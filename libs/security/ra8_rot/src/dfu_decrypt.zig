@@ -843,10 +843,6 @@ test "alignment guards reject misaligned provider/slot/trailer and safely zeroiz
     try std.testing.expectEqual(@as(?*const dec.Envelope, null), ra8_dfu_enc_envelope_after(&raw_prov[1], 16));
 }
 
-comptime {
-    _ = @import("compat_exports.zig");
-}
-
 test "ActiveCrypto fails closed on null vtable callbacks and copy_and_verify zeroes version on fault" {
     const saved = registered_crypto;
     defer registered_crypto = saved;

@@ -12,6 +12,7 @@ const Import = std.Build.Module.Import;
 
 pub const specs: []const ws.Spec = &.{
     .{ .name = "fw_core", .root = "libs/core/fw_core", .build_fn = buildFwCore },
+    .{ .name = "fw_fault_record", .root = "libs/core/fw_arch_armv8m", .build_fn = buildFwFaultRecord },
     .{ .name = "fw_arch_armv8m", .root = "libs/core/fw_arch_armv8m", .build_fn = buildFwArchArmv8m },
     .{ .name = "fw_rtos", .root = "libs/os/fw_rtos", .build_fn = buildFwRtos },
     .{ .name = "if_ra8_cgc", .root = "libs/hal/if_ra8_cgc", .build_fn = buildIfRa8Cgc },
@@ -60,13 +61,6 @@ fn buildFwCore(pb: *ws.PkgBuilder) void {
     build_options.addOption([]const u8, "abi_prefix", pb.opts.abi_prefix orelse "");
 
     const zig_api_mod = pb.mod("src/zig_api.zig", &.{}, null);
-    const fs_api = pb.addModule("ra8_freestanding", .{
-        .root_source_file = pb.path("src/freestanding_api.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    fs_api.addOptions("build_options", build_options);
-
     const freestanding_unit = pb.mod("src/freestanding.zig", &.{}, null);
     freestanding_unit.addOptions("build_options", build_options);
     inline for (core_freestanding_units) |u| {
@@ -75,6 +69,13 @@ fn buildFwCore(pb: *ws.PkgBuilder) void {
             pb.mod(b.fmt("src/internal/freestanding/{s}.zig", .{u}), &.{}, null),
         );
     }
+    const fs_api = pb.addModule("ra8_freestanding", .{
+        .root_source_file = pb.path("src/freestanding_api.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{.{ .name = "freestanding_unit", .module = freestanding_unit }},
+    });
+    fs_api.addOptions("build_options", build_options);
     if (!free) {
         const fs_root = pb.mod("src/freestanding_root.zig", &.{
             .{ .name = "freestanding_unit", .module = freestanding_unit },
@@ -121,7 +122,7 @@ fn buildFwCore(pb: *ws.PkgBuilder) void {
         decomp_unit.addImport(b.fmt("decomp_{s}", .{u}), decomp_mods.get(u).?);
     }
 
-    const fault_record = pb.depMod("fw_arch_armv8m", "fault_record");
+    const fault_record = pb.depMod("fw_fault_record", "fault_record");
     const fault_crc32 = pb.mod("src/internal/fault/crc32.zig", &.{}, null);
     const fault_crashlog = pb.mod("src/internal/fault/crashlog.zig", &.{
         .{ .name = "fault_record", .module = fault_record },
@@ -232,21 +233,36 @@ fn buildFwCore(pb: *ws.PkgBuilder) void {
             .unwind_tables = .none,
             .imports = &common_imports,
         });
+        pb.exportModule("freestanding", freestanding_unit);
         image_root.addImport("freestanding_unit", freestanding_unit);
         _ = pb.staticLib("fw_core", image_root, .{ .sections = true, .pic = false, .bundle_rt = .never });
         image_root.addObject(eh_obj);
     }
 }
 
-fn buildFwArchArmv8m(pb: *ws.PkgBuilder) void {
-    const free = pb.isFreestanding();
-    const fault_scb = pb.mod("src/internal/scb.zig", &.{}, null);
-    const fault_record = pb.addModule("fault_record", .{
+fn buildFwFaultRecord(pb: *ws.PkgBuilder) void {
+    _ = pb.addModule("fault_record", .{
         .root_source_file = pb.path("src/internal/fault/record.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
     });
-    const scb_unit = pb.mod("src/scb.zig", &.{.{ .name = "fault_scb", .module = fault_scb }}, null);
+}
+
+fn buildFwArchArmv8m(pb: *ws.PkgBuilder) void {
+    const free = pb.isFreestanding();
+    const fault_scb = pb.mod("src/internal/scb.zig", &.{}, null);
+    const fault_record = pb.depMod("fw_fault_record", "fault_record");
+    pb.exportModule("fault_record", fault_record);
+    const arch_opts = pb.b.addOptions();
+    arch_opts.addOption([]const u8, "pkg_id", "fw_arch_armv8m");
+    arch_opts.addOption(bool, "has_fw_core", true);
+    const arch_opts_mod = arch_opts.createModule();
+    const core_mod = pb.depMod("fw_core", "fw_core");
+    const scb_unit = pb.mod("src/scb.zig", &.{
+        .{ .name = "fault_scb", .module = fault_scb },
+        .{ .name = "arch_options", .module = arch_opts_mod },
+        .{ .name = "fw_core", .module = core_mod },
+    }, null);
     const systick_unit = pb.mod("src/systick.zig", &.{
         .{ .name = "systick_reload", .module = pb.mod("src/internal/systick/reload.zig", &.{}, null) },
         .{ .name = "systick_regs", .module = pb.mod("src/internal/systick/regs.zig", &.{}, null) },
@@ -257,6 +273,8 @@ fn buildFwArchArmv8m(pb: *ws.PkgBuilder) void {
         .{ .name = "fault_record", .module = fault_record },
         .{ .name = "fault_decode", .module = pb.mod("src/internal/fault/decode.zig", &.{}, null) },
         .{ .name = "fault_halt", .module = pb.mod("src/internal/fault/halt.zig", &.{}, null) },
+        .{ .name = "arch_options", .module = arch_opts_mod },
+        .{ .name = "fw_core", .module = core_mod },
     }, null);
     const root = pb.addModule("fw_arch_armv8m", .{
         .root_source_file = pb.path("src/root.zig"),
@@ -277,14 +295,45 @@ fn buildFwArchArmv8m(pb: *ws.PkgBuilder) void {
 }
 
 fn buildFwRtos(pb: *ws.PkgBuilder) void {
-    _ = pb.addModule("fw_rtos", .{ .root_source_file = pb.path("src/root.zig") });
-    _ = pb.addModule("rtos_runtime", .{ .root_source_file = pb.path("src/runtime.zig") });
-    _ = pb.staticLib("fw_rtos", pb.mod("src/root.zig", &.{}, null), .{ .pic = false, .bundle_rt = .never });
+    const core_mod = pb.depMod("fw_core", "fw_core");
+    const rtos_opts = pb.b.addOptions();
+    rtos_opts.addOption([]const u8, "pkg_id", "fw_rtos");
+    rtos_opts.addOption(bool, "has_fw_core", true);
+    const rtos_opts_mod = rtos_opts.createModule();
+    const rtos_imps = &[_]Import{
+        .{ .name = "rtos_options", .module = rtos_opts_mod },
+        .{ .name = "fw_core", .module = core_mod },
+    };
+    const fw_rtos_mod = pb.addModule("fw_rtos", .{
+        .root_source_file = pb.path("src/root.zig"),
+        .imports = rtos_imps,
+    });
+    _ = pb.addModule("rtos_runtime", .{
+        .root_source_file = pb.path("src/runtime.zig"),
+        .imports = &.{
+            .{ .name = "rtos_options", .module = rtos_opts_mod },
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_rtos", .module = fw_rtos_mod },
+        },
+    });
+    if (!pb.isFreestanding()) {
+        const pm = pb.addModule("posix_runtime", .{
+            .root_source_file = pb.path("src/posix_runtime.zig"),
+            .target = pb.target,
+            .optimize = pb.optimize,
+            .link_libc = true,
+        });
+        _ = pm;
+    }
+    _ = pb.staticLib("fw_rtos", pb.mod("src/root.zig", rtos_imps, null), .{ .pic = false, .bundle_rt = .never });
 
+    const host_rtos_opts = pb.b.addOptions();
+    host_rtos_opts.addOption(bool, "has_fw_core", false);
     const host_rtos = pb.b.createModule(.{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.b.graph.host,
         .optimize = .ReleaseFast,
+        .imports = &.{.{ .name = "rtos_options", .module = host_rtos_opts.createModule() }},
     });
     const pack_mod = pb.b.createModule(.{
         .root_source_file = pb.path("src/module_pack.zig"),
@@ -300,12 +349,6 @@ fn buildFwRtos(pb: *ws.PkgBuilder) void {
 
 fn buildIfRa8Cgc(pb: *ws.PkgBuilder) void {
     const if_api = pb.depMod("if", "fw_if_api");
-    _ = pb.addModule("if_ra8_cgc", .{
-        .root_source_file = pb.path("src/if_ra8_cgc.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "fw_if_api", .module = if_api }},
-    });
     const hal = pb.depMod("ra8_hal", "ra8_hal");
     const clock_map = pb.mod("src/internal/clock_map.zig", &.{}, null);
     const map_abi = pb.mod("src/clock_map.zig", &.{
@@ -317,22 +360,21 @@ fn buildIfRa8Cgc(pb: *ws.PkgBuilder) void {
         .{ .name = "ra8_hal", .module = hal },
         .{ .name = "clock_map_unit", .module = map_abi },
     }, null);
-    const root = pb.mod("src/root.zig", &.{
-        .{ .name = "clock_map_unit", .module = map_abi },
-        .{ .name = "clock_ops_unit", .module = ops_abi },
-        .{ .name = "clock_map", .module = clock_map },
-    }, null);
-    _ = pb.staticLib("if_ra8_cgc", root, .{ .pic = false });
+    const mod = pb.addModule("if_ra8_cgc", .{
+        .root_source_file = pb.path("src/if_ra8_cgc.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{
+            .{ .name = "fw_if_api", .module = if_api },
+            .{ .name = "clock_map_unit", .module = map_abi },
+            .{ .name = "clock_ops_unit", .module = ops_abi },
+        },
+    });
+    _ = pb.staticLib("if_ra8_cgc", mod, .{ .pic = false });
 }
 
 fn buildIfRa8Gpt(pb: *ws.PkgBuilder) void {
     const if_api = pb.depMod("if", "fw_if_api");
-    _ = pb.addModule("if_ra8_gpt", .{
-        .root_source_file = pb.path("src/if_ra8_gpt.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "fw_if_api", .module = if_api }},
-    });
     const hal = pb.depMod("ra8_hal", "ra8_hal");
     const err = pb.mod("src/err.zig", &.{}, null);
     const claim = pb.mod("src/internal/claim.zig", &.{.{ .name = "err", .module = err }}, null);
@@ -342,12 +384,19 @@ fn buildIfRa8Gpt(pb: *ws.PkgBuilder) void {
         .{ .name = "claim", .module = claim },
         .{ .name = "ra8_hal", .module = hal },
     };
-    const root = pb.mod("src/root.zig", &.{
-        .{ .name = "timer_ra8", .module = pb.mod("src/timer_ra8.zig", &abi_imps, null) },
-        .{ .name = "pwm_ra8", .module = pb.mod("src/pwm_ra8.zig", &abi_imps, null) },
-        .{ .name = "claim", .module = claim },
-    }, null);
-    _ = pb.staticLib("if_ra8_gpt", root, .{ .pic = false });
+    const timer_mod = pb.mod("src/timer_ra8.zig", &abi_imps, null);
+    const pwm_mod = pb.mod("src/pwm_ra8.zig", &abi_imps, null);
+    const mod = pb.addModule("if_ra8_gpt", .{
+        .root_source_file = pb.path("src/if_ra8_gpt.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = &.{
+            .{ .name = "fw_if_api", .module = if_api },
+            .{ .name = "timer_ra8", .module = timer_mod },
+            .{ .name = "pwm_ra8", .module = pwm_mod },
+        },
+    });
+    _ = pb.staticLib("if_ra8_gpt", mod, .{ .pic = false });
 }
 
 fn buildFwApp(pb: *ws.PkgBuilder) void {
@@ -517,6 +566,7 @@ fn buildFwCamera(pb: *ws.PkgBuilder) void {
 fn buildFwEpdCal(pb: *ws.PkgBuilder) void {
     const core_mod = pb.depMod("fw_core", "fw_core");
     const cfg = pb.b.addOptions();
+    cfg.addOption([]const u8, "pkg_id", "fw_epd_cal");
     cfg.addOption(?u16, "bench_vcom_mv", pb.opts.bench_vcom_mv);
     cfg.addOption(bool, "production_build", pb.opts.production_build orelse false);
     const epd_mod = pb.addModule("fw_epd_cal", .{
@@ -567,12 +617,7 @@ fn buildFwJpeg(pb: *ws.PkgBuilder) void {
         },
     });
     for (jpeg_internal) |e| jpeg_mod.addImport(e.name, built.get(e.name).?);
-    const root_mod = pb.mod("src/jpeg_archive_export.zig", &.{
-        .{ .name = "fw_core", .module = core_mod },
-        .{ .name = "fw_imgdec", .module = imgdec_mod },
-    }, true);
-    for (jpeg_internal) |e| root_mod.addImport(e.name, built.get(e.name).?);
-    _ = pb.staticLib("fw_jpeg", root_mod, .{ .sections = true });
+    _ = pb.staticLib("fw_jpeg", jpeg_mod, .{ .sections = true });
 }
 
 fn buildFwKeyboard(pb: *ws.PkgBuilder) void {

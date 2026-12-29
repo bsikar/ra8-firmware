@@ -83,7 +83,13 @@ pub fn verify(
     return code(.ok);
 }
 
-const compat = @import("compat_exports.zig");
-
-/// Preserved `.fwapp`/`.rmod` Ed25519 verify C-ABI entry point, isolated in `compat_exports.zig`.
-pub const ra8_appimg_ed25519_verify = compat.ra8_appimg_ed25519_verify;
+/// Permanent `.fwapp`/`.rmod` Ed25519 verify C-ABI callback (`ra8_appimg_verify_fn`),
+/// matching the TrustZone NSC veneer `ra8_nsc_appimg_ed25519_verify`.
+pub fn ra8_appimg_ed25519_verify(
+    ctx: ?*anyopaque,
+    msg: ?*const WireMsg,
+    signature: ?[*]const u8,
+    public_key: ?[*]const u8,
+) callconv(.c) u16 {
+    return verify(ctx, msg, signature, public_key);
+}

@@ -20,7 +20,7 @@ fn safeStrcpy(dst: *[ra8_nsc_log_msg_max_len]u8, src: [*]const u8) void {
 }
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
-fn logEmit(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) abi.Err {
+pub fn logEmit(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) abi.Err {
     const tag_ptr = tag orelse {
         abi.ra8_log_emit_error(s_tag, "log_emit: tag");
         return abi.null_ptr;

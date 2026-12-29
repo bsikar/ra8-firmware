@@ -385,19 +385,19 @@ test "lvd MC/DC: set_hysteresis_mode RI gate (2-cond)" {
 }
 
 test "lvd MC/DC: reject_hvd_after AND" {
-    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(!hal.lvd.rejectHvdAfter(
         p.ra8_lvd_hysteresis_hvd,
         p.ra8_lvd_negate_after_assert,
         p.ra8_lvd_hysteresis_lvd,
         p.ra8_lvd_negate_after_assert,
     ));
-    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(hal.lvd.rejectHvdAfter(
         p.ra8_lvd_hysteresis_hvd,
         p.ra8_lvd_negate_after_assert,
         p.ra8_lvd_hysteresis_hvd,
         p.ra8_lvd_negate_after_assert,
     ));
-    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(!hal.lvd.rejectHvdAfter(
         p.ra8_lvd_hysteresis_hvd,
         p.ra8_lvd_negate_after_assert,
         p.ra8_lvd_hysteresis_hvd,
@@ -406,17 +406,17 @@ test "lvd MC/DC: reject_hvd_after AND" {
 }
 
 test "lvd MC/DC: set_ri_bit OR" {
-    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(!hal.lvd.setRiBit(
         p.ra8_lvd_response_reset,
         p.ra8_lvd_response_reset_on_rise,
         p.ra8_lvd_response_interrupt,
     ));
-    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(hal.lvd.setRiBit(
         p.ra8_lvd_response_reset,
         p.ra8_lvd_response_reset_on_rise,
         p.ra8_lvd_response_reset,
     ));
-    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(hal.lvd.setRiBit(
         p.ra8_lvd_response_reset,
         p.ra8_lvd_response_reset_on_rise,
         p.ra8_lvd_response_reset_on_rise,

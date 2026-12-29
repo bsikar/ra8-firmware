@@ -309,10 +309,8 @@ test "drw draw_triangle writes 3 limiters" {
 test "drw run_dlist alignment + happy" {
     prep();
     try std.testing.expectEqual(c.invalid_arg, c.ra8_drw_run_dlist(null));
-    const run_dlist_unaligned: *const fn (?*align(1) const u32) callconv(.c) c.Ra8Err =
-        @ptrCast(&c.ra8_drw_run_dlist);
-    const unaligned: ?*align(1) const u32 = @ptrFromInt(ra8_drw_test_dlist_addr | 0x1);
-    try std.testing.expectEqual(c.invalid_arg, run_dlist_unaligned(unaligned));
+    const unaligned: ?*const anyopaque = @ptrFromInt(ra8_drw_test_dlist_addr | 0x1);
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_drw_run_dlist(unaligned));
 
     const dlist: *const u32 = @ptrFromInt(ra8_drw_test_dlist_addr);
     try std.testing.expectEqual(c.ok, c.ra8_drw_run_dlist(@ptrCast(dlist)));
@@ -559,15 +557,15 @@ test "drw MC/DC: cache_flush + perf_arm 2-cond decisions" {
 }
 
 test "drw MC/DC: rect_below_min OR" {
-    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_below_min(1, 10, 10));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_below_min(1, 0, 10));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_below_min(1, 10, 0));
+    try std.testing.expect(!hal.drw.rectBelowMin(1, 10, 10));
+    try std.testing.expect(hal.drw.rectBelowMin(1, 0, 10));
+    try std.testing.expect(hal.drw.rectBelowMin(1, 10, 0));
 }
 
 test "drw MC/DC: rect_above_max OR" {
-    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 10));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 2000, 10));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 2000));
+    try std.testing.expect(!hal.drw.rectAboveMax(1024, 1024, 10, 10));
+    try std.testing.expect(hal.drw.rectAboveMax(1024, 1024, 2000, 10));
+    try std.testing.expect(hal.drw.rectAboveMax(1024, 1024, 10, 2000));
 }
 
 test "drw MC/DC: rect_off_surface OR" {
@@ -587,7 +585,7 @@ test "drw MC/DC: rect_off_surface OR" {
     var neg_y = on;
     neg_y.y = -1;
 
-    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_off_surface(&on));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_off_surface(&neg_x));
-    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_off_surface(&neg_y));
+    try std.testing.expect(!hal.drw.rectOffSurface(&on));
+    try std.testing.expect(hal.drw.rectOffSurface(&neg_x));
+    try std.testing.expect(hal.drw.rectOffSurface(&neg_y));
 }

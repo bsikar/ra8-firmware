@@ -5,6 +5,7 @@
 //! (`c6_camera_livestream` and `c6_camera_mjpeg`).
 
 const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const C6CamFrameTiming = extern struct {
     timestamp_ms: u32 = 0,
@@ -148,7 +149,9 @@ pub fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
 }
 
 // COMPAT(@w5a-integrator): expose `fw_camera_source_ceu_get_last_events` on `ra8_hal.direct`.
-pub extern fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) callconv(.c) u16;
+pub fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) u16 {
+    return hal.abi.fw_camera_source_ceu_get_last_events(state, out_events);
+}
 
 pub fn c6_cam_puts(text: [*:0]const u8) void {
     var len: usize = 0;

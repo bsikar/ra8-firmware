@@ -19,8 +19,8 @@ pub const IrqCfg = extern struct { pull: u8, sense: u8, filter_div: u8, filter_e
 
 pub const Handler = *const fn (?*anyopaque) callconv(.c) void;
 
-extern fn ra8_pin_validator_claim(pin: u16, owner: [*:0]const u8) u16;
-extern fn ra8_pin_validator_release(pin: u16) u16;
+const ra8_pin_validator_claim = common.pinClaim;
+const ra8_pin_validator_release = common.pinRelease;
 inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
     const target = @import("../icu.zig").ra8_icu_configure_irq_pin;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;

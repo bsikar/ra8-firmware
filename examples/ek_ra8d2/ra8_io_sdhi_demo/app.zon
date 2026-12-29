@@ -9,7 +9,4 @@
         "ra8_usb_pal",
         "ra8_board_ek_ra8d2",
     },
-    .local = .{
-        .zig_objects = .{"src/sdhi_demo.zig"},
-    },
 }

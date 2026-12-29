@@ -280,7 +280,7 @@ fn demoWorker(arg: u32) callconv(.c) void {
     demoWorkerEchoLoop();
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+pub fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     var sem_name = "cdc_active".*;
     var thread_name = "usb_cdc_echo_hs".*;
     _ = first_unused_memory;

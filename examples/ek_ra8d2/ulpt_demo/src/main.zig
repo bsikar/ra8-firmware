@@ -30,10 +30,18 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
     return board.abi.ra8_board_uart_console_write(data, len);
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn ra8_ulpt_init() callconv(.c) u16;
-extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) u16;
-extern fn ra8_ulpt_stop(channel: u8) callconv(.c) u16;
-extern fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) callconv(.c) u16;
+fn ra8_ulpt_init() u16 {
+    return hal.abi.ra8_ulpt_init();
+}
+fn ra8_ulpt_start(channel: u8, period: u32) u16 {
+    return hal.abi.ra8_ulpt_start(channel, period);
+}
+fn ra8_ulpt_stop(channel: u8) u16 {
+    return hal.abi.ra8_ulpt_stop(channel);
+}
+fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) u16 {
+    return hal.abi.ra8_ulpt_get_status(channel, out_mask);
+}
 const ra8_delay_ms = core.time.delayMs;
 
 fn panicHalt() noreturn {

@@ -26,15 +26,42 @@ pub const C6CamFrameTiming = extern struct {
     encode_ms: u32 = 0,
 };
 
-// App-supplied camera backend callbacks linked alongside `ra8_c6_camera_server`.
-pub extern fn c6_cam_camera_init() callconv(.c) core.err.Err;
-pub extern fn c6_cam_camera_capture_jpeg(
+/// Injected camera backend callbacks supplied by the application entry point.
+pub const CameraOps = struct {
+    init: *const fn () core.err.Err,
+    capture_jpeg: *const fn (out_jpeg: ?*?*const u8, out_bytes: ?*u32, out_timing: ?*C6CamFrameTiming) core.err.Err,
+    description: *const fn () [*:0]const u8,
+    report_last_error: *const fn () void,
+};
+
+var active_camera: ?CameraOps = null;
+
+pub fn setCameraOps(ops: CameraOps) void {
+    active_camera = ops;
+}
+
+pub fn c6_cam_camera_init() core.err.Err {
+    const ops = active_camera orelse return core.err.not_initialized;
+    return ops.init();
+}
+
+pub fn c6_cam_camera_capture_jpeg(
     out_jpeg: ?*?*const u8,
     out_bytes: ?*u32,
     out_timing: ?*C6CamFrameTiming,
-) callconv(.c) core.err.Err;
-pub extern fn c6_cam_camera_description() callconv(.c) [*:0]const u8;
-pub extern fn c6_cam_camera_report_last_error() callconv(.c) void;
+) core.err.Err {
+    const ops = active_camera orelse return core.err.not_initialized;
+    return ops.capture_jpeg(out_jpeg, out_bytes, out_timing);
+}
+
+pub fn c6_cam_camera_description() [*:0]const u8 {
+    const ops = active_camera orelse return "unconfigured";
+    return ops.description();
+}
+
+pub fn c6_cam_camera_report_last_error() void {
+    if (active_camera) |ops| ops.report_last_error();
+}
 
 const c6_cam_dhcp_wait_ms: u32 = 25000;
 const c6_cam_http_port: u32 = 80;

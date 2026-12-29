@@ -18,7 +18,7 @@
     },
     .ns = .{
         .name = "tz_nsc_cgc_usb_ns",
-        .app_sources = .{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
+        .app_sources = .{"src/ns_main.zig"},
         .vendored = .{},
         .private_sources = .{},
         .zig_sources = .{},

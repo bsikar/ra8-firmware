@@ -183,27 +183,27 @@ test "gwca timeout + bring_up failure legs" {
     prep();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwmsPtr()));
     try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_1, hal.eth_gwca.bringUpStep());
 
     prep();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 1));
     try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_2, hal.eth_gwca.bringUpStep());
 
     prep();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(gwarirmPtr()));
     try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_3, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_3, hal.eth_gwca.bringUpStep());
 
     prep();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 2));
     try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_5, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_5, hal.eth_gwca.bringUpStep());
 
     prep();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(gwmsPtr(), 3));
     try std.testing.expectEqual(err.hw_timeout, hal.eth_gwca.ra8_eth_gwca_bring_up(tbl, 4));
-    try std.testing.expectEqual(hal.eth_gwca.step_fail_6, hal.eth_gwca.g_ra8_eth_gwca_bring_up_step);
+    try std.testing.expectEqual(hal.eth_gwca.step_fail_6, hal.eth_gwca.bringUpStep());
 }
 
 test "gwca configure_queue" {

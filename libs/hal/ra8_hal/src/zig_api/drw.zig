@@ -42,13 +42,13 @@ pub fn programRectBbox(rect: ?*const anyopaque) void {
     const r = rect orelse return;
     drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(r)));
 }
-pub inline fn priv_ra8_drw_internal_rect_off_surface(_p0: ?*const anyopaque) bool {
+pub inline fn rectOffSurface(_p0: ?*const anyopaque) bool {
     const target = @import("../drw.zig").rectOffSurface;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(bool, target(hal_common.coerceArg(P[0].?, _p0)));
 }
-pub const priv_ra8_drw_internal_rect_below_min = drw_mod.rectBelowMin;
-pub const priv_ra8_drw_internal_rect_above_max = drw_mod.rectAboveMax;
+pub const rectBelowMin = drw_mod.rectBelowMin;
+pub const rectAboveMax = drw_mod.rectAboveMax;
 
 // Temporary callconv(.c) for untouched W5B tests/misc/tests/ra8_drw_render.zig `@ptrCast(&hal.drw.ra8_drw_dlist_begin)`.
 pub fn ra8_drw_dlist_begin(_p0: ?*Dlist, _p1: ?[*]align(1) u32, _p2: u32) callconv(.c) u16 {

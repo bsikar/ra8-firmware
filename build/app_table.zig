@@ -121,7 +121,7 @@ pub const cross_apps = [_]CrossApp{
         .local = .{ .ns_memory_map = true },
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
-            .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
+            .app_sources = &.{"src/ns_main.zig"},
             .defines = &.{
                 "-DRA8_TRUSTZONE_ENABLE",
                 "-DRA8_PERIPH_NS_ALIAS",
@@ -225,7 +225,6 @@ pub const cross_apps = [_]CrossApp{
             .linker_script = "linker_script_cpu1.ld",
             .zig_imports = &.{
                 .{ .name = "cpu1_boot", .path = "libs/os/fw_rtos/src/cpu1_boot.zig" },
-                .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             },
         },
     },
@@ -324,21 +323,18 @@ pub const cross_apps = [_]CrossApp{
         .dir = "examples/rtos_modules/mod_manager_m85",
         .zig_main = "src/main.zig",
         .txm_module = "mod_hello_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         .name = "mod_fault_m85",
         .dir = "examples/rtos_modules/mod_fault_m85",
         .zig_main = "src/main.zig",
         .txm_module = "mod_fault_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         .name = "mod_helium_m85",
         .dir = "examples/rtos_modules/mod_helium_m85",
         .zig_main = "src/main.zig",
         .txm_module = "mod_helium_m85",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         .name = "mod_sd_hello_m85",
@@ -349,7 +345,6 @@ pub const cross_apps = [_]CrossApp{
             .{ .name = "appimg_verify", .dep = "fw_app", .module = "appimg_verify" },
             .{ .name = "ed25519_backend", .dep = "fw_app", .module = "ed25519_backend" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
-            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
         },
         .fwapp_modules = &.{ "mod_hello_m33", "mod_fault_m33" },
         .stack_bytes = 8192,
@@ -361,7 +356,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .stack_bytes = 8192,
@@ -372,7 +366,6 @@ pub const cross_apps = [_]CrossApp{
         .cpu1_image = true,
         .zig_main = "src/main.zig",
         .txm_module = "mod_dual_client_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
@@ -389,7 +382,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_translate_m33",
@@ -402,7 +394,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_touch_led_m33",

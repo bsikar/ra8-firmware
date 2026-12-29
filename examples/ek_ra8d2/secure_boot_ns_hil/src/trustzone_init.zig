@@ -77,7 +77,7 @@ fn tzCopyNsImage() void {
     }
 }
 
-pub export fn ra8_trustzone_init() callconv(.c) void {
+pub fn trustzoneInit() void {
     if (tzPartitionApply() != ok) return;
     tzCopyNsImage();
 }

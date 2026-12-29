@@ -25,6 +25,9 @@
 //! when `cgc_before_tz` is set).
 
 const boot_options = @import("boot_options");
+const ra8_mpu = @import("ra8_mpu");
+const ra8_hal = @import("ra8_hal");
+const tz_init = @import("trustzone_init");
 
 /// `ra8_err_t` is `enum : uint16_t`; success is the only zero value.
 const ErrCode = u16;
@@ -51,12 +54,10 @@ const mpu_mair1: usize = 0xE000EDC4;
 /// address.
 extern const g_ra8_vector_table_start: u32;
 
-extern fn ra8_cache_dcache_invalidate_all() callconv(.c) void;
-extern fn ra8_cache_icache_enable() callconv(.c) void;
-extern fn ra8_cache_dcache_enable() callconv(.c) void;
-extern fn ra8_cgc_init() callconv(.c) ErrCode;
-extern fn ra8_mpu_apply_boot_map() callconv(.c) ErrCode;
-extern fn ra8_trustzone_init() callconv(.c) void;
+const ra8_cache_dcache_invalidate_all = ra8_hal.abi.ra8_cache_dcache_invalidate_all;
+const ra8_cache_icache_enable = ra8_hal.abi.ra8_cache_icache_enable;
+const ra8_cache_dcache_enable = ra8_hal.abi.ra8_cache_dcache_enable;
+const ra8_cgc_init = ra8_hal.abi.ra8_cgc_init;
 
 // Volatile MMIO and barrier helpers for target boot units.
 fn read32(addr: usize) u32 {
@@ -285,7 +286,7 @@ fn mpuInit() void {
 /// caller leaves the caches off (a D-cache enabled with no map would see
 /// MMIO as Normal cacheable).
 fn bootMapInstall() bool {
-    if (boot_options.mpu_via_hal) return ra8_mpu_apply_boot_map() == 0;
+    if (boot_options.mpu_via_hal) return ra8_mpu.applyBootMap() == 0;
     mpuInit();
     return true;
 }
@@ -329,9 +330,6 @@ pub fn systemInit() void {
         if (ra8_cgc_init() != 0) haltSecureClockFault();
     }
     if (boot_options.trust_zone) {
-        ra8_trustzone_init();
-    } else {
-        // Retain symbol linkability when TrustZone is compiled out.
-        _ = &ra8_trustzone_init;
+        tz_init.trustzoneInit();
     }
 }

@@ -13,7 +13,6 @@
 //! between calls sees the swap immediately, exactly as under the C.
 
 const builtin = @import("builtin");
-const build_config = @import("build_config");
 const std = @import("std");
 pub const core = @import("internal/root.zig");
 
@@ -52,11 +51,7 @@ fn logError(message: [:0]const u8, code: u16) void {
 
 /// The module's one external definition of the shared driver state.
 pub var sdmmc_state: State = .{};
-const use_archive_state = @hasDecl(build_config, "use_archive_state") and build_config.use_archive_state;
-extern fn ra8_sdmmc_spi_state() callconv(.c) *State;
-
 fn getState() *State {
-    if (comptime use_archive_state) return ra8_sdmmc_spi_state();
     return &sdmmc_state;
 }
 
@@ -957,24 +952,6 @@ pub fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*FsBackend) u16 {
     return core.err.ok;
 }
 
-fn bridgeState() callconv(.c) *State {
-    return &sdmmc_state;
-}
-
-comptime {
-    if (!builtin.is_test) {
-        if (use_archive_state) {
-            @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state", .linkage = .weak });
-        } else {
-            @export(&ra8_sdmmc_spi_read_blocks, .{ .name = "ra8_sdmmc_spi_read_blocks" });
-            @export(&ra8_sdmmc_spi_write_blocks, .{ .name = "ra8_sdmmc_spi_write_blocks" });
-            @export(&ra8_sdmmc_spi_erase_blocks, .{ .name = "ra8_sdmmc_spi_erase_blocks" });
-            @export(&ra8_sdmmc_spi_get_capacity, .{ .name = "ra8_sdmmc_spi_get_capacity" });
-            @export(&bridgeState, .{ .name = "ra8_sdmmc_spi_state" });
-        }
-    }
-}
-
 test "sdmmc_validate_transport keeps null_ptr before invalid_arg order" {
     const testing = std.testing;
     try testing.expectEqual(core.err.null_ptr, core.validateTransport(null));
@@ -1113,7 +1090,7 @@ test "sdmmc_send_idle and cs_assert/cs_release clock expected bytes" {
     try testing.expectEqual(@as(u32, 0), m.bytes_clocked);
 }
 
-test "priv_sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" {
+test "sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" {
     const testing = std.testing;
     const idle = core.token.idle;
 

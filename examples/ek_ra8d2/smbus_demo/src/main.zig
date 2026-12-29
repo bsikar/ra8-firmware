@@ -25,10 +25,18 @@ const Ra8IoI2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyo
 const Ra8I2cBusOps = extern struct { write: ?*const anyopaque = null, read: ?*const anyopaque = null, transfer: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 const Ra8SmbusCfg = extern struct { bus: Ra8I2cBusOps = .{}, pec_enabled: bool = false };
 
-extern fn ra8_smbus_init(cfg: *const Ra8SmbusCfg) callconv(.c) Ra8Err;
-extern fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: *u8) callconv(.c) Ra8Err;
-extern fn ra8_smbus_send_byte(target_7b: u8, data: u8) callconv(.c) Ra8Err;
-extern fn ra8_smbus_receive_byte(target_7b: u8, out_data: *u8) callconv(.c) Ra8Err;
+fn ra8_smbus_init(cfg: *const Ra8SmbusCfg) Ra8Err {
+    return hal.abi.ra8_smbus_init(cfg);
+}
+fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: *u8) Ra8Err {
+    return hal.abi.ra8_smbus_read_byte_data(target_7b, cmd, out_data);
+}
+fn ra8_smbus_send_byte(target_7b: u8, data: u8) Ra8Err {
+    return hal.abi.ra8_smbus_send_byte(target_7b, data);
+}
+fn ra8_smbus_receive_byte(target_7b: u8, out_data: *u8) Ra8Err {
+    return hal.abi.ra8_smbus_receive_byte(target_7b, out_data);
+}
 
 var bus_state: Ra8IoI2cBus = .{};
 

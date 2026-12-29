@@ -61,6 +61,7 @@ inline fn lpmSafeBoot() void {
 extern fn ra8_exception_report(frame: ?*const anyopaque, exc: u32) callconv(.c) noreturn;
 extern fn ra8_isr_dispatch(slot: u16) callconv(.c) void;
 extern fn SysTick_Handler() callconv(.c) void;
+extern fn ra8_systick_default() callconv(.c) void;
 
 inline fn weakAddr(comptime name: []const u8) usize {
     return @intFromPtr(@extern(?*const anyopaque, .{ .name = name, .linkage = .weak }));
@@ -155,6 +156,10 @@ fn makeFaultTrampoline(comptime exc: VectorExc) *const fn () callconv(.naked) no
             asm volatile (faultBody(exc));
         }
     }.handler;
+}
+
+fn defaultSysTickHandler() callconv(.c) void {
+    ra8_systick_default();
 }
 
 fn makeIrqStub(comptime slot: u16) *const fn () callconv(.c) void {
@@ -330,6 +335,7 @@ pub fn exportWeakHandlers() void {
                 .{ "SVC_Handler", &defaultHandler },
                 .{ "DebugMon_Handler", &defaultHandler },
                 .{ "PendSV_Handler", &defaultHandler },
+                .{ "SysTick_Handler", &defaultSysTickHandler },
                 .{ "HardFault_Handler", makeFaultTrampoline(.hardfault) },
                 .{ "MemManage_Handler", makeFaultTrampoline(.memmanage) },
                 .{ "BusFault_Handler", makeFaultTrampoline(.busfault) },

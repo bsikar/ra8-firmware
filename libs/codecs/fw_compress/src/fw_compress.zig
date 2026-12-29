@@ -6,11 +6,6 @@
 
 const std = @import("std");
 const impl = @import("compress.zig");
-pub const compat = @import("compat_exports.zig");
-
-comptime {
-    _ = compat;
-}
 
 var test_scratch: [impl.scratch_bytes]u8 align(impl.scratch_align) = undefined;
 

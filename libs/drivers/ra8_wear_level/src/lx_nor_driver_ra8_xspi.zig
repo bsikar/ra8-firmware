@@ -9,10 +9,38 @@ const ra8_hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 const lx_types = @import("ra8_wear_level").lx_abi_types;
 
-pub const compat = @import("compat_exports.zig");
-pub const BoardHooks = compat.BoardHooks;
-pub const setBoardHooks = compat.setBoardHooks;
-pub const resetBoardHooks = compat.resetBoardHooks;
+const wl_opts = @import("wear_level_options");
+
+pub const BoardHooks = struct {
+    io_expander_set_octospi_active: ?*const fn () u16 = null,
+    xspi_pins_init: ?*const fn () u16 = null,
+};
+
+var board_hooks: BoardHooks = .{};
+
+pub fn setBoardHooks(next: BoardHooks) void {
+    board_hooks = next;
+}
+
+pub fn resetBoardHooks() void {
+    board_hooks = .{};
+}
+
+fn ioExpanderSetOctospiActive() u16 {
+    if (board_hooks.io_expander_set_octospi_active) |f| return f();
+    if (comptime wl_opts.has_board) {
+        return @import("ra8_board_ek_ra8d2").abi.ra8_board_io_expander_set_octospi_active();
+    }
+    return fw_core.err.ok;
+}
+
+fn xspiPinsInit() u16 {
+    if (board_hooks.xspi_pins_init) |f| return f();
+    if (comptime wl_opts.has_board) {
+        return @import("ra8_board_ek_ra8d2").abi.ra8_board_xspi_pins_init();
+    }
+    return fw_core.err.ok;
+}
 
 const tag = "LX_XSPI";
 
@@ -251,9 +279,9 @@ fn internalBusInitOnce() lx_types.UINT {
     }
 
     internalStampObservedStart();
-    _ = compat.ioExpanderSetOctospiActive();
+    _ = ioExpanderSetOctospiActive();
 
-    if (compat.xspiPinsInit() != fw_core.err.ok) {
+    if (xspiPinsInit() != fw_core.err.ok) {
         internalCaptureXspiPinState();
         fw_core.log.emitError(tag, "xspi pin init failed");
         return lx_types.lx_error;

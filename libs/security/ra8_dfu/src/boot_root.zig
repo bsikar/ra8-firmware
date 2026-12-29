@@ -9,7 +9,7 @@
 //! (the DFU boot/launch/program host tests) import this root instead: the boot, launch and
 //! program exports, whose only externs the host HAL already provides.
 
-pub const program = @import("compat_exports.zig").boot_program;
+pub const program = @import("program");
 
 comptime {
     _ = @import("dfu_boot");

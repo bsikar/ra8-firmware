@@ -7,6 +7,7 @@ const std = @import("std");
 const c = @import("ceu_test_helpers.zig");
 const soc = @import("ra8_regs");
 const cam = @import("fw_camera");
+const hal = @import("ra8_hal");
 
 const test_cov_buf_a: usize = 0x68000040;
 const test_cov_buf_b: usize = 0x68001000;
@@ -100,33 +101,33 @@ fn testCamInitRejectsNullAndBounds(
     state: *c.FwCameraSourceCeuState,
     cfg: *c.FwCameraSourceCeuCfg,
 ) !void {
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(null, state, cfg));
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(source, null, cfg));
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(source, state, null));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(null, state, cfg));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(source, null, cfg));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(source, state, null));
 
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
     try std.testing.expect(source.iface != null);
     cfg.* = camMakeCfg();
     cfg.output.frame_bytes_max = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expect(!state.initialized);
 
     cfg.* = camMakeCfg();
     cfg.output.width = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = camMakeCfg();
     cfg.output.height = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = camMakeCfg();
     cfg.poll_interval_ms = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = camMakeCfg();
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 }
 
 fn testCamInitRejectsFormatPairing(
@@ -137,22 +138,22 @@ fn testCamInitRejectsFormatPairing(
     cfg.* = camMakeCfg();
     cfg.ceu.capture_format = c.ra8_ceu_fmt_data_enable;
     cfg.ceu.image_area_size = cam_frame_bytes;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = camMakeCfg();
     cfg.output.format = c.ra8_camera_format_jpeg;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = camMakeCfg();
     cfg.output.format = c.ra8_camera_format_jpeg;
     cfg.output.frame_bytes_max = cam_jpeg_bytes;
     cfg.ceu.capture_format = c.ra8_ceu_fmt_data_enable;
     cfg.ceu.image_area_size = cam_jpeg_bytes;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.output.stride_bytes = 0;
     cfg.ceu.image_area_size = cam_jpeg_bytes + 1;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(source, state, cfg));
 }
 
 fn testCamSourceProductionCapture(
@@ -318,9 +319,9 @@ test "camera ceu: init rejects invalid configuration" {
     try testCamInitRejectsFormatPairing(&source, &state, &cfg);
 
     cfg = camMakeCfg();
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.hw_timeout, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.hw_timeout, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expect(!state.initialized);
     c.ra8_fake_mmio_reset();
@@ -332,7 +333,7 @@ test "camera ceu: init binds source and reports info" {
     var state: c.FwCameraSourceCeuState = .{};
     const cfg = camMakeCfg();
 
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expect(state.initialized);
     try std.testing.expectEqual(cam_poll_attempts, state.poll_attempts);
     try std.testing.expectEqual(cam_poll_ms, state.poll_interval_ms);
@@ -372,7 +373,7 @@ test "camera ceu: capture rejects unusable storage" {
     var source: cam.Source = .{};
     var state: c.FwCameraSourceCeuState = .{};
     const cfg = camMakeCfg();
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     const data: ?[*]u8 = @ptrFromInt(test_cov_buf_a);
     var frame: cam.Frame = .{};
@@ -403,7 +404,7 @@ test "camera ceu: capture reports busy engine and poll expiry" {
     var source: cam.Source = .{};
     var state: c.FwCameraSourceCeuState = .{};
     const cfg = camMakeCfg();
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     const data: ?[*]u8 = @ptrFromInt(test_cov_buf_a);
     const buffer: cam.Buffer = .{ .data = data, .capacity = cam_frame_bytes };
@@ -431,7 +432,7 @@ test "camera ceu: capture-end byte counts" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cdssr).* = cam_data_size;
     var bytes: u32 = 0;
-    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_frame_bytes, bytes);
     try std.testing.expectEqual(@as(u32, soc.ceu.ra8_ceu_evt_cpe), state.last_events);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).*);
@@ -441,14 +442,14 @@ test "camera ceu: capture-end byte counts" {
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cdssr).* = cam_data_size;
     bytes = 0;
-    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_data_size, bytes);
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_data_enable);
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_cpe;
     bytes = 0;
-    try std.testing.expectEqual(c.ok, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.ok, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(cam_frame_bytes, bytes);
 }
 
@@ -458,7 +459,7 @@ test "camera ceu: fatal faults and reset failure" {
     const fatal: u32 = soc.ceu.ra8_ceu_evt_cram_overflow | soc.ceu.ra8_ceu_evt_cpe;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = fatal;
     var bytes: u32 = 0;
-    try std.testing.expectEqual(c.hw_error, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_error, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(fatal, state.last_events);
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).*);
@@ -467,21 +468,21 @@ test "camera ceu: fatal faults and reset failure" {
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     const sync_ev: u32 = soc.ceu.ra8_ceu_evt_hd | soc.ceu.ra8_ceu_evt_vd;
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = sync_ev;
-    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(sync_ev, state.last_events);
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cetcr).* = soc.ceu.ra8_ceu_evt_firewall;
     try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, soc.ceu.ra8_ceu_evt_firewall), state.last_events);
     c.ra8_fake_mmio_reset();
 
     camPrep();
     state = camBareState(cam_frame_bytes, c.ra8_ceu_fmt_image_capture);
     try std.testing.expectEqual(c.ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.hw_timeout, cam.ceuWaitForFrame(&state, &bytes));
+    try std.testing.expectEqual(c.hw_timeout, hal.abi.ceuWaitForFrame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), state.last_events);
     c.ra8_fake_mmio_reset();
 }
@@ -492,14 +493,14 @@ test "camera ceu: production source instance" {
     var state: c.FwCameraSourceCeuState = .{};
     var cfg = camMakeCfg();
 
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(null, &state, &cfg));
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(&source, null, &cfg));
-    try std.testing.expectEqual(c.null_ptr, cam.fw_camera_source_ceu_init(&source, &state, null));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(null, &state, &cfg));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(&source, null, &cfg));
+    try std.testing.expectEqual(c.null_ptr, hal.abi.fw_camera_source_ceu_init(&source, &state, null));
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.invalid_arg, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.invalid_arg, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     cfg = camMakeCfg();
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     var info: cam.Info = .{};
     try std.testing.expectEqual(c.ok, cam.fw_camera_source_get_info(&source, &info));
     try std.testing.expectEqual(cam_frame_bytes, info.frame_bytes_max);

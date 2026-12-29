@@ -26,7 +26,7 @@ fn rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
     };
     rtc_stop_mod.waitBit(WaitHw{}, reg, mask, expect);
 }
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = common.delayMs;
 
 const Hw = struct {
     pub fn wait(_: Hw, reg: *volatile u8, mask: u8, expect: u8) void {

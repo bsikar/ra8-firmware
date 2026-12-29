@@ -29,18 +29,20 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expectEqual(@as(usize, 0), empty.len);
 }
 
-test "levelx_standalone exports LX_STANDALONE_ENABLE and ra8_wear_level_nor without fw_rtos" {
+test "levelx_standalone exports LX_STANDALONE_ENABLE without fw_rtos or legacy archives" {
     const record = mw.find("levelx_standalone") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(usize, 0), record.requires.len);
-    try std.testing.expectEqualStrings("ra8_wear_level_nor", record.zig_archives[0].artifact);
+    try std.testing.expectEqual(@as(usize, 0), record.zig_archives.len);
 }
 
-test "levelx and netxduo require fw_rtos and export their pure-Zig port shims" {
+test "levelx and netxduo require fw_rtos and carry zero legacy archive shims" {
     const lx = mw.find("levelx") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqualStrings("fw_rtos", lx.requires[0]);
-    try std.testing.expectEqualStrings("libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig", lx.zig_sources[0].path);
+    try std.testing.expectEqual(@as(usize, 0), lx.zig_sources.len);
+    try std.testing.expectEqual(@as(usize, 0), lx.zig_archives.len);
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqualStrings("fw_rtos", nx.requires[0]);
     try std.testing.expectEqual(@as(usize, 0), nx.app_sources.len);
+    try std.testing.expectEqual(@as(usize, 0), nx.zig_archives.len);
 }

@@ -10,7 +10,7 @@ inline fn ra8_ceu_capture_disarm() u16 {
     const target = @import("../ceu.zig").ra8_ceu_capture_disarm;
     return common.coerceRet(u16, target());
 }
-extern fn ra8_pin_validator_release(pin: u16) u16;
+const ra8_pin_validator_release = common.pinRelease;
 inline fn ra8_flash_init(_p0: ?*const anyopaque) u16 {
     const target = @import("../flash.zig").ra8_flash_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;

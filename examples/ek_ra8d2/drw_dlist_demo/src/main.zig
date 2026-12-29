@@ -46,8 +46,12 @@ const Ra8DrwRect = extern struct {
     color_argb8888: u32 = 0,
 };
 
-extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) Ra8Err;
-extern fn ra8_drw_get_status(out_status: *u32) callconv(.c) Ra8Err;
+fn ra8_drw_get_hwrevision(out_rev: *u32) Ra8Err {
+    return hal.abi.ra8_drw_get_hwrevision(out_rev);
+}
+fn ra8_drw_get_status(out_status: *u32) Ra8Err {
+    return hal.abi.ra8_drw_get_status(out_status);
+}
 
 const demo_prefix = "drw: dlist crc=";
 const demo_ok_msg = " PASS\r\n";

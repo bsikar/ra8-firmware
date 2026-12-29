@@ -242,7 +242,7 @@ fn readAndVerify(path: [:0]const u8) u16 {
 }
 
 /// Mount (or format if blank), list `sd:/`, and run the `sd:/LOGS/A.TXT` round-trip.
-pub export fn sdhi_demo_run() callconv(.c) u16 {
+pub fn sdhi_demo_run() u16 {
     fillPayload();
 
     var err = mountOrFormatViaIo();

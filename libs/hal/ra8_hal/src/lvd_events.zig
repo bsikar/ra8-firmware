@@ -8,7 +8,7 @@ const ev = @import("internal/lvd_events.zig");
 
 const tag = "LVD";
 
-extern const ra8_lvd_map: [ev.map_count]ev.Map;
+const ra8_lvd_map = @import("lvd.zig").ra8_lvd_map;
 const lvd_internal = @import("internal/lvd.zig");
 const LvdHw = struct {
     pub fn read8(_: @This(), a: usize) u8 {

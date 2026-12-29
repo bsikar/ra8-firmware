@@ -1,6 +1,7 @@
 //! SCB diagnostic register probe + heartbeat demo.
 
 const board = @import("ra8_board");
+const arch = @import("fw_arch_armv8m");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
@@ -25,10 +26,12 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-extern fn ra8_scb_trace_enable() callconv(.c) void;
-extern fn ra8_scb_trace_enabled() callconv(.c) bool;
-extern fn ra8_scb_get_vtor() callconv(.c) usize;
-extern fn ra8_scb_read_fault_status(out: *Ra8ScbFaultStatus) callconv(.c) i32;
+const ra8_scb_trace_enable = arch.scb.traceEnable;
+const ra8_scb_trace_enabled = arch.scb.traceEnabled;
+const ra8_scb_get_vtor = arch.scb.getVtor;
+fn ra8_scb_read_fault_status(out: *Ra8ScbFaultStatus) i32 {
+    return arch.scb.readFaultStatusCode(@ptrCast(out));
+}
 
 fn writeStr(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);

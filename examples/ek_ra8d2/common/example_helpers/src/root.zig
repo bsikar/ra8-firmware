@@ -15,6 +15,7 @@ const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
+const rtos_rt = @import("rtos_runtime");
 
 pub const box_vectors = @import("box_vectors.zig");
 pub const c6_cam_types = @import("c6_cam_types.zig");
@@ -25,15 +26,17 @@ pub const psa_kat = @import("psa_kat.zig");
 pub const ra8_io_roundtrip = @import("ra8_io_roundtrip.zig");
 pub const rabook_fixture = @import("rabook_fixture.zig");
 
-/// COMPAT(@w5a-integrator): ThreadX symbols not yet exposed on `ra8_c6proto.tx_types`
-/// or wired via `rtos_runtime` in `build/cross_image_zig.zig`.
+/// Direct pure-Zig ThreadX runtime helpers (zero `extern fn`).
 pub const rtos_compat = struct {
-    pub extern fn _tx_timer_interrupt() callconv(.c) void;
-    pub extern fn _txe_thread_resume(t: *anyopaque) callconv(.c) u32;
+    pub fn _tx_timer_interrupt() void {
+        rtos_rt._tx_timer_interrupt();
+    }
+    pub fn _txe_thread_resume(t: *anyopaque) u32 {
+        return rtos_rt._txe_thread_resume(@ptrCast(@alignCast(t)));
+    }
 };
 
-/// COMPAT(@w5a-integrator): USB HMSC and host bulk HAL entrypoints not yet
-/// exposed on `ra8_hal.direct`.
+/// Direct pure-Zig USB HMSC and host bulk HAL helpers (zero `extern fn`).
 pub const usb_host_compat = struct {
     pub const HmscDevice = extern struct {
         device_address: u8 = 0,
@@ -47,15 +50,33 @@ pub const usb_host_compat = struct {
         product_id: u16 = 0,
     };
 
-    pub extern fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) callconv(.c) u16;
-    pub extern fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) callconv(.c) u16;
-    pub extern fn ra8_usb_host_bulk_out(speed: u8, pipe_num: u8, buf: [*]const u8, len: u16) callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_init(speed: u8) callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_close() callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) callconv(.c) u16;
-    pub extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) callconv(.c) u16;
+    pub fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) u16 {
+        return hal.abi.ra8_usb_host_pipe_setup(speed, pipe_num, dev_addr, ep_num, d2h, mps);
+    }
+    pub fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) u16 {
+        return hal.abi.ra8_usb_host_bulk_in(speed, pipe_num, @ptrCast(buf), max_len, out_rx);
+    }
+    pub fn ra8_usb_host_bulk_out(speed: u8, pipe_num: u8, buf: [*]const u8, len: u16) u16 {
+        return hal.abi.ra8_usb_host_bulk_out(speed, pipe_num, @ptrCast(buf), len);
+    }
+    pub fn ra8_usb_hmsc_init(speed: u8) u16 {
+        return hal.abi.ra8_usb_hmsc_init(speed);
+    }
+    pub fn ra8_usb_hmsc_close() u16 {
+        return hal.abi.ra8_usb_hmsc_close();
+    }
+    pub fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) u16 {
+        return hal.abi.ra8_usb_hmsc_enumerate(out_dev);
+    }
+    pub fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) u16 {
+        return hal.abi.ra8_usb_hmsc_read10(lun, lba, count, @ptrCast(out_buf));
+    }
+    pub fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) u16 {
+        return hal.abi.ra8_usb_hmsc_write10(lun, lba, count, @ptrCast(in_buf));
+    }
+    pub fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16 {
+        return hal.abi.ra8_usb_hmsc_read_capacity(lun, block_count, block_size);
+    }
 };
 
 /// Shared pure-Zig USB selftest / host demo constants, descriptor records, and

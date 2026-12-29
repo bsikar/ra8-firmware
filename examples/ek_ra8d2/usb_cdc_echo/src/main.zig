@@ -74,12 +74,22 @@ fn ra8_usb_cdc_send(data: [*]const u8, len: u16) u16 {
 fn ra8_usb_cdc_recv(out_buf: [*]u8, inout_len: *u16) u16 {
     return hal.usb.cdc.recv(out_buf[0..inout_len.*], inout_len);
 }
-extern fn ra8_usb_cdc_handle_setup(setup: *const Ra8UsbSetup) callconv(.c) u16;
-extern fn ra8_usb_cdc_get_line_coding(out: *Ra8UsbCdcLineCoding) callconv(.c) u16;
-extern fn ra8_usb_set_address(speed: u8, address: u8) callconv(.c) u16;
+fn ra8_usb_cdc_handle_setup(setup: *const Ra8UsbSetup) u16 {
+    return hal.abi.ra8_usb_cdc_handle_setup(setup);
+}
+fn ra8_usb_cdc_get_line_coding(out: *Ra8UsbCdcLineCoding) u16 {
+    return hal.abi.ra8_usb_cdc_get_line_coding(out);
+}
+fn ra8_usb_set_address(speed: u8, address: u8) u16 {
+    return hal.abi.ra8_usb_set_address(speed, address);
+}
 const ra8_usb_get_status = hal.usb.device.getStatus;
-extern fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) callconv(.c) u16;
-extern fn ra8_usb_get_device_state(speed: u8, out_state: *u8) callconv(.c) u16;
+fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) u16 {
+    return hal.abi.ra8_usb_read_setup_if_valid(speed, out_setup);
+}
+fn ra8_usb_get_device_state(speed: u8, out_state: *u8) u16 {
+    return hal.abi.ra8_usb_get_device_state(speed, out_state);
+}
 
 const cdc_device_desc = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0xEF, 0x02, 0x01, 0x40,

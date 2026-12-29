@@ -5,6 +5,4 @@
 
 const lib = @import("fw_c6link_lib.zig");
 
-comptime {
-    lib.exportIoBridge();
-}
+comptime {}

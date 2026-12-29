@@ -38,5 +38,6 @@ pub fn main() void {
     core.log.init();
     core.log.emitInfo("TZSECONLYHS", "tz_secure_only_usb_hs boot, CGC OK, USBHS pin routed");
     hal.isr.enableGlobals();
+    tx_rt.setAppDefine(&steps.txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

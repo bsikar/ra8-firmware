@@ -18,8 +18,8 @@ pub const nmi_slot_slot = common.SharedVar(ipc.NmiSlot, "__ra8_hal_direct_ipc_se
 
 const hosted = builtin.os.tag != .freestanding;
 const compat_seam = struct {
-    extern fn ra8_fake_mmio_read_to_set32(reg: *volatile u32, set_mask: u32) u32;
-    extern fn ra8_fake_mmio_write1_clear32(reg: *volatile u32, w1c_mask: u32, value: u32) void;
+    const ra8_fake_mmio_read_to_set32 = common.fakeMmioReadToSet32;
+    const ra8_fake_mmio_write1_clear32 = common.fakeMmioWrite1Clear32;
 };
 const sem_lock: u32 = 1;
 

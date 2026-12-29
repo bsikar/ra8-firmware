@@ -18,12 +18,17 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    const rtos_opts = b.addOptions();
+    rtos_opts.addOption(bool, "has_fw_core", false);
+    const rtos_opts_mod = rtos_opts.createModule();
     const rtos_mod = b.addModule("fw_rtos", .{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
     });
 
     const lib_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
         .target = target,
         .optimize = optimize,
     });
@@ -42,6 +47,7 @@ pub fn build(b: *std.Build) void {
     });
     const host_rtos_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
@@ -65,6 +71,7 @@ pub fn build(b: *std.Build) void {
     const hooks_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/hooks.zig"),
+            .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
             .target = target,
             .optimize = optimize,
         }),
@@ -95,9 +102,17 @@ pub fn build(b: *std.Build) void {
 
     _ = b.addModule("rtos_runtime", .{
         .root_source_file = b.path("src/runtime.zig"),
+        .imports = &.{
+            .{ .name = "rtos_options", .module = rtos_opts_mod },
+            .{ .name = "fw_rtos", .module = rtos_mod },
+        },
     });
     const tx_test_mod = b.createModule(.{
         .root_source_file = b.path("src/runtime.zig"),
+        .imports = &.{
+            .{ .name = "rtos_options", .module = rtos_opts_mod },
+            .{ .name = "fw_rtos", .module = rtos_mod },
+        },
         .target = target,
         .optimize = optimize,
     });
@@ -126,10 +141,10 @@ pub fn build(b: *std.Build) void {
         .cpu_features_add = std.Target.arm.featureSet(&.{.fp_armv8d16sp}),
     });
 
-    addArmCheckObject(b, arm_check_step, "fw_rtos_m85", m85_target);
-    addArmCheckObject(b, arm_check_step, "fw_rtos_m33", m33_target);
-    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m85", m85_target);
-    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m33", m33_target);
+    addArmCheckObject(b, arm_check_step, "fw_rtos_m85", m85_target, rtos_opts_mod);
+    addArmCheckObject(b, arm_check_step, "fw_rtos_m33", m33_target, rtos_opts_mod);
+    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m85", m85_target, rtos_opts_mod);
+    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m33", m33_target, rtos_opts_mod);
 }
 
 fn addTxCompatArmCheck(
@@ -137,9 +152,20 @@ fn addTxCompatArmCheck(
     arm_check_step: *std.Build.Step,
     name: []const u8,
     arm_target: std.Build.ResolvedTarget,
+    rtos_opts_mod: *std.Build.Module,
 ) void {
+    const arm_rtos_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
     const obj_mod = b.createModule(.{
         .root_source_file = b.path("src/runtime.zig"),
+        .imports = &.{
+            .{ .name = "rtos_options", .module = rtos_opts_mod },
+            .{ .name = "fw_rtos", .module = arm_rtos_mod },
+        },
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });
@@ -153,9 +179,11 @@ fn addArmCheckObject(
     arm_check_step: *std.Build.Step,
     name: []const u8,
     arm_target: std.Build.ResolvedTarget,
+    rtos_opts_mod: *std.Build.Module,
 ) void {
     const arm_rtos_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });

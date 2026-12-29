@@ -30,7 +30,7 @@ pub const LinkState = enum(u8) {
 
 /// 48-bit MAC container (`ra8_net_pal_mac_t`), a caller-owned layout.
 pub const Mac = extern struct {
-    bytes: [mac_addr_len]u8,
+    bytes: [mac_addr_len]u8 = @splat(0),
 
     /// The all-zero default `ra8_net_pal_init` programs when no MAC is supplied.
     pub const zero: Mac = .{ .bytes = @splat(0) };

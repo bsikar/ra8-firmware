@@ -253,11 +253,9 @@ pub fn add(
         "host-mocks-support",
         "Build and install Zig mock/support archives and fake_mmap objects",
     );
-    const install_mocks = b.addInstallArtifact(bundle.mocks_lib, .{});
     const install_mmap_obj = b.addInstallFile(bundle.fake_mmap_obj.getEmittedBin(), "lib/ra8_fake_mmap.o");
     const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, true);
     const install_mmap_asan_obj = b.addInstallFile(fake_mmap_asan_obj.getEmittedBin(), "lib/ra8_fake_mmap_asan.o");
-    mocks_support_step.dependOn(&install_mocks.step);
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
 

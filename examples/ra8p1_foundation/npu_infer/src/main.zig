@@ -50,11 +50,21 @@ const Ra8NpuJob = extern struct {
     region_base: [ra8_npu_region_count]u64 = @splat(0),
 };
 
-extern fn ra8_npu_irq_arm() callconv(.c) u16;
-extern fn ra8_npu_wait_irq() callconv(.c) u16;
-extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
-extern fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) callconv(.c) u16;
-extern fn ra8_npu_dequantize_u8(in_u8: [*]const u8, out_f: [*]f32, count: usize, scale: f32, zp: i32) callconv(.c) u16;
+fn ra8_npu_irq_arm() u16 {
+    return hal.abi.ra8_npu_irq_arm();
+}
+fn ra8_npu_wait_irq() u16 {
+    return hal.abi.ra8_npu_wait_irq();
+}
+fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void {
+    hal.abi.ra8_npu_irq_handler(ctx);
+}
+fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) u16 {
+    return hal.abi.ra8_npu_quantize_u8(@ptrCast(in_f), @ptrCast(out_u8), count, scale, zp);
+}
+fn ra8_npu_dequantize_u8(in_u8: [*]const u8, out_f: [*]f32, count: usize, scale: f32, zp: i32) u16 {
+    return hal.abi.ra8_npu_dequantize_u8(@ptrCast(in_u8), @ptrCast(out_f), count, scale, zp);
+}
 
 var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
 var npu_weights: [npu_infer_arena_bytes]u8 = @splat(0);

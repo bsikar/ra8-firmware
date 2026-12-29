@@ -28,6 +28,7 @@ const halt = @import("fault_halt");
 const decode = @import("fault_decode");
 const record = @import("fault_record");
 const scb = @import("fault_scb");
+const arch_options = @import("arch_options");
 
 pub const Last = record.Last;
 pub const Frame = record.Frame;
@@ -58,12 +59,8 @@ fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
         hook(tag_str, message);
         return;
     }
-    if (comptime !@import("builtin").is_test) {
-        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8) callconv(.c) void, .{
-            .name = "ra8_log_emit_error",
-            .linkage = .weak,
-        });
-        if (sym) |f| f(tag_str, message);
+    if (comptime arch_options.has_fw_core) {
+        @import("fw_core").log.emitError(tag_str, message);
     }
 }
 
@@ -72,23 +69,15 @@ fn emitErrorVal(tag_str: [*:0]const u8, message: [*:0]const u8, value: u32) void
         hook(tag_str, message, value);
         return;
     }
-    if (comptime !@import("builtin").is_test) {
-        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8, u32) callconv(.c) void, .{
-            .name = "ra8_log_emit_error_val",
-            .linkage = .weak,
-        });
-        if (sym) |f| f(tag_str, message, value);
+    if (comptime arch_options.has_fw_core) {
+        @import("fw_core").log.emitErrorVal(tag_str, message, value);
     }
 }
 
 fn fatalError(tag_str: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
     if (fatal_error_hook) |hook| hook(tag_str, message, err);
-    if (comptime !@import("builtin").is_test) {
-        const sym = @extern(?*const fn ([*:0]const u8, [*:0]const u8, u32) callconv(.c) noreturn, .{
-            .name = "ra8_fatal_error",
-            .linkage = .weak,
-        });
-        if (sym) |f| f(tag_str, message, err);
+    if (comptime arch_options.has_fw_core) {
+        @import("fw_core").fatal.fatalError(tag_str, message, err);
     }
     @panic("ra8_fatal_error");
 }

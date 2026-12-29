@@ -46,11 +46,11 @@ fn readExact(fd: std.posix.fd_t, buf: []u8) !void {
     }
 }
 
-/// Strong override of the weak `ra8_fatal_error` sink.
-export fn ra8_fatal_error(tag: ?[*:0]const u8, message: ?[*:0]const u8, err: u32) callconv(.c) noreturn {
+/// Pure-Zig DI override for `fw_core.fatal`.
+fn onFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
     if (trap_mode == .pipe_and_exit and pipe_wr >= 0) {
-        const tag_slice: []const u8 = if (tag) |t| std.mem.sliceTo(t, 0) else "";
-        const msg_slice: []const u8 = if (message) |m| std.mem.sliceTo(m, 0) else "";
+        const tag_slice: []const u8 = std.mem.sliceTo(tag, 0);
+        const msg_slice: []const u8 = std.mem.sliceTo(message, 0);
         const header: [3]u32 = .{
             err,
             @intCast(tag_slice.len),
@@ -83,6 +83,7 @@ test "sbrk trap: enters the fatal sink with the heap-free policy tag" {
         _ = std.os.linux.close(fds[0]);
         pipe_wr = fds[1];
         trap_mode = .pipe_and_exit;
+        fw_core.fatal.setHook(&onFatalTrap);
         _ = fw_core.sbrk.trap(sbrk_incr);
         std.os.linux.exit_group(child_returned);
     }
@@ -130,6 +131,7 @@ test "sbrk trap: forked child halts and never returns from _sbrk" {
             _ = std.posix.prctl(.SET_DUMPABLE, .{0}) catch {};
         }
         trap_mode = .die;
+        fw_core.fatal.setHook(&onFatalTrap);
         _ = fw_core.sbrk.trap(sbrk_incr);
         std.os.linux.exit_group(child_returned);
     }

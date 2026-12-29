@@ -67,8 +67,12 @@ const Ra8DrwBlend = extern struct {
     global_alpha: u8,
 };
 
-extern fn ra8_drw_set_gradient(grad: *const Ra8DrwGradient) callconv(.c) Ra8Err;
-extern fn ra8_drw_set_blend(blend: *const Ra8DrwBlend) callconv(.c) Ra8Err;
+fn ra8_drw_set_gradient(grad: *const Ra8DrwGradient) Ra8Err {
+    return hal.abi.ra8_drw_set_gradient(grad);
+}
+fn ra8_drw_set_blend(blend: *const Ra8DrwBlend) Ra8Err {
+    return hal.abi.ra8_drw_set_blend(blend);
+}
 
 const drw_blend_pass_pfx = "drw: blit+blend crc=";
 const drw_blend_pass_sfx = " PASS\r\n";

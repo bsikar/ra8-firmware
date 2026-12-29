@@ -300,7 +300,83 @@ pub const HostedConfig = extern struct {
 
 pub var g_hosted_osi_funcs: HostedOsiFuncs = .{};
 pub var g_h: HostedConfig = .{ .funcs = &g_hosted_osi_funcs };
-const port_compat = @import("compat_exports.zig").port;
+const c6proto_opts = @import("c6proto_options");
+
+const port_compat = struct {
+    const has_plat = c6proto_opts.has_platform;
+    const dummy_pin_iface: Ra8PinInterface = .{};
+
+    pub fn defaultPinInterface() *const Ra8PinInterface {
+        if (comptime has_plat) return @ptrCast(@alignCast(@import("ra8_hal").abi.ra8_pin_interface_default()));
+        return &dummy_pin_iface;
+    }
+    pub fn logEmitError(tag: [*:0]const u8, message: [*:0]const u8) void {
+        if (comptime has_plat) @import("fw_core").log.emitError(tag, message);
+    }
+    pub fn logEmitWarn(tag: [*:0]const u8, message: [*:0]const u8) void {
+        if (comptime has_plat) @import("fw_core").log.emitWarn(tag, message);
+    }
+    pub fn logEmitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
+        if (comptime has_plat) @import("fw_core").log.emitInfo(tag, message);
+    }
+    pub fn logEmitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
+        if (comptime has_plat) @import("fw_core").log.emitDebug(tag, message);
+    }
+    pub fn logEmitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+        if (comptime has_plat) @import("fw_core").log.emitErrorVal(tag, message, value);
+    }
+    pub fn logEmitInfoVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+        if (comptime has_plat) @import("fw_core").log.emitInfoVal(tag, message, value);
+    }
+    pub fn gpioAttachIrq(pin: PortPin, irq_num: u8, cfg: *const Ra8GpioIrqCfg, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").direct.ra8_gpio_attach_irq(pin, irq_num, cfg, handler, ctx);
+        return ok;
+    }
+    pub fn gpioDetachIrq(pin: PortPin, irq_num: u8) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").direct.ra8_gpio_detach_irq(pin, irq_num);
+        return ok;
+    }
+    pub fn gpioRelease(pin: PortPin) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").abi.ra8_gpio_release(pin);
+        return ok;
+    }
+    pub fn pfsRoutePeripheral(pin: PortPin, psel: u8, owner: [*:0]const u8) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").abi.ra8_pfs_route_peripheral(pin, psel, owner);
+        return ok;
+    }
+    pub fn sciSpiInit(channel: u8, cfg: *const Ra8SciSpiCfg) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").abi.ra8_sci_spi_init(channel, @ptrCast(@alignCast(cfg)));
+        return ok;
+    }
+    pub fn sciSpiDeinit(channel: u8) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").direct.ra8_sci_spi_deinit(channel);
+        return ok;
+    }
+    pub fn ioSpiBusBindSciSpi(bus: *Ra8IoSpiBus, channel: u8) Ra8Err {
+        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_bind_sci_spi(@ptrCast(@alignCast(bus)), channel);
+        return ok;
+    }
+    pub fn ioSpiBusWriteRead(bus: *const Ra8IoSpiBus, tx_buf: ?*const anyopaque, rx_buf: ?*anyopaque, len: u32, width: u8) Ra8Err {
+        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_write_read(@ptrCast(@alignCast(bus)), tx_buf, rx_buf, len, width);
+        return ok;
+    }
+    pub fn resetGetCause(out_cause: *ResetCause) Ra8Err {
+        if (comptime has_plat) return @import("ra8_hal").abi.ra8_reset_get_cause(@ptrCast(@alignCast(out_cause)));
+        return ok;
+    }
+    pub fn boardClock() ?*const anyopaque {
+        if (comptime has_plat) return @import("ra8_board_ek_ra8d2").abi.ra8_board_clock();
+        return null;
+    }
+    pub fn clockRateFor(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) Ra8Err {
+        if (comptime has_plat) {
+            const fw_if_api = @import("fw_if_api");
+            const mod_val: fw_if_api.clock.Module = .{ .kind = module.kind, .index = module.index };
+            return fw_if_api.clock.rateFor(@ptrCast(@alignCast(clk)), mod_val, out_hz);
+        }
+        return ok;
+    }
+};
 
 /// Pure-Zig DI hooks for the ESP-Hosted port substrate (logging, GPIO, SPI,
 /// reset, clock). Unset fields fall back to `compat_exports.port` until W5C

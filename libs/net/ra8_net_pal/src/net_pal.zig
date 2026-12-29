@@ -7,7 +7,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const build_config = @import("build_config");
-const compat = @import("compat_exports.zig");
 
 pub const implementation = @import("internal/root.zig");
 
@@ -127,7 +126,6 @@ pub const State = struct {
 pub var local_state: State = .{};
 
 fn getState() *State {
-    if (comptime compat.use_archive_state) return compat.archiveState();
     return &local_state;
 }
 
@@ -333,7 +331,6 @@ pub fn setEventHandler(handler: ?EventFn, ctx: ?*anyopaque) u16 {
 }
 
 comptime {
-    compat.registerExports();
     std.debug.assert(@sizeOf(Mac) == implementation.mac_addr_len);
     std.debug.assert(@sizeOf(LinkState) == 1);
     std.debug.assert(@offsetOf(EthLink, "link_up") == 0);

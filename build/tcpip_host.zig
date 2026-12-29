@@ -16,35 +16,6 @@ pub const first_party_sources = [_][]const u8{
     "libs/os/fw_rtos/src/posix_runtime.zig",
 };
 
-fn addIpifAndTx(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    fw_core_mod: *std.Build.Module,
-    fw_wifi_mod: *std.Build.Module,
-    nt_mod: *std.Build.Module,
-) struct { ipif: *std.Build.Step.Compile, tx: *std.Build.Step.Compile } {
-    const ipif_mod = b.createModule(.{
-        .root_source_file = b.path(first_party_sources[0]),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    ipif_mod.addImport("fw_core", fw_core_mod);
-    ipif_mod.addImport("fw_wifi", fw_wifi_mod);
-    ipif_mod.addImport("net_types", nt_mod);
-    const tx_mod = b.createModule(.{
-        .root_source_file = b.path(first_party_sources[2]),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    return .{
-        .ipif = b.addObject(.{ .name = "ra8_ipif", .root_module = ipif_mod }),
-        .tx = b.addObject(.{ .name = "ra8_rtos_posix_runtime", .root_module = tx_mod }),
-    };
-}
-
 pub fn add(
     b: *std.Build,
     step: *std.Build.Step,
@@ -59,9 +30,8 @@ pub fn add(
     const tcpip_dep = workspace.dependency(b, "ra8_tcpip", dep_args);
     const fw_core_mod = workspace.dependency(b, "fw_core", dep_args).module("fw_core");
     const fw_wifi_mod = workspace.dependency(b, "fw_wifi", dep_args).module("fw_wifi");
+    const posix_rt_mod = workspace.dependency(b, "fw_rtos", dep_args).module("posix_runtime");
     const nt_mod = tcpip_dep.module("net_types");
-
-    const objs = addIpifAndTx(b, target, optimize, fw_core_mod, fw_wifi_mod, nt_mod);
 
     const module = b.createModule(.{
         .root_source_file = b.path(first_party_sources[1]),
@@ -72,9 +42,7 @@ pub fn add(
     module.addImport("fw_core", fw_core_mod);
     module.addImport("fw_wifi", fw_wifi_mod);
     module.addImport("net_types", nt_mod);
-    module.addObject(objs.ipif);
-    module.addObject(objs.tx);
-    module.linkLibrary(tcpip_dep.artifact("ra8_tcpip_runtime"));
+    module.addImport("posix_runtime", posix_rt_mod);
     module.linkSystemLibrary("pthread", .{});
     module.linkSystemLibrary("m", .{});
 

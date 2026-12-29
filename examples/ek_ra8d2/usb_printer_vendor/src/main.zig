@@ -85,26 +85,56 @@ inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
 }
 const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn ra8_usb_pprn_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_pprn_set_descriptors(desc: [*]const u8, desc_len: u16, device_id: [*]const u8, device_id_len: u16) callconv(.c) u16;
-extern fn ra8_usb_pprn_attach_setup_handler(setup_fn: PprnSetupFn, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_usb_pprn_handle_setup(setup: *const Ra8UsbSetup) callconv(.c) u16;
-extern fn ra8_usb_pprn_get_port_status(out_status: *u8) callconv(.c) u16;
-extern fn ra8_usb_pprn_recv(buf: [*]u8, max_len: u16, got_len: *u16) callconv(.c) u16;
-extern fn ra8_usb_pvnd_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_pvnd_set_descriptors(desc: [*]const u8, desc_len: u16) callconv(.c) u16;
-extern fn ra8_usb_pvnd_attach_setup_handler(setup_fn: PvndSetupFn, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_usb_pvnd_handle_setup(setup: *const Ra8UsbSetup) callconv(.c) u16;
-extern fn ra8_usb_pvnd_recv(buf: [*]u8, max_len: u16, got_len: *u16) callconv(.c) u16;
-extern fn ra8_usb_pvnd_send(data: [*]const u8, len: u16) callconv(.c) u16;
+fn ra8_usb_pprn_init(speed: u8) u16 {
+    return hal.abi.ra8_usb_pprn_init(speed);
+}
+fn ra8_usb_pprn_set_descriptors(desc: [*]const u8, desc_len: u16, device_id: [*]const u8, device_id_len: u16) u16 {
+    return hal.abi.ra8_usb_pprn_set_descriptors(@ptrCast(desc), desc_len, @ptrCast(device_id), device_id_len);
+}
+fn ra8_usb_pprn_attach_setup_handler(setup_fn: PprnSetupFn, ctx: ?*anyopaque) u16 {
+    return hal.abi.ra8_usb_pprn_attach_setup_handler(@ptrCast(setup_fn), ctx);
+}
+fn ra8_usb_pprn_handle_setup(setup: *const Ra8UsbSetup) u16 {
+    return hal.abi.ra8_usb_pprn_handle_setup(setup);
+}
+fn ra8_usb_pprn_get_port_status(out_status: *u8) u16 {
+    return hal.abi.ra8_usb_pprn_get_port_status(out_status);
+}
+fn ra8_usb_pprn_recv(buf: [*]u8, max_len: u16, got_len: *u16) u16 {
+    return hal.abi.ra8_usb_pprn_recv(@ptrCast(buf), max_len, got_len);
+}
+fn ra8_usb_pvnd_init(speed: u8) u16 {
+    return hal.abi.ra8_usb_pvnd_init(speed);
+}
+fn ra8_usb_pvnd_set_descriptors(desc: [*]const u8, desc_len: u16) u16 {
+    return hal.abi.ra8_usb_pvnd_set_descriptors(@ptrCast(desc), desc_len);
+}
+fn ra8_usb_pvnd_attach_setup_handler(setup_fn: PvndSetupFn, ctx: ?*anyopaque) u16 {
+    return hal.abi.ra8_usb_pvnd_attach_setup_handler(@ptrCast(setup_fn), ctx);
+}
+fn ra8_usb_pvnd_handle_setup(setup: *const Ra8UsbSetup) u16 {
+    return hal.abi.ra8_usb_pvnd_handle_setup(setup);
+}
+fn ra8_usb_pvnd_recv(buf: [*]u8, max_len: u16, got_len: *u16) u16 {
+    return hal.abi.ra8_usb_pvnd_recv(@ptrCast(buf), max_len, got_len);
+}
+fn ra8_usb_pvnd_send(data: [*]const u8, len: u16) u16 {
+    return hal.abi.ra8_usb_pvnd_send(@ptrCast(data), len);
+}
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 const ra8_usb_get_status = hal.usb.device.getStatus;
 const ra8_usb_clear_status = hal.abi.ra8_usb_clear_status;
-extern fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) callconv(.c) u16;
+fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) u16 {
+    return hal.abi.ra8_usb_read_setup_if_valid(speed, out_setup);
+}
 const ra8_usb_dcp_in_data = hal.abi.ra8_usb_dcp_in_data;
-extern fn ra8_usb_set_address(speed: u8, address: u8) callconv(.c) u16;
+fn ra8_usb_set_address(speed: u8, address: u8) u16 {
+    return hal.abi.ra8_usb_set_address(speed, address);
+}
 const ra8_usb_control_response = hal.abi.ra8_usb_control_response;
-extern fn ra8_usb_get_device_state(speed: u8, out_state: *u8) callconv(.c) u16;
+fn ra8_usb_get_device_state(speed: u8, out_state: *u8) u16 {
+    return hal.abi.ra8_usb_get_device_state(speed, out_state);
+}
 const ra8_usb_device_busreset_rearm = hal.abi.ra8_usb_device_busreset_rearm;
 
 const pv_device_desc = [_]u8{

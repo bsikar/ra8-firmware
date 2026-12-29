@@ -111,12 +111,12 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{name}));
     link.addFileArg(entry_obj);
     for (options.extra_objects) |object| link.addFileArg(object);
-    lld_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--start-group"});
-    for (options.zig_archives) |archive| link.addFileArg(archive);
-    link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs fw_core's archive built for cortex_m33"));
-    if (options.arch_archive) |arch| link.addFileArg(arch);
-    lld_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--end-group"});
-    lld_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
+
+    if (options.zigcc != null) {
+        lld_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
+    } else {
+        link.addArg("-lgcc");
+    }
     lld_toolchain.addLinkArgs(link, options.zigcc, options.image.extra_link_flags);
     const elf = lld_toolchain.finalizeElf(b, options.zigcc, raw_elf, b.fmt("{s}.elf", .{name}));
 
@@ -136,7 +136,6 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
     const root = zigModule(b, options, entry_path);
     if (options.image.rtos) {
         root.addImport("cpu1_boot", zigModule(b, options, "libs/os/fw_rtos/src/cpu1_boot.zig"));
-        root.addImport("fw_rtos", zigModule(b, options, "libs/os/fw_rtos/src/root.zig"));
     }
     if (options.image.rpc) {
         root.addImport("fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
@@ -160,7 +159,37 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
         m33_target,
         options.zig_optimize,
     );
-    return b.addObject(.{ .name = b.fmt("{s}_entry", .{name}), .root_module = root }).getEmittedBin();
+    const dep_args: workspace.Options = .{ .target = m33_target, .optimize = options.zig_optimize };
+    const fw_core_dep = workspace.dependency(b, "fw_core", dep_args);
+    const wrap_src = b.addWriteFiles().add(b.fmt("{s}_cpu1_entry.zig", .{name}),
+        \\const cpu1_app = @import("cpu1_app");
+        \\const fw_core = @import("fw_core");
+        \\const fw_arch = @import("fw_arch_armv8m");
+        \\const freestanding = @import("freestanding");
+        \\fn cpu1DefaultSysTick() callconv(.c) void {
+        \\    fw_core.time.systickHandler();
+        \\}
+        \\comptime {
+        \\    _ = cpu1_app;
+        \\    _ = freestanding;
+        \\    _ = &fw_arch.exception.ra8_exception_report;
+        \\    @export(&cpu1DefaultSysTick, .{ .name = "SysTick_Handler", .linkage = .weak });
+        \\}
+        \\
+    );
+    const wrap_mod = b.createModule(.{
+        .root_source_file = wrap_src,
+        .target = m33_target,
+        .optimize = options.zig_optimize,
+        .unwind_tables = .none,
+        .imports = &.{
+            .{ .name = "cpu1_app", .module = root },
+            .{ .name = "fw_core", .module = fw_core_dep.module("fw_core") },
+            .{ .name = "fw_arch_armv8m", .module = workspace.dependency(b, "fw_arch_armv8m", dep_args).module("fw_arch_armv8m") },
+            .{ .name = "freestanding", .module = fw_core_dep.module("freestanding") },
+        },
+    });
+    return b.addObject(.{ .name = b.fmt("{s}_entry", .{name}), .root_module = wrap_mod }).getEmittedBin();
 }
 
 fn zigModule(b: *std.Build, options: Options, path: []const u8) *std.Build.Module {

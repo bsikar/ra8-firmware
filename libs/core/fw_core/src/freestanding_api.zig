@@ -1,79 +1,26 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig facade over the freestanding runtime primitives archive (`fw_core`
-//! built with `-Dabi-prefix=ra8_` on host or empty prefix on freestanding ARM).
+//! Pure-Zig facade over `freestanding.zig` (zero `@extern`, zero host `.a`).
 
-const options = @import("build_options");
-const prefix = options.abi_prefix;
+const fs = @import("freestanding_unit");
 
 pub const rand_max: c_int = 0x7FFF_FFFF;
 
-pub const memset = @extern(
-    *const fn (dst: ?*anyopaque, value: c_int, n: usize) callconv(.c) ?*anyopaque,
-    .{ .name = prefix ++ "memset" },
-);
-pub const memcpy = @extern(
-    *const fn (noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque,
-    .{ .name = prefix ++ "memcpy" },
-);
-pub const memmove = @extern(
-    *const fn (dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque,
-    .{ .name = prefix ++ "memmove" },
-);
-pub const memcmp = @extern(
-    *const fn (a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_int,
-    .{ .name = prefix ++ "memcmp" },
-);
-pub const memchr = @extern(
-    *const fn (s: ?*const anyopaque, c: c_int, n: usize) callconv(.c) ?*anyopaque,
-    .{ .name = prefix ++ "memchr" },
-);
-pub const strlen = @extern(
-    *const fn (s: [*:0]const u8) callconv(.c) usize,
-    .{ .name = prefix ++ "strlen" },
-);
-pub const strnlen = @extern(
-    *const fn (s: [*]const u8, maxlen: usize) callconv(.c) usize,
-    .{ .name = prefix ++ "strnlen" },
-);
-pub const strcmp = @extern(
-    *const fn (a: [*:0]const u8, b: [*:0]const u8) callconv(.c) c_int,
-    .{ .name = prefix ++ "strcmp" },
-);
-pub const strncmp = @extern(
-    *const fn (a: [*]const u8, b: [*]const u8, n: usize) callconv(.c) c_int,
-    .{ .name = prefix ++ "strncmp" },
-);
-pub const strchr = @extern(
-    *const fn (s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8,
-    .{ .name = prefix ++ "strchr" },
-);
-pub const strrchr = @extern(
-    *const fn (s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8,
-    .{ .name = prefix ++ "strrchr" },
-);
-pub const strstr = @extern(
-    *const fn (haystack: [*:0]const u8, needle: [*:0]const u8) callconv(.c) ?[*]u8,
-    .{ .name = prefix ++ "strstr" },
-);
-pub const strcpy = @extern(
-    *const fn (noalias dst: [*]u8, noalias src: [*:0]const u8) callconv(.c) [*]u8,
-    .{ .name = prefix ++ "strcpy" },
-);
-pub const strncpy = @extern(
-    *const fn (noalias dst: [*]u8, noalias src: [*]const u8, n: usize) callconv(.c) [*]u8,
-    .{ .name = prefix ++ "strncpy" },
-);
-pub const abs = @extern(
-    *const fn (j: c_int) callconv(.c) c_int,
-    .{ .name = prefix ++ "abs" },
-);
-pub const srand = @extern(
-    *const fn (value: c_uint) callconv(.c) void,
-    .{ .name = prefix ++ "srand" },
-);
-pub const rand = @extern(
-    *const fn () callconv(.c) c_int,
-    .{ .name = prefix ++ "rand" },
-);
+pub const memset = fs.memset;
+pub const memcpy = fs.memcpy;
+pub const memmove = fs.memmove;
+pub const memcmp = fs.memcmp;
+pub const memchr = fs.memchr;
+pub const strlen = fs.strlen;
+pub const strnlen = fs.strnlen;
+pub const strcmp = fs.strcmp;
+pub const strncmp = fs.strncmp;
+pub const strchr = fs.strchr;
+pub const strrchr = fs.strrchr;
+pub const strstr = fs.strstr;
+pub const strcpy = fs.strcpy;
+pub const strncpy = fs.strncpy;
+pub const abs = fs.abs;
+pub const srand = fs.srand;
+pub const rand = fs.rand;

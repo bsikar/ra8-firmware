@@ -235,11 +235,11 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
                 test_mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
                 test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
             } else {
-                test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+                test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
             }
             test_mod.addImport("ra8_regs", ra8_regs_mod);
             test_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
-            test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
+            test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.ra8_board_ra8p1_mod);
             test_mod.addImport("fw_if_api", fw_if_api_mod);
             test_mod.addImport("if_ra8_cgc", if_ra8_cgc_mod);
             test_mod.addImport("if_ra8_gpt", if_ra8_gpt_mod);
@@ -254,16 +254,13 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .use_llvm = true,
             .use_lld = true,
         });
-        if (std.mem.eql(u8, spec.name, "test_ra8_io_stream_posix")) {
-            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
-        }
+        if (std.mem.eql(u8, spec.name, "test_ra8_io_stream_posix")) {}
         switch (spec.link_mode) {
             .core_hal => ctx.bundle.attach(exe, ctx.target),
             .freestanding_prefixed => {
-                exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed);
                 exe.root_module.addImport("ra8_freestanding", ctx.bundle.zig_archives.ra8_freestanding_prefixed_mod);
             },
-            .ra8_fs_only => exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_fs),
+            .ra8_fs_only => {},
         }
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

@@ -196,7 +196,7 @@ fn sdmscSetupOrHalt() void {
     }
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     @as(*volatile bool, &tx_kernel_up).* = true;
     _ = _txe_thread_create(
@@ -217,6 +217,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 pub fn main() void {
     sdmscSetupOrHalt();
     ra8_isr_globals_enable();
+    net_types.setAppDefine(&txApplicationDefine);
     _tx_initialize_kernel_enter();
     sdmscPanicHalt();
 }

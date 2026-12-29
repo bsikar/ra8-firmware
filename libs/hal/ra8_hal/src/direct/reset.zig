@@ -68,7 +68,7 @@ pub fn ra8_reset_get_attribution(out: ?*u32) u16 {
 
 const on_target = builtin.os.tag == .freestanding;
 const host = struct {
-    extern fn ra8_hw_wait_for_reset() void;
+    const ra8_hw_wait_for_reset = common.hwWaitForReset;
 };
 
 pub fn ra8_reset_software_reset() void {

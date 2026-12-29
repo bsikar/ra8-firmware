@@ -92,33 +92,27 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     mod_opts.addOption(u32, "ofs1", ofs1_val);
     mod_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
     mod_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    mod_opts.addOption(u8, "state_mode", 2);
+    mod_opts.addOption(u8, "state_mode", 0);
+    mod_opts.addOption(bool, "has_fw_ov5640", true);
+    mod_opts.addOption(bool, "has_core_arch", true);
+    const opts_mod = mod_opts.createModule();
 
-    const arc_opts = pb.b.addOptions();
-    arc_opts.addOption(bool, "periph_ns_alias", periph_ns);
-    arc_opts.addOption(bool, "off_target", off_tgt);
-    arc_opts.addOption(bool, "insecure_stub_crypto", insecure_stub);
-    arc_opts.addOption(u32, "ofs1", ofs1_val);
-    arc_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
-    arc_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    arc_opts.addOption(u8, "state_mode", 1);
-
+    const fw_core_mod = pb.depMod("fw_core", "fw_core");
+    const fw_arch_mod = pb.depMod("fw_arch_armv8m", "fw_arch_armv8m");
     const audio_abi_types_mod = pb.depMod("fw_audio", "audio_abi_types");
     const camera_abi_types_mod = pb.depMod("fw_camera", "camera_abi_types");
+    const fw_ov5640_mod = pb.depMod("fw_ov5640", "fw_ov5640");
     const mod_imps = &[_]Import{
-        .{ .name = "ra8_hal_options", .module = mod_opts.createModule() },
+        .{ .name = "ra8_hal_options", .module = opts_mod },
+        .{ .name = "fw_core", .module = fw_core_mod },
+        .{ .name = "fw_arch_armv8m", .module = fw_arch_mod },
         .{ .name = "fw_if", .module = fw_if_mod },
         .{ .name = "ra8_regs", .module = ra8_regs_mod },
         .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
         .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
+        .{ .name = "fw_ov5640", .module = fw_ov5640_mod },
     };
-    const arc_imps = &[_]Import{
-        .{ .name = "ra8_hal_options", .module = arc_opts.createModule() },
-        .{ .name = "fw_if", .module = fw_if_mod },
-        .{ .name = "ra8_regs", .module = ra8_regs_mod },
-        .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
-        .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
-    };
+    const arc_imps = mod_imps;
     _ = pb.addModule("ra8_hal", .{
         .root_source_file = pb.path("src/ra8_hal.zig"),
         .imports = mod_imps,
@@ -130,40 +124,54 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
 }
 
 fn buildBoardEkRa8d2(pb: *ws.PkgBuilder) void {
-    _ = addTargetMod(pb, "ra8_board_ek_ra8d2", "src/ra8_board_ek_ra8d2.zig", &.{});
     const opts = pb.b.addOptions();
+    opts.addOption([]const u8, "pkg_id", "ra8_board_ek_ra8d2");
     opts.addOption(bool, "boot_cache_mpu", pb.opts.boot_cache_mpu orelse false);
-    const lib_mod = pb.mod("src/root.zig", &.{
+    opts.addOption(bool, "has_ra8_io", true);
+    const opts_mod = opts.createModule();
+    const board_imps = &[_]Import{
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_io", .module = pb.depMod("ra8_io", "ra8_io") },
         .{ .name = "fw_if_api", .module = pb.depMod("if", "fw_if_api") },
         .{ .name = "if_ra8_cgc", .module = pb.depMod("if_ra8_cgc", "if_ra8_cgc") },
         .{ .name = "if_ra8_gpt", .module = pb.depMod("if_ra8_gpt", "if_ra8_gpt") },
-    }, true);
-    lib_mod.addOptions("build_config", opts);
+        .{ .name = "build_config", .module = opts_mod },
+    };
+    _ = addTargetMod(pb, "ra8_board_ek_ra8d2", "src/board_api.zig", board_imps);
+    const lib_mod = pb.mod("src/root.zig", board_imps, true);
     _ = pb.staticLib("ra8_board_ek_ra8d2", lib_mod, .{ .sections = true });
 }
 
 fn buildBoardRa8p1(pb: *ws.PkgBuilder) void {
-    _ = addTargetMod(pb, "ra8_board_ra8p1", "src/zig_api.zig", &.{});
-    const opts = pb.b.addOptions();
-    opts.addOption([]const u8, "abi_prefix", pb.opts.abi_prefix orelse "ra8_");
-    const lib_mod = pb.mod("src/root.zig", &.{.{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") }}, true);
-    lib_mod.addOptions("build_config", opts);
+    const hal_imp = &[_]Import{.{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") }};
+    _ = addTargetMod(pb, "ra8_board_ra8p1", "src/zig_api.zig", hal_imp);
+    const lib_mod = pb.mod("src/root.zig", hal_imp, true);
     _ = pb.staticLib("ra8_board_ra8p1", lib_mod, .{});
 }
 
 fn buildRa8Io(pb: *ws.PkgBuilder) void {
-    const ra8_io_mod = pb.addModule("ra8_io", .{ .root_source_file = pb.path("src/ra8_io.zig") });
-    const unwind = freeUnwind(pb);
-    const root_src: []const u8 = if (std.mem.eql(u8, pb.opts.units orelse "all", "stream")) "src/root_stream.zig" else "src/root.zig";
-    _ = pb.staticLib("ra8_io", addMod(pb, root_src, &.{
+    const io_opts = pb.b.addOptions();
+    io_opts.addOption([]const u8, "pkg_id", "ra8_io");
+    io_opts.addOption(bool, "has_io_platform", true);
+    const io_imps = &[_]Import{
+        .{ .name = "io_options", .module = io_opts.createModule() },
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
         .{ .name = "fw_if", .module = pb.depMod("if", "fw_if") },
         .{ .name = "ra8_sdmmc_spi", .module = pb.depMod("ra8_sdmmc_spi", "ra8_sdmmc_spi") },
         .{ .name = "ra8_usb_pal", .module = pb.depMod("ra8_usb_pal", "ra8_usb_pal") },
         .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },
         .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
-    }, true, unwind), .{ .sections = true, .bundle_rt = .never });
+    };
+    const ra8_io_mod = pb.addModule("ra8_io", .{
+        .root_source_file = pb.path("src/ra8_io.zig"),
+        .imports = io_imps,
+    });
+    const unwind = freeUnwind(pb);
+    const root_src: []const u8 = if (std.mem.eql(u8, pb.opts.units orelse "all", "stream")) "src/root_stream.zig" else "src/root.zig";
+    _ = pb.staticLib("ra8_io", addMod(pb, root_src, io_imps, true, unwind), .{ .sections = true, .bundle_rt = .never });
     _ = pb.staticLib("vfs_compress", addMod(pb, "src/ra8_vfs_compress.zig", &.{
         .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
         .{ .name = "ra8_io", .module = ra8_io_mod },
@@ -328,9 +336,9 @@ fn buildTzSecureBoot(pb: *ws.PkgBuilder) void {
     const hal_mod = pb.depMod("ra8_hal", "ra8_hal");
     const rot_mod = pb.depMod("ra8_rot", "ra8_rot");
     const mod_opts = pb.b.addOptions();
+    mod_opts.addOption([]const u8, "pkg_id", "ra8_tz_secure_boot");
     mod_opts.addOption(bool, "root_of_trust", pb.opts.enable_root_of_trust orelse false);
     mod_opts.addOption(bool, "host_capture", pb.opts.host_capture orelse false);
-    mod_opts.addOption(bool, "emit_board_bridge", false);
     const tz_mod = addTargetMod(pb, "ra8_tz_secure_boot", "src/ra8_tz_secure_boot.zig", &.{
         .{ .name = "ra8_hal", .module = hal_mod },
         .{ .name = "ra8_rot", .module = rot_mod },
@@ -341,15 +349,11 @@ fn buildTzSecureBoot(pb: *ws.PkgBuilder) void {
         .root_source_file = pb.path("ns/ra8_ns_rot_header.zig"),
         .imports = &.{.{ .name = "tz_regs", .module = regs }},
     });
-    const lib_opts = pb.b.addOptions();
-    lib_opts.addOption(bool, "root_of_trust", pb.opts.enable_root_of_trust orelse false);
-    lib_opts.addOption(bool, "host_capture", pb.opts.host_capture orelse false);
-    lib_opts.addOption(bool, "emit_board_bridge", true);
     const lib_mod = pb.mod("src/tz_secure_boot.zig", &.{
         .{ .name = "ra8_hal", .module = hal_mod },
         .{ .name = "ra8_rot", .module = rot_mod },
     }, true);
-    lib_mod.addOptions("build_options", lib_opts);
+    lib_mod.addOptions("build_options", mod_opts);
     _ = pb.staticLib("ra8_tz_secure_boot", lib_mod, .{});
 }
 
@@ -366,12 +370,24 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     opts.addOption(bool, "has_ek_ra8d2_panel", pb.opts.has_ek_ra8d2_panel orelse true);
     opts.addOption(bool, "full_nsc_surface", pb.opts.full_nsc_surface orelse true);
     opts.addOption([]const []const u8, "modules", &nsc_all_modules);
+    opts.addOption(bool, "has_ra8_io", true);
+    const opts_mod = opts.createModule();
     const fw_core_mod = pb.depMod("fw_core", "fw_core");
+    const nsc_imps = &[_]Import{
+        .{ .name = "fw_core", .module = fw_core_mod },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_io", .module = pb.depMod("ra8_io", "ra8_io") },
+        .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
+        .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
+        .{ .name = "fw_secure_app", .module = pb.depMod("fw_secure_app", "fw_secure_app") },
+        .{ .name = "fw_wdt_supervisor", .module = pb.depMod("fw_wdt_supervisor", "fw_wdt_supervisor") },
+        .{ .name = "nsc_options", .module = opts_mod },
+    };
     _ = pb.addModule("ra8_nsc", .{
         .root_source_file = pb.path("src/ra8_nsc.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .imports = &.{.{ .name = "fw_core", .module = fw_core_mod }},
+        .imports = nsc_imps,
     });
     const nsc_lib_mod = pb.b.createModule(.{
         .root_source_file = pb.path("src/root.zig"),
@@ -379,16 +395,8 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
         .optimize = pb.optimize,
         .pic = if (pb.isFreestanding()) null else true,
         .unwind_tables = freeUnwind(pb),
-        .imports = &.{
-            .{ .name = "fw_core", .module = fw_core_mod },
-            .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
-            .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
-            .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
-            .{ .name = "fw_secure_app", .module = pb.depMod("fw_secure_app", "fw_secure_app") },
-            .{ .name = "fw_wdt_supervisor", .module = pb.depMod("fw_wdt_supervisor", "fw_wdt_supervisor") },
-        },
+        .imports = nsc_imps,
     });
-    nsc_lib_mod.addOptions("nsc_options", opts);
     _ = pb.staticLib("ra8_nsc", nsc_lib_mod, .{ .pic = false });
 
     const pubkey_prod = pb.opts.production_build orelse false;
@@ -408,7 +416,13 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
 
 fn buildRa8UsbCore(pb: *ws.PkgBuilder) void {
     const pic = !pb.isFreestanding();
-    const usb_types = addTargetMod(pb, "usb_types", "src/usb_types.zig", &.{});
+    const usb_rtos_opts = pb.b.addOptions();
+    usb_rtos_opts.addOption([]const u8, "pkg_id", "ra8_usb_core");
+    usb_rtos_opts.addOption(bool, "has_rtos_runtime", true);
+    const usb_types = addTargetMod(pb, "usb_types", "src/usb_types.zig", &.{
+        .{ .name = "rtos_runtime", .module = pb.depMod("fw_rtos", "rtos_runtime") },
+    });
+    usb_types.addOptions("usb_rtos_options", usb_rtos_opts);
     const usb_mod = addTargetMod(pb, "ra8_usb_core", "src/root.zig", &.{});
     if (pic) usb_mod.pic = true;
     const runtime_mod = addTargetMod(pb, "ra8_usb_core_runtime", "src/usb_runtime.zig", &.{
@@ -429,6 +443,7 @@ fn buildRa8UsbCore(pb: *ws.PkgBuilder) void {
         .{ .name = "usb_types", .module = usb_types },
         .{ .name = "ra8_usb_core_runtime", .module = runtime_mod },
         .{ .name = "usb_dcd_options", .module = dcd_opts.createModule() },
+        .{ .name = "fw_rtos", .module = pb.depMod("fw_rtos", "fw_rtos") },
     });
     if (pic) dcd_mod.pic = true;
     if (freeUnwind(pb)) |uw| dcd_mod.unwind_tables = uw;
@@ -471,6 +486,7 @@ fn buildRa8BleHost(pb: *ws.PkgBuilder) void {
     const imps = &[_]Import{
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
         .{ .name = "ra8_c6proto", .module = c6proto_dep.module("ra8_c6proto") },
         .{ .name = "tx_types", .module = c6proto_dep.module("tx_types") },
     };
@@ -500,12 +516,17 @@ fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
     });
-    _ = addTargetMod(pb, "ra8_lx_xspi", "src/lx_nor_driver_ra8_xspi.zig", &.{
+    const xspi_opts = pb.b.addOptions();
+    xspi_opts.addOption([]const u8, "pkg_id", "ra8_wear_level");
+    xspi_opts.addOption(bool, "has_board", true);
+    const xspi_mod = addTargetMod(pb, "ra8_lx_xspi", "src/lx_nor_driver_ra8_xspi.zig", &.{
         .{ .name = "ra8_wear_level", .module = core_mod },
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
         .{ .name = "ra8_regs", .module = pb.depMod("ra8_hal", "ra8_regs") },
+        .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
     });
+    xspi_mod.addOptions("wear_level_options", xspi_opts);
     _ = pb.staticLib("ra8_wear_level_nor", nor_mod, .{ .sections = true });
     _ = pb.staticLib("ra8_lx_fs_backend", fs_mod, .{ .sections = true });
 }
@@ -513,7 +534,15 @@ fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
 fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
     const unwind = freeUnwind(pb);
     const err_mod = pb.depMod("fw_core", "err");
+    const fw_core_mod = pb.depMod("fw_core", "fw_core");
+    const fw_if_api_mod = pb.depMod("if", "fw_if_api");
+    const ra8_hal_mod = pb.depMod("ra8_hal", "ra8_hal");
     const ra8_regs_mod = pb.depMod("ra8_hal", "ra8_regs");
+    const ra8_io_mod = pb.depMod("ra8_io", "ra8_io");
+    const board_mod = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2");
+    const tx_opts = pb.b.addOptions();
+    const use_posix = !pb.isFreestanding() and pb.target.result.os.tag == .linux;
+    tx_opts.addOption(u8, "rtos_backend", if (pb.isFreestanding()) 1 else if (use_posix) 2 else 0);
     const tx_types = pb.addModule("tx_types", .{
         .root_source_file = pb.path("src/tx_types.zig"),
         .target = pb.target,
@@ -521,6 +550,12 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
         .pic = true,
         .unwind_tables = unwind,
     });
+    tx_types.addOptions("tx_types_options", tx_opts);
+    if (pb.isFreestanding()) {
+        tx_types.addImport("rtos_runtime", pb.depMod("fw_rtos", "rtos_runtime"));
+    } else if (use_posix) {
+        tx_types.addImport("posix_runtime", pb.depMod("fw_rtos", "posix_runtime"));
+    }
     const rpc_types = pb.addModule("rpc_types", .{
         .root_source_file = pb.path("src/rpc_types.zig"),
         .target = pb.target,
@@ -528,6 +563,10 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
         .pic = true,
         .unwind_tables = unwind,
     });
+    const plat_opts = pb.b.addOptions();
+    plat_opts.addOption([]const u8, "pkg_id", "ra8_c6proto");
+    plat_opts.addOption(bool, "has_platform", true);
+    const plat_opts_mod = plat_opts.createModule();
     const mod = pb.addModule("ra8_c6proto", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
@@ -538,16 +577,28 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
             .{ .name = "c6proto", .module = pb.depMod("fw_c6link", "c6proto") },
             .{ .name = "rpc_types", .module = rpc_types },
             .{ .name = "err", .module = err_mod },
+            .{ .name = "fw_core", .module = fw_core_mod },
+            .{ .name = "fw_if_api", .module = fw_if_api_mod },
+            .{ .name = "ra8_hal", .module = ra8_hal_mod },
             .{ .name = "ra8_regs", .module = ra8_regs_mod },
+            .{ .name = "ra8_io", .module = ra8_io_mod },
+            .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
             .{ .name = "tx_types", .module = tx_types },
+            .{ .name = "c6proto_options", .module = plat_opts_mod },
         },
     });
     _ = pb.staticLib("ra8_c6proto", mod, .{ .sections = true, .bundle_rt = .never });
     const port_name = if (pb.isFreestanding()) "ra8_esp_hosted_port" else "ra8_esp_hosted_host";
     const port_mod = addMod(pb, "src/esp_hosted_root.zig", &.{
         .{ .name = "err", .module = err_mod },
+        .{ .name = "fw_core", .module = fw_core_mod },
+        .{ .name = "fw_if_api", .module = fw_if_api_mod },
+        .{ .name = "ra8_hal", .module = ra8_hal_mod },
         .{ .name = "ra8_regs", .module = ra8_regs_mod },
+        .{ .name = "ra8_io", .module = ra8_io_mod },
+        .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
         .{ .name = "tx_types", .module = tx_types },
+        .{ .name = "c6proto_options", .module = plat_opts_mod },
     }, true, unwind);
     _ = pb.staticLib(port_name, port_mod, .{ .sections = true, .bundle_rt = .never });
 }
@@ -555,6 +606,7 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
 fn buildRa8Devcfg(pb: *ws.PkgBuilder) void {
     const opts = pb.b.addOptions();
     const off_target = pb.opts.off_target orelse !pb.isFreestanding();
+    opts.addOption([]const u8, "pkg_id", "ra8_devcfg");
     opts.addOption(bool, "off_target", off_target);
     opts.addOption(bool, "enable_test_hooks", pb.opts.enable_test_hooks orelse off_target);
     const mod = addTargetMod(pb, "ra8_devcfg", "src/ra8_devcfg.zig", &.{
@@ -573,6 +625,7 @@ fn buildRa8DisplayPal(pb: *ws.PkgBuilder) void {
         .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
     };
     const opts = pb.b.addOptions();
+    opts.addOption([]const u8, "pkg_id", "ra8_display_pal");
     opts.addOption(bool, "off_target", pb.opts.off_target orelse !free);
     opts.addOption(bool, "boot_enable_cache_mpu", pb.opts.boot_enable_cache_mpu orelse free);
     const pal_mod = pb.addModule("ra8_display_pal", .{
@@ -603,6 +656,7 @@ fn buildC6CamServer(pb: *ws.PkgBuilder) void {
             .{ .name = "wav", .module = wav },
             .{ .name = "http", .module = http },
             .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "fw_audio", .module = pb.depMod("fw_audio", "fw_audio") },
             .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
             .{ .name = "ra8_c6proto", .module = pb.depMod("ra8_c6proto", "ra8_c6proto") },
             .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },

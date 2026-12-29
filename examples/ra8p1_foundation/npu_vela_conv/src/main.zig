@@ -46,11 +46,21 @@ const ra8_isr_prio_default: u8 = 8;
 const sckdivcr2_addr: usize = 0x4001_E024;
 
 const ra8_cgc_npuclk_init = hal.direct.ra8_cgc_npuclk_init;
-extern fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) callconv(.c) u16;
-extern fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) callconv(.c) u16;
-extern fn ra8_npu_irq_arm() callconv(.c) u16;
-extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
-extern fn ra8_npu_wait_irq() callconv(.c) u16;
+fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) u16 {
+    return hal.abi.ra8_npu_arena_bytes(blob_ptr, blob_bytes, out);
+}
+fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) u16 {
+    return hal.abi.ra8_npu_load(blob_ptr, blob_bytes, arena, job);
+}
+fn ra8_npu_irq_arm() u16 {
+    return hal.abi.ra8_npu_irq_arm();
+}
+fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void {
+    hal.abi.ra8_npu_irq_handler(ctx);
+}
+fn ra8_npu_wait_irq() u16 {
+    return hal.abi.ra8_npu_wait_irq();
+}
 
 const blob: [model.bytes.len]u8 align(16) = model.bytes;
 var arena_buf: [arena_bytes]u8 align(16) = undefined;

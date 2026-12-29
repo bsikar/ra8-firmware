@@ -440,7 +440,7 @@ fn demoWorker(arg: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     var thread_name = "usb_msc_mram_hs".*;
     _ = first_unused_memory;
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
@@ -465,5 +465,6 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) demoPanicHalt();
     if (demoPinsInit() != ok) demoPanicHalt();
     hal.isr.enableGlobals();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

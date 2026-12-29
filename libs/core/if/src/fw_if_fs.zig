@@ -60,7 +60,3 @@ pub const fw_fs_transaction_seek = impl.fw_fs_transaction_seek;
 pub const fw_fs_transaction_validate = impl.fw_fs_transaction_validate;
 pub const fw_fs_transaction_commit = impl.fw_fs_transaction_commit;
 pub const fw_fs_transaction_abort = impl.fw_fs_transaction_abort;
-
-comptime {
-    _ = @import("compat_exports.zig");
-}

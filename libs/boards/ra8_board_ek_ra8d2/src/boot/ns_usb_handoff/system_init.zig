@@ -12,6 +12,8 @@
 //! fails.
 
 const boot_options = @import("boot_options");
+const ra8_hal = @import("ra8_hal");
+const tz_init = @import("trustzone_init");
 
 const ErrCode = u16;
 
@@ -22,8 +24,7 @@ const scb_cpacr: usize = 0xE000_ED88;
 const fpu_fpccr: usize = 0xE000_EF34;
 
 extern const g_ra8_vector_table_start: u32;
-extern fn ra8_cgc_init() callconv(.c) ErrCode;
-extern fn ra8_trustzone_init() callconv(.c) void;
+const ra8_cgc_init = ra8_hal.abi.ra8_cgc_init;
 
 inline fn read32(addr: usize) u32 {
     return @as(*const volatile u32, @ptrFromInt(addr)).*;
@@ -87,8 +88,6 @@ pub fn systemInit() void {
     }
 
     if (boot_options.trust_zone) {
-        ra8_trustzone_init();
-    } else {
-        _ = &ra8_trustzone_init;
+        tz_init.trustzoneInit();
     }
 }

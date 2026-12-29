@@ -7,7 +7,6 @@ const builtin = @import("builtin");
 pub const abi = @import("nimble_abi_types.zig");
 const tx = @import("tx_types");
 const runtime = @import("runtime.zig");
-const compat = @import("compat_exports.zig");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 
@@ -38,27 +37,27 @@ pub const HalOps = struct {
 
 fn defaultAttachEvent(fn_ptr: ?EventFn, ctx: ?*anyopaque) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return compat.bleAttachEventHandler(fn_ptr, ctx);
+    return @import("ra8_hal").abi.ra8_ble_attach_event_handler(@ptrCast(fn_ptr), ctx);
 }
 
 fn defaultAttachAcl(fn_ptr: ?AclFn, ctx: ?*anyopaque) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return compat.bleAttachAclHandler(fn_ptr, ctx);
+    return @import("ra8_hal").abi.ra8_ble_attach_acl_handler(@ptrCast(fn_ptr), ctx);
 }
 
 fn defaultDispatch() abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return compat.bleDispatch();
+    return @import("ra8_hal").abi.ra8_ble_dispatch();
 }
 
 fn defaultSendCommand(opcode: u16, params: ?[*]const u8, params_len: u8) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return compat.bleHciSendCommand(opcode, params, params_len);
+    return @import("ra8_hal").abi.ra8_ble_hci_send_command(opcode, params, params_len);
 }
 
 fn defaultSendAcl(handle: u16, payload: ?[*]const u8, len: u16) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return compat.bleHciSendAclData(handle, payload, len);
+    return @import("ra8_hal").abi.ra8_ble_hci_send_acl_data(handle, payload, len);
 }
 
 var hs_ops: HsOps = .{};

@@ -55,9 +55,15 @@ comptime {
     if (@sizeOf(Ra8LvdStatus) != 2) @compileError("ra8_lvd_status_t");
 }
 
-extern fn ra8_lvd_channel_init(channel: u8, cfg: *const Ra8LvdCfg) callconv(.c) Ra8Err;
-extern fn ra8_lvd_get_status(channel: u8, out_status: *Ra8LvdStatus) callconv(.c) Ra8Err;
-extern fn ra8_lvd_clear_status(channel: u8) callconv(.c) Ra8Err;
+fn ra8_lvd_channel_init(channel: u8, cfg: *const Ra8LvdCfg) Ra8Err {
+    return hal.abi.ra8_lvd_channel_init(channel, cfg);
+}
+fn ra8_lvd_get_status(channel: u8, out_status: *Ra8LvdStatus) Ra8Err {
+    return hal.abi.ra8_lvd_get_status(channel, out_status);
+}
+fn ra8_lvd_clear_status(channel: u8) Ra8Err {
+    return hal.abi.ra8_lvd_clear_status(channel);
+}
 
 pub export var g_lvd_ok: u32 = 0;
 pub export var g_lvd_mon_above: u32 = 0;

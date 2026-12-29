@@ -5,6 +5,7 @@
 //! [Ring 6 / APP] {World: S}
 
 const core = @import("fw_core");
+const arch = @import("fw_arch_armv8m");
 const hal = @import("ra8_hal");
 
 const null_ptr: u16 = 0x0504;
@@ -93,7 +94,7 @@ const ceu_pins = [_]CamCeuPin{
     .{ .port = 11, .pin = 4 },
 };
 
-extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
+const ra8_dwt_cyccnt_read = arch.systick.dwtCyccntRead;
 
 inline fn ra8Pin(port: u8, pin: u8) u16 {
     return (@as(u16, port) << 8) | @as(u16, pin);

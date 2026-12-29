@@ -98,11 +98,31 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8, define_flags:
     const polled_only = hasDefineFlag(define_flags, "RA8_USB_POLLED_ONLY");
     const ns_alias = hasDefineFlag(define_flags, "RA8_PERIPH_NS_ALIAS");
     const log_info = hasDefineFlag(define_flags, "RA8_LOG_INFO");
+    const dep_args: workspace.Options = .{ .target = target, .optimize = ctx.zig_optimize };
+    const ns_dep_args: workspace.Options = .{
+        .target = target,
+        .optimize = ctx.zig_optimize,
+        .periph_ns_alias = if (ns_alias) true else null,
+    };
+    const core_dep = workspace.dependency(b, "fw_core", dep_args);
+    const arch_dep = workspace.dependency(b, "fw_arch_armv8m", dep_args);
+    const rtos_dep = workspace.dependency(b, "fw_rtos", dep_args);
+    const hal_dep = workspace.dependency(b, "ra8_hal", ns_dep_args);
+    const usb_pal_dep = workspace.dependency(b, "ra8_usb_pal", ns_dep_args);
+    const usb_dep = workspace.dependency(b, "ra8_usb_core", ns_dep_args);
+    module.addImport("fw_core", core_dep.module("fw_core"));
+    module.addImport("fw_arch_armv8m", arch_dep.module("fw_arch_armv8m"));
+    module.addImport("fw_rtos", rtos_dep.module("fw_rtos"));
+    module.addImport("rtos_runtime", rtos_dep.module("rtos_runtime"));
+    module.addImport("ra8_hal", hal_dep.module("ra8_hal"));
+    module.addImport("ra8_regs", hal_dep.module("ra8_regs"));
+    module.addImport("ra8_usb_pal", usb_pal_dep.module("ra8_usb_pal"));
+    module.addImport("ra8_usb_core", usb_dep.module("ra8_usb_core"));
+    module.addImport("usb_types", usb_dep.module("usb_types"));
+    module.addImport("ra8_usb_core_runtime", usb_dep.module("ra8_usb_core_runtime"));
     if (polled_only or ns_alias or log_info) {
-        const dep_args: workspace.Options = .{ .target = target, .optimize = ctx.zig_optimize };
-        const usb_dep = workspace.dependency(b, "ra8_usb_core", dep_args);
-        const hal_dep = workspace.dependency(b, "ra8_hal", dep_args);
         const dcd_opts = b.addOptions();
+        dcd_opts.addOption([]const u8, "pkg_id", "ns_ux_dcd");
         dcd_opts.addOption(bool, "polled_only", polled_only);
         dcd_opts.addOption(bool, "ns_alias", ns_alias);
         dcd_opts.addOption(bool, "log_info", log_info);
@@ -112,31 +132,59 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8, define_flags:
             .optimize = ctx.zig_optimize,
             .unwind_tables = .none,
             .imports = &.{
-                .{ .name = "fw_core", .module = workspace.dependency(b, "fw_core", dep_args).module("fw_core") },
+                .{ .name = "fw_core", .module = core_dep.module("fw_core") },
+                .{ .name = "fw_rtos", .module = rtos_dep.module("fw_rtos") },
                 .{ .name = "ra8_hal", .module = hal_dep.module("ra8_hal") },
                 .{ .name = "ra8_regs", .module = hal_dep.module("ra8_regs") },
-                .{ .name = "ra8_usb_pal", .module = workspace.dependency(b, "ra8_usb_pal", dep_args).module("ra8_usb_pal") },
+                .{ .name = "ra8_usb_pal", .module = usb_pal_dep.module("ra8_usb_pal") },
                 .{ .name = "usb_types", .module = usb_dep.module("usb_types") },
                 .{ .name = "ra8_usb_core_runtime", .module = usb_dep.module("ra8_usb_core_runtime") },
                 .{ .name = "usb_dcd_options", .module = dcd_opts.createModule() },
             },
         });
         module.addImport("ux_dcd_ra8_usb", dcd_mod);
+    } else {
+        module.addImport("ux_dcd_ra8_usb", usb_dep.module("ux_dcd_ra8_usb"));
     }
-    cross_image_zig.addFirmwareImports(
-        b,
-        module,
-        "libs/boards/ra8_board_ek_ra8d2",
-        &.{},
-        ctx.image.zig_libraries,
-        &.{},
-        target,
-        ctx.zig_optimize,
+    // Fold freestanding compiler-rt builtins (and rtos_runtime when the NS image uses ThreadX/fw_rtos).
+    const uses_rtos = std.mem.indexOf(u8, ctx.image.uses, "fw_rtos") != null;
+    const wrapper_src = b.addWriteFiles().add(
+        b.fmt("{s}_ns_entry.zig", .{ctx.image.name}),
+        if (uses_rtos)
+            \\const ns_app = @import("ns_app");
+            \\const freestanding = @import("freestanding");
+            \\const rtos_rt = @import("rtos_runtime");
+            \\comptime {
+            \\    _ = ns_app;
+            \\    _ = freestanding;
+            \\    _ = rtos_rt;
+            \\}
+            \\
+        else
+            \\const ns_app = @import("ns_app");
+            \\const freestanding = @import("freestanding");
+            \\comptime {
+            \\    _ = ns_app;
+            \\    _ = freestanding;
+            \\}
+            \\
+        ,
     );
+    const wrap_mod = b.createModule(.{
+        .root_source_file = wrapper_src,
+        .target = target,
+        .optimize = ctx.zig_optimize,
+        .unwind_tables = .none,
+        .imports = &.{
+            .{ .name = "ns_app", .module = module },
+            .{ .name = "freestanding", .module = core_dep.module("freestanding") },
+        },
+    });
+    if (uses_rtos) wrap_mod.addImport("rtos_runtime", rtos_dep.module("rtos_runtime"));
     const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
-        .root_module = module,
+        .root_module = wrap_mod,
     });
     object.link_function_sections = true;
     object.link_data_sections = true;
@@ -215,16 +263,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
-    lld_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
-    if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
-    const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;
-    if (ctx.library_archives.len != expected_libs) {
-        @panic("ra8: the NS link needs one archive per zig_libraries/zig_archives entry");
-    }
-    for (ctx.library_archives) |archive| link.addFileArg(archive);
-    link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs fw_core's archive"));
-    if (ctx.arch_archive) |arch| link.addFileArg(arch);
-    lld_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
+
     lld_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
     lld_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
     const elf = lld_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));

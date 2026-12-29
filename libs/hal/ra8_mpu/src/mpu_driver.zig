@@ -35,14 +35,43 @@ pub const MpuError = enum(u16) {
 
 const tag: [:0]const u8 = "MPU";
 
-const compat = @import("compat_exports.zig");
+const fw_core = @import("fw_core");
 
-pub const setErrorLogHook = compat.setErrorLogHook;
-pub const setBarrierHooks = compat.setBarrierHooks;
+pub const ErrorLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+pub const BarrierFn = *const fn () void;
+
+var error_log_hook: ?ErrorLogFn = null;
+var dsb_hook: ?BarrierFn = null;
+var isb_hook: ?BarrierFn = null;
+
+pub fn setErrorLogHook(hook: ?ErrorLogFn) void {
+    error_log_hook = hook;
+}
+
+pub fn setBarrierHooks(dsb_fn: ?BarrierFn, isb_fn: ?BarrierFn) void {
+    dsb_hook = dsb_fn;
+    isb_hook = isb_fn;
+}
+
+fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
+    if (error_log_hook) |hook| {
+        hook(tag_str, message);
+        return;
+    }
+    fw_core.log.emitError(tag_str, message);
+}
+
+fn offTargetDsb() void {
+    if (dsb_hook) |hook| hook();
+}
+
+fn offTargetIsb() void {
+    if (isb_hook) |hook| hook();
+}
 
 inline fn dsb() void {
     if (build_config.off_target) {
-        compat.offTargetDsb();
+        offTargetDsb();
     } else {
         asm volatile ("dsb sy" ::: .{ .memory = true });
     }
@@ -50,7 +79,7 @@ inline fn dsb() void {
 
 inline fn isb() void {
     if (build_config.off_target) {
-        compat.offTargetIsb();
+        offTargetIsb();
     } else {
         asm volatile ("isb sy" ::: .{ .memory = true });
     }
@@ -241,7 +270,8 @@ pub const Driver = struct {
 // adapter without linking `ra8_fake_mmap.o`. Production freestanding builds
 // emit literal volatile MMIO with zero `.data`/`.bss` so `SystemInit()` can
 // call `ra8_mpu_apply_boot_map()` before `.data` initialization.
-const fake = if (builtin.is_test) struct {
+const use_fake_bus = builtin.is_test and (!@hasDecl(build_config, "use_fake_bus") or build_config.use_fake_bus);
+const fake = if (use_fake_bus) struct {
     var regs_block: Regs = .{};
     var shcsr_word: u32 = 0;
 
@@ -293,7 +323,7 @@ const fake = if (builtin.is_test) struct {
 } else struct {};
 
 fn hwLogError(msg: [:0]const u8) void {
-    compat.emitError(tag.ptr, msg.ptr);
+    emitError(tag.ptr, msg.ptr);
 }
 
 fn hwDsbFn() void {
@@ -306,7 +336,7 @@ fn hwIsbFn() void {
 
 inline fn activeDriver() Driver {
     return .{
-        .bus = if (builtin.is_test) fake.bus() else MmioBus.hardware(),
+        .bus = if (use_fake_bus) fake.bus() else MmioBus.hardware(),
         .barrier_dsb = &hwDsbFn,
         .barrier_isb = &hwIsbFn,
         .log_error = &hwLogError,

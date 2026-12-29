@@ -44,8 +44,6 @@ pub const Mask = struct {
     pub const allowed: u32 = 0x0000_0003;
 };
 
-const compat = @import("../compat_exports.zig");
-
 pub const State = extern struct {
     pending: bool = false,
     pending_target: Bank = .a,
@@ -55,7 +53,7 @@ pub const State = extern struct {
 pub var local_state: State = .{};
 
 fn state() *State {
-    return compat.otaState();
+    return &local_state;
 }
 
 /// Drop any pending commit and zero the bank-config shadow.

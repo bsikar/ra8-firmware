@@ -14,10 +14,6 @@ const gate_api = @import("launch_gate_api");
 pub const launch = gate_api.launch;
 pub const launchTrial = gate_api.launchTrial;
 
-comptime {
-    _ = @import("compat_exports.zig");
-}
-
 test {
     _ = @import("launch_gate");
 }

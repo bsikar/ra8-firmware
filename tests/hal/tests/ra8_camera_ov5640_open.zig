@@ -22,23 +22,28 @@ fn reset() void {
     cfg_rc = 0;
     init_rc = 0;
     mode_seen = 0xFF;
+    open_mod.setHooks(.{
+        .probe = fakeProbe,
+        .configure = fakeConfigure,
+        .ceu_init = fakeCeuInit,
+    });
 }
 
-export fn fw_ov5640_probe(_: ?*anyopaque, out_id: ?*u16) callconv(.c) u16 {
+fn fakeProbe(_: ?*anyopaque, out_id: ?*u16) u16 {
     calls[call_count] = .probe;
     call_count += 1;
     if (out_id) |p| p.* = 0x5640;
     return probe_rc;
 }
 
-export fn fw_ov5640_configure(_: ?*anyopaque, mode: open_mod.Mode) callconv(.c) u16 {
+fn fakeConfigure(_: ?*anyopaque, mode: open_mod.Mode) u16 {
     calls[call_count] = .configure;
     call_count += 1;
     mode_seen = mode;
     return cfg_rc;
 }
 
-export fn fw_camera_source_ceu_init(_: ?*open_mod.Source, _: ?*anyopaque, _: ?*const anyopaque) callconv(.c) u16 {
+fn fakeCeuInit(_: ?*open_mod.Source, _: ?*anyopaque, _: ?*const anyopaque) u16 {
     calls[call_count] = .init;
     call_count += 1;
     return init_rc;

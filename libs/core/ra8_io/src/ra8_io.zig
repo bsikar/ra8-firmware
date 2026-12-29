@@ -16,10 +16,7 @@ pub const Netif = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-pub const Stream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Stream = stream_mod.Stream;
 
 pub const BlockdevCaps = extern struct {
     block_count: u32 = 0,
@@ -109,10 +106,36 @@ pub const blockdev_vsource_mod = @import("ra8_io_blockdev_vsource.zig");
 pub const vfs_mod = @import("ra8_io_vfs.zig");
 pub const vfs_namespace_mod = @import("ra8_io_vfs_namespace.zig");
 pub const fsfmt_mod = @import("ra8_io_fsfmt.zig");
+pub const log = log_mod;
+pub const stream_ram = stream_ram_mod;
+pub const stream_uart = stream_uart_mod;
+pub const stream_usbcdc = stream_usbcdc_mod;
+pub const stream_blockdev = stream_blockdev_mod;
+pub const spi_bus = spi_bus_mod;
+pub const i2c_bus = i2c_bus_mod;
+pub const netif_net_pal = netif_net_pal_mod;
+pub const netif_c6link = netif_c6link_mod;
+pub const blockdev_ram = blockdev_ram_mod;
+pub const blockdev_sdhi = blockdev_sdhi_mod;
+pub const blockdev_sdspi = blockdev_sdspi_mod;
+pub const blockdev_usbmsc = blockdev_usbmsc_mod;
+pub const blockdev_mram = blockdev_mram_mod;
+pub const blockdev_sdram = blockdev_sdram_mod;
+pub const blockdev_xspi = blockdev_xspi_mod;
+pub const blockdev_cache = blockdev_cache_mod;
+pub const blockdev_vsource = blockdev_vsource_mod;
+pub const vfs_namespace = vfs_namespace_mod;
+pub const fsfmt = fsfmt_mod;
 
 /// Direct pure-Zig bindings preserving the `ra8_io.abi.*` surface without any
 /// link-time extern declarations.
 pub const abi = struct {
+    pub fn ra8_io_spi_bus_bind_sci_spi(bus: ?*anyopaque, channel: u8) Err {
+        return @import("ra8_io_spi_bus_sci_spi.zig").ra8_io_spi_bus_bind_sci_spi(@ptrCast(@alignCast(bus)), channel);
+    }
+    pub fn ra8_io_spi_bus_write_read(bus: ?*const anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) Err {
+        return @import("ra8_io_spi_bus.zig").ra8_io_spi_bus_write_read(@ptrCast(@alignCast(bus)), tx, rx, len, width);
+    }
     pub fn ra8_io_netif_send(n: ?*const Netif, frame: ?[*]const u8, len: u16) Err {
         return netif_mod.ra8_io_netif_send(@ptrCast(n), frame, len);
     }
@@ -328,24 +351,43 @@ pub const netif = struct {
 };
 
 pub const stream = struct {
-    pub fn write(s: *Stream, buf: []const u8, out_written: ?*u32) Err {
-        return abi.ra8_io_stream_write(s, buf.ptr, @intCast(buf.len), out_written);
+    pub const Stream = stream_mod.Stream;
+    pub const Iface = stream_mod.Iface;
+    pub const ra8_io_stream_bind = stream_mod.ra8_io_stream_bind;
+    pub const ra8_io_stream_write = stream_mod.ra8_io_stream_write;
+    pub const ra8_io_stream_flush = stream_mod.ra8_io_stream_flush;
+    pub const ra8_io_stream_putc = stream_mod.ra8_io_stream_putc;
+    pub const ra8_io_stream_puts = stream_mod.ra8_io_stream_puts;
+    pub const ra8_io_stream_put_u32 = stream_mod.ra8_io_stream_put_u32;
+    pub const ra8_io_stream_put_u64 = stream_mod.ra8_io_stream_put_u64;
+    pub const ra8_io_stream_put_hex = stream_mod.ra8_io_stream_put_hex;
+    pub fn write(s: *@This().Stream, buf: []const u8, out_written: ?*u32) Err {
+        return abi.ra8_io_stream_write(@ptrCast(s), buf.ptr, @intCast(buf.len), out_written);
     }
 
-    pub fn flush(s: *Stream) Err {
-        return abi.ra8_io_stream_flush(s);
+    pub fn flush(s: *@This().Stream) Err {
+        return abi.ra8_io_stream_flush(@ptrCast(s));
     }
 
-    pub fn uartInit(s: *Stream, state: *StreamUartState, channel: u8) Err {
-        return abi.ra8_io_stream_uart_init(s, state, channel);
+    pub fn uartInit(s: *@This().Stream, state: *StreamUartState, channel: u8) Err {
+        return abi.ra8_io_stream_uart_init(@ptrCast(s), state, channel);
     }
 
-    pub fn usbcdcInit(s: *Stream, state: *StreamUsbcdcState, ep_addr: u8) Err {
-        return abi.ra8_io_stream_usbcdc_init(s, state, ep_addr);
+    pub fn usbcdcInit(s: *@This().Stream, state: *StreamUsbcdcState, ep_addr: u8) Err {
+        return abi.ra8_io_stream_usbcdc_init(@ptrCast(s), state, ep_addr);
     }
 };
 
 pub const blockdev = struct {
+    pub const Device = blockdev_mod.Device;
+    pub const Caps = blockdev_mod.Caps;
+    pub const Iface = blockdev_mod.Iface;
+    pub const ra8_io_blockdev_read = blockdev_mod.ra8_io_blockdev_read;
+    pub const ra8_io_blockdev_write = blockdev_mod.ra8_io_blockdev_write;
+    pub const ra8_io_blockdev_erase = blockdev_mod.ra8_io_blockdev_erase;
+    pub const ra8_io_blockdev_sync = blockdev_mod.ra8_io_blockdev_sync;
+    pub const ra8_io_blockdev_get_caps = blockdev_mod.ra8_io_blockdev_get_caps;
+    pub const ra8_io_blockdev_as_fs_backend = blockdev_mod.ra8_io_blockdev_as_fs_backend;
     pub fn read(bd: *const Blockdev, lba: u32, count: u32, buf: []u8) Err {
         return abi.ra8_io_blockdev_read(bd, lba, count, buf.ptr);
     }
@@ -376,6 +418,39 @@ pub const blockdev = struct {
 };
 
 pub const vfs = struct {
+    pub const Slot = vfs_mod.Slot;
+    pub const Format = vfs_mod.Format;
+    pub const Caps = vfs_mod.Caps;
+    pub const FsMount = vfs_mod.FsMount;
+    pub const File = vfs_mod.File;
+    pub const ra8_io_vfs_init_slot_test = vfs_mod.ra8_io_vfs_init_slot_test;
+    pub const ra8_io_vfs_init = vfs_mod.ra8_io_vfs_init;
+    pub const ra8_io_vfs_mount = vfs_mod.ra8_io_vfs_mount;
+    pub const max_mounts = vfs_mod.max_mounts;
+    pub const max_files = vfs_mod.max_files;
+    pub const name_max = vfs_mod.name_max;
+    pub const ra8_io_vfs_mount_auto = vfs_mod.ra8_io_vfs_mount_auto;
+    pub const ra8_io_vfs_file_open = vfs_mod.ra8_io_vfs_file_open;
+    pub const ra8_io_vfs_file_close = vfs_mod.ra8_io_vfs_file_close;
+    pub const ra8_io_vfs_file_read = vfs_mod.ra8_io_vfs_file_read;
+    pub const ra8_io_vfs_file_write = vfs_mod.ra8_io_vfs_file_write;
+    pub const ra8_io_vfs_file_seek = vfs_mod.ra8_io_vfs_file_seek;
+    pub const ra8_io_vfs_file_tell = vfs_mod.ra8_io_vfs_file_tell;
+    pub const ra8_io_vfs_file_size = vfs_mod.ra8_io_vfs_file_size;
+    pub const ra8_io_vfs_file_sync = vfs_mod.ra8_io_vfs_file_sync;
+    pub const ra8_io_vfs_get_caps = vfs_mod.ra8_io_vfs_get_caps;
+    pub const ra8_io_vfs_unmount = vfs_mod.ra8_io_vfs_unmount;
+    pub const ra8_io_vfs_open = vfs_mod.ra8_io_vfs_open;
+    pub const ra8_io_vfs_stat = vfs_mod.ra8_io_vfs_stat;
+    pub const ra8_io_vfs_rename = vfs_mod.ra8_io_vfs_rename;
+    pub const ra8_io_vfs_mkdir = vfs_mod.ra8_io_vfs_mkdir;
+    pub const ra8_io_vfs_unlink = vfs_mod.ra8_io_vfs_unlink;
+    pub const ra8_io_vfs_rmdir = vfs_mod.ra8_io_vfs_rmdir;
+    pub const ra8_io_vfs_listdir = vfs_mod.ra8_io_vfs_listdir;
+    pub const ra8_io_vfs_free_space = vfs_mod.ra8_io_vfs_free_space;
+    pub const ra8_io_vfs_dir_open = vfs_mod.ra8_io_vfs_dir_open;
+    pub const ra8_io_vfs_dir_next = vfs_mod.ra8_io_vfs_dir_next;
+    pub const ra8_io_vfs_dir_close = vfs_mod.ra8_io_vfs_dir_close;
     pub fn init() Err {
         return abi.ra8_io_vfs_init();
     }

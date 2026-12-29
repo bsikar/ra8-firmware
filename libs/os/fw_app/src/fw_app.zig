@@ -42,9 +42,22 @@ pub const AppError = enum(u16) {
 /// Component tag for diagnostic error logs.
 const tag = "fw_app";
 
-const compat = @import("compat_exports.zig");
-pub const setErrorLogHook = compat.setErrorLogHook;
-const ra8_log_emit_error = compat.emitError;
+const fw_core = @import("fw_core");
+
+pub const ErrorLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+var error_log_hook: ?ErrorLogFn = null;
+
+pub fn setErrorLogHook(hook: ?ErrorLogFn) void {
+    error_log_hook = hook;
+}
+
+fn ra8_log_emit_error(tag_str: [*:0]const u8, message: [*:0]const u8) void {
+    if (error_log_hook) |hook| {
+        hook(tag_str, message);
+        return;
+    }
+    fw_core.log.emitError(tag_str, message);
+}
 
 fn rejectNull(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message.ptr);

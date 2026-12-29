@@ -1,5 +1,4 @@
 const core = @import("fw_core");
-const net_types = @import("net_types");
 
 const ra8_plodiv_div4: u8 = 3;
 const ra8_clock_id_cpuclk0: u8 = 0;
@@ -18,9 +17,10 @@ extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: *volatile u32) callconv(.c) u16;
 extern fn SVC_Handler() callconv(.c) void;
 extern fn PendSV_Handler() callconv(.c) void;
-const _tx_timer_interrupt = @import("example_helpers").rtos_compat._tx_timer_interrupt;
+const _tx_timer_interrupt = rtos_rt._tx_timer_interrupt;
 
-extern var g_ra8_threadx_systick_ready: u32;
+const rtos_rt = @import("rtos_runtime");
+const ns_usb = @import("ns_usb.zig");
 extern var g_ra8_ls_ns_stack_top: u32;
 extern var g_ra8_ls_ns_bss_start: u32;
 extern var g_ra8_ls_ns_bss_end: u32;
@@ -95,13 +95,13 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
     const vtor: *volatile u32 = @ptrFromInt(ns_scb_vtor_addr);
     vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
 
-    net_types._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&ns_usb.txApplicationDefine);
+    rtos_rt._tx_initialize_kernel_enter();
     nsPark();
 }
 
 export fn ns_systick_handler() linksection(".ns_text") callconv(.c) void {
-    const ready: *const volatile u32 = &g_ra8_threadx_systick_ready;
-    if (ready.* != 0) {
+    if (rtos_rt.isSystickReady()) {
         _tx_timer_interrupt();
     }
 }

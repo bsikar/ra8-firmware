@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("ceu_test_helpers.zig");
 const cam = @import("fw_camera");
+const hal = @import("ra8_hal");
 
 const stop_width: u16 = 16;
 const stop_height: u16 = 16;
@@ -174,7 +175,7 @@ test "camera stop: ceu backend releases the peripheral" {
     var state: c.FwCameraSourceCeuState = .{};
     const cfg = testStopMakeCfg();
 
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expect(state.initialized);
 
     var no_ctx = source;
@@ -194,7 +195,7 @@ test "camera stop: ceu backend releases the peripheral" {
     var info: cam.Info = .{};
     try std.testing.expectEqual(c.not_initialized, cam.fw_camera_source_get_info(&source, &info));
 
-    try std.testing.expectEqual(c.ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.ok, hal.abi.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(c.ok, cam.fw_camera_source_get_info(&source, &info));
     try std.testing.expectEqual(stop_frame_bytes, info.frame_bytes_max);
     try std.testing.expectEqual(c.ok, cam.fw_camera_source_stop(&source));

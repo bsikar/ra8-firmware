@@ -35,6 +35,19 @@ const model = struct {
     var armed_address: usize = 0;
 
     fn reset() void {
+        source.setHooks(.{
+            .ceu = .{
+                .init = &mockCeuInit,
+                .deinit = &mockCeuDeinit,
+                .reset = &mockCeuReset,
+                .clear_status = &mockCeuClearStatus,
+                .status_snapshot = &mockCeuStatusSnapshot,
+                .capture_start_ex = &mockCeuCaptureStartEx,
+            },
+            .dcache_clean_invalidate = &mockCleanInvalidate,
+            .dcache_invalidate = &mockInvalidate,
+            .delay_ms = &mockDelayMs,
+        });
         events_by_poll = @splat(0);
         data_size = 0;
         polls = 0;
@@ -58,7 +71,7 @@ const model = struct {
     }
 };
 
-export fn ra8_ceu_status_snapshot(out_status: *source.Status) callconv(.c) u16 {
+fn mockCeuStatusSnapshot(out_status: *source.Status) u16 {
     if (model.status_err != 0) return model.status_err;
     const index = @min(model.polls, model.events_by_poll.len - 1);
     out_status.* = .{ .events = model.events_by_poll[index], .data_size = model.data_size };
@@ -66,44 +79,44 @@ export fn ra8_ceu_status_snapshot(out_status: *source.Status) callconv(.c) u16 {
     return err.ok;
 }
 
-export fn ra8_ceu_clear_status(event_bits: u32) callconv(.c) u16 {
+fn mockCeuClearStatus(event_bits: u32) u16 {
     model.cleared |= event_bits;
     return err.ok;
 }
 
-export fn ra8_ceu_reset() callconv(.c) u16 {
+fn mockCeuReset() u16 {
     model.resets += 1;
     return model.reset_err;
 }
 
-export fn ra8_ceu_init(cfg: *const source.CeuConfig) callconv(.c) u16 {
+fn mockCeuInit(cfg: *const source.CeuConfig) u16 {
     _ = cfg;
     return model.init_err;
 }
 
-export fn ra8_ceu_deinit() callconv(.c) u16 {
+fn mockCeuDeinit() u16 {
     return model.deinit_err;
 }
 
-export fn ra8_ceu_capture_start_ex(buffers: *const source.CeuBuffers) callconv(.c) u16 {
+fn mockCeuCaptureStartEx(buffers: *const source.CeuBuffers) u16 {
     model.arms += 1;
     model.armed_address = @intFromPtr(buffers.y_top orelse return err.null_ptr);
     return model.arm_err;
 }
 
-export fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16 {
+fn mockCleanInvalidate(addr: ?*const anyopaque, size: u32) u16 {
     _ = addr;
     _ = size;
     return model.clean_err;
 }
 
-export fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16 {
+fn mockInvalidate(addr: ?*const anyopaque, size: u32) u16 {
     _ = addr;
     _ = size;
     return model.invalidate_err;
 }
 
-export fn ra8_delay_ms(ms: u32) callconv(.c) void {
+fn mockDelayMs(ms: u32) void {
     _ = ms;
     model.delays += 1;
 }

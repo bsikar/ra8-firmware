@@ -45,13 +45,13 @@ pub inline fn RA8_PIN_PIN(p: anytype) u8 {
     return @intCast(@as(u16, @intCast(p)) & 0xFF);
 }
 
-pub const ra8_board_cam_d0: Ra8PortPin = RA8_PIN(7, 0);
-pub const ra8_board_cam_d7: Ra8PortPin = RA8_PIN(7, 7);
-pub const ra8_board_cam_pclk: Ra8PortPin = RA8_PIN(7, 8);
-pub const ra8_board_cam_hsync: Ra8PortPin = RA8_PIN(7, 9);
-pub const ra8_board_cam_vsync: Ra8PortPin = RA8_PIN(7, 10);
-pub const ra8_board_cam_xclk: Ra8PortPin = RA8_PIN(7, 11);
-pub const ra8_board_cam_rst: Ra8PortPin = RA8_PIN(7, 12);
+pub const ra8_board_cam_d0: Ra8PortPin = board.camera.pins.d0;
+pub const ra8_board_cam_d7: Ra8PortPin = board.camera.pins.d7;
+pub const ra8_board_cam_pclk: Ra8PortPin = board.camera.pins.pclk;
+pub const ra8_board_cam_hsync: Ra8PortPin = board.camera.pins.hsync;
+pub const ra8_board_cam_vsync: Ra8PortPin = board.camera.pins.vsync;
+pub const ra8_board_cam_xclk: Ra8PortPin = board.camera.pins.xclk;
+pub const ra8_board_cam_rst: Ra8PortPin = board.camera.pins.rst;
 pub const ra8_board_camera_i2c_channel: u8 = 1;
 pub const ra8_board_camera_xclk_start = board.camera.xclkStart;
 pub const ra8_board_camera_select_parallel = board.camera.selectParallel;

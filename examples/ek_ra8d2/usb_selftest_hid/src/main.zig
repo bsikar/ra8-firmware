@@ -189,7 +189,7 @@ fn hidDeviceWorker(_: u32) callconv(.c) void {
     }
 }
 
-export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(_: ?*anyopaque) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
     _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&hid_active_sem)), &sem_name, 0);
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&hidDeviceWorker), 0, &device_stack, abi.hid_thread_stack, abi.hid_dev_priority, abi.hid_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
@@ -214,6 +214,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

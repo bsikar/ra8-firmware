@@ -216,7 +216,7 @@ fn tzUsbHandoffPrepare() void {
     tzUsbMarkNs();
 }
 
-pub fn ra8TrustzoneInit() callconv(.c) void {
+pub fn trustzoneInit() void {
     if (!boot_options.trust_zone) return;
 
     tzUsbHandoffPrepare();
@@ -238,8 +238,4 @@ pub fn ra8TrustzoneInit() callconv(.c) void {
         g_tz_jump_ns_err = jump_err;
         return;
     }
-}
-
-comptime {
-    @export(&ra8TrustzoneInit, .{ .name = "ra8_trustzone_init" });
 }

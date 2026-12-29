@@ -133,15 +133,15 @@ test "flash extra_mram_write emits 0xE8 Program opcode" {
         @as(u32, @intCast(soc.flash.ra8_flash_extra_start)),
         soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_msaddr)).*,
     );
-    try std.testing.expectEqual(@as(u32, 3), hal.flash.g_ra8_flash_maci_cmd8_len);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_program)), hal.flash.g_ra8_flash_maci_cmd8_log[0]);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_word_count_n)), hal.flash.g_ra8_flash_maci_cmd8_log[1]);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_final)), hal.flash.g_ra8_flash_maci_cmd8_log[2]);
+    try std.testing.expectEqual(@as(u32, 3), hal.flash.maciCmd8Len().*);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_program)), hal.flash.maciCmd8Log()[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_word_count_n)), hal.flash.maciCmd8Log()[1]);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_final)), hal.flash.maciCmd8Log()[2]);
 
-    try std.testing.expectEqual(@as(u32, 8), hal.flash.g_ra8_flash_maci_cmd16_len);
+    try std.testing.expectEqual(@as(u32, 8), hal.flash.maciCmd16Len().*);
     for (0..8) |i| {
         const expect: u16 = @as(u16, buf[i * 2]) | (@as(u16, buf[i * 2 + 1]) << 8);
-        try std.testing.expectEqual(expect, hal.flash.g_ra8_flash_maci_cmd16_log[i]);
+        try std.testing.expectEqual(expect, hal.flash.maciCmd16Log()[i]);
     }
 }
 
@@ -157,10 +157,10 @@ test "flash config_set_write OFS emits 0x40 Config-Set opcode" {
         hal.abi.ra8_flash_config_set_write(@intCast(soc.flash.ra8_flash_ofs_start), &words),
     );
 
-    try std.testing.expectEqual(@as(u32, 3), hal.flash.g_ra8_flash_maci_cmd8_len);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_config_set)), hal.flash.g_ra8_flash_maci_cmd8_log[0]);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_word_count_n)), hal.flash.g_ra8_flash_maci_cmd8_log[1]);
-    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_final)), hal.flash.g_ra8_flash_maci_cmd8_log[2]);
+    try std.testing.expectEqual(@as(u32, 3), hal.flash.maciCmd8Len().*);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_config_set)), hal.flash.maciCmd8Log()[0]);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_word_count_n)), hal.flash.maciCmd8Log()[1]);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.flash.ra8_maci_cmd_final)), hal.flash.maciCmd8Log()[2]);
 }
 
 test "flash extra_mram_erase validation" {

@@ -1,12 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig archive root for `ra8_mpu`. Core driver logic lives in
-//! `mpu_driver.zig` (zero `export fn`); temporary C-ABI compatibility exports
-//! are isolated in `compat_exports.zig`.
+//! Pure-Zig driver root for `ra8_mpu` (zero `export fn`, zero `extern fn`).
 
 const drv = @import("mpu_driver.zig");
-const compat = @import("compat_exports.zig");
 
 pub const MmioBus = drv.MmioBus;
 pub const Region = drv.Region;
@@ -30,17 +27,13 @@ pub const bootMap = drv.bootMap;
 pub const applyBootMap = drv.applyBootMap;
 pub const isEnabled = drv.isEnabled;
 
-pub const ra8_mpu_configure = compat.ra8_mpu_configure;
-pub const ra8_mpu_enable = compat.ra8_mpu_enable;
-pub const ra8_mpu_disable = compat.ra8_mpu_disable;
-pub const ra8_mpu_set_region = compat.ra8_mpu_set_region;
-pub const ra8_mpu_boot_map = compat.ra8_mpu_boot_map;
-pub const ra8_mpu_apply_boot_map = compat.ra8_mpu_apply_boot_map;
-pub const ra8_mpu_is_enabled = compat.ra8_mpu_is_enabled;
-
-comptime {
-    _ = compat;
-}
+pub const ra8_mpu_configure = drv.configure;
+pub const ra8_mpu_enable = drv.enable;
+pub const ra8_mpu_disable = drv.disable;
+pub const ra8_mpu_set_region = drv.setRegion;
+pub const ra8_mpu_boot_map = drv.bootMap;
+pub const ra8_mpu_apply_boot_map = drv.applyBootMap;
+pub const ra8_mpu_is_enabled = drv.isEnabled;
 
 test {
     _ = drv;

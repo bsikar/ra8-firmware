@@ -37,9 +37,3 @@ pub const superWrite = mount.superWrite;
 pub const dirSave = mount.dirSave;
 
 // Compatibility aliases for untouched `tests/support/zig/special_host_api.zig`:
-pub const priv_cache_store_crc32 = mount.crc32;
-pub const priv_cache_store_sector_read = mount.sectorRead;
-pub const priv_cache_store_sector_write = mount.sectorWrite;
-pub const priv_cache_store_sector_release = mount.sectorRelease;
-pub const priv_cache_store_index_find = mount.indexFind;
-pub const priv_cache_store_index_add = mount.indexAdd;

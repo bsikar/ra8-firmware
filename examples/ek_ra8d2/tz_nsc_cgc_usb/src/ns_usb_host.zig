@@ -1,7 +1,6 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const usb_types = @import("usb_types");
-const usb_host = @import("example_helpers").usb_host_compat;
 
 const hw_error: u16 = 0x204;
 const hw_timeout: u16 = 0x203;
@@ -57,18 +56,18 @@ comptime {
     if (@sizeOf(Ra8UsbSetup) != 8) @compileError("Ra8UsbSetup size mismatch");
 }
 
-const ra8_usb_host_pipe_setup = usb_host.ra8_usb_host_pipe_setup;
-const ra8_usb_host_bulk_out = usb_host.ra8_usb_host_bulk_out;
-const ra8_usb_host_bulk_in = usb_host.ra8_usb_host_bulk_in;
+const ra8_usb_host_pipe_setup = hal.abi.ra8_usb_host_pipe_setup;
+const ra8_usb_host_bulk_out = hal.abi.ra8_usb_host_bulk_out;
+const ra8_usb_host_bulk_in = hal.abi.ra8_usb_host_bulk_in;
 
 pub export var g_tz_usb_host_phase: u32 = 0;
 pub export var g_tz_usb_host_pid: u32 = 0;
 pub export var g_tz_usb_host_rounds_ok: u32 = 0;
 pub export var g_tz_usb_host_err: u32 = 0;
 
-pub export var s_ns_host_thread: [tx_thread_size]u8 align(4) = @splat(0);
-pub export var s_ns_host_stack: [ns_host_stack_bytes]u8 align(8) = @splat(0);
-pub export var s_ns_host_thread_name: [11:0]u8 = "ns_usb_host".*;
+pub var s_ns_host_thread: [tx_thread_size]u8 align(4) = @splat(0);
+pub var s_ns_host_stack: [ns_host_stack_bytes]u8 align(8) = @splat(0);
+pub var s_ns_host_thread_name: [11:0]u8 = "ns_usb_host".*;
 
 var tx: [ns_payload]u8 align(4) = @splat(0);
 var rx_state: [ns_echo_buf]u8 align(4) = @splat(0);
@@ -191,7 +190,7 @@ fn nsHostEchoRound(round: u32) u16 {
     return core.err.ok;
 }
 
-pub export fn ns_host_worker(arg: u32) callconv(.c) void {
+pub fn ns_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
     _ = usb_types._tx_thread_sleep(ns_boot_wait_tk);
 

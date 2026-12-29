@@ -96,7 +96,7 @@ const ra8_sci_putc_polling = hal.abi.ra8_sci_putc_polling;
 const ra8_sci_getc_polling = hal.abi.ra8_sci_getc_polling;
 
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn ra8_now_ms() callconv(.c) u32;
+const ra8_now_ms = core.time.ms;
 const ra8_delay_ms = core.time.delayMs;
 
 var creg_stat: u8 = 0;

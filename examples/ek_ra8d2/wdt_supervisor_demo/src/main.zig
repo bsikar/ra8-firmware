@@ -46,7 +46,44 @@ const FwOs = rtos.FwOsRuntime(rtos_cfg);
 
 comptime {
     Port.exportHandlers();
-    FwOs.exportCSymbols();
+}
+
+var s_sup_entry: ?*const fn () void = null;
+fn supEntryTrampoline(_: ?*anyopaque) callconv(.c) void {
+    if (s_sup_entry) |f| f();
+}
+fn rtosMutexInit(m: *anyopaque, inherit: bool) u16 {
+    return @intCast(FwOs.mutexInit(@ptrCast(@alignCast(m)), inherit));
+}
+fn rtosMutexDeinit(m: *anyopaque) u16 {
+    return @intCast(FwOs.mutexDeinit(@ptrCast(@alignCast(m))));
+}
+fn rtosMutexLock(m: *anyopaque, timeout_ms: u32) u16 {
+    return @intCast(FwOs.mutexLock(@ptrCast(@alignCast(m)), timeout_ms));
+}
+fn rtosMutexUnlock(m: *anyopaque) u16 {
+    return @intCast(FwOs.mutexUnlock(@ptrCast(@alignCast(m))));
+}
+fn rtosThreadCreate(t: *anyopaque, entry: *const fn () void, stack: []u8, priority: u32) u16 {
+    s_sup_entry = entry;
+    const tcfg: rtos.fw_os_rtos.ThreadCfgC = .{
+        .name = "wdt_sup",
+        .entry = &supEntryTrampoline,
+        .arg = null,
+        .stack = stack.ptr,
+        .stack_bytes = stack.len,
+        .priority = priority,
+    };
+    return @intCast(FwOs.threadCreate(@ptrCast(@alignCast(t)), &tcfg));
+}
+fn rtosThreadDelete(t: *anyopaque) u16 {
+    return @intCast(FwOs.threadDelete(@ptrCast(@alignCast(t))));
+}
+fn rtosThreadSleepMs(ms: u32) void {
+    FwOs.threadSleepMs(ms);
+}
+fn rtosUptimeMs() u32 {
+    return FwOs.uptimeMs();
 }
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
@@ -94,6 +131,16 @@ fn bringUp() void {
     if (err != ok) halt();
     step.* = step_wdt_init;
 
+    wdt_sup.setRtosHooks(.{
+        .mutex_init = rtosMutexInit,
+        .mutex_deinit = rtosMutexDeinit,
+        .mutex_lock = rtosMutexLock,
+        .mutex_unlock = rtosMutexUnlock,
+        .thread_create = rtosThreadCreate,
+        .thread_delete = rtosThreadDelete,
+        .thread_sleep_ms = rtosThreadSleepMs,
+        .uptime_ms = rtosUptimeMs,
+    });
     const sup_cfg: wdt_sup.Cfg = .{
         .stack = &sup_stack,
         .priority = priority_val + 1,

@@ -94,7 +94,9 @@ const VregStatus = extern struct {
 };
 
 const ra8_pwr_get_clock_hz = hal.direct.ra8_pwr_get_clock_hz;
-extern fn ra8_vreg_get_status(out: ?*VregStatus) callconv(.c) u16;
+fn ra8_vreg_get_status(out: ?*VregStatus) u16 {
+    return hal.abi.ra8_vreg_get_status(out);
+}
 
 fn printSlice(msg: []const u8) void {
     _ = board.console.write(msg);

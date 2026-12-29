@@ -58,7 +58,7 @@ test "usbmsc read bounds the run and forwards the bound LUN" {
     try std.testing.expectEqual(fw_core.err.invalid_state, ra8_io.blockdev.ra8_io_blockdev_read(&bd, 0, test_usbmsc_one_block, &buf));
 
     state.lun = test_usbmsc_lun_poked;
-    hal.usb.g_usb_hmsc_state.attached = true;
+    hal.usb.hmscState().attached = true;
     try std.testing.expectEqual(fw_core.err.invalid_arg, ra8_io.blockdev.ra8_io_blockdev_read(&bd, 0, test_usbmsc_one_block, &buf));
 }
 
@@ -75,7 +75,7 @@ test "usbmsc write bounds the run and forwards the bound LUN" {
     try std.testing.expectEqual(fw_core.err.invalid_state, ra8_io.blockdev.ra8_io_blockdev_write(&bd, 0, test_usbmsc_one_block, &buf));
 
     state.lun = test_usbmsc_lun_poked;
-    hal.usb.g_usb_hmsc_state.attached = true;
+    hal.usb.hmscState().attached = true;
     try std.testing.expectEqual(fw_core.err.invalid_arg, ra8_io.blockdev.ra8_io_blockdev_write(&bd, 0, test_usbmsc_one_block, &buf));
 }
 
@@ -92,7 +92,7 @@ test "usbmsc get_caps propagates the class-layer refusal" {
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);
 
     state.lun = test_usbmsc_lun_poked;
-    hal.usb.g_usb_hmsc_state.attached = true;
+    hal.usb.hmscState().attached = true;
     try std.testing.expectEqual(fw_core.err.invalid_arg, ra8_io.blockdev.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);
 }

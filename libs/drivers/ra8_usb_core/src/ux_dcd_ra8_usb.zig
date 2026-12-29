@@ -145,6 +145,7 @@ pub fn ux_dcd_ra8_usb_initialize(speed: u8) u16 {
     if (rc != fw_core.err.ok) return rc;
 
     ra8_hal.abi.ra8_usb_attach_handler(speed, &isr.eventCb, null);
+    fw_core.time.setUsbHook(&ux_dcd_ra8_usb_irq_reenable);
 
     rc = initBindOwner(speed);
     if (rc != fw_core.err.ok) return rc;
@@ -311,10 +312,4 @@ pub fn ux_device_port_stack_ops() *const usb_pal.StackOps {
 /// Return the USBX stack ops table including `ux_dcd_ra8_usb_initialize`.
 pub fn ux_device_port_stack_ops_with_dcd() *const usb_pal.StackOps {
     return &stack_ops_with_dcd;
-}
-
-comptime {
-    if (!@import("builtin").is_test) {
-        _ = @import("compat_exports.zig");
-    }
 }

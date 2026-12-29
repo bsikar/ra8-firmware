@@ -58,7 +58,8 @@ fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
 }
 const fw_crypto_init = crypto.abi.fw_crypto_init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-extern fn ra8_dfu_launch(src: usize, img_len: u32, entry: u32) callconv(.c) void;
+const rot_launch = @import("ra8_rot_launch");
+const ra8_dfu_launch = rot_launch.launch;
 
 const msg_start = "secure-boot: start\r\n";
 const msg_psa_fail = "secure-boot: psa_init FAIL\r\n";

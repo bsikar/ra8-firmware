@@ -59,9 +59,9 @@ pub const log = struct {
 
     fn writeHeader(lvl: []const u8, tag: []const u8, message: []const u8) void {
         put('[');
-        writeSlice(lvl);
-        writeSlice("] ");
         writeSlice(tag);
+        writeSlice("] ");
+        writeSlice(lvl);
         writeSlice(": ");
         writeSlice(message);
     }
@@ -75,19 +75,19 @@ pub const log = struct {
     pub fn emitUnsignedSlice(lvl: []const u8, tag: []const u8, message: []const u8, value: u32) void {
         if (!ready()) return;
         writeHeader(lvl, tag, message);
-        writeSlice(" (");
+        put('=');
         var digits: [log_fmt.limits.u32_digits]u8 = undefined;
         writeSlice(log_fmt.unsigned(&digits, value));
-        writeSlice(")\r\n");
+        writeSlice("\r\n");
     }
 
     pub fn emitSignedSlice(lvl: []const u8, tag: []const u8, message: []const u8, value: i32) void {
         if (!ready()) return;
         writeHeader(lvl, tag, message);
-        writeSlice(" (");
+        put('=');
         var digits: [log_fmt.limits.i32_chars]u8 = undefined;
         writeSlice(log_fmt.signed(&digits, value));
-        writeSlice(")\r\n");
+        writeSlice("\r\n");
     }
 
     pub fn emitError(tag: [*:0]const u8, message: [*:0]const u8) void {
@@ -238,6 +238,7 @@ pub const time = struct {
 
     pub fn delayMs(duration_ms: u32) void {
         if (duration_ms == 0) return;
+        if (!time_cpu.on_target) return;
         if (time_cpu.interruptsMasked()) {
             const cpm = time_tick.cyclesPerMs();
             if (cpm == 0) return;
@@ -268,9 +269,17 @@ pub const time = struct {
 };
 
 pub const fatal = struct {
+    pub const HookFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8, code: u32) noreturn;
+
     const err_label: [*:0]const u8 = "err=";
+    var fatal_hook: ?HookFn = null;
+
+    pub fn setHook(hook: ?HookFn) void {
+        fatal_hook = hook;
+    }
 
     pub fn fatalError(tag: [*:0]const u8, message: [*:0]const u8, code: u32) noreturn {
+        if (fatal_hook) |cb| cb(tag, message, code);
         err_fatal.maskInterrupts();
         log.emitError(tag, message);
         log.emitErrorVal(tag, err_label, code);

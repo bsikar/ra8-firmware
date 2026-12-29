@@ -4,6 +4,7 @@
 //! Octo-SPI CS1 (0x90000000) Thumb-2 XIP validation demo for EK-RA8D2.
 
 const std = @import("std");
+const arch = @import("fw_arch_armv8m");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
@@ -70,9 +71,9 @@ const xip_code align(4) = [xip_code_words]u16{
     0x301D, 0x3901, 0xE7F7, 0x4770,
 };
 
-extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
-extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
-extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
+const ra8_dwt_cyccnt_enable = arch.systick.dwtCyccntEnable;
+const ra8_dwt_cyccnt_reset = arch.systick.dwtCyccntReset;
+const ra8_dwt_cyccnt_read = arch.systick.dwtCyccntRead;
 
 const RunReport = struct {
     cold: u32,

@@ -37,10 +37,11 @@ pub const abi = struct {
     pub fn ra8_net_pal_deinit() Err {
         return net_pal.deinit();
     }
-    pub fn ra8_net_pal_link_status(out_state: *u8) Err {
+    pub fn ra8_net_pal_link_status(out_state: ?*u8) Err {
+        const out = out_state orelse return 0x504;
         var st: LinkState = .down;
         const rc = net_pal.linkStatus(&st);
-        if (rc == 0) out_state.* = @backingInt(st);
+        if (rc == 0) out.* = @backingInt(st);
         return rc;
     }
     pub fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) Err {

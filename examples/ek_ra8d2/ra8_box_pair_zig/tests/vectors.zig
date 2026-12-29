@@ -13,11 +13,6 @@ const ffi = pair.ffi;
 
 const canonical_json = @embedFile("vectors_json");
 
-export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
-    _ = tag;
-    _ = message;
-}
-
 const JsonConstants = struct {
     ra8_box_none: i32,
     ra8_box_no_colour: i32,

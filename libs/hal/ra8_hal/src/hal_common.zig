@@ -33,12 +33,87 @@ pub const err_validation_failed: u16 = 0x501;
 pub const err_checksum_mismatch: u16 = 0x502;
 pub const err_null_ptr: u16 = 0x504;
 
-pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
-pub extern fn ra8_log_emit_warn_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-pub extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
-pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+const hal_options = @import("ra8_hal_options");
+pub const has_core_arch = @hasDecl(hal_options, "has_core_arch") and hal_options.has_core_arch;
+
+pub const ErrorLogHook = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+var error_log_hook: ?ErrorLogHook = null;
+
+pub fn setErrorLogHook(hook: ?ErrorLogHook) void {
+    error_log_hook = hook;
+}
+
+pub inline fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (comptime has_core_arch) @import("fw_core").log.emitWarn(tag, message);
+}
+pub inline fn ra8_log_emit_warn_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (comptime has_core_arch) @import("fw_core").log.emitWarnVal(tag, message, value);
+}
+pub inline fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (comptime has_core_arch) @import("fw_core").log.emitInfo(tag, message);
+}
+pub inline fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (comptime has_core_arch) @import("fw_core").log.emitInfoVal(tag, message, value);
+}
+pub inline fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void {
+    if (error_log_hook) |cb| {
+        cb(tag, message);
+        return;
+    }
+    if (comptime has_core_arch) @import("fw_core").log.emitError(tag, message);
+}
+pub inline fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    if (comptime has_core_arch) @import("fw_core").log.emitErrorVal(tag, message, value);
+}
+
+pub inline fn delayMs(ms: u32) void {
+    if (comptime has_core_arch) @import("fw_core").time.delayMs(ms);
+}
+pub inline fn timeMs() u32 {
+    if (comptime has_core_arch) return @import("fw_core").time.ms();
+    return 0;
+}
+pub inline fn pinClaim(pin: u16, owner: [*:0]const u8) u16 {
+    if (comptime has_core_arch) return @import("fw_core").pin_validator.claim(pin, owner);
+    return ok;
+}
+pub inline fn pinRelease(pin: u16) u16 {
+    if (comptime has_core_arch) return @import("fw_core").pin_validator.release(pin);
+    return ok;
+}
+pub inline fn zeroSdramBss() u16 {
+    if (comptime has_core_arch) return @import("fw_core").boot.zeroSdramBss();
+    return ok;
+}
+pub inline fn ctEqual(a: *const anyopaque, b: *const anyopaque, len: usize) bool {
+    if (comptime has_core_arch) return @import("fw_core").secure.ctEqual(a, b, len);
+    const lhs: [*]const u8 = @ptrCast(a);
+    const rhs: [*]const u8 = @ptrCast(b);
+    var diff: u8 = 0;
+    for (0..len) |i| diff |= lhs[i] ^ rhs[i];
+    return diff == 0;
+}
+pub inline fn scbSetVtor(base: usize) void {
+    if (comptime has_core_arch) @import("fw_arch_armv8m").scb.setVtor(base);
+}
+pub inline fn hwNop() void {
+    if (comptime on_arm_target) asm volatile ("nop");
+}
+pub inline fn hwWfi() void {
+    if (comptime on_arm_target) asm volatile ("wfi" ::: .{ .memory = true });
+}
+pub inline fn hwWaitForReset() void {
+    if (comptime on_arm_target) {
+        asm volatile ("dsb 0xF" ::: .{ .memory = true });
+        while (true) {}
+    }
+}
+pub inline fn hwIrqEnable() void {
+    if (comptime on_arm_target) asm volatile ("cpsie i" ::: .{ .memory = true });
+}
+pub inline fn hwIrqDisable() void {
+    if (comptime on_arm_target) asm volatile ("cpsid i" ::: .{ .memory = true });
+}
 
 pub inline fn ra8_mstp_enable(id: u16) u16 {
     return @import("mstp.zig").ra8_mstp_enable(id);
@@ -271,42 +346,64 @@ pub fn setTestWaitHooks(wait_fn: ?WaitEvalFn, poll_fn: ?MmioPollFn) void {
     test_hooks.mmio_poll = poll_fn;
 }
 
-const compat_seam = struct {
-    extern fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) bool;
-    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
+pub const ReadToSet32Fn = *const fn (reg: ?*volatile u32, set_mask: u32) u32;
+pub const Write1Clear32Fn = *const fn (reg: ?*volatile u32, w1c_mask: u32, value: u32) void;
+
+pub const FakeMmioHooks = struct {
+    wait_eval: ?WaitEvalFn = null,
+    poll: ?MmioPollFn = null,
+    read_to_set32: ?ReadToSet32Fn = null,
+    write1_clear32: ?Write1Clear32Fn = null,
 };
+
+var fake_mmio_hooks: FakeMmioHooks = .{};
+
+/// Install host-side programmable MMIO fault hooks (pure-Zig DI seam).
+pub fn setFakeMmioHooks(hooks: FakeMmioHooks) void {
+    fake_mmio_hooks = hooks;
+}
 
 /// Evaluate a bounded MMIO wait poll:
 /// - freestanding Arm: returns `real_cond` directly;
-/// - standalone HAL unit tests: invokes the injectable test hook or `real_cond`;
-/// - hosted archive builds: delegates to `ra8_fake_mmio_wait_eval` compat shim.
+/// - hosted builds: invokes test/DI hook, defaulting to `true` (unfaulted host MMIO).
 pub fn waitEval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) bool {
     if (comptime !hosted) return real_cond;
     if (comptime builtin.is_test) {
         if (test_hooks.wait_eval) |f| return f(reg, iter, real_cond);
     }
-    return compat_seam.ra8_fake_mmio_wait_eval(reg, iter, real_cond);
+    if (fake_mmio_hooks.wait_eval) |f| return f(reg, iter, real_cond);
+    return true;
 }
 
 /// Evaluate a bounded MMIO flag poll:
 /// - freestanding Arm: returns `flag_set` directly;
-/// - standalone HAL unit tests: invokes the injectable test hook or `flag_set`;
-/// - hosted archive builds: delegates to `ra8_fake_mmio_poll` compat shim.
+/// - hosted builds: invokes test/DI hook, defaulting to `flag_set`.
 pub fn mmioPoll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool {
     if (comptime !hosted) return flag_set;
     if (comptime builtin.is_test) {
         if (test_hooks.mmio_poll) |f| return f(reg, iter, flag_set);
     }
-    return compat_seam.ra8_fake_mmio_poll(reg, iter, flag_set);
+    if (fake_mmio_hooks.poll) |f| return f(reg, iter, flag_set);
+    return flag_set;
 }
 
-/// Shared singleton storage across `ra8_hal` direct Zig imports and
-/// `libra8_hal.a` compat exports without duplicate module-local copies.
-fn stateMode() u8 {
-    const hal_options = @import("ra8_hal_options");
-    return if (@hasDecl(hal_options, "state_mode")) hal_options.state_mode else 0;
+pub fn fakeMmioReadToSet32(reg: *volatile u32, set_mask: u32) u32 {
+    if (fake_mmio_hooks.read_to_set32) |f| return f(reg, set_mask);
+    const prev = reg.*;
+    reg.* = prev | set_mask;
+    return prev;
 }
 
+pub fn fakeMmioWrite1Clear32(reg: *volatile u32, w1c_mask: u32, value: u32) void {
+    if (fake_mmio_hooks.write1_clear32) |f| {
+        f(reg, w1c_mask, value);
+        return;
+    }
+    const prev = reg.*;
+    reg.* = (prev & ~(value & w1c_mask)) | (value & ~w1c_mask);
+}
+
+/// Pure-Zig single-unit singleton storage (zero `@export` / `@extern`).
 pub fn SharedVarAligned(
     comptime T: type,
     comptime align_bytes: ?usize,
@@ -315,17 +412,13 @@ pub fn SharedVarAligned(
 ) type {
     const A = align_bytes orelse @alignOf(T);
     return struct {
+        pub const name: []const u8 = sym_name;
         var storage: T align(A) = init_val;
-        var sym_ptr: *anyopaque = @ptrCast(&storage);
-        comptime {
-            if (stateMode() == 1 and @sizeOf(T) > 0) {
-                @export(&sym_ptr, .{ .name = sym_name });
-            }
-        }
         pub inline fn ptr() *align(A) T {
-            if (stateMode() != 2 or @sizeOf(T) == 0) return &storage;
-            const slot = @extern(*const *anyopaque, .{ .name = sym_name });
-            return @ptrCast(@alignCast(slot.*));
+            comptime {
+                if (name.len == 0) @compileError("SharedVarAligned requires non-empty name");
+            }
+            return &storage;
         }
     };
 }
@@ -334,20 +427,8 @@ pub fn SharedVar(comptime T: type, comptime sym_name: []const u8, comptime init_
     return SharedVarAligned(T, null, sym_name, init_val);
 }
 
-/// Externally-visible C-ABI shared variable (for test-visible `g_*` globals).
 pub fn SharedExternVar(comptime T: type, comptime sym_name: []const u8, comptime init_val: T) type {
-    return struct {
-        var storage: T = init_val;
-        comptime {
-            if (stateMode() == 1) {
-                @export(&storage, .{ .name = sym_name });
-            }
-        }
-        pub inline fn ptr() *T {
-            if (stateMode() != 2) return &storage;
-            return @extern(*T, .{ .name = sym_name });
-        }
-    };
+    return SharedVar(T, sym_name, init_val);
 }
 
 pub inline fn castPtr(comptime Child: type, v: anytype) Child {

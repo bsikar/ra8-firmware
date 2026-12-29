@@ -68,14 +68,14 @@ const ra8_pdm_init = hal_abi.ra8_pdm_init;
 const ra8_eth_init = hal_abi.ra8_eth_init;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
-fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
+pub fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("gpt_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_gpt_init(channel, &local_cfg);
 }
 
-fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
+pub fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
     const out_ptr = out orelse return nullErr("gpt_read: out");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.invalid_arg;
     var local_val: u32 = 0;
@@ -85,11 +85,11 @@ fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn adcInit() callconv(.c) abi.Err {
+pub fn adcInit() callconv(.c) abi.Err {
     return ra8_adc_init();
 }
 
-fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
+pub fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
     const out_ptr = out_raw orelse return nullErr("adc_read: out_raw");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u16))) return abi.invalid_arg;
     var local_raw: u16 = 0;
@@ -99,19 +99,19 @@ fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn dacBInit() callconv(.c) abi.Err {
+pub fn dacBInit() callconv(.c) abi.Err {
     return ra8_dac_b_init();
 }
 
-fn dacBWrite(channel: u8, value: u16) callconv(.c) abi.Err {
+pub fn dacBWrite(channel: u8, value: u16) callconv(.c) abi.Err {
     return ra8_dac_b_write(channel, value);
 }
 
-fn acmphsInit() callconv(.c) abi.Err {
+pub fn acmphsInit() callconv(.c) abi.Err {
     return ra8_acmphs_init();
 }
 
-fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
+pub fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
     const out_ptr = out orelse return nullErr("acmphs_read: out");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.invalid_arg;
     var local_val: u8 = 0;
@@ -121,11 +121,11 @@ fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn crcInit(poly: u8) callconv(.c) abi.Err {
+pub fn crcInit(poly: u8) callconv(.c) abi.Err {
     return ra8_crc_init(poly);
 }
 
-fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err {
+pub fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err {
     const data_ptr = data orelse return nullErr("crc_compute: data");
     const out_ptr = out_crc orelse return nullErr("crc_compute: out_crc");
     if (!cmse.nsRangeR(data_ptr, len)) return abi.invalid_arg;
@@ -137,7 +137,7 @@ fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err
     return abi.ok;
 }
 
-fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
+pub fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("glcdc_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GlcdcConfig))) return abi.invalid_arg;
     // Copy onto Secure stack before validating/forwarding (eliminates NS TOCTOU).
@@ -166,15 +166,15 @@ fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn glcdcSetBackgroundColor(argb: u32) callconv(.c) abi.Err {
+pub fn glcdcSetBackgroundColor(argb: u32) callconv(.c) abi.Err {
     return ra8_glcdc_set_background_color(argb);
 }
 
-fn glcdcStart(enable: bool) callconv(.c) abi.Err {
+pub fn glcdcStart(enable: bool) callconv(.c) abi.Err {
     return ra8_glcdc_start(enable);
 }
 
-fn glcdcLayer1Show(fb_addr: usize) callconv(.c) abi.Err {
+pub fn glcdcLayer1Show(fb_addr: usize) callconv(.c) abi.Err {
     if (fb_addr == 0) return abi.null_ptr;
     if (!s_glcdc_fb.ready) return abi.not_initialized;
     const fb_bytes = glcdcFbSpanBytes(s_glcdc_fb.width_px, s_glcdc_fb.height_px, s_glcdc_fb.bpp) orelse {
@@ -184,27 +184,27 @@ fn glcdcLayer1Show(fb_addr: usize) callconv(.c) abi.Err {
     return ra8_glcdc_layer1_show(fb_addr);
 }
 
-fn glcdcDeinit() callconv(.c) abi.Err {
+pub fn glcdcDeinit() callconv(.c) abi.Err {
     s_glcdc_fb = .{};
     return ra8_glcdc_deinit();
 }
 
-fn sdramcInit() callconv(.c) abi.Err {
+pub fn sdramcInit() callconv(.c) abi.Err {
     return ra8_sdramc_init();
 }
 
-fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
+pub fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
     const addr_ptr = addr orelse return nullErr("dcache_clean: addr");
     if (size == 0) return abi.ok;
     if (!cmse.nsRangeR(addr_ptr, size)) return abi.invalid_arg;
     return ra8_cache_dcache_clean_by_addr(addr_ptr, size);
 }
 
-fn pdmInit() callconv(.c) abi.Err {
+pub fn pdmInit() callconv(.c) abi.Err {
     return ra8_pdm_init();
 }
 
-fn ethInit() callconv(.c) abi.Err {
+pub fn ethInit() callconv(.c) abi.Err {
     return ra8_eth_init();
 }
 

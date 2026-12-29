@@ -57,8 +57,12 @@ const Ra8NpuArena = extern struct {
     bytes: u32 = 0,
 };
 
-extern fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out_bytes: *u32) callconv(.c) u16;
-extern fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) callconv(.c) u16;
+fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out_bytes: *u32) u16 {
+    return hal.abi.ra8_npu_arena_bytes(blob, blob_bytes, out_bytes);
+}
+fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) u16 {
+    return hal.abi.ra8_npu_load(blob, blob_bytes, arena, out_job);
+}
 
 var npu_vela_arena_state: [npu_vela_arena]u8 = @splat(0);
 

@@ -269,7 +269,7 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     return ok;
 }
 
-pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: ?*CacheStoreDemoResult) callconv(.c) u16 {
+pub fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: ?*CacheStoreDemoResult) u16 {
     const out = out_opt orelse return null_ptr;
     out.* = .{};
     const cfg = cfg_opt orelse return null_ptr;

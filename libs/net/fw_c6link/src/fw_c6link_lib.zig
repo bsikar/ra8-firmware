@@ -54,5 +54,3 @@ comptime {
     _ = scan;
     _ = capture;
 }
-
-pub const exportIoBridge = @import("compat_exports.zig").exportIoBridge;

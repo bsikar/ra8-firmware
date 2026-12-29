@@ -289,7 +289,7 @@ fn workerEntry(input: usize) callconv(.c) void {
     net.httpServe();
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg: Ra8EspHostedPortCfg = .{
         .pclk_hz = pclka_hz_state,
@@ -314,10 +314,12 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     }
 }
 
-pub export fn c6_cam_app_run() callconv(.c) i32 {
+pub fn run(ops: net.CameraOps) i32 {
+    net.setCameraOps(ops);
     setupOrHalt();
     hal.isr.enableGlobals();
     console.puts("c6_cam: entering ThreadX\r\n");
+    tx.setAppDefine(&txApplicationDefine);
     _ = tx._tx_initialize_kernel_enter();
     halt();
 }

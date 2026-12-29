@@ -45,37 +45,37 @@ pub const Rates = extern struct {
 
 fn callClocksInit(h: BoardHooks, out_rates: *ClockRates) u16 {
     if (h.bringup_clocks_init) |cb| return cb(out_rates);
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return clocks.init(out_rates);
 }
 
 fn callMstpInit(h: BoardHooks) u16 {
     if (h.bringup_mstp_init) |cb| return cb();
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return hal.ra8_mstp_init();
 }
 
 fn callGetClockHz(h: BoardHooks, id: u32, out_hz: *u32) u16 {
     if (h.bringup_get_clock_hz) |cb| return cb(id, out_hz);
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return hal.ra8_cgc_get_clock_hz(id, out_hz);
 }
 
 fn callTimeInit(h: BoardHooks, cpuclk0_hz: u32) u16 {
     if (h.bringup_time_init) |cb| return cb(cpuclk0_hz);
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return hal.ra8_time_init(cpuclk0_hz);
 }
 
 fn callUartConsoleInit(h: BoardHooks, baud: u32) u16 {
     if (h.bringup_uart_console_init) |cb| return cb(baud);
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return uart_console.init(baud);
 }
 
 fn callLedInit(h: BoardHooks, led: u8) u16 {
     if (h.bringup_led_init) |cb| return cb(led);
-    if (comptime builtin.is_test) return Err.not_supported;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return Err.not_supported;
     return leds.init(led);
 }
 
@@ -84,7 +84,7 @@ fn callIsrGlobalsEnable(h: BoardHooks) void {
         cb();
         return;
     }
-    if (comptime builtin.is_test) return;
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) return;
     hal.ra8_isr_globals_enable();
 }
 
@@ -130,7 +130,8 @@ fn substrate(h: BoardHooks, out: *Rates) u16 {
 
 /// Run the board bringup prologue using explicit `BoardHooks`.
 pub fn runWithHooks(h: BoardHooks, cfg: ?*const Cfg, out: ?*Rates) u16 {
-    const config = cfg orelse return Err.invalid_arg;
+    const config = cfg orelse return Err.null_ptr;
+    const dst = out orelse return Err.null_ptr;
     if ((config.leds_mask & ~Leds.all) != 0) return Err.invalid_arg;
 
     var rates: Rates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
@@ -149,7 +150,7 @@ pub fn runWithHooks(h: BoardHooks, cfg: ?*const Cfg, out: ?*Rates) u16 {
         callIsrGlobalsEnable(h);
     }
 
-    if (out) |dst| dst.* = rates;
+    dst.* = rates;
     return Err.ok;
 }
 

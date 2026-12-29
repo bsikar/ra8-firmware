@@ -138,7 +138,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("ra8_regs", ra8_regs_mod);
-        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
         test_mod.addImport("ra8_net_pal", ra8_net_pal_mod);
         test_mod.addImport("fw_secure_app", fw_secure_app_mod);
         test_mod.addImport("fw_tls", fw_tls_mod);
@@ -166,13 +166,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         }
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = test_mod, .use_llvm = true, .use_lld = true });
-        if (spec.needs_c6link) {
-            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
-        }
-        if (spec.needs_nimble) {
-            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_runtime"));
-            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_nimble_host_port"));
-        }
+        if (spec.needs_c6link) {}
+        if (spec.needs_nimble) {}
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

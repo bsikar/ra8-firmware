@@ -17,6 +17,23 @@
 const builtin = @import("builtin");
 const std = @import("std");
 const stream = @import("stream.zig");
+const has_ra8_io = blk: {
+    const bc = @import("build_config");
+    break :blk @hasDecl(bc, "has_ra8_io") and bc.has_ra8_io;
+};
+
+fn defaultUartStreamInit(s: *stream.IoStream, state: *stream.UartState, channel: u8) callconv(.c) ErrCode {
+    return @import("ra8_io").abi.ra8_io_stream_uart_init(@ptrCast(s), @ptrCast(state), channel);
+}
+fn defaultI2cBindRiic(bus: *IoI2cBus, channel: u8) callconv(.c) ErrCode {
+    return @import("ra8_io").abi.ra8_io_i2c_bus_bind_riic(@ptrCast(bus), channel);
+}
+fn defaultI2cBindI3c(bus: *IoI2cBus, channel: u8) callconv(.c) ErrCode {
+    return @import("ra8_io").abi.ra8_io_i2c_bus_bind_i3c(@ptrCast(bus), channel);
+}
+fn defaultI2cAsOps(bus: *const IoI2cBus, out: *I2cBusOps) callconv(.c) ErrCode {
+    return @import("ra8_io").abi.ra8_io_i2c_bus_as_ops(@ptrCast(bus), @ptrCast(out));
+}
 
 /// 16-bit board/HAL status code (`ra8_err_t`).
 pub const ErrCode = u16;
@@ -100,48 +117,28 @@ pub fn reset() void {
 /// Resolve the UART stream sink (injected hook first, weak `ra8_io` compat fallback).
 pub fn resolveUartStreamInit() ?*const UartStreamInit {
     if (active_hooks.uart_stream_init) |cb| return cb;
-    if (comptime !builtin.is_test) {
-        return @extern(?*const UartStreamInit, .{
-            .name = "ra8_io_stream_uart_init",
-            .linkage = .weak,
-        });
-    }
+    if (comptime has_ra8_io) return &defaultUartStreamInit;
     return null;
 }
 
 /// Resolve the RIIC I2C bus binder (injected hook first, weak `ra8_io` compat fallback).
 pub fn resolveI2cBindRiic() ?*const IoI2cBindRiic {
     if (active_hooks.i2c_bus_bind_riic) |cb| return cb;
-    if (comptime !builtin.is_test) {
-        return @extern(?*const IoI2cBindRiic, .{
-            .name = "ra8_io_i2c_bus_bind_riic",
-            .linkage = .weak,
-        });
-    }
+    if (comptime has_ra8_io) return &defaultI2cBindRiic;
     return null;
 }
 
 /// Resolve the I3C I2C-compat bus binder (injected hook first, weak `ra8_io` compat fallback).
 pub fn resolveI2cBindI3c() ?*const IoI2cBindI3cCompat {
     if (active_hooks.i2c_bus_bind_i3c) |cb| return cb;
-    if (comptime !builtin.is_test) {
-        return @extern(?*const IoI2cBindI3cCompat, .{
-            .name = "ra8_io_i2c_bus_bind_i3c",
-            .linkage = .weak,
-        });
-    }
+    if (comptime has_ra8_io) return &defaultI2cBindI3c;
     return null;
 }
 
 /// Resolve the I2C bus-to-ops adapter (injected hook first, weak `ra8_io` compat fallback).
 pub fn resolveI2cAsOps() ?*const IoI2cAsOps {
     if (active_hooks.i2c_bus_as_ops) |cb| return cb;
-    if (comptime !builtin.is_test) {
-        return @extern(?*const IoI2cAsOps, .{
-            .name = "ra8_io_i2c_bus_as_ops",
-            .linkage = .weak,
-        });
-    }
+    if (comptime has_ra8_io) return &defaultI2cAsOps;
     return null;
 }
 

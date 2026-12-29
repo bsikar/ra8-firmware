@@ -30,7 +30,9 @@ comptime {
     }
 }
 
-extern fn ra8_isr_set_dtc(slot: u16, enable: bool) callconv(.c) u16;
+fn ra8_isr_set_dtc(slot: u16, enable: bool) u16 {
+    return hal.abi.ra8_isr_set_dtc(slot, enable);
+}
 
 var src_state: [buf_words]u32 = @splat(0);
 var dst_state: [buf_words]u32 = @splat(0);

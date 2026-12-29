@@ -33,7 +33,9 @@ const Ra8RtcDatetime = extern struct {
     second: u8 = 0,
 };
 
-extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) Ra8Err;
+fn ra8_rtc_clear_status(mask: u8) Ra8Err {
+    return hal.abi.ra8_rtc_clear_status(mask);
+}
 
 const lpm_swstd_boot_msg = "lpm_swstd: boot\r\n";
 

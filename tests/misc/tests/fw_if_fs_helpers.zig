@@ -269,6 +269,7 @@ pub fn fw_fs_posix_init(out: ?*FwFs, state: ?*FwFsPosixState, cfg: ?*const FwFsP
     return ra8_posix.abi.fw_fs_posix_init(@ptrCast(out), state, cfg);
 }
 pub const fw_fs_posix_deinit = ra8_posix.abi.fw_fs_posix_deinit;
+pub const setCloseHook = ra8_posix.setCloseHook;
 pub const closeFd = ra8_posix.closeFd;
 pub const closeFdPreserve = ra8_posix.closeFdPreserve;
 pub const rootAliasClassify = ra8_posix.rootAliasClassify;

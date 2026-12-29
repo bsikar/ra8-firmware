@@ -44,10 +44,18 @@ const Layer3Route = extern struct {
     egress_port: u8 = 0,
 };
 
-extern fn ra8_layer3_switch_open(cfg: *const Layer3Cfg) callconv(.c) u16;
-extern fn ra8_layer3_switch_status_get(out_open: *u8, out_promisc: *u8) callconv(.c) u16;
-extern fn ra8_layer3_switch_route_add(route: *const Layer3Route) callconv(.c) u16;
-extern fn ra8_layer3_switch_close() callconv(.c) u16;
+fn ra8_layer3_switch_open(cfg: *const Layer3Cfg) u16 {
+    return hal.abi.ra8_layer3_switch_open(cfg);
+}
+fn ra8_layer3_switch_status_get(out_open: *u8, out_promisc: *u8) u16 {
+    return hal.abi.ra8_layer3_switch_status_get(out_open, out_promisc);
+}
+fn ra8_layer3_switch_route_add(route: *const Layer3Route) u16 {
+    return hal.abi.ra8_layer3_switch_route_add(route);
+}
+fn ra8_layer3_switch_close() u16 {
+    return hal.abi.ra8_layer3_switch_close();
+}
 
 fn l3PanicHalt() noreturn {
     while (true) {

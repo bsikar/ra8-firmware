@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const err_mod = @import("fw_core").err;
-const ar = @import("ra8_rot").antirollback;
+const ar = @import("ra8_rot").antirollback_api;
 
 const test_arb_stored: u32 = 5;
 const test_arb_newer: u32 = 7;

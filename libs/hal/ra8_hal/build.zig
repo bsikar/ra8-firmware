@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const audio_abi_types_mod = fw_audio_dep.module("audio_abi_types");
-    const fw_audio_lib = fw_audio_dep.artifact("fw_audio");
+    const fw_audio_mod = fw_audio_dep.module("fw_audio");
     const camera_abi_types_mod = b.dependency("fw_camera", .{
         .target = target,
         .optimize = optimize,
@@ -71,6 +71,7 @@ pub fn build(b: *std.Build) void {
     const dlm_opt_in = b.option(bool, "dlm_lockdown_opt_in", "Enable DLM debug-port lockdown opt-in") orelse false;
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
     options.addOption(u8, "state_mode", 0);
+    options.addOption(bool, "has_core_arch", false);
     const options_module = options.createModule();
     const archive_options = b.addOptions();
     archive_options.addOption(bool, "periph_ns_alias", ns_alias);
@@ -79,7 +80,8 @@ pub fn build(b: *std.Build) void {
     archive_options.addOption(u32, "ofs1", ofs1_val);
     archive_options.addOption(u32, "ofs1_sec", ofs1_sec_val);
     archive_options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    archive_options.addOption(u8, "state_mode", 1);
+    archive_options.addOption(u8, "state_mode", 0);
+    archive_options.addOption(bool, "has_core_arch", false);
     const archive_options_module = archive_options.createModule();
     _ = b.addModule("ra8_hal", .{
         .root_source_file = b.path("src/ra8_hal.zig"),
@@ -382,7 +384,7 @@ pub fn build(b: *std.Build) void {
             tm.addImport(unit.name, unit_module);
             tm.addImport("ra8_hal_options", options_module);
             if (std.mem.eql(u8, unit.name, "audio_source_pdm")) {
-                tm.linkLibrary(fw_audio_lib);
+                tm.addImport("fw_audio", fw_audio_mod);
             }
             break :blk tm;
         } else unit_module;
@@ -445,13 +447,26 @@ fn addFpuLoweringCheck(b: *std.Build, test_step: *std.Build.Step) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
-    const probe = b.addObject(.{
-        .name = "ra8_hal_fpu_probe_witness",
-        .root_module = b.createModule(.{
+    const witness_src = b.addWriteFiles().add("fpu_probe_witness.zig",
+        \\const probe = @import("fpu_probe");
+        \\export fn ra8_fpu_dp_madd_witness(a: f64, b: f64, c: f64) callconv(.c) f64 {
+        \\    return probe.ra8_fpu_dp_madd(a, b, c);
+        \\}
+        \\
+    );
+    const probe_mod = b.createModule(.{
+        .root_source_file = witness_src,
+        .target = arm,
+        .optimize = .small,
+        .imports = &.{.{ .name = "fpu_probe", .module = b.createModule(.{
             .root_source_file = b.path("src/fpu_probe.zig"),
             .target = arm,
             .optimize = .small,
-        }),
+        }) }},
+    });
+    const probe = b.addObject(.{
+        .name = "ra8_hal_fpu_probe_witness",
+        .root_module = probe_mod,
     });
     probe.bundle_compiler_rt = false;
     const checker = b.addExecutable(.{

@@ -23,13 +23,13 @@ const str = @import("freestanding_str");
 
 // -- compiler-required memory builtins -------------------------------------
 
-fn memset(dst: ?*anyopaque, value: c_int, n: usize) callconv(.c) ?*anyopaque {
+pub fn memset(dst: ?*anyopaque, value: c_int, n: usize) callconv(.c) ?*anyopaque {
     const bytes: [*]u8 = @ptrCast(dst orelse return dst);
     mem.set(bytes[0..n], @truncate(@as(c_uint, @bitCast(value))));
     return dst;
 }
 
-fn memcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
+pub fn memcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
     if (n != 0) {
         const out: [*]u8 = @ptrCast(dst orelse return dst);
         const in: [*]const u8 = @ptrCast(src orelse return dst);
@@ -38,7 +38,7 @@ fn memcpy(noalias dst: ?*anyopaque, noalias src: ?*const anyopaque, n: usize) ca
     return dst;
 }
 
-fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
+pub fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*anyopaque {
     if (n != 0) {
         const out: [*]u8 = @ptrCast(dst orelse return dst);
         const in: [*]const u8 = @ptrCast(src orelse return dst);
@@ -47,7 +47,7 @@ fn memmove(dst: ?*anyopaque, src: ?*const anyopaque, n: usize) callconv(.c) ?*an
     return dst;
 }
 
-fn memcmp(a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_int {
+pub fn memcmp(a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_int {
     if (n == 0) return 0;
     const left: [*]const u8 = @ptrCast(a orelse return if (b == null) 0 else -1);
     const right: [*]const u8 = @ptrCast(b orelse return 1);
@@ -56,66 +56,66 @@ fn memcmp(a: ?*const anyopaque, b: ?*const anyopaque, n: usize) callconv(.c) c_i
 
 // -- COMPAT(@fw-final-integrator): host-prefixed test-only C stdlib exports -
 
-fn memchr(s: ?*const anyopaque, c: c_int, n: usize) callconv(.c) ?*anyopaque {
+pub fn memchr(s: ?*const anyopaque, c: c_int, n: usize) callconv(.c) ?*anyopaque {
     const bytes: [*]const u8 = @ptrCast(s orelse return null);
     const target: u8 = @truncate(@as(c_uint, @bitCast(c)));
     const found = mem.indexOf(bytes[0..n], target) orelse return null;
     return @ptrCast(@constCast(bytes + found));
 }
 
-fn strlen(s: [*:0]const u8) callconv(.c) usize {
+pub fn strlen(s: [*:0]const u8) callconv(.c) usize {
     return str.length(s);
 }
 
-fn strnlen(s: [*]const u8, maxlen: usize) callconv(.c) usize {
+pub fn strnlen(s: [*]const u8, maxlen: usize) callconv(.c) usize {
     return str.lengthBounded(s, maxlen);
 }
 
-fn strcmp(a: [*:0]const u8, b: [*:0]const u8) callconv(.c) c_int {
+pub fn strcmp(a: [*:0]const u8, b: [*:0]const u8) callconv(.c) c_int {
     return str.compare(a, b);
 }
 
-fn strncmp(a: [*]const u8, b: [*]const u8, n: usize) callconv(.c) c_int {
+pub fn strncmp(a: [*]const u8, b: [*]const u8, n: usize) callconv(.c) c_int {
     if (n == 0) return 0;
     return str.compareBounded(a, b, n);
 }
 
-fn strchr(s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8 {
+pub fn strchr(s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8 {
     const target: u8 = @truncate(@as(c_uint, @bitCast(c)));
     const found = str.indexOfChar(s, target) orelse return null;
     return @constCast(s + found);
 }
 
-fn strrchr(s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8 {
+pub fn strrchr(s: [*:0]const u8, c: c_int) callconv(.c) ?[*]u8 {
     const target: u8 = @truncate(@as(c_uint, @bitCast(c)));
     const found = str.lastIndexOfChar(s, target) orelse return null;
     return @constCast(s + found);
 }
 
-fn strstr(haystack: [*:0]const u8, needle: [*:0]const u8) callconv(.c) ?[*]u8 {
+pub fn strstr(haystack: [*:0]const u8, needle: [*:0]const u8) callconv(.c) ?[*]u8 {
     const found = str.indexOfString(haystack, needle) orelse return null;
     return @constCast(haystack + found);
 }
 
-fn strcpy(noalias dst: [*]u8, noalias src: [*:0]const u8) callconv(.c) [*]u8 {
+pub fn strcpy(noalias dst: [*]u8, noalias src: [*:0]const u8) callconv(.c) [*]u8 {
     str.copy(dst, src);
     return dst;
 }
 
-fn strncpy(noalias dst: [*]u8, noalias src: [*]const u8, n: usize) callconv(.c) [*]u8 {
+pub fn strncpy(noalias dst: [*]u8, noalias src: [*]const u8, n: usize) callconv(.c) [*]u8 {
     str.copyBounded(dst, src, n);
     return dst;
 }
 
-fn abs(j: c_int) callconv(.c) c_int {
+pub fn abs(j: c_int) callconv(.c) c_int {
     return math.absolute(j);
 }
 
-fn srand(value: c_uint) callconv(.c) void {
+pub fn srand(value: c_uint) callconv(.c) void {
     rng.seed(@intCast(value));
 }
 
-fn rand() callconv(.c) c_int {
+pub fn rand() callconv(.c) c_int {
     return @intCast(rng.next());
 }
 
@@ -199,19 +199,16 @@ const host_test_compat_surface = .{
 };
 
 comptime {
-    for (compiler_required_surface) |entry| {
-        @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
-    }
-    if (options.abi_prefix.len > 0) {
-        for (host_test_compat_surface) |entry| {
+    // Emit compiler-rt memory/EABI builtins strictly on freestanding targets.
+    if (builtin.target.os.tag == .freestanding) {
+        for (compiler_required_surface) |entry| {
             @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
         }
-    }
-    // Only the ARM EABI's libm asks for __errno, and only an ARM image links it.
-    if (builtin.target.cpu.arch.isArm() or builtin.target.cpu.arch.isThumb()) {
-        @export(&errnoLocation, .{ .name = options.abi_prefix ++ "__errno", .linkage = .strong });
-        for (aeabi_surface) |entry| {
-            @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
+        if (builtin.target.cpu.arch.isArm() or builtin.target.cpu.arch.isThumb()) {
+            @export(&errnoLocation, .{ .name = options.abi_prefix ++ "__errno", .linkage = .strong });
+            for (aeabi_surface) |entry| {
+                @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
+            }
         }
     }
 }

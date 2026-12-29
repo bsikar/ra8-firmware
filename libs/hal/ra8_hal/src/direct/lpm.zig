@@ -17,8 +17,8 @@ const Hw = common.AbsMmio;
 
 const hw = Hw{};
 
-extern fn ra8_hw_dsb() void;
-extern fn ra8_hw_wfi() void;
+const ra8_hw_dsb = common.dsb;
+const ra8_hw_wfi = common.hwWfi;
 
 fn waitForInterrupt() void {
     if (freestanding) {

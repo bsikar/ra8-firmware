@@ -40,9 +40,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("ra8_net_pal");
+    const io_opts = b.addOptions();
+    io_opts.addOption(bool, "has_io_platform", false);
+    const io_opts_mod = io_opts.createModule();
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     const ra8_io_mod = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
+        .imports = &.{.{ .name = "io_options", .module = io_opts_mod }},
     });
 
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
@@ -65,6 +69,7 @@ pub fn build(b: *std.Build) void {
         .pic = true,
         .unwind_tables = unwind,
     });
+    root.addImport("io_options", io_opts_mod);
     root.addImport("fw_if", fw_if_mod);
     root.addImport("ra8_sdmmc_spi", sdmmc_mod);
     root.addImport("ra8_usb_pal", usb_pal_mod);
@@ -102,7 +107,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(vfs_library);
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
-    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize }) });
+    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "fw_c6link", .module = c6link_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod } } }) });
     test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
         "tests/log.zig",

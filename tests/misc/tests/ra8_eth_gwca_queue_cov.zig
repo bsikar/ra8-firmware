@@ -67,7 +67,7 @@ test "compose stop_on_last -> SL" {
 
 test "decode_ptr null guard" {
     prep();
-    try std.testing.expect(hal.eth_gwca.priv_ra8_eth_gwca_decode_ptr(null) == null);
+    try std.testing.expect(hal.eth_gwca.decodePtr(null) == null);
 }
 
 test "tx_frame happy path" {

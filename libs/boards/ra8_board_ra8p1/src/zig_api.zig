@@ -7,8 +7,7 @@
 //! Routes through `compat_exports.bridge` while `build/workspace/ra8_pkgs.zig`
 //! keeps `&.{}` imports until W5C wires `ra8_hal` directly.
 
-const compat = @import("compat_exports.zig");
-const bridge = compat.bridge;
+const impl = @import("ra8_board_ra8p1.zig");
 const hooks_mod = @import("internal/hooks.zig");
 
 pub const BoardHooks = hooks_mod.BoardHooks;
@@ -17,25 +16,29 @@ pub const pins = @import("internal/pins.zig");
 pub const vocab = @import("internal/vocab.zig");
 pub const workloads = @import("internal/workloads.zig");
 
-pub const BoardInfo = compat.BoardInfo;
+pub const BoardInfo = impl.BoardInfo;
 
 pub const abi = struct {
-    pub const ra8_board_get_info = bridge.ra8_board_get_info;
-    pub const ra8_board_led_pin = bridge.ra8_board_led_pin;
-    pub const ra8_board_led_init = bridge.ra8_board_led_init;
-    pub const ra8_board_led_on = bridge.ra8_board_led_on;
-    pub const ra8_board_led_off = bridge.ra8_board_led_off;
-    pub const ra8_board_led_toggle = bridge.ra8_board_led_toggle;
-    pub const ra8_board_sw_pin = bridge.ra8_board_sw_pin;
-    pub const ra8_board_sw_init = bridge.ra8_board_sw_init;
-    pub const ra8_board_sw_read = bridge.ra8_board_sw_read;
-    pub const ra8_board_sw_attach_irq = bridge.ra8_board_sw_attach_irq;
-    pub const ra8_board_uart_console_init = bridge.ra8_board_uart_console_init;
-    pub const ra8_board_uart_console_write = bridge.ra8_board_uart_console_write;
-    pub const ra8_board_uart_console_read = bridge.ra8_board_uart_console_read;
-    pub const ra8_board_uart_console_flush = bridge.ra8_board_uart_console_flush;
-    pub const ra8_board_set_hooks = bridge.ra8_board_set_hooks;
-    pub const ra8_board_get_hooks = bridge.ra8_board_get_hooks;
+    pub const ra8_board_get_info = impl.getInfo;
+    pub const ra8_board_led_pin = impl.ledPin;
+    pub const ra8_board_led_init = impl.ledInit;
+    pub const ra8_board_led_on = impl.ledOn;
+    pub const ra8_board_led_off = impl.ledOff;
+    pub const ra8_board_led_toggle = impl.ledToggle;
+    pub const ra8_board_sw_pin = impl.swPin;
+    pub const ra8_board_sw_init = impl.swInit;
+    pub const ra8_board_sw_read = impl.swRead;
+    pub const ra8_board_sw_attach_irq = impl.swAttachIrq;
+    pub const ra8_board_uart_console_init = impl.consoleInit;
+    pub const ra8_board_uart_console_write = impl.consoleWrite;
+    pub const ra8_board_uart_console_read = impl.consoleRead;
+    pub const ra8_board_uart_console_flush = impl.consoleFlush;
+    pub fn ra8_board_set_hooks(next: ?*const BoardHooks) void {
+        if (next) |ptr| hooks_mod.set(ptr.*) else hooks_mod.reset();
+    }
+    pub fn ra8_board_get_hooks(out: ?*BoardHooks) void {
+        if (out) |ptr| ptr.* = hooks_mod.get();
+    }
 };
 
 pub const hooks = struct {

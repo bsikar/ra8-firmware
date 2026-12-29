@@ -119,78 +119,82 @@ comptime {
 /// `ra8_pdm_data_callback_t`.
 pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) callconv(.c) void;
 
+pub const Hooks = struct {
+    pdm_init: ?*const fn () u16 = null,
+    pdm_deinit: ?*const fn () u16 = null,
+    pdm_configure: ?*const fn (u8, *const PdmChannelCfg) u16 = null,
+    pdm_start: ?*const fn (u8) u16 = null,
+    pdm_read_enable: ?*const fn (u8) u16 = null,
+    pdm_read: ?*const fn (u8, [*]i32, u32, *u32) u16 = null,
+    pdm_stream_enable: ?*const fn (u8, ?PdmDataCallback, ?*anyopaque, u8) u16 = null,
+    pdm_stop: ?*const fn (u8) u16 = null,
+    time_ms: ?*const fn () u32 = null,
+    delay_ms: ?*const fn (u32) void = null,
+};
+
+var hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    hooks = next;
+}
+
 inline fn ra8_pdm_init() u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_pdm_init" });
-        return ext();
-    }
+    if (hooks.pdm_init) |cb| return cb();
     const target = @import("pdm.zig").ra8_pdm_init;
     return common.coerceRet(u16, target());
 }
 inline fn ra8_pdm_deinit() u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn () callconv(.c) u16, .{ .name = "ra8_pdm_deinit" });
-        return ext();
-    }
+    if (hooks.pdm_deinit) |cb| return cb();
     const target = @import("pdm.zig").ra8_pdm_deinit;
     return common.coerceRet(u16, target());
 }
 inline fn ra8_pdm_configure(_p0: u8, _p1: *const PdmChannelCfg) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8, *const PdmChannelCfg) callconv(.c) u16, .{ .name = "ra8_pdm_configure" });
-        return ext(_p0, _p1);
-    }
+    if (hooks.pdm_configure) |cb| return cb(_p0, _p1);
     const target = @import("pdm.zig").ra8_pdm_configure;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_pdm_start(_p0: u8) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_start" });
-        return ext(_p0);
-    }
+    if (hooks.pdm_start) |cb| return cb(_p0);
     const target = @import("pdm.zig").ra8_pdm_start;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_pdm_read_enable(_p0: u8) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_read_enable" });
-        return ext(_p0);
-    }
+    if (hooks.pdm_read_enable) |cb| return cb(_p0);
     const target = @import("pdm.zig").ra8_pdm_read_enable;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_pdm_read(_p0: u8, _p1: [*]i32, _p2: u32, _p3: *u32) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8, [*]i32, u32, *u32) callconv(.c) u16, .{ .name = "ra8_pdm_read" });
-        return ext(_p0, _p1, _p2, _p3);
-    }
+    if (hooks.pdm_read) |cb| return cb(_p0, _p1, _p2, _p3);
     const target = @import("pdm.zig").ra8_pdm_read;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
 }
 inline fn ra8_pdm_stream_enable(_p0: u8, _p1: ?PdmDataCallback, _p2: ?*anyopaque, _p3: u8) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8, ?PdmDataCallback, ?*anyopaque, u8) callconv(.c) u16, .{ .name = "ra8_pdm_stream_enable" });
-        return ext(_p0, _p1, _p2, _p3);
-    }
+    if (hooks.pdm_stream_enable) |cb| return cb(_p0, _p1, _p2, _p3);
     const target = @import("pdm.zig").ra8_pdm_stream_enable;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
 }
 inline fn ra8_pdm_stop(_p0: u8) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (u8) callconv(.c) u16, .{ .name = "ra8_pdm_stop" });
-        return ext(_p0);
-    }
+    if (hooks.pdm_stop) |cb| return cb(_p0);
     const target = @import("pdm.zig").ra8_pdm_stop;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
-extern fn ra8_time_ms() u32;
-extern fn ra8_delay_ms(ms: u32) void;
+inline fn ra8_time_ms() u32 {
+    if (hooks.time_ms) |cb| return cb();
+    return common.timeMs();
+}
+inline fn ra8_delay_ms(ms: u32) void {
+    if (hooks.delay_ms) |cb| {
+        cb(ms);
+        return;
+    }
+    common.delayMs(ms);
+}
 
 /// One PDM channel viewed as a bounded sample reader for `core.fillSamples`.
 const FifoReader = struct {

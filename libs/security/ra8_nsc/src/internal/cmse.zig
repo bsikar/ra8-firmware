@@ -109,8 +109,6 @@ pub fn exportVeneer(
         };
         @export(&s.sgEntry, .{ .name = "__acle_se_" ++ name });
         @export(&s.sgEntry, .{ .name = name });
-    } else {
-        @export(body, .{ .name = name });
     }
 }
 

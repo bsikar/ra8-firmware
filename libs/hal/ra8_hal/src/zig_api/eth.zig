@@ -178,4 +178,4 @@ pub const mfwd = struct {
 };
 
 const rmac_phy_drv_mod = @import("../internal/rmac_phy_drv.zig");
-pub const priv_ra8_rmac_phy_internal_speed_ok = rmac_phy_drv_mod.speedOk;
+pub const rmacPhySpeedOk = rmac_phy_drv_mod.speedOk;

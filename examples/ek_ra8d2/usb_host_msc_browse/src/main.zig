@@ -134,7 +134,7 @@ fn hostWorker(_: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(_: ?*anyopaque) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), @ptrCast(&dev_name), @ptrCast(&deviceWorker), 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
@@ -161,6 +161,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "selftest.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

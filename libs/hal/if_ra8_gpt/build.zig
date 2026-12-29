@@ -19,7 +19,7 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
-    _ = b.addModule("if_ra8_gpt", .{
+    const gpt_mod = b.addModule("if_ra8_gpt", .{
         .root_source_file = b.path("src/if_ra8_gpt.zig"),
         .target = target,
         .optimize = optimize,
@@ -38,6 +38,8 @@ pub fn build(b: *std.Build) void {
         abi.addImport("claim", claim);
         abi.addImport("ra8_hal", ra8_hal_mod);
     }
+    gpt_mod.addImport("timer_ra8", timer_abi);
+    gpt_mod.addImport("pwm_ra8", pwm_abi);
 
     const root_module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize });
     root_module.addImport("timer_ra8", timer_abi);

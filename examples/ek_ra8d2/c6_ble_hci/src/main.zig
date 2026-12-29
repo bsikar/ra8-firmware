@@ -155,7 +155,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     heartbeat(ok);
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -174,5 +174,6 @@ pub fn main() void {
     hal.isr.enableGlobals();
     console.c6_ble_print_banner(cpuclk_hz, pclka_hz_val);
     console.c6_ble_puts("c6_ble: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

@@ -46,7 +46,6 @@ pub const fat_fileio = @import("ra8_fs_fat_fileio.zig");
 pub const fat_state = @import("ra8_fs_fat_state.zig");
 pub const fat_bytes = @import("ra8_fs_fat_bytes.zig");
 pub const fat_mount = @import("ra8_fs_fat_mount.zig");
-pub const compat_exports = @import("compat_exports.zig");
 
 comptime {
     _ = lock;
@@ -90,7 +89,6 @@ comptime {
     _ = fat_bytes;
     _ = fat_mount;
     _ = time;
-    _ = compat_exports;
 }
 
 test {

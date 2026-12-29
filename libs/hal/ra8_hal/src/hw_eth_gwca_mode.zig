@@ -8,9 +8,9 @@ const m = @import("internal/eth_gwca_mode.zig");
 
 const tag = "ETHGWC";
 const gwca0_base: usize = 0x403CE000;
-const off_gwarirm: usize = 0x0000;
-const off_gwmc: usize = 0x0004;
-const off_gwms: usize = 0x0008;
+const off_gwmc: usize = 0x0000;
+const off_gwms: usize = 0x0004;
+const off_gwarirm: usize = 0x0380;
 
 const Hw = struct {
     pub fn eval(_: Hw, reg: *volatile u32, iter: u32, cond: bool) bool {

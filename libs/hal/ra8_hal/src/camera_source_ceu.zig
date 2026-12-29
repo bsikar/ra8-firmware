@@ -64,25 +64,39 @@ comptime {
     std.debug.assert(@sizeOf(State) == 36);
 }
 
+pub const Hooks = struct {
+    ceu: ceu.Hooks = .{},
+    dcache_clean_invalidate: ?*const fn (?*const anyopaque, u32) u16 = null,
+    dcache_invalidate: ?*const fn (?*const anyopaque, u32) u16 = null,
+    delay_ms: ?*const fn (u32) void = null,
+};
+
+var hooks: Hooks = .{};
+
+pub fn setHooks(next: Hooks) void {
+    hooks = next;
+    ceu.setHooks(next.ceu);
+}
+
 inline fn ra8_cache_dcache_clean_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (?*const anyopaque, u32) callconv(.c) u16, .{ .name = "ra8_cache_dcache_clean_invalidate_by_addr" });
-        return ext(_p0, _p1);
-    }
+    if (hooks.dcache_clean_invalidate) |cb| return cb(_p0, _p1);
     const target = @import("cache.zig").ra8_cache_dcache_clean_invalidate_by_addr;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_cache_dcache_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
-    if (comptime @import("builtin").is_test) {
-        const ext = @extern(*const fn (?*const anyopaque, u32) callconv(.c) u16, .{ .name = "ra8_cache_dcache_invalidate_by_addr" });
-        return ext(_p0, _p1);
-    }
+    if (hooks.dcache_invalidate) |cb| return cb(_p0, _p1);
     const target = @import("cache.zig").ra8_cache_dcache_invalidate_by_addr;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+inline fn ra8_delay_ms(ms: u32) void {
+    if (hooks.delay_ms) |cb| {
+        cb(ms);
+        return;
+    }
+    common.delayMs(ms);
+}
 
 /// `ra8_err_t` values only the CEU path produces.
 const hw = struct {

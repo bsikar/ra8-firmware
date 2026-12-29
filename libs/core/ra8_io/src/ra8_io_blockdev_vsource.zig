@@ -116,7 +116,7 @@ pub fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     return ok;
 }
 
-pub fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
+pub fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) u16 {
     const raw = ctx_v orelse return nullPtr("ctx must not be nullptr");
     if (len == 0) return ok;
     const dst = buf orelse return nullPtr("buf must not be nullptr");

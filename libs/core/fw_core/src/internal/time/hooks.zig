@@ -1,28 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The subsystem callouts the default SysTick handler dispatches, and nothing
-//! else.
-//!
-//! Each one is a WEAK extern, which is how an image that does not link the
-//! subsystem still links: an unresolved weak reference reads as null and the
-//! call is skipped, and an image that does link it gets the strong definition.
-//! `ra8_rtos_timer_tick` and `g_ra8_rtos_systick_ready` live in
-//! the RTOS adapter, `ux_dcd_ra8_usb_irq_reenable` in USB HAL.
-//!
-//! The readiness flag is not optional caution. Between `ra8_time_init`, which
-//! arms SysTick at 1 kHz, and kernel start, which runs RTOS init, the
-//! kernel's timer state is uninitialised, and a tick dispatched into it there
-//! HardFaults with UFSR.INVPC set. That is the bench symptom that bricked
-//! `threadx_netx_tcp_echo` boot whenever `ra8_board_ethernet_init` ran long
-//! enough for a tick to land first.
-//!
-//! These externs are formed on target only. A host test binary has no kernel
-//! to tick, and the macOS test linker does not fold an unresolved weak
-//! reference to null the way the ELF firmware linker does, so forming them
-//! there breaks every host suite that links this library.
-
-const cpu = @import("time_cpu");
+//! Pure-Zig SysTick subsystem callouts (zero `@extern` / weak C-ABI seams).
 
 /// A subsystem's tick callout.
 pub const Hook = *const fn () callconv(.c) void;
@@ -43,22 +22,23 @@ pub fn dispatch(ready: ?*const volatile u32, rtos_tick: ?Hook, usb_reenable: ?Ho
     }
 }
 
-const linked_ready: ?*const volatile u32 = if (cpu.on_target)
-    @extern(?*const volatile u32, .{ .name = "g_ra8_rtos_systick_ready", .linkage = .weak })
-else
-    null;
+var registered_ready: ?*const volatile u32 = null;
+var registered_rtos_tick: ?Hook = null;
+var registered_usb_reenable: ?Hook = null;
 
-const linked_rtos_tick: ?Hook = if (cpu.on_target)
-    @extern(?Hook, .{ .name = "ra8_rtos_timer_tick", .linkage = .weak })
-else
-    null;
+pub fn setRtosReady(flag: ?*const volatile u32) void {
+    registered_ready = flag;
+}
 
-const linked_usb_reenable: ?Hook = if (cpu.on_target)
-    @extern(?Hook, .{ .name = "ux_dcd_ra8_usb_irq_reenable", .linkage = .weak })
-else
-    null;
+pub fn setRtosTick(hook: ?Hook) void {
+    registered_rtos_tick = hook;
+}
 
-/// Dispatch to whichever of the three the image actually linked.
+pub fn setUsbReenable(hook: ?Hook) void {
+    registered_usb_reenable = hook;
+}
+
+/// Dispatch to whichever hooks have been registered.
 pub fn dispatchLinked() void {
-    dispatch(linked_ready, linked_rtos_tick, linked_usb_reenable);
+    dispatch(registered_ready, registered_rtos_tick, registered_usb_reenable);
 }

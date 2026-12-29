@@ -69,7 +69,7 @@ const diag_regs = [_]DiagnosticReg{
     .{ .label = " r3824=", .reg = 0x3824 },
 };
 
-const C6CamFrameTiming = cam.C6CamFrameTiming;
+const C6CamFrameTiming = @import("c6_camera_server").net.C6CamFrameTiming;
 const Ra8I2cBusOps = cam.Ra8I2cBusOps;
 const Ra8Ov5640 = cam.Ra8Ov5640;
 const Ra8Ov5640I2cCtx = cam.Ra8Ov5640I2cCtx;
@@ -235,7 +235,7 @@ fn bringUpPipeline() u16 {
     return err;
 }
 
-pub export fn c6_cam_camera_init() callconv(.c) u16 {
+pub fn c6_cam_camera_init() u16 {
     resetDiagnostics();
     var err = bringUpSensor();
     if (err == ok) err = bringUpPipeline();
@@ -256,11 +256,11 @@ fn jpegTrimToEoi(jpeg: [*]const u8, bytes: u32) u32 {
     return 0;
 }
 
-pub export fn c6_cam_camera_capture_jpeg(
-    out_jpeg: ?*?[*]const u8,
+pub fn c6_cam_camera_capture_jpeg(
+    out_jpeg: ?*?*const u8,
     out_bytes: ?*u32,
     out_timing: ?*C6CamFrameTiming,
-) callconv(.c) u16 {
+) u16 {
     const out_ptr = out_jpeg orelse return null_ptr;
     const out_len = out_bytes orelse return null_ptr;
     const timing = out_timing orelse return null_ptr;
@@ -298,12 +298,12 @@ pub export fn c6_cam_camera_capture_jpeg(
     const codec_err = camera.fw_camera_codec_encode(@ptrCast(&codec), @ptrCast(&frame), @ptrCast(&no_output), @ptrCast(&jpeg));
     if (codec_err != ok) return codec_err;
 
-    out_ptr.* = jpeg.data;
+    out_ptr.* = @ptrCast(jpeg.data);
     out_len.* = jpeg.bytes;
     return ok;
 }
 
-pub export fn c6_cam_camera_description() callconv(.c) [*:0]const u8 {
+pub fn c6_cam_camera_description() [*:0]const u8 {
     return "frame=640x480 sensor-JPEG CEU data-enable backend";
 }
 
@@ -370,7 +370,7 @@ fn reportJpegStatusDetail() void {
     c6_cam_put_u32(last_jpeg_status.href_minimum_blanking);
 }
 
-pub export fn c6_cam_camera_report_last_error() callconv(.c) void {
+pub fn c6_cam_camera_report_last_error() void {
     reportSccbState();
     reportSensorRegisters();
     if (!camera_initialized) return;
@@ -379,3 +379,10 @@ pub export fn c6_cam_camera_report_last_error() callconv(.c) void {
     c6_cam_puts(core.errToStr(last_jpeg_status_err));
     reportJpegStatusDetail();
 }
+
+pub const camera_ops: @import("c6_camera_server").CameraOps = .{
+    .init = c6_cam_camera_init,
+    .capture_jpeg = c6_cam_camera_capture_jpeg,
+    .description = c6_cam_camera_description,
+    .report_last_error = c6_cam_camera_report_last_error,
+};

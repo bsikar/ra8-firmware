@@ -311,8 +311,6 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
             cfg_mod.exitCritical(key);
         }
 
-        pub fn exportCSymbols() void {
-            @import("compat_exports.zig").exportFwOsSymbols(@This());
-        }
+        pub fn exportCSymbols() void {}
     };
 }

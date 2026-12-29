@@ -53,8 +53,6 @@ pub const Limits = struct {
 
 const Key = [Limits.key_bytes]u8;
 
-const compat = @import("../compat_exports.zig");
-
 pub const State = extern struct {
     slots: [Limits.slots]Key = @splat(@splat(0)),
     /// The KAK lives in its own store, deliberately not in `slots`: nothing an NS
@@ -66,7 +64,7 @@ pub const State = extern struct {
 pub var local_state: State = .{};
 
 fn state() *State {
-    return compat.vaultState();
+    return &local_state;
 }
 
 /// Zero every slot and drop the provisioned KAK.

@@ -13,7 +13,7 @@ const tag: [:0]const u8 = "EPAPER";
 
 const ra8_gpio_write = @import("direct/gpio_pins.zig").ra8_gpio_write;
 const ra8_gpio_read = @import("direct/gpio_pins.zig").ra8_gpio_read;
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = common.delayMs;
 
 pub const panel_slot = common.SharedVar(epaper.Panel, "__ra8_hal_epaper_panel", .{});
 

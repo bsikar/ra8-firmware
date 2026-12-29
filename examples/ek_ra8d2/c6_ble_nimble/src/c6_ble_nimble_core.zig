@@ -4,6 +4,7 @@
 //! Hardware-free Apache NimBLE GAP/GATT peripheral core over ble_hci_c6link.
 
 const c6link = @import("fw_c6link");
+const hal = @import("ra8_hal");
 const ble = @import("ra8_ble_host");
 const is_64 = @sizeOf(usize) == 8;
 
@@ -156,8 +157,12 @@ fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) u16 {
 fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) u16 {
     return c6link.abi.fw_c6link_await_ready(link, max_transfers, out_fw);
 }
-extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
-extern fn ra8_ble_close() callconv(.c) u16;
+fn ra8_ble_open(cfg: *const Ra8BleConfig) u16 {
+    return hal.abi.ra8_ble_open(cfg);
+}
+fn ra8_ble_close() u16 {
+    return hal.abi.ra8_ble_close();
+}
 const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
 const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;
 const ble_hci_ra8_ble_init = ble.hci_ra8_ble.ble_hci_ra8_ble_init;
@@ -347,7 +352,7 @@ fn setDeviceName(name_opt: ?[*:0]const u8) void {
     dev_name_len = @intCast(len);
 }
 
-pub export fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) callconv(.c) bool {
+pub fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) bool {
     state.open_err = not_initialized;
     state.ready_err = not_initialized;
     state.ble_err = not_initialized;
@@ -379,7 +384,7 @@ pub export fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) callc
     return true;
 }
 
-pub export fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) callconv(.c) bool {
+pub fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) bool {
     const cfg = cfg_opt orelse return false;
     notify_cb_val = cfg.notify_cb;
     notify_ctx_val = cfg.notify_ctx;
@@ -403,13 +408,13 @@ pub export fn c6_ble_nimble_stack_init(cfg_opt: ?*const C6BleNimbleAppCfg) callc
     return true;
 }
 
-pub export fn c6_ble_nimble_get_state(out_opt: ?*C6BleNimbleState) callconv(.c) void {
+pub fn c6_ble_nimble_get_state(out_opt: ?*C6BleNimbleState) void {
     if (out_opt) |out| {
         out.* = state;
     }
 }
 
-pub export fn c6_ble_nimble_reset_state() callconv(.c) void {
+pub fn c6_ble_nimble_reset_state() void {
     _ = ble_hci_ra8_ble_deinit();
     _ = ble_hci_c6link_deinit();
     if (state.ble_opened) {

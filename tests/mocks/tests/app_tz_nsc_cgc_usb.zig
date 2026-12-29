@@ -11,13 +11,7 @@ const soc = @import("ra8_regs");
 const usb_pal = @import("ra8_usb_pal");
 const defs = @import("mock_test_defs.zig");
 
-// Permanent TrustZone CMSE NSC entry veneers exported by `libs/security/ra8_nsc/src/ra8_nsc_cgc.zig`
-// via `cmse.exportVeneer(...)` (no pure-Zig module re-export on `ra8_nsc/src/root.zig` yet).
-const nsc = struct {
-    extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) fw_err.Err;
-    extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) fw_err.Err;
-    extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: ?*u32) callconv(.c) fw_err.Err;
-};
+const nsc = @import("ra8_nsc");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 

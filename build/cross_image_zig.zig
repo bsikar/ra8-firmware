@@ -26,12 +26,18 @@ fn sameMod(comptime name: []const u8) ModuleBinding {
 
 pub const universal_firmware_modules = [_]ModuleBinding{
     sameMod("fw_core"),
+    sameMod("fw_arch_armv8m"),
     .{ .import_name = "fw_if", .pkg_name = "if", .module_name = "fw_if" },
     .{ .import_name = "fw_if_api", .pkg_name = "if", .module_name = "fw_if_api" },
+    sameMod("if_ra8_cgc"),
+    sameMod("if_ra8_gpt"),
+    sameMod("if_ra8_vfs"),
     sameMod("ra8_hal"),
     .{ .import_name = "ra8_regs", .pkg_name = "ra8_hal", .module_name = "ra8_regs" },
     sameMod("ra8_io"),
     sameMod("fw_rtos"),
+    .{ .import_name = "rtos_runtime", .pkg_name = "fw_rtos", .module_name = "rtos_runtime" },
+    .{ .import_name = "network_provision", .pkg_name = "ra8_net_provision", .module_name = "network_provision" },
     sameMod("ra8_display_pal"),
     sameMod("ra8_net_pal"),
     sameMod("ra8_usb_pal"),
@@ -99,14 +105,18 @@ fn armMod(
     });
 }
 
-fn applyBootOptions(b: *std.Build, app: CrossApp, module: *std.Build.Module) void {
+fn createBootOptionsModule(b: *std.Build, app: CrossApp) *std.Build.Module {
     const options = b.addOptions();
     const values = cross_sources.bootOptions(app);
     const boot = @typeInfo(cross_sources.BootOptions).@"struct";
     inline for (boot.field_names, boot.field_types) |name, field_type| {
         options.addOption(field_type, name, @field(values, name));
     }
-    module.addOptions("boot_options", options);
+    return options.createModule();
+}
+
+fn applyBootOptions(b: *std.Build, app: CrossApp, module: *std.Build.Module) void {
+    module.addImport("boot_options", createBootOptionsModule(b, app));
 }
 
 pub fn resolveBoardModule(
@@ -158,6 +168,7 @@ fn addExampleHelpersImport(
         .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
         .{ .import_name = "ra8_usb_core_runtime", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core_runtime" },
         .{ .import_name = "ux_dcd_ra8_usb", .pkg_name = "ra8_usb_core", .module_name = "ux_dcd_ra8_usb" },
+        .{ .import_name = "rtos_runtime", .pkg_name = "fw_rtos", .module_name = "rtos_runtime" },
     };
     for (deps) |binding| {
         helpers_mod.addImport(binding.import_name, workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name));
@@ -191,6 +202,10 @@ pub fn addFirmwareImports(
     }
     for ([_][]const []const u8{ libraries, zig_libraries, off_target_libs }) |list| {
         for (list) |raw_name| {
+            if (std.mem.eql(u8, raw_name, "ra8_c6_camera_server") and target.result.os.tag == .freestanding) {
+                addImportIfMissing(module, "c6_camera_server", workspace.dependency(b, "ra8_c6_camera_server", dep_args).module("c6_camera_server"));
+                continue;
+            }
             const lib_name = if (std.mem.eql(u8, raw_name, "ra8_nimble_c6link")) "ra8_ble_host" else raw_name;
             if (!isDeclaredWorkspaceModule(lib_name) or module.import_table.contains(lib_name)) continue;
             module.addImport(lib_name, workspace.dependency(b, lib_name, dep_args).module(lib_name));
@@ -256,27 +271,111 @@ pub fn zigEntryWithBoot(
     root: []const u8,
     vector_table_unit: []const u8,
     system_init_unit: []const u8,
+    tz_init_unit: ?[]const u8,
+    extra_boot_units: []const []const u8,
+    nsc_opts_opt: ?cross_sources.NscOptions,
+    uses_rtos: bool,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     policy: AppBuildPolicy,
 ) std.Build.LazyPath {
     const app_mod = createAppMainModule(b, app, root, target, optimize, policy);
     const vt_mod = armMod(b, b.path(vector_table_unit), target, optimize);
-    const sys_mod = armMod(b, b.path(system_init_unit), target, optimize);
-    applyBootOptions(b, app, sys_mod);
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    const fw_core_dep = workspace.dependency(b, "fw_core", dep_args);
+    const fw_arch_mod = workspace.dependency(b, "fw_arch_armv8m", dep_args).module("fw_arch_armv8m");
+    const ra8_hal_mod = workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal");
+    const fw_core_mod = fw_core_dep.module("fw_core");
+    const freestanding_mod = fw_core_dep.module("freestanding");
 
-    const entry_src = b.addWriteFiles().add("ra8_entry.zig",
+    const boot_opts_mod = createBootOptionsModule(b, app);
+    const tz_path = tz_init_unit orelse "libs/hal/ra8_hal/src/boot/trustzone_init.zig";
+    const tz_mod = armMod(b, b.path(tz_path), target, optimize);
+    tz_mod.addImport("boot_options", boot_opts_mod);
+    tz_mod.addImport("fw_core", fw_core_mod);
+    tz_mod.addImport("ra8_hal", ra8_hal_mod);
+    tz_mod.addImport("ra8_tz_secure_boot", workspace.dependency(b, "ra8_tz_secure_boot", dep_args).module("ra8_tz_secure_boot"));
+    if (resolveBoardModule(b, app.board, target, optimize)) |board| {
+        tz_mod.addImport("ra8_board", board.module);
+        tz_mod.addImport(board.concrete_name, board.module);
+    }
+
+    const sys_mod = armMod(b, b.path(system_init_unit), target, optimize);
+    sys_mod.addImport("ra8_mpu", workspace.dependency(b, "ra8_mpu", dep_args).module("ra8_mpu"));
+    sys_mod.addImport("ra8_hal", ra8_hal_mod);
+    sys_mod.addImport("trustzone_init", tz_mod);
+    sys_mod.addImport("boot_options", boot_opts_mod);
+
+    var src_buf: std.ArrayList(u8) = .empty;
+    src_buf.appendSlice(b.allocator,
         \\const app_main = @import("app_main");
         \\const vector_table = @import("vector_table");
         \\const system_init = @import("system_init");
+        \\const fw_core = @import("fw_core");
+        \\const fw_arch = @import("fw_arch_armv8m");
+        \\const ra8_hal = @import("ra8_hal");
+        \\const freestanding = @import("freestanding");
         \\const Startup = vector_table.BindStartup(app_main, system_init.systemInit);
-        \\comptime { Startup.exportVectors(); }
+        \\export fn ra8_isr_dispatch(slot: u16) callconv(.c) void {
+        \\    ra8_hal.abi.ra8_isr_dispatch(slot);
+        \\}
+        \\export fn ra8_systick_default() callconv(.c) void {
+        \\    fw_core.time.systickHandler();
+        \\}
+        \\comptime {
+        \\    _ = freestanding;
+        \\    _ = &fw_arch.exception.ra8_exception_report;
+        \\    _ = &fw_arch.exception.ra8_exception_report_nmi;
+        \\    Startup.exportVectors();
         \\
-    );
+    ) catch @panic("OOM");
+    for (extra_boot_units, 0..) |_, idx| {
+        src_buf.appendSlice(b.allocator, b.fmt("    _ = @import(\"boot_extra_{d}\");\n", .{idx})) catch @panic("OOM");
+    }
+    if (nsc_opts_opt != null) {
+        src_buf.appendSlice(b.allocator, "    _ = @import(\"ra8_nsc_unit\");\n") catch @panic("OOM");
+    }
+    if (uses_rtos) {
+        src_buf.appendSlice(b.allocator, "    _ = @import(\"rtos_runtime\");\n") catch @panic("OOM");
+    }
+    src_buf.appendSlice(b.allocator, "}\n") catch @panic("OOM");
+
+    const entry_src = b.addWriteFiles().add("ra8_entry.zig", src_buf.items);
     const entry_mod = armMod(b, entry_src, target, optimize);
     entry_mod.addImport("app_main", app_mod);
     entry_mod.addImport("vector_table", vt_mod);
     entry_mod.addImport("system_init", sys_mod);
+    entry_mod.addImport("fw_core", fw_core_mod);
+    entry_mod.addImport("fw_arch_armv8m", fw_arch_mod);
+    entry_mod.addImport("ra8_hal", ra8_hal_mod);
+    entry_mod.addImport("freestanding", freestanding_mod);
+
+    for (extra_boot_units, 0..) |unit_path, idx| {
+        const bmod = armMod(b, b.path(unit_path), target, optimize);
+        bmod.addImport("fw_arch_armv8m", fw_arch_mod);
+        bmod.addImport("ra8_hal", ra8_hal_mod);
+        bmod.addImport("fw_core", fw_core_mod);
+        entry_mod.addImport(b.fmt("boot_extra_{d}", .{idx}), bmod);
+    }
+    if (nsc_opts_opt) |nsc_opts| {
+        const nsc_mod = armMod(b, b.path("libs/security/ra8_nsc/src/root.zig"), target, optimize);
+        const options = b.addOptions();
+        options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
+        options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
+        options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
+        options.addOption(bool, "full_nsc_surface", nsc_opts.full_nsc_surface);
+        options.addOption([]const []const u8, "modules", nsc_opts.modules);
+        options.addOption(bool, "has_ra8_io", true);
+        nsc_mod.addOptions("nsc_options", options);
+        for ([_][]const u8{ "fw_core", "ra8_hal", "ra8_io", "ra8_board_ek_ra8d2", "ra8_net_pal", "fw_secure_app", "fw_wdt_supervisor" }) |name| {
+            nsc_mod.addImport(name, workspace.dependency(b, name, dep_args).module(name));
+        }
+        entry_mod.addImport("ra8_nsc_unit", nsc_mod);
+    }
+    if (uses_rtos) {
+        entry_mod.addImport("rtos_runtime", workspace.dependency(b, "fw_rtos", dep_args).module("rtos_runtime"));
+    }
+
     return b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(root) }),
         .root_module = entry_mod,
@@ -333,9 +432,10 @@ pub fn zigNscObject(
     options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
     options.addOption(bool, "full_nsc_surface", nsc_opts.full_nsc_surface);
     options.addOption([]const []const u8, "modules", nsc_opts.modules);
+    options.addOption(bool, "has_ra8_io", true);
     module.addOptions("nsc_options", options);
     const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
-    for ([_][]const u8{ "fw_core", "ra8_hal", "ra8_board_ek_ra8d2", "ra8_net_pal", "fw_secure_app" }) |name| {
+    for ([_][]const u8{ "fw_core", "ra8_hal", "ra8_io", "ra8_board_ek_ra8d2", "ra8_net_pal", "fw_secure_app", "fw_wdt_supervisor" }) |name| {
         module.addImport(name, workspace.dependency(b, name, dep_args).module(name));
     }
     return b.addObject(.{

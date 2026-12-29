@@ -7,15 +7,10 @@
 
 const std = @import("std");
 const camera = @import("c6_cam_camera.zig");
+const server = @import("c6_camera_server");
 
 pub const panic = std.debug.no_panic;
 
-comptime {
-    _ = camera;
-}
-
-extern fn c6_cam_app_run() callconv(.c) i32;
-
 pub fn main() void {
-    _ = c6_cam_app_run();
+    _ = server.app.run(camera.camera_ops);
 }

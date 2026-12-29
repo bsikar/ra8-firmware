@@ -14,8 +14,8 @@ const tag = "USBHMSC";
 inline fn g_usb_hmsc_state_ptr() *hmsc.HmscState {
     return @ptrCast(@alignCast(@import("usb_hmsc.zig").g_usb_hmsc_state_slot.ptr()));
 }
-extern fn ra8_delay_ms(ms: u32) void;
-extern fn ra8_time_ms() u32;
+const ra8_delay_ms = common.delayMs;
+const ra8_time_ms = common.timeMs;
 inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
     const target = @import("usb_irq.zig").ra8_usb_host_bus_reset;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;

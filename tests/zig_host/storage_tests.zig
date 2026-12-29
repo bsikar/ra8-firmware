@@ -74,8 +74,8 @@ pub fn wireSpecList(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs.root_module);
-        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs_mod);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io_mod);
         test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("fw_ftl", fw_ftl_mod);
         test_mod.addImport("ra8_sdmmc_spi", ctx.bundle.zig_archives.sdmmc_mod);

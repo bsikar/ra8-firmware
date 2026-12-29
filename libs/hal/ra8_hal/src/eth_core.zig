@@ -64,7 +64,7 @@ inline fn ra8_eth_link_status(_p0: *eth.Link) u16 {
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = common.delayMs;
 
 pub const eth_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_eth_core_eth_fn", null);
 pub const eth_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_core_eth_ctx", null);

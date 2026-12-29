@@ -80,7 +80,6 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
         mod.addImport("fw_tls", fw_tls.module("fw_tls"));
         mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
         const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
-        exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_crypto"));
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
         recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
@@ -157,8 +156,6 @@ fn wireStorageSpecialSuites(
     const ra8_wear_level = workspace.dependency(b, "ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.zig_optimize });
     const fw_cache_store_mod = workspace.dependency(b, "fw_cache_store", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_cache_store");
     const lx_nor_fake_ram_mod = mocks_support.createLxNorFakeRamModule(b, ctx.target, ctx.host_optimize, ra8_wear_level);
-    const lx_lib = ra8_wear_level.artifact("ra8_wear_level_nor");
-    const lx_fs_be_lib = ra8_wear_level.artifact("ra8_lx_fs_backend");
 
     const addStorageImports = struct {
         fn add(
@@ -209,9 +206,6 @@ fn wireStorageSpecialSuites(
         });
         addStorageImports(mod, ctx, fw_if_api_mod, if_ra8_vfs_mod, ra8_wear_level, fw_cache_store_mod, lx_nor_fake_ram_mod);
         const exe = b.addTest(.{ .name = "test_ra8_cache_store", .root_module = mod, .use_llvm = true, .use_lld = true });
-        exe.root_module.linkLibrary(lx_fs_be_lib);
-        exe.root_module.linkLibrary(lx_lib);
-        exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -229,8 +223,6 @@ fn wireStorageSpecialSuites(
         });
         addStorageImports(mod, ctx, fw_if_api_mod, if_ra8_vfs_mod, ra8_wear_level, fw_cache_store_mod, lx_nor_fake_ram_mod);
         const exe = b.addTest(.{ .name = "test_lx_fs_backend", .root_module = mod, .use_llvm = true, .use_lld = true });
-        exe.root_module.linkLibrary(lx_fs_be_lib);
-        exe.root_module.linkLibrary(lx_lib);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -248,8 +240,6 @@ fn wireStorageSpecialSuites(
         });
         addStorageImports(mod, ctx, fw_if_api_mod, if_ra8_vfs_mod, ra8_wear_level, fw_cache_store_mod, lx_nor_fake_ram_mod);
         const exe = b.addTest(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod, .use_llvm = true, .use_lld = true });
-        exe.root_module.linkLibrary(lx_fs_be_lib);
-        exe.root_module.linkLibrary(lx_lib);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -275,9 +265,6 @@ fn wireStorageSpecialSuites(
         demo_zig_mod.addImport("fw_cache_store", fw_cache_store_mod);
         mod.addImport("cache_store_demo", demo_zig_mod);
         const exe = b.addTest(.{ .name = "test_cache_store_demo", .root_module = mod, .use_llvm = true, .use_lld = true });
-        exe.root_module.linkLibrary(lx_fs_be_lib);
-        exe.root_module.linkLibrary(lx_lib);
-        exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

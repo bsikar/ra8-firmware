@@ -81,7 +81,7 @@ comptime {
 pub const ready_prompt_bytes = "ra8_net_provision: READY v1\r\n";
 
 /// Exported NUL-terminated prompt matching `extern const char k_ra8_net_provision_ready_prompt[]`.
-pub export const ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u8 =
+pub const ra8_net_provision_ready_prompt: [ready_prompt_bytes.len + 1]u8 =
     (ready_prompt_bytes ++ "\x00").*;
 
 /// Erase `bytes` using volatile writes so the compiler cannot elide dead stores.
@@ -274,11 +274,11 @@ pub fn receive(uart: ?*const Uart, timeout_ms: u32, out: *Credentials) u16 {
     return err;
 }
 
-pub export fn ra8_net_provision_clear(credentials: ?*Credentials) callconv(.c) void {
+pub fn ra8_net_provision_clear(credentials: ?*Credentials) callconv(.c) void {
     if (credentials) |c| c.clear();
 }
 
-pub export fn ra8_net_provision_parse(
+pub fn ra8_net_provision_parse(
     line: ?[*]const u8,
     line_length: usize,
     out: ?*Credentials,
@@ -289,7 +289,7 @@ pub export fn ra8_net_provision_parse(
     return parse(src[0..line_length], dst);
 }
 
-pub export fn ra8_net_provision_receive(
+pub fn ra8_net_provision_receive(
     uart: ?*const Uart,
     timeout_ms: u32,
     out: ?*Credentials,

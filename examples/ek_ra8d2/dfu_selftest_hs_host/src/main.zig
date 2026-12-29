@@ -348,7 +348,7 @@ fn dfu_host_worker(arg: u32) callconv(.c) void {
     }
 }
 
-export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     tx_kernel_up = true;
     _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &device_thread_name, @ptrCast(&dfu_device_worker), 0, &device_stack, dfu_thread_stack, dfu_dev_priority, dfu_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
@@ -383,6 +383,7 @@ fn dfu_setup_or_halt() void {
 pub fn main() noreturn {
     dfu_setup_or_halt();
     hal.isr.enableGlobals();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     dfu_panic_halt();
 }

@@ -32,7 +32,9 @@ const Ra8DrwRect = extern struct {
     color_argb8888: u32,
 };
 
-extern fn ra8_drw_get_hwrevision(out_rev: *u32) callconv(.c) Ra8Err;
+fn ra8_drw_get_hwrevision(out_rev: *u32) Ra8Err {
+    return hal.abi.ra8_drw_get_hwrevision(out_rev);
+}
 
 const drw_demo_ok_msg = "drw: fill match=Y\r\n";
 const drw_demo_bad_msg = "drw: fill match=N\r\n";

@@ -44,18 +44,18 @@ const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
-fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
+pub fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("sci_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SciCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_sci_init(channel, &local_cfg);
 }
 
-fn sciPutc(channel: u8, byte: u8) callconv(.c) abi.Err {
+pub fn sciPutc(channel: u8, byte: u8) callconv(.c) abi.Err {
     return ra8_sci_putc_polling(channel, byte);
 }
 
-fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
+pub fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
     const out_ptr = out_byte orelse return nullErr("sci_getc: out_byte");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.invalid_arg;
     var local_byte: u8 = 0;
@@ -65,7 +65,7 @@ fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
     return abi.ok;
 }
 
-fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
+pub fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("iic_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.I3cCfg))) return abi.invalid_arg;
     var local = cfg_ptr.*;
@@ -73,26 +73,26 @@ fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
     return ra8_i3c_init(channel, &local);
 }
 
-fn iicWrite(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32) callconv(.c) abi.Err {
+pub fn iicWrite(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32) callconv(.c) abi.Err {
     const data_ptr = data orelse return nullErr("iic_write: data");
     if (!cmse.nsRangeR(data_ptr, len)) return abi.invalid_arg;
     return ra8_i3c_write(channel, target_7b, data_ptr, len, false);
 }
 
-fn iicRead(channel: u8, target_7b: u8, out_buf: ?[*]u8, len: u32) callconv(.c) abi.Err {
+pub fn iicRead(channel: u8, target_7b: u8, out_buf: ?[*]u8, len: u32) callconv(.c) abi.Err {
     const buf_ptr = out_buf orelse return nullErr("iic_read: out_buf");
     if (!cmse.nsRangeRW(buf_ptr, len)) return abi.invalid_arg;
     return ra8_i3c_read(channel, target_7b, buf_ptr, len, false);
 }
 
-fn spiInit(channel: u8, cfg: ?*const abi.SpiCfg) callconv(.c) abi.Err {
+pub fn spiInit(channel: u8, cfg: ?*const abi.SpiCfg) callconv(.c) abi.Err {
     const cfg_ptr = cfg orelse return nullErr("spi_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SpiCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_spi_init(channel, &local_cfg);
 }
 
-fn spiXfer8(channel: u8, tx: u8, rx: ?*u8) callconv(.c) abi.Err {
+pub fn spiXfer8(channel: u8, tx: u8, rx: ?*u8) callconv(.c) abi.Err {
     if (rx) |rx_ptr| {
         if (!cmse.nsRangeRW(rx_ptr, @sizeOf(u8))) return abi.invalid_arg;
         var local_rx: u8 = 0;
@@ -119,7 +119,7 @@ fn spiByteSpan(bytes_per_unit: u8, len: u32) ?u32 {
     return @truncate(span);
 }
 
-fn spiWrite(channel: u8, tx: ?*const anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err {
+pub fn spiWrite(channel: u8, tx: ?*const anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err {
     if (len > 0) {
         if (abi.checkNullPtr(tx, s_tag, "spi_write: tx")) |err| return err;
         const bpu = spiUnitBytes(bit_width);
@@ -130,7 +130,7 @@ fn spiWrite(channel: u8, tx: ?*const anyopaque, len: u32, bit_width: u8) callcon
     return ra8_spi_write(channel, tx, len, bit_width);
 }
 
-fn spiRead(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err {
+pub fn spiRead(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err {
     if (len > 0) {
         if (abi.checkNullPtr(rx, s_tag, "spi_read: rx")) |err| return err;
         const bpu = spiUnitBytes(bit_width);
@@ -141,7 +141,7 @@ fn spiRead(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) a
     return ra8_spi_read(channel, rx, len, bit_width);
 }
 
-fn spiWriteRead(ch_bw: u32, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32) callconv(.c) abi.Err {
+pub fn spiWriteRead(ch_bw: u32, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32) callconv(.c) abi.Err {
     const channel: u8 = @truncate(ch_bw & ra8_nsc_spi_byte_msk);
     const bit_width: u8 = @truncate((ch_bw >> ra8_nsc_spi_bw_shift) & ra8_nsc_spi_byte_msk);
     if (len > 0) {
@@ -156,11 +156,11 @@ fn spiWriteRead(ch_bw: u32, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32) ca
     return ra8_spi_write_read(channel, tx, rx, len, bit_width);
 }
 
-fn usbInit(speed: u8) callconv(.c) abi.Err {
+pub fn usbInit(speed: u8) callconv(.c) abi.Err {
     return ra8_usb_device_init(speed);
 }
 
-fn usbAttach(speed: u8, attached: bool) callconv(.c) abi.Err {
+pub fn usbAttach(speed: u8, attached: bool) callconv(.c) abi.Err {
     return ra8_usb_device_attach(speed, attached);
 }
 

@@ -22,6 +22,8 @@ pub const Host = types.Host;
 pub const HostCfg = types.HostCfg;
 
 pub const writeLoop = stream_impl.writeLoop;
+pub const CloseHook = fs_common.CloseHook;
+pub const setCloseHook = fs_common.setCloseHook;
 pub const closeFd = fs_common.closeFd;
 pub const closeFdPreserve = fs_common.closeFdPreserve;
 pub const rootAliasClassify = fs_common.rootAliasClassify;

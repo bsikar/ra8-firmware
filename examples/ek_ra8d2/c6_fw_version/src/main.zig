@@ -144,7 +144,7 @@ fn c6FwverWorkerEntry(thread_input: u32) callconv(.c) void {
     c6FwverHeartbeat(passed);
 }
 
-pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = c6_fwver_pclka_hz,
@@ -163,6 +163,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     con.c6_fwver_print_banner(c6_fwver_cpuclk_hz, c6_fwver_pclka_hz);
     con.c6_fwver_puts("c6_fwver: entering ThreadX; port init runs from tx_application_define\r\n");
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     c6FwverPanicHalt();
 }

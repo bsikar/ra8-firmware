@@ -7,6 +7,7 @@ const io = @import("ra8_io");
 const hal = @import("ra8_hal");
 const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
+const if_ra8_vfs = @import("if_ra8_vfs");
 
 const uart_chan: u8 = 8;
 const console_baud_val: u32 = 115200;
@@ -96,25 +97,57 @@ const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
 const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
 const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
-extern fn fw_fs_ra8_vfs_init(out: *FwFs, state: *FwFsRa8VfsState, cfg: *const FwFsRa8VfsCfg) callconv(.c) Ra8Err;
-extern fn fw_fs_get_caps(fs: *const FwFs, out: *FwFsCaps) callconv(.c) Ra8Err;
-extern fn fw_fs_mkdir(names: *const FwFsNamespace, path: [*:0]const u8) callconv(.c) Ra8Err;
-extern fn fw_fs_stat(names: *const FwFsNamespace, path: [*:0]const u8, out: *FwFsStat) callconv(.c) Ra8Err;
-extern fn fw_fs_unlink(names: *const FwFsNamespace, path: [*:0]const u8) callconv(.c) Ra8Err;
-extern fn fw_fs_open(streams: *const FwFsNamespace, path: [*:0]const u8, mode: u8, file: *FwFsFile, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) Ra8Err;
-extern fn fw_fs_read(file: *FwFsFile, dst: [*]u8, cap: u32, out_read: *u32) callconv(.c) Ra8Err;
-extern fn fw_fs_write(file: *FwFsFile, source: [*]const u8, length: u32, out_written: *u32) callconv(.c) Ra8Err;
+inline fn fw_fs_ra8_vfs_init(out: *FwFs, state: *FwFsRa8VfsState, cfg: *const FwFsRa8VfsCfg) Ra8Err {
+    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(@alignCast(out)), @ptrCast(@alignCast(state)), @ptrCast(@alignCast(cfg)));
+}
+inline fn fw_fs_get_caps(fs_obj: *const FwFs, out: *FwFsCaps) Ra8Err {
+    return if_api.fs.abi.fw_fs_get_caps(@ptrCast(@alignCast(fs_obj)), @ptrCast(@alignCast(out)));
+}
+inline fn fw_fs_mkdir(names: *const FwFsNamespace, path: [*:0]const u8) Ra8Err {
+    return if_api.fs.abi.fw_fs_mkdir(@ptrCast(@alignCast(names)), path);
+}
+inline fn fw_fs_stat(names: *const FwFsNamespace, path: [*:0]const u8, out: *FwFsStat) Ra8Err {
+    return if_api.fs.abi.fw_fs_stat(@ptrCast(@alignCast(names)), path, @ptrCast(@alignCast(out)));
+}
+inline fn fw_fs_unlink(names: *const FwFsNamespace, path: [*:0]const u8) Ra8Err {
+    return if_api.fs.abi.fw_fs_unlink(@ptrCast(@alignCast(names)), path);
+}
+inline fn fw_fs_open(streams: *const FwFsNamespace, path: [*:0]const u8, mode: u8, file: *FwFsFile, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_open(@ptrCast(@alignCast(streams)), path, mode, @ptrCast(@alignCast(file)), workspace, workspace_size);
+}
+inline fn fw_fs_read(file: *FwFsFile, dst: [*]u8, cap: u32, out_read: *u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_read(@ptrCast(@alignCast(file)), dst, cap, out_read);
+}
+inline fn fw_fs_write(file: *FwFsFile, source: [*]const u8, length: u32, out_written: *u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_write(@ptrCast(@alignCast(file)), source, length, out_written);
+}
 inline fn fw_fs_close(file: *FwFsFile) Ra8Err {
     return if_api.fs.abi.fw_fs_close(@ptrCast(@alignCast(file)));
 }
-extern fn fw_fs_dir_open(names: *const FwFsNamespace, path: [*:0]const u8, directory: *FwFsDir, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) Ra8Err;
-extern fn fw_fs_dir_next(directory: *FwFsDir, out: *FwFsDirentValue, out_entry: *bool) callconv(.c) Ra8Err;
-extern fn fw_fs_dir_close(directory: *FwFsDir) callconv(.c) Ra8Err;
-extern fn fw_fs_transaction_begin(port: *const FwFsNamespace, destination: [*:0]const u8, policy: u8, transaction: *FwFsTransaction, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) Ra8Err;
-extern fn fw_fs_transaction_write(transaction: *FwFsTransaction, source: [*]const u8, length: u32, out_written: *u32) callconv(.c) Ra8Err;
-extern fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?*const fn (?*anyopaque, *FwFsFile) callconv(.c) Ra8Err, validator_ctx: ?*anyopaque) callconv(.c) Ra8Err;
-extern fn fw_fs_transaction_commit(transaction: *FwFsTransaction, out_published: *bool) callconv(.c) Ra8Err;
-extern fn fw_fs_transaction_abort(transaction: *FwFsTransaction) callconv(.c) Ra8Err;
+inline fn fw_fs_dir_open(names: *const FwFsNamespace, path: [*:0]const u8, directory: *FwFsDir, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_dir_open(@ptrCast(@alignCast(names)), path, @ptrCast(@alignCast(directory)), workspace, workspace_size);
+}
+inline fn fw_fs_dir_next(directory: *FwFsDir, out: *FwFsDirentValue, out_entry: *bool) Ra8Err {
+    return if_api.fs.abi.fw_fs_dir_next(@ptrCast(@alignCast(directory)), @ptrCast(@alignCast(out)), @ptrCast(out_entry));
+}
+inline fn fw_fs_dir_close(directory: *FwFsDir) Ra8Err {
+    return if_api.fs.abi.fw_fs_dir_close(@ptrCast(@alignCast(directory)));
+}
+inline fn fw_fs_transaction_begin(port: *const FwFsNamespace, destination: [*:0]const u8, policy: u8, transaction: *FwFsTransaction, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_transaction_begin(@ptrCast(@alignCast(port)), destination, policy, @ptrCast(@alignCast(transaction)), workspace, workspace_size);
+}
+inline fn fw_fs_transaction_write(transaction: *FwFsTransaction, source: [*]const u8, length: u32, out_written: *u32) Ra8Err {
+    return if_api.fs.abi.fw_fs_transaction_write(@ptrCast(@alignCast(transaction)), source, length, out_written);
+}
+inline fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?*const fn (?*anyopaque, *FwFsFile) callconv(.c) Ra8Err, validator_ctx: ?*anyopaque) Ra8Err {
+    return if_api.fs.abi.fw_fs_transaction_validate(@ptrCast(@alignCast(transaction)), @ptrCast(validator), validator_ctx);
+}
+inline fn fw_fs_transaction_commit(transaction: *FwFsTransaction, out_published: *bool) Ra8Err {
+    return if_api.fs.abi.fw_fs_transaction_commit(@ptrCast(@alignCast(transaction)), @ptrCast(out_published));
+}
+inline fn fw_fs_transaction_abort(transaction: *FwFsTransaction) Ra8Err {
+    return if_api.fs.abi.fw_fs_transaction_abort(@ptrCast(@alignCast(transaction)));
+}
 
 const payload = [_]u8{ 0x52, 0x41, 0x38, 0x2D, 0x56, 0x46, 0x53 };
 const staged_val = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };

@@ -201,7 +201,7 @@ fn hostWorker(_: u32) callconv(.c) void {
     }
 }
 
-pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
+fn txApplicationDefine(_: ?*anyopaque) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
     _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&active_sem)), @ptrCast(&sem_name), 0);
@@ -231,6 +231,7 @@ pub fn main() void {
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
 
     abi.ra8_isr_globals_enable();
+    tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
     panicHalt();
 }

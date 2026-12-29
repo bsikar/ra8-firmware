@@ -7,12 +7,7 @@
 const std = @import("std");
 const ethosu = @import("ra8_ethosu");
 
-const Job = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [8]u64 = @splat(0),
-};
+const Job = ethosu.Job;
 
 const ok: u16 = 0;
 const err_hw: u16 = 0x0201;
@@ -40,30 +35,37 @@ fn resetMocks() void {
     wait_calls = 0;
     log_errors = 0;
     last_job = .{};
+    ethosu.setHooks(.{
+        .npu_init = &mockNpuInit,
+        .npu_submit = &mockNpuSubmit,
+        .npu_run = &mockNpuRun,
+        .npu_wait = &mockNpuWait,
+        .log_error = &mockLogError,
+    });
 }
 
-export fn ra8_npu_init() callconv(.c) u16 {
+fn mockNpuInit() u16 {
     init_calls += 1;
     return init_rc;
 }
 
-export fn ra8_npu_submit(job: *const Job) callconv(.c) u16 {
+fn mockNpuSubmit(job: *const Job) u16 {
     submit_calls += 1;
     last_job = job.*;
     return submit_rc;
 }
 
-export fn ra8_npu_run() callconv(.c) u16 {
+fn mockNpuRun() u16 {
     run_calls += 1;
     return run_rc;
 }
 
-export fn ra8_npu_wait() callconv(.c) u16 {
+fn mockNpuWait() u16 {
     wait_calls += 1;
     return wait_rc;
 }
 
-export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {
+fn mockLogError(_: [*:0]const u8, _: [*:0]const u8) void {
     log_errors += 1;
 }
 

@@ -34,12 +34,6 @@ pub const abi = struct {
     }
 };
 
-comptime {
-    if (!@import("builtin").is_test) {
-        _ = @import("compat_exports.zig");
-    }
-}
-
 test "fw_ov5640 facade exposes JpegStatus matching internal core" {
     const testing = @import("std").testing;
     try testing.expectEqual(@sizeOf(core.JpegStatus), @sizeOf(JpegStatus));

@@ -58,11 +58,19 @@ pub fn mapErrno(value: c_int) t.Ra8Err {
     return t.ra8_fail;
 }
 
+pub const CloseHook = *const fn (fd: c_int) c_int;
+var s_close_hook: ?CloseHook = null;
+
+pub fn setCloseHook(hook: ?CloseHook) void {
+    s_close_hook = hook;
+}
+
 pub fn closeFd(fd: *c_int) t.Ra8Err {
     const value = fd.*;
     fd.* = -1;
     if (value < 0) return t.ra8_err_invalid_state;
-    if (std.posix.system.close(value) != 0) return mapErrno(std.posix.system._errno().*);
+    const rc = if (s_close_hook) |hook| hook(value) else std.posix.system.close(value);
+    if (rc != 0) return mapErrno(std.posix.system._errno().*);
     return t.ra8_ok;
 }
 

@@ -8,6 +8,7 @@ const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types");
+const posix_runtime = @import("posix_runtime");
 
 var g_pass: i32 = 0;
 var g_fail: i32 = 0;
@@ -152,7 +153,7 @@ fn runTests(_: nt.ULONG) callconv(.c) void {
     std.process.exit(if (g_fail == 0) 0 else 1);
 }
 
-pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
+fn appDefine(_: ?*anyopaque) void {
     _ = nt._txe_thread_create(
         &app_thread,
         @constCast("app"),
@@ -169,5 +170,6 @@ pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
 }
 
 pub fn main() void {
+    posix_runtime.setAppDefine(&appDefine);
     nt._tx_initialize_kernel_enter();
 }

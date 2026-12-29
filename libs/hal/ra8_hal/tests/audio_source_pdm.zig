@@ -10,11 +10,12 @@ const std = @import("std");
 const pdm = @import("audio_source_pdm");
 const abi = pdm.abi;
 
-extern fn fw_audio_source_get_info(source: ?*abi.Source, out_info: ?*abi.Info) callconv(.c) u16;
-extern fn fw_audio_source_capture(source: ?*abi.Source, buffer: ?*const abi.Buffer, out_frame: ?*abi.Frame) callconv(.c) u16;
-extern fn fw_audio_source_stream_start(source: ?*abi.Source, buffer: ?*const abi.Buffer, callback: ?abi.FrameCallback, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn fw_audio_source_stop(source: ?*abi.Source) callconv(.c) u16;
-extern fn fw_audio_frame_validate(frame: ?*const abi.Frame) callconv(.c) u16;
+const fw_audio = @import("fw_audio");
+const fw_audio_source_get_info = fw_audio.sourceGetInfo;
+const fw_audio_source_capture = fw_audio.sourceCapture;
+const fw_audio_source_stream_start = fw_audio.sourceStreamStart;
+const fw_audio_source_stop = fw_audio.sourceStop;
+const fw_audio_frame_validate = fw_audio.frameValidate;
 
 const err_invalid_arg: u16 = 0x103;
 const err_hw_init_failed: u16 = 0x201;
@@ -57,38 +58,50 @@ var hal: Hal = .{};
 
 fn resetHal() void {
     hal = .{};
+    pdm.setHooks(.{
+        .pdm_init = &mockPdmInit,
+        .pdm_deinit = &mockPdmDeinit,
+        .pdm_configure = &mockPdmConfigure,
+        .pdm_start = &mockPdmStart,
+        .pdm_read_enable = &mockPdmReadEnable,
+        .pdm_read = &mockPdmRead,
+        .pdm_stream_enable = &mockPdmStreamEnable,
+        .pdm_stop = &mockPdmStop,
+        .time_ms = &mockTimeMs,
+        .delay_ms = &mockDelayMs,
+    });
 }
 
-export fn ra8_pdm_init() u16 {
+fn mockPdmInit() u16 {
     hal.init_calls += 1;
     return hal.init_status;
 }
 
-export fn ra8_pdm_deinit() u16 {
+fn mockPdmDeinit() u16 {
     hal.deinit_calls += 1;
     return hal.deinit_status;
 }
 
-export fn ra8_pdm_configure(ch: u8, cfg: *const pdm.PdmChannelCfg) u16 {
+fn mockPdmConfigure(ch: u8, cfg: *const pdm.PdmChannelCfg) u16 {
     hal.configure_calls += 1;
     hal.seen_channel = ch;
     hal.seen_cfg_sinc_order = cfg.sinc_order;
     return hal.configure_status;
 }
 
-export fn ra8_pdm_start(ch: u8) u16 {
+fn mockPdmStart(ch: u8) u16 {
     _ = ch;
     hal.start_calls += 1;
     return hal.start_status;
 }
 
-export fn ra8_pdm_read_enable(ch: u8) u16 {
+fn mockPdmReadEnable(ch: u8) u16 {
     _ = ch;
     hal.read_enable_calls += 1;
     return hal.read_enable_status;
 }
 
-export fn ra8_pdm_read(ch: u8, out: [*]i32, max: u32, out_count: *u32) u16 {
+fn mockPdmRead(ch: u8, out: [*]i32, max: u32, out_count: *u32) u16 {
     _ = ch;
     hal.read_calls += 1;
     if (hal.read_status != 0) {
@@ -105,7 +118,7 @@ export fn ra8_pdm_read(ch: u8, out: [*]i32, max: u32, out_count: *u32) u16 {
     return 0;
 }
 
-export fn ra8_pdm_stream_enable(
+fn mockPdmStreamEnable(
     ch: u8,
     callback: ?pdm.PdmDataCallback,
     ctx: ?*anyopaque,
@@ -120,17 +133,17 @@ export fn ra8_pdm_stream_enable(
     return 0;
 }
 
-export fn ra8_pdm_stop(ch: u8) u16 {
+fn mockPdmStop(ch: u8) u16 {
     _ = ch;
     hal.stop_calls += 1;
     return hal.stop_status;
 }
 
-export fn ra8_time_ms() u32 {
+fn mockTimeMs() u32 {
     return hal.now_ms;
 }
 
-export fn ra8_delay_ms(ms: u32) void {
+fn mockDelayMs(ms: u32) void {
     hal.delays += 1;
     hal.last_delay_ms = ms;
 }

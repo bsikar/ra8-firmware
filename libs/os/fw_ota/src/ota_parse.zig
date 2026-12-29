@@ -8,9 +8,22 @@ const impl = @import("internal/root.zig");
 
 pub const internal = impl;
 
-const compat = @import("compat_exports.zig");
-pub const setErrorLogHook = compat.setErrorLogHook;
-const emitError = compat.emitError;
+const fw_core = @import("fw_core");
+
+pub const ErrorLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
+var error_log_hook: ?ErrorLogFn = null;
+
+pub fn setErrorLogHook(hook: ?ErrorLogFn) void {
+    error_log_hook = hook;
+}
+
+fn emitError(tag_str: [*:0]const u8, message: [*:0]const u8) void {
+    if (error_log_hook) |hook| {
+        hook(tag_str, message);
+        return;
+    }
+    fw_core.log.emitError(tag_str, message);
+}
 const tag = "fw_ota";
 
 fn refuseNull(message: [:0]const u8) u16 {

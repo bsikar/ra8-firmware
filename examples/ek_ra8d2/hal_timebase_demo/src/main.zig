@@ -4,6 +4,7 @@
 //! HAL SysTick + DWT timebase demo for EK-RA8D2 (SCI8 @ 115200).
 
 const core = @import("fw_core");
+const arch = @import("fw_arch_armv8m");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
@@ -23,11 +24,11 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: *u32) callconv(.c) i32;
-extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) i32;
-extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
-extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
-extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
+const ra8_systick_reload_for = arch.systick.reloadForCode;
+const ra8_systick_configure = arch.systick.configure;
+const ra8_dwt_cyccnt_enable = arch.systick.dwtCyccntEnable;
+const ra8_dwt_cyccnt_reset = arch.systick.dwtCyccntReset;
+const ra8_dwt_cyccnt_read = arch.systick.dwtCyccntRead;
 
 fn demoPanicHalt() noreturn {
     while (true) {

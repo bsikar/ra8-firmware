@@ -23,7 +23,9 @@ const Ra8CanfdFrame = extern struct {
     data: [64]u8 = @splat(0),
 };
 
-extern fn ra8_canfd_init(ch: u8) callconv(.c) u16;
+fn ra8_canfd_init(ch: u8) u16 {
+    return hal.abi.ra8_canfd_init(ch);
+}
 const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
 const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
 const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;

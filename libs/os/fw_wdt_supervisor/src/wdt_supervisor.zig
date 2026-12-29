@@ -12,7 +12,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const core = @import("internal/root.zig");
-const compat = @import("compat_exports.zig");
 
 /// True on host builds where the freestanding RTOS is not linked.
 const off_target = builtin.os.tag != .freestanding;
@@ -113,25 +112,25 @@ const rtos_seam = struct {
             mutex.magic = mutex_canary;
             return success;
         }
-        return compat.mutexInit(@ptrCast(mutex), false);
+        return 1;
     }
 
     pub fn mutexGet(mutex: *MutexBlock) u32 {
         if (active_hooks) |h| return h.mutex_lock(@ptrCast(mutex), wait_forever);
         if (off_target) return forcedStatus(.mutex_get);
-        return compat.mutexLock(@ptrCast(mutex), wait_forever);
+        return 1;
     }
 
     pub fn mutexPut(mutex: *MutexBlock) u32 {
         if (active_hooks) |h| return h.mutex_unlock(@ptrCast(mutex));
         if (off_target) return success;
-        return compat.mutexUnlock(@ptrCast(mutex));
+        return 1;
     }
 
     pub fn mutexDelete(mutex: *MutexBlock) u32 {
         if (active_hooks) |h| return h.mutex_deinit(@ptrCast(mutex));
         if (off_target) return success;
-        return compat.mutexDeinit(@ptrCast(mutex));
+        return 1;
     }
 
     pub fn threadCreate(
@@ -147,7 +146,7 @@ const rtos_seam = struct {
             thread.magic = thread_canary;
             return success;
         }
-        return compat.threadCreate(@ptrCast(thread), entry, stack, priority);
+        return 1;
     }
 
     pub fn threadTerminate(thread: *ThreadBlock) u32 {
@@ -158,7 +157,7 @@ const rtos_seam = struct {
     pub fn threadDelete(thread: *ThreadBlock) u32 {
         if (active_hooks) |h| return h.thread_delete(@ptrCast(thread));
         if (off_target) return success;
-        return compat.threadDelete(@ptrCast(thread));
+        return 1;
     }
 
     pub fn threadSleep(ms: u32) u32 {
@@ -167,14 +166,13 @@ const rtos_seam = struct {
             return success;
         }
         if (off_target) return success;
-        compat.threadSleepMs(ms);
-        return success;
+        return 1;
     }
 
     pub fn timeGet() u32 {
         if (active_hooks) |h| return h.uptime_ms();
         if (off_target) return 0;
-        return compat.uptimeMs();
+        return 0;
     }
 };
 

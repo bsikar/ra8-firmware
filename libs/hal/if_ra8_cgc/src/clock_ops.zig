@@ -6,7 +6,6 @@
 //! unit tests exercise all clock/gating paths without external HAL archives.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const abi = @import("clock_map_unit");
 const fw_clock = @import("fw_if_api").clock;
 const ra8_hal = @import("ra8_hal");
@@ -47,19 +46,16 @@ pub const Backend = struct {
     const hal_vtable: VTable = .{
         .get_clock_hz = struct {
             fn f(_: *anyopaque, domain: u8, out_hz: *u32) ErrCode {
-                if (comptime builtin.is_test) return Err.not_supported;
                 return hal.ra8_cgc_get_clock_hz(domain, out_hz);
             }
         }.f,
         .mstp_enable = struct {
             fn f(_: *anyopaque, gate: u16) ErrCode {
-                if (comptime builtin.is_test) return Err.not_supported;
                 return hal.ra8_mstp_enable(gate);
             }
         }.f,
         .mstp_disable = struct {
             fn f(_: *anyopaque, gate: u16) ErrCode {
-                if (comptime builtin.is_test) return Err.not_supported;
                 return hal.ra8_mstp_disable(gate);
             }
         }.f,

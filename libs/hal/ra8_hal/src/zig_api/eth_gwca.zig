@@ -26,16 +26,22 @@ pub const step_fail_4: u32 = 0x14;
 pub const step_fail_5: u32 = 0x15;
 pub const step_fail_6: u32 = 0x16;
 
-pub extern var g_ra8_eth_gwca_open_step: u32;
-pub extern var g_ra8_eth_gwca_pre_step: u32;
-pub extern var g_ra8_eth_gwca_bring_up_step: u32;
+pub fn openStep() u32 {
+    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_open_step_slot.ptr().*;
+}
+pub fn preStep() u32 {
+    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_pre_step_slot.ptr().*;
+}
+pub fn bringUpStep() u32 {
+    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_bring_up_step_slot.ptr().*;
+}
 
 const gwca_q_unit = @import("../eth_gwca_queue.zig");
 pub fn setLinkfixEntry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) void {
     const e = entry orelse return;
     gwca_q_unit.setLinkfixEntry(@ptrCast(@alignCast(e)), chain_head);
 }
-pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) ?[*]u8 {
+pub fn decodePtr(desc: ?*const volatile anyopaque) ?[*]u8 {
     const d: ?*const volatile Desc = if (desc) |p| @ptrCast(@alignCast(p)) else null;
     return gwca_q_unit.decodePtr(d);
 }

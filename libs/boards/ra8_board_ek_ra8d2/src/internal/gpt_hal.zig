@@ -25,7 +25,7 @@ pub fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque
     return fw_if_abi.fw_pwm_bind(pwm, iface, ctx);
 }
 pub fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) ErrCode {
-    if (comptime builtin.is_test) {
+    if (comptime builtin.is_test and !@import("build_config").has_ra8_io) {
         return @extern(*const fn (u16, u8, [*:0]const u8) callconv(.c) ErrCode, .{ .name = "ra8_pfs_route_peripheral" })(pin, psel, owner);
     }
     return @import("ra8_hal").abi.ra8_pfs_route_peripheral(pin, psel, owner);

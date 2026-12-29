@@ -18,7 +18,9 @@ pub const panic = std.debug.no_panic;
 const ok: u16 = 0;
 const baud: u32 = 115_200;
 
-extern fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) callconv(.c) f64;
+fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) f64 {
+    return hal.abi.ra8_fpu_dp_madd(a, b, c);
+}
 
 pub export var g_sysdiag_dlm_lifecycle: u32 = 0;
 pub export var g_sysdiag_hw_probe: u32 = 0;

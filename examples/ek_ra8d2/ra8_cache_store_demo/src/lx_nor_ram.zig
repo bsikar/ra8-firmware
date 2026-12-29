@@ -70,7 +70,7 @@ fn ramBlockErasedVerify(block: Ulong) callconv(.c) u32 {
     return lx_success;
 }
 
-pub export fn lx_nor_ram_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
+pub fn lx_nor_ram_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
     const nf = nor_flash orelse return lx_error;
     nf.lx_nor_flash_base_address = &ram_backing;
     nf.lx_nor_flash_total_blocks = lx_nor_ram_total_blocks;
@@ -83,6 +83,6 @@ pub export fn lx_nor_ram_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
     return lx_success;
 }
 
-pub export fn lx_nor_ram_wipe() callconv(.c) void {
+pub fn lx_nor_ram_wipe() void {
     ram_backing = @splat(lx_nor_ram_erased);
 }

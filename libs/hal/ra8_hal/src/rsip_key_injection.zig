@@ -9,7 +9,7 @@ const ki = @import("internal/rsip_key_injection.zig");
 const tag: [:0]const u8 = "RSIP_KI";
 const guarded = options.insecure_stub_crypto or options.off_target;
 
-extern fn fw_ct_equal(a: *const anyopaque, b: *const anyopaque, len: usize) bool;
+const fw_ct_equal = common.ctEqual;
 
 const Hw = struct {
     pub fn ctEqual(_: Hw, a: [*]const u8, b: [*]const u8, len: usize) bool {

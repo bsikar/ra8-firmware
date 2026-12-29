@@ -99,13 +99,27 @@ const Report = struct {
     pass: bool = false,
 };
 
-extern fn ra8_npu_read_config(out_config: *u32) callconv(.c) u16;
-extern fn ra8_npu_read_prot(out_prot: *u32) callconv(.c) u16;
-extern fn ra8_npu_read_qread(out_qread: *u32) callconv(.c) u16;
-extern fn ra8_npu_read_status(out: *Ra8NpuStatus) callconv(.c) u16;
-extern fn ra8_npu_clear_irq() callconv(.c) u16;
-extern fn ra8_npu_arena_bytes(blob: [*]const u8, blob_bytes: u32, out_bytes: *u32) callconv(.c) u16;
-extern fn ra8_npu_load(blob: [*]const u8, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) callconv(.c) u16;
+fn ra8_npu_read_config(out_config: *u32) u16 {
+    return hal.abi.ra8_npu_read_config(out_config);
+}
+fn ra8_npu_read_prot(out_prot: *u32) u16 {
+    return hal.abi.ra8_npu_read_prot(out_prot);
+}
+fn ra8_npu_read_qread(out_qread: *u32) u16 {
+    return hal.abi.ra8_npu_read_qread(out_qread);
+}
+fn ra8_npu_read_status(out: *Ra8NpuStatus) u16 {
+    return hal.abi.ra8_npu_read_status(out);
+}
+fn ra8_npu_clear_irq() u16 {
+    return hal.abi.ra8_npu_clear_irq();
+}
+fn ra8_npu_arena_bytes(blob: [*]const u8, blob_bytes: u32, out_bytes: *u32) u16 {
+    return hal.abi.ra8_npu_arena_bytes(@ptrCast(blob), blob_bytes, out_bytes);
+}
+fn ra8_npu_load(blob: [*]const u8, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) u16 {
+    return hal.abi.ra8_npu_load(@ptrCast(blob), blob_bytes, arena, out_job);
+}
 
 var npu_arena: [arena_bytes]u8 align(arena_align) = @splat(0);
 var raw_q8_input: [tensor_len]i32 align(arena_align) = @splat(0);

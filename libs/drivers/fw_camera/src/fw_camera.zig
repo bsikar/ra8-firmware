@@ -36,15 +36,6 @@ pub const fw_camera_source_memory_init = source_memory.fw_camera_source_memory_i
 pub const fw_camera_codec_passthrough_init = codec_passthrough.fw_camera_codec_passthrough_init;
 pub const fw_camera_codec_jpeg_sw_init = codec_jpeg_sw.fw_camera_codec_jpeg_sw_init;
 
-pub const compat = @import("compat_exports.zig");
-pub const CeuHooks = compat.CeuHooks;
-pub const setCeuHooks = compat.setCeuHooks;
-pub const resetCeuHooks = compat.resetCeuHooks;
-pub const ceuWaitForFrame = compat.ceuWaitForFrame;
-pub const fw_camera_source_ceu_init = compat.ceuSourceInit;
-// Temporary compat alias for W5B tests/misc/tests/{ra8_camera,ra8_ceu_cov}.zig.
-pub const priv_cam_ceu_wait_for_frame = compat.ceuWaitForFrame;
-
 test "fw_camera facade matches internal ABI layout" {
     const testing = @import("std").testing;
     try testing.expectEqual(@sizeOf(core.Buffer), @sizeOf(Buffer));

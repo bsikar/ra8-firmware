@@ -174,19 +174,19 @@ fn checkBackpressure() u16 {
 fn checkGuards() u16 {
     pattern(&tx, npf_len_small, npf_fill_probe);
 
-    if (@extern(*const fn (?[*]const u8, u16) callconv(.c) u16, .{ .name = "ra8_net_pal_send_frame" })(null, npf_len_small) != null_ptr) return invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(null, npf_len_small) != null_ptr) return invalid_arg;
     if (net_pal.abi.ra8_net_pal_send_frame(&tx, npf_len_zero) != invalid_arg) return invalid_arg;
     if (net_pal.abi.ra8_net_pal_send_frame(&tx, @intCast(ra8_net_pal_frame_max + 1)) != invalid_arg) {
         return invalid_arg;
     }
 
     var len: u16 = @intCast(ra8_net_pal_frame_max);
-    if (@extern(*const fn (?[*]u8, ?*u16) callconv(.c) u16, .{ .name = "ra8_net_pal_recv_frame" })(null, &len) != null_ptr) return invalid_arg;
-    if (@extern(*const fn (?[*]u8, ?*u16) callconv(.c) u16, .{ .name = "ra8_net_pal_recv_frame" })(&rx, null) != null_ptr) return invalid_arg;
+    if (net_pal.abi.ra8_net_pal_recv_frame(null, &len) != null_ptr) return invalid_arg;
+    if (net_pal.abi.ra8_net_pal_recv_frame(&rx, null) != null_ptr) return invalid_arg;
 
     var small_cap: u16 = @intCast(ra8_net_pal_frame_max - 1);
     if (net_pal.abi.ra8_net_pal_recv_frame(&rx, &small_cap) != invalid_arg) return invalid_arg;
-    if (@extern(*const fn (?*u8) callconv(.c) u16, .{ .name = "ra8_net_pal_link_status" })(null) != null_ptr) return invalid_arg;
+    if (net_pal.abi.ra8_net_pal_link_status(null) != null_ptr) return invalid_arg;
 
     len = @intCast(ra8_net_pal_frame_max);
     return if (net_pal.abi.ra8_net_pal_recv_frame(&rx, &len) == no_data) ok else invalid_arg;

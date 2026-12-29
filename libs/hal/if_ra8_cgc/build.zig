@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
-    _ = b.addModule("if_ra8_cgc", .{
+    const cgc_mod = b.addModule("if_ra8_cgc", .{
         .root_source_file = b.path("src/if_ra8_cgc.zig"),
         .target = target,
         .optimize = optimize,
@@ -49,6 +49,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     ops_abi.addImport("clock_map_unit", map_abi);
+    cgc_mod.addImport("clock_map_unit", map_abi);
+    cgc_mod.addImport("clock_ops_unit", ops_abi);
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
