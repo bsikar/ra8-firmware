@@ -98,25 +98,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    abi_test_module.addImport("test_fw_core", test_core_mod);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
-
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
+    const abi_tests = b.addTest(.{ .root_module = abi_module });
     const lcd_tests = b.addTest(.{ .root_module = lcd_module });
-
     const eink_tests = b.addTest(.{ .root_module = eink_module });
 
     const backlight_module = b.createModule(.{
@@ -132,14 +116,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const backlight_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/backlight_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    backlight_abi_test_module.addImport("backlight_abi", backlight_abi_module);
-    backlight_abi_test_module.addImport("test_fw_core", test_core_mod);
-    const backlight_abi_tests = b.addTest(.{ .root_module = backlight_abi_test_module });
+    const backlight_abi_tests = b.addTest(.{ .root_module = backlight_abi_module });
 
     const lcd_abi_options = b.addOptions();
     lcd_abi_options.addOption(bool, "off_target", true);
@@ -151,16 +128,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     lcd_abi_module.addOptions("build_config", lcd_abi_options);
-    const lcd_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/lcd_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    lcd_abi_test_module.addImport("lcd_abi", lcd_abi_module);
-    lcd_abi_test_module.addImport("test_fw_core", test_core_mod);
-    lcd_abi_test_module.addImport("test_ra8_hal", test_hal_mod);
-    lcd_abi_test_module.addImport("test_ra8_board", test_board_mod);
-    const lcd_abi_tests = b.addTest(.{ .root_module = lcd_abi_test_module });
+    const lcd_abi_tests = b.addTest(.{ .root_module = lcd_abi_module });
     lcd_abi_tests.pie = false;
 
     const run_internal_tests = b.addRunArtifact(internal_tests);

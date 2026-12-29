@@ -163,3 +163,94 @@ pub fn handleInquiry(
     }
     return ux.UX_SUCCESS;
 }
+
+test {
+    _ = usbx_inquiry_tests;
+}
+
+const usbx_inquiry_tests = struct {
+    const inq = @import("ux_device_class_storage_inquiry.zig");
+
+    var mock_stall_calls: u32 = 0;
+    var mock_last_stalled_ep: ?*ux.UxSlaveEndpoint = null;
+    var mock_stack_xfer_calls: u32 = 0;
+    var mock_last_stack_xfer_len: usize = 0;
+
+    fn mockEndpointStall(ep: ?*ux.UxSlaveEndpoint) u32 {
+        mock_stall_calls += 1;
+        mock_last_stalled_ep = ep;
+        return ux.UX_SUCCESS;
+    }
+
+    fn mockTransferRequest(tr: ?*ux.UxSlaveTransfer, len: usize, _: usize) u32 {
+        mock_stack_xfer_calls += 1;
+        mock_last_stack_xfer_len = len;
+        tr.?.ux_slave_transfer_request_actual_length = len;
+        return ux.UX_SUCCESS;
+    }
+
+    const mock_inq_ops: inq.InquiryOps = .{
+        .stall = mockEndpointStall,
+        .transfer = mockTransferRequest,
+    };
+
+    test "ux_device_class_storage_inquiry handles SPC-2 standard, VPD 0x00, VPD 0x80, and rejects bad requests" {
+        mock_stall_calls = 0;
+        mock_last_stalled_ep = null;
+        mock_stack_xfer_calls = 0;
+        mock_last_stack_xfer_len = 0;
+
+        var vendor_id: [8]u8 = "RA8D2   ".*;
+        var product_id: [16]u8 = "USBX MSC DRIVE  ".*;
+        var product_rev: [4]u8 = "0100".*;
+        var product_serial: [20]u8 = "SER12345678901234567".*;
+        var storage: ux.UxSlaveClassStorage = .{};
+        storage.ux_slave_class_storage_vendor_id = &vendor_id;
+        storage.ux_slave_class_storage_product_id = &product_id;
+        storage.ux_slave_class_storage_product_rev = &product_rev;
+        storage.ux_slave_class_storage_product_serial = &product_serial;
+        storage.ux_slave_class_storage_lun[1].ux_slave_class_storage_media_type = 0;
+        storage.ux_slave_class_storage_lun[1].ux_slave_class_storage_media_removable_flag = 0x80;
+        storage.ux_slave_class_storage_cbw_flags = 0x80;
+        storage.ux_slave_class_storage_host_length = 36;
+
+        var buf: [ux.UX_SLAVE_REQUEST_DATA_MAX_LENGTH]u8 = @splat(0xAA);
+        var ep_in: ux.UxSlaveEndpoint = .{};
+        var ep_out: ux.UxSlaveEndpoint = .{};
+        ep_in.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_data_pointer = &buf;
+
+        // Standard INQUIRY on LUN 1 -> SPC-2 version 0x04, response format 0x02.
+        var cdb: [6]u8 = .{ 0x12, 0x00, 0x00, 0x00, 36, 0x00 };
+        try std.testing.expectEqual(ux.UX_SUCCESS, inq.handleInquiry(&storage, 1, &ep_in, &ep_out, &cdb, mock_inq_ops));
+        try std.testing.expectEqual(@as(u8, 0x04), buf[2]);
+        try std.testing.expectEqual(@as(u8, 0x02), buf[3]);
+        try std.testing.expectEqual(@as(usize, 36), mock_last_stack_xfer_len);
+
+        // VPD page 0x00 -> lists pages 0x00 and 0x80 (6 bytes, short host length -> residue + IN stall).
+        cdb = .{ 0x12, 0x01, 0x00, 0x00, 36, 0x00 };
+        try std.testing.expectEqual(ux.UX_SUCCESS, inq.handleInquiry(&storage, 1, &ep_in, &ep_out, &cdb, mock_inq_ops));
+        try std.testing.expectEqual(@as(u8, 2), buf[3]);
+        try std.testing.expectEqual(@as(u8, 0x00), buf[4]);
+        try std.testing.expectEqual(@as(u8, 0x80), buf[5]);
+        try std.testing.expectEqual(@as(usize, 30), storage.ux_slave_class_storage_csw_residue);
+        try std.testing.expectEqual(@as(u32, 1), mock_stall_calls);
+
+        // VPD page 0x80 -> 24-byte unit serial.
+        storage.ux_slave_class_storage_host_length = 24;
+        cdb = .{ 0x12, 0x01, 0x80, 0x00, 24, 0x00 };
+        try std.testing.expectEqual(ux.UX_SUCCESS, inq.handleInquiry(&storage, 1, &ep_in, &ep_out, &cdb, mock_inq_ops));
+        try std.testing.expectEqual(@as(usize, 24), mock_last_stack_xfer_len);
+        try std.testing.expectEqualSlices(u8, "SER12345678901234567", buf[4..24]);
+
+        // Invalid VPD page -> ILLEGAL REQUEST sense code + CSW_FAILED.
+        cdb = .{ 0x12, 0x01, 0x99, 0x00, 24, 0x00 };
+        try std.testing.expectEqual(ux.UX_ERROR, inq.handleInquiry(&storage, 1, &ep_in, &ep_out, &cdb, mock_inq_ops));
+        try std.testing.expectEqual(ux.UX_SLAVE_CLASS_STORAGE_CSW_FAILED, storage.ux_slave_class_storage_csw_status);
+        try std.testing.expectEqual(@as(usize, 0x00012605), storage.ux_slave_class_storage_lun[1].ux_slave_class_storage_request_sense_status);
+
+        // Direction bit clear with host_length > 0 -> PHASE_ERROR + OUT stall.
+        storage.ux_slave_class_storage_cbw_flags = 0x00;
+        try std.testing.expectEqual(ux.UX_ERROR, inq.handleInquiry(&storage, 1, &ep_in, &ep_out, &cdb, mock_inq_ops));
+        try std.testing.expectEqual(ux.UX_SLAVE_CLASS_STORAGE_CSW_PHASE_ERROR, storage.ux_slave_class_storage_csw_status);
+    }
+};
