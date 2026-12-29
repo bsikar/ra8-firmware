@@ -13,7 +13,7 @@ pub const null_ptr: u16 = 0x504;
 
 /// LINKFIX table limit, one entry per queue.
 pub const linkfix_max_entries: u32 = 32;
-/// `k_ra8_gwdcc_dt_lempty`: queue disabled.
+/// GWDCC descriptor type LEMPTY: queue disabled.
 pub const dt_lempty: u8 = 12;
 
 /// `Ra8GwmcOpc`.
@@ -21,7 +21,7 @@ pub const opc_disable: u32 = 1;
 pub const opc_config: u32 = 2;
 pub const opc_operation: u32 = 3;
 
-/// `k_ra8_eth_gwca_step_ok_N` is N; `step_fail_N` is 0x10 + N.
+/// Success step code is `N`; failure step code is `0x10 + N`.
 pub fn stepOk(n: u32) u32 {
     return n;
 }

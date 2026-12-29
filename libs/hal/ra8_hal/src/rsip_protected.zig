@@ -19,11 +19,11 @@ comptime {
     std.debug.assert(@sizeOf(Handle) == 1048);
 }
 
-pub const aes_handle_slot = common.SharedVar(Handle, "__ra8_hal_rsip_protected_aes_handle", .{});
-pub const aes_iv_slot = common.SharedVar([p.iv_bytes]u8, "__ra8_hal_rsip_protected_aes_iv", @splat(0));
-pub const aes_iv_set_slot = common.SharedVar(bool, "__ra8_hal_rsip_protected_aes_iv_set", false);
-pub const aes_mode_slot = common.SharedVar(u8, "__ra8_hal_rsip_protected_aes_mode", 0);
-pub const aes_active_slot = common.SharedVar(bool, "__ra8_hal_rsip_protected_aes_active", false);
+var aes_handle: Handle = .{};
+var aes_iv: [p.iv_bytes]u8 = @splat(0);
+var aes_iv_set: bool = false;
+var aes_mode: u8 = 0;
+var aes_active: bool = false;
 
 /// RA8_CHECK_NULL_PTR: log the message and return null_ptr.
 fn nullCheck(ptr: anytype, message: [:0]const u8) ?u16 {
@@ -42,11 +42,11 @@ fn aesInstall(raw: [*]const u8, bits: u16, out: *Handle) u16 {
 }
 
 fn sessionIv(iv: ?[*]const u8) void {
-    aes_iv_set_slot.ptr().* = iv != null;
+    aes_iv_set = iv != null;
     if (iv) |src| {
-        @memcpy(&aes_iv_slot.ptr().*, src[0..p.iv_bytes]);
+        @memcpy(&aes_iv, src[0..p.iv_bytes]);
     } else {
-        p.scrub(&aes_iv_slot.ptr().*);
+        p.scrub(&aes_iv);
     }
 }
 
@@ -63,38 +63,38 @@ pub fn ra8_rsip_protected_aes_init(wrapped_key: ?[*]const u8, key_bits: u16, mod
     const irc = aesInstall(&raw, key_bits, &handle);
     p.scrub(raw[0..n]);
     if (irc != ok) return irc;
-    aes_handle_slot.ptr().* = handle;
-    aes_mode_slot.ptr().* = mode;
+    aes_handle = handle;
+    aes_mode = mode;
     sessionIv(iv);
-    aes_active_slot.ptr().* = true;
+    aes_active = true;
     return ok;
 }
 
 fn cipher(dir: u8, in: [*]const u8, out: [*]u8, len: u32) u16 {
-    const iv: ?[*]const u8 = if (aes_iv_set_slot.ptr().*) &aes_iv_slot.ptr().* else null;
-    return hw_rsip.aesCipher(&aes_handle_slot.ptr().*, aes_mode_slot.ptr().*, dir, iv, in, out, len);
+    const iv: ?[*]const u8 = if (aes_iv_set) &aes_iv else null;
+    return hw_rsip.aesCipher(&aes_handle, aes_mode, dir, iv, in, out, len);
 }
 
 pub fn ra8_rsip_protected_aes_encrypt(plaintext: ?[*]const u8, ciphertext: ?[*]u8, len: u32) u16 {
-    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
+    if (!aes_active) return p.err_invalid_state;
     if (nullCheck(plaintext, "p_aes_encrypt: plaintext")) |e| return e;
     if (nullCheck(ciphertext, "p_aes_encrypt: ciphertext")) |e| return e;
     return cipher(p.dir_encrypt, plaintext.?, ciphertext.?, len);
 }
 
 pub fn ra8_rsip_protected_aes_decrypt(ciphertext: ?[*]const u8, plaintext: ?[*]u8, len: u32) u16 {
-    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
+    if (!aes_active) return p.err_invalid_state;
     if (nullCheck(ciphertext, "p_aes_decrypt: ciphertext")) |e| return e;
     if (nullCheck(plaintext, "p_aes_decrypt: plaintext")) |e| return e;
     return cipher(p.dir_decrypt, ciphertext.?, plaintext.?, len);
 }
 
 pub fn ra8_rsip_protected_aes_finish() u16 {
-    if (!aes_active_slot.ptr().*) return p.err_invalid_state;
-    p.scrub(std.mem.asBytes(&aes_handle_slot.ptr().*));
-    p.scrub(&aes_iv_slot.ptr().*);
-    aes_iv_set_slot.ptr().* = false;
-    aes_active_slot.ptr().* = false;
+    if (!aes_active) return p.err_invalid_state;
+    p.scrub(std.mem.asBytes(&aes_handle));
+    p.scrub(&aes_iv);
+    aes_iv_set = false;
+    aes_active = false;
     return ok;
 }
 
@@ -135,9 +135,9 @@ pub fn ra8_rsip_protected_ecdsa_sign(wrapped_priv: ?[*]const u8, curve: u8, hash
     const rc = hw_rsip.keyValidate(wp, p.type_ecc_priv);
     if (rc != ok) return rc;
     const params = p.eccParams(curve) orelse return p.err_invalid_arg;
-    var handle: Handle = .{ .alg = params.alg, .body_words = params.priv_bytes / 4 };
-    const body = std.mem.asBytes(&handle.body)[0..params.priv_bytes];
-    @memcpy(body, wp[p.off_payload..][0..params.priv_bytes]);
+    var handle: Handle = .{ .alg = params.alg, .body_words = params.secret_key_bytes / 4 };
+    const body = std.mem.asBytes(&handle.body)[0..params.secret_key_bytes];
+    @memcpy(body, wp[p.off_payload..][0..params.secret_key_bytes]);
     const src = hw_rsip.ecdsaSign(&handle, curve, hash.?, hash_len, sig_out.?);
     p.scrub(body);
     return src;

@@ -109,7 +109,7 @@ const State = extern struct {
 };
 
 inline fn ra8_iic_b_state_ptr() *[p.channel_count]State {
-    return @ptrCast(@alignCast(@import("../i3c_i2c.zig").ra8_iic_b_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../i3c_i2c.zig").ra8_iic_b_state));
 }
 
 /// `ra8_err_t ra8_i3c_i2c_abort(uint8_t)`.

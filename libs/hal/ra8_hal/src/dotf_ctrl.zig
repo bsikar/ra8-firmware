@@ -14,7 +14,7 @@ const Regs = @import("dotf_regs.zig").Regs;
 const tag = "DOTF";
 
 inline fn ra8_dotf_state_ptr() *[power.channel_count]state.ChanState {
-    return @ptrCast(@alignCast(@import("dotf_state.zig").ra8_dotf_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("dotf_state.zig").ra8_dotf_state));
 }
 
 pub fn ra8_dotf_enable(channel: u8) u16 {

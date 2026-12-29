@@ -270,7 +270,7 @@ const reg_off = gpt.off;
 const op_unlock = Op{ .addr = reg_off.gtwp, .val = 0xA500 };
 const op_lock = Op{ .addr = reg_off.gtwp, .val = 0xA501 };
 
-test "error codes match ra8_err.h" {
+test "error codes match hal_common status codes" {
     try expectEqual(@as(u16, 0), gpt.codes.ok);
     try expectEqual(@as(u16, 0x103), gpt.codes.invalid_arg);
     try expectEqual(@as(u16, 0x104), gpt.codes.invalid_state);

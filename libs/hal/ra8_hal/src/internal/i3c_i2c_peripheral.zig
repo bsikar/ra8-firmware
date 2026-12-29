@@ -5,9 +5,9 @@
 //! ra8_i3c_i2c_peripheral (RA8FW-557). Module-stop and logging stay in
 //! the ABI file; this file only touches the R_I3C registers.
 
-/// R_I3C0 (`k_ra8_i3c_i2c0_base_addr`).
+/// R_I3C0 peripheral base address.
 pub const base: usize = 0x4035F000;
-/// `k_ra8_i3c_i2c_channel_count`.
+/// Number of I3C/I2C channels.
 pub const channel_count: u8 = 1;
 
 pub const off_bctl: usize = 0x014;

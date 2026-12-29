@@ -12,7 +12,7 @@ const tamper = @import("internal/bkup_tamper.zig");
 const tag = "BKUP";
 
 inline fn ra8_bkup_initialized_ptr() *bool {
-    return @ptrCast(@alignCast(@import("bkup.zig").ra8_bkup_initialized_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("bkup.zig").ra8_bkup_initialized));
 }
 const bkup_internal = @import("internal/bkup.zig");
 fn bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {

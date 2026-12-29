@@ -7,7 +7,7 @@
 //! without trampling each other. The logic is generic over a `Hw` value
 //! (register access, PSAR reads, the bounded poll, logging) so host tests
 //! drive a fake; the ABI keeps one private gate, just as the C kept
-//! `s_refcount` file-static.
+//! module-private reference-count table.
 
 const mmio_bus = @import("mmio_bus.zig");
 const std = @import("std");
@@ -250,7 +250,7 @@ const Fake = struct {
     }
 };
 
-/// k_ra8_mstp_usbfs: MSTPCRB bit 11 (USBFS0).
+/// MSTPCRB bit 11 (USBFS0).
 const usbfs: u16 = (1 << 8) | 11;
 const usbfs_bit: u32 = 1 << 11;
 

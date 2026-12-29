@@ -17,13 +17,13 @@ const off_convareast: usize = 0x0;
 const off_convaread: usize = 0x4;
 
 inline fn ra8_dotf_state_ptr() *[power.channel_count]state.ChanState {
-    return @ptrCast(@alignCast(@import("dotf_state.zig").ra8_dotf_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("dotf_state.zig").ra8_dotf_state));
 }
 inline fn ra8_dotf_fn_ptr() *?handler.EventFn {
-    return @ptrCast(@alignCast(@import("dotf_handler.zig").ra8_dotf_fn_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("dotf_handler.zig").ra8_dotf_fn));
 }
 inline fn ra8_dotf_ctx_ptr() *?*anyopaque {
-    return @ptrCast(@alignCast(@import("dotf_handler.zig").ra8_dotf_ctx_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("dotf_handler.zig").ra8_dotf_ctx));
 }
 
 fn word(addr: usize) *volatile u32 {

@@ -9,7 +9,7 @@
 pub const bst_nackdf: u32 = 1 << 4;
 /// HUM 40.2 BST.TENDF, p 2482.
 const bst_tendf: u32 = 1 << 8;
-/// Status-flag spin budget (`k_ra8_i3c_i2c_ctrl_poll_limit`).
+/// Status-flag spin poll limit.
 pub const poll_limit: u32 = 200000;
 
 const ok: u16 = 0;

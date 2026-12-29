@@ -29,9 +29,9 @@ pub const avcc_uv: i64 = 3_300_000;
 pub const full_scale: i64 = 4096;
 pub const uv_per_mv: i64 = 1000;
 
-/// MSTPD22 (k_ra8_mstp_reg_d = 3).
+/// MSTPD22 (MSTPCRD = 3).
 pub const mstp_id: u16 = (3 << 8) | 22;
-/// k_ra8_adc_chan_temperature (CNVCS = 0x64).
+/// Internal temperature sensor ADC channel (CNVCS = 0x64).
 pub const adc_chan_temperature: u8 = 0x64;
 
 /// Mirror of ra8_tsn_config_t (ra8_tsn_cal_temp_t is enum : int16_t).

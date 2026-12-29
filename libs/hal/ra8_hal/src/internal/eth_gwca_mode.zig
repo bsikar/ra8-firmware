@@ -10,7 +10,7 @@ pub const opc_mask: u32 = 0x3;
 /// GWARIRM request (ARIOG) and response (ARR) bits.
 const gwarirm_ariog: u32 = 1 << 0;
 pub const gwarirm_arr: u32 = 1 << 1;
-/// `k_ra8_eth_gwca_mode_spin`: GWMS.OPS / GWARIRM.ARR poll budget.
+/// GWMS.OPS / GWARIRM.ARR mode-transition poll budget.
 pub const mode_spin: u32 = 2_000_000;
 
 pub const ok: u16 = 0;

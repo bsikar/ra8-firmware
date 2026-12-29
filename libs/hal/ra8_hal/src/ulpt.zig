@@ -10,8 +10,8 @@ const ulpt = @import("internal/ulpt.zig");
 
 const tag = "ULPT";
 
-pub const mod_fn_slot = common.SharedVar(ulpt.Handler, "__ra8_hal_ulpt_mod_fn", null);
-pub const mod_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_ulpt_mod_ctx", null);
+var mod_fn: ulpt.Handler = null;
+var mod_ctx: ?*anyopaque = null;
 
 const Mmio = struct {
     fn addr(ch: u8, off: usize) usize {
@@ -69,13 +69,13 @@ pub fn ra8_ulpt_get_status(channel: u8, out_mask: ?*u8) u16 {
 }
 
 pub fn ra8_ulpt_attach_handler(handler: ulpt.Handler, ctx: ?*anyopaque) u16 {
-    mod_fn_slot.ptr().* = handler;
-    mod_ctx_slot.ptr().* = ctx;
+    mod_fn = handler;
+    mod_ctx = ctx;
     return common.ok;
 }
 
 pub fn ra8_ulpt_dispatch(channel: u8) void {
-    ulpt.dispatch(mod_fn_slot.ptr().*, mod_ctx_slot.ptr().*, channel);
+    ulpt.dispatch(mod_fn, mod_ctx, channel);
 }
 
 pub fn ra8_ulpt_enter_stop(channel: u8) u16 {

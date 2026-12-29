@@ -26,7 +26,7 @@ pub const Cfg = extern struct {
 /// Owned by i2c_xfer.zig, declared in ra8_i2c_internal.
 const tag: [:0]const u8 = "I2C";
 inline fn ra8_i2c_state_ptr() *[cfg.channel_count]State {
-    return @ptrCast(@alignCast(@import("i2c_xfer.zig").ra8_i2c_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("i2c_xfer.zig").ra8_i2c_state));
 }
 /// Exported by i2c_clock.zig (RA8FW-695).
 const i2c_br = @import("internal/i2c_bitrate.zig");

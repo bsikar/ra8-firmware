@@ -22,7 +22,7 @@ inline fn ra8_dmac_stop(_p0: u8) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 
-pub const state_slot = common.SharedVar(dma.State, "__ra8_hal_dma_state", .{});
+var state: dma.State = .{};
 
 const C = struct {
     pub const mstpEnable = common.Log(tag).mstpEnable;
@@ -42,31 +42,31 @@ const C = struct {
 };
 
 pub fn ra8_dma_init() u16 {
-    return state_slot.ptr().*.init(C{});
+    return state.init(C{});
 }
 
 pub fn ra8_dma_deinit() u16 {
-    return state_slot.ptr().*.deinit(C{});
+    return state.deinit(C{});
 }
 
 pub fn ra8_dma_request(req: ?*const dma.Request, out_channel: ?*u8) u16 {
-    return state_slot.ptr().*.request(C{}, req, out_channel);
+    return state.request(C{}, req, out_channel);
 }
 
 pub fn ra8_dma_release(channel: u8) u16 {
-    return state_slot.ptr().*.release(C{}, channel);
+    return state.release(C{}, channel);
 }
 
 pub fn ra8_dma_channel_is_busy(channel: u8, out_busy: ?*bool) u16 {
-    return state_slot.ptr().*.isBusy(C{}, channel, out_busy);
+    return state.isBusy(C{}, channel, out_busy);
 }
 
 pub fn ra8_dma_dispatch_complete(channel: u8) void {
-    state_slot.ptr().*.dispatch(channel);
+    state.dispatch(channel);
 }
 
 /// Host-only, like the C RA8_OFF_TARGET guard: the copy of the request
 /// that claimed `channel`, or null when it is out of range or free.
 pub fn fakePeek(channel: u8) ?*const dma.Request {
-    return state_slot.ptr().*.peek(channel);
+    return state.peek(channel);
 }

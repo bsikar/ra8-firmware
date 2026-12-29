@@ -31,13 +31,13 @@ pub const devsel_field_mask: u16 = 0x000F;
 pub const pipemaxp_mxps: u16 = 0x07FF;
 
 pub fn hmscState() *HmscState {
-    return @import("../usb_hmsc.zig").g_usb_hmsc_state_slot.ptr();
+    return &@import("../usb_hmsc.zig").usb_hmsc_state;
 }
 pub fn pmscState() *PmscState {
-    return @import("../usb_pmsc.zig").g_usb_pmsc_state_slot.ptr();
+    return &@import("../usb_pmsc.zig").usb_pmsc_state;
 }
 pub fn dcpLastErr() *u8 {
-    return @import("../usb_xfer.zig").g_dcp_last_err_slot.ptr();
+    return &@import("../usb_xfer.zig").dcp_last_err;
 }
 
 pub inline fn ra8_usb_cdc_test_apply_line_coding(_p0: ?[*]const u8, _p1: u16) void {

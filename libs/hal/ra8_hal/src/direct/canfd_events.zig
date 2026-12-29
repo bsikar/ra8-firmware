@@ -12,7 +12,7 @@ const tdc = @import("../internal/canfd_tdc.zig");
 const tag = "CANFD";
 
 /// Registered event handler callback and context.
-pub const handler_slot = common.SharedVar(ev.Handler, "__ra8_hal_direct_canfd_events_handler", .{});
+var handler: ev.Handler = .{};
 
 fn chan(channel: u8) ?*volatile ev.Chan {
     if (channel >= tdc.channel_bases.len) return null;
@@ -33,11 +33,11 @@ pub fn ra8_canfd_clear_status(channel: u8, mask: u32) u16 {
 }
 
 pub fn ra8_canfd_attach_handler(func: ?ev.EventFn, ctx: ?*anyopaque) u16 {
-    handler_slot.ptr().* = .{ .func = func, .ctx = ctx };
+    handler = .{ .func = func, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_canfd_dispatch(channel: u8) void {
     const c = chan(channel) orelse return;
-    ev.dispatch(c, channel, handler_slot.ptr().*);
+    ev.dispatch(c, channel, handler);
 }

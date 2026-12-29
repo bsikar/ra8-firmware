@@ -24,7 +24,7 @@ pub const dpsel_shift: u5 = 16;
 pub const ofssel_shift: u5 = 8;
 const ofssel_mask: u32 = 0x0000_0100;
 
-/// MSTPD20 (DAC12 ch 0) and MSTPD19 (ch 1): (k_ra8_mstp_reg_d << 8) | bit.
+/// MSTPD20 (DAC12 ch 0) and MSTPD19 (ch 1): (MSTPCRD << 8) | bit.
 const mstp_dac0: u16 = (3 << 8) | 20;
 const mstp_dac1: u16 = (3 << 8) | 19;
 

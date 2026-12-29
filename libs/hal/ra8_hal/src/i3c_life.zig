@@ -9,7 +9,7 @@ const channel_count = 1;
 const Cfg = impl.Cfg;
 const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 
-pub const ra8_i3c_chan_slot = common.SharedVar([channel_count]Chan, "__ra8_hal_i3c_life_ra8_i3c_chan", .{.{}});
+pub var ra8_i3c_chan: [channel_count]Chan = .{.{}};
 
 pub fn ra8_i3c_init(channel: u8, cfg: ?*const Cfg) u16 {
     return impl.ra8_i3c_init(channel, cfg);

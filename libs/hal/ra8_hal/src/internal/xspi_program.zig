@@ -13,9 +13,9 @@ const rd = @import("xspi_read.zig");
 pub const op_write_enable: u8 = 0x06;
 pub const op_page_program: u8 = 0x02;
 pub const op_erase_sector: u8 = 0x20;
-/// `k_ra8_xspi_page_len`: one PP must not cross a NOR page.
+/// NOR flash page length: one Page Program must not cross a page boundary.
 pub const page_len: u32 = 256;
-/// `k_ra8_flash_program_timeout_us`: RDSR polls before giving up.
+/// Flash program timeout in microseconds (RDSR polls before giving up).
 const wip_polls: u32 = 32000;
 pub const status_wip: u8 = 1 << 0;
 pub const timeout: u16 = 0x108;

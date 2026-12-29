@@ -18,7 +18,7 @@ pub const null_ptr: u16 = 0x504;
 
 pub const channel_count: u8 = 8;
 pub const channel_none: u8 = 0xFF;
-/// `k_ra8_mstp_dmac0_dtc0`: register A (0), bit 22.
+/// DMAC0/DTC0 MSTP ID: register A (0), bit 22.
 pub const mstp_dmac0_dtc0: u16 = 22;
 pub const width_word: u8 = 2;
 

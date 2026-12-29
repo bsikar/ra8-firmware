@@ -13,26 +13,26 @@ const stats = @import("internal/etha_stats.zig");
 
 const tag = "ETHA";
 const port_bases = [_]usize{ 0x403C_A000, 0x403C_C000 };
-/// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
+/// ESWM MSTP ID: (MSTPCRC << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 const wait_ms: u32 = 500;
 const wait_inner: u32 = 200_000;
 
-/// `ra8_etha_slot_t`.
+/// Per-port ETHA runtime slot.
 const Slot = extern struct { cb: ?*const anyopaque = null, ctx: ?*anyopaque = null, stats: stats.Stats = .{} };
 
 /// Per-port handler and counter slots; etha_stats and etha_irq
 /// reach them by this name.
-pub const ra8_etha_slots_slot = common.SharedVar([port_bases.len]Slot, "__ra8_hal_etha_life_ra8_etha_slots", .{ .{}, .{} });
+pub var ra8_etha_slots: [port_bases.len]Slot = .{ .{}, .{} };
 /// Last EAMS.OPS seen by the mode poll, per port. Bench-only (JLink memprobe).
-pub const ra8_etha_diag_last_eams_slot = common.SharedVar([port_bases.len]u32, "__ra8_hal_etha_life_ra8_etha_diag_last_eams", .{ 0, 0 });
+var ra8_etha_diag_last_eams: [port_bases.len]u32 = .{ 0, 0 };
 
 comptime {
     if (@sizeOf(life.Config) != 16) @compileError("ra8_etha_config_t is 16 bytes");
     // Two pointers then the 28-byte counters, padded to pointer alignment:
     // 36 bytes on the M85, 48 on a 64-bit host (RA8FW-1030).
-    if (@sizeOf(Slot) != std.mem.alignForward(usize, 2 * @sizeOf(usize) + 28, @alignOf(usize))) @compileError("ra8_etha_slot_t layout");
-    if (@offsetOf(Slot, "stats") != 2 * @sizeOf(usize)) @compileError("ra8_etha_slot_t layout");
+    if (@sizeOf(Slot) != std.mem.alignForward(usize, 2 * @sizeOf(usize) + 28, @alignOf(usize))) @compileError("ETHA Slot layout mismatch");
+    if (@offsetOf(Slot, "stats") != 2 * @sizeOf(usize)) @compileError("ETHA Slot layout mismatch");
 }
 
 const Mmio = common.OffsetMmio;
@@ -60,7 +60,7 @@ pub fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
         return err;
     }
     life.init(regs(p), c);
-    ra8_etha_slots_slot.ptr().*[p] = .{};
+    ra8_etha_slots[p] = .{};
     common.logInfo(tag, "etha_init");
     return common.ok;
 }
@@ -68,7 +68,7 @@ pub fn ra8_etha_init(p: u8, cfg: ?*const life.Config) u16 {
 pub fn ra8_etha_deinit(p: u8) u16 {
     if (!portOk(p)) return fail(common.err_invalid_arg, "etha_deinit: port out of range");
     life.deinit(regs(p));
-    ra8_etha_slots_slot.ptr().*[p] = .{};
+    ra8_etha_slots[p] = .{};
     return common.ok;
 }
 
@@ -104,7 +104,7 @@ fn waitMode(p: u8, target: u32) u16 {
         var i: u32 = 0;
         while (i < wait_inner) : (i += 1) {
             const ops = eams.* & life.mask_ops;
-            ra8_etha_diag_last_eams_slot.ptr().*[p & 1] = ops;
+            ra8_etha_diag_last_eams[p & 1] = ops;
             const cond = ops == target;
             if (common.waitEval(eams, i, cond)) return common.ok;
         }

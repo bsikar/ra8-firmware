@@ -11,7 +11,7 @@ pub const channel_count: u8 = 2;
 /// HUM Ch 43.2.1 "SPDR : SPI Data Register" p 2881, offset +0x00.
 pub const off_spdr: usize = 0x00;
 
-/// k_ra8_dmac_width_byte (DMTMD.SZ = 00b).
+/// Byte transfer width (DMTMD.SZ = 00b).
 const width_byte: u8 = 0;
 
 pub const err_ok: u16 = 0;

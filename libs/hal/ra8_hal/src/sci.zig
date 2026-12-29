@@ -8,7 +8,7 @@ const impl = @import("direct/sci.zig");
 const sci = @import("internal/sci.zig");
 const sd = @import("internal/sci_dma_isr.zig");
 
-pub const ra8_sci_state_slot = common.SharedVar([sci.channel_count]sd.State, "__ra8_hal_sci_ra8_sci_state", @splat(.{}));
+pub var ra8_sci_state: [sci.channel_count]sd.State = @splat(.{});
 
 pub fn ra8_sci_init(channel: u8, cfg: ?*const anyopaque) u16 {
     return impl.ra8_sci_init(channel, cfg);

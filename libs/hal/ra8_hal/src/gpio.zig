@@ -32,4 +32,4 @@ pub fn ra8_pin_interface_default() *const PinInterface {
     return impl.ra8_pin_interface_default();
 }
 
-pub const g_ra8_gpio_pin_interface: PinInterface = impl.g_ra8_gpio_pin_interface;
+pub const default_pin_interface: PinInterface = impl.default_pin_interface;

@@ -11,9 +11,9 @@ const tsn = @import("internal/tsn.zig");
 
 const tag = "TSN";
 
-pub const initialized_slot = common.SharedVar(bool, "__ra8_hal_tsn_initialized", false);
-pub const high_ref_slot = common.SharedVar(i16, "__ra8_hal_tsn_high_ref", tsn.temp_high_125);
-pub const low_ref_slot = common.SharedVar(i16, "__ra8_hal_tsn_low_ref", tsn.temp_low_n40);
+var initialized: bool = false;
+var high_ref: i16 = tsn.temp_high_125;
+var low_ref: i16 = tsn.temp_low_n40;
 
 const AdcHw = struct {
     pub const read32 = common.FixedMmio(adc_sd.base).read32;
@@ -81,9 +81,9 @@ pub fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
     tscr().* = tsn.tscr_tsen;
     busyWaitUs(c.stab_us);
     tscr().* = tsn.tscr_tsen | tsn.tscr_tsoe;
-    high_ref_slot.ptr().* = c.high_ref_degc;
-    low_ref_slot.ptr().* = c.low_ref_degc;
-    initialized_slot.ptr().* = true;
+    high_ref = c.high_ref_degc;
+    low_ref = c.low_ref_degc;
+    initialized = true;
     common.logInfo(tag, "tsn_init");
     return common.ok;
 }
@@ -92,7 +92,7 @@ pub fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
 pub fn ra8_tsn_deinit() u16 {
     tscr().* = tsn.tscr_tsen;
     tscr().* = 0;
-    initialized_slot.ptr().* = false;
+    initialized = false;
     _ = common.ra8_mstp_disable(tsn.mstp_id);
     return common.ok;
 }
@@ -102,7 +102,7 @@ pub fn ra8_tsn_read_raw(raw: u16, out_code: ?*u16) u16 {
         common.logError(tag, "out_code must not be nullptr");
         return common.err_null_ptr;
     };
-    if (!initialized_slot.ptr().*) return common.err_invalid_state;
+    if (!initialized) return common.err_invalid_state;
     out.* = tsn.maskCode(raw);
     return common.ok;
 }
@@ -112,8 +112,8 @@ pub fn ra8_tsn_convert_to_milli_c(raw_code: u16, out_milli_c: ?*i32) u16 {
         common.logError(tag, "out_milli_c must not be nullptr");
         return common.err_null_ptr;
     };
-    if (!initialized_slot.ptr().*) return common.err_invalid_state;
-    out.* = tsn.convert(raw_code, calWord(0), calWord(1), high_ref_slot.ptr().*, low_ref_slot.ptr().*) orelse
+    if (!initialized) return common.err_invalid_state;
+    out.* = tsn.convert(raw_code, calWord(0), calWord(1), high_ref, low_ref) orelse
         return common.err_invalid_state;
     return common.ok;
 }
@@ -123,7 +123,7 @@ pub fn ra8_tsn_read_die_temp_milli_c(out_milli_c: ?*i32) u16 {
         common.logError(tag, "out_milli_c must not be nullptr");
         return common.err_null_ptr;
     }
-    if (!initialized_slot.ptr().*) return common.err_invalid_state;
+    if (!initialized) return common.err_invalid_state;
     var adc_raw: u16 = 0;
     const adc_err = adc_sd.readInternalChannel(AdcHw{}, tsn.adc_chan_temperature, &adc_raw);
     if (adc_err != common.ok) return fail(adc_err, "die_temp: adc read");

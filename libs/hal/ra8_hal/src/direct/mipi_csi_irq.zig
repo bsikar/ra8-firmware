@@ -11,67 +11,67 @@ const base_addr: usize = 0x40347000;
 
 const Csi = common.BaseOps(tag, base_addr);
 
-pub const state_slot = common.SharedVar(irq.State, "__ra8_hal_direct_mipi_csi_irq_state", .{});
+var state: irq.State = .{};
 
 pub fn ra8_mipi_csi_attach_handler(f: irq.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.rx = .{ .f = f, .ctx = ctx };
+    state.rx = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_attach_dl_handler(f: irq.LaneFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.dl = .{ .f = f, .ctx = ctx };
+    state.dl = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_attach_vc_handler(f: irq.VcFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.vc = .{ .f = f, .ctx = ctx };
+    state.vc = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_attach_pm_handler(f: irq.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.pm = .{ .f = f, .ctx = ctx };
+    state.pm = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_attach_short_packet_handler(f: irq.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.gst = .{ .f = f, .ctx = ctx };
+    state.gst = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_attach_error_handler(f: irq.ErrorFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.err = .{ .f = f, .ctx = ctx };
+    state.err = .{ .f = f, .ctx = ctx };
     return common.ok;
 }
 
 pub fn ra8_mipi_csi_dispatch() void {
-    irq.dispatch(&state_slot.ptr().*, Csi{});
+    irq.dispatch(&state, Csi{});
 }
 
 pub fn ra8_mipi_csi_dispatch_dl() void {
-    irq.dispatchDl(&state_slot.ptr().*, Csi{});
+    irq.dispatchDl(&state, Csi{});
 }
 
 pub fn ra8_mipi_csi_dispatch_vc() void {
-    irq.dispatchVc(&state_slot.ptr().*, Csi{});
+    irq.dispatchVc(&state, Csi{});
 }
 
 pub fn ra8_mipi_csi_dispatch_pm() void {
-    irq.dispatchPm(&state_slot.ptr().*, Csi{});
+    irq.dispatchPm(&state, Csi{});
 }
 
 pub fn ra8_mipi_csi_dispatch_short_packet() void {
-    irq.dispatchShortPacket(&state_slot.ptr().*, Csi{});
+    irq.dispatchShortPacket(&state, Csi{});
 }
 
 /// RA8_PRIV: ra8_mipi_csi calls this from its deinit path.
 pub fn ra8_mipi_csi_detach_all_handlers() void {
-    state_slot.ptr().*.detachAll();
+    state.detachAll();
 }
 
 pub fn ra8_mipi_csi_set_virtual_channels(vc_mask: u16) u16 {
-    return irq.setVirtualChannels(&state_slot.ptr().*, Csi{}, vc_mask);
+    return irq.setVirtualChannels(&state, Csi{}, vc_mask);
 }
 
 pub fn ra8_mipi_csi_set_data_format(vc: u8, format: u8) u16 {
-    return irq.setDataFormat(&state_slot.ptr().*, Csi{}, vc, format);
+    return irq.setDataFormat(&state, Csi{}, vc, format);
 }

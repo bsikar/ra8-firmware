@@ -6,16 +6,16 @@
 pub const maci_log_cap: usize = 32;
 
 pub fn maciCmd8Log() *[maci_log_cap]u8 {
-    return @import("../flash.zig").maci_cmd8_log_slot.ptr();
+    return &@import("../flash.zig").maci_cmd8_log;
 }
 pub fn maciCmd8Len() *u32 {
-    return @import("../flash.zig").maci_cmd8_len_slot.ptr();
+    return &@import("../flash.zig").maci_cmd8_len;
 }
 pub fn maciCmd16Log() *[maci_log_cap]u16 {
-    return @import("../flash.zig").maci_cmd16_log_slot.ptr();
+    return &@import("../flash.zig").maci_cmd16_log;
 }
 pub fn maciCmd16Len() *u32 {
-    return @import("../flash.zig").maci_cmd16_len_slot.ptr();
+    return &@import("../flash.zig").maci_cmd16_len;
 }
 
 pub inline fn ra8_flash_internal_maci_log_reset() void {

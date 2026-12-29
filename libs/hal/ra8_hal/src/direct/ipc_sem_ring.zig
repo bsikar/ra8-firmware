@@ -14,7 +14,7 @@ const tag = "IPC";
 
 const ra8_ipc_send_event = @import("ipc.zig").ra8_ipc_send_event;
 
-pub const nmi_slot_slot = common.SharedVar(ipc.NmiSlot, "__ra8_hal_direct_ipc_sem_ring_nmi_slot", .{});
+var nmi_slot: ipc.NmiSlot = .{};
 
 const hosted = builtin.os.tag != .freestanding;
 const compat_seam = struct {
@@ -83,12 +83,12 @@ pub fn ra8_ipc_nmi_get_status(unit: u8, out_pending: ?*bool) u16 {
 }
 
 pub fn ra8_ipc_attach_nmi_handler(func: ?ipc.NmiFn, ctx: ?*anyopaque) u16 {
-    nmi_slot_slot.ptr().* = .{ .func = func, .ctx = ctx };
+    nmi_slot = .{ .func = func, .ctx = ctx };
     return ipc.ok;
 }
 
 pub fn ra8_ipc_dispatch_nmi(unit: u8) void {
-    ipc.dispatchNmi(Hw{}, &nmi_slot_slot.ptr().*, unit);
+    ipc.dispatchNmi(Hw{}, &nmi_slot, unit);
 }
 
 pub fn ra8_ipc_ring_init(ring: ?*ipc.Ring) u16 {

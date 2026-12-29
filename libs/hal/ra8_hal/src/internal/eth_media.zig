@@ -14,7 +14,7 @@
 //! ordinary memory; `hardware()` is the one place the ESWM addresses live,
 //! matching `ra8_ether` registers.
 
-/// ESWM register block base (`ra8_ether` registers `k_ra8_eswm_base_addr`).
+/// ESWM register block base address.
 pub const eswm_base: usize = 0x403C_8000;
 /// MIIRR, MIICR0 and MIICR1 offsets from the ESWM base.
 pub const off_miirr: usize = 0x1_9400;
@@ -29,7 +29,7 @@ const miicr_txcide: u32 = 1 << 12;
 const miirr_rgrst0: u32 = 1 << 0;
 const miirr_rgrst1: u32 = 1 << 1;
 
-/// Highest valid `ra8_eth_mii_port_t` (`k_ra8_eth_mii_port_1`).
+/// Highest valid Ethernet MII port index (port 1).
 pub const port_max: u8 = 1;
 
 pub const Error = error{InvalidPort};
@@ -117,7 +117,7 @@ test "an out-of-range port is refused and touches nothing" {
     try std.testing.expectEqual(Regs{}, regs);
 }
 
-test "hardware window matches the ESWM map in ra8_ether_regs.h" {
+test "hardware window matches the ESWM register map" {
     const window = eth_media.hardware();
     try std.testing.expectEqual(@as(usize, 0x403E_1400), @intFromPtr(window.miirr));
     try std.testing.expectEqual(@as(usize, 0x403E_1404), @intFromPtr(window.miicr0));

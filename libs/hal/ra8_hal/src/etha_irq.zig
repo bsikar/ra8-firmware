@@ -12,11 +12,11 @@ const port_bases = [_]usize{ 0x403C_A000, 0x403C_C000 };
 
 /// `ra8_etha_event_fn_t`.
 const EventFn = *const fn (ctx: ?*anyopaque, port: u8, s0: u32, s1: u32, s2: u32) void;
-/// `ra8_etha_slot_t`; stats (28 B) is not touched here.
+/// Per-port ETHA runtime slot; stats (28 B) is not touched here.
 const Slot = extern struct { cb: ?EventFn, ctx: ?*anyopaque, stats: [7]u32 };
 
 inline fn ra8_etha_slots_ptr() *[port_bases.len]Slot {
-    return @ptrCast(@alignCast(@import("etha_life.zig").ra8_etha_slots_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("etha_life.zig").ra8_etha_slots));
 }
 
 comptime {

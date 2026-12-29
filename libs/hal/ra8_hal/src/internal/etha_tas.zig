@@ -240,7 +240,7 @@ fn queuesOf() tas.Queues {
     return q;
 }
 
-test "the ABI structs match ra8_etha_types.h on the host" {
+test "the ABI structs match the ETHA TAS layout on the host" {
     try std.testing.expectEqual(@as(usize, 8), @sizeOf(tas.Entry));
     try std.testing.expectEqual(@as(usize, 4), @offsetOf(tas.Entry, "gate_open"));
     try std.testing.expectEqual(@as(usize, 8), @offsetOf(tas.Queue, "count"));

@@ -51,7 +51,7 @@ inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) 
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
 }
 
-pub const state_slot = common.SharedVar(hhid.State, "__ra8_hal_usb_hhid_state", .{});
+var state: hhid.State = .{};
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -98,29 +98,29 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_hhid_init(speed: u8) u16 {
-    return hhid.init(Ops{}, &state_slot.ptr().*, speed);
+    return hhid.init(Ops{}, &state, speed);
 }
 pub fn ra8_usb_hhid_close() u16 {
-    return hhid.close(Ops{}, &state_slot.ptr().*);
+    return hhid.close(Ops{}, &state);
 }
 pub fn ra8_usb_hhid_attach_callback(on_attach: ?hhid.AttachFn, ctx: ?*anyopaque) u16 {
-    return hhid.attachCallback(&state_slot.ptr().*, on_attach, ctx);
+    return hhid.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_hhid_get_report(target_report_type: u8, target_report_id: u8, out_buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return hhid.getReport(Ops{}, &state_slot.ptr().*, target_report_type, target_report_id, out_buf, max_len, got_len);
+    return hhid.getReport(Ops{}, &state, target_report_type, target_report_id, out_buf, max_len, got_len);
 }
 pub fn ra8_usb_hhid_set_report(target_report_type: u8, target_report_id: u8, in_buf: ?[*]const u8, len: u16) u16 {
-    return hhid.setReport(Ops{}, &state_slot.ptr().*, target_report_type, target_report_id, in_buf, len);
+    return hhid.setReport(Ops{}, &state, target_report_type, target_report_id, in_buf, len);
 }
 pub fn ra8_usb_hhid_set_idle(duration: u8, report_id: u8) u16 {
-    return hhid.setIdle(Ops{}, &state_slot.ptr().*, duration, report_id);
+    return hhid.setIdle(Ops{}, &state, duration, report_id);
 }
 pub fn ra8_usb_hhid_set_protocol(boot_or_report: u8) u16 {
-    return hhid.setProtocol(Ops{}, &state_slot.ptr().*, boot_or_report);
+    return hhid.setProtocol(Ops{}, &state, boot_or_report);
 }
 pub fn ra8_usb_hhid_get_input_report(out_buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
-    return hhid.getInputReport(Ops{}, &state_slot.ptr().*, out_buf, max_len, got_len);
+    return hhid.getInputReport(Ops{}, &state, out_buf, max_len, got_len);
 }
 pub fn ra8_usb_hhid_step() u16 {
-    return hhid.step(Ops{}, &state_slot.ptr().*);
+    return hhid.step(Ops{}, &state);
 }

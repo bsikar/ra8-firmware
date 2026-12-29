@@ -17,16 +17,16 @@ const invalid_arg = sram.codes.invalid_arg;
 const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void;
 
 inline fn ra8_sram_on_error_ptr() *?ErrFn {
-    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("sram_security.zig").ra8_sram_on_error));
 }
 inline fn ra8_sram_on_error_ctx_ptr() *?*anyopaque {
-    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_ctx_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("sram_security.zig").ra8_sram_on_error_ctx));
 }
 inline fn ra8_sram_on_error_bank_ptr() *[sram.bank_count]?ErrFn {
-    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_bank_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("sram_security.zig").ra8_sram_on_error_bank));
 }
 inline fn ra8_sram_on_error_bank_ctx_ptr() *[sram.bank_count]?*anyopaque {
-    return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_bank_ctx_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("sram_security.zig").ra8_sram_on_error_bank_ctx));
 }
 
 const scb_ccr_addr: usize = 0xE000_ED14;

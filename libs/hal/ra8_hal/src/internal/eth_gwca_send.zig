@@ -13,11 +13,11 @@ const q = recv.q;
 const DefaultState = recv.DefaultState;
 const ExtDesc = q.ExtDesc;
 
-/// `k_ra8_gwca_info1_tx_fmt_direct` and the DV field.
+/// GWCA TX direct-format INFO1 constant and DV field.
 pub const info1_fmt_direct: u32 = 1 << 2;
 pub const info1_dv_shift: u5 = 16;
 pub const info1_dv_mask: u32 = 0x7F << 16;
-/// `k_ra8_eth_gwca_tx_done_spin`.
+/// GWCA TX completion poll budget.
 pub const tx_done_spin: u32 = 2_000_000;
 pub const dt_fsingle: u8 = 8;
 pub const hw_timeout: u16 = 0x203;

@@ -7,11 +7,11 @@ const common = @import("hal_common.zig");
 const impl = @import("direct/mipi_dsi_lifecycle.zig");
 const lc = @import("internal/mipi_dsi_lifecycle.zig");
 
-pub const ra8_mipi_dsi_event_fn_slot = common.SharedVar(?*const anyopaque, "__ra8_hal_mipi_dsi_lifecycle_ra8_mipi_dsi_event_fn", null);
-pub const ra8_mipi_dsi_event_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_mipi_dsi_lifecycle_ra8_mipi_dsi_event_ctx", null);
-pub const ra8_mipi_dsi_pending_rx_buffer_slot = common.SharedVar(?[*]u8, "__ra8_hal_mipi_dsi_lifecycle_ra8_mipi_dsi_pending_rx_buffer", null);
-pub const ra8_mipi_dsi_pending_rx_len_slot = common.SharedVar(u16, "__ra8_hal_mipi_dsi_lifecycle_ra8_mipi_dsi_pending_rx_len", 0);
-pub const ra8_mipi_dsi_mod_initialized_slot = common.SharedVar(bool, "__ra8_hal_mipi_dsi_lifecycle_ra8_mipi_dsi_mod_initialized", false);
+pub var ra8_mipi_dsi_event_fn: ?*const anyopaque = null;
+pub var ra8_mipi_dsi_event_ctx: ?*anyopaque = null;
+pub var ra8_mipi_dsi_pending_rx_buffer: ?[*]u8 = null;
+pub var ra8_mipi_dsi_pending_rx_len: u16 = 0;
+pub var ra8_mipi_dsi_mod_initialized: bool = false;
 
 pub fn ra8_mipi_dsi_init(cfg: ?*const lc.Config) u16 {
     return impl.ra8_mipi_dsi_init(cfg);

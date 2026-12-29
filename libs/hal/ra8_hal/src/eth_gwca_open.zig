@@ -29,11 +29,11 @@ inline fn ra8_eth_gwca_bring_up(_p0: ?[*]volatile q.Desc, _p1: u32) u16 {
 const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
-inline fn g_ra8_eth_gwca_open_step_ptr() *u32 {
-    return @ptrCast(@alignCast(@import("eth_gwca_bringup.zig").g_ra8_eth_gwca_open_step_slot.ptr()));
+inline fn gwcaOpenStepPtr() *u32 {
+    return @ptrCast(@alignCast(&@import("eth_gwca_bringup.zig").gwca_open_step));
 }
-inline fn g_ra8_eth_gwca_pre_step_ptr() *u32 {
-    return @ptrCast(@alignCast(@import("eth_gwca_bringup.zig").g_ra8_eth_gwca_pre_step_slot.ptr()));
+inline fn gwcaPreStepPtr() *u32 {
+    return @ptrCast(@alignCast(&@import("eth_gwca_bringup.zig").gwca_pre_step));
 }
 
 const Hw = struct {
@@ -66,11 +66,11 @@ const Hw = struct {
     }
     pub const dsb = common.Ops("").dsb;
     pub fn setPreStep(_: Hw, v: u32) void {
-        const p: *volatile u32 = &g_ra8_eth_gwca_pre_step_ptr().*;
+        const p: *volatile u32 = &gwcaPreStepPtr().*;
         p.* = v;
     }
     pub fn setOpenStep(_: Hw, v: u32) void {
-        const p: *volatile u32 = &g_ra8_eth_gwca_open_step_ptr().*;
+        const p: *volatile u32 = &gwcaOpenStepPtr().*;
         p.* = v;
     }
     pub const nullPtr = common.Log(tag).nullPtr;

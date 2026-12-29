@@ -3,8 +3,7 @@
 //!
 //! HAL exports for the XSPI manual-command core, ra8_xspi_flash_read_status and
 //! ra8_xspi_flash_read_id (RA8FW-869). Logic lives in internal/xspi_cmd.zig.
-//! The priv_ exports keep their C names and prototypes in
-//! ra8_xspi_internal; xspi_reset.zig calls them through C externs.
+//! Internal command helpers are called directly by xspi_reset.zig.
 
 const builtin = @import("builtin");
 const common = @import("../hal_common.zig");

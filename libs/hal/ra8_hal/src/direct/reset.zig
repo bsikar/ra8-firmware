@@ -14,9 +14,9 @@ const ok = rs.codes.ok;
 
 const Hw = common.FixedMmio(rs.sysc_base);
 
-pub const initialized_slot = common.SharedVar(bool, "__ra8_hal_direct_reset_initialized", false);
-pub const cached_cause_slot = common.SharedVar(u8, "__ra8_hal_direct_reset_cached_cause", rs.cause.unknown);
-pub const cached_raw_slot = common.SharedVar(rs.Raw, "__ra8_hal_direct_reset_cached_raw", .{});
+var initialized: bool = false;
+var cached_cause: u8 = rs.cause.unknown;
+var cached_raw: rs.Raw = .{};
 
 fn nullOut(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -24,38 +24,38 @@ fn nullOut(msg: [:0]const u8) u16 {
 }
 
 fn refresh() void {
-    cached_raw_slot.ptr().* = rs.readRaw(Hw{});
-    cached_cause_slot.ptr().* = rs.decode(cached_raw_slot.ptr().*);
+    cached_raw = rs.readRaw(Hw{});
+    cached_cause = rs.decode(cached_raw);
 }
 
 pub fn ra8_reset_init() u16 {
     refresh();
-    initialized_slot.ptr().* = true;
-    common.logInfoVal(tag, "boot cause", cached_cause_slot.ptr().*);
+    initialized = true;
+    common.logInfoVal(tag, "boot cause", cached_cause);
     return ok;
 }
 
 pub fn ra8_reset_test_only_reset_state() void {
-    initialized_slot.ptr().* = false;
-    cached_cause_slot.ptr().* = rs.cause.unknown;
-    cached_raw_slot.ptr().* = .{};
+    initialized = false;
+    cached_cause = rs.cause.unknown;
+    cached_raw = .{};
 }
 
 pub fn ra8_reset_get_cause(out: ?*u8) u16 {
     const o = out orelse return nullOut("out must not be nullptr");
-    o.* = if (initialized_slot.ptr().*) cached_cause_slot.ptr().* else rs.decode(rs.readRaw(Hw{}));
+    o.* = if (initialized) cached_cause else rs.decode(rs.readRaw(Hw{}));
     return ok;
 }
 
 pub fn ra8_reset_get_raw(out: ?*rs.Raw) u16 {
     const o = out orelse return nullOut("out must not be nullptr");
-    o.* = if (initialized_slot.ptr().*) cached_raw_slot.ptr().* else rs.readRaw(Hw{});
+    o.* = if (initialized) cached_raw else rs.readRaw(Hw{});
     return ok;
 }
 
 pub fn ra8_reset_clear_cause(mask: u32) u16 {
     rs.clear(Hw{}, mask);
-    if (initialized_slot.ptr().*) refresh();
+    if (initialized) refresh();
     return ok;
 }
 

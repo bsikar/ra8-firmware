@@ -40,9 +40,9 @@ const active_hi_mask: u32 = 0x7FFF << 16;
 const porch_hi_mask: u32 = 0x1FFF << 16;
 const pol_bit: u32 = 1 << 15;
 
-/// `k_ra8_mipi_dsi_vc3`, the highest virtual channel.
+/// Virtual channel 3, the highest MIPI-DSI virtual channel.
 pub const vc_max: u8 = 3;
-/// `k_ra8_mipi_dsi_dt_pixel_rgb888`.
+/// MIPI-DSI pixel data type for packed RGB888.
 const dt_rgb888: u8 = 0x3E;
 /// Register-width caps used by set_video_timing.
 const max_sync: u16 = 0x0FFF;

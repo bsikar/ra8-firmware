@@ -14,7 +14,7 @@ const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 const ra8_log_emit_error_val = common.logErrorVal;
 
-/// `Ra8Mstp` k_ra8_mstp_eswm: (k_ra8_mstp_reg_c << 8) | 30.
+/// ESWM MSTP ID: (MSTPCRC << 8) | 30.
 const mstp_eswm: u16 = (2 << 8) | 30;
 
 /// `ra8_eth_coma_event_fn_t`.
@@ -28,8 +28,8 @@ const HostEval = struct {
 };
 const window: coma.Window = .{ .delay_iters = if (common.hosted) 0 else 3_000_000 };
 
-pub const handler_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_eth_coma_handler_fn", null);
-pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_eth_coma_handler_ctx", null);
+var handler_fn: ?EventFn = null;
+var handler_ctx: ?*anyopaque = null;
 
 /// `ra8_err_t ra8_eth_coma_init(void)`.
 pub fn ra8_eth_coma_init() u16 {
@@ -47,8 +47,8 @@ pub fn ra8_eth_coma_init() u16 {
 /// `ra8_err_t ra8_eth_coma_deinit(void)`.
 pub fn ra8_eth_coma_deinit() u16 {
     coma.quiesce(window);
-    handler_fn_slot.ptr().* = null;
-    handler_ctx_slot.ptr().* = null;
+    handler_fn = null;
+    handler_ctx = null;
     return common.ra8_mstp_disable(mstp_eswm);
 }
 
@@ -80,16 +80,16 @@ pub fn ra8_eth_coma_clear_status(mask: u32) u16 {
 
 /// `ra8_err_t ra8_eth_coma_attach_handler(ra8_eth_coma_event_fn_t fn, void* ctx)`.
 pub fn ra8_eth_coma_attach_handler(func: ?EventFn, ctx: ?*anyopaque) u16 {
-    handler_fn_slot.ptr().* = func;
-    handler_ctx_slot.ptr().* = ctx;
+    handler_fn = func;
+    handler_ctx = ctx;
     return val_ok;
 }
 
 /// `void ra8_eth_coma_dispatch(void)`: ISR-safe; latches the handler before
 /// clearing so a concurrent attach sees a consistent pair.
 pub fn ra8_eth_coma_dispatch() void {
-    const func = handler_fn_slot.ptr().*;
-    const ctx = handler_ctx_slot.ptr().*;
+    const func = handler_fn;
+    const ctx = handler_ctx;
     const mask = coma.takeStatus(window);
     if (func) |f| f(ctx, mask);
 }

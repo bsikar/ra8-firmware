@@ -18,11 +18,11 @@ const off_ckdivcr: usize = 0x06D;
 const off_ckcr: usize = 0x075;
 
 inline fn s_xspi_state_ptr() *[ev.instance_count]ev.State {
-    return @ptrCast(@alignCast(@import("../xspi_events.zig").s_xspi_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../xspi_events.zig").xspi_state));
 }
 
 /// Static C flag `s_xspi_clock_inited`: the clock block runs once per boot.
-pub const clock_inited_slot = common.SharedVar(bool, "__ra8_hal_direct_xspi_init_clock_inited", false);
+var clock_inited: bool = false;
 
 fn sys8(off: usize) *volatile u8 {
     return @ptrFromInt(sys_base + off);
@@ -74,7 +74,7 @@ const Hw = struct {
 };
 
 pub fn ra8_xspi_init(instance: u8, mode: u32) u16 {
-    return ini.init(Hw{}, instance, mode, &clock_inited_slot.ptr().*);
+    return ini.init(Hw{}, instance, mode, &clock_inited);
 }
 
 pub fn ra8_xspi_direct_command(instance: u8, cmd_buf: ?[*]const u8, len: u8) u16 {

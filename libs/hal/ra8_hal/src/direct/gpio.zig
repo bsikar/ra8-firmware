@@ -162,7 +162,7 @@ fn ifRelease(_: ?*anyopaque, pin: u16) u16 {
     return ra8_gpio_release(pin);
 }
 
-pub const g_ra8_gpio_pin_interface: PinInterface = .{
+pub const default_pin_interface: PinInterface = .{
     .output_init = ifOutputInit,
     .input_init = ifInputInit,
     .write = ifWrite,
@@ -173,5 +173,5 @@ pub const g_ra8_gpio_pin_interface: PinInterface = .{
 };
 
 pub fn ra8_pin_interface_default() *const PinInterface {
-    return &g_ra8_gpio_pin_interface;
+    return &default_pin_interface;
 }

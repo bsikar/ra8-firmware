@@ -22,7 +22,7 @@ const Slot = struct {
     in_use: bool = false,
 };
 
-pub const slots_slot = common.SharedVar([rmac.port_count]Slot, "__ra8_hal_rmac_slots", .{ .{}, .{} });
+var slots: [rmac.port_count]Slot = .{ .{}, .{} };
 
 inline fn reg32(port: u8, off: usize) *volatile u32 {
     return @ptrFromInt(rmac.port_bases[port] + off);
@@ -95,7 +95,7 @@ pub fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
     reg32(port, rmac.off_mmie1).* = cfg.mon1_irq_enable;
     reg32(port, rmac.off_mmie2).* = cfg.mon2_irq_enable;
 
-    slots_slot.ptr().*[port] = .{ .cb = null, .ctx = null, .cached_filter = cfg.rx_filter, .in_use = true };
+    slots[port] = .{ .cb = null, .ctx = null, .cached_filter = cfg.rx_filter, .in_use = true };
     common.logInfo(tag, "rmac_init");
     return ok;
 }
@@ -111,9 +111,9 @@ pub fn ra8_rmac_deinit(port: u8) u16 {
     reg32(port, rmac.off_mmie0).* = 0;
     reg32(port, rmac.off_mmie1).* = 0;
     reg32(port, rmac.off_mmie2).* = 0;
-    slots_slot.ptr().*[port].cb = null;
-    slots_slot.ptr().*[port].ctx = null;
-    slots_slot.ptr().*[port].in_use = false;
+    slots[port].cb = null;
+    slots[port].ctx = null;
+    slots[port].in_use = false;
     return ok;
 }
 
@@ -125,7 +125,7 @@ pub fn ra8_rmac_enter_stop(port: u8) u16 {
 
 pub fn ra8_rmac_exit_stop(port: u8) u16 {
     if (!rmac.portOk(port)) return badArg("rmac_exit_stop: port out of range");
-    reg32(port, rmac.off_mrafc).* = slots_slot.ptr().*[port].cached_filter;
+    reg32(port, rmac.off_mrafc).* = slots[port].cached_filter;
     return ok;
 }
 
@@ -141,7 +141,7 @@ pub fn ra8_rmac_set_mac_address(port: u8, mac_opt: ?*const [6]u8) u16 {
 pub fn ra8_rmac_set_rx_filter(port: u8, filter: u32) u16 {
     if (!rmac.portOk(port)) return badArg("set_rx_filter: port out of range");
     reg32(port, rmac.off_mrafc).* = filter;
-    slots_slot.ptr().*[port].cached_filter = filter;
+    slots[port].cached_filter = filter;
     return ok;
 }
 
@@ -295,8 +295,8 @@ pub fn ra8_rmac_mdio_c45_write(port: u8, phy_addr: u8, dev_addr: u8, reg_addr: u
 
 pub fn ra8_rmac_attach_handler(port: u8, cb: ?EventFn, ctx: ?*anyopaque) u16 {
     if (!rmac.portOk(port)) return badArg("attach_handler: port out of range");
-    slots_slot.ptr().*[port].cb = cb;
-    slots_slot.ptr().*[port].ctx = ctx;
+    slots[port].cb = cb;
+    slots[port].ctx = ctx;
     return ok;
 }
 
@@ -306,8 +306,8 @@ pub fn ra8_rmac_dispatch(port: u8) void {
     const m0 = reg32(port, rmac.off_mmis0).*;
     const m1 = reg32(port, rmac.off_mmis1).*;
     const m2 = reg32(port, rmac.off_mmis2).*;
-    const cb = slots_slot.ptr().*[port].cb;
-    const ctx = slots_slot.ptr().*[port].ctx;
+    const cb = slots[port].cb;
+    const ctx = slots[port].ctx;
     reg32(port, rmac.off_meid).* = err_val;
     reg32(port, rmac.off_mmid0).* = m0;
     reg32(port, rmac.off_mmid1).* = m1;

@@ -10,9 +10,9 @@ const agt = @import("internal/agt.zig");
 const tag = "AGT";
 const ok = agt.codes.ok;
 
-pub const held_slot = common.SharedVar([agt.mstp_count]bool, "__ra8_hal_agt_held", @splat(false));
-pub const event_fn_slot = common.SharedVar(?agt.EventFn, "__ra8_hal_agt_event_fn", null);
-pub const event_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_agt_event_ctx", null);
+var held: [agt.mstp_count]bool = @splat(false);
+var event_fn: ?agt.EventFn = null;
+var event_ctx: ?*anyopaque = null;
 
 const Hw = common.AbsMmio;
 
@@ -33,16 +33,16 @@ fn nullFail(msg: [:0]const u8) u16 {
 
 /// Take the channel's module-stop reference once (AGT0/AGT1 only).
 fn acquire(channel: u8) u16 {
-    if (channel >= agt.mstp_count or held_slot.ptr().*[channel]) return ok;
+    if (channel >= agt.mstp_count or held[channel]) return ok;
     const rc = common.ra8_mstp_enable(agt.mstp_ids[channel]);
     if (rc != ok) return rc;
-    held_slot.ptr().*[channel] = true;
+    held[channel] = true;
     return ok;
 }
 
 fn release(channel: u8) u16 {
-    if (channel >= agt.mstp_count or !held_slot.ptr().*[channel]) return ok;
-    held_slot.ptr().*[channel] = false;
+    if (channel >= agt.mstp_count or !held[channel]) return ok;
+    held[channel] = false;
     return common.ra8_mstp_disable(agt.mstp_ids[channel]);
 }
 
@@ -85,15 +85,15 @@ pub fn ra8_agt_get_status(channel: u8, out_mask: ?*u8) u16 {
 }
 
 pub fn ra8_agt_attach_handler(f: ?agt.EventFn, ctx: ?*anyopaque) u16 {
-    event_fn_slot.ptr().* = f;
-    event_ctx_slot.ptr().* = ctx;
+    event_fn = f;
+    event_ctx = ctx;
     return ok;
 }
 
 pub fn ra8_agt_dispatch(channel: u8) void {
     if (agt.regs(channel) == null) return;
-    const f = event_fn_slot.ptr().*;
-    const ctx = event_ctx_slot.ptr().*;
+    const f = event_fn;
+    const ctx = event_ctx;
     if (f) |cb| cb(ctx, channel);
 }
 
@@ -138,8 +138,8 @@ pub fn ra8_agt_start_cascade(cfg: ?*const agt.CascadeCfg) u16 {
     if (failed(rc, "cascade: mstp enable")) return rc;
     agt.armCascade(hw, c.reload32, tck);
     if (c.on_underflow) |f| {
-        event_fn_slot.ptr().* = f;
-        event_ctx_slot.ptr().* = c.ctx;
+        event_fn = f;
+        event_ctx = c.ctx;
     }
     common.logInfoVal(tag, "cascade start", c.reload32);
     return ok;

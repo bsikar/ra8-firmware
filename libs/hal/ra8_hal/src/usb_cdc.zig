@@ -88,7 +88,7 @@ const Usb = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-pub const state_slot = common.SharedVar(cdc.State, "__ra8_hal_usb_cdc_state", .{});
+var state: cdc.State = .{};
 
 fn fail(msg: [:0]const u8) u16 {
     common.logError(tag, msg);
@@ -97,48 +97,48 @@ fn fail(msg: [:0]const u8) u16 {
 
 /// Test-only helper exported for host integration tests.
 pub fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) void {
-    cdc.applyLineCoding(&state_slot.ptr().*, data, len);
+    cdc.applyLineCoding(&state, data, len);
 }
 
 pub fn ra8_usb_cdc_init(speed: u8) u16 {
-    return cdc.init(&state_slot.ptr().*, Usb{}, speed);
+    return cdc.init(&state, Usb{}, speed);
 }
 
 pub fn ra8_usb_cdc_deinit() u16 {
-    return cdc.deinit(&state_slot.ptr().*, Usb{});
+    return cdc.deinit(&state, Usb{});
 }
 
 pub fn ra8_usb_cdc_attach(attached: bool) u16 {
-    return cdc.attach(&state_slot.ptr().*, Usb{}, attached);
+    return cdc.attach(&state, Usb{}, attached);
 }
 
 pub fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) u16 {
-    return cdc.send(&state_slot.ptr().*, Usb{}, data, len);
+    return cdc.send(&state, Usb{}, data, len);
 }
 
 pub fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     const buf = out_buf orelse return fail("cdc_recv: out_buf");
     const len = inout_len orelse return fail("cdc_recv: inout_len");
-    return cdc.recv(&state_slot.ptr().*, Usb{}, buf, len);
+    return cdc.recv(&state, Usb{}, buf, len);
 }
 
 pub fn ra8_usb_cdc_handle_setup(setup: ?*const cdc.Setup) u16 {
     const s = setup orelse return fail("handle_setup: setup");
-    return cdc.handleSetup(&state_slot.ptr().*, Usb{}, s);
+    return cdc.handleSetup(&state, Usb{}, s);
 }
 
 pub fn ra8_usb_cdc_get_line_coding(out: ?*cdc.LineCoding) u16 {
     const o = out orelse return fail("get_line_coding: out");
-    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
-    o.* = state_slot.ptr().*.coding;
+    if (!state.initialized) return common.err_invalid_state;
+    o.* = state.coding;
     return common.ok;
 }
 
 pub fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) u16 {
     const d = out_dtr orelse return fail("get_line_state: out_dtr");
     const r = out_rts orelse return fail("get_line_state: out_rts");
-    if (!state_slot.ptr().*.initialized) return common.err_invalid_state;
-    d.* = state_slot.ptr().*.dtr;
-    r.* = state_slot.ptr().*.rts;
+    if (!state.initialized) return common.err_invalid_state;
+    d.* = state.dtr;
+    r.* = state.rts;
     return common.ok;
 }

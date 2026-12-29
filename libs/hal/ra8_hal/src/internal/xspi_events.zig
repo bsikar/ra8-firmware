@@ -6,13 +6,13 @@
 //! HUM Ch 44 p 2986.
 
 pub const instance_count: u8 = 2;
-/// XSPI0 window and the spacing to XSPI1 (`k_ra8_xspi_stride`).
+/// XSPI0 base window and register stride to XSPI1.
 pub const base: usize = 0x4026_8000;
 pub const stride: usize = 0x400;
 pub const off_comstt: usize = 0x184;
 pub const off_ints: usize = 0x190;
 pub const off_intc: usize = 0x194;
-/// `k_ra8_xspi_ints_mask_all`.
+/// Mask of all xSPI interrupt status bits.
 pub const ints_mask_all: u32 = 0xFFFF_FFFF;
 /// MSTPB16 (OSPI0 + DOTF0), MSTPB17 (OSPI1 + DOTF1).
 pub const mstp_ids = [_]u16{ (1 << 8) | 16, (1 << 8) | 17 };

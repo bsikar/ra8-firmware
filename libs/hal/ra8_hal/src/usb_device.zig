@@ -25,22 +25,22 @@ const pipebuf_word = usb_core.pipebufWord;
 const pipe_pid = usb_core.pipePid;
 const dcp_pid = usb_core.dcpPid;
 
-pub const ra8_syscfg_after_phy_bringup_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_after_phy_bringup", 0);
-pub const ra8_lpsts_after_phy_bringup_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_lpsts_after_phy_bringup", 0);
-pub const ra8_syscfg_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_after_attach", 0);
-pub const ra8_lpsts_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_lpsts_after_attach", 0);
-pub const ra8_syssts0_after_attach_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syssts0_after_attach", 0);
-pub const ra8_syscfg_before_dprpu_slot = common.SharedVar(u16, "__ra8_hal_usb_device_ra8_syscfg_before_dprpu", 0);
+var ra8_syscfg_after_phy_bringup: u16 = 0;
+var ra8_lpsts_after_phy_bringup: u16 = 0;
+var ra8_syscfg_after_attach: u16 = 0;
+var ra8_lpsts_after_attach: u16 = 0;
+var ra8_syssts0_after_attach: u16 = 0;
+var ra8_syscfg_before_dprpu: u16 = 0;
 
-pub const probes_slot = common.SharedVar(dev.Probes, "__ra8_hal_usb_device_probes", .{});
+var probes: dev.Probes = .{};
 
 fn syncOutProbes() void {
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_phy_bringup_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_phy_bringup_slot.ptr().*)).* = probes_slot.ptr().*.lpsts_after_phy_bringup;
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.lpsts_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_syssts0_after_attach_slot.ptr().*)).* = probes_slot.ptr().*.syssts0_after_attach;
-    @as(*volatile u16, @ptrCast(&ra8_syscfg_before_dprpu_slot.ptr().*)).* = probes_slot.ptr().*.syscfg_before_dprpu;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_phy_bringup)).* = probes.syscfg_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_phy_bringup)).* = probes.lpsts_after_phy_bringup;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_after_attach)).* = probes.syscfg_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_lpsts_after_attach)).* = probes.lpsts_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syssts0_after_attach)).* = probes.syssts0_after_attach;
+    @as(*volatile u16, @ptrCast(&ra8_syscfg_before_dprpu)).* = probes.syscfg_before_dprpu;
 }
 
 const Reg = struct {
@@ -101,7 +101,7 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_device_init(speed: u8) u16 {
-    const r = dev.init(Ops{}, speed, &probes_slot.ptr().*);
+    const r = dev.init(Ops{}, speed, &probes);
     syncOutProbes();
     return r;
 }
@@ -111,7 +111,7 @@ pub fn ra8_usb_device_deinit(speed: u8) u16 {
 }
 
 pub fn ra8_usb_device_attach(speed: u8, attached: bool) u16 {
-    const r = dev.attach(Ops{}, speed, attached, &probes_slot.ptr().*);
+    const r = dev.attach(Ops{}, speed, attached, &probes);
     syncOutProbes();
     return r;
 }

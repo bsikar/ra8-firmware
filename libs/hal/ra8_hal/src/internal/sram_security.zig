@@ -7,13 +7,13 @@
 //! scripts/checks/check_attribution_gates.py ALLOWED_LEAVES.
 
 pub const bank_count: usize = 4;
-/// k_ra8_sram_sar_writable: union of the defined SRAMSAR bits.
+/// Union of writable SRAMSAR security attribution bits.
 pub const sar_writable: u32 = 0x0000_010F;
-/// k_ra8_sram_esar_bit_esa: ECC region Non-Secure.
+/// SRAMESAR.ESA bit: ECC region Non-Secure.
 pub const esar_esa: u32 = 0x0000_0001;
-/// k_ra8_sram_sabar_align_mask: b12..b0 must be 0.
+/// SRAM SABAR alignment mask: bits 12..0 must be 0.
 pub const sabar_align_mask: u32 = 0x0000_1FFF;
-/// k_ra8_sram_cpscu_base_addr.
+/// CPSCU register block base address.
 pub const cpscu_base: usize = 0x4000_8000;
 
 pub const Error = error{InvalidArg};

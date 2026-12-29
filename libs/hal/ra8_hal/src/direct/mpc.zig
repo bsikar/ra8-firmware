@@ -8,8 +8,8 @@ const common = @import("../hal_common.zig");
 const mpc = @import("../internal/mpc.zig");
 
 const tag = "MPC";
-const dir_output: u8 = 1; // k_ra8_mpc_dir_output
-const pull_up: u8 = 1; // k_ra8_mpc_pull_up
+const dir_output: u8 = 1; // output direction
+const pull_up: u8 = 1; // internal pull-up
 const block = mpc.Block{};
 
 /// `ra8_err_t ra8_mpc_route_peripheral(Ra8Port, Ra8Pin, ra8_mpc_psel_t)`.

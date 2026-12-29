@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_canfd_init / ra8_canfd_deinit (RA8FW-864). Logic lives in
-//! internal/canfd_init.zig; the mode handshakes and open_channel are the
-//! priv_ exports in canfd_mode.zig.
+//! internal/canfd_init.zig; mode handshakes and open_channel live in
+//! canfd_mode.zig.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
@@ -15,7 +15,7 @@ const sys_base: usize = 0x4001_E000;
 const off_prcr: usize = 0x3FA;
 const off_ckdivcr: usize = 0x06E;
 const off_ckcr: usize = 0x076;
-/// `k_ra8_chmdc_reset`.
+/// Channel reset mode (CHMDC = reset).
 const chmdc_reset: u32 = 1;
 
 const canfd_mode = @import("canfd_mode.zig");
@@ -23,7 +23,7 @@ const canfd_internal_open_channel = canfd_mode.openChannel;
 const canfd_internal_set_channel_mode = canfd_mode.setChannelMode;
 
 /// Static C flag `s_canfd_clock_inited`: the clock block runs once per boot.
-pub const clock_inited_slot = common.SharedVar(bool, "__ra8_hal_canfd_init_clock_inited", false);
+var clock_inited: bool = false;
 
 fn sys8(off: usize) *volatile u8 {
     return @ptrFromInt(sys_base + off);
@@ -77,7 +77,7 @@ const Hw = struct {
 };
 
 pub fn ra8_canfd_init(channel: u8) u16 {
-    return ini.init(Hw{}, channel, &clock_inited_slot.ptr().*);
+    return ini.init(Hw{}, channel, &clock_inited);
 }
 
 pub fn ra8_canfd_deinit(channel: u8) u16 {

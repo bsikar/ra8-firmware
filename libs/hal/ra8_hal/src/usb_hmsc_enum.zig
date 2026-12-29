@@ -12,7 +12,7 @@ const henum = @import("internal/usb_hmsc_enum.zig");
 const tag = "USBHMSC";
 
 inline fn g_usb_hmsc_state_ptr() *hmsc.HmscState {
-    return @ptrCast(@alignCast(@import("usb_hmsc.zig").g_usb_hmsc_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("usb_hmsc.zig").usb_hmsc_state));
 }
 const ra8_delay_ms = common.delayMs;
 const ra8_time_ms = common.timeMs;

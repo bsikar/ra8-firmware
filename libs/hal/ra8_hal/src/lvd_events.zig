@@ -42,7 +42,7 @@ const Lvd = struct {
     pub const errVal = common.Log(tag).errVal;
 };
 
-pub const state_slot = common.SharedVar(ev.State, "__ra8_hal_lvd_events_state", .{});
+var state: ev.State = .{};
 
 pub fn ra8_lvd_set_security(mask: u32) u16 {
     return ev.setSecurity(Lvd{}, mask);
@@ -79,15 +79,15 @@ pub fn ra8_lvd_filter_delay_us(div: u8, loco_hz: u32) u32 {
 pub fn ra8_lvd_attach_handler(f: ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return ev.attachHandler(&state_slot.ptr().*, f, ctx);
+    return ev.attachHandler(&state, f, ctx);
 }
 
 pub fn ra8_lvd_attach_channel_handler(channel: u8, f: ev.EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    return ev.attachChannelHandler(&state_slot.ptr().*, Lvd{}, channel, f, ctx);
+    return ev.attachChannelHandler(&state, Lvd{}, channel, f, ctx);
 }
 
 pub fn ra8_lvd_dispatch(channel: u8) void {
-    ev.dispatch(&state_slot.ptr().*, Lvd{}, channel);
+    ev.dispatch(&state, Lvd{}, channel);
 }

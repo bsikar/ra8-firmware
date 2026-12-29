@@ -7,18 +7,18 @@
 
 const afl = @import("canfd_afl.zig");
 
-/// 16 pages x 16 slots (`k_ra8_canfd_afl_total`, `k_ra8_canfd_afl_per_page`).
+/// 16 AFL pages x 16 slots per page (256 total acceptance filter entries).
 pub const per_page: u16 = 16;
 pub const total: u16 = per_page * 16;
-/// `k_ra8_canfd_dlc_max`.
+/// Maximum CANFD DLC code (15).
 pub const dlc_max: u8 = 15;
-/// CFDGAFLM.GAFLLB, bit 29 (`k_ra8_gaflm_bit_gafllb`).
+/// CFDGAFLM.GAFLLB loopback bit (bit 29).
 pub const gafllb: u32 = 1 << 29;
-/// GAFLP1 DLC[31:28] (`k_ra8_canfd_ptr_shift_dlc`, `k_ra8_canfd_ptr_mask_dlc`).
+/// GAFLP1 DLC[31:28] bit shift and mask.
 pub const dlc_shift: u5 = 28;
 pub const dlc_mask: u32 = 0xF;
 
-/// `k_ra8_gctr_value_operation`, `k_ra8_gctr_value_reset`.
+/// Global operation and reset mode encodings (GCTR.GMDC).
 pub const GlobalMode = enum(u32) { operation = 0, reset = 1 };
 
 pub const Error = error{InvalidArg};

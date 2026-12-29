@@ -8,7 +8,7 @@
 const ctrl = @import("canfd_ctrl.zig");
 
 pub const channels: u8 = 2;
-/// `k_ra8_canfd_ckcr_spin`, `k_ra8_canfd_spin`.
+/// CANFD clock-control and mode-transition poll budgets.
 pub const ckcr_spin: u32 = 262144;
 pub const graminit_spin: u32 = 20000;
 /// CANFDCKCR: source MOCO, SREQ bit 6, SRDY bit 7.

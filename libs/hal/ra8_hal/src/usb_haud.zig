@@ -55,7 +55,7 @@ inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) 
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
 }
 
-pub const state_slot = common.SharedVar(haud.State, "__ra8_hal_usb_haud_state", .{});
+var state: haud.State = .{};
 
 const Ops = struct {
     pub fn hostInit(_: Ops, speed: u8) u16 {
@@ -91,29 +91,29 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_haud_init(speed: u8) u16 {
-    return haud.init(Ops{}, &state_slot.ptr().*, speed);
+    return haud.init(Ops{}, &state, speed);
 }
 pub fn ra8_usb_haud_close() u16 {
-    return haud.close(Ops{}, &state_slot.ptr().*);
+    return haud.close(Ops{}, &state);
 }
 pub fn ra8_usb_haud_attach_callback(on_attach: ?haud.AttachFn, ctx: ?*anyopaque) u16 {
-    return haud.attachCallback(&state_slot.ptr().*, on_attach, ctx);
+    return haud.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_haud_set_format(channel_count: u8, bits_per_sample: u8, sample_rate_hz: u32) u16 {
-    return haud.setFormat(Ops{}, &state_slot.ptr().*, channel_count, bits_per_sample, sample_rate_hz);
+    return haud.setFormat(Ops{}, &state, channel_count, bits_per_sample, sample_rate_hz);
 }
 pub fn ra8_usb_haud_set_volume(channel: u8, volume: i16) u16 {
-    return haud.setVolume(Ops{}, &state_slot.ptr().*, channel, volume);
+    return haud.setVolume(Ops{}, &state, channel, volume);
 }
 pub fn ra8_usb_haud_set_mute(channel: u8, mute: bool) u16 {
-    return haud.setMute(Ops{}, &state_slot.ptr().*, channel, mute);
+    return haud.setMute(Ops{}, &state, channel, mute);
 }
 pub fn ra8_usb_haud_send_samples(buf: ?[*]const u8, len_bytes: u16) u16 {
-    return haud.sendSamples(Ops{}, &state_slot.ptr().*, buf, len_bytes);
+    return haud.sendSamples(Ops{}, &state, buf, len_bytes);
 }
 pub fn ra8_usb_haud_recv_samples(buf: ?[*]u8, max_len_bytes: u16, got_len_bytes: ?*u16) u16 {
-    return haud.recvSamples(Ops{}, &state_slot.ptr().*, buf, max_len_bytes, got_len_bytes);
+    return haud.recvSamples(Ops{}, &state, buf, max_len_bytes, got_len_bytes);
 }
 pub fn ra8_usb_haud_step() u16 {
-    return haud.step(Ops{}, &state_slot.ptr().*);
+    return haud.step(Ops{}, &state);
 }

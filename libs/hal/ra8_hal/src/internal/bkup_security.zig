@@ -10,22 +10,22 @@ const prcr = @import("prcr.zig");
 /// Re-exported for the host tests (the test module sees only this root).
 pub const prcr_mod = prcr;
 
-/// SYSC + battery backup base (`k_ra8_bkup_base_addr`).
+/// SYSC and battery backup peripheral base address.
 pub const base: usize = 0x4001E000;
 pub const off_vbrsabar: usize = 0x3B0;
 pub const off_vbrpabars: usize = 0x3B4;
 pub const off_vbrpabarns: usize = 0x3B8;
 pub const off_bbfsar: usize = 0x3D0;
-/// PRCR sits in the same R_SYSTEM block (`k_ra8_sys_off_prcr`).
+/// PRCR offset in the R_SYSTEM register block.
 pub const off_prcr: usize = prcr.addr - base;
 /// Bytes a host test buffer must cover.
 pub const window_len: usize = off_prcr + 2;
 
-/// All NONSEC bits (`k_ra8_bkup_bbfsar_mask_all`).
+/// Mask of all BBFSR/BBFSAR NONSEC bits.
 pub const bbfsar_mask_all: u32 = 0x7F;
-/// Boundaries are 32-byte aligned (`k_ra8_bkup_saba_align_mask`).
+/// 32-byte alignment mask for backup SRAM security boundaries.
 pub const saba_align_mask: u16 = 0x1F;
-/// Last 32-byte slot (`k_ra8_bkup_saba_max`).
+/// Last valid 32-byte backup SRAM security boundary slot.
 pub const saba_max: u16 = 0xFFE0;
 
 /// `ra8_bkup_security_config_t`.

@@ -11,7 +11,7 @@ const ev = @import("../internal/xspi_events.zig");
 const tag = "XSPI";
 
 inline fn s_xspi_state_ptr() *[ev.instance_count]ev.State {
-    return @ptrCast(@alignCast(@import("../xspi_events.zig").s_xspi_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../xspi_events.zig").xspi_state));
 }
 
 const Regs = struct {

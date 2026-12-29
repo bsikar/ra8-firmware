@@ -16,7 +16,7 @@ const off_tdr: usize = 0x04;
 const off_ccr0: usize = 0x08;
 
 inline fn ra8_sci_state_ptr() *[@as(usize, sd.channel_max) + 1]sd.State {
-    return @ptrCast(@alignCast(@import("../sci.zig").ra8_sci_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../sci.zig").ra8_sci_state));
 }
 inline fn ra8_dma_request(_p0: *const anyopaque, _p1: *u8) u16 {
     const target = @import("../dma.zig").ra8_dma_request;

@@ -5,7 +5,7 @@
 //! ra8_rtc, now deleted). Exports live in src/rtc_stop.zig. `hw` supplies
 //! eval(reg, iter, cond), the host fake-MMIO seam on hosted builds.
 
-/// `k_ra8_rtc_wait_iters`. Bounded per NASA Rule 2; a timeout returns
+/// RTC stop-wait poll limit. Bounded per NASA Rule 2; a timeout returns
 /// silently, as the C did.
 const wait_iters: u32 = 10000;
 /// RCR2.START, bit 0 (HUM Ch 26.2.21 p 1232): 0 = stop, 1 = run.

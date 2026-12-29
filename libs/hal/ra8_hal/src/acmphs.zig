@@ -11,8 +11,8 @@ const tag = "ACMPHS";
 
 const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) void;
 
-pub const handler_slot = common.SharedVar(?EventFn, "__ra8_hal_acmphs_handler", null);
-pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_acmphs_handler_ctx", null);
+var handler: ?EventFn = null;
+var handler_ctx: ?*anyopaque = null;
 
 fn reg(channel: u8, offset: usize) *volatile u8 {
     return @ptrFromInt(acmphs.regAddr(channel, offset));
@@ -109,8 +109,8 @@ pub fn ra8_acmphs_clear_status(channel: u8) u16 {
 pub fn ra8_acmphs_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
-    handler_slot.ptr().* = fn_ptr;
-    handler_ctx_slot.ptr().* = ctx;
+    handler = fn_ptr;
+    handler_ctx = ctx;
     return common.ok;
 }
 
@@ -129,7 +129,7 @@ pub fn ra8_acmphs_exit_stop(channel: u8) u16 {
 /// ISR-safe: reads the handler pair once, then calls it.
 pub fn ra8_acmphs_dispatch(channel: u8) void {
     if (!acmphs.channelOk(channel)) return;
-    const f = handler_slot.ptr().*;
-    const ctx = handler_ctx_slot.ptr().*;
+    const f = handler;
+    const ctx = handler_ctx;
     if (f) |call| call(ctx, channel);
 }

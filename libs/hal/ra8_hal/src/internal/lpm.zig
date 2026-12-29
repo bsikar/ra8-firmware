@@ -191,7 +191,7 @@ pub fn ldoStandby(hw: anytype, c: LdoCfg) u16 {
     return codes.ok;
 }
 
-/// RA8_PROTECTED_WRITE(k_ra8_prcr_unlock_cgc): PRC0 open, RMW, lock all.
+/// Protected write under CGC PRCR unlock: open PRC0, RMW, lock all.
 pub fn clockStop(hw: anytype, clock: u8, stop: bool) void {
     const a = sysc + off.clock[clock];
     hw.write16(sysc + off.prcr, prcr_key | prcr_prc0);

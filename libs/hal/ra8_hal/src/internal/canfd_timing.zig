@@ -5,7 +5,7 @@
 //! code; the HAL export and register access live in canfd_timing.zig
 //! (RA8FW-580).
 
-/// CANFD channel bases (`k_ra8_canfd0_base_addr`, `k_ra8_canfd1_base_addr`).
+/// CANFD0 and CANFD1 peripheral base addresses.
 pub const channel_bases = [_]usize{ 0x4038_0000, 0x4038_2000 };
 /// CFDC[0].NCFG and CFDC2[0].DCFG offsets from the channel base.
 pub const off_ncfg: usize = 0x000;

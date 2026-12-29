@@ -155,7 +155,7 @@ const Ops = struct {
     }
 };
 
-test "the ABI structs match ra8_etha_types.h" {
+test "the ABI structs match the ETHA stats layout" {
     try std.testing.expectEqual(@as(usize, 28), @sizeOf(st.Stats));
     try std.testing.expectEqual(@as(usize, 0x14), @offsetOf(st.Stats, "ring_tx"));
     try std.testing.expectEqual(@as(usize, 8), @sizeOf(st.PhyOpen));

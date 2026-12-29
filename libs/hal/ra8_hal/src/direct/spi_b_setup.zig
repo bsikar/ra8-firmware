@@ -13,7 +13,7 @@ const setup = @import("../internal/spi_b_setup.zig");
 const spi_b_spbr = @import("../internal/spi_b_clock.zig").spbr;
 /// Owned by src/spi_b_events.zig (RA8FW-894).
 inline fn ra8_spi_state_ptr() *[channel_count]events.State {
-    return @ptrCast(@alignCast(@import("../spi_b_events.zig").ra8_spi_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("../spi_b_events.zig").ra8_spi_state));
 }
 
 const tag = "SPI_B";

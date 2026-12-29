@@ -12,7 +12,7 @@ const tag = "USB";
 const do_pick = @import("usb_core.zig").pick;
 const usbhs_phy_bringup = @import("usb_phy.zig").usbhsPhyBringup;
 
-pub const handlers_slot = common.SharedVar(irq.HandlerTable, "__ra8_hal_usb_irq_handlers", .{});
+var handlers: irq.HandlerTable = .{};
 
 const Reg = struct {
     ptr: *volatile anyopaque,
@@ -45,11 +45,11 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?irq.EventFn, ctx: ?*anyopaque) void {
-    irq.attachHandler(&handlers_slot.ptr().*, speed, fn_ptr, ctx);
+    irq.attachHandler(&handlers, speed, fn_ptr, ctx);
 }
 
 pub fn ra8_usb_dispatch(speed: u8) void {
-    irq.dispatch(Ops{}, &handlers_slot.ptr().*, speed);
+    irq.dispatch(Ops{}, &handlers, speed);
 }
 
 pub fn ra8_usb_intsts0_snapshot(speed: u8) u16 {

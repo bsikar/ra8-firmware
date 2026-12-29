@@ -11,10 +11,10 @@ const el = @import("internal/eth_link.zig");
 const tag = "ETH";
 
 inline fn ra8_eth_state_ptr() *eth.State {
-    return @ptrCast(@alignCast(@import("eth_core.zig").ra8_eth_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("eth_core.zig").ra8_eth_state));
 }
 inline fn ra8_eth_mac_speed_resynced_ptr() *bool {
-    return @ptrCast(@alignCast(@import("eth_core.zig").ra8_eth_mac_speed_resynced_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("eth_core.zig").ra8_eth_mac_speed_resynced));
 }
 
 inline fn ra8_rmac_mdio_c22_read(_p0: u8, _p1: u8, _p2: u8, _p3: *u16) u16 {
@@ -34,11 +34,11 @@ inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
 }
 const ra8_delay_ms = common.delayMs;
 
-pub const ra8_eth_phy_bmsr_after_wait_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_phy_bmsr_after_wait", 0);
-pub const ra8_eth_anlpar_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_anlpar", 0);
-pub const ra8_eth_gbsr_slot = common.SharedVar(u16, "__ra8_hal_eth_link_ra8_eth_gbsr", 0);
-pub const ra8_eth_resync_speed_lsc_slot = common.SharedVar(u32, "__ra8_hal_eth_link_ra8_eth_resync_speed_lsc", 0);
-pub const ra8_eth_resync_duplex_slot = common.SharedVar(u32, "__ra8_hal_eth_link_ra8_eth_resync_duplex", 0);
+var ra8_eth_phy_bmsr_after_wait: u16 = 0;
+var ra8_eth_anlpar: u16 = 0;
+var ra8_eth_gbsr: u16 = 0;
+var ra8_eth_resync_speed_lsc: u32 = 0;
+var ra8_eth_resync_duplex: u32 = 0;
 
 fn put(comptime T: type, p: *T, v: T) void {
     @as(*volatile T, p).* = v;
@@ -58,15 +58,15 @@ const Phy = struct {
         ra8_delay_ms(ms);
     }
     pub fn traceBmsr(_: Phy, bmsr: u16) void {
-        put(u16, &ra8_eth_phy_bmsr_after_wait_slot.ptr().*, bmsr);
+        put(u16, &ra8_eth_phy_bmsr_after_wait, bmsr);
     }
     pub fn traceAdvert(_: Phy, anlpar: u16, gbsr: u16) void {
-        put(u16, &ra8_eth_anlpar_slot.ptr().*, anlpar);
-        put(u16, &ra8_eth_gbsr_slot.ptr().*, gbsr);
+        put(u16, &ra8_eth_anlpar, anlpar);
+        put(u16, &ra8_eth_gbsr, gbsr);
     }
     pub fn traceResync(_: Phy, speed: u8, duplex: u8) void {
-        put(u32, &ra8_eth_resync_speed_lsc_slot.ptr().*, speed);
-        put(u32, &ra8_eth_resync_duplex_slot.ptr().*, duplex);
+        put(u32, &ra8_eth_resync_speed_lsc, speed);
+        put(u32, &ra8_eth_resync_duplex, duplex);
     }
     pub const info = common.Log(tag).info;
     pub const err = common.Log(tag).err;

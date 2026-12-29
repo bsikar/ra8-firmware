@@ -12,7 +12,7 @@ const ra8_log_emit_info = common.logInfo;
 const ra8_log_emit_error = common.logError;
 
 const iwdt_tag = "IWDT";
-pub const iwdt_handler_slot = common.SharedVar(iwdt.Handler, "__ra8_hal_direct_iwdt_iwdt_handler", .{});
+var iwdt_handler: iwdt.Handler = .{};
 
 /// `ra8_err_t ra8_iwdt_init(void)`. OFS0 starts the counter;
 /// there is nothing to program.
@@ -54,11 +54,11 @@ pub fn ra8_iwdt_get_counter(out_counter: ?*u16) u16 {
 
 /// `ra8_err_t ra8_iwdt_attach_handler(ra8_iwdt_event_fn_t fn, void* ctx)`.
 pub fn ra8_iwdt_attach_handler(func: ?iwdt.EventFn, ctx: ?*anyopaque) u16 {
-    iwdt_handler_slot.ptr().* = .{ .func = func, .ctx = ctx };
+    iwdt_handler = .{ .func = func, .ctx = ctx };
     return val_ok;
 }
 
 /// `void ra8_iwdt_dispatch(void)`: ISR-safe, no logging.
 pub fn ra8_iwdt_dispatch() void {
-    iwdt.dispatch(iwdt.hardware(), iwdt_handler_slot.ptr().*);
+    iwdt.dispatch(iwdt.hardware(), iwdt_handler);
 }

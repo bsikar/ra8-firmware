@@ -9,4 +9,4 @@ const events = @import("internal/spi_b_events.zig");
 
 const channel_count: usize = 2;
 
-pub const ra8_spi_state_slot = common.SharedVar([channel_count]events.State, "__ra8_hal_spi_b_events_ra8_spi_state", @splat(.{}));
+pub var ra8_spi_state: [channel_count]events.State = @splat(.{});

@@ -8,7 +8,7 @@
 const scsi = @import("internal/usb_pmsc_scsi.zig");
 
 inline fn g_usb_pmsc_state_ptr() *scsi.State {
-    return @ptrCast(@alignCast(@import("usb_pmsc.zig").g_usb_pmsc_state_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("usb_pmsc.zig").usb_pmsc_state));
 }
 
 comptime {

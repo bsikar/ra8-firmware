@@ -27,13 +27,13 @@ pub const step_fail_5: u32 = 0x15;
 pub const step_fail_6: u32 = 0x16;
 
 pub fn openStep() u32 {
-    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_open_step_slot.ptr().*;
+    return @import("../eth_gwca_bringup.zig").gwca_open_step;
 }
 pub fn preStep() u32 {
-    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_pre_step_slot.ptr().*;
+    return @import("../eth_gwca_bringup.zig").gwca_pre_step;
 }
 pub fn bringUpStep() u32 {
-    return @import("../eth_gwca_bringup.zig").g_ra8_eth_gwca_bring_up_step_slot.ptr().*;
+    return @import("../eth_gwca_bringup.zig").gwca_bring_up_step;
 }
 
 const gwca_q_unit = @import("../eth_gwca_queue.zig");

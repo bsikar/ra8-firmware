@@ -11,7 +11,7 @@ pub const off_intc: usize = 0x194;
 pub const off_ints: usize = 0x190;
 const cdctl0_trreq: u32 = 1 << 0;
 pub const ints_cmdcmp: u32 = 1 << 0;
-/// `k_ra8_xspi_cmd_spin`: CMDCMP poll budget.
+/// CMDCMP command-completion poll budget.
 pub const cmd_spin: u32 = 50000;
 pub const op_read_status: u8 = 0x05;
 pub const op_read_id: u8 = 0x9F;

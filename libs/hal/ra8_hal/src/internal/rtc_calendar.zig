@@ -8,7 +8,7 @@
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 
-/// `k_ra8_rtc_year_base`.
+/// RTC calendar base year (2000).
 pub const year_base: u16 = 2000;
 /// RCR2.START, bit 0 (HUM Ch 26.2.21 p 1232).
 pub const rcr2_start: u8 = 0x01;

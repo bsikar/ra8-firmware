@@ -9,7 +9,7 @@ const rsip = @import("internal/rsip.zig");
 
 const tag: [:0]const u8 = "RSIP";
 
-pub const state_slot = common.SharedVar(rsip.State, "__ra8_hal_rsip_state", .{});
+var state: rsip.State = .{};
 
 const Hw = struct {
     fn reg32(off: u16) *volatile u32 {
@@ -40,7 +40,7 @@ pub fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
 }
 
 pub fn ra8_rsip_deinit() u16 {
-    return rsip.deinit(Hw{}, &state_slot.ptr().*);
+    return rsip.deinit(Hw{}, &state);
 }
 
 pub fn ra8_rsip_get_status(out: ?*u32) u16 {
@@ -57,13 +57,13 @@ pub fn ra8_rsip_clear_status(mask: u32) u16 {
 }
 
 pub fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
-    state_slot.ptr().*.fn_cb = fn_cb;
-    state_slot.ptr().*.ctx = ctx;
+    state.fn_cb = fn_cb;
+    state.ctx = ctx;
     return common.ok;
 }
 
 pub fn ra8_rsip_dispatch() void {
-    rsip.dispatch(Hw{}, &state_slot.ptr().*);
+    rsip.dispatch(Hw{}, &state);
 }
 
 pub fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) u16 {

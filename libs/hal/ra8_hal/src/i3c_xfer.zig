@@ -14,7 +14,7 @@ const mode_i2c: u8 = 1;
 const Chan = extern struct { initialized: bool, mode: u8 };
 
 inline fn ra8_i3c_chan_ptr() *[1]Chan {
-    return @ptrCast(@alignCast(@import("i3c_life.zig").ra8_i3c_chan_slot.ptr()));
+    return @ptrCast(@alignCast(&@import("i3c_life.zig").ra8_i3c_chan));
 }
 inline fn ra8_i3c_i2c_write(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u32, _p4: bool) u16 {
     const target = @import("i3c_i2c.zig").ra8_i3c_i2c_write;

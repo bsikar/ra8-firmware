@@ -8,7 +8,7 @@
 const mmio_bus = @import("mmio_bus.zig");
 pub const q = @import("eth_gwca_queue.zig");
 
-/// `k_ra8_gwdcc_dt_lempty` (queue disabled) and `k_ra8_gwdcc_dt_link`.
+/// GWDCC descriptor types: LEMPTY (queue disabled) and LINK.
 pub const dt_lempty: u8 = 12;
 pub const dt_link: u8 = 14;
 

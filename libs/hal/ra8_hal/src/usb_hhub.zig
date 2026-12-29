@@ -56,17 +56,17 @@ const Host = struct {
     }
 };
 
-pub const state_slot = common.SharedVar(h.Hub, "__ra8_hal_usb_hhub_state", .{});
+var state: h.Hub = .{};
 
 /// Initialised and attached, else invalid_state.
 fn ready() ?u16 {
-    if (!state_slot.ptr().*.initialized or !state_slot.ptr().*.attached) return invalid_state;
+    if (!state.initialized or !state.attached) return invalid_state;
     return null;
 }
 
 fn portGuard(port: u8) ?u16 {
     if (ready()) |e| return e;
-    if (!state_slot.ptr().*.portOk(port)) return common.err_invalid_arg;
+    if (!state.portOk(port)) return common.err_invalid_arg;
     return null;
 }
 
@@ -77,27 +77,27 @@ pub fn ra8_usb_hhub_init(speed: u8) u16 {
         common.logErrorVal(tag, "ra8_usb_host_init failed", usb_err);
         return hw_init_failed;
     }
-    state_slot.ptr().* = .{ .initialized = true, .speed = speed };
+    state = .{ .initialized = true, .speed = speed };
     common.logInfoVal(tag, "host-HUB ready", speed);
     return ok;
 }
 
 pub fn ra8_usb_hhub_close() u16 {
-    if (!state_slot.ptr().*.initialized) return invalid_state;
-    _ = ra8_usb_host_set_uact(state_slot.ptr().*.speed, false);
-    const err = ra8_usb_host_deinit(state_slot.ptr().*.speed);
-    state_slot.ptr().*.initialized = false;
-    state_slot.ptr().*.attached = false;
-    state_slot.ptr().*.attach_cb = null;
-    state_slot.ptr().*.attach_ctx = null;
-    state_slot.ptr().*.step = .idle;
+    if (!state.initialized) return invalid_state;
+    _ = ra8_usb_host_set_uact(state.speed, false);
+    const err = ra8_usb_host_deinit(state.speed);
+    state.initialized = false;
+    state.attached = false;
+    state.attach_cb = null;
+    state.attach_ctx = null;
+    state.step = .idle;
     return err;
 }
 
 pub fn ra8_usb_hhub_attach_callback(on_attach: ?h.AttachFn, ctx: ?*anyopaque) u16 {
-    if (!state_slot.ptr().*.initialized) return invalid_state;
-    state_slot.ptr().*.attach_cb = on_attach;
-    state_slot.ptr().*.attach_ctx = ctx;
+    if (!state.initialized) return invalid_state;
+    state.attach_cb = on_attach;
+    state.attach_ctx = ctx;
     return ok;
 }
 
@@ -107,7 +107,7 @@ pub fn ra8_usb_hhub_get_port_count(count: ?*u8) u16 {
         return common.err_null_ptr;
     };
     if (ready()) |e| return e;
-    out.* = state_slot.ptr().*.device.port_count;
+    out.* = state.device.port_count;
     return ok;
 }
 
@@ -118,20 +118,20 @@ pub fn ra8_usb_hhub_get_port_status(port: u8, status: ?*u32) u16 {
     };
     if (portGuard(port)) |e| return e;
     out.* = 0;
-    return (Host{}).setup(state_slot.ptr().*.speed, h.portStatus(port));
+    return (Host{}).setup(state.speed, h.portStatus(port));
 }
 
 pub fn ra8_usb_hhub_set_port_feature(port: u8, feature: u16) u16 {
     if (portGuard(port)) |e| return e;
-    return (Host{}).setup(state_slot.ptr().*.speed, h.portFeature(port, feature, true));
+    return (Host{}).setup(state.speed, h.portFeature(port, feature, true));
 }
 
 pub fn ra8_usb_hhub_clear_port_feature(port: u8, feature: u16) u16 {
     if (portGuard(port)) |e| return e;
-    return (Host{}).setup(state_slot.ptr().*.speed, h.portFeature(port, feature, false));
+    return (Host{}).setup(state.speed, h.portFeature(port, feature, false));
 }
 
 pub fn ra8_usb_hhub_step() u16 {
-    if (!state_slot.ptr().*.initialized) return invalid_state;
-    return state_slot.ptr().*.advance(Host{});
+    if (!state.initialized) return invalid_state;
+    return state.advance(Host{});
 }

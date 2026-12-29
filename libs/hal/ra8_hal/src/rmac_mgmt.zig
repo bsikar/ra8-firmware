@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for ra8_rmac_get_status, ra8_rmac_clear_status and
-//! ra8_rmac_read_stats (RA8FW-748). Bases are k_ra8_rmac0/1_base_addr.
+//! ra8_rmac_read_stats (RA8FW-748) for RMAC0 and RMAC1.
 
 const common = @import("hal_common.zig");
 const mg = @import("internal/rmac_mgmt.zig");

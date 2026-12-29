@@ -72,7 +72,7 @@ extern const g_ra8_ls_sidata: u32;
 extern const g_ra8_ls_sbss: u32;
 extern const g_ra8_ls_ebss: u32;
 
-/// Restore SYSC LPM registers to cold-reset values before any WFI (see `ra8_lpm_safe_boot.h`).
+/// Restore SYSC LPM registers to cold-reset values before any WFI.
 inline fn lpmSafeBoot() void {
     const prcr: *volatile u16 = @ptrFromInt(0x4001_E3FA);
     const sbycr: *volatile u8 = @ptrFromInt(0x4001_E00C);

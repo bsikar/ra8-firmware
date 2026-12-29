@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! HAL exports for the CANFD mode handshakes and open_channel (RA8FW-863). Logic
-//! lives in internal/canfd_mode.zig. The priv_ names are kept so the C
-//! init and the canfd, ctrl, timing and filter ABIs link unchanged.
+//! lives in internal/canfd_mode.zig and is shared by canfd_init and
+//! the canfd, ctrl, timing, and filter units.
 
 const common = @import("hal_common.zig");
 const builtin = @import("builtin");
