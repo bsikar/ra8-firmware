@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Native Zig ECIES-P256 + HKDF-SHA256 + HMAC-SHA256 + AES-128-CTR R8EN
-//! encryptor/decryptor matching scripts/secrets/dfu_image_encrypt.py byte-for-bit.
+//! encryptor/decryptor matching docs/ENCRYPTED_DFU_BOOTLOADER.md byte-for-bit.
 
 const std = @import("std");
 const rot_sign = @import("rot_sign.zig");
@@ -13,6 +13,7 @@ pub const flag_ecies_aes128_ctr: u32 = 0x00000001;
 pub const envelope_mac_span: usize = 116;
 pub const envelope_bytes: usize = 148;
 pub const hkdf_info = "ra8-dfu-ecies-p256-v1";
+pub const min_seed_bytes: usize = 16;
 pub const max_seed_attempts: usize = 256;
 
 pub const MaterialOverride = struct {
@@ -26,6 +27,20 @@ pub fn parseHex(comptime N: usize, hex: []const u8) ![N]u8 {
     if (clean.len != N * 2) return error.InvalidHexLen;
     var out: [N]u8 = undefined;
     _ = try std.fmt.hexToBytes(&out, clean);
+    return out;
+}
+
+pub fn parseSeedHex(allocator: std.mem.Allocator, seed_hex: []const u8) ![]u8 {
+    const trimmed = std.mem.trim(u8, seed_hex, " \t\r\n");
+    const clean = if (std.mem.startsWith(u8, trimmed, "0x") or std.mem.startsWith(u8, trimmed, "0X"))
+        trimmed[2..]
+    else
+        trimmed;
+    if (clean.len % 2 != 0) return error.InvalidHexLen;
+    if (clean.len / 2 < min_seed_bytes) return error.ShortSeed;
+    const out = try allocator.alloc(u8, clean.len / 2);
+    errdefer allocator.free(out);
+    _ = try std.fmt.hexToBytes(out, clean);
     return out;
 }
 
@@ -94,7 +109,7 @@ pub fn encryptBody(
     var ephem_scalar: [32]u8 = undefined;
     defer std.crypto.secureZero(u8, &ephem_scalar);
     if (enc_seed) |seed| {
-        if (seed.len < 16) return error.ShortSeed;
+        if (seed.len < min_seed_bytes) return error.ShortSeed;
         if (override.k_img) |v| k_img = v else {
             var mac: [32]u8 = undefined;
             Hmac.create(&mac, "ra8-dfu-enc-seed:k_img", seed);
@@ -165,7 +180,11 @@ pub fn decryptBody(
     if (std.mem.readInt(u32, env[4..8], .little) != envelope_version) return error.BadEnvelopeVersion;
     if (std.mem.readInt(u32, env[8..12], .little) != flag_ecies_aes128_ctr) return error.UnsupportedFlags;
     const body_len = std.mem.readInt(u32, env[12..16], .little);
+    if (body_len == 0 or body_len > rot_sign.body_max) return error.BadBodyLen;
     if (ciphertext.len != body_len) return error.BodyLenMismatch;
+    if (!std.mem.eql(u8, env[81..84], &[_]u8{ 0, 0, 0 })) return error.NonZeroReserved;
+    if (!std.mem.eql(u8, env[96..100], &[_]u8{ 0, 0, 0, 0 })) return error.NonZeroCounter;
+
     var q_e: [65]u8 = undefined;
     @memcpy(&q_e, env[16..81]);
     const pt_e = try std.crypto.ecc.P256.fromSec1(&q_e);
@@ -184,6 +203,7 @@ pub fn decryptBody(
     if (!std.crypto.timing_safe.eql([32]u8, expected_mac, env[116..148].*)) return error.MacMismatch;
 
     var k_img: [16]u8 = undefined;
+    defer std.crypto.secureZero(u8, &k_img);
     aes128Ctr(k_enc, @splat(0), env[100..116], &k_img);
     const pt = try allocator.alloc(u8, ciphertext.len);
     aes128Ctr(k_img, env[84..100].*, ciphertext, pt);
@@ -199,12 +219,49 @@ pub fn encryptSignedImage(
 ) ![]u8 {
     if (signed_image.len <= rot_sign.trailer_bytes) return error.TooShort;
     const body_len = signed_image.len - rot_sign.trailer_bytes;
-    const enc = try encryptBody(allocator, signed_image[0..body_len], device_pubkey65, enc_seed, .{}, io);
+    const plaintext_body = signed_image[0..body_len];
+    const rot1_trailer = signed_image[body_len..];
+    _ = try rot_sign.verifyTrailerDigest(plaintext_body, rot1_trailer);
+
+    const enc = try encryptBody(allocator, plaintext_body, device_pubkey65, enc_seed, .{}, io);
     defer allocator.free(enc.ciphertext);
 
     const out = try allocator.alloc(u8, body_len + envelope_bytes + rot_sign.trailer_bytes);
     @memcpy(out[0..body_len], enc.ciphertext);
     @memcpy(out[body_len .. body_len + envelope_bytes], &enc.envelope);
-    @memcpy(out[body_len + envelope_bytes ..], signed_image[body_len..]);
+    @memcpy(out[body_len + envelope_bytes ..], rot1_trailer);
+    return out;
+}
+
+pub fn decryptSignedImage(
+    allocator: std.mem.Allocator,
+    encrypted_image: []const u8,
+    device_priv32: [32]u8,
+    rot_pubkey65_opt: ?[65]u8,
+) ![]u8 {
+    const overhead = envelope_bytes + rot_sign.trailer_bytes;
+    if (encrypted_image.len <= overhead) return error.TooShort;
+    const body_len = encrypted_image.len - overhead;
+    const ciphertext = encrypted_image[0..body_len];
+    const env_slice = encrypted_image[body_len .. body_len + envelope_bytes];
+    const rot1_trailer = encrypted_image[body_len + envelope_bytes ..];
+
+    _ = try rot_sign.parseTrailer(rot1_trailer, body_len);
+
+    var env: [envelope_bytes]u8 = undefined;
+    @memcpy(&env, env_slice);
+    const plaintext = try decryptBody(allocator, ciphertext, &env, device_priv32);
+    defer allocator.free(plaintext);
+
+    const out = try allocator.alloc(u8, body_len + rot_sign.trailer_bytes);
+    errdefer allocator.free(out);
+    @memcpy(out[0..body_len], plaintext);
+    @memcpy(out[body_len..], rot1_trailer);
+
+    if (rot_pubkey65_opt) |rot_pk| {
+        _ = try rot_sign.verifySignedImage(rot_pk, out);
+    } else {
+        _ = try rot_sign.verifyTrailerDigest(plaintext, rot1_trailer);
+    }
     return out;
 }

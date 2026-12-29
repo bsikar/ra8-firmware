@@ -6,9 +6,9 @@
 # rot_provision.sh -- root-of-trust signing-key ceremony.
 #
 # Generates a NIST P-256 root keypair, writes the PRIVATE key out of the repo
-# tree, emits the PUBLIC key as the s_rot_root_pubkey C initialiser, and (with
+# tree, emits the PUBLIC key as the root_public_key Zig initialiser, and (with
 # --patch) provisions it into libs/security/ra8_rot/src/rot.zig. The private key never
-# enters git; it is what scripts/secrets/rot_sign.py uses to sign every launched image.
+# enters git; it is what tools/ra8_dfu_tool (rot-sign) uses to sign every launched image.
 #
 # The signing key is the single anchor of the secure-boot chain of trust: if it
 # is lost, no new image can be signed for the provisioned public key (you must
@@ -170,7 +170,7 @@ if [[ "$-" == *p* ]]; then
   # 1. Generate the keypair under umask 077 so the private key is never world-readable.
   (
     umask 077
-    python3 -B -E -s "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
+    /bin/bash -p "${REPO_ROOT}/scripts/ci/ra8_dfu_tool.sh" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
   )
   chmod 600 "${KEY_FILE}"
 
@@ -207,7 +207,7 @@ Re-run this ceremony with --store to do that automatically. Anyone with this
 key can sign firmware.
 
 To sign an application image for this key:
-  python3 scripts/secrets/rot_sign.py sign --key ${KEY_FILE} --image app.bin --out app.signed.bin --img-version N
+  /bin/bash -p scripts/ci/ra8_dfu_tool.sh rot-sign --key ${KEY_FILE} --image app.bin --out app.signed.bin --img-version N
 EOF
 else
   [[ "$-" == *p* ]]

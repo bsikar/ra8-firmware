@@ -37,7 +37,7 @@ symmetric key wrapped by ECIES-P256** (MCUboot-style hybrid encryption).
 For each encrypted DFU release image:
 
 1. **Plaintext signature (`ROT1`):** The release host signs the plaintext image
-   body FIRST using `scripts/secrets/rot_sign.py`, producing the standard
+   body FIRST using `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh rot-sign`), producing the standard
    116-byte `ROT1` trailer (`SHA-256(plaintext_body)` and
    `ECDSA-P256(SHA-256(u32le(img_version) || digest))`). Keeping `ROT1` over
    the plaintext ensures the bootloader verifies the exact bytes it will
@@ -155,7 +155,7 @@ typedef struct {
 Deterministic interop golden vectors pinning `d_dev`, `Q_dev`, `d_e`, `Q_e`,
 `Z`, `K_enc`, `K_mac`, `K_img`, `nonce_iv`, `wrapped_key`, `mac_tag`, the full
 148-byte `R8EN` envelope, and plaintext/ciphertext bytes live in
-`scripts/secrets/test_dfu_image_encrypt.py`.
+`tools/ra8_dfu_tool/tests/dfu_tool.zig` and `libs/security/ra8_rot/src/internal/dfu_decrypt.zig`.
 
 ## 3. Device Decryption Key Storage Architecture
 
@@ -227,11 +227,11 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
   `enc_key.zig` is scrubbed via `std.crypto.secureZero`, and callers scrub
   their `ra8_dfu_enc_key_slot_t` via `ra8_dfu_enc_key_zeroize()` before
   returning or launching the payload.
-- **Provisioning tool discipline:** `scripts/secrets/dfu_enc_key_provision.py`
-  uses only Python stdlib plus `openssl`, creates all private artifacts
-  (`--priv-pem`, `--otp-bin`, `--otp-hex`, `--dev-key-c`) atomically with mode
-  `0600`, refuses overwrite without `--force`, and never prints private scalar
-  bytes to stdout.
+- **Provisioning tool discipline:** `tools/ra8_ci_tools` (`dfu-enc-key`)
+  creates all private artifacts (`--priv-pem`, `--otp-bin`, `--otp-hex`,
+  `--dev-key-c`) with mode `0600`, public artifacts (`--pubkey-pem`,
+  `--pubkey-bin`) with mode `0644`, refuses overwrite without `--force`, and
+  never prints private scalar bytes to stdout.
 
 ## 4. 128 KiB Bootloader Flash Budget Accounting
 
@@ -282,8 +282,8 @@ and `AES-128-CTR` in pure Zig.
 - `libs/security/ra8_rot/src/enc_key.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
 - `libs/security/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
 - `libs/security/ra8_rot/src/enc_key.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
-- `scripts/secrets/dfu_enc_key_provision.py` -- host key generation, OTP binary/HEX sealing, and verification CLI
-- `scripts/secrets/dfu_image_encrypt.py` -- ECIES-P256 + AES-128-CTR image encryption/decryption engine and CLI
+- `tools/ra8_ci_tools/src/dfu_enc_key.zig` -- host key generation, OTP binary/HEX sealing, and verification CLI (`scripts/ci/ra8_ci_tools.sh dfu-enc-key`)
+- `tools/ra8_dfu_tool/` -- pure-Zig `keygen`, `rot-sign`, `rot-verify`, ECIES-P256 + AES-128-CTR `encrypt`/`decrypt`, and `stage-slot` CLI (`scripts/ci/ra8_dfu_tool.sh`)
 - `examples/ek_ra8d2/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`
 - `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py` -- NS signer/merger with `--encrypt-pubkey`
 - `docs/ROOT_OF_TRUST.md` -- signing key ceremony and trust boundaries

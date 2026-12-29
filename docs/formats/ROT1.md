@@ -2,7 +2,7 @@
 
 **Magic:** `ROT1` (`0x524F5431`) &nbsp;|&nbsp;
 **Library:** `libs/security/ra8_dfu` &nbsp;|&nbsp;
-**Producer:** `scripts/secrets/rot_sign.py` &nbsp;|&nbsp;
+**Producer:** `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh rot-sign`) &nbsp;|&nbsp;
 **Size:** 116 bytes, fixed
 
 ---
@@ -59,7 +59,7 @@ signing actually is: a post-processing step on an already-linked binary.
   reserving space for it means every image must be built knowing it will be
   signed, and the signing tool must patch bytes in the middle of a laid-out
   image. Get the reservation wrong and you relink.
-- A **trailer** is pure concatenation. `rot_sign.py` reads a finished
+- A **trailer** is pure concatenation. `ra8_dfu_tool rot-sign` reads a finished
   `body.bin`, computes over it, and writes `body.bin || trailer`. Signing never
   touches the image's internal layout, so an unsigned and a signed build of the
   same firmware are byte-identical up to `body_len`.
@@ -121,11 +121,10 @@ extracting the firmware yields nothing that helps forge an image.
   at equivalent security is decisive. Verification is also far cheaper on a
   Cortex-M.
 - **vs Ed25519:** genuinely attractive, and slightly faster. P-256 wins on
-  ecosystem: `openssl` supports it everywhere, which lets `rot_sign.py` shell
-  out rather than depend on a third-party Python crypto package -- and a
-  release-signing tool with no pip dependencies is a tool that still works in
-  five years. P-256 is also the curve the hardware and PSA ecosystem support
-  natively.
+  ecosystem: standard Zig stdlib crypto and `openssl` support it everywhere
+  with zero third-party packages -- and a release-signing tool with no external
+  dependencies is a tool that still works in five years. P-256 is also the curve
+  the hardware and PSA ecosystem support natively.
 
 ### Why `img_version` is inside the signed material
 
@@ -141,7 +140,7 @@ rollback protection has been defeated without breaking any crypto.
 So the signature covers **`SHA-256(img_version_le || body_digest)`**, not the
 bare body digest. Raising `img_version` changes the signed material and
 invalidates the signature. `digest` itself still covers only the body, so it
-remains a usable standalone integrity check. `rot_sign.py` binds identical
+remains a usable standalone integrity check. `ra8_dfu_tool` binds identical
 material, and the two must be changed together or verification fails closed --
 which is the correct way for that coupling to break.
 
@@ -205,7 +204,7 @@ part of the device, not part of the update.
 
 ## 4. Algorithms
 
-### 4.1 Signing (`scripts/secrets/rot_sign.py`)
+### 4.1 Signing (`tools/ra8_dfu_tool`)
 
 ```
   1. Read body.bin  -> body, body_len
@@ -217,13 +216,13 @@ part of the device, not part of the update.
   7. Write body || trailer
 ```
 
-The tool shells out to `openssl` for steps 3-5, so it needs no third-party
-Python packages. It is a **build/release-time host tool and never a CI gate** --
-CI has no access to the private key, by design.
+The tool uses pure Zig stdlib crypto (`std.crypto.sign.ecdsa.EcdsaP256Sha256`)
+with zero OpenSSL or third-party dependencies. It is a **build/release-time host
+tool and never a CI gate** -- CI has no access to the private key, by design.
 
-`rot_sign.py selftest` generates a throwaway key, signs a random body,
-re-verifies with `openssl`, and checks the trailer layout -- proving the
-produced signature really is valid ECDSA-P256 over SHA-256 with a 116-byte
+`ra8_dfu_tool selftest` generates a throwaway key, signs a test body,
+re-verifies the trailer and rejects tampered bodies/forged versions -- proving
+the produced signature really is valid ECDSA-P256 over SHA-256 with a 116-byte
 trailer.
 
 ### 4.2 Verifying (`ra8_rot_verify_image()`)
@@ -262,8 +261,8 @@ Two properties of that flow are worth naming:
 - **Every edge that is not "all checks passed" leads to DENY.** There is no path
   that treats an unrecognised trailer as "probably fine", and no warn-only
   mode. Absence of a trailer is denial, not a bypass -- which is why
-  `RA8_ENABLE_ROOT_OF_TRUST` could not be turned on at all until `rot_sign.py`
-  existed to *produce* trailers.
+  `RA8_ENABLE_ROOT_OF_TRUST` could not be turned on at all until `ra8_dfu_tool`
+  (originally `rot_sign.py`) existed to *produce* trailers.
 - **The order is deliberate.** Cheap structural checks (magic, version, bounds)
   run before the expensive hash, and the hash runs before the far more expensive
   signature verification. A malformed image is rejected in nanoseconds; only a
@@ -306,11 +305,11 @@ Reproducible with a throwaway key. **Never commit a private key**; this one is
 generated into a temporary directory and discarded.
 
 ```
-$ python3 scripts/secrets/rot_sign.py keygen --key /tmp/demo.pem
+$ /bin/bash -p scripts/ci/ra8_dfu_tool.sh keygen --key /tmp/demo.pem
 $ python3 -c "open('/tmp/body.bin','wb').write(bytes((i*7+3)&0xFF for i in range(1024)))"
-$ python3 scripts/secrets/rot_sign.py sign --key /tmp/demo.pem --image /tmp/body.bin \
+$ /bin/bash -p scripts/ci/ra8_dfu_tool.sh rot-sign --key /tmp/demo.pem --image /tmp/body.bin \
       --out /tmp/signed.bin --img-version 7
-signed 1024 body bytes -> signed.bin (1140 bytes)
+rot-sign: wrote 1140 bytes -> /tmp/signed.bin
 ```
 
 `1024 + 116 = 1140`. The body is untouched; the file simply got 116 bytes
@@ -361,13 +360,13 @@ section 2, visible in a hexdump.
 ### 6.3 Proving the whole scheme end to end
 
 ```
-$ python3 scripts/secrets/rot_sign.py selftest
-rot_sign.py selftest: PASS -- sign/verify round-trip + trailer layout OK.
+$ /bin/bash -p scripts/ci/ra8_dfu_tool.sh selftest
+ra8_dfu_tool: selftest OK
 ```
 
-`selftest` re-verifies the produced signature with `openssl` rather than with
-the same code that produced it, so it proves interoperability with a standard
-implementation and not merely self-consistency.
+`selftest` runs an end-to-end keygen, `ROT1` sign/verify, `R8EN` encrypt/decrypt,
+and tamper-rejection round trip in pure Zig, and `rot-verify` checks any signed
+image offline against a public or private key.
 
 ---
 
@@ -440,7 +439,7 @@ best-effort parse.** A verifier that guessed at an unfamiliar trailer would be
 a verifier an attacker could steer.
 
 Changing the signed-material construction (as the `img_version` binding did)
-requires updating `rot_sign.py` and `ra8_rot_verify_image()` **in the same
+requires updating `tools/ra8_dfu_tool` and `ra8_rot_verify_image()` **in the same
 commit**. If they disagree, every verification fails closed -- loudly and
 immediately, which is the correct failure direction for a security coupling.
 
@@ -453,7 +452,7 @@ Bump, update both halves, re-sign, delete the old path.
 
 - `libs/security/ra8_rot/src/internal/rot.zig` / `rot.zig` -- trailer struct, constants, `ra8_rot_verify_image()`
 - `libs/security/ra8_rot/src/internal/antirollback.zig` / `antirollback.zig` -- the monotonic counter check
-- `scripts/secrets/rot_sign.py` -- the signing tool and its `selftest`
+- `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh`) -- the pure-Zig signing, verification, and encryption tool and its `selftest`
 - @ref md_docs_2formats_2NSR1 -- the 8-byte NS header that locates this trailer
   at the TrustZone boundary
 - @ref md_docs_2formats_2BINARY__FORMATS -- why the magic reads `1TOR` on disk

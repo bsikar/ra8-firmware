@@ -14,7 +14,8 @@ pub const hdr_offset: u32 = 0x0006EFE0;
 pub const hdr_magic: u32 = 0x52413844;
 pub const run_base: u32 = 0x22020000;
 pub const page_bytes: usize = 0x20;
-pub const ns_rot_header_magic: u32 = 0x4E535231; // "NSR1"
+pub const ns_rot_header_offset: usize = 0x40;
+pub const ns_rot_header_magic: u32 = 0x3152534E; // "NSR1" little-endian
 
 pub const Slot = enum { a, b };
 
@@ -81,11 +82,9 @@ pub fn stageSlotHex(
 }
 
 pub fn readNsRotBodyLen(raw_ns_bin: []const u8) !u32 {
-    var pos: usize = 0;
-    while (pos + 8 <= raw_ns_bin.len) : (pos += 4) {
-        if (std.mem.readInt(u32, raw_ns_bin[pos..][0..4], .little) == ns_rot_header_magic) {
-            return std.mem.readInt(u32, raw_ns_bin[pos + 4 ..][0..4], .little);
-        }
+    if (raw_ns_bin.len < ns_rot_header_offset + 8) return error.MissingNsRotHeader;
+    if (std.mem.readInt(u32, raw_ns_bin[ns_rot_header_offset..][0..4], .little) != ns_rot_header_magic) {
+        return error.MissingNsRotHeader;
     }
-    return error.MissingNsRotHeader;
+    return std.mem.readInt(u32, raw_ns_bin[ns_rot_header_offset + 4 ..][0..4], .little);
 }

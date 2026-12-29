@@ -116,7 +116,7 @@ and drops to DFU if `ra8_dfu_run_target_valid` rejects the header.
 
 ## Staging and emulator test scripts
 
-- `scripts/stage_slot_image.py` stages a plain or `rot_sign.py`-signed binary
+- `scripts/stage_slot_image.py` stages a plain or `ra8_dfu_tool`-signed binary
   into a slot Intel HEX file at Slot A (`0x02020000`) or Slot B (`0x0208F000`).
 - `scripts/build_confirm_payload.sh` compiles the reference self-testing and
   confirming payload (`payload/confirm_payload.zig`).

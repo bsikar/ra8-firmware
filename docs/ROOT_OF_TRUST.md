@@ -1,9 +1,10 @@
 # Root-of-Trust Signing Key
 
 The root-of-trust (RoT) signing key is the single anchor of the secure-boot
-chain: `scripts/secrets/rot_sign.py sign` signs every launched image with the **private**
+chain: `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh rot-sign`) signs every
+launched image with the **private**
 key, and the device trusts only images that verify against the **public** key
-provisioned into `libs/security/ra8_rot/src/internal/rot.zig` (`s_rot_root_pubkey`). Lose the
+provisioned into `libs/security/ra8_rot/src/rot.zig` (`root_public_key`). Lose the
 private key and no new image can be signed for the provisioned public key -- you
 must re-key and re-flash.
 
@@ -34,8 +35,7 @@ keypair, patch the public half into the firmware, store the private half.
 Everything afterwards goes through `scripts/secrets/rot_keystore.py` --
 storing a key as a new version, listing the history and its tags, reporting
 which backend is live, recovering an old version, and re-keying. Signing an
-image is `scripts/secrets/rot_sign.py sign`. Both take `--help`, which is the authority
-on their arguments.
+image is `scripts/ci/ra8_dfu_tool.sh rot-sign` (and verifying is `rot-verify`).
 
 `rekey` never loses a key: it stores the outgoing working key first, so the
 history always contains every key you have ever used. After a re-key the
@@ -82,7 +82,7 @@ Pre-ship sign-off checklist:
 - [ ] **Root-of-Trust P-256 key provisioned:** `scripts/secrets/rot_provision.sh`
       has patched the SKU root public key into `libs/security/ra8_rot/src/rot.zig` and
       the matching private key is stored outside git.
-- [ ] **DFU device decryption key provisioned:** `scripts/secrets/dfu_enc_key_provision.py`
+- [ ] **DFU device decryption key provisioned:** `scripts/ci/ra8_ci_tools.sh dfu-enc-key provision`
       has provisioned the per-device/SKU P-256 key into Extra-MRAM OTP
       (`0x02E076A0`) with no dev-key fallback (`-DRA8_PRODUCTION_BUILD`).
 - [ ] **No non-CSPRNG in security paths:** `libs/core/fw_core/src/internal/freestanding/rand.zig`

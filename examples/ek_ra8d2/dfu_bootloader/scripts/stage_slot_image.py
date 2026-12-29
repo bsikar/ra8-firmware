@@ -22,7 +22,7 @@ image, either slot (copy-to-run)".
 
 When ``--encrypt-pubkey`` is supplied, the image body is encrypted with
 AES-128-CTR and its per-image key is wrapped with ECIES-P256 into a 148-byte
-``R8EN`` envelope (``scripts/secrets/dfu_image_encrypt.py``). When combined
+``R8EN`` envelope via ``tools/ra8_dfu_tool`` (``encrypt``). When combined
 with ``--signed``, the input ``ROT1`` signature stays strictly over the
 plaintext body and is placed after the ``R8EN`` envelope:
 ``[ciphertext_body][R8EN][ROT1]``, while the slot header's ``img_crc32``
@@ -46,12 +46,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import os
 import struct
+import subprocess
 import sys
+import tempfile
 import zlib
 from pathlib import Path
-from types import ModuleType
 
 # Bank map -- keep in lock-step with libs/security/ra8_dfu/src/.
 SLOT_BASE = {"a": 0x02020000, "b": 0x0208F000}
@@ -60,26 +61,54 @@ HDR_OFFSET = 0x0006EFE0
 HDR_MAGIC = 0x52413844
 RUN_BASE = 0x22020000  # k_ra8_dfu_run_base: SRAM copy-to-run / payload link base
 PAGE = 0x20
+ROT_TRAILER_SIZE = 116
 
 
-def _load_encrypt_module() -> ModuleType:
-    """Locate and import ``scripts/secrets/dfu_image_encrypt.py`` from this repo."""
+def _dfu_tool_cmd() -> list[str]:
+    """Locate ``ra8_dfu_tool`` binary via env or ``scripts/ci/ra8_dfu_tool.sh``."""
+    env_bin = os.environ.get("RA8_DFU_TOOL", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
     for parent in Path(__file__).resolve().parents:
-        candidate = parent / "scripts" / "secrets" / "dfu_image_encrypt.py"
+        candidate = parent / "scripts" / "ci" / "ra8_dfu_tool.sh"
         if candidate.is_file():
-            mod_name = "dfu_image_encrypt"
-            existing = sys.modules.get(mod_name)
-            if existing is not None:
-                return existing
-            spec = importlib.util.spec_from_file_location(mod_name, candidate)
-            if spec is None or spec.loader is None:
-                break
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[mod_name] = mod
-            spec.loader.exec_module(mod)
-            return mod
-    sys.stderr.write("error: unable to locate scripts/secrets/dfu_image_encrypt.py\n")
+            return ["/bin/bash", "-p", str(candidate)]
+    sys.stderr.write("error: unable to locate scripts/ci/ra8_dfu_tool.sh\n")
     raise SystemExit(2)
+
+
+def _encrypt_via_dfu_tool(
+    data: bytes,
+    pubkey_path: str,
+    *,
+    signed: bool,
+    enc_seed: str,
+) -> bytes:
+    """Encrypt ``data`` using ``ra8_dfu_tool encrypt``."""
+    with tempfile.TemporaryDirectory() as td:
+        in_path = Path(td) / "in.bin"
+        out_path = Path(td) / "out.bin"
+        in_path.write_bytes(data)
+        cmd = [
+            *_dfu_tool_cmd(),
+            "encrypt",
+            "--in",
+            str(in_path),
+            "--out",
+            str(out_path),
+            "--pubkey",
+            pubkey_path,
+        ]
+        if signed:
+            cmd.append("--signed")
+        if enc_seed:
+            cmd.extend(["--enc-seed", enc_seed])
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 -- fixed argv invoking in-repo ra8_dfu_tool
+        if proc.returncode != 0:
+            if proc.stderr:
+                sys.stderr.write(proc.stderr)
+            raise SystemExit(proc.returncode)
+        return out_path.read_bytes()
 
 
 def ihex_records(data: bytes, base: int) -> list[str]:
@@ -108,7 +137,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--signed",
         action="store_true",
-        help="payload is a rot_sign.py-signed [body][ra8_rot_trailer_t] "
+        help="payload is a ra8_dfu_tool-signed [body][ra8_rot_trailer_t] "
         "image; the header img_len + CRC cover the body only and "
         "the trailer is staged contiguously for the RoT launch gate",
     )
@@ -142,15 +171,18 @@ def _build_unsigned_slot(args: argparse.Namespace, raw: bytearray) -> tuple[int,
     body_bytes = bytes(raw)
     if not args.encrypt_pubkey:
         return len(body_bytes), zlib.crc32(body_bytes) & 0xFFFFFFFF, body_bytes
-    enc = _load_encrypt_module()
-    pubkey65 = enc.load_device_pubkey(Path(args.encrypt_pubkey))
-    seed = enc.parse_seed_hex(args.enc_seed) if args.enc_seed else None
-    ciphertext, envelope = enc.encrypt_body(body_bytes, pubkey65, enc_seed=seed)
-    return len(ciphertext), zlib.crc32(ciphertext) & 0xFFFFFFFF, ciphertext + envelope
+    slot_bytes = _encrypt_via_dfu_tool(
+        body_bytes,
+        args.encrypt_pubkey,
+        signed=False,
+        enc_seed=args.enc_seed,
+    )
+    img_len = len(body_bytes)
+    return img_len, zlib.crc32(slot_bytes[:img_len]) & 0xFFFFFFFF, slot_bytes
 
 
 def _build_signed_slot(args: argparse.Namespace, raw: bytes) -> tuple[int, int, bytes] | None:
-    """Validate and optionally encrypt a ``rot_sign.py``-signed slot payload."""
+    """Validate and optionally encrypt a ``ra8_dfu_tool``-signed slot payload."""
     if len(raw) <= args.trailer_size:
         sys.stderr.write(f"error: signed image {len(raw)}B <= trailer {args.trailer_size}B\n")
         return None
@@ -163,11 +195,17 @@ def _build_signed_slot(args: argparse.Namespace, raw: bytes) -> tuple[int, int, 
         return None
     if not args.encrypt_pubkey:
         return img_len, zlib.crc32(raw[:img_len]) & 0xFFFFFFFF, raw
-    enc = _load_encrypt_module()
-    pubkey65 = enc.load_device_pubkey(Path(args.encrypt_pubkey))
-    seed = enc.parse_seed_hex(args.enc_seed) if args.enc_seed else None
-    slot_bytes = enc.encrypt_signed_image(
-        raw, pubkey65, enc_seed=seed, trailer_size=args.trailer_size
+    if args.trailer_size != ROT_TRAILER_SIZE:
+        sys.stderr.write(
+            f"error: unsupported ROT1 trailer size {args.trailer_size} "
+            f"(expected {ROT_TRAILER_SIZE})\n"
+        )
+        return None
+    slot_bytes = _encrypt_via_dfu_tool(
+        raw,
+        args.encrypt_pubkey,
+        signed=True,
+        enc_seed=args.enc_seed,
     )
     return img_len, zlib.crc32(slot_bytes[:img_len]) & 0xFFFFFFFF, slot_bytes
 

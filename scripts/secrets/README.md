@@ -9,22 +9,20 @@ checkout (mode `0600`).
 
 ## Root of Trust
 
-`rot_provision.sh` and `rot_keystore.py` handle the firmware signing key. See
-the module docstrings; key storage and backup details belong with your local
-key-management records, never in git.
+`rot_provision.sh`, `rot_keystore.py`, and `rot_patch_pubkey.py` handle the
+firmware signing key ceremony and versioned keystore. Image keygen, `ROT1`
+signing/verification, and `R8EN` ECIES-P256 + AES-128-CTR image
+encryption/decryption live in the pure-Zig host tool `tools/ra8_dfu_tool`
+(invoked via `/bin/bash -p scripts/ci/ra8_dfu_tool.sh`). Run
+`/bin/bash -p scripts/ci/ra8_dfu_tool.sh selftest` to verify the full round-trip
+and tamper-rejection contract locally.
 
-## Encrypted DFU Device Decryption Key and Image Encryption
+## Encrypted DFU Device Decryption Key
 
-`dfu_enc_key_provision.py` generates or loads a NIST P-256 device decryption
-keypair and emits the public key (for image-encryption tooling) alongside the
-64-byte CRC32-sealed Extra-MRAM / OTP binary record, Intel HEX, or opt-in
-development C header (all private outputs mode `0600`). Run
-`python3 scripts/secrets/dfu_enc_key_provision.py selftest` to verify the
-format and permissions contract locally.
-
-`dfu_image_encrypt.py` encrypts and decrypts DFU and Non-Secure images with
-AES-128-CTR and an authenticated 148-byte `R8EN` ECIES-P256 key-wrap envelope
-while keeping the `ROT1` ECDSA-P256 signature over the plaintext body. It is
-used by `stage_slot_image.py` and `sign_and_merge.py` when `--encrypt-pubkey`
-is supplied. Run `python3 scripts/secrets/dfu_image_encrypt.py selftest` to
-verify the round-trip contract locally.
+Device decryption key provisioning and 64-byte CRC32-sealed Extra-MRAM / OTP
+record generation live in `tools/ra8_ci_tools` (`dfu-enc-key`, invoked via
+`/bin/bash -p scripts/ci/ra8_ci_tools.sh dfu-enc-key`). Private outputs
+(`--priv-pem`, `--otp-bin`, `--otp-hex`, `--dev-key-c`) are written with mode
+`0600`; public outputs (`--pubkey-pem`, `--pubkey-bin`) are written with mode
+`0644`. Run `/bin/bash -p scripts/ci/ra8_ci_tools.sh dfu-enc-key --selftest`
+to verify the format contract locally.

@@ -35,8 +35,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_ROT_C = _REPO_ROOT / "libs" / "ra8_rot" / "src" / "rot.zig"
-_ROT_SIGN = _REPO_ROOT / "scripts" / "secrets" / "rot_sign.py"
+_ROT_C = _REPO_ROOT / "libs" / "security" / "ra8_rot" / "src" / "rot.zig"
+_DFU_TOOL_SH = _REPO_ROOT / "scripts" / "ci" / "ra8_dfu_tool.sh"
 _ROT_PATCH = _REPO_ROOT / "scripts" / "secrets" / "rot_patch_pubkey.py"
 _WORKING_KEY = Path.home() / "ra8d2-rot-signing-key.pem"
 _ALGORITHM = "ecdsa-p256"
@@ -234,11 +234,17 @@ def _print_history(rows: list[dict]) -> None:
         )
 
 
+def _dfu_tool_cmd() -> list[str]:
+    env_bin = os.environ.get("RA8_DFU_TOOL", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
+    return ["/bin/bash", "-p", str(_DFU_TOOL_SH)]
+
+
 def _keygen(key_path: Path, pubkey_c: Path) -> None:
-    subprocess.run(  # noqa: S603 -- current interpreter runs the repository-owned signer
+    subprocess.run(  # noqa: S603 -- repository-owned Zig DFU tool
         [
-            sys.executable,
-            str(_ROT_SIGN),
+            *_dfu_tool_cmd(),
             "keygen",
             "--key",
             str(key_path),
@@ -358,7 +364,7 @@ def cmd_rekey(args: argparse.Namespace) -> int:
                 [sys.executable, str(_ROT_PATCH), str(_ROT_C), str(pubkey_c)],
                 check=True,
             )
-        # 4. Install as the working key rot_sign.py uses.
+        # 4. Install as the working key ra8_dfu_tool rot-sign uses.
         _write_secret_atomic(working, new_key.read_text(encoding="ascii"), encoding="ascii")
     print(f"installed new working key at {working} (mode 0600)")
     print("re-flash the device: the new public key is the only one it will trust.")

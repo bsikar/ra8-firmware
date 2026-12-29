@@ -31,7 +31,7 @@ hardware runs ever program permanent silicon Extra-MRAM OTP:
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import base64
 import os
 import re
 import shutil
@@ -42,7 +42,6 @@ import tempfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
@@ -75,6 +74,10 @@ EMU_INSTRUCTIONS_DFU = "500000000"
 GOOD_ENC_SEED = bytes.fromhex("102030405060708090a0b0c0d0e0f001")
 WRONG_ENC_SEED = bytes.fromhex("a1b2c3d4e5f60718293a4b5c6d7e8f90")
 DEV_KEY_ID = 1
+_P256_SPKI_PREFIX = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
+_PUBKEY_SEC1_BYTES = 65
+_PUBKEY_RAW_XY_BYTES = 64
+_EC_UNCOMPRESSED_TAG = 0x04
 
 
 @dataclass(frozen=True)
@@ -116,30 +119,93 @@ def _require(cond: bool, msg: str) -> None:
 
 
 def find_repo_root() -> Path:
-    """Locate repository root containing ``scripts/secrets/dfu_image_encrypt.py``."""
+    """Locate repository root containing ``tools/ra8_dfu_tool/build.zig``."""
     cur = Path(__file__).resolve().parent
     while cur != cur.parent:
-        if (cur / "scripts" / "secrets" / "dfu_image_encrypt.py").is_file():
+        if (cur / "tools" / "ra8_dfu_tool" / "build.zig").is_file():
             return cur
         cur = cur.parent
     msg = "repository root not found from script location"
     raise RuntimeError(msg)
 
 
-def load_secret_module(repo_root: Path, name: str) -> ModuleType:
-    """Dynamically import a Python module from ``scripts/secrets/<name>.py``."""
-    existing = sys.modules.get(name)
-    if existing is not None:
-        return existing
-    mod_path = repo_root / "scripts" / "secrets" / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, mod_path)
-    if spec is None or spec.loader is None:
-        msg = f"unable to load secret helper module: {mod_path}"
-        raise RuntimeError(msg)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+def _dfu_tool_cmd(repo_root: Path) -> list[str]:
+    """Resolve ``ra8_dfu_tool`` binary via env or ``scripts/ci/ra8_dfu_tool.sh``."""
+    env_bin = os.environ.get("RA8_DFU_TOOL", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
+    return ["/bin/bash", "-p", str(repo_root / "scripts" / "ci" / "ra8_dfu_tool.sh")]
+
+
+def _ci_tools_cmd(repo_root: Path) -> list[str]:
+    """Resolve ``ra8_ci_tools`` binary via env or ``scripts/ci/ra8_ci_tools.sh``."""
+    env_bin = os.environ.get("RA8_CI_TOOLS", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
+    return ["/bin/bash", "-p", str(repo_root / "scripts" / "ci" / "ra8_ci_tools.sh")]
+
+
+def load_device_pubkey(path: Path) -> bytes:
+    """Load a 65-byte uncompressed P-256 public key from PEM, 65B raw, or 64B X||Y."""
+    _require(path.is_file(), f"encryption public key not found: {path}")
+    raw = path.read_bytes()
+    _require(bool(raw), f"encryption public key file is empty: {path}")
+    if b"-----BEGIN " in raw:
+        _require(b"PRIVATE KEY" not in raw, f"refusing private key passed as pubkey: {path}")
+        b64_lines = [
+            ln.strip()
+            for ln in raw.decode("ascii").splitlines()
+            if ln.strip() and not ln.strip().startswith("-----")
+        ]
+        der = base64.b64decode("".join(b64_lines))
+        _require(
+            len(der) == len(_P256_SPKI_PREFIX) + _PUBKEY_SEC1_BYTES
+            and der.startswith(_P256_SPKI_PREFIX),
+            f"PEM public key is not uncompressed NIST P-256: {path}",
+        )
+        pk65 = der[-_PUBKEY_SEC1_BYTES:]
+        _require(pk65[0] == _EC_UNCOMPRESSED_TAG, f"invalid SEC1 point prefix in {path}")
+        return pk65
+    if len(raw) == _PUBKEY_SEC1_BYTES:
+        _require(raw[0] == _EC_UNCOMPRESSED_TAG, f"invalid SEC1 point prefix in {path}")
+        return raw
+    if len(raw) == _PUBKEY_RAW_XY_BYTES:
+        return bytes([_EC_UNCOMPRESSED_TAG]) + raw
+    msg = f"unsupported public key format in {path} ({len(raw)} bytes)"
+    raise RuntimeError(msg)
+
+
+def _encrypt_signed_image(
+    repo_root: Path,
+    signed_pt: bytes,
+    pubkey65: bytes,
+    enc_seed: bytes,
+) -> bytes:
+    """Encrypt ``signed_pt`` using ``ra8_dfu_tool encrypt --signed``."""
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        in_p = tdir / "signed.bin"
+        pub_p = tdir / "pub.bin"
+        out_p = tdir / "enc.bin"
+        in_p.write_bytes(signed_pt)
+        pub_p.write_bytes(pubkey65)
+        subprocess.run(  # noqa: S603 -- fixed argv invoking in-repo ra8_dfu_tool
+            [
+                *_dfu_tool_cmd(repo_root),
+                "encrypt",
+                "--in",
+                str(in_p),
+                "--out",
+                str(out_p),
+                "--pubkey",
+                str(pub_p),
+                "--signed",
+                "--enc-seed",
+                enc_seed.hex(),
+            ],
+            check=True,
+        )
+        return out_p.read_bytes()
 
 
 def build_encrypted_slot_segments(
@@ -203,27 +269,37 @@ def provision_ephemeral_dev_key(
     *,
     prefix: str,
 ) -> tuple[Path, Path, bytes]:
-    """Generate a P-256 device keypair and opt-in C dev header via ``dfu_enc_key_provision.py``."""
-    prov = load_secret_module(repo_root, "dfu_enc_key_provision")
+    """Generate a P-256 device keypair and opt-in C dev header via ``ra8_ci_tools dfu-enc-key``."""
     priv_pem = work_dir / f"{prefix}_priv.pem"
     pub_pem = work_dir / f"{prefix}_pub.pem"
     pub_bin = work_dir / f"{prefix}_pub.bin"
     dev_hdr = work_dir / f"{prefix}_dev_key.h"
-    ns = argparse.Namespace(
-        priv_pem=str(priv_pem),
-        existing_priv_pem=None,
-        pubkey_pem=str(pub_pem),
-        pubkey_bin=str(pub_bin),
-        otp_bin=None,
-        otp_hex=None,
-        dev_key_c=str(dev_hdr),
-        key_id=DEV_KEY_ID,
-        dev_key=True,
-        otp_addr=prov.EXTRA_MRAM_ADDR,
-        force=True,
+    proc = subprocess.run(  # noqa: S603 -- fixed argv invoking in-repo ra8_ci_tools
+        [
+            *_ci_tools_cmd(repo_root),
+            "dfu-enc-key",
+            "provision",
+            "--priv-pem",
+            str(priv_pem),
+            "--pubkey-pem",
+            str(pub_pem),
+            "--pubkey-bin",
+            str(pub_bin),
+            "--dev-key-c",
+            str(dev_hdr),
+            "--key-id",
+            str(DEV_KEY_ID),
+            "--dev-key",
+            "--force",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    rc = prov.cmd_provision(ns)
-    _require(rc == 0, f"dfu_enc_key_provision failed with exit code {rc}")
+    _require(
+        proc.returncode == 0,
+        f"ra8_ci_tools dfu-enc-key provision failed ({proc.returncode}): {proc.stderr}",
+    )
     return dev_hdr, pub_bin, pub_bin.read_bytes()
 
 
@@ -258,15 +334,14 @@ def build_fixture(
     rot_key_path: Path | None = None,
 ) -> EncryptedFixture:
     """Assemble signed plaintext, good-key, wrong-key, and tampered encrypted Slot A blobs."""
-    enc_mod = load_secret_module(repo_root, "dfu_image_encrypt")
     plaintext_body = base_emu.make_wfi_payload(ENCRYPTED_MARKER, PAYLOAD_BANNER_BYTES)
     if rot_key_path is not None:
         signed_pt = base_emu.sign_with_pem(repo_root, rot_key_path, plaintext_body, img_version)
     else:
         signed_pt = base_emu.sign_with_ephemeral_key(plaintext_body, img_version)
 
-    good_enc = enc_mod.encrypt_signed_image(signed_pt, good_pubkey65, enc_seed=GOOD_ENC_SEED)
-    wrong_enc = enc_mod.encrypt_signed_image(signed_pt, wrong_pubkey65, enc_seed=WRONG_ENC_SEED)
+    good_enc = _encrypt_signed_image(repo_root, signed_pt, good_pubkey65, GOOD_ENC_SEED)
+    wrong_enc = _encrypt_signed_image(repo_root, signed_pt, wrong_pubkey65, WRONG_ENC_SEED)
     tampered_enc = tamper_ciphertext_byte(good_enc, offset=TAMPER_BYTE_OFFSET)
 
     verify_staged_ciphertext_invariants(plaintext_body, good_enc)
@@ -687,8 +762,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.device_pubkey is None:
             sys.stderr.write("error: --device-pubkey is required when --bootloader is supplied\n")
             return 2
-        enc_mod = load_secret_module(repo_root, "dfu_image_encrypt")
-        good_pubkey65 = enc_mod.load_device_pubkey(args.device_pubkey)
+        good_pubkey65 = load_device_pubkey(args.device_pubkey)
         run_all_emulator_scenarios(emu_bin, args.bootloader, good_pubkey65, suite_cfg)
         return 0
 

@@ -582,8 +582,7 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
             if args.device_pubkey is None:
                 msg = "--device-pubkey is required when --bootloader is supplied"
                 raise RuntimeError(msg)
-            enc_mod = enc_emu.load_secret_module(repo_root, "dfu_image_encrypt")
-            good_pubkey65 = enc_mod.load_device_pubkey(args.device_pubkey)
+            good_pubkey65 = enc_emu.load_device_pubkey(args.device_pubkey)
             bootloader_elf = args.bootloader
         else:
             dev_hdr, _, good_pubkey65 = enc_emu.provision_ephemeral_dev_key(

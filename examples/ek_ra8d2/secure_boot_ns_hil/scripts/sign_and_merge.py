@@ -16,26 +16,25 @@ hex + the NS image body:
 When ``--encrypt-pubkey`` is provided, the NS body is signed in plaintext first
 so the ``ROT1`` ECDSA-P256 signature stays over the plaintext image, and then
 encrypted with AES-128-CTR + ECIES-P256 key wrap into
-``[ciphertext_body][R8EN][ROT1]`` via ``scripts/secrets/dfu_image_encrypt.py``.
+``[ciphertext_body][R8EN][ROT1]`` via ``tools/ra8_dfu_tool`` (``encrypt``).
 
-Signing needs the held-out RoT private key (``scripts/secrets/rot_sign.py``). This step
+Signing needs the held-out RoT private key (``tools/ra8_dfu_tool rot-sign``). This step
 DEGRADES GRACEFULLY: if the key is not present it prints the exact command to run
 later (with the key) and exits 0 -- the unsigned NS body is left for reference and
 the build still succeeds. Run this script by hand (``--key <path>``) once the key
 is available, or set ``RA8_ROT_KEY`` before the build.
 
-It shells out to ``objcopy`` (bin<->ihex), ``scripts/secrets/rot_sign.py`` (sign), and
+It shells out to ``objcopy`` (bin<->ihex), ``tools/ra8_dfu_tool`` (sign/encrypt), and
 the ``merge_ihex`` build tool (merge); no third-party Python packages.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
 
 # The NS image is flashed at the Secure MRAM LMA. The build passes it in from
 # ns_memory_map.zon (--ns-load-addr) so this is not a fifth hand-copy of the
@@ -49,8 +48,9 @@ TAMPER_OFFSET = 0x48
 TAMPER_XOR = 0x01
 IMG_VERSION = 1
 
-# The .ns_rot_header the NS linker embeds (matches libs/security/ra8_tz_secure_boot/src/internal/nsimage.zig /
-# the NS linker script): "NSR1" magic + the signed body_len, at this byte offset.
+# The .ns_rot_header the NS linker embeds (matches
+# libs/security/ra8_tz_secure_boot/src/internal/nsimage.zig and the NS linker
+# script): "NSR1" magic + the signed body_len, at this byte offset.
 NS_ROT_HEADER_OFFSET = 0x40
 NS_ROT_HEADER_MAGIC = 0x3152534E  # "NSR1" little-endian
 
@@ -97,13 +97,30 @@ def _bin_to_hex(objcopy: str, bin_path: Path, hex_path: Path, load_addr: int) ->
     )
 
 
-def _sign(rot_sign: str, key: Path, body: Path, out: Path) -> None:
+def _resolve_dfu_tool(dfu_tool_arg: str) -> list[str]:
+    """Resolve the ``ra8_dfu_tool`` executable or launcher command."""
+    if dfu_tool_arg:
+        p = Path(dfu_tool_arg)
+        if p.suffix == ".sh":
+            return ["/bin/bash", "-p", str(p)]
+        return [str(p)]
+    env_bin = os.environ.get("RA8_DFU_TOOL", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return [env_bin]
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "scripts" / "ci" / "ra8_dfu_tool.sh"
+        if candidate.is_file():
+            return ["/bin/bash", "-p", str(candidate)]
+    _die = "sign_and_merge: unable to locate scripts/ci/ra8_dfu_tool.sh"
+    raise SystemExit(_die)
+
+
+def _sign(dfu_tool_cmd: list[str], key: Path, body: Path, out: Path) -> None:
     """Append a signed ra8_rot_trailer_t to ``body`` -> ``out``."""
     _run(
         [
-            sys.executable,
-            rot_sign,
-            "sign",
+            *dfu_tool_cmd,
+            "rot-sign",
             "--key",
             str(key),
             "--image",
@@ -116,43 +133,28 @@ def _sign(rot_sign: str, key: Path, body: Path, out: Path) -> None:
     )
 
 
-def _load_encrypt_module(rot_sign: str) -> ModuleType:
-    """Locate and import ``scripts/secrets/dfu_image_encrypt.py``."""
-    candidates = [Path(rot_sign).resolve().parent / "dfu_image_encrypt.py"]
-    candidates.extend(
-        parent / "scripts" / "secrets" / "dfu_image_encrypt.py"
-        for parent in Path(__file__).resolve().parents
-    )
-    for candidate in candidates:
-        if candidate.is_file():
-            mod_name = "dfu_image_encrypt"
-            existing = sys.modules.get(mod_name)
-            if existing is not None:
-                return existing
-            spec = importlib.util.spec_from_file_location(mod_name, candidate)
-            if spec is None or spec.loader is None:
-                break
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[mod_name] = mod
-            spec.loader.exec_module(mod)
-            return mod
-    _die = "sign_and_merge: unable to locate scripts/secrets/dfu_image_encrypt.py"
-    raise SystemExit(_die)
-
-
 def _encrypt_signed(
-    rot_sign: str,
+    dfu_tool_cmd: list[str],
     signed: Path,
     out: Path,
     pubkey_path: Path,
     enc_seed_hex: str,
 ) -> None:
     """Encrypt a plaintext-signed ``[body][ROT1]`` image -> ``[ciphertext][R8EN][ROT1]``."""
-    enc = _load_encrypt_module(rot_sign)
-    pubkey65 = enc.load_device_pubkey(pubkey_path)
-    seed = enc.parse_seed_hex(enc_seed_hex) if enc_seed_hex else None
-    encrypted = enc.encrypt_signed_image(signed.read_bytes(), pubkey65, enc_seed=seed)
-    out.write_bytes(encrypted)
+    cmd = [
+        *dfu_tool_cmd,
+        "encrypt",
+        "--in",
+        str(signed),
+        "--out",
+        str(out),
+        "--pubkey",
+        str(pubkey_path),
+        "--signed",
+    ]
+    if enc_seed_hex:
+        cmd.extend(["--enc-seed", enc_seed_hex])
+    _run(cmd)
 
 
 def _merge(merge_tool: str, secure_hex: Path, ns_hex: Path, out_hex: Path) -> None:
@@ -170,6 +172,8 @@ def _tampered_copy(signed: Path, out: Path) -> None:
 def _emit_manual_recipe(args: argparse.Namespace, ns_bin: Path) -> None:
     """Print the exact command to sign+merge later, when the key is available."""
     enc_line = f"      --encrypt-pubkey {args.encrypt_pubkey} \\\n" if args.encrypt_pubkey else ""
+    tool_arg = args.dfu_tool or args.rot_sign
+    tool_line = f"      --dfu-tool {tool_arg} \\\n" if tool_arg else ""
     sys.stdout.write(
         "sign_and_merge: RoT signing key not found -- NS image left UNSIGNED.\n"
         f"  (looked for: {args.key or '<none given>'})\n"
@@ -180,7 +184,7 @@ def _emit_manual_recipe(args: argparse.Namespace, ns_bin: Path) -> None:
         f"      --secure-hex {args.secure_hex} \\\n"
         f"      --ns-elf {args.ns_elf} \\\n"
         f"      --objcopy {args.objcopy} \\\n"
-        f"      --rot-sign {args.rot_sign} \\\n"
+        f"{tool_line}"
         f"      --merge {args.merge} \\\n"
         f"      --out-genuine {args.out_genuine} \\\n"
         f"      --out-tampered {args.out_tampered} \\\n"
@@ -196,7 +200,16 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--secure-hex", required=True, help="Secure ELF's ihex")
     parser.add_argument("--ns-elf", required=True, help="Non-Secure ELF")
     parser.add_argument("--objcopy", required=True, help="arm-none-eabi-objcopy path")
-    parser.add_argument("--rot-sign", required=True, help="scripts/secrets/rot_sign.py path")
+    parser.add_argument(
+        "--dfu-tool",
+        default="",
+        help="path to ra8_dfu_tool binary or scripts/ci/ra8_dfu_tool.sh (optional)",
+    )
+    parser.add_argument(
+        "--rot-sign",
+        default="",
+        help="deprecated alias for --dfu-tool",
+    )
     parser.add_argument("--merge", required=True, help="merge_ihex executable path")
     parser.add_argument("--out-genuine", required=True, help="output genuine merged hex")
     parser.add_argument("--out-tampered", required=True, help="output tampered merged hex")
@@ -261,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = Path(args.out_genuine).parent
     ns_bin = out_dir / "secure_boot_ns_hil_ns.bin"
 
-    # 1. Extract the raw NS body from its ELF (this is what rot_sign.py signs).
+    # 1. Extract the raw NS body from its ELF (this is what ra8_dfu_tool rot-sign signs).
     _run([args.objcopy, "-O", "binary", str(args.ns_elf), str(ns_bin)])
 
     # Pad the raw body up to the body_len the linker recorded in .ns_rot_header.
@@ -283,13 +296,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # 2. Genuine: sign the (padded) plaintext NS body, optionally encrypt, convert, merge.
+    dfu_tool_cmd = _resolve_dfu_tool(args.dfu_tool or args.rot_sign)
     signed = out_dir / "secure_boot_ns_hil_ns_signed.bin"
-    _sign(args.rot_sign, key, body, signed)
+    _sign(dfu_tool_cmd, key, body, signed)
     staged = signed
     if args.encrypt_pubkey:
         staged = out_dir / "secure_boot_ns_hil_ns_encrypted.bin"
         _encrypt_signed(
-            args.rot_sign,
+            dfu_tool_cmd,
             signed,
             staged,
             Path(args.encrypt_pubkey),

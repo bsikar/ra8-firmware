@@ -11,6 +11,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 TOOL_DIR="${ROOT}/tools/ra8_ci_tools"
 
+if [ -n "${RA8_CI_TOOLS:-}" ] && [ -x "${RA8_CI_TOOLS}" ]; then
+  RA8_REPO_ROOT="${RA8_REPO_ROOT:-${ROOT}}" exec "${RA8_CI_TOOLS}" "$@"
+fi
+
 ZIG="${ZIG:-${RA8_ZIG:-}}"
 if [ -z "${ZIG}" ]; then
   if command -v zig >/dev/null 2>&1; then
