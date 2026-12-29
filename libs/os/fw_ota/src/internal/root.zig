@@ -52,27 +52,27 @@ pub const ResetHook = *const fn () void;
 
 /// Network transport callbacks for fetching manifests and images.
 pub const NetIface = struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, *u32) callconv(.c) u16 = null,
-    read: ?*const fn (?*anyopaque, [*]u8, u32, *u32) callconv(.c) u16 = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
+    open: ?*const fn (?*anyopaque, [*:0]const u8, *u32) u16 = null,
+    read: ?*const fn (?*anyopaque, [*]u8, u32, *u32) u16 = null,
+    close: ?*const fn (?*anyopaque) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
 /// Cryptographic callbacks (matching `fw_update` session crypto ops).
 pub const CryptoIface = struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) callconv(.c) u16 = null,
-    sha256_final: ?*const fn (?*anyopaque, [*]u8) callconv(.c) u16 = null,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) u16 = null,
+    sha256_init: ?*const fn (?*anyopaque) u16 = null,
+    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) u16 = null,
+    sha256_final: ?*const fn (?*anyopaque, [*]u8) u16 = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
 /// Inactive-bank flash storage callbacks.
 pub const FlashIface = struct {
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) u16 = null,
-    program: ?*const fn (?*anyopaque, u32, [*]const u8, u32) callconv(.c) u16 = null,
-    set_startup: ?*const fn (?*anyopaque, u8, bool) callconv(.c) u16 = null,
-    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) callconv(.c) u16 = null,
+    erase: ?*const fn (?*anyopaque, u32, u32) u16 = null,
+    program: ?*const fn (?*anyopaque, u32, [*]const u8, u32) u16 = null,
+    set_startup: ?*const fn (?*anyopaque, u8, bool) u16 = null,
+    readback: ?*const fn (?*anyopaque, u32, [*]u8, u32) u16 = null,
     inactive_bank_addr: u32 = 0,
     bank_size_bytes: u32 = 0,
     inactive_bank_index: u8 = 0,
@@ -83,7 +83,7 @@ pub const FlashIface = struct {
 pub const Cfg = struct {
     manifest_url: [url_max_bytes]u8 = @splat(0),
     pubkey_handle: u32 = 0,
-    on_progress: ?*const fn (?*const anyopaque) callconv(.c) void = null,
+    on_progress: ?*const fn (?*const anyopaque) void = null,
     net: NetIface = .{},
     crypto: CryptoIface = .{},
     flash: FlashIface = .{},

@@ -68,36 +68,36 @@ fn recorderOfConst(app: *const abi.App) *Recorder {
     return @ptrCast(@alignCast(app.ctx.?));
 }
 
-fn appInit(app: *abi.App) callconv(.c) u16 {
+fn appInit(app: *abi.App) u16 {
     const rec = recorderOf(app);
     rec.init_calls += 1;
     return if (rec.init_fail) hw_init_failed else ok;
 }
 
-fn appEnter(app: *abi.App) callconv(.c) void {
+fn appEnter(app: *abi.App) void {
     recorderOf(app).enter_calls += 1;
 }
 
-fn appLeave(app: *abi.App) callconv(.c) void {
+fn appLeave(app: *abi.App) void {
     recorderOf(app).leave_calls += 1;
 }
 
-fn appTick(app: *abi.App) callconv(.c) void {
+fn appTick(app: *abi.App) void {
     recorderOf(app).tick_calls += 1;
 }
 
-fn appRender(app: *const abi.App) callconv(.c) void {
+fn appRender(app: *const abi.App) void {
     recorderOfConst(app).render_calls += 1;
 }
 
-fn appInput(app: *abi.App, event: *const abi.WidgetEvent) callconv(.c) bool {
+fn appInput(app: *abi.App, event: *const abi.WidgetEvent) bool {
     _ = event;
     const rec = recorderOf(app);
     rec.input_calls += 1;
     return rec.consume;
 }
 
-fn appDeinit(app: *abi.App) callconv(.c) void {
+fn appDeinit(app: *abi.App) void {
     recorderOf(app).deinit_calls += 1;
 }
 

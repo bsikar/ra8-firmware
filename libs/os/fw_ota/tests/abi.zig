@@ -30,37 +30,37 @@ const invalid_size: u16 = 0x105;
 const null_ptr: u16 = 0x504;
 
 // Stand-in callbacks: only their addresses matter to the validator.
-fn netOpen(_: ?*anyopaque, _: [*:0]const u8, _: *u32) callconv(.c) u16 {
+fn netOpen(_: ?*anyopaque, _: [*:0]const u8, _: *u32) u16 {
     return ok;
 }
-fn netRead(_: ?*anyopaque, _: [*]u8, _: u32, _: *u32) callconv(.c) u16 {
+fn netRead(_: ?*anyopaque, _: [*]u8, _: u32, _: *u32) u16 {
     return ok;
 }
-fn netClose(_: ?*anyopaque) callconv(.c) u16 {
+fn netClose(_: ?*anyopaque) u16 {
     return ok;
 }
-fn shaInit(_: ?*anyopaque) callconv(.c) u16 {
+fn shaInit(_: ?*anyopaque) u16 {
     return ok;
 }
-fn shaUpdate(_: ?*anyopaque, _: [*]const u8, _: u32) callconv(.c) u16 {
+fn shaUpdate(_: ?*anyopaque, _: [*]const u8, _: u32) u16 {
     return ok;
 }
-fn shaFinal(_: ?*anyopaque, _: [*]u8) callconv(.c) u16 {
+fn shaFinal(_: ?*anyopaque, _: [*]u8) u16 {
     return ok;
 }
-fn ecdsaVerify(_: ?*anyopaque, _: u32, _: [*]const u8, _: [*]const u8, _: u32) callconv(.c) u16 {
+fn ecdsaVerify(_: ?*anyopaque, _: u32, _: [*]const u8, _: [*]const u8, _: u32) u16 {
     return ok;
 }
-fn flashErase(_: ?*anyopaque, _: u32, _: u32) callconv(.c) u16 {
+fn flashErase(_: ?*anyopaque, _: u32, _: u32) u16 {
     return ok;
 }
-fn flashProgram(_: ?*anyopaque, _: u32, _: [*]const u8, _: u32) callconv(.c) u16 {
+fn flashProgram(_: ?*anyopaque, _: u32, _: [*]const u8, _: u32) u16 {
     return ok;
 }
-fn flashSetStartup(_: ?*anyopaque, _: u8, _: bool) callconv(.c) u16 {
+fn flashSetStartup(_: ?*anyopaque, _: u8, _: bool) u16 {
     return ok;
 }
-fn flashReadback(_: ?*anyopaque, _: u32, _: [*]u8, _: u32) callconv(.c) u16 {
+fn flashReadback(_: ?*anyopaque, _: u32, _: [*]u8, _: u32) u16 {
     return ok;
 }
 

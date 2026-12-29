@@ -833,7 +833,7 @@ fn timerValid(tp: *TxTimer) bool {
 pub fn _tx_timer_create(
     timer_opt: ?*TxTimer,
     name_ptr: ?[*:0]u8,
-    expiration_function: ?*const fn (ULONG) callconv(.c) void,
+    expiration_function: ?*const fn (ULONG) void,
     expiration_input: ULONG,
     initial_ticks: ULONG,
     reschedule_ticks: ULONG,
@@ -882,7 +882,7 @@ pub fn _tx_timer_create(
 pub fn _txe_timer_create(
     timer_opt: ?*TxTimer,
     name_ptr: ?[*:0]u8,
-    expiration_function: ?*const fn (ULONG) callconv(.c) void,
+    expiration_function: ?*const fn (ULONG) void,
     expiration_input: ULONG,
     initial_ticks: ULONG,
     reschedule_ticks: ULONG,

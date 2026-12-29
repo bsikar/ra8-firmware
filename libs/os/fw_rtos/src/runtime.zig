@@ -96,7 +96,7 @@ pub const RA8_MAGIC: ULONG = 0x5A525458;
 pub const TxTimerInternal = extern struct {
     tx_timer_internal_remaining_ticks: ULONG = 0,
     tx_timer_internal_re_initialize_ticks: ULONG = 0,
-    tx_timer_internal_timeout_function: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_timer_internal_timeout_function: ?*const fn (ULONG) void = null,
     tx_timer_internal_timeout_param: ULONG = 0,
     tx_timer_internal_active_next: ?*TxTimerInternal = null,
     tx_timer_internal_active_previous: ?*TxTimerInternal = null,
@@ -129,10 +129,10 @@ pub const TxThread = extern struct {
     tx_thread_delayed_suspend: UINT = 0,
     tx_thread_suspending: UINT = 0,
     tx_thread_preempt_threshold: UINT = 0,
-    tx_thread_entry: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_thread_entry: ?*const fn (ULONG) void = null,
     tx_thread_entry_parameter: ULONG = 0,
     tx_thread_timer: TxTimerInternal = .{},
-    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) callconv(.c) void = null,
+    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) void = null,
     tx_thread_suspend_control_block: ?*anyopaque = null,
     tx_thread_suspended_next: ?*TxThread = null,
     tx_thread_suspended_previous: ?*TxThread = null,
@@ -275,7 +275,7 @@ pub const TimerSlot = struct {
     active: bool = false,
     remaining: u32 = 0,
     reschedule: u32 = 0,
-    cb: ?*const fn (ULONG) callconv(.c) void = null,
+    cb: ?*const fn (ULONG) void = null,
     param: ULONG = 0,
     ptr: ?*TxTimer = null,
 };
@@ -441,7 +441,7 @@ pub fn _tx_initialize_kernel_enter() void {
 }
 
 fn advanceTimers() void {
-    const Due = struct { cb: *const fn (ULONG) callconv(.c) void, param: ULONG };
+    const Due = struct { cb: *const fn (ULONG) void, param: ULONG };
     var due: [max_timers]Due = undefined;
     var due_n: usize = 0;
 
@@ -502,7 +502,7 @@ pub fn _tx_time_set(new_time: ULONG) void {
 pub fn _tx_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -566,7 +566,7 @@ pub fn _tx_thread_create(
 pub fn _txe_thread_create(
     thread_opt: ?*TxThread,
     name_ptr: ?[*:0]u8,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -942,7 +942,7 @@ const unit_tests = struct {
     }
 
     var timer_hits: u32 = 0;
-    fn onTestTimer(arg: tx.ULONG) callconv(.c) void {
+    fn onTestTimer(arg: tx.ULONG) void {
         timer_hits += @intCast(arg);
     }
 
@@ -1000,7 +1000,7 @@ const unit_tests = struct {
         var stack: [512]u8 align(8) = @splat(0);
         var th: tx.TxThread = .{};
         const dummyEntry = struct {
-            fn run(_: tx.ULONG) callconv(.c) void {}
+            fn run(_: tx.ULONG) void {}
         }.run;
         try std.testing.expectEqual(
             tx.TX_SUCCESS,
