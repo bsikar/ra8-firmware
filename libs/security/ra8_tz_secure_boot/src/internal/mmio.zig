@@ -49,7 +49,12 @@ pub fn read32(addr: usize) u32 {
     return boot.host.read32(addr);
 }
 
-/// Order the stores above against what follows.
+/// Order the stores above against what follows and synchronize the pipeline.
 pub fn barrier() void {
-    if (comptime on_target) asm volatile ("dsb sy" ::: .{ .memory = true });
+    if (comptime on_target) {
+        asm volatile (
+            \\dsb sy
+            \\isb
+            ::: .{ .memory = true });
+    }
 }

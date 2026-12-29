@@ -44,6 +44,7 @@ fn nsRegionEnd(addr: usize) ?usize {
 }
 
 fn validateNsVectorTable(table: [*]const u32) regs.ErrCode {
+    if (comptime !mmio.on_target) boot.host.validate_count +|= 1;
     const base = @intFromPtr(table);
     if (comptime mmio.on_target) {
         if ((base & 0x7F) != 0) return regs.Err.invalid_arg;
@@ -71,6 +72,7 @@ fn validateNsVectorTable(table: [*]const u32) regs.ErrCode {
 }
 
 fn verifyNsRootOfTrust(table: [*]const u32) regs.ErrCode {
+    if (comptime !mmio.on_target) boot.host.rot_verify_count +|= 1;
     if (comptime !root_of_trust) return regs.Err.ok;
     const base = @intFromPtr(table);
     const region_len: usize = if (comptime mmio.on_target) blk: {
@@ -134,6 +136,7 @@ pub fn ra8_tz_secure_boot_sau_init() regs.ErrCode {
     };
     const err = hal.configure(&cfg);
     if (err != regs.Err.ok) return err;
+    mmio.barrier();
 
     boot.step = .sau_done;
     return regs.Err.ok;
@@ -164,15 +167,9 @@ pub fn ra8_tz_secure_boot_security_init_map(cfg: ?*const ipc.Attribution) regs.E
     return ra8_tz_secure_boot_security_init(words.ipcsar, words.ipcpar);
 }
 
-/// Point VTOR_NS at the NS image and branch into it.
-pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) regs.ErrCode {
-    const table = ns_vector_table orelse return regs.Err.null_ptr;
-    const vt_err = validateNsVectorTable(table);
-    if (vt_err != regs.Err.ok) return vt_err;
-
-    const rot_err = verifyNsRootOfTrust(table);
-    if (rot_err != regs.Err.ok) return rot_err;
-
+/// Commit VTOR_NS / MSP_NS, synchronize barriers, scrub Secure registers, and
+/// branch into an already-validated and RoT-verified NS image.
+fn jumpNsVerified(table: [*]const u32) regs.ErrCode {
     const base = @intFromPtr(table);
     const initial_sp = table[0];
     const reset_entry = table[1];
@@ -186,13 +183,25 @@ pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) regs.ErrCode {
         // The NS reset vector carries the Thumb bit, so it MUST be cleared,
         // or the "NS" image runs Secure on the Secure stack and every cmse
         // check in the veneers misfires.
+        //
+        // Per Armv8.1-M Security Extension requirements:
+        // - Synchronize SAU/MPU/VTOR_NS/MSP_NS writes with DSB SY + ISB.
+        // - Scrub Secure FP/MVE registers (s0-s31, VPR) and integer
+        //   caller/callee-saved registers (r1-r12, APSR) before BLXNS so no
+        //   Secure pointers or RoT crypto intermediates leak across worlds.
+        //   r0 carries only the public Non-Secure reset entry address.
         const ns_entry = reset_entry & ~@as(u32, 1);
         asm volatile (
-            \\msr msp_ns, %[sp]
-            \\blxns %[entry]
+            \\msr msp_ns, r1
+            \\dsb sy
+            \\isb
+            \\vscclrm {s0-s15, VPR}
+            \\vscclrm {s16-s31, VPR}
+            \\clrm {r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, APSR}
+            \\blxns r0
             :
-            : [sp] "r" (initial_sp),
-              [entry] "r" (ns_entry),
+            : [entry] "{r0}" (ns_entry),
+              [sp] "{r1}" (initial_sp),
             : .{ .memory = true });
         // Fail closed if BLXNS ever returns on silicon.
         while (true) {
@@ -204,6 +213,18 @@ pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) regs.ErrCode {
     boot.host.blxns_target = reset_entry;
     boot.step = .branched;
     return regs.Err.ok;
+}
+
+/// Point VTOR_NS at the NS image and branch into it.
+pub fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) regs.ErrCode {
+    const table = ns_vector_table orelse return regs.Err.null_ptr;
+    const vt_err = validateNsVectorTable(table);
+    if (vt_err != regs.Err.ok) return vt_err;
+
+    const rot_err = verifyNsRootOfTrust(table);
+    if (rot_err != regs.Err.ok) return rot_err;
+
+    return jumpNsVerified(table);
 }
 
 /// The whole secure boot, in order.
@@ -224,7 +245,7 @@ pub fn ra8_tz_secure_boot_run(
     const init_err = ra8_tz_secure_boot_security_init(ipcsar_value, ipcpar_value);
     if (init_err != regs.Err.ok) return init_err;
 
-    return ra8_tz_secure_boot_jump_ns(table);
+    return jumpNsVerified(table);
 }
 
 /// How far the boot got, for a bench probe.
@@ -293,6 +314,7 @@ pub fn ra8_tz_partition_apply(cfg: ?*const partition.Partition) regs.ErrCode {
     };
     const err = hal.configure(&sau_cfg);
     if (err != regs.Err.ok) return err;
+    mmio.barrier();
 
     const boundary = map.sram_boundary orelse return regs.Err.ok;
 
@@ -455,13 +477,15 @@ test "jump_ns arms VTOR and captures what it would have branched to" {
     try std.testing.expectEqual(@as(u8, @backingInt(boot.Step.branched)), abi.ra8_tz_secure_boot_get_step());
 }
 
-test "run walks sau, security and jump in that order" {
+test "run walks sau, security and jump in that order without double-verifying RoT" {
     fresh();
     const table = nsTable(0x2010_0000, 0x0208_0401);
     try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_secure_boot_run(0x50000, 0, &table));
     try std.testing.expectEqual(@as(u8, 1), hal.fake.configure_count);
     try std.testing.expectEqual(@as(u32, 0x50000), boot.host.ipcsar_value);
     try std.testing.expectEqual(@as(u32, 0x0208_0401), boot.host.blxns_target);
+    try std.testing.expectEqual(@as(u8, 1), boot.host.validate_count);
+    try std.testing.expectEqual(@as(u8, 1), boot.host.rot_verify_count);
     try std.testing.expect(boot.host.balanced());
 }
 
