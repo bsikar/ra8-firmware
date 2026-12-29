@@ -534,15 +534,6 @@ pub const compress = struct {
     }
 };
 
-test "ra8_io facade exposes typed namespaces" {
-    try std.testing.expect(@hasDecl(netif, "send"));
-    try std.testing.expect(@hasDecl(stream, "write"));
-    try std.testing.expect(@hasDecl(blockdev, "read"));
-    try std.testing.expect(@hasDecl(vfs, "open"));
-    try std.testing.expect(@hasDecl(compress, "read"));
-    try std.testing.expectEqual(@as(u16, 512), block_bytes);
-}
-
 const std = @import("std");
 
 pub const Error = error{
@@ -911,6 +902,15 @@ pub const MountedVfs = struct {
         return fromCode(abi.ra8_io_vfs_rename(op, np));
     }
 };
+
+test "ra8_io facade exposes typed namespaces" {
+    try std.testing.expect(@hasDecl(netif, "send"));
+    try std.testing.expect(@hasDecl(stream, "write"));
+    try std.testing.expect(@hasDecl(blockdev, "read"));
+    try std.testing.expect(@hasDecl(vfs, "open"));
+    try std.testing.expect(@hasDecl(compress, "read"));
+    try std.testing.expectEqual(@as(u16, 512), block_bytes);
+}
 
 test "ra8_io Zig vtable DI seams (BlockDevice, ByteStream, Vfs) with comptime fakes" {
     const FakeDisk = struct {

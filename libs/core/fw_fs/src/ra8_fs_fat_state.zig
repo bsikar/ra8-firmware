@@ -60,3 +60,68 @@ pub fn filesReset() void {
 pub fn filesFill() void {
     for (&file_slots) |*f| f.in_use = 1;
 }
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    //
+    // Host tests for the shared FAT/exFAT module state: the scratch and zero
+    // sectors, and the mount/file slot allocators moved out of
+    // sibling modules (RA8FW-1143).
+
+    const fs = @import("root.zig");
+    const st = fs.fat_state;
+
+    test "fs_scratch is full sector size and starts zeroed" {
+        try std.testing.expectEqual(@as(usize, c.ra8_fs_sector_max), st.fs_scratch.len);
+        for (st.fs_scratch) |b| try std.testing.expectEqual(@as(u8, 0), b);
+    }
+
+    test "zero_sector is a full sector of zeros" {
+        try std.testing.expectEqual(@as(usize, c.ra8_fs_sector_max), st.zero_sector.len);
+        for (st.zero_sector) |b| try std.testing.expectEqual(@as(u8, 0), b);
+    }
+
+    test "file allocator hands out distinct slots, then exhausts" {
+        st.filesReset();
+        var first: usize = c.ra8_fs_max_files;
+        var taken: usize = 0;
+        while (taken < c.ra8_fs_max_files) : (taken += 1) {
+            const f = st.alloc_file_slot();
+            try std.testing.expect(f != null);
+            const idx = (@intFromPtr(f.?) - @intFromPtr(&st.file_slots)) / @sizeOf(c.FsFile);
+            if (taken == 0) first = idx;
+            try std.testing.expectEqual(first + taken, idx);
+            f.?.in_use = 1;
+        }
+        try std.testing.expect(st.alloc_file_slot() == null);
+        st.filesReset();
+        try std.testing.expect(st.alloc_file_slot() != null);
+    }
+
+    test "filesFill stands in for a full table" {
+        defer st.filesReset();
+        st.filesReset();
+        st.filesFill();
+        try std.testing.expect(st.alloc_file_slot() == null);
+    }
+
+    test "mount allocator mirrors the file allocator" {
+        defer for (&mount_slots) |*m| {
+            m.* = .{};
+        };
+        var i: usize = 0;
+        while (i < c.ra8_fs_max_mounts) : (i += 1) {
+            const m = st.alloc_mount_slot();
+            try std.testing.expect(m != null);
+            m.?.in_use = 1;
+        }
+        try std.testing.expect(st.alloc_mount_slot() == null);
+    }
+
+    comptime {
+        _ = @import("fs_walker_fake.zig");
+    }
+};
