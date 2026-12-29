@@ -30,8 +30,7 @@ fn c6linkTransfer(
         .rx_buf = rx,
     };
 
-    const moved: i32 = @intCast(xfer_fn(&xfer));
-    return if (moved == abi.RET_OK) abi.ok else abi.spi_error;
+    return if (xfer_fn(&xfer) == abi.RET_OK) abi.ok else abi.spi_error;
 }
 
 fn c6linkHandshake(ctx: ?*anyopaque) bool {
@@ -41,8 +40,7 @@ fn c6linkHandshake(ctx: ?*anyopaque) bool {
     const read_gpio = funcs._h_read_gpio orelse return false;
     const hs_pin = abi.ra8_esp_hosted_pin_handshake;
     const hs_port: ?*anyopaque = @ptrFromInt((hs_pin >> 8) & 0xFF);
-    const level: i32 = @intCast(read_gpio(hs_port, hs_pin & 0xFF));
-    return level == abi.H_HS_VAL_ACTIVE;
+    return read_gpio(hs_port, hs_pin & 0xFF) == abi.H_HS_VAL_ACTIVE;
 }
 
 fn c6linkDelay(ctx: ?*anyopaque, ms: u16) void {

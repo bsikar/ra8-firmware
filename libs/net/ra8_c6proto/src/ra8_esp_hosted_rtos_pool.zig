@@ -47,8 +47,8 @@ const PoolState = struct {
 var pool_state: PoolState = .{};
 var transport_mem: [pool_bytes]u8 align(align_max) = @splat(0);
 var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
-var tx_name_esph_buf: [8:0]tx.CHAR = "esph_buf".*;
-var tx_name_esph_q: [6:0]tx.CHAR = "esph_q".*;
+var tx_name_esph_buf: [8:0]u8 = "esph_buf".*;
+var tx_name_esph_q: [6:0]u8 = "esph_q".*;
 
 pub fn rtosPoolInit() abi.Ra8Err {
     if (pool_state.ready) {
@@ -60,7 +60,7 @@ pub fn rtosPoolInit() abi.Ra8Err {
         &pool_state.transport,
         &tx_name_esph_buf,
         &transport_mem,
-        @as(tx.ULONG, @intCast(transport_mem.len)),
+        @intCast(transport_mem.len),
     ) != tx.TX_SUCCESS) {
         abi.ra8_log_emit_error(mem_tag, "transport byte pool refused");
         return abi.rtos_error;
@@ -69,7 +69,7 @@ pub fn rtosPoolInit() abi.Ra8Err {
         &pool_state.queue_pool,
         &tx_name_esph_q,
         &queue_mem,
-        @as(tx.ULONG, @intCast(queue_mem.len)),
+        @intCast(queue_mem.len),
     ) != tx.TX_SUCCESS) {
         _ = tx.bytePoolDelete(&pool_state.transport);
         pool_state = .{};
@@ -102,8 +102,8 @@ pub fn rtosPoolStats(
     out_available: ?*u32,
     out_fragments: ?*u32,
 ) void {
-    var available: tx.ULONG = 0;
-    var fragments: tx.ULONG = 0;
+    var available: tx.TxWord = 0;
+    var fragments: tx.TxWord = 0;
     if (pool_state.ready) {
         _ = tx.bytePoolInfoGet(&pool_state.transport, &available, &fragments);
     }
@@ -117,7 +117,7 @@ pub fn rtosAlloc(size: usize, align_val: usize) ?*anyopaque {
     if (align_val == 0 or align_val > align_max or (align_val & (align_val - 1)) != 0) return null;
 
     var base_opt: ?*anyopaque = null;
-    const total: tx.ULONG = @intCast(size + hdr_bytes + align_val - 1);
+    const total: tx.TxWord = @intCast(size + hdr_bytes + align_val - 1);
     if (tx.byteAllocate(&pool_state.transport, &base_opt, total, tx.TX_NO_WAIT) != tx.TX_SUCCESS or base_opt == null) {
         return null;
     }
@@ -260,11 +260,11 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) ?*anyopaque {
     for (&pool_state.queues) |*q| {
         if (q.used) continue;
         var ring: ?*anyopaque = null;
-        const bytes: tx.ULONG = @intCast(qnum_elem * words * queue_word_bytes);
+        const bytes: tx.TxWord = @intCast(qnum_elem * words * queue_word_bytes);
         if (tx.byteAllocate(&pool_state.queue_pool, &ring, bytes, tx.TX_NO_WAIT) != tx.TX_SUCCESS) {
             return null;
         }
-        if (tx.queueCreate(&q.cb, &tx_name_esph_q, @as(tx.UINT, @intCast(words)), ring, bytes) != tx.TX_SUCCESS) {
+        if (tx.queueCreate(&q.cb, &tx_name_esph_q, words, ring, bytes) != tx.TX_SUCCESS) {
             _ = tx.byteRelease(ring);
             return null;
         }
@@ -277,51 +277,72 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) ?*anyopaque {
     return null;
 }
 
+fn queueItemImpl(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) abi.OsiError!void {
+    const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
+    const item = item_opt orelse return error.InvalidArg;
+    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout));
+    tx.checkStatus(tx.queueSend(&slot.cb, item, ticks)) catch |err| switch (err) {
+        error.QueueFull => return error.Timeout,
+        else => return error.Failed,
+    };
+    slot.enqueued += 1;
+}
+
 fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) i32 {
-    const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
-    const item = item_opt orelse return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout));
-    const rc = tx.queueSend(&slot.cb, item, ticks);
-    if (rc == tx.TX_SUCCESS) {
-        slot.enqueued += 1;
-        return abi.RET_OK;
-    }
-    return if (rc == tx.TX_QUEUE_FULL) abi.RET_FAIL_TIMEOUT else abi.RET_FAIL;
+    return abi.osiResult(queueItemImpl(queue_handle, item_opt, timeout));
+}
+
+fn dequeueItemImpl(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) abi.OsiError!void {
+    const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
+    const item = item_opt orelse return error.InvalidArg;
+    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout));
+    tx.checkStatus(tx.queueReceive(&slot.cb, item, ticks)) catch |err| switch (err) {
+        error.QueueEmpty => return error.Timeout,
+        else => return error.Failed,
+    };
+    if (slot.enqueued > 0) slot.enqueued -= 1;
 }
 
 fn hDequeueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) i32 {
-    const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
-    const item = item_opt orelse return abi.RET_INVALID;
-    const ticks: tx.ULONG = @intCast(abi.rtosMsToTicks(timeout));
-    const rc = tx.queueReceive(&slot.cb, item, ticks);
-    if (rc == tx.TX_SUCCESS) {
-        if (slot.enqueued > 0) slot.enqueued -= 1;
-        return abi.RET_OK;
-    }
-    return if (rc == tx.TX_QUEUE_EMPTY) abi.RET_FAIL_TIMEOUT else abi.RET_FAIL;
+    return abi.osiResult(dequeueItemImpl(queue_handle, item_opt, timeout));
 }
 
-fn hQueueMsgWaiting(queue_handle: ?*anyopaque) i32 {
-    const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
+fn queueMsgWaitingImpl(queue_handle: ?*anyopaque) abi.OsiError!i32 {
+    const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
     return @intCast(slot.enqueued);
 }
 
-fn hResetQueue(queue_handle: ?*anyopaque) i32 {
-    const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
-    if (tx.queueFlush(&slot.cb) != tx.TX_SUCCESS) return abi.RET_FAIL;
-    slot.enqueued = 0;
-    return abi.RET_OK;
+fn hQueueMsgWaiting(queue_handle: ?*anyopaque) i32 {
+    return abi.osiValue(queueMsgWaitingImpl(queue_handle));
 }
 
-fn hDestroyQueue(queue_handle: ?*anyopaque) i32 {
-    const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
-    var rc: i32 = abi.RET_OK;
-    if (tx.queueDelete(&slot.cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
-    if (tx.byteRelease(slot.storage) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
+fn resetQueueImpl(queue_handle: ?*anyopaque) abi.OsiError!void {
+    const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
+    tx.checkStatus(tx.queueFlush(&slot.cb)) catch return error.Failed;
+    slot.enqueued = 0;
+}
+
+fn hResetQueue(queue_handle: ?*anyopaque) i32 {
+    return abi.osiResult(resetQueueImpl(queue_handle));
+}
+
+fn destroyQueueImpl(queue_handle: ?*anyopaque) abi.OsiError!void {
+    const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
+    var failed = false;
+    tx.checkStatus(tx.queueDelete(&slot.cb)) catch {
+        failed = true;
+    };
+    tx.checkStatus(tx.byteRelease(slot.storage)) catch {
+        failed = true;
+    };
     slot.storage = null;
     slot.enqueued = 0;
     slot.used = false;
-    return rc;
+    if (failed) return error.Failed;
+}
+
+fn hDestroyQueue(queue_handle: ?*anyopaque) i32 {
+    return abi.osiResult(destroyQueueImpl(queue_handle));
 }
 
 pub fn rtosBindPool(out_opt: ?*abi.HostedOsiFuncs) abi.Ra8Err {

@@ -12,10 +12,50 @@ pub const is_freestanding = builtin.os.tag == .freestanding;
 
 const shared_tx = @import("tx_types");
 
-pub const ULONG = if (is_freestanding) shared_tx.ULONG else u32;
-pub const UINT = shared_tx.UINT;
-pub const CHAR = shared_tx.CHAR;
-pub const UCHAR = shared_tx.UCHAR;
+pub const TxWord = if (is_freestanding) usize else u32;
+
+// External compatibility aliases (used by `tests/misc/tests/ra8_esp_hosted_*`).
+pub const ULONG = TxWord;
+pub const UINT = u32;
+
+pub const TxError = error{
+    PoolError,
+    PtrError,
+    SizeError,
+    QueueError,
+    QueueEmpty,
+    QueueFull,
+    SemaphoreError,
+    NoInstance,
+    ThreadError,
+    NoMemory,
+    TimerError,
+    TickError,
+    MutexError,
+    NotOwned,
+    Other,
+};
+
+pub fn checkStatus(status: u32) TxError!void {
+    return switch (status) {
+        TX_SUCCESS => {},
+        TX_POOL_ERROR => error.PoolError,
+        TX_PTR_ERROR => error.PtrError,
+        TX_SIZE_ERROR => error.SizeError,
+        TX_QUEUE_ERROR => error.QueueError,
+        TX_QUEUE_EMPTY => error.QueueEmpty,
+        TX_QUEUE_FULL => error.QueueFull,
+        TX_SEMAPHORE_ERROR => error.SemaphoreError,
+        TX_NO_INSTANCE => error.NoInstance,
+        TX_THREAD_ERROR => error.ThreadError,
+        TX_NO_MEMORY => error.NoMemory,
+        TX_TIMER_ERROR => error.TimerError,
+        TX_TICK_ERROR => error.TickError,
+        TX_MUTEX_ERROR => error.MutexError,
+        TX_NOT_OWNED => error.NotOwned,
+        else => error.Other,
+    };
+}
 
 pub const TX_SUCCESS = shared_tx.TX_SUCCESS;
 pub const TX_POOL_ERROR = shared_tx.TX_POOL_ERROR;
@@ -33,13 +73,13 @@ pub const TX_TICK_ERROR = shared_tx.TX_TICK_ERROR;
 pub const TX_MUTEX_ERROR = shared_tx.TX_MUTEX_ERROR;
 pub const TX_NOT_OWNED = shared_tx.TX_NOT_OWNED;
 
-pub const TX_NO_WAIT: ULONG = 0;
-pub const TX_WAIT_FOREVER: ULONG = 0xFFFFFFFF;
+pub const TX_NO_WAIT: TxWord = 0;
+pub const TX_WAIT_FOREVER: TxWord = 0xFFFFFFFF;
 pub const TX_16_ULONG = shared_tx.TX_16_ULONG;
 pub const TX_AUTO_START = shared_tx.TX_AUTO_START;
 pub const TX_AUTO_ACTIVATE = shared_tx.TX_AUTO_ACTIVATE;
 pub const TX_INHERIT = shared_tx.TX_INHERIT;
-pub const TX_NO_TIME_SLICE: ULONG = 0;
+pub const TX_NO_TIME_SLICE: TxWord = 0;
 pub const TX_MINIMUM_STACK = shared_tx.TX_MINIMUM_STACK;
 
 const shim_pool_align: u32 = 8;
@@ -59,12 +99,12 @@ pub const TxShimFamily = enum(u32) {
 };
 
 pub const TxShimState = extern struct {
-    ticks: ULONG = 0,
-    status: [shim_family_count]UINT = @splat(0),
+    ticks: TxWord = 0,
+    status: [shim_family_count]u32 = @splat(0),
     armed: [shim_family_count]bool = @splat(false),
     calls: [shim_family_count]u32 = @splat(0),
     sleeps: u32 = 0,
-    last_sleep: ULONG = 0,
+    last_sleep: TxWord = 0,
     relinquishes: u32 = 0,
 };
 
@@ -73,7 +113,7 @@ const TargetTypes = shared_tx;
 const HostTypes = struct {
     pub const TxBytePool = extern struct {
         magic: u32 = 0,
-        start: ?[*]UCHAR = null,
+        start: ?[*]u8 = null,
         size: u32 = 0,
         cursor: u32 = 0,
         live: u32 = 0,
@@ -81,41 +121,41 @@ const HostTypes = struct {
 
     pub const TxQueue = extern struct {
         magic: u32 = 0,
-        storage: ?[*]ULONG = null,
+        storage: ?[*]TxWord = null,
         words: u32 = 0,
         capacity: u32 = 0,
         count: u32 = 0,
         head: u32 = 0,
-        last_wait: ULONG = 0,
+        last_wait: TxWord = 0,
     };
 
     pub const TxSemaphore = extern struct {
         magic: u32 = 0,
-        count: ULONG = 0,
-        last_wait: ULONG = 0,
+        count: TxWord = 0,
+        last_wait: TxWord = 0,
     };
 
     pub const TxMutex = extern struct {
         magic: u32 = 0,
-        owned: ULONG = 0,
-        inherit: UINT = 0,
+        owned: TxWord = 0,
+        inherit: u32 = 0,
     };
 
     pub const TxThread = extern struct {
         magic: u32 = 0,
-        entry: ?*const fn (ULONG) void = null,
-        input: ULONG = 0,
-        priority: UINT = 0,
-        stack_size: ULONG = 0,
+        entry: ?*const fn (TxWord) void = null,
+        input: TxWord = 0,
+        priority: u32 = 0,
+        stack_size: TxWord = 0,
         terminated: bool = false,
     };
 
     pub const TxTimer = extern struct {
         magic: u32 = 0,
-        expiry: ?*const fn (ULONG) void = null,
-        input: ULONG = 0,
-        initial: ULONG = 0,
-        reschedule: ULONG = 0,
+        expiry: ?*const fn (TxWord) void = null,
+        input: TxWord = 0,
+        initial: TxWord = 0,
+        reschedule: TxWord = 0,
         active: bool = false,
     };
 };
@@ -133,7 +173,7 @@ pub const TargetExtern = if (is_freestanding) shared_tx else struct {
     pub var g_ra8_esp_hosted_tx_shim: TxShimState = .{};
 };
 
-fn shimEnter(family: TxShimFamily) ?UINT {
+fn shimEnter(family: TxShimFamily) ?u32 {
     const idx = @backingInt(family);
     TargetExtern.g_ra8_esp_hosted_tx_shim.calls[idx] += 1;
     if (!TargetExtern.g_ra8_esp_hosted_tx_shim.armed[idx]) return null;
@@ -141,14 +181,14 @@ fn shimEnter(family: TxShimFamily) ?UINT {
     return TargetExtern.g_ra8_esp_hosted_tx_shim.status[idx];
 }
 
-pub fn bytePoolCreate(pool: *TxBytePool, name: ?[*:0]CHAR, start: *anyopaque, size: ULONG) UINT {
+pub fn bytePoolCreate(pool: *TxBytePool, name: ?[*:0]u8, start: *anyopaque, size: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_byte_pool_create(pool, name, start, size);
     if (shimEnter(.pool)) |inj| return inj;
     pool.* = .{ .magic = shim_magic, .start = @ptrCast(start), .size = size };
     return TX_SUCCESS;
 }
 
-pub fn bytePoolDelete(pool: *TxBytePool) UINT {
+pub fn bytePoolDelete(pool: *TxBytePool) u32 {
     if (is_freestanding) return TargetExtern._tx_byte_pool_delete(pool);
     if (shimEnter(.pool)) |inj| return inj;
     if (pool.magic != shim_magic) return TX_POOL_ERROR;
@@ -156,7 +196,7 @@ pub fn bytePoolDelete(pool: *TxBytePool) UINT {
     return TX_SUCCESS;
 }
 
-pub fn byteAllocate(pool: *TxBytePool, out: *?*anyopaque, size: ULONG, wait: ULONG) UINT {
+pub fn byteAllocate(pool: *TxBytePool, out: *?*anyopaque, size: TxWord, wait: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_byte_allocate(pool, out, size, wait);
     if (shimEnter(.pool)) |inj| {
         out.* = null;
@@ -175,13 +215,13 @@ pub fn byteAllocate(pool: *TxBytePool, out: *?*anyopaque, size: ULONG, wait: ULO
     return TX_SUCCESS;
 }
 
-pub fn byteRelease(mem: ?*anyopaque) UINT {
+pub fn byteRelease(mem: ?*anyopaque) u32 {
     if (is_freestanding) return TargetExtern._tx_byte_release(mem);
     if (shimEnter(.pool)) |inj| return inj;
     return if (mem == null) TX_PTR_ERROR else TX_SUCCESS;
 }
 
-pub fn bytePoolInfoGet(pool: *TxBytePool, avail: ?*ULONG, frags: ?*ULONG) UINT {
+pub fn bytePoolInfoGet(pool: *TxBytePool, avail: ?*TxWord, frags: ?*TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_byte_pool_info_get(pool, null, avail, frags, null, null, null);
     if (shimEnter(.pool)) |inj| return inj;
     if (pool.magic != shim_magic) return TX_POOL_ERROR;
@@ -190,18 +230,18 @@ pub fn bytePoolInfoGet(pool: *TxBytePool, avail: ?*ULONG, frags: ?*ULONG) UINT {
     return TX_SUCCESS;
 }
 
-pub fn queueCreate(q: *TxQueue, name: ?[*:0]CHAR, words: UINT, start: ?*anyopaque, size: ULONG) UINT {
+pub fn queueCreate(q: *TxQueue, name: ?[*:0]u8, words: u32, start: ?*anyopaque, size: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_queue_create(q, name, words, start, size);
     if (shimEnter(.queue)) |inj| return inj;
     const raw_start = start orelse return TX_QUEUE_ERROR;
     if (words == 0 or words > TX_16_ULONG) return TX_SIZE_ERROR;
-    const cap: u32 = size / (words * @sizeOf(ULONG));
+    const cap: u32 = size / (words * @sizeOf(TxWord));
     if (cap == 0 or cap > shim_queue_cap_max) return TX_SIZE_ERROR;
     q.* = .{ .magic = shim_magic, .storage = @ptrCast(@alignCast(raw_start)), .words = words, .capacity = cap };
     return TX_SUCCESS;
 }
 
-pub fn queueDelete(q: *TxQueue) UINT {
+pub fn queueDelete(q: *TxQueue) u32 {
     if (is_freestanding) return TargetExtern._tx_queue_delete(q);
     if (shimEnter(.queue)) |inj| return inj;
     if (q.magic != shim_magic) return TX_QUEUE_ERROR;
@@ -209,7 +249,7 @@ pub fn queueDelete(q: *TxQueue) UINT {
     return TX_SUCCESS;
 }
 
-pub fn queueFlush(q: *TxQueue) UINT {
+pub fn queueFlush(q: *TxQueue) u32 {
     if (is_freestanding) return TargetExtern._tx_queue_flush(q);
     if (shimEnter(.queue)) |inj| return inj;
     if (q.magic != shim_magic) return TX_QUEUE_ERROR;
@@ -218,7 +258,7 @@ pub fn queueFlush(q: *TxQueue) UINT {
     return TX_SUCCESS;
 }
 
-pub fn queueSend(q: *TxQueue, src: ?*anyopaque, wait: ULONG) UINT {
+pub fn queueSend(q: *TxQueue, src: ?*anyopaque, wait: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_queue_send(q, src, wait);
     if (shimEnter(.queue)) |inj| return inj;
     if (q.magic != shim_magic) return TX_QUEUE_ERROR;
@@ -227,13 +267,13 @@ pub fn queueSend(q: *TxQueue, src: ?*anyopaque, wait: ULONG) UINT {
     if (q.count >= q.capacity) return TX_QUEUE_FULL;
     const storage = q.storage orelse return TX_QUEUE_ERROR;
     const slot = (q.head + q.count) % q.capacity;
-    const nbytes = @as(usize, q.words) * @sizeOf(ULONG);
+    const nbytes = @as(usize, q.words) * @sizeOf(TxWord);
     @memcpy(@as([*]u8, @ptrCast(storage + @as(usize, slot) * q.words))[0..nbytes], @as([*]const u8, @ptrCast(s))[0..nbytes]);
     q.count += 1;
     return TX_SUCCESS;
 }
 
-pub fn queueReceive(q: *TxQueue, dst: ?*anyopaque, wait: ULONG) UINT {
+pub fn queueReceive(q: *TxQueue, dst: ?*anyopaque, wait: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_queue_receive(q, dst, wait);
     if (shimEnter(.queue)) |inj| return inj;
     if (q.magic != shim_magic) return TX_QUEUE_ERROR;
@@ -241,21 +281,21 @@ pub fn queueReceive(q: *TxQueue, dst: ?*anyopaque, wait: ULONG) UINT {
     const d = dst orelse return TX_PTR_ERROR;
     if (q.count == 0) return TX_QUEUE_EMPTY;
     const storage = q.storage orelse return TX_QUEUE_ERROR;
-    const nbytes = @as(usize, q.words) * @sizeOf(ULONG);
+    const nbytes = @as(usize, q.words) * @sizeOf(TxWord);
     @memcpy(@as([*]u8, @ptrCast(d))[0..nbytes], @as([*]const u8, @ptrCast(storage + @as(usize, q.head) * q.words))[0..nbytes]);
     q.head = (q.head + 1) % q.capacity;
     q.count -= 1;
     return TX_SUCCESS;
 }
 
-pub fn mutexCreate(m: *TxMutex, name: ?[*:0]CHAR, inherit: UINT) UINT {
+pub fn mutexCreate(m: *TxMutex, name: ?[*:0]u8, inherit: u32) u32 {
     if (is_freestanding) return TargetExtern._tx_mutex_create(m, name, inherit);
     if (shimEnter(.mutex)) |inj| return inj;
     m.* = .{ .magic = shim_magic, .owned = 0, .inherit = inherit };
     return TX_SUCCESS;
 }
 
-pub fn mutexDelete(m: *TxMutex) UINT {
+pub fn mutexDelete(m: *TxMutex) u32 {
     if (is_freestanding) return TargetExtern._tx_mutex_delete(m);
     if (shimEnter(.mutex)) |inj| return inj;
     if (m.magic != shim_magic) return TX_MUTEX_ERROR;
@@ -263,7 +303,7 @@ pub fn mutexDelete(m: *TxMutex) UINT {
     return TX_SUCCESS;
 }
 
-pub fn mutexGet(m: *TxMutex, wait: ULONG) UINT {
+pub fn mutexGet(m: *TxMutex, wait: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_mutex_get(m, wait);
     if (shimEnter(.mutex)) |inj| return inj;
     if (m.magic != shim_magic) return TX_MUTEX_ERROR;
@@ -271,7 +311,7 @@ pub fn mutexGet(m: *TxMutex, wait: ULONG) UINT {
     return TX_SUCCESS;
 }
 
-pub fn mutexPut(m: *TxMutex) UINT {
+pub fn mutexPut(m: *TxMutex) u32 {
     if (is_freestanding) return TargetExtern._tx_mutex_put(m);
     if (shimEnter(.mutex)) |inj| return inj;
     if (m.magic != shim_magic) return TX_MUTEX_ERROR;
@@ -280,14 +320,14 @@ pub fn mutexPut(m: *TxMutex) UINT {
     return TX_SUCCESS;
 }
 
-pub fn semaphoreCreate(s: *TxSemaphore, name: ?[*:0]CHAR, init_cnt: ULONG) UINT {
+pub fn semaphoreCreate(s: *TxSemaphore, name: ?[*:0]u8, init_cnt: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_semaphore_create(s, name, init_cnt);
     if (shimEnter(.semaphore)) |inj| return inj;
     s.* = .{ .magic = shim_magic, .count = init_cnt, .last_wait = 0 };
     return TX_SUCCESS;
 }
 
-pub fn semaphoreDelete(s: *TxSemaphore) UINT {
+pub fn semaphoreDelete(s: *TxSemaphore) u32 {
     if (is_freestanding) return TargetExtern._tx_semaphore_delete(s);
     if (shimEnter(.semaphore)) |inj| return inj;
     if (s.magic != shim_magic) return TX_SEMAPHORE_ERROR;
@@ -295,7 +335,7 @@ pub fn semaphoreDelete(s: *TxSemaphore) UINT {
     return TX_SUCCESS;
 }
 
-pub fn semaphoreGet(s: *TxSemaphore, wait: ULONG) UINT {
+pub fn semaphoreGet(s: *TxSemaphore, wait: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_semaphore_get(s, wait);
     if (shimEnter(.semaphore)) |inj| return inj;
     if (s.magic != shim_magic) return TX_SEMAPHORE_ERROR;
@@ -305,7 +345,7 @@ pub fn semaphoreGet(s: *TxSemaphore, wait: ULONG) UINT {
     return TX_SUCCESS;
 }
 
-pub fn semaphorePut(s: *TxSemaphore) UINT {
+pub fn semaphorePut(s: *TxSemaphore) u32 {
     if (is_freestanding) return TargetExtern._tx_semaphore_put(s);
     if (shimEnter(.semaphore)) |inj| return inj;
     if (s.magic != shim_magic) return TX_SEMAPHORE_ERROR;
@@ -315,16 +355,16 @@ pub fn semaphorePut(s: *TxSemaphore) UINT {
 
 pub fn threadCreate(
     t: *TxThread,
-    name: ?[*:0]CHAR,
-    entry: ?*const fn (ULONG) void,
-    input: ULONG,
+    name: ?[*:0]u8,
+    entry: ?*const fn (TxWord) void,
+    input: TxWord,
     stack: *anyopaque,
-    stack_size: ULONG,
-    prio: UINT,
-    thresh: UINT,
-    slice: ULONG,
-    auto_start: UINT,
-) UINT {
+    stack_size: TxWord,
+    prio: u32,
+    thresh: u32,
+    slice: TxWord,
+    auto_start: u32,
+) u32 {
     if (is_freestanding) {
         return TargetExtern._tx_thread_create(t, name, entry, input, stack, stack_size, prio, thresh, slice, auto_start);
     }
@@ -334,7 +374,7 @@ pub fn threadCreate(
     return TX_SUCCESS;
 }
 
-pub fn threadTerminate(t: *TxThread) UINT {
+pub fn threadTerminate(t: *TxThread) u32 {
     if (is_freestanding) return TargetExtern._tx_thread_terminate(t);
     if (shimEnter(.thread)) |inj| return inj;
     if (t.magic != shim_magic) return TX_THREAD_ERROR;
@@ -342,7 +382,7 @@ pub fn threadTerminate(t: *TxThread) UINT {
     return TX_SUCCESS;
 }
 
-pub fn threadDelete(t: *TxThread) UINT {
+pub fn threadDelete(t: *TxThread) u32 {
     if (is_freestanding) return TargetExtern._tx_thread_delete(t);
     if (shimEnter(.thread)) |inj| return inj;
     if (t.magic != shim_magic) return TX_THREAD_ERROR;
@@ -350,7 +390,7 @@ pub fn threadDelete(t: *TxThread) UINT {
     return TX_SUCCESS;
 }
 
-pub fn threadSleep(ticks: ULONG) UINT {
+pub fn threadSleep(ticks: TxWord) u32 {
     if (is_freestanding) return TargetExtern._tx_thread_sleep(ticks);
     if (shimEnter(.thread)) |inj| return inj;
     TargetExtern.g_ra8_esp_hosted_tx_shim.sleeps += 1;
@@ -369,13 +409,13 @@ pub fn threadRelinquish() void {
 
 pub fn timerCreate(
     tmr: *TxTimer,
-    name: ?[*:0]CHAR,
-    expiry: ?*const fn (ULONG) void,
-    input: ULONG,
-    init_ticks: ULONG,
-    resched: ULONG,
-    auto_act: UINT,
-) UINT {
+    name: ?[*:0]u8,
+    expiry: ?*const fn (TxWord) void,
+    input: TxWord,
+    init_ticks: TxWord,
+    resched: TxWord,
+    auto_act: u32,
+) u32 {
     if (is_freestanding) return TargetExtern._tx_timer_create(tmr, name, expiry, input, init_ticks, resched, auto_act);
     if (shimEnter(.timer)) |inj| return inj;
     if (expiry == null) return TX_TIMER_ERROR;
@@ -391,7 +431,7 @@ pub fn timerCreate(
     return TX_SUCCESS;
 }
 
-pub fn timerDeactivate(tmr: *TxTimer) UINT {
+pub fn timerDeactivate(tmr: *TxTimer) u32 {
     if (is_freestanding) return TargetExtern._tx_timer_deactivate(tmr);
     if (shimEnter(.timer)) |inj| return inj;
     if (tmr.magic != shim_magic) return TX_TIMER_ERROR;
@@ -399,7 +439,7 @@ pub fn timerDeactivate(tmr: *TxTimer) UINT {
     return TX_SUCCESS;
 }
 
-pub fn timerDelete(tmr: *TxTimer) UINT {
+pub fn timerDelete(tmr: *TxTimer) u32 {
     if (is_freestanding) return TargetExtern._tx_timer_delete(tmr);
     if (shimEnter(.timer)) |inj| return inj;
     if (tmr.magic != shim_magic) return TX_TIMER_ERROR;
@@ -407,7 +447,7 @@ pub fn timerDelete(tmr: *TxTimer) UINT {
     return TX_SUCCESS;
 }
 
-pub fn timeGet() ULONG {
+pub fn timeGet() TxWord {
     if (is_freestanding) return TargetExtern._tx_time_get();
     _ = shimEnter(.time);
     return TargetExtern.g_ra8_esp_hosted_tx_shim.ticks;

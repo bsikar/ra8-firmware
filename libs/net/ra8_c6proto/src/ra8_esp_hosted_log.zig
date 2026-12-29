@@ -13,30 +13,35 @@ const dump_cost: usize = 3;
 const digits_max: usize = abi.ra8_esp_hosted_fmt_digits_max;
 const default_tag: [:0]const u8 = "C6LINK";
 
-var log_level: i32 = abi.ESP_LOG_INFO;
+var log_level: abi.EspLogLevel = .info;
 
-fn emitLine(level: i32, tag: [*:0]const u8, line: [*:0]const u8) void {
-    if (level <= abi.ESP_LOG_ERROR) {
-        if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_ERROR) {
-            abi.ra8_log_emit_error(tag, line);
-        }
-    } else if (level == abi.ESP_LOG_WARN) {
-        if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_WARN) {
-            abi.ra8_log_emit_warn(tag, line);
-        }
-    } else if (level == abi.ESP_LOG_INFO) {
-        if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_INFO) {
-            abi.ra8_log_emit_info(tag, line);
-        }
-    } else {
-        if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_DEBUG) {
-            abi.ra8_log_emit_debug(tag, line);
-        }
+fn emitLine(level: abi.EspLogLevel, tag: [*:0]const u8, line: [*:0]const u8) void {
+    switch (level) {
+        .none, .err => {
+            if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_ERROR) {
+                abi.ra8_log_emit_error(tag, line);
+            }
+        },
+        .warn => {
+            if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_WARN) {
+                abi.ra8_log_emit_warn(tag, line);
+            }
+        },
+        .info => {
+            if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_INFO) {
+                abi.ra8_log_emit_info(tag, line);
+            }
+        },
+        .debug, .verbose => {
+            if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_DEBUG) {
+                abi.ra8_log_emit_debug(tag, line);
+            }
+        },
     }
 }
 
 pub fn logAccepts(level: i32) bool {
-    return (level > abi.ESP_LOG_NONE) and (level <= log_level);
+    return (level > abi.ESP_LOG_NONE) and (level <= @backingInt(log_level));
 }
 
 pub fn logWritePlain(
@@ -52,7 +57,7 @@ pub fn logWritePlain(
     const n = @min(src.len, line.len - 1);
     @memcpy(line[0..n], src[0..n]);
     line[n] = 0;
-    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
+    emitLine(abi.EspLogLevel.fromRaw(level), tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub fn ra8_esp_hosted_log_write(
@@ -66,7 +71,7 @@ pub fn ra8_esp_hosted_log_write(
 
     var line: [line_max]u8 = @splat(0);
     _ = fmt_core.format(&line, fmt, args);
-    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
+    emitLine(abi.EspLogLevel.fromRaw(level), tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub fn ra8_esp_hosted_log_hexdump(
@@ -103,16 +108,16 @@ pub fn ra8_esp_hosted_log_hexdump(
         pos += 1;
     }
     line[pos] = 0;
-    emitLine(level, tag orelse default_tag.ptr, @ptrCast(&line));
+    emitLine(abi.EspLogLevel.fromRaw(level), tag orelse default_tag.ptr, @ptrCast(&line));
 }
 
 pub fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) void {
     _ = tag;
-    log_level = @max(abi.ESP_LOG_NONE, @min(abi.ESP_LOG_VERBOSE, level));
+    log_level = abi.EspLogLevel.fromRaw(level);
 }
 
 pub fn logLevelGet() i32 {
-    return log_level;
+    return @backingInt(log_level);
 }
 
 pub fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) void {

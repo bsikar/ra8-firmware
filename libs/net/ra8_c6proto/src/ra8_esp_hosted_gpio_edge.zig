@@ -24,7 +24,7 @@ var rows: [row_max]EdgeRow = @splat(.{});
 var timer: tx.TxTimer = .{};
 var timer_live: bool = false;
 var poll_ms: u16 = abi.ra8_esp_hosted_gpio_poll_ms_default;
-var tx_name_eh_edge: [7:0]tx.CHAR = "eh_edge".*;
+var tx_name_eh_edge: [7:0]u8 = "eh_edge".*;
 
 pub fn gpioEdgeSeen(prev_level: u8, now_level: u8, sense: u8) bool {
     if (sense > abi.ra8_icu_irqmd_low) return false;
@@ -35,30 +35,36 @@ pub fn gpioEdgeSeen(prev_level: u8, now_level: u8, sense: u8) bool {
     return now_level == edge_low;
 }
 
-fn findRow(pin: abi.PortPin) usize {
+fn findRow(pin: abi.PortPin) ?usize {
     for (rows, 0..) |row, i| {
         if (row.used and row.pin == pin) return i;
     }
-    return row_max;
+    return null;
 }
 
-fn samplePin(pin: abi.PortPin, out_level: *u8) bool {
+fn allocRow() ?usize {
+    for (rows, 0..) |row, i| {
+        if (!row.used) return i;
+    }
+    return null;
+}
+
+fn samplePin(pin: abi.PortPin) ?u8 {
     const pif = abi.gpioPinInterface();
-    const read_fn = pif.read orelse return false;
+    const read_fn = pif.read orelse return null;
     var level: abi.Level = abi.ra8_level_low;
-    if (read_fn(pif.ctx, pin, &level) != abi.ok) return false;
-    out_level.* = if (level == abi.ra8_level_high) edge_high else edge_low;
-    return true;
+    if (read_fn(pif.ctx, pin, &level) != abi.ok) return null;
+    return if (level == abi.ra8_level_high) edge_high else edge_low;
 }
 
-fn timerExpiry(arg: tx.ULONG) void {
+fn timerExpiry(arg: tx.TxWord) void {
     _ = arg;
     gpioEdgePollOnce();
 }
 
 fn armTimer() abi.Ra8Err {
     if (timer_live) return abi.ok;
-    const ticks: tx.ULONG = poll_ms;
+    const ticks: tx.TxWord = poll_ms;
     const st = tx.timerCreate(
         &timer,
         &tx_name_eh_edge,
@@ -111,16 +117,9 @@ pub fn gpioEdgeRegister(
 ) abi.Ra8Err {
     const handler = handler_opt orelse return abi.null_ptr;
     if (sense > abi.ra8_icu_irqmd_low) return abi.invalid_arg;
-    if (findRow(pin) < row_max) return abi.exists;
+    if (findRow(pin) != null) return abi.exists;
 
-    var slot: usize = row_max;
-    for (rows, 0..) |row, i| {
-        if (!row.used) {
-            slot = i;
-            break;
-        }
-    }
-    if (slot >= row_max) return abi.no_mem;
+    const slot = allocRow() orelse return abi.no_mem;
 
     const pif = abi.gpioPinInterface();
     const input_init = pif.input_init orelse return abi.invalid_state;
@@ -129,8 +128,7 @@ pub fn gpioEdgeRegister(
         abi.ra8_log_emit_error_val(edge_tag, "polled pin input init failed", err);
         return err;
     }
-    var level: u8 = edge_low;
-    _ = samplePin(pin, &level);
+    const level = samplePin(pin) orelse edge_low;
 
     rows[slot] = .{
         .pin = pin,
@@ -150,8 +148,7 @@ pub fn gpioEdgeRegister(
 }
 
 pub fn gpioEdgeUnregister(pin: abi.PortPin) abi.Ra8Err {
-    const slot = findRow(pin);
-    if (slot >= row_max) return abi.not_found;
+    const slot = findRow(pin) orelse return abi.not_found;
     rows[slot] = .{};
     const pif = abi.gpioPinInterface();
     if (pif.release) |rel| _ = rel(pif.ctx, pin);
@@ -161,13 +158,12 @@ pub fn gpioEdgeUnregister(pin: abi.PortPin) abi.Ra8Err {
 
 pub fn gpioEdgePollOnce() void {
     for (&rows) |*row| {
-        var now: u8 = edge_low;
-        if (row.used and samplePin(row.pin, &now)) {
-            const prev = row.last_level;
-            row.last_level = now;
-            if (gpioEdgeSeen(prev, now, row.sense)) {
-                if (row.handler) |cb| cb(row.arg);
-            }
+        if (!row.used) continue;
+        const now = samplePin(row.pin) orelse continue;
+        const prev = row.last_level;
+        row.last_level = now;
+        if (gpioEdgeSeen(prev, now, row.sense)) {
+            if (row.handler) |cb| cb(row.arg);
         }
     }
 }

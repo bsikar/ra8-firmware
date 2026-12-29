@@ -7,101 +7,99 @@ const abi = @import("esp_hosted_types.zig");
 
 const esp_hosted_tag: [:0]const u8 = "H_absent";
 
-fn absentSlot(slot: [:0]const u8) i32 {
+fn absentSlot(valid: bool, slot: [:0]const u8) abi.OsiError!void {
+    if (!valid) return error.InvalidArg;
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
         "{s}: transport not present on this board",
         .{slot},
     );
-    return abi.RET_FAIL;
+    return error.Failed;
 }
 
 fn sdioCardInit(ctx: ?*anyopaque, show_config: bool) i32 {
     _ = show_config;
-    return if (ctx == null) abi.RET_INVALID else absentSlot("_h_sdio_card_init");
+    return abi.osiResult(absentSlot(ctx != null, "_h_sdio_card_init"));
 }
 
 fn sdioCardDeinit(ctx: ?*anyopaque) i32 {
-    return if (ctx == null) abi.RET_INVALID else absentSlot("_h_sdio_card_deinit");
+    return abi.osiResult(absentSlot(ctx != null, "_h_sdio_card_deinit"));
 }
 
 fn sdioReadReg(ctx: ?*anyopaque, reg: u32, data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = reg;
     _ = lock_required;
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_sdio_read_reg");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_sdio_read_reg"));
 }
 
 fn sdioWriteReg(ctx: ?*anyopaque, reg: u32, data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = reg;
     _ = lock_required;
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_sdio_write_reg");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_sdio_write_reg"));
 }
 
 fn sdioReadBlock(ctx: ?*anyopaque, reg: u32, data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = reg;
     _ = lock_required;
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_sdio_read_block");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_sdio_read_block"));
 }
 
 fn sdioWriteBlock(ctx: ?*anyopaque, reg: u32, data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = reg;
     _ = lock_required;
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_sdio_write_block");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_sdio_write_block"));
 }
 
 fn sdioWaitIntr(ctx: ?*anyopaque, ticks_to_wait: u32) i32 {
     _ = ticks_to_wait;
-    return if (ctx == null) abi.RET_INVALID else absentSlot("_h_sdio_wait_slave_intr");
+    return abi.osiResult(absentSlot(ctx != null, "_h_sdio_wait_slave_intr"));
 }
 
 fn spiHdReadReg(reg: u32, data: ?*u32, poll: i32, lock_required: bool) i32 {
     _ = reg;
     _ = poll;
     _ = lock_required;
-    return if (data == null) abi.RET_INVALID else absentSlot("_h_spi_hd_read_reg");
+    return abi.osiResult(absentSlot(data != null, "_h_spi_hd_read_reg"));
 }
 
 fn spiHdWriteReg(reg: u32, data: ?*u32, lock_required: bool) i32 {
     _ = reg;
     _ = lock_required;
-    return if (data == null) abi.RET_INVALID else absentSlot("_h_spi_hd_write_reg");
+    return abi.osiResult(absentSlot(data != null, "_h_spi_hd_write_reg"));
 }
 
 fn spiHdReadDma(data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = lock_required;
-    return if (data == null or size == 0) abi.RET_INVALID else absentSlot("_h_spi_hd_read_dma");
+    return abi.osiResult(absentSlot(data != null and size != 0, "_h_spi_hd_read_dma"));
 }
 
 fn spiHdWriteDma(data: ?[*]u8, size: u16, lock_required: bool) i32 {
     _ = lock_required;
-    return if (data == null or size == 0) abi.RET_INVALID else absentSlot("_h_spi_hd_write_dma");
+    return abi.osiResult(absentSlot(data != null and size != 0, "_h_spi_hd_write_dma"));
 }
 
 fn spiHdSetDataLines(data_lines: u32) i32 {
-    if (data_lines != abi.H_SPI_HD_CONFIG_1_DATA_LINE and
-        data_lines != abi.H_SPI_HD_CONFIG_2_DATA_LINES and
-        data_lines != abi.H_SPI_HD_CONFIG_4_DATA_LINES)
-    {
-        return abi.RET_INVALID;
-    }
-    return absentSlot("_h_spi_hd_set_data_lines");
+    const valid = data_lines == abi.H_SPI_HD_CONFIG_1_DATA_LINE or
+        data_lines == abi.H_SPI_HD_CONFIG_2_DATA_LINES or
+        data_lines == abi.H_SPI_HD_CONFIG_4_DATA_LINES;
+    return abi.osiResult(absentSlot(valid, "_h_spi_hd_set_data_lines"));
 }
 
 fn spiHdSendCmd9() i32 {
-    return absentSlot("_h_spi_hd_send_cmd9");
+    return abi.osiResult(absentSlot(true, "_h_spi_hd_send_cmd9"));
 }
 
 fn uartRead(ctx: ?*anyopaque, data: ?[*]u8, size: u16) i32 {
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_uart_read");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_uart_read"));
 }
 
 fn uartWrite(ctx: ?*anyopaque, data: ?[*]u8, size: u16) i32 {
-    return if (ctx == null or data == null or size == 0) abi.RET_INVALID else absentSlot("_h_uart_write");
+    return abi.osiResult(absentSlot(ctx != null and data != null and size != 0, "_h_uart_write"));
 }
 
 fn uartFlushInput(ctx: ?*anyopaque) i32 {
-    return if (ctx == null) abi.RET_INVALID else absentSlot("_h_uart_flush_input");
+    return abi.osiResult(absentSlot(ctx != null, "_h_uart_flush_input"));
 }
 
 pub fn osiBindAbsent(out_opt: ?*abi.HostedOsiFuncs) void {
