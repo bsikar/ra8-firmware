@@ -12,7 +12,7 @@ const regs = @import("regs.zig");
 /// Attribute a SAU region carries.
 pub const SauAttr = enum(u8) { ns = 0, nsc = 1, _ };
 
-/// One SAU window, mirroring `ra8_sau_region_t`.
+/// One SAU window, mirroring `ra8_sau_region`.
 pub const SauRegion = extern struct {
     base: usize,
     size: u32,

@@ -26,7 +26,7 @@ pub const Rect = geometry.Rect;
 pub const PanDir = geometry.PanDir;
 pub const PrefetchReq = geometry.PrefetchReq;
 
-/// `ra8_tile_key_t`: what identifies one decoded tile. Compared byte-wise by
+/// What identifies one decoded tile. Compared byte-wise by
 /// the engine, so the layout is padding-free and `reserved` must stay zero.
 pub const Key = extern struct {
     image_id: u32 = 0,
@@ -36,13 +36,13 @@ pub const Key = extern struct {
     reserved: u16 = 0,
 };
 
-/// `ra8_tile_dims_t`: the per-cell descriptor the decode seam writes.
+/// The per-cell descriptor the decode seam writes.
 pub const Dims = extern struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
-/// `ra8_tile_t`: a pinned view of a cached tile.
+/// A pinned view of a cached tile.
 pub const Tile = extern struct {
     pixels: ?[*]const u8 = null,
     width: u16 = 0,
@@ -59,7 +59,7 @@ pub const DecodeFn = *const fn (
     out_h: ?*u16,
 ) u16;
 
-/// `fw_tile_cache_cfg_t`: caller-owned storage plus the decoder.
+/// Caller-owned storage plus the decoder.
 pub const Cfg = extern struct {
     cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
@@ -73,7 +73,7 @@ pub const Cfg = extern struct {
     decode_ctx: ?*anyopaque = null,
 };
 
-/// `fw_tile_cache_t` over one engine seam. `KC` supplies `init`, `get`,
+/// `fw_tile_cache` over one engine seam. `KC` supplies `init`, `get`,
 /// `put`, `prefetch` and `stats` over a `keycache.State`.
 ///
 /// A bound cache is pinned: `init` hands the engine a pointer back to the
@@ -192,7 +192,7 @@ pub fn Cache(comptime KC: type) type {
         }
 
         /// The C guarded an uninitialised cache here rather than in the
-        /// engine: a zeroed `fw_tile_cache_t` is indistinguishable from a
+        /// engine: a zeroed `fw_tile_cache` is indistinguishable from a
         /// bound one until you look at the storage it was given.
         pub fn stats(
             self: *const Self,

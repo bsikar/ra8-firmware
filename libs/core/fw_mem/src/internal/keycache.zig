@@ -23,7 +23,7 @@ const policy = @import("keycache_policy.zig");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
-/// `fw_keycache_cell_t`, `fw_keycache_evict_t` and the segment tag are the
+/// `fw_keycache_cell`, `fw_keycache_evict` and the segment tag are the
 /// caller's to see: sizing the metadata array needs `Cell`, and selecting a
 /// policy needs `Evict`.
 pub const Cell = list.Cell;
@@ -40,7 +40,7 @@ pub const RenderFn = *const fn (
     user: ?*anyopaque,
 ) u16;
 
-/// `fw_keycache_cfg_t`: caller-owned storage, policy and renderer.
+/// Caller-owned storage, policy and renderer.
 pub const Cfg = extern struct {
     cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
@@ -60,7 +60,7 @@ pub const Cfg = extern struct {
     hash_ctx: ?*anyopaque = null,
 };
 
-/// `fw_keycache_t`. A facade embeds this as its first member, so its size is
+/// `fw_keycache`. A facade embeds this as its first member, so its size is
 /// what decides where the facade's own fields land.
 ///
 /// The six recency words C spells loose on this struct (`pb_head`, `pb_tail`,
@@ -102,7 +102,7 @@ pub const State = extern struct {
     }
 };
 
-/// `fw_keycache_view_t`: a pinned view of a cell, valid until the matching
+/// A pinned view of a cell, valid until the matching
 /// `put`.
 pub const View = extern struct {
     data: ?[*]u8 = null,
@@ -158,7 +158,7 @@ pub fn init(self: *State, cfg: *const Cfg) Err {
 
 /// Take one pin on cell `f`, refusing rather than wrapping at the ceiling.
 ///
-/// C incremented a `uint16_t` unchecked: the 65536th outstanding pin wrapped
+/// C incremented a `u16` unchecked: the 65536th outstanding pin wrapped
 /// the count to zero and handed back a view whose cell was immediately
 /// evictable. `no_mem` is already this call's "cannot pin a cell" answer.
 fn pin(cell: *Cell) Err {
@@ -270,7 +270,7 @@ pub fn stats(
 comptime {
     const ptr = @sizeOf(usize);
 
-    // `fw_keycache_cfg_t` is 9 pointers, 5 uint32_t and 2 uint8_t in the
+    // `fw_keycache_cfg` is 9 pointers, 5 u32 and 2 u8 in the
     // header's order. The offsets are spelled out per pointer width rather
     // than derived, because a derivation would happily agree with a reordered
     // header; these numbers only hold for the order C declares.

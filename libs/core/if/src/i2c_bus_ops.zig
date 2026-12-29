@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Portable injected I2C controller-transfer seam (`ra8_i2c_bus_ops_t`).
+//! Portable injected I2C controller-transfer seam.
 //! Centralized here in `libs/core/if` so portable device drivers consume the seam
 //! without depending on `libs/hal/ra8_hal`.
 
@@ -29,7 +29,7 @@ pub const TransferFn = *const fn (
     rd_len: u32,
 ) u16;
 
-/// ABI layout of `ra8_i2c_bus_ops_t`: write, read, transfer, ctx.
+/// ABI layout of `ra8_i2c_bus_ops`: write, read, transfer, ctx.
 pub const BusOps = extern struct {
     write: ?WriteFn = null,
     read: ?ReadFn = null,

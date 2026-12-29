@@ -23,7 +23,7 @@ const Ctx = dec_ctx.Ctx;
 
 /// Failures of the striped driver itself, plus the pass-through case.
 pub const Error = dec_ctx.Error || error{
-    /// A caller-supplied callback returned a non-zero `ra8_err_t`, left in
+    /// A caller-supplied callback returned a non-zero `ra8_err`, left in
     /// `State.callback_err`.
     Callback,
 };

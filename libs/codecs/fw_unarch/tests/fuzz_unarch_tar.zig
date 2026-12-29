@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fuzz test for the clean-room streaming tar walker (`fuzz_unarch_tar.c`).
+//! Fuzz test for the clean-room streaming tar walker.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

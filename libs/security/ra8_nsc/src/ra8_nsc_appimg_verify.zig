@@ -8,8 +8,8 @@
 //! pointer argument against the Non-Secure region before anything
 //! secure is touched, then forwards to `ra8_appimg_ed25519_verify`.
 //!
-//! It is the Zig mirror of the C veneer contract in
-//! `inc/ra8_nsc_veneer.h`: `RA8_NSC_VENEER` becomes the naked SG
+//! It is the Zig implementation of the Non-Secure Callable veneer contract:
+//! the veneer becomes the naked SG
 //! entry, and `RA8_NSC_CHECK_NS_RANGE_R` becomes the TT-based range
 //! probe below, byte-for-byte the expansion clang gives
 //! `cmse_check_address_range(p, len, CMSE_NONSECURE | CMSE_MPU_READ)`.
@@ -23,7 +23,7 @@ const builtin = @import("builtin");
 
 const is_thumb = builtin.cpu.arch == .thumb or builtin.cpu.arch == .thumbeb;
 
-/// The `ra8_appimg_msg_t` wire layout, mirrored from
+/// The `ra8_appimg_msg` wire layout, mirrored from
 /// `libs/os/fw_app/src/internal/ed25519_backend.zig`. The veneer reads the
 /// struct in Non-Secure memory, so its layout must match the backend's
 /// exactly; the comptime asserts pin it.

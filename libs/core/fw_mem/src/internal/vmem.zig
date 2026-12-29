@@ -28,7 +28,7 @@ pub const LoaderFn = *const fn (
     frame_bytes: u32,
 ) u16;
 
-/// `fw_vmem_key_t`, the page key the engine hashes and compares byte-wise.
+/// `fw_vmem_key`, the page key the engine hashes and compares byte-wise.
 /// The C struct carries four bytes of implicit padding after `object_id`.
 /// Zig leaves padding undefined, so a key built field by field would carry
 /// stack garbage into the comparison and a resident page could miss. Naming
@@ -40,7 +40,7 @@ pub const Key = extern struct {
     offset: u64 = 0,
 };
 
-/// `fw_vmem_cfg_t`, field for field.
+/// `fw_vmem_cfg`, field for field.
 pub const Cfg = extern struct {
     frame_mem: ?[*]u8 = null,
     frame_bytes: u32 = 0,
@@ -54,7 +54,7 @@ pub const Cfg = extern struct {
     protected_pct: u8 = 0,
 };
 
-/// `fw_vmem_t`. Caller-allocated on the C side, so the engine state between
+/// `fw_vmem`. Caller-allocated on the C side, so the engine state between
 /// `cfg` and `protected_cap` has to be exactly the width C gives it.
 pub const State = extern struct {
     cfg: Cfg = .{},
@@ -188,7 +188,7 @@ comptime {
     const ptr = @sizeOf(usize);
     std.debug.assert(ptr == 8 or ptr == 4);
 
-    // `fw_vmem_key_t` is a uint32_t then a uint64_t, so the 8-byte member
+    // `fw_vmem_key` is a u32 then a u64, so the 8-byte member
     // forces the same 16-byte key on both widths. The engine compares keys
     // byte-wise, so a wrong size here would compare padding.
     std.debug.assert(@offsetOf(Key, "reserved") == 4);
@@ -202,7 +202,7 @@ comptime {
     std.debug.assert(@offsetOf(Cfg, "loader") == if (ptr == 8) 48 else 28);
     std.debug.assert(@sizeOf(Cfg) == if (ptr == 8) 72 else 40);
 
-    // The caller allocates `fw_vmem_t`, so the engine's width decides where
+    // The caller allocates `fw_vmem`, so the engine's width decides where
     // `protected_cap` lands.
     std.debug.assert(@offsetOf(State, "kc") == @sizeOf(Cfg));
     std.debug.assert(@offsetOf(State, "protected_cap") == @sizeOf(Cfg) + @sizeOf(keycache.State));

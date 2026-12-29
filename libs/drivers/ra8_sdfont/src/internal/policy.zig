@@ -14,7 +14,7 @@ const abi_types = @import("abi_types.zig");
 const err = shared.err;
 const limits = shared.limits;
 
-/// Opaque `ra8_fs_file_t*`.
+/// Opaque `ra8_fs_file*`.
 pub const File = *anyopaque;
 
 /// Where the bytes that were handed back came from.
@@ -121,7 +121,7 @@ const FakeVolume = struct {
     closes: u32 = 0,
     opened_names: [4][:0]const u8 = @splat(""),
 
-    /// A non-null placeholder for `ra8_fs_file_t*`: the policy only ever
+    /// A non-null placeholder for `ra8_fs_file*`: the policy only ever
     /// passes it back down, never dereferences it.
     var file_token: u8 = 0;
 

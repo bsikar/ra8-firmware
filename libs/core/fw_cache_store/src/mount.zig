@@ -23,37 +23,37 @@ const abi = @import("fw_cache_store.zig");
 /// Pure logic shared with the runtime half (CRC-32, record layouts, flags).
 pub const implementation = @import("internal/root.zig");
 
-/// Mounted store handle (`fw_cache_store_t`).
+/// Mounted store handle.
 pub const Store = abi.Store;
-/// One in-RAM index slot (`fw_cache_store_entry_t`).
+/// One in-RAM index slot.
 pub const Entry = abi.Entry;
-/// On-flash entry header (`ra8_cs_entry_hdr_t`).
+/// On-flash entry header.
 pub const EntryHeader = abi.EntryHeader;
-/// Raw `ra8_err_t` as it crosses the ABI.
+/// Raw `ra8_err` as it crosses the ABI.
 pub const RawErr = abi.RawErr;
 
 const sector_bytes = implementation.sector_bytes;
 
-/// `k_ra8_err_invalid_arg`, not needed by the runtime half.
+/// Invalid-argument status code (`0x103`), not needed by the runtime half.
 pub const err_invalid_arg: RawErr = 0x103;
-/// `k_ra8_err_invalid_state`, raised by an inconsistent checkpoint.
+/// Invalid-state status code (`0x104`), raised by an inconsistent checkpoint.
 pub const err_invalid_state: RawErr = 0x104;
 
-/// Superblock tag 'R','C','S','1' (`k_ra8_cs_super_magic`).
+/// Superblock tag 'R','C','S','1'.
 pub const super_magic: u32 = 0x52435331;
-/// On-flash layout revision (`k_ra8_cs_format_version`).
+/// On-flash layout revision.
 pub const format_version: u32 = 1;
-/// Serialized directory-entry size (`k_ra8_cs_dir_ent_bytes`).
+/// Serialized directory-entry size.
 pub const dir_ent_bytes: u32 = 16;
-/// Directory entries per 512-byte sector (`k_ra8_cs_dir_per_sector`).
+/// Directory entries per 512-byte sector.
 pub const dir_per_sector: u32 = 32;
-/// Minimum usable logical-sector span (`k_ra8_cache_store_min_sectors`).
+/// Minimum usable logical-sector span.
 pub const min_sectors: u32 = 8;
-/// Default GC headroom margin (`k_ra8_cache_store_overprov_pct`).
+/// Default GC headroom margin.
 pub const overprov_pct_default: u32 = 20;
-/// Reject nonsensical margins above this (`k_ra8_cache_store_max_overprov`).
+/// Reject nonsensical margins above this.
 pub const max_overprov: u8 = 90;
-/// Whole-percent denominator (`k_ra8_cs_pct_full`).
+/// Whole-percent denominator.
 pub const pct_full: u32 = 100;
 
 /// `LX_SUCCESS`.
@@ -64,7 +64,7 @@ pub const lx_sector_not_found: u32 = 3;
 /// Injected physical-flash bind (`fw_cache_store_nor_init_fn`).
 pub const NorInitFn = *const fn (?*anyopaque) u32;
 
-/// On-flash superblock at logical sector 0 (`ra8_cs_super_t`).
+/// On-flash superblock at logical sector 0.
 pub const Super = extern struct {
     magic: u32 = 0,
     version: u32 = 0,
@@ -79,7 +79,7 @@ pub const Super = extern struct {
     crc: u32 = 0,
 };
 
-/// One packed checkpoint directory entry (`ra8_cs_dir_ent_t`).
+/// One packed checkpoint directory entry.
 pub const DirEntry = extern struct {
     key: u32 = 0,
     start_sector: u32 = 0,
@@ -88,7 +88,7 @@ pub const DirEntry = extern struct {
     flags: u16 = 0,
 };
 
-/// Init config (`fw_cache_store_cfg_t`).
+/// Init config.
 pub const Config = extern struct {
     nor_flash: ?*anyopaque = null,
     nor_driver_init: ?NorInitFn = null,

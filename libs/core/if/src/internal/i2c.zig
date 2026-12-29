@@ -3,13 +3,13 @@
 //!
 //! Pure-Zig interface facade for `fw_i2c`: the `fw_i2c` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_i2c_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_i2c_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Bus indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
 //! `err_not_found` for one it does not carry. Two things are the
 //! membrane's own account: a target address wider than 7 bits carries an
-//! R/W bit the caller was not asked to set, and a zeroed `fw_i2c_config_t`
+//! R/W bit the caller was not asked to set, and a zeroed `fw_i2c_config`
 //! is the shape a caller gets by forgetting to fill one in.
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_i2c_speed_t`, `uint8_t`-backed as the header declares it.
+/// `fw_i2c_speed`, `u8`-backed as the header declares it.
 pub const Speed = struct {
     pub const none: u8 = 0;
     pub const std: u8 = 1;
@@ -26,19 +26,19 @@ pub const Speed = struct {
     pub const count: u8 = 4;
 };
 
-/// `fw_i2c_config_t`: the bus speed.
+/// The bus speed.
 pub const Config = extern struct {
     speed: u8 = 0,
 };
 
-/// `fw_i2c_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, u8, ?[*]const u8, usize) Err,
     read: ?*const fn (?*anyopaque, u8, u8, ?[*]u8, usize) Err,
 };
 
-/// `fw_i2c_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const I2c = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
@@ -46,7 +46,7 @@ pub const I2c = extern struct {
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C
-// uint8_t and C bool; both are load-bearing for the layouts above.
+// u8 and C bool; both are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(Config) == 1);
     std.debug.assert(@sizeOf(bool) == 1);

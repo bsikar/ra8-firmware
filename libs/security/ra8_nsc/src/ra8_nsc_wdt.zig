@@ -7,12 +7,12 @@ const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_wdt_cfg = abi.WdtCfg{
-    .timeout = 0, // k_ra8_wdt_timeout_1024
-    .clock_div = 1, // k_ra8_wdt_clkdiv_4
-    .window_start = 3, // k_ra8_wdt_window_start_100
-    .window_end = 3, // k_ra8_wdt_window_end_0
-    .on_expiry = 0, // k_ra8_wdt_on_expiry_nmi
-    .stop_in_sleep = 1, // k_ra8_wdt_sleep_stop_count
+    .timeout = 0, // timeout 1024 cycles
+    .clock_div = 1, // clock div 4
+    .window_start = 3, // window start 100%
+    .window_end = 3, // window end 0%
+    .on_expiry = 0, // on expiry NMI
+    .stop_in_sleep = 1, // stop count in sleep
 };
 
 const hal_abi = @import("ra8_hal").abi;

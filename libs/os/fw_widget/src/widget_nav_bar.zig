@@ -15,19 +15,19 @@ const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 const icon_atlas = @import("widget_icons.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 /// Optional glyph assigned to a navigation cell.
 pub const Icon = icon_atlas.Icon;
@@ -46,7 +46,7 @@ pub const geometry = struct {
 
 const tag = "fw_widget_nav_bar";
 
-/// Caller-owned navigation-strip descriptor (`fw_widget_nav_bar_t`).
+/// Caller-owned navigation-strip descriptor.
 ///
 /// `items` is the implementation `const char* const*`: a bare pointer to `count` label
 /// strings. It becomes a slice at the top of `render`, so the rest of this
@@ -184,20 +184,20 @@ pub fn fw_widget_nav_bar_init(w: ?*Widget, nav: ?*NavBar) u16 {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@offsetOf(NavBar, "paint") != 0) @compileError("fw_widget_nav_bar_t paint offset");
-    if (@offsetOf(NavBar, "items") != ptr) @compileError("fw_widget_nav_bar_t items offset");
-    if (@offsetOf(NavBar, "on_select") != 2 * ptr) @compileError("fw_widget_nav_bar_t on_select offset");
-    if (@offsetOf(NavBar, "bg") != 3 * ptr) @compileError("fw_widget_nav_bar_t bg offset");
-    if (@offsetOf(NavBar, "fg_active") != 3 * ptr + 4) @compileError("fw_widget_nav_bar_t fg_active offset");
-    if (@offsetOf(NavBar, "fg_muted") != 3 * ptr + 8) @compileError("fw_widget_nav_bar_t fg_muted offset");
-    if (@offsetOf(NavBar, "count") != 3 * ptr + 12) @compileError("fw_widget_nav_bar_t count offset");
-    if (@offsetOf(NavBar, "active") != 3 * ptr + 14) @compileError("fw_widget_nav_bar_t active offset");
-    if (@offsetOf(NavBar, "selected") != 3 * ptr + 16) @compileError("fw_widget_nav_bar_t selected offset");
-    if (@offsetOf(NavBar, "text_face") != 3 * ptr + 18) @compileError("fw_widget_nav_bar_t text_face offset");
-    if (@offsetOf(NavBar, "text_size") != 3 * ptr + 20) @compileError("fw_widget_nav_bar_t text_size offset");
+    if (@offsetOf(NavBar, "paint") != 0) @compileError("NavBar paint offset");
+    if (@offsetOf(NavBar, "items") != ptr) @compileError("NavBar items offset");
+    if (@offsetOf(NavBar, "on_select") != 2 * ptr) @compileError("NavBar on_select offset");
+    if (@offsetOf(NavBar, "bg") != 3 * ptr) @compileError("NavBar bg offset");
+    if (@offsetOf(NavBar, "fg_active") != 3 * ptr + 4) @compileError("NavBar fg_active offset");
+    if (@offsetOf(NavBar, "fg_muted") != 3 * ptr + 8) @compileError("NavBar fg_muted offset");
+    if (@offsetOf(NavBar, "count") != 3 * ptr + 12) @compileError("NavBar count offset");
+    if (@offsetOf(NavBar, "active") != 3 * ptr + 14) @compileError("NavBar active offset");
+    if (@offsetOf(NavBar, "selected") != 3 * ptr + 16) @compileError("NavBar selected offset");
+    if (@offsetOf(NavBar, "text_face") != 3 * ptr + 18) @compileError("NavBar text_face offset");
+    if (@offsetOf(NavBar, "text_size") != 3 * ptr + 20) @compileError("NavBar text_size offset");
     const icons_offset = ((3 * ptr + 21 + ptr - 1) / ptr) * ptr;
-    if (@offsetOf(NavBar, "icons") != icons_offset) @compileError("fw_widget_nav_bar_t icons offset");
-    if (@alignOf(NavBar) != @alignOf(usize)) @compileError("fw_widget_nav_bar_t alignment");
+    if (@offsetOf(NavBar, "icons") != icons_offset) @compileError("NavBar icons offset");
+    if (@alignOf(NavBar) != @alignOf(usize)) @compileError("NavBar alignment");
 }
 
 test {
@@ -348,7 +348,7 @@ const InlineTests = struct {
         return .{ .kind = .touch, .reserved = 0, .button_id = 0, .x = x, .y = 310 };
     }
 
-    test "the descriptor mirrors fw_widget_nav_bar_t" {
+    test "the descriptor matches NavBar ABI layout" {
         const ptr = @sizeOf(usize);
         try std.testing.expectEqual(0, @offsetOf(abi.NavBar, "paint"));
         try std.testing.expectEqual(ptr, @offsetOf(abi.NavBar, "items"));

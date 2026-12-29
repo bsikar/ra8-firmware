@@ -27,28 +27,28 @@ pub const err_null_ptr: Err = 0x504;
 /// Maximum portable path length including NUL: largest portable path including its NUL.
 pub const path_cap: u16 = 512;
 
-/// fw_fs_ascii_byte_t.
+/// ABI type `ascii_space`.
 pub const ascii_space: u8 = 0x20;
 pub const ascii_delete: u8 = 0x7F;
 
-/// fw_fs_node_type_t.
+/// ABI type `node_none`.
 pub const node_none: u8 = 0;
 pub const node_file: u8 = 1;
 pub const node_directory: u8 = 2;
 pub const node_symlink: u8 = 3;
 pub const node_other: u8 = 4;
 
-/// fw_fs_open_mode_t.
+/// ABI type `open_read`.
 pub const open_read: u8 = 0;
 pub const open_write_truncate: u8 = 1;
 pub const open_append: u8 = 2;
 pub const open_create_new: u8 = 3;
 
-/// fw_fs_transaction_policy_t.
+/// ABI type `txn_create_new`.
 pub const txn_create_new: u8 = 0;
 pub const txn_replace_atomic: u8 = 1;
 
-/// fw_fs_capability_t.
+/// ABI type `cap_namespace`.
 pub const cap_namespace: u32 = 1 << 0;
 pub const cap_stream: u32 = 1 << 1;
 pub const cap_space_query: u32 = 1 << 2;
@@ -71,7 +71,7 @@ pub const cap_accessed_time: u32 = 1 << 18;
 
 // Caller-owned value types of the public ABI.
 
-/// fw_fs_caps_t.
+/// ABI type `Caps`.
 pub const Caps = extern struct {
     max_file_bytes: u64 = 0,
     flags: u32 = 0,
@@ -87,7 +87,7 @@ pub const Caps = extern struct {
     transaction_workspace_align: u8 = 0,
 };
 
-/// fw_fs_datetime_t.
+/// ABI type `Datetime`.
 pub const Datetime = extern struct {
     nanosecond: u32 = 0,
     year: u16 = 0,
@@ -99,14 +99,14 @@ pub const Datetime = extern struct {
     second: u8 = 0,
 };
 
-/// fw_fs_timestamp_t.
+/// ABI type `Timestamp`.
 pub const Timestamp = extern struct {
     value: Datetime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
 
-/// fw_fs_stat_t.
+/// ABI type `Stat`.
 pub const Stat = extern struct {
     size_bytes: u64 = 0,
     created: Timestamp = .{},
@@ -116,7 +116,7 @@ pub const Stat = extern struct {
     exists: bool = false,
 };
 
-/// fw_fs_dirent_t.
+/// ABI type `Dirent`.
 pub const Dirent = extern struct {
     name: ?[*:0]const u8 = null,
     size_bytes: u64 = 0,
@@ -124,7 +124,7 @@ pub const Dirent = extern struct {
     node_type: u8 = node_none,
 };
 
-/// fw_fs_dirent_value_t.
+/// ABI type `DirentValue`.
 pub const DirentValue = extern struct {
     name: [path_cap]u8 = @splat(0),
     size_bytes: u64 = 0,
@@ -132,14 +132,14 @@ pub const DirentValue = extern struct {
     node_type: u8 = node_none,
 };
 
-/// fw_fs_space_t.
+/// ABI type `Space`.
 pub const Space = extern struct {
     total_bytes: u64 = 0,
     free_bytes: u64 = 0,
     used_bytes: u64 = 0,
 };
 
-/// fw_fs_list_fn_t.
+/// ABI type `ListFn`.
 pub const ListFn = ?*const fn (?*anyopaque, *const Dirent, *bool) Err;
 
 comptime {

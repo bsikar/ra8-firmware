@@ -5,7 +5,7 @@
 //! project-local key-type / algorithm / usage tags that `fw_crypto`
 //! publishes. Nothing here knows what PSA is.
 
-/// `ra8_err_t` values this library can return.
+/// `ra8_err` values this library can return.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const no_mem: u16 = 0x102;
@@ -18,7 +18,7 @@ pub const Err = struct {
     pub const crc_mismatch: u16 = 0x405;
 };
 
-/// `fw_psa_limits_t`. NASA Power of 10 Rule 3: every bound is static.
+/// `fw_psa_limits`. NASA Power of 10 Rule 3: every bound is static.
 pub const Limits = struct {
     pub const max_keys: usize = 16;
     pub const max_key_bytes: usize = 96;
@@ -28,7 +28,7 @@ pub const Limits = struct {
     pub const max_sig_bytes: usize = 96;
 };
 
-/// `fw_psa_key_type_t`. Open so a value off the wire round-trips as the C
+/// `fw_psa_key_type`. Open so a value off the wire round-trips as the C
 /// `default:` arm did rather than triggering illegal-value behaviour.
 pub const KeyType = enum(u8) {
     raw = 0,
@@ -39,7 +39,7 @@ pub const KeyType = enum(u8) {
     _,
 };
 
-/// `fw_psa_alg_t`.
+/// ABI type `Alg`.
 pub const Alg = enum(u8) {
     none = 0,
     sha_256 = 1,
@@ -48,7 +48,7 @@ pub const Alg = enum(u8) {
     _,
 };
 
-/// `fw_psa_key_usage_t` bits.
+/// `fw_psa_key_usage` bits.
 pub const Usage = struct {
     pub const none: u32 = 0x00;
     pub const sign: u32 = 0x01;
@@ -62,7 +62,7 @@ pub const Usage = struct {
     }
 };
 
-/// `fw_psa_key_attr_t` ABI layout.
+/// `fw_psa_key_attr` ABI layout.
 pub const KeyAttr = extern struct {
     type: KeyType = @fromBackingInt(0),
     alg: Alg = @fromBackingInt(0),

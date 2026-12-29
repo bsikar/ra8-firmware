@@ -20,7 +20,7 @@ pub const SnapshotWidget = extern struct {
     dirty: bool,
 };
 
-/// Geometry matching the published `fw_ui_rect_t` layout.
+/// Geometry matching the published `fw_ui_rect` layout.
 pub const Rect = extern struct {
     x: i32,
     y: i32,
@@ -273,7 +273,7 @@ pub fn publish(root: *SnapshotWidget, child_fn: ChildrenFn) void {
 
 comptime {
     if (@sizeOf(Record) != limits.name_bytes + limits.kind_bytes + limits.state_bytes + @sizeOf(Rect)) {
-        @compileError("fw_widget_debug_record_t layout");
+        @compileError("Record layout");
     }
-    if (@offsetOf(Channel, "records") != 16) @compileError("fw_widget_debug_tree_t records offset");
+    if (@offsetOf(Channel, "records") != 16) @compileError("Channel records offset");
 }

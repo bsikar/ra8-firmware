@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_app_api_t`: the calls a loaded module can make into the resident
+//! The calls a loaded module can make into the resident
 //! image (RA8FW-294). This file is the ABI both sides agree on, the request
 //! numbers, the structs a module passes by pointer, and the status codes. It
 //! holds no behaviour.

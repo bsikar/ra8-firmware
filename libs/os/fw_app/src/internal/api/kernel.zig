@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The resident image's side of `fw_app_api_t`: one `dispatch` that the
+//! The resident image's side of `fw_app_api`: one `dispatch` that the
 //! Module Manager's `_txm_module_manager_application_request` hands every
 //! module request to. It refuses in a fixed order, unknown request, then a
 //! capability the manifest does not hold, then a pointer outside the module,

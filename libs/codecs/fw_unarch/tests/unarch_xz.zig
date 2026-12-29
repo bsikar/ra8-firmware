@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the bounded XZ decoder wrapper (`test_unarch_xz.c`).
+//! Tests for the bounded XZ decoder wrapper.
 
 const std = @import("std");
 const testing = std.testing;

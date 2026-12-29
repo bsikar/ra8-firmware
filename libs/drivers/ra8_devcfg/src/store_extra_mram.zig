@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Production `ra8_devcfg_store_t` binding over the reserved top 4 KiB Code-MRAM
+//! Production `ra8_devcfg_store` binding over the reserved top 4 KiB Code-MRAM
 //! page (`0x020F_F000..0x020F_FFFF`, HUM Ch 59.1 p 3543).
 //!
 //! Previously this store pointed at extra-MRAM `0x02E0_7600`, which placed
@@ -108,7 +108,7 @@ fn shadowBytes() *[span]u8 {
 /// Whether `offset .. offset + len` stays inside the devcfg region.
 ///
 /// Widened to `u64` so a caller-supplied length near `0xFFFFFFFF` is refused
-/// rather than wrapping past the guard, which the C's `uint32_t` addition
+/// rather than wrapping past the guard, which the C's `u32` addition
 /// would have done.
 pub fn inRegion(offset: u32, len: u32) bool {
     return (@as(u64, offset) + @as(u64, len)) <= @as(u64, span);
@@ -126,7 +126,7 @@ pub fn chunkBytes(len: u32, done: u32) u32 {
     return if (remaining > page_bytes) page_bytes else remaining;
 }
 
-/// Code-MRAM read backend (`ra8_devcfg_read_fn_t`).
+/// Code-MRAM read backend.
 fn read(offset: u32, dst: ?[*]u8, len: u32) abi.RawErr {
     const out = dst orelse {
         ra8_log_emit_error(tag, "xm read: dst null");
@@ -147,7 +147,7 @@ fn read(offset: u32, dst: ?[*]u8, len: u32) abi.RawErr {
     return err_ok;
 }
 
-/// Code-MRAM write backend (`ra8_devcfg_write_fn_t`).
+/// Code-MRAM write backend.
 fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
     const in = src orelse {
         ra8_log_emit_error(tag, "xm write: src null");
@@ -205,8 +205,8 @@ const store_tests = struct {
 
     const ok: u16 = 0;
 
-    /// The seams as the header declares them: `uint8_t*`, which C may pass NULL
-    /// through. `ra8_devcfg_store_t` spells them non-optional on the Zig side, so
+    /// The seams as the header declares them: `u8*`, which C may pass NULL
+    /// through. `ra8_devcfg_store` spells them non-optional on the Zig side, so
     /// the null-argument cases below go through these views of the same pointers.
     const ReadNullable = *const fn (u32, ?[*]u8, u32) u16;
     const WriteNullable = *const fn (u32, ?[*]const u8, u32) u16;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the clean-room streaming tar walker (`test_unarch_tar.c`).
+//! Tests for the clean-room streaming tar walker.
 
 const std = @import("std");
 const testing = std.testing;

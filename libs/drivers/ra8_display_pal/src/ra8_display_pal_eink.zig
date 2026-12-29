@@ -21,7 +21,7 @@ const hal_abi = @import("ra8_hal").abi;
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_info = log.emitInfo;
 
-/// `ra8_epaper_area_t`.
+/// ABI type `EpaperArea`.
 const EpaperArea = extern struct {
     x: u16,
     y: u16,
@@ -69,7 +69,7 @@ var s_eink_line: [implementation.eink.line_max_px]u8 = undefined;
 
 // The view the vtable rows judge
 
-/// `display_cfg_t`, as far as a panel backend reads it.
+/// Display configuration, as far as a panel backend reads it.
 const Cfg = extern struct {
     iface: ?*const anyopaque,
     framebuffer: ?*anyopaque,
@@ -202,7 +202,7 @@ fn einkDeinit(ctx: ?*implementation.Ctx) u16 {
 
 // Public vtable + helper
 
-/// `display_backend_iface_t` for the IT8951 e-paper panel.
+/// Backend interface vtable for the IT8951 e-paper panel.
 const Iface = extern struct {
     init: ?*const fn (?*const Cfg, ?*?*anyopaque) u16,
     get_caps: ?*const fn (?*const implementation.Ctx, ?*core.Caps) u16,

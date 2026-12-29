@@ -3,16 +3,16 @@
 //!
 //! Accumulator core of the power profiler, with no C types and no hooks.
 //! The exported API in `../fw_power_profile_abi.zig` owns the module-static
-//! instance, the `ra8_err_t` mapping, and the GPIO/clock function pointers;
+//! instance, the `ra8_err` mapping, and the GPIO/clock function pointers;
 //! everything here is pure bookkeeping over timestamps the caller supplies.
 
 const std = @import("std");
 
-/// Capacity of the accumulator array (`k_ra8_power_profile_max_regions`).
+/// Capacity of the accumulator array.
 pub const max_regions: u8 = 16;
 
 /// Per-region accumulator, laid out exactly as
-/// `fw_power_profile_region_stats_t`.
+/// ABI type `RegionStats`.
 pub const RegionStats = extern struct {
     entries: u64 = 0,
     exits: u64 = 0,
@@ -21,12 +21,12 @@ pub const RegionStats = extern struct {
     is_open: bool = false,
 };
 
-/// Aggregate snapshot, laid out exactly as `fw_power_profile_stats_t`.
+/// Aggregate snapshot, laid out exactly as `fw_power_profile_stats`.
 pub const Stats = extern struct {
     regions: [max_regions]RegionStats = @splat(.{}),
 };
 
-/// Outcome of `markExit`, mapped to `ra8_err_t` by the exported API.
+/// Outcome of `markExit`, mapped to `ra8_err` by the exported API.
 const ExitOutcome = enum {
     /// A matching `markEnter` was open and its span was accumulated.
     closed,

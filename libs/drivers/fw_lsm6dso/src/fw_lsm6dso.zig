@@ -3,8 +3,8 @@
 //!
 //! Exported public Zig API for `fw_lsm6dso`. The bit-field
 //! encoders, sample decoders and FIFO arithmetic live in `internal/root.zig`;
-//! this file owns the exported symbols, the caller-owned `fw_lsm6dso_t` and
-//! `fw_lsm6dso_bus_t` layouts, the argument guards in their original order
+//! this file owns the exported symbols, the caller-owned `fw_lsm6dso` and
+//! `fw_lsm6dso_bus` layouts, the argument guards in their original order
 //! and the error mapping.
 //!
 //! The transport stays a caller-supplied seam (Dependency Inversion): the
@@ -15,11 +15,11 @@ const builtin = @import("builtin");
 const std = @import("std");
 const implementation = @import("internal/root.zig");
 
-/// Three-axis raw sample (`fw_lsm6dso_xyz_t`).
+/// Three-axis raw sample.
 pub const Xyz = implementation.Xyz;
 
 /// Subset of error this library returns on its own behalf. Transport
-/// codes (for example `k_ra8_err_nack`, 0x407) pass through untouched.
+/// codes (for example NACK, 0x407) pass through untouched.
 pub const Lsm6dsoError = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,
@@ -46,19 +46,19 @@ pub fn ra8_log_emit_error(log_tag: [*:0]const u8, message: [*:0]const u8) void {
     @import("fw_core").log.emitError(log_tag, message);
 }
 
-/// `fw_lsm6dso_read_fn_t`.
+/// ABI type `ReadFn`.
 pub const ReadFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) u16;
-/// `fw_lsm6dso_write_fn_t`.
+/// ABI type `WriteFn`.
 pub const WriteFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) u16;
 
-/// `fw_lsm6dso_bus_t`: the caller-owned transport interface.
+/// The caller-owned transport interface.
 pub const Bus = extern struct {
     read_regs: ?ReadFn = null,
     write_regs: ?WriteFn = null,
     ctx: ?*anyopaque = null,
 };
 
-/// `fw_lsm6dso_t`: the caller-owned driver instance.
+/// The caller-owned driver instance.
 pub const Device = extern struct {
     bus: Bus = .{},
     accel_fs_code: u8 = 0,

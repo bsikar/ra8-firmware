@@ -15,26 +15,26 @@ const hcd_mod = @import("hcd.zig");
 
 const UsbError = ch9.UsbError;
 
-/// USB bus speed enum matching `ra8_usb_speed_t`.
+/// USB bus speed enum matching `ra8_usb_speed`.
 pub const Ra8Speed = enum(u8) {
     fs = 0,
     hs = 1,
 };
 
-/// USB endpoint direction enum matching `ra8_usb_ep_dir_t`.
+/// USB endpoint direction enum matching `ra8_usb_ep_dir`.
 pub const Ra8EpDir = enum(u8) {
     out = 0,
     in = 1,
 };
 
-/// USB endpoint transfer type enum matching `ra8_usb_ep_type_t`.
+/// USB endpoint transfer type enum matching `ra8_usb_ep_type`.
 pub const Ra8EpType = enum(u8) {
     bulk = 0,
     intr = 1,
     iso = 2,
 };
 
-/// Matches `ra8_usb_setup_t` C ABI layout.
+/// Matches `ra8_usb_setup` C ABI layout.
 pub const Ra8Setup = extern struct {
     bm_request_type: u8,
     b_request: u8,
@@ -63,7 +63,7 @@ pub const Ra8Setup = extern struct {
     }
 };
 
-/// Matches `ra8_err_t` status conventions (0 = ok, negative = error).
+/// Matches `ra8_err` status conventions (0 = ok, negative = error).
 pub const Ra8Err = i32;
 pub const ra8_ok: Ra8Err = 0;
 

@@ -68,16 +68,16 @@ pub fn fw_widget_image_init(widget: ?*Widget, descriptor: ?*ImageWidget) u16 {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@offsetOf(ImageWidget, "paint") != 0) @compileError("fw_widget_image_t paint offset");
-    if (@offsetOf(ImageWidget, "pixels") != ptr) @compileError("fw_widget_image_t pixels offset");
-    if (@offsetOf(ImageWidget, "width") != 2 * ptr) @compileError("fw_widget_image_t width offset");
-    if (@offsetOf(ImageWidget, "height") != 2 * ptr + 4) @compileError("fw_widget_image_t height offset");
-    if (@offsetOf(ImageWidget, "scale") != 2 * ptr + 8) @compileError("fw_widget_image_t scale offset");
-    if (@offsetOf(ImageWidget, "placeholder_fill") != 2 * ptr + 9) @compileError("fw_widget_image_t placeholder fill offset");
-    if (@offsetOf(ImageWidget, "placeholder_border") != 2 * ptr + 10) @compileError("fw_widget_image_t placeholder border offset");
-    if (@offsetOf(ImageWidget, "reserved") != 2 * ptr + 11) @compileError("fw_widget_image_t reserved offset");
-    if (@offsetOf(ImageWidget, "placeholder_border_width") != 2 * ptr + 12) @compileError("fw_widget_image_t border width offset");
-    if (@sizeOf(Scale) != 1) @compileError("fw_widget_image_scale_t width");
+    if (@offsetOf(ImageWidget, "paint") != 0) @compileError("ImageWidget paint offset");
+    if (@offsetOf(ImageWidget, "pixels") != ptr) @compileError("ImageWidget pixels offset");
+    if (@offsetOf(ImageWidget, "width") != 2 * ptr) @compileError("ImageWidget width offset");
+    if (@offsetOf(ImageWidget, "height") != 2 * ptr + 4) @compileError("ImageWidget height offset");
+    if (@offsetOf(ImageWidget, "scale") != 2 * ptr + 8) @compileError("ImageWidget scale offset");
+    if (@offsetOf(ImageWidget, "placeholder_fill") != 2 * ptr + 9) @compileError("ImageWidget placeholder fill offset");
+    if (@offsetOf(ImageWidget, "placeholder_border") != 2 * ptr + 10) @compileError("ImageWidget placeholder border offset");
+    if (@offsetOf(ImageWidget, "reserved") != 2 * ptr + 11) @compileError("ImageWidget reserved offset");
+    if (@offsetOf(ImageWidget, "placeholder_border_width") != 2 * ptr + 12) @compileError("ImageWidget border width offset");
+    if (@sizeOf(Scale) != 1) @compileError("Scale width");
 }
 
 test {

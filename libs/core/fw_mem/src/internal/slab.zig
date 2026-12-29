@@ -17,7 +17,7 @@ const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
 const Limits = vocab.SlabLimits;
-/// `ra8_slab_t`, field for field.
+/// `ra8_slab`, field for field.
 pub const Slab = extern struct {
     base: ?[*]u8 = null,
     cell_bytes: u32 = 0,

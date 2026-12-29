@@ -4,7 +4,7 @@
 //! exported API for the runtime half of `fw_cache_store`:
 //! put / get / read / evict / pin / sync / close. The allocator, the CRC and the
 //! sector arithmetic live in `internal/root.zig`; this file owns the store
-//! layout, the argument guards, the log lines and the `ra8_err_t` mapping.
+//! layout, the argument guards, the log lines and the `ra8_err` mapping.
 //!
 //! The mount and recovery half lives in `mount.zig`, so the seven
 //! mount helpers are called directly through `mount.zig`. That
@@ -23,14 +23,14 @@ const std = @import("std");
 const mount_impl = @import("mount.zig");
 const implementation = @import("internal/root.zig");
 
-/// One in-RAM index slot (`fw_cache_store_entry_t`).
+/// One in-RAM index slot.
 pub const Entry = implementation.Entry;
-/// On-flash entry header (`ra8_cs_entry_hdr_t`).
+/// On-flash entry header.
 pub const EntryHeader = implementation.EntryHeader;
 /// LevelX logical-sector size.
 pub const sector_bytes = implementation.sector_bytes;
 
-/// Raw `ra8_err_t` as it crosses the ABI.
+/// Raw `ra8_err` as it crosses the ABI.
 pub const RawErr = u16;
 
 pub const ok: RawErr = 0;
@@ -44,12 +44,12 @@ pub const err_hw_init_failed: RawErr = 0x201;
 pub const err_out_of_range: RawErr = 0x208;
 pub const err_null_ptr: RawErr = 0x504;
 
-/// Session open or crashed (`k_ra8_cs_dirty`).
+/// Session open or crashed.
 pub const clean_dirty: u32 = 0;
-/// Clean shutdown (`k_ra8_cs_clean`).
+/// Clean shutdown.
 pub const clean_clean: u32 = 1;
 
-/// Mounted store handle (`fw_cache_store_t`).
+/// Mounted store handle.
 pub const Store = extern struct {
     flash: ?*anyopaque = null,
     index: ?[*]Entry = null,
@@ -66,7 +66,7 @@ pub const Store = extern struct {
     inited: bool = false,
 };
 
-/// Streaming read cursor over one entry (`fw_cache_store_reader_t`).
+/// Streaming read cursor over one entry.
 pub const Reader = extern struct {
     store: ?*const Store = null,
     data_start: u32 = 0,

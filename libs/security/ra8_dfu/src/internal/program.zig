@@ -13,7 +13,7 @@ const std = @import("std");
 const image = @import("image");
 const slot = @import("slot");
 
-/// MRAM slot geometry. Mirrors `ra8_dfu_layout_t` in `ra8_dfu`.
+/// MRAM slot geometry. Mirrors `ra8_dfu_layout` in `ra8_dfu`.
 pub const slots = struct {
     /// Slot A base; the application vector table sits here.
     pub const a_base: u32 = 0x0202_0000;

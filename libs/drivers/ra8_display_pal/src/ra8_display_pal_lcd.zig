@@ -42,13 +42,13 @@ const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;
 const ra8_glcdc_deinit = hal_abi.ra8_glcdc_deinit;
 const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
 
-/// `k_ra8_board_glcdc_fmt_rgb888`: the parallel-RGB bus format the panel is
+/// Parallel-RGB888 bus format code: the parallel-RGB bus format the panel is
 /// wired for, which is independent of the RGB565 framebuffer format.
 const board_glcdc_fmt_rgb888: u8 = 0;
-/// `k_ra8_glcdc_fmt_rgb565`, the GR1 plane's `FLM6.FORMAT` code.
+/// GLCDC RGB565 format code, the GR1 plane's `FLM6.FORMAT` code.
 const glcdc_fmt_rgb565: u8 = 0x2;
 
-/// `ra8_glcdc_timing_t`: the panel's raw RGB timing, supplied by the board BSP
+/// The panel's raw RGB timing, supplied by the board BSP
 /// and passed through by value.
 pub const GlcdcTiming = extern struct {
     h_active: u16 = 0,
@@ -61,7 +61,7 @@ pub const GlcdcTiming = extern struct {
     v_sync: u16 = 0,
 };
 
-/// `ra8_glcdc_config_t`: what the GLCDC HAL is programmed from.
+/// What the GLCDC HAL is programmed from.
 pub const GlcdcConfig = extern struct {
     framebuffer_addr: u32 = 0,
     width_px: u16 = 0,
@@ -70,7 +70,7 @@ pub const GlcdcConfig = extern struct {
     timing: GlcdcTiming = .{},
 };
 
-/// `display_fb_cfg_t`: the half of a `display_cfg_t` an application owns.
+/// The half of a display config an application owns.
 pub const FbCfg = extern struct {
     pixels: ?*anyopaque = null,
     bytes: u32 = 0,
@@ -93,7 +93,7 @@ comptime {
 var s_lcd_ctx: impl.Ctx = .{};
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
-/// `k_ra8_err_null_ptr`.
+/// Null-pointer status code (`0x504`).
 fn nullPtr(message: [:0]const u8) u16 {
     ra8_log_emit_error(tag, message.ptr);
     return core.err_null_ptr;
@@ -251,7 +251,7 @@ fn lcdDeinit(ctx: ?*anyopaque) u16 {
     return err;
 }
 
-/// The vtable a caller binds by address through `display_cfg_t.iface`.
+/// The vtable a caller binds by address through `Cfg.iface`.
 pub const backend_lcd_ra8_glcdc: pal.BackendIface = .{
     .init = &lcdInit,
     .get_caps = &lcdGetCaps,
@@ -261,7 +261,7 @@ pub const backend_lcd_ra8_glcdc: pal.BackendIface = .{
     .deinit = &lcdDeinit,
 };
 
-/// The typed counterpart to filling a `display_cfg_t` by hand: the caller
+/// The typed counterpart to filling a display config by hand: the caller
 /// supplies only what it owns, so a GLCDC bind cannot be handed an e-ink panel
 /// descriptor through an untyped pointer.
 pub fn display_pal_bind_glcdc(

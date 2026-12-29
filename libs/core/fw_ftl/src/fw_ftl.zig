@@ -43,7 +43,7 @@ pub const Caps = bd_if.Caps;
 pub const BlockdevIface = bd_if.Iface;
 pub const Blockdev = bd_if.Device;
 
-/// fw_ftl_t -- the caller-allocated handle. All eleven fields, in the order
+/// The caller-allocated handle. All eleven fields, in the order
 /// `fw_ftl` declares them.
 pub const Ftl = extern struct {
     raw: ?*const Blockdev = null,
@@ -75,7 +75,7 @@ comptime {
     std.debug.assert(@sizeOf(Ftl) == std.mem.alignForward(usize, ptr * 5 + 21, @alignOf(Ftl)));
 }
 
-/// fw_ftl_cfg_t -- what a caller declares to `fw_ftl_mount`.
+/// What a caller declares to `fw_ftl_mount`.
 pub const Cfg = extern struct {
     raw: ?*const Blockdev = null,
     map: ?[*]u16 = null,
@@ -469,7 +469,7 @@ fn checkpointReady(ftl: *const Ftl) Err {
 /// `internal_disjoint`: scratch against both live tables (an FTL fault), then
 /// the caller's checkpoint span against all three (a caller fault).
 ///
-/// The two byte counts use the C's wrapping `uint32_t` arithmetic; both are
+/// The two byte counts use the C's wrapping `u32` arithmetic; both are
 /// bounded anyway because the geometry was sized before this runs.
 fn checkpointDisjoint(ftl: *const Ftl, buffer: usize, buffer_bytes: u32) Err {
     const map_bytes = ftl.logical_blocks *% @as(u32, @sizeOf(u16));

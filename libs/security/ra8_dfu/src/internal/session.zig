@@ -310,7 +310,7 @@ test "Err.from preserves unknown and out-of-range error codes without panicking"
     try testing.expectEqual(Err.ok, ok);
     try testing.expect(ok.isOk());
 
-    // Valid ra8_err_t codes outside Err's named tags, plus arbitrary unknown u16 values.
+    // Valid ra8_err codes outside Err's named tags, plus arbitrary unknown u16 values.
     const unknown_codes = [_]u16{ 0x0101, 0x0108, 0x0201, 0x1234, 0xFFFF };
     for (unknown_codes) |code| {
         const widened = Err.from(code);

@@ -4,8 +4,8 @@
 //! exported API for `fw_ov5640`. The register map,
 //! the VGA scene table and the status decode arithmetic live in
 //! `internal/root.zig`; this file owns the exported symbols, the caller-owned
-//! `fw_ov5640_t` and `fw_ov5640_bus_t` layouts, the argument guards in their
-//! original order and the `ra8_err_t` mapping.
+//! `fw_ov5640` and `fw_ov5640_bus` layouts, the argument guards in their
+//! original order and the `ra8_err` mapping.
 //!
 //! The SCCB transport and the millisecond delay stay caller-supplied seams
 //! (Dependency Inversion), so this library links against no RA8 peripheral and
@@ -15,11 +15,11 @@ const builtin = @import("builtin");
 const std = @import("std");
 const core = @import("internal/root.zig");
 
-/// `fw_ov5640_jpeg_status_t`.
+/// ABI type `JpegStatus`.
 pub const JpegStatus = core.JpegStatus;
 
-/// Subset of `ra8_err_t` this library returns on its own behalf. Transport
-/// codes (for example `k_ra8_err_nack`, 0x407) pass through untouched.
+/// Subset of `ra8_err` this library returns on its own behalf. Transport
+/// codes (for example NACK, 0x407) pass through untouched.
 pub const Ov5640Error = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,
@@ -50,14 +50,14 @@ pub fn ra8_log_emit_error(log_tag: [*:0]const u8, message: [*:0]const u8) void {
     @import("fw_core").log.emitError(log_tag, message);
 }
 
-/// `fw_ov5640_read_fn_t`.
+/// ABI type `ReadFn`.
 pub const ReadFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) u16;
-/// `fw_ov5640_write_fn_t`.
+/// ABI type `WriteFn`.
 pub const WriteFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, value: u8) u16;
-/// `fw_ov5640_delay_fn_t`.
+/// ABI type `DelayFn`.
 pub const DelayFn = *const fn (ctx: ?*anyopaque, milliseconds: u32) void;
 
-/// `fw_ov5640_bus_t`: the caller-owned transport and timing interface.
+/// The caller-owned transport and timing interface.
 pub const Bus = extern struct {
     read_reg: ?ReadFn = null,
     write_reg: ?WriteFn = null,
@@ -65,7 +65,7 @@ pub const Bus = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-/// `fw_ov5640_t`: the caller-owned sensor instance.
+/// The caller-owned sensor instance.
 pub const Device = extern struct {
     bus: Bus = .{},
     address: u8 = 0,

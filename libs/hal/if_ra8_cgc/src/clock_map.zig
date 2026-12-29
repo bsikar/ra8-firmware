@@ -11,7 +11,7 @@
 const std = @import("std");
 const map = @import("clock_map");
 
-/// `ra8_err_t`, which is `enum : uint16_t`, so every C return of it is 16 bits.
+/// `ra8_err`, which is `enum : u16`, so every C return of it is 16 bits.
 pub const ErrCode = u16;
 
 /// `ra8_err` codes this membrane can return.
@@ -22,10 +22,10 @@ pub const Err = struct {
     pub const not_supported: ErrCode = 0x107;
 };
 
-/// `fw_clock_module_t`.
+/// ABI type `Module`.
 pub const Module = @import("fw_if_api").clock.Module;
 
-/// `fw_clock_ra8_row_t`.
+/// ABI type `Row`.
 pub const Row = extern struct {
     domain: u8 = 0,
     gate: u16 = 0,

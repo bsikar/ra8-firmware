@@ -18,7 +18,7 @@
 
 const std = @import("std");
 
-/// `ra8_clock_id_t`, the clock-tree domains queryable at runtime.
+/// `ra8_clock_id`, the clock-tree domains queryable at runtime.
 pub const Domain = enum(u8) {
     cpuclk0 = 0,
     cpuclk1 = 1,
@@ -56,7 +56,7 @@ pub const Mstp = struct {
     pub const adc16h: u16 = id(.d, 21);
 };
 
-/// `fw_clock_module_kind_t`. The count is the table's length, so a kind added
+/// `fw_clock_module_kind`. The count is the table's length, so a kind added
 /// to the port without a row here fails to compile rather than resolving to
 /// whatever follows the array.
 pub const Kind = enum(u8) {

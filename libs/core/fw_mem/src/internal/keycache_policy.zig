@@ -16,7 +16,7 @@ const list = @import("keycache_list.zig");
 
 const Cell = list.Cell;
 const Segment = list.Segment;
-/// `fw_keycache_evict_t`, an `enum : uint8_t`. Zero is LRU, so a zero-filled
+/// `fw_keycache_evict`, an `enum : u8`. Zero is LRU, so a zero-filled
 /// config selects it.
 pub const Evict = enum(u8) {
     lru = 0,
@@ -138,7 +138,7 @@ pub const Sets = extern struct {
 };
 
 comptime {
-    // These six words replace six loose fields on `fw_keycache_t`, in the
+    // These six words replace six loose fields on `fw_keycache`, in the
     // order the header declares them.
     std.debug.assert(@offsetOf(Sets, "pb") == 0);
     std.debug.assert(@offsetOf(Sets, "pt") == 8);

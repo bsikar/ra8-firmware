@@ -17,7 +17,7 @@ pub const sig_slot_bytes: u32 = 64;
 pub const page_align: u32 = 32;
 pub const max_images: u16 = 4;
 
-/// `fw_bundle_target_t`.
+/// ABI type `Target`.
 pub const Target = enum(u32) {
     fw_app = 1,
     esp32_c6 = 2,
@@ -33,7 +33,7 @@ pub const Target = enum(u32) {
     }
 };
 
-/// `fw_bundle_payload_fmt_t`.
+/// ABI type `PayloadFmt`.
 pub const PayloadFmt = enum(u16) {
     raw = 0,
     rot1_img = 1,
@@ -49,7 +49,7 @@ pub const PayloadFmt = enum(u16) {
     }
 };
 
-/// `fw_bundle_hdr_t` (32 bytes, little-endian on wire).
+/// `fw_bundle_hdr` (32 bytes, little-endian on wire).
 pub const Header = extern struct {
     magic: u32 = 0,
     format_version: u16 = 0,
@@ -63,7 +63,7 @@ pub const Header = extern struct {
     reserved: u32 = 0,
 };
 
-/// `fw_bundle_image_desc_t` (64 bytes, little-endian on wire).
+/// `fw_bundle_image_desc` (64 bytes, little-endian on wire).
 pub const ImageDesc = extern struct {
     target: u32 = 0,
     format: u16 = 0,
@@ -219,7 +219,7 @@ pub fn compatProtoAllowed(desc: *const ImageDesc, required_proto: u32) bool {
     return desc.compat_proto_ver == required_proto;
 }
 
-/// Map internal parse error to canonical `ra8_err_t` value.
+/// Map internal parse error to canonical `ra8_err` value.
 pub fn mapParseErr(e: error{ InvalidArg, InvalidSize }) u16 {
     return switch (e) {
         error.InvalidArg => Err.invalid_arg.raw(),

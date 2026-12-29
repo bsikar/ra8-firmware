@@ -10,7 +10,7 @@ const std = @import("std");
 /// Maximum NUL-terminated class name length copied for stack registration.
 pub const class_name_max_len: usize = 63;
 
-/// `ra8_usb_device_port_t` controller selection values.
+/// `ra8_usb_device_port` controller selection values.
 pub const Port = enum(u8) {
     fs = 0,
     hs = 1,
@@ -21,7 +21,7 @@ pub const Error = error{
     InvalidState,
 };
 
-/// Plain validation snapshot extracted from `ra8_usb_device_open_cfg_t`.
+/// Plain validation snapshot extracted from `ra8_usb_device_open_cfg`.
 pub const OpenSpec = struct {
     port: u8,
     configuration: u8,

@@ -14,7 +14,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` values this module reproduces. The C ABI is the numbers.
+/// `ra8_err` values this module reproduces. The C ABI is the numbers.
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -110,7 +110,7 @@ const mask_byte: u32 = 0xFF;
 const mask_12bit: u32 = 0xFFF;
 const cmd_frame_len: u32 = 5;
 
-/// `ra8_sdmmc_spi_card_type_t`.
+/// ABI type `CardType`.
 pub const CardType = enum(u8) {
     unknown = 0,
     sdv1 = 1,
@@ -118,7 +118,7 @@ pub const CardType = enum(u8) {
     sdhc = 3,
 };
 
-/// `ra8_sdmmc_spi_transport_t`: three callbacks then the caller context.
+/// Three callbacks then the caller context.
 pub const Transport = extern struct {
     set_clock: ?*const fn (?*anyopaque, u32) u16 = null,
     cs: ?*const fn (?*anyopaque, bool) u16 = null,
@@ -126,7 +126,7 @@ pub const Transport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-/// `sd_state_t` in `sdmmc_spi.zig`. The block-I/O TU still
+/// Card state in `sdmmc_spi.zig`. The block-I/O code still
 /// reads and writes this object as C, and two host suites reach
 /// `g_sdmmc_spi_state.transport` directly, so the layout is load-bearing.
 pub const State = extern struct {
@@ -298,7 +298,7 @@ pub fn wakeIdleBytes() u32 {
 
 // Block I/O decisions
 
-/// `ra8_sdmmc_spi_sci_pins_t`: four `ra8_port_pin_t` (a `uint16_t` enum).
+/// Four `ra8_port_pin` (a `u16` enum).
 pub const SciPins = extern struct {
     sck: u16,
     cipo: u16,
@@ -306,7 +306,7 @@ pub const SciPins = extern struct {
     cs: u16,
 };
 
-/// `ra8_sci_spi_cfg_t`, built by the transport factory's bring-up.
+/// `ra8_sci_spi_cfg`, built by the transport factory's bring-up.
 pub const SciSpiCfg = extern struct {
     baud_hz: u32,
     pclk_hz: u32,
@@ -314,7 +314,7 @@ pub const SciSpiCfg = extern struct {
     lsb_first: bool,
 };
 
-/// `ra8_fs_backend_t`: the four operations in header order, then the cookie.
+/// The four operations in header order, then the cookie.
 pub const FsBackend = extern struct {
     read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) u16 = null,
     write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) u16 = null,
@@ -346,7 +346,7 @@ comptime {
     std.debug.assert(@offsetOf(FsBackend, "ctx") == ptr * 4);
 }
 
-/// GPIO level encoding (`ra8_level_t`, a `uint8_t` enum).
+/// GPIO level encoding (`ra8_level`, a `u8` enum).
 pub const level = struct {
     pub const low: u8 = 0;
     pub const high: u8 = 1;
@@ -367,7 +367,7 @@ pub fn factoryPclkOk(pclk_hz: u32) bool {
 
 /// LBA to command argument: a block-addressed card (SDHC/SDXC) takes the
 /// block number, a byte-addressed one takes the byte offset. The C did the
-/// multiplication in `uint32_t`, so a huge LBA wraps rather than trapping;
+/// multiplication in `u32`, so a huge LBA wraps rather than trapping;
 /// the bounds checks in the callers run first, so this is unreachable in
 /// practice and kept wrapping only to stay bit-identical.
 pub fn lbaToArg(card_type: u8, lba: u32) u32 {
@@ -376,7 +376,7 @@ pub fn lbaToArg(card_type: u8, lba: u32) u32 {
 }
 
 /// Last block of an erase range, as the C computed it: `(lba + count) - 1`
-/// in `uint32_t`.
+/// in `u32`.
 pub fn eraseEndLba(lba: u32, count: u32) u32 {
     return (lba +% count) -% 1;
 }
@@ -424,7 +424,7 @@ pub fn erasedToZero(block: []const u8) bool {
 }
 
 /// The `fw_fs` backend interface is 64-bit addressed and this medium is
-/// not: SD block numbers are `uint32_t`, so anything past that reach is
+/// not: SD block numbers are `u32`, so anything past that reach is
 /// refused instead of truncated.
 pub fn fsLbaFits(lba: u64) bool {
     return lba <= std.math.maxInt(u32);

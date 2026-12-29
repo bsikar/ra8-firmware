@@ -10,22 +10,22 @@
 const std = @import("std");
 const paint = @import("internal/paint.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = paint.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = paint.Alignment;
-/// Text family selector of the published fw_widget_text_face_t.
+/// Text family selector of the published fw_widget_text_face.
 pub const Face = enum(u8) { sans = 0, serif = 1 };
 /// Text stroke weight selector.
 pub const Weight = enum(u8) { regular = 0, bold = 1 };
 /// Reading size selector. Zero-initialized labels resolve to size three.
 pub const TextSize = enum(u8) { default = 0, size_1 = 1, size_2 = 2, size_3 = 3, size_4 = 4, size_5 = 5, body_38 = 6, title_68 = 7, clock_120 = 8, ui_26 = 9, ui_30 = 10 };
 
-/// Pixel layout a `blit` or canvas target reports (`fw_widget_pixel_format_t`).
+/// Pixel layout a `blit` or canvas target reports.
 /// Values 1..4 are bytes per pixel; `gray4` (0) denotes 4-bit packed e-ink.
 pub const PixelFormat = enum(u8) { gray4 = 0, gray8 = 1, rgb565 = 2, rgb888 = 3, argb8888 = 4 };
 
-/// Per-canvas capability flags (`fw_widget_canvas_caps_t`) describing what a
+/// Per-canvas capability flags describing what a
 /// Paint backend natively supports instead of forcing a lowest common denominator.
 pub const CanvasCaps = extern struct {
     pixel_format: PixelFormat = .gray8,
@@ -38,7 +38,7 @@ pub const CanvasCaps = extern struct {
     clip: u8 = 0,
 };
 
-/// Draw backend of the published ABI (`fw_widget_paint_t`). Every member is
+/// Draw backend of the published ABI. Every member is
 /// optional because the implementation struct is zero-initialised by callers that bind only
 /// the primitives they need.
 pub const Paint = extern struct {
@@ -131,51 +131,51 @@ pub const Paint = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@sizeOf(Rect) != 16) @compileError("fw_ui_rect_t size");
-    if (@alignOf(Rect) != 4) @compileError("fw_ui_rect_t alignment");
-    if (@offsetOf(Rect, "x") != 0) @compileError("fw_ui_rect_t x offset");
-    if (@offsetOf(Rect, "y") != 4) @compileError("fw_ui_rect_t y offset");
-    if (@offsetOf(Rect, "w") != 8) @compileError("fw_ui_rect_t w offset");
-    if (@offsetOf(Rect, "h") != 12) @compileError("fw_ui_rect_t h offset");
+    if (@sizeOf(Rect) != 16) @compileError("Rect size");
+    if (@alignOf(Rect) != 4) @compileError("Rect alignment");
+    if (@offsetOf(Rect, "x") != 0) @compileError("Rect x offset");
+    if (@offsetOf(Rect, "y") != 4) @compileError("Rect y offset");
+    if (@offsetOf(Rect, "w") != 8) @compileError("Rect w offset");
+    if (@offsetOf(Rect, "h") != 12) @compileError("Rect h offset");
 
-    if (@sizeOf(CanvasCaps) != 8) @compileError("fw_widget_canvas_caps_t size");
-    if (@alignOf(CanvasCaps) != 1) @compileError("fw_widget_canvas_caps_t alignment");
-    if (@offsetOf(CanvasCaps, "pixel_format") != 0) @compileError("fw_widget_canvas_caps_t pixel_format offset");
-    if (@offsetOf(CanvasCaps, "color") != 1) @compileError("fw_widget_canvas_caps_t color offset");
-    if (@offsetOf(CanvasCaps, "alpha") != 2) @compileError("fw_widget_canvas_caps_t alpha offset");
-    if (@offsetOf(CanvasCaps, "gray4") != 3) @compileError("fw_widget_canvas_caps_t gray4 offset");
-    if (@offsetOf(CanvasCaps, "dither") != 4) @compileError("fw_widget_canvas_caps_t dither offset");
-    if (@offsetOf(CanvasCaps, "line") != 5) @compileError("fw_widget_canvas_caps_t line offset");
-    if (@offsetOf(CanvasCaps, "blit") != 6) @compileError("fw_widget_canvas_caps_t blit offset");
-    if (@offsetOf(CanvasCaps, "clip") != 7) @compileError("fw_widget_canvas_caps_t clip offset");
+    if (@sizeOf(CanvasCaps) != 8) @compileError("CanvasCaps size");
+    if (@alignOf(CanvasCaps) != 1) @compileError("CanvasCaps alignment");
+    if (@offsetOf(CanvasCaps, "pixel_format") != 0) @compileError("CanvasCaps pixel_format offset");
+    if (@offsetOf(CanvasCaps, "color") != 1) @compileError("CanvasCaps color offset");
+    if (@offsetOf(CanvasCaps, "alpha") != 2) @compileError("CanvasCaps alpha offset");
+    if (@offsetOf(CanvasCaps, "gray4") != 3) @compileError("CanvasCaps gray4 offset");
+    if (@offsetOf(CanvasCaps, "dither") != 4) @compileError("CanvasCaps dither offset");
+    if (@offsetOf(CanvasCaps, "line") != 5) @compileError("CanvasCaps line offset");
+    if (@offsetOf(CanvasCaps, "blit") != 6) @compileError("CanvasCaps blit offset");
+    if (@offsetOf(CanvasCaps, "clip") != 7) @compileError("CanvasCaps clip offset");
 
-    if (@sizeOf(Paint) != 14 * ptr) @compileError("fw_widget_paint_t size");
-    if (@alignOf(Paint) != @alignOf(usize)) @compileError("fw_widget_paint_t alignment");
-    if (@offsetOf(Paint, "user") != 0) @compileError("fw_widget_paint_t user offset");
-    if (@offsetOf(Paint, "fill_rect") != ptr) @compileError("fw_widget_paint_t fill_rect offset");
-    if (@offsetOf(Paint, "draw_text") != 2 * ptr) @compileError("fw_widget_paint_t draw_text offset");
-    if (@offsetOf(Paint, "text_size") != 3 * ptr) @compileError("fw_widget_paint_t text_size offset");
-    if (@offsetOf(Paint, "draw_text_face") != 4 * ptr) @compileError("fw_widget_paint_t draw_text_face offset");
-    if (@offsetOf(Paint, "text_size_face") != 5 * ptr) @compileError("fw_widget_paint_t text_size_face offset");
-    if (@offsetOf(Paint, "draw_text_style") != 6 * ptr) @compileError("fw_widget_paint_t draw_text_style offset");
-    if (@offsetOf(Paint, "text_size_style") != 7 * ptr) @compileError("fw_widget_paint_t text_size_style offset");
-    if (@offsetOf(Paint, "draw_line") != 8 * ptr) @compileError("fw_widget_paint_t draw_line offset");
-    if (@offsetOf(Paint, "blit") != 9 * ptr) @compileError("fw_widget_paint_t blit offset");
-    if (@offsetOf(Paint, "push_clip") != 10 * ptr) @compileError("fw_widget_paint_t push_clip offset");
-    if (@offsetOf(Paint, "pop_clip") != 11 * ptr) @compileError("fw_widget_paint_t pop_clip offset");
-    if (@offsetOf(Paint, "fill_rect_alpha") != 12 * ptr) @compileError("fw_widget_paint_t fill_rect_alpha offset");
-    if (@offsetOf(Paint, "caps") != 13 * ptr) @compileError("fw_widget_paint_t caps offset");
-    if (@sizeOf(PixelFormat) != 1 or @backingInt(PixelFormat.gray4) != 0 or @backingInt(PixelFormat.gray8) != 1 or @backingInt(PixelFormat.argb8888) != 4) @compileError("fw_widget_pixel_format_t representation");
-    if (@sizeOf(Weight) != 1 or @backingInt(Weight.regular) != 0 or @backingInt(Weight.bold) != 1) @compileError("fw_widget_text_weight_t representation");
-    if (@backingInt(TextSize.body_38) != 6 or @backingInt(TextSize.title_68) != 7 or @backingInt(TextSize.clock_120) != 8) @compileError("fw_widget_text_size_t display representation");
+    if (@sizeOf(Paint) != 14 * ptr) @compileError("Paint size");
+    if (@alignOf(Paint) != @alignOf(usize)) @compileError("Paint alignment");
+    if (@offsetOf(Paint, "user") != 0) @compileError("Paint user offset");
+    if (@offsetOf(Paint, "fill_rect") != ptr) @compileError("Paint fill_rect offset");
+    if (@offsetOf(Paint, "draw_text") != 2 * ptr) @compileError("Paint draw_text offset");
+    if (@offsetOf(Paint, "text_size") != 3 * ptr) @compileError("Paint text_size offset");
+    if (@offsetOf(Paint, "draw_text_face") != 4 * ptr) @compileError("Paint draw_text_face offset");
+    if (@offsetOf(Paint, "text_size_face") != 5 * ptr) @compileError("Paint text_size_face offset");
+    if (@offsetOf(Paint, "draw_text_style") != 6 * ptr) @compileError("Paint draw_text_style offset");
+    if (@offsetOf(Paint, "text_size_style") != 7 * ptr) @compileError("Paint text_size_style offset");
+    if (@offsetOf(Paint, "draw_line") != 8 * ptr) @compileError("Paint draw_line offset");
+    if (@offsetOf(Paint, "blit") != 9 * ptr) @compileError("Paint blit offset");
+    if (@offsetOf(Paint, "push_clip") != 10 * ptr) @compileError("Paint push_clip offset");
+    if (@offsetOf(Paint, "pop_clip") != 11 * ptr) @compileError("Paint pop_clip offset");
+    if (@offsetOf(Paint, "fill_rect_alpha") != 12 * ptr) @compileError("Paint fill_rect_alpha offset");
+    if (@offsetOf(Paint, "caps") != 13 * ptr) @compileError("Paint caps offset");
+    if (@sizeOf(PixelFormat) != 1 or @backingInt(PixelFormat.gray4) != 0 or @backingInt(PixelFormat.gray8) != 1 or @backingInt(PixelFormat.argb8888) != 4) @compileError("PixelFormat representation");
+    if (@sizeOf(Weight) != 1 or @backingInt(Weight.regular) != 0 or @backingInt(Weight.bold) != 1) @compileError("Weight representation");
+    if (@backingInt(TextSize.body_38) != 6 or @backingInt(TextSize.title_68) != 7 or @backingInt(TextSize.clock_120) != 8) @compileError("TextSize display representation");
     if (@sizeOf(Face) != 1 or @backingInt(Face.sans) != 0 or @backingInt(Face.serif) != 1) {
-        @compileError("fw_widget_text_face_t representation");
+        @compileError("Face representation");
     }
 
-    if (@sizeOf(Alignment) != 1) @compileError("fw_widget_align_t width");
-    if (@backingInt(Alignment.left) != 0) @compileError("fw_widget_align_t left value");
-    if (@backingInt(Alignment.center) != 1) @compileError("fw_widget_align_t center value");
-    if (@backingInt(Alignment.right) != 2) @compileError("fw_widget_align_t right value");
+    if (@sizeOf(Alignment) != 1) @compileError("Alignment width");
+    if (@backingInt(Alignment.left) != 0) @compileError("Alignment left value");
+    if (@backingInt(Alignment.center) != 1) @compileError("Alignment center value");
+    if (@backingInt(Alignment.right) != 2) @compileError("Alignment right value");
 }
 
 /// Resolve the pen position for `text` drawn inside `rect`.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_imgdec_scratch_t`: the bump allocator a backend carves its working set
+//! The bump allocator a backend carves its working set
 //! from, over storage the caller owns.
 //!
 //! Nothing here reaches an arena. `carve` is the one entry that needs one, and

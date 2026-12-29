@@ -13,27 +13,27 @@ pub const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = types.Alignment;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// Input event of the published ABI (`fw_widget_event_t`).
+/// Input event of the published ABI.
 pub const Event = types.Event;
-/// Input event kind of the published ABI (`fw_widget_ev_kind_t`).
+/// Input event kind of the published ABI.
 pub const EventKind = types.EventKind;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// The C names this literal `s_tag`.
 const tag = "fw_widget_button";
 
-/// Button descriptor of the published ABI (`fw_widget_button_t`).
+/// Button descriptor of the published ABI.
 /// Caller-owned plain data; `presses` is observable by the app.
 pub const Button = extern struct {
     paint: ?*const Paint,
@@ -64,20 +64,20 @@ pub const Button = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@alignOf(Button) != @alignOf(usize)) @compileError("fw_widget_button_t alignment");
-    if (@offsetOf(Button, "paint") != 0) @compileError("fw_widget_button_t paint offset");
-    if (@offsetOf(Button, "text") != ptr) @compileError("fw_widget_button_t text offset");
-    if (@offsetOf(Button, "on_press") != 2 * ptr) @compileError("fw_widget_button_t on_press offset");
-    if (@offsetOf(Button, "fg") != 3 * ptr) @compileError("fw_widget_button_t fg offset");
-    if (@offsetOf(Button, "face") != 3 * ptr + 4) @compileError("fw_widget_button_t face offset");
-    if (@offsetOf(Button, "face_pressed") != 3 * ptr + 8) @compileError("fw_widget_button_t face_pressed offset");
-    if (@offsetOf(Button, "border") != 3 * ptr + 12) @compileError("fw_widget_button_t border offset");
-    if (@offsetOf(Button, "presses") != 3 * ptr + 16) @compileError("fw_widget_button_t presses offset");
-    if (@offsetOf(Button, "pad") != 3 * ptr + 20) @compileError("fw_widget_button_t pad offset");
-    if (@offsetOf(Button, "border_w") != 3 * ptr + 22) @compileError("fw_widget_button_t border_w offset");
-    if (@offsetOf(Button, "alignment") != 3 * ptr + 24) @compileError("fw_widget_button_t align offset");
-    if (@offsetOf(Button, "pressed") != 3 * ptr + 25) @compileError("fw_widget_button_t pressed offset");
-    if (@offsetOf(Button, "reserved") != 3 * ptr + 26) @compileError("fw_widget_button_t reserved offset");
+    if (@alignOf(Button) != @alignOf(usize)) @compileError("Button alignment");
+    if (@offsetOf(Button, "paint") != 0) @compileError("Button paint offset");
+    if (@offsetOf(Button, "text") != ptr) @compileError("Button text offset");
+    if (@offsetOf(Button, "on_press") != 2 * ptr) @compileError("Button on_press offset");
+    if (@offsetOf(Button, "fg") != 3 * ptr) @compileError("Button fg offset");
+    if (@offsetOf(Button, "face") != 3 * ptr + 4) @compileError("Button face offset");
+    if (@offsetOf(Button, "face_pressed") != 3 * ptr + 8) @compileError("Button face_pressed offset");
+    if (@offsetOf(Button, "border") != 3 * ptr + 12) @compileError("Button border offset");
+    if (@offsetOf(Button, "presses") != 3 * ptr + 16) @compileError("Button presses offset");
+    if (@offsetOf(Button, "pad") != 3 * ptr + 20) @compileError("Button pad offset");
+    if (@offsetOf(Button, "border_w") != 3 * ptr + 22) @compileError("Button border_w offset");
+    if (@offsetOf(Button, "alignment") != 3 * ptr + 24) @compileError("Button align offset");
+    if (@offsetOf(Button, "pressed") != 3 * ptr + 25) @compileError("Button pressed offset");
+    if (@offsetOf(Button, "reserved") != 3 * ptr + 26) @compileError("Button reserved offset");
 }
 
 /// Vtable `render`: paint the bordered face for the current latch state, then

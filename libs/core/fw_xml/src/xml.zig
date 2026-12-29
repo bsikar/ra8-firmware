@@ -426,7 +426,7 @@ fn internal_attributes(source: [*]const u8, source_len: usize, event: *XmlEvent)
         var attribute = empty_attribute();
         const err = internal_attr_parse(source, source_len, end, &cursor, &attribute);
         // mcdc-deactivated: internal_attributes attribute-count saturation
-        // guard; it exists to stop `count` wrapping the uint16_t
+        // guard; it exists to stop `count` wrapping the u16
         // event->attribute_count, and flipping it needs 65535 mutually
         // distinct attributes on ONE element while internal_attr_duplicate
         // re-parses every prior attribute per new one -- a quadratic

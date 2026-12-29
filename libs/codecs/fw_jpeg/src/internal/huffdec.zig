@@ -10,8 +10,8 @@
 const std = @import("std");
 const spec = @import("spec");
 
-/// Mirror of C `fw_jpeg_htab_t`, one decoded Huffman table. Lives inside
-/// `fw_jpeg_dec_ctx_t`, which the C parser still allocates, so the layout is
+/// Mirror of C `fw_jpeg_htab`, one decoded Huffman table. Lives inside
+/// `fw_jpeg_dec_ctx`, which the C parser still allocates, so the layout is
 /// asserted against what the C compiler reports.
 pub const Table = struct {
     bits: [spec.Huff.lengths]u8 = @splat(0),

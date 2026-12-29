@@ -7,7 +7,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` (see `fw_core.err`).
+/// `ra8_err` (see `fw_core.err`).
 pub const Err = u16;
 
 pub const ok: Err = 0;
@@ -19,7 +19,7 @@ pub const err_not_initialized: Err = 0x10F;
 pub const err_out_of_range: Err = 0x208;
 pub const err_null_ptr: Err = 0x504;
 
-/// `fw_ftl_const_t` and the implementation-private `fw_ftl_impl_const_t`.
+/// `fw_ftl_const` and the implementation-private `fw_ftl_impl_const`.
 pub const unmapped: u16 = 0xFFFF;
 pub const max_pblocks: u32 = 0xFFFE;
 pub const min_spare: u32 = 1;
@@ -27,21 +27,21 @@ pub const one_block: u32 = 1;
 pub const req_erase_unit: u32 = 1;
 pub const count_max: u32 = 0xFFFF_FFFF;
 
-/// `k_ra8_io_block_size_bytes`.
+/// Block size in bytes (matches `ra8_io.block_size_bytes`).
 pub const block_size_bytes: u32 = 512;
 
-/// `fw_ftl_pstate_t`.
+/// ABI type `pstate_free`.
 pub const pstate_free: u8 = 0;
 pub const pstate_live: u8 = 1;
 pub const pstate_stale: u8 = 2;
 
-/// `fw_ftl_pblock_t` -- caller-owned metadata for one physical erase block.
+/// Caller-owned metadata for one physical erase block.
 pub const Pblock = extern struct {
     erase_count: u32 = 0,
     state: u8 = 0,
 };
 
-/// `ra8_io_blockdev_caps_t`.
+/// ABI type `Caps`.
 pub const Caps = extern struct {
     block_count: u32 = 0,
     erase_unit_blocks: u32 = 0,
@@ -66,7 +66,7 @@ comptime {
     std.debug.assert(@offsetOf(Caps, "read_only") == 16);
 }
 
-/// Result of a check that either yields a value or an `ra8_err_t`.
+/// Result of a check that either yields a value or a `ra8_err`.
 pub fn Outcome(comptime T: type) type {
     return union(enum) {
         value: T,
@@ -223,7 +223,7 @@ pub const err_invalid_state: Err = 0x104;
 pub const err_not_supported: Err = 0x107;
 pub const err_crc_mismatch: Err = 0x405;
 
-/// `fw_ftl_checkpoint_const_t`.
+/// ABI type `ck_magic`.
 pub const ck_magic: u32 = 0x4C54_4652;
 pub const ck_legacy_magic_le: u32 = 0x4654_4C31;
 pub const ck_legacy_magic_swapped: u32 = 0x314C_5446;
@@ -314,7 +314,7 @@ pub fn rangesOverlap(first: usize, first_bytes: u32, second: usize, second_bytes
 }
 
 /// `internal_size_values`: the exact wire length, with both multiplications
-/// and both sums proven to fit in `uint32_t` first.
+/// and both sums proven to fit in `u32` first.
 pub fn sizeValues(logical_blocks: u32, physical_blocks: u32) Outcome(u32) {
     if (logical_blocks == 0) {
         return .{ .fault = err_invalid_size };

@@ -4,7 +4,7 @@
 //! Baseline JPEG constants and the zig-zag permutation.
 //!
 //! Every value the encoder needs from ITU-T T.81 lives here, grouped by what
-//! it describes rather than flattened into one `k_ra8_jpeg_*` enum. Nothing in
+//! it describes rather than flattened into one giant enum. Nothing in
 //! this file computes; it is the spec, transcribed.
 
 /// Segment marker codes, T.81 sec B.1.1.3 "Marker assignments".

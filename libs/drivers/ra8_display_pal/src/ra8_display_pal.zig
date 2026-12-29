@@ -6,28 +6,28 @@
 //! `ra8_display_pal_policy` (the page-turn refresh cadence). The
 //! decision logic lives in `internal/root.zig`; this file owns the exported
 //! symbols, the module-static handle, the argument guards in their original
-//! order and the `ra8_err_t` mapping.
+//! order and the `ra8_err` mapping.
 //!
 //! The panel is a caller-supplied seam: every operation dispatches through the
 //! `display_backend_iface` rows a backend exported by address, so this
 //! translation unit names no controller and links against no driver, exactly
 //! as the C did. The GLCDC/LCD backend is Zig in the same archive and is
 //! reached through `lcd_backend` below; the IT8951 e-ink backend is pure Zig on
-//! this branch. Both bind here at run time through `display_cfg_t.iface`.
+//! this branch. Both bind here at run time through `Cfg.iface`.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const implementation = @import("internal/root.zig");
 
-/// `display_rect_t`.
+/// Half-open rectangle in framebuffer coordinates.
 pub const Rect = implementation.Rect;
-/// `display_caps_t`.
+/// Backend capabilities.
 pub const Caps = implementation.Caps;
-/// `display_fb_t`.
+/// Framebuffer descriptor.
 pub const Fb = implementation.Fb;
-/// `display_policy_t`.
+/// Display refresh policy state.
 pub const Policy = implementation.Policy;
-/// `display_policy_decision_t`.
+/// Display refresh policy decision.
 pub const Decision = implementation.Decision;
 
 /// Log tag on the dispatcher's lines, matching the C's `s_tag`.
@@ -59,7 +59,7 @@ pub const BackendIface = extern struct {
     deinit: ?*const fn (ctx: ?*anyopaque) u16 = null,
 };
 
-/// `display_cfg_t`, the descriptor a caller hands `display_init`.
+/// Descriptor a caller hands `display_init`.
 pub const Config = extern struct {
     iface: ?*const BackendIface = null,
     framebuffer: ?*anyopaque = null,
@@ -229,7 +229,7 @@ pub fn display_policy_full_rect(w: u16, h: u16, out: ?*Rect) u16 {
 
 /// The GLCDC/LCD backend, imported so its vtable and typed bind land in the
 /// same archive as the dispatcher. Nothing here calls into it: a caller still
-/// binds it by address through `display_cfg_t.iface`.
+/// binds it by address through `Cfg.iface`.
 pub const lcd_backend = @import("ra8_display_pal_lcd.zig");
 pub const eink_backend = @import("ra8_display_pal_eink.zig");
 
@@ -238,7 +238,7 @@ comptime {
     // lazily, and nothing in this file or in any caller references either
     // namespace by name, so neither file was ever analysed and neither
     // backend vtable was emitted into the archive. The C side only ever takes
-    // the vtable's ADDRESS through `display_cfg_t.iface`, which is a link-time
+    // the vtable's ADDRESS through `Cfg.iface`, which is a link-time
     // reference to a symbol that was never produced rather than anything the
     // Zig compiler can see. Referencing both namespaces here is what forces
     // the analysis, and with it the exports.

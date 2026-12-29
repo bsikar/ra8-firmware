@@ -15,7 +15,7 @@
 const usbx = @import("usbx");
 const device = @import("device");
 
-/// `ra8_err_t` values this membrane returns itself.
+/// `ra8_err` values this membrane returns itself.
 const err_invalid_state: u16 = 0x104;
 const err_null_ptr: u16 = 0x504;
 

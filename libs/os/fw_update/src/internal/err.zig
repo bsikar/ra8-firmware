@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Canonical `ra8_err_t` ABI values used across `fw_update`.
+//! Canonical `ra8_err` ABI values used across `fw_update`.
 
 /// ABI error constants.
 pub const Err = enum(u16) {

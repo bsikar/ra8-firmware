@@ -15,17 +15,17 @@ const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 const text_layout = @import("internal/text_layout.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = types.Alignment;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 /// Label overflow behavior. Zero preserves the original one-line rendering.
 pub const WrapMode = text_layout.Mode;
@@ -39,7 +39,7 @@ pub const geometry = struct {
 /// The C names this literal `s_tag`.
 const tag = "fw_widget_label";
 
-/// Label descriptor of the published ABI (`fw_widget_label_t`). Caller-owned
+/// Label descriptor of the published ABI. Caller-owned
 /// plain data: a null `paint` draws nothing and a null `text` fills only.
 pub const Label = extern struct {
     paint: ?*const Paint,
@@ -57,17 +57,17 @@ pub const Label = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@alignOf(Label) != @alignOf(usize)) @compileError("fw_widget_label_t alignment");
-    if (@offsetOf(Label, "paint") != 0) @compileError("fw_widget_label_t paint offset");
-    if (@offsetOf(Label, "text") != ptr) @compileError("fw_widget_label_t text offset");
-    if (@offsetOf(Label, "fg") != 2 * ptr) @compileError("fw_widget_label_t fg offset");
-    if (@offsetOf(Label, "bg") != 2 * ptr + 4) @compileError("fw_widget_label_t bg offset");
-    if (@offsetOf(Label, "pad") != 2 * ptr + 8) @compileError("fw_widget_label_t pad offset");
-    if (@offsetOf(Label, "alignment") != 2 * ptr + 10) @compileError("fw_widget_label_t align offset");
-    if (@offsetOf(Label, "face") != 2 * ptr + 11) @compileError("fw_widget_label_t face offset");
-    if (@offsetOf(Label, "weight") != 2 * ptr + 12) @compileError("fw_widget_label_t weight offset");
-    if (@offsetOf(Label, "size") != 2 * ptr + 13) @compileError("fw_widget_label_t size offset");
-    if (@offsetOf(Label, "wrap") != 2 * ptr + 14) @compileError("fw_widget_label_t wrap offset");
+    if (@alignOf(Label) != @alignOf(usize)) @compileError("Label alignment");
+    if (@offsetOf(Label, "paint") != 0) @compileError("Label paint offset");
+    if (@offsetOf(Label, "text") != ptr) @compileError("Label text offset");
+    if (@offsetOf(Label, "fg") != 2 * ptr) @compileError("Label fg offset");
+    if (@offsetOf(Label, "bg") != 2 * ptr + 4) @compileError("Label bg offset");
+    if (@offsetOf(Label, "pad") != 2 * ptr + 8) @compileError("Label pad offset");
+    if (@offsetOf(Label, "alignment") != 2 * ptr + 10) @compileError("Label align offset");
+    if (@offsetOf(Label, "face") != 2 * ptr + 11) @compileError("Label face offset");
+    if (@offsetOf(Label, "weight") != 2 * ptr + 12) @compileError("Label weight offset");
+    if (@offsetOf(Label, "size") != 2 * ptr + 13) @compileError("Label size offset");
+    if (@offsetOf(Label, "wrap") != 2 * ptr + 14) @compileError("Label wrap offset");
 }
 
 /// Vtable `render`: fill the background, then draw the aligned text.

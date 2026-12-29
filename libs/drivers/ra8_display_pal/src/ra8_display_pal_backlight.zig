@@ -14,12 +14,12 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 pub const EnableFn = *const fn (?*anyopaque, u8) u16;
 
-/// Mirrors `fw_pwm_ch_t`.
+/// Mirrors `fw_pwm_ch`.
 pub const PwmCh = extern struct {
     index: u8 = 0,
 };
 
-/// Mirrors `fw_pwm_caps_t` (`has_active_low` uses `u8` to match C `_Bool` width).
+/// Mirrors `fw_pwm_caps` (`has_active_low` uses `u8` to match C `_Bool` width).
 pub const PwmCaps = extern struct {
     channel_count: u8,
     counter_bits: u8,
@@ -27,7 +27,7 @@ pub const PwmCaps = extern struct {
     has_active_low: u8,
 };
 
-/// Mirrors `fw_pwm_iface_t`.
+/// Mirrors `fw_pwm_iface`.
 pub const PwmIface = extern struct {
     get_caps: ?*const fn (?*anyopaque, *PwmCaps) u16,
     open: ?*const fn (?*anyopaque, PwmCh, u32, u8) u16,
@@ -38,7 +38,7 @@ pub const PwmIface = extern struct {
     set_duty: ?*const fn (?*anyopaque, PwmCh, u32) u16,
 };
 
-/// Mirrors `fw_pwm_t` (`bound` uses `u8` to match C `_Bool` width).
+/// Mirrors `fw_pwm` (`bound` uses `u8` to match C `_Bool` width).
 pub const Pwm = extern struct {
     iface: ?*const PwmIface,
     ctx: ?*anyopaque,
@@ -46,7 +46,7 @@ pub const Pwm = extern struct {
     bound: u8,
 };
 
-/// Mirrors `display_backlight_cfg_t`.
+/// Backlight configuration.
 pub const BacklightCfg = extern struct {
     pwm: ?*const Pwm = null,
     set_enable: ?EnableFn = null,
@@ -58,7 +58,7 @@ pub const BacklightCfg = extern struct {
     reserved: u8 = 0,
 };
 
-/// Mirrors `display_backlight_t`.
+/// Backlight handle.
 pub const BacklightDev = extern struct {
     cfg: BacklightCfg = .{},
     initialized: u8 = 0,

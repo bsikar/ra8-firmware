@@ -11,7 +11,7 @@
 const std = @import("std");
 const core_err = @import("fw_core").err;
 
-/// tar_field_const_t: grammar constants for the numeric and pax parsers.
+/// Grammar constants for the numeric and pax parsers.
 const tar_octal_base: u64 = 8;
 const tar_decimal_base: u64 = 10;
 const tar_b256_flag: u8 = 0x80;
@@ -21,7 +21,7 @@ const tar_b256_fit: usize = 8;
 const tar_pax_len_max: usize = 7;
 const tar_chksum_space: u8 = ' ';
 
-/// ra8_tar_layout_t: ustar header layout (POSIX ustar header layout).
+/// Ustar header layout (POSIX ustar header layout).
 pub const tar_off_name: usize = 0;
 pub const tar_len_name: usize = 100;
 pub const tar_off_size: usize = 124;
@@ -35,7 +35,7 @@ pub const tar_off_magic_term: usize = 262;
 pub const tar_off_prefix: usize = 345;
 pub const tar_len_prefix: usize = 155;
 
-/// ra8_tar_type_t: classified member kinds.
+/// Classified member kinds.
 pub const tar_type_file: u8 = 0;
 pub const tar_type_dir: u8 = 1;
 pub const tar_type_pax: u8 = 2;

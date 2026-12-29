@@ -16,7 +16,7 @@ const hal = @import("hal");
 const proto = @import("proto");
 const session = @import("session");
 
-/// Mirrors `ra8_dfu_host_result_t`.
+/// Mirrors `ra8_dfu_host_result`.
 pub const Result = extern struct {
     pid: u32 = 0,
     blocks_ok: u32 = 0,

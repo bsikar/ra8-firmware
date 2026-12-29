@@ -9,43 +9,43 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` values this half of the library can answer with.
+/// `ra8_err` values this half of the library can answer with.
 pub const err_ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_not_supported: u16 = 0x107;
 pub const err_busy: u16 = 0x109;
 pub const err_null_ptr: u16 = 0x504;
 
-/// `display_pixfmt_t`.
+/// Display pixel format.
 pub const pixfmt_rgb565: u8 = 0;
 pub const pixfmt_rgb888: u8 = 1;
 pub const pixfmt_grey4: u8 = 2;
 pub const pixfmt_grey1: u8 = 3;
 
-/// `display_refresh_hint_t`.
+/// Display refresh hint.
 pub const refresh_fast: u8 = 0;
 pub const refresh_quality: u8 = 1;
 pub const refresh_init: u8 = 2;
 
-/// `display_policy_kind_t`. `fast_clean` is also the highest defined value, so
+/// Display policy kind. `fast_clean` is also the highest defined value, so
 /// it doubles as the range gate `display_policy_init` applies.
 pub const policy_fast_only: u8 = 0;
 pub const policy_quality: u8 = 1;
 pub const policy_fast_clean: u8 = 2;
 
-/// `display_turn_event_t`. `chapter` is the highest defined value and doubles
+/// Display turn event. `chapter` is the highest defined value and doubles
 /// as the range gate `display_policy_decide` applies.
 pub const event_open: u8 = 0;
 pub const event_turn: u8 = 1;
 pub const event_chapter: u8 = 2;
 
-/// `display_policy_const_t` clamp bounds. The ceiling is 256, so it does not
+/// Display policy clamp bounds. The ceiling is 256, so it does not
 /// fit a `u8` and the field stays 16-bit exactly as in the C.
 pub const clean_every_default: u16 = 8;
 pub const clean_every_min: u16 = 1;
 pub const clean_every_max: u16 = 256;
 
-/// `display_rect_t`: half-open rectangle in framebuffer coordinates.
+/// Half-open rectangle in framebuffer coordinates.
 pub const Rect = extern struct {
     x: u16 = 0,
     y: u16 = 0,
@@ -56,7 +56,7 @@ pub const Rect = extern struct {
     pub const empty: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
 };
 
-/// `display_caps_t`: what a backend reports after init.
+/// What a backend reports after init.
 pub const Caps = extern struct {
     width_px: u16 = 0,
     height_px: u16 = 0,
@@ -67,7 +67,7 @@ pub const Caps = extern struct {
     continuous_refresh: bool = false,
 };
 
-/// `display_fb_t`: the framebuffer descriptor handed to paint loops.
+/// The framebuffer descriptor handed to paint loops.
 pub const Fb = extern struct {
     pixels: ?*anyopaque = null,
     width_px: u16 = 0,
@@ -76,10 +76,10 @@ pub const Fb = extern struct {
     pixfmt: u8 = 0,
 };
 
-/// `display_policy_t`: caller-owned cadence state. `kind` stays a raw byte,
+/// Caller-owned cadence state. `kind` stays a raw byte,
 /// because a caller's zeroed struct is the only guaranteed initial value and
 /// nothing may assume the byte names a valid enumerator.
-/// The fields of a `display_cfg_t` a panel backend judges, lifted out of the
+/// The fields of a display config a panel backend judges, lifted out of the
 /// pointer so the decision is testable without one. Both backends read the
 /// same six.
 pub const CfgView = struct {
@@ -97,7 +97,7 @@ pub const Policy = extern struct {
     turns_since_clean: u16 = 0,
 };
 
-/// `display_policy_decision_t`: what the app passes to `display_flush`.
+/// What the app passes to `display_flush`.
 pub const Decision = extern struct {
     hint: u8 = 0,
     full_update: bool = false,
@@ -143,7 +143,7 @@ pub const HandleStatus = enum {
 
 /// `internal_validate_handle`, kept in its three-check order: NULL first, then
 /// the init flag, then identity against the one module-static handle. The two
-/// refusals share `k_ra8_err_invalid_arg`, so both arms stay reachable here
+/// refusals share `err_invalid_arg`, so both arms stay reachable here
 /// even though the C collapses them at the call site.
 pub fn handleStatus(handle_is_null: bool, initialized: bool, is_live_handle: bool) HandleStatus {
     if (handle_is_null) return .null_handle;
@@ -172,7 +172,7 @@ pub fn turnEventInRange(event: u8) bool {
 
 /// `internal_decide_fast_clean`'s MC/DC decision:
 /// `(turns_since_clean + 1 >= clean_every) || (event == chapter)`.
-/// The `+ 1` is `uint16_t` arithmetic in the C, so it wraps rather than traps.
+/// The `+ 1` is `u16` arithmetic in the C, so it wraps rather than traps.
 pub fn fastCleanTurn(turns_since_clean: u16, clean_every: u16, event: u8) bool {
     const next: u16 = turns_since_clean +% 1;
     return (next >= clean_every) or (event == event_chapter);
@@ -284,7 +284,7 @@ const internal_tests = struct {
         try std.testing.expect(implementation.fastCleanTurn(7, 8, implementation.event_chapter));
     }
 
-    test "the counter increment wraps the way the C's uint16_t did" {
+    test "the counter increment wraps as u16" {
         try std.testing.expect(!implementation.fastCleanTurn(65535, 8, implementation.event_turn));
         try std.testing.expect(implementation.fastCleanTurn(65535, 8, implementation.event_chapter));
 

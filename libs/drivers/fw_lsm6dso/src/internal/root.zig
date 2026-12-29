@@ -10,7 +10,7 @@
 
 const std = @import("std");
 
-/// Three-axis raw sample (`fw_lsm6dso_xyz_t`).
+/// Three-axis raw sample.
 pub const Xyz = extern struct {
     x: i16 = 0,
     y: i16 = 0,
@@ -126,7 +126,7 @@ pub fn wordsToRead(live: u32, max_words: u32) u32 {
     return if (live > max_words) max_words else live;
 }
 
-/// Byte span of `n_words` FIFO records. Wrapping matches the C's uint32_t
+/// Byte span of `n_words` FIFO records. Wrapping matches the C's u32
 /// multiply; the 10-bit depth field caps the real value at 7161 bytes.
 pub fn fifoTotalBytes(n_words: u32) u32 {
     return n_words * fifo_bytes_word;

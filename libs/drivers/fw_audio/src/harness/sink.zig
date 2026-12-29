@@ -9,7 +9,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t`-compatible status codes matching `libs/drivers/fw_audio/src/abi_types.zig`.
+/// `ra8_err`-compatible status codes matching `libs/drivers/fw_audio/src/abi_types.zig`.
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

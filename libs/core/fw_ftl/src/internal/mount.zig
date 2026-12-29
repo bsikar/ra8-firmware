@@ -12,7 +12,7 @@
 const std = @import("std");
 pub const core = @import("root.zig");
 
-/// `fw_ftl_mount_const_t` and `fw_ftl_mount_state_t`.
+/// `fw_ftl_mount_const` and `fw_ftl_mount_state`.
 pub const mount = struct {
     /// Smallest reserved checkpoint tail, in blocks.
     pub const reserved_tail_min: u32 = 1;
@@ -20,12 +20,12 @@ pub const mount = struct {
     pub const state_cold: State = 0;
     /// A checkpoint was found and loaded, so the mapping resumed.
     pub const state_resumed: State = 1;
-    /// `fw_ftl_mount_state_t` is `enum : uint8_t`, so a caller's state is one
+    /// `fw_ftl_mount_state` is `enum : u8`, so a caller's state is one
     /// byte; a wider store through its pointer overwrites whatever follows it.
     pub const State = u8;
 };
 
-/// The fields of a `fw_ftl_cfg_t` the rules judge, lifted out of the pointer
+/// The fields of a `fw_ftl_cfg` the rules judge, lifted out of the pointer
 /// so the decision is testable without one.
 pub const CfgView = struct {
     has_raw: bool,
@@ -38,7 +38,7 @@ pub const CfgView = struct {
     reserved_tail_blocks: u32,
 };
 
-/// The fields of a mounted `fw_ftl_t` the sync guard judges.
+/// The fields of a mounted `fw_ftl` the sync guard judges.
 pub const HandleView = struct {
     has_raw: bool,
     has_checkpoint: bool,
@@ -71,7 +71,7 @@ pub fn validateCfg(cfg: CfgView) core.Err {
 }
 
 /// Bytes a reserved tail of `blocks` occupies. Widened to 64 bits so a tail no
-/// `uint32_t` byte count could describe is rejected below rather than wrapping
+/// `u32` byte count could describe is rejected below rather than wrapping
 /// into one that looks satisfiable.
 fn tailBytes(blocks: u32, logical_block_bytes: u16) u64 {
     return @as(u64, blocks) * @as(u64, logical_block_bytes);
@@ -328,7 +328,7 @@ test "a checkpoint longer than its tail is refused" {
 }
 
 test "the mount states keep the C's numbering" {
-    // fw_ftl_mount_state_t is `enum : uint8_t`: fw_ftl_mount stores through
+    // fw_ftl_mount_state is `enum : u8`: fw_ftl_mount stores through
     // the caller's one-byte state, so the type must stay one byte wide.
     try std.testing.expectEqual(u8, mount.State);
     try std.testing.expectEqual(@as(mount.State, 0), mount.state_cold);

@@ -3,7 +3,7 @@
 //!
 //! Pure-Zig interface facade for `fw_rng`: the `fw_rng` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_rng_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_rng_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. The one thing this membrane cannot verify is
 //! the fill contract itself (fresh bytes, buffer untouched on error); the
@@ -15,13 +15,13 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_rng_iface_t`: the two ops a chip binding fills.
+/// The two ops a chip binding fills.
 pub const Iface = extern struct {
     fill: ?*const fn (?*anyopaque, ?[*]u8, usize) Err,
     ready: ?*const fn (?*anyopaque, ?*bool) Err,
 };
 
-/// `fw_rng_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Rng = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,

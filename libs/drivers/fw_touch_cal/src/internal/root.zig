@@ -13,20 +13,20 @@
 
 const std = @import("std");
 
-/// Target points the guided run paints (`k_ra8_touch_cal_n_targets`).
+/// Target points the guided run paints.
 pub const n_targets: u8 = 5;
 /// Fewest sample pairs that still pin a unique solve (`..._min_targets`).
 pub const min_targets: u8 = 3;
-/// Most sample pairs the fit accepts (`k_ra8_touch_cal_max_targets`).
+/// Most sample pairs the fit accepts.
 pub const max_targets: u8 = 5;
-/// Serialised blob size in bytes (`k_ra8_touch_cal_blob_size`).
+/// Serialised blob size in bytes.
 pub const blob_size: usize = 36;
-/// On-storage format version (`k_ra8_touch_cal_storage_version`).
+/// On-storage format version.
 pub const storage_version: u8 = 1;
 /// Affine coefficients in a matrix, and floats in the serialised blob.
 const n_coeffs: usize = 6;
 
-/// Byte offsets inside the serialised blob (`fw_touch_cal_layout_t`).
+/// Byte offsets inside the serialised blob.
 const offset = struct {
     pub const magic: usize = 0;
     pub const version: usize = 4;
@@ -35,7 +35,7 @@ const offset = struct {
     pub const crc32: usize = 32;
 };
 
-/// `'TCAL'`, the blob's leading magic word (`fw_touch_cal_magic_t`).
+/// `'TCAL'`, the blob's leading magic word.
 const magic = [4]u8{ 0x54, 0x43, 0x41, 0x4C };
 
 /// Reserved bytes between the version and the coefficients; always zero.
@@ -55,7 +55,7 @@ const min_det: f32 = 1.0e-3;
 /// Round-to-nearest bias applied before truncating a mapped float to a pixel.
 const round_bias: f32 = 0.5;
 
-/// One integer coordinate pair (`fw_touch_cal_point_t`).
+/// One integer coordinate pair.
 ///
 /// Components are `i32` so an intermediate that lands off-panel does not wrap
 /// before the clip in `applyMatrix` gets to it.
@@ -65,7 +65,7 @@ pub const Point = extern struct {
 };
 
 /// 2-D affine transform `screen = [a b; d e] * raw + [c; f]`
-/// (`fw_touch_cal_matrix_t`).
+///.
 pub const Matrix = extern struct {
     a: f32 = 0,
     b: f32 = 0,
@@ -128,7 +128,7 @@ fn unpackLe32(src: *const [4]u8) u32 {
 }
 
 /// The eleven running sums that assemble the normal equations
-/// (`internal_lsq_sums_t`).
+/// Least-squares accumulator sums.
 const Sums = struct {
     sx: f32 = 0,
     sy: f32 = 0,
@@ -349,11 +349,11 @@ pub fn deserialize(src: []const u8) DecodeError!Matrix {
 }
 
 comptime {
-    if (@sizeOf(Point) != 8) @compileError("fw_touch_cal_point_t size");
-    if (@offsetOf(Point, "y") != 4) @compileError("fw_touch_cal_point_t y offset");
-    if (@sizeOf(Matrix) != 24) @compileError("fw_touch_cal_matrix_t size");
-    if (@offsetOf(Matrix, "f") != 20) @compileError("fw_touch_cal_matrix_t f offset");
-    if (offset.crc32 + 4 != blob_size) @compileError("k_ra8_touch_cal_blob_size");
+    if (@sizeOf(Point) != 8) @compileError("Point size");
+    if (@offsetOf(Point, "y") != 4) @compileError("Point y offset");
+    if (@sizeOf(Matrix) != 24) @compileError("Matrix size");
+    if (@offsetOf(Matrix, "f") != 20) @compileError("Matrix f offset");
+    if (offset.crc32 + 4 != blob_size) @compileError("blob_size");
     if (offset.coeffs + (n_coeffs * 4) != offset.crc32) @compileError("coefficient span");
 }
 

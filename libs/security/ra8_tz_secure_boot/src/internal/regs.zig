@@ -45,7 +45,7 @@ pub const Psar = struct {
     pub const readback_spins: u32 = 1000;
 };
 
-/// `ra8_err_t` is `enum : uint16_t`.
+/// `ra8_err` is `enum : u16`.
 pub const ErrCode = u16;
 
 /// Error codes shared with `fw_core.err`.

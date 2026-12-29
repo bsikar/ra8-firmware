@@ -20,7 +20,7 @@ pub const err = types.err;
 
 pub const tag = "fw_widget";
 
-/// Main axis a container stacks along (`fw_widget_axis_t`).
+/// Main axis a container stacks along.
 pub const Axis = enum(u8) {
     col = 0,
     row = 1,
@@ -37,7 +37,7 @@ pub const box = struct {
     pub const leaf: u8 = 3;
 };
 
-/// One node of a box tree (`fw_box_t`). `rect` is the layout output.
+/// One node of a box tree. `rect` is the layout output.
 pub const Box = extern struct {
     kind: u8 = 0,
     grid_cols: u8 = 0,
@@ -54,7 +54,7 @@ pub const Box = extern struct {
     rect: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
 };
 
-/// Append-only builder over caller-owned node storage (`fw_box_tree_t`).
+/// Append-only builder over caller-owned node storage.
 pub const BoxTree = extern struct {
     nodes: ?[*]Box = null,
     cap: u16 = 0,
@@ -137,30 +137,30 @@ pub const RealSeams = struct {
 };
 
 comptime {
-    if (@sizeOf(Box) != 48) @compileError("fw_box_t size");
-    if (@alignOf(Box) != 4) @compileError("fw_box_t alignment");
-    if (@offsetOf(Box, "kind") != 0) @compileError("fw_box_t kind offset");
-    if (@offsetOf(Box, "grid_cols") != 1) @compileError("fw_box_t grid_cols offset");
-    if (@offsetOf(Box, "fixed") != 2) @compileError("fw_box_t fixed offset");
-    if (@offsetOf(Box, "flex") != 4) @compileError("fw_box_t flex offset");
-    if (@offsetOf(Box, "pad") != 6) @compileError("fw_box_t pad offset");
-    if (@offsetOf(Box, "gap") != 8) @compileError("fw_box_t gap offset");
-    if (@offsetOf(Box, "fill") != 12) @compileError("fw_box_t fill offset");
-    if (@offsetOf(Box, "border") != 16) @compileError("fw_box_t border offset");
-    if (@offsetOf(Box, "border_w") != 20) @compileError("fw_box_t border_w offset");
-    if (@offsetOf(Box, "tag") != 22) @compileError("fw_box_t tag offset");
-    if (@offsetOf(Box, "first_child") != 24) @compileError("fw_box_t first_child offset");
-    if (@offsetOf(Box, "next") != 28) @compileError("fw_box_t next offset");
-    if (@offsetOf(Box, "rect") != 32) @compileError("fw_box_t rect offset");
+    if (@sizeOf(Box) != 48) @compileError("Box size");
+    if (@alignOf(Box) != 4) @compileError("Box alignment");
+    if (@offsetOf(Box, "kind") != 0) @compileError("Box kind offset");
+    if (@offsetOf(Box, "grid_cols") != 1) @compileError("Box grid_cols offset");
+    if (@offsetOf(Box, "fixed") != 2) @compileError("Box fixed offset");
+    if (@offsetOf(Box, "flex") != 4) @compileError("Box flex offset");
+    if (@offsetOf(Box, "pad") != 6) @compileError("Box pad offset");
+    if (@offsetOf(Box, "gap") != 8) @compileError("Box gap offset");
+    if (@offsetOf(Box, "fill") != 12) @compileError("Box fill offset");
+    if (@offsetOf(Box, "border") != 16) @compileError("Box border offset");
+    if (@offsetOf(Box, "border_w") != 20) @compileError("Box border_w offset");
+    if (@offsetOf(Box, "tag") != 22) @compileError("Box tag offset");
+    if (@offsetOf(Box, "first_child") != 24) @compileError("Box first_child offset");
+    if (@offsetOf(Box, "next") != 28) @compileError("Box next offset");
+    if (@offsetOf(Box, "rect") != 32) @compileError("Box rect offset");
 
     const ptr = @sizeOf(usize);
-    if (@offsetOf(BoxTree, "nodes") != 0) @compileError("fw_box_tree_t nodes offset");
-    if (@offsetOf(BoxTree, "cap") != ptr) @compileError("fw_box_tree_t cap offset");
-    if (@offsetOf(BoxTree, "count") != ptr + 2) @compileError("fw_box_tree_t count offset");
+    if (@offsetOf(BoxTree, "nodes") != 0) @compileError("BoxTree nodes offset");
+    if (@offsetOf(BoxTree, "cap") != ptr) @compileError("BoxTree cap offset");
+    if (@offsetOf(BoxTree, "count") != ptr + 2) @compileError("BoxTree count offset");
 
-    if (@sizeOf(Axis) != 1) @compileError("fw_widget_axis_t width");
-    if (@backingInt(Axis.col) != 0) @compileError("fw_widget_axis_t col value");
-    if (@backingInt(Axis.row) != 1) @compileError("fw_widget_axis_t row value");
+    if (@sizeOf(Axis) != 1) @compileError("Axis width");
+    if (@backingInt(Axis.col) != 0) @compileError("Axis col value");
+    if (@backingInt(Axis.row) != 1) @compileError("Axis row value");
 }
 
 pub fn rectEmpty(r: Rect) bool {

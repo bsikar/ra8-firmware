@@ -16,9 +16,9 @@ const Limits = vocab.Limits;
 const Slot = pool.Slot;
 
 comptime {
-    // `fw_psa_key_attr_t` is `{ uint8_t, uint8_t, uint32_t }` in the header.
-    if (@sizeOf(vocab.KeyAttr) != 8) @compileError("fw_psa_key_attr_t must be 8 bytes");
-    if (@alignOf(vocab.KeyAttr) != 4) @compileError("fw_psa_key_attr_t must be 4-aligned");
+    // `fw_psa_key_attr` is `{ u8, u8, u32 }` in the header.
+    if (@sizeOf(vocab.KeyAttr) != 8) @compileError("KeyAttr must be 8 bytes");
+    if (@alignOf(vocab.KeyAttr) != 4) @compileError("KeyAttr must be 4-aligned");
     if (@offsetOf(vocab.KeyAttr, "usage") != 4) @compileError("usage must sit at offset 4");
 }
 

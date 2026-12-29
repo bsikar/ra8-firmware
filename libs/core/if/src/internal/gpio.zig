@@ -3,12 +3,12 @@
 //!
 //! Pure-Zig interface facade for `fw_gpio`: the `fw_gpio` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_gpio_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_gpio_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Pin numbers are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
 //! `err_not_found` for a pin it does not carry. Direction is the one
-//! thing the membrane refuses on its own account: a zeroed `fw_gpio_pin_cfg_t`
+//! thing the membrane refuses on its own account: a zeroed `fw_gpio_pin_cfg`
 //! is the shape a caller gets by forgetting to fill one in, and answering it
 //! would hide that mistake. The pull's `none` is a real answer and passes.
 
@@ -17,7 +17,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_gpio_direction_t`, `uint8_t`-backed as the header declares it.
+/// `fw_gpio_direction`, `u8`-backed as the header declares it.
 pub const Direction = struct {
     pub const none: u8 = 0;
     pub const input: u8 = 1;
@@ -25,7 +25,7 @@ pub const Direction = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_gpio_pull_t`, `uint8_t`-backed as the header declares it.
+/// `fw_gpio_pull`, `u8`-backed as the header declares it.
 pub const Pull = struct {
     pub const none: u8 = 0;
     pub const up: u8 = 1;
@@ -33,27 +33,27 @@ pub const Pull = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_gpio_pin_cfg_t`: direction and pull for one pin.
+/// Direction and pull for one pin.
 pub const PinCfg = extern struct {
     direction: u8 = 0,
     pull: u8 = 0,
 };
 
-/// `fw_gpio_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     configure: ?*const fn (?*anyopaque, u16, PinCfg) Err,
     write: ?*const fn (?*anyopaque, u16, bool) Err,
     read: ?*const fn (?*anyopaque, u16, ?*bool) Err,
 };
 
-/// `fw_gpio_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Gpio = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,
 };
 
-// The header pins both enumerations and the handle's flag to plain C uint8_t
+// The header pins both enumerations and the handle's flag to plain C u8
 // and C bool; both are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(PinCfg) == 2);

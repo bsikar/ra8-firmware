@@ -20,7 +20,7 @@ pub const tone = tone_impl;
 /// The committed blue-noise threshold texture.
 pub const mask = @import("dither_mask.zig").mask;
 
-/// `fw_gfx_dither_const_t` and `fw_gfx_dither_scale_t`.
+/// `fw_gfx_dither_const` and `fw_gfx_dither_scale`.
 pub const dither = struct {
     pub const levels: u8 = 16;
     pub const step: u8 = 17;

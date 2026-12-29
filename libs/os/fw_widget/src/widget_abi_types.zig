@@ -3,28 +3,28 @@
 //!
 //! The widget tree's published C types, mirrored once for every leaf-widget
 //! membrane in this archive: the widget instance, its vtable, the input event,
-//! the refresh hint, and the two `ra8_err_t` values a bind guard answers with.
+//! the refresh hint, and the two `ra8_err` values a bind guard answers with.
 //!
 //! Each concrete widget owns its own descriptor struct in its own file; what
 //! lives here is only what all of them share, so porting the next translation
-//! unit does not re-declare `fw_widget_t` a tenth time.
+//! unit does not re-declare `fw_widget` a tenth time.
 
 const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 const paint_abi = @import("widget_paint.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = paint_abi.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = paint_abi.Alignment;
-/// Pixel format selector of the published ABI (`fw_widget_pixel_format_t`).
+/// Pixel format selector of the published ABI.
 pub const PixelFormat = paint_abi.PixelFormat;
-/// Per-canvas capability descriptor of the published ABI (`fw_widget_canvas_caps_t`).
+/// Per-canvas capability descriptor of the published ABI.
 pub const CanvasCaps = paint_abi.CanvasCaps;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = paint_abi.Paint;
 
-/// The `ra8_err_t` values these membranes answer with.
+/// The `ra8_err` values these membranes answer with.
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -44,14 +44,14 @@ pub fn refuseNull(tag: [*:0]const u8, message: [*:0]const u8) u16 {
     return err.null_ptr;
 }
 
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = enum(u8) {
     none = 0,
     fast = 1,
     quality = 2,
 };
 
-/// Input event kind of the published ABI (`fw_widget_ev_kind_t`).
+/// Input event kind of the published ABI.
 pub const EventKind = enum(u8) {
     touch = 0,
     button = 1,
@@ -60,7 +60,7 @@ pub const EventKind = enum(u8) {
 /// Semantic action supplied by the keyboard model to an editable field.
 pub const KeyAction = enum(u8) { character = 0, space = 1, backspace = 2, enter = 3, other = 4 };
 
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = extern struct {
     kind: EventKind,
     reserved: u8,
@@ -69,7 +69,7 @@ pub const Event = extern struct {
     y: i32,
 };
 
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`). Every member
+/// Behaviour table of the published ABI. Every member
 /// is optional because a vtable leaves out whatever its widget does not do.
 pub const Vtable = extern struct {
     measure: ?*const fn (
@@ -83,7 +83,7 @@ pub const Vtable = extern struct {
     on_input: ?*const fn (w: *Widget, event: *const Event) bool,
 };
 
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = extern struct {
     vt: ?*const Vtable = null,
     ctx: ?*anyopaque = null,
@@ -116,34 +116,34 @@ pub fn fw_widget_invalidate(w: *Widget, refresh: Refresh) u16 {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@sizeOf(Event) != 12) @compileError("fw_widget_event_t size");
-    if (@alignOf(Event) != 4) @compileError("fw_widget_event_t alignment");
-    if (@offsetOf(Event, "kind") != 0) @compileError("fw_widget_event_t kind offset");
-    if (@offsetOf(Event, "button_id") != 2) @compileError("fw_widget_event_t button_id offset");
-    if (@offsetOf(Event, "x") != 4) @compileError("fw_widget_event_t x offset");
-    if (@offsetOf(Event, "y") != 8) @compileError("fw_widget_event_t y offset");
+    if (@sizeOf(Event) != 12) @compileError("Event size");
+    if (@alignOf(Event) != 4) @compileError("Event alignment");
+    if (@offsetOf(Event, "kind") != 0) @compileError("Event kind offset");
+    if (@offsetOf(Event, "button_id") != 2) @compileError("Event button_id offset");
+    if (@offsetOf(Event, "x") != 4) @compileError("Event x offset");
+    if (@offsetOf(Event, "y") != 8) @compileError("Event y offset");
 
-    if (@sizeOf(EventKind) != 1) @compileError("fw_widget_ev_kind_t width");
-    if (@backingInt(EventKind.touch) != 0) @compileError("fw_widget_ev_kind_t touch value");
-    if (@backingInt(EventKind.button) != 1) @compileError("fw_widget_ev_kind_t button value");
+    if (@sizeOf(EventKind) != 1) @compileError("EventKind width");
+    if (@backingInt(EventKind.touch) != 0) @compileError("EventKind touch value");
+    if (@backingInt(EventKind.button) != 1) @compileError("EventKind button value");
 
-    if (@sizeOf(Refresh) != 1) @compileError("fw_widget_refresh_t width");
-    if (@backingInt(Refresh.fast) != 1) @compileError("fw_widget_refresh_t fast value");
-    if (@backingInt(Refresh.quality) != 2) @compileError("fw_widget_refresh_t quality value");
+    if (@sizeOf(Refresh) != 1) @compileError("Refresh width");
+    if (@backingInt(Refresh.fast) != 1) @compileError("Refresh fast value");
+    if (@backingInt(Refresh.quality) != 2) @compileError("Refresh quality value");
 
-    if (@sizeOf(Vtable) != 3 * ptr) @compileError("fw_widget_vtable_t size");
-    if (@offsetOf(Vtable, "measure") != 0) @compileError("fw_widget_vtable_t measure offset");
-    if (@offsetOf(Vtable, "render") != ptr) @compileError("fw_widget_vtable_t render offset");
-    if (@offsetOf(Vtable, "on_input") != 2 * ptr) @compileError("fw_widget_vtable_t on_input offset");
+    if (@sizeOf(Vtable) != 3 * ptr) @compileError("Vtable size");
+    if (@offsetOf(Vtable, "measure") != 0) @compileError("Vtable measure offset");
+    if (@offsetOf(Vtable, "render") != ptr) @compileError("Vtable render offset");
+    if (@offsetOf(Vtable, "on_input") != 2 * ptr) @compileError("Vtable on_input offset");
 
-    if (@alignOf(Widget) != @alignOf(usize)) @compileError("fw_widget_t alignment");
-    if (@offsetOf(Widget, "vt") != 0) @compileError("fw_widget_t vt offset");
-    if (@offsetOf(Widget, "ctx") != ptr) @compileError("fw_widget_t ctx offset");
-    if (@offsetOf(Widget, "rect") != 2 * ptr) @compileError("fw_widget_t rect offset");
-    if (@offsetOf(Widget, "fixed") != 2 * ptr + 16) @compileError("fw_widget_t fixed offset");
-    if (@offsetOf(Widget, "flex") != 2 * ptr + 18) @compileError("fw_widget_t flex offset");
-    if (@offsetOf(Widget, "action_id") != 2 * ptr + 20) @compileError("fw_widget_t action_id offset");
-    if (@offsetOf(Widget, "refresh") != 2 * ptr + 22) @compileError("fw_widget_t refresh offset");
-    if (@offsetOf(Widget, "visible") != 2 * ptr + 23) @compileError("fw_widget_t visible offset");
-    if (@offsetOf(Widget, "dirty") != 2 * ptr + 24) @compileError("fw_widget_t dirty offset");
+    if (@alignOf(Widget) != @alignOf(usize)) @compileError("Widget alignment");
+    if (@offsetOf(Widget, "vt") != 0) @compileError("Widget vt offset");
+    if (@offsetOf(Widget, "ctx") != ptr) @compileError("Widget ctx offset");
+    if (@offsetOf(Widget, "rect") != 2 * ptr) @compileError("Widget rect offset");
+    if (@offsetOf(Widget, "fixed") != 2 * ptr + 16) @compileError("Widget fixed offset");
+    if (@offsetOf(Widget, "flex") != 2 * ptr + 18) @compileError("Widget flex offset");
+    if (@offsetOf(Widget, "action_id") != 2 * ptr + 20) @compileError("Widget action_id offset");
+    if (@offsetOf(Widget, "refresh") != 2 * ptr + 22) @compileError("Widget refresh offset");
+    if (@offsetOf(Widget, "visible") != 2 * ptr + 23) @compileError("Widget visible offset");
+    if (@offsetOf(Widget, "dirty") != 2 * ptr + 24) @compileError("Widget dirty offset");
 }

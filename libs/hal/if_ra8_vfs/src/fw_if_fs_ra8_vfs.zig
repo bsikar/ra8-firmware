@@ -59,7 +59,7 @@ pub const TransactionIface = extern struct {
     abort: ?*const fn (?*anyopaque, ?*anyopaque) u16,
 };
 
-/// fw_fs_file_t.
+/// ABI type `File`.
 pub const File = extern struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
@@ -68,31 +68,31 @@ pub const File = extern struct {
     is_open: bool = false,
 };
 
-/// fw_fs_validate_fn_t.
+/// ABI type `ValidateFn`.
 pub const ValidateFn = *const fn (?*anyopaque, *File) u16;
 
-/// fw_fs_namespace_t.
+/// ABI type `Namespace`.
 pub const Namespace = extern struct {
     iface: ?*const NamespaceIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_stream_port_t.
+/// ABI type `StreamPort`.
 pub const StreamPort = extern struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_transaction_port_t.
+/// ABI type `TransactionPort`.
 pub const TransactionPort = extern struct {
     iface: ?*const TransactionIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_t, one complete composition-root binding.
+/// fw_fs, one complete composition-root binding.
 pub const Fs = extern struct {
     names: Namespace = .{},
     streams: StreamPort = .{},
@@ -100,14 +100,14 @@ pub const Fs = extern struct {
     caps: core.Caps = .{},
 };
 
-/// fw_fs_ra8_vfs_cfg_t.
+/// ABI type `Config`.
 pub const Config = extern struct {
     mount_name: ?[*:0]const u8 = null,
     mount: ?*Mount = null,
     removable_media: bool = false,
 };
 
-/// fw_fs_ra8_vfs_state_t, the caller-owned adapter context.
+/// fw_fs_ra8_vfs_state, the caller-owned adapter context.
 pub const State = extern struct {
     mount_name: [core.io_vfs_name_max]u8 = @splat(0),
     path_a: [core.full_path_cap]u8 = @splat(0),

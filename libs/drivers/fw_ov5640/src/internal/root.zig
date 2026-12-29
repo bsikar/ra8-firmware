@@ -133,7 +133,7 @@ pub const delay = struct {
 /// The two legal seven-bit SCCB addresses, in probe order.
 pub const addresses = [2]u8{ 0x3C, 0x3D };
 
-/// Expected combined chip identifier (`k_ra8_ov5640_chip_id`).
+/// Expected combined chip identifier.
 pub const chip_id: u16 = 0x5640;
 
 /// Highest legal raw JPEG quantization scale (`CTRL07` bits [5:0]).
@@ -141,7 +141,7 @@ const quant_scale_max: u8 = 0x3F;
 /// Vendor reset-scale value programmed by the JPEG overlay.
 const quant_scale_default: u8 = 0x0C;
 
-/// Validated output modes (`fw_ov5640_mode_t`).
+/// Validated output modes.
 const mode_vga_uyvy: u8 = 0;
 /// Sensor-encoded VGA JPEG stream.
 const mode_vga_jpeg: u8 = 1;
@@ -522,7 +522,7 @@ pub const JpegStatusRaw = struct {
     timing_ctrl21: u8 = 0,
 };
 
-/// `fw_ov5640_jpeg_status_t`: the caller-owned status snapshot.
+/// The caller-owned status snapshot.
 pub const JpegStatus = extern struct {
     encoded_bytes: u32 = 0,
     compression_width: u16 = 0,
@@ -537,7 +537,7 @@ pub const JpegStatus = extern struct {
 };
 
 comptime {
-    // Header order, 4-byte alignment from the leading uint32_t.
+    // Header order, 4-byte alignment from the leading u32.
     std.debug.assert(@sizeOf(JpegStatus) == 16);
     std.debug.assert(@alignOf(JpegStatus) == 4);
     std.debug.assert(@offsetOf(JpegStatus, "encoded_bytes") == 0);

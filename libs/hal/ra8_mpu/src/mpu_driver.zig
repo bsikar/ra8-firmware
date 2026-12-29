@@ -26,7 +26,7 @@ pub const Region = implementation.Region;
 /// Whole-MPU static configuration.
 pub const Config = implementation.Config;
 
-/// Subset of `ra8_err_t` this library returns.
+/// Subset of `ra8_err` this library returns.
 pub const MpuError = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,

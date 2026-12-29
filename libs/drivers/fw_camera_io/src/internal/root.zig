@@ -9,7 +9,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` values this bridge can produce on its own. Anything else the
+/// `ra8_err` values this bridge can produce on its own. Anything else the
 /// codec or the sink returns is forwarded untouched.
 pub const err = struct {
     pub const ok: u16 = 0;
@@ -17,7 +17,7 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `fw_camera_format_t`, an explicitly-sized C enum.
+/// `fw_camera_format`, an explicitly-sized C enum.
 pub const Format = enum(u8) {
     rgb888 = 0,
     uyvy422 = 1,
@@ -25,13 +25,13 @@ pub const Format = enum(u8) {
     _,
 };
 
-/// `fw_camera_buffer_t`: caller-owned writable storage the codec may use.
+/// Caller-owned writable storage the codec may use.
 pub const Buffer = extern struct {
     data: ?[*]u8 = null,
     capacity: u32 = 0,
 };
 
-/// `fw_camera_frame_t`: immutable view of one captured or encoded image.
+/// Immutable view of one captured or encoded image.
 /// `data` is borrowed and may alias the input for a passthrough codec.
 pub const Frame = extern struct {
     data: ?[*]const u8 = null,

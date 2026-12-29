@@ -19,19 +19,19 @@ const std = @import("std");
 pub const block_bytes: u32 = 64;
 /// Maximum DFU slot body bytes (444 KiB slot less 32B header).
 pub const slot_img_max: u32 = 0x0006_EFE0;
-/// `k_ra8_err_invalid_arg`.
+/// Invalid-argument status code (`0x103`).
 pub const err_invalid_arg: u16 = 0x103;
-/// `k_ra8_err_invalid_size`.
+/// Invalid-size status code (`0x105`).
 pub const err_invalid_size: u16 = 0x105;
 const err_invalid_state_val: u16 = 0x104;
 /// MRAM programs whole 32-byte pages.
 const page_mask: u32 = 0x1F;
 /// MRAM's erased value, used to pad a short final block.
 const erased_byte: u8 = 0xFF;
-/// `k_ra8_ok`.
+/// Success status code (`0`).
 pub const ok: u16 = 0;
 
-/// The C `ra8_dfu_slot_t` values a device may target.
+/// The C `ra8_dfu_slot` values a device may target.
 pub const Slot = enum(u8) {
     a = 0,
     b = 1,

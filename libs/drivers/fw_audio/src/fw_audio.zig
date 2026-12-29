@@ -5,7 +5,7 @@
 //! `ra8_audio_*` symbols behind the exported ABI, mirrors the
 //! private backend vtable for the Zig audio backends (the
 //! host suite includes it to build its own fake backend), and translates the
-//! pure policy in `internal/root.zig` into `ra8_err_t` values.
+//! pure policy in `internal/root.zig` into `ra8_err` values.
 
 const std = @import("std");
 pub const types = @import("audio_abi_types");
@@ -47,7 +47,7 @@ comptime {
     std.debug.assert(@offsetOf(Source, "ctx") == ptr_bytes);
 }
 
-/// Frame-validation faults to `ra8_err_t`, matching the C exactly: an absent
+/// Frame-validation faults to `ra8_err`, matching the C exactly: an absent
 /// sample pointer is `null_ptr`, bad scalar metadata is `invalid_arg`, and a
 /// byte count that disagrees with the geometry is `invalid_size`.
 pub fn frameErr(fault: core.FrameFault) u16 {

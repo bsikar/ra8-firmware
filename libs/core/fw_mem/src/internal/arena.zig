@@ -17,13 +17,13 @@ const std = @import("std");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
-/// `fw_arena_limits_t`.
+/// ABI type `Limits`.
 pub const Limits = struct {
     /// `Limits.slot_cap`: largest slot count `carveAll` accepts.
     pub const slot_cap: u32 = 16;
 };
 
-/// `fw_arena_t`, field for field.
+/// `fw_arena`, field for field.
 pub const Arena = extern struct {
     base: ?[*]u8 = null,
     size: u32 = 0,
@@ -43,7 +43,7 @@ pub const Arena = extern struct {
     }
 };
 
-/// One named sub-block of a multi-slot workspace carve: `fw_arena_slot_t`.
+/// One named sub-block of a multi-slot workspace carve: `fw_arena_slot`.
 ///
 /// `alignment` is the field C spells `align`, which is a keyword here. The
 /// layout is positional and asserted below, so the rename cannot drift.
@@ -65,7 +65,7 @@ fn isPow2(v: u32) bool {
 }
 
 /// Round `addr` up to `alignment`, or null when the rounding leaves the
-/// address space. The C formed this sum in `uintptr_t` and relied on it not
+/// address space. The C formed this sum in `usize` and relied on it not
 /// overflowing; saying so explicitly costs one branch and removes the UB.
 fn alignUp(addr: usize, alignment: u32) ?usize {
     const mask: usize = @as(usize, alignment) - 1;
@@ -435,7 +435,7 @@ const unit_tests = struct {
         try testing.expectEqual(@as(u32, 0), a.used);
     }
 
-    test "the layout matches fw_arena.h" {
+    test "Arena layout matches expected ABI geometry" {
         // Field for field with the C struct: a pointer, then three u32. Asserting
         // the offsets rather than @sizeOf is what makes this hold on both the
         // 64-bit host (where the tail pads to the pointer's alignment) and the

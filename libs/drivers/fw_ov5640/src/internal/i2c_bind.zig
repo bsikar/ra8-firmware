@@ -11,7 +11,7 @@
 const std = @import("std");
 
 /// Wire sizes the binder stages on the stack, matching
-/// `k_ra8_ov5640_i2c_reg_bytes` and `k_ra8_ov5640_i2c_frame_bytes`.
+/// I2C wire register-address and frame byte counts.
 pub const wire = struct {
     /// SCCB register pointer width.
     pub const reg_bytes: usize = 2;

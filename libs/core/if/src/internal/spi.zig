@@ -3,13 +3,13 @@
 //!
 //! Pure-Zig interface facade for `fw_spi`: the `fw_spi` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_spi_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_spi_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Device indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
 //! `err_not_found` for one it does not carry. The line description is
 //! the one thing the membrane refuses on its own account: a zero clock is not
-//! a clock, and a zeroed `fw_spi_config_t` is the shape a caller gets by
+//! a clock, and a zeroed `fw_spi_config` is the shape a caller gets by
 //! forgetting to fill one in.
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_spi_mode_t`, `uint8_t`-backed as the header declares it.
+/// `fw_spi_mode`, `u8`-backed as the header declares it.
 pub const Mode = struct {
     pub const none: u8 = 0;
     pub const mode_0: u8 = 1;
@@ -27,20 +27,20 @@ pub const Mode = struct {
     pub const count: u8 = 5;
 };
 
-/// `fw_spi_config_t`: clock ceiling and clock phase mode.
+/// Clock ceiling and clock phase mode.
 pub const Config = extern struct {
     clock_hz: u32 = 0,
     mode: u8 = 0,
 };
 
-/// `fw_spi_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) Err,
     exchange: ?*const fn (?*anyopaque, u8, ?[*]const u8, ?[*]u8, usize) Err,
 };
 
-/// `fw_spi_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Spi = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
@@ -48,7 +48,7 @@ pub const Spi = extern struct {
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C
-// uint32_t/uint8_t and C bool; both are load-bearing for the layouts above.
+// u32/u8 and C bool; both are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(Config) == 8);
     std.debug.assert(@sizeOf(bool) == 1);

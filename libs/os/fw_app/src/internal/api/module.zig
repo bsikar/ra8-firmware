@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The module's side of `fw_app_api_t`: a typed surface of thin shims, each
+//! The module's side of `fw_app_api`: a typed surface of thin shims, each
 //! forwarding via the RMOD SVC #2 `app_request` syscall (or a fake request
 //! handler injected in host tests). Nothing here runs kernel code or knows a
 //! kernel address.

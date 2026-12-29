@@ -1312,7 +1312,7 @@ var reset_hook_calls: usize = 0;
 
 /// The archive's weak default lives in `src/reset_hook.zig`, its own object, so
 /// this strong definition is what the membrane reaches, exactly as the override
-/// in `tests/misc/src/test_ra8_ota.c` does in the C build.
+/// in the OTA host tests does.
 fn testResetHook() void {
     reset_hook_calls += 1;
 }

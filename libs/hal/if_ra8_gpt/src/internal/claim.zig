@@ -11,7 +11,7 @@ const Err = @import("err").Err;
 /// GPT320..GPT329, the channel count both adapters expose.
 pub const channel_count: u8 = 10;
 
-/// `fw_gpt_ra8_owner_t`.
+/// ABI type `Owner`.
 pub const Owner = enum(u8) {
     none = 0,
     timer = 1,

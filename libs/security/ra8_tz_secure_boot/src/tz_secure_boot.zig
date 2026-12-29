@@ -7,7 +7,7 @@
 //! decisions live in `src/internal/`; what this file adds is the register
 //! stores, the driver calls and the protection-gate discipline that a host
 //! test cannot exercise. Each export is the C prototype's shape exactly:
-//! `ra8_err_t` is `u16` (`enum : uint16_t`), and a pointer the caller may pass
+//! `ra8_err` is `u16` (`enum : u16`), and a pointer the caller may pass
 //! as NULL is an optional so the null check cannot be forgotten.
 
 const std = @import("std");

@@ -7,8 +7,8 @@
 //!
 //! The keyboard draws a key grid and routes a tap into it, but it never links
 //! `fw_keyboard`: the layout engine arrives through the injected
-//! `fw_widget_keyboard_ops_t` seam (`count` / `key_info` / `hit` / `apply`),
-//! exactly as pixels arrive through `fw_widget_paint_t`. So this file owns
+//! `fw_widget_keyboard_ops` seam (`count` / `key_info` / `hit` / `apply`),
+//! exactly as pixels arrive through `fw_widget_paint`. So this file owns
 //! only two decisions: what one key looks like, and what a tap does.
 //!
 //! Like every leaf so far it routes to key *indices*, not to child widgets:
@@ -19,26 +19,26 @@ pub const types = @import("widget_abi_types.zig");
 const paint_ops = @import("paint_ops.zig");
 const text_field_abi = @import("widget_text_field.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 pub const KeyAction = types.KeyAction;
 pub const text_field = text_field_abi;
 
 /// Key indices the seam can answer with.
 pub const key = struct {
-    /// `k_ra8_widget_key_no_hit`: the tap landed on a gap or off the grid.
+    /// Sentinel: the tap landed on a gap or off the grid.
     pub const no_hit: u8 = 255;
     /// `glyph == 0`: this key carries a label, not a character.
     pub const no_glyph: u8 = 0;
@@ -53,7 +53,7 @@ pub const geometry = struct {
 const tag = "fw_widget_keyboard";
 
 /// One key's drawable geometry plus glyph, filled by the seam
-/// (`fw_widget_key_info_t`). `glyph` is mirrored as a byte rather than
+///. `glyph` is mirrored as a byte rather than
 /// `c_char` so the copy into the draw buffer stays signedness-free; the C
 /// field is one `char` either way.
 pub const KeyInfo = extern struct {
@@ -65,7 +65,7 @@ pub const KeyInfo = extern struct {
     action: KeyAction = .other,
 };
 
-/// The injected keyboard-engine seam (`fw_widget_keyboard_ops_t`). Every
+/// The injected keyboard-engine seam. Every
 /// callback is optional: an app that binds none leaves the widget inert but
 /// still well-behaved, which is what the implementation nullptr checks buy.
 pub const Ops = extern struct {
@@ -76,7 +76,7 @@ pub const Ops = extern struct {
     apply: ?*const fn (user: ?*anyopaque, idx: u8) bool,
 };
 
-/// Caller-owned keyboard descriptor (`fw_widget_keyboard_t`).
+/// Caller-owned keyboard descriptor.
 pub const Keyboard = extern struct {
     paint: ?*const Paint,
     ops: ?*const Ops,
@@ -188,36 +188,36 @@ pub fn fw_widget_keyboard_init(w: ?*Widget, kbd: ?*Keyboard) u16 {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@offsetOf(KeyInfo, "rect") != 0) @compileError("fw_widget_key_info_t rect offset");
-    if (@offsetOf(KeyInfo, "label") != 16) @compileError("fw_widget_key_info_t label offset");
-    if (@offsetOf(KeyInfo, "glyph") != 16 + ptr) @compileError("fw_widget_key_info_t glyph offset");
-    if (@offsetOf(KeyInfo, "pad0") != 17 + ptr) @compileError("fw_widget_key_info_t pad0 offset");
-    if (@offsetOf(KeyInfo, "pad1") != 18 + ptr) @compileError("fw_widget_key_info_t pad1 offset");
-    if (@offsetOf(KeyInfo, "action") != 20 + ptr) @compileError("fw_widget_key_info_t action offset");
-    if (@alignOf(KeyInfo) != @alignOf(usize)) @compileError("fw_widget_key_info_t alignment");
+    if (@offsetOf(KeyInfo, "rect") != 0) @compileError("KeyInfo rect offset");
+    if (@offsetOf(KeyInfo, "label") != 16) @compileError("KeyInfo label offset");
+    if (@offsetOf(KeyInfo, "glyph") != 16 + ptr) @compileError("KeyInfo glyph offset");
+    if (@offsetOf(KeyInfo, "pad0") != 17 + ptr) @compileError("KeyInfo pad0 offset");
+    if (@offsetOf(KeyInfo, "pad1") != 18 + ptr) @compileError("KeyInfo pad1 offset");
+    if (@offsetOf(KeyInfo, "action") != 20 + ptr) @compileError("KeyInfo action offset");
+    if (@alignOf(KeyInfo) != @alignOf(usize)) @compileError("KeyInfo alignment");
     const key_info_size = ((21 + ptr + ptr - 1) / ptr) * ptr;
-    if (@sizeOf(KeyInfo) != key_info_size) @compileError("fw_widget_key_info_t size");
+    if (@sizeOf(KeyInfo) != key_info_size) @compileError("KeyInfo size");
 
-    if (@sizeOf(Ops) != 5 * ptr) @compileError("fw_widget_keyboard_ops_t size");
-    if (@offsetOf(Ops, "user") != 0) @compileError("fw_widget_keyboard_ops_t user offset");
-    if (@offsetOf(Ops, "count") != ptr) @compileError("fw_widget_keyboard_ops_t count offset");
-    if (@offsetOf(Ops, "key_info") != 2 * ptr) @compileError("fw_widget_keyboard_ops_t key_info offset");
-    if (@offsetOf(Ops, "hit") != 3 * ptr) @compileError("fw_widget_keyboard_ops_t hit offset");
-    if (@offsetOf(Ops, "apply") != 4 * ptr) @compileError("fw_widget_keyboard_ops_t apply offset");
+    if (@sizeOf(Ops) != 5 * ptr) @compileError("Ops size");
+    if (@offsetOf(Ops, "user") != 0) @compileError("Ops user offset");
+    if (@offsetOf(Ops, "count") != ptr) @compileError("Ops count offset");
+    if (@offsetOf(Ops, "key_info") != 2 * ptr) @compileError("Ops key_info offset");
+    if (@offsetOf(Ops, "hit") != 3 * ptr) @compileError("Ops hit offset");
+    if (@offsetOf(Ops, "apply") != 4 * ptr) @compileError("Ops apply offset");
 
-    if (@offsetOf(Keyboard, "paint") != 0) @compileError("fw_widget_keyboard_t paint offset");
-    if (@offsetOf(Keyboard, "ops") != ptr) @compileError("fw_widget_keyboard_t ops offset");
-    if (@offsetOf(Keyboard, "on_commit") != 2 * ptr) @compileError("fw_widget_keyboard_t on_commit offset");
-    if (@offsetOf(Keyboard, "bg") != 3 * ptr) @compileError("fw_widget_keyboard_t bg offset");
-    if (@offsetOf(Keyboard, "key_face") != 3 * ptr + 4) @compileError("fw_widget_keyboard_t key_face offset");
-    if (@offsetOf(Keyboard, "key_border") != 3 * ptr + 8) @compileError("fw_widget_keyboard_t key_border offset");
-    if (@offsetOf(Keyboard, "key_fg") != 3 * ptr + 12) @compileError("fw_widget_keyboard_t key_fg offset");
-    if (@offsetOf(Keyboard, "border_w") != 3 * ptr + 16) @compileError("fw_widget_keyboard_t border_w offset");
-    if (@offsetOf(Keyboard, "reserved") != 3 * ptr + 18) @compileError("fw_widget_keyboard_t reserved offset");
+    if (@offsetOf(Keyboard, "paint") != 0) @compileError("Keyboard paint offset");
+    if (@offsetOf(Keyboard, "ops") != ptr) @compileError("Keyboard ops offset");
+    if (@offsetOf(Keyboard, "on_commit") != 2 * ptr) @compileError("Keyboard on_commit offset");
+    if (@offsetOf(Keyboard, "bg") != 3 * ptr) @compileError("Keyboard bg offset");
+    if (@offsetOf(Keyboard, "key_face") != 3 * ptr + 4) @compileError("Keyboard key_face offset");
+    if (@offsetOf(Keyboard, "key_border") != 3 * ptr + 8) @compileError("Keyboard key_border offset");
+    if (@offsetOf(Keyboard, "key_fg") != 3 * ptr + 12) @compileError("Keyboard key_fg offset");
+    if (@offsetOf(Keyboard, "border_w") != 3 * ptr + 16) @compileError("Keyboard border_w offset");
+    if (@offsetOf(Keyboard, "reserved") != 3 * ptr + 18) @compileError("Keyboard reserved offset");
     const field_ptr_offset = ((3 * ptr + 20 + ptr - 1) / ptr) * ptr;
-    if (@offsetOf(Keyboard, "focused_field") != field_ptr_offset) @compileError("fw_widget_keyboard_t focused_field offset");
-    if (@offsetOf(Keyboard, "damage") != field_ptr_offset + ptr) @compileError("fw_widget_keyboard_t damage offset");
-    if (@alignOf(Keyboard) != @alignOf(usize)) @compileError("fw_widget_keyboard_t alignment");
+    if (@offsetOf(Keyboard, "focused_field") != field_ptr_offset) @compileError("Keyboard focused_field offset");
+    if (@offsetOf(Keyboard, "damage") != field_ptr_offset + ptr) @compileError("Keyboard damage offset");
+    if (@alignOf(Keyboard) != @alignOf(usize)) @compileError("Keyboard alignment");
 }
 
 test {
@@ -436,7 +436,7 @@ const InlineTests = struct {
         return .{ .kind = .touch, .reserved = 0, .button_id = 0, .x = x, .y = y };
     }
 
-    test "the descriptor mirrors fw_widget_keyboard_t" {
+    test "the descriptor matches Keyboard ABI layout" {
         const ptr = @sizeOf(usize);
         try std.testing.expectEqual(0, @offsetOf(abi.Keyboard, "paint"));
         try std.testing.expectEqual(ptr, @offsetOf(abi.Keyboard, "ops"));

@@ -16,7 +16,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_timer_mode_t`, `uint8_t`-backed as the header declares it.
+/// `fw_timer_mode`, `u8`-backed as the header declares it.
 pub const Mode = struct {
     pub const none: u8 = 0;
     pub const free_run: u8 = 1;
@@ -25,12 +25,12 @@ pub const Mode = struct {
     pub const count: u8 = 4;
 };
 
-/// `fw_timer_ch_t`: a zero-based board instance.
+/// A zero-based board instance.
 pub const Ch = extern struct {
     index: u8 = 0,
 };
 
-/// `fw_timer_caps_t`: what a backend reported at bind time.
+/// What a backend reported at bind time.
 pub const Caps = extern struct {
     channel_count: u8 = 0,
     counter_bits: u8 = 0,
@@ -39,7 +39,7 @@ pub const Caps = extern struct {
     has_one_shot: bool = false,
 };
 
-/// `fw_timer_iface_t`: the ops a chip-and-board binding fills.
+/// The ops a chip-and-board binding fills.
 pub const Iface = extern struct {
     get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
     open: ?*const fn (?*anyopaque, Ch, u8, u32) Err,
@@ -53,7 +53,7 @@ pub const Iface = extern struct {
     take_wrap: ?*const fn (?*anyopaque, Ch, ?*bool) Err,
 };
 
-/// `fw_timer_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Timer = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,

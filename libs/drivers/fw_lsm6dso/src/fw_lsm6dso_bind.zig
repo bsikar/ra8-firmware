@@ -3,8 +3,8 @@
 //!
 //! public Zig API for `fw_lsm6dso_bind_i2c`: the one adapter that used to
 //! live in every consuming app, translating between the part's register-level
-//! transport interface (`fw_lsm6dso_bus_t`, kept because the part also runs
-//! on SPI) and the house I2C seam `ra8_i2c_bus_ops_t`.
+//! transport interface (`fw_lsm6dso_bus`, kept because the part also runs
+//! on SPI) and the house I2C seam `ra8_i2c_bus_ops`.
 //!
 //! Kept out of `fw_lsm6dso.zig` deliberately, exactly as the C kept it
 //! out of `fw_lsm6dso.zig`: that membrane is the pure register-level driver and
@@ -15,7 +15,7 @@ const std = @import("std");
 const driver = @import("fw_lsm6dso.zig");
 const framing = @import("internal/i2c_bind.zig");
 
-/// Subset of `ra8_err_t` this binder returns on its own behalf. Transport
+/// Subset of `ra8_err` this binder returns on its own behalf. Transport
 /// codes pass through from the bound seam untouched.
 const BindError = enum(u16) {
     ok = 0,
@@ -39,7 +39,7 @@ pub const ReadFn = i2c_ops.ReadFn;
 pub const TransferFn = i2c_ops.TransferFn;
 pub const BusOps = i2c_ops.BusOps;
 
-/// `fw_lsm6dso_i2c_ctx_t`: caller-owned binding state, holding the seam by
+/// Caller-owned binding state, holding the seam by
 /// value plus the target address. It is what the driver's `ctx` cookie points
 /// at once bound, so it must out-live the device.
 pub const I2cCtx = extern struct {
