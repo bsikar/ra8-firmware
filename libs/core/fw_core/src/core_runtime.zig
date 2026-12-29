@@ -21,7 +21,7 @@ const canary_internal = @import("internal/infrastructure/canary.zig");
 const heap_sbrk = @import("internal/heap/sbrk.zig");
 
 pub const log = struct {
-    pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
+    pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
     var byte_sink: ?ByteSink = null;
     var byte_sink_ctx: ?*anyopaque = null;
@@ -290,11 +290,11 @@ pub const fatal = struct {
 
 pub const error_sink = struct {
     pub const Interface = extern struct {
-        report: ?*const fn (ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, err: u16) callconv(.c) void,
+        report: ?*const fn (ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, err: u16) void,
         ctx: ?*anyopaque,
     };
 
-    fn reportCallback(ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, code: u16) callconv(.c) void {
+    fn reportCallback(ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, code: u16) void {
         _ = ctx;
         log.emitErrorVal(err_sink_policy.tagOr(tag), err_sink_policy.messageOr(msg), code);
     }
@@ -307,17 +307,17 @@ pub const error_sink = struct {
 
 pub const time_interface = struct {
     pub const TimeInterface = extern struct {
-        now_ms: ?*const fn (ctx: ?*anyopaque) callconv(.c) u32,
-        delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u32) callconv(.c) void,
+        now_ms: ?*const fn (ctx: ?*anyopaque) u32,
+        delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u32) void,
         ctx: ?*anyopaque,
     };
 
-    fn nowMs(ctx: ?*anyopaque) callconv(.c) u32 {
+    fn nowMs(ctx: ?*anyopaque) u32 {
         _ = ctx;
         return time.ms();
     }
 
-    fn delayMs(ctx: ?*anyopaque, duration_ms: u32) callconv(.c) void {
+    fn delayMs(ctx: ?*anyopaque, duration_ms: u32) void {
         _ = ctx;
         time.delayMs(duration_ms);
     }

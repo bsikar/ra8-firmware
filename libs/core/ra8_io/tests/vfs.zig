@@ -16,44 +16,44 @@ var pos: u64 = 0;
 var unmounts: u32 = 0;
 var errors_logged: u32 = 0;
 
-fn probe_op(_: *const anyopaque) callconv(.c) bool {
+fn probe_op(_: *const anyopaque) bool {
     return true;
 }
-fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) u16 {
+fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) u16 {
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) u16 {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) u16 {
     return 0;
 }
-fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) u16 {
+fn mount_op(_: *const anyopaque, out: *?*anyopaque) u16 {
     out.* = &fake_ctx;
     return 0;
 }
-fn unmount_op(_: ?*anyopaque) callconv(.c) u16 {
+fn unmount_op(_: ?*anyopaque) u16 {
     unmounts += 1;
     return 0;
 }
-fn open_op(_: ?*anyopaque, _: [*:0]const u8, _: u8, out: *?*anyopaque) callconv(.c) u16 {
+fn open_op(_: ?*anyopaque, _: [*:0]const u8, _: u8, out: *?*anyopaque) u16 {
     out.* = &file_ctx;
     return 0;
 }
-fn ctx_op(ctx: ?*anyopaque) callconv(.c) u16 {
+fn ctx_op(ctx: ?*anyopaque) u16 {
     std.debug.assert(ctx == @as(?*anyopaque, &file_ctx));
     return 0;
 }
-fn read_op(_: ?*anyopaque, _: *anyopaque, bytes: u32, out: *u32) callconv(.c) u16 {
+fn read_op(_: ?*anyopaque, _: *anyopaque, bytes: u32, out: *u32) u16 {
     out.* = bytes / 2;
     return 0;
 }
-fn write_op(_: ?*anyopaque, _: *const anyopaque, bytes: u32) callconv(.c) u16 {
+fn write_op(_: ?*anyopaque, _: *const anyopaque, bytes: u32) u16 {
     pos += bytes;
     return 0;
 }
-fn seek_op(_: ?*anyopaque, offset: u64) callconv(.c) u16 {
+fn seek_op(_: ?*anyopaque, offset: u64) u16 {
     pos = offset;
     return 0;
 }
-fn query_op(_: ?*anyopaque, out: *u64) callconv(.c) u16 {
+fn query_op(_: ?*anyopaque, out: *u64) u16 {
     out.* = pos;
     return 0;
 }

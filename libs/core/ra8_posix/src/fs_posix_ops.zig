@@ -245,7 +245,7 @@ fn opDirNext(
     return t.ra8_err_invalid_state;
 }
 
-fn opDirClose(ctx: ?*anyopaque, dir_state: ?*anyopaque) callconv(.c) t.Ra8Err {
+fn opDirClose(ctx: ?*anyopaque, dir_state: ?*anyopaque) t.Ra8Err {
     _ = ctx;
     const raw_dir = dir_state orelse return t.ra8_err_null_ptr;
     const directory: *t.PosixDirectoryState = @ptrCast(@alignCast(raw_dir));
@@ -511,7 +511,7 @@ fn opTxnWrite(
     return stream.streamWrite(ctx, &txn.file_state, src, len, out_written);
 }
 
-fn opTxnSeek(ctx: ?*anyopaque, txn_state: ?*anyopaque, offset: u64) callconv(.c) t.Ra8Err {
+fn opTxnSeek(ctx: ?*anyopaque, txn_state: ?*anyopaque, offset: u64) t.Ra8Err {
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
     if (!txn.writer_open) return t.ra8_err_invalid_state;
@@ -527,7 +527,7 @@ fn opTxnValidate(
     txn_state: ?*anyopaque,
     validator: t.FsValidateFn,
     validator_ctx: ?*anyopaque,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
     const validate_fn = validator orelse return t.ra8_err_null_ptr;
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
@@ -583,7 +583,7 @@ fn opTxnCommit(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: ?*bool) 
     return parentSync(state, @ptrCast(&txn.destination));
 }
 
-fn opTxnAbort(ctx: ?*anyopaque, txn_state: ?*anyopaque) callconv(.c) t.Ra8Err {
+fn opTxnAbort(ctx: ?*anyopaque, txn_state: ?*anyopaque) t.Ra8Err {
     const raw_txn = txn_state orelse return t.ra8_err_null_ptr;
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
     var first: t.Ra8Err = t.ra8_ok;
@@ -599,7 +599,7 @@ fn opTxnAbort(ctx: ?*anyopaque, txn_state: ?*anyopaque) callconv(.c) t.Ra8Err {
     return first;
 }
 
-fn statShim(ctx: ?*anyopaque, path: [*:0]const u8, out: *t.FsStat) callconv(.c) t.Ra8Err {
+fn statShim(ctx: ?*anyopaque, path: [*:0]const u8, out: *t.FsStat) t.Ra8Err {
     return opStat(ctx, path, out);
 }
 
@@ -611,35 +611,35 @@ fn listdirShim(
     callback_ctx: ?*anyopaque,
     out_count: *u32,
     out_complete: *bool,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return opListdir(ctx, path, max_entries, callback, callback_ctx, out_count, out_complete);
 }
 
-fn dirOpenShim(ctx: ?*anyopaque, path: [*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) callconv(.c) t.Ra8Err {
+fn dirOpenShim(ctx: ?*anyopaque, path: [*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     return opDirOpen(ctx, path, dir_state, state_bytes);
 }
 
-fn dirNextShim(ctx: ?*anyopaque, dir_state: ?*anyopaque, out: *t.FsDirentValue, out_entry: *bool) callconv(.c) t.Ra8Err {
+fn dirNextShim(ctx: ?*anyopaque, dir_state: ?*anyopaque, out: *t.FsDirentValue, out_entry: *bool) t.Ra8Err {
     return opDirNext(ctx, dir_state, out, out_entry);
 }
 
-fn mkdirShim(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) t.Ra8Err {
+fn mkdirShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
     return opMkdir(ctx, path);
 }
 
-fn unlinkShim(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) t.Ra8Err {
+fn unlinkShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
     return opUnlink(ctx, path);
 }
 
-fn rmdirShim(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) t.Ra8Err {
+fn rmdirShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
     return opRmdir(ctx, path);
 }
 
-fn renameShim(ctx: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8, replace: bool) callconv(.c) t.Ra8Err {
+fn renameShim(ctx: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8, replace: bool) t.Ra8Err {
     return opRename(ctx, old_path, new_path, replace);
 }
 
-fn spaceShim(ctx: ?*anyopaque, out: *t.FsSpace) callconv(.c) t.Ra8Err {
+fn spaceShim(ctx: ?*anyopaque, out: *t.FsSpace) t.Ra8Err {
     return opSpace(ctx, out);
 }
 
@@ -649,15 +649,15 @@ fn txnBeginShim(
     state_bytes: u32,
     destination: [*:0]const u8,
     policy: t.FsTransactionPolicy,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     return opTxnBegin(ctx, txn_state, state_bytes, destination, policy);
 }
 
-fn txnWriteShim(ctx: ?*anyopaque, txn_state: ?*anyopaque, src: [*]const u8, len: u32, out_written: *u32) callconv(.c) t.Ra8Err {
+fn txnWriteShim(ctx: ?*anyopaque, txn_state: ?*anyopaque, src: [*]const u8, len: u32, out_written: *u32) t.Ra8Err {
     return opTxnWrite(ctx, txn_state, src, len, out_written);
 }
 
-fn txnCommitShim(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: *bool) callconv(.c) t.Ra8Err {
+fn txnCommitShim(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: *bool) t.Ra8Err {
     return opTxnCommit(ctx, txn_state, out_published);
 }
 

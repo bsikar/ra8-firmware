@@ -26,7 +26,7 @@ var fail_on_write: u32 = 0;
 fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-fn captureWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn captureWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     writes += 1;
     if (fail_on_write == writes) return err_io;
     std.debug.assert(count == 1);

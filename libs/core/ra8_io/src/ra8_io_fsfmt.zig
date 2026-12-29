@@ -134,48 +134,48 @@ fn logged(rc: u16, message: [*:0]const u8) u16 {
 }
 
 // The built-in operations: each forwards to the fw_fs facade.
-fn nativeMount(backend: *const anyopaque, out: *H) callconv(.c) u16 {
+fn nativeMount(backend: *const anyopaque, out: *H) u16 {
     var mount: H = null;
     const e = ra8_fs_mount(backend, &mount);
     if (e != ok) return e;
     out.* = mount;
     return ok;
 }
-fn nativeUnmount(mount: H) callconv(.c) u16 {
+fn nativeUnmount(mount: H) u16 {
     return ra8_fs_unmount(mount);
 }
-fn nativeOpen(mount: H, path: Path, mode: u8, out: *H) callconv(.c) u16 {
+fn nativeOpen(mount: H, path: Path, mode: u8, out: *H) u16 {
     var file: H = null;
     const e = ra8_fs_open(mount, path, mode, &file);
     if (e != ok) return e;
     out.* = file;
     return ok;
 }
-fn nativeClose(file: H) callconv(.c) u16 {
+fn nativeClose(file: H) u16 {
     return ra8_fs_close(file);
 }
-fn nativeRead(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) callconv(.c) u16 {
+fn nativeRead(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) u16 {
     return ra8_fs_read(file, buf, bytes, out_read);
 }
-fn nativeWrite(file: H, buf: *const anyopaque, bytes: u32) callconv(.c) u16 {
+fn nativeWrite(file: H, buf: *const anyopaque, bytes: u32) u16 {
     return ra8_fs_write(file, buf, bytes);
 }
-fn nativeSeek(file: H, offset: u64) callconv(.c) u16 {
+fn nativeSeek(file: H, offset: u64) u16 {
     return ra8_fs_seek(file, offset);
 }
-fn nativeTell(file: ?*const anyopaque, out: *u64) callconv(.c) u16 {
+fn nativeTell(file: ?*const anyopaque, out: *u64) u16 {
     return ra8_fs_tell(file, out);
 }
-fn nativeSize(file: ?*const anyopaque, out: *u64) callconv(.c) u16 {
+fn nativeSize(file: ?*const anyopaque, out: *u64) u16 {
     return ra8_fs_size(file, out);
 }
-fn nativeStat(mount: H, path: Path, out: *ns.FsStat) callconv(.c) u16 {
+fn nativeStat(mount: H, path: Path, out: *ns.FsStat) u16 {
     const e = ra8_fs_stat(mount, path, out);
     return e;
 }
 
 /// Walk one directory with a stack cursor, closing it whatever happened.
-fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) u16 {
+fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) u16 {
     var dir = FsDir{};
     var err = ra8_fs_dir_open(mount, path, &dir);
     while (err == ok) {
@@ -192,37 +192,37 @@ fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) ca
     return err;
 }
 
-fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) callconv(.c) u16 {
+fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) u16 {
     if (state_bytes < @sizeOf(FsDir)) return err_no_mem;
     if (!std.mem.isAligned(@intFromPtr(state), @alignOf(FsDir))) return err_invalid_arg;
     const dir: *FsDir = @ptrCast(@alignCast(state));
     dir.* = .{};
     return ra8_fs_dir_open(mount, path, dir);
 }
-fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) callconv(.c) u16 {
+fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) u16 {
     const s = state orelse return err_null_ptr;
     if (!std.mem.isAligned(@intFromPtr(s), @alignOf(FsDir))) return err_invalid_arg;
     if (!std.mem.isAligned(@intFromPtr(out), @alignOf(FsDirent))) return err_invalid_arg;
     return ra8_fs_dir_next(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(out)), out_entry);
 }
-fn nativeDirClose(state: H) callconv(.c) u16 {
+fn nativeDirClose(state: H) u16 {
     const s = state orelse return err_null_ptr;
     if (!std.mem.isAligned(@intFromPtr(s), @alignOf(FsDir))) return err_invalid_arg;
     return ra8_fs_dir_close(@ptrCast(@alignCast(s)));
 }
-fn nativeUnlink(mount: H, path: Path) callconv(.c) u16 {
+fn nativeUnlink(mount: H, path: Path) u16 {
     return ra8_fs_unlink(mount, path);
 }
-fn nativeRename(mount: H, old_path: Path, new_path: Path) callconv(.c) u16 {
+fn nativeRename(mount: H, old_path: Path, new_path: Path) u16 {
     return ra8_fs_rename(mount, old_path, new_path);
 }
-fn nativeMkdir(mount: H, path: Path) callconv(.c) u16 {
+fn nativeMkdir(mount: H, path: Path) u16 {
     return ra8_fs_mkdir(mount, path);
 }
-fn nativeRmdir(mount: H, path: Path) callconv(.c) u16 {
+fn nativeRmdir(mount: H, path: Path) u16 {
     return ra8_fs_rmdir(mount, path);
 }
-fn nativeFreeSpace(mount: H, out: *anyopaque) callconv(.c) u16 {
+fn nativeFreeSpace(mount: H, out: *anyopaque) u16 {
     return ra8_fs_free_space(mount, out);
 }
 
@@ -231,15 +231,15 @@ fn probedType(backend: *const anyopaque) ?i32 {
     if (ra8_fs_probe(backend, &t) != ok) return null;
     return t;
 }
-fn exfatProbe(backend: *const anyopaque) callconv(.c) bool {
+fn exfatProbe(backend: *const anyopaque) bool {
     return probedType(backend) == fs_type_exfat;
 }
-fn fatProbe(backend: *const anyopaque) callconv(.c) bool {
+fn fatProbe(backend: *const anyopaque) bool {
     const t = probedType(backend) orelse return false;
     return t == fs_type_fat12 or t == fs_type_fat16 or t == fs_type_fat32;
 }
 
-fn nativeOps(comptime probe: *const fn (*const anyopaque) callconv(.c) bool) Ops {
+fn nativeOps(comptime probe: *const fn (*const anyopaque) bool) Ops {
     return .{
         .probe = @ptrCast(probe),
         .mount = @ptrCast(&nativeMount),
@@ -380,7 +380,7 @@ pub fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
     return err_invalid_arg;
 }
 
-const ProbeFn = *align(1) const fn (*const anyopaque) callconv(.c) bool;
+const ProbeFn = *align(1) const fn (*const anyopaque) bool;
 
 pub fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
     const b = backend orelse return nullPtr("backend must not be nullptr");

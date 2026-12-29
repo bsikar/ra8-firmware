@@ -37,7 +37,7 @@ fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
     io_hooks.log.emit_error_val(t, m, v);
 }
 
-fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const dst = buf orelse {
         ra8_log_emit_error(tag, "buf must not be nullptr");
         return err_null_ptr;
@@ -45,7 +45,7 @@ fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     return ra8_sdmmc_spi_read_blocks(lba, dst, count);
 }
 
-fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const src = buf orelse {
         ra8_log_emit_error(tag, "buf must not be nullptr");
         return err_null_ptr;
@@ -53,11 +53,11 @@ fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u
     return ra8_sdmmc_spi_write_blocks(lba, src, count);
 }
 
-fn erase(_: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn erase(_: ?*anyopaque, lba: u32, count: u32) u16 {
     return ra8_sdmmc_spi_erase_blocks(lba, count);
 }
 
-fn getCaps(_: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(_: ?*const anyopaque, out: ?*Caps) u16 {
     const caps = out orelse {
         ra8_log_emit_error(tag, "out must not be nullptr");
         return err_null_ptr;

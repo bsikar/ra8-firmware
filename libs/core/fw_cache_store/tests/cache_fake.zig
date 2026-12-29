@@ -154,7 +154,7 @@ pub fn For(comptime mount: type) type {
 
         // Fixtures
 
-        fn driverInit(flash: ?*anyopaque) callconv(.c) u32 {
+        fn driverInit(flash: ?*anyopaque) u32 {
             _ = flash;
             driver_init_calls += 1;
             return 0;

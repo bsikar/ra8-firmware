@@ -88,7 +88,7 @@ pub const FsStat = extern struct {
 };
 
 pub const FsNamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *FsStat) callconv(.c) Ra8Err = null,
+    stat: ?*const fn (?*anyopaque, [*:0]const u8, *FsStat) Ra8Err = null,
     listdir: ?*const fn (
         ?*anyopaque,
         [*:0]const u8,
@@ -97,26 +97,26 @@ pub const FsNamespaceIface = extern struct {
         ?*anyopaque,
         *u32,
         *bool,
-    ) callconv(.c) Ra8Err = null,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) callconv(.c) Ra8Err = null,
-    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *FsDirentValue, *bool) callconv(.c) Ra8Err = null,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Ra8Err = null,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Ra8Err = null,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Ra8Err = null,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Ra8Err = null,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) callconv(.c) Ra8Err = null,
-    space: ?*const fn (?*anyopaque, *FsSpace) callconv(.c) Ra8Err = null,
+    ) Ra8Err = null,
+    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) Ra8Err = null,
+    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *FsDirentValue, *bool) Ra8Err = null,
+    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
+    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
+    unlink: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
+    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
+    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) Ra8Err = null,
+    space: ?*const fn (?*anyopaque, *FsSpace) Ra8Err = null,
 };
 
 pub const FsStreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, FsOpenMode, ?*anyopaque, u32) callconv(.c) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) callconv(.c) Ra8Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) Ra8Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) Ra8Err = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) Ra8Err = null,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) Ra8Err = null,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Ra8Err = null,
+    open: ?*const fn (?*anyopaque, [*:0]const u8, FsOpenMode, ?*anyopaque, u32) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Ra8Err = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Ra8Err = null,
+    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Ra8Err = null,
+    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Ra8Err = null,
+    sync: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
+    close: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
 };
 
 pub const FsFile = extern struct {
@@ -127,15 +127,15 @@ pub const FsFile = extern struct {
     is_open: bool = false,
 };
 
-pub const FsValidateFn = ?*const fn (?*anyopaque, *FsFile) callconv(.c) Ra8Err;
+pub const FsValidateFn = ?*const fn (?*anyopaque, *FsFile) Ra8Err;
 
 pub const FsTransactionIface = extern struct {
-    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, FsTransactionPolicy) callconv(.c) Ra8Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) Ra8Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) Ra8Err = null,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, FsValidateFn, ?*anyopaque) callconv(.c) Ra8Err = null,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) callconv(.c) Ra8Err = null,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Ra8Err = null,
+    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, FsTransactionPolicy) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Ra8Err = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Ra8Err = null,
+    validate: ?*const fn (?*anyopaque, ?*anyopaque, FsValidateFn, ?*anyopaque) Ra8Err = null,
+    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) Ra8Err = null,
+    abort: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
 };
 
 pub const FsNamespace = extern struct {
@@ -167,8 +167,8 @@ pub const Arena = fw_mem.arena.Arena;
 pub const IoStream = ra8_io.Stream;
 
 pub const IoStreamIface = extern struct {
-    write: ?*const fn (?*anyopaque, ?[*]const u8, u32, ?*u32) callconv(.c) Ra8Err = null,
-    flush: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, ?[*]const u8, u32, ?*u32) Ra8Err = null,
+    flush: ?*const fn (?*anyopaque) Ra8Err = null,
 };
 
 pub const IoStreamPosixState = extern struct {
@@ -181,7 +181,7 @@ pub const IoStreamPosixWriteFn = ?*const fn (
     ?[*]const u8,
     u32,
     ?*c_int,
-) callconv(.c) i64;
+) i64;
 
 pub const FsPosixCfg = extern struct {
     root_path: ?[*:0]const u8 = null,
@@ -289,7 +289,7 @@ pub const FsPosixTestDirReadFn = ?*const fn (
     [*]u8,
     u32,
     *c_int,
-) callconv(.c) i64;
+) i64;
 
 pub fn fw_fs_bind(
     out: *Fs,

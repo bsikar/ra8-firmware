@@ -30,12 +30,12 @@ fn missing(message: [*:0]const u8) u16 {
     return front.err_null_ptr;
 }
 
-fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
     _ = ctx;
     return ra8_net_pal_send_frame(frame, len);
 }
 
-fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
+fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     _ = ctx;
     return ra8_net_pal_recv_frame(out_buf, inout_len);
 }

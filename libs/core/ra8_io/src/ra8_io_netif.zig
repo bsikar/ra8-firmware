@@ -17,8 +17,8 @@ pub const err_not_initialized: u16 = 0x10F;
 /// The bound backend vtable (ra8_io_netif_internal); both rows mandatory
 /// by contract, NULL-checked only for a malformed backend.
 pub const Iface = extern struct {
-    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16,
-    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16,
+    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) u16,
+    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) u16,
 };
 
 /// The caller-allocated handle: a bound vtable plus its backend context.

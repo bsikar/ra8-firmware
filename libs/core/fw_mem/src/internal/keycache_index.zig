@@ -24,7 +24,7 @@ const fnv = struct {
 };
 
 /// `fw_keycache_hash_fn`: hash a key blob to a raw 32-bit value.
-pub const HashFn = *const fn (key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) callconv(.c) u32;
+pub const HashFn = *const fn (key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) u32;
 
 /// The built-in hash: FNV-1a over the key bytes. Selected when the config
 /// leaves `hash` null.
@@ -155,18 +155,18 @@ const unit_tests = struct {
     };
 
     /// Everything lands in bucket 1, so the chain is what is under test.
-    fn collide(_: ?*const anyopaque, _: u32, _: ?*anyopaque) callconv(.c) u32 {
+    fn collide(_: ?*const anyopaque, _: u32, _: ?*anyopaque) u32 {
         return 5;
     }
 
     /// Hash by the first key byte, so a caller can steer placement.
-    fn firstByte(key: ?*const anyopaque, _: u32, _: ?*anyopaque) callconv(.c) u32 {
+    fn firstByte(key: ?*const anyopaque, _: u32, _: ?*anyopaque) u32 {
         const ptr: [*]const u8 = @ptrCast(key orelse return 0);
         return ptr[0];
     }
 
     /// Reports the context it was handed, so the plumbing is observable.
-    fn viaCtx(_: ?*const anyopaque, _: u32, ctx: ?*anyopaque) callconv(.c) u32 {
+    fn viaCtx(_: ?*const anyopaque, _: u32, ctx: ?*anyopaque) u32 {
         const ptr: *const u32 = @ptrCast(@alignCast(ctx orelse return 0));
         return ptr.*;
     }

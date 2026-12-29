@@ -23,7 +23,7 @@ fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-fn sinkWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn sinkWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     std.debug.assert(ctx == @as(?*anyopaque, &sink_ctx));
     const accepted = accept_override orelse len;
     const kept = @min(accepted, len);
@@ -33,7 +33,7 @@ fn sinkWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) 
     return sink_status;
 }
 
-fn sinkFlush(_: ?*anyopaque) callconv(.c) u16 {
+fn sinkFlush(_: ?*anyopaque) u16 {
     flushes += 1;
     return sink_status;
 }

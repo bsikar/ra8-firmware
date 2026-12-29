@@ -51,9 +51,9 @@ pub const Config = extern struct {
 
 /// `fw_uart_iface_t`: the narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
-    configure: ?*const fn (?*anyopaque, u8, Config) callconv(.c) Err,
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) callconv(.c) Err,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, usize, ?*usize) callconv(.c) Err,
+    configure: ?*const fn (?*anyopaque, u8, Config) Err,
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) Err,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, usize, ?*usize) Err,
 };
 
 /// `fw_uart_t`: the caller-owned binding handle.

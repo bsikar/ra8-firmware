@@ -41,7 +41,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeConfigure(ctx: ?*anyopaque, dev: u8, cfg: Config) callconv(.c) u16 {
+fn fakeConfigure(ctx: ?*anyopaque, dev: u8, cfg: Config) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_dev = dev;
@@ -49,7 +49,7 @@ fn fakeConfigure(ctx: ?*anyopaque, dev: u8, cfg: Config) callconv(.c) u16 {
     return state.configure_err;
 }
 
-fn fakeWrite(ctx: ?*anyopaque, dev: u8, bytes: ?[*]const u8, len: usize) callconv(.c) u16 {
+fn fakeWrite(ctx: ?*anyopaque, dev: u8, bytes: ?[*]const u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_dev = dev;
@@ -63,7 +63,7 @@ fn fakeWrite(ctx: ?*anyopaque, dev: u8, bytes: ?[*]const u8, len: usize) callcon
     return ok;
 }
 
-fn fakeExchange(ctx: ?*anyopaque, dev: u8, tx: ?[*]const u8, rx: ?[*]u8, len: usize) callconv(.c) u16 {
+fn fakeExchange(ctx: ?*anyopaque, dev: u8, tx: ?[*]const u8, rx: ?[*]u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_dev = dev;

@@ -257,7 +257,7 @@ const Collector = struct {
     stop_after: u32 = 0xFFFF_FFFF,
     fail_at: u32 = 0xFFFF_FFFF,
 
-    fn callback(ctx: ?*anyopaque, entry: *const core.Dirent, out_continue: *bool) callconv(.c) u16 {
+    fn callback(ctx: ?*anyopaque, entry: *const core.Dirent, out_continue: *bool) u16 {
         const self: *Collector = @ptrCast(@alignCast(ctx.?));
         _ = entry;
         self.seen += 1;

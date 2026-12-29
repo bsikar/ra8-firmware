@@ -129,7 +129,7 @@ fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, src: []cons
     return programChunked(st.instance, sec_addr, &sector);
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -140,7 +140,7 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     return readChunked(st.instance, addr, dst[0..nbytes]);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -170,7 +170,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
 
 /// Erase sector-aligned count blocks at lba: both must be multiples of
 /// blocks_per_sector; each spanned sector is erased to all-ones via the HAL.
-fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     if (st.read_only) return err_not_supported;
@@ -190,7 +190,7 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
 
 /// Report the all-ones-erase NOR medium that must be erased before
 /// programming, with an 8-block (4 KiB) erase unit.
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const caps = out orelse return nullPtr("out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));

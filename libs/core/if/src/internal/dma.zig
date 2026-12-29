@@ -45,8 +45,8 @@ pub const Config = extern struct {
 
 /// `fw_dma_iface_t`: the narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
-    configure: ?*const fn (?*anyopaque, u8, Config) callconv(.c) Err,
-    transfer: ?*const fn (?*anyopaque, u8, ?*const anyopaque, ?*anyopaque, usize) callconv(.c) Err,
+    configure: ?*const fn (?*anyopaque, u8, Config) Err,
+    transfer: ?*const fn (?*anyopaque, u8, ?*const anyopaque, ?*anyopaque, usize) Err,
 };
 
 /// `fw_dma_t`: the caller-owned binding handle.

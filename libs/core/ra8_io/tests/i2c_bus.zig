@@ -28,7 +28,7 @@ fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 
-fn fakeWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn fakeWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     calls += 1;
     last_ctx = ctx;
     last_addr = addr;
@@ -38,7 +38,7 @@ fn fakeWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop
     return result;
 }
 
-fn fakeRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
+fn fakeRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) u16 {
     calls += 1;
     last_ctx = ctx;
     last_addr = addr;
@@ -47,7 +47,7 @@ fn fakeRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16
     return result;
 }
 
-fn fakeTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+fn fakeTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     calls += 1;
     last_ctx = ctx;
     last_addr = addr;

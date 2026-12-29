@@ -168,15 +168,15 @@ fn activeOps() ClockOps {
     return .{ .backend = Backend.hardware() };
 }
 
-fn rateFor(_: ?*anyopaque, module: Module, out_hz: ?*u32) callconv(.c) ErrCode {
+fn rateFor(_: ?*anyopaque, module: Module, out_hz: ?*u32) ErrCode {
     return activeOps().rateFor(module, out_hz);
 }
 
-fn setGate(_: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
+fn setGate(_: ?*anyopaque, module: Module, on: bool) ErrCode {
     return activeOps().setGate(module, on);
 }
 
-fn hasModule(_: ?*anyopaque, module: Module, out_present: ?*bool) callconv(.c) ErrCode {
+fn hasModule(_: ?*anyopaque, module: Module, out_present: ?*bool) ErrCode {
     return activeOps().hasModule(module, out_present);
 }
 

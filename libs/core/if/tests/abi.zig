@@ -680,7 +680,7 @@ test "missing namespace and stream vtable ops return err_not_supported instead o
     var count: u32 = 0;
     var complete: u8 = 0;
     const cb = struct {
-        fn call(_: ?*anyopaque, _: *const core.Dirent, _: *bool) callconv(.c) core.Err {
+        fn call(_: ?*anyopaque, _: *const core.Dirent, _: *bool) core.Err {
             return core.ok;
         }
     }.call;

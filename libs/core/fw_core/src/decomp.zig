@@ -90,7 +90,7 @@ pub fn checkDeclared(limits: ?*const policy.Limits, comp_size: u64, out_size: u6
     return err.ok;
 }
 
-pub const ReadFn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) usize;
 
 const Bridge = struct {
     read: ReadFn,

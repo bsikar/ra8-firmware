@@ -40,7 +40,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeConfigure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) callconv(.c) u16 {
+fn fakeConfigure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_pin = pin;
@@ -48,7 +48,7 @@ fn fakeConfigure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) callconv(.c) u16 {
     return state.configure_err;
 }
 
-fn fakeWrite(ctx: ?*anyopaque, pin: u16, value: bool) callconv(.c) u16 {
+fn fakeWrite(ctx: ?*anyopaque, pin: u16, value: bool) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_pin = pin;
@@ -56,7 +56,7 @@ fn fakeWrite(ctx: ?*anyopaque, pin: u16, value: bool) callconv(.c) u16 {
     return state.write_err;
 }
 
-fn fakeRead(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) callconv(.c) u16 {
+fn fakeRead(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_pin = pin;

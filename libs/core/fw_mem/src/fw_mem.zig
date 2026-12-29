@@ -80,7 +80,7 @@ pub fn vsourceLoader(
     offset: u64,
     frame: ?[*]u8,
     frame_bytes: u32,
-) callconv(.c) u16 {
+) u16 {
     const self: *const vsource.Registry = @ptrCast(@alignCast(ctx orelse
         return Err.null_ptr.code()));
     const dst = frame orelse return Err.null_ptr.code();

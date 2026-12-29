@@ -67,7 +67,7 @@ fn fatFromSector(buf: [*]u8) void {
     }
 }
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     _ = .{ ctx, count };
     if (read_err != 0) return read_err;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
@@ -79,7 +79,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callco
     return ok;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {

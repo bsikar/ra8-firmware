@@ -41,7 +41,7 @@ fn nullPtr(message: [*:0]const u8) u16 {
 
 /// Sends in chunks of at most max_chunk. A send error publishes the bytes
 /// already sent and returns that error; success publishes len.
-fn usbcdcWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn usbcdcWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(raw);

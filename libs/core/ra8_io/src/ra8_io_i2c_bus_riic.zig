@@ -42,15 +42,15 @@ pub fn channelOf(ctx: ?*anyopaque) u8 {
     return @truncate(@intFromPtr(ctx));
 }
 
-fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     return ra8_i2c_write(channelOf(ctx), addr, data, len, send_stop);
 }
 
-fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
+fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) u16 {
     return ra8_i2c_read(channelOf(ctx), addr, data, len);
 }
 
-fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     return ra8_i2c_transfer(channelOf(ctx), addr, wr, wr_len, rd, rd_len);
 }
 

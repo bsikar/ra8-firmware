@@ -65,13 +65,13 @@ const unit_tests = struct {
         try std.testing.expectEqual(bd_mod.err_not_initialized, bd_mod.sync(&unbound));
 
         const H = struct {
-            fn read(_: ?*anyopaque, _: u32, _: u32, _: ?[*]u8) callconv(.c) u16 {
+            fn read(_: ?*anyopaque, _: u32, _: u32, _: ?[*]u8) u16 {
                 return bd_mod.err_ok;
             }
-            fn write(_: ?*anyopaque, _: u32, _: u32, _: ?[*]const u8) callconv(.c) u16 {
+            fn write(_: ?*anyopaque, _: u32, _: u32, _: ?[*]const u8) u16 {
                 return bd_mod.err_ok;
             }
-            fn getCaps(_: ?*const anyopaque, out: ?*bd_mod.Caps) callconv(.c) u16 {
+            fn getCaps(_: ?*const anyopaque, out: ?*bd_mod.Caps) u16 {
                 out.?.* = .{
                     .block_count = 4,
                     .erase_unit_blocks = 1,
@@ -102,7 +102,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(st_mod.err_not_initialized, st_mod.dispatchFlush(&unbound));
 
         const H = struct {
-            fn write(_: ?*anyopaque, _: ?[*]const u8, len: u32, out_w: ?*u32) callconv(.c) u16 {
+            fn write(_: ?*anyopaque, _: ?[*]const u8, len: u32, out_w: ?*u32) u16 {
                 if (out_w) |slot| slot.* = len;
                 return st_mod.err_ok;
             }

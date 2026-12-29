@@ -41,16 +41,16 @@ pub const Caps = extern struct {
 
 /// `fw_timer_iface_t`: the ops a chip-and-board binding fills.
 pub const Iface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*Caps) callconv(.c) Err,
-    open: ?*const fn (?*anyopaque, Ch, u8, u32) callconv(.c) Err,
-    close: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    start: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    stop: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    read: ?*const fn (?*anyopaque, Ch, ?*u32) callconv(.c) Err,
-    set_period: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) Err,
-    capture_read: ?*const fn (?*anyopaque, Ch, ?*u32) callconv(.c) Err,
+    get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
+    open: ?*const fn (?*anyopaque, Ch, u8, u32) Err,
+    close: ?*const fn (?*anyopaque, Ch) Err,
+    start: ?*const fn (?*anyopaque, Ch) Err,
+    stop: ?*const fn (?*anyopaque, Ch) Err,
+    read: ?*const fn (?*anyopaque, Ch, ?*u32) Err,
+    set_period: ?*const fn (?*anyopaque, Ch, u32) Err,
+    capture_read: ?*const fn (?*anyopaque, Ch, ?*u32) Err,
     /// Whether the count reached its period since the last call; clears it.
-    take_wrap: ?*const fn (?*anyopaque, Ch, ?*bool) callconv(.c) Err,
+    take_wrap: ?*const fn (?*anyopaque, Ch, ?*bool) Err,
 };
 
 /// `fw_timer_t`: the caller-owned binding handle.
@@ -222,7 +222,7 @@ pub fn takeWrap(tmr: ?*const Timer, ch: Ch, out_wrapped: ?*bool) Err {
 }
 
 fn forwardCount(
-    op: *const fn (?*anyopaque, Ch, ?*u32) callconv(.c) Err,
+    op: *const fn (?*anyopaque, Ch, ?*u32) Err,
     ctx: ?*anyopaque,
     ch: Ch,
     out: *u32,

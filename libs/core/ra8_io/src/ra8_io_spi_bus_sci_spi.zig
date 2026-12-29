@@ -40,16 +40,16 @@ fn ra8_sci_spi_set_clock(ch: u8, baud_hz: u32, pclk_hz: u32) u16 {
     return io_hooks.sci_spi.set_clock(ch, baud_hz, pclk_hz);
 }
 
-fn xfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
+fn xfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16 {
     return ra8_sci_spi_xfer8(channelOf(ctx), tx, rx);
 }
 
-fn writeRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) callconv(.c) u16 {
+fn writeRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
     if (width != width_8) return err_not_supported;
     return ra8_sci_spi_xfer(channelOf(ctx), @ptrCast(tx), @ptrCast(rx), len);
 }
 
-fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
+fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) u16 {
     return ra8_sci_spi_set_clock(channelOf(ctx), baud_hz, pclk_hz);
 }
 

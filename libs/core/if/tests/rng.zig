@@ -33,7 +33,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeFill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) callconv(.c) u16 {
+fn fakeFill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_len = len;
@@ -45,7 +45,7 @@ fn fakeFill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) callconv(.c) u16 {
     return ok;
 }
 
-fn fakeReady(ctx: ?*anyopaque, out_ready: ?*bool) callconv(.c) u16 {
+fn fakeReady(ctx: ?*anyopaque, out_ready: ?*bool) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     if (state.ready_err != ok) return state.ready_err;

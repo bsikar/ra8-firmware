@@ -23,10 +23,10 @@ pub const Device = sdhi.Device;
 
 /// Mirror of ra8_fs_backend_t (ra8_fs_types).
 pub const FsBackend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16,
-    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16,
-    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) u16,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16,
+    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) u16,
+    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) u16,
+    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) u16,
+    erase_blocks: ?*const fn (?*anyopaque, u64, u64) u16,
     ctx: ?*anyopaque,
 };
 
@@ -91,7 +91,7 @@ fn rangeOverflowsU32(lba: u64, count: u64) bool {
     return count > 0 and lba > u32_max - (count - 1);
 }
 
-fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     // The io fabric addresses 32-bit LBAs; every backend it fronts does too.
@@ -99,14 +99,14 @@ fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 
     return ra8_io_blockdev_read(@ptrCast(@alignCast(raw)), @intCast(lba), count, dst);
 }
 
-fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const src = buf orelse return nullPtr("buf must not be nullptr");
     if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_write(@ptrCast(@alignCast(raw)), @intCast(lba), count, src);
 }
 
-fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) u16 {
+fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const n = block_count orelse return nullPtr("block_count must not be nullptr");
     const size = block_size orelse return nullPtr("block_size must not be nullptr");
@@ -118,7 +118,7 @@ fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callco
     return ok;
 }
 
-fn fsErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) u16 {
+fn fsErase(ctx: ?*anyopaque, lba: u64, count: u64) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const bd: *const Device = @ptrCast(@alignCast(raw));
     var caps = zeroCaps();

@@ -65,7 +65,7 @@ pub fn For(comptime abi: type) type {
             }
         };
 
-        fn fakeStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) callconv(.c) core.Err {
+        fn fakeStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) core.Err {
             const self = Fake.of(ctx);
             self.note(path);
             out.* = self.stat_answer;
@@ -80,7 +80,7 @@ pub fn For(comptime abi: type) type {
             callback_ctx: ?*anyopaque,
             out_count: *u32,
             out_complete: *bool,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = max_entries;
             _ = callback;
             _ = callback_ctx;
@@ -96,7 +96,7 @@ pub fn For(comptime abi: type) type {
             path: [*:0]const u8,
             state: ?*anyopaque,
             state_bytes: u32,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = state_bytes;
             const self = Fake.of(ctx);
             self.note(path);
@@ -109,7 +109,7 @@ pub fn For(comptime abi: type) type {
             state: ?*anyopaque,
             out: *core.DirentValue,
             out_entry: *bool,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             const self = Fake.of(ctx);
             self.calls += 1;
             self.last_state = state;
@@ -118,14 +118,14 @@ pub fn For(comptime abi: type) type {
             return self.dir_next_result;
         }
 
-        fn fakeDirClose(ctx: ?*anyopaque, state: ?*anyopaque) callconv(.c) core.Err {
+        fn fakeDirClose(ctx: ?*anyopaque, state: ?*anyopaque) core.Err {
             const self = Fake.of(ctx);
             self.calls += 1;
             self.last_state = state;
             return self.dir_close_result;
         }
 
-        fn fakeName(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) core.Err {
+        fn fakeName(ctx: ?*anyopaque, path: [*:0]const u8) core.Err {
             const self = Fake.of(ctx);
             self.note(path);
             return self.name_result;
@@ -136,7 +136,7 @@ pub fn For(comptime abi: type) type {
             old_path: [*:0]const u8,
             new_path: [*:0]const u8,
             replace: bool,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = old_path;
             const self = Fake.of(ctx);
             self.note(new_path);
@@ -144,7 +144,7 @@ pub fn For(comptime abi: type) type {
             return self.name_result;
         }
 
-        fn fakeSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) core.Err {
+        fn fakeSpace(ctx: ?*anyopaque, out: *core.Space) core.Err {
             const self = Fake.of(ctx);
             self.calls += 1;
             out.* = self.space_answer;
@@ -157,7 +157,7 @@ pub fn For(comptime abi: type) type {
             mode: u8,
             state: ?*anyopaque,
             state_bytes: u32,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = state_bytes;
             const self = Fake.of(ctx);
             self.note(path);
@@ -172,7 +172,7 @@ pub fn For(comptime abi: type) type {
             dst: [*]u8,
             cap: u32,
             out_read: *u32,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = dst;
             _ = cap;
             const self = Fake.of(ctx);
@@ -188,7 +188,7 @@ pub fn For(comptime abi: type) type {
             src: [*]const u8,
             len: u32,
             out_written: *u32,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = src;
             _ = len;
             const self = Fake.of(ctx);
@@ -198,7 +198,7 @@ pub fn For(comptime abi: type) type {
             return self.write_result;
         }
 
-        fn fakeSeek(ctx: ?*anyopaque, state: ?*anyopaque, offset: u64) callconv(.c) core.Err {
+        fn fakeSeek(ctx: ?*anyopaque, state: ?*anyopaque, offset: u64) core.Err {
             _ = state;
             _ = offset;
             const self = Fake.of(ctx);
@@ -206,7 +206,7 @@ pub fn For(comptime abi: type) type {
             return self.seek_result;
         }
 
-        fn fakeTell(ctx: ?*anyopaque, state: ?*anyopaque, out_offset: *u64) callconv(.c) core.Err {
+        fn fakeTell(ctx: ?*anyopaque, state: ?*anyopaque, out_offset: *u64) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
@@ -214,7 +214,7 @@ pub fn For(comptime abi: type) type {
             return self.tell_result;
         }
 
-        fn fakeSize(ctx: ?*anyopaque, state: ?*anyopaque, out_size: *u64) callconv(.c) core.Err {
+        fn fakeSize(ctx: ?*anyopaque, state: ?*anyopaque, out_size: *u64) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
@@ -222,14 +222,14 @@ pub fn For(comptime abi: type) type {
             return self.size_result;
         }
 
-        fn fakeSync(ctx: ?*anyopaque, state: ?*anyopaque) callconv(.c) core.Err {
+        fn fakeSync(ctx: ?*anyopaque, state: ?*anyopaque) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
             return self.sync_result;
         }
 
-        fn fakeClose(ctx: ?*anyopaque, state: ?*anyopaque) callconv(.c) core.Err {
+        fn fakeClose(ctx: ?*anyopaque, state: ?*anyopaque) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
@@ -242,7 +242,7 @@ pub fn For(comptime abi: type) type {
             state_bytes: u32,
             destination: [*:0]const u8,
             policy: u8,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = state_bytes;
             const self = Fake.of(ctx);
             self.note(destination);
@@ -257,7 +257,7 @@ pub fn For(comptime abi: type) type {
             src: [*]const u8,
             len: u32,
             out_written: *u32,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = state;
             _ = src;
             _ = len;
@@ -267,7 +267,7 @@ pub fn For(comptime abi: type) type {
             return self.txn_write_result;
         }
 
-        fn fakeTxnSeek(ctx: ?*anyopaque, state: ?*anyopaque, offset: u64) callconv(.c) core.Err {
+        fn fakeTxnSeek(ctx: ?*anyopaque, state: ?*anyopaque, offset: u64) core.Err {
             _ = state;
             _ = offset;
             const self = Fake.of(ctx);
@@ -280,7 +280,7 @@ pub fn For(comptime abi: type) type {
             state: ?*anyopaque,
             validator: abi.ValidateFn,
             validator_ctx: ?*anyopaque,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = state;
             _ = validator;
             _ = validator_ctx;
@@ -289,7 +289,7 @@ pub fn For(comptime abi: type) type {
             return self.validate_result;
         }
 
-        fn fakeCommit(ctx: ?*anyopaque, state: ?*anyopaque, out_published: *bool) callconv(.c) core.Err {
+        fn fakeCommit(ctx: ?*anyopaque, state: ?*anyopaque, out_published: *bool) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
@@ -297,7 +297,7 @@ pub fn For(comptime abi: type) type {
             return self.commit_result;
         }
 
-        fn fakeAbort(ctx: ?*anyopaque, state: ?*anyopaque) callconv(.c) core.Err {
+        fn fakeAbort(ctx: ?*anyopaque, state: ?*anyopaque) core.Err {
             _ = state;
             const self = Fake.of(ctx);
             self.calls += 1;
@@ -406,14 +406,14 @@ pub fn For(comptime abi: type) type {
             ctx: ?*anyopaque,
             entry: *const core.Dirent,
             out_continue: *bool,
-        ) callconv(.c) core.Err {
+        ) core.Err {
             _ = ctx;
             _ = entry;
             out_continue.* = true;
             return core.ok;
         }
 
-        pub fn fakeValidator(ctx: ?*anyopaque, staged: *abi.File) callconv(.c) core.Err {
+        pub fn fakeValidator(ctx: ?*anyopaque, staged: *abi.File) core.Err {
             _ = ctx;
             _ = staged;
             return core.ok;

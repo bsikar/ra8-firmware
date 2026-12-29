@@ -123,7 +123,7 @@ fn fatToSector(buf: *[bps]u8) void {
     for (fat_tbl, 0..) |v, i| wr32(buf, (i + first_data) * 4, v);
 }
 
-fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     _ = .{ ctx, count };
     if (lba >= bmp_lba and lba < bmp_lba + 4) {
         if (bmp_err != 0) return bmp_err;
@@ -140,7 +140,7 @@ fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(
     return 0;
 }
 
-fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     if (write_count < last_writes.len) {
@@ -583,7 +583,7 @@ fn freshCursor(at: u32) c.ExfatCursor {
     return .{ .cluster = dir_cluster, .entry_in_cluster = at, .scanned = 0, .contig_end = 0 };
 }
 
-fn listCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;

@@ -39,7 +39,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeRateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) callconv(.c) u16 {
+fn fakeRateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_module = module;
@@ -48,7 +48,7 @@ fn fakeRateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) callconv(.c) u16
     return ok;
 }
 
-fn fakeSetGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) u16 {
+fn fakeSetGate(ctx: ?*anyopaque, module: Module, on: bool) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_module = module;
@@ -56,7 +56,7 @@ fn fakeSetGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) u16 {
     return state.gate_err;
 }
 
-fn fakeHasModule(ctx: ?*anyopaque, module: Module, out_present: ?*bool) callconv(.c) u16 {
+fn fakeHasModule(ctx: ?*anyopaque, module: Module, out_present: ?*bool) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_module = module;

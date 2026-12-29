@@ -31,7 +31,7 @@ fn writeLoopStep(
     length: u32,
     done: *u32,
     interrupts: *u32,
-    writer: *const fn (?*anyopaque, c_int, ?[*]const u8, u32, ?*c_int) callconv(.c) i64,
+    writer: *const fn (?*anyopaque, c_int, ?[*]const u8, u32, ?*c_int) i64,
     writer_context: ?*anyopaque,
 ) t.Ra8Err {
     if (done.* > length) return t.ra8_err_protocol_error;
@@ -86,7 +86,7 @@ fn nativeWrite(
     bytes: ?[*]const u8,
     length: u32,
     out_errno: ?*c_int,
-) callconv(.c) i64 {
+) i64 {
     _ = context;
     const ptr = bytes orelse return -1;
     const result = std.posix.system.write(fd, ptr, @as(usize, length));
@@ -99,7 +99,7 @@ fn posixWrite(
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
-) callconv(.c) t.Ra8Err {
+) t.Ra8Err {
     const raw_ctx = context orelse return t.ra8_err_null_ptr;
     const state: *const t.IoStreamPosixState = @ptrCast(@alignCast(raw_ctx));
     return writeLoop(state.fd, bytes, length, out_written, nativeWrite, null);

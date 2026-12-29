@@ -192,11 +192,11 @@ pub const BlockDevice = struct {
 
 // C-ABI compat surface for external callers until final integration.
 
-pub const ReadFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16;
-pub const WriteFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16;
-pub const EraseFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16;
-pub const GetCapsFn = *const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16;
-pub const SyncFn = *const fn (ctx: ?*anyopaque) callconv(.c) u16;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16;
+pub const WriteFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16;
+pub const EraseFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32) u16;
+pub const GetCapsFn = *const fn (ctx: ?*const anyopaque, out: ?*Caps) u16;
+pub const SyncFn = *const fn (ctx: ?*anyopaque) u16;
 
 pub const Iface = extern struct {
     read: ?ReadFn = null,

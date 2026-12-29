@@ -152,7 +152,7 @@ test "close: the handle is consumed even when the native close fails" {
 test "stream: sync is deliberately absent" {
     var fixture = Fixture{};
     try expectEqual(core.ok, mountedFat(&fixture, false));
-    try expectEqual(@as(?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) u16, null), streams().sync);
+    try expectEqual(@as(?*const fn (?*anyopaque, ?*anyopaque) u16, null), streams().sync);
     try expectEqual(@as(u32, 0), fake.fake_bound_caps.flags & core.cap_file_sync);
 }
 
@@ -163,7 +163,7 @@ const Validator = struct {
     rc: u16 = 0,
     read_bytes: u32 = 0,
 
-    fn run(ctx: ?*anyopaque, staged: *abi.File) callconv(.c) u16 {
+    fn run(ctx: ?*anyopaque, staged: *abi.File) u16 {
         const self: *Validator = @ptrCast(@alignCast(ctx.?));
         self.calls += 1;
         var buf: [32]u8 = @splat(0);

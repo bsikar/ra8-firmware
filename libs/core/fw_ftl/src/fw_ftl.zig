@@ -212,7 +212,7 @@ fn writeOne(ftl: *Ftl, lbn: u32, src: *const [core.block_size_bytes]u8) Err {
 
 // The presented vtable.
 
-fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err {
+fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
@@ -236,7 +236,7 @@ fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err
     return core.ok;
 }
 
-fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) Err {
+fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
@@ -260,7 +260,7 @@ fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(
     return core.ok;
 }
 
-fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) Err {
+fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
@@ -279,7 +279,7 @@ fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) Err {
     return core.ok;
 }
 
-fn devGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) Err {
+fn devGetCaps(ctx: ?*const anyopaque, out: ?*Caps) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
@@ -302,7 +302,7 @@ fn devGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) Err {
     return core.ok;
 }
 
-fn devSync(ctx: ?*anyopaque) callconv(.c) Err {
+fn devSync(ctx: ?*anyopaque) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;

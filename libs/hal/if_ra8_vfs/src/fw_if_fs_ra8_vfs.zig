@@ -17,7 +17,7 @@ pub const Mount = fw_fs.Mount;
 
 /// fw_fs_namespace_iface.
 pub const NamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) callconv(.c) u16,
+    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) u16,
     listdir: ?*const fn (
         ?*anyopaque,
         [*:0]const u8,
@@ -26,37 +26,37 @@ pub const NamespaceIface = extern struct {
         ?*anyopaque,
         *u32,
         *bool,
-    ) callconv(.c) u16,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) callconv(.c) u16,
-    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *core.DirentValue, *bool) callconv(.c) u16,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) u16,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) u16,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) u16,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) u16,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) callconv(.c) u16,
-    space: ?*const fn (?*anyopaque, *core.Space) callconv(.c) u16,
+    ) u16,
+    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) u16,
+    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *core.DirentValue, *bool) u16,
+    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) u16,
+    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) u16,
+    unlink: ?*const fn (?*anyopaque, [*:0]const u8) u16,
+    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) u16,
+    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) u16,
+    space: ?*const fn (?*anyopaque, *core.Space) u16,
 };
 
 /// fw_fs_stream_iface.
 pub const StreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) callconv(.c) u16,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) callconv(.c) u16,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) u16,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) u16,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) u16,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) u16,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) u16,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) u16,
+    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) u16,
+    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) u16,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) u16,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) u16,
+    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) u16,
+    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) u16,
+    sync: ?*const fn (?*anyopaque, ?*anyopaque) u16,
+    close: ?*const fn (?*anyopaque, ?*anyopaque) u16,
 };
 
 /// fw_fs_transaction_iface.
 pub const TransactionIface = extern struct {
-    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, u8) callconv(.c) u16,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) u16,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) u16,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, ValidateFn, ?*anyopaque) callconv(.c) u16,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) callconv(.c) u16,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) u16,
+    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, u8) u16,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) u16,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) u16,
+    validate: ?*const fn (?*anyopaque, ?*anyopaque, ValidateFn, ?*anyopaque) u16,
+    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) u16,
+    abort: ?*const fn (?*anyopaque, ?*anyopaque) u16,
 };
 
 /// fw_fs_file_t.
@@ -69,7 +69,7 @@ pub const File = extern struct {
 };
 
 /// fw_fs_validate_fn_t.
-pub const ValidateFn = *const fn (?*anyopaque, *File) callconv(.c) u16;
+pub const ValidateFn = *const fn (?*anyopaque, *File) u16;
 
 /// fw_fs_namespace_t.
 pub const Namespace = extern struct {
@@ -131,7 +131,7 @@ pub const Hooks = struct {
     vfs_stat: *const fn ([*:0]const u8, *core.NativeStat) u16 = defaultVfsStat,
     vfs_open: *const fn ([*:0]const u8, u8, *?*anyopaque) u16 = defaultVfsOpen,
     vfs_rename: *const fn ([*:0]const u8, [*:0]const u8) u16 = defaultVfsRename,
-    vfs_listdir: *const fn ([*:0]const u8, *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ?*anyopaque) u16 = defaultVfsListdir,
+    vfs_listdir: *const fn ([*:0]const u8, *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ?*anyopaque) u16 = defaultVfsListdir,
     vfs_free_space: *const fn ([*:0]const u8, *core.NativeSpace) u16 = defaultVfsFreeSpace,
     vfs_dir_requirements: *const fn ([*:0]const u8, *u32, *u8, *u16) u16 = defaultVfsDirRequirements,
     vfs_dir_open: *const fn ([*:0]const u8, *core.NativeDir, ?*anyopaque, u32) u16 = defaultVfsDirOpen,
@@ -164,7 +164,7 @@ pub const Hooks = struct {
     fn defaultVfsRename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
         return ra8_io.abi.ra8_io_vfs_rename(old_path, new_path);
     }
-    fn defaultVfsListdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+    fn defaultVfsListdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
         return ra8_io.abi.ra8_io_vfs_listdir(path, cb, ctx);
     }
     fn defaultVfsFreeSpace(name: [*:0]const u8, out: *core.NativeSpace) u16 {
@@ -236,7 +236,7 @@ inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque)
 inline fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
     return hooks.vfs_rename(old_path, new_path);
 }
-inline fn ra8_io_vfs_listdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+inline fn ra8_io_vfs_listdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
     return hooks.vfs_listdir(path, cb, ctx);
 }
 inline fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
@@ -293,7 +293,7 @@ inline fn pathB(state: *State) [*:0]const u8 {
     return @ptrCast(&state.path_b);
 }
 
-fn vfsStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) callconv(.c) u16 {
+fn vfsStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
     if (built != core.ok) return built;
@@ -321,7 +321,7 @@ fn vfsDirOpen(
     path: [*:0]const u8,
     directory_state: ?*anyopaque,
     state_bytes: u32,
-) callconv(.c) u16 {
+) u16 {
     if (directory_state == null) return core.err_null_ptr;
     const state = adapter(ctx);
     const layout = core.dirLayout(@intFromPtr(directory_state), state.directory_workspace_align);
@@ -350,7 +350,7 @@ fn vfsDirNext(
     directory_state: ?*anyopaque,
     out: *core.DirentValue,
     out_entry: *bool,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
@@ -371,14 +371,14 @@ fn vfsDirNext(
     return core.ok;
 }
 
-fn vfsDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) u16 {
     _ = ctx;
     if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
     return ra8_io_vfs_dir_close(&directory.native);
 }
 
-fn internalListEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn internalListEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     const bridge: *core.ListState = @ptrCast(@alignCast(ctx.?));
     bridge.entry(name, attr, size);
 }
@@ -391,7 +391,7 @@ fn vfsListdir(
     callback_ctx: ?*anyopaque,
     out_count: *u32,
     out_complete: *bool,
-) callconv(.c) u16 {
+) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
     if (built != core.ok) return built;
@@ -417,15 +417,15 @@ fn pathOp(
     return operation(pathA(state));
 }
 
-fn vfsMkdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsMkdir(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_mkdir);
 }
 
-fn vfsUnlink(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsUnlink(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_unlink);
 }
 
-fn vfsRmdir(ctx: ?*anyopaque, path: [*:0]const u8) callconv(.c) u16 {
+fn vfsRmdir(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_rmdir);
 }
 
@@ -434,7 +434,7 @@ fn vfsRename(
     old_path: [*:0]const u8,
     new_path: [*:0]const u8,
     replace: bool,
-) callconv(.c) u16 {
+) u16 {
     if (replace) return core.err_not_supported;
     const state = adapter(ctx);
     const old_built = core.fullPath(&state.mount_name, old_path, &state.path_a);
@@ -444,7 +444,7 @@ fn vfsRename(
     return ra8_io_vfs_rename(pathA(state), pathB(state));
 }
 
-fn vfsSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) u16 {
+fn vfsSpace(ctx: ?*anyopaque, out: *core.Space) u16 {
     const state = adapter(ctx);
     var native: core.NativeSpace = .{};
     const result = ra8_io_vfs_free_space(@ptrCast(&state.mount_name), &native);
@@ -463,7 +463,7 @@ fn vfsOpen(
     mode: u8,
     file_state: ?*anyopaque,
     state_bytes: u32,
-) callconv(.c) u16 {
+) u16 {
     if (state_bytes < @sizeOf(core.FileState)) return core.err_no_mem;
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
@@ -493,7 +493,7 @@ fn vfsRead(
     dst: [*]u8,
     cap: u32,
     out_read: *u32,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_read(file.native, dst, cap, out_read);
@@ -505,7 +505,7 @@ fn vfsWrite(
     src: [*]const u8,
     length: u32,
     out_written: *u32,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     const result = ra8_fs_write(file.native, src, length);
@@ -513,25 +513,25 @@ fn vfsWrite(
     return result;
 }
 
-fn vfsSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) callconv(.c) u16 {
+fn vfsSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_seek(file.native, offset);
 }
 
-fn vfsTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) callconv(.c) u16 {
+fn vfsTell(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_tell(file.native, out_offset);
 }
 
-fn vfsSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) callconv(.c) u16 {
+fn vfsSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     return ra8_fs_size(file.native, out_size);
 }
 
-fn vfsClose(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsClose(ctx: ?*anyopaque, file_state: ?*anyopaque) u16 {
     _ = ctx;
     const file: *core.FileState = @ptrCast(@alignCast(file_state.?));
     const result = ra8_fs_close(file.native);
@@ -575,7 +575,7 @@ fn vfsTxnBegin(
     state_bytes: u32,
     destination: [*:0]const u8,
     policy: u8,
-) callconv(.c) u16 {
+) u16 {
     if (state_bytes < @sizeOf(core.TransactionState)) return core.err_no_mem;
     if (policy != core.txn_create_new) return core.err_not_supported;
     const state = adapter(ctx);
@@ -597,7 +597,7 @@ fn vfsTxnWrite(
     src: [*]const u8,
     length: u32,
     out_written: *u32,
-) callconv(.c) u16 {
+) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
     return vfsWrite(ctx, &txn.file_state, src, length, out_written);
@@ -607,7 +607,7 @@ fn vfsTxnSeek(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     offset: u64,
-) callconv(.c) u16 {
+) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
     var size: u64 = 0;
@@ -622,7 +622,7 @@ fn vfsTxnValidate(
     transaction_state: ?*anyopaque,
     validator: ValidateFn,
     validator_ctx: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (!txn.writer_open) return core.err_invalid_state;
     const closed = vfsClose(ctx, &txn.file_state);
@@ -653,7 +653,7 @@ fn vfsTxnCommit(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     out_published: *bool,
-) callconv(.c) u16 {
+) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (txn.writer_open or !txn.stage_exists) return core.err_invalid_state;
     const renamed = vfsRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), false);
@@ -664,7 +664,7 @@ fn vfsTxnCommit(
     return renamed;
 }
 
-fn vfsTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) callconv(.c) u16 {
+fn vfsTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     var first: u16 = core.ok;
     if (txn.writer_open) {

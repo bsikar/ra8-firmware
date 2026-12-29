@@ -96,11 +96,11 @@ test "a zero-cycle wait ends at its first comparison" {
 var rtos_ticks: u32 = 0;
 var usb_reenables: u32 = 0;
 
-fn countRtosTick() callconv(.c) void {
+fn countRtosTick() void {
     rtos_ticks += 1;
 }
 
-fn countUsb() callconv(.c) void {
+fn countUsb() void {
     usb_reenables += 1;
 }
 

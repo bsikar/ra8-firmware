@@ -72,7 +72,7 @@ fn configurePin(ch: Ch, polarity: u8) u16 {
     return hal.abi.ra8_gpt_pwm_pin_configure(ch.index, hal.gpt.Pin.a, &pin);
 }
 
-fn getCaps(_: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(_: ?*anyopaque, out: ?*Caps) u16 {
     const caps = out orelse return Err.invalid_arg;
     caps.* = .{
         .channel_count = Limits.channel_count,
@@ -83,7 +83,7 @@ fn getCaps(_: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
     return Err.ok;
 }
 
-fn open(_: ?*anyopaque, ch: Ch, period: u32, polarity: u8) callconv(.c) u16 {
+fn open(_: ?*anyopaque, ch: Ch, period: u32, polarity: u8) u16 {
     const claimed = claim.claim(ch.index, .pwm);
     if (claimed != Err.ok) return claimed;
 
@@ -99,28 +99,28 @@ fn open(_: ?*anyopaque, ch: Ch, period: u32, polarity: u8) callconv(.c) u16 {
     return err;
 }
 
-fn close(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn close(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     claim.release(ch.index, .pwm);
     outs[ch.index].running = false;
     return hal.abi.ra8_gpt_deinit(ch.index);
 }
 
-fn start(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn start(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     const err = hal.abi.ra8_gpt_start(ch.index);
     if (err == Err.ok) outs[ch.index].running = true;
     return err;
 }
 
-fn stop(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn stop(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     const err = hal.abi.ra8_gpt_stop(ch.index);
     if (err == Err.ok) outs[ch.index].running = false;
     return err;
 }
 
-fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) callconv(.c) u16 {
+fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     const err = hal.abi.ra8_gpt_period_set(ch.index, period);
     if (err != Err.ok) return err;
@@ -128,7 +128,7 @@ fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) callconv(.c) u16 {
     return applyDuty(ch);
 }
 
-fn setDuty(_: ?*anyopaque, ch: Ch, duty: u32) callconv(.c) u16 {
+fn setDuty(_: ?*anyopaque, ch: Ch, duty: u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     outs[ch.index].duty = duty;
     return applyDuty(ch);

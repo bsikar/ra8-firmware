@@ -38,16 +38,16 @@ fn ra8_i3c_transfer(ch: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8,
 
 /// The facade's send_stop is the driver's restart inverted: a write that
 /// keeps the bus ends in a repeated START instead of a STOP.
-fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     return ra8_i3c_write(channelOf(ctx), addr, data, len, !send_stop);
 }
 
 /// A facade read always ends the transaction, so it never asks for a restart.
-fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
+fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) u16 {
     return ra8_i3c_read(channelOf(ctx), addr, data, len, false);
 }
 
-fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     return ra8_i3c_transfer(channelOf(ctx), addr, wr, wr_len, rd, rd_len);
 }
 

@@ -424,3 +424,64 @@ test "directoryDecode parses valid linux getdents64 records and rejects malforme
     try std.testing.expectEqual(@as(u32, 32), rec.record_bytes);
     try std.testing.expectEqualStrings("note", rec.name.?[0..rec.name_bytes]);
 }
+
+test "pure-Zig gmtime_r matches UTC calendar fields across epoch, leap, and negative dates" {
+    const Case = struct {
+        sec: i64,
+        year: c_int,
+        mon: c_int,
+        mday: c_int,
+        hour: c_int,
+        min: c_int,
+        tsec: c_int,
+        wday: c_int,
+        yday: c_int,
+    };
+    const cases = [_]Case{
+        // 1970-01-01 00:00:00 Thu
+        .{ .sec = 0, .year = 70, .mon = 0, .mday = 1, .hour = 0, .min = 0, .tsec = 0, .wday = 4, .yday = 0 },
+        // 1969-12-31 23:59:59 Wed
+        .{ .sec = -1, .year = 69, .mon = 11, .mday = 31, .hour = 23, .min = 59, .tsec = 59, .wday = 3, .yday = 364 },
+        // 1968-02-29 12:00:00 Thu (pre-epoch leap day)
+        .{ .sec = -58_017_600, .year = 68, .mon = 1, .mday = 29, .hour = 12, .min = 0, .tsec = 0, .wday = 4, .yday = 59 },
+        // 2000-02-29 12:34:56 Tue (400-year leap day)
+        .{ .sec = 951_827_696, .year = 100, .mon = 1, .mday = 29, .hour = 12, .min = 34, .tsec = 56, .wday = 2, .yday = 59 },
+        // 2021-06-05 20:28:26 Sat
+        .{ .sec = 1_622_924_906, .year = 121, .mon = 5, .mday = 5, .hour = 20, .min = 28, .tsec = 26, .wday = 6, .yday = 155 },
+        // 2038-01-19 03:14:07 Tue
+        .{ .sec = 2_147_483_647, .year = 138, .mon = 0, .mday = 19, .hour = 3, .min = 14, .tsec = 7, .wday = 2, .yday = 18 },
+        // 2100-03-01 00:00:00 Mon (non-leap century)
+        .{ .sec = 4_107_542_400, .year = 200, .mon = 2, .mday = 1, .hour = 0, .min = 0, .tsec = 0, .wday = 1, .yday = 59 },
+    };
+    for (cases) |c| {
+        if (@bitSizeOf(std.posix.system.time_t) < 64 and
+            (c.sec < std.math.minInt(std.posix.system.time_t) or c.sec > std.math.maxInt(std.posix.system.time_t)))
+        {
+            continue;
+        }
+        const tval: std.posix.system.time_t = @intCast(c.sec);
+        var out: sys.Tm = .{ .tm_isdst = 1, .tm_gmtoff = 3600 };
+        const ptr = sys.gmtime_r(&tval, &out);
+        try std.testing.expect(ptr != null);
+        try std.testing.expectEqual(&out, ptr.?);
+        try std.testing.expectEqual(c.year, out.tm_year);
+        try std.testing.expectEqual(c.mon, out.tm_mon);
+        try std.testing.expectEqual(c.mday, out.tm_mday);
+        try std.testing.expectEqual(c.hour, out.tm_hour);
+        try std.testing.expectEqual(c.min, out.tm_min);
+        try std.testing.expectEqual(c.tsec, out.tm_sec);
+        try std.testing.expectEqual(c.wday, out.tm_wday);
+        try std.testing.expectEqual(c.yday, out.tm_yday);
+        try std.testing.expectEqual(@as(c_int, 0), out.tm_isdst);
+        try std.testing.expectEqual(@as(c_long, 0), out.tm_gmtoff);
+        try std.testing.expectEqual(@as(?[*:0]const u8, null), out.tm_zone);
+    }
+
+    if (@bitSizeOf(std.posix.system.time_t) >= 64) {
+        const hi: std.posix.system.time_t = std.math.maxInt(std.posix.system.time_t);
+        const lo: std.posix.system.time_t = std.math.minInt(std.posix.system.time_t);
+        var out: sys.Tm = .{};
+        try std.testing.expectEqual(@as(?*sys.Tm, null), sys.gmtime_r(&hi, &out));
+        try std.testing.expectEqual(@as(?*sys.Tm, null), sys.gmtime_r(&lo, &out));
+    }
+}

@@ -57,7 +57,7 @@ pub const DecodeFn = *const fn (
     cell_bytes: u32,
     out_w: ?*u16,
     out_h: ?*u16,
-) callconv(.c) u16;
+) u16;
 
 /// `fw_tile_cache_cfg_t`: caller-owned storage plus the decoder.
 pub const Cfg = extern struct {
@@ -96,7 +96,7 @@ pub fn Cache(comptime KC: type) type {
             cell: ?[*]u8,
             cell_bytes: u32,
             user: ?*anyopaque,
-        ) callconv(.c) u16 {
+        ) u16 {
             const raw_ctx = ctx orelse return Err.null_ptr.code();
             const raw_key = key orelse return Err.null_ptr.code();
             const raw_user = user orelse return Err.null_ptr.code();
@@ -288,7 +288,7 @@ const unit_tests = struct {
             cell_bytes: u32,
             out_w: ?*u16,
             out_h: ?*u16,
-        ) callconv(.c) u16 {
+        ) u16 {
             _ = ctx;
             decode_calls += 1;
             if (decode_result != Err.ok.code()) return decode_result;

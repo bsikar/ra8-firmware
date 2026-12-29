@@ -81,15 +81,15 @@ pub const VfsStat = extern struct {
     exists: bool = false,
 };
 
-pub const ListdirCb = *const fn (?[*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
+pub const ListdirCb = *const fn (?[*:0]const u8, u8, u64, ?*anyopaque) void;
 const Opaque = ?*const anyopaque;
-pub const StatFn = *const fn (?*anyopaque, [*:0]const u8, *FsStat) callconv(.c) u16;
-pub const ListdirFn = *const fn (?*anyopaque, [*:0]const u8, ListdirCb, ?*anyopaque) callconv(.c) u16;
-pub const DirOpenFn = *const fn (?*anyopaque, [*:0]const u8, *anyopaque, u32) callconv(.c) u16;
-pub const DirNextFn = *const fn (?*anyopaque, *anyopaque, *bool) callconv(.c) u16;
-pub const DirCloseFn = *const fn (?*anyopaque) callconv(.c) u16;
-pub const PathFn = *const fn (?*anyopaque, [*:0]const u8) callconv(.c) u16;
-pub const RenameFn = *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) callconv(.c) u16;
+pub const StatFn = *const fn (?*anyopaque, [*:0]const u8, *FsStat) u16;
+pub const ListdirFn = *const fn (?*anyopaque, [*:0]const u8, ListdirCb, ?*anyopaque) u16;
+pub const DirOpenFn = *const fn (?*anyopaque, [*:0]const u8, *anyopaque, u32) u16;
+pub const DirNextFn = *const fn (?*anyopaque, *anyopaque, *bool) u16;
+pub const DirCloseFn = *const fn (?*anyopaque) u16;
+pub const PathFn = *const fn (?*anyopaque, [*:0]const u8) u16;
+pub const RenameFn = *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) u16;
 
 /// Mirror of ra8_io_fsfmt_ops_t, in header order.
 pub const Ops = extern struct {

@@ -39,7 +39,7 @@ fn isOpen(ch: Ch) bool {
     return claim.ownedBy(ch.index, .timer);
 }
 
-fn getCaps(_: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(_: ?*anyopaque, out: ?*Caps) u16 {
     const caps = out orelse return Err.invalid_arg;
     caps.* = .{
         .channel_count = Limits.channel_count,
@@ -51,7 +51,7 @@ fn getCaps(_: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
     return Err.ok;
 }
 
-fn open(_: ?*anyopaque, ch: Ch, mode: u8, period: u32) callconv(.c) u16 {
+fn open(_: ?*anyopaque, ch: Ch, mode: u8, period: u32) u16 {
     const gpt_mode = switch (mode) {
         Mode.free_run => hal.gpt.Mode.saw_pwm,
         Mode.one_shot => hal.gpt.Mode.saw_one_shot,
@@ -66,39 +66,39 @@ fn open(_: ?*anyopaque, ch: Ch, mode: u8, period: u32) callconv(.c) u16 {
     return err;
 }
 
-fn close(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn close(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     capture.disarm(ch.index);
     claim.release(ch.index, .timer);
     return hal.abi.ra8_gpt_deinit(ch.index);
 }
 
-fn start(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn start(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     return hal.abi.ra8_gpt_start(ch.index);
 }
 
-fn stop(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
+fn stop(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     return hal.abi.ra8_gpt_stop(ch.index);
 }
 
-fn read(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) callconv(.c) u16 {
+fn read(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     return hal.abi.ra8_gpt_read(ch.index, out_counts);
 }
 
-fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) callconv(.c) u16 {
+fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     return hal.abi.ra8_gpt_period_set(ch.index, period);
 }
 
-fn captureRead(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) callconv(.c) u16 {
+fn captureRead(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     return capture.read(ch.index, out_counts);
 }
 
-fn takeWrap(_: ?*anyopaque, ch: Ch, out_wrapped: ?*bool) callconv(.c) u16 {
+fn takeWrap(_: ?*anyopaque, ch: Ch, out_wrapped: ?*bool) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     const wrapped = out_wrapped orelse return Err.invalid_arg;
 
