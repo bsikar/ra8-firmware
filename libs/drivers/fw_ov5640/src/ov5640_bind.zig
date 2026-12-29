@@ -29,7 +29,7 @@ const null_ptr: u16 = @backingInt(BindError.null_ptr);
 /// Component tag on this file's log lines, matching the C's call sites.
 const tag = "ov5640_bind";
 
-const ra8_log_emit_error = @import("fw_core").log.emitError;
+const ra8_log_emit_error = driver.ra8_log_emit_error;
 
 const i2c_ops = @import("fw_if").i2c_bus_ops;
 

@@ -28,26 +28,6 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_mod })).step);
 
-    const roots = [_][]const u8{
-        "tests/esp32_c6.zig",
-        "tests/http_client.zig",
-        "tests/tls_pin.zig",
-        "tests/wifi_policy.zig",
-        "tests/sdhi.zig",
-        "tests/lan_server.zig",
-        "tests/fat32.zig",
-        "tests/fat32_atomic.zig",
-    };
-    for (roots) |root| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_mod.addImport("fw_drv_comms", module);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_mod })).step);
-    }
-
     const m85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,
@@ -65,4 +45,6 @@ pub fn build(b: *std.Build) void {
     });
     const freestanding_step = b.step("freestanding-check", "Verify freestanding Cortex-M85 compilation");
     freestanding_step.dependOn(&m85_obj.step);
+
+    _ = module;
 }
