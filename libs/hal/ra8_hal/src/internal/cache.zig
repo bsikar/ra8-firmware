@@ -65,6 +65,7 @@ pub fn maintainRange(hw: anytype, addr: usize, size: u32, reg: usize) u16 {
 pub fn setwayAll(hw: anytype, op_reg: usize) void {
     hw.write32(csselr, 0);
     hw.dsb();
+    hw.isb();
     const id = hw.read32(ccsidr);
     if (id == 0 or id == 0xFFFF_FFFF) return;
     const line_shift: u5 = @intCast((id & 0x7) + 4);
@@ -104,6 +105,8 @@ pub fn icacheDisable(hw: anytype) void {
     hw.dsb();
     hw.isb();
     hw.write32(ccr, hw.read32(ccr) & ~ccr_ic);
+    hw.dsb();
+    hw.isb();
     hw.write32(iciallu, 0);
     hw.dsb();
     hw.isb();
@@ -204,26 +207,27 @@ test "range writes each line address between barriers" {
     try std.testing.expectEqual(@as(u32, 0x3000_0060), f.log[3].value);
 }
 
-test "setway bails on missing geometry" {
+test "setway bails on missing geometry after CSSELR dsb+isb" {
     var f = Fake{};
     test_sut.setwayAll(&f, test_sut.dcisw);
     var buf: [8]u8 = undefined;
-    try std.testing.expectEqualStrings("wd", f.kinds(&buf));
+    try std.testing.expectEqualStrings("wdi", f.kinds(&buf));
     f = Fake{ .ccsidr_val = 0xFFFF_FFFF };
     test_sut.setwayAll(&f, test_sut.dcisw);
-    try std.testing.expectEqual(@as(usize, 2), f.n);
+    try std.testing.expectEqual(@as(usize, 3), f.n);
 }
 
 test "setway walks sets and ways down to zero inclusive" {
     var f = Fake{ .ccsidr_val = (1 << 13) | (3 << 3) | 1 };
     test_sut.setwayAll(&f, test_sut.dccisw);
-    try std.testing.expectEqual(@as(usize, 2 + 8 + 2), f.n);
-    try std.testing.expectEqual(@as(u32, (1 << 5) | (3 << 30)), f.log[2].value);
-    try std.testing.expectEqual(@as(u32, 0), f.log[9].value);
-    try std.testing.expectEqual(test_sut.dccisw, f.log[9].addr);
+    try std.testing.expectEqual(@as(usize, 3 + 8 + 2), f.n);
+    try std.testing.expectEqual(@as(u8, 'i'), f.log[2].kind);
+    try std.testing.expectEqual(@as(u32, (1 << 5) | (3 << 30)), f.log[3].value);
+    try std.testing.expectEqual(@as(u32, 0), f.log[10].value);
+    try std.testing.expectEqual(test_sut.dccisw, f.log[10].addr);
 }
 
-test "icache enable and disable flip CCR.IC around ICIALLU" {
+test "icache enable and disable flip CCR.IC around ICIALLU with dsb+isb" {
     var f = Fake{};
     test_sut.icacheEnable(&f);
     try std.testing.expectEqual(test_sut.ccr_ic, f.ccr_val);
@@ -232,9 +236,9 @@ test "icache enable and disable flip CCR.IC around ICIALLU" {
     f.n = 0;
     test_sut.icacheDisable(&f);
     try std.testing.expectEqual(@as(u32, 0), f.ccr_val);
-    try std.testing.expectEqualStrings("diwwdi", f.kinds(&buf));
+    try std.testing.expectEqualStrings("diwdiwdi", f.kinds(&buf));
     try std.testing.expectEqual(test_sut.ccr, f.log[2].addr);
-    try std.testing.expectEqual(test_sut.iciallu, f.log[3].addr);
+    try std.testing.expectEqual(test_sut.iciallu, f.log[5].addr);
 }
 
 test "dcache enable invalidates first, disable cleans after" {

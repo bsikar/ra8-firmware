@@ -45,6 +45,8 @@ const Ops = struct {
 };
 
 pub fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?irq.EventFn, ctx: ?*anyopaque) void {
+    const saved = common.irqSave();
+    defer common.irqRestore(saved);
     irq.attachHandler(&handlers, speed, fn_ptr, ctx);
 }
 

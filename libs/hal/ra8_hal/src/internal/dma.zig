@@ -136,13 +136,22 @@ pub const State = struct {
             return no_mem;
         }
         const cfg = pack(r);
+        // Publish callback/in_use state before arming DMAC hardware so a fast
+        // completion ISR can never race ahead of callback registration.
+        self.channels[ch] = .{ .on_complete = r.on_complete, .ctx = r.ctx, .in_use = true };
+        self.requests[ch] = r.*;
+        const OpsT = switch (@typeInfo(@TypeOf(ops))) {
+            .pointer => |p| p.child,
+            else => @TypeOf(ops),
+        };
+        if (@hasDecl(OpsT, "dsb")) ops.dsb();
         const derr = ops.dmacStart(ch, &cfg);
         if (derr != ok) {
+            self.channels[ch] = .{};
+            self.requests[ch] = .{};
             ops.fail("dmac_start failed", derr);
             return hw_error;
         }
-        self.channels[ch] = .{ .on_complete = r.on_complete, .ctx = r.ctx, .in_use = true };
-        self.requests[ch] = r.*;
         o.* = ch;
         return ok;
     }
@@ -346,4 +355,52 @@ test "dispatch runs the stored callback; deinit stops live channels" {
     ops.mstp_err = 0x204;
     try std.testing.expectEqual(dma.hw_error, s.deinit(&ops));
     try std.testing.expect(s.initialized);
+}
+
+test "fast DMA completion during dmacStart sees registered callback and dsb ordering" {
+    const FastOps = struct {
+        state: *dma.State,
+        dsb_calls: usize = 0,
+        dsb_before_start: bool = false,
+        start_err: u16 = 0,
+        fire_immediately: bool = true,
+
+        pub fn mstpEnable(_: *@This(), _: u16) u16 {
+            return dma.ok;
+        }
+        pub fn dsb(self: *@This()) void {
+            self.dsb_calls += 1;
+        }
+        pub fn dmacStart(self: *@This(), channel: u8, _: *const dma.Config) u16 {
+            self.dsb_before_start = self.dsb_calls > 0;
+            if (self.start_err != dma.ok) return self.start_err;
+            if (self.fire_immediately) self.state.dispatch(channel);
+            return dma.ok;
+        }
+        pub fn nullPtr(_: *@This(), _: [:0]const u8) u16 {
+            return dma.null_ptr;
+        }
+        pub fn logError(_: *@This(), _: [:0]const u8) void {}
+        pub const logInfo = mmio_bus.NoopOps.logInfo;
+        pub fn fail(_: *@This(), _: [:0]const u8, _: u16) void {}
+    };
+
+    var s: dma.State = .{};
+    var ops: FastOps = .{ .state = &s };
+    try std.testing.expectEqual(dma.ok, s.init(&ops));
+
+    var ch: u8 = 0xFF;
+    hits = 0;
+    try std.testing.expectEqual(dma.ok, s.request(&ops, &word_req, &ch));
+    try std.testing.expect(ops.dsb_before_start);
+    try std.testing.expectEqual(@as(u8, 0), ch);
+    try std.testing.expectEqual(@as(u32, 1), hits);
+
+    // Failed dmacStart must roll back both channel state and request metadata.
+    ops.fire_immediately = false;
+    ops.start_err = 0x204;
+    try std.testing.expectEqual(dma.hw_error, s.request(&ops, &word_req, &ch));
+    try std.testing.expectEqual(@as(?*const dma.Request, null), s.peek(1));
+    s.dispatch(1);
+    try std.testing.expectEqual(@as(u32, 1), hits);
 }
