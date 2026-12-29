@@ -35,7 +35,7 @@ pub fn forC(comptime C: type) type {
 
         pub var disk: MemDisk = .{};
 
-        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * geo_blk_sz;
@@ -44,7 +44,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * geo_blk_sz;
@@ -53,7 +53,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *const MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = geo_blk_sz;
@@ -77,7 +77,7 @@ pub fn forC(comptime C: type) type {
 
         pub var inject: InjectDisk = .{};
 
-        pub fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (d.reads_left == 0) return C.hw_error;
             if (d.reads_left != geo_reads_inf) d.reads_left -= 1;
@@ -88,7 +88,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const d: *InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (d.writes_fail != 0) return C.hw_error;
             if (lba + count > d.block_count) return C.out_of_range;
@@ -98,7 +98,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *const InjectDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = geo_blk_sz;
@@ -114,7 +114,7 @@ pub fn forC(comptime C: type) type {
 
         pub var wcount: WcountDisk = .{};
 
-        pub fn wcoRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn wcoRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const d: *const WcountDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * geo_blk_sz;
@@ -123,7 +123,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn wcoWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn wcoWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const d: *WcountDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (d.writes_left == 0) return C.hw_error;
             d.writes_left -= 1;
@@ -134,7 +134,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn wcoCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn wcoCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *const WcountDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = geo_blk_sz;
@@ -200,7 +200,7 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             _ = name;
             _ = attr;
             _ = size;

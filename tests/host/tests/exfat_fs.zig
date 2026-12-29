@@ -50,7 +50,7 @@ var names_len: usize = 0;
 var names: [exfat_names_cap]u8 = @splat(0);
 
 // Note for W5C: `fw_fs.abi.ra8_fs_listdir` callback still requires C calling convention.
-fn onEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn onEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;

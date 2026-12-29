@@ -54,7 +54,7 @@ pub fn forC(comptime C: type) type {
             flt_write_arm = region;
         }
 
-        pub fn fltRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn fltRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             _ = ctx;
             if (lba + count > flt.block_count) return C.out_of_range;
             if (flt_read_arm != flt_region_none and fltRegionOf(@intCast(lba)) == flt_read_arm) {
@@ -67,7 +67,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn fltWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn fltWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             _ = ctx;
             if (lba + count > flt.block_count) return C.out_of_range;
             if (flt_write_arm != flt_region_none and fltRegionOf(@intCast(lba)) == flt_write_arm) {
@@ -80,7 +80,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn fltCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn fltCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             _ = ctx;
             block_count.?.* = flt.block_count;
             block_size.?.* = flt_block_size;

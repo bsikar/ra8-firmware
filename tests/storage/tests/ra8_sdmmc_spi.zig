@@ -29,7 +29,7 @@ const factory_pins: c.Ra8SdmmcSpiSciPins = .{
     .cs = ra8Pin(1, 3),
 };
 
-fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn hostLogSink(_: ?*anyopaque, _: u8) void {}
 
 fn sciFactoryPrep() void {
     c.ra8_fake_mmap_reset();

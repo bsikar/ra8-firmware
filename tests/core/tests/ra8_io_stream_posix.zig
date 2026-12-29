@@ -55,7 +55,7 @@ fn modelWrite(
     bytes: ?[*]const u8,
     length: u32,
     out_errno: ?*c_int,
-) callconv(.c) i64 {
+) i64 {
     const model: *WriteModel = @ptrCast(@alignCast(context.?));
     _ = bytes;
     std.debug.assert(model.cursor < model.count);

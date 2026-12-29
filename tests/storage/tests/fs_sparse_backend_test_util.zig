@@ -81,7 +81,7 @@ pub fn forC(comptime C: type) type {
             @memcpy(d.data[i][0..d.bps], src[0..d.bps]);
         }
 
-        pub fn spRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn spRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba >= d.block_count or count > (d.block_count - lba)) return C.out_of_range;
             const b = buf orelse return C.null_ptr;
@@ -95,7 +95,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn spWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn spWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const d: *SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba >= d.block_count or count > (d.block_count - lba)) return C.out_of_range;
             const b = buf orelse return C.null_ptr;
@@ -109,7 +109,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn spCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn spCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *const SparseDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = d.bps;
@@ -126,19 +126,19 @@ pub fn forC(comptime C: type) type {
             };
         }
 
-        pub fn spwRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn spwRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba >= w.count or count > (w.count - lba)) return C.out_of_range;
             return spRead(w.disk, w.base + lba, count, buf);
         }
 
-        pub fn spwWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn spwWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const w: *SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba >= w.count or count > (w.count - lba)) return C.out_of_range;
             return spWrite(w.disk, w.base + lba, count, buf);
         }
 
-        pub fn spwCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn spwCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const w: *const SparseWindow = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = w.count;
             block_size.?.* = w.disk.?.bps;

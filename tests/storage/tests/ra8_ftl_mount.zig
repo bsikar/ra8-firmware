@@ -32,12 +32,12 @@ const MountStorage = struct {
 
 var state_sto: MountStorage = .{};
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     _ = byte;
 }
 
-fn mountRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) fw_core.err.Err {
+fn mountRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) fw_core.err.Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return fw_core.err.out_of_range;
@@ -48,7 +48,7 @@ fn mountRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) f
     return fw_core.err.ok;
 }
 
-fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) fw_core.err.Err {
+fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) fw_core.err.Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return fw_core.err.out_of_range;
@@ -64,7 +64,7 @@ fn mountWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callcon
     return fw_core.err.ok;
 }
 
-fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) fw_core.err.Err {
+fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) fw_core.err.Err {
     const st: *MountFake = @ptrCast(@alignCast(ctx));
     if (lba + count > st.block_count) {
         return fw_core.err.out_of_range;
@@ -75,7 +75,7 @@ fn mountErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) fw_core.err.E
     return fw_core.err.ok;
 }
 
-fn mountGetCaps(ctx: ?*const anyopaque, out: ?*ra8_io.blockdev.Caps) callconv(.c) fw_core.err.Err {
+fn mountGetCaps(ctx: ?*const anyopaque, out: ?*ra8_io.blockdev.Caps) fw_core.err.Err {
     const st: *const MountFake = @ptrCast(@alignCast(ctx));
     out.?.*.block_count = st.block_count;
     out.?.*.erase_unit_blocks = 1;

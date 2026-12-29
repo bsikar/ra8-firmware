@@ -68,7 +68,7 @@ fn testLoader(
     offset: u64,
     frame: ?[*]u8,
     frame_bytes: u32,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     _ = ctx;
     const page: u8 = @truncate(offset / @as(u64, t_frame_bytes));
     @memset(frame.?[0..frame_bytes], 0);
@@ -77,7 +77,7 @@ fn testLoader(
     return fw_core.err.ok;
 }
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

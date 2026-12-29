@@ -31,7 +31,7 @@ const RcDisk = struct {
 var disk: RcDisk = .{};
 var rd_remaining: i32 = rc_rd_never;
 
-fn rcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn rcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     if (rd_remaining == rc_rd_at_0) {
         return c.out_of_range;
     }
@@ -49,7 +49,7 @@ fn rcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra
     return c.ok;
 }
 
-fn rcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn rcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *RcDisk = @ptrCast(@alignCast(ctx));
     if (lba + count > d.block_count) {
         return c.out_of_range;
@@ -61,7 +61,7 @@ fn rcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.
     return c.ok;
 }
 
-fn rcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn rcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const RcDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
     block_size.?.* = @intCast(rc_block_size);

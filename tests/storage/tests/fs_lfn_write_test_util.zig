@@ -113,7 +113,7 @@ pub fn forC(comptime C: type) type {
             count: u32 = 0,
         };
 
-        pub fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+        pub fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             _ = attr;
             _ = size;
             const l: *NameList = @ptrCast(@alignCast(ctx orelse return));

@@ -33,7 +33,7 @@ fn assertEq(expected: anytype, actual: anytype, msg: []const u8) void {
     }
 }
 
-fn internalContractStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *fs_core.Stat) callconv(.c) err_mod.Err {
+fn internalContractStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *fs_core.Stat) err_mod.Err {
     _ = path;
     const results: *const ContractResults = @ptrCast(@alignCast(ctx.?));
     out.* = results.stat;
@@ -48,7 +48,7 @@ fn internalContractList(
     callback_ctx: ?*anyopaque,
     out_count: *u32,
     out_complete: *bool,
-) callconv(.c) err_mod.Err {
+) err_mod.Err {
     _ = ctx;
     _ = path;
     _ = callback;
@@ -58,20 +58,20 @@ fn internalContractList(
     return err_mod.ok;
 }
 
-fn internalContractEntry(ctx: ?*anyopaque, entry: *const fs_core.Dirent, out_continue: *bool) callconv(.c) err_mod.Err {
+fn internalContractEntry(ctx: ?*anyopaque, entry: *const fs_core.Dirent, out_continue: *bool) err_mod.Err {
     _ = ctx;
     _ = entry;
     out_continue.* = true;
     return err_mod.ok;
 }
 
-fn internalContractSpace(ctx: ?*anyopaque, out: *fs_core.Space) callconv(.c) err_mod.Err {
+fn internalContractSpace(ctx: ?*anyopaque, out: *fs_core.Space) err_mod.Err {
     const results: *const ContractResults = @ptrCast(@alignCast(ctx.?));
     out.* = results.space;
     return results.space_status;
 }
 
-fn internalContractRead(ctx: ?*anyopaque, file_state: ?*anyopaque, dst: [*]u8, cap: u32, out_read: *u32) callconv(.c) err_mod.Err {
+fn internalContractRead(ctx: ?*anyopaque, file_state: ?*anyopaque, dst: [*]u8, cap: u32, out_read: *u32) err_mod.Err {
     _ = ctx;
     _ = file_state;
     _ = dst;
@@ -79,7 +79,7 @@ fn internalContractRead(ctx: ?*anyopaque, file_state: ?*anyopaque, dst: [*]u8, c
     return err_mod.ok;
 }
 
-fn internalContractWrite(ctx: ?*anyopaque, state: ?*anyopaque, source: [*]const u8, length: u32, out_written: *u32) callconv(.c) err_mod.Err {
+fn internalContractWrite(ctx: ?*anyopaque, state: ?*anyopaque, source: [*]const u8, length: u32, out_written: *u32) err_mod.Err {
     _ = ctx;
     _ = state;
     _ = source;
@@ -87,21 +87,21 @@ fn internalContractWrite(ctx: ?*anyopaque, state: ?*anyopaque, source: [*]const 
     return err_mod.ok;
 }
 
-fn internalContractU64Error(ctx: ?*anyopaque, state: ?*anyopaque, out: *u64) callconv(.c) err_mod.Err {
+fn internalContractU64Error(ctx: ?*anyopaque, state: ?*anyopaque, out: *u64) err_mod.Err {
     _ = ctx;
     _ = state;
     _ = out;
     return err_mod.fail;
 }
 
-fn internalContractCommit(ctx: ?*anyopaque, state: ?*anyopaque, out_published: *bool) callconv(.c) err_mod.Err {
+fn internalContractCommit(ctx: ?*anyopaque, state: ?*anyopaque, out_published: *bool) err_mod.Err {
     _ = state;
     const results: *const ContractResults = @ptrCast(@alignCast(ctx.?));
     out_published.* = results.commit_published;
     return results.commit_status;
 }
 
-fn internalContractAbort(ctx: ?*anyopaque, state: ?*anyopaque) callconv(.c) err_mod.Err {
+fn internalContractAbort(ctx: ?*anyopaque, state: ?*anyopaque) err_mod.Err {
     _ = ctx;
     _ = state;
     return err_mod.ok;

@@ -30,7 +30,7 @@ const MemDisk = struct {
 
 var disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     const bytes = d.bytes orelse return c.null_ptr;
     if (lba + count > d.block_count) return c.out_of_range;
@@ -40,7 +40,7 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     const bytes = d.bytes orelse return c.null_ptr;
     if (lba + count > d.block_count) return c.out_of_range;
@@ -50,7 +50,7 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     block_count.?.* = d.block_count;
     block_size.?.* = disk_block_size;
@@ -104,7 +104,7 @@ const ScanCtx = struct {
     found_attr: u8 = 0,
 };
 
-fn scanCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn scanCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = size;
     const sc: *ScanCtx = @ptrCast(@alignCast(ctx orelse return));
     sc.count += 1;

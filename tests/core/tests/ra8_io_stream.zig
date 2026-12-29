@@ -33,7 +33,7 @@ fn probeWrite(
     bytes: ?[*]const u8,
     length: u32,
     written: ?*u32,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     const probe: *StreamProbe = @ptrCast(@alignCast(context.?));
     _ = bytes;
     probe.calls += 1;
@@ -67,7 +67,7 @@ const missing_write_iface: ra8_io.stream.Iface = .{
     .flush = null,
 };
 
-fn logSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

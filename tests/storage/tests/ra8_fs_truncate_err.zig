@@ -24,7 +24,7 @@ const TerDisk = struct {
 
 var disk: TerDisk = .{};
 
-fn terRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn terRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *TerDisk = @ptrCast(@alignCast(ctx));
     d.reads += 1;
     if (d.read_fail_at != 0 and d.reads == d.read_fail_at) {
@@ -40,7 +40,7 @@ fn terRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn terWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn terWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *TerDisk = @ptrCast(@alignCast(ctx));
     d.writes += 1;
     if (d.write_fail_at != 0 and d.writes == d.write_fail_at) {
@@ -56,7 +56,7 @@ fn terWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn terCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn terCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const TerDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
     block_size.?.* = ter_block_size;

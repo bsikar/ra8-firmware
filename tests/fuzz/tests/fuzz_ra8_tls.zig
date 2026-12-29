@@ -27,7 +27,7 @@ var loop: LoopCtx = .{};
 var initialized: bool = false;
 
 // Note for W5C: `fw_tls.cfg.Transport.{send,recv}` still require C calling convention.
-fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) err.Err {
+fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) err.Err {
     var written: usize = 0;
     while (written < len and loop.count < loop_cap) {
         loop.buf[loop.head] = buf.?[written];
@@ -39,7 +39,7 @@ fn loopSend(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) ca
     return err.ok;
 }
 
-fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) err.Err {
+fn loopRecv(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) err.Err {
     var produced: usize = 0;
     while (produced < len and loop.feed_pos < loop.feed_data.len) {
         buf.?[produced] = loop.feed_data[loop.feed_pos];

@@ -9,7 +9,7 @@ const ra8_io = @import("ra8_io");
 
 var init_slot_unmounts: u32 = 0;
 
-fn initSlotUnmount(mount_ctx: ?*anyopaque) callconv(.c) fw_core.err.Err {
+fn initSlotUnmount(mount_ctx: ?*anyopaque) fw_core.err.Err {
     _ = mount_ctx;
     init_slot_unmounts += 1;
     return fw_core.err.ok;

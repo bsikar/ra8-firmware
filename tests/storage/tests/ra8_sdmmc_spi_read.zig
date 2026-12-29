@@ -23,7 +23,7 @@ const test_wire_cmd18: u8 = 0x52;
 const test_wire_cmd12: u8 = 0x4C;
 const block_size: usize = c.ra8_sdmmc_spi_block_size;
 
-fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn hostLogSink(_: ?*anyopaque, _: u8) void {}
 
 fn buildCsdV11Gib(out: *[c.ra8_sdmmc_spi_csd_response_len]u8) void {
     @memset(out, 0);

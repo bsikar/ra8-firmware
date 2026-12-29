@@ -55,7 +55,7 @@ fn vsourceAddXip(handle: ?*fw_mem.vsource.Registry, xip_base: ?[*]const u8, size
     return fw_mem.vsource.addXip(self, mapped, size, dst).code();
 }
 
-fn vsourceLoader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) fw_core.err.Err {
+fn vsourceLoader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) fw_core.err.Err {
     const self: *const fw_mem.vsource.Registry = @ptrCast(@alignCast(ctx orelse return fw_core.err.null_ptr));
     const dst = frame orelse return fw_core.err.null_ptr;
     return fw_mem.vsource.load(self, object_id, offset, dst[0..frame_bytes]).code();
@@ -95,7 +95,7 @@ var store: [t_store_bytes]u8 = @splat(0);
 var xip: [t_xip_bytes]u8 = @splat(0);
 var objs: [t_objs]fw_mem.vsource.Obj = @splat(.{});
 
-fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) fw_core.err.Err {
+fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) fw_core.err.Err {
     _ = ctx;
     if (offset + @as(u64, len) > @as(u64, t_store_bytes)) {
         return fw_core.err.out_of_range;
@@ -114,7 +114,7 @@ fn fillBacking() void {
     }
 }
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

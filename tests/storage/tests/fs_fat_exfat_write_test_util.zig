@@ -44,7 +44,7 @@ pub fn forC(comptime C: type) type {
         pub var rd_remaining: i32 = wc_rd_never;
         pub var wr_remaining: i32 = wc_wr_never;
 
-        pub fn wcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn wcRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             if (rd_remaining == 0) return C.out_of_range;
             if (rd_remaining > 0) rd_remaining -= 1;
             const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
@@ -55,7 +55,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn wcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn wcWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             if (wr_remaining == 0) return C.out_of_range;
             if (wr_remaining > 0) wr_remaining -= 1;
             const d: *WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
@@ -66,7 +66,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn wcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn wcCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *const WcDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = wc_block_size;

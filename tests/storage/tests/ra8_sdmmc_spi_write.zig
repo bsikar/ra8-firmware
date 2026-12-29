@@ -14,7 +14,7 @@ const sdmmc_spi_write_lit_11: u32 = 11;
 
 const block_size: usize = c.ra8_sdmmc_spi_block_size;
 
-fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn hostLogSink(_: ?*anyopaque, _: u8) void {}
 
 fn queueEraseBlocksOk() void {
     sd_util.queue_command_response_r1(sd_util.test_r1_ready);

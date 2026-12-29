@@ -28,7 +28,7 @@ fn diskRd32(byte_off: usize) u32 {
         (@as(u32, p[3]) << 24);
 }
 
-fn upcaseFailWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn upcaseFailWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     if (count >= 1 and buf.?[0] == 0x00 and buf.?[1] == 0x00 and buf.?[2] == 0x01 and buf.?[3] == 0x00) {
         return c.hw_error;
     }

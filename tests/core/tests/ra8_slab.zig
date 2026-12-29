@@ -13,7 +13,7 @@ const t_cells: u32 = 8;
 
 var pool: [t_cells * t_cell_bytes]u8 = @splat(0);
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

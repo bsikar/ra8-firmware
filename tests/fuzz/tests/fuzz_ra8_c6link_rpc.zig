@@ -22,14 +22,14 @@ var state_arena: [c6_arena_bytes]u8 align(8) = undefined;
 var frame: [c6_frame_bytes]u8 = undefined;
 
 // Note for W5C: `fw_c6link.types.{EventCb,TakeFn}` still require C calling convention.
-fn fuzzC6Event(_: ?*anyopaque, ev: ?*const fw_c6link.Event) callconv(.c) void {
+fn fuzzC6Event(_: ?*anyopaque, ev: ?*const fw_c6link.Event) void {
     if (ev) |ptr| {
         const sink: u8 = @intCast(ptr.kind);
         std.mem.doNotOptimizeAway(sink);
     }
 }
 
-fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) err.Err {
+fn fuzzC6Take(_: ?*anyopaque, msg: ?*const anyopaque) err.Err {
     if (msg == null) return err.validation_failed;
     const rpc: *const fw_c6link.proto.schema.RpcMessage = @ptrCast(@alignCast(msg.?));
     return if (rpc.msg_id != .invalid) err.ok else err.validation_failed;

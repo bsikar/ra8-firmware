@@ -15,7 +15,7 @@ const ErrorSinkCapture = struct {
 
 var capture: ErrorSinkCapture = .{};
 
-fn captureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn captureByte(ctx: ?*anyopaque, byte: u8) void {
     const cap: *ErrorSinkCapture = @ptrCast(@alignCast(ctx.?));
     if (cap.len >= error_sink_cap - 1) {
         cap.dropped += 1;

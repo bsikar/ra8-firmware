@@ -75,7 +75,7 @@ const ts_bad_centi_hi: u8 = 200;
 var state_now: c.Ra8FsDatetime = .{};
 var now_fails: bool = false;
 
-fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) callconv(.c) c.Ra8Err {
+fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) c.Ra8Err {
     _ = ctx;
     if (now_fails) {
         return c.hw_error;

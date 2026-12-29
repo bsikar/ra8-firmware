@@ -2,10 +2,6 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Shared pure-Zig implementation of the bounded C6 link model-test fixture.
-//!
-//! W5C boundary: `internalOnEvent` and `internalOnRx` keep `callconv(.c)` until
-//! `libs/net/fw_c6link/src/internal/c6link_types.zig` drops `callconv(.c)` on
-//! `Cfg.{event_cb,rx_cb}`.
 
 const std = @import("std");
 const err = @import("fw_core").err;
@@ -29,7 +25,7 @@ fn assertCond(ok: bool, msg: []const u8) void {
     }
 }
 
-fn internalOnEvent(context: ?*anyopaque, ev_ptr: ?*const fw_c6link.Event) callconv(.c) void {
+fn internalOnEvent(context: ?*anyopaque, ev_ptr: ?*const fw_c6link.Event) void {
     _ = context;
     const ev = ev_ptr orelse return;
     if (s_event_count < internal_event_slots) {
@@ -38,7 +34,7 @@ fn internalOnEvent(context: ?*anyopaque, ev_ptr: ?*const fw_c6link.Event) callco
     }
 }
 
-fn internalOnRx(context: ?*anyopaque, frame: ?[*]const u8, length: u16) callconv(.c) void {
+fn internalOnRx(context: ?*anyopaque, frame: ?[*]const u8, length: u16) void {
     _ = context;
     assertCond(frame != null, "frame != null");
     s_rx_len = length;
