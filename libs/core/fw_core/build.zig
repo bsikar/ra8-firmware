@@ -8,8 +8,9 @@
 //! A HOST build emits TWO static archives so bare libc symbol names do not
 //! collide with the host libc:
 //! - `fw_core` (`src/freestanding_root.zig`): freestanding libc primitives
-//!   (`memcpy`, `memset`, `strlen`, `abs`, `rand`). `-Dabi-prefix=ra8_`
-//!   prefixes that surface for host tests that link against it directly.
+//!   (`memcpy`, `memset`, `strlen`, `abs`, `rand`), exported only on
+//!   freestanding targets; host tests import the pure-Zig `ra8_freestanding`
+//!   module (`src/freestanding_api.zig`) without colliding with host libc.
 //! - `fw_core_zig` (`src/root.zig`): all `ra8_*` core units (time, log,
 //!   decomp, crashlog, error handler/sink, infrastructure, sbrk trap, boot
 //!   region, pin validator, secure compare/scrub).
@@ -33,14 +34,6 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const abi_prefix = b.option(
-        []const u8,
-        "abi-prefix",
-        "Prefix for the freestanding archive's exported C symbols (\"ra8_\" for the host suite, empty for an image)",
-    ) orelse "";
-
-    const build_options = b.addOptions();
-    build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const test_step = b.step("test", "Run Zig fw_core tests");
     const zig_api_mod = b.createModule(.{
@@ -53,7 +46,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    freestanding_api_mod.addOptions("build_options", build_options);
 
     // ---- the freestanding archive -------------------------------------
     var freestanding_modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
@@ -71,7 +63,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    freestanding_unit.addOptions("build_options", build_options);
     freestanding_api_mod.addImport("freestanding_unit", freestanding_unit);
     inline for (freestanding_units) |unit| {
         freestanding_unit.addImport(b.fmt("freestanding_{s}", .{unit}), freestanding_modules.get(unit).?);

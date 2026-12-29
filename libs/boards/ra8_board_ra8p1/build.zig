@@ -3,12 +3,6 @@
 //!
 //! Build graph for `ra8_board_ra8p1` (pure Zig RA8P1 board support package).
 //!
-//! `-Dabi-prefix` renames the exported C surface (default `ra8_`). The host
-//! coverage suite builds a second archive with `-Dabi-prefix=ra8p1_test_` so it
-//! can link this board layer alongside the default EK-RA8D2 objects without
-//! duplicate definitions, the same mechanism `fw_core` uses for its
-//! freestanding archive.
-//!
 //! The layer calls into the HAL (`ra8_gpio_*`, `ra8_pfs_route_peripheral`,
 //! `ra8_icu_configure_irq_pin`, `ra8_isr_register`, `ra8_sci_*`,
 //! `ra8_cgc_get_clock_hz`) as plain externs, resolved at link time by whichever
@@ -24,14 +18,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const abi_prefix = b.option(
-        []const u8,
-        "abi-prefix",
-        "Prefix for the exported C symbols (\"ra8_\" for an image, \"ra8p1_test_\" for the host suite)",
-    ) orelse "ra8_";
-
-    const build_options = b.addOptions();
-    build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const zig_api_mod = b.addModule("ra8_board_ra8p1", .{
         .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
@@ -47,7 +33,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
-    library_module.addOptions("build_config", build_options);
 
     const library = b.addLibrary(.{
         .name = "ra8_board_ra8p1",

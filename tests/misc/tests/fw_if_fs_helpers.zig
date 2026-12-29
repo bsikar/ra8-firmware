@@ -38,7 +38,7 @@ pub const null_ptr = err.null_ptr;
 
 // ---- POSIX libc wrappers via std.c (zero extern fn) ------------------------
 pub const Mode = std.c.mode_t;
-pub const struct_stat = if (std.c.Stat == void) extern struct { st_dev: u64 = 0, st_ino: u64 = 0 } else std.c.Stat;
+pub const PosixStat = if (std.c.Stat == void) extern struct { st_dev: u64 = 0, st_ino: u64 = 0 } else std.c.Stat;
 pub const O_RDONLY: c_int = 0;
 pub const O_WRONLY: c_int = 1;
 pub const O_CREAT: c_int = if (builtin.os.tag == .macos) 0x0200 else 0x0040;
@@ -109,12 +109,12 @@ pub fn symlinkat(target: [*:0]const u8, newdirfd: c_int, linkpath: [*:0]const u8
     return std.c.symlinkat(target, newdirfd, linkpath);
 }
 
-pub fn stat(path: [*:0]const u8, buf: *struct_stat) c_int {
+pub fn stat(path: [*:0]const u8, buf: *PosixStat) c_int {
     if (comptime std.c.Stat == void) return -1;
     return std.c.stat(path, buf);
 }
 
-pub fn fstat(fd: c_int, buf: *struct_stat) c_int {
+pub fn fstat(fd: c_int, buf: *PosixStat) c_int {
     if (comptime std.c.Stat == void) return -1;
     return std.c.fstat(fd, buf);
 }

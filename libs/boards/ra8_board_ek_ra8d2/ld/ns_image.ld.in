@@ -5,7 +5,7 @@
  * choosing the read-only home from the XIP option. Until the dual-image scaffold this existed as
  * two hand-maintained forks -- a shared SRAM-run script and ereader's XIP
  * variant -- that shared 78 of ~130 lines and drifted on symbol names, so
- * ns_main.c needed #ifdef RA8_EREADER_NS_XIP just to name what the two scripts
+ * ns_main.zig needed build-mode conditionals just to name what the two scripts
  * called different things. The section list was never the difference. The
  * difference is one axis: where .text lives.
  *
@@ -57,12 +57,12 @@ SECTIONS
     /* Root-of-trust header: the 8-byte {magic, body_len} record the Secure
      * verifier reads at ns_base + 0x40 (immediately after the 16-slot vector
      * table) to learn the signed-body length WITHOUT a hardcoded trailer
-     * address. scripts/secrets/rot_sign.py appends the ra8_rot_trailer_t at
+     * address. ra8_dfu_tool rot-sign appends the RoT Trailer (ra8_rot.Trailer) at
      * ns_base + body_len.
      *
-     * The record itself is a C object: g_ra8_ns_rot_header in
-     * libs/security/ra8_tz_secure_boot/ns/ra8_ns_rot_header.c, so its magic comes from
-     * k_ra8_tz_ns_rot_header_magic and its layout from ra8_ns_rot_header_t
+     * The record itself is an exported object: g_ra8_ns_rot_header in
+     * libs/security/ra8_tz_secure_boot/ns/ra8_ns_rot_header.zig, so its magic comes from
+     * regs.NsRot.magic and its layout from nsimage.Header
      * rather than from LONG() words hand-copied into each script. Only the
      * length is the linker's to know, published below.
      *
@@ -118,12 +118,12 @@ SECTIONS
     g_ra8_ls_ns_load_start = LOADADDR(.ns_vectors);
     g_ra8_ls_ns_load_end   = LOADADDR(.data) + SIZEOF(.data);
 
-    /* End of the RoT-signed body (== load end); rot_sign.py appends the trailer
+    /* End of the RoT-signed body (== load end); ra8_dfu_tool rot-sign appends the trailer
      * here, at ns_base + body_len. */
     g_ra8_ls_ns_signed_body_end = g_ra8_ls_ns_load_end;
 
     /* body_len for .ns_rot_header, as an ABSOLUTE symbol whose VALUE is the
-     * byte count: the whole loaded image, vectors..data. ra8_ns_rot_header.c
+     * byte count: the whole loaded image, vectors..data. ra8_ns_rot_header.zig
      * takes this symbol's address as the number, which is why it is never a
      * location to read from. One formula for both layouts -- under XIP the
      * load start IS the region origin, so the subtraction is the same. */
@@ -164,7 +164,7 @@ ASSERT(g_ra8_threadx_unused_memory_start <= ORIGIN(NS_SRAM_RUN) + LENGTH(NS_SRAM
        "FATAL: NS image overflows NS_SRAM_RUN (SRAM2)")
 ASSERT(g_ra8_ls_esdram <= ORIGIN(SDRAM) + LENGTH(SDRAM),
        "FATAL: NS image overflows SDRAM")
-/* The RoT header MUST land at ns_base + 0x40 (== k_ra8_tz_ns_rot_header_offset):
+/* The RoT header MUST land at ns_base + 0x40 (== regs.NsRot.header_offset):
  * the Secure verifier reads it there. This holds only while the NS vector table
  * is exactly 16 entries (64 bytes); a drift is a loud link error, not a silent
  * security hole. */

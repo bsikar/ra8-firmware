@@ -6,9 +6,8 @@
  * - Arm Cortex-M33 secondary core (64 KiB CTCM + 64 KiB STCM, 16 KiB C-Cache + 16 KiB S-Cache; CPU1 image uses ld/linker_script_cpu1.ld)
  *
  * This map retains the EK-RA8D2 canonical single-core allocation floor:
- * the RA8P1 shares the RA8D2 memory map (see libs/core/fw_core/inc/ra8_device.h,
- * which separates silicon capacity ra8_device_mem_capacity_t from the
- * supported software floor ra8_device_mem_size_t). Every RA8P1 app uses this
+ * the RA8P1 shares the RA8D2 memory map, keeping the supported software
+ * allocation floor separate from full silicon capacity. Every RA8P1 app uses this
  * map; the foundation apps (examples/ra8p1_foundation) each carried an
  * identical copy until RA8FW-309 deleted them.
  *
@@ -74,18 +73,18 @@ MEMORY
      * section at the top of a full-length SRAM) keeps the linker's SRAM
      * usage report honest instead of reading ~100% for a top-pinned span. */
     SRAM (rwx) : ORIGIN = 0x22000000, LENGTH = 1024K - 256
-    NOINIT (rw) : ORIGIN = 0x220FFF00, LENGTH = 256   /* 0x22000000 + 1024K - 256; == k_ra8_crashlog_reserve_bytes */
+    NOINIT (rw) : ORIGIN = 0x220FFF00, LENGTH = 256   /* 0x22000000 + 1024K - 256; == fw_core.crashlog.reserve_bytes */
     SDRAM (rwx) : ORIGIN = 0x68000000, LENGTH = 64M
 
     /* Non-Secure partition placeholders. Lower halves of
      * MRAM and SRAM stay Secure (they hold the HAL + secure data);
      * the upper halves are exposed to the NS application
-     * (lwIP / CherryUSB / src/main.c after the relocation lands).
+     * (lwIP / CherryUSB / src/main.zig after the relocation lands).
      *
      * These regions overlap with MRAM / SRAM in the single-image
      * build because the linker treats them as views of the same
      * physical bytes; the SAU programmes the bit-28 split at boot
-     * (see blink_hal/trustzone_init.c) so the CPU sees them as
+     * (see libs/boards/ra8_board_ek_ra8d2/src/boot/ns_usb_handoff/trustzone_init.zig) so the CPU sees them as
      * Non-Secure aliases. With RA8_TRUSTZONE_ENABLE off the linker
      * is allowed to place sections in either region freely. */
     NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 512K   /* bit-28 NS alias of upper MRAM (RA8FW-510) */
@@ -95,7 +94,7 @@ MEMORY
 /*
  * Linker symbols. Named with the g_ra8_ls_ prefix so they are NOT in
  * the ISO C reserved leading-underscore namespace. The boot code in
- * blink_hal/vector_table.c declares them with exactly these names.
+ * libs/hal/ra8_hal/src/boot/vector_table.zig declares them with exactly these names.
  */
 g_ra8_ls_stack_size = DEFINED(g_ra8_ls_stack_size) ? g_ra8_ls_stack_size : 8K;
 /* SRAM already excludes the top-of-SRAM NOINIT region (see MEMORY above),
@@ -103,7 +102,7 @@ g_ra8_ls_stack_size = DEFINED(g_ra8_ls_stack_size) ? g_ra8_ls_stack_size : 8K;
  * below the crash-log record and the two can never overlap. */
 g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
 /* No heap: NASA Power of 10 Rule 3 -- zero dynamic allocation after
- * init. _sbrk() in libs/core/fw_core/src/ra8_sbrk_trap.c traps any
+ * init. _sbrk() in libs/core/fw_core/src/sbrk_trap.zig traps any
  * accidental malloc() call from newlib. */
 
 /*
@@ -294,7 +293,7 @@ SECTIONS
         g_ra8_ls_ebss = .;
     } > SRAM
 
-    /* No .heap region -- see ra8_sbrk_trap.c. */
+    /* No .heap region -- see sbrk_trap.zig. */
 
     /* ---- Stack canary (32 bytes just below the stack top -- filled
      * with a known pattern by ra8_stack_canary_init() at boot so
@@ -315,7 +314,7 @@ SECTIONS
      * therefore never moves the TrustZone fixed windows. A cold power-on
      * randomises SRAM; the record's magic + CRC then fail validation and the
      * log reads empty (the intended fail-safe). See
-     * libs/core/fw_core/src/ra8_crashlog.c (ra8_crashlog_record_t). Unreferenced in
+     * libs/core/fw_core/src/crashlog.zig (fw_core.crashlog.Record). Unreferenced in
      * apps that never call the crash-log API -- --gc-sections drops the
      * record and this section stays empty. */
     .noinit (NOLOAD) : ALIGN(8)

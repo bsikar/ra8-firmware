@@ -14,7 +14,7 @@ const c = @import("standalone_fs_types.zig");
 /// Single max-sector scratch buffer reused across all I/O. Shared by every
 /// FAT/exFAT translation unit; sized to `ra8_fs_sector_max` so a 4Kn
 /// medium fits without allocation.
-pub export var fs_scratch: [c.ra8_fs_sector_max]u8 = @splat(0);
+pub var fs_scratch: [c.ra8_fs_sector_max]u8 = @splat(0);
 
 /// One whole sector of zero bytes, in read-only storage. The shared source
 /// for every zero-fill write (fresh directory clusters, cluster tails).

@@ -43,7 +43,7 @@ pub const Porch = struct {
 pub const Plane = struct {
     /// Address handed over when no framebuffer is in play.
     pub const no_framebuffer: u32 = 0;
-    /// `k_ra8_glcdc_fmt_rgb565`. The format describes the graphics layers,
+    /// GLCDC RGB565 format. The format describes the graphics layers,
     /// which stay invisible here, so it changes nothing on the glass. It is
     /// stated because the controller validates the field.
     pub const format: u8 = 0x2;
