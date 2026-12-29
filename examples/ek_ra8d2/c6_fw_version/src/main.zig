@@ -72,7 +72,7 @@ fn c6FwverSetupOrHalt() void {
     c6_fwver_pclka_hz = out.pclka_hz;
 }
 
-fn dispatchBridge(if_type: u8, if_num: u8, payload: [*]const u8, len: u16) callconv(.c) bool {
+fn dispatchBridge(if_type: u8, if_num: u8, payload: [*]const u8, len: u16) bool {
     return rpc.c6_fwver_dispatch(if_type, if_num, payload, len);
 }
 
@@ -127,7 +127,7 @@ fn c6FwverHeartbeat(passed: bool) noreturn {
     }
 }
 
-fn c6FwverWorkerEntry(thread_input: u32) callconv(.c) void {
+fn c6FwverWorkerEntry(thread_input: u32) void {
     _ = thread_input;
     con.c6_fwver_puts("c6_fwver: port_init=");
     con.c6_fwver_puts(core.err.toStr(c6_fwver_init_err));

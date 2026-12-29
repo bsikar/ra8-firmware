@@ -26,7 +26,7 @@ const Ra8LpmConfig = extern struct {
     dcdc_softstart: u8,
     sscr_low_power: u8,
 };
-const IsrFn = *const fn (?*anyopaque) callconv(.c) void;
+const IsrFn = *const fn (?*anyopaque) void;
 
 const lpi_boot_msg = "lpm_periodic_idle: boot\r\n";
 const lpi_work_msg = "lpm_periodic_idle: work\r\n";
@@ -40,7 +40,7 @@ fn panicHalt() noreturn {
     }
 }
 
-fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
+fn ulptIsr(_: ?*anyopaque) void {
     const p: *volatile u32 = @ptrCast(&g_lpm_periodic_wake_count);
     p.* += 1;
 }

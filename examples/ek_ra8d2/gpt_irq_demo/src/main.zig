@@ -24,7 +24,7 @@ fn panicHalt() noreturn {
     }
 }
 
-fn gptIrqIsr(_: ?*anyopaque) callconv(.c) void {
+fn gptIrqIsr(_: ?*anyopaque) void {
     const p: *volatile u32 = @ptrCast(&g_gpt_irq_count);
     p.* += 1;
     _ = board.leds.toggle(board.leds.led1);

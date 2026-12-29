@@ -52,14 +52,14 @@ fn panicHalt() noreturn {
     }
 }
 
-fn completeCb(ctx: ?*anyopaque, status: u16) callconv(.c) void {
+fn completeCb(ctx: ?*anyopaque, status: u16) void {
     _ = ctx;
     _ = status;
     const ptr = @as(*volatile u32, &g_dtc_isr_count);
     ptr.* = ptr.* + 1;
 }
 
-fn swevtIsr(ctx: ?*anyopaque) callconv(.c) void {
+fn swevtIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     hal.dtc.ra8_dtc_dispatch();
 }

@@ -85,7 +85,7 @@ fn setupOrHalt() void {
     pclka_hz_val = bringup_out.pclka_hz;
 }
 
-fn logNotify(ctx: ?*anyopaque, evt_raw: u8, st: *const core.C6BleNimbleState) callconv(.c) void {
+fn logNotify(ctx: ?*anyopaque, evt_raw: u8, st: *const core.C6BleNimbleState) void {
     _ = ctx;
     const evt: core.Evt = @fromBackingInt(@intCast(evt_raw));
     console.c6_ble_nimble_console_lock();
@@ -148,7 +148,7 @@ fn logNotify(ctx: ?*anyopaque, evt_raw: u8, st: *const core.C6BleNimbleState) ca
     }
 }
 
-fn pumpEntry(arg: u32) callconv(.c) void {
+fn pumpEntry(arg: u32) void {
     _ = arg;
     while (true) {
         _ = ble_hci_ra8_ble_dispatch();
@@ -156,7 +156,7 @@ fn pumpEntry(arg: u32) callconv(.c) void {
     }
 }
 
-fn beatEntry(arg: u32) callconv(.c) void {
+fn beatEntry(arg: u32) void {
     _ = arg;
     var beat: u32 = 0;
     while (true) {
@@ -180,7 +180,7 @@ fn beatEntry(arg: u32) callconv(.c) void {
     }
 }
 
-fn hostEntry(arg: u32) callconv(.c) void {
+fn hostEntry(arg: u32) void {
     _ = arg;
     console.c6_ble_nimble_console_lock();
     console.c6_ble_nimble_puts("c6_nimble: port_init=");

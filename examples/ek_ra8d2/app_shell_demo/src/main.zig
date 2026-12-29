@@ -32,13 +32,13 @@ const Ra8WidgetEvent = extern struct {
 };
 
 const FwAppVtable = extern struct {
-    init: ?*const fn (?*FwApp) callconv(.c) u16 = null,
-    on_enter: ?*const fn (?*FwApp) callconv(.c) void = null,
-    tick: ?*const fn (?*FwApp) callconv(.c) void = null,
-    render: ?*const fn (?*const FwApp) callconv(.c) void = null,
-    on_input: ?*const fn (?*FwApp, ?*const Ra8WidgetEvent) callconv(.c) bool = null,
-    on_leave: ?*const fn (?*FwApp) callconv(.c) void = null,
-    deinit: ?*const fn (?*FwApp) callconv(.c) void = null,
+    init: ?*const fn (?*FwApp) u16 = null,
+    on_enter: ?*const fn (?*FwApp) void = null,
+    tick: ?*const fn (?*FwApp) void = null,
+    render: ?*const fn (?*const FwApp) void = null,
+    on_input: ?*const fn (?*FwApp, ?*const Ra8WidgetEvent) bool = null,
+    on_leave: ?*const fn (?*FwApp) void = null,
+    deinit: ?*const fn (?*FwApp) void = null,
 };
 
 const FwApp = extern struct {
@@ -141,32 +141,32 @@ fn ctxFrom(a: ?*const FwApp) *AppShellCtx {
     return @ptrCast(@alignCast(a.?.ctx.?));
 }
 
-fn stubInit(a: ?*FwApp) callconv(.c) u16 {
+fn stubInit(a: ?*FwApp) u16 {
     const c = ctxFrom(a);
     c.inits +%= 1;
     core.log.emitInfo(c.name, "init");
     return core.err.ok;
 }
 
-fn stubOnEnter(a: ?*FwApp) callconv(.c) void {
+fn stubOnEnter(a: ?*FwApp) void {
     const c = ctxFrom(a);
     c.enters +%= 1;
     core.log.emitInfo(c.name, "on_enter");
 }
 
-fn stubOnLeave(a: ?*FwApp) callconv(.c) void {
+fn stubOnLeave(a: ?*FwApp) void {
     const c = ctxFrom(a);
     c.leaves +%= 1;
     core.log.emitInfo(c.name, "on_leave");
 }
 
-fn stubRender(a: ?*const FwApp) callconv(.c) void {
+fn stubRender(a: ?*const FwApp) void {
     const c = ctxFrom(a);
     c.renders +%= 1;
     core.log.emitInfo(c.name, "render");
 }
 
-fn stubOnInput(a: ?*FwApp, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
+fn stubOnInput(a: ?*FwApp, ev_opt: ?*const Ra8WidgetEvent) bool {
     const c = ctxFrom(a);
     c.inputs +%= 1;
     const ev = ev_opt orelse return false;
@@ -177,7 +177,7 @@ fn stubOnInput(a: ?*FwApp, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
     return true;
 }
 
-fn stubDeinit(a: ?*FwApp) callconv(.c) void {
+fn stubDeinit(a: ?*FwApp) void {
     const c = ctxFrom(a);
     c.deinits +%= 1;
     core.log.emitInfo(c.name, "deinit");

@@ -39,7 +39,7 @@ const AudioSourceMemoryState = extern struct {
     frame: AudioFrame = .{},
 };
 
-const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
+const FrameCb = *const fn (?*anyopaque, *const AudioFrame) void;
 
 inline fn fw_audio_source_memory_init(source: *AudioSource, state: *AudioSourceMemoryState, frame: *const AudioFrame) u16 {
     return fw_audio.sourceMemoryInit(@ptrCast(source), @ptrCast(state), @ptrCast(frame));
@@ -50,7 +50,7 @@ inline fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceI
 inline fn fw_audio_source_capture(source: *AudioSource, buffer: *const AudioBuffer, out_frame: *AudioFrame) u16 {
     return fw_audio.sourceCapture(@ptrCast(source), @ptrCast(buffer), @ptrCast(out_frame));
 }
-inline fn fw_audio_source_stream_start(source: *AudioSource, buffer: *const AudioBuffer, cb: *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void, ctx: ?*anyopaque) u16 {
+inline fn fw_audio_source_stream_start(source: *AudioSource, buffer: *const AudioBuffer, cb: *const fn (?*anyopaque, *const AudioFrame) void, ctx: ?*anyopaque) u16 {
     return fw_audio.sourceStreamStart(@ptrCast(source), @ptrCast(buffer), @ptrCast(cb), ctx);
 }
 inline fn fw_audio_source_stop(source: *AudioSource) u16 {
@@ -109,7 +109,7 @@ fn checkValidate() u16 {
     return core.err.ok;
 }
 
-fn ignoreFrame(ctx: ?*anyopaque, frame: *const AudioFrame) callconv(.c) void {
+fn ignoreFrame(ctx: ?*anyopaque, frame: *const AudioFrame) void {
     _ = ctx;
     _ = frame;
 }

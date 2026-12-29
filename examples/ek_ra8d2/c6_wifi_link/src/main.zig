@@ -62,7 +62,7 @@ const Ra8C6linkCfg = extern struct {
     transport: Ra8C6linkTransport = .{},
     arena: [*]u8 = undefined,
     arena_bytes: u32 = 0,
-    event_cb: ?*const fn (?*anyopaque, *const Ra8C6linkEvent) callconv(.c) void = null,
+    event_cb: ?*const fn (?*anyopaque, *const Ra8C6linkEvent) void = null,
     rx_cb: ?*const anyopaque = null,
     cb_ctx: ?*anyopaque = null,
 };
@@ -82,7 +82,7 @@ const Ra8C6link = extern struct {
 
 const Ra8C6linkCapture = extern struct {
     inner: Ra8C6linkTransport = .{},
-    sink: ?*const fn (?*anyopaque, [*]const u8, u16) callconv(.c) void = null,
+    sink: ?*const fn (?*anyopaque, [*]const u8, u16) void = null,
     sink_ctx: ?*anyopaque = null,
     seq: u32 = 0,
     handshake: u8 = 0,
@@ -186,7 +186,7 @@ fn c6WifiSetupOrHalt() void {
     c6_wifi_pclka_hz = bringup_out.pclka_hz;
 }
 
-fn c6WifiOnEvent(ctx: ?*anyopaque, ev: *const Ra8C6linkEvent) callconv(.c) void {
+fn c6WifiOnEvent(ctx: ?*anyopaque, ev: *const Ra8C6linkEvent) void {
     _ = ctx;
     c6_wifi_events +%= 1;
     con.c6_wifi_puts("c6_wifi: event kind=");
@@ -302,7 +302,7 @@ fn c6WifiPhaseStation() bool {
     return scanned;
 }
 
-fn c6WifiCaptureSink(ctx: ?*anyopaque, text: [*]const u8, len: u16) callconv(.c) void {
+fn c6WifiCaptureSink(ctx: ?*anyopaque, text: [*]const u8, len: u16) void {
     _ = ctx;
     const n = @min(@as(usize, len), c6_wifi_capture_piece);
     con.c6_wifi_puts(text[0..n]);
@@ -356,7 +356,7 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     return true;
 }
 
-fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
+fn c6WifiWorkerEntry(thread_input: u32) void {
     _ = thread_input;
     con.c6_wifi_puts("c6_wifi: port_init=");
     con.c6_wifi_puts(core.err.toStr(c6_wifi_init_err));

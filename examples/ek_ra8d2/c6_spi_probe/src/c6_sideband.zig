@@ -185,7 +185,7 @@ fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) u8 {
     return if (sunk == 1) found else @intCast(c6_sb_count);
 }
 
-pub fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, dr_opt: ?*u8) callconv(.c) void {
+pub fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, dr_opt: ?*u8) void {
     const st = st_opt orelse return;
     const hs_idx = hs_opt orelse return;
     const dr_idx = dr_opt orelse return;
@@ -215,14 +215,14 @@ fn kickNet(pins: *const Ra8PinInterface, pin: u16, level: u8, out_level: *u8) u1
     return pins.release(pins.ctx, pin);
 }
 
-fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
+fn c6_probe_wire_kind(after_high: u8, after_low: u8) u8 {
     if (after_high != 0 and after_low == 0) return c6_wire_floating;
     if (after_high == 0 and after_low == 0) return c6_wire_low_side;
     if (after_high != 0 and after_low != 0) return c6_wire_high_side;
     return c6_wire_odd;
 }
 
-pub fn c6_probe_wire_test() callconv(.c) void {
+pub fn c6_probe_wire_test() void {
     const kind_name = [_][]const u8{
         "floating(no termination)",
         "low-side(pull-down or driven low)",
@@ -281,7 +281,7 @@ fn csTry(idx: usize, st: *C6ProbeStats) bool {
     return answered;
 }
 
-pub fn c6_probe_cs_hunt(st_opt: ?*C6ProbeStats) callconv(.c) u8 {
+pub fn c6_probe_cs_hunt(st_opt: ?*C6ProbeStats) u8 {
     const st = st_opt orelse return @intCast(c6_wire_count);
     var found: u8 = @intCast(c6_wire_count);
     for (0..c6_wire_count) |i| {

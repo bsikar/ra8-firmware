@@ -43,7 +43,7 @@ fn print(text: [:0]const u8) void {
     _ = io.abi.ra8_io_stream_puts(uartStream(), text.ptr);
 }
 
-fn mediumRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn mediumRead(offset: u32, dst: [*]u8, len: u32) u16 {
     if (offset > medium_bytes or len > (medium_bytes - offset)) {
         return core.err.invalid_size;
     }
@@ -51,7 +51,7 @@ fn mediumRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
     return core.err.ok;
 }
 
-fn mediumWrite(offset: u32, src: [*]const u8, len: u32) callconv(.c) u16 {
+fn mediumWrite(offset: u32, src: [*]const u8, len: u32) u16 {
     if (offset > medium_bytes or len > (medium_bytes - offset)) {
         return core.err.invalid_size;
     }

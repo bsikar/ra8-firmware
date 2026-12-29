@@ -107,7 +107,7 @@ const MockUart = struct {
         report_extra = 0;
     }
 
-    fn writeFn(data: ?[*]const u8, len: usize) callconv(.c) u16 {
+    fn writeFn(data: ?[*]const u8, len: usize) u16 {
         if (write_rc != ok) return write_rc;
         if (data) |p| {
             @memcpy(output[output_len .. output_len + len], p[0..len]);
@@ -116,7 +116,7 @@ const MockUart = struct {
         return ok;
     }
 
-    fn readFn(data: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16 {
+    fn readFn(data: ?[*]u8, cap: usize, out_len: ?*usize) u16 {
         reads += 1;
         if (output_len == 0) read_before_write = true;
         if (read_rc != ok) return read_rc;
@@ -132,7 +132,7 @@ const MockUart = struct {
         return ok;
     }
 
-    fn waitFn(_: u32) callconv(.c) void {
+    fn waitFn(_: u32) void {
         waits += 1;
     }
 

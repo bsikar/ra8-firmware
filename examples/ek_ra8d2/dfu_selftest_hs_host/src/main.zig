@@ -215,7 +215,7 @@ fn dfu_usb_build_frameworks() Ra8Err {
     return core.err.ok;
 }
 
-fn dfu_device_worker(arg: u32) callconv(.c) void {
+fn dfu_device_worker(arg: u32) void {
     _ = arg;
     if (dfu_usb_build_frameworks() != core.err.ok) {
         dbg_host_err = core.err.invalid_arg;
@@ -334,7 +334,7 @@ fn dfu_host_pass() Ra8Err {
     return core.err.ok;
 }
 
-fn dfu_host_worker(arg: u32) callconv(.c) void {
+fn dfu_host_worker(arg: u32) void {
     _ = arg;
     _ = tx_rt._tx_thread_sleep(dfu_boot_wait_ticks);
     while (true) {

@@ -50,15 +50,15 @@ var connected: bool = false;
 var disconnected: bool = false;
 var disconnect_reason: u16 = 0;
 
-fn uartWriteWrapper(data: ?[*]const u8, length: usize) callconv(.c) u16 {
+fn uartWriteWrapper(data: ?[*]const u8, length: usize) u16 {
     return board.abi.ra8_board_uart_console_write(data, length);
 }
 
-fn uartReadWrapper(data: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c) u16 {
+fn uartReadWrapper(data: ?[*]u8, capacity: usize, out_length: ?*usize) u16 {
     return board.abi.ra8_board_uart_console_read(data, capacity, out_length);
 }
 
-fn waitMsWrapper(delay_ms: u32) callconv(.c) void {
+fn waitMsWrapper(delay_ms: u32) void {
     fw_core.time.delayMs(delay_ms);
 }
 
@@ -89,7 +89,7 @@ fn setupOrHalt() void {
     console.puts("c6_cam: entering C6 handshake\r\n");
 }
 
-fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c6link.Event) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c6link.Event) void {
     _ = ctx;
     const event = event_opt orelse return;
     _ = @atomicRmw(u32, &events, .Add, 1, .monotonic);
@@ -256,7 +256,7 @@ fn prepareMedia() bool {
     return prepareCamera();
 }
 
-fn workerEntry(input: usize) callconv(.c) void {
+fn workerEntry(input: usize) void {
     _ = input;
     if (port_err != fw_core.err.ok) {
         console.puts("c6_cam: FAIL esp-hosted port init err=");

@@ -30,7 +30,7 @@ const I2cPeripheralCfg = extern struct {
     irq_enable: bool = false,
 };
 
-const EventFn = ?*const fn (ctx: ?*anyopaque, event: u8) callconv(.c) void;
+const EventFn = ?*const fn (ctx: ?*anyopaque, event: u8) void;
 
 const RiicTargetCtx = struct {
     channel: u8,
@@ -64,7 +64,7 @@ fn riicTargetPanicHalt() noreturn {
     }
 }
 
-fn riicTargetOnEvent(vctx: ?*anyopaque, event: u8) callconv(.c) void {
+fn riicTargetOnEvent(vctx: ?*anyopaque, event: u8) void {
     const ctx: *RiicTargetCtx = @ptrCast(@alignCast(vctx orelse return));
     if (event == ra8_i2c_peripheral_event_write) {
         var got: u32 = 0;

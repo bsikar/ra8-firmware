@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Sample copy-to-run payload that runs a self-test and calls `ra8_dfu_confirm`.
-//! Linked once at `k_ra8_dfu_run_base` (`0x22020000`, SRAM), executes a
+//! Linked once at `ra8_dfu_run_base` (`0x22020000`, SRAM), executes a
 //! bounded self-test, calls `ra8_dfu_confirm()` only after that self-test
 //! passes, and latches the confirm status word and advancing heartbeat in the
 //! bootloader-shared probe region (`0x22010000..0x2201000C`) before looping.
@@ -103,7 +103,7 @@ pub export fn payload_reset() callconv(.c) noreturn {
     }
 }
 
-/// 2-entry vector table placed at `k_ra8_dfu_run_base`.
+/// 2-entry vector table placed at `ra8_dfu_run_base`.
 export const s_vectors: [2]*const anyopaque linksection(".vectors") = .{
     @ptrCast(&g_ra8_ls_stack_top),
     @ptrCast(&payload_reset),

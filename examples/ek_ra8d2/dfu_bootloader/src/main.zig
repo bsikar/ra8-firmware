@@ -25,10 +25,6 @@ fn fw_tls_external_get_random(
     return psa_rng.fw_tls_external_get_random(context, output, output_size, output_length);
 }
 
-export fn mbedtls_ms_time() callconv(.c) u64 {
-    return psa_rng.mbedtls_ms_time();
-}
-
 const Ra8Err = core.err.Err;
 const not_found: Ra8Err = 0x0106;
 
@@ -134,20 +130,20 @@ const Ra8DfuBootState = extern struct {
 const Ra8RotTrailer = extern struct { magic: u32 = 0, version: u32 = 0, img_version: u32 = 0, body_len: u32 = 0, sig_len: u32 = 0, digest: [32]u8 = @splat(0), sig: [64]u8 = @splat(0) };
 const FwPsaKeyAttr = extern struct { type: u16, alg: u16, usage: u32 };
 const Ra8DfuBundleCrypto = extern struct {
-    sha256_init: *const fn (?*anyopaque) callconv(.c) Ra8Err,
-    sha256_update: *const fn (?*anyopaque, [*]const u8, u32) callconv(.c) Ra8Err,
-    sha256_final: *const fn (?*anyopaque, [*]u8) callconv(.c) Ra8Err,
-    ecdsa_verify: *const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) callconv(.c) Ra8Err,
+    sha256_init: ?*const fn (?*anyopaque) Ra8Err = null,
+    sha256_update: ?*const fn (?*anyopaque, [*]const u8, u32) Ra8Err = null,
+    sha256_final: ?*const fn (?*anyopaque, [*]u8) Ra8Err = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, [*]const u8, [*]const u8, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 const Ra8DfuBundleRollback = extern struct {
-    read_floor: *const fn (?*anyopaque, *u32) callconv(.c) Ra8Err,
-    commit_floor: *const fn (?*anyopaque, u32) callconv(.c) Ra8Err,
+    read_floor: ?*const fn (?*anyopaque, *u32) Ra8Err = null,
+    commit_floor: ?*const fn (?*anyopaque, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 const Ra8RotAntirollbackStore = extern struct {
-    read: ?*const fn (*u32) callconv(.c) Ra8Err = null,
-    commit: ?*const fn (u32) callconv(.c) Ra8Err = null,
+    read: ?*const fn (*u32) Ra8Err = null,
+    commit: ?*const fn (u32) Ra8Err = null,
 };
 const Ra8UsbDescDevice = extern struct {
     vid: u16,
@@ -352,7 +348,7 @@ fn blc_usb_build_frameworks() Ra8Err {
     return core.err.ok;
 }
 
-fn blc_device_worker(arg: u32) callconv(.c) void {
+fn blc_device_worker(arg: u32) void {
     _ = arg;
     if (blc_usb_build_frameworks() != core.err.ok) {
         dbg_dev_err = core.err.invalid_arg;
@@ -420,19 +416,19 @@ fn blc_setup_or_halt() void {
     blc_route_usb_or_halt();
 }
 
-fn blc_bundle_sha_init(ctx: ?*anyopaque) callconv(.c) Ra8Err {
+fn blc_bundle_sha_init(ctx: ?*anyopaque) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Init(&blc_bundle_sha);
 }
-fn blc_bundle_sha_update(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) Ra8Err {
+fn blc_bundle_sha_update(ctx: ?*anyopaque, data: [*]const u8, len: u32) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Update(&blc_bundle_sha, data[0..len]);
 }
-fn blc_bundle_sha_final(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) Ra8Err {
+fn blc_bundle_sha_final(ctx: ?*anyopaque, out32: [*]u8) Ra8Err {
     _ = ctx;
     return hal.rsip.sha256Final(&blc_bundle_sha, out32[0..32]);
 }
-fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]const u8, sig: [*]const u8, sig_len: u32) callconv(.c) Ra8Err {
+fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]const u8, sig: [*]const u8, sig_len: u32) Ra8Err {
     _ = ctx;
     _ = pubkey_handle;
     var pub_bytes: [*]const u8 = undefined;
@@ -447,13 +443,13 @@ fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]co
     _ = crypto.abi.fw_psa_key_destroy(key);
     return e;
 }
-fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) Ra8Err {
+fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) Ra8Err {
     _ = ctx;
     const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
     const read_fn = store.read orelse return core.err.null_ptr;
     return read_fn(out_floor);
 }
-fn blc_bundle_commit_floor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) Ra8Err {
+fn blc_bundle_commit_floor(ctx: ?*anyopaque, new_floor: u32) Ra8Err {
     _ = ctx;
     const store: *const Ra8RotAntirollbackStore = @ptrCast(@alignCast(rot.abi.ra8_rot_antirollback_default_store()));
     const commit_fn = store.commit orelse return core.err.null_ptr;

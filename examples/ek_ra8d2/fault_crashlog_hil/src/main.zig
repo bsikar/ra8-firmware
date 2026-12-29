@@ -39,7 +39,7 @@ const ExcLast = core.crashlog.ExceptionLast;
 
 const CrashlogRecord = core.crashlog.Record;
 
-const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+const LogSinkFn = ?*const fn (?*anyopaque, u8) void;
 
 fn printStr(s: []const u8) void {
     _ = board.console.write(s);
@@ -74,7 +74,7 @@ fn printHex32(value: u32) void {
     }
 }
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     const b = byte;
     _ = board.console.write(&.{b});
