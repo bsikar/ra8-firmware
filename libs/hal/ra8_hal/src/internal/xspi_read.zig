@@ -34,8 +34,11 @@ pub fn readChunk(regs: anytype, addr: u32, out: []u8) u16 {
     chunkHeader(regs, op_read, addr, @intCast(out.len), 0);
     const rc = cmd.kick(regs);
     if (rc != 0) return rc;
+    if (out.len == 0) return 0;
+    const w0 = regs.read(cmd.cdbuf(2));
+    const w1 = if (out.len > 4) regs.read(cmd.cdbuf(3)) else 0;
     for (out, 0..) |*b, i| {
-        const word = regs.read(cmd.cdbuf(if (i < 4) 2 else 3));
+        const word = if (i < 4) w0 else w1;
         b.* = @truncate(word >> @intCast((i % 4) * 8));
     }
     return 0;
@@ -66,10 +69,12 @@ const off_ints = 0x190;
 const Regs = struct {
     mem: [0x200 / 4]u32 = @splat(0),
     kicks: u32 = 0,
+    cdd_reads: u32 = 0,
     fail_on: ?u32 = null,
     cdts: [8]u32 = @splat(0),
 
     pub fn read(self: *Regs, off: usize) u32 {
+        if (off == 0x88 or off == 0x8C) self.cdd_reads += 1;
         return self.mem[off / 4];
     }
     pub fn write(self: *Regs, off: usize, v: u32) void {
@@ -112,6 +117,11 @@ test "read walks 13 bytes as an 8-byte and a 5-byte chunk" {
     for (buf, 0..) |b, i| try std.testing.expectEqual(@as(u8, @intCast(0x40 + i)), b);
     try std.testing.expectEqual(@as(u32, 0x0300_010D), r.cdts[0]);
     try std.testing.expectEqual(@as(u32, 0x0300_00AD), r.cdts[1]);
+    try std.testing.expectEqual(@as(u32, 4), r.cdd_reads);
+    r.cdd_reads = 0;
+    try std.testing.expectEqual(@as(u16, 0), rd.read(&r, 0x50, buf[0..4]));
+    for (buf[0..4], 0..) |b, i| try std.testing.expectEqual(@as(u8, @intCast(0x50 + i)), b);
+    try std.testing.expectEqual(@as(u32, 1), r.cdd_reads);
 }
 
 test "a timeout on the second chunk stops the walk" {
