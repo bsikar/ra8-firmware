@@ -214,7 +214,8 @@ test "gpt status read + clear" {
     );
 
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpt_get_status(channel_valid, &mask));
-    try std.testing.expectEqual(@as(u32, ht.ra8_gpt_status_ccra), mask);
+    try std.testing.expectEqual(@as(u32, 0), mask & @as(u32, ht.ra8_gpt_status_overflow));
+    try std.testing.expect((mask & @as(u32, ht.ra8_gpt_status_ccra)) != 0);
 }
 
 test "gpt attach + dispatch ovf" {
@@ -232,7 +233,8 @@ test "gpt attach + dispatch ovf" {
     try std.testing.expectEqual(@as(u32, 1), gpt_cb_count);
     try std.testing.expectEqual(@as(u32, ht.ra8_gpt_status_overflow), gpt_cb_last_mask);
     try std.testing.expectEqual(@as(?*anyopaque, @ptrFromInt(0xBEEF)), gpt_cb_last_ctx);
-    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTST);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTST & @as(u32, ht.ra8_gpt_status_overflow));
+    try std.testing.expectEqual(@as(u32, 0x000F_00FF) & ~@as(u32, ht.ra8_gpt_status_overflow), reg.?.*.GTST);
 }
 
 test "gpt dispatch und + ccra + ccrb" {
@@ -333,4 +335,16 @@ test "gpt start resumes a configured channel and leaves its setup alone" {
 test "gpt start bad channel" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_gpt_start(channel_bad));
+}
+
+test "gpt poeg_bind sets GTINTAD.GRP and enforces GTIOR OAE/OBE==0" {
+    prepW35();
+    const reg = soc.gpt.ra8_gpt(channel_valid).?;
+    reg.*.GTIOR = 0;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.gpt.ra8_gpt_poeg_bind(channel_valid, 3, 0x3000_0000));
+    try std.testing.expectEqual(@as(u32, 0x3300_0000), reg.*.GTINTAD);
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.gpt.ra8_gpt_poeg_bind(channel_bad, 0, 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.gpt.ra8_gpt_poeg_bind(channel_valid, 4, 0));
+    reg.*.GTIOR = 0x0000_0100;
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.gpt.ra8_gpt_poeg_bind(channel_valid, 0, 0));
 }

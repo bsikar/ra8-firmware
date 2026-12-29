@@ -158,7 +158,8 @@ test "take_wrap reports TCFPO once, clears only it, leaves other flags" {
     reg.*.GTST = test_gtst_tcfpo | test_gtst_other;
     try std.testing.expectEqual(err_mod.ok, fw_timer.takeWrap(&tmr, chOf(test_ch), &wrapped));
     try std.testing.expect(wrapped);
-    try std.testing.expectEqual(test_gtst_other, reg.*.GTST);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.GTST & test_gtst_tcfpo);
+    try std.testing.expectEqual(@as(u32, 0x000F_00FF) & ~test_gtst_tcfpo, reg.*.GTST);
     try std.testing.expectEqual(err_mod.ok, fw_timer.takeWrap(&tmr, chOf(test_ch), &wrapped));
     try std.testing.expect(!wrapped);
 
@@ -236,7 +237,8 @@ test "capture arms GTICASR, blocks before an edge, then keeps the last latch" {
     reg.*.GTST = test_gtst_tcfa | test_gtst_tcfb;
     try std.testing.expectEqual(err_mod.ok, captureOp(test_ch, &count));
     try std.testing.expectEqual(test_latched, count);
-    try std.testing.expectEqual(test_gtst_tcfb, reg.*.GTST);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.GTST & test_gtst_tcfa);
+    try std.testing.expectEqual(@as(u32, 0x000F_00FF) & ~test_gtst_tcfa, reg.*.GTST);
 
     reg.*.GTCCR[0] = test_latched_2;
     try std.testing.expectEqual(err_mod.ok, captureOp(test_ch, &count));

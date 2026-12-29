@@ -140,10 +140,11 @@ test "adc scan-group: start/stop sets ADSTR" {
     );
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_stop_group(ra8_adc_test_group_one));
     try std.testing.expect(
-        (soc.adc_b.ra8_adc_b_adstr(ra8_adc_test_group_one).?.* & soc.adc_b.ra8_adstr_mask_adst) == 0,
+        (soc.adc_b.ra8_adc_b_adsger().* & (@as(u32, 1) << @intCast(ra8_adc_test_group_one))) == 0,
     );
-    try std.testing.expect(
-        (soc.adc_b.ra8_adc_b_adstopr().* & (soc.adc_b.ra8_adstopr_mask_adstop0 | soc.adc_b.ra8_adstopr_mask_adstop1)) != 0,
+    try std.testing.expectEqual(
+        @as(u32, soc.adc_b.ra8_adstopr_mask_adstop0),
+        soc.adc_b.ra8_adc_b_adstopr().*,
     );
 
     try std.testing.expectEqual(

@@ -283,3 +283,48 @@ test "ra8_wdt_install_nmi / ra8_wdt_uninstall_nmi" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_install_nmi());
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_uninstall_nmi());
 }
+
+test "wdt1 init_for, status_for, clear_for, blocking W0C clear_for, and counter_for target WDT1" {
+    mocks.ra8_fake_mmap_reset();
+    const reg0 = soc.wdt.ra8_wdt_for(soc.wdt.ra8_wdt0);
+    const reg1 = soc.wdt.ra8_wdt_for(soc.wdt.ra8_wdt1);
+    const cfg: hal.direct.wdt_ctrl.Cfg = .{
+        .timeout = ht.ra8_wdt_timeout_16384,
+        .clock_div = ht.ra8_wdt_clkdiv_8192,
+        .window_start = ht.ra8_wdt_window_start_100,
+        .window_end = ht.ra8_wdt_window_end_0,
+        .on_expiry = ht.ra8_wdt_on_expiry_reset,
+        .stop_in_sleep = ht.ra8_wdt_sleep_keep_count,
+    };
+
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.wdt_ctrl.ra8_wdt_init_for(soc.wdt.ra8_wdt1, &cfg));
+    try std.testing.expectEqual(@as(u8, soc.wdt.ra8_wdt_refresh_b), reg1.*.WDTRR);
+    try std.testing.expectEqual(@as(u8, 0), reg0.*.WDTRR);
+    try std.testing.expect(reg1.*.WDTCR != 0);
+    try std.testing.expectEqual(@as(u16, 0), reg0.*.WDTCR);
+
+    reg1.*.WDTSR = @as(u16, ht.ra8_wdt_status_underflow) | 0x0234;
+    var mask: u16 = 0;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.wdt_ctrl.ra8_wdt_get_status_for(soc.wdt.ra8_wdt1, &mask));
+    try std.testing.expectEqual(@as(u16, ht.ra8_wdt_status_underflow), mask);
+
+    var cnt: u16 = 0;
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.wdt_ctrl.ra8_wdt_get_counter_for(soc.wdt.ra8_wdt1, &cnt));
+    try std.testing.expectEqual(@as(u16, 0x0234), cnt);
+
+    try std.testing.expectEqual(
+        fw_core.err.ok,
+        hal.direct.wdt_ctrl.ra8_wdt_clear_status_blocking_for(soc.wdt.ra8_wdt1, ht.ra8_wdt_status_underflow),
+    );
+    // W0C-safe: writes 0 to UNDFF and 1 to REFEF so concurrent REFEF is never wiped.
+    try std.testing.expectEqual(@as(u16, ht.ra8_wdt_status_refresh), reg1.*.WDTSR);
+
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.wdt_ctrl.ra8_wdt_clear_status_for(soc.wdt.ra8_wdt1));
+    try std.testing.expectEqual(@as(u16, 0), reg1.*.WDTSR);
+
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.wdt_ctrl.ra8_wdt_init_for(2, &cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.wdt_ctrl.ra8_wdt_get_status_for(2, &mask));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.wdt_ctrl.ra8_wdt_clear_status_for(2));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.wdt_ctrl.ra8_wdt_clear_status_blocking_for(2, ht.ra8_wdt_status_underflow));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.wdt_ctrl.ra8_wdt_get_counter_for(2, &cnt));
+}

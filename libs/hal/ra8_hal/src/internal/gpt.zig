@@ -2,9 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! General PWM Timer (GPT) logic (RA8FW-801).
-//! HUM Ch 22. Register offsets follow RGptChannelRegs in
-//! ra8_gpt_regs. Every write sequence is bracketed by GTWP unlock and
-//! lock, in the same order as the C.
+//! HUM Ch 22 (GTINTAD p 923-926, GTST p 926-932, GTCR/GTPR/GTCNT).
+//! Every write sequence is bracketed by GTWP unlock and lock.
 
 pub const codes = struct {
     pub const ok: u16 = 0;
@@ -16,6 +15,7 @@ pub const codes = struct {
 pub const base: usize = 0x40322000;
 pub const stride: usize = 0x100;
 pub const channel_count: u8 = 14;
+pub const poeg_group_count: u8 = 4;
 pub const gtclkcr: usize = 0x40323F10;
 pub const gtclkcr_bpen: u32 = 0x1;
 
@@ -29,6 +29,7 @@ pub const off = struct {
     pub const gticbsr: usize = 0x28;
     pub const gtcr: usize = 0x2C;
     pub const gtior: usize = 0x34;
+    pub const gtintad: usize = 0x38;
     pub const gtst: usize = 0x3C;
     pub const gtber: usize = 0x40;
     pub const gtcnt: usize = 0x48;
@@ -51,11 +52,24 @@ pub const gtwp_unlock: u32 = 0xA500;
 pub const gtwp_lock: u32 = 0xA501;
 pub const gtcr_cst: u32 = 0x1;
 pub const gtst_mask: u32 = 0xC3;
+/// Universal W0C flag bits in GTST (TCFA..TCFPU bits 7:0, ADTRAUF..ADTRBDF bits 19:16).
+/// HUM Ch 22.2.16 pp 926-927.
+pub const gtst_w0c_mask: u32 = 0x000F_00FF;
 pub const gtber_ccra_single: u32 = 0x00010000;
 pub const gtber_ccrb_single: u32 = 0x00040000;
 pub const gtdtcr_tde: u32 = 0x1;
 pub const cap_src_valid: u32 = 0x01FFFFFF;
 pub const cnt_src_valid: u32 = 0x00FFFFFF;
+
+/// GTINTAD POEG binding and output-disable request bits (HUM Ch 22.2.15 pp 923-926).
+pub const gtintad_grp_shift: u5 = 24;
+pub const gtintad_grp_mask: u32 = 0x0300_0000;
+pub const gtintad_grpdte: u32 = 0x1000_0000;
+pub const gtintad_grpabh: u32 = 0x2000_0000;
+pub const gtintad_grpabl: u32 = 0x4000_0000;
+pub const gtintad_req_mask: u32 = gtintad_grpdte | gtintad_grpabh | gtintad_grpabl;
+/// GTIOR.OAE (bit 8) | GTIOR.OBE (bit 24): must both be 0 when changing GTINTAD.GRP.
+pub const gtior_oe_mask: u32 = 0x0100_0100;
 
 pub const status_ccra: u32 = 0x01;
 pub const status_ccrb: u32 = 0x02;
@@ -145,6 +159,26 @@ pub fn packGtior(current: u32, pin_b: bool, cfg: PinCfg) u32 {
     return v;
 }
 
+/// Pack GTINTAD.GRP[1:0] and GRPDTE/GRPABH/GRPABL, preserving other bits.
+pub fn packGtintadPoeg(current: u32, poeg_group: u8, req_flags: u32) u32 {
+    const clear = gtintad_grp_mask | gtintad_req_mask;
+    const grp = (@as(u32, poeg_group & 0x3) << gtintad_grp_shift);
+    return (current & ~clear) | grp | (req_flags & gtintad_req_mask);
+}
+
+/// Bind a GPT channel to a POEG group (0..3) and output-disable request bits.
+/// HUM Ch 22.2.15 p 926: GTIOR.OAE and GTIOR.OBE must both be 0.
+pub fn bindPoegGroup(hw: anytype, r: usize, poeg_group: u8, req_flags: u32) u16 {
+    if (poeg_group >= poeg_group_count) return codes.invalid_arg;
+    if ((req_flags & ~gtintad_req_mask) != 0) return codes.invalid_arg;
+    if ((hw.read32(r + off.gtior) & gtior_oe_mask) != 0) return codes.invalid_state;
+    unlock(hw, r);
+    const v = packGtintadPoeg(hw.read32(r + off.gtintad), poeg_group, req_flags);
+    hw.write32(r + off.gtintad, v);
+    lock(hw, r);
+    return codes.ok;
+}
+
 pub fn unlock(hw: anytype, r: usize) void {
     hw.write32(r + off.gtwp, gtwp_unlock);
 }
@@ -157,12 +191,14 @@ pub fn orIn(hw: anytype, a: usize, v: u32) void {
     hw.write32(a, hw.read32(a) | v);
 }
 
+/// Stop counter, program GTPR and GTCNT while CST=0, then set CST=1 and GTSTR.
 pub fn startFreeRun(hw: anytype, r: usize, channel: u8, period: u32) void {
     unlock(hw, r);
     hw.write32(r + off.gtstp, bit(channel));
-    hw.write32(r + off.gtcr, 1);
+    hw.write32(r + off.gtcr, 0);
     hw.write32(r + off.gtpr, period);
     hw.write32(r + off.gtcnt, 0);
+    hw.write32(r + off.gtcr, gtcr_cst);
     hw.write32(r + off.gtstr, bit(channel));
     lock(hw, r);
 }
@@ -229,10 +265,10 @@ pub fn deadTime(hw: anytype, r: usize, rising: u32, falling: u32) void {
     lock(hw, r);
 }
 
-/// GTST flags clear by writing the current value with those bits zero.
+/// GTST flags are W0C (HUM Ch 22.2.16 pp 926-927): write 0 only to the
+/// targeted flag(s) and 1 to un-cleared W0C flags without an RMW race.
 pub fn clearFlags(hw: anytype, r: usize, mask: u32) void {
-    const cur = hw.read32(r + off.gtst);
-    hw.write32(r + off.gtst, cur & ~mask);
+    hw.write32(r + off.gtst, gtst_w0c_mask & ~mask);
 }
 
 const std = @import("std");
@@ -302,10 +338,36 @@ test "GTIOR packing keeps the other pin" {
     try expectEqual(@as(u32, 0x6), gpt.pattern(1));
 }
 
-test "free-run start sequence" {
+test "GTINTAD POEG group binding programs GRP and enforces OAE/OBE==0" {
+    var f = Fake{};
+    f.mem[reg_off.gtintad / 4] = 0x0003_0100;
+    try expectEqual(gpt.codes.ok, gpt.bindPoegGroup(&f, 0, 2, gpt.gtintad_grpdte | gpt.gtintad_grpabh));
+    try expectOps(&f, &.{
+        op_unlock,
+        .{ .addr = reg_off.gtintad, .val = 0x3203_0100 },
+        op_lock,
+    });
+    try expectEqual(gpt.codes.invalid_arg, gpt.bindPoegGroup(&f, 0, 4, 0));
+    try expectEqual(gpt.codes.invalid_arg, gpt.bindPoegGroup(&f, 0, 0, 0x0000_0001));
+    f.mem[reg_off.gtior / 4] = 0x0000_0100;
+    try expectEqual(gpt.codes.invalid_state, gpt.bindPoegGroup(&f, 0, 1, 0));
+    f.mem[reg_off.gtior / 4] = 0x0100_0000;
+    try expectEqual(gpt.codes.invalid_state, gpt.bindPoegGroup(&f, 0, 1, 0));
+}
+
+test "free-run start writes GTPR and GTCNT before setting CST=1" {
     var f = Fake{};
     gpt.startFreeRun(&f, 0, 3, 1000);
-    try expectOps(&f, &.{ op_unlock, .{ .addr = reg_off.gtstp, .val = 8 }, .{ .addr = reg_off.gtcr, .val = 1 }, .{ .addr = reg_off.gtpr, .val = 1000 }, .{ .addr = reg_off.gtcnt, .val = 0 }, .{ .addr = reg_off.gtstr, .val = 8 }, op_lock });
+    try expectOps(&f, &.{
+        op_unlock,
+        .{ .addr = reg_off.gtstp, .val = 8 },
+        .{ .addr = reg_off.gtcr, .val = 0 },
+        .{ .addr = reg_off.gtpr, .val = 1000 },
+        .{ .addr = reg_off.gtcnt, .val = 0 },
+        .{ .addr = reg_off.gtcr, .val = 1 },
+        .{ .addr = reg_off.gtstr, .val = 8 },
+        op_lock,
+    });
 }
 
 test "init with and without auto start" {
@@ -345,7 +407,7 @@ test "buffered duty and three-phase duty" {
     try expectOps(&h, &.{ op_unlock, .{ .addr = 0x54, .val = 30 }, .{ .addr = 0x58, .val = 30 }, .{ .addr = reg_off.gtber, .val = 0x50000 }, op_lock });
 }
 
-test "dead time and status clear" {
+test "dead time and race-free W0C status clear" {
     var f = Fake{};
     gpt.deadTime(&f, 0, 0, 0);
     try expectOps(&f, &.{ op_unlock, .{ .addr = reg_off.gtdvu, .val = 0 }, .{ .addr = reg_off.gtdvd, .val = 0 }, .{ .addr = reg_off.gtdtcr, .val = 0 }, op_lock });
@@ -353,7 +415,7 @@ test "dead time and status clear" {
     gpt.deadTime(&g, 0, 0, 5);
     try expectEqual(@as(u32, 1), g.mem[reg_off.gtdtcr / 4]);
     var h = Fake{};
-    h.mem[reg_off.gtst / 4] = 0xFFC3;
+    h.mem[reg_off.gtst / 4] = 0x0000_0041;
     gpt.clearFlags(&h, 0, 0x41);
-    try expectOps(&h, &.{.{ .addr = reg_off.gtst, .val = 0xFF82 }});
+    try expectOps(&h, &.{.{ .addr = reg_off.gtst, .val = gpt.gtst_w0c_mask & ~@as(u32, 0x41) }});
 }

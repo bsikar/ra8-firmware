@@ -263,6 +263,11 @@ pub fn ra8_gpt_dead_time_set(channel: u8, rising_dt: u32, falling_dt: u32) u16 {
     return ok;
 }
 
+pub fn ra8_gpt_poeg_bind(channel: u8, poeg_group: u8, req_flags: u32) u16 {
+    const r = reg(channel) orelse return invalid_arg;
+    return gpt.bindPoegGroup(hw, r, poeg_group, req_flags);
+}
+
 /// Init each phase channel; on failure deinit the ones already opened.
 fn openPhases(cfg: *const gpt.ThreePhaseCfg) u16 {
     const duties = [_]u32{ cfg.initial_duty_u, cfg.initial_duty_v, cfg.initial_duty_w };

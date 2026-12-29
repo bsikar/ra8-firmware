@@ -120,11 +120,14 @@ test "reset clear_cause clears RSTSR0 bits" {
     try std.testing.expectEqual(@as(u8, 0), soc.reset.ra8_reset_rstsr0().*);
 }
 
-test "reset clear_cause clears RSTSR1.SWRF only" {
+test "reset clear_cause clears RSTSR1.SWRF only with W0C-safe write" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk) | @as(u32, soc.reset.ra8_reset_rstsr1_iwdtrf_msk);
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(test_clear_swrf));
-    try std.testing.expectEqual(@as(u32, soc.reset.ra8_reset_rstsr1_iwdtrf_msk), soc.reset.ra8_reset_rstsr1().*);
+    try std.testing.expectEqual(
+        @as(u32, 0x0072_4437) & ~@as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk),
+        soc.reset.ra8_reset_rstsr1().*,
+    );
 }
 
 test "reset clear_cause zero mask is a no-op" {
@@ -292,7 +295,7 @@ test "reset clear_cause refreshes cached snapshot when initialized" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_software, cause);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(test_clear_swrf));
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(0x7FFF_FF00));
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_unknown, cause);
 }
