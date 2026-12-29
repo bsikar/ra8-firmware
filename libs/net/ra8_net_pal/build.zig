@@ -41,26 +41,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const abi_module = b.createModule(.{
-        .imports = &.{
-            .{ .name = "fw_core", .module = core_mod },
-            .{ .name = "ra8_hal", .module = hal_mod },
-        },
-        .root_source_file = b.path("src/net_pal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_module.addOptions("build_config", test_options);
-
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const net_pal_inline_mod = b.createModule(.{
         .imports = &.{
@@ -88,7 +69,6 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_net_pal tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
-    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(net_pal_inline_tests).step);
     test_step.dependOn(&b.addRunArtifact(facade_tests).step);
 }

@@ -1,13 +1,8 @@
 {
   "test_roots": [
     "src/root.zig",
-    "tests/checksum_arp_ip.zig",
-    "tests/icmp_udp.zig",
-    "tests/dhcp_dns.zig",
-    "tests/virtual_net.zig",
-    "tests/tcp_torture.zig",
-    "tests/resilience_stress.zig",
-    "tests/fuzz.zig"
+    "src/stack_root.zig",
+    "src/net_types.zig"
   ],
   "covered_sources": [
     "src/checksum.zig",
@@ -35,15 +30,7 @@
     "src/types.zig",
     "src/udp.zig",
     "src/virtual_net.zig",
-    "src/websocket.zig",
-    "tests/checksum_arp_ip.zig",
-    "tests/dhcp_dns.zig",
-    "tests/fuzz_corpus.zig",
-    "tests/fuzz.zig",
-    "tests/icmp_udp.zig",
-    "tests/resilience_stress.zig",
-    "tests/tcp_torture.zig",
-    "tests/virtual_net.zig"
+    "src/websocket.zig"
   ],
   "minimum_tests": 50
 }

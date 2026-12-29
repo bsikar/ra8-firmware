@@ -18,3 +18,48 @@ pub const rtos = @import("ra8_esp_hosted_rtos.zig");
 pub const osi = @import("ra8_esp_hosted_osi.zig");
 pub const port = @import("ra8_esp_hosted_port.zig");
 pub const c6link = @import("ra8_esp_hosted_c6link.zig");
+
+test {
+    const std = @import("std");
+    std.testing.refAllDecls(esp_hosted_unit_tests);
+}
+
+const esp_hosted_unit_tests = struct {
+    const std = @import("std");
+
+    test "pins maps P006 to IRQ11 and P402 to unrouted" {
+        try std.testing.expectEqual(@as(u8, 11), pins.ra8_esp_hosted_pin_irq_num(0x0006));
+        try std.testing.expectEqual(@as(u8, 14), pins.ra8_esp_hosted_pin_irq_num(0x0804));
+        try std.testing.expectEqual(@as(u8, 0xFF), pins.ra8_esp_hosted_pin_irq_num(0x0402));
+    }
+
+    test "fmt utoa formats decimal and hex bounds safely" {
+        var buf: [32]u8 = @splat(0);
+        const dec_len = fmt.fmtUtoa(&buf, 4294967295, 10, false);
+        try std.testing.expectEqual(@as(u8, 10), dec_len);
+        try std.testing.expectEqualStrings("4294967295", buf[0..dec_len]);
+
+        const hex_len = fmt.fmtUtoa(&buf, 0xCAFE, 16, true);
+        try std.testing.expectEqual(@as(u8, 4), hex_len);
+        try std.testing.expectEqualStrings("CAFE", buf[0..hex_len]);
+
+        try std.testing.expectEqual(@as(u8, 0), fmt.fmtUtoa(null, 1, 10, false));
+        try std.testing.expectEqual(@as(u8, 0), fmt.fmtUtoa(&buf, 1, 1, false));
+    }
+
+    test "rtos ms_to_ticks and spin_iters arithmetic" {
+        try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), rtos.rtosMsToTicks(-1));
+        try std.testing.expectEqual(@as(u32, 0), rtos.rtosMsToTicks(0));
+        try std.testing.expectEqual(@as(u32, 25), rtos.rtosMsToTicks(25));
+
+        try std.testing.expectEqual(@as(u32, 0), rtos.rtosUsSpinIters(0, 10));
+        try std.testing.expectEqual(@as(u32, 0), rtos.rtosUsSpinIters(1_000_000_000, 0));
+        try std.testing.expectEqual(@as(u32, 2500), rtos.rtosUsSpinIters(1_000_000_000, 10));
+    }
+
+    test "port pins check rejects duplicates and sentinel" {
+        try std.testing.expectEqual(@as(u16, 0), port.portPinsCheck());
+        try std.testing.expect(port.portPinsCheckValues(0x0101, 0x0101, 0x0102) != 0);
+        try std.testing.expect(port.portPinsCheckValues(0xFFFF, 0x0101, 0x0102) != 0);
+    }
+};

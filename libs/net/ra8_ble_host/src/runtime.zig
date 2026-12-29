@@ -608,3 +608,70 @@ pub fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) i32 {
 comptime {
     _ = alloc;
 }
+
+test {
+    std.testing.refAllDecls(runtime_tests);
+}
+
+const runtime_tests = struct {
+    const ble = @import("root.zig");
+
+    const compat = ble.runtime;
+    const t_npl = ble.npl;
+
+    var s_tx_cmds: u32 = 0;
+
+    fn mockLlInit() void {}
+    fn mockToLlCmd(buf: ?*anyopaque) i32 {
+        if (buf) |b| compat.ble_transport_free(b);
+        s_tx_cmds += 1;
+        return 0;
+    }
+    fn mockToLlAcl(om: ?*compat.abi.OsMbuf) i32 {
+        _ = compat.os_mbuf_free_chain(om);
+        return 0;
+    }
+    fn mockEvqInit(_: ?*anyopaque) void {}
+    fn mockEvqPut(_: ?*anyopaque, _: ?*anyopaque) void {}
+    fn mockEvqGet(_: ?*anyopaque, _: u32) ?*anyopaque {
+        return null;
+    }
+    fn mockEvInit(_: ?*anyopaque, _: ?*const anyopaque, _: ?*anyopaque) void {}
+    fn mockEvRun(_: ?*anyopaque) void {}
+    fn mockTimeGet() u32 {
+        return 1;
+    }
+    fn mockEnterCrit() u32 {
+        return 0;
+    }
+    fn mockExitCrit(_: u32) void {}
+
+    test "runtime mbuf lifecycle and adv field encoding" {
+        t_npl.setOps(.{
+            .eventq_init = mockEvqInit,
+            .eventq_put = mockEvqPut,
+            .eventq_get = mockEvqGet,
+            .event_init = mockEvInit,
+            .event_run = mockEvRun,
+            .time_get = mockTimeGet,
+            .hw_enter_critical = mockEnterCrit,
+            .hw_exit_critical = mockExitCrit,
+        });
+        defer t_npl.resetOps();
+        compat.setLlOps(.{
+            .ll_init = mockLlInit,
+            .to_ll_cmd = mockToLlCmd,
+            .to_ll_acl = mockToLlAcl,
+        });
+        defer compat.resetLlOps();
+
+        const om = compat.ble_transport_alloc_acl_from_ll() orelse return error.OutOfMemory;
+        const payload = [_]u8{ 1, 2, 3, 4 };
+        try std.testing.expectEqual(@as(i32, 0), compat.os_mbuf_append(om, &payload, payload.len));
+        try std.testing.expectEqual(@as(u16, 4), compat.os_mbuf_len(om));
+        var out: [4]u8 = @splat(0);
+        try std.testing.expectEqual(@as(i32, 0), compat.os_mbuf_copydata(om, 0, 4, &out));
+        try std.testing.expectEqualSlices(u8, &payload, &out);
+        try std.testing.expectEqual(@as(i32, 0), compat.os_mbuf_free_chain(om));
+    }
+};
