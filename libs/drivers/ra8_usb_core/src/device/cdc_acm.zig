@@ -107,6 +107,29 @@ pub const CdcAcmDevice = struct {
         return .{ .cfg = cfg };
     }
 
+    /// Initialize in-place without materializing a ~3.1 KiB struct value on stack.
+    pub fn initInPlace(self: *CdcAcmDevice, cfg: CdcAcmConfig) void {
+        self.cfg = cfg;
+        self.configured = false;
+        self.line_coding = .{};
+        self.line_state = .{};
+        self.last_break_ms = 0;
+        @memset(&self.tx_ring, 0);
+        self.tx_head = 0;
+        self.tx_tail = 0;
+        self.tx_len = 0;
+        self.tx_busy = false;
+        self.tx_need_zlp = false;
+        @memset(&self.tx_pkt, 0);
+        @memset(&self.rx_ring, 0);
+        self.rx_head = 0;
+        self.rx_tail = 0;
+        self.rx_len = 0;
+        @memset(&self.rx_pkt, 0);
+        self.rx_armed = false;
+        @memset(&self.notif_buf, 0);
+    }
+
     pub fn classDriver(self: *CdcAcmDevice) dev_stack.ClassDriver {
         return .{ .ptr = self, .vtable = &vtable };
     }
@@ -379,7 +402,8 @@ const device_cdc_tests = struct {
         var bus = wire.WireBus.init();
         const node = bus.rootNode();
 
-        var cdc_dev = cdc.CdcAcmDevice.init(.{});
+        var cdc_dev: cdc.CdcAcmDevice = undefined;
+        cdc_dev.initInPlace(.{});
         var cfg_buf: [128]u8 = undefined;
         var w = desc.DescWriter.init(&cfg_buf);
         try w.beginConfig(.{ .num_interfaces = 2, .configuration_value = 1 });
@@ -532,5 +556,14 @@ const device_cdc_tests = struct {
         // Exact-MPS write must queue a trailing ZLP!
         const got_zlp = try hstack.hcd.bulkIn(pipe_in, &host_rx);
         try std.testing.expectEqual(@as(usize, 0), got_zlp);
+    }
+
+    test "CdcAcmDevice.initInPlace resets dirty storage identically to init" {
+        const cfg: cdc.CdcAcmConfig = .{ .bulk_mps = 512, .comm_iface = 2, .data_iface = 3 };
+        const ref = cdc.CdcAcmDevice.init(cfg);
+        var dev: cdc.CdcAcmDevice = undefined;
+        @memset(std.mem.asBytes(&dev), 0xA5);
+        dev.initInPlace(cfg);
+        try std.testing.expectEqualDeep(ref, dev);
     }
 };

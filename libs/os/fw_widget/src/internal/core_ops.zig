@@ -62,44 +62,105 @@ pub const BoxTree = extern struct {
 };
 
 pub const RealSeams = struct {
-    const max_stack_nodes: usize = 128;
+    const Tally = struct {
+        count: usize = 0,
+        fixed: i32 = 0,
+        flex: u32 = 0,
+    };
 
-    fn toBoxNode(src: Box) fw_box.Node {
-        return .{
-            .kind = @fromBackingInt(@intCast(src.kind)),
-            .grid_cols = src.grid_cols,
-            .fixed = src.fixed,
-            .flex = src.flex,
-            .pad = src.pad,
-            .gap = src.gap,
-            .fill = src.fill,
-            .border = src.border,
-            .border_w = src.border_w,
-            .tag = src.tag,
-            .first_child = if (src.first_child >= 0) @intCast(src.first_child) else null,
-            .next = if (src.next >= 0) @intCast(src.next) else null,
-            .rect = .{ .x = src.rect.x, .y = src.rect.y, .w = src.rect.w, .h = src.rect.h },
-        };
+    inline fn linkOpt(link: i32) ?usize {
+        return if (link >= 0) @intCast(link) else null;
     }
 
-    fn syncBoxNode(dst: *Box, src: fw_box.Node) void {
-        dst.kind = @backingInt(src.kind);
-        dst.grid_cols = src.grid_cols;
-        dst.fixed = src.fixed;
-        dst.flex = src.flex;
-        dst.pad = src.pad;
-        dst.gap = src.gap;
-        dst.fill = src.fill;
-        dst.border = src.border;
-        dst.border_w = src.border_w;
-        dst.tag = src.tag;
-        dst.first_child = if (src.first_child) |idx| @intCast(idx) else -1;
-        dst.next = if (src.next) |idx| @intCast(idx) else -1;
-        dst.rect = .{ .x = src.rect.x, .y = src.rect.y, .w = src.rect.w, .h = src.rect.h };
+    inline fn insetRect(outer: Rect, pad: i32) Rect {
+        const r = fw_box.inset(.{ .x = outer.x, .y = outer.y, .w = outer.w, .h = outer.h }, pad);
+        return .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
+    }
+
+    fn tallyChildren(nodes: []const Box, parent: usize) Tally {
+        var result: Tally = .{};
+        var cursor = linkOpt(nodes[parent].first_child);
+        var guard: usize = 0;
+        while (fw_box.iterLive(cursor, guard, nodes.len)) : (guard += 1) {
+            const child = &nodes[cursor.?];
+            if (child.fixed > 0) {
+                result.fixed +%= @as(i32, child.fixed);
+            } else {
+                result.flex +|= @as(u32, child.flex);
+            }
+            result.count += 1;
+            cursor = linkOpt(child.next);
+        }
+        return result;
+    }
+
+    fn layoutStackInPlace(nodes: []Box, parent: usize, horizontal: bool) void {
+        const cont = insetRect(nodes[parent].rect, @as(i32, nodes[parent].pad));
+        const gap: i32 = @as(i32, nodes[parent].gap);
+        const summary = tallyChildren(nodes, parent);
+
+        const main_extent: i32 = if (horizontal) cont.w else cont.h;
+        const gaps: i32 = if (summary.count > 0)
+            @as(i32, @intCast(summary.count - 1)) *% gap
+        else
+            0;
+        var flex_space: i32 = main_extent -% summary.fixed -% gaps;
+        if (flex_space < 0) flex_space = 0;
+
+        var pos: i32 = if (horizontal) cont.x else cont.y;
+        var cursor = linkOpt(nodes[parent].first_child);
+        var guard: usize = 0;
+        while (fw_box.iterLive(cursor, guard, nodes.len)) : (guard += 1) {
+            const child = &nodes[cursor.?];
+            var main_sz: i32 = 0;
+            if (child.fixed > 0) {
+                main_sz = @as(i32, child.fixed);
+            } else if (summary.flex > 0) {
+                const num: i64 = @as(i64, flex_space) * @as(i64, child.flex);
+                const scaled: i64 = @divTrunc(num, @as(i64, summary.flex));
+                main_sz = std.math.cast(i32, scaled) orelse std.math.maxInt(i32);
+            }
+            if (horizontal) {
+                child.rect = .{ .x = pos, .y = cont.y, .w = main_sz, .h = cont.h };
+            } else {
+                child.rect = .{ .x = cont.x, .y = pos, .w = cont.w, .h = main_sz };
+            }
+            pos +%= main_sz +% gap;
+            cursor = linkOpt(child.next);
+        }
+    }
+
+    fn layoutGridInPlace(nodes: []Box, parent: usize) void {
+        const cont = insetRect(nodes[parent].rect, @as(i32, nodes[parent].pad));
+        const gap: i32 = @as(i32, nodes[parent].gap);
+        const cols: i32 = if (nodes[parent].grid_cols >= 1) @as(i32, nodes[parent].grid_cols) else 1;
+        const summary = tallyChildren(nodes, parent);
+
+        const rows: i32 = @divTrunc(@as(i32, @intCast(summary.count)) +% cols -% 1, cols);
+        const row_count: i32 = if (rows > 0) rows else 1;
+        var cell_w: i32 = @divTrunc(cont.w -% ((cols -% 1) *% gap), cols);
+        if (cell_w < 0) cell_w = 0;
+        var cell_h: i32 = @divTrunc(cont.h -% ((row_count -% 1) *% gap), row_count);
+        if (cell_h < 0) cell_h = 0;
+
+        var idx: i32 = 0;
+        var cursor = linkOpt(nodes[parent].first_child);
+        var guard: usize = 0;
+        while (fw_box.iterLive(cursor, guard, nodes.len)) : (guard += 1) {
+            const child = &nodes[cursor.?];
+            const col = @rem(idx, cols);
+            const row = @divTrunc(idx, cols);
+            child.rect.x = cont.x +% (col *% (cell_w +% gap));
+            child.rect.y = cont.y +% (row *% (cell_h +% gap));
+            child.rect.w = cell_w;
+            child.rect.h = if (child.fixed > 0) @as(i32, child.fixed) else cell_h;
+            idx +%= 1;
+            cursor = linkOpt(child.next);
+        }
     }
 
     pub fn boxTreeInit(tree: *BoxTree, storage: [*]Box, cap: u16) u16 {
-        if (cap == 0 or cap > max_stack_nodes) return err.invalid_arg;
+        if (cap == 0) return err.invalid_arg;
         tree.nodes = storage;
         tree.cap = cap;
         tree.count = 0;
@@ -108,25 +169,51 @@ pub const RealSeams = struct {
 
     pub fn boxAdd(tree: *BoxTree, parent: ?u16, node: *const Box) ?u16 {
         const raw = tree.nodes orelse return null;
-        if (tree.cap == 0 or tree.cap > max_stack_nodes or tree.count >= tree.cap) return null;
-        const parent_opt: ?usize = if (parent) |p| p else null;
-        var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
-        for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
-        var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.cap], .count = tree.count };
-        const idx = zig_tree.add(parent_opt, toBoxNode(node.*)) catch return null;
-        tree.count = @intCast(zig_tree.count);
-        for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
+        if (tree.cap == 0 or tree.count >= tree.cap) return null;
+        if (parent) |par_idx| {
+            if (par_idx >= tree.count) return null;
+        }
+
+        const idx: usize = tree.count;
+        raw[idx] = node.*;
+        raw[idx].first_child = -1;
+        raw[idx].next = -1;
+        tree.count += 1;
+
+        if (parent) |par_idx| {
+            const par = &raw[par_idx];
+            const count: usize = tree.count;
+            if (par.first_child < 0) {
+                par.first_child = @intCast(idx);
+            } else if (linkOpt(par.first_child)) |first| {
+                if (first < count) {
+                    var sib = first;
+                    var guard: usize = 0;
+                    while (fw_box.iterLive(linkOpt(raw[sib].next), guard, count)) : (guard += 1) {
+                        sib = linkOpt(raw[sib].next).?;
+                    }
+                    raw[sib].next = @intCast(idx);
+                }
+            }
+        }
         return @intCast(idx);
     }
 
     pub fn boxLayout(tree: *BoxTree, root: u16, frame: *const Rect) u16 {
         const raw = tree.nodes orelse return err.invalid_arg;
-        if (tree.count == 0 or tree.count > max_stack_nodes or root >= tree.count) return err.invalid_arg;
-        var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
-        for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
-        var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.count], .count = tree.count };
-        zig_tree.layout(root, .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h }) catch return err.invalid_arg;
-        for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
+        if (tree.count == 0 or root >= tree.count) return err.invalid_arg;
+
+        raw[root].rect = frame.*;
+        const live = raw[0..tree.count];
+        for (live, 0..) |node, i| {
+            const kind: fw_box.Kind = @fromBackingInt(node.kind);
+            switch (kind) {
+                .stack_v => layoutStackInPlace(live, i, false),
+                .stack_h => layoutStackInPlace(live, i, true),
+                .grid => layoutGridInPlace(live, i),
+                else => {},
+            }
+        }
         return err.ok;
     }
 
@@ -363,4 +450,25 @@ pub fn renderDirtySlice(widgets: []Widget) u16 {
         wg.refresh = @backingInt(Refresh.none);
     }
     return err.ok;
+}
+
+test "RealSeams in-place boxAdd and boxLayout match fw_box without stack staging" {
+    var storage: [8]Box = @splat(.{});
+    var tree: BoxTree = .{};
+    try std.testing.expectEqual(err.ok, RealSeams.boxTreeInit(&tree, &storage, @intCast(storage.len)));
+
+    const root_spec: Box = .{ .kind = box.stack_v, .pad = 10, .gap = 10 };
+    const root = RealSeams.boxAdd(&tree, null, &root_spec).?;
+    const a = RealSeams.boxAdd(&tree, root, &.{ .kind = box.leaf, .fixed = 30 }).?;
+    const b = RealSeams.boxAdd(&tree, root, &.{ .kind = box.leaf, .flex = 1 }).?;
+    const c = RealSeams.boxAdd(&tree, root, &.{ .kind = box.leaf, .fixed = 20 }).?;
+    const frame: Rect = .{ .x = 0, .y = 0, .w = 100, .h = 200 };
+    try std.testing.expectEqual(err.ok, RealSeams.boxLayout(&tree, root, &frame));
+
+    try std.testing.expectEqual(@as(i32, 10), storage[a].rect.y);
+    try std.testing.expectEqual(@as(i32, 30), storage[a].rect.h);
+    try std.testing.expectEqual(@as(i32, 80), storage[a].rect.w);
+    try std.testing.expectEqual(@as(i32, 110), storage[b].rect.h);
+    try std.testing.expectEqual(@as(i32, 170), storage[c].rect.y);
+    try std.testing.expectEqual(@as(?u16, null), RealSeams.boxAdd(&tree, 99, &.{ .kind = box.leaf }));
 }

@@ -225,11 +225,34 @@ pub const Uac2AudioDevice = struct {
         };
     }
 
+    /// Initialize in-place without materializing a ~9.3 KiB struct value on stack.
     pub fn initInPlace(self: *Uac2AudioDevice, cfg: Uac2Config) void {
-        self.* = .{
-            .cfg = cfg,
-            .sample_rate_hz = cfg.default_sample_rate,
-        };
+        self.cfg = cfg;
+        self.configured = false;
+        self.speaker_active = false;
+        self.mic_active = false;
+        self.clock_valid = true;
+        self.sample_rate_hz = cfg.default_sample_rate;
+        self.muted = false;
+        self.volume_db256 = -1536;
+        @memset(&self.rx_ring, 0);
+        self.rx_head = 0;
+        self.rx_tail = 0;
+        self.rx_len = 0;
+        @memset(&self.rx_pkt, 0);
+        self.rx_armed = false;
+        self.rx_packets = 0;
+        self.rx_overruns = 0;
+        @memset(&self.tx_ring, 0);
+        self.tx_head = 0;
+        self.tx_tail = 0;
+        self.tx_len = 0;
+        @memset(&self.tx_pkt, 0);
+        self.tx_busy = false;
+        self.tx_packets = 0;
+        @memset(&self.fb_pkt, 0);
+        self.fb_busy = false;
+        self.fb_sent_count = 0;
     }
 
     pub fn classDriver(self: *Uac2AudioDevice) dev_stack.ClassDriver {
@@ -852,7 +875,8 @@ const device_uac2_tests = struct {
     const wire = usb.sim.wire_bus;
 
     test "UAC2 descriptors parse cleanly with Clock Source entity and Explicit Feedback EP" {
-        var audio = uac2.Uac2AudioDevice.init(.{ .high_speed = true });
+        var audio: uac2.Uac2AudioDevice = undefined;
+        audio.initInPlace(.{ .high_speed = true });
         var cfg_buf: [512]u8 = undefined;
         var w = desc.DescWriter.init(&cfg_buf);
         try w.beginConfig(.{ .num_interfaces = audio.interfaceCount(), .configuration_value = 1 });
@@ -936,7 +960,8 @@ const device_uac2_tests = struct {
         const node = bus.rootNode();
         node.speed = .high;
 
-        var audio = uac2.Uac2AudioDevice.init(.{ .high_speed = true });
+        var audio: uac2.Uac2AudioDevice = undefined;
+        audio.initInPlace(.{ .high_speed = true });
         var cfg_buf: [512]u8 = undefined;
         var w = desc.DescWriter.init(&cfg_buf);
         try w.beginConfig(.{ .num_interfaces = audio.interfaceCount(), .configuration_value = 1 });
@@ -1209,5 +1234,14 @@ const device_uac2_tests = struct {
         var pcm_out: [8]u8 = @splat(0);
         try std.testing.expectEqual(@as(usize, 0), mic_only.readSpeakerPcm(fail_dcd.dcd(), &pcm_out));
         try std.testing.expect(!mic_only.rx_armed);
+    }
+
+    test "Uac2AudioDevice.initInPlace resets dirty storage identically to init" {
+        const cfg: uac2.Uac2Config = .{ .high_speed = true, .default_sample_rate = 96000 };
+        const ref = uac2.Uac2AudioDevice.init(cfg);
+        var dev: uac2.Uac2AudioDevice = undefined;
+        @memset(std.mem.asBytes(&dev), 0xC3);
+        dev.initInPlace(cfg);
+        try std.testing.expectEqualDeep(ref, dev);
     }
 };

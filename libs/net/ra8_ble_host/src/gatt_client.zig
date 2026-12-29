@@ -280,10 +280,17 @@ pub const DiscoveryClient = struct {
         switch (self.phase) {
             .discovering_services => switch (pdu) {
                 .read_by_group_type_rsp => |r| {
-                    var tmp: [max_discovered_services]DiscoveredService = undefined;
-                    const n = try Client.parsePrimaryServices(r.entry_len, r.data, &tmp);
+                    if (r.entry_len != 6 and r.entry_len != 20) return error.InvalidLength;
+                    if ((r.data.len % r.entry_len) != 0) return error.InvalidLength;
+                    var n: usize = 0;
                     var last_end: u16 = 0;
-                    for (tmp[0..n]) |s| {
+                    var pos: usize = 0;
+                    while (pos + r.entry_len <= r.data.len) : (pos += r.entry_len) {
+                        const s = DiscoveredService{
+                            .start_handle = types.readU16Le(r.data[pos .. pos + 2]),
+                            .end_handle = types.readU16Le(r.data[pos + 2 .. pos + 4]),
+                            .uuid = try Uuid.decode(r.data[pos + 4 .. pos + r.entry_len]),
+                        };
                         if (s.start_handle == 0 or s.end_handle < s.start_handle or s.start_handle < self.next_start_handle or (last_end != 0 and s.start_handle <= last_end)) {
                             self.phase = .failed;
                             return null;
@@ -293,6 +300,7 @@ pub const DiscoveryClient = struct {
                             self.service_count += 1;
                         }
                         last_end = s.end_handle;
+                        n += 1;
                     }
                     if (n == 0 or last_end == 0xFFFF) {
                         return self.beginCharDiscovery(mtu, out_buf);
@@ -312,14 +320,20 @@ pub const DiscoveryClient = struct {
 
             .discovering_characteristics => switch (pdu) {
                 .read_by_type_rsp => |r| {
-                    var tmp: [max_discovered_chars]DiscoveredChar = undefined;
-                    const n = try Client.parseCharacteristics(r.entry_len, r.data, &tmp);
+                    if (r.entry_len != 7 and r.entry_len != 21) return error.InvalidLength;
+                    if ((r.data.len % r.entry_len) != 0) return error.InvalidLength;
                     const svc = self.services[self.cur_svc_idx];
+                    var n: usize = 0;
                     var last_h: u16 = 0;
-                    for (tmp[0..n]) |ch| {
-                        if (ch.decl_handle == 0 or ch.decl_handle < self.next_start_handle or ch.decl_handle > svc.end_handle or
-                            ch.value_handle <= ch.decl_handle or ch.value_handle > svc.end_handle or
-                            (last_h != 0 and ch.decl_handle <= last_h))
+                    var pos: usize = 0;
+                    while (pos + r.entry_len <= r.data.len) : (pos += r.entry_len) {
+                        const decl_handle = types.readU16Le(r.data[pos .. pos + 2]);
+                        const properties = r.data[pos + 2];
+                        const value_handle = types.readU16Le(r.data[pos + 3 .. pos + 5]);
+                        const uuid = try Uuid.decode(r.data[pos + 5 .. pos + r.entry_len]);
+                        if (decl_handle == 0 or decl_handle < self.next_start_handle or decl_handle > svc.end_handle or
+                            value_handle <= decl_handle or value_handle > svc.end_handle or
+                            (last_h != 0 and decl_handle <= last_h))
                         {
                             self.phase = .failed;
                             return null;
@@ -327,15 +341,16 @@ pub const DiscoveryClient = struct {
                         if (self.char_count < max_discovered_chars) {
                             self.chars[self.char_count] = .{
                                 .service_idx = @intCast(self.cur_svc_idx),
-                                .decl_handle = ch.decl_handle,
-                                .properties = ch.properties,
-                                .value_handle = ch.value_handle,
+                                .decl_handle = decl_handle,
+                                .properties = properties,
+                                .value_handle = value_handle,
                                 .end_handle = svc.end_handle,
-                                .uuid = ch.uuid,
+                                .uuid = uuid,
                             };
                             self.char_count += 1;
                         }
-                        last_h = @max(ch.decl_handle, ch.value_handle);
+                        last_h = @max(decl_handle, value_handle);
+                        n += 1;
                     }
                     if (n == 0 or last_h >= svc.end_handle) {
                         self.finalizeServiceCharEnds(self.cur_svc_idx);
@@ -359,27 +374,36 @@ pub const DiscoveryClient = struct {
 
             .discovering_descriptors => switch (pdu) {
                 .find_info_rsp => |r| {
-                    var tmp: [max_discovered_descs]DiscoveredDescriptor = undefined;
-                    const n = try Client.parseDescriptors(r.format, r.data, &tmp);
+                    const item_len: usize = switch (r.format) {
+                        1 => 4,
+                        2 => 18,
+                        else => return error.InvalidPdu,
+                    };
+                    if ((r.data.len % item_len) != 0) return error.InvalidLength;
                     const ch = &self.chars[self.cur_char_idx];
+                    var n: usize = 0;
                     var last_h: u16 = 0;
-                    for (tmp[0..n]) |d| {
-                        if (d.handle == 0 or d.handle < self.next_start_handle or d.handle > ch.end_handle or (last_h != 0 and d.handle <= last_h)) {
+                    var pos: usize = 0;
+                    while (pos + item_len <= r.data.len) : (pos += item_len) {
+                        const handle = types.readU16Le(r.data[pos .. pos + 2]);
+                        const uuid = try Uuid.decode(r.data[pos + 2 .. pos + item_len]);
+                        if (handle == 0 or handle < self.next_start_handle or handle > ch.end_handle or (last_h != 0 and handle <= last_h)) {
                             self.phase = .failed;
                             return null;
                         }
-                        if (d.uuid.eql(Uuid.from16(gatt.Uuid16.cccd))) {
-                            ch.cccd_handle = d.handle;
+                        if (uuid.eql(Uuid.from16(gatt.Uuid16.cccd))) {
+                            ch.cccd_handle = handle;
                         }
                         if (self.desc_count < max_discovered_descs) {
                             self.descs[self.desc_count] = .{
                                 .char_idx = @intCast(self.cur_char_idx),
-                                .handle = d.handle,
-                                .uuid = d.uuid,
+                                .handle = handle,
+                                .uuid = uuid,
                             };
                             self.desc_count += 1;
                         }
-                        last_h = d.handle;
+                        last_h = handle;
+                        n += 1;
                     }
                     if (n == 0 or last_h >= ch.end_handle) {
                         self.cur_char_idx += 1;

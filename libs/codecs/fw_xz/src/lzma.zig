@@ -95,6 +95,47 @@ pub const Dict = struct {
     pub fn contiguousSpace(self: *const Dict) usize {
         return self.size - self.pos;
     }
+
+    /// Copy `count` bytes from backward 0-based distance `dist` into
+    /// `self.buf[self.pos .. self.pos + count]` using `@memset` / `@memcpy`
+    /// fast paths. Caller must ensure `dist < self.full`, `count > 0`, and
+    /// `self.pos + count <= self.size`.
+    pub fn copyMatch(self: *Dict, dist: u32, count: usize) void {
+        const dist_bytes: usize = @as(usize, dist) + 1;
+        const dst_start = self.pos;
+        if (dist_bytes == 1) {
+            const b = self.getByte(0);
+            @memset(self.buf[dst_start .. dst_start + count], b);
+        } else {
+            const src_start: usize = if (dst_start >= dist_bytes)
+                dst_start - dist_bytes
+            else
+                self.size + dst_start - dist_bytes;
+            const seed_len = @min(count, dist_bytes);
+            const first = @min(seed_len, self.size - src_start);
+            if (dst_start >= dist_bytes or dst_start + first <= src_start) {
+                @memcpy(self.buf[dst_start .. dst_start + first], self.buf[src_start .. src_start + first]);
+            } else {
+                std.mem.copyForwards(u8, self.buf[dst_start .. dst_start + first], self.buf[src_start .. src_start + first]);
+            }
+            const rest = seed_len - first;
+            if (rest > 0) {
+                @memcpy(self.buf[dst_start + first .. dst_start + seed_len], self.buf[0..rest]);
+            }
+            var copied: usize = seed_len;
+            while (copied < count) {
+                const chunk = @min(copied, count - copied);
+                @memcpy(
+                    self.buf[dst_start + copied .. dst_start + copied + chunk],
+                    self.buf[dst_start .. dst_start + chunk],
+                );
+                copied += chunk;
+            }
+        }
+        self.pos = dst_start + count;
+        if (self.full < self.pos) self.full = self.pos;
+        self.total_pos += count;
+    }
 };
 
 /// LZMA range decoder operating over a temporary input slice.
@@ -279,14 +320,12 @@ pub const Decoder = struct {
     pub fn flushPendingMatch(self: *Decoder, dict: *Dict, limit_pos: usize) Error!usize {
         if (self.pending_len == 0) return 0;
         if (self.rep0 >= dict.full) return error.DataError;
-        var written: usize = 0;
-        while (self.pending_len > 0 and dict.pos < limit_pos) {
-            const b = dict.getByte(self.rep0);
-            dict.putByte(b);
-            self.pending_len -= 1;
-            written += 1;
-        }
-        return written;
+        const clamped_limit = @min(limit_pos, dict.size);
+        if (dict.pos >= clamped_limit) return 0;
+        const todo = @min(@as(usize, self.pending_len), clamped_limit - dict.pos);
+        dict.copyMatch(self.rep0, todo);
+        self.pending_len -= @intCast(todo);
+        return todo;
     }
 
     /// Decode LZMA symbols from `src` into `dict` until:
@@ -418,3 +457,52 @@ pub const Decoder = struct {
         return dist;
     }
 };
+
+test "Dict.copyMatch matches byte-by-byte oracle across RLE, wrap, near-full overlap, and repeating matches" {
+    const Case = struct {
+        size: usize,
+        init_pos: usize,
+        full_wrapped: bool,
+        dist: u32,
+        len: usize,
+    };
+    const cases = [_]Case{
+        .{ .size = 64, .init_pos = 16, .full_wrapped = false, .dist = 0, .len = 25 },
+        .{ .size = 64, .init_pos = 0, .full_wrapped = true, .dist = 0, .len = 30 },
+        .{ .size = 64, .init_pos = 32, .full_wrapped = false, .dist = 15, .len = 16 },
+        .{ .size = 64, .init_pos = 4, .full_wrapped = true, .dist = 10, .len = 11 },
+        .{ .size = 64, .init_pos = 4, .full_wrapped = true, .dist = 59, .len = 20 },
+        .{ .size = 64, .init_pos = 4, .full_wrapped = true, .dist = 63, .len = 16 },
+        .{ .size = 64, .init_pos = 12, .full_wrapped = false, .dist = 2, .len = 23 },
+        .{ .size = 64, .init_pos = 2, .full_wrapped = true, .dist = 4, .len = 29 },
+        .{ .size = 64, .init_pos = 2, .full_wrapped = true, .dist = 39, .len = 55 },
+    };
+
+    for (cases) |c| {
+        var fast_buf: [64]u8 = undefined;
+        var ref_buf: [64]u8 = undefined;
+        for (0..c.size) |i| {
+            const v: u8 = @truncate(i * 37 +% 13);
+            fast_buf[i] = v;
+            ref_buf[i] = v;
+        }
+        var fast = Dict.bind(&fast_buf, c.size);
+        var ref = Dict.bind(&ref_buf, c.size);
+        fast.pos = c.init_pos;
+        ref.pos = c.init_pos;
+        fast.full = if (c.full_wrapped) c.size else c.init_pos;
+        ref.full = fast.full;
+        fast.total_pos = fast.full;
+        ref.total_pos = ref.full;
+
+        fast.copyMatch(c.dist, c.len);
+        for (0..c.len) |_| {
+            ref.putByte(ref.getByte(c.dist));
+        }
+
+        try std.testing.expectEqual(ref.pos, fast.pos);
+        try std.testing.expectEqual(ref.full, fast.full);
+        try std.testing.expectEqual(ref.total_pos, fast.total_pos);
+        try std.testing.expectEqualSlices(u8, ref_buf[0..c.size], fast_buf[0..c.size]);
+    }
+}
