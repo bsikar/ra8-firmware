@@ -1,6 +1,6 @@
 # secure_app_vault_kat
 
-Drives the whole `fw_secure_app` public API (`key_vault.h` + `ota_commit.h`)
+Drives the whole `fw_secure_app` public API (`libs/security/fw_secure_app/src/internal/vault.zig` + `ota.zig`)
 once from a real firmware composition root and self-checks every return against
 what that function's own header promises. Closes the consumer gap:
 before this app, nothing under `apps/` or `examples/` included either header,
@@ -17,25 +17,25 @@ the library returned, so a bench operator can see exactly which entry point
 disagreed with its documentation. The verdict line `kat: secure_app PASS`
 prints only when all 27 steps matched.
 
-Steps 1-16, `key_vault.h`. The placeholder key vault compiles its real body
+Steps 1-16, `vault.zig`. The placeholder key vault compiles its real body
 only under `RA8_INSECURE_STUB_CRYPTO` (or off-target); its `#else` fails every
 entry point closed. This app asserts whichever half it was built
 against, so the same source proves both directions:
 
 - Default image, `RA8_INSECURE_STUB_CRYPTO` off: every vault entry point must
-  return `k_ra8_err_not_supported`, the caller's digest buffer must come back
+  return `err.not_supported`, the caller's digest buffer must come back
   untouched, and `mac_len` must stay 0. This is the first place the fail-closed
   guard is checked from an application rather than a host test.
 - Declared dev/eval image, `-DRA8_INSECURE_STUB_CRYPTO=ON`: the challenge path
   is checked against a SHA-256 known-answer vector computed off-target from
   FIPS 180-4 over `key XOR challenge`, independently of the sponge in
-  `key_vault.c`. The KAK round-trip and the documented range, NULL and
+  `vault.zig`. The KAK round-trip and the documented range, NULL and
   key-length error paths are checked too.
 
-The NULL-pointer steps (4, 7, 8, 11) expect `k_ra8_err_null_ptr` in **both**
+The NULL-pointer steps (4, 7, 8, 11) expect `err.null_ptr` in **both**
 images: the fail-closed guard must not swallow argument validation.
 
-Steps 17-27, `ota_commit.h`, identical in both images. The option-region writes
+Steps 17-27, `ota.zig`, identical in both images. The option-region writes
 are bench-gated, so on silicon `fw_ota_commit_swap_bank` and
 `fw_ota_commit_set_bank_config` are fail-closed (T5-10) while reset, read-back
 and argument validation are live. The read-backs after each refused write are

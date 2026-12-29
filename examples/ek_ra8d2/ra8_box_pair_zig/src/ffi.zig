@@ -15,19 +15,19 @@ pub const boxAdd = box_vectors.boxAdd;
 pub const boxLayout = box_vectors.boxLayout;
 
 pub const board = if (builtin.os.tag == .freestanding) struct {
-    /// Selector bit for LED1 (`k_ra8_board_bringup_led1`).
+    /// Selector bit for LED1 (`board_bringup_led1`).
     pub const bringup_led1_mask: u32 = 0x1;
-    /// LED1 identifier (`k_ra8_board_led1`).
+    /// LED1 identifier (`board_led1`).
     pub const led1_id: u8 = 0;
 
-    /// Substrate prologue configuration (`ra8_board_bringup_cfg_t`).
+    /// Substrate prologue configuration (`board.bringup.Cfg`).
     pub const BringupCfg = extern struct {
         console_baud: u32,
         leds_mask: u32,
         enable_interrupts: bool,
     };
 
-    /// Observed clock rates (`ra8_board_bringup_out_t`).
+    /// Observed clock rates (`board.bringup.Out`).
     pub const BringupOut = extern struct {
         cpuclk0_hz: u32,
         pclka_hz: u32,

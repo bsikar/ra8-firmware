@@ -10,7 +10,7 @@ First consumer of `libs/hal/if_ra8_vfs` outside the unit tests.
 `if_ra8_vfs` is the composition-root adapter that binds one live named VFS
 mount into the backend-neutral `fw_if_fs` facade, so portable code works in
 `/books/a.bin` and never sees the mount name or the medium underneath. Only
-`tests/misc/src/test_fw_if_fs.c` referenced it; nothing in `apps/` or
+`tests/misc/tests/fw_if_fs.zig` referenced it; nothing in `apps/` or
 `examples/` ever bound a volume through it. This app does, end to end.
 
 ## What it checks
@@ -41,7 +41,7 @@ repeatable. A board is needed only to confirm the console path, which is why
 this is not yet bench-validated.
 
 Footprint is dominated by the RAM disk and the FAT caches: about 290 KB of
-`.bss`, 27% of SRAM. Shrink `k_vfs_disk_blocks` if that gets in the way.
+`.bss`, 27% of SRAM. Shrink `disk_blocks` if that gets in the way.
 
 ## Build and run
 
@@ -60,4 +60,4 @@ vfs_port_demo: ALL PASS
 
 - `libs/hal/if_ra8_vfs/src/`
 - `libs/core/if/src/fw_if_fs.zig`
-- `tests/misc/src/test_fw_if_fs.c`
+- `tests/misc/tests/fw_if_fs.zig`

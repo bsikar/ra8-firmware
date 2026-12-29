@@ -9,10 +9,10 @@ Ring-3 `ra8_eth` driver (ESWM module-stop gate, status fan-out), and gives a
 network stack one send primitive, one receive primitive, a link query and one
 event hook.
 
-Nothing in `apps/` or `examples/` ever included `ra8_net_pal.h`. Its only
+Nothing in `apps/` or `examples/` ever included `libs/net/ra8_net_pal/src/ra8_net_pal.zig`. Its only
 in-tree callers were:
 
-- `libs/security/ra8_nsc/src/ra8_nsc_eth.c`, the TrustZone veneers, which no
+- `libs/security/ra8_nsc/src/ra8_nsc_eth.zig`, the TrustZone veneers, which no
   application calls either; and
 - the host tests under `tests/net/`.
 
@@ -32,11 +32,11 @@ Seven legs, one verdict line each:
 | `bind`         | Init programmes the supplied MAC, it reads back byte for byte, and |
 |                | a fresh PAL reports the link down.                                 |
 | `mac`          | A second MAC replaces the first; both accessors refuse `NULL`.     |
-| `ring`         | 64-byte, 128-byte and 1518-byte (`k_ra8_net_pal_frame_max`) frames |
+| `ring`         | 64-byte, 128-byte and 1518-byte (`net_pal_frame_max`) frames |
 |                | round trip in FIFO order, byte-verified with lengths preserved.    |
 | `backpressure` | The ring depth is measured, not restated: send until the PAL says  |
-|                | `k_ra8_err_no_mem`, refusal repeats while full, draining one slot  |
-|                | makes room, and an empty ring reports `k_ra8_err_no_data`.         |
+|                | `err.no_mem`, refusal repeats while full, draining one slot  |
+|                | makes room, and an empty ring reports `err.no_data`.         |
 | `guards`       | Zero length, one byte past the frame ceiling, a `NULL` frame,      |
 |                | `NULL` receive arguments, an undersized receive buffer and a       |
 |                | `NULL` link pointer each get the documented code, and the ring is  |
@@ -45,7 +45,7 @@ Seven legs, one verdict line each:
 |                | (a refused send raises nothing), the context pointer comes back    |
 |                | intact, and detaching stops delivery.                              |
 | `unwind`       | After `ra8_net_pal_deinit` every entry point reports               |
-|                | `k_ra8_err_invalid_state`, including a second deinit.              |
+|                | `err.invalid_state`, including a second deinit.              |
 
 ## No hardware needed beyond the board
 

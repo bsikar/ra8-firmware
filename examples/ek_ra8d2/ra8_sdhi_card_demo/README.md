@@ -31,5 +31,5 @@ A bench run with a real microSD in the on-board slot.
 
 SD command sequencing and block I/O live in `ra8_sdcard` / `ra8_sdhi`, which
 carry the register-level citations for HUM R01UH1065EJ0130 Ch 47 "SDHI". Pin map:
-port 4, pins 0..5 (the SDHI1_B group) to `PSEL = k_ra8_psel_sdhi` (RA8D2 datasheet R01DS0493EJ, "Pin
+port 4, pins 0..5 (the SDHI1_B group) to `PSEL = psel_sdhi` (RA8D2 datasheet R01DS0493EJ, "Pin
 Functions", "SDHI").

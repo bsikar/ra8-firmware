@@ -20,7 +20,7 @@ and compares.
 TAS times its gate-control list against the gPTP counter and ETHA0 drops APB
 writes while its COMA agent clock is stopped (`COMA.RCEC.RCE` /
 `COMA.RCEC.ACE0`, HUM Ch 31.3.1.3 p 1593). The app therefore releases
-`k_ra8_mstp_eswm`, runs `ra8_eth_coma_bringup()`, starts gPTP timer unit 0,
+`mstp_eswm`, runs `ra8_eth_coma_bringup()`, starts gPTP timer unit 0,
 and initializes ETHA port 0. Each cycle then walks ETHA port 0 cleanly through
 `DISABLE -> RESET -> DISABLE -> CONFIG` (HUM Ch 32.4.1.1 / Ch 32.4.2.5),
 programs and reads back the TAS gate list and CBS parameters, transitions from

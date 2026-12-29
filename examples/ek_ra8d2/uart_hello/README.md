@@ -11,7 +11,7 @@ extra wiring.
 
 ## Pinout
 
-TXD8 is `PD02` and RXD8 is `PD03`, both at `PFS PSEL = k_ra8_psel_sci_async`
+TXD8 is `PD02` and RXD8 is `PD03`, both at `PFS PSEL = psel_sci_async`
 (0x04). They are wired straight to the J-Link OB and cannot be re-routed at
 runtime; the board-side fact lives in `libs/boards/ra8_board_ek_ra8d2`, and the
 chip-side ball map is

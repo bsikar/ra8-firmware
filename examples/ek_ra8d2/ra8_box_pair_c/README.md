@@ -5,7 +5,7 @@ alongside `examples/ek_ra8d2/ra8_box_pair_zig/`.
 
 ## Behavior Contract
 
-Executes all 18 error and layout vectors against `libfw_box.a` via its C ABI.
+Executes all 18 error and layout vectors against `libfw_box.a` via its Zig ABI.
 
 - On full pass: prints `RA8_BOX_PAIR_C PASS <passed>/<total>` on SCI8 (`115200`
   8N1) once per second while toggling LED1.

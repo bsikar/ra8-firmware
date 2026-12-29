@@ -18,7 +18,7 @@ than hand-encoded pins, and it carries no per-app boot files or linker script:
 the Zig build graph supplies the shared startup and the canonical
 single-core linker script, so only `src/main.zig` is app-specific. The compound
 decisions -- registration OK, signal valid, per-step expected outcome, overall
-verdict -- are host-tested with MC/DC in `tests/mocks/src/test_app_modem_at_demo.c`.
+verdict -- are host-tested with MC/DC in `tests/mocks/tests/app_modem_at_demo.zig`.
 
 ## Blocked on
 

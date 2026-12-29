@@ -8,7 +8,7 @@ referenced (a recon gap). Two drivers are exercised, honestly separated:
   masks, routes port-0 ingress into a GWCA RX queue, and reads MFWD status.
 - `ra8_layer3_switch` -- the FSP-shaped L3-switch **facade**. The RA8D2 silicon
   carries no L3 switch block, so the facade's route-table ops return
-  `k_ra8_err_not_supported`. The app drives the working lifecycle (open, status,
+  `err.not_supported`. The app drives the working lifecycle (open, status,
   close) and calls `route_add` once purely to log -- honestly -- that the route
   table is a placeholder on this part. That call is never allowed to fail the
   verdict; the real forwarding configuration is the MFWD path above.

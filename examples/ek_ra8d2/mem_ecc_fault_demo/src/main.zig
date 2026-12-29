@@ -53,8 +53,8 @@ const Ra8SramStatus = extern struct {
 };
 
 comptime {
-    if (@sizeOf(Ra8SramConfig) != 48) @compileError("ra8_sram_config_t");
-    if (@sizeOf(Ra8SramStatus) != 36) @compileError("ra8_sram_status_t");
+    if (@sizeOf(Ra8SramConfig) != 48) @compileError("Ra8SramConfig size mismatch");
+    if (@sizeOf(Ra8SramStatus) != 36) @compileError("Ra8SramStatus size mismatch");
 }
 
 fn ra8_sram_init(cfg: *const Ra8SramConfig) Ra8Err {

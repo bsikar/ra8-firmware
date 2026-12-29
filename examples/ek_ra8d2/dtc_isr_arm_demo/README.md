@@ -3,7 +3,7 @@
 The same 1 KB SRAM-to-SRAM block copy as `dtc_transfer_demo`, but it arms and
 disarms DTC activation through the `ra8_isr_set_dtc()` HAL primitive
 instead of open-coding the `IELSRn.DTCE` read-modify-write. Because the
-primitive owns that write, this app never includes `ra8_icu_regs.h` at all --
+primitive owns that write, this app never includes `libs/hal/ra8_hal/src/regs/icu.zig` at all --
 the DTC-vs-CPU routing decision no longer leaks into application code.
 
 Each cycle runs two phases and the verdict is the AND of both:

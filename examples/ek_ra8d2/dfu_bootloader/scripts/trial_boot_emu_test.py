@@ -12,7 +12,7 @@ ra8_emulator (--cpu zig) to verify:
   trial payload, reset on WDT0 underflow (RSTSR1.WDTRF), and spend a try in
   the persistent MRAM record.
 - Once tries are exhausted, the bootloader reverts to Slot A without arming WDT0
-  and launches Slot A to run cleanly at k_ra8_dfu_run_base (0x22020000), marking
+  and launches Slot A to run cleanly at image.layout.run_base (0x22020000), marking
   0x22010000 with 0x9710C0DE.
 
 If --key is supplied, payloads are signed via tools/ra8_dfu_tool (rot-sign) and

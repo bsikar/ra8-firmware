@@ -23,7 +23,7 @@ whatever the demo happens to print.
 ## Notes (HUM R01UH1065EJ0130 Rev.1.30, Ch 62 "2D Drawing Engine")
 
 - The display-list word format is not documented in the HUM. It is decoded from
-  the vendored TES D/AVE 2D reference and bench-verified; see `ra8_drw_regs.h`,
+  the vendored TES D/AVE 2D reference and bench-verified; see `libs/hal/ra8_hal/src/regs/drw.zig`,
   `ra8_drw_dlr_index_t` and `ra8_drw_dlr_word_t`.
 - `DLISTSTART` (Ch 62.2.32 p 3705) kicks the reader; an `ORIGIN` write inside
   the list (Ch 62.2.31 p 3705) is the render trigger.

@@ -23,10 +23,10 @@ gate cannot pass by accident. `g_bat_soc`, `g_bat_chg`, `g_bat_nag` and
 `libs/drivers/fw_batt` raises a one-shot warning on the descent into each band. It is
 edge-triggered with hysteresis: a band warns once, stays quiet while the battery
 sits in it, and re-arms only after SOC recovers past the threshold by
-`k_ra8_batt_rearm_margin` or while charging -- so a steady or jittering low
+`batt_rearm_margin` or while charging -- so a steady or jittering low
 battery does not spam, and charging suppresses warnings outright. The decision
 logic is pure (no MMIO), so it is host-unit-tested with full MC/DC in
-`tests/misc/src/test_ra8_batt.c`; this app is the on-target consumer.
+`libs/drivers/fw_batt/src/fw_batt.zig`; this app is the on-target consumer.
 
 ## Blocked on
 

@@ -9,7 +9,7 @@
 //! image's `app_request_handler` serves every call the
 //! module makes through the checked dispatch, one logged line each, the
 //! module exits with the pass, and the unload gives the module pool back
-//! whole. Zig throughout; fw_fs is the existing C library.
+//! whole. Zig throughout, using the `fw_fs` Zig library.
 
 const std = @import("std");
 const board = @import("ra8_board");

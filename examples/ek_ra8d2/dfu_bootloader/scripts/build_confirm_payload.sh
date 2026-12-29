@@ -4,7 +4,7 @@
 #
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
-# Links confirm_payload.zig at k_ra8_dfu_run_base (0x22020000) against
+# Links confirm_payload.zig at image.layout.run_base (0x22020000) against
 # libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libfw_arch_armv8m.a so the
 # sample payload performs its self-test and calls ra8_dfu_confirm().
 #

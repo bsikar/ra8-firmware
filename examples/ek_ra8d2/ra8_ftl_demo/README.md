@@ -4,7 +4,7 @@ Demonstrates the Flash Translation Layer (`libs/core/fw_ftl`) end to end over a
 fenced 12 KiB scratch window at the top of the RA8D2's 1 MiB on-chip Code MRAM
 (`0x020F_C000..0x020F_EFFF`, HUM Ch 59.1 p 3543) -- a non-volatile,
 erase-before-write medium programmed through `ra8_flash_write_block` (with
-`ra8_flash.c` linked into `.sram_text`). The FTL turns that erase-before-write
+`libs/hal/ra8_hal/src/flash.zig` linked into `.sram_text`). The FTL turns that erase-before-write
 device into a clean free-overwrite block device and spreads wear by relocating
 every logical-block write to a fresh, least-worn physical block
 (copy-on-write).
@@ -31,7 +31,7 @@ itself.
    and its caller tables -- SRAM is volatile -- while the MRAM retains its bytes.
    A naive `fw_ftl_init()` has lost the mapping, and the logical block reads
    back the erase value, which is the proof; mounting the same medium again
-   reports `k_ra8_ftl_mount_resumed` and restores both the data and the exact
+   reports `ftl_mount_resumed` and restores both the data and the exact
    physical mapping. `fw_ftl_unmount()` then ends the run in order.
 
    That naive re-init is kept deliberately as the counter-example. It is the

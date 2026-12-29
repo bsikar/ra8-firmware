@@ -25,4 +25,4 @@ without it the build still succeeds and prints the exact sign command to run.
 A bench run flashing **both** artifacts and confirming the two outcomes by
 memprobe. Genuine: `g_sbns_ns_alive` advances and `g_sbns_denied` stays 0.
 Tampered: `g_sbns_ns_alive` never advances because NS never ran, `g_sbns_denied`
-reads 1, and `g_sbns_jump_err` reads `k_ra8_err_checksum_mismatch`.
+reads 1, and `g_sbns_jump_err` reads `err.checksum_mismatch`.

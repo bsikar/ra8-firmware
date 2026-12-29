@@ -48,6 +48,6 @@ verified OUT/echo/IN round-trip -- so a climbing counter is end-to-end proof.
 The expander error is tracked separately from the pin-configuration error for a
 reason. On a cold boot the single host-mode I2C write lands; after a
 J-Link/SYSRESETREQ warm reset RIIC1's BBSY can still be set and the write
-reports `k_ra8_err_busy`. The external PI4IOE latches its host-mode output
+reports `err.busy`. The external PI4IOE latches its host-mode output
 regardless, so the USBHS host role persists across the warm reset and the loop
 still enumerates -- a busy expander write here is not a failure.

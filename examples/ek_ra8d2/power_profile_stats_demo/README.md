@@ -62,5 +62,5 @@ power_profile_stats_demo: ALL PASS
 ## Related
 
 - `libs/drivers/fw_power_profile/src/root.zig`
-- `tests/misc/src/test_ra8_power_profile.c`
+- `libs/drivers/fw_power_profile/src/fw_power_profile.zig`
 - `examples/ek_ra8d2/hil_needs_revalidation/power_profiler/`

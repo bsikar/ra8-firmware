@@ -1,7 +1,7 @@
 /*
  * Copy-to-run confirm sample payload linker script.
  *
- * Links ONCE at the dfu_bootloader's SRAM run base (k_ra8_dfu_run_base =
+ * Links ONCE at the dfu_bootloader's SRAM run base (image.layout.run_base =
  * 0x22020000). The bootloader copies the binary straight to SRAM, so
  * .vectors, .text, .sram_text, .rodata, and .data land directly at runtime
  * addresses and payload_reset only needs to zero .bss.

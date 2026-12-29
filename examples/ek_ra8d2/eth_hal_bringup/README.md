@@ -33,6 +33,6 @@ limitation characterized in the closed large-frame TX issue. It was closed
 because the MTU=128 mitigation is sufficient for this project and the e-reader
 does not use this Ethernet port, not because full-size frames were repaired. The
 COMA and RGMII register paths are host-tested instead
-(`tests/misc/src/test_ra8_eth_coma.c` covers the bring-up happy path and the
-CABPIRM.BPR timeout; `tests/misc/src/test_ra8_eth.c` covers `rgmii_select` per
+(`tests/misc/tests/ra8_eth_coma.zig` covers the bring-up happy path and the
+CABPIRM.BPR timeout; `tests/misc/tests/ra8_eth.zig` covers `rgmii_select` per
 port and the bad-port rejection).

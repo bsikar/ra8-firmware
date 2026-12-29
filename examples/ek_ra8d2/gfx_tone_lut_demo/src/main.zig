@@ -66,10 +66,10 @@ const GfxSurface = extern struct {
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
     const gfx_fmt: u8 = switch (fb.pixfmt) {
-        0 => 2, // rgb565 -> k_ra8_gfx_format_rgb565
-        1 => 3, // rgb888 -> k_ra8_gfx_format_rgb888
-        2, 3 => return 263, // grey4/grey1 -> k_ra8_err_not_supported
-        else => return 259, // k_ra8_err_invalid_arg
+        0 => 2, // rgb565 -> gfx format rgb565
+        1 => 3, // rgb888 -> gfx format rgb888
+        2, 3 => return 263, // grey4/grey1 -> err_not_supported
+        else => return 259, // err_invalid_arg
     };
     const surface = GfxSurface{
         .pixels = fb.pixels,

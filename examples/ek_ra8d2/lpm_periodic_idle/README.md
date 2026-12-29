@@ -13,7 +13,7 @@ hardware.
 
 ## A Software-Standby wake needs both halves of the ICU
 
-1. **IELSRn + NVIC.** `ra8_isr_register(k_ra8_elc_event_ulpt0_ulpti,...)` links
+1. **IELSRn + NVIC.** `ra8_isr_register(elc_event_ulpt0_ulpti, ...)` links
    the ULPT0 underflow event (`ULPT0_ULPTI` = `0x080`, HUM Table 19.3 p 823)
    into an ICU IELSRn slot and enables the matching NVIC line. HUM 11.6.2.1
    p 482: the "corresponding IELSRn register must be set before executing a WFI

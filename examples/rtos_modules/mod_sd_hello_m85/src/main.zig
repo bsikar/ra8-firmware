@@ -12,7 +12,7 @@
 //! (RA8FW-837): the signed `mod_fault_m33.fwapp` off the same card stores
 //! outside its MPU regions, the manager's fault callback sees it killed, and
 //! the manager ticks on. The verdicts go to the SCI8 VCOM console. Zig
-//! throughout; fw_fs is the existing C library.
+//! throughout, using the `fw_fs` Zig library.
 
 const std = @import("std");
 const board = @import("ra8_board");

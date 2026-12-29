@@ -10,7 +10,7 @@ one-second recording of MIC1 as a WAV, and a health line for automation.
 `c6_camera_mjpeg` is the same idea through the other camera backend --
 sensor-side JPEG with zero-copy passthrough -- behind the same facade.
 
-Both apps share one link-rate constant, `k_c6_cam_sck_hz` in
+Both apps share one link-rate constant, `c6_cam_sck_hz` in
 `examples/ek_ra8d2/common/c6_camera_server/src/root.zig`. It is the
 highest SPI rate this jumper harness has qualified, and the numbers behind that
 ceiling are recorded in the `c6_camera_mjpeg` README. Changing it here changes
@@ -56,7 +56,7 @@ Two runs on the physical rig, and the reason this app sits under
   a 16,000-frame, 16 kHz mono WAV with non-degenerate live samples while the
   camera supplied eight complete multipart JPEG frames.
 
-Both runs predate the SPI rate change: they were taken with `k_c6_cam_sck_hz`
+Both runs predate the SPI rate change: they were taken with `c6_cam_sck_hz`
 at 5 MHz, and the shared server now clocks both camera apps at 10 MHz. Only
 `c6_camera_mjpeg` has a recorded run at that rate, so this app's next bench
 visit should re-take the pass at 10 MHz rather than assume it.
