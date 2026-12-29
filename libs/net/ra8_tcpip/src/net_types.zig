@@ -393,3 +393,10 @@ pub const ra8_ipif_down = ipif.ra8_ipif_down;
 pub fn ra8_ipif_wifi_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const fw_wifi.Mac, out_opt: ?*fw_wifi.Lease) u16 {
     return ipif_wifi.ra8_ipif_wifi_bind(ip_ctx, mac_opt, out_opt);
 }
+
+test {
+    _ = net_ip;
+    _ = net_sock;
+    _ = driver_netif;
+    _ = driver_ra8_eth;
+}

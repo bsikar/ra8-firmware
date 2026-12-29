@@ -111,3 +111,121 @@ pub fn pumpAbi(
     const counters = stats orelse return Err.null_ptr;
     return runPump(handle, max_transactions, counters);
 }
+
+test {
+    @import("std").testing.refAllDecls(abi_tests);
+}
+
+const abi_self = @This();
+
+const abi_tests = struct {
+    const std = @import("std");
+    const pump_abi = abi_self;
+    const test_consume_mod = @import("fw_c6link_consume.zig");
+
+    const frame_bytes: u16 = c.ra8_c6link_frame_bytes;
+
+    /// What the stand-in transport and dispatcher saw.
+    const Bench = struct {
+        armed: bool = true,
+        fail: bool = false,
+        reply: [frame_bytes]u8 = @splat(0),
+        dispatched: usize = 0,
+        stats_seen: bool = false,
+    };
+
+    var bench: Bench = .{};
+
+    fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) c.Ra8Err {
+        _ = ctx;
+        _ = tx;
+        if (bench.fail) return @intCast(c.spi_error);
+        @memcpy(rx.?[0..len], bench.reply[0..len]);
+        return @intCast(c.ok);
+    }
+
+    fn handshakeActive(ctx: ?*anyopaque) bool {
+        _ = ctx;
+        return bench.armed;
+    }
+
+    fn delayMs(ctx: ?*anyopaque, ms: u16) void {
+        _ = ctx;
+        _ = ms;
+    }
+
+    fn consumeHook(link: *c.Link, payload: []const u8) bool {
+        bench.stats_seen = link.stats != null;
+        bench.dispatched += 1;
+        return payload.len == 8;
+    }
+
+    fn openLink() c.Link {
+        pump_abi.test_hook = null;
+        test_consume_mod.test_hook = consumeHook;
+        var link: c.Link = .{};
+        link.transport.transfer = transfer;
+        link.transport.handshake_active = handshakeActive;
+        link.transport.delay_ms = delayMs;
+        return link;
+    }
+
+    /// A data reply: header offset 12, payload length 8, serial interface, checksum.
+    fn sealedReply() [frame_bytes]u8 {
+        var buf: [frame_bytes]u8 = @splat(0);
+        buf[0] = 3;
+        std.mem.writeInt(u16, buf[2..4], 8, .little);
+        std.mem.writeInt(u16, buf[4..6], 12, .little);
+        var sum: u16 = 0;
+        for (buf[0 .. 12 + 8]) |byte| sum +%= byte;
+        std.mem.writeInt(u16, buf[6..8], sum, .little);
+        return buf;
+    }
+
+    test "null handle or counters is a null-pointer error" {
+        var link = openLink();
+        var stats: c.Stats = .{};
+        try std.testing.expectEqual(@as(u16, 0x504), pump_abi.pumpAbi(null, 1, &stats));
+        try std.testing.expectEqual(@as(u16, 0x504), pump_abi.pumpAbi(&link, 1, null));
+    }
+
+    test "an RPC frame reaches the decoder with the counters published" {
+        bench = .{ .reply = sealedReply() };
+        var link = openLink();
+        var stats: c.Stats = .{};
+        try std.testing.expectEqual(@as(u16, 0), pump_abi.pumpAbi(&link, 4, &stats));
+        try std.testing.expectEqual(@as(usize, 1), bench.dispatched);
+        try std.testing.expect(bench.stats_seen);
+        try std.testing.expect(link.stats == null);
+        try std.testing.expectEqual(@as(u16, 1), stats.transfers);
+        try std.testing.expectEqual(@as(u16, 1), stats.data);
+    }
+
+    test "a staged payload is consumed by the first transaction" {
+        bench = .{};
+        var link = openLink();
+        link.tx_len = 24;
+        link.tx_if = 4;
+        link.tx_pkt_type = 0x01;
+        var stats: c.Stats = .{};
+        _ = pump_abi.pumpAbi(&link, 1, &stats);
+        try std.testing.expectEqual(@as(u16, 0), link.tx_len);
+        try std.testing.expectEqual(@as(u8, 0), link.tx_pkt_type);
+        try std.testing.expectEqual(@as(u16, 24), std.mem.readInt(u16, link.tx[2..4], .little));
+        try std.testing.expectEqual(@as(u8, 0x01), link.tx[11]);
+    }
+
+    test "a transport fault is a bus error and an absent peer a timeout" {
+        bench = .{ .fail = true };
+        var link = openLink();
+        var stats: c.Stats = .{};
+        try std.testing.expectEqual(@as(u16, 0x402), pump_abi.pumpAbi(&link, 4, &stats));
+        try std.testing.expectEqual(@as(u16, 0), stats.transfers);
+
+        bench = .{ .armed = false };
+        stats = .{};
+        try std.testing.expectEqual(@as(u16, 0x203), pump_abi.pumpAbi(&link, 64, &stats));
+        try std.testing.expectEqual(@as(u16, 3), stats.hs_timeouts);
+        try std.testing.expect(link.stats == null);
+    }
+};

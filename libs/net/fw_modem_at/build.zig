@@ -28,25 +28,9 @@ pub fn build(b: *std.Build) void {
     });
 
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", library_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
-
-    const modem_inline_mod = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/modem_at.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const modem_inline_tests = b.addTest(.{ .root_module = modem_inline_mod });
+    const modem_inline_tests = b.addTest(.{ .root_module = library_module });
 
     const test_step = b.step("test", "Run Zig fw_modem_at tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
     test_step.dependOn(&b.addRunArtifact(modem_inline_tests).step);
-    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
 }

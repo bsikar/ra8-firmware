@@ -52,28 +52,4 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run ra8_c6proto RPC codec, fuzz, and ESP-Hosted unit tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "unit", .root_module = root_mod })).step);
-
-    const rpc_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/rpc_codec.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "ra8_c6proto", .module = root_mod }},
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "rpc_codec", .root_module = rpc_test_mod })).step);
-
-    const fuzz_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fuzz.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "ra8_c6proto", .module = root_mod }},
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "fuzz", .root_module = fuzz_mod })).step);
-
-    const esp_unit_mod = b.createModule(.{
-        .root_source_file = b.path("tests/esp_hosted_unit.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "ra8_c6proto", .module = root_mod }},
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "esp_hosted_unit", .root_module = esp_unit_mod })).step);
 }

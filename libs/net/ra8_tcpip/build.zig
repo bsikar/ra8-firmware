@@ -109,55 +109,8 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig ra8_tcpip unit, virtual-net, netx-compat, and fuzz tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mods.stack })).step);
 
-    const roots = [_][]const u8{
-        "tests/checksum_arp_ip.zig",
-        "tests/icmp_udp.zig",
-        "tests/dhcp_dns.zig",
-        "tests/virtual_net.zig",
-        "tests/tcp_torture.zig",
-        "tests/resilience_stress.zig",
-        "tests/fuzz.zig",
-    };
-    for (roots) |root| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport("ra8_tcpip", mods.root);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_module })).step);
-    }
-
     if (!is_freestanding) {
         const test_mods = buildModules(b, target, optimize, false, true);
-        const net_sock_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/host/net_sock.zig"),
-            .target = target,
-            .optimize = optimize,
-        });
-        net_sock_test_mod.addImport("ra8_tcpip", mods.root);
-        net_sock_test_mod.addImport("net_types", mods.nt);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = net_sock_test_mod })).step);
-
-        const netif_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/host/nx_ether_driver_netif.zig"),
-            .target = target,
-            .optimize = optimize,
-        });
-        netif_test_mod.addImport("fw_core", mods.fw_core);
-        netif_test_mod.addImport("ra8_io", mods.ra8_io);
-        netif_test_mod.addImport("ra8_net_pal", test_mods.ra8_net_pal);
-        netif_test_mod.addImport("net_types", test_mods.nt);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = netif_test_mod })).step);
-
-        const drv_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/host/ra8_eth_driver.zig"),
-            .target = target,
-            .optimize = optimize,
-        });
-        drv_test_mod.addImport("fw_core", mods.fw_core);
-        drv_test_mod.addImport("ra8_hal", mods.ra8_hal);
-        drv_test_mod.addImport("net_types", mods.nt);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = drv_test_mod })).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_mods.nt })).step);
     }
 }

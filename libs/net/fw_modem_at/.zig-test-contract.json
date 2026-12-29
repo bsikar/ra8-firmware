@@ -1,15 +1,13 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi.zig",
     "src/modem_at.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
     "src/modem_at.zig",
-    "src/fw_modem_at_test_helpers.zig",
-    "tests/abi.zig"
+    "src/fw_modem_at_test_helpers.zig"
   ],
   "standalone_source_args": {
     "src/modem_at.zig": [

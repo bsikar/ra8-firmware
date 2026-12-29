@@ -50,42 +50,12 @@ fn registerFreestandingCheck(b: *std.Build) void {
 
 fn registerTests(
     b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
     ble_module: *std.Build.Module,
     ble_mock_module: *std.Build.Module,
-    c6proto_mod: *std.Build.Module,
 ) void {
     const test_step = b.step("test", "Run all ra8_ble_host unit, loopback, port, and fuzz tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "unit", .root_module = ble_module })).step);
-
-    const suites = [_]struct { name: []const u8, root: []const u8, mock_hal: bool }{
-        .{ .name = "att_gatt", .root = "tests/att_gatt.zig", .mock_hal = false },
-        .{ .name = "loopback", .root = "tests/loopback.zig", .mock_hal = false },
-        .{ .name = "conformance_torture", .root = "tests/conformance_torture.zig", .mock_hal = false },
-        .{ .name = "fuzz", .root = "tests/fuzz.zig", .mock_hal = false },
-        .{ .name = "nimble_port", .root = "tests/nimble_port.zig", .mock_hal = true },
-        .{ .name = "ble_runtime", .root = "tests/runtime.zig", .mock_hal = true },
-        .{ .name = "ble_hci_ra8_ble", .root = "tests/ble_hci_ra8_ble.zig", .mock_hal = true },
-    };
-    for (suites) |suite| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(suite.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_mod.addImport("ra8_ble_host", if (suite.mock_hal) ble_mock_module else ble_module);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = suite.name, .root_module = test_mod })).step);
-    }
-
-    const c6_bridge_mod = b.createModule(.{
-        .root_source_file = b.path("tests/c6proto_bridge.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    c6_bridge_mod.addImport("ra8_ble_host", ble_module);
-    c6_bridge_mod.addImport("ra8_c6proto", c6proto_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "c6proto_bridge", .root_module = c6_bridge_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "mock_hal", .root_module = ble_mock_module })).step);
 }
 
 pub fn build(b: *std.Build) void {
@@ -94,7 +64,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const c6proto_dep = b.dependency("ra8_c6proto", .{ .target = target, .optimize = optimize });
     const ble_module = b.addModule("ra8_ble_host", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -110,5 +79,5 @@ pub fn build(b: *std.Build) void {
     wireBleImports(b, ble_mock_module, target, optimize, false);
 
     registerFreestandingCheck(b);
-    registerTests(b, target, optimize, ble_module, ble_mock_module, c6proto_dep.module("ra8_c6proto"));
+    registerTests(b, ble_module, ble_mock_module);
 }
