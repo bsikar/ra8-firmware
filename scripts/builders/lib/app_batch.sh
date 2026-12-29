@@ -9,6 +9,22 @@
 # Populated by fw_app_batch_read_nul and fw_app_batch_resolve.
 RA8_APP_BATCH_ITEMS=()
 
+# Resolve the authoritative scripts/dev/ra8_dev.sh launcher from an optional
+# helper path argument (accepts either ra8_dev.sh or a sibling path under
+# scripts/dev/ for caller compatibility).
+_ra8_app_batch_dev_sh() {
+  local helper="${1:-}"
+  if [[ -n "$helper" && "$helper" == */ra8_dev.sh ]]; then
+    printf '%s\n' "$helper"
+  elif [[ -n "$helper" ]]; then
+    printf '%s/ra8_dev.sh\n' "$(dirname "$helper")"
+  else
+    local lib_dir
+    lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    printf '%s/scripts/dev/ra8_dev.sh\n' "$(cd "$lib_dir/../../.." && pwd)"
+  fi
+}
+
 fw_app_batch_read_nul() {
   RA8_APP_BATCH_ITEMS=()
   local item=""
@@ -46,14 +62,15 @@ fw_app_batch_require_census() {
 # resolution. Otherwise `blink` plus its namespaced ID could satisfy a census
 # floor while compiling the same firmware twice.
 fw_app_batch_resolve() {
-  local helper="$1" selector canonical previous=""
+  local dev_sh selector canonical previous=""
   local -a resolved=() sorted=()
+  dev_sh="$(_ra8_app_batch_dev_sh "${1:-}")"
   for selector in "${RA8_APP_BATCH_ITEMS[@]}"; do
     [[ -n "$selector" && "$selector" != -* ]] || {
       echo "app-batch: invalid app selector '$selector'" >&2
       return 2
     }
-    canonical="$(python3 -B -E -s "$helper" id "$selector")" || return 2
+    canonical="$(/bin/bash -p "$dev_sh" apps id "$selector")" || return 2
     resolved+=("$canonical")
   done
   if ((${#resolved[@]} == 0)); then
@@ -96,7 +113,7 @@ fw_app_batch_dispatch_nul() {
 }
 
 _ra8_app_batch_selftest_selection() {
-  local helper="$1"
+  local helper="${1:-}"
   local failed=0
 
   fw_app_batch_read_nul < <(printf '%s\0' alpha 'two words')
@@ -124,7 +141,7 @@ _ra8_app_batch_selftest_selection() {
     echo "app-batch selftest: authoritative selected-app resolution failed" >&2
     failed=1
   fi
-  fw_app_batch_read_nul < <(printf '%s\0' blink 'ek_ra8d2::hw_validated::hil::blink')
+  fw_app_batch_read_nul < <(printf '%s\0' blink 'ek_ra8d2::blink')
   if fw_app_batch_resolve "$helper" >/dev/null 2>&1; then
     echo "app-batch selftest: alias duplicate was accepted" >&2
     failed=1
@@ -199,7 +216,7 @@ _ra8_app_batch_selftest_dispatch() {
 }
 
 fw_app_batch_selftest() {
-  local helper="$1" failed=0
+  local helper="${1:-}" failed=0
   _ra8_app_batch_selftest_selection "$helper" || failed=1
   _ra8_app_batch_selftest_dispatch || failed=1
   if ((failed)); then

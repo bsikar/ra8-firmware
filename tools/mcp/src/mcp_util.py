@@ -18,9 +18,7 @@ from shutil import which as _shutil_which
 
 # Repo root = three parents up from this file (tools/mcp/src/<this>).
 REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "dev"))
-
-import ra8_apps as _ra8_apps  # noqa: E402  # authoritative app catalogue lives in scripts/dev
+_RA8_DEV_APPS = ("/bin/bash", "-p", "scripts/dev/ra8_dev.sh", "apps")
 
 # Upper bound on captured subprocess output returned to the client, so a
 # runaway build log can never blow up the assistant's context window.
@@ -82,23 +80,57 @@ def read_text(path: Path, max_lines: int = 0) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Firmware app catalogue (adapts the authoritative scripts/dev/ra8_apps.py data)
+# Firmware app catalogue (queries the authoritative scripts/dev/ra8_dev.sh CLI)
 # ---------------------------------------------------------------------------
-def _mcp_app(app: dict[str, str]) -> dict[str, str]:
-    """Adapt one authoritative app record to the MCP field names."""
+def _run_ra8_dev_apps(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run ``scripts/dev/ra8_dev.sh apps <args...>`` from the repo root."""
+    return subprocess.run(  # noqa: S603  # trusted: fixed repository launcher
+        [*_RA8_DEV_APPS, *args],
+        cwd=str(REPO_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _parse_app_row(line: str) -> dict[str, str] | None:
+    """Parse one row of ``ra8_dev.sh apps list --all`` into MCP field names."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith("=="):
+        return None
+    parts = stripped.split(None, 1)
+    app_id = parts[0]
+    description = parts[1].strip() if len(parts) > 1 else ""
+    group_colons, sep, name = app_id.rpartition("::")
+    if not sep:
+        return None
+    group = group_colons.replace("::", "/")
+    rel_dir = f"{group}/{name}" if group.startswith("board/") else f"examples/{group}/{name}"
+    toolchain = "zig-rust" if (REPO_ROOT / rel_dir / "Cargo.toml").is_file() else "zig-arm"
     return {
-        "id": _ra8_apps.app_id(app),
-        "name": app["name"],
-        "group": app["group"],
-        "dir": app["rel_dir"],
-        "description": app["desc"],
-        "toolchain": app["toolchain"],
+        "id": app_id,
+        "name": name,
+        "group": group,
+        "dir": rel_dir,
+        "description": description,
+        "toolchain": toolchain,
     }
 
 
 def discover_apps() -> list[dict[str, str]]:
     """Return every app from the authoritative catalogue without basename loss."""
-    return [_mcp_app(app) for app in _ra8_apps.get_apps()]
+    proc = _run_ra8_dev_apps("list", "--all")
+    if proc.returncode != 0:
+        msg = f"ra8_dev.sh apps list --all failed (exit {proc.returncode}): {proc.stderr.strip()}"
+        raise RuntimeError(msg)
+    apps: list[dict[str, str]] = []
+    for line in proc.stdout.splitlines():
+        record = _parse_app_row(line)
+        if record is not None:
+            apps.append(record)
+    return apps
 
 
 def require_app(name: str) -> dict[str, str]:
@@ -108,13 +140,22 @@ def require_app(name: str) -> dict[str, str]:
     reaching ``just`` as a recipe argument, so a tool call cannot inject a
     foreign application name.
     """
-    resolved = _ra8_apps.find_app(name)
-    app = _mcp_app(resolved) if resolved is not None else None
-    if app is None:
-        sample = ", ".join(candidate["id"] for candidate in discover_apps()[:12])
-        msg = f"unknown app '{name}'. Use the list_apps tool. Examples: {sample} ..."
-        raise ValueError(msg)
-    return app
+    resolved_id = ""
+    if name and not name.startswith("-"):
+        proc = _run_ra8_dev_apps("id", name)
+        if proc.returncode == 0:
+            resolved_id = proc.stdout.strip()
+    apps = discover_apps()
+    if resolved_id:
+        base_id = resolved_id.partition("@")[0]
+        for candidate in apps:
+            if candidate["id"] == base_id:
+                if base_id == resolved_id:
+                    return candidate
+                return {**candidate, "id": resolved_id}
+    sample = ", ".join(candidate["id"] for candidate in apps[:12])
+    msg = f"unknown app '{name}'. Use the list_apps tool. Examples: {sample} ..."
+    raise ValueError(msg)
 
 
 def which(name: str) -> bool:

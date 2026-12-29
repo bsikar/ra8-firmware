@@ -223,7 +223,7 @@ class RealRepoConfigTests(unittest.TestCase):
                 f"examples/ek_ra8d2/{included_name}" in ek_ids,
                 f"missing expected silicon-verified app {included_name}",
             )
-        _expect_eq(len(ek_cases), 163)
+        _expect_eq(len(ek_cases), 161)
 
         blink = next(c for c in ek_cases if c["id"].endswith("/blink"))
         _expect_eq(blink["mode"], "jlink_memprobe")

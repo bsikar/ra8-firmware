@@ -294,7 +294,7 @@ FAKE_RA8_CI_LOG="${scen_e}/ra8_ci.log" \
   --deployment-file "${scen_e}/deploy.yml"
 
 assert_file_exact "${scen_e}/suite.state" \
-  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  $'examples/ek_ra8d2/blink\nexamples/ek_ra8d2/uart_hello' \
   "scenario E canonical state file"
 assert_file_exact "${scen_e}/probe.log" \
   "--board ek-ra8d2 --hex ${scen_e}/blink.elf --symbol g_blink_tick --min-advance 5 --seconds 3" \
@@ -310,7 +310,7 @@ echo "PASS: scenario E (JSON manifest mixed jlink_memprobe + uart_scrape)"
 # Scenario F: JSON manifest resume skips completed canonical path and yields mid-suite.
 scen_f="${tmp_dir}/f"
 mkdir -p "$scen_f"
-printf 'examples/ek_ra8d2/hw_validated/hil/blink\n' >"${scen_f}/suite.state"
+printf 'examples/ek_ra8d2/blink\n' >"${scen_f}/suite.state"
 printf 'yield_requested\n' >"${scen_f}/status.seq"
 FAKE_RA8_CI_LOG="${scen_f}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_f}/probe.log" \
@@ -328,7 +328,7 @@ FAKE_RA8_CI_LOG="${scen_f}/ra8_ci.log" \
   --uart-script "$fake_uart"
 
 assert_file_exact "${scen_f}/suite.state" \
-  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  $'examples/ek_ra8d2/blink\nexamples/ek_ra8d2/uart_hello' \
   "scenario F resumed state file"
 [ ! -f "${scen_f}/probe.log" ] || { echo "FAIL: scenario F ran already-completed probe case" >&2; exit 1; }
 assert_file_exact "${scen_f}/ra8_ci.log" \
@@ -388,7 +388,7 @@ FAKE_RA8_CI_LOG="${scen_h}/ra8_ci.log" \
   --why "scenario-h" >/dev/null
 
 assert_file_exact "${scen_h}/suite.state" \
-  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  $'examples/ek_ra8d2/blink\nexamples/ek_ra8d2/uart_hello' \
   "scenario H run_main_hil.sh --manifest state"
 echo "PASS: scenario H (run_main_hil.sh --manifest)"
 
@@ -506,7 +506,7 @@ assert_file_exact "${scen_i}/lp.log" \
   "--board ek-ra8d2 --recovery-elf ${scen_i}/blink.elf" \
   "scenario I POR recovery args"
 assert_file_exact "${scen_i}/suite.state" \
-  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/rtt_log_demo\nexamples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo\nexamples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo' \
+  $'examples/ek_ra8d2/blink\nexamples/ek_ra8d2/rtt_log_demo\nexamples/ek_ra8d2/rtos_tcpip_tcp_echo\nexamples/ek_ra8d2/lpm_deep_sleep_demo' \
   "scenario I state file"
 
 fake_uart_fail="${tmp_dir}/fake_uart_fail.sh"
