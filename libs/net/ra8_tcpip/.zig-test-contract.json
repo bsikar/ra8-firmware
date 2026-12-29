@@ -10,6 +10,7 @@
     "src/dns.zig",
     "src/eth_arp.zig",
     "src/http1.zig",
+    "src/http1_server.zig",
     "src/icmp.zig",
     "src/icmpv6_ndp.zig",
     "src/ipv4.zig",
