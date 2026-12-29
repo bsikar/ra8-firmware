@@ -60,7 +60,7 @@ Where each column comes from:
 | `ra8_dac_b` | 3 | 32 | 4 | 4 |
 | `ra8_direct` | 2 | 9 | 0 | 0 |
 | `ra8_dlm` | 3 | 10 | 1 | 1 |
-| `ra8_dma` | 2 | 10 | 7 | 1 |
+| `ra8_dma` | 2 | 11 | 7 | 1 |
 | `ra8_dmac` | 3 | 33 | 31 | 13 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
@@ -129,7 +129,7 @@ Where each column comes from:
 | `ra8_secure_exception` | 1 | 0 | 0 | 0 |
 | `ra8_security` | 1 | 94 | 3 | 2 |
 | `ra8_smbus` | 2 | 14 | 0 | 0 |
-| `ra8_spi` | 13 | 55 | 21 | 4 |
+| `ra8_spi` | 13 | 54 | 21 | 4 |
 | `ra8_sram` | 5 | 25 | 6 | 0 |
 | `ra8_ssie` | 5 | 29 | 5 | 0 |
 | `ra8_standalone_boot_options` | 1 | 0 | 0 | 0 |
@@ -145,4 +145,4 @@ Where each column comes from:
 | `ra8_vin` | 3 | 38 | 3 | 0 |
 | `ra8_vreg` | 3 | 19 | 1 | 0 |
 | `ra8_wdt` | 9 | 43 | 5 | 4 |
-| `ra8_xspi` | 14 | 67 | 11 | 0 |
+| `ra8_xspi` | 14 | 68 | 11 | 0 |

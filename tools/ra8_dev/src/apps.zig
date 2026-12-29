@@ -307,8 +307,18 @@ pub fn getAllBuildConfigs(alloc: std.mem.Allocator, io: std.Io, repo_root: []con
     return out.items;
 }
 
+const legacy_ek_ra8d2_prefixes = [_][]const u8{
+    "ek_ra8d2::hw_validated::hil::",
+    "ek_ra8d2::hw_validated::manual::",
+    "ek_ra8d2::hw_validated::c6::",
+    "ek_ra8d2::hw_pending::manual::",
+    "ek_ra8d2::hw_pending::",
+    "ek_ra8d2::hil_needs_revalidation::",
+};
+
 pub fn findApp(alloc: std.mem.Allocator, apps: []const AppRecord, selector: []const u8) !?AppRecord {
-    const query = try fs_util.replaceAllAlloc(alloc, selector, "/", "::");
+    const raw_query = try fs_util.replaceAllAlloc(alloc, selector, "/", "::");
+    var query = raw_query;
     var exact_matches: std.ArrayList(AppRecord) = .empty;
     for (apps) |app| {
         const id = try appId(alloc, app);
@@ -316,6 +326,19 @@ pub fn findApp(alloc: std.mem.Allocator, apps: []const AppRecord, selector: []co
     }
     if (exact_matches.items.len == 1) return exact_matches.items[0];
     if (exact_matches.items.len > 1) return null;
+
+    for (legacy_ek_ra8d2_prefixes) |prefix| {
+        if (std.mem.startsWith(u8, raw_query, prefix)) {
+            query = try std.fmt.allocPrint(alloc, "ek_ra8d2::{s}", .{raw_query[prefix.len..]});
+            for (apps) |app| {
+                const id = try appId(alloc, app);
+                if (std.mem.eql(u8, id, query)) try exact_matches.append(alloc, app);
+            }
+            if (exact_matches.items.len == 1) return exact_matches.items[0];
+            if (exact_matches.items.len > 1) return null;
+            break;
+        }
+    }
 
     var short_matches: std.ArrayList(AppRecord) = .empty;
     for (apps) |app| {
@@ -598,6 +621,18 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     const pb_cfg = try findBuildConfig(alloc, all_apps, "photo_booth");
     if (pb_cfg == null or !std.mem.eql(u8, pb_cfg.?.app.name, "photo_booth")) {
         try stderr.writeAll("FAIL apps selftest: photo_booth failed\n");
+        try stderr.flush();
+        return 1;
+    }
+    const legacy_hil_cfg = try findBuildConfig(alloc, all_apps, "ek_ra8d2::hw_validated::hil::photo_booth");
+    if (legacy_hil_cfg == null or !std.mem.eql(u8, legacy_hil_cfg.?.app.name, "photo_booth")) {
+        try stderr.writeAll("FAIL apps selftest: legacy ek_ra8d2::hw_validated::hil:: selector failed\n");
+        try stderr.flush();
+        return 1;
+    }
+    const legacy_manual_cfg = try findBuildConfig(alloc, all_apps, "ek_ra8d2::hw_validated::manual::photo_booth");
+    if (legacy_manual_cfg == null or !std.mem.eql(u8, legacy_manual_cfg.?.app.name, "photo_booth")) {
+        try stderr.writeAll("FAIL apps selftest: legacy ek_ra8d2::hw_validated::manual:: selector failed\n");
         try stderr.flush();
         return 1;
     }

@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     io_opts.addOption(bool, "has_io_platform", false);
     const io_opts_mod = io_opts.createModule();
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
-    const ra8_io_mod = b.addModule("ra8_io", .{
+    _ = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
         .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod } },
     });
@@ -81,8 +81,9 @@ pub fn build(b: *std.Build) void {
 
     const vfs_module = b.createModule(.{
         .imports = &.{
+            .{ .name = "io_options", .module = io_opts_mod },
+            .{ .name = "fw_if", .module = fw_if_mod },
             .{ .name = "fw_fs", .module = ra8_fs_mod },
-            .{ .name = "ra8_io", .module = ra8_io_mod },
             .{ .name = "fw_compress", .module = compress_mod },
         },
         .root_source_file = b.path("src/ra8_vfs_compress.zig"),
@@ -153,8 +154,9 @@ pub fn build(b: *std.Build) void {
 
     const vfs_test_under = b.createModule(.{
         .imports = &.{
+            .{ .name = "io_options", .module = io_opts_mod },
+            .{ .name = "fw_if", .module = fw_if_mod },
             .{ .name = "fw_fs", .module = ra8_fs_mod },
-            .{ .name = "ra8_io", .module = ra8_io_mod },
             .{ .name = "fw_compress", .module = compress_mod },
         },
         .root_source_file = b.path("src/ra8_vfs_compress.zig"),
