@@ -109,3 +109,236 @@ pub fn Console(comptime Sci: type) type {
         }
     };
 }
+
+test "init rejects a zero baud before touching the clock" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.invalid_arg, console.init(0));
+    try std.testing.expectEqual(@as(usize, 0), fake.state.init_count);
+    try std.testing.expect(!console.initialized);
+}
+
+const sci_fake = struct {
+    /// Construct the scripted SCI test double against `vocab`.
+    pub fn For(comptime V: type) type {
+        const VErr = V.Err;
+        const ErrCode = V.ErrCode;
+
+        return struct {
+            /// Scripted state. One instance per test; reset with `clear`.
+            pub const state = struct {
+                pub var pclka_hz: u32 = 100_000_000;
+                pub var pclka_err: ErrCode = VErr.ok;
+                pub var route_err: ErrCode = VErr.ok;
+                pub var init_err: ErrCode = VErr.ok;
+
+                pub var routed: [2]u16 = .{ 0, 0 };
+                pub var routed_count: usize = 0;
+                pub var init_baud: u32 = 0;
+                pub var init_pclk_hz: u32 = 0;
+                pub var init_count: usize = 0;
+                pub var written: usize = 0;
+                pub var flushes: usize = 0;
+
+                /// Bytes `getc` hands out, oldest first; it reports empty past the end.
+                pub var rx: []const u8 = &.{};
+                pub var rx_pos: usize = 0;
+
+                pub fn clear() void {
+                    pclka_hz = 100_000_000;
+                    pclka_err = VErr.ok;
+                    route_err = VErr.ok;
+                    init_err = VErr.ok;
+                    routed = .{ 0, 0 };
+                    routed_count = 0;
+                    init_baud = 0;
+                    init_pclk_hz = 0;
+                    init_count = 0;
+                    written = 0;
+                    flushes = 0;
+                    rx = &.{};
+                    rx_pos = 0;
+                }
+            };
+
+            pub fn pclkaHz(out_hz: *u32) ErrCode {
+                if (state.pclka_err != VErr.ok) return state.pclka_err;
+                out_hz.* = state.pclka_hz;
+                return VErr.ok;
+            }
+
+            pub fn route(pin: u16, psel: u8, owner: []const u8) ErrCode {
+                _ = psel;
+                _ = owner;
+                if (state.route_err != VErr.ok) return state.route_err;
+                if (state.routed_count < state.routed.len) state.routed[state.routed_count] = pin;
+                state.routed_count += 1;
+                return VErr.ok;
+            }
+
+            pub fn init(channel: u8, baud: u32, pclk_hz: u32) ErrCode {
+                _ = channel;
+                if (state.init_err != VErr.ok) return state.init_err;
+                state.init_baud = baud;
+                state.init_pclk_hz = pclk_hz;
+                state.init_count += 1;
+                return VErr.ok;
+            }
+
+            pub fn writePolling(channel: u8, data: []const u8) ErrCode {
+                _ = channel;
+                state.written += data.len;
+                return VErr.ok;
+            }
+
+            pub fn getc(channel: u8, out_byte: *u8) ErrCode {
+                _ = channel;
+                if (state.rx_pos >= state.rx.len) return VErr.invalid_arg;
+                out_byte.* = state.rx[state.rx_pos];
+                state.rx_pos += 1;
+                return VErr.ok;
+            }
+
+            pub fn flush(channel: u8) ErrCode {
+                _ = channel;
+                state.flushes += 1;
+                return VErr.ok;
+            }
+        };
+    }
+};
+
+const std = @import("std");
+const fake = sci_fake.For(vocab);
+
+const TestConsole = Console(fake);
+
+fn freshConsole() TestConsole {
+    fake.state.clear();
+    return .{};
+}
+
+test "init refuses a pre-pll pclka" {
+    var console = freshConsole();
+    fake.state.pclka_hz = Wiring.min_pclka_hz - 1;
+    try std.testing.expectEqual(Err.not_initialized, console.init(115200));
+    try std.testing.expectEqual(@as(usize, 0), fake.state.routed_count);
+    try std.testing.expect(!console.initialized);
+}
+
+test "init accepts exactly the floor" {
+    var console = freshConsole();
+    fake.state.pclka_hz = Wiring.min_pclka_hz;
+    try std.testing.expectEqual(Err.ok, console.init(115200));
+    try std.testing.expectEqual(Wiring.min_pclka_hz, fake.state.init_pclk_hz);
+}
+
+test "init routes txd then rxd and hands the live pclka to the channel" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.ok, console.init(115200));
+    try std.testing.expectEqual(@as(usize, 2), fake.state.routed_count);
+    try std.testing.expectEqual(Wiring.pin_txd, fake.state.routed[0]);
+    try std.testing.expectEqual(Wiring.pin_rxd, fake.state.routed[1]);
+    try std.testing.expectEqual(@as(u32, 115200), fake.state.init_baud);
+    try std.testing.expectEqual(@as(u32, 100_000_000), fake.state.init_pclk_hz);
+    try std.testing.expect(console.initialized);
+}
+
+test "a failed route leaves the gate shut and never configures the channel" {
+    var console = freshConsole();
+    fake.state.route_err = Err.invalid_arg;
+    try std.testing.expectEqual(Err.invalid_arg, console.init(115200));
+    try std.testing.expectEqual(@as(usize, 0), fake.state.init_count);
+    try std.testing.expect(!console.initialized);
+}
+
+test "a failed channel init leaves the gate shut" {
+    var console = freshConsole();
+    fake.state.init_err = Err.invalid_arg;
+    try std.testing.expectEqual(Err.invalid_arg, console.init(115200));
+    try std.testing.expect(!console.initialized);
+}
+
+test "a clock read failure is returned as-is" {
+    var console = freshConsole();
+    fake.state.pclka_err = Err.not_initialized;
+    try std.testing.expectEqual(Err.not_initialized, console.init(115200));
+}
+
+test "an empty write is a no-op even with no buffer and no init" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.ok, console.write(null, 0));
+    try std.testing.expectEqual(Err.invalid_arg, console.write(null, 1));
+    try std.testing.expectEqual(@as(usize, 0), fake.state.written);
+}
+
+test "write and flush refuse to drive an unconfigured channel" {
+    var console = freshConsole();
+    const byte: u8 = 'x';
+    try std.testing.expectEqual(Err.not_initialized, console.write(@ptrCast(&byte), 1));
+    try std.testing.expectEqual(Err.not_initialized, console.flush());
+    try std.testing.expectEqual(@as(usize, 0), fake.state.flushes);
+}
+
+test "write forwards the whole slice once up" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.ok, console.init(115200));
+    const msg = "hello";
+    try std.testing.expectEqual(Err.ok, console.write(msg.ptr, msg.len));
+    try std.testing.expectEqual(@as(usize, 5), fake.state.written);
+    try std.testing.expectEqual(Err.ok, console.flush());
+    try std.testing.expectEqual(@as(usize, 1), fake.state.flushes);
+}
+
+test "read validates its out_len before anything else" {
+    var console = freshConsole();
+    var buf: [4]u8 = undefined;
+    try std.testing.expectEqual(Err.invalid_arg, console.read(&buf, buf.len, null));
+}
+
+test "read zeroes out_len and accepts a zero cap with no buffer" {
+    var console = freshConsole();
+    var len: usize = 7;
+    try std.testing.expectEqual(Err.ok, console.read(null, 0, &len));
+    try std.testing.expectEqual(@as(usize, 0), len);
+    try std.testing.expectEqual(Err.invalid_arg, console.read(null, 1, &len));
+}
+
+test "read refuses an unconfigured channel" {
+    var console = freshConsole();
+    var buf: [4]u8 = undefined;
+    var len: usize = 0;
+    try std.testing.expectEqual(Err.not_initialized, console.read(&buf, buf.len, &len));
+}
+
+test "read drains what is available and stops" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.ok, console.init(115200));
+    fake.state.rx = "ab";
+    var buf: [4]u8 = undefined;
+    var len: usize = 0;
+    try std.testing.expectEqual(Err.ok, console.read(&buf, buf.len, &len));
+    try std.testing.expectEqual(@as(usize, 2), len);
+    try std.testing.expectEqualSlices(u8, "ab", buf[0..len]);
+}
+
+test "read is bounded by cap even with more bytes waiting" {
+    var console = freshConsole();
+    try std.testing.expectEqual(Err.ok, console.init(115200));
+    fake.state.rx = "abcdef";
+    var buf: [3]u8 = undefined;
+    var len: usize = 0;
+    try std.testing.expectEqual(Err.ok, console.read(&buf, buf.len, &len));
+    try std.testing.expectEqual(@as(usize, 3), len);
+    try std.testing.expectEqualSlices(u8, "abc", buf[0..len]);
+}
+
+test "console wiring pins the provisional SCI8 channel and pins" {
+    try std.testing.expectEqual(@as(u8, 8), Wiring.sci_channel);
+    try std.testing.expectEqual(Pin.pack(13, 2), Wiring.pin_txd);
+    try std.testing.expectEqual(Pin.pack(13, 3), Wiring.pin_rxd);
+    try std.testing.expectEqual(Pin.pack(13, 4), Wiring.pin_rts);
+    try std.testing.expectEqual(Pin.pack(13, 5), Wiring.pin_cts);
+    try std.testing.expectEqual(@as(u32, 16_000_000), Wiring.min_pclka_hz);
+    try std.testing.expectEqual(@as(u8, 0x04), Wiring.psel_sci_async);
+    try std.testing.expectEqual(@as(u8, 3), Wiring.clock_id_pclka);
+}

@@ -363,10 +363,10 @@ pub fn build(b: *std.Build) void {
         .{ .name = "rsip_ecc", .source = "src/internal/rsip_ecc.zig", .root = null },
         .{ .name = "rsip_rsa", .source = "src/internal/rsip_rsa.zig", .root = null },
         .{ .name = "rsip_key_injection", .source = "src/internal/rsip_key_injection.zig", .root = null },
-        .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = "tests/audio_source_pdm.zig" },
+        .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = null },
         .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = null },
-        .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = "tests/camera_source_ceu.zig" },
-        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = "tests/camera_ov5640_open.zig" },
+        .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = null },
+        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = null },
     };
     for (units) |unit| {
         const unit_module = b.createModule(.{
@@ -382,6 +382,9 @@ pub fn build(b: *std.Build) void {
         unit_module.addImport("audio_abi_types", audio_abi_types_mod);
         unit_module.addImport("camera_abi_types", camera_abi_types_mod);
         unit_module.addImport("npu_vela", npu_vela_mod);
+        if (std.mem.eql(u8, unit.name, "audio_source_pdm")) {
+            unit_module.addImport("fw_audio", fw_audio_mod);
+        }
         const test_module = if (unit.root) |test_root| blk: {
             const tm = b.createModule(.{
                 .root_source_file = b.path(test_root),
@@ -390,9 +393,6 @@ pub fn build(b: *std.Build) void {
             });
             tm.addImport(unit.name, unit_module);
             tm.addImport("ra8_hal_options", options_module);
-            if (std.mem.eql(u8, unit.name, "audio_source_pdm")) {
-                tm.addImport("fw_audio", fw_audio_mod);
-            }
             break :blk tm;
         } else unit_module;
         const tests = b.addTest(.{ .root_module = test_module });
@@ -400,24 +400,15 @@ pub fn build(b: *std.Build) void {
     }
     addFpuLoweringCheck(b, test_step);
 
-    // Pure-Zig register package unit and ABI/layout contract tests.
-    const regs_unit_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs.zig"),
+    // Pure-Zig register package inline unit and ABI/layout contract tests.
+    const regs_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/regs/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
-    regs_unit_mod.addImport("ra8_regs", ra8_regs_mod);
-    const regs_unit_tests = b.addTest(.{ .root_module = regs_unit_mod });
-    test_step.dependOn(&b.addRunArtifact(regs_unit_tests).step);
-
-    const regs_parity_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs_parity.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    regs_parity_mod.addImport("ra8_regs", ra8_regs_mod);
-    const regs_parity_tests = b.addTest(.{ .root_module = regs_parity_mod });
-    test_step.dependOn(&b.addRunArtifact(regs_parity_tests).step);
+    const regs_tests = b.addTest(.{ .root_module = regs_test_mod });
+    test_step.dependOn(&b.addRunArtifact(regs_tests).step);
 
     // Freestanding Cortex-M85 verification for ra8_regs: ensures zero @cImport / libc deps.
     const arm_target = b.resolveTargetQuery(.{

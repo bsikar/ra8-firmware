@@ -1,13 +1,11 @@
 {
   "test_roots": [
-    "tests/pins.zig",
-    "tests/identity.zig",
-    "tests/console.zig",
-    "tests/memmap.zig",
     "src/internal/vocab.zig",
     "src/internal/identity.zig",
     "src/internal/pins.zig",
-    "src/internal/workloads.zig"
+    "src/internal/console.zig",
+    "src/internal/workloads.zig",
+    "src/internal/hooks.zig"
   ],
   "covered_sources": [
     "src/internal/console.zig",
@@ -18,11 +16,6 @@
     "src/ra8_board_ra8p1.zig",
     "src/root.zig",
     "src/standalone_build_config.zig",
-    "tests/console.zig",
-    "tests/identity.zig",
-    "tests/memmap.zig",
-    "tests/pins.zig",
-    "tests/sci_fake.zig",
     "src/internal/workloads.zig"
   ],
   "standalone_source_args": {
@@ -37,9 +30,6 @@
       "build_config",
       "-Mroot=src/root.zig",
       "-Mbuild_config=src/standalone_build_config.zig"
-    ],
-    "tests/memmap.zig": [
-      "-Mroot=tests/memmap.zig"
     ]
   },
   "minimum_tests": 27

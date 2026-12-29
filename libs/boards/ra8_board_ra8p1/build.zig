@@ -62,38 +62,11 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_board_ra8p1 tests");
 
-    // One unit module per suite, rooted at the file under test, and the suite
-    // reaches the vocabulary back through it. Keeps any internal file out of
-    // two modules of the same test binary.
-    const suites = [_]struct {
-        name: []const u8,
-        source: []const u8,
-        root: []const u8,
-    }{
-        .{ .name = "pins", .source = "src/internal/pins.zig", .root = "tests/pins.zig" },
-        .{ .name = "identity", .source = "src/internal/identity.zig", .root = "tests/identity.zig" },
-        .{ .name = "console", .source = "src/internal/console.zig", .root = "tests/console.zig" },
-    };
-    for (suites) |suite| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(suite.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(suite.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(suite.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
-
     inline for (.{
         "src/internal/vocab.zig",
         "src/internal/identity.zig",
         "src/internal/pins.zig",
+        "src/internal/console.zig",
         "src/internal/workloads.zig",
         "src/internal/hooks.zig",
     }) |src_path| {
@@ -102,18 +75,12 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = inline_mod })).step);
+        const run_inline = b.addRunArtifact(b.addTest(.{ .root_module = inline_mod }));
+        if (std.mem.eql(u8, src_path, "src/internal/workloads.zig")) {
+            run_inline.setCwd(b.path("."));
+        }
+        test_step.dependOn(&run_inline.step);
     }
-
-    const memmap_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/memmap.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const memmap_tests = b.addTest(.{ .root_module = memmap_tmod });
-    const run_memmap = b.addRunArtifact(memmap_tests);
-    run_memmap.setCwd(b.path("."));
-    test_step.dependOn(&run_memmap.step);
     const zig_api_tests = b.addTest(.{ .root_module = zig_api_mod });
     test_step.dependOn(&b.addRunArtifact(zig_api_tests).step);
     const impl_test_mod = b.createModule(.{
