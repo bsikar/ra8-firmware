@@ -49,17 +49,11 @@ const SciCfg = extern struct {
 const IsrHandler = ?*const fn (?*anyopaque) void;
 const SciRxFn = ?*const fn (?*anyopaque, u8) void;
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u32 {
-    return hal.abi.ra8_sci_init(channel, @ptrCast(@alignCast(cfg)));
-}
 const ra8_sci_write_polling = hal.abi.ra8_sci_write_polling;
 const ra8_sci_attach_rx_handler = hal.direct.ra8_sci_attach_rx_handler;
 const ra8_sci_write = hal.direct.ra8_sci_write;
@@ -70,9 +64,6 @@ const ra8_sci_dispatch_eri = hal.direct.ra8_sci_dispatch_eri;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_init = hal.isr.init;
-inline fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) u32 {
-    return hal.abi.ra8_isr_register(event, @ptrCast(@alignCast(handler)), if (ctx) |p| @ptrCast(@alignCast(p)) else null, prio, out_slot);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
@@ -109,7 +100,7 @@ fn rxCb(_: ?*anyopaque, byte: u8) void {
 pub fn main() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) panicHalt();
     var pclka_hz: u32 = 0;
     const clk_sci: ClockMod = .{
         .kind = fw_clock_module_uart,
@@ -126,12 +117,12 @@ pub fn main() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(uart_irq_sci_chan, &sci_cfg) != ok) panicHalt();
+    if (hal.abi.ra8_sci_init(uart_irq_sci_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
     if (ra8_isr_init() != ok) panicHalt();
-    if (ra8_isr_register(uart_irq_event_rxi, rxiIsr, null, uart_irq_isr_prio, null) != ok) panicHalt();
-    if (ra8_isr_register(uart_irq_event_txi, txiIsr, null, uart_irq_isr_prio, null) != ok) panicHalt();
-    if (ra8_isr_register(uart_irq_event_tei, teiIsr, null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.abi.ra8_isr_register(uart_irq_event_rxi, @ptrCast(&rxiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.abi.ra8_isr_register(uart_irq_event_txi, @ptrCast(&txiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.abi.ra8_isr_register(uart_irq_event_tei, @ptrCast(&teiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
 
     _ = ra8_sci_write_polling(uart_irq_sci_chan, uart_irq_banner.ptr, uart_irq_banner.len);
     if (ra8_sci_attach_rx_handler(uart_irq_sci_chan, rxCb, null) != ok) panicHalt();

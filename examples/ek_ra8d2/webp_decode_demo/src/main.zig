@@ -17,13 +17,6 @@ const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
-
 const webp_lossless = [_]u8{
     0x52, 0x49, 0x46, 0x46, 0x2C, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56,
     0x50, 0x38, 0x4C, 0x1F, 0x00, 0x00, 0x00, 0x2F, 0x07, 0xC0, 0x01, 0x00, 0xCD,
@@ -49,8 +42,8 @@ fn decodeOk() bool {
 pub fn main() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     const banner = if (decodeOk()) "webp: PASS 8x8\r\n" else "webp: FAIL\r\n";
-    _ = ra8_board_uart_console_write(banner.ptr, banner.len);
+    _ = board.abi.ra8_board_uart_console_write(banner.ptr, banner.len);
     panicHalt();
 }

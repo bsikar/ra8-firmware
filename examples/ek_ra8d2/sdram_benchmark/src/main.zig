@@ -20,12 +20,6 @@ const SdramDiag = struct { count: u32 = 0, first_idx: u32 = 0, expected: u32 = 0
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_on = board.leds.on;
 const ra8_board_led_toggle = board.leds.toggle;
@@ -45,7 +39,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = sdram_demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     if (ra8_sdramc_init() != ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led2) != ok) panicHalt();
@@ -165,10 +159,10 @@ pub fn main() void {
             _ = ra8_board_led_on(ra8_board_led2);
             var fail: [96]u8 = @splat(0);
             const fail_off = formatFail(&fail, &diag);
-            _ = ra8_board_uart_console_write(&fail, fail_off);
+            _ = board.abi.ra8_board_uart_console_write(&fail, fail_off);
         }
-        if (ra8_board_uart_console_write(&out, off) != ok) break;
-        if (match) _ = ra8_board_uart_console_write(pass_msg.ptr, pass_msg.len);
+        if (board.abi.ra8_board_uart_console_write(&out, off) != ok) break;
+        if (match) _ = board.abi.ra8_board_uart_console_write(pass_msg.ptr, pass_msg.len);
         if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         base +%= 1;
         ra8_delay_ms(sdram_demo_period_ms);

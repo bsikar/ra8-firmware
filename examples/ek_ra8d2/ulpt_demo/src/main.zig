@@ -23,12 +23,6 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn ra8_ulpt_init() u16 {
     return hal.abi.ra8_ulpt_init();
@@ -53,7 +47,7 @@ fn panicHalt() noreturn {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = ulpt_demo_baud };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     if (ra8_ulpt_init() != ok) panicHalt();
     ra8_isr_globals_enable();
 
@@ -63,7 +57,7 @@ pub fn main() void {
         var status: u8 = 0;
         if (ra8_ulpt_get_status(ulpt_demo_channel, &status) != ok) break;
         if ((status & ulpt_demo_undf_bit) != 0) {
-            if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) break;
+            if (board.abi.ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) break;
             if (ra8_ulpt_stop(ulpt_demo_channel) != ok) break;
             if (ra8_ulpt_start(ulpt_demo_channel, ulpt_demo_period_ticks) != ok) break;
         }

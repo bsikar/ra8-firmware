@@ -26,15 +26,9 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 
-inline fn ra8_board_usb_port_init(port: u8, role: u8) Ra8Err {
-    return board.usb.portInit(port, role);
-}
 const ra8_pin_validator_release = core.pin_validator.release;
 const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-inline fn ra8_usb_pal_attach(attached: bool) Ra8Err {
-    return usb_pal.abi.ra8_usb_pal_attach(@intFromBool(attached));
-}
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
 const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
@@ -50,9 +44,9 @@ fn usbRoleFlipReleasePins() void {
 }
 
 pub fn usb_role_flip_setup_cfg_a() Ra8Err {
-    var err = ra8_board_usb_port_init(ra8_board_usb_port_fs, ra8_board_usb_role_device);
+    var err = board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device);
     if (err != ok) return err;
-    err = ra8_board_usb_port_init(ra8_board_usb_port_hs, ra8_board_usb_role_host);
+    err = board.usb.portInit(ra8_board_usb_port_hs, ra8_board_usb_role_host);
     if (err != ok) return err;
     err = ra8_usb_pal_init(ra8_usb_speed_fs);
     if (err != ok) return err;
@@ -68,12 +62,12 @@ pub fn usb_role_flip_setup_cfg_a() Ra8Err {
         return err;
     }
     _ = ra8_usb_device_attach(ra8_usb_speed_fs, true);
-    _ = ra8_usb_pal_attach(true);
+    _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true));
     return ok;
 }
 
 pub fn usb_role_flip_teardown_cfg_a() Ra8Err {
-    _ = ra8_usb_pal_attach(false);
+    _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(false));
     _ = ra8_usb_device_attach(ra8_usb_speed_fs, false);
     const dcd_err = ux_dcd_ra8_usb_uninitialize();
     if (dcd_err != ok) return dcd_err;
@@ -86,9 +80,9 @@ pub fn usb_role_flip_teardown_cfg_a() Ra8Err {
 }
 
 pub fn usb_role_flip_setup_cfg_b() Ra8Err {
-    var err = ra8_board_usb_port_init(ra8_board_usb_port_fs, ra8_board_usb_role_host);
+    var err = board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_host);
     if (err != ok) return err;
-    err = ra8_board_usb_port_init(ra8_board_usb_port_hs, ra8_board_usb_role_device);
+    err = board.usb.portInit(ra8_board_usb_port_hs, ra8_board_usb_role_device);
     if (err != ok) return err;
     err = ra8_usb_pal_init(ra8_usb_speed_hs);
     if (err != ok) return err;
@@ -104,12 +98,12 @@ pub fn usb_role_flip_setup_cfg_b() Ra8Err {
         return err;
     }
     _ = ra8_usb_device_attach(ra8_usb_speed_hs, true);
-    _ = ra8_usb_pal_attach(true);
+    _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true));
     return ok;
 }
 
 pub fn usb_role_flip_teardown_cfg_b() Ra8Err {
-    _ = ra8_usb_pal_attach(false);
+    _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(false));
     _ = ra8_usb_device_attach(ra8_usb_speed_hs, false);
     const dcd_err = ux_dcd_ra8_usb_uninitialize();
     if (dcd_err != ok) return dcd_err;

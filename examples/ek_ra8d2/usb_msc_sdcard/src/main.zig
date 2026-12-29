@@ -72,20 +72,11 @@ const Ra8SdmmcSpiTransport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
 const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
-inline fn ra8_board_clock() *const anyopaque {
-    return @ptrCast(board.clock.handle());
-}
 inline fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
-inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    return board.usb.portInit(port, role);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_time_on_tick = core.time.onTick;
 const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
@@ -182,16 +173,16 @@ fn sdmscSetupOrHalt() void {
         .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) sdmscPanicHalt();
+    if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) sdmscPanicHalt();
     if (ra8_cgc_usbfs_clock_enable() != ok) sdmscPanicHalt();
     var pclka_hz: u32 = 0;
     const clk_sci = FwClockModule{
         .kind = fw_clock_module_uart,
         .index = @intCast(ra8_board_clock_uart_pmod2),
     };
-    if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != ok) sdmscPanicHalt();
+    if (fw_clock_rate_for(@ptrCast(board.clock.handle()), clk_sci, &pclka_hz) != ok) sdmscPanicHalt();
     _ = sdmscCardUp(pclka_hz);
-    if (ra8_board_usb_port_init(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) {
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) {
         sdmscPanicHalt();
     }
 }

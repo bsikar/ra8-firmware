@@ -71,72 +71,20 @@ const Ra8LpmConfig = extern struct {
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-inline fn ra8_log_init() void {
-    core.log.init();
-}
-inline fn ra8_log_emit_info(tag: [:0]const u8, message: [:0]const u8) void {
-    core.log.emitInfo(tag.ptr, message.ptr);
-}
-inline fn ra8_log_emit_info_val(tag: [:0]const u8, message: [:0]const u8, value: u32) void {
-    core.log.emitInfoVal(tag.ptr, message.ptr, value);
-}
-inline fn ra8_sdramc_init() i32 {
-    return @intCast(hal.abi.ra8_sdramc_init());
-}
-inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) i32 {
-    return @intCast(hal.abi.ra8_cpu1_release(@constCast(entry), @constCast(sp)));
-}
-inline fn ra8_isr_init() i32 {
-    return @intCast(hal.isr.init());
-}
-inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) i32 {
-    return @intCast(hal.abi.ra8_ipc_init(cfg));
-}
-inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) void, ctx: ?*anyopaque) i32 {
-    return @intCast(hal.abi.ra8_ipc_attach_event_handler(channel, event_id, cb, ctx));
-}
-inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) i32 {
-    return @intCast(hal.isr.register(event, handler, ctx, prio, out_slot));
-}
-inline fn ra8_isr_globals_enable() void {
-    hal.isr.enableGlobals();
-}
 const ra8_ipc_dispatch = hal.direct.ra8_ipc_dispatch;
-inline fn ra8_lpm_prcr_unlock() i32 {
-    return @intCast(hal.abi.ra8_lpm_prcr_unlock());
-}
-inline fn ra8_lpm_init(cfg: *const Ra8LpmConfig) i32 {
-    return @intCast(hal.abi.ra8_lpm_init(cfg));
-}
-inline fn ra8_lpm_prcr_relock() i32 {
-    return @intCast(hal.abi.ra8_lpm_prcr_relock());
-}
-inline fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) i32 {
-    return @intCast(hal.abi.ra8_lpm_set_clock_stop(clock, stop));
-}
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    return board.bringup.run(cfg, out);
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u16 {
-    return @intCast(board.abi.ra8_board_uart_console_write(buf, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    return board.console.flush();
-}
-
 fn vcomInit() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = 115200 };
     var out = Ra8BoardBringupOut{};
-    _ = ra8_board_bringup(&cfg, &out);
+    _ = board.bringup.run(&cfg, &out);
 }
 
 fn vcomEmit(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.flush();
 }
 
 var m33_woke: bool = false;
@@ -238,7 +186,7 @@ fn emitVerdict(crc: u32, pass: bool) void {
     bannerAppend(&buf, &off, "ereader_m33: rgb565 256x64 sdram crc=");
     bannerAppendHex(&buf, &off, crc);
     bannerAppend(&buf, &off, if (pass) " PASS" else " FAIL");
-    ra8_log_emit_info("M85", @ptrCast(&buf));
+    core.log.emitInfo("M85", @ptrCast(&buf));
     vcomEmit(buf[0..off]);
     vcomEmit("\r\n");
 }
@@ -254,31 +202,31 @@ fn ipc0ReceiveIsr(ctx: ?*anyopaque) void {
 }
 
 fn armIpcWake() bool {
-    if (ra8_isr_init() != ok) return false;
+    if (hal.isr.init() != ok) return false;
     const cfg = Ra8IpcConfig{
         .channel = ipc_wake_channel,
         .reset_fifo = true,
         .clear_status = true,
         .event_mask = ra8_ipc_event_irq0,
     };
-    if (ra8_ipc_init(&cfg) != ok) return false;
-    if (ra8_ipc_attach_event_handler(ipc_wake_channel, ra8_ipc_irq_event_0, ipcWakeHandler, null) != ok) return false;
-    if (ra8_isr_register(ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, ra8_isr_prio_default, null) != ok) return false;
-    ra8_isr_globals_enable();
+    if (hal.abi.ra8_ipc_init(&cfg) != ok) return false;
+    if (hal.abi.ra8_ipc_attach_event_handler(ipc_wake_channel, ra8_ipc_irq_event_0, ipcWakeHandler, null) != ok) return false;
+    if (hal.isr.register(ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, ra8_isr_prio_default, null) != ok) return false;
+    hal.isr.enableGlobals();
     return true;
 }
 
 fn m85LpmConfigure() void {
-    if (ra8_lpm_prcr_unlock() != ok) return;
+    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return;
     const cfg = Ra8LpmConfig{ .opa_bus_keep = true };
-    _ = ra8_lpm_init(&cfg);
-    _ = ra8_lpm_prcr_relock();
+    _ = hal.abi.ra8_lpm_init(&cfg);
+    _ = hal.abi.ra8_lpm_prcr_relock();
 }
 
 fn m85GateHoco(stop: bool) void {
-    if (ra8_lpm_prcr_unlock() != ok) return;
-    _ = ra8_lpm_set_clock_stop(ra8_lpm_clock_hoco, stop);
-    _ = ra8_lpm_prcr_relock();
+    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return;
+    _ = hal.abi.ra8_lpm_set_clock_stop(ra8_lpm_clock_hoco, stop);
+    _ = hal.abi.ra8_lpm_prcr_relock();
 }
 
 fn m85WaitTurn(mb: *const volatile Erm33Mailbox, turn: u32) bool {
@@ -305,7 +253,7 @@ fn runHandoffCycle(mb: *volatile Erm33Mailbox) bool {
         const woke = m85WaitTurn(mb, turn);
         m85GateHoco(false);
         if (!woke) {
-            ra8_log_emit_info_val("M85", "page-turn wake timed out at turn", turn);
+            core.log.emitInfoVal("M85".ptr, "page-turn wake timed out at turn".ptr, turn);
             return false;
         }
         var acc: u32 = turn;
@@ -313,14 +261,14 @@ fn runHandoffCycle(mb: *volatile Erm33Mailbox) bool {
         while (i < heavy_work_iters) : (i += 1) acc +%= i;
         mb.turn_ack = turn;
         asm volatile ("dsb" ::: .{ .memory = true });
-        ra8_log_emit_info_val("M85", "woke from low-power for page turn", turn);
-        ra8_log_emit_info_val("M85", "M85 heavy next-page work result", acc);
+        core.log.emitInfoVal("M85".ptr, "woke from low-power for page turn".ptr, turn);
+        core.log.emitInfoVal("M85".ptr, "M85 heavy next-page work result".ptr, acc);
     }
     return true;
 }
 
 fn runModeSwitch(mb: *volatile Erm33Mailbox) void {
-    ra8_log_emit_info("M85", "entering RA8FW-250 mode-switch cycle; M33 holds the page + polls touch");
+    core.log.emitInfo("M85".ptr, "entering RA8FW-250 mode-switch cycle; M33 holds the page + polls touch".ptr);
     const cycled = runHandoffCycle(mb);
     const done_ok = if (cycled) m85WaitTurnDone(mb, erm33_max_turns) else false;
     const verdict = done_ok and mb.fb_crc != 0;
@@ -331,13 +279,13 @@ fn runModeSwitch(mb: *volatile Erm33Mailbox) void {
     bannerAppend(&buf, &off, " crc=");
     bannerAppendHex(&buf, &off, mb.fb_crc);
     bannerAppend(&buf, &off, if (verdict) " PARKED" else " FAIL");
-    ra8_log_emit_info("M85", @ptrCast(&buf));
+    core.log.emitInfo("M85", @ptrCast(&buf));
     vcomEmit(buf[0..off]);
     vcomEmit("\r\n");
 }
 
 fn parkLowPower() noreturn {
-    ra8_log_emit_info("M85", "M85 parked in low-power WFI; M33 holds the page");
+    core.log.emitInfo("M85".ptr, "M85 parked in low-power WFI; M33 holds the page".ptr);
     m85GateHoco(true);
     while (true) asm volatile ("wfi");
 }
@@ -347,45 +295,45 @@ fn parkForever() noreturn {
 }
 
 pub fn main() void {
-    ra8_log_init();
+    core.log.init();
     vcomInit();
-    ra8_log_emit_info("M85", "==== RA8D2 ereader_m33 demo (RA8FW-250 M85-park / M33-hold) ====");
-    ra8_log_emit_info("M85", "Cortex-M85 primary core online");
-    ra8_log_emit_info("M85", "M33 renders a held page into external SDRAM (0x68000000)");
+    core.log.emitInfo("M85".ptr, "==== RA8D2 ereader_m33 demo (RA8FW-250 M85-park / M33-hold) ====".ptr);
+    core.log.emitInfo("M85".ptr, "Cortex-M85 primary core online".ptr);
+    core.log.emitInfo("M85".ptr, "M33 renders a held page into external SDRAM (0x68000000)".ptr);
     const mb: *volatile Erm33Mailbox = @ptrFromInt(erm33_mailbox_addr);
     prepMailbox(mb);
     if (armIpcWake()) {
-        ra8_log_emit_info("M85", "IPC0 receive IRQ armed -- M85 can WFI-wake on a page turn");
+        core.log.emitInfo("M85".ptr, "IPC0 receive IRQ armed -- M85 can WFI-wake on a page turn".ptr);
     } else {
-        ra8_log_emit_info("M85", "IPC wake arm failed -- page-turn WFI falls back to bounded poll");
+        core.log.emitInfo("M85".ptr, "IPC wake arm failed -- page-turn WFI falls back to bounded poll".ptr);
     }
     m85LpmConfigure();
-    if (ra8_sdramc_init() != ok) {
-        ra8_log_emit_info("M85", "sdramc_init FAILED -- halting");
+    if (hal.abi.ra8_sdramc_init() != ok) {
+        core.log.emitInfo("M85".ptr, "sdramc_init FAILED -- halting".ptr);
         parkForever();
     }
-    ra8_log_emit_info("M85", "releasing Cortex-M33 secondary core ...");
-    const err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
-    ra8_log_emit_info_val("M85", "ra8_cpu1_release rc (0 = ok)", @bitCast(err));
+    core.log.emitInfo("M85".ptr, "releasing Cortex-M33 secondary core ...".ptr);
+    const err: i32 = @intCast(hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)));
+    core.log.emitInfoVal("M85".ptr, "ra8_cpu1_release rc (0 = ok)".ptr, @bitCast(err));
     if (err != ok) {
-        ra8_log_emit_info("M85", "release FAILED -- halting");
+        core.log.emitInfo("M85".ptr, "release FAILED -- halting".ptr);
         parkForever();
     }
     if (waitForM33Sig(mb)) {
-        ra8_log_emit_info("M85", "M33 reader is alive");
+        core.log.emitInfo("M85".ptr, "M33 reader is alive".ptr);
     } else {
-        ra8_log_emit_info("M85", "M33 signature not seen -- did it boot?");
+        core.log.emitInfo("M85".ptr, "M33 signature not seen -- did it boot?".ptr);
     }
-    ra8_log_emit_info("M85", "M85 idle; waiting for the M33 to render the held page ...");
+    core.log.emitInfo("M85".ptr, "M85 idle; waiting for the M33 to render the held page ...".ptr);
     if (!waitForDone(mb)) {
-        ra8_log_emit_info("M85", "M33 done flag not seen -- timed out");
+        core.log.emitInfo("M85".ptr, "M33 done flag not seen -- timed out".ptr);
         vcomEmit("ereader_m33: FAIL timeout\r\n");
         parkForever();
     }
     asm volatile ("dmb" ::: .{ .memory = true });
-    ra8_log_emit_info_val("M85", "M33 published fb_base", mb.fb_base);
-    ra8_log_emit_info_val("M85", "M33 held-page glyphs", mb.glyph_count);
-    ra8_log_emit_info_val("M85", "M33 held-page pixels CRC32 (decimal)", mb.fb_crc);
+    core.log.emitInfoVal("M85".ptr, "M33 published fb_base".ptr, mb.fb_base);
+    core.log.emitInfoVal("M85".ptr, "M33 held-page glyphs".ptr, mb.glyph_count);
+    core.log.emitInfoVal("M85".ptr, "M33 held-page pixels CRC32 (decimal)".ptr, mb.fb_crc);
     emitVerdict(mb.fb_crc, verifyPage(mb));
     runModeSwitch(mb);
     parkLowPower();

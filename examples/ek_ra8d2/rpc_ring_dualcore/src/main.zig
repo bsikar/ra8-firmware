@@ -27,21 +27,6 @@ const fail_line = "rpc_ring_dualcore: FAIL\r\n";
 
 export var g_rpc_dualcore_pass: u32 = 0;
 
-inline fn ra8_cgc_init() i32 {
-    return @intCast(hal.abi.ra8_cgc_init());
-}
-inline fn ra8_board_uart_console_init(baud_rate: u32) i32 {
-    return @intCast(board.console.init(baud_rate));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) i32 {
-    return @intCast(board.console.write(data[0..len]));
-}
-inline fn ra8_board_uart_console_flush() i32 {
-    return @intCast(board.console.flush());
-}
-inline fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) i32 {
-    return @intCast(hal.abi.ra8_cpu1_release(@constCast(mram), @constCast(stack)));
-}
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
@@ -92,8 +77,8 @@ const M85Node = struct {
 };
 
 fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(line);
+    _ = board.console.flush();
 }
 
 fn park() noreturn {
@@ -213,7 +198,7 @@ fn run(ctrl: *volatile shared.Control) bool {
     ctrl.epoch = 1;
     ipc.memoryBarrier();
 
-    if (ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top) != ok) return false;
+    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) return false;
     if (!waitWord(&ctrl.m33_ready, 1)) return false;
 
     if (!roundExchange(&node, 7, 5, 26, 1, 'A')) return false;
@@ -225,8 +210,8 @@ fn run(ctrl: *volatile shared.Control) bool {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != ok) park();
-    const console = ra8_board_uart_console_init(baud) == ok;
+    if (hal.abi.ra8_cgc_init() != ok) park();
+    const console = board.console.init(baud) == ok;
     const passed = run(shared.control());
     if (passed) {
         const flag: *volatile u32 = &g_rpc_dualcore_pass;

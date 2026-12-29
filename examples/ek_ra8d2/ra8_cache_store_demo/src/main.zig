@@ -25,12 +25,6 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -50,11 +44,11 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = rcs_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
 }
 
 fn rcsPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn rcsPrintU32(val_in: u32) void {

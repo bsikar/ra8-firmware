@@ -48,33 +48,9 @@ comptime {
     if (@sizeOf(FsLock) != 12) @compileError("FsLock size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-inline fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) u16 {
-    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
-}
-inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
-}
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
-}
-inline fn ra8_fs_close(file: ?*anyopaque) u16 {
-    return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
-}
-inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
-    return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
-}
 const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
-inline fn ra8_fs_listdir(handle: ?*anyopaque, path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
-    return fs.abi.ra8_fs_listdir(handle, path, cb, ctx);
-}
 const ra8_fs_unlink = fs.abi.ra8_fs_unlink;
 inline fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) u16 {
     return lx_fs.lx_fs_backend_bind(@ptrCast(nor_flash), @ptrCast(out));
@@ -112,7 +88,7 @@ fn panicHalt() noreturn {
 }
 
 fn demoPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn fsLockAcquire(ctx: ?*anyopaque) void {
@@ -145,11 +121,11 @@ fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
         return false;
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RA8FS" };
-    if (ra8_fs_format(out_backend, &opts) != ra8_ok) {
+    if (fs.abi.ra8_fs_format(@ptrCast(@alignCast(out_backend)), @ptrCast(@alignCast(&opts))) != ra8_ok) {
         demoPrint("[fs] ra8_fs_format failed\r\n");
         return false;
     }
-    if (ra8_fs_mount(out_backend, out_mount) != ra8_ok) {
+    if (fs.abi.ra8_fs_mount(@ptrCast(@alignCast(out_backend)), @ptrCast(@alignCast(out_mount))) != ra8_ok) {
         demoPrint("[fs] ra8_fs_mount failed\r\n");
         return false;
     }
@@ -158,7 +134,7 @@ fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
 
 fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool {
     var file: ?*anyopaque = null;
-    if (ra8_fs_open(mount, path, ra8_fs_mode_read, &file) != ra8_ok) {
+    if (fs.abi.ra8_fs_open(mount, path.ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&file))) != ra8_ok) {
         demoPrint("[fs] ra8_fs_open(read) failed\r\n");
         return false;
     }
@@ -167,7 +143,7 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
     var ok = true;
     while (true) {
         var got: u32 = 0;
-        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != ra8_ok) {
+        if (fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, &buf, demo_file_chunk, &got) != ra8_ok) {
             ok = false;
             break;
         }
@@ -180,7 +156,7 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
         if (!std.mem.eql(u8, buf[0..got_len], expected[off .. off + got_len])) ok = false;
         off += got_len;
     }
-    _ = ra8_fs_close(file);
+    _ = fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
     return ok and off == expected.len;
 }
 
@@ -203,7 +179,7 @@ fn fileOps(mount: ?*anyopaque) void {
         return;
     }
     demoPrint("[fs] root listing:\r\n");
-    if (ra8_fs_listdir(mount, "/", &listEntry, null) != ra8_ok) {
+    if (fs.abi.ra8_fs_listdir(mount, "/", &listEntry, null) != ra8_ok) {
         demoPrint("[fs] ra8_fs_listdir failed\r\n");
         return;
     }
@@ -253,7 +229,7 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ra8_ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fs] booting RTOS + fw_fs on OSPI flash...\r\n");
     tx_rt.setAppDefine(&txApplicationDefine);

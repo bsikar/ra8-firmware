@@ -93,9 +93,6 @@ fn refreshWdt() void {
     ra8_wdt_refresh_deferred();
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
 const ra8_wdt_refresh_deferred = hal.abi.ra8_wdt_refresh_deferred;
 
@@ -198,7 +195,7 @@ fn workerB(_: usize) void {
 pub fn main() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) halt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) halt();
 
     kernel.initInPlace();
     Port.bind(&kernel);

@@ -30,13 +30,7 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_uart_console_init = board.console.init;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_reset_init = hal.abi.ra8_reset_init;
@@ -61,7 +55,7 @@ fn bannerFor(cause: u8) []const u8 {
 fn setupOrHalt() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) panicHalt();
     if (ra8_reset_init() != ok) panicHalt();
     if (ra8_board_uart_console_init(wdt_demo_baud) != ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
@@ -75,7 +69,7 @@ pub fn main() void {
     var cause: u8 = ra8_reset_cause_unknown;
     _ = ra8_reset_get_cause(&cause);
     const msg = bannerFor(cause);
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 
     const refreshes_per_sec = ms_per_sec / wdt_demo_refresh_ms;
     const total_refreshes = wdt_demo_alive_seconds * refreshes_per_sec;
@@ -85,6 +79,6 @@ pub fn main() void {
         ra8_delay_ms(wdt_demo_refresh_ms);
     }
 
-    _ = ra8_board_uart_console_write(msg_stop.ptr, msg_stop.len);
+    _ = board.abi.ra8_board_uart_console_write(msg_stop.ptr, msg_stop.len);
     panicHalt();
 }

@@ -47,9 +47,6 @@ comptime {
     if (@sizeOf(CanfdFrame) != 72) @compileError("CanfdFrame size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_led_toggle = board.leds.toggle;
 fn ra8_canfd_init(channel: u8) u16 {
     return hal.abi.ra8_canfd_init(channel);
@@ -111,7 +108,7 @@ fn threadRxEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) while (true) asm volatile ("wfi");
     if (ra8_canfd_init(canfd_demo_channel) != ok) while (true) asm volatile ("wfi");
     if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != ok) while (true) asm volatile ("wfi");
     if (ra8_canfd_set_test_mode(canfd_demo_channel, ra8_ctms_self_test_1) != ok) while (true) asm volatile ("wfi");

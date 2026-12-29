@@ -24,19 +24,10 @@ comptime {
     if (@sizeOf(SpiCfg) != 12) @compileError("SpiCfg size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_uart_console_init = board.console.init;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_on = board.leds.on;
 const ra8_board_led_toggle = board.leds.toggle;
-inline fn ra8_spi_init(channel: u8, cfg: *const SpiCfg) u16 {
-    return hal.abi.ra8_spi_init(channel, @ptrCast(@alignCast(cfg)));
-}
 const ra8_spi_xfer8 = hal.abi.ra8_spi_xfer8;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -53,7 +44,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{};
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bringup_cfg)), @ptrCast(@alignCast(&bringup_out))) != ra8_ok) panicHalt();
     if (ra8_board_uart_console_init(spi_demo_baud) != ra8_ok) panicHalt();
     const spi_cfg = SpiCfg{
         .baud_hz = spi_demo_spi_baud_hz,
@@ -62,7 +53,7 @@ fn setupOrHalt() void {
         .lsb_first = false,
         .loopback = true,
     };
-    if (ra8_spi_init(spi_demo_spi_channel, &spi_cfg) != ra8_ok) panicHalt();
+    if (hal.abi.ra8_spi_init(spi_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ra8_ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ra8_ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led2) != ra8_ok) panicHalt();
 }
@@ -85,7 +76,7 @@ pub fn main() void {
         const ok = roundTripOk();
         const msg = if (ok) msg_pass else msg_fail;
         if (!ok) _ = ra8_board_led_on(ra8_board_led2);
-        _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+        _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
         if (ra8_board_led_toggle(ra8_board_led1) != ra8_ok) break;
         ra8_delay_ms(spi_demo_period_ms);
     }

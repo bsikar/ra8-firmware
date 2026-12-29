@@ -137,15 +137,6 @@ comptime {
     if (@sizeOf(Ra8UsbDeviceFrameworks) != 36) @compileError("usb fw size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_led_on(led: u8) Ra8Err {
-    return board.leds.on(led);
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return board.console.write(data[0..len]);
-}
 const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
 const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
@@ -217,12 +208,12 @@ fn flipInitUsbxStack() Ra8Err {
 }
 
 fn flipLog(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn flipPanicHalt() noreturn {
     flipLog("usb_role_flip: role swap failed!\r\n");
-    _ = ra8_board_led_on(ra8_board_led1);
+    _ = board.leds.on(ra8_board_led1);
     while (true) {
         asm volatile ("wfi");
     }
@@ -234,7 +225,7 @@ fn flipSetupOrHalt() void {
         .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) flipPanicHalt();
+    if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) flipPanicHalt();
     if (ra8_cgc_usbfs_clock_enable() != ok) flipPanicHalt();
     if (ra8_cgc_usbhs_pll_enable() != ok) flipPanicHalt();
     if (flipInitUsbxStack() != ok) flipPanicHalt();
@@ -276,7 +267,7 @@ pub fn main() void {
     ra8_isr_globals_enable();
     flipLog("usb_role_flip: starting runtime USB role swap selftest...\r\n");
     if (flipExecuteLadder() != ok) flipPanicHalt();
-    _ = ra8_board_led_on(ra8_board_led2);
+    _ = board.leds.on(ra8_board_led2);
     flipLog("USB SELFTEST ROLE-FLIP PASS\r\n");
     while (true) {
         asm volatile ("wfi");

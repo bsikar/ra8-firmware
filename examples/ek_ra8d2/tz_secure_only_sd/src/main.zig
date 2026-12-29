@@ -70,45 +70,24 @@ const FsBackend = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
 const ra8_board_pmod2_spi_bus_init = board.pins.pmod2SpiInit;
 const ra8_board_pmod2_spi_cs_set = board.pins.pmod2SpiCsSet;
-inline fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u32 {
-    return hal.abi.ra8_sci_spi_init(channel, @ptrCast(@alignCast(cfg)));
-}
 const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
 const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_sdmmc_spi_bind_fs_backend = sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend;
-inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u32 {
-    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
-}
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u32 {
-    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
-}
-inline fn ra8_fs_close(file: ?*anyopaque) u32 {
-    return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
-}
 const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
-inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u32 {
-    return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 var payload_val: [sd_demo_payload_bytes]u8 = undefined;
 var readback: [sd_demo_payload_bytes]u8 = undefined;
 
 fn print(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn printU32(val_in: u32) void {
@@ -157,29 +136,29 @@ fn fillPayload(buf: *[sd_demo_payload_bytes]u8) void {
 
 fn writePayload(mount: ?*anyopaque, payload: []const u8) u32 {
     var existing: ?*anyopaque = null;
-    if (ra8_fs_open(mount, "TEST.TXT", ra8_fs_mode_read, &existing) == ok) {
-        return ra8_fs_close(existing);
+    if (fs.abi.ra8_fs_open(mount, "TEST.TXT".ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&existing))) == ok) {
+        return fs.abi.ra8_fs_close(if (existing) |p| @ptrCast(@alignCast(p)) else null);
     }
     return ra8_fs_write_file(mount, "TEST.TXT", payload.ptr, @intCast(payload.len));
 }
 
 fn readPayload(mount: ?*anyopaque, buf: []u8, out_len: *u32) u32 {
     var f: ?*anyopaque = null;
-    var err = ra8_fs_open(mount, "TEST.TXT", ra8_fs_mode_read, &f);
+    var err = fs.abi.ra8_fs_open(mount, "TEST.TXT".ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&f)));
     if (err != ok) return err;
-    err = ra8_fs_read(f, buf.ptr, @intCast(buf.len), out_len);
+    err = fs.abi.ra8_fs_read(if (f) |p| @ptrCast(@alignCast(p)) else null, buf.ptr, @intCast(buf.len), out_len);
     if (err != ok) {
-        _ = ra8_fs_close(f);
+        _ = fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
         return err;
     }
-    return ra8_fs_close(f);
+    return fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
 }
 
 pub fn main() void {
     var pclka_hz: u32 = 0;
     const bcfg: BringupCfg = .{ .console_baud = sd_demo_uart_baud };
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) panicHalt();
     const clk_spi: ClockMod = .{
         .kind = fw_clock_module_uart,
         .index = ra8_board_clock_uart_pmod2,
@@ -192,7 +171,7 @@ pub fn main() void {
         .mode = ra8_spi_mode_0,
         .lsb_first = false,
     };
-    if (ra8_sci_spi_init(sd_demo_spi_channel, &spi_cfg) != ok) panicHalt();
+    if (hal.abi.ra8_sci_spi_init(sd_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     print(msg_boot);
@@ -219,7 +198,7 @@ pub fn main() void {
         panicHalt();
     }
     var mount: ?*anyopaque = null;
-    if (ra8_fs_mount(&backend, &mount) != ok) {
+    if (fs.abi.ra8_fs_mount(@ptrCast(@alignCast(&backend)), @ptrCast(@alignCast(&mount))) != ok) {
         print(msg_mount_fail);
         panicHalt();
     }

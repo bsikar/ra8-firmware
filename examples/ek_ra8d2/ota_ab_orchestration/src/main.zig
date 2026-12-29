@@ -91,12 +91,6 @@ const hal = @import("ra8_hal");
 const ota = @import("fw_ota");
 
 const ra8_cgc_init = hal.abi.ra8_cgc_init;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    return board.console.init(baud);
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return board.console.write(data[0..len]);
-}
 const ra8_flash_init = hal.abi.ra8_flash_init;
 const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
 fn ra8_flash_erase_block(addr: u32, world: u8) u16 {
@@ -104,15 +98,6 @@ fn ra8_flash_erase_block(addr: u32, world: u8) u16 {
 }
 const ra8_flash_write_block = hal.abi.ra8_flash_write_block;
 const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
-inline fn ra8_rsip_sha256_init(ctx: *RsipSha256Ctx) u16 {
-    return hal.rsip.sha256Init(@ptrCast(ctx));
-}
-inline fn ra8_rsip_sha256_update(ctx: *RsipSha256Ctx, data: [*]const u8, len: u32) u16 {
-    return hal.rsip.sha256Update(@ptrCast(ctx), data[0..len]);
-}
-inline fn ra8_rsip_sha256_final(ctx: *RsipSha256Ctx, digest_out: [*]u8) u16 {
-    return hal.rsip.sha256Final(@ptrCast(ctx), digest_out[0..32]);
-}
 const fw_ota_init = ota.init;
 const fw_ota_deinit = ota.deinit;
 const fw_ota_download_to_inactive_bank = ota.downloadToInactiveBank;
@@ -129,7 +114,7 @@ var image_good_digest: [ra8_ota_sha256_bytes]u8 = @splat(0);
 
 fn appPrint(text: []const u8) void {
     if (text.len == 0) return;
-    _ = ra8_board_uart_console_write(text.ptr, text.len);
+    _ = board.console.write(text);
 }
 
 fn appNetOpen(ctx_opt: ?*anyopaque, _: [*:0]const u8, out_content_len: *u32) u16 {
@@ -161,17 +146,17 @@ fn appNetClose(ctx_opt: ?*anyopaque) u16 {
 
 fn appShaInit(ctx_opt: ?*anyopaque) u16 {
     const ctx = ctx_opt orelse return null_ptr;
-    return ra8_rsip_sha256_init(@ptrCast(@alignCast(ctx)));
+    return hal.rsip.sha256Init(@ptrCast(@alignCast(ctx)));
 }
 
 fn appShaUpdate(ctx_opt: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const ctx = ctx_opt orelse return null_ptr;
-    return ra8_rsip_sha256_update(@ptrCast(@alignCast(ctx)), data, len);
+    return hal.rsip.sha256Update(@ptrCast(@alignCast(ctx)), data[0..len]);
 }
 
 fn appShaFinal(ctx_opt: ?*anyopaque, out: [*]u8) u16 {
     const ctx = ctx_opt orelse return null_ptr;
-    return ra8_rsip_sha256_final(@ptrCast(@alignCast(ctx)), out);
+    return hal.rsip.sha256Final(@ptrCast(@alignCast(ctx)), out[0..32]);
 }
 
 fn appEcdsaVerify(_: ?*anyopaque, pubkey: u32, _: [*]const u8, _: [*]const u8, sig_len: u32) u16 {
@@ -325,7 +310,7 @@ fn appStageImages() u16 {
 
 fn appSetup() u16 {
     if (ra8_cgc_init() != ok) return hw_error;
-    if (ra8_board_uart_console_init(app_uart_baud) != ok) return hw_error;
+    if (board.console.init(app_uart_baud) != ok) return hw_error;
     const fcfg = FlashCfg{
         .mrcfreq_mhz = app_mrcfreq_mhz,
         .mrefreq_mhz = app_mrefreq_mhz,

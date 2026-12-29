@@ -30,22 +30,13 @@ const Ra8SdmmcSpiTransport = extern struct { bytes: [16]u8 = @splat(0), _align: 
 
 const ra8_log_init = core.log.init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
-inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
-    return io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(bd)));
-}
 
 const tag = "ra8_io_sd_demo";
 const params = rt.RoundtripParams{
@@ -65,7 +56,7 @@ var bd_val = Ra8IoBlockdev{};
 var be = Ra8FsBackend{};
 
 fn sdPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn panicHalt() noreturn {
@@ -78,7 +69,7 @@ fn setupOrHalt() u32 {
     var pclka_hz: u32 = 0;
     const bcfg = Ra8BoardBringupCfg{ .console_baud = sd_demo_uart_baud };
     var bout = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) panicHalt();
     const mod = FwClockModule{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_pmod2 };
     if (fw_clock_rate_for(ra8_board_clock(), mod, &pclka_hz) != ok) panicHalt();
     return pclka_hz;
@@ -104,7 +95,7 @@ fn initCardOrHalt(pclka_hz: u32) void {
 fn roundtrip() u32 {
     var e = rt.check(ra8_io_vfs_init(), tag, "vfs init");
     if (e != ok) return e;
-    e = rt.check(ra8_io_blockdev_sdspi_init(&bd_val), tag, "sdspi bind");
+    e = rt.check(io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(&bd_val))), tag, "sdspi bind");
     if (e != ok) return e;
     var mnt: ?*anyopaque = null;
     e = rt.check(rt.roundtripMount(&bd_val, &params, &be, &mnt), tag, "mount");

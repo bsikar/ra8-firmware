@@ -25,12 +25,6 @@ const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8RtcDatetime = extern struct { year: u16 = 0, month: u8 = 0, day: u8 = 0, weekday: u8 = 0, hour: u8 = 0, minute: u8 = 0, second: u8 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(buf, len);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_rtc_clock_init = hal.direct.ra8_rtc_clock_init;
@@ -56,7 +50,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = rtc_demo_baud };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != 0) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != 0) panicHalt();
     if (ra8_rtc_clock_init(ra8_rtc_clk_loco) != ok) panicHalt();
     if (ra8_rtc_init() != ok) panicHalt();
     const seed: Ra8RtcDatetime = .{ .year = 2026, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 };
@@ -81,7 +75,7 @@ fn armAlarm(now: *const Ra8RtcDatetime) u16 {
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    _ = ra8_board_uart_console_write(rtc_demo_boot_msg, rtc_demo_boot_msg.len);
+    _ = board.abi.ra8_board_uart_console_write(rtc_demo_boot_msg, rtc_demo_boot_msg.len);
 
     const any_mask: u8 = ra8_rtc_irq_alarm | ra8_rtc_irq_periodic;
     while (true) {
@@ -94,7 +88,7 @@ pub fn main() void {
             if (ra8_rtc_get_status(&status) != ok) panicHalt();
             if ((status & any_mask) != 0) break;
         }
-        _ = ra8_board_uart_console_write(rtc_demo_log_msg, rtc_demo_log_msg.len);
+        _ = board.abi.ra8_board_uart_console_write(rtc_demo_log_msg, rtc_demo_log_msg.len);
         if (ra8_rtc_clear_status(any_mask) != ok) break;
         ra8_delay_ms(rtc_demo_advance_secs * rtc_demo_ms_per_sec);
     }

@@ -26,12 +26,6 @@ const digest_bytes: usize = 32;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(buf, len);
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -71,7 +65,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = kat_baud, .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2 };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ra8_ok) panicHalt();
 }
 
 fn katOne(msg: ?[*]const u8, len: u32, expect: *const [digest_bytes]u8) bool {
@@ -90,18 +84,18 @@ fn katTrngFailClosed() bool {
 fn katReport(ok: bool, backend: u8) void {
     if (backend == ra8_rsip_backend_hardware) {
         if (ok) {
-            _ = ra8_board_uart_console_write(kat_msg_hw_ok, kat_msg_hw_ok.len);
+            _ = board.abi.ra8_board_uart_console_write(kat_msg_hw_ok, kat_msg_hw_ok.len);
             _ = ra8_board_led_toggle(ra8_board_led1);
         } else {
-            _ = ra8_board_uart_console_write(kat_msg_hw_fail, kat_msg_hw_fail.len);
+            _ = board.abi.ra8_board_uart_console_write(kat_msg_hw_fail, kat_msg_hw_fail.len);
             _ = ra8_board_led_toggle(ra8_board_led2);
         }
     } else {
         if (ok) {
-            _ = ra8_board_uart_console_write(kat_msg_sw_ok, kat_msg_sw_ok.len);
+            _ = board.abi.ra8_board_uart_console_write(kat_msg_sw_ok, kat_msg_sw_ok.len);
             _ = ra8_board_led_toggle(ra8_board_led1);
         } else {
-            _ = ra8_board_uart_console_write(kat_msg_sw_fail, kat_msg_sw_fail.len);
+            _ = board.abi.ra8_board_uart_console_write(kat_msg_sw_fail, kat_msg_sw_fail.len);
             _ = ra8_board_led_toggle(ra8_board_led2);
         }
     }
@@ -111,8 +105,8 @@ pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     const sha_backend = ra8_rsip_get_backend(ra8_rsip_op_sha256);
-    _ = ra8_board_uart_console_write(diag_backend_sw, diag_backend_sw.len);
-    _ = ra8_board_uart_console_write(diag_hw_status, diag_hw_status.len);
+    _ = board.abi.ra8_board_uart_console_write(diag_backend_sw, diag_backend_sw.len);
+    _ = board.abi.ra8_board_uart_console_write(diag_hw_status, diag_hw_status.len);
 
     while (true) {
         var ok = true;

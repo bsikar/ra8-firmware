@@ -38,25 +38,13 @@ const FwTouchCalRunCfg = touch_cal.RunConfig;
 const TcPanel = struct { last_target: FwTouchCalPoint = .{}, draws: i32 = 0, reads: i32 = 0, ordered: bool = true };
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
-    return board.console_stream.open(@ptrCast(@alignCast(out)));
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 
 var panel_val: TcPanel = .{};
 var uart: Ra8IoStream = .{};
 
 fn printStr(text: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, text);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), text.ptr);
 }
 
 fn near(got: f32, want: f32) bool {
@@ -116,9 +104,9 @@ pub fn main() void {
     ra8_log_init();
     const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
-    const bringup_err = ra8_board_bringup(&bcfg, &bout);
-    _ = ra8_board_console_stream(&uart);
-    _ = ra8_io_log_attach(&uart);
+    const bringup_err = board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout)));
+    _ = board.console_stream.open(@ptrCast(@alignCast(&uart)));
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     printStr("touch_cal_matrix_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("touch_cal_matrix_demo: bringup FAIL\r\n");

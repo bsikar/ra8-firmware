@@ -161,9 +161,6 @@ const UxSlaveClassStorageParameter = extern struct {
 
 extern var s_usb_msc_sdcard_blocks: u32;
 
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    return board.leds.toggle(led);
-}
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
 const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
@@ -281,7 +278,7 @@ fn sdmscMscRead(
     }
     dbg_read_blocks +%= number_blocks;
     media_status.* = 0;
-    _ = ra8_board_led_toggle(ra8_board_led1);
+    _ = board.leds.toggle(ra8_board_led1);
     return UX_SUCCESS;
 }
 
@@ -308,7 +305,7 @@ fn sdmscMscWrite(
     }
     dbg_write_blocks +%= number_blocks;
     media_status.* = 0;
-    _ = ra8_board_led_toggle(ra8_board_led2);
+    _ = board.leds.toggle(ra8_board_led2);
     return UX_SUCCESS;
 }
 

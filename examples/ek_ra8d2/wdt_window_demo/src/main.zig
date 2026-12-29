@@ -45,12 +45,6 @@ const WdtCfg = extern struct {
     stop_in_sleep: u8 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_wdt_init = hal.abi.ra8_wdt_init;
 const ra8_wdt_get_counter = hal.direct.ra8_wdt_get_counter;
@@ -66,7 +60,7 @@ fn panicHalt() noreturn {
 }
 
 fn banner(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn iter() bool {
@@ -97,7 +91,7 @@ pub fn main() void {
         .leds_mask = ra8_board_bringup_led1,
     };
     var bout: BringupOut = .{};
-    if (ra8_board_bringup(&bcfg, &bout) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok) panicHalt();
     ra8_isr_globals_enable();
     banner(msg_boot);
 

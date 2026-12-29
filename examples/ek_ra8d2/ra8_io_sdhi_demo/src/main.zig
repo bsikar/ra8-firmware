@@ -14,26 +14,14 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const sdhi_demo = @import("sdhi_demo.zig");
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_sdhi_pins_init() Ra8Err {
-    return board.pins.sdhiInit();
-}
 const ra8_sdcard_init = hal.abi.ra8_sdcard_init;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return board.console.write(data[0..len]);
-}
-inline fn ra8_board_uart_console_flush() Ra8Err {
-    return board.console.flush();
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
 const ra8_sdhi_get_status = hal.direct.ra8_sdhi_get_status;
 pub export var g_sdhi_status: u32 = 0;
 
 fn puts(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn panicHalt() noreturn {
@@ -43,8 +31,8 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
-    if (ra8_board_sdhi_pins_init() != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(&cfg), @ptrCast(&out)) != ok) panicHalt();
+    if (board.pins.sdhiInit() != ok) panicHalt();
 }
 
 fn initCardOrHalt() void {
@@ -71,6 +59,6 @@ pub fn main() void {
         panicHalt();
     }
     puts("ra8_io_sdhi_demo: sd:/LOGS/A.TXT 512 bytes PASS\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
     panicHalt();
 }

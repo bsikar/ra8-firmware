@@ -4,9 +4,8 @@
 #
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
-# Compiles confirm_payload.zig and links it at image.layout.run_base (0x22020000)
-# with Zig (zig build-obj + zig ld.lld + build/elf_tool.zig) against
-# libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libfw_arch_armv8m.a.
+# Compiles confirm_payload.zig as a pure-Zig freestanding executable importing
+# `ra8_dfu` and `ra8_hal`, linked once at image.layout.run_base (0x22020000).
 #
 # Usage: examples/ek_ra8d2/dfu_bootloader/scripts/build_confirm_payload.sh [build_dir] [out.bin]
 set -euo pipefail
@@ -22,35 +21,9 @@ ZIG="${ZIG_BIN:-zig}"
 
 mkdir -p "$BLD" "$(dirname "$OUT")"
 
-# Build libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libfw_arch_armv8m.a for cortex_m85 via Zig.
-(cd "$REPO_ROOT/libs/security/ra8_dfu" && \
-  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/dfu")
-(cd "$REPO_ROOT/libs/hal/ra8_hal" && \
-  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
-(cd "$REPO_ROOT/libs/core/fw_core" && \
-  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
-(cd "$REPO_ROOT/libs/core/fw_arch_armv8m" && \
-  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/arch")
+(cd "$APP_DIR/payload" && \
+  "$ZIG" build --release=small --cache-dir "$BLD/zig-cache" -p "$BLD/out")
 
-"$ZIG" build-obj \
-  -target thumb-freestanding-eabihf -mcpu cortex_m85 -O ReleaseSmall \
-  -fno-unwind-tables -fno-compiler-rt \
-  -ffunction-sections -fdata-sections \
-  "$APP_DIR/payload/confirm_payload.zig" \
-  --cache-dir "$BLD/zig-cache" \
-  -femit-bin="$BLD/confirm_payload.o"
-
-"$ZIG" ld.lld \
-  --gc-sections \
-  -T "$APP_DIR/payload/confirm_payload.ld" \
-  "$BLD/confirm_payload.o" \
-  --start-group \
-    "$BLD/dfu/lib/libra8_dfu_boot.a" \
-    "$BLD/hal/lib/libra8_hal.a" \
-    "$BLD/core/lib/libfw_core.a" \
-    "$BLD/arch/lib/libfw_arch_armv8m.a" \
-  --end-group \
-  -o "$ELF"
-
+cp "$BLD/out/bin/confirm_payload" "$ELF"
 "$ZIG" run "$REPO_ROOT/build/elf_tool.zig" -- bin "$ELF" "$OUT"
 echo "confirm_payload: $OUT ($(wc -c <"$OUT" | tr -d ' ') bytes), elf: $ELF"

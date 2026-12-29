@@ -52,13 +52,7 @@ comptime {
     if (@offsetOf(NxPacket, "nx_packet_length") != 36) @compileError("NxPacket.nx_packet_length offset mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_ethernet_init = board.ethernet.init;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) void {
     nt.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(driver_req)));
@@ -140,7 +134,7 @@ fn panicHalt() noreturn {
 }
 
 fn demoPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn appendByte(buf: []u8, pos_in: usize, value_in: u8) usize {
@@ -297,7 +291,7 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     if (ra8_board_ethernet_init() != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[netx] booting RTOS + TCP/IP...\r\n");

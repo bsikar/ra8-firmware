@@ -108,19 +108,7 @@ const FwTlsSessionCfg = extern struct {
 const fw_tls_session_handle = opaque {};
 const FwTlsSession = ?*fw_tls_session_handle;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_ethernet_init() Ra8Err {
-    return board.ethernet.init();
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return board.console.write(data[0..len]);
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-inline fn ra8_rsip_init(cfg: *const Ra8RsipConfig) Ra8Err {
-    return hal.rsip.init(@ptrCast(cfg));
-}
 const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
 fn fw_tls_crypto_init() PsaStatus {
     tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
@@ -293,14 +281,14 @@ fn demoPanicHalt() noreturn {
 fn demoSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
-    if (ra8_board_ethernet_init() != ok) demoPanicHalt();
+    if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) demoPanicHalt();
+    if (board.ethernet.init() != ok) demoPanicHalt();
     const rsip_cfg = Ra8RsipConfig{ .run_bist = true };
-    if (ra8_rsip_init(&rsip_cfg) != ok) demoPanicHalt();
+    if (hal.rsip.init(@ptrCast(&rsip_cfg)) != ok) demoPanicHalt();
 }
 
 fn demoPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn demoPrintCStr(s: [*]const u8) void {
