@@ -28,10 +28,6 @@ pub const host_tools = struct {
     pub const ToolTarget = struct { name: []const u8, dir: []const u8 };
 
     pub const targets = [_]ToolTarget{
-        .{ .name = "firmware_fingerprint", .dir = "tools/firmware_fingerprint" },
-        .{ .name = "firmware_pipeline", .dir = "tools/firmware_pipeline" },
-        .{ .name = "firmware_report", .dir = "tools/firmware_report" },
-        .{ .name = "reg_gen", .dir = "tools/reg_gen" },
         .{ .name = "check_rtos_module_relocs", .dir = "tools/check_rtos_module_relocs" },
         .{ .name = "exfat_mkimage", .dir = "tools/exfat_mkimage" },
         .{ .name = "font_to_c", .dir = "tools/font_to_c" },

@@ -51,8 +51,6 @@ clean_one() {
   local dir="$1" name="${1##*/}"
   rm -rf -- "$dir/build" "$dir/zig-out" "$dir/.zig-cache"
   case "$name" in
-    cache_bench) rm -f -- "$dir/cache_bench" "$dir/miniz_host.o" ;;
-    reader_vmem) rm -f -- "$dir/reader_vmem" "$dir"/*.trace ;;
     glyph_bench) rm -f -- "$dir/glyph_bench" ;;
   esac
 }
