@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Declarative workspace registry for single-archive / single-module packages
+//! Declarative workspace registry for single-module packages
 //! and external leaf adapters (`fw_rpc`, `ra8_target_model`).
 
 const std = @import("std");
@@ -18,7 +18,6 @@ const ExtraMod = struct {
     src: []const u8,
     target_bound: bool = true,
     wire_into_mod: bool = false,
-    wire_into_lib: bool = false,
 };
 
 const SimpleSpec = struct {
@@ -29,11 +28,6 @@ const SimpleSpec = struct {
     mod_target_bound: bool = false,
     mod_deps: []const DepImport = &.{},
     extra_mod: ?ExtraMod = null,
-    lib_src: ?[]const u8 = null,
-    lib_uses_mod: bool = false,
-    lib_deps: []const DepImport = &.{},
-    sections: bool = false,
-    bundle_rt: enum { host_only, never } = .host_only,
     free_unwind_none: bool = false,
     off_target_opt: bool = false,
     insecure_stub_opt: bool = false,
@@ -47,7 +41,6 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/core/fw_mem",
         .mod_src = "src/fw_mem.zig",
         .mod_target_bound = true,
-        .lib_src = "src/mem.zig",
     },
     .{
         .name = "fw_xml",
@@ -55,7 +48,6 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/xml.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_box",
@@ -65,9 +57,7 @@ const simple_table = [_]SimpleSpec{
             .name = "core",
             .src = "src/internal/root.zig",
             .wire_into_mod = true,
-            .wire_into_lib = true,
         },
-        .lib_src = "src/fw_box.zig",
     },
     .{
         .name = "fw_rpc_rtos",
@@ -84,10 +74,7 @@ const simple_table = [_]SimpleSpec{
             .name = "fw_if_api",
             .src = "src/fw_if_api.zig",
             .wire_into_mod = true,
-            .wire_into_lib = true,
         },
-        .lib_src = "src/fw_if_fs.zig",
-        .sections = true,
     },
     .{
         .name = "if_ra8_vfs",
@@ -99,7 +86,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_fs", .mod = "fw_fs" },
             .{ .dep = "ra8_io", .mod = "ra8_io" },
         },
-        .lib_uses_mod = true,
     },
     // Firmware / OS / Security / Drivers / Net
     .{
@@ -108,7 +94,6 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/fw_batt.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_cache_store",
@@ -119,7 +104,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_wear_level", .mod = "ra8_wear_level_nor", .as = "fw_wl_nor" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_crypto",
@@ -127,17 +111,12 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/fw_crypto.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_tls", .mod = "fw_tls" }},
-        .lib_uses_mod = true,
-        .sections = true,
         .off_target_opt = true,
     },
     .{
         .name = "fw_fs",
         .root = "libs/core/fw_fs",
         .mod_src = "src/fw_fs.zig",
-        .lib_src = "src/root.zig",
-        .sections = true,
-        .bundle_rt = .never,
         .free_unwind_none = true,
     },
     .{
@@ -149,7 +128,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_lsm6dso",
@@ -160,7 +138,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_ov5640",
@@ -171,7 +148,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "if", .mod = "fw_if" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_power_profile",
@@ -179,7 +155,6 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/fw_power_profile.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_secure_app",
@@ -194,14 +169,12 @@ const simple_table = [_]SimpleSpec{
         .root = "libs/drivers/fw_touch_cal",
         .mod_src = "src/fw_touch_cal.zig",
         .mod_target_bound = true,
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_wdt_supervisor",
         .root = "libs/os/fw_wdt_supervisor",
         .mod_src = "src/fw_wdt_supervisor.zig",
         .mod_target_bound = true,
-        .lib_src = "src/fw_wdt_supervisor.zig",
     },
     // Media / UI / Codecs / Host
     .{
@@ -210,8 +183,7 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/root.zig",
         .mod_target_bound = true,
         .mod_deps = &.{.{ .dep = "fw_core", .mod = "fw_core" }},
-        .extra_mod = .{ .name = "audio_abi_types", .src = "src/abi_types.zig", .target_bound = false, .wire_into_mod = true, .wire_into_lib = true },
-        .lib_uses_mod = true,
+        .extra_mod = .{ .name = "audio_abi_types", .src = "src/abi_types.zig", .target_bound = false, .wire_into_mod = true },
     },
     .{
         .name = "fw_camera_io",
@@ -222,29 +194,23 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_camera", .mod = "fw_camera" },
             .{ .dep = "if", .mod = "fw_if" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "fw_fonts",
         .root = "libs/os/fw_fonts",
         .mod_src = "src/fonts.zig",
         .extra_mod = .{ .name = "literata_latin1", .src = "literata_latin1.zig", .target_bound = false },
-        .lib_src = "literata_latin1.zig",
-        .sections = true,
     },
     .{
         .name = "fw_gfx",
         .root = "libs/os/fw_gfx",
         .mod_src = "src/fw_gfx.zig",
-        .lib_src = "src/fw_gfx.zig",
-        .sections = true,
     },
     .{
         .name = "fw_layout",
         .root = "libs/codecs/fw_layout",
         .mod_src = "src/root.zig",
         .mod_target_bound = true,
-        .lib_uses_mod = true,
         .freestanding_check = true,
     },
     .{
@@ -255,16 +221,13 @@ const simple_table = [_]SimpleSpec{
             .name = "core",
             .src = "src/internal/root.zig",
             .wire_into_mod = true,
-            .wire_into_lib = true,
         },
-        .lib_src = "src/fw_ui.zig",
     },
     .{
         .name = "fw_net_policy",
         .root = "libs/net/fw_net_policy",
         .mod_src = "src/urlguard.zig",
         .mod_target_bound = true,
-        .lib_uses_mod = true,
     },
     // RA8 platform & example helpers
     .{
@@ -276,7 +239,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .lib_uses_mod = true,
         .off_target_opt = true,
     },
     .{
@@ -285,11 +247,6 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/ra8_usb_pal.zig",
         .mod_target_bound = true,
         .mod_deps = &.{
-            .{ .dep = "fw_core", .mod = "fw_core" },
-            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
-        },
-        .lib_src = "src/usb_pal.zig",
-        .lib_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
@@ -303,7 +260,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
-        .lib_uses_mod = true,
         .off_target_opt = true,
     },
     .{
@@ -312,11 +268,6 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/ra8_sdmmc_spi.zig",
         .mod_target_bound = true,
         .mod_deps = &.{
-            .{ .dep = "fw_core", .mod = "fw_core" },
-            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
-        },
-        .lib_src = "src/sdmmc_spi.zig",
-        .lib_deps = &.{
             .{ .dep = "fw_core", .mod = "fw_core" },
             .{ .dep = "ra8_hal", .mod = "ra8_hal" },
         },
@@ -331,7 +282,6 @@ const simple_table = [_]SimpleSpec{
             .{ .dep = "ra8_sdmmc_spi", .mod = "ra8_sdmmc_spi" },
             .{ .dep = "fw_fs", .mod = "fw_fs" },
         },
-        .lib_uses_mod = true,
     },
     .{
         .name = "ra8_net_provision",
@@ -339,7 +289,6 @@ const simple_table = [_]SimpleSpec{
         .mod_name = "network_provision",
         .mod_src = "src/root.zig",
         .mod_target_bound = true,
-        .lib_uses_mod = true,
         .free_unwind_none = true,
     },
     .{
@@ -366,8 +315,7 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                 .root_source_file = pb.path(s.mod_src),
                 .target = if (s.mod_target_bound) pb.target else null,
                 .optimize = if (s.mod_target_bound) pb.optimize else null,
-                .pic = if (s.lib_uses_mod) true else null,
-                .unwind_tables = if (s.free_unwind_none and (s.lib_uses_mod or s.lib_src == null) and pb.isFreestanding()) .none else null,
+                .unwind_tables = if (s.free_unwind_none and pb.isFreestanding()) .none else null,
             });
             if (s.extra_mod) |em| {
                 if (em.wire_into_mod) primary_mod.addImport(em.name, extra.?);
@@ -388,46 +336,6 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                 primary_mod.addOptions("build_config", mod_opts);
             }
 
-            const lib_mod_opt: ?*std.Build.Module = if (s.lib_uses_mod)
-                primary_mod
-            else if (s.lib_src) |src| blk: {
-                const m = pb.b.createModule(.{
-                    .root_source_file = pb.path(src),
-                    .target = pb.target,
-                    .optimize = pb.optimize,
-                    .pic = true,
-                    .unwind_tables = if (s.free_unwind_none and pb.isFreestanding()) .none else null,
-                });
-                if (s.extra_mod) |em| {
-                    if (em.wire_into_lib) m.addImport(em.name, extra.?);
-                }
-                for (s.lib_deps) |d| {
-                    m.addImport(d.as orelse d.mod, pb.depMod(d.dep, d.mod));
-                }
-                if (s.off_target_opt or s.insecure_stub_opt) {
-                    const opts = pb.b.addOptions();
-                    opts.addOption([]const u8, "pkg_id", s.name);
-                    if (s.off_target_opt) {
-                        opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
-                        opts.addOption(bool, "use_fake_bus", false);
-                    }
-                    if (s.insecure_stub_opt) {
-                        opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
-                    }
-                    m.addOptions("build_config", opts);
-                }
-                break :blk m;
-            } else null;
-
-            if (lib_mod_opt) |lm| {
-                _ = pb.staticLib(s.name, lm, .{
-                    .sections = s.sections,
-                    .bundle_rt = switch (s.bundle_rt) {
-                        .host_only => .host_only,
-                        .never => .never,
-                    },
-                });
-            }
             if (s.freestanding_check) {
                 pb.addPkgCmdStep("freestanding-check", "freestanding-check");
             }

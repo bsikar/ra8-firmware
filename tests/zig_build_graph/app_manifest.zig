@@ -46,7 +46,6 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
 
     const rendered = try app_manifest.renderZon(alloc, full);
     const parsed = try app_manifest.parseZon(std.testing.allocator, alloc, "probe/app.zon", rendered);
-    try std.testing.expect(app_manifest.findDriftField(parsed, full) == null);
     try std.testing.expectEqualStrings("full_schema_probe", parsed.name);
     try std.testing.expectEqual(@as(u32, 8192), parsed.stack_bytes);
     try std.testing.expect(parsed.cpu1_image);
@@ -87,14 +86,10 @@ test "mergeWithTable overrides matching dirs in place and appends new manifests"
     try std.testing.expectEqualStrings("third", merged[2].name);
 }
 
-test "findDriftField detects CMake drift and accepts pilot dfu_selftest_* manifests" {
+test "app.zon index parses all checked-in manifests including dfu_selftest_*" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const alloc = arena.allocator();
-
-    const a = app_manifest.Manifest{ .name = "x", .stack_bytes = 4000, .uses = &.{"threadx"} };
-    const b = app_manifest.Manifest{ .name = "x", .stack_bytes = 2200, .uses = &.{"threadx"} };
-    try std.testing.expectEqualStrings("stack_bytes", app_manifest.findDriftField(a, b).?);
 
     var found: usize = 0;
     for (app_zon_index.entries) |entry| {

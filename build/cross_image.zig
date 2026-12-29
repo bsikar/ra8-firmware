@@ -9,7 +9,6 @@
 const std = @import("std");
 const app_local = @import("app_local.zig");
 const app_zig_source = @import("app_zig_source.zig");
-const archives = @import("archives.zig");
 const arm_flags = @import("arm_flags.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
@@ -29,9 +28,6 @@ const rtos_module_target = @import("rtos_module_target.zig");
 
 const CrossApp = cross_sources.CrossApp;
 
-pub const ArmTools = cross_build.Tools;
-pub const findArmTools = cross_build.findTools;
-
 pub fn base() build_type.Base {
     return .{
         .cpu_flags = &arm_flags.cpu_flags,
@@ -39,7 +35,21 @@ pub fn base() build_type.Base {
     };
 }
 
-pub fn mramBudgetChecker(b: *std.Build) *std.Build.Step.Compile {
+pub fn needsMathLib(libraries: []const []const u8) bool {
+    for (libraries) |lib| {
+        if (std.mem.eql(u8, lib, "fw_audio") or
+            std.mem.eql(u8, lib, "fw_camera") or
+            std.mem.eql(u8, lib, "fw_gfx") or
+            std.mem.eql(u8, lib, "fw_npu") or
+            std.mem.eql(u8, lib, "fw_ttf"))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn mramBudgetChecker(b: *std.Build) *std.Build.Step.Compile {
     return b.addExecutable(.{
         .name = "mram_budget_check",
         .root_module = b.createModule(.{
@@ -140,7 +150,7 @@ fn fwappModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []co
 }
 
 pub fn addModHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, _: build_type.Globals) void {
-    const tools = findArmTools(b) orelse {
+    const tools = cross_build.findTools(b) orelse {
         const notice = b.addSystemCommand(&.{ "echo", "mod-hello-m33: skipped -- no arm-none-eabi toolchain on PATH" });
         step.dependOn(&notice.step);
         test_step.dependOn(&notice.step);
@@ -154,7 +164,7 @@ pub fn addModHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Buil
 }
 
 fn addNamedModM33(b: *std.Build, step: *std.Build.Step, mod: cpu1_mod_hello.Module, id: fwapp_pack.Identity) void {
-    const tools = findArmTools(b) orelse {
+    const tools = cross_build.findTools(b) orelse {
         step.dependOn(&b.addSystemCommand(&.{ "echo", b.fmt("{s}: skipped -- no arm-none-eabi toolchain on PATH", .{mod.name}) }).step);
         return;
     };
@@ -179,14 +189,14 @@ pub fn addRtosModuleCheck(b: *std.Build, step: *std.Build.Step, _: build_type.Gl
         rtos_module_check.addMissing(b, step, dir);
         return;
     };
-    const tools: ArmTools = .{ .gcc = gnu.gcc, .objcopy = gnu.objcopy, .size = "", .ar = gnu.ar };
+    const tools: cross_build.Tools = .{ .gcc = gnu.gcc, .objcopy = gnu.objcopy, .size = "", .ar = gnu.ar };
     rtos_module_check.add(b, step, gnu, cross_build.middlewareToolchain(tools));
 }
 
 pub fn addCrossAppWithExtra(
     b: *std.Build,
     arm_step: *std.Build.Step,
-    tools: ArmTools,
+    tools: cross_build.Tools,
     budget_checker: *std.Build.Step.Compile,
     app: CrossApp,
     globals: build_type.Globals,
@@ -274,7 +284,6 @@ pub fn addCrossAppWithExtra(
 
     var zig_srcs: std.ArrayList([]const u8) = .empty;
     zig_srcs.appendSlice(b.allocator, cross_sources.crossSources(b, app)) catch @panic("OOM");
-    zig_srcs.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
     app_local.appendExtraSources(b.allocator, app.local, &zig_srcs);
     for (zig_srcs.items) |source| {
         objects.append(b.allocator, app_zig_source.build(b, app.name, source, arm_target, opt, zig_app_defs.items)) catch @panic("OOM");
@@ -312,7 +321,6 @@ pub fn addCrossAppWithExtra(
         lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--cmse-implib"});
         break :blk link.addPrefixedOutputFileArg(lld_toolchain.outImplibPrefix(tools.zigcc), name);
     } else null;
-    lld_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
     if (cpu1_blob) |blob| link.addFileArg(blob);
@@ -327,7 +335,7 @@ pub fn addCrossAppWithExtra(
         lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     }
     if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85) else link.addArg("-lgcc");
-    if (archives.needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
+    if (needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
     const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));

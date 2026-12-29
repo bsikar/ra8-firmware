@@ -47,12 +47,12 @@ pub const helium = Module{
     .use_fp = true,
 };
 
-pub const dual_server = Module{
+const dual_server = Module{
     .name = "mod_dual_server_m33",
     .entry_source = "examples/rtos_modules/mod_dual_mailbox/src/server_module.zig",
 };
 
-pub const dual_client = Module{
+const dual_client = Module{
     .name = "mod_dual_client_m33",
     .entry_source = "examples/rtos_modules/mod_dual_mailbox/src/client_module.zig",
 };

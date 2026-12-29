@@ -137,7 +137,6 @@ app	poeg_safe_shutoff	examples/ek_ra8d2/poeg_safe_shutoff/app.zon	ek_ra8d2	-	-	2
 app	power_profile_stats_demo	examples/ek_ra8d2/power_profile_stats_demo/app.zon	ek_ra8d2	-	-	4096
 app	power_profiler	examples/ek_ra8d2/power_profiler/app.zon	ek_ra8d2	-	-	2200
 app	psa_crypto_hil	examples/ek_ra8d2/psa_crypto_hil/app.zon	ek_ra8d2	-	-	32768
-app	ra8_box_pair_c	examples/ek_ra8d2/ra8_box_pair_c/app.zon	ek_ra8d2	-	-	4096
 app	ra8_box_pair_zig	examples/ek_ra8d2/ra8_box_pair_zig/app.zon	ek_ra8d2	-	-	4096
 app	ra8_cache_store_demo	examples/ek_ra8d2/ra8_cache_store_demo/app.zon	ek_ra8d2	levelx_standalone	-	2200
 app	ra8_ftl_demo	examples/ek_ra8d2/ra8_ftl_demo/app.zon	ek_ra8d2	-	sram_text	4096

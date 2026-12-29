@@ -56,9 +56,7 @@ const zig_only_test_deps = [_][]const u8{
     "ra8_rot",
 };
 
-/// Wire `test` steps for the Zig-only-tested slice archives and all migrated
-/// libraries whose duplicated C suites were removed or whose archives were
-/// eliminated in Wave 1.
+/// Wire `test` steps for all pure-Zig workspace libraries.
 pub fn wire(
     b: *std.Build,
     zig_test_step: *std.Build.Step,
@@ -68,12 +66,11 @@ pub fn wire(
 ) void {
     const slice_zig_only = [_]struct {
         dep: []const u8,
-        artifact: []const u8,
         has_production_build: bool = false,
     }{
-        .{ .dep = "fw_box", .artifact = "fw_box" },
-        .{ .dep = "fw_power_profile", .artifact = "fw_power_profile" },
-        .{ .dep = "fw_epd_cal", .artifact = "fw_epd_cal", .has_production_build = true },
+        .{ .dep = "fw_box" },
+        .{ .dep = "fw_power_profile" },
+        .{ .dep = "fw_epd_cal", .has_production_build = true },
     };
 
     for (slice_zig_only) |entry| {
@@ -88,7 +85,6 @@ pub fn wire(
                 .target = target,
                 .optimize = optimize,
             });
-        b.installArtifact(dep.artifact(entry.artifact));
         zig_test_step.dependOn(dep.step("test"));
     }
 

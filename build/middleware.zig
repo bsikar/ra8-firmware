@@ -4,71 +4,49 @@
 //! Pure-Zig middleware (`USES`) registry for the root build graph.
 
 const std = @import("std");
-const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
-const arm_flags = @import("arm_flags.zig");
-
-pub const ZigArchive = struct { dep: []const u8, artifact: []const u8 };
-pub const ZigSource = struct { path: []const u8, cpu: *const std.Target.Cpu.Model };
 
 pub const Middleware = struct {
     name: []const u8,
     public_defines: []const []const u8 = &.{},
-    link_options: []const []const u8 = &.{},
     requires: []const []const u8 = &.{},
-    link_objects: bool = false,
-    zig_archives: []const ZigArchive = &.{},
-    zig_sources: []const ZigSource = &.{},
-    zig_libraries: []const []const u8 = &.{},
-    app_sources: []const []const u8 = &.{},
 };
 
 pub const fw_rtos: Middleware = .{
     .name = "fw_rtos",
-    .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
 };
 
 pub const usbx: Middleware = .{
     .name = "usbx",
-    .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .requires = &.{"fw_rtos"},
 };
 
 pub const levelx_standalone: Middleware = .{
     .name = "levelx_standalone",
-    .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
-    .link_objects = true,
 };
 
 pub const levelx: Middleware = .{
     .name = "levelx",
     .requires = &.{"fw_rtos"},
-    .link_objects = true,
 };
 
 pub const netxduo: Middleware = .{
     .name = "netxduo",
     .requires = &.{"fw_rtos"},
-    .link_objects = true,
 };
 
 pub const fw_tls: Middleware = .{
     .name = "fw_tls",
-    .link_objects = true,
 };
 
 pub const esp_hosted: Middleware = .{
     .name = "esp_hosted",
     .requires = &.{"fw_rtos"},
-    .link_objects = true,
 };
 
 pub const nimble: Middleware = .{
     .name = "nimble",
-    .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .requires = &.{"fw_rtos"},
-    .zig_sources = &.{},
-    .link_objects = true,
 };
 
 const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, fw_tls, esp_hosted, nimble };
@@ -102,18 +80,6 @@ pub fn appDefines(allocator: std.mem.Allocator, mws: []const Middleware) []const
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-pub fn appSources(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    for (mws) |mw| out.appendSlice(allocator, mw.app_sources) catch @panic("OOM");
-    return out.toOwnedSlice(allocator) catch @panic("OOM");
-}
-
-pub fn appLinkOptions(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    for (mws) |mw| out.appendSlice(allocator, mw.link_options) catch @panic("OOM");
-    return out.toOwnedSlice(allocator) catch @panic("OOM");
-}
-
 pub const Define = struct { name: []const u8, value: []const u8 };
 
 pub fn splitDefine(flag: []const u8) ?Define {
@@ -131,45 +97,3 @@ pub const Toolchain = struct {
     ar: []const u8,
     zigcc: ?lld_toolchain.Config = null,
 };
-
-pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
-    const archive_step = lld_toolchain.startAr(b, tc.zigcc, tc.ar);
-    const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{mw.name}));
-    for (addObjects(b, mw)) |object| archive_step.addFileArg(object);
-    return archive;
-}
-
-pub fn addObjects(b: *std.Build, mw: Middleware) []const std.Build.LazyPath {
-    var objects: std.ArrayList(std.Build.LazyPath) = .empty;
-    for (mw.zig_sources) |source| {
-        objects.append(b.allocator, addZigObject(b, source)) catch @panic("OOM");
-    }
-    return objects.items;
-}
-
-fn addZigObject(b: *std.Build, source: ZigSource) std.Build.LazyPath {
-    const target = b.resolveTargetQuery(arm_flags.hardFloatQuery(source.cpu, null));
-    const module = b.createModule(.{
-        .root_source_file = b.path(source.path),
-        .target = target,
-        .optimize = .ReleaseSmall,
-        .single_threaded = true,
-    });
-    if (std.mem.endsWith(u8, source.path, "lx_nor_driver_ra8_xspi.zig")) {
-        const root = @import("root");
-        if (comptime @hasDecl(root, "dependencies")) {
-            const dep_args: workspace.Options = .{ .target = target, .optimize = .ReleaseSmall };
-            const wl_opts = b.addOptions();
-            wl_opts.addOption(bool, "has_board", true);
-            module.addOptions("wear_level_options", wl_opts);
-            module.addImport("ra8_wear_level", workspace.dependency(b, "ra8_wear_level", dep_args).module("ra8_wear_level"));
-            module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
-            module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
-            module.addImport("ra8_regs", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_regs"));
-            module.addImport("ra8_board_ek_ra8d2", workspace.dependency(b, "ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
-        }
-    }
-    const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });
-    object.bundle_compiler_rt = false;
-    return object.getEmittedBin();
-}

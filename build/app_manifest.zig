@@ -240,43 +240,6 @@ pub fn mergeWithTable(
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-fn strListEql(a: []const []const u8, b_list: []const []const u8) bool {
-    if (a.len != b_list.len) return false;
-    for (a, b_list) |x, y| {
-        if (!std.mem.eql(u8, x, y)) return false;
-    }
-    return true;
-}
-
-fn optStrEql(a: ?[]const u8, b_opt: ?[]const u8) bool {
-    if (a == null and b_opt == null) return true;
-    if (a != null and b_opt != null) return std.mem.eql(u8, a.?, b_opt.?);
-    return false;
-}
-
-/// Compare the `ra8_add_app()` fields of a checked-in `app.zon` manifest
-/// against the reference manifest parsed from `CMakeLists.txt`. Returns a
-/// field name on drift, or null when aligned.
-pub fn findDriftField(checked_in: Manifest, cmake_ref: Manifest) ?[]const u8 {
-    if (!std.mem.eql(u8, checked_in.name, cmake_ref.name)) return "name";
-    if (!std.mem.eql(u8, shortBoardName(checked_in.board), shortBoardName(cmake_ref.board))) return "board";
-    if (checked_in.stack_bytes != cmake_ref.stack_bytes) return "stack_bytes";
-    if (!strListEql(checked_in.uses, cmake_ref.uses)) return "uses";
-    if (!strListEql(checked_in.libs, cmake_ref.libs)) return "libs";
-    if (!strListEql(checked_in.off_target_libs, cmake_ref.off_target_libs)) return "off_target_libs";
-    if (!optStrEql(checked_in.threadx_heap, cmake_ref.threadx_heap)) return "threadx_heap";
-    if (!optStrEql(checked_in.mram_length, cmake_ref.mram_length)) return "mram_length";
-    if (!optStrEql(checked_in.boot_profile, cmake_ref.boot_profile)) return "boot_profile";
-    if (checked_in.no_nsc != cmake_ref.no_nsc) return "no_nsc";
-    if (!strListEql(checked_in.nsc_srcs, cmake_ref.nsc_srcs)) return "nsc_srcs";
-    if (!strListEql(checked_in.extra_srcs, cmake_ref.extra_srcs)) return "extra_srcs";
-    if (!strListEql(checked_in.aux_srcs, cmake_ref.aux_srcs)) return "aux_srcs";
-    if (!strListEql(checked_in.sram_text, cmake_ref.sram_text)) return "sram_text";
-    if (checked_in.cpu1_image != cmake_ref.cpu1_image) return "cpu1_image";
-    if (checked_in.ns_inline_image != cmake_ref.ns_inline_image) return "ns_inline_image";
-    return null;
-}
-
 /// Expose all checked-in `app.zon` files as a `@embedFile`-backed module
 /// (`@import("app_zon_index").entries`) so unit tests see every manifest on disk.
 pub fn addIndexModule(b: *std.Build, test_mod: *std.Build.Module) void {

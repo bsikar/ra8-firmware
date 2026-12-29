@@ -1,14 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `ra8_ipif` host harness running over the first-party POSIX ThreadX
-//! compatibility shim (`libs/os/fw_rtos/src/posix_runtime.zig`) and NetX Duo.
-//! Zero Eclipse ThreadX code is compiled or linked (`RA8FW-1621`).
+//! The `ra8_ipif` host harness running over the first-party `fw_rtos` POSIX
+//! runtime (`libs/os/fw_rtos/src/posix_runtime.zig`) and `ra8_tcpip`.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 
-pub const step_description = "Run the ra8_ipif host harness over posix_runtime and NetX Duo";
+pub const step_description = "Run the ra8_ipif host harness over posix_runtime and ra8_tcpip";
 
 pub const first_party_sources = [_][]const u8{
     "libs/net/ra8_tcpip/src/ra8_ipif.zig",
@@ -47,7 +46,7 @@ pub fn add(
     module.linkSystemLibrary("m", .{});
 
     const suite = b.addExecutable(.{
-        .name = "netx_ipif_host",
+        .name = "ra8_ipif_host",
         .root_module = module,
     });
     const run_suite = b.addRunArtifact(suite);

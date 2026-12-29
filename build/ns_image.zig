@@ -37,10 +37,6 @@ pub const Context = struct {
     app_dir: []const u8,
     image: NsImage,
     middleware: middleware_mod.Middleware,
-    middleware_archive: ?std.Build.LazyPath = null,
-    core_archive: ?std.Build.LazyPath = null,
-    arch_archive: ?std.Build.LazyPath = null,
-    library_archives: []const std.Build.LazyPath = &.{},
     implib: ?std.Build.LazyPath = null,
     secure_elf: ?std.Build.LazyPath = null,
     global_defines: []const []const u8 = &.{},
@@ -259,7 +255,6 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
     const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
     if (ctx.implib) |imp| link.addFileArg(imp);
-    if (image.uses.len != 0) lld_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
@@ -291,35 +286,4 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
     lld_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
-}
-
-pub fn resolveArchives(
-    b: *std.Build,
-    image: NsImage,
-    arm_target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) []const std.Build.LazyPath {
-    if (image.zig_archives.len != 0) {
-        const out = b.allocator.alloc(std.Build.LazyPath, image.zig_archives.len) catch @panic("OOM");
-        for (image.zig_archives, 0..) |entry, i| {
-            const dep = workspace.dependency(b, entry.dep, .{
-                .target = arm_target,
-                .optimize = optimize,
-                .periph_ns_alias = if (entry.periph_ns_alias) true else null,
-            });
-            out[i] = dep.artifact(entry.artifact).getEmittedBin();
-        }
-        return out;
-    }
-    const out = b.allocator.alloc(std.Build.LazyPath, image.zig_libraries.len) catch @panic("OOM");
-    for (image.zig_libraries, 0..) |library, index| {
-        const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
-        const dep = workspace.dependency(b, library, .{
-            .target = arm_target,
-            .optimize = optimize,
-            .periph_ns_alias = if (ns_alias) true else null,
-        });
-        out[index] = dep.artifact(library).getEmittedBin();
-    }
-    return out;
 }

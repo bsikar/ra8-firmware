@@ -142,7 +142,6 @@
     .power_profile_stats_demo = .hw_validated_hil,
     .power_profiler = .hw_validated_hil,
     .psa_crypto_hil = .hw_validated_hil,
-    .ra8_box_pair_c = .hw_validated_hil,
     .ra8_box_pair_zig = .hw_validated_hil,
     .ra8_cache_store_demo = .hw_validated_hil,
     .ra8_ftl_demo = .hw_validated_hil,
