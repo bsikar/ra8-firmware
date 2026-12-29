@@ -32,10 +32,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("ra8_usb_pal");
-    const c6link_mod = b.dependency("fw_c6link", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("fw_c6link");
     const net_pal_mod = b.dependency("ra8_net_pal", .{
         .target = target,
         .optimize = optimize,
@@ -46,7 +42,7 @@ pub fn build(b: *std.Build) void {
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     const ra8_io_mod = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
-        .imports = &.{.{ .name = "io_options", .module = io_opts_mod }},
+        .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod } },
     });
 
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
@@ -73,7 +69,6 @@ pub fn build(b: *std.Build) void {
     root.addImport("fw_if", fw_if_mod);
     root.addImport("ra8_sdmmc_spi", sdmmc_mod);
     root.addImport("ra8_usb_pal", usb_pal_mod);
-    root.addImport("fw_c6link", c6link_mod);
     root.addImport("ra8_net_pal", net_pal_mod);
     const library = b.addLibrary(.{ .name = "ra8_io", .linkage = .static, .root_module = root });
     // One section per function and datum, as if/gfx/hal do, so an image that
@@ -107,7 +102,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(vfs_library);
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
-    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "fw_c6link", .module = c6link_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod } } }) });
+    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod } } }) });
     test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
         "src/ra8_io_log.zig",
@@ -124,7 +119,6 @@ pub fn build(b: *std.Build) void {
         "src/ra8_io_i2c_bus.zig",
         "src/ra8_io_netif.zig",
         "src/ra8_io_netif_net_pal.zig",
-        "src/ra8_io_netif_c6link.zig",
         "src/ra8_io_blockdev_sdhi.zig",
         "src/ra8_io_stream_blockdev.zig",
         "src/ra8_io_blockdev_sdspi.zig",
@@ -149,7 +143,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "fw_if", .module = fw_if_mod },
                 .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod },
                 .{ .name = "ra8_usb_pal", .module = usb_pal_mod },
-                .{ .name = "fw_c6link", .module = c6link_mod },
+
                 .{ .name = "ra8_net_pal", .module = net_pal_mod },
             },
         });

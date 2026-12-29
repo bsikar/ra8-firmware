@@ -7,33 +7,26 @@
 //! helpers into small stack buffers. Replaces ra8_io_stream, which is
 //! deleted.
 
-const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
+
 pub const Stream = @import("ra8_io_log.zig").Stream;
 pub const Iface = @import("ra8_io_stream_ram.zig").Iface;
 
 const tag = "ra8_io_stream";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_invalid_size: u16 = 0x105;
-pub const err_not_initialized: u16 = 0x10F;
-pub const err_protocol_error: u16 = 0x406;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_invalid_size: u16 = io_err.invalid_size;
+pub const err_not_initialized: u16 = io_err.not_initialized;
+pub const err_protocol_error: u16 = io_err.protocol_error;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// Bounded scan limit for ra8_io_stream_puts.
 pub const puts_max: u32 = 65535;
 /// Widest min_digits ra8_io_stream_put_hex accepts.
 pub const hex_max_digits: u8 = 8;
-
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
 
 const BoundStream = struct {
     stream: *Stream,
@@ -69,8 +62,8 @@ pub fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written
         error.Null => err_null_ptr,
         error.Unbound => err_not_initialized,
     };
-    const src = buf orelse return nullPtr("buf must not be nullptr");
-    const write = bound.vtable.write orelse return nullPtr("sink write op missing");
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
+    const write = bound.vtable.write orelse return io_log.nullPtr(tag, "sink write op missing");
     var accepted: u32 = 0;
     const rc = write(bound.stream.ctx, src, len, &accepted);
     if (accepted > len) return err_protocol_error;
@@ -98,7 +91,7 @@ pub fn ra8_io_stream_putc(s: ?*Stream, c: u8) u16 {
 pub fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) u16 {
     const v = validate(s);
     if (v != ok) return v;
-    const text = str orelse return nullPtr("str must not be nullptr");
+    const text = str orelse return io_log.nullPtr(tag, "str must not be nullptr");
     var len: u32 = 0;
     while (len < puts_max) : (len += 1) {
         if (text[len] == 0) return ra8_io_stream_write(s, text, len, null);

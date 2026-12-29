@@ -7,11 +7,13 @@
 //! both slots stay null.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const tag = "ra8_io_blockdev_sdhi";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_io_blockdev: ra8_io_block_size_bytes, ra8_io_erase_value_zero.
 pub const block_bytes: u16 = 512;
@@ -42,13 +44,10 @@ fn ra8_sdcard_write_blocks(lba: u32, buf: [*]const u8, count: u32) u16 {
 fn ra8_sdcard_get_capacity(out_blocks: *u32) u16 {
     return io_hooks.sdhi.get_capacity(out_blocks);
 }
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 
 fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const dst = buf orelse {
-        ra8_log_emit_error(tag, "buf must not be nullptr");
+        io_log.emitError(tag, "buf must not be nullptr");
         return err_null_ptr;
     };
     return ra8_sdcard_read_blocks(lba, dst, count);
@@ -56,7 +55,7 @@ fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
 
 fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const src = buf orelse {
-        ra8_log_emit_error(tag, "buf must not be nullptr");
+        io_log.emitError(tag, "buf must not be nullptr");
         return err_null_ptr;
     };
     return ra8_sdcard_write_blocks(lba, src, count);
@@ -64,7 +63,7 @@ fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
 
 fn getCaps(_: ?*const anyopaque, out: ?*Caps) u16 {
     const caps = out orelse {
-        ra8_log_emit_error(tag, "out must not be nullptr");
+        io_log.emitError(tag, "out must not be nullptr");
         return err_null_ptr;
     };
     var blocks: u32 = 0;
@@ -92,7 +91,7 @@ pub const iface: Iface = .{
 
 pub fn ra8_io_blockdev_sdhi_init(bd: ?*Device) u16 {
     const device = bd orelse {
-        ra8_log_emit_error(tag, "bd must not be nullptr");
+        io_log.emitError(tag, "bd must not be nullptr");
         return err_null_ptr;
     };
     device.* = .{ .iface = &iface, .ctx = null };
@@ -113,7 +112,7 @@ const unit_tests = struct {
     const sdhi = io.blockdev_sdhi;
     const log = io.log;
 
-    const err_io: u16 = 0x10A;
+    const err_io: u16 = io_err.no_data;
 
     var read_calls: u32 = 0;
     var write_calls: u32 = 0;

@@ -9,6 +9,8 @@
 //! is pinned in one place.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const riic = @import("ra8_io_types.zig").i2c;
 
 const tag = "ra8_io_i2c_bus_i3c";
@@ -23,9 +25,6 @@ pub const channelOf = riic.channelOf;
 /// ra8_i3c_i2c_regs: ra8_i3c_i2c_channel_count (HUM Ch 40.1.1, p 2445).
 pub const channel_count: u8 = 1;
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 fn ra8_i3c_write(ch: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
     return io_hooks.i3c.write(ch, addr, data, len, restart);
 }
@@ -55,7 +54,7 @@ pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer }
 
 pub fn ra8_io_i2c_bus_bind_i3c(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
-        ra8_log_emit_error(tag, "bus must not be nullptr");
+        io_log.emitError(tag, "bus must not be nullptr");
         return err_null_ptr;
     };
     if (channel >= channel_count) return err_invalid_arg;
@@ -78,7 +77,7 @@ const unit_tests = struct {
     const i3c = io.i2c_bus_i3c;
     const ut_Bus = i3c.Bus;
 
-    const err_nack: u16 = 0x10C;
+    const err_nack: u16 = io_err.exists;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

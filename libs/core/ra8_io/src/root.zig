@@ -22,7 +22,6 @@ pub const i2c_bus = @import("ra8_io_i2c_bus.zig");
 pub const Netif = netif.Bus;
 pub const netif = @import("ra8_io_netif.zig");
 pub const netif_net_pal = @import("ra8_io_netif_net_pal.zig");
-pub const netif_c6link = @import("ra8_io_netif_c6link.zig");
 pub const blockdev_sdram = @import("blockdev_sdram.zig");
 pub const blockdev_usbmsc = @import("ra8_io_blockdev_usbmsc.zig");
 pub const blockdev_sdhi = @import("ra8_io_blockdev_sdhi.zig");

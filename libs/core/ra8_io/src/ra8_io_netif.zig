@@ -6,13 +6,15 @@
 //! The vtable shape is the one the backend units pin against
 //! src/ra8_io_netif_internal.
 
-const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
+
 const tag = "ra8_io_netif";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_null_ptr: u16 = 0x504;
-pub const err_not_initialized: u16 = 0x10F;
+pub const ok: u16 = io_err.ok;
+pub const err_null_ptr: u16 = io_err.null_ptr;
+pub const err_not_initialized: u16 = io_err.not_initialized;
 
 /// The bound backend vtable (ra8_io_netif_internal); both rows mandatory
 /// by contract, NULL-checked only for a malformed backend.
@@ -31,10 +33,6 @@ comptime {
     if (@sizeOf(Bus) != 2 * @sizeOf(usize)) @compileError("Bus must be two pointers");
 }
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
 const Bound = struct {
     iface: *const Iface,
     ctx: ?*anyopaque,
@@ -49,7 +47,7 @@ fn vtable(netif: ?*const Bus) union(enum) { bound: Bound, err: u16 } {
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
 fn missing(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+    io_log.emitError(tag, message);
     return err_null_ptr;
 }
 
@@ -88,8 +86,8 @@ const unit_tests = struct {
     const ut_Bus = front.Bus;
     const ut_Iface = front.Iface;
 
-    const err_invalid_arg: u16 = 0x103;
-    const err_no_data: u16 = 0x10A;
+    const err_invalid_arg: u16 = io_err.invalid_arg;
+    const err_no_data: u16 = io_err.no_data;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

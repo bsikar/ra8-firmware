@@ -73,6 +73,7 @@ pub const VfsStat = extern struct {
     exists: bool = false,
 };
 
+pub const err = @import("err.zig");
 pub const hooks = @import("io_hooks.zig");
 pub const log_mod = @import("ra8_io_log.zig");
 pub const stream_mod = @import("ra8_io_stream.zig");
@@ -92,7 +93,6 @@ pub const i2c_bus_i3c_mod = @import("ra8_io_i2c_bus_i3c.zig");
 pub const i2c_bus_i3c = i2c_bus_i3c_mod;
 pub const netif_mod = @import("ra8_io_netif.zig");
 pub const netif_net_pal_mod = @import("ra8_io_netif_net_pal.zig");
-pub const netif_c6link_mod = @import("ra8_io_netif_c6link.zig");
 pub const blockdev_mod = @import("ra8_io_blockdev.zig");
 pub const blockdev_ram_mod = @import("ra8_io_blockdev_ram.zig");
 pub const blockdev_sdhi_mod = @import("ra8_io_blockdev_sdhi.zig");
@@ -114,7 +114,6 @@ pub const stream_blockdev = stream_blockdev_mod;
 pub const spi_bus = spi_bus_mod;
 pub const i2c_bus = i2c_bus_mod;
 pub const netif_net_pal = netif_net_pal_mod;
-pub const netif_c6link = netif_c6link_mod;
 pub const blockdev_ram = blockdev_ram_mod;
 pub const blockdev_sdhi = blockdev_sdhi_mod;
 pub const blockdev_sdspi = blockdev_sdspi_mod;
@@ -536,70 +535,11 @@ pub const compress = struct {
 
 const std = @import("std");
 
-pub const Error = error{
-    NoMem,
-    InvalidArg,
-    InvalidState,
-    InvalidSize,
-    NotFound,
-    NotSupported,
-    Busy,
-    Exists,
-    NotInitialized,
-    NotEmpty,
-    AccessDenied,
-    HwError,
-    OutOfRange,
-    ProtocolError,
-    ValidationFailed,
-    NullPtr,
-    Unknown,
-};
+const if_err = @import("fw_if").err_mod;
 
-pub fn fromCode(code: Err) Error!void {
-    return switch (code) {
-        0 => {},
-        0x102 => error.NoMem,
-        0x103 => error.InvalidArg,
-        0x104 => error.InvalidState,
-        0x105 => error.InvalidSize,
-        0x106 => error.NotFound,
-        0x107 => error.NotSupported,
-        0x109 => error.Busy,
-        0x10C => error.Exists,
-        0x10F => error.NotInitialized,
-        0x111 => error.NotEmpty,
-        0x112 => error.AccessDenied,
-        0x204 => error.HwError,
-        0x208 => error.OutOfRange,
-        0x406 => error.ProtocolError,
-        0x501 => error.ValidationFailed,
-        0x504 => error.NullPtr,
-        else => error.Unknown,
-    };
-}
-
-pub fn toCode(err: Error) Err {
-    return switch (err) {
-        error.NoMem => 0x102,
-        error.InvalidArg => 0x103,
-        error.InvalidState => 0x104,
-        error.InvalidSize => 0x105,
-        error.NotFound => 0x106,
-        error.NotSupported => 0x107,
-        error.Busy => 0x109,
-        error.Exists => 0x10C,
-        error.NotInitialized => 0x10F,
-        error.NotEmpty => 0x111,
-        error.AccessDenied => 0x112,
-        error.HwError => 0x204,
-        error.OutOfRange => 0x208,
-        error.ProtocolError => 0x406,
-        error.ValidationFailed => 0x501,
-        error.NullPtr => 0x504,
-        error.Unknown => 0x104,
-    };
-}
+pub const Error = if_err.Error;
+pub const fromCode = if_err.fromCode;
+pub const toCode = if_err.toCode;
 
 pub const OpenMode = enum(u8) {
     read = 0,

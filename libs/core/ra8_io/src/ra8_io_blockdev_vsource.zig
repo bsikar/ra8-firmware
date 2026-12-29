@@ -6,8 +6,9 @@
 //! byte-offset read over it as an unaligned head, a whole-sector middle and an
 //! unaligned tail.
 
-const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const io_blockdev = @import("ra8_io_blockdev.zig");
 const blockdev = @import("ra8_io_blockdev.zig");
 
@@ -15,7 +16,7 @@ const tag = "ra8_io_blockdev_vsource";
 
 /// ra8_err_t values this unit returns (ra8_err).
 pub const ok = blockdev.ok;
-pub const err_out_of_range: u16 = 0x208;
+pub const err_out_of_range: u16 = io_err.out_of_range;
 pub const err_null_ptr = blockdev.err_null_ptr;
 
 pub const Device = blockdev.Device;
@@ -33,15 +34,6 @@ pub const Ctx = extern struct {
 comptime {
     if (@offsetOf(Ctx, "scratch") != @sizeOf(usize)) @compileError("vsource ctx layout drifted");
     if (@sizeOf(Ctx) != @sizeOf(usize) + block_bytes) @compileError("vsource ctx layout drifted");
-}
-
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
 }
 
 /// Mutable walk state shared by the head/middle/tail read segments: the
@@ -109,17 +101,17 @@ fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
 }
 
 pub fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
-    const c = ctx orelse return nullPtr("ctx must not be nullptr");
-    const dev = bd orelse return nullPtr("bd must not be nullptr");
+    const c = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const dev = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
     c.bd = dev;
     @memset(&c.scratch, 0);
     return ok;
 }
 
 pub fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
-    const raw = ctx_v orelse return nullPtr("ctx must not be nullptr");
+    const raw = ctx_v orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
     if (len == 0) return ok;
-    const dst = buf orelse return nullPtr("buf must not be nullptr");
+    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const ctx: *Ctx = @ptrCast(@alignCast(raw));
     if (offset > std.math.maxInt(u64) - @as(u64, len)) return err_out_of_range;
     const last_lba = (offset + @as(u64, len) - 1) / block_bytes;

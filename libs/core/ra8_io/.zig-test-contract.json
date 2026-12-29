@@ -16,7 +16,6 @@
     "src/ra8_io_i2c_bus_riic.zig",
     "src/ra8_io_log.zig",
     "src/ra8_io_netif.zig",
-    "src/ra8_io_netif_c6link.zig",
     "src/ra8_io_netif_net_pal.zig",
     "src/ra8_io_spi_bus.zig",
     "src/ra8_io_spi_bus_sci_spi.zig",
@@ -47,7 +46,6 @@
     "src/ra8_io_i2c_bus_riic.zig",
     "src/ra8_io_log.zig",
     "src/ra8_io_netif.zig",
-    "src/ra8_io_netif_c6link.zig",
     "src/ra8_io_netif_net_pal.zig",
     "src/ra8_io_spi_bus.zig",
     "src/ra8_io_spi_bus_sci_spi.zig",
@@ -65,7 +63,9 @@
     "tests/driver_stubs.zig",
     "src/fs_stubs.zig",
     "tests/netif_stubs.zig",
-    "tests/xspi_stubs.zig"
+    "tests/xspi_stubs.zig",
+    "src/err.zig",
+    "src/log.zig"
   ],
-  "minimum_tests": 221
+  "minimum_tests": 210
 }

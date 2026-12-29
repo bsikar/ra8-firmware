@@ -12,16 +12,27 @@ const std = @import("std");
 
 pub const Err = u16;
 pub const ok: Err = 0;
+pub const err_fail: Err = 0x101;
 pub const err_no_mem: Err = 0x102;
 pub const err_invalid_arg: Err = 0x103;
 pub const err_invalid_state: Err = 0x104;
 pub const err_invalid_size: Err = 0x105;
 pub const err_not_found: Err = 0x106;
 pub const err_not_supported: Err = 0x107;
+pub const err_timeout: Err = 0x108;
 pub const err_busy: Err = 0x109;
+pub const err_no_data: Err = 0x10A;
+pub const err_would_block: Err = 0x10B;
+pub const err_exists: Err = 0x10C;
 pub const err_not_initialized: Err = 0x10F;
+pub const err_not_empty: Err = 0x111;
 pub const err_access_denied: Err = 0x112;
+pub const err_hw_init_failed: Err = 0x201;
+pub const err_hw_error: Err = 0x204;
 pub const err_out_of_range: Err = 0x208;
+pub const err_comm_error: Err = 0x401;
+pub const err_protocol_error: Err = 0x406;
+pub const err_validation_failed: Err = 0x501;
 pub const err_null_ptr: Err = 0x504;
 
 /// Maximum portable path length including NUL: largest portable path including its NUL.

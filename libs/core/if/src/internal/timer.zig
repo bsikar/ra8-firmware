@@ -233,3 +233,280 @@ fn forwardCount(
     out.* = counts;
     return core.ok;
 }
+
+test "bind snapshots the backend's caps" {
+    const tmr = bound();
+    try std.testing.expect(tmr.bound);
+    try std.testing.expectEqual(@as(u32, 0xFFFF), tmr.caps.counter_max);
+    try std.testing.expectEqual(@as(u8, 2), tmr.caps.channel_count);
+}
+
+test "bind refuses a NULL handle or ops table" {
+    fake = .{};
+    var tmr: Timer = .{};
+    try std.testing.expectEqual(err_invalid_arg, abi.bind(null, &fake_ops, &fake));
+    try std.testing.expectEqual(err_invalid_arg, abi.bind(&tmr, null, &fake));
+    try std.testing.expect(!tmr.bound);
+}
+
+test "bind refuses any single unset op" {
+    inline for (@typeInfo(Iface).@"struct".field_names) |name| {
+        fake = .{};
+        var tmr: Timer = .{};
+        var partial = fake_ops;
+        @field(partial, name) = null;
+        try std.testing.expectEqual(err_invalid_arg, abi.bind(&tmr, &partial, &fake));
+        try std.testing.expect(!tmr.bound);
+    }
+}
+
+test "bind forwards a caps failure and stays unbound" {
+    fake = .{ .caps_err = err_backend };
+    var tmr: Timer = .{};
+    try std.testing.expectEqual(err_backend, abi.bind(&tmr, &fake_ops, &fake));
+    try std.testing.expect(!tmr.bound);
+}
+
+test "bind refuses a zero counter width or limit" {
+    var tmr: Timer = .{};
+    fake = .{};
+    fake.caps.counter_bits = 0;
+    try std.testing.expectEqual(err_invalid_state, abi.bind(&tmr, &fake_ops, &fake));
+    fake = .{};
+    fake.caps.counter_max = 0;
+    try std.testing.expectEqual(err_invalid_state, abi.bind(&tmr, &fake_ops, &fake));
+    try std.testing.expect(!tmr.bound);
+}
+
+test "a zeroed handle is an error return, not a jump through null" {
+    const tmr: Timer = .{};
+    var counts: u32 = 99;
+    try std.testing.expectEqual(err_not_initialized, abi.start(&tmr, ch0));
+    try std.testing.expectEqual(err_not_initialized, abi.open(&tmr, ch0, Mode.free_run, 10));
+    try std.testing.expectEqual(err_not_initialized, abi.read(&tmr, ch0, &counts));
+    try std.testing.expectEqual(@as(u32, 0), counts);
+    try std.testing.expectEqual(err_invalid_arg, abi.stop(null, ch0));
+}
+
+test "get_caps zeroes its output on an unbound handle" {
+    const tmr: Timer = .{};
+    var caps = Caps{ .channel_count = 9, .counter_bits = 9, .counter_max = 9, .has_capture = true, .has_one_shot = true };
+    try std.testing.expectEqual(err_not_initialized, abi.getCaps(&tmr, &caps));
+    try std.testing.expectEqual(@as(u32, 0), caps.counter_max);
+    try std.testing.expectEqual(err_invalid_arg, abi.getCaps(&tmr, null));
+}
+
+test "a channel the board does not carry is not_found on every op" {
+    const tmr = bound();
+    const missing = Ch{ .index = 2 };
+    var counts: u32 = 0;
+    try std.testing.expectEqual(err_not_found, abi.open(&tmr, missing, Mode.free_run, 10));
+    try std.testing.expectEqual(err_not_found, abi.close(&tmr, missing));
+    try std.testing.expectEqual(err_not_found, abi.start(&tmr, missing));
+    try std.testing.expectEqual(err_not_found, abi.stop(&tmr, missing));
+    try std.testing.expectEqual(err_not_found, abi.read(&tmr, missing, &counts));
+    try std.testing.expectEqual(err_not_found, abi.setPeriod(&tmr, missing, 10));
+    try std.testing.expectEqual(err_not_found, abi.captureRead(&tmr, missing, &counts));
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+}
+
+test "a period wider than the counter is refused, not truncated" {
+    const tmr = bound();
+    try std.testing.expectEqual(err_out_of_range, abi.open(&tmr, ch0, Mode.free_run, 0x10000));
+    try std.testing.expectEqual(err_out_of_range, abi.setPeriod(&tmr, ch0, 0x10000));
+    try std.testing.expectEqual(err_invalid_arg, abi.open(&tmr, ch0, Mode.free_run, 0));
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+    try std.testing.expectEqual(ok, abi.setPeriod(&tmr, ch1, 0xFFFF));
+    try std.testing.expectEqual(@as(u32, 0xFFFF), fake.last_period);
+}
+
+test "an unenumerated mode is an argument error" {
+    const tmr = bound();
+    try std.testing.expectEqual(err_invalid_arg, abi.open(&tmr, ch0, Mode.none, 10));
+    try std.testing.expectEqual(err_invalid_arg, abi.open(&tmr, ch0, Mode.count, 10));
+    try std.testing.expectEqual(err_invalid_arg, abi.open(&tmr, ch0, 0xFF, 10));
+}
+
+test "a valid mode the backend declared absent is not_supported" {
+    var tmr = bound();
+    tmr.caps.has_capture = false;
+    tmr.caps.has_one_shot = false;
+    try std.testing.expectEqual(err_not_supported, abi.open(&tmr, ch0, Mode.capture, 10));
+    try std.testing.expectEqual(err_not_supported, abi.open(&tmr, ch0, Mode.one_shot, 10));
+    try std.testing.expectEqual(ok, abi.open(&tmr, ch0, Mode.free_run, 10));
+    try std.testing.expectEqual(Mode.free_run, fake.last_mode);
+}
+
+test "start, stop and close forward the backend's answer" {
+    const tmr = bound();
+    try std.testing.expectEqual(ok, abi.start(&tmr, ch0));
+    try std.testing.expectEqual(ok, abi.stop(&tmr, ch0));
+    try std.testing.expectEqual(ok, abi.close(&tmr, ch0));
+    fake.op_err = err_backend;
+    try std.testing.expectEqual(err_backend, abi.start(&tmr, ch1));
+    try std.testing.expectEqual(@as(u32, 4), fake.calls);
+}
+
+test "read passes the count through, and zeroes it on failure" {
+    const tmr = bound();
+    var counts: u32 = 0;
+    try std.testing.expectEqual(ok, abi.read(&tmr, ch0, &counts));
+    try std.testing.expectEqual(@as(u32, 1234), counts);
+    fake.op_err = err_backend;
+    try std.testing.expectEqual(err_backend, abi.read(&tmr, ch0, &counts));
+    try std.testing.expectEqual(@as(u32, 0), counts);
+    try std.testing.expectEqual(err_invalid_arg, abi.read(&tmr, ch0, null));
+}
+
+test "capture_read answers declared-absent itself, before the backend" {
+    var tmr = bound();
+    var counts: u32 = 7;
+    tmr.caps.has_capture = false;
+    try std.testing.expectEqual(err_not_supported, abi.captureRead(&tmr, ch0, &counts));
+    try std.testing.expectEqual(@as(u32, 0), counts);
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+    tmr.caps.has_capture = true;
+    try std.testing.expectEqual(ok, abi.captureRead(&tmr, ch0, &counts));
+    try std.testing.expectEqual(@as(u32, 1234), counts);
+}
+
+test "take_wrap reports once, and writes false on every failure" {
+    const tmr = bound();
+    var wrapped = false;
+    try std.testing.expectEqual(ok, abi.takeWrap(&tmr, ch0, &wrapped));
+    try std.testing.expect(wrapped);
+    try std.testing.expectEqual(ok, abi.takeWrap(&tmr, ch0, &wrapped));
+    try std.testing.expect(!wrapped);
+    fake.wrapped = true;
+    fake.op_err = err_backend;
+    wrapped = true;
+    try std.testing.expectEqual(err_backend, abi.takeWrap(&tmr, ch0, &wrapped));
+    try std.testing.expect(!wrapped);
+    try std.testing.expectEqual(err_invalid_arg, abi.takeWrap(&tmr, ch0, null));
+}
+
+test "take_wrap guards answer before the backend" {
+    var tmr = bound();
+    var wrapped = true;
+    try std.testing.expectEqual(err_not_found, abi.takeWrap(&tmr, .{ .index = 200 }, &wrapped));
+    try std.testing.expect(!wrapped);
+    tmr.bound = false;
+    wrapped = true;
+    try std.testing.expectEqual(err_not_initialized, abi.takeWrap(&tmr, ch0, &wrapped));
+    try std.testing.expect(!wrapped);
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+}
+
+test "layouts match the header" {
+    try std.testing.expectEqual(@as(usize, 1), @sizeOf(Ch));
+    try std.testing.expectEqual(@as(usize, 12), @sizeOf(Caps));
+    try std.testing.expectEqual(@as(usize, 0), @offsetOf(Caps, "channel_count"));
+    try std.testing.expectEqual(@as(usize, 1), @offsetOf(Caps, "counter_bits"));
+    try std.testing.expectEqual(@as(usize, 4), @offsetOf(Caps, "counter_max"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(Caps, "has_capture"));
+    try std.testing.expectEqual(@as(usize, 9), @offsetOf(Caps, "has_one_shot"));
+    try std.testing.expectEqual(@as(usize, 9 * @sizeOf(usize)), @sizeOf(Iface));
+    try std.testing.expectEqual(2 * @sizeOf(usize), @offsetOf(Timer, "caps"));
+    try std.testing.expectEqual(2 * @sizeOf(usize) + 12, @offsetOf(Timer, "bound"));
+}
+
+const abi = @This();
+
+const ok = core.ok;
+const err_invalid_arg = core.err_invalid_arg;
+const err_invalid_state = core.err_invalid_state;
+const err_not_found = core.err_not_found;
+const err_not_supported = core.err_not_supported;
+const err_not_initialized = core.err_not_initialized;
+const err_out_of_range = core.err_out_of_range;
+const err_backend = core.err_hw_init_failed;
+
+const ch0 = Ch{ .index = 0 };
+const ch1 = Ch{ .index = 1 };
+
+const Fake = struct {
+    caps: Caps = .{
+        .channel_count = 2,
+        .counter_bits = 16,
+        .counter_max = 0xFFFF,
+        .has_capture = true,
+        .has_one_shot = true,
+    },
+    caps_err: u16 = ok,
+    op_err: u16 = ok,
+    counts: u32 = 1234,
+    calls: u32 = 0,
+    last_mode: u8 = 0,
+    last_period: u32 = 0,
+    wrapped: bool = true,
+};
+
+var fake: Fake = .{};
+
+fn state(ctx: ?*anyopaque) *Fake {
+    return @ptrCast(@alignCast(ctx.?));
+}
+
+fn fakeCaps(ctx: ?*anyopaque, out: ?*Caps) u16 {
+    const s = state(ctx);
+    if (s.caps_err != ok) return s.caps_err;
+    out.?.* = s.caps;
+    return ok;
+}
+
+fn fakeOpen(ctx: ?*anyopaque, _: Ch, mode: u8, period: u32) u16 {
+    const s = state(ctx);
+    s.calls += 1;
+    s.last_mode = mode;
+    s.last_period = period;
+    return s.op_err;
+}
+
+fn fakeCh(ctx: ?*anyopaque, _: Ch) u16 {
+    const s = state(ctx);
+    s.calls += 1;
+    return s.op_err;
+}
+
+fn fakePeriod(ctx: ?*anyopaque, _: Ch, period: u32) u16 {
+    const s = state(ctx);
+    s.calls += 1;
+    s.last_period = period;
+    return s.op_err;
+}
+
+fn fakeRead(ctx: ?*anyopaque, _: Ch, out: ?*u32) u16 {
+    const s = state(ctx);
+    s.calls += 1;
+    if (s.op_err != ok) return s.op_err;
+    out.?.* = s.counts;
+    return ok;
+}
+
+fn fakeWrap(ctx: ?*anyopaque, _: Ch, out: ?*bool) u16 {
+    const s = state(ctx);
+    s.calls += 1;
+    if (s.op_err != ok) return s.op_err;
+    out.?.* = s.wrapped;
+    s.wrapped = false;
+    return ok;
+}
+
+const fake_ops = Iface{
+    .get_caps = fakeCaps,
+    .open = fakeOpen,
+    .close = fakeCh,
+    .start = fakeCh,
+    .stop = fakeCh,
+    .read = fakeRead,
+    .set_period = fakePeriod,
+    .capture_read = fakeRead,
+    .take_wrap = fakeWrap,
+};
+
+fn bound() Timer {
+    fake = .{};
+    var tmr: Timer = .{};
+    std.debug.assert(abi.bind(&tmr, &fake_ops, &fake) == ok);
+    return tmr;
+}

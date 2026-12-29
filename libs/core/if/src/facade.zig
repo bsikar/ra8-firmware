@@ -11,10 +11,10 @@
 //! The installed `if` archive is unchanged; this file is a module root for
 //! consumers that compose the facades in Zig, not a new artifact.
 
-pub const clock = @import("fw_if_clock.zig");
-pub const rng = @import("fw_if_rng.zig");
-pub const gpio = @import("fw_if_gpio.zig");
-pub const uart = @import("fw_if_uart.zig");
+pub const clock = api.clock;
+pub const rng = api.rng;
+pub const gpio = api.gpio;
+pub const uart = api.uart;
 pub const i2c_bus_ops = @import("i2c_bus_ops.zig");
 pub const spi_bus_ops = @import("spi_bus_ops.zig");
 pub const blockdev = @import("blockdev.zig");

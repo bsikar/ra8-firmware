@@ -8,6 +8,7 @@
 //! opaque handles, so ra8_io still does not import it.
 
 const io_hooks = @import("io_hooks.zig");
+const io_log = @import("log.zig");
 const std = @import("std");
 const ns = @import("ra8_io_vfs_namespace.zig");
 
@@ -57,12 +58,6 @@ comptime {
 const H = ?*anyopaque;
 const Path = [*:0]const u8;
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
 fn ra8_fs_probe(backend: *const anyopaque, out_type: *i32) u16 {
     return io_hooks.fs.probe(backend, out_type);
 }
@@ -121,15 +116,10 @@ fn ra8_fs_free_space(mount: H, out: *anyopaque) u16 {
     return io_hooks.fs.free_space(mount, out);
 }
 
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
 fn logged(rc: u16, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+    io_log.emitError(tag, message);
+    io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     return rc;
 }
 
@@ -321,7 +311,7 @@ fn validateCaps(f: *const Format) u16 {
 }
 
 fn requireOp(raw: ?*const anyopaque, comptime message: [*:0]const u8) u16 {
-    return if (raw == null) nullPtr(message) else ok;
+    return if (raw == null) io_log.nullPtr(tag, message) else ok;
 }
 
 fn validateRequiredOps(f: *const Format) u16 {
@@ -335,11 +325,11 @@ fn validateRequiredOps(f: *const Format) u16 {
         requireOp(o.read, "read must not be nullptr"),
     };
     for (group1) |e| if (e != ok) return logged(e, "missing mandatory operation");
-    if (o.seek == null) return nullPtr("seek must not be nullptr");
-    if (o.tell == null) return nullPtr("tell must not be nullptr");
-    if (o.size == null) return nullPtr("size must not be nullptr");
-    if (o.stat == null) return nullPtr("stat must not be nullptr");
-    if (o.listdir == null) return nullPtr("listdir must not be nullptr");
+    if (o.seek == null) return io_log.nullPtr(tag, "seek must not be nullptr");
+    if (o.tell == null) return io_log.nullPtr(tag, "tell must not be nullptr");
+    if (o.size == null) return io_log.nullPtr(tag, "size must not be nullptr");
+    if (o.stat == null) return io_log.nullPtr(tag, "stat must not be nullptr");
+    if (o.listdir == null) return io_log.nullPtr(tag, "listdir must not be nullptr");
     return ok;
 }
 
@@ -353,9 +343,9 @@ pub fn ra8_io_fsfmt_init() u16 {
 }
 
 pub fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
-    const f = fmt orelse return nullPtr("fmt must not be nullptr");
-    if (f.name == null) return nullPtr("fmt->name must not be nullptr");
-    if (@intFromPtr(f.ops) == 0) return nullPtr("fmt->ops must not be nullptr");
+    const f = fmt orelse return io_log.nullPtr(tag, "fmt must not be nullptr");
+    if (f.name == null) return io_log.nullPtr(tag, "fmt->name must not be nullptr");
+    if (@intFromPtr(f.ops) == 0) return io_log.nullPtr(tag, "fmt->ops must not be nullptr");
     var e = validateRequiredOps(f);
     if (e != ok) return logged(e, "missing mandatory operation");
     e = validateCaps(f);
@@ -367,7 +357,7 @@ pub fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
 }
 
 pub fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     if (fs_type == fs_type_exfat) {
         o.* = &fmt_exfat;
         return ok;
@@ -383,8 +373,8 @@ pub fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
 const ProbeFn = *align(1) const fn (*const anyopaque) bool;
 
 pub fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
-    const b = backend orelse return nullPtr("backend must not be nullptr");
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const b = backend orelse return io_log.nullPtr(tag, "backend must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     o.* = null;
     for (reg[0..count]) |f| {
         const probe_raw = f.ops.probe orelse continue;

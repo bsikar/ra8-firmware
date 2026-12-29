@@ -5,14 +5,15 @@
 //! across logging, filesystem, HAL buses, storage drivers, network drivers,
 //! and VFS compression with injectable Zig function pointers. Defaults bind
 //! directly to the real pure-Zig platform modules (`fw_core`, `fw_fs`,
-//! `ra8_hal`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `fw_c6link`, `ra8_net_pal`)
+//! `ra8_hal`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `ra8_net_pal`)
 //! when built in the workspace (`io_options.has_io_platform == true`).
 
 const io_options = @import("io_options");
+const io_err = @import("err.zig");
 const has_platform = io_options.has_io_platform;
 
-pub const err_not_supported: u16 = 0x107;
-pub const err_ok: u16 = 0;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_ok: u16 = io_err.ok;
 
 pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
@@ -255,20 +256,6 @@ pub const NetPalHooks = struct {
     }
 };
 
-pub const C6LinkHooks = struct {
-    eth_send: *const fn (?*anyopaque, ?[*]const u8, u16) u16 = defaultSend,
-    poll: *const fn (?*anyopaque, u16, ?*anyopaque) u16 = defaultPoll,
-
-    fn defaultSend(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
-        if (comptime has_platform) return @import("fw_c6link").abi.fw_c6link_eth_send(link, frame, len);
-        return err_not_supported;
-    }
-    fn defaultPoll(link: ?*anyopaque, max_tx: u16, stats: ?*anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_c6link").abi.fw_c6link_poll(link, max_tx, stats);
-        return err_not_supported;
-    }
-};
-
 pub const SdSpiHooks = struct {
     read_blocks: *const fn (u32, [*]u8, u32) u16 = defaultRead,
     write_blocks: *const fn (u32, [*]const u8, u32) u16 = defaultWrite,
@@ -389,7 +376,6 @@ pub var sci_spi: SciSpiHooks = .{};
 pub var uart: UartHooks = .{};
 pub var usbcdc: UsbCdcHooks = .{};
 pub var net_pal: NetPalHooks = .{};
-pub var c6link: C6LinkHooks = .{};
 pub var sdspi: SdSpiHooks = .{};
 pub var sdhi: SdhiHooks = .{};
 pub var xspi: XspiHooks = .{};
@@ -399,7 +385,6 @@ pub var sdram: SdramHooks = .{};
 pub var vfs_compress: VfsCompressHooks = .{};
 
 pub var net_pal_bound: bool = false;
-pub var c6link_bound: bool = false;
 pub var usbcdc_bound: bool = false;
 pub var sdspi_bound: bool = false;
 
@@ -413,7 +398,6 @@ pub fn resetAll() void {
     uart = .{};
     usbcdc = .{};
     net_pal = .{};
-    c6link = .{};
     sdspi = .{};
     sdhi = .{};
     xspi = .{};
@@ -422,7 +406,6 @@ pub fn resetAll() void {
     sdram = .{};
     vfs_compress = .{};
     net_pal_bound = false;
-    c6link_bound = false;
     usbcdc_bound = false;
     sdspi_bound = false;
 }

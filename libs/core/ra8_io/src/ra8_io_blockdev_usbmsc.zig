@@ -7,15 +7,17 @@
 //! READ CAPACITY(10).
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const std = @import("std");
 
 const tag = "ra8_io_blockdev_usbmsc";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_not_supported: u16 = 0x107;
-pub const err_out_of_range: u16 = 0x208;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_out_of_range: u16 = io_err.out_of_range;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_io_blockdev: ra8_io_block_size_bytes, ra8_io_erase_value_zero.
 pub const block_bytes: u32 = 512;
@@ -54,14 +56,6 @@ fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, inp: ?[*]const u8) u16 {
 fn ra8_usb_hmsc_read_capacity(lun: u8, bc: *u32, bs: *u32) u16 {
     return io_hooks.usbmsc.read_capacity(lun, bc, bs);
 }
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
 
 fn stateOf(ctx: ?*const anyopaque) ?*const State {
     return @ptrCast(ctx);
@@ -72,22 +66,22 @@ fn rangeWraps(lba: u32, count: u32) bool {
 }
 
 fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
-    const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
-    if (buf == null) return nullPtr("buf must not be nullptr");
+    const st = stateOf(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    if (buf == null) return io_log.nullPtr(tag, "buf must not be nullptr");
     if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_read10(st.lun, lba, @intCast(count), buf);
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
-    const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
-    if (buf == null) return nullPtr("buf must not be nullptr");
+    const st = stateOf(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    if (buf == null) return io_log.nullPtr(tag, "buf must not be nullptr");
     if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_write10(st.lun, lba, @intCast(count), buf);
 }
 
 fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
-    const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const st = stateOf(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     var blocks: u32 = 0;
     var block_size: u32 = 0;
     const rc = ra8_usb_hmsc_read_capacity(st.lun, &blocks, &block_size);
@@ -108,8 +102,8 @@ fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
 pub const iface = Iface{ .read = &read, .write = &write, .erase = null, .get_caps = &getCaps, .sync = null };
 
 pub fn ra8_io_blockdev_usbmsc_init(bd: ?*Bd, state: ?*State, lun: u8) u16 {
-    const b = bd orelse return nullPtr("bd must not be nullptr");
-    const s = state orelse return nullPtr("state must not be nullptr");
+    const b = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
+    const s = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
     if (lun > max_lun) return err_out_of_range;
     s.lun = lun;
     b.iface = &iface;
@@ -132,7 +126,7 @@ const unit_tests = struct {
     const ut_Caps = usbmsc.Caps;
     const ut_State = usbmsc.State;
 
-    const err_timeout: u16 = 0x10A;
+    const err_timeout: u16 = io_err.no_data;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

@@ -8,6 +8,8 @@
 //! ra8_io_blockdev_sdspi, which is deleted.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev_sdspi";
@@ -30,16 +32,10 @@ fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) u16 {
 fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u16 {
     return io_hooks.sdspi.get_capacity(out_blocks);
 }
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
 
 fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const dst = buf orelse {
-        ra8_log_emit_error(tag, "buf must not be nullptr");
+        io_log.emitError(tag, "buf must not be nullptr");
         return err_null_ptr;
     };
     return ra8_sdmmc_spi_read_blocks(lba, dst, count);
@@ -47,7 +43,7 @@ fn read(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
 
 fn write(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const src = buf orelse {
-        ra8_log_emit_error(tag, "buf must not be nullptr");
+        io_log.emitError(tag, "buf must not be nullptr");
         return err_null_ptr;
     };
     return ra8_sdmmc_spi_write_blocks(lba, src, count);
@@ -59,14 +55,14 @@ fn erase(_: ?*anyopaque, lba: u32, count: u32) u16 {
 
 fn getCaps(_: ?*const anyopaque, out: ?*Caps) u16 {
     const caps = out orelse {
-        ra8_log_emit_error(tag, "out must not be nullptr");
+        io_log.emitError(tag, "out must not be nullptr");
         return err_null_ptr;
     };
     var blocks: u32 = 0;
     const rc = ra8_sdmmc_spi_get_capacity(&blocks);
     if (rc != ok) {
-        ra8_log_emit_error(tag, "sd capacity");
-        ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+        io_log.emitError(tag, "sd capacity");
+        io_log.emitErrorVal(tag, "Error", @as(u32, rc));
         return rc;
     }
     caps.* = .{
@@ -91,7 +87,7 @@ pub const iface: Iface = .{
 
 pub fn ra8_io_blockdev_sdspi_init(bd: ?*Device) u16 {
     const device = bd orelse {
-        ra8_log_emit_error(tag, "bd must not be nullptr");
+        io_log.emitError(tag, "bd must not be nullptr");
         return err_null_ptr;
     };
     device.* = .{ .iface = &iface, .ctx = null };
@@ -112,7 +108,7 @@ const unit_tests = struct {
     const sdspi = io.blockdev_sdspi;
     const log = io.log;
 
-    const err_io: u16 = 0x10A;
+    const err_io: u16 = io_err.no_data;
 
     var read_calls: u32 = 0;
     var write_calls: u32 = 0;

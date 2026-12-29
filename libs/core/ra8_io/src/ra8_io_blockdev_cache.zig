@@ -5,8 +5,9 @@
 //! sector cache wrapped around another block device. Reads fill a victim
 //! slot on a miss; writes go to the backend first, then refresh the cache.
 
-const io_hooks = @import("io_hooks.zig");
 const std = @import("std");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 const io_blockdev = @import("ra8_io_blockdev.zig");
 
@@ -15,8 +16,8 @@ const tag = "ra8_io_blockdev_cache";
 /// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
 pub const err_null_ptr = sdhi.err_null_ptr;
-pub const err_invalid_size: u16 = 0x105;
-pub const err_out_of_range: u16 = 0x208;
+pub const err_invalid_size: u16 = io_err.invalid_size;
+pub const err_out_of_range: u16 = io_err.out_of_range;
 
 pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
@@ -46,23 +47,11 @@ comptime {
     if (@offsetOf(State, "n_slots") != 3 * @sizeOf(usize)) @compileError("cache state layout drifted");
 }
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 /// RA8_RETURN_ON_ERROR's logging: the message, then "Error" with the code.
 fn logged(rc: u16, message: [*:0]const u8) u16 {
     if (rc != ok) {
-        ra8_log_emit_error(tag, message);
-        ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+        io_log.emitError(tag, message);
+        io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     }
     return rc;
 }
@@ -136,8 +125,8 @@ fn writeBlock(st: *State, lba: u32, src: []const u8) u16 {
 }
 
 fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
-    const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
-    const out = buf orelse return nullPtr("buf must not be nullptr");
+    const st: *State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
+    const out = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     if (rangeWraps(lba, count)) return err_out_of_range;
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -149,8 +138,8 @@ fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
 }
 
 fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
-    const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
-    const in = buf orelse return nullPtr("buf must not be nullptr");
+    const st: *State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
+    const in = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     if (rangeWraps(lba, count)) return err_out_of_range;
     var i: u32 = 0;
     while (i < count) : (i += 1) {
@@ -162,7 +151,7 @@ fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
 }
 
 fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
-    const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
+    const st: *State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
     if (rangeWraps(lba, count)) return err_out_of_range;
     const rc = io_blockdev.ra8_io_blockdev_erase(st.under, lba, count);
     if (logged(rc, "backend erase") != ok) return rc;
@@ -173,13 +162,13 @@ fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
 }
 
 fn cacheGetCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
-    const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
-    if (out == null) return nullPtr("out must not be nullptr");
+    const st: *const State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
+    if (out == null) return io_log.nullPtr(tag, "out must not be nullptr");
     return io_blockdev.ra8_io_blockdev_get_caps(st.under, out);
 }
 
 fn cacheSync(ctx: ?*anyopaque) u16 {
-    const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
+    const st: *const State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
     return io_blockdev.ra8_io_blockdev_sync(st.under);
 }
 
@@ -199,11 +188,11 @@ pub fn ra8_io_blockdev_cache_init(
     slots: ?[*]Slot,
     n_slots: u32,
 ) u16 {
-    const dev = bd orelse return nullPtr("bd must not be nullptr");
-    const st = state orelse return nullPtr("state must not be nullptr");
-    if (under == null) return nullPtr("under must not be nullptr");
-    if (data == null) return nullPtr("data must not be nullptr");
-    const sl = slots orelse return nullPtr("slots must not be nullptr");
+    const dev = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
+    const st = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
+    if (under == null) return io_log.nullPtr(tag, "under must not be nullptr");
+    if (data == null) return io_log.nullPtr(tag, "data must not be nullptr");
+    const sl = slots orelse return io_log.nullPtr(tag, "slots must not be nullptr");
     if (n_slots == 0) return err_invalid_size;
     st.* = .{ .under = under, .data = data, .slots = sl, .n_slots = n_slots, .clock = 0, .hits = 0, .misses = 0 };
     for (sl[0..n_slots]) |*s| s.* = .{ .lba = 0, .last_use = 0, .valid = false };
@@ -213,7 +202,7 @@ pub fn ra8_io_blockdev_cache_init(
 }
 
 pub fn ra8_io_blockdev_cache_stats(state: ?*const State, out_hits: ?*u32, out_misses: ?*u32) u16 {
-    const st = state orelse return nullPtr("state must not be nullptr");
+    const st = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
     if (out_hits) |h| h.* = st.hits;
     if (out_misses) |m| m.* = st.misses;
     return ok;
@@ -232,7 +221,7 @@ const unit_tests = struct {
     const cache = io.blockdev_cache;
     const log = io.log;
 
-    const err_io: u16 = 0x401;
+    const err_io: u16 = io_err.comm_error;
     const blocks: u32 = 8;
 
     var errors_logged: u32 = 0;
