@@ -339,7 +339,7 @@ fn ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
 
 fn ra8_io_vfs_listdir(
     path: [*:0]const u8,
-    cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
+    cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void,
     ctx: ?*anyopaque,
 ) u16 {
     record(&fake_last_path, path);

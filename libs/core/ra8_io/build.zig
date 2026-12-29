@@ -144,6 +144,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    test_root.addImport("io_options", io_opts_mod);
     test_root.addImport("fw_if", fw_if_mod);
     test_root.addImport("ra8_sdmmc_spi", sdmmc_mod);
     test_root.addImport("ra8_usb_pal", usb_pal_mod);

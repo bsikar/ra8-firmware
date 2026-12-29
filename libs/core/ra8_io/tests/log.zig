@@ -28,7 +28,7 @@ const ra8_io_log_attach = io.log.ra8_io_log_attach;
 const ra8_io_log_detach = io.log.ra8_io_log_detach;
 
 /// Capturing sink bound through the real ra8_io_stream_write.
-fn captureWrite(_: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn captureWrite(_: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     for (buf.?[0..len]) |byte| {
         written[written_len] = byte;
         written_len += 1;

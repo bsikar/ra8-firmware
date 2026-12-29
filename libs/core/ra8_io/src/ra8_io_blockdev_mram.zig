@@ -101,7 +101,7 @@ fn state(ctx: ?*anyopaque) ?*const State {
     return @ptrCast(@alignCast(ctx orelse return null));
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const b = bounds(st, lba, count);
@@ -117,7 +117,7 @@ fn writable(st: *const State, lba: u32, count: u32) u16 {
     return bounds(st, lba, count);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const b = writable(st, lba, count);
@@ -137,7 +137,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
     return ok;
 }
 
-fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const b = writable(st, lba, count);
     if (b != ok) return b;
@@ -155,7 +155,7 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     return ok;
 }
 
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const caps = out orelse return nullPtr("out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));

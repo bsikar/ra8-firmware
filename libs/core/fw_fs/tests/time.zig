@@ -88,13 +88,13 @@ test "exfat_pack shares the date half and honours the offset only when real" {
     try expectEqual(@as(u8, c.fs_utc_unknown), epoch.utc);
 }
 
-fn fixed_now(ctx: ?*anyopaque, out: *c.FsDateTime) callconv(.c) u16 {
+fn fixed_now(ctx: ?*anyopaque, out: *c.FsDateTime) u16 {
     _ = ctx;
     out.* = dt(2026, 11, 4, 15, 30, 0, 0, 330);
     return c.ra8_ok;
 }
 
-fn failing_now(ctx: ?*anyopaque, out: *c.FsDateTime) callconv(.c) u16 {
+fn failing_now(ctx: ?*anyopaque, out: *c.FsDateTime) u16 {
     _ = ctx;
     _ = out;
     return c.ra8_err_not_found;

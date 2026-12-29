@@ -18,7 +18,7 @@ pub const err_null_ptr: u16 = 0x504;
 pub const Stream = @import("ra8_io_types.zig").stream.Stream;
 
 /// ::ra8_log_byte_sink_fn_t.
-pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
+pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
 fn ra8_log_set_byte_sink(s: ?ByteSink, c: ?*anyopaque) void {
     io_hooks.log.set_byte_sink(s, c);
@@ -29,7 +29,7 @@ fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
 
 /// Best-effort byte sink: a write error is dropped so a failing log
 /// destination never reaches the logging call site.
-fn logByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logByte(ctx: ?*anyopaque, byte: u8) void {
     const stream: *Stream = @ptrCast(@alignCast(ctx orelse return));
     const one = [1]u8{byte};
     _ = io_stream.ra8_io_stream_write(stream, &one, 1, null);

@@ -26,7 +26,7 @@ fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
 }
 fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 
-fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     backend_reads += 1;
     if (fail) {
         if (scribble_on_fail) @memset(buf.?[0 .. count * 512], 0xEE);
@@ -36,24 +36,24 @@ fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     @memcpy(buf.?[0 .. count * 512], disk[at .. at + count * 512]);
     return 0;
 }
-fn ramWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn ramWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     backend_writes += 1;
     if (fail) return err_io;
     const at = @as(usize, lba) * 512;
     @memcpy(disk[at .. at + count * 512], buf.?[0 .. count * 512]);
     return 0;
 }
-fn ramErase(_: ?*anyopaque, _: u32, _: u32) callconv(.c) u16 {
+fn ramErase(_: ?*anyopaque, _: u32, _: u32) u16 {
     backend_erases += 1;
     return if (fail) err_io else 0;
 }
-fn ramCaps(_: ?*const anyopaque, out: ?*cache.Caps) callconv(.c) u16 {
+fn ramCaps(_: ?*const anyopaque, out: ?*cache.Caps) u16 {
     out.?.* = cache.Caps{};
     out.?.block_count = blocks;
     out.?.logical_block_bytes = 512;
     return 0;
 }
-fn ramSync(_: ?*anyopaque) callconv(.c) u16 {
+fn ramSync(_: ?*anyopaque) u16 {
     syncs += 1;
     return 0;
 }

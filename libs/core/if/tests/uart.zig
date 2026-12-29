@@ -49,7 +49,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeConfigure(ctx: ?*anyopaque, uart: u8, cfg: Config) callconv(.c) u16 {
+fn fakeConfigure(ctx: ?*anyopaque, uart: u8, cfg: Config) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_uart = uart;
@@ -57,7 +57,7 @@ fn fakeConfigure(ctx: ?*anyopaque, uart: u8, cfg: Config) callconv(.c) u16 {
     return state.configure_err;
 }
 
-fn fakeWrite(ctx: ?*anyopaque, uart: u8, bytes: ?[*]const u8, len: usize) callconv(.c) u16 {
+fn fakeWrite(ctx: ?*anyopaque, uart: u8, bytes: ?[*]const u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_uart = uart;
@@ -71,7 +71,7 @@ fn fakeWrite(ctx: ?*anyopaque, uart: u8, bytes: ?[*]const u8, len: usize) callco
     return ok;
 }
 
-fn fakeRead(ctx: ?*anyopaque, uart: u8, out: ?[*]u8, len: usize, out_count: ?*usize) callconv(.c) u16 {
+fn fakeRead(ctx: ?*anyopaque, uart: u8, out: ?[*]u8, len: usize, out_count: ?*usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_uart = uart;

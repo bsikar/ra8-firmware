@@ -17,8 +17,8 @@ const Err = core.Err;
 
 /// `fw_rng_iface_t`: the two ops a chip binding fills.
 pub const Iface = extern struct {
-    fill: ?*const fn (?*anyopaque, ?[*]u8, usize) callconv(.c) Err,
-    ready: ?*const fn (?*anyopaque, ?*bool) callconv(.c) Err,
+    fill: ?*const fn (?*anyopaque, ?[*]u8, usize) Err,
+    ready: ?*const fn (?*anyopaque, ?*bool) Err,
 };
 
 /// `fw_rng_t`: the caller-owned binding handle.

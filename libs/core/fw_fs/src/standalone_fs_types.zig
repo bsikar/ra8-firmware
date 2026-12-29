@@ -89,7 +89,7 @@ pub const FsStat = extern struct {
     attr: u8 = 0,
     is_directory: bool = false,
 };
-pub const FsListDirCb = ?*const fn (name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void;
+pub const FsListDirCb = ?*const fn (name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void;
 pub const ra8_fs_partition_auto: u8 = 255;
 pub const fs_free_unknown: u32 = 4294967295;
 pub const fs_alloc_slots: u32 = 2;
@@ -500,10 +500,10 @@ pub const ra8_fs_attr_system: u8 = 0x04;
 pub const fs_time_epoch_fat_date: u16 = 0x0021;
 
 pub const FsBackend = extern struct {
-    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) Ra8Err = null,
-    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) Ra8Err = null,
-    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) Ra8Err = null,
-    erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) Ra8Err = null,
+    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) Ra8Err = null,
+    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) Ra8Err = null,
+    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) Ra8Err = null,
+    erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 pub const FsMount = extern struct {
@@ -551,7 +551,7 @@ pub const FsFile = extern struct {
     dirty: bool = false,
 };
 pub const FsClock = extern struct {
-    now: ?*const fn (ctx: ?*anyopaque, out: *FsDateTime) callconv(.c) Ra8Err = null,
+    now: ?*const fn (ctx: ?*anyopaque, out: *FsDateTime) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 pub const LfnState = extern struct {

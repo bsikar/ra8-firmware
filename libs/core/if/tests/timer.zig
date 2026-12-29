@@ -54,14 +54,14 @@ fn state(ctx: ?*anyopaque) *Fake {
     return @ptrCast(@alignCast(ctx.?));
 }
 
-fn fakeCaps(ctx: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn fakeCaps(ctx: ?*anyopaque, out: ?*Caps) u16 {
     const s = state(ctx);
     if (s.caps_err != ok) return s.caps_err;
     out.?.* = s.caps;
     return ok;
 }
 
-fn fakeOpen(ctx: ?*anyopaque, _: Ch, mode: u8, period: u32) callconv(.c) u16 {
+fn fakeOpen(ctx: ?*anyopaque, _: Ch, mode: u8, period: u32) u16 {
     const s = state(ctx);
     s.calls += 1;
     s.last_mode = mode;
@@ -69,20 +69,20 @@ fn fakeOpen(ctx: ?*anyopaque, _: Ch, mode: u8, period: u32) callconv(.c) u16 {
     return s.op_err;
 }
 
-fn fakeCh(ctx: ?*anyopaque, _: Ch) callconv(.c) u16 {
+fn fakeCh(ctx: ?*anyopaque, _: Ch) u16 {
     const s = state(ctx);
     s.calls += 1;
     return s.op_err;
 }
 
-fn fakePeriod(ctx: ?*anyopaque, _: Ch, period: u32) callconv(.c) u16 {
+fn fakePeriod(ctx: ?*anyopaque, _: Ch, period: u32) u16 {
     const s = state(ctx);
     s.calls += 1;
     s.last_period = period;
     return s.op_err;
 }
 
-fn fakeRead(ctx: ?*anyopaque, _: Ch, out: ?*u32) callconv(.c) u16 {
+fn fakeRead(ctx: ?*anyopaque, _: Ch, out: ?*u32) u16 {
     const s = state(ctx);
     s.calls += 1;
     if (s.op_err != ok) return s.op_err;
@@ -90,7 +90,7 @@ fn fakeRead(ctx: ?*anyopaque, _: Ch, out: ?*u32) callconv(.c) u16 {
     return ok;
 }
 
-fn fakeWrap(ctx: ?*anyopaque, _: Ch, out: ?*bool) callconv(.c) u16 {
+fn fakeWrap(ctx: ?*anyopaque, _: Ch, out: ?*bool) u16 {
     const s = state(ctx);
     s.calls += 1;
     if (s.op_err != ok) return s.op_err;

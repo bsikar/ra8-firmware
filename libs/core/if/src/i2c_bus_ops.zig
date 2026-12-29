@@ -11,14 +11,14 @@ pub const WriteFn = *const fn (
     data: ?[*]const u8,
     len: u32,
     send_stop: bool,
-) callconv(.c) u16;
+) u16;
 
 pub const ReadFn = *const fn (
     ctx: ?*anyopaque,
     addr: u8,
     data: ?[*]u8,
     len: u32,
-) callconv(.c) u16;
+) u16;
 
 pub const TransferFn = *const fn (
     ctx: ?*anyopaque,
@@ -27,7 +27,7 @@ pub const TransferFn = *const fn (
     wr_len: u32,
     rd: ?[*]u8,
     rd_len: u32,
-) callconv(.c) u16;
+) u16;
 
 /// ABI layout of `ra8_i2c_bus_ops_t`: write, read, transfer, ctx.
 pub const BusOps = extern struct {

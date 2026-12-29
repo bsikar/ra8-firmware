@@ -36,9 +36,9 @@ pub const Module = extern struct {
 
 /// `fw_clock_iface_t`: the narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
-    rate_for: ?*const fn (?*anyopaque, Module, ?*u32) callconv(.c) Err,
-    set_gate: ?*const fn (?*anyopaque, Module, bool) callconv(.c) Err,
-    has_module: ?*const fn (?*anyopaque, Module, ?*bool) callconv(.c) Err,
+    rate_for: ?*const fn (?*anyopaque, Module, ?*u32) Err,
+    set_gate: ?*const fn (?*anyopaque, Module, bool) Err,
+    has_module: ?*const fn (?*anyopaque, Module, ?*bool) Err,
 };
 
 /// `fw_clock_t`: the caller-owned binding handle.

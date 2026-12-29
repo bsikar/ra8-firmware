@@ -91,7 +91,7 @@ pub const fs_type_exfat: u8 = @backingInt(FsType.exfat);
 
 pub const File = opaque {};
 
-pub const LockFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+pub const LockFn = *const fn (ctx: ?*anyopaque) void;
 
 pub const Lock = extern struct {
     acquire: ?LockFn = null,
@@ -100,10 +100,10 @@ pub const Lock = extern struct {
 };
 
 pub const Backend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) callconv(.c) u16 = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) callconv(.c) u16 = null,
-    get_capacity: ?*const fn (?*anyopaque, *u64, *u32) callconv(.c) u16 = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
+    read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) u16 = null,
+    write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) u16 = null,
+    get_capacity: ?*const fn (?*anyopaque, *u64, *u32) u16 = null,
+    erase_blocks: ?*const fn (?*anyopaque, u64, u64) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -163,28 +163,28 @@ pub const BlockDevice = struct {
     /// Adapt a `BlockDevice` into the C-ABI `Backend` struct for mounting.
     pub fn asBackend(self: *const BlockDevice) Backend {
         const Bridge = struct {
-            fn readBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+            fn readBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
                 const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
                 const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
                 const bytes = @as(usize, count) * @as(usize, geom.block_size);
                 dev.vtable.readBlocks(dev.ptr, lba, count, buf[0..bytes]) catch |e| return toCode(e);
                 return types.ra8_ok;
             }
-            fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+            fn writeBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
                 const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
                 const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
                 const bytes = @as(usize, count) * @as(usize, geom.block_size);
                 dev.vtable.writeBlocks(dev.ptr, lba, count, buf[0..bytes]) catch |e| return toCode(e);
                 return types.ra8_ok;
             }
-            fn getCapacity(ctx: ?*anyopaque, out_count: *u64, out_size: *u32) callconv(.c) u16 {
+            fn getCapacity(ctx: ?*anyopaque, out_count: *u64, out_size: *u32) u16 {
                 const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
                 const geom = dev.vtable.getGeometry(dev.ptr) catch |e| return toCode(e);
                 out_count.* = geom.block_count;
                 out_size.* = geom.block_size;
                 return types.ra8_ok;
             }
-            fn eraseBlocks(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) u16 {
+            fn eraseBlocks(ctx: ?*anyopaque, lba: u64, count: u64) u16 {
                 const dev: *const BlockDevice = @ptrCast(@alignCast(ctx orelse return types.ra8_err_null_ptr));
                 const op = dev.vtable.eraseBlocks orelse return types.ra8_err_not_supported;
                 op(dev.ptr, lba, count) catch |e| return toCode(e);
@@ -337,7 +337,7 @@ pub const abi = struct {
     pub fn ra8_fs_rmdir(handle: ?*const anyopaque, path: ?[*:0]const u8) Err {
         return fs_dirmk.ra8_fs_rmdir(@ptrCast(@alignCast(handle)), path);
     }
-    pub fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) Err {
+    pub fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) Err {
         return fat_dir.ra8_fs_listdir(@ptrCast(@alignCast(handle)), path, cb, ctx);
     }
     pub fn ra8_fs_dir_open(handle: ?*anyopaque, path: ?[*:0]const u8, directory_opt: ?*align(1) types.FsDir) Err {

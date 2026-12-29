@@ -58,7 +58,7 @@ fn missing(message: [*:0]const u8) u16 {
 /// The link's rx sink: stage one frame, or count a drop on a full ring.
 /// The co-processor send path has no back-pressure, so a full ring must
 /// never block the pump.
-pub fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) void {
     const b: *Ctx = @ptrCast(@alignCast(cb_ctx orelse return));
     const f = frame orelse return;
     const ring = b.ring orelse return;
@@ -74,12 +74,12 @@ pub fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len
     b.count += 1;
 }
 
-fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
     const b: *Ctx = @ptrCast(@alignCast(ctx orelse return front.err_null_ptr));
     return fw_c6link_eth_send(b.link, frame, len);
 }
 
-fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
+fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     const b: *Ctx = @ptrCast(@alignCast(ctx orelse return front.err_null_ptr));
     // Pump one transaction so the sink stages whatever arrived, then drain
     // the oldest staged frame. A NULL link (bound before open) skips the

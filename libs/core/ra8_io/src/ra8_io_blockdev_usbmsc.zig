@@ -71,21 +71,21 @@ fn rangeWraps(lba: u32, count: u32) bool {
     return count > 0 and lba > std.math.maxInt(u32) - (count - 1);
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
     if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_read10(st.lun, lba, @intCast(count), buf);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
     if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_write10(st.lun, lba, @intCast(count), buf);
 }
 
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     var blocks: u32 = 0;

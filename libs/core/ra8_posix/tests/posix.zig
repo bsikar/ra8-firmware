@@ -18,7 +18,7 @@ fn fakeWrite(
     bytes: ?[*]const u8,
     length: u32,
     out_errno: ?*c_int,
-) callconv(.c) i64 {
+) i64 {
     _ = fd;
     _ = bytes;
     const w: *FakeWriter = @ptrCast(@alignCast(ctx.?));

@@ -41,7 +41,7 @@ const Fake = struct {
 
 var fake: Fake = .{};
 
-fn fakeConfigure(ctx: ?*anyopaque, bus: u8, cfg: Config) callconv(.c) u16 {
+fn fakeConfigure(ctx: ?*anyopaque, bus: u8, cfg: Config) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_bus = bus;
@@ -49,7 +49,7 @@ fn fakeConfigure(ctx: ?*anyopaque, bus: u8, cfg: Config) callconv(.c) u16 {
     return state.configure_err;
 }
 
-fn fakeWrite(ctx: ?*anyopaque, bus: u8, target: u8, bytes: ?[*]const u8, len: usize) callconv(.c) u16 {
+fn fakeWrite(ctx: ?*anyopaque, bus: u8, target: u8, bytes: ?[*]const u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_bus = bus;
@@ -64,7 +64,7 @@ fn fakeWrite(ctx: ?*anyopaque, bus: u8, target: u8, bytes: ?[*]const u8, len: us
     return ok;
 }
 
-fn fakeRead(ctx: ?*anyopaque, bus: u8, target: u8, out: ?[*]u8, len: usize) callconv(.c) u16 {
+fn fakeRead(ctx: ?*anyopaque, bus: u8, target: u8, out: ?[*]u8, len: usize) u16 {
     const state: *Fake = @ptrCast(@alignCast(ctx.?));
     state.calls += 1;
     state.last_bus = bus;

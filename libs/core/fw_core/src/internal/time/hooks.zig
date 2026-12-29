@@ -4,7 +4,7 @@
 //! Pure-Zig SysTick subsystem callouts (zero `@extern` / weak C-ABI seams).
 
 /// A subsystem's tick callout.
-pub const Hook = *const fn () callconv(.c) void;
+pub const Hook = *const fn () void;
 
 /// Dispatch one tick's worth of subsystem work. Written as nested ifs rather
 /// than one compound condition so the project's MC/DC gate does not demand an

@@ -41,9 +41,9 @@ pub const PinCfg = extern struct {
 
 /// `fw_gpio_iface_t`: the narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
-    configure: ?*const fn (?*anyopaque, u16, PinCfg) callconv(.c) Err,
-    write: ?*const fn (?*anyopaque, u16, bool) callconv(.c) Err,
-    read: ?*const fn (?*anyopaque, u16, ?*bool) callconv(.c) Err,
+    configure: ?*const fn (?*anyopaque, u16, PinCfg) Err,
+    write: ?*const fn (?*anyopaque, u16, bool) Err,
+    read: ?*const fn (?*anyopaque, u16, ?*bool) Err,
 };
 
 /// `fw_gpio_t`: the caller-owned binding handle.

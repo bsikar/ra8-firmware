@@ -26,7 +26,7 @@ pub const LoaderFn = *const fn (
     offset: u64,
     frame: ?[*]u8,
     frame_bytes: u32,
-) callconv(.c) u16;
+) u16;
 
 /// `fw_vmem_key_t`, the page key the engine hashes and compares byte-wise.
 /// The C struct carries four bytes of implicit padding after `object_id`.
@@ -79,7 +79,7 @@ fn hashKey(key: *const Key) u32 {
     return (key.object_id *% hash_mul.object) ^ ((lo ^ hi) *% hash_mul.page);
 }
 
-fn hashTrampoline(key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) callconv(.c) u32 {
+fn hashTrampoline(key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) u32 {
     _ = key_bytes;
     _ = ctx;
     const raw_key = key orelse return 0;
@@ -95,7 +95,7 @@ fn fillTrampoline(
     cell: ?[*]u8,
     cell_bytes: u32,
     user: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     _ = user;
     const raw_ctx = ctx orelse return Err.null_ptr.code();
     const raw_key = key orelse return Err.null_ptr.code();
@@ -304,7 +304,7 @@ const unit_tests = struct {
         offset: u64,
         frame: ?[*]u8,
         bytes: u32,
-    ) callconv(.c) u16 {
+    ) u16 {
         loader_calls += 1;
         loader_saw = .{ .object_id = object_id, .offset = offset };
         loader_bytes = bytes;

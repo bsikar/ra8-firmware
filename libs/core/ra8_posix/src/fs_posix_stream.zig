@@ -112,7 +112,7 @@ pub fn streamWrite(
     return t.ra8_ok;
 }
 
-pub fn streamSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) callconv(.c) t.Ra8Err {
+pub fn streamSeek(ctx: ?*anyopaque, file_state: ?*anyopaque, offset: u64) t.Ra8Err {
     _ = ctx;
     if (offset > std.math.maxInt(i64)) return t.ra8_err_invalid_size;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
@@ -146,7 +146,7 @@ pub fn streamSize(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: ?*u64) t.
     return t.ra8_ok;
 }
 
-pub fn streamSync(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) t.Ra8Err {
+pub fn streamSync(ctx: ?*anyopaque, file_state: ?*anyopaque) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const fstate: *t.PosixFileState = @ptrCast(@alignCast(raw_fstate));
@@ -154,30 +154,30 @@ pub fn streamSync(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) t.Ra8E
     return t.ra8_ok;
 }
 
-pub fn streamClose(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) t.Ra8Err {
+pub fn streamClose(ctx: ?*anyopaque, file_state: ?*anyopaque) t.Ra8Err {
     _ = ctx;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const fstate: *t.PosixFileState = @ptrCast(@alignCast(raw_fstate));
     return common.closeFd(&fstate.fd);
 }
 
-fn openShim(ctx: ?*anyopaque, path: [*:0]const u8, mode: t.FsOpenMode, file_state: ?*anyopaque, state_bytes: u32) callconv(.c) t.Ra8Err {
+fn openShim(ctx: ?*anyopaque, path: [*:0]const u8, mode: t.FsOpenMode, file_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     return streamOpen(ctx, path, mode, file_state, state_bytes);
 }
 
-fn readShim(ctx: ?*anyopaque, file_state: ?*anyopaque, dst: [*]u8, cap: u32, out_read: *u32) callconv(.c) t.Ra8Err {
+fn readShim(ctx: ?*anyopaque, file_state: ?*anyopaque, dst: [*]u8, cap: u32, out_read: *u32) t.Ra8Err {
     return streamRead(ctx, file_state, dst, cap, out_read);
 }
 
-fn writeShim(ctx: ?*anyopaque, file_state: ?*anyopaque, src: [*]const u8, len: u32, out_written: *u32) callconv(.c) t.Ra8Err {
+fn writeShim(ctx: ?*anyopaque, file_state: ?*anyopaque, src: [*]const u8, len: u32, out_written: *u32) t.Ra8Err {
     return streamWrite(ctx, file_state, src, len, out_written);
 }
 
-fn tellShim(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) callconv(.c) t.Ra8Err {
+fn tellShim(ctx: ?*anyopaque, file_state: ?*anyopaque, out_offset: *u64) t.Ra8Err {
     return streamTell(ctx, file_state, out_offset);
 }
 
-fn sizeShim(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) callconv(.c) t.Ra8Err {
+fn sizeShim(ctx: ?*anyopaque, file_state: ?*anyopaque, out_size: *u64) t.Ra8Err {
     return streamSize(ctx, file_state, out_size);
 }
 

@@ -30,7 +30,7 @@ fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
 fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 var fake_ctx: u8 = 7;
 
-fn fakeSend(ctx: ?*anyopaque, fbuf: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn fakeSend(ctx: ?*anyopaque, fbuf: ?[*]const u8, len: u16) u16 {
     calls += 1;
     last_ctx = ctx;
     last_frame = fbuf;
@@ -38,7 +38,7 @@ fn fakeSend(ctx: ?*anyopaque, fbuf: ?[*]const u8, len: u16) callconv(.c) u16 {
     return result;
 }
 
-fn fakePoll(ctx: ?*anyopaque, out: ?[*]u8, inout: ?*u16) callconv(.c) u16 {
+fn fakePoll(ctx: ?*anyopaque, out: ?[*]u8, inout: ?*u16) u16 {
     calls += 1;
     last_ctx = ctx;
     last_out = out;

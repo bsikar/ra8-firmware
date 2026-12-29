@@ -9,7 +9,7 @@ pub const Xfer8Fn = *const fn (
     ctx: ?*anyopaque,
     tx: u8,
     rx: ?*u8,
-) callconv(.c) u16;
+) u16;
 
 /// ABI layout of `ra8_spi_bus_ops_t`: xfer8, ctx.
 pub const BusOps = extern struct {

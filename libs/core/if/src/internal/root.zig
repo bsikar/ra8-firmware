@@ -140,7 +140,7 @@ pub const Space = extern struct {
 };
 
 /// fw_fs_list_fn_t.
-pub const ListFn = ?*const fn (?*anyopaque, *const Dirent, *bool) callconv(.c) Err;
+pub const ListFn = ?*const fn (?*anyopaque, *const Dirent, *bool) Err;
 
 comptime {
     const ptr = @sizeOf(usize);

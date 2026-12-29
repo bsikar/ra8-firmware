@@ -16,12 +16,12 @@ var releases: u32 = 0;
 var last_ctx: ?*anyopaque = null;
 var cookie: u32 = 0;
 
-fn fakeAcquire(ctx: ?*anyopaque) callconv(.c) void {
+fn fakeAcquire(ctx: ?*anyopaque) void {
     acquires += 1;
     last_ctx = ctx;
 }
 
-fn fakeRelease(ctx: ?*anyopaque) callconv(.c) void {
+fn fakeRelease(ctx: ?*anyopaque) void {
     releases += 1;
     last_ctx = ctx;
 }

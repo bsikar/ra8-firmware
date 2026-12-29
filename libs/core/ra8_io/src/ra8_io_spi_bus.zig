@@ -66,7 +66,7 @@ pub fn ra8_io_spi_bus_set_clock(bus: ?*const Bus, baud_hz: u32, pclk_hz: u32) u1
 }
 
 /// The trampoline as_ops installs: ctx is the bound bus itself.
-fn opsXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
+fn opsXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16 {
     const bus: *const Bus = @ptrCast(@alignCast(ctx orelse return missing("ctx (spi bus) must not be nullptr")));
     return ra8_io_spi_bus_xfer8(bus, tx, rx);
 }

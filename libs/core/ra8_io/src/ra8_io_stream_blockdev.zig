@@ -52,7 +52,7 @@ fn commitSector(st: *State) u16 {
     return ok;
 }
 
-fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const src = buf orelse return nullPtr("buf must not be nullptr");
     if (st.fill > sector_bytes) return err_invalid_size;
@@ -74,7 +74,7 @@ fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) ca
     return ok;
 }
 
-fn bdFlush(ctx: ?*anyopaque) callconv(.c) u16 {
+fn bdFlush(ctx: ?*anyopaque) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     if (st.fill > sector_bytes) return err_invalid_size;
     if (st.fill == 0) return ok;

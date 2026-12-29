@@ -30,7 +30,7 @@ pub const ReadFn = *const fn (
     offset: u64,
     buf: [*]u8,
     len: u32,
-) callconv(.c) u16;
+) u16;
 
 /// `ra8_vsource_obj_t`, field for field. The caller allocates the array, so
 /// the layout is C's.
@@ -181,7 +181,7 @@ const unit_tests = struct {
         var reads: u32 = 0;
         var fail_with: u16 = 0;
 
-        fn read(_: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16 {
+        fn read(_: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) u16 {
             reads += 1;
             if (fail_with != 0) return fail_with;
             if (offset + len > store_bytes) return Err.out_of_range.code();

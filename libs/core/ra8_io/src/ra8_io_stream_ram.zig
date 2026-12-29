@@ -42,7 +42,7 @@ fn nullPtr(message: [*:0]const u8) u16 {
 
 /// Accepts what fits; a short write publishes the accepted count and
 /// returns err_no_mem, as the C backend did.
-fn ramWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn ramWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *State = @ptrCast(@alignCast(raw));

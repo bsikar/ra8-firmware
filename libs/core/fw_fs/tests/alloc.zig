@@ -54,7 +54,7 @@ fn reset() void {
 }
 var sec_buf: *[c.ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     _ = .{ ctx, count };
     if (read_err != 0) return read_err;
     read_calls += 1;
@@ -124,7 +124,7 @@ fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
     return 0;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     const i: usize = @intCast(lba - data_lba);

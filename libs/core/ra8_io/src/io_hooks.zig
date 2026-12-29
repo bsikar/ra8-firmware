@@ -14,7 +14,7 @@ const has_platform = io_options.has_io_platform;
 pub const err_not_supported: u16 = 0x107;
 pub const err_ok: u16 = 0;
 
-pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
+pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
 pub const LogHooks = struct {
     emit_error: *const fn ([*:0]const u8, [*:0]const u8) void = defaultEmitError,

@@ -71,17 +71,17 @@ fn busOf(ctx: ?*anyopaque) ?*const Bus {
     return @ptrCast(@alignCast(ctx));
 }
 
-fn opsWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn opsWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_write(bus, addr, data, len, send_stop);
 }
 
-fn opsRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
+fn opsRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_read(bus, addr, data, len);
 }
 
-fn opsTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+fn opsTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_transfer(bus, addr, wr, wr_len, rd, rd_len);
 }

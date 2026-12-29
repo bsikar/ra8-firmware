@@ -5,7 +5,3 @@
 
 pub const stream = @import("ra8_io_stream.zig");
 pub const stream_ram = @import("ra8_io_stream_ram.zig");
-
-comptime {
-    _ = compat.stream_exports;
-}

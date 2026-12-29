@@ -285,7 +285,7 @@ test "missing transaction vtable ops return err_not_supported instead of trappin
     var buf: [4]u8 = @splat(0);
     var written: u32 = 0;
     const val_fn = struct {
-        fn check(_: ?*anyopaque, _: *abi.File) callconv(.c) core.Err {
+        fn check(_: ?*anyopaque, _: *abi.File) core.Err {
             return core.ok;
         }
     }.check;

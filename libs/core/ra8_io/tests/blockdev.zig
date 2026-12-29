@@ -28,17 +28,17 @@ fn record(lba: u32, count: u32) u16 {
     last_count = count;
     return op_status;
 }
-fn opRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn opRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     buf.?[0] = 0xA5;
     return record(lba, count);
 }
-fn opWrite(_: ?*anyopaque, lba: u32, count: u32, _: ?[*]const u8) callconv(.c) u16 {
+fn opWrite(_: ?*anyopaque, lba: u32, count: u32, _: ?[*]const u8) u16 {
     return record(lba, count);
 }
-fn opErase(_: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn opErase(_: ?*anyopaque, lba: u32, count: u32) u16 {
     return record(lba, count);
 }
-fn opCaps(_: ?*const anyopaque, out: ?*bd.Caps) callconv(.c) u16 {
+fn opCaps(_: ?*const anyopaque, out: ?*bd.Caps) u16 {
     out.?.* = .{
         .block_count = 64,
         .erase_unit_blocks = 1,
@@ -50,7 +50,7 @@ fn opCaps(_: ?*const anyopaque, out: ?*bd.Caps) callconv(.c) u16 {
     };
     return op_status;
 }
-fn opSync(_: ?*anyopaque) callconv(.c) u16 {
+fn opSync(_: ?*anyopaque) u16 {
     calls += 1;
     return op_status;
 }

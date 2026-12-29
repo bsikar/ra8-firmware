@@ -128,7 +128,7 @@ fn layDir(clus: u32, slot: usize, name: []const u8, first: u32, live: bool) void
     wr32(buf[slot * entry_bytes + entry_bytes ..], strm_off_dlen, bps * spc);
 }
 
-fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
+fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     _ = .{ ctx, count };
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
         // Zero FAT: no chains; walks end at each cluster's EOD.
@@ -141,7 +141,7 @@ fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(
     return 0;
 }
 
-fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
+fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     _ = .{ ctx, count };
     if (lba == fail_write_lba) return err_not_supported;
     if (lba >= disk.len) return err_not_found;

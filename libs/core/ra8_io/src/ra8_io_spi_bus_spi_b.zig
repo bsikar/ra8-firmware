@@ -41,15 +41,15 @@ pub fn channelOf(ctx: ?*anyopaque) u8 {
     return @truncate(@intFromPtr(ctx));
 }
 
-fn xfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
+fn xfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16 {
     return ra8_spi_xfer8(channelOf(ctx), tx, rx);
 }
 
-fn writeRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) callconv(.c) u16 {
+fn writeRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
     return ra8_spi_write_read(channelOf(ctx), tx, rx, len, width);
 }
 
-fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
+fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) u16 {
     return ra8_spi_set_clock(channelOf(ctx), baud_hz, pclk_hz);
 }
 

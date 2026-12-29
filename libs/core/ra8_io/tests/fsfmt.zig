@@ -13,19 +13,19 @@ const fs = @import("fs_stubs.zig");
 var errors_logged: u32 = 0;
 var backend: [5]usize = @splat(0);
 
-fn probe_op(_: *const anyopaque) callconv(.c) bool {
+fn probe_op(_: *const anyopaque) bool {
     return true;
 }
-fn noop_op() callconv(.c) u16 {
+fn noop_op() u16 {
     return 0;
 }
-fn path_op(_: ?*anyopaque, _: [*:0]const u8) callconv(.c) u16 {
+fn path_op(_: ?*anyopaque, _: [*:0]const u8) u16 {
     return 0;
 }
-fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) u16 {
+fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) u16 {
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) u16 {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) u16 {
     return 0;
 }
 const base_ops = ns.Ops{
@@ -45,7 +45,7 @@ const fake = ns.Format{ .name = "fake", .ops = &base_ops };
 
 var seen: u32 = 0;
 var seen_size: u64 = 0;
-fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) callconv(.c) void {
+fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) void {
     std.debug.assert(name.?[0] == 'a' and attr == 0x20);
     seen += 1;
     seen_size += size;
@@ -177,7 +177,7 @@ test "the built-in dir_open needs room for a whole cursor" {
     try std.testing.expectEqual(ns.ok, ops.dir_close.?(&state));
     try std.testing.expect(!state.is_open);
     var mount: ?*anyopaque = null;
-    const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) callconv(.c) u16 = @ptrCast(ops.mount.?);
+    const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) u16 = @ptrCast(ops.mount.?);
     try std.testing.expectEqual(ns.err_not_supported, mount_fn(&backend, &mount));
 }
 

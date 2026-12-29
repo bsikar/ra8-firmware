@@ -24,19 +24,19 @@ fn remember(dst: *[32]u8, s: [*:0]const u8) void {
     @memset(dst, 0);
     @memcpy(dst[0..n], s[0..n]);
 }
-fn path_op(ctx: ?*anyopaque, sub: [*:0]const u8) callconv(.c) u16 {
+fn path_op(ctx: ?*anyopaque, sub: [*:0]const u8) u16 {
     std.debug.assert(ctx == @as(?*anyopaque, &fake_ctx));
     calls += 1;
     remember(&last_sub, sub);
     return 0;
 }
-fn rename_op(_: ?*anyopaque, old: [*:0]const u8, new: [*:0]const u8) callconv(.c) u16 {
+fn rename_op(_: ?*anyopaque, old: [*:0]const u8, new: [*:0]const u8) u16 {
     calls += 1;
     remember(&last_sub, old);
     remember(&last_new, new);
     return 0;
 }
-fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) callconv(.c) u16 {
+fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) u16 {
     remember(&last_sub, sub);
     if (stat_rc != 0) return stat_rc;
     out.size_bytes = 1234;
@@ -46,20 +46,20 @@ fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) callconv(.c) u16
     out.is_directory = false;
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) callconv(.c) u16 {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) u16 {
     cb("a.txt", 0x20, 5, ctx);
     return 0;
 }
-fn dir_open_op(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque, _: u32) callconv(.c) u16 {
+fn dir_open_op(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque, _: u32) u16 {
     calls += 1;
     return 0;
 }
-fn dir_next_op(_: ?*anyopaque, out: *anyopaque, entry: *bool) callconv(.c) u16 {
+fn dir_next_op(_: ?*anyopaque, out: *anyopaque, entry: *bool) u16 {
     @as([*]u8, @ptrCast(out))[0] = 'x';
     entry.* = true;
     return 0;
 }
-fn dir_close_op(_: ?*anyopaque) callconv(.c) u16 {
+fn dir_close_op(_: ?*anyopaque) u16 {
     calls += 1;
     return 0;
 }
@@ -101,17 +101,17 @@ const rw_caps = ns.Caps{
 var format = ns.Format{ .name = "fake", .caps = rw_caps, .ops = &full_ops };
 
 /// The real mount table holds one mount, "sd", mounted through these fakes.
-fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) u16 {
+fn mount_op(_: *const anyopaque, out: *?*anyopaque) u16 {
     out.* = &fake_ctx;
     return 0;
 }
-fn unmount_op(_: ?*anyopaque) callconv(.c) u16 {
+fn unmount_op(_: ?*anyopaque) u16 {
     return 0;
 }
-fn probe_op(_: *const anyopaque) callconv(.c) bool {
+fn probe_op(_: *const anyopaque) bool {
     return true;
 }
-fn noop_op() callconv(.c) u16 {
+fn noop_op() u16 {
     return 0;
 }
 var backend: [5]usize = @splat(0);
@@ -204,7 +204,7 @@ test "stat copies the entry and reports a missing one as not existing" {
 }
 
 var listed: u32 = 0;
-fn onEntry(_: ?[*:0]const u8, _: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn onEntry(_: ?[*:0]const u8, _: u8, size: u64, ctx: ?*anyopaque) void {
     std.debug.assert(ctx == @as(?*anyopaque, &listed));
     listed += @intCast(size);
 }
@@ -282,7 +282,7 @@ test "vfs namespace returns err_not_supported instead of trapping when optional 
     var st_out: ns.VfsStat = .{};
     try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_stat("sd:/a", &st_out));
     const noop_cb = struct {
-        fn cb(_: ?[*:0]const u8, _: u8, _: u64, _: ?*anyopaque) callconv(.c) void {}
+        fn cb(_: ?[*:0]const u8, _: u8, _: u64, _: ?*anyopaque) void {}
     }.cb;
     try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_listdir("sd:/", noop_cb, null));
 

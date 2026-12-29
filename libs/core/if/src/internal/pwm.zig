@@ -42,13 +42,13 @@ pub const Caps = extern struct {
 
 /// `fw_pwm_iface_t`: the ops a chip-and-board binding fills.
 pub const Iface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*Caps) callconv(.c) Err,
-    open: ?*const fn (?*anyopaque, Ch, u32, u8) callconv(.c) Err,
-    close: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    start: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    stop: ?*const fn (?*anyopaque, Ch) callconv(.c) Err,
-    set_period: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) Err,
-    set_duty: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) Err,
+    get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
+    open: ?*const fn (?*anyopaque, Ch, u32, u8) Err,
+    close: ?*const fn (?*anyopaque, Ch) Err,
+    start: ?*const fn (?*anyopaque, Ch) Err,
+    stop: ?*const fn (?*anyopaque, Ch) Err,
+    set_period: ?*const fn (?*anyopaque, Ch, u32) Err,
+    set_duty: ?*const fn (?*anyopaque, Ch, u32) Err,
 };
 
 /// `fw_pwm_t`: the caller-owned binding handle.

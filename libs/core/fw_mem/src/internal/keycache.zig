@@ -38,7 +38,7 @@ pub const RenderFn = *const fn (
     cell: ?[*]u8,
     cell_bytes: u32,
     user: ?*anyopaque,
-) callconv(.c) u16;
+) u16;
 
 /// `fw_keycache_cfg_t`: caller-owned storage, policy and renderer.
 pub const Cfg = extern struct {
@@ -329,7 +329,7 @@ const unit_tests = struct {
             cell: ?[*]u8,
             bytes: u32,
             user: ?*anyopaque,
-        ) callconv(.c) u16 {
+        ) u16 {
             calls += 1;
             last_user = user;
             if (fail_with != 0) return fail_with;
@@ -780,7 +780,7 @@ const unit_tests = struct {
         Render.reset();
         var c = fx.cfg(.lru, 0);
         c.hash = struct {
-            fn always(_: ?*const anyopaque, _: u32, _: ?*anyopaque) callconv(.c) u32 {
+            fn always(_: ?*const anyopaque, _: u32, _: ?*anyopaque) u32 {
                 return 0;
             }
         }.always;

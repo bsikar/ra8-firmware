@@ -62,7 +62,7 @@ pub const lx_success: u32 = 0;
 pub const lx_sector_not_found: u32 = 3;
 
 /// Injected physical-flash bind (`fw_cache_store_nor_init_fn`).
-pub const NorInitFn = *const fn (?*anyopaque) callconv(.c) u32;
+pub const NorInitFn = *const fn (?*anyopaque) u32;
 
 /// On-flash superblock at logical sector 0 (`ra8_cs_super_t`).
 pub const Super = extern struct {

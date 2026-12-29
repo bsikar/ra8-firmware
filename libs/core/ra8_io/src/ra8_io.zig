@@ -7,8 +7,8 @@ pub const Err = u16;
 pub const block_bytes: u16 = 512;
 
 pub const NetifIface = extern struct {
-    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) Err,
-    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err,
+    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) Err,
+    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) Err,
 };
 
 pub const Netif = extern struct {
@@ -29,11 +29,11 @@ pub const BlockdevCaps = extern struct {
 };
 
 pub const BlockdevIface = extern struct {
-    read: ?*const fn (?*anyopaque, u32, u32, ?[*]u8) callconv(.c) Err,
-    write: ?*const fn (?*anyopaque, u32, u32, ?[*]const u8) callconv(.c) Err,
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) Err,
-    get_caps: ?*const fn (?*const anyopaque, ?*BlockdevCaps) callconv(.c) Err,
-    sync: ?*const fn (?*anyopaque) callconv(.c) Err,
+    read: ?*const fn (?*anyopaque, u32, u32, ?[*]u8) Err,
+    write: ?*const fn (?*anyopaque, u32, u32, ?[*]const u8) Err,
+    erase: ?*const fn (?*anyopaque, u32, u32) Err,
+    get_caps: ?*const fn (?*const anyopaque, ?*BlockdevCaps) Err,
+    sync: ?*const fn (?*anyopaque) Err,
 };
 
 pub const Blockdev = extern struct {
@@ -186,7 +186,7 @@ pub const abi = struct {
     }
     pub fn ra8_io_vfs_listdir(
         path: ?[*:0]const u8,
-        cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
+        cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) void,
         ctx: ?*anyopaque,
     ) Err {
         return vfs_namespace_mod.ra8_io_vfs_listdir(path, @ptrCast(cb), ctx);
@@ -485,7 +485,7 @@ pub const vfs = struct {
 
     pub fn listdir(
         path: [*:0]const u8,
-        cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
+        cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void,
         ctx: ?*anyopaque,
     ) Err {
         return abi.ra8_io_vfs_listdir(path, cb, ctx);

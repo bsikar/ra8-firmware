@@ -40,7 +40,7 @@ fn nullPtr(message: [*:0]const u8) u16 {
 }
 
 /// Publishes len only when the SCI write succeeds; its error passes through.
-fn uartWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn uartWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(raw);
@@ -50,7 +50,7 @@ fn uartWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) 
     return ok;
 }
 
-fn uartFlush(ctx: ?*anyopaque) callconv(.c) u16 {
+fn uartFlush(ctx: ?*anyopaque) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const st: *const State = @ptrCast(raw);
     return ra8_sci_flush(st.channel);

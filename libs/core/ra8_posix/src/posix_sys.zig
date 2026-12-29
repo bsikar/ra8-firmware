@@ -62,7 +62,43 @@ pub const Tm = extern struct {
 
 pub extern "c" fn syscall(number: c_long, ...) c_long;
 pub extern "c" fn fstatvfs(fd: c_int, buf: *Statvfs) c_int;
-pub extern "c" fn gmtime_r(timep: *const std.posix.system.time_t, result: *Tm) ?*Tm;
+/// Pure-Zig UTC calendar breakdown replacing libc `gmtime_r`.
+pub fn gmtime_r(timep: *const std.posix.system.time_t, result: *Tm) ?*Tm {
+    const secs_per_400_years: i128 = 146_097 * @as(i128, std.time.epoch.secs_per_day);
+    const raw_sec: i128 = timep.*;
+    const cycles = @divFloor(raw_sec, secs_per_400_years);
+    const rem: u64 = @intCast(@mod(raw_sec, secs_per_400_years));
+
+    const epoch_secs = std.time.epoch.EpochSeconds{ .secs = rem };
+    const epoch_day = epoch_secs.getEpochDay();
+    const day_secs = epoch_secs.getDaySeconds();
+    const year_day = epoch_day.calculateYearDay();
+    const month_day = year_day.calculateMonthDay();
+
+    const full_year: i128 = @as(i128, year_day.year) + cycles * 400;
+    const tm_year_i128 = full_year - 1900;
+    if (tm_year_i128 < std.math.minInt(c_int) or tm_year_i128 > std.math.maxInt(c_int)) {
+        return null;
+    }
+
+    // 1970-01-01 was Thursday (4); 400 Gregorian years = 146097 days = 20871 * 7.
+    const wday: c_int = @intCast((@as(u64, epoch_day.day) + 4) % 7);
+
+    result.* = .{
+        .tm_sec = @intCast(day_secs.getSecondsIntoMinute()),
+        .tm_min = @intCast(day_secs.getMinutesIntoHour()),
+        .tm_hour = @intCast(day_secs.getHoursIntoDay()),
+        .tm_mday = @as(c_int, month_day.day_index) + 1,
+        .tm_mon = @as(c_int, month_day.month.numeric()) - 1,
+        .tm_year = @intCast(tm_year_i128),
+        .tm_wday = wday,
+        .tm_yday = @intCast(year_day.day),
+        .tm_isdst = 0,
+        .tm_gmtoff = 0,
+        .tm_zone = null,
+    };
+    return result;
+}
 pub extern "c" fn __getdirentries64(fd: c_int, buf_ptr: [*]u8, buf_len: usize, basep: *i64) isize;
 
 pub const rename_noreplace_flag: c_uint = 1 << 0;

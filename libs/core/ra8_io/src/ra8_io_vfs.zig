@@ -60,15 +60,15 @@ pub const File = extern struct {
     in_use: bool = false,
 };
 
-const UnmountFn = *align(1) const fn (?*anyopaque) callconv(.c) u16;
-const MountFn = *align(1) const fn (*const anyopaque, *?*anyopaque) callconv(.c) u16;
-const OpenFn = *align(1) const fn (?*anyopaque, [*:0]const u8, u8, *?*anyopaque) callconv(.c) u16;
-const CtxFn = *align(1) const fn (?*anyopaque) callconv(.c) u16;
-const ReadFn = *align(1) const fn (?*anyopaque, *anyopaque, u32, *u32) callconv(.c) u16;
-const WriteFn = *align(1) const fn (?*anyopaque, *const anyopaque, u32) callconv(.c) u16;
-const SeekFn = *align(1) const fn (?*anyopaque, u64) callconv(.c) u16;
-const QueryFn = *align(1) const fn (?*const anyopaque, *u64) callconv(.c) u16;
-const SpaceFn = *align(1) const fn (?*anyopaque, *anyopaque) callconv(.c) u16;
+const UnmountFn = *align(1) const fn (?*anyopaque) u16;
+const MountFn = *align(1) const fn (*const anyopaque, *?*anyopaque) u16;
+const OpenFn = *align(1) const fn (?*anyopaque, [*:0]const u8, u8, *?*anyopaque) u16;
+const CtxFn = *align(1) const fn (?*anyopaque) u16;
+const ReadFn = *align(1) const fn (?*anyopaque, *anyopaque, u32, *u32) u16;
+const WriteFn = *align(1) const fn (?*anyopaque, *const anyopaque, u32) u16;
+const SeekFn = *align(1) const fn (?*anyopaque, u64) u16;
+const QueryFn = *align(1) const fn (?*const anyopaque, *u64) u16;
+const SpaceFn = *align(1) const fn (?*anyopaque, *anyopaque) u16;
 
 comptime {
     const p = @sizeOf(usize);

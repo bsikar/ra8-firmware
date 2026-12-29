@@ -13,7 +13,7 @@ pub const Err = core.Err;
 
 /// struct fw_fs_namespace_iface.
 pub const NamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) callconv(.c) Err = null,
+    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) Err = null,
     listdir: ?*const fn (
         ?*anyopaque,
         [*:0]const u8,
@@ -22,36 +22,36 @@ pub const NamespaceIface = extern struct {
         ?*anyopaque,
         *u32,
         *bool,
-    ) callconv(.c) Err = null,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) callconv(.c) Err = null,
+    ) Err = null,
+    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) Err = null,
     dir_next: ?*const fn (
         ?*anyopaque,
         ?*anyopaque,
         *core.DirentValue,
         *bool,
-    ) callconv(.c) Err = null,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Err = null,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Err = null,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Err = null,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) callconv(.c) Err = null,
-    space: ?*const fn (?*anyopaque, *core.Space) callconv(.c) Err = null,
+    ) Err = null,
+    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
+    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
+    unlink: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
+    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
+    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) Err = null,
+    space: ?*const fn (?*anyopaque, *core.Space) Err = null,
 };
 
 /// struct fw_fs_stream_iface.
 pub const StreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) callconv(.c) Err = null,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) callconv(.c) Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) Err = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) Err = null,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) callconv(.c) Err = null,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
+    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) Err = null,
+    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) Err = null,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Err = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Err = null,
+    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Err = null,
+    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Err = null,
+    sync: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
+    close: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
 };
 
 /// fw_fs_validate_fn_t.
-pub const ValidateFn = ?*const fn (?*anyopaque, *File) callconv(.c) Err;
+pub const ValidateFn = ?*const fn (?*anyopaque, *File) Err;
 
 /// struct fw_fs_transaction_iface.
 pub const TransactionIface = extern struct {
@@ -61,12 +61,12 @@ pub const TransactionIface = extern struct {
         u32,
         [*:0]const u8,
         u8,
-    ) callconv(.c) Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) callconv(.c) Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) Err = null,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, ValidateFn, ?*anyopaque) callconv(.c) Err = null,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) callconv(.c) Err = null,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
+    ) Err = null,
+    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Err = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Err = null,
+    validate: ?*const fn (?*anyopaque, ?*anyopaque, ValidateFn, ?*anyopaque) Err = null,
+    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) Err = null,
+    abort: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
 };
 
 // Caller-owned facades and handles (filesystem handle types).
@@ -391,7 +391,7 @@ pub fn fw_fs_listdir(
     return result;
 }
 
-const NameOp = ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Err;
+const NameOp = ?*const fn (?*anyopaque, [*:0]const u8) Err;
 
 /// internal_name_op.
 fn nameOp(bn: BoundNames, path: ?[*:0]const u8, operation: NameOp) Err {

@@ -135,7 +135,7 @@ fn writeBlock(st: *State, lba: u32, src: []const u8) u16 {
     return ok;
 }
 
-fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const out = buf orelse return nullPtr("buf must not be nullptr");
     if (rangeWraps(lba, count)) return err_out_of_range;
@@ -148,7 +148,7 @@ fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u
     return ok;
 }
 
-fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const in = buf orelse return nullPtr("buf must not be nullptr");
     if (rangeWraps(lba, count)) return err_out_of_range;
@@ -161,7 +161,7 @@ fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callcon
     return ok;
 }
 
-fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
+fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     if (rangeWraps(lba, count)) return err_out_of_range;
     const rc = io_blockdev.ra8_io_blockdev_erase(st.under, lba, count);
@@ -172,13 +172,13 @@ fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     return ok;
 }
 
-fn cacheGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn cacheGetCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
     const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     if (out == null) return nullPtr("out must not be nullptr");
     return io_blockdev.ra8_io_blockdev_get_caps(st.under, out);
 }
 
-fn cacheSync(ctx: ?*anyopaque) callconv(.c) u16 {
+fn cacheSync(ctx: ?*anyopaque) u16 {
     const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     return io_blockdev.ra8_io_blockdev_sync(st.under);
 }

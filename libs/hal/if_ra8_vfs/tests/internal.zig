@@ -379,7 +379,7 @@ const Collector = struct {
     last_size: u64 = 0,
     last_name_bytes: u16 = 0,
 
-    fn callback(ctx: ?*anyopaque, entry: *const core.Dirent, out_continue: *bool) callconv(.c) u16 {
+    fn callback(ctx: ?*anyopaque, entry: *const core.Dirent, out_continue: *bool) u16 {
         const self: *Collector = @ptrCast(@alignCast(ctx.?));
         self.seen += 1;
         self.last_kind = entry.kind;

@@ -61,7 +61,7 @@ const Fake = struct {
         @memset(&self.medium, 0xFF);
     }
 
-    fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) core.Err {
+    fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) core.Err {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         const output = buf orelse return core.err_null_ptr;
         self.reads += 1;
@@ -71,7 +71,7 @@ const Fake = struct {
         return core.ok;
     }
 
-    fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) core.Err {
+    fn devWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) core.Err {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         const input = buf orelse return core.err_null_ptr;
         self.programs += 1;
@@ -81,7 +81,7 @@ const Fake = struct {
         return core.ok;
     }
 
-    fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) core.Err {
+    fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) core.Err {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         if (self.fail_erase_after >= 0 and self.erases >= @as(u32, @intCast(self.fail_erase_after))) {
             self.erases += 1;
@@ -94,7 +94,7 @@ const Fake = struct {
         return core.ok;
     }
 
-    fn devGetCaps(ctx: ?*const anyopaque, out: ?*abi.Caps) callconv(.c) core.Err {
+    fn devGetCaps(ctx: ?*const anyopaque, out: ?*abi.Caps) core.Err {
         const self: *const Fake = @ptrCast(@alignCast(ctx.?));
         const output = out orelse return core.err_null_ptr;
         if (self.caps_status != core.ok) return self.caps_status;
@@ -102,7 +102,7 @@ const Fake = struct {
         return core.ok;
     }
 
-    fn devSync(ctx: ?*anyopaque) callconv(.c) core.Err {
+    fn devSync(ctx: ?*anyopaque) core.Err {
         const self: *Fake = @ptrCast(@alignCast(ctx.?));
         self.syncs += 1;
         return self.sync_status;

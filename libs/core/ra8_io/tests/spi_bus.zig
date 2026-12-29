@@ -38,7 +38,7 @@ const ra8_io_spi_bus_as_ops = io.spi_bus.ra8_io_spi_bus_as_ops;
 
 var backend_ctx: ?*anyopaque = null;
 
-fn fakeXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
+fn fakeXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16 {
     calls += 1;
     backend_ctx = ctx;
     last_tx = tx;
@@ -46,7 +46,7 @@ fn fakeXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
     return result;
 }
 
-fn fakeWriteRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) callconv(.c) u16 {
+fn fakeWriteRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, width: u8) u16 {
     calls += 1;
     backend_ctx = ctx;
     last_tx_buf = tx;
@@ -56,7 +56,7 @@ fn fakeWriteRead(ctx: ?*anyopaque, tx: ?*const anyopaque, rx: ?*anyopaque, len: 
     return result;
 }
 
-fn fakeSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
+fn fakeSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) u16 {
     calls += 1;
     backend_ctx = ctx;
     last_baud = baud_hz;

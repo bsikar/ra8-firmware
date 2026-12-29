@@ -482,7 +482,7 @@ pub fn capabilities(
 }
 
 /// fw_fs_list_fn_t.
-pub const ListFn = *const fn (?*anyopaque, *const Dirent, *bool) callconv(.c) Err;
+pub const ListFn = *const fn (?*anyopaque, *const Dirent, *bool) Err;
 
 /// Callback-list bridge over a format-owned enumeration.
 ///
@@ -577,7 +577,7 @@ test "capabilities sets exFAT vs FAT limits and removable flag accurately" {
 
 test "ListState enforces max_entries budget and stops on callback halt" {
     const Cb = struct {
-        fn onEntry(ctx: ?*anyopaque, _: *const Dirent, keep_going: *bool) callconv(.c) Err {
+        fn onEntry(ctx: ?*anyopaque, _: *const Dirent, keep_going: *bool) Err {
             const seen: *u32 = @ptrCast(@alignCast(ctx.?));
             seen.* += 1;
             if (seen.* >= 2) keep_going.* = false;

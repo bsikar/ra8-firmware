@@ -144,9 +144,9 @@ pub const WriteFn = *const fn (
     buf: ?[*]const u8,
     len: u32,
     out_written: ?*u32,
-) callconv(.c) u16;
+) u16;
 
-pub const FlushFn = *const fn (ctx: ?*anyopaque) callconv(.c) u16;
+pub const FlushFn = *const fn (ctx: ?*anyopaque) u16;
 
 pub const Iface = extern struct {
     write: ?WriteFn = null,
