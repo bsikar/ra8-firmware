@@ -621,3 +621,140 @@ fn copyInterleavedI16(
     cursor.* += n;
     return n;
 }
+
+test "FlacBridge decodes real FLAC bitstream and feeds DspAudioPipeline" {
+    var flac_buf: [128]u8 = undefined;
+    const flac_bytes = buildSyntheticConstantFlac(&flac_buf, 16_384, -8_192);
+
+    var bridge: audio.FlacBridge = .{};
+    try bridge.open(flac_bytes);
+    try std.testing.expectEqual(audio.AudioCodec.flac, bridge.info().codec);
+    try std.testing.expectEqual(@as(u32, 48_000), bridge.info().sample_rate_hz);
+    try std.testing.expectEqual(@as(u8, 16), bridge.info().bit_depth);
+    try std.testing.expectEqual(@as(u64, 192), bridge.info().total_frames);
+
+    var frames: [192][2]f64 = undefined;
+    const res = bridge.readFrames(&frames);
+    try std.testing.expectEqual(@as(usize, 192), res.frames_read);
+    try std.testing.expect(res.end_of_track);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.5), frames[0][0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f64, -0.25), frames[0][1], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.5), frames[191][0], 1e-4);
+
+    // Plug FlacBridge directly into DspAudioPipeline via DecoderPcmSource!
+    bridge.reset();
+    var dec_src = audio.DecoderPcmSource.init(bridge.decoder());
+    const CountSink = struct {
+        frames: u64 = 0,
+        fn write(ctx: *anyopaque, in: []const [2]i32, _: u32, _: u8) usize {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.frames += in.len;
+            return in.len;
+        }
+        fn iface(self: *@This()) audio.PcmSink {
+            return .{ .ptr = @ptrCast(self), .writeFrames = write };
+        }
+    };
+    var sink: CountSink = .{};
+    var pipe = audio.DspAudioPipeline.init(dec_src.pcmSource(), sink.iface(), .none, 1);
+    const qt: audio.QueueTrack = .{
+        .track_id = 1,
+        .sample_rate_hz = 48_000,
+        .bit_depth = 16,
+        .codec = .flac,
+    };
+    try std.testing.expect(pipe.openTrack(&qt, 0));
+    const render = pipe.renderFrames(256);
+    try std.testing.expect(render.end_of_track);
+    try std.testing.expectEqual(@as(u64, 192), sink.frames);
+}
+
+const audio = @import("root.zig");
+const vectors = @import("fw_audio_lossy_vectors");
+
+fn buildSyntheticConstantFlac(out: []u8, sample_l: i16, sample_r: i16) []const u8 {
+    // Valid minimal FLAC stream: "fLaC" + last STREAMINFO (34B) + 1 stereo 16-bit 192-sample CONSTANT frame
+    var p: usize = 0;
+    @memcpy(out[p..][0..4], "fLaC");
+    p += 4;
+
+    // STREAMINFO block header (is_last=1, type=0, len=34)
+    out[p] = 0x80;
+    out[p + 1] = 0;
+    out[p + 2] = 0;
+    out[p + 3] = 34;
+    p += 4;
+    const si = out[p..][0..34];
+    @memset(si, 0);
+    std.mem.writeInt(u16, si[0..2], 192, .big); // min_block_size
+    std.mem.writeInt(u16, si[2..4], 192, .big); // max_block_size
+    const sr: u32 = 48_000;
+    const ch_m1: u8 = 1; // 2 channels
+    const bps_m1: u8 = 15; // 16-bit
+    const total_samples: u64 = 192;
+    si[10] = @intCast((sr >> 12) & 0xFF);
+    si[11] = @intCast((sr >> 4) & 0xFF);
+    si[12] = @intCast(((sr & 0x0F) << 4) | (ch_m1 << 1) | ((bps_m1 >> 4) & 0x01));
+    si[13] = @intCast(((bps_m1 & 0x0F) << 4) | @as(u8, @intCast((total_samples >> 32) & 0x0F)));
+    std.mem.writeInt(u32, si[14..18], @truncate(total_samples), .big);
+    p += 34;
+
+    // Frame header: sync=0xFFF8 (fixed blocksize), bs_code=1 (192), sr_code=10 (48 kHz),
+    // ch_assign=1 (independent stereo), bps_code=4 (16-bit), frame_num=0 (1 byte UTF-8)
+    const frame_start = p;
+    out[p] = 0xFF;
+    out[p + 1] = 0xF8;
+    out[p + 2] = (0x1 << 4) | 0xA; // 192 samples, 48 kHz
+    out[p + 3] = (0x1 << 4) | (0x4 << 1); // stereo, 16-bit
+    out[p + 4] = 0x00; // frame number 0
+    out[p + 5] = lossless.flac_crc.crc8(out[frame_start .. frame_start + 5]);
+    p += 6;
+
+    // Subframe 0 (Left): 1-byte header 0x00 (pad=0, type=CONSTANT 000000, wasted=0) + 16-bit BE sample
+    out[p] = 0x00;
+    std.mem.writeInt(i16, out[p + 1 ..][0..2], sample_l, .big);
+    p += 3;
+
+    // Subframe 1 (Right): 1-byte header 0x00 (CONSTANT) + 16-bit BE sample
+    out[p] = 0x00;
+    std.mem.writeInt(i16, out[p + 1 ..][0..2], sample_r, .big);
+    p += 3;
+
+    // Frame footer: 16-bit BE CRC-16 over entire frame
+    const crc16 = lossless.flac_crc.crc16(out[frame_start..p]);
+    std.mem.writeInt(u16, out[p..][0..2], crc16, .big);
+    p += 2;
+
+    return out[0..p];
+}
+
+test "Mp3Bridge, AacBridge, and OpusBridge decode real fw_audio fixture bitstreams" {
+    // 1. Real MP3 (ID3v2 + LAME MPEG-1 Layer III)
+    var mp3_bridge: audio.Mp3Bridge = .{};
+    try mp3_bridge.open(&vectors.mp3_lame_sine);
+    try std.testing.expectEqual(audio.AudioCodec.mp3, mp3_bridge.info().codec);
+    try std.testing.expectEqual(@as(u16, 576), mp3_bridge.info().encoder_delay_samples);
+    var pcm: [256][2]f64 = undefined;
+    const mp3_res = mp3_bridge.readFrames(&pcm);
+    try std.testing.expectEqual(@as(usize, 256), mp3_res.frames_read);
+    try std.testing.expect(!mp3_res.codec_error);
+
+    // 2. Real ADTS AAC-LC
+    var aac_bridge: audio.AacBridge = .{};
+    try aac_bridge.open(&vectors.adts_aac_sine);
+    try std.testing.expectEqual(audio.AudioCodec.aac, aac_bridge.info().codec);
+    try std.testing.expectEqual(@as(u16, 1024), aac_bridge.info().encoder_delay_samples);
+    const aac_res = aac_bridge.readFrames(&pcm);
+    try std.testing.expectEqual(@as(usize, 256), aac_res.frames_read);
+    try std.testing.expect(!aac_res.codec_error);
+
+    // 3. Real Ogg/Opus (with RFC 7845 OpusHead pre_skip + OpusTags + audio packets)
+    var opus_bridge: audio.OpusBridge = .{};
+    try opus_bridge.open(&vectors.ogg_opus_sine);
+    try std.testing.expectEqual(audio.AudioCodec.opus, opus_bridge.info().codec);
+    try std.testing.expectEqual(@as(u32, 48_000), opus_bridge.info().sample_rate_hz);
+    try std.testing.expectEqual(@as(u16, 312), opus_bridge.info().encoder_delay_samples);
+    const opus_res = opus_bridge.readFrames(&pcm);
+    try std.testing.expectEqual(@as(usize, 256), opus_res.frames_read);
+    try std.testing.expect(!opus_res.codec_error);
+}

@@ -709,26 +709,6 @@ pub fn RamStorage(comptime total_bytes: u32, comptime sector_sz: u32) type {
     };
 }
 
-fn testMakeApp(
-    buf: []u8,
-    app_id: []const u8,
-    major: u16,
-    caps: u64,
-    kp: std.crypto.sign.Ed25519.KeyPair,
-) ![]u8 {
-    var code: [64]u8 = @splat(@truncate(major + 0x10));
-    code[0] = 0x00;
-    return pkg.packInto(buf, .{
-        .app_id = app_id,
-        .display_name = "TestApp",
-        .app_version_major = major,
-        .capability_mask = caps,
-        .stack_size = 2048,
-        .ram_cap_bytes = 8192,
-        .flash_cap_bytes = 8192,
-    }, &code, &.{}, null, kp);
-}
-
 test "dual-slot install, upgrade, power-cut recovery, rollback, and uninstall" {
     const seed: [32]u8 = @splat(0x33);
     const kp = try std.crypto.sign.Ed25519.KeyPair.generateDeterministic(seed);
@@ -827,4 +807,24 @@ test "USB MSC sector upload and Wi-Fi HTTP chunked upload framing" {
     try std.testing.expectEqual(HttpStatus.ok, resp.status);
     try std.testing.expectEqualStrings("com.ra8.http", resp.result.?.manifest.appIdSlice());
     _ = img_a;
+}
+
+fn testMakeApp(
+    buf: []u8,
+    app_id: []const u8,
+    major: u16,
+    caps: u64,
+    kp: std.crypto.sign.Ed25519.KeyPair,
+) ![]u8 {
+    var code: [64]u8 = @splat(@truncate(major + 0x10));
+    code[0] = 0x00;
+    return pkg.packInto(buf, .{
+        .app_id = app_id,
+        .display_name = "TestApp",
+        .app_version_major = major,
+        .capability_mask = caps,
+        .stack_size = 2048,
+        .ram_cap_bytes = 8192,
+        .flash_cap_bytes = 8192,
+    }, &code, &.{}, null, kp);
 }

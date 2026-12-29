@@ -62,21 +62,12 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/fonts.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_module.addImport("fw_fonts", catalog_module);
-    test_module.addImport("literata_latin1", embedded_module);
-    const unit_tests = b.addTest(.{ .root_module = test_module });
-
-    unit_tests.root_module.linkLibrary(library);
+    const embedded_tests = b.addTest(.{ .root_module = embedded_module });
+    const catalog_tests = b.addTest(.{ .root_module = catalog_module });
 
     const test_step = b.step("test", "Run Zig fw_fonts tests");
-    const run_unit_tests = b.addRunArtifact(unit_tests);
-    ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit_tests);
-    const catalog_inline_tests = b.addTest(.{ .root_module = catalog_module });
-    test_step.dependOn(&b.addRunArtifact(catalog_inline_tests).step);
-    test_step.dependOn(&run_unit_tests.step);
+    const run_embedded_tests = b.addRunArtifact(embedded_tests);
+    ra8_build.configureHostTestRun(b, test_step, embedded_tests, run_embedded_tests);
+    test_step.dependOn(&b.addRunArtifact(catalog_tests).step);
+    test_step.dependOn(&run_embedded_tests.step);
 }

@@ -778,3 +778,258 @@ test "StreamInfo durationMs saturates cleanly on extreme total_frames without u6
     const zero_sr = StreamInfo{ .sample_rate_hz = 0, .total_frames = 1000 };
     try std.testing.expectEqual(@as(u32, 0), zero_sr.durationMs());
 }
+
+const audio = @import("root.zig");
+const dec = @This();
+
+fn buildSyntheticWav(
+    out: []u8,
+    format_tag: u16,
+    channels: u16,
+    sample_rate: u32,
+    bits_per_sample: u16,
+    with_junk: bool,
+    payload: []const u8,
+) []const u8 {
+    var pos: usize = 0;
+    @memcpy(out[pos..][0..4], "RIFF");
+    pos += 8; // Placeholder for RIFF size
+    @memcpy(out[pos..][0..4], "WAVE");
+    pos += 4;
+
+    if (with_junk) {
+        @memcpy(out[pos..][0..4], "JUNK");
+        std.mem.writeInt(u32, out[pos + 4 ..][0..4], 6, .little);
+        @memset(out[pos + 8 ..][0..6], 0xAA);
+        pos += 14;
+    }
+
+    const block_align: u16 = channels * (bits_per_sample / 8);
+    const byte_rate: u32 = sample_rate * block_align;
+    @memcpy(out[pos..][0..4], "fmt ");
+    std.mem.writeInt(u32, out[pos + 4 ..][0..4], 16, .little);
+    std.mem.writeInt(u16, out[pos + 8 ..][0..2], format_tag, .little);
+    std.mem.writeInt(u16, out[pos + 10 ..][0..2], channels, .little);
+    std.mem.writeInt(u32, out[pos + 12 ..][0..4], sample_rate, .little);
+    std.mem.writeInt(u32, out[pos + 16 ..][0..4], byte_rate, .little);
+    std.mem.writeInt(u16, out[pos + 20 ..][0..2], block_align, .little);
+    std.mem.writeInt(u16, out[pos + 22 ..][0..2], bits_per_sample, .little);
+    pos += 24;
+
+    @memcpy(out[pos..][0..4], "data");
+    std.mem.writeInt(u32, out[pos + 4 ..][0..4], @intCast(payload.len), .little);
+    pos += 8;
+    @memcpy(out[pos..][0..payload.len], payload);
+    pos += payload.len;
+
+    std.mem.writeInt(u32, out[4..8], @intCast(pos - 8), .little);
+    return out[0..pos];
+}
+
+test "WavDecoder decodes 16/24/32-bit int and 32-bit float with JUNK skip and exact seek" {
+    var wav_buf: [512]u8 = undefined;
+
+    // 1. 16-bit stereo PCM with preceding JUNK chunk
+    var pcm16: [16]u8 = undefined;
+    std.mem.writeInt(i16, pcm16[0..2], 16384, .little); // +0.5
+    std.mem.writeInt(i16, pcm16[2..4], -16384, .little); // -0.5
+    std.mem.writeInt(i16, pcm16[4..6], 8192, .little); // +0.25
+    std.mem.writeInt(i16, pcm16[6..8], -8192, .little); // -0.25
+    std.mem.writeInt(i16, pcm16[8..10], 0, .little);
+    std.mem.writeInt(i16, pcm16[10..12], 32767, .little);
+    std.mem.writeInt(i16, pcm16[12..14], -32768, .little);
+    std.mem.writeInt(i16, pcm16[14..16], 4096, .little);
+
+    const bytes16 = buildSyntheticWav(&wav_buf, 1, 2, 48_000, 16, true, &pcm16);
+    var r16 = dec.SliceByteReader.init(bytes16);
+    var d16 = try dec.WavDecoder.open(r16.reader());
+    try std.testing.expectEqual(@as(u32, 48_000), d16.info().sample_rate_hz);
+    try std.testing.expectEqual(@as(u8, 16), d16.info().bit_depth);
+    try std.testing.expectEqual(@as(u64, 4), d16.info().total_frames);
+
+    var frames: [4][2]f64 = undefined;
+    const res16 = d16.readFrames(&frames);
+    try std.testing.expectEqual(@as(usize, 4), res16.frames_read);
+    try std.testing.expect(res16.end_of_track);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.5), frames[0][0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f64, -0.5), frames[0][1], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.25), frames[1][0], 1e-4);
+
+    // Sample-accurate seek to frame 2
+    try std.testing.expect(d16.seekFrame(2));
+    var seek_out: [2][2]f64 = undefined;
+    const res_seek = d16.readFrames(&seek_out);
+    try std.testing.expectEqual(@as(usize, 2), res_seek.frames_read);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.0), seek_out[0][0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f64, -1.0), seek_out[1][0], 1e-4);
+
+    // 2. 32-bit IEEE float mono (duplicated to stereo)
+    var f32_pay: [8]u8 = undefined;
+    std.mem.writeInt(u32, f32_pay[0..4], @bitCast(@as(f32, 0.75)), .little);
+    std.mem.writeInt(u32, f32_pay[4..8], @bitCast(@as(f32, -0.25)), .little);
+    const bytes_f32 = buildSyntheticWav(&wav_buf, 3, 1, 96_000, 32, false, &f32_pay);
+    var rf = dec.SliceByteReader.init(bytes_f32);
+    var df = try dec.WavDecoder.open(rf.reader());
+    try std.testing.expectEqual(@as(u8, 32), df.info().bit_depth);
+    try std.testing.expectEqual(@as(u8, 1), df.info().channels);
+    var f_out: [2][2]f64 = undefined;
+    _ = df.readFrames(&f_out);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.75), f_out[0][0], 1e-6);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.75), f_out[0][1], 1e-6);
+    try std.testing.expectApproxEqAbs(@as(f64, -0.25), f_out[1][0], 1e-6);
+
+    // 3. 32-bit int stereo
+    var i32_pay: [8]u8 = undefined;
+    std.mem.writeInt(i32, i32_pay[0..4], 1_073_741_824, .little); // +0.5
+    std.mem.writeInt(i32, i32_pay[4..8], -536_870_912, .little); // -0.25
+    const bytes_i32 = buildSyntheticWav(&wav_buf, 1, 2, 192_000, 32, false, &i32_pay);
+    var r32 = dec.SliceByteReader.init(bytes_i32);
+    var d32 = try dec.WavDecoder.open(r32.reader());
+    var i32_out: [1][2]f64 = undefined;
+    _ = d32.readFrames(&i32_out);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.5), i32_out[0][0], 1e-6);
+    try std.testing.expectApproxEqAbs(@as(f64, -0.25), i32_out[0][1], 1e-6);
+}
+
+test "DsdDecoder parses DSF DSD64 + DFF DSD128 and frames alternating 0x05/0xFA DoP v1.1" {
+    // Build synthetic DSF (DSD64, stereo, LSB-first, block_size = 4 bytes/ch -> 2 DoP frames)
+    var dsf: [28 + 52 + 12 + 8]u8 = @splat(0);
+    // DSD chunk (28 bytes)
+    @memcpy(dsf[0..4], "DSD ");
+    std.mem.writeInt(u64, dsf[4..12], 28, .little);
+    std.mem.writeInt(u64, dsf[12..20], dsf.len, .little);
+    // fmt chunk (52 bytes @ offset 28)
+    @memcpy(dsf[28..32], "fmt ");
+    std.mem.writeInt(u64, dsf[32..40], 52, .little);
+    std.mem.writeInt(u32, dsf[40..44], 1, .little); // format_version
+    std.mem.writeInt(u32, dsf[44..48], 0, .little); // format_id (DSD raw)
+    std.mem.writeInt(u32, dsf[48..52], 2, .little); // channel_type (stereo)
+    std.mem.writeInt(u32, dsf[52..56], 2, .little); // channel_num
+    std.mem.writeInt(u32, dsf[56..60], 2_822_400, .little); // DSD64
+    std.mem.writeInt(u32, dsf[60..64], 1, .little); // LSB-first
+    std.mem.writeInt(u64, dsf[64..72], 32, .little); // 32 DSD bit-samples = 2 DoP frames
+    std.mem.writeInt(u32, dsf[72..76], 4, .little); // block_size_per_ch
+    // data chunk (12 + 8 bytes @ offset 80)
+    @memcpy(dsf[80..84], "data");
+    std.mem.writeInt(u64, dsf[84..92], 20, .little);
+    // Left channel 4 bytes (LSB-first: 0x80 -> bitReverse = 0x01, 0x01 -> 0x80)
+    dsf[92] = 0x80;
+    dsf[93] = 0x01;
+    dsf[94] = 0xF0;
+    dsf[95] = 0x0F;
+    // Right channel 4 bytes
+    dsf[96] = 0xAA;
+    dsf[97] = 0x55;
+    dsf[98] = 0xFF;
+    dsf[99] = 0x00;
+
+    var r_dsf = dec.SliceByteReader.init(&dsf);
+    var d_dsf = try dec.DsdDecoder.open(r_dsf.reader());
+    try std.testing.expectEqual(dec.DsdContainer.dsf, d_dsf.container);
+    try std.testing.expectEqual(dec.DsdRate.dsd64, d_dsf.dsd_rate);
+    try std.testing.expectEqual(@as(u32, 176_400), d_dsf.info().dop_carrier_rate_hz);
+    try std.testing.expect(d_dsf.info().is_dsd);
+
+    var dop_words: [2][2]i32 = undefined;
+    try std.testing.expectEqual(@as(usize, 2), d_dsf.readDopFrames24(&dop_words));
+    // Verify DoP v1.1 markers alternate 0x05 -> 0xFA and bits were reversed from LSB-first!
+    try std.testing.expectEqual(@as(u8, 0x05), dec.dopWordMarker(dop_words[0][0]));
+    try std.testing.expectEqual(@as(u8, 0x05), dec.dopWordMarker(dop_words[0][1]));
+    try std.testing.expectEqual(@as(u8, 0xFA), dec.dopWordMarker(dop_words[1][0]));
+    try std.testing.expectEqual(@as(u8, 0xFA), dec.dopWordMarker(dop_words[1][1]));
+    try std.testing.expectEqual(dec.packDopWord(0x05, 0x01, 0x80), dop_words[0][0]);
+    try std.testing.expectEqual(dec.packDopWord(0xFA, 0x0F, 0xF0), dop_words[1][0]);
+
+    // Build synthetic DFF (DSDIFF, DSD128, stereo, MSB-first, interleaved L0 R0 L1 R1)
+    var dff: [128]u8 = @splat(0);
+    var p: usize = 0;
+    @memcpy(dff[p..][0..4], "FRM8");
+    p += 12;
+    @memcpy(dff[p..][0..4], "DSD ");
+    p += 4;
+    // PROP chunk
+    const prop_start = p;
+    @memcpy(dff[p..][0..4], "PROP");
+    p += 12;
+    @memcpy(dff[p..][0..4], "SND ");
+    p += 4;
+    // FS subchunk
+    @memcpy(dff[p..][0..4], "FS  ");
+    std.mem.writeInt(u64, dff[p + 4 ..][0..8], 4, .big);
+    std.mem.writeInt(u32, dff[p + 12 ..][0..4], 5_644_800, .big); // DSD128
+    p += 16;
+    // CHNL subchunk
+    @memcpy(dff[p..][0..4], "CHNL");
+    std.mem.writeInt(u64, dff[p + 4 ..][0..8], 2, .big);
+    std.mem.writeInt(u16, dff[p + 12 ..][0..2], 2, .big);
+    p += 14;
+    // CMPR subchunk
+    @memcpy(dff[p..][0..4], "CMPR");
+    std.mem.writeInt(u64, dff[p + 4 ..][0..8], 4, .big);
+    @memcpy(dff[p + 12 ..][0..4], "DSD ");
+    p += 16;
+    std.mem.writeInt(u64, dff[prop_start + 4 ..][0..8], p - (prop_start + 12), .big);
+    // DSD data chunk (8 bytes = 2 stereo DoP frames)
+    @memcpy(dff[p..][0..4], "DSD ");
+    std.mem.writeInt(u64, dff[p + 4 ..][0..8], 8, .big);
+    p += 12;
+    const dsd_bytes = [_]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
+    @memcpy(dff[p..][0..8], &dsd_bytes);
+    p += 8;
+    std.mem.writeInt(u64, dff[4..12], p - 12, .big);
+
+    var r_dff = dec.SliceByteReader.init(dff[0..p]);
+    var d_dff = try dec.DsdDecoder.open(r_dff.reader());
+    try std.testing.expectEqual(dec.DsdContainer.dff, d_dff.container);
+    try std.testing.expectEqual(dec.DsdRate.dsd128, d_dff.dsd_rate);
+    try std.testing.expectEqual(@as(u32, 352_800), d_dff.info().dop_carrier_rate_hz);
+
+    var dff_dop: [2][2]i32 = undefined;
+    try std.testing.expectEqual(@as(usize, 2), d_dff.readDopFrames24(&dff_dop));
+    try std.testing.expectEqual(dec.packDopWord(0x05, 0x11, 0x33), dff_dop[0][0]);
+    try std.testing.expectEqual(dec.packDopWord(0x05, 0x22, 0x44), dff_dop[0][1]);
+    try std.testing.expectEqual(dec.packDopWord(0xFA, 0x55, 0x77), dff_dop[1][0]);
+    try std.testing.expectEqual(dec.packDopWord(0xFA, 0x66, 0x88), dff_dop[1][1]);
+}
+
+test "WavDecoder feeds DspAudioPipeline cleanly through DecoderPcmSource" {
+    var wav_buf: [1200]u8 = undefined;
+    var pcm16: [256 * 4]u8 = undefined;
+    for (0..256) |i| {
+        const s: i16 = if ((i & 1) == 0) 16_384 else -16_384;
+        std.mem.writeInt(i16, pcm16[i * 4 ..][0..2], s, .little);
+        std.mem.writeInt(i16, pcm16[i * 4 + 2 ..][0..2], s, .little);
+    }
+    const wav_bytes = buildSyntheticWav(&wav_buf, 1, 2, 48_000, 16, false, &pcm16);
+
+    var sr = dec.SliceByteReader.init(wav_bytes);
+    var wd = try dec.WavDecoder.open(sr.reader());
+    var dec_src = dec.DecoderPcmSource.init(wd.decoder());
+
+    const CountSink = struct {
+        frames: u64 = 0,
+        fn write(ctx: *anyopaque, in: []const [2]i32, _: u32, _: u8) usize {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.frames += in.len;
+            return in.len;
+        }
+        fn iface(self: *@This()) audio.PcmSink {
+            return .{ .ptr = @ptrCast(self), .writeFrames = write };
+        }
+    };
+    var sink: CountSink = .{};
+
+    var pipe = audio.DspAudioPipeline.init(dec_src.pcmSource(), sink.iface(), .none, 1);
+    const qt: audio.QueueTrack = .{
+        .track_id = 42,
+        .duration_ms = 0,
+        .sample_rate_hz = 48_000,
+        .bit_depth = 16,
+        .codec = .pcm,
+    };
+    try std.testing.expect(pipe.openTrack(&qt, 0));
+    const res = pipe.renderFrames(512);
+    try std.testing.expect(res.end_of_track);
+    try std.testing.expectEqual(@as(u32, 256), res.frames_produced);
+    try std.testing.expectEqual(@as(u64, 256), sink.frames);
+}

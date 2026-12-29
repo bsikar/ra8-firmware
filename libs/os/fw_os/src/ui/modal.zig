@@ -452,3 +452,77 @@ test "ModalDialog handleTouch handles large u16 viewports cleanly" {
     const res = dlg.handleTouch(vp, .{ .action = .tap, .x = box.x + 10, .y = box.y + box.h - 10 });
     try std.testing.expectEqual(ModalResult.cancel, res);
 }
+
+const testing = std.testing;
+const os = @import("../fw_os.zig");
+
+test "ui.ModalDialog alert, confirm, and choice touch and button flows" {
+    const vp = os.Rect.init(0, 0, 1072, 1408);
+    const box = os.ui.ModalDialog.dialogRect(vp);
+    var dlg = os.ui.ModalDialog{};
+
+    // Alert ignores tap outside, dismisses on OK button tap.
+    dlg.openAlert("Notice", "Battery low");
+    try testing.expect(dlg.isOpen());
+    try testing.expectEqual(os.ui.ModalResult.none, dlg.handleTouch(vp, .{ .action = .tap, .x = 5, .y = 5 }));
+    try testing.expect(dlg.isOpen());
+    try testing.expectEqual(os.ui.ModalResult.ok, dlg.handleTouch(vp, .{
+        .action = .tap,
+        .x = box.x + box.w / 2,
+        .y = box.y + box.h - 20,
+    }));
+    try testing.expect(!dlg.isOpen());
+
+    // Confirm left half cancels, right half confirms, tap outside cancels.
+    dlg.openConfirm("Reset", "Factory reset device?");
+    try testing.expectEqual(os.ui.ModalResult.cancel, dlg.handleTouch(vp, .{
+        .action = .tap,
+        .x = box.x + 40,
+        .y = box.y + box.h - 20,
+    }));
+    dlg.openConfirm("Reset", "Factory reset device?");
+    try testing.expectEqual(os.ui.ModalResult.ok, dlg.handleTouch(vp, .{
+        .action = .tap,
+        .x = box.x + box.w - 40,
+        .y = box.y + box.h - 20,
+    }));
+
+    // Choice dialog supports hardware button selection + commit.
+    const opts = [_][]const u8{ "A2", "DU", "GC16" };
+    dlg.openChoice("Refresh", "Choose mode", &opts);
+    try testing.expectEqual(os.ui.ModalResult.none, dlg.handleButton(.{ .button = .page_next, .pressed = true }));
+    try testing.expectEqual(os.ui.ModalResult.none, dlg.handleButton(.{ .button = .page_next, .pressed = true }));
+    try testing.expectEqual(os.ui.ModalResult{ .choice = 2 }, dlg.handleButton(.{ .button = .play_pause, .pressed = true }));
+    try testing.expect(!dlg.isOpen());
+}
+
+test "ui.ToastQueue auto-dismiss and ui.NotificationTray bounded eviction" {
+    var mgr = os.ui.OverlayManager{};
+    try testing.expect(mgr.toasts.push("Saved", 1000));
+    try testing.expect(mgr.toasts.push("Synced", 500));
+    try testing.expectEqualStrings("Saved", mgr.toasts.current().?.message());
+
+    try testing.expect(!mgr.tick(600));
+    try testing.expectEqualStrings("Saved", mgr.toasts.current().?.message());
+    try testing.expect(mgr.tick(400));
+    try testing.expectEqualStrings("Synced", mgr.toasts.current().?.message());
+    try testing.expect(mgr.tick(500));
+    try testing.expect(mgr.toasts.current() == null);
+
+    // Push past NotificationTray capacity and verify oldest is evicted cleanly.
+    var i: u32 = 0;
+    while (i < os.ui.modal.MAX_NOTIFICATIONS + 3) : (i += 1) {
+        _ = mgr.notifications.push(.settings, "Alert", "Body", i * 100);
+    }
+    try testing.expectEqual(os.ui.modal.MAX_NOTIFICATIONS, mgr.notifications.items().len);
+    try testing.expectEqual(os.ui.modal.MAX_NOTIFICATIONS, mgr.notifications.unreadCount());
+    const first_id = mgr.notifications.items()[0].id;
+    try testing.expect(mgr.notifications.markRead(first_id));
+    try testing.expectEqual(os.ui.modal.MAX_NOTIFICATIONS - 1, mgr.notifications.unreadCount());
+
+    var dirty = os.DirtyTracker.init(1072, 1408, 16);
+    var canvas = os.Canvas{ .viewport = os.Rect.init(0, 0, 1072, 1408), .dirty = &dirty };
+    const theme = os.ui.Theme.light();
+    _ = mgr.notifications.render(&canvas, os.Rect.init(40, 40, 400, 300), &theme);
+    try testing.expect(dirty.isDirty());
+}

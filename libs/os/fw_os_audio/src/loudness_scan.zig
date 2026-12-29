@@ -211,3 +211,63 @@ test "LoudnessScanner clamps oversized decoder frames_read and handles silent/em
     const rep = scanner.scanDecoder(bad_dec, 16);
     try std.testing.expectEqual(@as(u64, 16), rep.frames_scanned);
 }
+
+const audio = @import("root.zig");
+
+test "LoudnessScanner EBU R128 / ReplayGain 2.0 1 kHz sine calibration & album aggregation" {
+    // ITU-R BS.1770-4 stereo 1 kHz sine at -18.0 dBFS peak (A = 10^(-18/20) = 0.1258925)
+    // yields -18.691 LUFS (-0.691 + 20*log10(A)) and -18.0 dBTP true peak!
+    const fs: u32 = 48_000;
+    const amp = std.math.pow(f64, 10.0, -18.0 / 20.0);
+
+    var scanner = try audio.LoudnessScanner.init(fs, .replaygain2_minus18);
+    var chunk: [256][2]f64 = undefined;
+    var sample_idx: u64 = 0;
+    const total_frames: u64 = 4 * fs; // 4.0 seconds (> 3 s short-term window)
+
+    while (sample_idx < total_frames) {
+        const n: usize = @intCast(@min(total_frames - sample_idx, chunk.len));
+        for (0..n) |i| {
+            const p: f64 = @floatFromInt(sample_idx + i);
+            const s = amp * @sin(2.0 * std.math.pi * 1000.0 * p / @as(f64, @floatFromInt(fs)));
+            chunk[i] = .{ s, s };
+        }
+        scanner.pushFrames(chunk[0..n]);
+        sample_idx += n;
+    }
+
+    const rep = scanner.report();
+    try std.testing.expectEqual(total_frames, rep.frames_scanned);
+    try std.testing.expect(rep.gated_block_count >= 30);
+    // Integrated, momentary, and short-term LUFS calibrate within +/- 0.15 LU of -18.00 LUFS
+    // (K-weighting stage 1 +0.69 dB at 1 kHz cancels ITU-R BS.1770-4 -0.691 offset!).
+    try std.testing.expectApproxEqAbs(@as(f64, -18.0), rep.integrated_lufs, 0.15);
+    try std.testing.expectApproxEqAbs(@as(f64, -18.0), rep.momentary_max_lufs, 0.15);
+    try std.testing.expectApproxEqAbs(@as(f64, -18.0), rep.short_term_max_lufs, 0.15);
+    // 4x true peak matches -18.0 dBTP within +/- 0.15 dB
+    try std.testing.expectApproxEqAbs(@as(f64, -18.0), rep.true_peak_dbtp, 0.15);
+    // ReplayGain 2.0 (-18.0 ref) offset ~= 0.0 dB
+    try std.testing.expectApproxEqAbs(@as(f64, 0.0), rep.replaygain_db, 0.15);
+
+    // Album aggregation combining -18 dBFS track with a -12 dBFS track
+    var loud_scanner = try audio.LoudnessScanner.init(fs, .ebu_r128_minus23);
+    const amp_loud = std.math.pow(f64, 10.0, -12.0 / 20.0);
+    sample_idx = 0;
+    while (sample_idx < 2 * fs) {
+        const n: usize = @intCast(@min(2 * fs - sample_idx, chunk.len));
+        for (0..n) |i| {
+            const p: f64 = @floatFromInt(sample_idx + i);
+            const s = amp_loud * @sin(2.0 * std.math.pi * 1000.0 * p / @as(f64, @floatFromInt(fs)));
+            chunk[i] = .{ s, s };
+        }
+        loud_scanner.pushFrames(chunk[0..n]);
+        sample_idx += n;
+    }
+
+    var album = audio.AlbumScanner.init(.ebu_r128_minus23);
+    album.addTrack(&scanner);
+    album.addTrack(&loud_scanner);
+    try std.testing.expectEqual(@as(u32, 2), album.trackCount());
+    try std.testing.expect(album.albumLufs() > -18.69 and album.albumLufs() < -12.69);
+    try std.testing.expect(album.albumReplayGainDb() < -4.0);
+}

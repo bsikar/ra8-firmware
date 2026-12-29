@@ -136,3 +136,51 @@ pub const GridView = struct {
         canvas.fillRect(Rect.init(track.x + 2, thumb_y, track.w -| 4, thumb_h), theme.fg);
     }
 };
+
+test "ui.GridView multi-column cell geometry, pagination, hit-testing, and scrollbar" {
+    const vp = os.Rect.init(0, 0, 1000, 500);
+    var grid = os.ui.GridView{
+        .item_count = 14,
+        .columns = 3,
+        .cell_height = 200,
+        .gap_x = 16,
+        .gap_y = 16,
+        .padding = 20,
+    };
+
+    try testing.expectEqual(@as(usize, 5), grid.totalRows());
+    try testing.expectEqual(@as(usize, 2), grid.rowsPerPage(vp));
+
+    const r0 = grid.cellRect(vp, 0).?;
+    const r4 = grid.cellRect(vp, 4).?; // row 1, col 1
+    try testing.expectEqual(@as(?usize, 0), grid.hitTest(vp, r0.x + 10, r0.y + 10));
+    try testing.expectEqual(@as(?usize, 4), grid.hitTest(vp, r4.x + 10, r4.y + 10));
+    // Item 6 is on row 2 (off-screen on page 0).
+    try testing.expect(grid.cellRect(vp, 6) == null);
+
+    // Page turn reveals row 2..3 (items 6..11).
+    try testing.expect(grid.nextPage(vp));
+    try testing.expectEqual(@as(usize, 2), grid.scroll_row);
+    const r6 = grid.cellRect(vp, 6).?;
+    try testing.expectEqual(@as(?usize, 6), grid.hitTest(vp, r6.x + 5, r6.y + 5));
+    try testing.expect(grid.cellRect(vp, 0) == null);
+
+    // Last page clamps cleanly to max_row = 5 - 2 = 3.
+    try testing.expect(grid.nextPage(vp));
+    try testing.expectEqual(@as(usize, 3), grid.scroll_row);
+    try testing.expect(!grid.nextPage(vp));
+    try testing.expect(grid.cellRect(vp, 13) != null);
+
+    try testing.expect(grid.prevPage(vp));
+    try testing.expectEqual(@as(usize, 1), grid.scroll_row);
+
+    var dirty = os.DirtyTracker.init(1000, 500, 8);
+    var canvas = os.Canvas{ .viewport = vp, .dirty = &dirty };
+    const theme = os.ui.Theme.dark();
+    grid.renderScrollbar(&canvas, vp, &theme);
+    try testing.expect(dirty.isDirty());
+}
+
+const std = @import("std");
+const testing = std.testing;
+const os = @import("../fw_os.zig");

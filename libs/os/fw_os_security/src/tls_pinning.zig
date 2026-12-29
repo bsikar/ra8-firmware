@@ -470,3 +470,173 @@ test "TlsPinTable rejects malformed DNS labels and duplicate or invalid-flag ser
     std.mem.writeInt(u32, bad_flag[end..][0..4], std.hash.Crc32.hash(bad_flag[0..end]), .little);
     try std.testing.expectError(error.CorruptData, TlsPinTable.deserialize(bad_flag[0..raw.len]));
 }
+
+const sec = @import("root.zig");
+
+fn makeHash(seed: u8) [32]u8 {
+    var out: [32]u8 = undefined;
+    for (&out, 0..) |*b, i| b.* = seed ^ @as(u8, @truncate((i * 37) + 11));
+    return out;
+}
+
+test "tls_pinning validates primary/backup pins, expiry, clock guard, and fail-closed policy for OPDS/KOSync/OTA" {
+    var table = sec.TlsPinTable.init();
+    const now: u64 = 1_760_000_000;
+    const exp: u64 = now + (90 * 86400);
+
+    const opds_primary = sec.tls_pinning.computeSpkiSha256("DER-SPKI-OPDS-PRIMARY-2026");
+    const opds_backup = sec.tls_pinning.computeSpkiSha256("DER-SPKI-OPDS-BACKUP-2026");
+    const kosync_primary = sec.tls_pinning.computeSpkiSha256("DER-SPKI-KOSYNC-PRIMARY-2026");
+    const ota_primary = sec.tls_pinning.computeSpkiSha256("DER-SPKI-OTA-PRIMARY-2026");
+
+    // Critical services MUST fail closed: report_only is refused.
+    try std.testing.expectError(
+        error.PolicyMustBeFailClosed,
+        table.upsert(.opds, "opds.books.example", opds_primary, opds_backup, now - 60, exp, 1, .report_only),
+    );
+    try std.testing.expectError(
+        error.PolicyMustBeFailClosed,
+        table.upsert(.kosync, "sync.books.example", kosync_primary, null, now - 60, exp, 1, .report_only),
+    );
+    try std.testing.expectError(
+        error.PolicyMustBeFailClosed,
+        table.upsert(.ota, "ota.ra8.example", ota_primary, null, now - 60, exp, 1, .report_only),
+    );
+
+    // Insert valid fail-closed pins (host normalization handles mixed case).
+    try table.upsert(.opds, "OPDS.Books.Example", opds_primary, opds_backup, now - 60, exp, 1, .fail_closed);
+    try table.upsert(.kosync, "sync.books.example", kosync_primary, null, now - 60, exp, 1, .fail_closed);
+    try table.upsert(.ota, "ota.ra8.example", ota_primary, null, now - 60, exp, 1, .fail_closed);
+
+    // Primary match succeeds with rotation_recommended == false (90 days left).
+    const r1 = try table.validatePeerSpki(.opds, "opds.books.example", opds_primary, now);
+    try std.testing.expectEqual(sec.PinMatchKind.matched_primary, r1.matched);
+    try std.testing.expect(!r1.rotation_recommended);
+
+    // Intermediate cert chain matching backup pin succeeds and flags rotation_recommended.
+    const leaf_unknown = sec.tls_pinning.computeSpkiSha256("DER-SPKI-LEAF-NEW");
+    const chain = [_][32]u8{ leaf_unknown, opds_backup };
+    const r2 = try table.validatePeerChain(.opds, "opds.books.example", &chain, now);
+    try std.testing.expectEqual(sec.PinMatchKind.matched_backup, r2.matched);
+    try std.testing.expect(r2.rotation_recommended);
+    try std.testing.expectEqual(@as(u32, 1), table.backup_hit_count);
+
+    // Expiring soon (< 14 days left) flags rotation_recommended even on primary match.
+    const r3 = try table.validatePeerSpki(.ota, "ota.ra8.example", ota_primary, exp - (7 * 86400));
+    try std.testing.expect(r3.rotation_recommended);
+
+    // Unset RTC clock (`now == 0`) fails closed.
+    try std.testing.expectError(
+        error.ClockUnset,
+        table.validatePeerSpki(.ota, "ota.ra8.example", ota_primary, 0),
+    );
+
+    // Expired pin fails closed.
+    try std.testing.expectError(
+        error.PinExpired,
+        table.validatePeerSpki(.ota, "ota.ra8.example", ota_primary, exp),
+    );
+
+    // Pin not yet valid fails closed.
+    try std.testing.expectError(
+        error.PinNotYetValid,
+        table.validatePeerSpki(.ota, "ota.ra8.example", ota_primary, now - 120),
+    );
+
+    // Wrong SPKI fails closed.
+    try std.testing.expectError(
+        error.PinMismatch,
+        table.validatePeerSpki(.kosync, "sync.books.example", makeHash(0xDE), now),
+    );
+
+    // Unpinned host or cross-service host fails closed.
+    try std.testing.expectError(
+        error.HostNotPinned,
+        table.validatePeerSpki(.ota, "unpinned.example", ota_primary, now),
+    );
+    try std.testing.expectError(
+        error.HostNotPinned,
+        table.validatePeerSpki(.ota, "opds.books.example", opds_primary, now),
+    );
+}
+
+test "tls_pinning supports zero-downtime backup-to-primary pin rotation and rejects epoch rollback" {
+    var table = sec.TlsPinTable.init();
+    const t0: u64 = 1_760_000_000;
+    const pin_v1 = sec.tls_pinning.computeSpkiSha256("OTA-SPKI-V1");
+    const pin_v2 = sec.tls_pinning.computeSpkiSha256("OTA-SPKI-V2");
+    const pin_v3 = sec.tls_pinning.computeSpkiSha256("OTA-SPKI-V3");
+
+    try table.upsert(.ota, "ota.ra8.example", pin_v1, pin_v2, t0, t0 + (60 * 86400), 1, .fail_closed);
+
+    // Epoch rollback during rotation or upsert is refused.
+    try std.testing.expectError(
+        error.EpochRollback,
+        table.rotatePins(.ota, "ota.ra8.example", pin_v3, t0 + 100, t0 + (120 * 86400), 1),
+    );
+    try std.testing.expectError(
+        error.InvalidPin,
+        table.rotatePins(.ota, "ota.ra8.example", pin_v2, t0 + 100, t0 + (120 * 86400), 2),
+    );
+
+    // Rotate: pin_v2 becomes primary, pin_v3 becomes new backup, epoch -> 2.
+    try table.rotatePins(.ota, "ota.ra8.example", pin_v3, t0 + 100, t0 + (120 * 86400), 2);
+
+    // Old pin_v1 is now rejected!
+    try std.testing.expectError(
+        error.PinMismatch,
+        table.validatePeerSpki(.ota, "ota.ra8.example", pin_v1, t0 + 200),
+    );
+    // Promoted pin_v2 matches as primary; new pin_v3 matches as backup.
+    const p_res = try table.validatePeerSpki(.ota, "ota.ra8.example", pin_v2, t0 + 200);
+    try std.testing.expectEqual(sec.PinMatchKind.matched_primary, p_res.matched);
+    try std.testing.expectEqual(@as(u32, 2), p_res.pin_epoch);
+
+    const b_res = try table.validatePeerSpki(.ota, "ota.ra8.example", pin_v3, t0 + 200);
+    try std.testing.expectEqual(sec.PinMatchKind.matched_backup, b_res.matched);
+}
+
+test "tls_pinning CRC-32 serialization round-trips and rejects corruption and invalid pins" {
+    var table = sec.TlsPinTable.init();
+    const now: u64 = 1_760_000_000;
+    const p1 = makeHash(0x11);
+    const p2 = makeHash(0x22);
+
+    // Reject invalid inputs (empty host, bad host chars, zero digest, duplicate primary/backup).
+    try std.testing.expectError(error.InvalidHost, table.upsert(.opds, "", p1, p2, now, now + 1000, 1, .fail_closed));
+    try std.testing.expectError(error.InvalidHost, table.upsert(.opds, ".bad.example", p1, p2, now, now + 1000, 1, .fail_closed));
+    try std.testing.expectError(error.InvalidPin, table.upsert(.opds, "ok.example", @splat(0), p2, now, now + 1000, 1, .fail_closed));
+    try std.testing.expectError(error.InvalidPin, table.upsert(.opds, "ok.example", p1, p1, now, now + 1000, 1, .fail_closed));
+
+    try table.upsert(.opds, "opds.example", p1, p2, now, now + 86400, 3, .fail_closed);
+    try table.upsert(.custom, "metrics.example", p2, null, now, now + 86400, 1, .report_only);
+
+    var buf: [sec.TlsPinTable.max_serialized_bytes]u8 = undefined;
+    const blob = try table.serialize(&buf);
+
+    var restored = try sec.TlsPinTable.deserialize(blob);
+    try std.testing.expectEqual(@as(usize, 2), restored.count());
+    const r = try restored.validatePeerSpki(.opds, "opds.example", p1, now + 10);
+    try std.testing.expectEqual(@as(u32, 3), r.pin_epoch);
+
+    // Single-bit corruption trips CRC-32.
+    var bad_buf: [sec.TlsPinTable.max_serialized_bytes]u8 = undefined;
+    @memcpy(bad_buf[0..blob.len], blob);
+    bad_buf[12] ^= 0x02;
+    try std.testing.expectError(error.CorruptData, sec.TlsPinTable.deserialize(bad_buf[0..blob.len]));
+}
+
+test "tls_pinning custom report_only increments violation counter while still rejecting mismatch" {
+    var table = sec.TlsPinTable.init();
+    const now: u64 = 1_760_000_000;
+    try table.upsert(.custom, "custom.example", makeHash(0x41), null, now, now + 86400, 1, .report_only);
+
+    try std.testing.expectError(
+        error.PinMismatch,
+        table.validatePeerSpki(.custom, "custom.example", makeHash(0x42), now + 5),
+    );
+    try std.testing.expectEqual(@as(u32, 1), table.report_only_violations);
+    try std.testing.expectEqual(@as(u32, 1), table.reject_count);
+    try std.testing.expect(table.remove(.custom, "CUSTOM.EXAMPLE"));
+    try std.testing.expectEqual(@as(usize, 0), table.count());
+}

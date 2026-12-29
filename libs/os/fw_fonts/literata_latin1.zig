@@ -14,3 +14,13 @@ pub export const g_ra8_font_literata_latin1: [data.len]u8 = data.*;
 
 /// C ABI byte length matching `g_ra8_font_literata_latin1`.
 pub export const g_ra8_font_literata_latin1_len: u32 = len;
+
+test "embedded literata_latin1 TTF via @embedFile has valid SFNT header and matching C ABI exports" {
+    const std = @import("std");
+    const fonts = @import("src/fonts.zig");
+    try std.testing.expectEqual(@as(usize, 37392), data.len);
+    try std.testing.expectEqual(@as(u32, 37392), len);
+    try std.testing.expect(fonts.isSfntHeader(data));
+    try std.testing.expectEqual(@as(u32, 37392), g_ra8_font_literata_latin1_len);
+    try std.testing.expectEqualSlices(u8, data, &g_ra8_font_literata_latin1);
+}

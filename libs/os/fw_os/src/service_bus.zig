@@ -170,3 +170,55 @@ pub const ServiceBus = struct {
         return dispatched;
     }
 };
+
+test "ServiceBus topic filtering, unsubscribe generation safety, and overflow accounting" {
+    const Counter = struct {
+        power_events: u32 = 0,
+        audio_events: u32 = 0,
+
+        fn onEvent(raw: *anyopaque, ev: os.ServiceEvent) void {
+            const self: *@This() = @ptrCast(@alignCast(raw));
+            switch (ev) {
+                .power_changed => self.power_events += 1,
+                .audio_changed => self.audio_events += 1,
+                else => {},
+            }
+        }
+    };
+
+    var bus = os.ServiceBus.init();
+    var c1 = Counter{};
+    var c2 = Counter{};
+
+    const h1 = try bus.subscribe(os.TopicMask.of(.power), @ptrCast(&c1), Counter.onEvent);
+    const h2 = try bus.subscribe(os.TopicMask.of(.power).with(.audio), @ptrCast(&c2), Counter.onEvent);
+
+    try testing.expect(bus.publish(.{ .power_changed = .{ .battery_pct = 77 } }));
+    try testing.expect(bus.publish(.{ .audio_changed = .{ .state = .playing } }));
+    try testing.expectEqual(@as(u16, 2), bus.drain());
+
+    try testing.expectEqual(@as(u32, 1), c1.power_events);
+    try testing.expectEqual(@as(u32, 0), c1.audio_events);
+    try testing.expectEqual(@as(u32, 1), c2.power_events);
+    try testing.expectEqual(@as(u32, 1), c2.audio_events);
+
+    bus.unsubscribe(h1);
+    try testing.expect(bus.publish(.{ .power_changed = .{ .battery_pct = 76 } }));
+    _ = bus.drain();
+    try testing.expectEqual(@as(u32, 1), c1.power_events);
+    try testing.expectEqual(@as(u32, 2), c2.power_events);
+    bus.unsubscribe(h2);
+
+    // Fill queue past capacity and verify clean drop accounting.
+    var i: usize = 0;
+    while (i < os.BUS_QUEUE_CAPACITY) : (i += 1) {
+        try testing.expect(bus.publish(.{ .setting_changed = .frontlight_warm }));
+    }
+    try testing.expect(!bus.publish(.{ .setting_changed = .frontlight_cool }));
+    try testing.expectEqual(@as(u32, 1), bus.dropped_count);
+    try testing.expectEqual(@as(u16, os.BUS_QUEUE_CAPACITY), bus.drain());
+}
+
+const std = @import("std");
+const testing = std.testing;
+const os = @import("fw_os.zig");

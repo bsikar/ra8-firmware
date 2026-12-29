@@ -295,3 +295,150 @@ pub const ClockBankController = struct {
         self.phase = .faulted;
     }
 };
+
+test "ClockBankController enforces soft-mute before 45.1584 / 49.152 MHz switch and PLL lock" {
+    try std.testing.expectEqual(audio.ClockFamily.family_44k1, audio.ClockFamily.fromSampleRateHz(44_100).?);
+    try std.testing.expectEqual(audio.ClockFamily.family_44k1, audio.ClockFamily.fromSampleRateHz(176_400).?);
+    try std.testing.expectEqual(audio.ClockFamily.family_48k, audio.ClockFamily.fromSampleRateHz(96_000).?);
+    try std.testing.expectEqual(audio.ClockFamily.family_48k, audio.ClockFamily.fromSampleRateHz(768_000).?);
+    try std.testing.expect(audio.ClockFamily.fromSampleRateHz(12_345) == null);
+    try std.testing.expectEqual(@as(u16, 1024), audio.ClockFamily.family_44k1.mclkDivider(44_100).?);
+    try std.testing.expectEqual(@as(u16, 512), audio.ClockFamily.family_48k.mclkDivider(96_000).?);
+    try std.testing.expect(!audio.ClockFamily.family_44k1.xuClkSelHigh());
+    try std.testing.expect(audio.ClockFamily.family_48k.xuClkSelHigh());
+
+    var hw: MockClockHw = .{};
+    var ctrl = audio.ClockBankController.init(hw.iface(), .{}, 48_000);
+    ctrl.setUserMute(false);
+    try std.testing.expect(!hw.muted);
+
+    // Same rate is a zero-glitch no-op
+    try std.testing.expect(!(try ctrl.requestSampleRate(48_000, 10)));
+
+    // Switch 48 kHz (49.152 MHz) -> 44.1 kHz (45.1584 MHz): must mute & settle first!
+    hw.log_len = 0;
+    hw.mute_settled = false;
+    try std.testing.expect(try ctrl.requestSampleRate(44_100, 100));
+    try std.testing.expect(hw.muted);
+
+    // Even after mute_settle_ms, holds in .muting until isMuteSettled() is true!
+    _ = ctrl.tick(120);
+    try std.testing.expectEqual(audio.ClockSwitchPhase.muting, ctrl.phase);
+    try std.testing.expectEqual(audio.ClockFamily.family_48k, hw.family);
+
+    // Release settle gate -> switches oscillator & dividers while strictly muted
+    hw.mute_settled = true;
+    hw.locked = false;
+    try std.testing.expect(ctrl.tick(125));
+    try std.testing.expectEqual(audio.ClockSwitchPhase.switching_osc, ctrl.phase);
+    try std.testing.expectEqual(audio.ClockFamily.family_44k1, hw.family);
+    try std.testing.expectEqual(@as(u32, 44_100), hw.rate_hz);
+    try std.testing.expectEqual(@as(u32, 0), hw.violations);
+
+    // Osc settle -> waiting_lock -> stays muted until PLL locks
+    try std.testing.expect(ctrl.tick(135));
+    try std.testing.expectEqual(audio.ClockSwitchPhase.waiting_lock, ctrl.phase);
+    try std.testing.expect(hw.muted);
+
+    hw.locked = true;
+    try std.testing.expect(ctrl.tick(140));
+    try std.testing.expectEqual(audio.ClockSwitchPhase.unmuting, ctrl.phase);
+    try std.testing.expect(!hw.muted);
+    try std.testing.expect(ctrl.tick(145));
+    try std.testing.expectEqual(audio.ClockSwitchPhase.idle, ctrl.phase);
+    try std.testing.expectEqual(@as(u32, 1), ctrl.switches_completed);
+    try std.testing.expectEqual(@as(u32, 1), ctrl.family_switches);
+    try std.testing.expectEqual(@as(u32, 0), hw.violations);
+
+    // Exact action order: mute(true) -> osc(44k1) -> rate(44100) -> mute(false)
+    try std.testing.expectEqual(@as(usize, 4), hw.log_len);
+    try std.testing.expectEqual(ClockAction{ .mute = true }, hw.log[0]);
+    try std.testing.expectEqual(ClockAction{ .osc = .family_44k1 }, hw.log[1]);
+    try std.testing.expectEqual(ClockAction{ .rate = 44_100 }, hw.log[2]);
+    try std.testing.expectEqual(ClockAction{ .mute = false }, hw.log[3]);
+
+    // PLL lock timeout latches fault and stays strictly muted!
+    hw.locked = false;
+    try std.testing.expect(try ctrl.requestSampleRate(96_000, 200));
+    _ = ctrl.tick(215); // switching_osc
+    _ = ctrl.tick(225); // waiting_lock
+    try std.testing.expect(ctrl.tick(300)); // lock timeout
+    try std.testing.expect(ctrl.hasFault());
+    try std.testing.expect(hw.muted);
+    try std.testing.expectEqual(@as(u32, 1), ctrl.lock_failures);
+    try std.testing.expectError(error.ClockFault, ctrl.requestSampleRate(48_000, 310));
+}
+
+const std = @import("std");
+const audio = @import("root.zig");
+
+const ClockAction = union(enum) {
+    mute: bool,
+    osc: audio.ClockFamily,
+    rate: u32,
+};
+
+const MockClockHw = struct {
+    muted: bool = false,
+    mute_settled: bool = true,
+    family: audio.ClockFamily = .family_48k,
+    rate_hz: u32 = 48_000,
+    div: u16 = 1024,
+    locked: bool = true,
+    violations: u32 = 0,
+    log: [32]ClockAction = undefined,
+    log_len: usize = 0,
+
+    fn record(self: *MockClockHw, act: ClockAction) void {
+        if (self.log_len < self.log.len) {
+            self.log[self.log_len] = act;
+            self.log_len += 1;
+        }
+    }
+
+    fn setSoftMute(ctx: *anyopaque, muted: bool) bool {
+        const self: *MockClockHw = @ptrCast(@alignCast(ctx));
+        self.muted = muted;
+        self.record(.{ .mute = muted });
+        return true;
+    }
+
+    fn isMuteSettled(ctx: *anyopaque) bool {
+        const self: *MockClockHw = @ptrCast(@alignCast(ctx));
+        return self.muted and self.mute_settled;
+    }
+
+    fn selectOscillator(ctx: *anyopaque, fam: audio.ClockFamily) bool {
+        const self: *MockClockHw = @ptrCast(@alignCast(ctx));
+        // Hardware invariant: XU_CLK_SEL must NEVER switch while unmuted!
+        if (!self.muted or !self.mute_settled) self.violations += 1;
+        self.family = fam;
+        self.record(.{ .osc = fam });
+        return true;
+    }
+
+    fn configureRate(ctx: *anyopaque, rate_hz: u32, div: u16) bool {
+        const self: *MockClockHw = @ptrCast(@alignCast(ctx));
+        if (!self.muted or !self.mute_settled) self.violations += 1;
+        self.rate_hz = rate_hz;
+        self.div = div;
+        self.record(.{ .rate = rate_hz });
+        return true;
+    }
+
+    fn isClockLocked(ctx: *anyopaque) bool {
+        const self: *MockClockHw = @ptrCast(@alignCast(ctx));
+        return self.locked;
+    }
+
+    fn iface(self: *MockClockHw) audio.ClockHardware {
+        return .{
+            .ptr = @ptrCast(self),
+            .setSoftMute = setSoftMute,
+            .isMuteSettled = isMuteSettled,
+            .selectOscillator = selectOscillator,
+            .configureRate = configureRate,
+            .isClockLocked = isClockLocked,
+        };
+    }
+};

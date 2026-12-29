@@ -282,4 +282,27 @@ pub const locale = locale_mod;
 
 test {
     std.testing.refAllDecls(@This());
+    std.testing.refAllDecls(types);
+    std.testing.refAllDecls(canvas_mod);
+    std.testing.refAllDecls(settings_mod);
+    std.testing.refAllDecls(service_bus_mod);
+    std.testing.refAllDecls(services_mod);
+    std.testing.refAllDecls(app_mod);
+    std.testing.refAllDecls(app_manager_mod);
+    std.testing.refAllDecls(compositor_mod);
+    std.testing.refAllDecls(os_mod);
+    std.testing.refAllDecls(state_store_mod);
+    std.testing.refAllDecls(power_policy_mod);
+    std.testing.refAllDecls(fwapp_mod);
+    std.testing.refAllDecls(crash_recovery_mod);
+    std.testing.refAllDecls(typography_mod);
+    std.testing.refAllDecls(ipc_transport_mod);
+    std.testing.refAllDecls(ota_manager_mod);
+    std.testing.refAllDecls(fs_service_mod);
+    std.testing.refAllDecls(scheduler_mod);
+    std.testing.refAllDecls(input_buttons_mod);
+    std.testing.refAllDecls(status_bar_mod);
+    std.testing.refAllDecls(overlay_ctrl_mod);
+    std.testing.refAllDecls(locale_mod);
+    std.testing.refAllDecls(ui);
 }

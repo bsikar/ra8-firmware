@@ -64,3 +64,60 @@ pub fn read(bytes: []const u8) Error!Module {
         .ram_data_size = data_size +| bss_size,
     };
 }
+
+test "RMOD header reports entry, stack, total code size, and RAM size" {
+    const bytes = module();
+    const parsed = try preamble.read(&bytes);
+    try std.testing.expectEqual(@as(u32, 0x20), parsed.entry_offset);
+    try std.testing.expectEqual(@as(u32, 0x400), parsed.stack_size);
+    try std.testing.expectEqual(@as(u32, image_len), parsed.code_size);
+    try std.testing.expectEqual(@as(u32, test_data_size + test_bss_size), parsed.ram_data_size);
+}
+
+const preamble = @This();
+const test_reloc_count: usize = 2;
+const test_code_size: usize = 128;
+const test_data_size: usize = 32;
+const test_bss_size: usize = 64;
+const image_len: usize = preamble.Header.bytes + test_reloc_count * 4 + test_code_size + test_data_size;
+
+fn module() [image_len]u8 {
+    var bytes: [image_len]u8 = @splat(0);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_magic..][0..4], preamble.id, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_code_size..][0..4], test_code_size, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_data_size..][0..4], test_data_size, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_bss_size..][0..4], test_bss_size, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_entry_offset..][0..4], 0x20, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_stack_size..][0..4], 0x400, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_reloc_count..][0..4], test_reloc_count, .little);
+    return bytes;
+}
+
+fn put(bytes: []u8, offset: usize, value: u32) void {
+    std.mem.writeInt(u32, bytes[offset..][0..4], value, .little);
+}
+
+test "an image without the RMOD magic is not a module" {
+    var bytes = module();
+    put(&bytes, preamble.Header.off_magic, 0x4D4F4455);
+    try std.testing.expectError(preamble.Error.NotAModule, preamble.read(&bytes));
+}
+
+test "an image shorter than the RMOD header is refused" {
+    const bytes = module();
+    try std.testing.expectError(preamble.Error.ShortImage, preamble.read(bytes[0 .. preamble.Header.bytes - 1]));
+}
+
+test "a size mismatch is refused" {
+    var bytes = module();
+    put(&bytes, preamble.Header.off_code_size, test_code_size - 4);
+    try std.testing.expectError(preamble.Error.SizeMismatch, preamble.read(&bytes));
+}
+
+test "an entry past the code is refused" {
+    var bytes = module();
+    put(&bytes, preamble.Header.off_entry_offset, test_code_size);
+    try std.testing.expectError(preamble.Error.BadEntry, preamble.read(&bytes));
+    put(&bytes, preamble.Header.off_entry_offset, 0xFFFF_FFFF);
+    try std.testing.expectError(preamble.Error.BadEntry, preamble.read(&bytes));
+}

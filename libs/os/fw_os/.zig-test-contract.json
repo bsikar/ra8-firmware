@@ -1,26 +1,6 @@
 {
   "test_roots": [
-    "src/fw_os.zig",
-    "tests/app_lifecycle.zig",
-    "tests/compositor.zig",
-    "tests/service_bus.zig",
-    "tests/settings.zig",
-    "tests/os_integration.zig",
-    "tests/ui_primitives.zig",
-    "tests/ui_layout.zig",
-    "tests/state_store.zig",
-    "tests/power_policy.zig",
-    "tests/fwapp.zig",
-    "tests/crash_recovery.zig",
-    "tests/typography.zig",
-    "tests/ipc_transport.zig",
-    "tests/ota_manager.zig",
-    "tests/fs_service.zig",
-    "tests/scheduler.zig",
-    "tests/input_buttons.zig",
-    "tests/status_bar.zig",
-    "tests/overlay_ctrl.zig",
-    "tests/locale.zig"
+    "src/fw_os.zig"
   ],
   "covered_sources": [
     "src/app.zig",
@@ -52,27 +32,7 @@
     "src/ui/modal.zig",
     "src/ui/shade.zig",
     "src/ui/theme.zig",
-    "src/ui/ui.zig",
-    "tests/app_lifecycle.zig",
-    "tests/compositor.zig",
-    "tests/crash_recovery.zig",
-    "tests/fs_service.zig",
-    "tests/fwapp.zig",
-    "tests/input_buttons.zig",
-    "tests/ipc_transport.zig",
-    "tests/locale.zig",
-    "tests/os_integration.zig",
-    "tests/ota_manager.zig",
-    "tests/overlay_ctrl.zig",
-    "tests/power_policy.zig",
-    "tests/scheduler.zig",
-    "tests/service_bus.zig",
-    "tests/settings.zig",
-    "tests/state_store.zig",
-    "tests/status_bar.zig",
-    "tests/typography.zig",
-    "tests/ui_layout.zig",
-    "tests/ui_primitives.zig"
+    "src/ui/ui.zig"
   ],
   "minimum_tests": 78
 }

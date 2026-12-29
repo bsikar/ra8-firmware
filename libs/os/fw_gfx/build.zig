@@ -31,28 +31,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
+    const abi_tests = b.addTest(.{ .root_module = abi_module });
 
     const tone_module = b.createModule(.{
         .root_source_file = b.path("src/internal/tone.zig"),
         .target = target,
         .optimize = optimize,
     });
-
     const tone_tests = b.addTest(.{ .root_module = tone_module });
 
     const dither_module = b.createModule(.{
@@ -60,7 +46,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
     const dither_tests = b.addTest(.{ .root_module = dither_module });
 
     const font_module = b.createModule(.{
@@ -68,7 +53,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
     const font_tests = b.addTest(.{ .root_module = font_module });
 
     const text_implementation_module = b.createModule(.{
@@ -83,7 +67,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
     const bind_tests = b.addTest(.{ .root_module = bind_module });
 
     const surface_tests = b.addTest(.{
@@ -102,23 +85,14 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_tone_tests = b.addRunArtifact(tone_tests);
-    const run_dither_tests = b.addRunArtifact(dither_tests);
-    const run_bind_tests = b.addRunArtifact(bind_tests);
-    const run_text_tests = b.addRunArtifact(text_tests);
-    const run_font_tests = b.addRunArtifact(font_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_gfx tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_tone_tests.step);
-    test_step.dependOn(&run_dither_tests.step);
-    test_step.dependOn(&run_bind_tests.step);
-    test_step.dependOn(&run_text_tests.step);
-    test_step.dependOn(&run_font_tests.step);
-    const gfx_inline_tests = b.addTest(.{ .root_module = abi_module });
-    test_step.dependOn(&b.addRunArtifact(gfx_inline_tests).step);
-    test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(tone_tests).step);
+    test_step.dependOn(&b.addRunArtifact(dither_tests).step);
+    test_step.dependOn(&b.addRunArtifact(bind_tests).step);
+    test_step.dependOn(&b.addRunArtifact(text_tests).step);
+    test_step.dependOn(&b.addRunArtifact(font_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(surface_tests).step);
     test_step.dependOn(&b.addRunArtifact(eink_surface_tests).step);
     addArmEinkCheck(b, test_step);

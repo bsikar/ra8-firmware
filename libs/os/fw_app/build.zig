@@ -48,81 +48,8 @@ pub fn build(b: *std.Build) void {
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     b.installArtifact(library);
 
-    const implementation_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_app.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
-
-    const appimg_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/appimg.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const appimg_verify_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/appimg_verify.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const appimg_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/appimg.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    appimg_test_module.addImport("appimg", appimg_module);
-    const appimg_tests = b.addTest(.{ .root_module = appimg_test_module });
-
-    const appimg_verify_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/appimg_verify.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    appimg_verify_test_module.addImport("appimg_verify", appimg_verify_module);
-    const appimg_verify_tests = b.addTest(.{ .root_module = appimg_verify_test_module });
-
-    const appimg_pack_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/appimg_pack.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const appimg_pack_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/appimg_pack.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    appimg_pack_test_module.addImport("appimg_pack", appimg_pack_module);
-    const appimg_pack_tests = b.addTest(.{ .root_module = appimg_pack_test_module });
-
     // Pack a module binary into a signed `.fwapp` (RA8FW-474). The tool
     // runs on the build machine whatever this library is built for.
-    const module_pack_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/module_pack.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const pack_tool = b.addExecutable(.{
         .name = "fwapp_pack",
         .root_module = b.createModule(.{
@@ -138,76 +65,30 @@ pub fn build(b: *std.Build) void {
     }));
     b.installArtifact(pack_tool);
 
-    var module_pack_tests: [2]*std.Build.Step.Compile = undefined;
-    inline for (.{ "tests/txm_preamble.zig", "tests/module_pack.zig" }, 0..) |path, index| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(path),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport("module_pack", module_pack_module);
-        module_pack_tests[index] = b.addTest(.{ .root_module = test_module });
-    }
-
-    // `fw_app_api_t`, the calls a module makes into the resident image
-    // (RA8FW-294): the module's shims and the kernel's checked dispatch.
-    const app_api_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/app_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    var app_api_tests: [2]*std.Build.Step.Compile = undefined;
-    inline for (.{ "tests/app_api.zig", "tests/app_api_refusal.zig" }, 0..) |path, index| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(path),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport("app_api", app_api_module);
-        app_api_tests[index] = b.addTest(.{ .root_module = test_module });
-    }
-
-    // The production Ed25519 verify backend (RA8FW-291), tested through the
-    // packer: signed in, admitted; tampered, unsigned and wrong-key refused.
-    const ed25519_backend_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/ed25519_backend.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    ed25519_backend_test_module.addImport("appimg_pack", appimg_pack_module);
-    ed25519_backend_test_module.addImport("ed25519_backend", b.createModule(.{
-        .root_source_file = b.path("src/internal/ed25519_backend.zig"),
-        .target = target,
-        .optimize = optimize,
-    }));
-    const ed25519_backend_tests = b.addTest(.{ .root_module = ed25519_backend_test_module });
-
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
-    const run_appimg_tests = b.addRunArtifact(appimg_tests);
-    const run_appimg_verify_tests = b.addRunArtifact(appimg_verify_tests);
-    const run_appimg_pack_tests = b.addRunArtifact(appimg_pack_tests);
     const test_step = b.step("test", "Run Zig fw_app tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&run_appimg_tests.step);
-    test_step.dependOn(&run_appimg_verify_tests.step);
-    test_step.dependOn(&run_appimg_pack_tests.step);
-    test_step.dependOn(&b.addRunArtifact(ed25519_backend_tests).step);
-    for (module_pack_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
-    for (app_api_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
-    // Extended v3 package, syscall ABI skew, dual-slot installer, watchdog
-    // supervisor, and lifecycle integration suites (RA8FW-1803..1809).
-    const app_runtime_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/app_runtime.zig"),
+
+    const abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .root_source_file = b.path("src/fw_app.zig"),
         .target = target,
         .optimize = optimize,
     });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_module })).step);
+
     inline for (.{
+        "src/internal/root.zig",
+        "src/internal/appimg.zig",
+        "src/internal/appimg_verify.zig",
+        "src/internal/appimg_pack.zig",
+        "src/internal/txm_preamble.zig",
+        "src/internal/module_pack.zig",
+        "src/internal/app_api.zig",
+        "src/internal/ed25519_backend.zig",
         "src/internal/package_v3.zig",
         "src/internal/syscall_abi.zig",
         "src/internal/slot_installer.zig",
         "src/internal/watchdog_supervisor.zig",
+        "src/internal/app_runtime.zig",
     }) |src_path| {
         const unit = b.addTest(.{
             .root_module = b.createModule(.{
@@ -217,18 +98,6 @@ pub fn build(b: *std.Build) void {
             }),
         });
         test_step.dependOn(&b.addRunArtifact(unit).step);
-    }
-    inline for (.{
-        "tests/abi_version_skew.zig",
-        "tests/app_lifecycle_integration.zig",
-    }) |test_path| {
-        const tm = b.createModule(.{
-            .root_source_file = b.path(test_path),
-            .target = target,
-            .optimize = optimize,
-        });
-        tm.addImport("app_runtime", app_runtime_module);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
     }
 
     // The tool must at least build on every test run.

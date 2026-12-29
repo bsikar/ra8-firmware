@@ -95,3 +95,204 @@ pub fn Table(comptime Slot: type) type {
         }
     };
 }
+
+test "stateFor: an unregistered index is unmounted" {
+    try std.testing.expectEqual(
+        implementation.AppState.unmounted,
+        implementation.stateFor(implementation.none_index, 0),
+    );
+}
+
+const implementation = @This();
+const TestSlot = struct { id: u16 };
+const TestTable = implementation.Table(TestSlot);
+
+test "stateFor: the focused index is foreground" {
+    try std.testing.expectEqual(implementation.AppState.foreground, implementation.stateFor(2, 2));
+}
+
+test "stateFor: a registered but unfocused index is background" {
+    try std.testing.expectEqual(implementation.AppState.background, implementation.stateFor(2, 1));
+}
+
+test "stateFor: registered with no focus at all is background" {
+    try std.testing.expectEqual(
+        implementation.AppState.background,
+        implementation.stateFor(0, implementation.none_index),
+    );
+}
+
+test "stateFor: an unregistered index stays unmounted even when nothing is focused" {
+    try std.testing.expectEqual(
+        implementation.AppState.unmounted,
+        implementation.stateFor(implementation.none_index, implementation.none_index),
+    );
+}
+
+test "inRange: an index below the count is in range" {
+    try std.testing.expect(implementation.inRange(0, 1));
+    try std.testing.expect(implementation.inRange(2, 3));
+}
+
+test "inRange: the count itself and beyond are out of range" {
+    try std.testing.expect(!implementation.inRange(3, 3));
+    try std.testing.expect(!implementation.inRange(9, 3));
+}
+
+test "inRange: an empty table has no valid index" {
+    try std.testing.expect(!implementation.inRange(0, 0));
+}
+
+test "pushPlan: the first focus pushes nothing" {
+    const plan = implementation.pushPlan(null, 7);
+    try std.testing.expect(!plan.push);
+    try std.testing.expectEqual(@as(u16, 0), plan.prev_id);
+}
+
+test "pushPlan: an idempotent re-tap pushes nothing" {
+    const plan = implementation.pushPlan(7, 7);
+    try std.testing.expect(!plan.push);
+}
+
+test "pushPlan: a switch records the outgoing id" {
+    const plan = implementation.pushPlan(10, 20);
+    try std.testing.expect(plan.push);
+    try std.testing.expectEqual(@as(u16, 10), plan.prev_id);
+}
+
+test "pushPlan: id zero is a real id, not an absent focus" {
+    const plan = implementation.pushPlan(0, 5);
+    try std.testing.expect(plan.push);
+    try std.testing.expectEqual(@as(u16, 0), plan.prev_id);
+}
+
+test "stackFull: room below the capacity" {
+    try std.testing.expect(!implementation.stackFull(0, 1));
+    try std.testing.expect(!implementation.stackFull(3, 4));
+}
+
+test "stackFull: at and past the capacity" {
+    try std.testing.expect(implementation.stackFull(4, 4));
+    try std.testing.expect(implementation.stackFull(5, 4));
+}
+
+test "stackFull: a zero capacity is always full" {
+    try std.testing.expect(implementation.stackFull(0, 0));
+}
+
+test "adjustActive: a focus after the hole shifts down" {
+    try std.testing.expectEqual(@as(i16, 2), implementation.adjustActive(3, 1));
+}
+
+test "adjustActive: a focus before the hole is untouched" {
+    try std.testing.expectEqual(@as(i16, 1), implementation.adjustActive(1, 3));
+}
+
+test "adjustActive: a focus at the removed index is untouched" {
+    try std.testing.expectEqual(@as(i16, 2), implementation.adjustActive(2, 2));
+}
+
+test "adjustActive: no focus stays none" {
+    try std.testing.expectEqual(
+        implementation.none_index,
+        implementation.adjustActive(implementation.none_index, 0),
+    );
+}
+
+test "TestTable.find: an empty table finds nothing" {
+    try std.testing.expectEqual(implementation.none_index, TestTable.find(&[_]?*TestSlot{}, 1));
+}
+
+test "TestTable.find: a matching id reports its index" {
+    var a = TestSlot{ .id = 10 };
+    var b = TestSlot{ .id = 20 };
+    const slots = [_]?*TestSlot{ &a, &b };
+    try std.testing.expectEqual(@as(i16, 1), TestTable.find(&slots, 20));
+}
+
+test "TestTable.find: an absent id reports none" {
+    var a = TestSlot{ .id = 10 };
+    const slots = [_]?*TestSlot{&a};
+    try std.testing.expectEqual(implementation.none_index, TestTable.find(&slots, 99));
+}
+
+test "TestTable.find: a NULL slot is skipped, not dereferenced" {
+    var a = TestSlot{ .id = 1 };
+    const slots = [_]?*TestSlot{ null, &a };
+    try std.testing.expectEqual(@as(i16, 1), TestTable.find(&slots, 1));
+    try std.testing.expectEqual(implementation.none_index, TestTable.find(&slots, 7));
+}
+
+test "TestTable.find: every slot NULL reports none" {
+    const slots = [_]?*TestSlot{ null, null };
+    try std.testing.expectEqual(implementation.none_index, TestTable.find(&slots, 0));
+}
+
+test "TestTable.find: the first match wins" {
+    var a = TestSlot{ .id = 5 };
+    var b = TestSlot{ .id = 5 };
+    const slots = [_]?*TestSlot{ &a, &b };
+    try std.testing.expectEqual(@as(i16, 0), TestTable.find(&slots, 5));
+}
+
+test "TestTable.find: id zero is searchable" {
+    var a = TestSlot{ .id = 0 };
+    const slots = [_]?*TestSlot{&a};
+    try std.testing.expectEqual(@as(i16, 0), TestTable.find(&slots, 0));
+}
+
+test "TestTable.compactAt: removing the middle shifts the tail down" {
+    var a = TestSlot{ .id = 1 };
+    var b = TestSlot{ .id = 2 };
+    var c = TestSlot{ .id = 3 };
+    var slots = [_]?*TestSlot{ &a, &b, &c };
+    TestTable.compactAt(&slots, 1);
+    try std.testing.expectEqual(@as(u16, 1), slots[0].?.id);
+    try std.testing.expectEqual(@as(u16, 3), slots[1].?.id);
+}
+
+test "TestTable.compactAt: removing the head shifts everything down" {
+    var a = TestSlot{ .id = 1 };
+    var b = TestSlot{ .id = 2 };
+    var c = TestSlot{ .id = 3 };
+    var slots = [_]?*TestSlot{ &a, &b, &c };
+    TestTable.compactAt(&slots, 0);
+    try std.testing.expectEqual(@as(u16, 2), slots[0].?.id);
+    try std.testing.expectEqual(@as(u16, 3), slots[1].?.id);
+}
+
+test "TestTable.compactAt: removing the tail leaves the earlier slots alone" {
+    var a = TestSlot{ .id = 1 };
+    var b = TestSlot{ .id = 2 };
+    var slots = [_]?*TestSlot{ &a, &b };
+    TestTable.compactAt(&slots, 1);
+    try std.testing.expectEqual(@as(u16, 1), slots[0].?.id);
+    try std.testing.expectEqual(@as(u16, 2), slots[1].?.id);
+}
+
+test "TestTable.compactAt: a single-slot table needs no shifting" {
+    var a = TestSlot{ .id = 1 };
+    var slots = [_]?*TestSlot{&a};
+    TestTable.compactAt(&slots, 0);
+    try std.testing.expectEqual(@as(u16, 1), slots[0].?.id);
+}
+
+test "TestTable.compactAt: a NULL slot compacts like any other" {
+    var a = TestSlot{ .id = 1 };
+    var slots = [_]?*TestSlot{ &a, null, &a };
+    TestTable.compactAt(&slots, 0);
+    try std.testing.expect(slots[0] == null);
+    try std.testing.expectEqual(@as(u16, 1), slots[1].?.id);
+}
+
+test "compact then fix up: the focus keeps pointing at the same app" {
+    var a = TestSlot{ .id = 1 };
+    var b = TestSlot{ .id = 2 };
+    var c = TestSlot{ .id = 3 };
+    var slots = [_]?*TestSlot{ &a, &b, &c };
+    var active: i16 = 2; // focused on c
+    TestTable.compactAt(&slots, 1); // remove b
+    active = implementation.adjustActive(active, 1);
+    try std.testing.expectEqual(@as(i16, 1), active);
+    try std.testing.expectEqual(@as(u16, 3), slots[@intCast(active)].?.id);
+}

@@ -40,4 +40,10 @@ pub const GridView = grid.GridView;
 
 test {
     std.testing.refAllDecls(@This());
+    std.testing.refAllDecls(theme);
+    std.testing.refAllDecls(modal);
+    std.testing.refAllDecls(keyboard);
+    std.testing.refAllDecls(shade);
+    std.testing.refAllDecls(list);
+    std.testing.refAllDecls(grid);
 }
