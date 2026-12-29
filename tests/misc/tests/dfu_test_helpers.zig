@@ -71,16 +71,16 @@ pub const Ra8DfuBootPlan = extern struct {
 };
 
 pub const Ra8DfuBundleCrypto = extern struct {
-    sha256_init: ?*const fn (?*anyopaque) callconv(.c) Ra8Err = null,
-    sha256_update: ?*const fn (?*anyopaque, ?[*]const u8, u32) callconv(.c) Ra8Err = null,
-    sha256_final: ?*const fn (?*anyopaque, ?[*]u8) callconv(.c) Ra8Err = null,
-    ecdsa_verify: ?*const fn (?*anyopaque, u32, ?[*]const u8, ?[*]const u8, u32) callconv(.c) Ra8Err = null,
+    sha256_init: ?*const fn (?*anyopaque) Ra8Err = null,
+    sha256_update: ?*const fn (?*anyopaque, ?[*]const u8, u32) Ra8Err = null,
+    sha256_final: ?*const fn (?*anyopaque, ?[*]u8) Ra8Err = null,
+    ecdsa_verify: ?*const fn (?*anyopaque, u32, ?[*]const u8, ?[*]const u8, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
 pub const Ra8DfuBundleRollback = extern struct {
-    read_floor: ?*const fn (?*anyopaque, ?*u32) callconv(.c) Ra8Err = null,
-    commit_floor: ?*const fn (?*anyopaque, u32) callconv(.c) Ra8Err = null,
+    read_floor: ?*const fn (?*anyopaque, ?*u32) Ra8Err = null,
+    commit_floor: ?*const fn (?*anyopaque, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 

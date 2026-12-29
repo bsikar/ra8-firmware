@@ -32,7 +32,7 @@ const ra8_acmphs_test_ch_way: u8 = 200;
 var acmphs_cb_count: u32 = 0;
 var acmphs_cb_last_ch: u8 = 0;
 
-fn stubAcmphsCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubAcmphsCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     acmphs_cb_count += 1;
     acmphs_cb_last_ch = ch;

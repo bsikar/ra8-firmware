@@ -69,7 +69,7 @@ fn makeCfgNonContinuous() ht.Ra8MipiDsiConfig {
     return cfg;
 }
 
-fn stubDsiCb(ctx: ?*anyopaque, event: ht.Ra8MipiDsiEvent, status_mask: u32) callconv(.c) void {
+fn stubDsiCb(ctx: ?*anyopaque, event: ht.Ra8MipiDsiEvent, status_mask: u32) void {
     cb_count += 1;
     cb_last_event = event;
     cb_last_mask = status_mask;

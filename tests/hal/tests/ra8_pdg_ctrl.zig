@@ -44,7 +44,7 @@ fn makeCfg() ht.Ra8PdgConfig {
     };
 }
 
-fn stubPdgCb(ctx: ?*anyopaque) callconv(.c) void {
+fn stubPdgCb(ctx: ?*anyopaque) void {
     pdg_cb_count += 1;
     pdg_cb_last_ctx = ctx;
 }

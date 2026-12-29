@@ -87,9 +87,9 @@ pub const ra8_i2c_err_nack: Ra8I2cErrMask = 0x02;
 pub const ra8_i2c_err_timeout: Ra8I2cErrMask = 0x04;
 
 pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
+    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -104,7 +104,7 @@ pub const ra8_i2c_peripheral_event_write: Ra8I2cPeripheralEvent = 1;
 pub const ra8_i2c_peripheral_event_read: Ra8I2cPeripheralEvent = 2;
 pub const ra8_i2c_peripheral_event_stop: Ra8I2cPeripheralEvent = 3;
 
-pub const Ra8I2cPeripheralEventFn = ?*const fn (?*anyopaque, Ra8I2cPeripheralEvent) callconv(.c) void;
+pub const Ra8I2cPeripheralEventFn = ?*const fn (?*anyopaque, Ra8I2cPeripheralEvent) void;
 
 pub const Ra8I2cPeripheralCfg = extern struct {
     own_addr_7b: u8 = 0,
@@ -151,7 +151,7 @@ pub const Ra8SpiCfg = extern struct {
 };
 
 pub const Ra8SpiBusOps = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) callconv(.c) Ra8Err = null,
+    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -180,7 +180,7 @@ pub const Ra8SmbusCfg = extern struct {
     pec_enabled: bool = false,
 };
 
-pub const Ra8SmbusAlertFn = ?*const fn (?*anyopaque, u8, u8) callconv(.c) void;
+pub const Ra8SmbusAlertFn = ?*const fn (?*anyopaque, u8, u8) void;
 
 // ---- LVD / PVD (ra8_hal lvd) -----------------------------------------------
 pub const Ra8LvdEdge = u8;
@@ -255,7 +255,7 @@ pub const Ra8LvdStatus = extern struct {
     above: bool = false,
 };
 
-pub const Ra8LvdEventFn = ?*const fn (?*anyopaque, Ra8LvdChannel) callconv(.c) void;
+pub const Ra8LvdEventFn = ?*const fn (?*anyopaque, Ra8LvdChannel) void;
 
 // ---- NPU quantisation (libs/hal/ra8_hal/inc/ra8_npu_quant) -------------------
 pub const Ra8NpuQuantRange = i32;
@@ -389,7 +389,7 @@ pub const Ra8SsieDmaCfg = extern struct {
     rx_samples: u16 = 0,
 };
 
-pub const Ra8SsieEventFn = ?*const fn (?*anyopaque, u8, u8, u32) callconv(.c) void;
+pub const Ra8SsieEventFn = ?*const fn (?*anyopaque, u8, u8, u32) void;
 
 // ---- ULPT (libs/hal/ra8_hal/inc/ra8_ulpt) ------------------------------------
-pub const Ra8UlptEventFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub const Ra8UlptEventFn = ?*const fn (?*anyopaque, u8) void;

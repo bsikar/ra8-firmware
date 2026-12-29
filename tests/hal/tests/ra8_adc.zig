@@ -34,7 +34,7 @@ var adc_cb_count: u32 = 0;
 var adc_cb_last_result: u16 = 0;
 var adc_cb_last_ctx: ?*anyopaque = null;
 
-fn stubAdcCb(ctx: ?*anyopaque, result: u16) callconv(.c) void {
+fn stubAdcCb(ctx: ?*anyopaque, result: u16) void {
     adc_cb_count += 1;
     adc_cb_last_result = result;
     adc_cb_last_ctx = ctx;

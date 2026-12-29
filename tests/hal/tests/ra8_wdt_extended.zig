@@ -25,7 +25,7 @@ const valid_cfg: ht.Ra8WdtCfg = .{
 
 var sub_count: u32 = 0;
 
-fn stubSub(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn stubSub(ctx: ?*anyopaque, mask: u16) void {
     _ = ctx;
     _ = mask;
     sub_count += 1;

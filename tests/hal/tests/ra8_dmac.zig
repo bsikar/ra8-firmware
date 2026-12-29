@@ -27,12 +27,12 @@ var dmac_full_count: u32 = 0;
 var dmac_half_count: u32 = 0;
 var dmac_last_ctx: ?*anyopaque = null;
 
-fn stubDmacFullCb(ctx: ?*anyopaque) callconv(.c) void {
+fn stubDmacFullCb(ctx: ?*anyopaque) void {
     dmac_full_count += 1;
     dmac_last_ctx = ctx;
 }
 
-fn stubDmacHalfCb(ctx: ?*anyopaque) callconv(.c) void {
+fn stubDmacHalfCb(ctx: ?*anyopaque) void {
     dmac_half_count += 1;
     dmac_last_ctx = ctx;
 }

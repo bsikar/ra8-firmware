@@ -19,12 +19,12 @@ const test_below_code_aligned: usize = 0x01FFE000;
 var cov_cb_count: u32 = 0;
 var cov_cb_last: fl.Ra8FlashIrqSrc = 0;
 
-fn covCallback(ev: ?*const fl.Ra8FlashIsrEvent) callconv(.c) void {
+fn covCallback(ev: ?*const fl.Ra8FlashIsrEvent) void {
     cov_cb_count += 1;
     cov_cb_last = ev.?.*.src;
 }
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

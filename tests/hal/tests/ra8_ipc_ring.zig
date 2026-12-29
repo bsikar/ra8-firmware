@@ -41,7 +41,7 @@ var ring_slots: [ra8_ipc_test_ring_cap]u32 = @splat(0);
 var ring_head: u32 = 0;
 var ring_tail: u32 = 0;
 
-fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callconv(.c) void {
+fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) void {
     ipc_cb_count += 1;
     ipc_cb_last_channel = channel;
     ipc_cb_last_event_mask = event_mask;
@@ -49,7 +49,7 @@ fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callc
     ipc_cb_last_ctx = ctx;
 }
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) void {
     ipc_irq_cb_count += 1;
     ipc_irq_cb_last_channel = channel;
     ipc_irq_cb_last_event = @intCast(event_id);

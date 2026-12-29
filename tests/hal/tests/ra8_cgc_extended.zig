@@ -20,7 +20,7 @@ fn cgcExtReset() void {
     mocks.ra8_fake_mmio_reset();
 }
 
-fn stubOstd(ctx: ?*anyopaque) callconv(.c) void {
+fn stubOstd(ctx: ?*anyopaque) void {
     _ = ctx;
     cgc_ext_ostd_count += 1;
 }

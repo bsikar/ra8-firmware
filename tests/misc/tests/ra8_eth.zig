@@ -32,7 +32,7 @@ const ra8_eth_test_short_size: u32 = 32;
 var eth_cb_count: u32 = 0;
 var eth_cb_last_mask: u32 = 0;
 
-fn stubEthCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubEthCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     eth_cb_count += 1;
     eth_cb_last_mask = mask;

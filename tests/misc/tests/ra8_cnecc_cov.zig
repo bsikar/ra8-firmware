@@ -38,7 +38,7 @@ fn makeDefaultCfg() hal.cnecc.Config {
     };
 }
 
-fn covDummyIsr(ctx: ?*anyopaque) callconv(.c) void {
+fn covDummyIsr(ctx: ?*anyopaque) void {
     _ = ctx;
 }
 

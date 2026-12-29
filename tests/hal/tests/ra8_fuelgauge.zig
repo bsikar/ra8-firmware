@@ -42,7 +42,7 @@ fn fakeTransfer(
     wr_len: u32,
     rd: ?[*]u8,
     rd_len: u32,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     const bus: *FakeBus = @ptrCast(@alignCast(ctx.?));
     bus.transfers += 1;
     bus.last_addr = addr;

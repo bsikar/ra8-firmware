@@ -17,7 +17,7 @@ fn resetBoardHalState() void {
     fw_core.pin_validator.reset();
 }
 
-fn dummySwIrqCb(ctx: ?*anyopaque) callconv(.c) void {
+fn dummySwIrqCb(ctx: ?*anyopaque) void {
     _ = ctx;
 }
 

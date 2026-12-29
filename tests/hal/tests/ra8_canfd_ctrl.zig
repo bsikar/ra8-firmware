@@ -29,7 +29,7 @@ var canfd_cb_count: u32 = 0;
 var canfd_cb_last_mask: u32 = 0;
 var canfd_cb_last_channel: u8 = 0;
 
-fn stubCanfdCb(ctx: ?*anyopaque, ch: u8, mask: u32) callconv(.c) void {
+fn stubCanfdCb(ctx: ?*anyopaque, ch: u8, mask: u32) void {
     _ = ctx;
     canfd_cb_count += 1;
     canfd_cb_last_mask = mask;

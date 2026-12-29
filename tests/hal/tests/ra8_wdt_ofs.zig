@@ -47,7 +47,7 @@ fn ofsStubSaw(addr: usize) bool {
     return false;
 }
 
-fn stubOfsReaderMap(addr: usize, out: ?*u32) callconv(.c) fw_core.err.Err {
+fn stubOfsReaderMap(addr: usize, out: ?*u32) fw_core.err.Err {
     if (ofs_seen_count < ofs_cells_max) {
         ofs_seen[ofs_seen_count] = addr;
         ofs_seen_count += 1;

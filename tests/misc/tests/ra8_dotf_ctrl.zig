@@ -38,7 +38,7 @@ const dotf_test_bad_sca: u8 = 99;
 var cb_count: u32 = 0;
 var cb_last_ch: u8 = 0;
 
-fn stubDotfCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn stubDotfCb(ctx: ?*anyopaque, ch: u8) void {
     _ = ctx;
     cb_count += 1;
     cb_last_ch = ch;

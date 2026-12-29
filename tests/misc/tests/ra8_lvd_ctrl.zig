@@ -47,13 +47,13 @@ fn makeCfg() p.Ra8LvdCfg {
     };
 }
 
-fn stubCb(ctx: ?*anyopaque, ch: p.Ra8LvdChannel) callconv(.c) void {
+fn stubCb(ctx: ?*anyopaque, ch: p.Ra8LvdChannel) void {
     cb_count += 1;
     cb_last_ch = ch;
     cb_last_ctx = ctx;
 }
 
-fn stubChanCb(ctx: ?*anyopaque, ch: p.Ra8LvdChannel) callconv(.c) void {
+fn stubChanCb(ctx: ?*anyopaque, ch: p.Ra8LvdChannel) void {
     chan_cb_count += 1;
     cb_last_ch = ch;
     cb_last_ctx = ctx;

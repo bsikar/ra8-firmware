@@ -16,7 +16,7 @@ const coma_probe_sts_wide: u32 = 0xC0FFEE00;
 var coma_cb_count: u32 = 0;
 var coma_cb_last_mask: u32 = 0;
 
-fn stubComaCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubComaCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     coma_cb_count += 1;
     coma_cb_last_mask = mask;

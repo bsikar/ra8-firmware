@@ -53,7 +53,7 @@ fn spyVerify(
     msg: *const fw_app.AppImgMsg,
     signature: ?[*]const u8,
     public_key: ?[*]const u8,
-) callconv(.c) err.Err {
+) err.Err {
     _ = signature;
     const spy: *VerifySpy = @ptrCast(@alignCast(ctx.?));
     spy.calls += 1;

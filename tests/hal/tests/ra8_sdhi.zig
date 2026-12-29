@@ -69,7 +69,7 @@ fn sdhiFlagsHookDisarm() void {
     mocks.ra8_fake_mmio_set_poll_hook(null);
 }
 
-fn stubSdhiCb(ctx: ?*anyopaque, inst: u8, mask: u32) callconv(.c) void {
+fn stubSdhiCb(ctx: ?*anyopaque, inst: u8, mask: u32) void {
     _ = ctx;
     sdhi_cb_count += 1;
     sdhi_cb_last_mask = mask;

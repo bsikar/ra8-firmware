@@ -169,14 +169,14 @@ const TestDfuBundleCtx = struct {
     floor_commits: u32 = 0,
 };
 
-fn testDfuShaInit(ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn testDfuShaInit(ctx: ?*anyopaque) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     bctx.acc = 0x811C9DC5;
     bctx.len = 0;
     return c.ok;
 }
 
-fn testDfuShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) callconv(.c) c.Ra8Err {
+fn testDfuShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     for (0..len) |i| {
         bctx.acc ^= data.?[i];
@@ -186,7 +186,7 @@ fn testDfuShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) callconv(.c)
     return c.ok;
 }
 
-fn testDfuShaFinal(ctx: ?*anyopaque, out32: ?[*]u8) callconv(.c) c.Ra8Err {
+fn testDfuShaFinal(ctx: ?*anyopaque, out32: ?[*]u8) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
     while (i < ra8_upd_pl.sha256_bytes) : (i += 1) {
@@ -202,7 +202,7 @@ fn testDfuEcdsa(
     digest32: ?[*]const u8,
     sig: ?[*]const u8,
     sig_len: u32,
-) callconv(.c) c.Ra8Err {
+) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     _ = digest32;
     _ = sig;
@@ -212,13 +212,13 @@ fn testDfuEcdsa(
     return c.ok;
 }
 
-fn testDfuReadFloor(ctx: ?*anyopaque, out_floor: ?*u32) callconv(.c) c.Ra8Err {
+fn testDfuReadFloor(ctx: ?*anyopaque, out_floor: ?*u32) c.Ra8Err {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     out_floor.?.* = bctx.floor;
     return c.ok;
 }
 
-fn testDfuCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) c.Ra8Err {
+fn testDfuCommitFloor(ctx: ?*anyopaque, new_floor: u32) c.Ra8Err {
     const bctx: *TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     if (new_floor > bctx.floor) {
         bctx.floor = new_floor;

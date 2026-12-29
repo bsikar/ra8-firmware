@@ -50,7 +50,7 @@ fn makeDefaultCfg() ht.Ra8LpmConfig {
     };
 }
 
-fn testUlptWakeCb(ctx: ?*anyopaque) callconv(.c) void {
+fn testUlptWakeCb(ctx: ?*anyopaque) void {
     if (ctx) |ptr| {
         const count: *u32 = @ptrCast(@alignCast(ptr));
         count.* += 1;

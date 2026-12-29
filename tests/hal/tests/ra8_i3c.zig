@@ -32,7 +32,7 @@ const native_cfg: ht.Ra8I3cCfg = .{
     .pclka_hz = 0,
 };
 
-fn stubI3cCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubI3cCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     i3c_cb_count += 1;
     i3c_cb_last_mask = mask;

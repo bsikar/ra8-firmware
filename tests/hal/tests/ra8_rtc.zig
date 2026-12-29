@@ -19,7 +19,7 @@ const test_rtc_year: u16 = 2026;
 var rtc_cb_count: u32 = 0;
 var rtc_cb_last_mask: u8 = 0;
 
-fn stubRtcCb(ctx: ?*anyopaque, mask: u8) callconv(.c) void {
+fn stubRtcCb(ctx: ?*anyopaque, mask: u8) void {
     _ = ctx;
     rtc_cb_count += 1;
     rtc_cb_last_mask = mask;

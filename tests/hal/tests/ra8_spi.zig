@@ -34,13 +34,13 @@ var spi_cb_count: i32 = 0;
 var spi_cb_err: i32 = 0;
 var spi_dma_done: i32 = 0;
 
-fn stubSpiCb(ctx: ?*anyopaque, err_mask: u8) callconv(.c) void {
+fn stubSpiCb(ctx: ?*anyopaque, err_mask: u8) void {
     _ = ctx;
     spi_cb_count += 1;
     spi_cb_err = @as(i32, err_mask);
 }
 
-fn stubSpiDmaDone(ctx: ?*anyopaque) callconv(.c) void {
+fn stubSpiDmaDone(ctx: ?*anyopaque) void {
     _ = ctx;
     spi_dma_done += 1;
 }

@@ -33,7 +33,7 @@ var evt_last_plen: u8 = 0;
 var evt_last_param0: u8 = 0;
 var evt_last_ctx: ?*anyopaque = null;
 
-fn stubEvtCb(ctx: ?*anyopaque, code: u8, params: ?[*]const u8, plen: u8) callconv(.c) void {
+fn stubEvtCb(ctx: ?*anyopaque, code: u8, params: ?[*]const u8, plen: u8) void {
     evt_count += 1;
     evt_last_code = code;
     evt_last_plen = plen;
@@ -46,7 +46,7 @@ var acl_last_handle: u16 = 0;
 var acl_last_len: u16 = 0;
 var acl_last_payload0: u8 = 0;
 
-fn stubAclCb(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) void {
+fn stubAclCb(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) void {
     _ = ctx;
     acl_count += 1;
     acl_last_handle = handle;
@@ -75,7 +75,7 @@ const BleTestExt = struct {
     push_err: err.Err = err.ok,
 };
 
-fn extSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) err.Err {
+fn extSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) err.Err {
     const ext: *BleTestExt = @ptrCast(@alignCast(ctx.?));
     ext.tx_calls += 1;
     ext.last_tx_len = len;
@@ -84,7 +84,7 @@ fn extSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) err.Er
     return ext.send_ret;
 }
 
-fn extPoll(ctx: ?*anyopaque) callconv(.c) err.Err {
+fn extPoll(ctx: ?*anyopaque) err.Err {
     const ext: *BleTestExt = @ptrCast(@alignCast(ctx.?));
     ext.poll_calls += 1;
     if (ext.push_on_poll) {

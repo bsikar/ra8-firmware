@@ -68,7 +68,7 @@ pub const Ra8FlashIsrEvent = extern struct {
     user_ctx: ?*anyopaque = null,
 };
 
-pub const Ra8FlashCallback = ?*const fn (?*const Ra8FlashIsrEvent) callconv(.c) void;
+pub const Ra8FlashCallback = ?*const fn (?*const Ra8FlashIsrEvent) void;
 
 pub const Ra8FlashTestConst = u32;
 pub const test_mrcfreq_mhz: Ra8FlashTestConst = 200;

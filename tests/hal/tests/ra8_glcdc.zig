@@ -111,7 +111,7 @@ fn reg32Slice(addr: usize) [*]volatile u32 {
     return @ptrFromInt(addr);
 }
 
-fn stubGlcdcCb(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn stubGlcdcCb(ctx: ?*anyopaque, mask: u32) void {
     _ = ctx;
     glcdc_cb_count += 1;
     glcdc_cb_last_mask = mask;

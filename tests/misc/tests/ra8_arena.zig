@@ -55,7 +55,7 @@ const t_region_bytes: u32 = 4096;
 
 var state_region: [t_region_bytes]u8 align(16) = @splat(0);
 
-fn hostLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn hostLogSink(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

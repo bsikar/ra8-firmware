@@ -203,8 +203,8 @@ pub const ra8_ether_phy_speed_100f: Ra8EtherPhySpeed = 4;
 pub const Ra8EtherPhyMii = u8;
 pub const ra8_ether_phy_rmii: Ra8EtherPhyMii = 1;
 pub const Ra8EtherPhyIo = extern struct {
-    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) Ra8Err = null,
-    write: ?*const fn (?*anyopaque, u8, u8, u16) callconv(.c) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, u8, u8, u16) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 pub const Ra8EtherPhyLink = extern struct {
@@ -220,9 +220,9 @@ pub const Ra8EtherPhyCfg = extern struct {
     reset_wait_us: u16 = 0,
 };
 pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
+    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 pub const Ra8FuelgaugeAddr = u8;

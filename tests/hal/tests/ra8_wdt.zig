@@ -15,7 +15,7 @@ const t_wdtrr_sentinel: u8 = 0x42;
 var wdt_cb_count: u32 = 0;
 var wdt_cb_last_mask: u16 = 0;
 
-fn stubWdtCb(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn stubWdtCb(ctx: ?*anyopaque, mask: u16) void {
     _ = ctx;
     wdt_cb_count += 1;
     wdt_cb_last_mask = mask;

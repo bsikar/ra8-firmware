@@ -34,7 +34,7 @@ var ipc_irq_cb_last_channel: u8 = ipc_ch_unset;
 var ipc_irq_cb_last_event: u8 = ipc_ch_unset;
 var ipc_irq_cb_last_ctx: ?*anyopaque = null;
 
-fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) callconv(.c) void {
+fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) void {
     ipc_irq_cb_count += 1;
     ipc_irq_cb_last_channel = channel;
     ipc_irq_cb_last_event = @intCast(event_id);

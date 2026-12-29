@@ -45,7 +45,7 @@ var phy_cb_last_sfr: u32 = 0;
 var phy_cb_last_ctx: ?*anyopaque = null;
 var phy_cb_last_event: u8 = t_event_none;
 
-fn stubPhyCb(ctx: ?*anyopaque, event: ht.Ra8MipiPhyEvent, sfr: u32) callconv(.c) void {
+fn stubPhyCb(ctx: ?*anyopaque, event: ht.Ra8MipiPhyEvent, sfr: u32) void {
     phy_cb_count += 1;
     phy_cb_last_sfr = sfr;
     phy_cb_last_ctx = ctx;

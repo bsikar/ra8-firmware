@@ -65,18 +65,18 @@ fn mockRow(pin: ep.types.PortPin) ?*MockLevel {
     return null;
 }
 
-fn mockOutputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, init_level: ep.types.Level) callconv(.c) err.Err {
+fn mockOutputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, init_level: ep.types.Level) err.Err {
     _ = ctx;
     const row = mockRow(pin) orelse return err.no_mem;
     row.level = init_level;
     return err.ok;
 }
 
-fn mockWrite(ctx: ?*anyopaque, pin: ep.types.PortPin, level: ep.types.Level) callconv(.c) err.Err {
+fn mockWrite(ctx: ?*anyopaque, pin: ep.types.PortPin, level: ep.types.Level) err.Err {
     return mockOutputInit(ctx, pin, level);
 }
 
-fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level) callconv(.c) err.Err {
+fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level) err.Err {
     _ = ctx;
     if (read_fails or out_level == null) return err.hw_timeout;
     const row = mockRow(pin) orelse return err.no_mem;
@@ -84,14 +84,14 @@ fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level
     return err.ok;
 }
 
-fn mockToggle(ctx: ?*anyopaque, pin: ep.types.PortPin) callconv(.c) err.Err {
+fn mockToggle(ctx: ?*anyopaque, pin: ep.types.PortPin) err.Err {
     _ = ctx;
     const row = mockRow(pin) orelse return err.no_mem;
     row.level = if (row.level != gpio_test_level_low) gpio_test_level_low else gpio_test_level_high;
     return err.ok;
 }
 
-fn mockInputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, pull: ep.types.PinPull) callconv(.c) err.Err {
+fn mockInputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, pull: ep.types.PinPull) err.Err {
     _ = ctx;
     _ = mockRow(pin) orelse return err.no_mem;
     input_inits += 1;
@@ -99,7 +99,7 @@ fn mockInputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, pull: ep.types.PinPull
     return err.ok;
 }
 
-fn mockRelease(ctx: ?*anyopaque, pin: ep.types.PortPin) callconv(.c) err.Err {
+fn mockRelease(ctx: ?*anyopaque, pin: ep.types.PortPin) err.Err {
     _ = ctx;
     for (&levels) |*row| {
         if (row.used and row.pin == pin) {
@@ -120,7 +120,7 @@ const mock_pin_if: ep.types.Ra8PinInterface = .{
     .ctx = null,
 };
 
-fn countHandler(arg: ?*anyopaque) callconv(.c) void {
+fn countHandler(arg: ?*anyopaque) void {
     handler_calls += 1;
     handler_arg = arg;
 }

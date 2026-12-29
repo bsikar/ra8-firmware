@@ -180,7 +180,7 @@ pub const ra8_board_sw2_irq: u8 = 12;
 pub const Ra8BoardSwState = u8;
 pub const ra8_board_sw_released: Ra8BoardSwState = 0;
 pub const ra8_board_sw_pressed: Ra8BoardSwState = 1;
-pub const Ra8BoardSwIrqCb = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const Ra8BoardSwIrqCb = ?*const fn (?*anyopaque) void;
 
 pub const Ra8BoardGlcdcFmt = u8;
 pub const ra8_board_glcdc_fmt_rgb888: Ra8BoardGlcdcFmt = 0;
@@ -379,9 +379,9 @@ pub const FwClockModule = extern struct {
 };
 
 pub const FwClockIface = extern struct {
-    rate_for: ?*const fn (?*anyopaque, FwClockModule, ?*u32) callconv(.c) Ra8Err = null,
-    set_gate: ?*const fn (?*anyopaque, FwClockModule, bool) callconv(.c) Ra8Err = null,
-    has_module: ?*const fn (?*anyopaque, FwClockModule, ?*bool) callconv(.c) Ra8Err = null,
+    rate_for: ?*const fn (?*anyopaque, FwClockModule, ?*u32) Ra8Err = null,
+    set_gate: ?*const fn (?*anyopaque, FwClockModule, bool) Ra8Err = null,
+    has_module: ?*const fn (?*anyopaque, FwClockModule, ?*bool) Ra8Err = null,
 };
 
 pub const FwClock = extern struct {
@@ -409,13 +409,13 @@ pub const FwPwmCaps = extern struct {
 };
 
 pub const FwPwmIface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*FwPwmCaps) callconv(.c) Ra8Err = null,
-    open: ?*const fn (?*anyopaque, FwPwmCh, u32, FwPwmPolarity) callconv(.c) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, FwPwmCh) callconv(.c) Ra8Err = null,
-    start: ?*const fn (?*anyopaque, FwPwmCh) callconv(.c) Ra8Err = null,
-    stop: ?*const fn (?*anyopaque, FwPwmCh) callconv(.c) Ra8Err = null,
-    set_period: ?*const fn (?*anyopaque, FwPwmCh, u32) callconv(.c) Ra8Err = null,
-    set_duty: ?*const fn (?*anyopaque, FwPwmCh, FwPwmDuty) callconv(.c) Ra8Err = null,
+    get_caps: ?*const fn (?*anyopaque, ?*FwPwmCaps) Ra8Err = null,
+    open: ?*const fn (?*anyopaque, FwPwmCh, u32, FwPwmPolarity) Ra8Err = null,
+    close: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
+    start: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
+    stop: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
+    set_period: ?*const fn (?*anyopaque, FwPwmCh, u32) Ra8Err = null,
+    set_duty: ?*const fn (?*anyopaque, FwPwmCh, FwPwmDuty) Ra8Err = null,
 };
 
 pub const FwPwm = extern struct {
@@ -444,15 +444,15 @@ pub const FwTimerCaps = extern struct {
 };
 
 pub const FwTimerIface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*FwTimerCaps) callconv(.c) Ra8Err = null,
-    open: ?*const fn (?*anyopaque, FwTimerCh, FwTimerMode, u32) callconv(.c) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, FwTimerCh) callconv(.c) Ra8Err = null,
-    start: ?*const fn (?*anyopaque, FwTimerCh) callconv(.c) Ra8Err = null,
-    stop: ?*const fn (?*anyopaque, FwTimerCh) callconv(.c) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) callconv(.c) Ra8Err = null,
-    set_period: ?*const fn (?*anyopaque, FwTimerCh, u32) callconv(.c) Ra8Err = null,
-    capture_read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) callconv(.c) Ra8Err = null,
-    take_wrap: ?*const fn (?*anyopaque, FwTimerCh, ?*bool) callconv(.c) Ra8Err = null,
+    get_caps: ?*const fn (?*anyopaque, ?*FwTimerCaps) Ra8Err = null,
+    open: ?*const fn (?*anyopaque, FwTimerCh, FwTimerMode, u32) Ra8Err = null,
+    close: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
+    start: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
+    stop: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) Ra8Err = null,
+    set_period: ?*const fn (?*anyopaque, FwTimerCh, u32) Ra8Err = null,
+    capture_read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) Ra8Err = null,
+    take_wrap: ?*const fn (?*anyopaque, FwTimerCh, ?*bool) Ra8Err = null,
 };
 
 pub const FwTimer = extern struct {
@@ -464,15 +464,15 @@ pub const FwTimer = extern struct {
 
 // ---- fw_ov5640 -----------------------------------------------------------
 pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) Ra8Err = null,
+    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
+    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
+    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
-pub const FwOv5640ReadFn = ?*const fn (?*anyopaque, u8, u16, ?[*]u8) callconv(.c) Ra8Err;
-pub const FwOv5640WriteFn = ?*const fn (?*anyopaque, u8, u16, u8) callconv(.c) Ra8Err;
-pub const FwOv5640DelayFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const FwOv5640ReadFn = ?*const fn (?*anyopaque, u8, u16, ?[*]u8) Ra8Err;
+pub const FwOv5640WriteFn = ?*const fn (?*anyopaque, u8, u16, u8) Ra8Err;
+pub const FwOv5640DelayFn = ?*const fn (?*anyopaque, u32) void;
 
 pub const FwOv5640Bus = extern struct {
     read_reg: FwOv5640ReadFn = null,
@@ -597,7 +597,7 @@ pub const ra8_board_camera_xclk_start = board.camera.xclkStart;
 pub const ra8_board_camera_select_parallel = board.camera.selectParallel;
 pub const ra8_board_camera_route_parallel_pins = board.camera.routeParallelPins;
 pub const ra8_board_camera_reset = board.camera.reset;
-pub fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
+pub fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) void {
     board.camera.delayMs(ctx, ms);
 }
 pub fn ra8_board_camera_i2c_ops(out: ?*Ra8I2cBusOps) Ra8Err {

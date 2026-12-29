@@ -130,7 +130,7 @@ var drw_cb_count: u32 = 0;
 var drw_cb_last_status: u32 = 0;
 var drw_cb_last_ctx: ?*anyopaque = null;
 
-fn stubDrwCb(ctx: ?*anyopaque, status: u32) callconv(.c) void {
+fn stubDrwCb(ctx: ?*anyopaque, status: u32) void {
     drw_cb_count += 1;
     drw_cb_last_status = status;
     drw_cb_last_ctx = ctx;

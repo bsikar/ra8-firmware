@@ -49,7 +49,7 @@ fn logEvent(event: SpiTestEvent) void {
     }
 }
 
-fn mockOutputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, init_level: ep.types.Level) callconv(.c) err.Err {
+fn mockOutputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, init_level: ep.types.Level) err.Err {
     _ = ctx;
     _ = pin;
     _ = init_level;
@@ -57,14 +57,14 @@ fn mockOutputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, init_level: ep.types.
     return err.ok;
 }
 
-fn mockWrite(ctx: ?*anyopaque, pin: ep.types.PortPin, level: ep.types.Level) callconv(.c) err.Err {
+fn mockWrite(ctx: ?*anyopaque, pin: ep.types.PortPin, level: ep.types.Level) err.Err {
     _ = ctx;
     _ = pin;
     logEvent(if (level == ep.types.ra8_level_low) .cs_low else .cs_high);
     return err.ok;
 }
 
-fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level) callconv(.c) err.Err {
+fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level) err.Err {
     _ = ctx;
     _ = pin;
     if (out_level != null) {
@@ -73,20 +73,20 @@ fn mockRead(ctx: ?*anyopaque, pin: ep.types.PortPin, out_level: ?*ep.types.Level
     return err.ok;
 }
 
-fn mockToggle(ctx: ?*anyopaque, pin: ep.types.PortPin) callconv(.c) err.Err {
+fn mockToggle(ctx: ?*anyopaque, pin: ep.types.PortPin) err.Err {
     _ = ctx;
     _ = pin;
     return err.ok;
 }
 
-fn mockInputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, pull: ep.types.PinPull) callconv(.c) err.Err {
+fn mockInputInit(ctx: ?*anyopaque, pin: ep.types.PortPin, pull: ep.types.PinPull) err.Err {
     _ = ctx;
     _ = pin;
     _ = pull;
     return err.ok;
 }
 
-fn mockRelease(ctx: ?*anyopaque, pin: ep.types.PortPin) callconv(.c) err.Err {
+fn mockRelease(ctx: ?*anyopaque, pin: ep.types.PortPin) err.Err {
     _ = ctx;
     _ = pin;
     logEvent(.cs_free);
@@ -103,7 +103,7 @@ const mock_pin_if: ep.types.Ra8PinInterface = .{
     .ctx = null,
 };
 
-fn mockXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) err.Err {
+fn mockXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) err.Err {
     _ = ctx;
     _ = tx;
     if (rx != null) {
@@ -118,7 +118,7 @@ fn mockWriteRead(
     rx: ?*anyopaque,
     len: u32,
     width: u8,
-) callconv(.c) err.Err {
+) err.Err {
     _ = ctx;
     logEvent(.xfer);
     seen_len = len;
@@ -131,14 +131,14 @@ fn mockWriteRead(
     return bus_result;
 }
 
-fn mockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) err.Err {
+fn mockSetClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) err.Err {
     _ = ctx;
     _ = baud_hz;
     _ = pclk_hz;
     return err.ok;
 }
 
-fn mockUsleep(usec: c_uint) callconv(.c) c_uint {
+fn mockUsleep(usec: c_uint) c_uint {
     seen_cs_setup_us = usec;
     logEvent(.usleep);
     return usec;

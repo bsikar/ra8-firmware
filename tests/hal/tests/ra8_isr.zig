@@ -26,7 +26,7 @@ fn resetCounts() void {
     ctx_scratch = 0;
 }
 
-fn stubHandlerA(ctx: ?*anyopaque) callconv(.c) void {
+fn stubHandlerA(ctx: ?*anyopaque) void {
     call_count += 1;
     if (ctx) |ptr| {
         const val_ptr: *const i32 = @ptrCast(@alignCast(ptr));
@@ -34,7 +34,7 @@ fn stubHandlerA(ctx: ?*anyopaque) callconv(.c) void {
     }
 }
 
-fn stubHandlerB(ctx: ?*anyopaque) callconv(.c) void {
+fn stubHandlerB(ctx: ?*anyopaque) void {
     _ = ctx;
     call_count += 1;
 }
