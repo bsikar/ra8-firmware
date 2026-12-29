@@ -297,9 +297,17 @@ pub const DhcpClient = struct {
     pub const max_retry_ms: u64 = 16_000;
     pub const default_lease_s: u32 = 3_600;
 
+    /// Optional CSPRNG / TRNG fill hook used to randomize RFC 2131 DHCP XIDs.
+    pub const EntropyFn = *const fn (ctx: ?*anyopaque, out: []u8) bool;
+
     mac: types.MacAddr,
     state: State = .idle,
-    xid: u32 = 0x5241_3801,
+    xid: u32 = 0,
+    xid_secret: [16]u8 = @splat(0),
+    xid_secret_ready: bool = false,
+    xid_counter: u32 = 0,
+    entropy_fn: ?EntropyFn = null,
+    entropy_ctx: ?*anyopaque = null,
     offered_ip: types.Ipv4Addr = types.Ipv4Addr.unspecified,
     offered_server: types.Ipv4Addr = types.Ipv4Addr.unspecified,
     lease: ?Lease = null,
@@ -308,16 +316,87 @@ pub const DhcpClient = struct {
     tx_pending: bool = false,
     lease_updated: bool = false,
 
+    fn sipHash64(key: *const [16]u8, data: []const u8) u64 {
+        var h = std.crypto.auth.siphash.SipHash64(2, 4).init(key);
+        h.update(data);
+        return h.finalInt();
+    }
+
+    fn deriveXidKey(mac: types.MacAddr, seed: u32) [16]u8 {
+        var base: [16]u8 = @splat(0);
+        @memcpy(base[0..6], &mac.bytes);
+        std.mem.writeInt(u32, base[6..10], seed, .little);
+        std.mem.writeInt(u32, base[10..14], seed *% 2654435761 ^ 0x4448_4350, .little);
+        const k0 = sipHash64(&base, "ra8_dhcp_xid_k0");
+        const k1 = sipHash64(&base, "ra8_dhcp_xid_k1");
+        var out: [16]u8 = undefined;
+        std.mem.writeInt(u64, out[0..8], k0, .little);
+        std.mem.writeInt(u64, out[8..16], k1, .little);
+        return out;
+    }
+
     pub fn init(mac: types.MacAddr, initial_xid: u32) DhcpClient {
-        return .{
+        var c = DhcpClient{
             .mac = mac,
-            .xid = if (initial_xid == 0) 0x5241_3801 else initial_xid,
+            .xid_secret = deriveXidKey(mac, initial_xid),
+            .xid_secret_ready = true,
         };
+        c.xid = c.generateXid(initial_xid);
+        return c;
+    }
+
+    /// Install a CSPRNG / TRNG hook for RFC 2131 DHCP transaction IDs.
+    pub fn setEntropyHook(self: *DhcpClient, cb: ?EntropyFn, ctx: ?*anyopaque) void {
+        self.entropy_fn = cb;
+        self.entropy_ctx = ctx;
+        if (cb) |f| {
+            var key: [16]u8 = @splat(0);
+            if (f(ctx, &key)) {
+                self.xid_secret = key;
+                self.xid_secret_ready = true;
+            }
+        }
+    }
+
+    /// Install an explicit 128-bit SipHash-2-4 secret key for DHCP XID generation.
+    pub fn setXidSecret(self: *DhcpClient, secret: [16]u8) void {
+        self.xid_secret = secret;
+        self.xid_secret_ready = true;
+    }
+
+    fn generateXid(self: *DhcpClient, now_ms: u64) u32 {
+        if (!self.xid_secret_ready) {
+            self.xid_secret = deriveXidKey(self.mac, self.xid);
+            self.xid_secret_ready = true;
+        }
+        const prev = self.xid;
+        var attempt: usize = 0;
+        while (attempt < 8) : (attempt += 1) {
+            self.xid_counter +%= 1;
+            var candidate: u32 = 0;
+            if (self.entropy_fn) |f| {
+                var raw: [4]u8 = @splat(0);
+                if (f(self.entropy_ctx, &raw)) {
+                    candidate = std.mem.readInt(u32, &raw, .little);
+                }
+            }
+            if (candidate == 0 or candidate == prev) {
+                var msg: [22]u8 = undefined;
+                @memcpy(msg[0..6], &self.mac.bytes);
+                std.mem.writeInt(u32, msg[6..10], prev, .little);
+                std.mem.writeInt(u32, msg[10..14], self.xid_counter, .little);
+                std.mem.writeInt(u64, msg[14..22], now_ms, .little);
+                const digest = sipHash64(&self.xid_secret, &msg);
+                candidate = @truncate(digest ^ (digest >> 32));
+            }
+            if (candidate != 0 and candidate != prev) return candidate;
+        }
+        const fallback = prev ^ 0x9E37_79B9;
+        return if (fallback == 0) 1 else fallback;
     }
 
     pub fn start(self: *DhcpClient, now_ms: u64) void {
-        self.xid = self.xid +% 1;
-        if (self.xid == 0) self.xid = 1;
+        self.xid = self.generateXid(now_ms);
         self.state = .selecting;
         self.offered_ip = types.Ipv4Addr.unspecified;
         self.offered_server = types.Ipv4Addr.unspecified;
@@ -845,5 +924,39 @@ const dhcp_dns_tests = struct {
             0x00,
         };
         try testing.expectError(error.MalformedPacket, browser.ingestResponse(&bad_ptr, 100));
+    }
+
+    test "DHCP XID uses CSPRNG / SipHash hook instead of static 0x5241_3801 + 1" {
+        const MockEntropy = struct {
+            state: u64 = 0x517C_C1B7_2722_0A95,
+            calls: u32 = 0,
+            fn fill(ctx_opt: ?*anyopaque, out: []u8) bool {
+                const self: *@This() = @ptrCast(@alignCast(ctx_opt.?));
+                self.calls += 1;
+                for (out) |*b| {
+                    self.state = self.state *% 6364136223846793005 +% 1;
+                    b.* = @truncate(self.state >> 32);
+                }
+                return true;
+            }
+        };
+
+        const mac = net.types.MacAddr.init(.{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 });
+        var client = net.dhcp.DhcpClient.init(mac, 0);
+        try testing.expect(client.xid != 0x5241_3801 and client.xid != 0);
+        const x0 = client.xid;
+        client.start(100);
+        const x1 = client.xid;
+        client.start(200);
+        const x2 = client.xid;
+        try testing.expect(x1 != x0 and x2 != x1);
+        try testing.expect(x1 != x0 +% 1);
+        try testing.expect(x2 != x1 +% 1);
+
+        var ent = MockEntropy{};
+        client.setEntropyHook(MockEntropy.fill, &ent);
+        client.start(300);
+        try testing.expect(ent.calls >= 2);
+        try testing.expect(client.xid != x2 and client.xid != 0);
     }
 };

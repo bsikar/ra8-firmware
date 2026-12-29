@@ -35,21 +35,51 @@ pub const TcpManager = struct {
     pub const max_half_open_syn: usize = 4;
     pub const blackhole_fallback_mss: u16 = 536;
 
+    /// Optional CSPRNG / TRNG fill hook used to key RFC 6528 SipHash-2-4 ISNs.
+    pub const EntropyFn = *const fn (ctx: ?*anyopaque, out: []u8) bool;
+
     const PendingRst = tcb_mod.PendingRst;
     const Tcb = tcb_mod.Tcb;
 
     tcbs: [max_sockets]Tcb = @splat(.{}),
     pending_rsts: [max_pending_rsts]PendingRst = @splat(.{}),
-    next_iss: u32 = 0x1000_0001,
+    next_iss: u32 = 0,
+    isn_secret: [16]u8 = @splat(0),
+    isn_secret_ready: bool = false,
+    isn_counter: u32 = 0,
+    entropy_fn: ?EntropyFn = null,
+    entropy_ctx: ?*anyopaque = null,
     next_ephemeral: u16 = ephemeral_start,
     cc_algo: tcp_cc.Algorithm = .cubic,
     retransmit_count: u32 = 0,
     paws_drops: u32 = 0,
     syn_evictions: u32 = 0,
 
+    fn sipHash64(key: *const [16]u8, data: []const u8) u64 {
+        var h = std.crypto.auth.siphash.SipHash64(2, 4).init(key);
+        h.update(data);
+        return h.finalInt();
+    }
+
+    fn deriveSeedKey(seed_iss: u32) [16]u8 {
+        var base_key: [16]u8 = @splat(0);
+        std.mem.writeInt(u32, base_key[0..4], seed_iss, .little);
+        std.mem.writeInt(u32, base_key[4..8], seed_iss ^ 0xA5A5_5A5A, .little);
+        std.mem.writeInt(u32, base_key[8..12], @bitReverse(seed_iss), .little);
+        std.mem.writeInt(u32, base_key[12..16], seed_iss *% 2654435761, .little);
+        const k0 = sipHash64(&base_key, "ra8_tcp_isn_k0");
+        const k1 = sipHash64(&base_key, "ra8_tcp_isn_k1");
+        var out: [16]u8 = undefined;
+        std.mem.writeInt(u64, out[0..8], k0, .little);
+        std.mem.writeInt(u64, out[8..16], k1, .little);
+        return out;
+    }
+
     pub fn init(seed_iss: u32) TcpManager {
         return .{
-            .next_iss = if (seed_iss == 0) 0x1000_0001 else seed_iss,
+            .next_iss = seed_iss,
+            .isn_secret = deriveSeedKey(seed_iss),
+            .isn_secret_ready = true,
         };
     }
 
@@ -61,8 +91,30 @@ pub const TcpManager = struct {
             t.rto_ms = initial_rto_ms;
             t.cc = tcp_cc.CongestionControl.init(self.cc_algo, types.default_tcp_mss);
         }
-        self.next_iss = if (seed_iss == 0) 0x1000_0001 else seed_iss;
+        self.next_iss = seed_iss;
+        self.isn_secret = deriveSeedKey(seed_iss);
+        self.isn_secret_ready = true;
+        self.isn_counter = 0;
         self.next_ephemeral = ephemeral_start;
+    }
+
+    /// Install a CSPRNG / TRNG hook for RFC 6528 ISN keying and per-SYN entropy.
+    pub fn setEntropyHook(self: *TcpManager, cb: ?EntropyFn, ctx: ?*anyopaque) void {
+        self.entropy_fn = cb;
+        self.entropy_ctx = ctx;
+        if (cb) |f| {
+            var key: [16]u8 = @splat(0);
+            if (f(ctx, &key)) {
+                self.isn_secret = key;
+                self.isn_secret_ready = true;
+            }
+        }
+    }
+
+    /// Install an explicit 128-bit SipHash-2-4 secret key for RFC 6528 ISNs.
+    pub fn setIsnSecret(self: *TcpManager, secret: [16]u8) void {
+        self.isn_secret = secret;
+        self.isn_secret_ready = true;
     }
 
     pub fn setCongestionAlgorithm(self: *TcpManager, algo: tcp_cc.Algorithm) void {
@@ -130,7 +182,7 @@ pub const TcpManager = struct {
         tcb.state = .syn_sent;
         tcb.local_port = local_port;
         tcb.remote = dst;
-        tcb.iss = self.takeIss();
+        tcb.iss = self.computeIsn(local_port, dst, now_ms);
         tcb.snd_una = tcb.iss;
         tcb.snd_nxt = tcb.iss +% 1;
         tcb.cc = tcp_cc.CongestionControl.init(self.cc_algo, types.default_tcp_mss);
@@ -344,7 +396,7 @@ pub const TcpManager = struct {
         child.remote = remote;
         child.parent_listen_idx = listen_idx;
         child.accepted = false;
-        child.iss = self.takeIss();
+        child.iss = self.computeIsn(local_port, remote, now_ms);
         child.snd_una = child.iss;
         child.snd_nxt = child.iss +% 1;
         child.snd_wnd = seg.header.window;
@@ -785,10 +837,38 @@ pub const TcpManager = struct {
         return error.PortInUse;
     }
 
-    fn takeIss(self: *TcpManager) u32 {
-        const val = self.next_iss;
-        self.next_iss = self.next_iss +% 64_001;
-        return val;
+    fn computeIsn(self: *TcpManager, local_port: u16, remote: types.Endpoint, now_ms: u64) u32 {
+        var fresh: [4]u8 = @splat(0);
+        if (self.entropy_fn) |f| {
+            if (!self.isn_secret_ready) {
+                var key: [16]u8 = @splat(0);
+                if (f(self.entropy_ctx, &key)) {
+                    self.isn_secret = key;
+                    self.isn_secret_ready = true;
+                }
+            }
+            _ = f(self.entropy_ctx, &fresh);
+        } else if (!self.isn_secret_ready) {
+            self.isn_secret = deriveSeedKey(self.next_iss);
+            self.isn_secret_ready = true;
+        }
+
+        var msg: [20]u8 = undefined;
+        std.mem.writeInt(u16, msg[0..2], local_port, .little);
+        @memcpy(msg[2..6], &remote.ip.octets);
+        std.mem.writeInt(u16, msg[6..8], remote.port, .little);
+        std.mem.writeInt(u32, msg[8..12], self.isn_counter, .little);
+        @memcpy(msg[12..16], &fresh);
+        std.mem.writeInt(u32, msg[16..20], self.next_iss, .little);
+
+        const mac = sipHash64(&self.isn_secret, &msg);
+        const hash32: u32 = @truncate(mac ^ (mac >> 32));
+        // RFC 6528 Section 3: 4 us clock tick equivalent (250 ticks per ms).
+        const timer32: u32 = @truncate(now_ms *% 250);
+        self.isn_counter +%= 1;
+        const isn = timer32 +% hash32;
+        self.next_iss = isn;
+        return isn;
     }
 
     fn getTcbConst(self: *const TcpManager, handle: SocketHandle) types.Error!*const Tcb {
@@ -1613,5 +1693,44 @@ const tcp_torture_tests = struct {
         // rcv_nxt must be 5004 + 4 + 1 = 5009 (NOT 5010 from double-applied FIN).
         try t_testing.expectEqual(@as(u32, 5009), mgr.tcbs[h.index].rcv_nxt);
         try t_testing.expectEqual(net.tcp_tcb.State.close_wait, mgr.tcbs[h.index].state);
+    }
+
+    test "TCP ISN uses RFC 6528 SipHash-2-4 and CSPRNG hook instead of static +64001 steps" {
+        const MockEntropy = struct {
+            state: u64 = 0xD1B5_4A32_D192_ED03,
+            calls: u32 = 0,
+            fn fill(ctx_opt: ?*anyopaque, out: []u8) bool {
+                const self: *@This() = @ptrCast(@alignCast(ctx_opt.?));
+                self.calls += 1;
+                for (out) |*b| {
+                    self.state = self.state *% 6364136223846793005 +% 1442695040888963407;
+                    b.* = @truncate(self.state >> 32);
+                }
+                return true;
+            }
+        };
+
+        var mgr = net.tcp.TcpManager.init(0);
+        const dst = net.types.Endpoint{ .ip = net.types.Ipv4Addr.init(192, 0, 2, 10), .port = 443 };
+        const h1 = try mgr.connect(dst, 100);
+        const h2 = try mgr.connect(dst, 100);
+        const h3 = try mgr.connect(dst, 100);
+        const isn1 = mgr.tcbs[h1.index].iss;
+        const isn2 = mgr.tcbs[h2.index].iss;
+        const isn3 = mgr.tcbs[h3.index].iss;
+        try t_testing.expect(isn1 != 0x1000_0001);
+        try t_testing.expect((isn2 -% isn1) != 64_001);
+        try t_testing.expect((isn3 -% isn2) != (isn2 -% isn1));
+        try mgr.abort(h1);
+        try mgr.abort(h2);
+        try mgr.abort(h3);
+
+        var ent = MockEntropy{};
+        var mgr_a = net.tcp.TcpManager.init(0);
+        mgr_a.setEntropyHook(MockEntropy.fill, &ent);
+        const ha = try mgr_a.connect(dst, 100);
+        try t_testing.expect(ent.calls >= 2);
+        try t_testing.expect(mgr_a.tcbs[ha.index].iss != isn1);
+        try mgr_a.abort(ha);
     }
 };

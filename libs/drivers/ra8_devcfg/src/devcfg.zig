@@ -94,33 +94,56 @@ var s_state: State = .unloaded;
 var s_record: Record = .{};
 var s_challenge_nonce: [implementation.token_nonce_len]u8 = @splat(0);
 var s_challenge_active: bool = false;
+/// Hardware TRNG / CSPRNG callback matching `ra8_rsip_trng_read`.
+pub const EntropyFn = *const fn (out: [*]u8, len: u32) RawErr;
+
 var s_test_pubkey: ?[implementation.token_pubkey_len]u8 = null;
-var s_entropy_fallback_seed: u64 = 0;
+var s_entropy_fn: ?EntropyFn = null;
+var s_test_entropy_seed: ?u64 = null;
+
+/// Install a custom CSPRNG/TRNG provider for provisioning challenge nonces.
+/// Pass `null` to use `ra8_rsip_trng_read` on target (or OS CSPRNG on host).
+pub fn setEntropyFn(cb: ?EntropyFn) void {
+    @atomicStore(?EntropyFn, &s_entropy_fn, cb, .release);
+}
+
+/// Explicit host-unit-test-only deterministic seed hook (no-op on freestanding
+/// or non-test builds). Pass `null` to restore OS CSPRNG.
+pub fn setTestEntropySeed(seed: ?u64) void {
+    if (comptime builtin.is_test and builtin.target.os.tag != .freestanding) {
+        s_test_entropy_seed = seed;
+    }
+}
 
 fn fillChallengeEntropy(out: *[implementation.token_nonce_len]u8) bool {
+    if (@atomicLoad(?EntropyFn, &s_entropy_fn, .acquire)) |cb| {
+        if (cb(out, implementation.token_nonce_len) == raw(.ok)) {
+            return true;
+        }
+        std.crypto.secureZero(u8, out);
+        return false;
+    }
     if (comptime builtin.target.os.tag == .freestanding) {
         if (hal_abi.ra8_rsip_trng_read(out, implementation.token_nonce_len) == raw(.ok)) {
             return true;
         }
-        if (comptime !build_config.enable_test_hooks) {
-            return false;
-        }
-    } else if (comptime builtin.target.os.tag == .linux) {
-        var filled: usize = 0;
-        while (filled < out.len) {
-            const rc = std.os.linux.getrandom(out[filled..].ptr, out.len - filled, 0);
-            const signed: isize = @bitCast(rc);
-            if (signed <= 0) return false;
-            filled += @intCast(signed);
-        }
-        return true;
+        std.crypto.secureZero(u8, out);
+        return false;
     }
-    // Non-Linux host or test-hook freestanding fallback only (e.g.
-    // devcfg_record_demo while ra8_rsip_trng_read returns err_not_supported):
-    // mix monotonic entropy counter. Production freestanding builds fail closed.
-    s_entropy_fallback_seed +%= 0x9E37_79B9_7F4A_7C15;
-    std.mem.writeInt(u64, out[0..8], s_entropy_fallback_seed, .little);
-    std.mem.writeInt(u64, out[8..16], ~s_entropy_fallback_seed, .little);
+    if (comptime builtin.is_test) {
+        if (s_test_entropy_seed) |seed| {
+            var msg: [24]u8 = undefined;
+            @memcpy(msg[0..16], "ra8_devcfg_test!");
+            std.mem.writeInt(u64, msg[16..24], seed, .little);
+            var digest: [32]u8 = undefined;
+            std.crypto.hash.sha2.Sha256.hash(&msg, &digest, .{});
+            @memcpy(out, digest[0..implementation.token_nonce_len]);
+            s_test_entropy_seed = seed +% 1;
+            return true;
+        }
+    }
+    var threaded: std.Io.Threaded = .init_single_threaded;
+    threaded.io().random(out);
     return true;
 }
 
@@ -812,5 +835,48 @@ const abi_tests = struct {
         // The body span carries the record; the header page is still blank.
         try std.testing.expectEqual(blank_byte, mem[copy0_off + off_magic]);
         try std.testing.expect(mem[copy0_off + off_serial] != blank_byte);
+    }
+
+    test "challenge entropy wires EntropyFn, fails closed on error, and isolates host test seed" {
+        const MockEntropy = struct {
+            fn okFill(out: [*]u8, len: u32) abi.RawErr {
+                for (0..len) |i| out[i] = @truncate(0x90 + i);
+                return ok;
+            }
+            fn failFill(out: [*]u8, len: u32) abi.RawErr {
+                for (0..len) |i| out[i] = 0xEE;
+                return 0x107;
+            }
+        };
+
+        blankMock();
+        defer {
+            abi.setEntropyFn(null);
+            abi.setTestEntropySeed(null);
+            abi.ra8_devcfg_reset();
+        }
+
+        // Failing entropy source must fail closed with not_initialized.
+        abi.setEntropyFn(MockEntropy.failFill);
+        var nonce: [16]u8 = @splat(0x55);
+        try std.testing.expectEqual(err_not_initialized, abi.ra8_devcfg_get_provision_challenge(&nonce));
+
+        // Working entropy callback supplies challenge nonce.
+        abi.setEntropyFn(MockEntropy.okFill);
+        try std.testing.expectEqual(ok, abi.ra8_devcfg_get_provision_challenge(&nonce));
+        try std.testing.expectEqual(@as(u8, 0x90), nonce[0]);
+        try std.testing.expectEqual(@as(u8, 0x9F), nonce[15]);
+
+        // Host-only deterministic seed produces repeatable nonces across resets.
+        abi.setEntropyFn(null);
+        abi.ra8_devcfg_reset();
+        abi.setTestEntropySeed(0x1234_5678);
+        var d1: [16]u8 = undefined;
+        try std.testing.expectEqual(ok, abi.ra8_devcfg_get_provision_challenge(&d1));
+        abi.ra8_devcfg_reset();
+        abi.setTestEntropySeed(0x1234_5678);
+        var d2: [16]u8 = undefined;
+        try std.testing.expectEqual(ok, abi.ra8_devcfg_get_provision_challenge(&d2));
+        try std.testing.expectEqualSlices(u8, &d1, &d2);
     }
 };

@@ -4,6 +4,7 @@
 //! Apache NimBLE C-ABI compatibility layer backed by first-party `ra8_ble_host`.
 //! Zero heap allocation; runs on both host NPL shims and Cortex-M85 `fw_rtos`.
 
+const builtin = @import("builtin");
 const std = @import("std");
 pub const abi = @import("nimble_abi_types.zig");
 pub const alloc = @import("nimble_port_alloc.zig");
@@ -128,11 +129,23 @@ var s_evt_used: [evt_buf_count]bool = @splat(false);
 
 pub const CsPrngFn = *const fn (out: [*]u8, len: usize) bool;
 var s_csprng_fn: ?CsPrngFn = null;
-var s_prng_state: u64 = 0x243F6A8885A308D3;
+var s_test_rng_fn: ?CsPrngFn = null;
 
 /// Install a hardware TRNG / CSPRNG fill callback for BLE LESC keys, nonces, and RPAs.
 pub fn setCsprngFn(cb: ?CsPrngFn) void {
     @atomicStore(?CsPrngFn, &s_csprng_fn, cb, .release);
+}
+
+/// Host-test-only RNG injection seam (no-op outside host unit tests).
+pub fn setTestRngFn(cb: ?CsPrngFn) void {
+    if (comptime builtin.is_test and builtin.os.tag != .freestanding) {
+        @atomicStore(?CsPrngFn, &s_test_rng_fn, cb, .release);
+    }
+}
+
+/// True when a production CSPRNG callback is installed.
+pub fn hasCsprng() bool {
+    return @atomicLoad(?CsPrngFn, &s_csprng_fn, .acquire) != null;
 }
 var s_gap_cb: ?GapEventFn = null;
 var s_gap_arg: ?*anyopaque = null;
@@ -145,25 +158,30 @@ var s_dev_name_len: u8 = 8;
 var s_battery_pct: u8 = 85;
 var s_services_inited: bool = false;
 
-fn rngFill(_: ?*anyopaque, out: []u8) void {
-    if (out.len == 0) return;
+/// Fill `out` from the installed CSPRNG callback. Fails closed (zeroing `out`
+/// and returning `false`) whenever no CSPRNG is installed or the callback fails.
+pub fn tryFillRandom(out: []u8) bool {
+    if (out.len == 0) return true;
     if (@atomicLoad(?CsPrngFn, &s_csprng_fn, .acquire)) |cb| {
-        if (cb(out.ptr, out.len)) return;
+        if (cb(out.ptr, out.len)) return true;
+        std.crypto.secureZero(u8, out);
+        return false;
     }
-    if (comptime @import("builtin").os.tag != .freestanding) {
-        var threaded: std.Io.Threaded = .init_single_threaded;
-        threaded.io().random(out);
-        return;
+    if (comptime builtin.is_test and builtin.os.tag != .freestanding) {
+        if (@atomicLoad(?CsPrngFn, &s_test_rng_fn, .acquire)) |test_cb| {
+            if (test_cb(out.ptr, out.len)) return true;
+            std.crypto.secureZero(u8, out);
+            return false;
+        }
     }
-    const sr = ble_npl_hw_enter_critical();
-    defer ble_npl_hw_exit_critical(sr);
-    s_prng_state ^= @as(u64, ble_npl_time_get()) +% 0x9E3779B97F4A7C15;
-    for (out) |*b| {
-        s_prng_state ^= s_prng_state << 13;
-        s_prng_state ^= s_prng_state >> 7;
-        s_prng_state ^= s_prng_state << 17;
-        b.* = @truncate(s_prng_state);
-    }
+    std.crypto.secureZero(u8, out);
+    return false;
+}
+
+fn rngFill(_: ?*anyopaque, out: []u8) void {
+    if (tryFillRandom(out)) return;
+    std.crypto.secureZero(u8, out);
+    @panic("ra8_ble_host: CSPRNG unavailable (fail-closed; call setCsprngFn)");
 }
 
 fn llTransportSend(_: ?*anyopaque, h4_pkt: []const u8) types.BleError!void {
@@ -720,5 +738,53 @@ const runtime_tests = struct {
         try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_gap_conn_find(0x1234, null));
         try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_svc_gap_device_name_set(null));
         try std.testing.expectEqual(compat.abi.nimble_err, compat.ble_store_config_read(0, null, null));
+    }
+
+    test "runtime RNG fails closed when CSPRNG unset or failing and honors injected callbacks" {
+        const MockRng = struct {
+            fn okFill(out: [*]u8, len: usize) bool {
+                for (0..len) |i| out[i] = @truncate(0xA0 + i);
+                return true;
+            }
+            fn failFill(out: [*]u8, len: usize) bool {
+                for (0..len) |i| out[i] = 0xEE;
+                return false;
+            }
+            fn testFill(out: [*]u8, len: usize) bool {
+                for (0..len) |i| out[i] = @truncate(0x50 + i);
+                return true;
+            }
+        };
+
+        compat.setCsprngFn(null);
+        compat.setTestRngFn(null);
+        defer {
+            compat.setCsprngFn(null);
+            compat.setTestRngFn(null);
+        }
+
+        try std.testing.expect(!compat.hasCsprng());
+        var buf: [16]u8 = @splat(0xCC);
+        try std.testing.expect(!compat.tryFillRandom(&buf));
+        for (buf) |b| try std.testing.expectEqual(@as(u8, 0), b);
+
+        // Failing CSPRNG must fail closed and scrub partial output (no fallback).
+        compat.setCsprngFn(MockRng.failFill);
+        compat.setTestRngFn(MockRng.testFill);
+        @memset(&buf, 0xCC);
+        try std.testing.expect(!compat.tryFillRandom(&buf));
+        for (buf) |b| try std.testing.expectEqual(@as(u8, 0), b);
+
+        // Working CSPRNG fills output cleanly.
+        compat.setCsprngFn(MockRng.okFill);
+        try std.testing.expect(compat.hasCsprng());
+        try std.testing.expect(compat.tryFillRandom(&buf));
+        try std.testing.expectEqual(@as(u8, 0xA0), buf[0]);
+        try std.testing.expectEqual(@as(u8, 0xAF), buf[15]);
+
+        // Explicit host-test-only RNG hook works when production CSPRNG is unset.
+        compat.setCsprngFn(null);
+        try std.testing.expect(compat.tryFillRandom(&buf));
+        try std.testing.expectEqual(@as(u8, 0x50), buf[0]);
     }
 };

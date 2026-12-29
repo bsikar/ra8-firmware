@@ -351,12 +351,36 @@ pub fn exitStop(hw: anytype) u16 {
     return ok;
 }
 
+/// Board/platform entropy provider hook wired into `ra8_rsip_trng_read`
+/// (e.g., FSP RSIP-E50D TRNG procedure, co-processor TRNG, or secure element).
+pub const TrngProviderFn = *const fn (buf: [*]u8, len: u32) u16;
+var s_trng_provider: ?TrngProviderFn = null;
+
+/// Install or clear the hardware TRNG provider backing `trngRead`.
+pub fn setTrngProvider(provider: ?TrngProviderFn) void {
+    @atomicStore(?TrngProviderFn, &s_trng_provider, provider, .release);
+}
+
+/// True when a TRNG provider callback is installed.
+pub fn hasTrngProvider() bool {
+    return @atomicLoad(?TrngProviderFn, &s_trng_provider, .acquire) != null;
+}
+
 pub fn trngRead(hw: anytype, buf_opt: ?[*]u8, len: u32) u16 {
-    if (buf_opt == null) {
+    const buf = buf_opt orelse {
         hw.logErr("buf must not be nullptr");
         return err_null_ptr;
-    }
+    };
     if (len == 0 or (len & 3) != 0) return err_invalid_arg;
+    if (@atomicLoad(?TrngProviderFn, &s_trng_provider, .acquire)) |provider| {
+        const rc = provider(buf, len);
+        if (rc != ok) {
+            std.crypto.secureZero(u8, buf[0..len]);
+            return rc;
+        }
+        return ok;
+    }
+    std.crypto.secureZero(u8, buf[0..len]);
     return err_not_supported;
 }
 
@@ -596,7 +620,9 @@ pub fn hmacSha256Final(hw: anytype, ctx_opt: ?*HmacSha256Ctx, mac_opt: ?[*]u8) u
 }
 
 pub fn getBackend(op: u8) u8 {
-    return if (op == 1) 1 else 0;
+    if (op == 1) return 1;
+    if (op == 0 and hasTrngProvider()) return 2;
+    return 0;
 }
 
 pub fn backendName(backend: u8) [:0]const u8 {
@@ -676,4 +702,39 @@ test "sha256 rejects corrupted used count and hmac scrubs key_block on final" {
     var mac: [32]u8 = @splat(0);
     try std.testing.expectEqual(@as(u16, 0), rsip.hmacSha256Final(&hw, &hctx, &mac));
     for (hctx.key_block) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}
+
+test "trngRead delegates to installed TRNG provider and scrubs on failure" {
+    const Provider = struct {
+        fn okFill(buf: [*]u8, len: u32) u16 {
+            for (0..len) |i| buf[i] = @truncate(0x30 + i);
+            return rsip.ok;
+        }
+        fn failFill(buf: [*]u8, len: u32) u16 {
+            for (0..len) |i| buf[i] = 0xFE;
+            return rsip.err_hw_error;
+        }
+    };
+
+    var hw = MockHw{};
+    rsip.setTrngProvider(null);
+    defer rsip.setTrngProvider(null);
+
+    try std.testing.expect(!rsip.hasTrngProvider());
+    try std.testing.expectEqual(@as(u8, 0), rsip.getBackend(0));
+
+    var out: [16]u8 = @splat(0xAA);
+    try std.testing.expectEqual(rsip.err_not_supported, rsip.trngRead(&hw, &out, out.len));
+    for (out) |b| try std.testing.expectEqual(@as(u8, 0), b);
+
+    rsip.setTrngProvider(Provider.okFill);
+    try std.testing.expect(rsip.hasTrngProvider());
+    try std.testing.expectEqual(@as(u8, 2), rsip.getBackend(0));
+    try std.testing.expectEqual(rsip.ok, rsip.trngRead(&hw, &out, out.len));
+    try std.testing.expectEqual(@as(u8, 0x30), out[0]);
+    try std.testing.expectEqual(@as(u8, 0x3F), out[15]);
+
+    rsip.setTrngProvider(Provider.failFill);
+    try std.testing.expectEqual(rsip.err_hw_error, rsip.trngRead(&hw, &out, out.len));
+    for (out) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }
