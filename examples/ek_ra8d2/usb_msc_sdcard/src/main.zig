@@ -93,7 +93,7 @@ const _tx_initialize_kernel_enter = net_types._tx_initialize_kernel_enter;
 inline fn _txe_thread_create(
     thread_ptr: *TxThread,
     name_ptr: [*:0]const u8,
-    entry_function: ?*const fn (u32) callconv(.c) void,
+    entry_function: ?*const fn (u32) void,
     entry_input: u32,
     stack_start: *anyopaque,
     stack_size: u32,

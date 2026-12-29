@@ -192,7 +192,7 @@ fn hostPass() u32 {
     return abi.ok;
 }
 
-pub fn hidHostWorker(_: u32) callconv(.c) void {
+pub fn hidHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;

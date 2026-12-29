@@ -97,7 +97,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -112,7 +112,7 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     ops: ?*const anyopaque = null,
     class_driver: ?*const Ra8UsbDeviceClassDriver = null,
     class_param: ?*anyopaque = null,
-    error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null,
+    error_cb: ?*const fn (u32, u32, u32) void = null,
     hs_device_framework_len: u32 = 0,
 };
 
@@ -128,17 +128,17 @@ const UxSlaveClassStorageLun = extern struct {
     last_session_state: u32 = 0,
     prevent_medium_removal: u32 = 0,
     medium_loaded_status: u32 = 0,
-    media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-    media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-    media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) callconv(.c) u32 = null,
-    media_status: ?*const fn (?*anyopaque, u32, u32, *u32) callconv(.c) u32 = null,
-    media_notification: ?*const fn (?*anyopaque, u32, u32, u32, [*][*]u8, *u32) callconv(.c) u32 = null,
-    media_start_stop: ?*const fn (?*anyopaque, u32, u32, u32, u32) callconv(.c) u32 = null,
+    media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) u32 = null,
+    media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
+    media_notification: ?*const fn (?*anyopaque, u32, u32, u32, [*][*]u8, *u32) u32 = null,
+    media_start_stop: ?*const fn (?*anyopaque, u32, u32, u32, u32) u32 = null,
 };
 
 const UxSlaveClassStorageParameter = extern struct {
-    activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
     number_lun: u32 = 0,
     lun: [2]UxSlaveClassStorageLun = .{ .{}, .{} },
     vendor_id: ?[*]u8 = null,
@@ -184,7 +184,7 @@ const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 fn ux_device_port_stack_ops_with_dcd() ?*const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
 }
-fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_storage_entry(command: ?*anyopaque) u32 {
     return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
 }
 
@@ -293,12 +293,12 @@ fn demoUsbBuildFrameworks() u16 {
     return ok;
 }
 
-fn demoMscActivate(inst: ?*anyopaque) callconv(.c) void {
+fn demoMscActivate(inst: ?*anyopaque) void {
     _ = inst;
     @as(*volatile u32, &dbg_activates).* +%= 1;
 }
 
-fn demoMscDeactivate(inst: ?*anyopaque) callconv(.c) void {
+fn demoMscDeactivate(inst: ?*anyopaque) void {
     _ = inst;
     @as(*volatile u32, &dbg_deactivates).* +%= 1;
 }
@@ -310,7 +310,7 @@ fn demoMscRead(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = storage;
     _ = lun;
     @as(*volatile u32, &dbg_read_calls).* +%= 1;
@@ -337,7 +337,7 @@ fn demoMscWrite(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = storage;
     _ = lun;
     _ = data_pointer;
@@ -347,7 +347,7 @@ fn demoMscWrite(
     return UX_ERROR;
 }
 
-fn demoMscStatus(storage: ?*anyopaque, lun: u32, media_id: u32, media_status: *u32) callconv(.c) u32 {
+fn demoMscStatus(storage: ?*anyopaque, lun: u32, media_id: u32, media_status: *u32) u32 {
     _ = storage;
     _ = lun;
     _ = media_id;
@@ -408,7 +408,7 @@ fn readU32(bytes: [*]const u8, off: usize) u32 {
     return @as(*const volatile u32, @ptrCast(@alignCast(&bytes[off]))).*;
 }
 
-fn demoWorker(arg: u32) callconv(.c) void {
+fn demoWorker(arg: u32) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
     if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_hs, true) != ok) return;

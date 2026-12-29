@@ -25,16 +25,16 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn spiSetClock(ctx: ?*const anyopaque, hz: u32) callconv(.c) u16 {
+fn spiSetClock(ctx: ?*const anyopaque, hz: u32) u16 {
     const pclka = @as(*const u32, @ptrCast(@alignCast(ctx.?))).*;
     return abi.ra8_sci_spi_set_clock(app_cfg.microsd_sd_spi_channel, hz, pclka);
 }
 
-fn spiCs(_: ?*const anyopaque, asserted: bool) callconv(.c) u16 {
+fn spiCs(_: ?*const anyopaque, asserted: bool) u16 {
     return abi.ra8_board_pmod2_spi_cs_set(asserted);
 }
 
-fn spiXfer(_: ?*const anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+fn spiXfer(_: ?*const anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     return abi.ra8_sci_spi_xfer(app_cfg.microsd_sd_spi_channel, tx, rx, len);
 }
 

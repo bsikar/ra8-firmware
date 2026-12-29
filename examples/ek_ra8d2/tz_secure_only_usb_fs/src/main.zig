@@ -99,7 +99,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -114,14 +114,14 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     ops: ?*const anyopaque = null,
     class_driver: ?*const Ra8UsbDeviceClassDriver = null,
     class_param: ?*anyopaque = null,
-    error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null,
+    error_cb: ?*const fn (u32, u32, u32) void = null,
     hs_device_framework_len: u32 = 0,
 };
 
 const UxSlaveClassCdcAcmParameter = extern struct {
-    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) void = null,
 };
 
 const DemoDiag = extern struct {
@@ -163,7 +163,7 @@ fn ux_device_port_stack_ops() ?*const anyopaque {
 }
 const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
 const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
-fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) u32 {
     return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
 }
 
@@ -240,14 +240,14 @@ fn demoUsdBuildFrameworks() u16 {
     return ok;
 }
 
-fn demoCdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn demoCdcActivate(cdc_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = cdc_instance;
     pinConfiguredState();
     _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
     ux_dcd_ra8_usb_auto_echo_enable(2, 1);
 }
 
-fn demoCdcDeactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn demoCdcDeactivate(cdc_instance: ?*anyopaque) void {
     _ = cdc_instance;
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = null;
 }
@@ -285,7 +285,7 @@ fn demoUsbOpen() u16 {
     return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
-fn demoWorker(arg: u32) callconv(.c) void {
+fn demoWorker(arg: u32) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
     if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs) != ok) return;

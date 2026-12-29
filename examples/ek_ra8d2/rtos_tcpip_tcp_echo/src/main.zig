@@ -60,7 +60,7 @@ inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
     return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) callconv(.c) void {
+fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) void {
     nt.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(driver_req)));
 }
 const nx_ether_driver_ra8_eth_set_mac = nt.nx_ether_driver_ra8_eth_set_mac;
@@ -68,7 +68,7 @@ const _nx_system_initialize = nt._nx_system_initialize;
 inline fn _nxe_packet_pool_create(pool: *NxPacketPool, name: [*:0]u8, payload_sz: u32, mem: ?*anyopaque, mem_sz: u32, cb_sz: u32) u32 {
     return nt._nxe_packet_pool_create(@ptrCast(pool), name, payload_sz, mem, mem_sz, cb_sz);
 }
-inline fn _nxe_ip_create(ip: *NxIp, name: [*:0]u8, addr: u32, mask: u32, pool: *NxPacketPool, drv: *const fn (?*anyopaque) callconv(.c) void, mem: ?*anyopaque, mem_sz: u32, pri: u32, cb_sz: u32) u32 {
+inline fn _nxe_ip_create(ip: *NxIp, name: [*:0]u8, addr: u32, mask: u32, pool: *NxPacketPool, drv: *const fn (?*anyopaque) void, mem: ?*anyopaque, mem_sz: u32, pri: u32, cb_sz: u32) u32 {
     return nt._nxe_ip_create(@ptrCast(ip), name, addr, mask, @ptrCast(pool), @ptrCast(drv), mem, mem_sz, pri, cb_sz);
 }
 inline fn _nxe_ip_interface_physical_address_set(ip: *NxIp, iface_idx: u32, msw: u32, lsw: u32, update: u32) u32 {
@@ -275,7 +275,7 @@ fn echoLoop() noreturn {
     }
 }
 
-fn threadEntry(thread_input: u32) callconv(.c) void {
+fn threadEntry(thread_input: u32) void {
     _ = thread_input;
     demoPrint("[netx] bringing NetX Duo up...\r\n");
     if (netxBringUp() != NX_SUCCESS) {

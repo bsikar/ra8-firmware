@@ -22,7 +22,7 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn selftestHostWorker(_: u32) callconv(.c) void {
+fn selftestHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (host.selftestHostPass() == abi.ok) break;

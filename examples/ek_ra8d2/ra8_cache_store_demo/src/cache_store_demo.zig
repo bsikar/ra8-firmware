@@ -47,7 +47,7 @@ const demo_seed_tile_c: u8 = 0x33;
 const demo_seed_tile_d: u8 = 0x55;
 const demo_survivors: u32 = 4;
 
-pub const NorInitFn = *const fn (?*lx.LxNorFlash) callconv(.c) u32;
+pub const NorInitFn = *const fn (?*lx.LxNorFlash) u32;
 
 pub const Ra8CacheStoreEntry = extern struct {
     key: u32 = 0,

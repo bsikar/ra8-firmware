@@ -55,7 +55,7 @@ fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena
 fn ra8_npu_irq_arm() u16 {
     return hal.abi.ra8_npu_irq_arm();
 }
-fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void {
+fn ra8_npu_irq_handler(ctx: ?*anyopaque) void {
     hal.abi.ra8_npu_irq_handler(ctx);
 }
 fn ra8_npu_wait_irq() u16 {

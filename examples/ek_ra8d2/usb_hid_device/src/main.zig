@@ -98,7 +98,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -113,7 +113,7 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     ops: ?*const anyopaque = null,
     class_driver: ?*const Ra8UsbDeviceClassDriver = null,
     class_param: ?*anyopaque = null,
-    error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null,
+    error_cb: ?*const fn (u32, u32, u32) void = null,
     hs_device_framework_len: u32 = 0,
 };
 
@@ -125,13 +125,13 @@ const UxSlaveClassHidEvent = extern struct {
 };
 
 const UxSlaveClassHidParameter = extern struct {
-    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) void = null,
     ux_device_class_hid_parameter_report_address: [*]u8,
     ux_device_class_hid_parameter_report_id: u32 = 0,
     ux_device_class_hid_parameter_report_length: u32 = 0,
-    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) callconv(.c) u32 = null,
-    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) callconv(.c) u32 = null,
+    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
+    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
 };
 
 const ok: u16 = 0;
@@ -175,7 +175,7 @@ fn ux_device_port_stack_ops() ?*const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops());
 }
 const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-fn _ux_device_class_hid_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_hid_entry(command: ?*anyopaque) u32 {
     return usb_rt.cdc_hid._ux_device_class_hid_entry(@ptrCast(@alignCast(command)));
 }
 fn _ux_device_class_hid_event_set(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) u32 {
@@ -234,16 +234,16 @@ const demo_usb_hid = Ra8UsbDescHid{
     .protocol = ra8_usb_desc_hid_protocol_mouse,
 };
 
-fn demoHidActivate(hid_instance: ?*anyopaque) callconv(.c) void {
+fn demoHidActivate(hid_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &hid_class).* = hid_instance;
 }
 
-fn demoHidDeactivate(hid_instance: ?*anyopaque) callconv(.c) void {
+fn demoHidDeactivate(hid_instance: ?*anyopaque) void {
     _ = hid_instance;
     @as(*volatile ?*anyopaque, &hid_class).* = null;
 }
 
-fn demoHidGetCallback(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) callconv(.c) u32 {
+fn demoHidGetCallback(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) u32 {
     _ = hid;
     hid_event.ux_device_class_hid_event_length = demo_hid_report_bytes;
     hid_event.ux_device_class_hid_event_report_id = 0;
@@ -354,7 +354,7 @@ fn demoJiggleSend(phase: *DemoPhase) void {
     }
 }
 
-fn demoWorker(arg: u32) callconv(.c) void {
+fn demoWorker(arg: u32) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
     if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs) != ok) return;

@@ -139,7 +139,7 @@ inline fn fw_fs_transaction_begin(port: *const FwFsNamespace, destination: [*:0]
 inline fn fw_fs_transaction_write(transaction: *FwFsTransaction, source: [*]const u8, length: u32, out_written: *u32) Ra8Err {
     return if_api.fs.abi.fw_fs_transaction_write(@ptrCast(@alignCast(transaction)), source, length, out_written);
 }
-inline fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?*const fn (?*anyopaque, *FwFsFile) callconv(.c) Ra8Err, validator_ctx: ?*anyopaque) Ra8Err {
+inline fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?*const fn (?*anyopaque, *FwFsFile) Ra8Err, validator_ctx: ?*anyopaque) Ra8Err {
     return if_api.fs.abi.fw_fs_transaction_validate(@ptrCast(@alignCast(transaction)), @ptrCast(validator), validator_ctx);
 }
 inline fn fw_fs_transaction_commit(transaction: *FwFsTransaction, out_published: *bool) Ra8Err {
@@ -270,7 +270,7 @@ fn walkDir() Ra8Err {
     return if (matched == 1) ok else invalid_arg;
 }
 
-fn validateStage(_: ?*anyopaque, staged: *FwFsFile) callconv(.c) Ra8Err {
+fn validateStage(_: ?*anyopaque, staged: *FwFsFile) Ra8Err {
     var actual: [staged_val.len]u8 = @splat(0);
     var got: u32 = 0;
     const err = fw_fs_read(staged, &actual, actual.len, &got);

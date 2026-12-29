@@ -190,7 +190,7 @@ fn nsHostEchoRound(round: u32) u16 {
     return core.err.ok;
 }
 
-pub fn ns_host_worker(arg: u32) callconv(.c) void {
+pub fn ns_host_worker(arg: u32) void {
     _ = arg;
     _ = usb_types._tx_thread_sleep(ns_boot_wait_tk);
 

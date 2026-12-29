@@ -53,10 +53,10 @@ const Ra8FsStat = extern struct {
 };
 
 const Ra8FsBackend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) callconv(.c) u16 = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) callconv(.c) u16 = null,
-    get_capacity: ?*const fn (?*anyopaque, *u64, *u32) callconv(.c) u16 = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
+    read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) u16 = null,
+    write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) u16 = null,
+    get_capacity: ?*const fn (?*anyopaque, *u64, *u32) u16 = null,
+    erase_blocks: ?*const fn (?*anyopaque, u64, u64) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -80,19 +80,19 @@ const Ra8IoFsfmtCaps = extern struct {
 };
 
 const Ra8IoFsfmtOps = extern struct {
-    probe: ?*const fn (?*const Ra8FsBackend) callconv(.c) bool = null,
-    mount: ?*const fn (?*const Ra8FsBackend, *?*anyopaque) callconv(.c) u16 = null,
-    unmount: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    open: ?*const fn (?*anyopaque, ?[*:0]const u8, u8, *?*anyopaque) callconv(.c) u16 = null,
-    close: ?*const fn (?*anyopaque) callconv(.c) u16 = null,
-    read: ?*const fn (?*anyopaque, ?[*]u8, u32, *u32) callconv(.c) u16 = null,
+    probe: ?*const fn (?*const Ra8FsBackend) bool = null,
+    mount: ?*const fn (?*const Ra8FsBackend, *?*anyopaque) u16 = null,
+    unmount: ?*const fn (?*anyopaque) u16 = null,
+    open: ?*const fn (?*anyopaque, ?[*:0]const u8, u8, *?*anyopaque) u16 = null,
+    close: ?*const fn (?*anyopaque) u16 = null,
+    read: ?*const fn (?*anyopaque, ?[*]u8, u32, *u32) u16 = null,
     write: ?*const anyopaque = null,
-    seek: ?*const fn (?*anyopaque, u64) callconv(.c) u16 = null,
-    tell: ?*const fn (?*const anyopaque, *u64) callconv(.c) u16 = null,
-    size: ?*const fn (?*const anyopaque, *u64) callconv(.c) u16 = null,
+    seek: ?*const fn (?*anyopaque, u64) u16 = null,
+    tell: ?*const fn (?*const anyopaque, *u64) u16 = null,
+    size: ?*const fn (?*const anyopaque, *u64) u16 = null,
     sync: ?*const anyopaque = null,
-    stat: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*Ra8FsStat) callconv(.c) u16 = null,
-    listdir: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) u16 = null,
+    stat: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*Ra8FsStat) u16 = null,
+    listdir: ?*const fn (?*anyopaque, ?[*:0]const u8, ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ?*anyopaque) u16 = null,
     dir_open: ?*const anyopaque = null,
     dir_next: ?*const anyopaque = null,
     dir_close: ?*const anyopaque = null,
@@ -178,7 +178,7 @@ fn demoPrint(msg: [:0]const u8) void {
     _ = ra8_io_stream_puts(&uart, msg);
 }
 
-fn stubProbe(be_opt: ?*const Ra8FsBackend) callconv(.c) bool {
+fn stubProbe(be_opt: ?*const Ra8FsBackend) bool {
     const be = be_opt orelse return false;
     const read_fn = be.read_block orelse return false;
     var blk: [ra8_io_block_size_bytes]u8 = undefined;
@@ -186,7 +186,7 @@ fn stubProbe(be_opt: ?*const Ra8FsBackend) callconv(.c) bool {
     return blk[0] == demo_stub_magic;
 }
 
-fn stubMount(be_opt: ?*const Ra8FsBackend, out_mount: *?*anyopaque) callconv(.c) u16 {
+fn stubMount(be_opt: ?*const Ra8FsBackend, out_mount: *?*anyopaque) u16 {
     if (!stubProbe(be_opt)) return @intCast(not_found);
     if (demo_stub_mount.mounted) return @intCast(busy);
     demo_stub_mount.mounted = true;
@@ -194,7 +194,7 @@ fn stubMount(be_opt: ?*const Ra8FsBackend, out_mount: *?*anyopaque) callconv(.c)
     return @intCast(ok);
 }
 
-fn stubUnmount(mount_ctx: ?*anyopaque) callconv(.c) u16 {
+fn stubUnmount(mount_ctx: ?*anyopaque) u16 {
     if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted or demo_stub_file.open) {
         return @intCast(invalid_state);
     }
@@ -202,7 +202,7 @@ fn stubUnmount(mount_ctx: ?*anyopaque) callconv(.c) u16 {
     return @intCast(ok);
 }
 
-fn stubOpen(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16 {
+fn stubOpen(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
     const path = path_opt orelse return @intCast(null_ptr);
     if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(invalid_state);
     if (mode != ra8_fs_mode_read) return @intCast(not_supported);
@@ -214,13 +214,13 @@ fn stubOpen(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, mode: u8, out_file
     return @intCast(ok);
 }
 
-fn stubClose(file_ctx: ?*anyopaque) callconv(.c) u16 {
+fn stubClose(file_ctx: ?*anyopaque) u16 {
     if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(invalid_state);
     demo_stub_file.open = false;
     return @intCast(ok);
 }
 
-fn stubRead(file_ctx: ?*anyopaque, buf_opt: ?[*]u8, bytes: u32, out_read: *u32) callconv(.c) u16 {
+fn stubRead(file_ctx: ?*anyopaque, buf_opt: ?[*]u8, bytes: u32, out_read: *u32) u16 {
     if (buf_opt == null and bytes != 0) return @intCast(null_ptr);
     if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(invalid_state);
     const size: u32 = demo_stub_payload.len;
@@ -234,26 +234,26 @@ fn stubRead(file_ctx: ?*anyopaque, buf_opt: ?[*]u8, bytes: u32, out_read: *u32) 
     return @intCast(ok);
 }
 
-fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) callconv(.c) u16 {
+fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) u16 {
     if (file_ctx != @as(?*anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(invalid_state);
     const size: u32 = demo_stub_payload.len;
     demo_stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
     return @intCast(ok);
 }
 
-fn stubTell(file_ctx: ?*const anyopaque, out_offset: *u64) callconv(.c) u16 {
+fn stubTell(file_ctx: ?*const anyopaque, out_offset: *u64) u16 {
     if (file_ctx != @as(?*const anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(invalid_state);
     out_offset.* = demo_stub_file.offset;
     return @intCast(ok);
 }
 
-fn stubSize(file_ctx: ?*const anyopaque, out_bytes: *u64) callconv(.c) u16 {
+fn stubSize(file_ctx: ?*const anyopaque, out_bytes: *u64) u16 {
     if (file_ctx != @as(?*const anyopaque, &demo_stub_file) or !demo_stub_file.open) return @intCast(invalid_state);
     out_bytes.* = demo_stub_payload.len;
     return @intCast(ok);
 }
 
-fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsStat) callconv(.c) u16 {
+fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsStat) u16 {
     const path = path_opt orelse return @intCast(null_ptr);
     const out = out_opt orelse return @intCast(null_ptr);
     if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(invalid_state);
@@ -273,7 +273,7 @@ fn stubStat(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, out_opt: ?*Ra8FsSt
     return @intCast(not_found);
 }
 
-fn stubListdir(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, cb_opt: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, cb_ctx: ?*anyopaque) callconv(.c) u16 {
+fn stubListdir(mount_ctx: ?*anyopaque, path_opt: ?[*:0]const u8, cb_opt: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, cb_ctx: ?*anyopaque) u16 {
     const path = path_opt orelse return @intCast(null_ptr);
     const cb = cb_opt orelse return @intCast(null_ptr);
     if (mount_ctx != @as(?*anyopaque, &demo_stub_mount) or !demo_stub_mount.mounted) return @intCast(invalid_state);

@@ -150,14 +150,14 @@ fn ospiProvision() u16 {
     return err;
 }
 
-fn selftestDeviceWorker(_: u32) callconv(.c) void {
+fn selftestDeviceWorker(_: u32) void {
     if (ospiProvision() != abi.ra8_ok_u16) return;
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true) != abi.ok) return;
     while (true) _ = tx_rt._tx_thread_sleep(abi.idle_ticks);
 }
 
-fn selftestHostWorker(_: u32) callconv(.c) void {
+fn selftestHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (host.selftestHostPass() == abi.ok) break;

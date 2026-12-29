@@ -185,7 +185,7 @@ fn wlunHostPass() u16 {
     return core.err.ok;
 }
 
-pub fn wlun_host_worker(arg: u32) callconv(.c) void {
+pub fn wlun_host_worker(arg: u32) void {
     _ = arg;
     _ = usb_types._tx_thread_sleep(wlun_boot_wait_ticks);
     while (true) {

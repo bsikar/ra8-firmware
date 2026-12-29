@@ -56,7 +56,7 @@ fn ra8_npu_irq_arm() u16 {
 fn ra8_npu_wait_irq() u16 {
     return hal.abi.ra8_npu_wait_irq();
 }
-fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void {
+fn ra8_npu_irq_handler(ctx: ?*anyopaque) void {
     hal.abi.ra8_npu_irq_handler(ctx);
 }
 fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) u16 {

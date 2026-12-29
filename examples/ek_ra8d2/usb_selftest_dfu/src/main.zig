@@ -58,10 +58,10 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn dfuActivate(_: ?*anyopaque) callconv(.c) void {}
-fn dfuDeactivate(_: ?*anyopaque) callconv(.c) void {}
+fn dfuActivate(_: ?*anyopaque) void {}
+fn dfuDeactivate(_: ?*anyopaque) void {}
 
-fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_status: *u32) callconv(.c) u32 {
+fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_status: *u32) u32 {
     const off = block_number * app_cfg.dfu_xfer_size;
     if (length > 0 and off + length <= dfu_image.len) {
         @memcpy(dfu_image[off..][0..length], data[0..length]);
@@ -74,7 +74,7 @@ fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_s
     return abi.ux_success;
 }
 
-fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_length: *u32) callconv(.c) u32 {
+fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_length: *u32) u32 {
     const off = block_number * app_cfg.dfu_xfer_size;
     const cur_len = @as(*volatile u32, &dfu_image_len).*;
     if (off >= cur_len) {
@@ -88,12 +88,12 @@ fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_l
     return abi.ux_success;
 }
 
-fn dfuGetStatus(_: ?*anyopaque, media_status: *u32) callconv(.c) u32 {
+fn dfuGetStatus(_: ?*anyopaque, media_status: *u32) u32 {
     media_status.* = abi.ux_dfu_media_status_ok;
     return abi.ux_success;
 }
 
-fn dfuNotify(_: ?*anyopaque, _: u32) callconv(.c) u32 {
+fn dfuNotify(_: ?*anyopaque, _: u32) u32 {
     return abi.ux_success;
 }
 
@@ -155,7 +155,7 @@ fn usbOpen() u32 {
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn dfuDeviceWorker(_: u32) callconv(.c) void {
+fn dfuDeviceWorker(_: u32) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
@@ -177,7 +177,7 @@ fn dfuDeviceWorker(_: u32) callconv(.c) void {
     while (true) _ = tx_rt._tx_thread_sleep(app_cfg.dfu_idle_ticks);
 }
 
-fn dfuHostWorker(_: u32) callconv(.c) void {
+fn dfuHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(app_cfg.dfu_boot_wait_ticks);
     while (true) {
         const err = steps.dfuHostPass();

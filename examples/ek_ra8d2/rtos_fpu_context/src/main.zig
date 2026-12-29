@@ -40,30 +40,7 @@ const Port = rtos.Armv8mPort(rtos_cfg);
 
 comptime {
     Port.exportHandlers();
-    asm (
-        \\.syntax unified
-        \\.thumb
-        \\.global fpctx_switch
-        \\.type fpctx_switch, %function
-        \\fpctx_switch:
-        \\    push {r4-r6, lr}
-        \\    mov r4, r0
-        \\    mov r5, r1
-        \\    mov r6, r2
-        \\    vstmdb sp!, {s16-s31}
-        \\    vldmia r4, {s0-s31}
-        \\    mrs r3, control
-        \\    str r3, [r6]
-        \\    bl ra8_rtos_yield
-        \\    vstmia r5, {s0-s31}
-        \\    vldmia sp!, {s16-s31}
-        \\    pop {r4-r6, pc}
-        \\.size fpctx_switch, .-fpctx_switch
-        \\.text
-    );
 }
-
-extern fn fpctx_switch(expected: *const [register_count]u32, observed: *[register_count]u32, control: *u32) callconv(.c) void;
 
 var kernel: Kernel = undefined;
 var stack_a: [thread_stack_bytes]u8 align(8) = undefined;
@@ -71,8 +48,55 @@ var stack_b: [thread_stack_bytes]u8 align(8) = undefined;
 var completion_mask: u32 = 0;
 var final_printed: u32 = 0;
 
-export fn ra8_rtos_yield() callconv(.c) void {
+noinline fn yieldCurrentThread() void {
     kernel.yield() catch {};
+}
+
+noinline fn fpctxSwitch(expected: *const [register_count]u32, observed: *[register_count]u32, control: *u32) void {
+    asm volatile (
+        \\    vstmdb sp!, {s16-s31}
+        \\    mov r8, sp
+        \\    bic r3, r8, #7
+        \\    mov sp, r3
+        \\    vldmia %[expected], {s0-s31}
+        \\    mrs r3, control
+        \\    str r3, [%[control]]
+        \\    blx %[yield_fn]
+        \\    vstmia %[observed], {s0-s31}
+        \\    mov sp, r8
+        \\    vldmia sp!, {s16-s31}
+        :
+        : [expected] "r" (expected),
+          [observed] "r" (observed),
+          [control] "r" (control),
+          [yield_fn] "r" (&yieldCurrentThread),
+        : .{
+          .r0 = true,
+          .r1 = true,
+          .r2 = true,
+          .r3 = true,
+          .r8 = true,
+          .r12 = true,
+          .lr = true,
+          .s0 = true,
+          .s1 = true,
+          .s2 = true,
+          .s3 = true,
+          .s4 = true,
+          .s5 = true,
+          .s6 = true,
+          .s7 = true,
+          .s8 = true,
+          .s9 = true,
+          .s10 = true,
+          .s11 = true,
+          .s12 = true,
+          .s13 = true,
+          .s14 = true,
+          .s15 = true,
+          .memory = true,
+          .apsr = true,
+        });
 }
 
 fn say(line: []const u8) void {
@@ -114,7 +138,7 @@ fn worker(thread: u8, seed: u32, completion_bit: u32) noreturn {
             observed[reg] = 0;
         }
         var control: u32 = 0;
-        fpctx_switch(&expected, &observed, &control);
+        fpctxSwitch(&expected, &observed, &control);
         if (control & control_fpca == 0) mismatch(thread, round, 0);
         reg = 0;
         while (reg < register_count) : (reg += 1) {
