@@ -39,20 +39,20 @@ pub inline fn ra8_lpm_enter_sleep(mode: u8) Err {
     return direct.ra8_lpm_enter_sleep(mode);
 }
 pub inline fn ra8_adc_init() Err {
-    const target = @import("../adc.zig").ra8_adc_init;
+    const target = @import("../direct/adc.zig").ra8_adc_init;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_adc_read_channel(_p0: u8, _p1: ?*u16) Err {
-    const target = @import("../adc.zig").ra8_adc_read_channel;
+    const target = @import("../direct/adc.zig").ra8_adc_read_channel;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_dac_b_init() Err {
-    const target = @import("../dac_b.zig").ra8_dac_b_init;
+    const target = @import("../direct/dac_b.zig").ra8_dac_b_init;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_dac_b_write(_p0: u8, _p1: u16) Err {
-    const target = @import("../dac_b.zig").ra8_dac_b_write;
+    const target = @import("../direct/dac_b.zig").ra8_dac_b_write;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }

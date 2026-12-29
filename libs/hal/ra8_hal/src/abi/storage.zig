@@ -65,7 +65,7 @@ pub inline fn ra8_sdramc_init() Err {
     return direct.ra8_sdramc_init();
 }
 pub inline fn ra8_xspi_init(_p0: u8, _p1: u32) Err {
-    const target = @import("../xspi_init.zig").ra8_xspi_init;
+    const target = @import("../direct/xspi_init.zig").ra8_xspi_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
@@ -85,7 +85,7 @@ pub inline fn ra8_xspi_flash_read_id(instance: u8, out_id: *u32) Err {
     return direct.ra8_xspi_flash_read_id(instance, out_id);
 }
 pub inline fn ra8_xspi_get_status(_p0: u8, _p1: ?*u32) Err {
-    const target = @import("../xspi_events.zig").ra8_xspi_get_status;
+    const target = @import("../direct/xspi_events.zig").ra8_xspi_get_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }

@@ -18,7 +18,7 @@ const off_ckdivcr: usize = 0x06D;
 const off_ckcr: usize = 0x075;
 
 inline fn s_xspi_state_ptr() *[ev.instance_count]ev.State {
-    return @ptrCast(@alignCast(&@import("../xspi_events.zig").xspi_state));
+    return @ptrCast(@alignCast(&@import("xspi_events.zig").xspi_state));
 }
 
 /// Static C flag `s_xspi_clock_inited`: the clock block runs once per boot.

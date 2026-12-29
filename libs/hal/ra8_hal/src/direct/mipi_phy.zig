@@ -169,7 +169,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
     };
 }
 
-pub const default = WithNs(false);
+pub const default = WithNs(@import("ra8_hal_options").periph_ns_alias);
 pub const ra8_mipi_phy_init = default.ra8_mipi_phy_init;
 pub const ra8_mipi_phy_deinit = default.ra8_mipi_phy_deinit;
 pub const ra8_mipi_phy_reset = default.ra8_mipi_phy_reset;

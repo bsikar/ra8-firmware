@@ -16,16 +16,16 @@ const base_addr: usize = 0x40346000;
 const EventFn = *const fn (ctx: ?*anyopaque, event: u8, mask: u32) void;
 
 inline fn ra8_mipi_dsi_event_fn_ptr() *?*const anyopaque {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_fn));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_fn));
 }
 inline fn ra8_mipi_dsi_event_ctx_ptr() *?*anyopaque {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_ctx));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_ctx));
 }
 inline fn ra8_mipi_dsi_pending_rx_buffer_ptr() *?[*]u8 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer));
 }
 inline fn ra8_mipi_dsi_pending_rx_len_ptr() *u16 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len));
 }
 
 const Dsi = struct {

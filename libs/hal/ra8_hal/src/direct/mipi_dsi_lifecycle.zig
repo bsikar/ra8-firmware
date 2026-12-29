@@ -14,31 +14,37 @@ const base_addr: usize = 0x40346000;
 /// MIPI-DSI MSTP ID: (MSTPCRC << 8) | 10.
 const mstp_mipi_dsi: u16 = (2 << 8) | 10;
 
+pub var ra8_mipi_dsi_event_fn: ?*const anyopaque = null;
+pub var ra8_mipi_dsi_event_ctx: ?*anyopaque = null;
+pub var ra8_mipi_dsi_pending_rx_buffer: ?[*]u8 = null;
+pub var ra8_mipi_dsi_pending_rx_len: u16 = 0;
+pub var ra8_mipi_dsi_mod_initialized: bool = false;
+
 inline fn ra8_mipi_dsi_event_fn_ptr() *?*const anyopaque {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_fn));
+    return &ra8_mipi_dsi_event_fn;
 }
 inline fn ra8_mipi_dsi_event_ctx_ptr() *?*anyopaque {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_ctx));
+    return &ra8_mipi_dsi_event_ctx;
 }
 inline fn ra8_mipi_dsi_pending_rx_buffer_ptr() *?[*]u8 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer));
+    return &ra8_mipi_dsi_pending_rx_buffer;
 }
 inline fn ra8_mipi_dsi_pending_rx_len_ptr() *u16 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len));
+    return &ra8_mipi_dsi_pending_rx_len;
 }
 inline fn ra8_mipi_dsi_mod_initialized_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_mod_initialized));
+    return &ra8_mipi_dsi_mod_initialized;
 }
 
 /// Defined in mipi_dsi_lanes.zig (RA8FW-643).
 inline fn ra8_mipi_dsi_continuous_clock_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_continuous_clock));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lanes.zig").ra8_mipi_dsi_continuous_clock));
 }
 inline fn ra8_mipi_dsi_clock_lanes_in_ulps_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_clock_lanes_in_ulps));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lanes.zig").ra8_mipi_dsi_clock_lanes_in_ulps));
 }
 inline fn ra8_mipi_dsi_data_lanes_in_ulps_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_data_lanes_in_ulps));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lanes.zig").ra8_mipi_dsi_data_lanes_in_ulps));
 }
 
 const Dsi = struct {

@@ -17,7 +17,7 @@ pub const PeripheralCfg = periph_mod.Cfg;
 
 const ra8_i3c_init = hal_abi.ra8_i3c_init;
 inline fn ra8_i3c_deinit(_p0: u8) u16 {
-    const target = @import("../i3c_life.zig").ra8_i3c_deinit;
+    const target = @import("../direct/i3c_life.zig").ra8_i3c_deinit;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
 }

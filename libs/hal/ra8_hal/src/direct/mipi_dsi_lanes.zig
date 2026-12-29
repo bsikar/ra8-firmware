@@ -13,14 +13,18 @@ const ln = @import("../internal/mipi_dsi_lanes.zig");
 const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
+pub var ra8_mipi_dsi_continuous_clock: bool = false;
+pub var ra8_mipi_dsi_clock_lanes_in_ulps: bool = false;
+pub var ra8_mipi_dsi_data_lanes_in_ulps: bool = false;
+
 inline fn ra8_mipi_dsi_continuous_clock_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_continuous_clock));
+    return &ra8_mipi_dsi_continuous_clock;
 }
 inline fn ra8_mipi_dsi_clock_lanes_in_ulps_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_clock_lanes_in_ulps));
+    return &ra8_mipi_dsi_clock_lanes_in_ulps;
 }
 inline fn ra8_mipi_dsi_data_lanes_in_ulps_ptr() *bool {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_data_lanes_in_ulps));
+    return &ra8_mipi_dsi_data_lanes_in_ulps;
 }
 
 const Dsi = struct {

@@ -11,10 +11,10 @@ const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
 inline fn ra8_mipi_dsi_pending_rx_buffer_ptr() *?[*]u8 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_buffer));
 }
 inline fn ra8_mipi_dsi_pending_rx_len_ptr() *u16 {
-    return @ptrCast(@alignCast(&@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len));
+    return @ptrCast(@alignCast(&@import("mipi_dsi_lifecycle.zig").ra8_mipi_dsi_pending_rx_len));
 }
 
 const Dsi = struct {

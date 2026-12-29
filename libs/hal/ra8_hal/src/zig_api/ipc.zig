@@ -12,99 +12,99 @@ pub const Attr = ipc_mod.Attr;
 
 const ra8_ipc_init = hal_abi.ra8_ipc_init;
 inline fn ra8_ipc_deinit(_p0: u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_deinit;
+    const target = @import("../direct/ipc.zig").ra8_ipc_deinit;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_ipc_reset_fifo(_p0: u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_reset_fifo;
+    const target = @import("../direct/ipc.zig").ra8_ipc_reset_fifo;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_ipc_set_event_mask(_p0: u8, _p1: u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_set_event_mask;
+    const target = @import("../direct/ipc.zig").ra8_ipc_set_event_mask;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_channel_for_send(_p0: u8, _p1: u8, _p2: ?*u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_channel_for_send;
+    const target = @import("../direct/ipc.zig").ra8_ipc_channel_for_send;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 inline fn ra8_ipc_channel_for_recv(_p0: u8, _p1: u8, _p2: ?*u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_channel_for_recv;
+    const target = @import("../direct/ipc.zig").ra8_ipc_channel_for_recv;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 const ra8_ipc_send_event = hal_abi.ra8_ipc_send_event;
 inline fn ra8_ipc_clear_event(_p0: u8, _p1: u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_clear_event;
+    const target = @import("../direct/ipc.zig").ra8_ipc_clear_event;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_send_message(_p0: u8, _p1: u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_send_message;
+    const target = @import("../direct/ipc.zig").ra8_ipc_send_message;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_send_message_retry(_p0: u8, _p1: u32, _p2: u16) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_send_message_retry;
+    const target = @import("../direct/ipc.zig").ra8_ipc_send_message_retry;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 inline fn ra8_ipc_send_burst(_p0: u8, _p1: ?[*]const u32, _p2: u32, _p3: ?*u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_send_burst;
+    const target = @import("../direct/ipc.zig").ra8_ipc_send_burst;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
 inline fn ra8_ipc_recv_message(_p0: u8, _p1: ?*u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_recv_message;
+    const target = @import("../direct/ipc.zig").ra8_ipc_recv_message;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_recv_message_retry(_p0: u8, _p1: ?*u32, _p2: u16) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_recv_message_retry;
+    const target = @import("../direct/ipc.zig").ra8_ipc_recv_message_retry;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 inline fn ra8_ipc_recv_burst(_p0: u8, _p1: ?[*]u32, _p2: u32, _p3: ?*u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_recv_burst;
+    const target = @import("../direct/ipc.zig").ra8_ipc_recv_burst;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
 inline fn ra8_ipc_get_status(_p0: u8, _p1: ?*u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_get_status;
+    const target = @import("../direct/ipc.zig").ra8_ipc_get_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_clear_status(_p0: u8, _p1: u32) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_clear_status;
+    const target = @import("../direct/ipc.zig").ra8_ipc_clear_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_clear_errors(_p0: u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_clear_errors;
+    const target = @import("../direct/ipc.zig").ra8_ipc_clear_errors;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_ipc_can_send(_p0: u8, _p1: ?*bool) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_can_send;
+    const target = @import("../direct/ipc.zig").ra8_ipc_can_send;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_has_data(_p0: u8, _p1: ?*bool) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_has_data;
+    const target = @import("../direct/ipc.zig").ra8_ipc_has_data;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_ipc_get_attribution(_p0: u8, _p1: ?*Attr) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_get_attribution;
+    const target = @import("../direct/ipc.zig").ra8_ipc_get_attribution;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 const ra8_ipc_install_isr = hal_abi.ra8_ipc_install_isr;
 inline fn ra8_ipc_uninstall_isr(_p0: u8) u16 {
-    const target = @import("../ipc.zig").ra8_ipc_uninstall_isr;
+    const target = @import("../direct/ipc.zig").ra8_ipc_uninstall_isr;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
 }

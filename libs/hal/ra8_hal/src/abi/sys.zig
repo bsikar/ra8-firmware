@@ -38,11 +38,11 @@ pub inline fn ra8_dma_deinit() Err {
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_cgc_init() Err {
-    const target = @import("../cgc.zig").ra8_cgc_init;
+    const target = @import("../direct/cgc.zig").ra8_cgc_init;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_cgc_get_clock_hz(_p0: u8, _p1: ?*u32) Err {
-    const target = @import("../cgc.zig").ra8_cgc_get_clock_hz;
+    const target = @import("../direct/cgc.zig").ra8_cgc_get_clock_hz;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
@@ -99,11 +99,11 @@ pub inline fn ra8_rtc_set_irq_enable(_p0: u8) Err {
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_reset_init() Err {
-    const target = @import("../reset.zig").ra8_reset_init;
+    const target = @import("../direct/reset.zig").ra8_reset_init;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_reset_get_cause(_p0: ?*u8) Err {
-    const target = @import("../reset.zig").ra8_reset_get_cause;
+    const target = @import("../direct/reset.zig").ra8_reset_get_cause;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
@@ -143,87 +143,87 @@ pub inline fn ra8_gpio_release(pin: u16) Err {
     return direct.ra8_gpio_release(pin);
 }
 pub inline fn ra8_dmac_start_block(_p0: u8, _p1: *const dmac.Config) Err {
-    const target = @import("../dmac.zig").ra8_dmac_start_block;
+    const target = @import("../direct/dmac.zig").ra8_dmac_start_block;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_dmac_software_trigger(_p0: u8) Err {
-    const target = @import("../dmac.zig").ra8_dmac_software_trigger;
+    const target = @import("../direct/dmac.zig").ra8_dmac_software_trigger;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_dmac_wait_idle(_p0: u8, _p1: u32) Err {
-    const target = @import("../dmac.zig").ra8_dmac_wait_idle;
+    const target = @import("../direct/dmac.zig").ra8_dmac_wait_idle;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_dmac_stop(_p0: u8) Err {
-    const target = @import("../dmac.zig").ra8_dmac_stop;
+    const target = @import("../direct/dmac.zig").ra8_dmac_stop;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_gpt_init(_p0: u8, _p1: ?*const gpt.Cfg) Err {
-    const target = @import("../gpt.zig").ra8_gpt_init;
+    const target = @import("../direct/gpt.zig").ra8_gpt_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_gpt_deinit(_p0: u8) Err {
-    const target = @import("../gpt.zig").ra8_gpt_deinit;
+    const target = @import("../direct/gpt.zig").ra8_gpt_deinit;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_gpt_start(_p0: u8) Err {
-    const target = @import("../gpt.zig").ra8_gpt_start;
+    const target = @import("../direct/gpt.zig").ra8_gpt_start;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_gpt_stop(_p0: u8) Err {
-    const target = @import("../gpt.zig").ra8_gpt_stop;
+    const target = @import("../direct/gpt.zig").ra8_gpt_stop;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_gpt_read(_p0: u8, _p1: ?*u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_read;
+    const target = @import("../direct/gpt.zig").ra8_gpt_read;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_gpt_period_set(_p0: u8, _p1: u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_period_set;
+    const target = @import("../direct/gpt.zig").ra8_gpt_period_set;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_gpt_set_duty(_p0: u8, _p1: u8, _p2: u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_set_duty;
+    const target = @import("../direct/gpt.zig").ra8_gpt_set_duty;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_gpt_duty_cycle_set(_p0: u8, _p1: u8, _p2: u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_duty_cycle_set;
+    const target = @import("../direct/gpt.zig").ra8_gpt_duty_cycle_set;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_gpt_pwm_pin_configure(_p0: u8, _p1: u8, _p2: *const gpt.PinCfg) Err {
-    const target = @import("../gpt.zig").ra8_gpt_pwm_pin_configure;
+    const target = @import("../direct/gpt.zig").ra8_gpt_pwm_pin_configure;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_gpt_get_status(_p0: u8, _p1: *u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_get_status;
+    const target = @import("../direct/gpt.zig").ra8_gpt_get_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_gpt_clear_status(_p0: u8, _p1: u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_clear_status;
+    const target = @import("../direct/gpt.zig").ra8_gpt_clear_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_gpt_capture_configure(_p0: u8, _p1: u8, _p2: u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_capture_configure;
+    const target = @import("../direct/gpt.zig").ra8_gpt_capture_configure;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_gpt_capture_read(_p0: u8, _p1: u8, _p2: ?*u32) Err {
-    const target = @import("../gpt.zig").ra8_gpt_capture_read;
+    const target = @import("../direct/gpt.zig").ra8_gpt_capture_read;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
@@ -282,22 +282,22 @@ pub inline fn ra8_cpu1_release(_p0: ?*anyopaque, _p1: ?*anyopaque) Err {
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_ipc_init(_p0: ?*const anyopaque) Err {
-    const target = @import("../ipc.zig").ra8_ipc_init;
+    const target = @import("../direct/ipc.zig").ra8_ipc_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_ipc_attach_event_handler(_p0: u8, _p1: u8, _p2: ?*const anyopaque, _p3: ?*anyopaque) Err {
-    const target = @import("../ipc.zig").ra8_ipc_attach_event_handler;
+    const target = @import("../direct/ipc.zig").ra8_ipc_attach_event_handler;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
 pub inline fn ra8_ipc_install_isr(_p0: u8, _p1: u8) Err {
-    const target = @import("../ipc.zig").ra8_ipc_install_isr;
+    const target = @import("../direct/ipc.zig").ra8_ipc_install_isr;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_ipc_send_event(_p0: u8, _p1: u8) Err {
-    const target = @import("../ipc.zig").ra8_ipc_send_event;
+    const target = @import("../direct/ipc.zig").ra8_ipc_send_event;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }

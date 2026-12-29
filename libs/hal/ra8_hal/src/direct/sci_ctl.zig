@@ -11,7 +11,7 @@ const ctl = @import("../internal/sci_ctl.zig");
 const sd = @import("../internal/sci_dma_isr.zig");
 
 inline fn ra8_sci_state_ptr() *[@as(usize, ctl.channel_max) + 1]sd.State {
-    return @ptrCast(@alignCast(&@import("../sci.zig").ra8_sci_state));
+    return @ptrCast(@alignCast(&@import("sci.zig").ra8_sci_state));
 }
 
 const tag = "SCI";

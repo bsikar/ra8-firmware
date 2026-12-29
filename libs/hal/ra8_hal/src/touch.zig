@@ -28,7 +28,7 @@ comptime {
 }
 
 inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
-    const target = @import("icu.zig").ra8_icu_configure_irq_pin;
+    const target = @import("direct/icu.zig").ra8_icu_configure_irq_pin;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }

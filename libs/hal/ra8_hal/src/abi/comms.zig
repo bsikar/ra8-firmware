@@ -42,7 +42,7 @@ pub inline fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyop
     return direct.ra8_spi_write_read(channel, tx, rx, len, bit_width);
 }
 pub inline fn ra8_sci_init(_p0: u8, _p1: ?*const sci.Cfg) Err {
-    const target = @import("../sci.zig").ra8_sci_init;
+    const target = @import("../direct/sci.zig").ra8_sci_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
@@ -50,17 +50,17 @@ pub inline fn ra8_sci_deinit(channel: u8) Err {
     return direct.ra8_sci_deinit(channel);
 }
 pub inline fn ra8_sci_write_polling(_p0: u8, _p1: ?[*]const u8, _p2: u32) Err {
-    const target = @import("../sci.zig").ra8_sci_write_polling;
+    const target = @import("../direct/sci.zig").ra8_sci_write_polling;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_sci_getc_polling(_p0: u8, _p1: ?*u8) Err {
-    const target = @import("../sci.zig").ra8_sci_getc_polling;
+    const target = @import("../direct/sci.zig").ra8_sci_getc_polling;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_sci_flush(_p0: u8) Err {
-    const target = @import("../sci.zig").ra8_sci_flush;
+    const target = @import("../direct/sci.zig").ra8_sci_flush;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
@@ -74,18 +74,18 @@ pub inline fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u
     return direct.ra8_sci_spi_xfer(channel, tx, rx, len);
 }
 pub inline fn ra8_sci_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) Err {
-    return @import("../sci_spi.zig").ra8_sci_spi_xfer8(channel, tx, rx);
+    return @import("../direct/sci_spi.zig").ra8_sci_spi_xfer8(channel, tx, rx);
 }
 pub inline fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) Err {
-    return @import("../spi_b_clock.zig").ra8_spi_set_clock(channel, baud_hz, pclka_hz);
+    return @import("../direct/spi_b_clock.zig").ra8_spi_set_clock(channel, baud_hz, pclka_hz);
 }
 pub inline fn ra8_sci_putc_polling(_p0: u8, _p1: u8) Err {
-    const target = @import("../sci.zig").ra8_sci_putc_polling;
+    const target = @import("../direct/sci.zig").ra8_sci_putc_polling;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_i3c_init(_p0: u8, _p1: ?*const anyopaque) Err {
-    const target = @import("../i3c_life.zig").ra8_i3c_init;
+    const target = @import("../direct/i3c_life.zig").ra8_i3c_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
