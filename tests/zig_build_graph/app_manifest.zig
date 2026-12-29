@@ -20,7 +20,7 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
         .board = "ra8p1",
         .stack_bytes = 8192,
         .description = "Covers every schema flag",
-        .uses = &.{ "threadx", "usbx", "netxduo", "levelx", "nimble", "mbedtls", "esp_hosted" },
+        .uses = &.{ "threadx", "usbx", "netxduo", "levelx", "nimble", "fw_tls", "esp_hosted" },
         .libs = &.{ "ra8_io", "fw_fs", "ra8_board_ra8p1" },
         .zig_libraries = &.{"fw_core"},
         .off_target_libs = &.{"fw_crypto"},

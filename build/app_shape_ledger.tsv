@@ -178,7 +178,7 @@ app	smbus_demo	examples/ek_ra8d2/smbus_demo/app.zon	ek_ra8d2	-	-	2200
 app	spi_loopback	examples/ek_ra8d2/spi_loopback/app.zon	ek_ra8d2	-	-	2200
 app	ssie_audio_loop	examples/ek_ra8d2/ssie_audio_loop/app.zon	ek_ra8d2	-	-	2200
 app	timer_capture_demo	examples/ek_ra8d2/timer_capture_demo/app.zon	ek_ra8d2	-	-	2200
-app	tls_client	examples/ek_ra8d2/tls_client/app.zon	ek_ra8d2	fw_rtos,mbedtls,netxduo	threadx_heap	4096
+app	tls_client	examples/ek_ra8d2/tls_client/app.zon	ek_ra8d2	fw_rtos,fw_tls,netxduo	threadx_heap	4096
 app	touch_cal	examples/ek_ra8d2/touch_cal/app.zon	ek_ra8d2	-	-	4096
 app	touch_cal_matrix_demo	examples/ek_ra8d2/touch_cal_matrix_demo/app.zon	ek_ra8d2	-	-	4096
 app	touch_demo	examples/ek_ra8d2/touch_demo/app.zon	ek_ra8d2	-	-	2200

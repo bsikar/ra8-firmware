@@ -11,7 +11,7 @@ const vocab = @import("vocab.zig");
 pub const Err = u16;
 
 /// `fw_tls_transport_t`: the seam an application implements so no app ever
-/// includes an Mbed TLS header to author a transport.
+/// depends on TLS backend internals to author a transport.
 pub const Transport = extern struct {
     send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) Err = null,
     recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) Err = null,

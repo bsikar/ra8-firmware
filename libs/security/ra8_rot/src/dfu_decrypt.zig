@@ -113,15 +113,15 @@ fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32 {
     return rot_api.ra8_rot_trailer_image_version(@ptrCast(@alignCast(trailer)));
 }
 
-/// Mirrors `MbedtlsAesContext` in `libs/security/fw_tls/src/internal/core/crypto_api.zig`
+/// Mirrors `AesContext` in `libs/security/fw_tls/src/internal/core/crypto_api.zig`
 /// (256 bytes, 4-byte aligned) for pure-Zig `fw_tls_crypto` AES-128-CTR calls.
-const MbedtlsAesContext = extern struct {
+const AesContext = extern struct {
     opaque_bytes: [256]u8 align(4) = @splat(0),
 };
 
 comptime {
-    if (@sizeOf(MbedtlsAesContext) != 256) @compileError("MbedtlsAesContext size must be 256");
-    if (@alignOf(MbedtlsAesContext) != 4) @compileError("MbedtlsAesContext alignment must be 4");
+    if (@sizeOf(AesContext) != 256) @compileError("AesContext size must be 256");
+    if (@alignOf(AesContext) != 4) @compileError("AesContext alignment must be 4");
 }
 
 const p256_success: i32 = 0;
@@ -160,7 +160,7 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
             if (input.len != output.len) return false;
             if (input.len == 0) return true;
 
-            var ctx = MbedtlsAesContext{};
+            var ctx = AesContext{};
             Externs.aesInit(&ctx);
             defer Externs.aesFree(&ctx);
 
@@ -206,20 +206,20 @@ const FreestandingExterns = struct {
         return tls_crypto.fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
     }
 
-    pub fn aesInit(ctx: *MbedtlsAesContext) void {
+    pub fn aesInit(ctx: *AesContext) void {
         tls_crypto.fw_tls_aes_init(@ptrCast(ctx));
     }
 
-    pub fn aesFree(ctx: *MbedtlsAesContext) void {
+    pub fn aesFree(ctx: *AesContext) void {
         tls_crypto.fw_tls_aes_free(@ptrCast(ctx));
     }
 
-    pub fn aesSetkeyEnc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+    pub fn aesSetkeyEnc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
         return tls_crypto.fw_tls_aes_setkey_enc(@ptrCast(ctx), key, keybits);
     }
 
     pub fn aesCryptCtr(
-        ctx: *MbedtlsAesContext,
+        ctx: *AesContext,
         length: usize,
         nc_off: *usize,
         nonce_counter: *[16]u8,
@@ -650,24 +650,24 @@ test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and sc
             };
         }
 
-        pub fn aesInit(ctx: *MbedtlsAesContext) void {
+        pub fn aesInit(ctx: *AesContext) void {
             aes_init_calls += 1;
             ctx.* = .{};
         }
 
-        pub fn aesFree(ctx: *MbedtlsAesContext) void {
+        pub fn aesFree(ctx: *AesContext) void {
             aes_free_calls += 1;
             enc_key.zeroizeBytes(&ctx.opaque_bytes);
         }
 
-        pub fn aesSetkeyEnc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+        pub fn aesSetkeyEnc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
             if (keybits != aes128_bits) return -1;
             @memcpy(ctx.opaque_bytes[0..16], key[0..16]);
             return 0;
         }
 
         pub fn aesCryptCtr(
-            ctx: *MbedtlsAesContext,
+            ctx: *AesContext,
             length: usize,
             nc_off: *usize,
             nonce_counter: *[16]u8,
@@ -746,16 +746,16 @@ test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles
             ecdh_calls += 1;
             return ecdh_rc;
         }
-        pub fn aesInit(ctx: *MbedtlsAesContext) void {
+        pub fn aesInit(ctx: *AesContext) void {
             ctx.* = .{};
         }
-        pub fn aesFree(_: *MbedtlsAesContext) void {
+        pub fn aesFree(_: *AesContext) void {
             free_calls += 1;
         }
-        pub fn aesSetkeyEnc(_: *MbedtlsAesContext, _: [*]const u8, _: u32) i32 {
+        pub fn aesSetkeyEnc(_: *AesContext, _: [*]const u8, _: u32) i32 {
             return setkey_rc;
         }
-        pub fn aesCryptCtr(_: *MbedtlsAesContext, _: usize, _: *usize, _: *[16]u8, _: *[16]u8, _: [*]const u8, _: [*]u8) i32 {
+        pub fn aesCryptCtr(_: *AesContext, _: usize, _: *usize, _: *[16]u8, _: *[16]u8, _: [*]const u8, _: [*]u8) i32 {
             return ctr_rc;
         }
         pub fn sha256(_: [*]const u8, len: u32, out: [*]u8) u16 {

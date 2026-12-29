@@ -281,7 +281,7 @@ var byte_pool_memory: [demo_byte_pool_size]u8 align(4) = @splat(0);
 var packet_pool_name = "ra8_eth_pool".*;
 var ip_name = "ra8_eth_ip".*;
 var socket_name = "tls4433".*;
-var byte_pool_name = "mbedtls_pool".*;
+var byte_pool_name = "tls_pool".*;
 var thread_name = "tls_worker".*;
 
 fn demoPanicHalt() noreturn {

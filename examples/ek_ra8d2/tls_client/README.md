@@ -8,7 +8,7 @@ the RSIP engine, boots `fw_rtos` with a single worker driving `ra8_tcpip`, opens
 socket to a test TLS endpoint, then opens an `fw_tls` session whose BIO
 callbacks are bound to the `ra8_tcpip` socket and drives the handshake to completion.
 Randomness comes from the PSA crypto layer, seeded from the RSIP TRNG through the
-`mbedtls_psa_external_get_random()` hook. It then sends one application record,
+`fw_tls_external_get_random()` hook. It then sends one application record,
 reads one back, and prints the negotiated cipher suite and the peer-verification
 result -- **reported, not fatal**, so a self-signed server certificate is fine.
 

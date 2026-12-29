@@ -52,8 +52,8 @@ pub const netxduo: Middleware = .{
     .link_objects = true,
 };
 
-pub const mbedtls: Middleware = .{
-    .name = "mbedtls",
+pub const fw_tls: Middleware = .{
+    .name = "fw_tls",
     .link_objects = true,
 };
 
@@ -71,7 +71,7 @@ pub const nimble: Middleware = .{
     .link_objects = true,
 };
 
-const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
+const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, fw_tls, esp_hosted, nimble };
 
 pub fn find(name: []const u8) ?Middleware {
     for (known) |mw| if (std.mem.eql(u8, mw.name, name)) return mw;

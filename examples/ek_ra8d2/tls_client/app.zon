@@ -5,13 +5,8 @@
     .uses = .{
         "fw_rtos",
         "netxduo",
-        "mbedtls",
+        "fw_tls",
     },
     .libs = .{"fw_tls"},
     .threadx_heap = "SDRAM",
-    .local = .{
-        .defines = .{
-            "-DMBEDTLS_PLATFORM_MEMORY",
-        },
-    },
 }
