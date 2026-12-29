@@ -6,52 +6,14 @@
 
 const std = @import("std");
 
-pub const Error = error{
-    NoMem,
-    InvalidArg,
-    InvalidState,
-    InvalidSize,
-    NotFound,
-    NotSupported,
-    Busy,
-    Exists,
-    NotInitialized,
-    NotEmpty,
-    AccessDenied,
-    HwError,
-    OutOfRange,
-    ProtocolError,
-    ValidationFailed,
-    NullPtr,
-    Unknown,
-};
+const err_mod = @import("fw_if_api").err_mod;
 
-fn fromCode(code: u16) Error!void {
-    return switch (code) {
-        0 => {},
-        0x102 => error.NoMem,
-        0x103 => error.InvalidArg,
-        0x104 => error.InvalidState,
-        0x105 => error.InvalidSize,
-        0x106 => error.NotFound,
-        0x107 => error.NotSupported,
-        0x109 => error.Busy,
-        0x10C => error.Exists,
-        0x10F => error.NotInitialized,
-        0x111 => error.NotEmpty,
-        0x112 => error.AccessDenied,
-        0x204 => error.HwError,
-        0x208 => error.OutOfRange,
-        0x406 => error.ProtocolError,
-        0x501 => error.ValidationFailed,
-        0x504 => error.NullPtr,
-        else => error.Unknown,
-    };
-}
+pub const Error = err_mod.Error;
+const fromCode = err_mod.fromCode;
 
-pub const err_ok: u16 = 0;
-pub const err_not_initialized: u16 = 0x10F;
-pub const err_null_ptr: u16 = 0x504;
+pub const err_ok: u16 = err_mod.code_ok;
+pub const err_not_initialized: u16 = err_mod.code_not_initialized;
+pub const err_null_ptr: u16 = err_mod.code_null_ptr;
 
 /// Idiomatic Zig vtable DI seam for byte-stream sinks.
 pub const ByteStream = struct {

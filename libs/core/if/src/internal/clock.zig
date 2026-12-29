@@ -173,3 +173,166 @@ pub fn hasModule(
     out.* = present;
     return core.ok;
 }
+
+test "bind rejects a null handle or a null ops struct" {
+    var clk: Clock = .{};
+    try std.testing.expectEqual(err_invalid_arg, abi.bind(null, &fake_ops, null));
+    try std.testing.expectEqual(err_invalid_arg, abi.bind(&clk, null, null));
+    try std.testing.expect(!clk.bound);
+}
+
+test "bind rejects a malformed binding: a NULL op is not a declined capability" {
+    var clk: Clock = .{};
+    inline for (.{ "rate_for", "set_gate", "has_module" }) |field| {
+        var ops = fake_ops;
+        @field(ops, field) = null;
+        try std.testing.expectEqual(err_invalid_arg, abi.bind(&clk, &ops, null));
+        try std.testing.expect(!clk.bound);
+    }
+}
+
+test "an unbound handle is not-initialized, not a jump through a null pointer" {
+    var clk: Clock = .{};
+    var hz: u32 = 7;
+    try std.testing.expectEqual(err_not_initialized, abi.rateFor(&clk, uart0, &hz));
+    try std.testing.expectEqual(@as(u32, 0), hz);
+    try std.testing.expectEqual(err_not_initialized, abi.enable(&clk, uart0));
+    try std.testing.expectEqual(err_not_initialized, abi.disable(&clk, uart0));
+}
+
+test "a zeroed module kind is rejected, and so is one past the last enumerator" {
+    var clk = bound();
+    var hz: u32 = 0;
+    const none = Module{ .kind = 0, .index = 0 };
+    const past = Module{ .kind = 20, .index = 0 };
+    try std.testing.expectEqual(err_invalid_arg, abi.rateFor(&clk, none, &hz));
+    try std.testing.expectEqual(err_invalid_arg, abi.rateFor(&clk, past, &hz));
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+}
+
+test "rate_for reports the binding's rate and zeroes the out-parameter first" {
+    var clk = bound();
+    var hz: u32 = 123;
+    try std.testing.expectEqual(ok, abi.rateFor(&clk, uart0, &hz));
+    try std.testing.expectEqual(@as(u32, 48_000_000), hz);
+    try std.testing.expectEqual(@as(u8, 2), fake.last_module.kind);
+
+    fake.rate_err = err_busy;
+    hz = 123;
+    try std.testing.expectEqual(err_busy, abi.rateFor(&clk, uart0, &hz));
+    try std.testing.expectEqual(@as(u32, 0), hz);
+}
+
+test "a zero rate from a binding is a bug at the seam, not a division later" {
+    var clk = bound();
+    fake.rate_hz = 0;
+    var hz: u32 = 9;
+    try std.testing.expectEqual(err_invalid_state, abi.rateFor(&clk, uart0, &hz));
+    try std.testing.expectEqual(@as(u32, 0), hz);
+}
+
+test "rate_for rejects a null out-parameter before it touches the handle" {
+    var clk = bound();
+    try std.testing.expectEqual(err_invalid_arg, abi.rateFor(&clk, uart0, null));
+    try std.testing.expectEqual(@as(u32, 0), fake.calls);
+}
+
+test "require compares, and a floor of zero asks nothing" {
+    var clk = bound();
+    var hz: u32 = 5;
+    try std.testing.expectEqual(err_invalid_arg, abi.require(&clk, uart0, 0, &hz));
+    try std.testing.expectEqual(@as(u32, 0), hz);
+
+    try std.testing.expectEqual(ok, abi.require(&clk, uart0, 1_000_000, &hz));
+    try std.testing.expectEqual(@as(u32, 48_000_000), hz);
+}
+
+test "require leaves the rate written when the floor is not met" {
+    var clk = bound();
+    var hz: u32 = 0;
+    const err = abi.require(&clk, uart0, 96_000_000, &hz);
+    try std.testing.expectEqual(err_not_supported, err);
+    try std.testing.expectEqual(@as(u32, 48_000_000), hz);
+}
+
+test "enable and disable carry the on flag through to the binding" {
+    var clk = bound();
+    try std.testing.expectEqual(ok, abi.enable(&clk, uart0));
+    try std.testing.expect(fake.last_on);
+    try std.testing.expectEqual(ok, abi.disable(&clk, uart0));
+    try std.testing.expect(!fake.last_on);
+
+    fake.gate_err = err_not_supported;
+    try std.testing.expectEqual(err_not_supported, abi.enable(&clk, uart0));
+}
+
+test "has_module reports the binding's answer and clears out_present first" {
+    var clk = bound();
+    var present = true;
+    fake.present = false;
+    try std.testing.expectEqual(ok, abi.hasModule(&clk, uart0, &present));
+    try std.testing.expect(!present);
+    try std.testing.expectEqual(err_invalid_arg, abi.hasModule(&clk, uart0, null));
+}
+
+const abi = @This();
+
+const ok = core.ok;
+const err_invalid_arg = core.err_invalid_arg;
+const err_invalid_state = core.err_invalid_state;
+const err_not_supported = core.err_not_supported;
+const err_not_initialized = core.err_not_initialized;
+const err_busy = core.err_busy;
+
+const uart0 = Module{ .kind = 2, .index = 0 };
+
+/// What the fake binding was asked, so a vector can assert on it.
+const Fake = struct {
+    rate_hz: u32 = 48_000_000,
+    rate_err: u16 = ok,
+    gate_err: u16 = ok,
+    present: bool = true,
+    last_on: bool = false,
+    last_module: Module = .{ .kind = 0, .index = 0 },
+    calls: u32 = 0,
+};
+
+var fake: Fake = .{};
+
+fn fakeRateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) u16 {
+    const state: *Fake = @ptrCast(@alignCast(ctx.?));
+    state.calls += 1;
+    state.last_module = module;
+    if (state.rate_err != ok) return state.rate_err;
+    out_hz.?.* = state.rate_hz;
+    return ok;
+}
+
+fn fakeSetGate(ctx: ?*anyopaque, module: Module, on: bool) u16 {
+    const state: *Fake = @ptrCast(@alignCast(ctx.?));
+    state.calls += 1;
+    state.last_module = module;
+    state.last_on = on;
+    return state.gate_err;
+}
+
+fn fakeHasModule(ctx: ?*anyopaque, module: Module, out_present: ?*bool) u16 {
+    const state: *Fake = @ptrCast(@alignCast(ctx.?));
+    state.calls += 1;
+    state.last_module = module;
+    out_present.?.* = state.present;
+    return ok;
+}
+
+const fake_ops = Iface{
+    .rate_for = fakeRateFor,
+    .set_gate = fakeSetGate,
+    .has_module = fakeHasModule,
+};
+
+fn bound() Clock {
+    fake = .{};
+    var clk: Clock = .{};
+    std.debug.assert(abi.bind(&clk, &fake_ops, &fake) == ok);
+    return clk;
+}

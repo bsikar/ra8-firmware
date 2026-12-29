@@ -6,7 +6,9 @@
 //! ra8_io_spi_bus, which is deleted. The vtable shape is the one the spi_b
 //! unit pins against src/ra8_io_spi_bus_internal.
 
-const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
+
 const spib = @import("ra8_io_types.zig").spi;
 
 pub const Iface = spib.Iface;
@@ -15,15 +17,11 @@ pub const Bus = spib.Bus;
 const tag = "ra8_io_spi_bus";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_not_initialized: u16 = 0x10F;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_not_initialized: u16 = io_err.not_initialized;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 pub const Ops = @import("ra8_io_types.zig").spi.BusOps;
-
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 
 /// The bound vtable, or the error the C front end returned for this bus.
 fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface: *const Iface }, err: u16 } {
@@ -34,7 +32,7 @@ fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
 fn missing(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+    io_log.emitError(tag, message);
     return err_null_ptr;
 }
 
@@ -97,7 +95,7 @@ const unit_tests = struct {
     const ut_Bus = front.Bus;
     const ut_Iface = front.Iface;
 
-    const err_busy: u16 = 0x10B;
+    const err_busy: u16 = io_err.would_block;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

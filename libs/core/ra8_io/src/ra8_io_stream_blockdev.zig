@@ -8,18 +8,19 @@
 //! lives in C and ra8_io_blockdev_write in ra8_io_blockdev.zig; both are
 //! reached as externs.
 
-const io_hooks = @import("io_hooks.zig");
 const Stream = @import("ra8_io_log.zig").Stream;
 const ram = @import("ra8_io_stream_ram.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const io_blockdev = @import("ra8_io_blockdev.zig");
 const io_stream = @import("ra8_io_stream.zig");
 
 const tag = "ra8_io_stream_blockdev";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_invalid_size: u16 = 0x105;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_invalid_size: u16 = io_err.invalid_size;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_io_block_size_bytes (ra8_io_blockdev).
 pub const sector_bytes: u32 = 512;
@@ -34,17 +35,8 @@ pub const State = extern struct {
     sector: [sector_bytes]u8,
 };
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 fn commitSector(st: *State) u16 {
-    const bd = st.bd orelse return nullPtr("st->bd must not be nullptr");
+    const bd = st.bd orelse return io_log.nullPtr(tag, "st->bd must not be nullptr");
     const e = io_blockdev.ra8_io_blockdev_write(@ptrCast(@alignCast(bd)), st.lba, 1, &st.sector);
     if (e != ok) return e;
     st.lba +%= 1;
@@ -53,8 +45,8 @@ fn commitSector(st: *State) u16 {
 }
 
 fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
-    const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
-    const src = buf orelse return nullPtr("buf must not be nullptr");
+    const st: *State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     if (st.fill > sector_bytes) return err_invalid_size;
     var done: u32 = 0;
     while (done < len) {
@@ -75,7 +67,7 @@ fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u1
 }
 
 fn bdFlush(ctx: ?*anyopaque) u16 {
-    const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
+    const st: *State = @ptrCast(@alignCast(ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr")));
     if (st.fill > sector_bytes) return err_invalid_size;
     if (st.fill == 0) return ok;
     @memset(st.sector[st.fill..], pad_byte);
@@ -90,9 +82,9 @@ pub fn ra8_io_stream_blockdev_init(
     bd: ?*const anyopaque,
     start_lba: u32,
 ) u16 {
-    const stream = s orelse return nullPtr("s must not be nullptr");
-    const st = state orelse return nullPtr("state must not be nullptr");
-    const dev = bd orelse return nullPtr("bd must not be nullptr");
+    const stream = s orelse return io_log.nullPtr(tag, "s must not be nullptr");
+    const st = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
+    const dev = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
     st.bd = dev;
     st.lba = start_lba;
     st.fill = 0;
@@ -117,7 +109,7 @@ const unit_tests = struct {
     const ut_Stream = io.log.Stream;
     const Iface = io.stream_ram.Iface;
 
-    const err_io: u16 = 0x401;
+    const err_io: u16 = io_err.comm_error;
 
     var errors_logged: u32 = 0;
     var bound_iface: ?*const Iface = null;

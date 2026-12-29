@@ -4,9 +4,10 @@
 //! Pure-Zig `fw_fs` hook stand-ins for `ra8_io` format registry and VFS tests.
 
 const io = @import("test_root.zig");
+const io_err = @import("err.zig");
 const fsfmt = io.fsfmt;
 
-const not_supported: u16 = 0x107;
+const not_supported: u16 = io_err.not_supported;
 
 /// The type ra8_fs_probe reports, or null for a failing probe.
 pub var probe_type: ?i32 = null;

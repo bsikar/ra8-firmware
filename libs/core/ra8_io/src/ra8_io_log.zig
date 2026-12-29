@@ -6,14 +6,16 @@
 //! owns the sink callback type; this side implements it.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const io_stream = @import("ra8_io_stream.zig");
 
 const tag = "ra8_io_log";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_not_initialized: u16 = 0x10F;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_not_initialized: u16 = io_err.not_initialized;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 pub const Stream = @import("ra8_io_types.zig").stream.Stream;
 
@@ -22,9 +24,6 @@ pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
 fn ra8_log_set_byte_sink(s: ?ByteSink, c: ?*anyopaque) void {
     io_hooks.log.set_byte_sink(s, c);
-}
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
 }
 
 /// Best-effort byte sink: a write error is dropped so a failing log
@@ -39,7 +38,7 @@ pub const sink: ByteSink = &logByte;
 
 pub fn ra8_io_log_attach(s: ?*Stream) u16 {
     const stream = s orelse {
-        ra8_log_emit_error(tag, "s must not be nullptr");
+        io_log.emitError(tag, "s must not be nullptr");
         return err_null_ptr;
     };
     if (stream.iface == null) return err_not_initialized;
@@ -167,7 +166,7 @@ const unit_tests = struct {
         try std.testing.expect(installed_ctx == null);
     }
 
-    const err_io: u16 = 0x10A;
+    const err_io: u16 = io_err.no_data;
 
     fn installTestHooks() void {
         io.hooks.log.set_byte_sink = ut_ra8_log_set_byte_sink;

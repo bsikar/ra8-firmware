@@ -5,25 +5,33 @@
 //! `ByteStream`, `Vfs`) with lossless conversion to/from wire/ABI `u16` status
 //! codes.
 
-pub const Code = u16;
+const core = @import("internal/root.zig");
 
-pub const code_ok: Code = 0;
-pub const code_no_mem: Code = 0x102;
-pub const code_invalid_arg: Code = 0x103;
-pub const code_invalid_state: Code = 0x104;
-pub const code_invalid_size: Code = 0x105;
-pub const code_not_found: Code = 0x106;
-pub const code_not_supported: Code = 0x107;
-pub const code_busy: Code = 0x109;
-pub const code_exists: Code = 0x10C;
-pub const code_not_initialized: Code = 0x10F;
-pub const code_not_empty: Code = 0x111;
-pub const code_access_denied: Code = 0x112;
-pub const code_hw_error: Code = 0x204;
-pub const code_out_of_range: Code = 0x208;
-pub const code_protocol_error: Code = 0x406;
-pub const code_validation_failed: Code = 0x501;
-pub const code_null_ptr: Code = 0x504;
+pub const Code = core.Err;
+
+pub const code_ok: Code = core.ok;
+pub const code_fail: Code = core.err_fail;
+pub const code_no_mem: Code = core.err_no_mem;
+pub const code_invalid_arg: Code = core.err_invalid_arg;
+pub const code_invalid_state: Code = core.err_invalid_state;
+pub const code_invalid_size: Code = core.err_invalid_size;
+pub const code_not_found: Code = core.err_not_found;
+pub const code_not_supported: Code = core.err_not_supported;
+pub const code_timeout: Code = core.err_timeout;
+pub const code_busy: Code = core.err_busy;
+pub const code_no_data: Code = core.err_no_data;
+pub const code_would_block: Code = core.err_would_block;
+pub const code_exists: Code = core.err_exists;
+pub const code_not_initialized: Code = core.err_not_initialized;
+pub const code_not_empty: Code = core.err_not_empty;
+pub const code_access_denied: Code = core.err_access_denied;
+pub const code_hw_init_failed: Code = core.err_hw_init_failed;
+pub const code_hw_error: Code = core.err_hw_error;
+pub const code_out_of_range: Code = core.err_out_of_range;
+pub const code_comm_error: Code = core.err_comm_error;
+pub const code_protocol_error: Code = core.err_protocol_error;
+pub const code_validation_failed: Code = core.err_validation_failed;
+pub const code_null_ptr: Code = core.err_null_ptr;
 
 pub const Error = error{
     NoMem,

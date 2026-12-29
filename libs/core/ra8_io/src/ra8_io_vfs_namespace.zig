@@ -10,20 +10,21 @@
 //! mount table and its resolve/split/find/streq helpers live in
 //! ra8_io_vfs.zig and are reached as externs.
 
-const io_hooks = @import("io_hooks.zig");
 const io_vfs = @import("ra8_io_vfs.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 
 const tag = "ra8_io_vfs_namespace";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_no_mem: u16 = 0x102;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_invalid_state: u16 = 0x104;
-pub const err_not_found: u16 = 0x106;
-pub const err_not_supported: u16 = 0x107;
-pub const err_busy: u16 = 0x109;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_no_mem: u16 = io_err.no_mem;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_invalid_state: u16 = io_err.invalid_state;
+pub const err_not_found: u16 = io_err.not_found;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_busy: u16 = io_err.busy;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_io_vfs_name_max (ra8_io_vfs): mount name bytes incl NUL.
 pub const name_max: usize = 16;
@@ -153,22 +154,10 @@ comptime {
     if (@offsetOf(Dir, "is_open") != 2 * p + 4) @compileError("Dir layout");
 }
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
 fn logged(rc: u16, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+    io_log.emitError(tag, message);
+    io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     return rc;
 }
 
@@ -190,7 +179,7 @@ fn resolve(path: [*:0]const u8, out: *Target, log: bool) u16 {
 /// Shared path for unlink/mkdir/rmdir: refuse read-only mounts, a missing
 /// capability, or a missing op, then dispatch.
 fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]const u8) u16 {
-    const p = path orelse return nullPtr("path must not be nullptr");
+    const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
     if (rc != ok) return rc;
@@ -214,8 +203,8 @@ pub fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) u16 {
 }
 
 pub fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
-    const old = old_path orelse return nullPtr("old_path must not be nullptr");
-    const new = new_path orelse return nullPtr("new_path must not be nullptr");
+    const old = old_path orelse return io_log.nullPtr(tag, "old_path must not be nullptr");
+    const new = new_path orelse return io_log.nullPtr(tag, "new_path must not be nullptr");
     var old_name: [name_max]u8 = undefined;
     var new_name: [name_max]u8 = undefined;
     var old_sub: ?[*:0]const u8 = null;
@@ -236,8 +225,8 @@ pub fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16
 }
 
 pub fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
-    const p = path orelse return nullPtr("path must not be nullptr");
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     o.* = .{};
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
@@ -261,8 +250,8 @@ pub fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
 }
 
 pub fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) u16 {
-    const p = path orelse return nullPtr("path must not be nullptr");
-    const callback = cb orelse return nullPtr("cb must not be nullptr");
+    const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
+    const callback = cb orelse return io_log.nullPtr(tag, "cb must not be nullptr");
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
     if (rc != ok) return rc;

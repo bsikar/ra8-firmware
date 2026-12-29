@@ -8,6 +8,8 @@
 //! with interrupts masked and payloads staged on the SRAM stack.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const builtin = @import("builtin");
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
@@ -15,9 +17,9 @@ const tag = "ra8_io_blockdev_mram";
 
 /// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_not_supported: u16 = 0x107;
-pub const err_out_of_range: u16 = 0x208;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_out_of_range: u16 = io_err.out_of_range;
 pub const err_null_ptr = sdhi.err_null_ptr;
 
 pub const Caps = sdhi.Caps;
@@ -47,9 +49,6 @@ pub const State = extern struct {
     read_only: bool,
 };
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
     return io_hooks.mram.write_block(addr, src, len, world);
 }
@@ -69,11 +68,6 @@ fn restoreInterrupts(saved: u32) void {
         :
         : [in] "r" (saved),
         : .{ .memory = true });
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
 }
 
 fn bounds(st: *const State, lba: u32, count: u32) u16 {
@@ -102,8 +96,8 @@ fn state(ctx: ?*anyopaque) ?*const State {
 }
 
 fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
-    const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
-    const dst = buf orelse return nullPtr("buf must not be nullptr");
+    const st = state(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const b = bounds(st, lba, count);
     if (b != ok) return b;
     const n = @as(usize, count) * block_bytes;
@@ -118,8 +112,8 @@ fn writable(st: *const State, lba: u32, count: u32) u16 {
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
-    const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
-    const src = buf orelse return nullPtr("buf must not be nullptr");
+    const st = state(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const b = writable(st, lba, count);
     if (b != ok) return b;
     const off = @as(usize, lba) * block_bytes;
@@ -138,7 +132,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
 }
 
 fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
-    const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
+    const st = state(ctx) orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
     const b = writable(st, lba, count);
     if (b != ok) return b;
     const off = @as(usize, lba) * block_bytes;
@@ -156,8 +150,8 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
 }
 
 fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
-    const caps = out orelse return nullPtr("out must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const caps = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     caps.* = .{
         .block_count = st.block_count,
@@ -187,8 +181,8 @@ pub fn ra8_io_blockdev_mram_init(
     block_count: u32,
     read_only: bool,
 ) u16 {
-    const device = bd orelse return nullPtr("bd must not be nullptr");
-    const s = st orelse return nullPtr("state must not be nullptr");
+    const device = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
+    const s = st orelse return io_log.nullPtr(tag, "state must not be nullptr");
     if (block_count < 1) return err_invalid_arg;
     const w = windowOk(base_addr, block_count);
     if (w != ok) return w;
@@ -213,7 +207,7 @@ const unit_tests = struct {
     const mram = io.blockdev_mram;
     const log = io.log;
 
-    const err_io: u16 = 0x401;
+    const err_io: u16 = io_err.comm_error;
 
     var errors_logged: u32 = 0;
     var programs: u32 = 0;

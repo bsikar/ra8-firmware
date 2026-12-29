@@ -8,8 +8,9 @@
 //! ra8_io_vfs, which is deleted. Formats come from the registry in
 //! ra8_io_fsfmt.zig.
 
-const io_hooks = @import("io_hooks.zig");
 const ns = @import("ra8_io_vfs_namespace.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const fsfmt = @import("ra8_io_fsfmt.zig");
 
 const tag = "ra8_io_vfs";
@@ -27,7 +28,7 @@ const err_not_supported = ns.err_not_supported;
 const err_busy = ns.err_busy;
 const err_null_ptr = ns.err_null_ptr;
 /// ra8_err_exists (ra8_err).
-pub const err_exists: u16 = 0x10C;
+pub const err_exists: u16 = io_err.exists;
 
 /// ra8_io_vfs_max_mounts / ra8_io_vfs_max_files / ra8_io_vfs_name_max.
 pub const max_mounts: usize = 4;
@@ -84,22 +85,10 @@ fn zeroSlot() Slot {
     return .{};
 }
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
 fn logged(rc: u16, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+    io_log.emitError(tag, message);
+    io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     return rc;
 }
 
@@ -260,8 +249,8 @@ fn claim(name: [*:0]const u8, out: **Slot) u16 {
 }
 
 pub fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*FsMount) u16 {
-    const n = name orelse return nullPtr("name must not be nullptr");
-    const m = mount orelse return nullPtr("mount must not be nullptr");
+    const n = name orelse return io_log.nullPtr(tag, "name must not be nullptr");
+    const m = mount orelse return io_log.nullPtr(tag, "mount must not be nullptr");
     var slot: *Slot = undefined;
     const c = claim(n, &slot);
     if (c != ok) return c;
@@ -273,8 +262,8 @@ pub fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*FsMount) u16 {
 }
 
 pub fn ra8_io_vfs_mount_auto(name: ?[*:0]const u8, backend: ?*const anyopaque) u16 {
-    const n = name orelse return nullPtr("name must not be nullptr");
-    const b = backend orelse return nullPtr("backend must not be nullptr");
+    const n = name orelse return io_log.nullPtr(tag, "name must not be nullptr");
+    const b = backend orelse return io_log.nullPtr(tag, "backend must not be nullptr");
     var slot: *Slot = undefined;
     const c = claim(n, &slot);
     if (c != ok) return c;
@@ -289,7 +278,7 @@ pub fn ra8_io_vfs_mount_auto(name: ?[*:0]const u8, backend: ?*const anyopaque) u
 }
 
 pub fn ra8_io_vfs_unmount(name: ?[*:0]const u8) u16 {
-    const n = name orelse return nullPtr("name must not be nullptr");
+    const n = name orelse return io_log.nullPtr(tag, "name must not be nullptr");
     var index: u8 = 0;
     const slot = vfsFind(n, &index) orelse return err_not_found;
     for (&files) |*f| if (f.in_use and f.mount_index == index) return err_busy;
@@ -316,8 +305,8 @@ fn dispatchOpen(slot: *Slot, sub: [*:0]const u8, mode: u8, out_ctx: *?*anyopaque
 }
 
 pub fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) u16 {
-    const p = path orelse return nullPtr("path must not be nullptr");
-    const out = out_file orelse return nullPtr("out_file must not be nullptr");
+    const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
+    const out = out_file orelse return io_log.nullPtr(tag, "out_file must not be nullptr");
     var slot: *Slot = undefined;
     var sub: [*:0]const u8 = undefined;
     var rc = openTarget(p, null, &slot, &sub);
@@ -333,8 +322,8 @@ pub fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) 
 }
 
 pub fn ra8_io_vfs_file_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*File) u16 {
-    const p = path orelse return nullPtr("path must not be nullptr");
-    const out = out_file orelse return nullPtr("out_file must not be nullptr");
+    const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
+    const out = out_file orelse return io_log.nullPtr(tag, "out_file must not be nullptr");
     var slot: *Slot = undefined;
     var sub: [*:0]const u8 = undefined;
     var index: u8 = 0;
@@ -360,7 +349,7 @@ fn handle(file: ?*File) error{ Null, Stale }!*File {
 
 fn handleErr(e: error{ Null, Stale }) u16 {
     return switch (e) {
-        error.Null => nullPtr("file must not be nullptr"),
+        error.Null => io_log.nullPtr(tag, "file must not be nullptr"),
         error.Stale => err_invalid_state,
     };
 }
@@ -373,16 +362,16 @@ pub fn ra8_io_vfs_file_close(file: ?*File) u16 {
 }
 
 pub fn ra8_io_vfs_file_read(file: ?*File, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) u16 {
-    if (file == null) return nullPtr("file must not be nullptr");
-    const b = buf orelse return nullPtr("buf must not be nullptr");
-    const o = out_read orelse return nullPtr("out_read must not be nullptr");
+    if (file == null) return io_log.nullPtr(tag, "file must not be nullptr");
+    const b = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
+    const o = out_read orelse return io_log.nullPtr(tag, "out_read must not be nullptr");
     const f = handle(file) catch |e| return handleErr(e);
     return op(ReadFn, f.format.?.ops.read).?(f.file_ctx, b, bytes, o);
 }
 
 pub fn ra8_io_vfs_file_write(file: ?*File, buf: ?*const anyopaque, bytes: u32) u16 {
-    if (file == null) return nullPtr("file must not be nullptr");
-    const b = buf orelse return nullPtr("buf must not be nullptr");
+    if (file == null) return io_log.nullPtr(tag, "file must not be nullptr");
+    const b = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const f = handle(file) catch |e| return handleErr(e);
     const fmt = f.format.?;
     if (fmt.caps.read_only or !fmt.caps.supports_streaming_write) return err_not_supported;
@@ -397,8 +386,8 @@ pub fn ra8_io_vfs_file_seek(file: ?*File, offset_bytes: u64) u16 {
 
 /// tell and size: same checks, different op and out-name.
 fn query(file: ?*File, out: ?*u64, comptime field: []const u8, comptime msg: [*:0]const u8) u16 {
-    if (file == null) return nullPtr("file must not be nullptr");
-    const o = out orelse return nullPtr(msg);
+    if (file == null) return io_log.nullPtr(tag, "file must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, msg);
     const f = handle(file) catch |e| return handleErr(e);
     return op(QueryFn, @field(f.format.?.ops.*, field)).?(f.file_ctx, o);
 }
@@ -420,16 +409,16 @@ pub fn ra8_io_vfs_file_sync(file: ?*File) u16 {
 }
 
 pub fn ra8_io_vfs_get_caps(name: ?[*:0]const u8, out: ?*Caps) u16 {
-    const n = name orelse return nullPtr("name must not be nullptr");
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const n = name orelse return io_log.nullPtr(tag, "name must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     const slot = vfsFind(n, null) orelse return err_not_found;
     o.* = slot.format.?.caps;
     return ok;
 }
 
 pub fn ra8_io_vfs_free_space(name: ?[*:0]const u8, out: ?*anyopaque) u16 {
-    const n = name orelse return nullPtr("name must not be nullptr");
-    const o = out orelse return nullPtr("out must not be nullptr");
+    const n = name orelse return io_log.nullPtr(tag, "name must not be nullptr");
+    const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     const slot = vfsFind(n, null) orelse return err_not_found;
     if (!slot.format.?.caps.supports_free_space) return err_not_supported;
     const f = op(SpaceFn, slot.format.?.ops.free_space) orelse return err_not_supported;

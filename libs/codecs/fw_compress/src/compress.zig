@@ -15,26 +15,16 @@ pub const Error = error{
 };
 
 pub const Ra8Err = u16;
-const ok: Ra8Err = 0;
 const fail: Ra8Err = 0x101;
 const err_no_mem: Ra8Err = 0x102;
 const err_invalid_size: Ra8Err = 0x105;
-const err_null_ptr: Ra8Err = 0x504;
 
 /// Minimum caller-supplied scratch buffer size in bytes (aligned to `@alignOf(fw_deflate.Deflater)`).
 pub const scratch_bytes: u32 = @sizeOf(fw_deflate.Deflater);
 pub const scratch_align: u32 = @alignOf(fw_deflate.Deflater);
 
-/// Compatibility alias for `libs/core/ra8_io` until Wave 2 migrates `ra8_io`.
-pub const ra8_compress_scratch_bytes: u32 = scratch_bytes;
-
 var decompress_busy: std.atomic.Value(bool) = .init(false);
 var decompress_inflater: fw_deflate.Inflater = .{};
-
-/// Return the minimum compressor scratch size in bytes.
-pub fn scratchSize() u32 {
-    return scratch_bytes;
-}
 
 fn deflaterFromScratch(scratch: []u8) Error!*fw_deflate.Deflater {
     const base_addr = @intFromPtr(scratch.ptr);
@@ -90,72 +80,6 @@ pub fn toErrCode(err: Error) Ra8Err {
         error.OutputTooSmall => err_no_mem,
         error.CorruptStream, error.Busy => fail,
     };
-}
-
-/// Direct Zig compatibility wrappers (zero `extern fn` / archive bridge).
-pub const abi = struct {
-    pub fn fw_compress(
-        src: ?[*]const u8,
-        src_len: u32,
-        out: ?[*]u8,
-        out_cap: u32,
-        scratch: ?*anyopaque,
-        scratch_len: u32,
-        out_len: ?*u32,
-    ) Ra8Err {
-        return compressRawAbi(src, src_len, out, out_cap, scratch, scratch_len, out_len);
-    }
-
-    pub fn ra8_decompress(
-        src: ?[*]const u8,
-        src_len: u32,
-        out: ?[*]u8,
-        out_cap: u32,
-        out_len: ?*u32,
-    ) Ra8Err {
-        return decompressRawAbi(src, src_len, out, out_cap, out_len);
-    }
-};
-
-pub fn compressRawAbi(
-    src: ?[*]const u8,
-    src_len: u32,
-    out: ?[*]u8,
-    out_cap: u32,
-    scratch: ?*anyopaque,
-    scratch_len: u32,
-    out_len: ?*u32,
-) Ra8Err {
-    const src_ptr = src orelse return err_null_ptr;
-    const out_ptr = out orelse return err_null_ptr;
-    const scratch_ptr = scratch orelse return err_null_ptr;
-    const out_len_ptr = out_len orelse return err_null_ptr;
-    const scratch_slice: [*]u8 = @ptrCast(scratch_ptr);
-    const written = compress(
-        src_ptr[0..src_len],
-        out_ptr[0..out_cap],
-        scratch_slice[0..scratch_len],
-    ) catch |e| return toErrCode(e);
-    out_len_ptr.* = @intCast(written);
-    return ok;
-}
-
-pub fn decompressRawAbi(
-    src: ?[*]const u8,
-    src_len: u32,
-    out: ?[*]u8,
-    out_cap: u32,
-    out_len: ?*u32,
-) Ra8Err {
-    const src_ptr = src orelse return err_null_ptr;
-    const out_ptr = out orelse return err_null_ptr;
-    const out_len_ptr = out_len orelse return err_null_ptr;
-    const written = decompress(
-        src_ptr[0..src_len],
-        out_ptr[0..out_cap],
-    ) catch |e| return toErrCode(e);
-    out_len_ptr.* = @intCast(written);
-    return ok;
 }
 
 test "compress and decompress round-trip" {
@@ -220,7 +144,6 @@ test "zlib compress round-trip" {
 
 test "compress rejects undersized scratch" {
     fillPayload();
-    try std.testing.expectEqual(fw_compress.scratch_bytes, fw_compress.scratchSize());
     try std.testing.expectError(
         error.ScratchTooSmall,
         fw_compress.compress(&payload_buf, &packed_buf, scratch_buf[0 .. fw_compress.scratch_bytes - 1]),

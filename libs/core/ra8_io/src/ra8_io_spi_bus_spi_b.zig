@@ -9,12 +9,14 @@
 //! end (ra8_io_spi_bus.zig, RA8FW-707) dispatches through it.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const tag = "ra8_io_spi_bus_spi_b";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_spi_regs: ra8_spi_b_channel_count (SPI0 + SPI1).
 pub const channel_count: u8 = 2;
@@ -23,9 +25,6 @@ const types = @import("ra8_io_types.zig").spi;
 pub const Iface = types.Iface;
 pub const Bus = types.Bus;
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 fn ra8_spi_xfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
     return io_hooks.spi_b.xfer8(ch, tx, rx);
 }
@@ -57,7 +56,7 @@ pub const iface = Iface{ .xfer8 = &xfer8, .write_read = &writeRead, .set_clock =
 
 pub fn ra8_io_spi_bus_bind_spi_b(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
-        ra8_log_emit_error(tag, "bus must not be nullptr");
+        io_log.emitError(tag, "bus must not be nullptr");
         return err_null_ptr;
     };
     if (channel >= channel_count) return err_invalid_arg;
@@ -80,7 +79,7 @@ const unit_tests = struct {
     const spib = io.spi_bus_spi_b;
     const ut_Bus = spib.Bus;
 
-    const err_busy: u16 = 0x10B;
+    const err_busy: u16 = io_err.would_block;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

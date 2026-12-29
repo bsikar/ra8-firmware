@@ -8,6 +8,8 @@
 //! sector, overlay the touched blocks, erase, program back). Replaces
 //! ra8_io_blockdev_xspi, which is deleted.
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const std = @import("std");
 
 const blockdev = @import("ra8_io_blockdev.zig");
@@ -17,9 +19,9 @@ const tag = "ra8_io_blockdev_xspi";
 
 /// ra8_err_t values this unit returns (ra8_err).
 pub const ok = blockdev.ok;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_not_supported: u16 = 0x107;
-pub const err_out_of_range: u16 = 0x208;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_out_of_range: u16 = io_err.out_of_range;
 pub const err_null_ptr = blockdev.err_null_ptr;
 
 pub const Caps = blockdev.Caps;
@@ -63,14 +65,6 @@ fn ra8_xspi_flash_program(inst: u8, addr: u32, data: ?[*]const u8, len: u32) u16
 }
 fn ra8_xspi_flash_erase_sector(inst: u8, addr: u32) u16 {
     return io_hooks.xspi.erase_sector(inst, addr);
-}
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
 }
 
 /// Reject an out-of-range [lba, lba+count) block range. Split into two
@@ -130,8 +124,8 @@ fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, src: []cons
 }
 
 fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
-    const dst = buf orelse return nullPtr("buf must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     const b = bounds(st, lba, count);
     if (b != ok) return b;
@@ -141,8 +135,8 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
-    const src = buf orelse return nullPtr("buf must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     if (st.read_only) return err_not_supported;
     const b = bounds(st, lba, count);
@@ -171,7 +165,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
 /// Erase sector-aligned count blocks at lba: both must be multiples of
 /// blocks_per_sector; each spanned sector is erased to all-ones via the HAL.
 fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     if (st.read_only) return err_not_supported;
     if (lba % blocks_per_sector != 0) return err_invalid_arg;
@@ -191,8 +185,8 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) u16 {
 /// Report the all-ones-erase NOR medium that must be erased before
 /// programming, with an 8-block (4 KiB) erase unit.
 fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
-    const caps = out orelse return nullPtr("out must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const caps = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     caps.* = .{
         .block_count = st.block_count,
@@ -235,8 +229,8 @@ pub fn ra8_io_blockdev_xspi_init(
     block_count: u32,
     read_only: bool,
 ) u16 {
-    const dev = bd orelse return nullPtr("bd must not be nullptr");
-    const st = state orelse return nullPtr("state must not be nullptr");
+    const dev = bd orelse return io_log.nullPtr(tag, "bd must not be nullptr");
+    const st = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
     const g = checkGeom(instance, base_off, block_count);
     if (g != ok) return g;
     st.* = .{
@@ -265,8 +259,8 @@ const unit_tests = struct {
     const xspi = io.blockdev_xspi;
     const log = io.log;
 
-    const err_io: u16 = 0x401;
-    const err_timeout: u16 = 0x108;
+    const err_io: u16 = io_err.comm_error;
+    const err_timeout: u16 = io_err.timeout;
 
     var errors_logged: u32 = 0;
     var reads: u32 = 0;

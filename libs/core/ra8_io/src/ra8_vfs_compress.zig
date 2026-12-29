@@ -16,10 +16,12 @@
 
 const std = @import("std");
 
-pub const Ra8Err = u16;
-pub const ra8_ok: Ra8Err = 0;
-pub const ra8_err_invalid_size: Ra8Err = 0x105;
-pub const ra8_err_null_ptr: Ra8Err = 0x504;
+const io_err = ra8_io.err;
+
+pub const Ra8Err = io_err.Err;
+pub const ra8_ok: Ra8Err = io_err.ok;
+pub const ra8_err_invalid_size: Ra8Err = io_err.invalid_size;
+pub const ra8_err_null_ptr: Ra8Err = io_err.null_ptr;
 
 const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
@@ -50,10 +52,22 @@ pub const Hooks = struct {
         return fw_fs.abi.ra8_fs_write(file, buf, len);
     }
     fn defaultCompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) Ra8Err {
-        return compress.abi.fw_compress(src, src_len, out, out_cap, scratch, scratch_len, out_len);
+        const src_ptr = src orelse return ra8_err_null_ptr;
+        const out_ptr = out orelse return ra8_err_null_ptr;
+        const scratch_ptr = scratch orelse return ra8_err_null_ptr;
+        const out_len_ptr = out_len orelse return ra8_err_null_ptr;
+        const scratch_bytes: [*]u8 = @ptrCast(scratch_ptr);
+        const written = compress.compress(src_ptr[0..src_len], out_ptr[0..out_cap], scratch_bytes[0..scratch_len]) catch |e| return compress.toErrCode(e);
+        out_len_ptr.* = @intCast(written);
+        return ra8_ok;
     }
     fn defaultDecompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) Ra8Err {
-        return compress.abi.ra8_decompress(src, src_len, out, out_cap, out_len);
+        const src_ptr = src orelse return ra8_err_null_ptr;
+        const out_ptr = out orelse return ra8_err_null_ptr;
+        const out_len_ptr = out_len orelse return ra8_err_null_ptr;
+        const written = compress.decompress(src_ptr[0..src_len], out_ptr[0..out_cap]) catch |e| return compress.toErrCode(e);
+        out_len_ptr.* = @intCast(written);
+        return ra8_ok;
     }
 };
 
@@ -284,8 +298,8 @@ const unit_tests = struct {
         var out: [32]u8 = undefined;
         var out_len: u32 = 0;
         // The stub VFS refuses "absent:/..." with ra8_err_not_found (0x106).
-        try std.testing.expectEqual(@as(vfs.Ra8Err, 0x106), vfs.ra8_vfs_compress_write("absent:/X", &payload, payload.len, &scratch, scratch.len, &blob, blob.len, &blob_len));
-        try std.testing.expectEqual(@as(vfs.Ra8Err, 0x106), vfs.ra8_vfs_compress_read("absent:/X", &blob, blob.len, &out, out.len, &out_len));
+        try std.testing.expectEqual(io_err.not_found, vfs.ra8_vfs_compress_write("absent:/X", &payload, payload.len, &scratch, scratch.len, &blob, blob.len, &blob_len));
+        try std.testing.expectEqual(io_err.not_found, vfs.ra8_vfs_compress_read("absent:/X", &blob, blob.len, &out, out.len, &out_len));
     }
 
     test "zero-length payload round trips and zero blob_cap read is refused" {

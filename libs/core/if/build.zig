@@ -78,6 +78,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/blockdev.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
 
     const test_step = b.step("test", "Run Zig fw_if_fs tests");
@@ -94,19 +95,18 @@ pub fn build(b: *std.Build) void {
     }
 
     const periph_roots = [_][]const u8{
-        "src/fw_if_clock.zig",
-        "src/fw_if_timer.zig",
-        "src/fw_if_pwm.zig",
-        "src/fw_if_rng.zig",
-        "src/fw_if_gpio.zig",
-        "src/fw_if_uart.zig",
-        "src/fw_if_spi.zig",
-        "src/fw_if_i2c.zig",
-        "src/fw_if_dma.zig",
+        "src/internal/clock.zig",
+        "src/internal/timer.zig",
+        "src/internal/pwm.zig",
+        "src/internal/rng.zig",
+        "src/internal/gpio.zig",
+        "src/internal/uart.zig",
+        "src/internal/spi.zig",
+        "src/internal/i2c.zig",
+        "src/internal/dma.zig",
     };
     for (periph_roots) |root_path| {
         const mod = b.createModule(.{
-            .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
             .root_source_file = b.path(root_path),
             .target = target,
             .optimize = optimize,

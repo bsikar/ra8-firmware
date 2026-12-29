@@ -8,10 +8,9 @@ the full port catalog and build/test conventions.
 
 ## Provided Seams (`src/`)
 
-- **Storage & paths:** `fw_if_fs.zig`, `blockdev.zig`, `stream.zig`, `ra8_path.zig`
-- **Buses & peripherals:** `fw_if_clock.zig`, `fw_if_dma.zig`, `fw_if_gpio.zig`,
-  `fw_if_i2c.zig`, `fw_if_pwm.zig`, `fw_if_rng.zig`, `fw_if_spi.zig`,
-  `fw_if_timer.zig`, `fw_if_uart.zig`, `i2c_bus_ops.zig`, `spi_bus_ops.zig`
+- **Storage & paths:** `fw_if_fs.zig`, `blockdev.zig`, `stream.zig`, `internal/path.zig`
+- **Buses & peripherals:** `internal/{clock,dma,gpio,i2c,pwm,rng,spi,timer,uart}.zig`,
+  `i2c_bus_ops.zig`, `spi_bus_ops.zig`
 - **OSAL:** `fw_os.zig` -- portable threads, mutexes, semaphores, millisecond
   clock, 4-level priority band, and optional capability-gated queues
   (`FW_OS_HAS_QUEUE`), without exposing RTOS-specific scheduling internals.

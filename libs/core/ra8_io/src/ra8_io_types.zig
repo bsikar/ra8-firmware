@@ -3,7 +3,9 @@
 //!
 //! Shared pure-Zig ABI types and constants for `ra8_io` blockdev, stream,
 //! I2C, and SPI front-ends and backends (zero `export fn`, zero `extern fn`,
-//! zero external module imports).
+//! Shared error codes come from `err.zig`).
+
+const io_err = @import("err.zig");
 
 pub const stream = struct {
     pub const WriteFn = *const fn (
@@ -32,8 +34,8 @@ pub const stream = struct {
 };
 
 pub const blockdev = struct {
-    pub const ok: u16 = 0;
-    pub const err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = io_err.ok;
+    pub const err_null_ptr: u16 = io_err.null_ptr;
     pub const block_bytes: u16 = 512;
     pub const erase_value_zero: u8 = 0x00;
     pub const erase_value_ones: u8 = 0xFF;
@@ -72,9 +74,9 @@ pub const blockdev = struct {
 };
 
 pub const i2c = struct {
-    pub const ok: u16 = 0;
-    pub const err_invalid_arg: u16 = 0x103;
-    pub const err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = io_err.ok;
+    pub const err_invalid_arg: u16 = io_err.invalid_arg;
+    pub const err_null_ptr: u16 = io_err.null_ptr;
 
     pub const Iface = extern struct {
         write: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16,
@@ -110,9 +112,9 @@ pub const i2c = struct {
 };
 
 pub const spi = struct {
-    pub const ok: u16 = 0;
-    pub const err_invalid_arg: u16 = 0x103;
-    pub const err_null_ptr: u16 = 0x504;
+    pub const ok: u16 = io_err.ok;
+    pub const err_invalid_arg: u16 = io_err.invalid_arg;
+    pub const err_null_ptr: u16 = io_err.null_ptr;
 
     pub const Iface = extern struct {
         xfer8: ?*const fn (ctx: ?*anyopaque, tx: u8, rx: ?*u8) u16,

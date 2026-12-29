@@ -5,16 +5,18 @@
 //! that validates a bound device and dispatches to its backend vtable, plus
 //! ra8_io_blockdev_as_fs_backend, which adapts a device to ra8_fs_backend_t.
 
-const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
+
 const sdhi = @import("ra8_io_types.zig").blockdev;
 
 const tag = "ra8_io_blockdev";
 
 /// ra8_err_t values this unit returns (ra8_err).
 pub const ok = sdhi.ok;
-pub const err_not_supported: u16 = 0x107;
-pub const err_not_initialized: u16 = 0x10F;
-pub const err_out_of_range: u16 = 0x208;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_not_initialized: u16 = io_err.not_initialized;
+pub const err_out_of_range: u16 = io_err.out_of_range;
 pub const err_null_ptr = sdhi.err_null_ptr;
 
 pub const Caps = sdhi.Caps;
@@ -34,15 +36,6 @@ comptime {
     if (@sizeOf(FsBackend) != 5 * @sizeOf(usize)) @compileError("fs backend is five pointers");
 }
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
-}
-
 /// A null device or one with no bound vtable; neither is logged.
 fn validate(bd: ?*const Device) ?u16 {
     const device = bd orelse return err_null_ptr;
@@ -52,15 +45,15 @@ fn validate(bd: ?*const Device) ?u16 {
 
 pub fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) u16 {
     if (validate(bd)) |rc| return rc;
-    const dst = buf orelse return nullPtr("buf must not be nullptr");
-    const op = bd.?.iface.?.read orelse return nullPtr("backend read op missing");
+    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
+    const op = bd.?.iface.?.read orelse return io_log.nullPtr(tag, "backend read op missing");
     return op(bd.?.ctx, lba, count, dst);
 }
 
 pub fn ra8_io_blockdev_write(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]const u8) u16 {
     if (validate(bd)) |rc| return rc;
-    const src = buf orelse return nullPtr("buf must not be nullptr");
-    const op = bd.?.iface.?.write orelse return nullPtr("backend write op missing");
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
+    const op = bd.?.iface.?.write orelse return io_log.nullPtr(tag, "backend write op missing");
     return op(bd.?.ctx, lba, count, src);
 }
 
@@ -72,8 +65,8 @@ pub fn ra8_io_blockdev_erase(bd: ?*const Device, lba: u32, count: u32) u16 {
 
 pub fn ra8_io_blockdev_get_caps(bd: ?*const Device, out: ?*Caps) u16 {
     if (validate(bd)) |rc| return rc;
-    const caps = out orelse return nullPtr("out must not be nullptr");
-    const op = bd.?.iface.?.get_caps orelse return nullPtr("backend get_caps op missing");
+    const caps = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
+    const op = bd.?.iface.?.get_caps orelse return io_log.nullPtr(tag, "backend get_caps op missing");
     return op(bd.?.ctx, caps);
 }
 
@@ -92,24 +85,24 @@ fn rangeOverflowsU32(lba: u64, count: u64) bool {
 }
 
 fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) u16 {
-    const raw = ctx orelse return nullPtr(ctx_null);
-    const dst = buf orelse return nullPtr("buf must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
+    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     // The io fabric addresses 32-bit LBAs; every backend it fronts does too.
     if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_read(@ptrCast(@alignCast(raw)), @intCast(lba), count, dst);
 }
 
 fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) u16 {
-    const raw = ctx orelse return nullPtr(ctx_null);
-    const src = buf orelse return nullPtr("buf must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_write(@ptrCast(@alignCast(raw)), @intCast(lba), count, src);
 }
 
 fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) u16 {
-    const raw = ctx orelse return nullPtr(ctx_null);
-    const n = block_count orelse return nullPtr("block_count must not be nullptr");
-    const size = block_size orelse return nullPtr("block_size must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
+    const n = block_count orelse return io_log.nullPtr(tag, "block_count must not be nullptr");
+    const size = block_size orelse return io_log.nullPtr(tag, "block_size must not be nullptr");
     var caps = zeroCaps();
     const rc = ra8_io_blockdev_get_caps(@ptrCast(@alignCast(raw)), &caps);
     if (rc != ok) return rc;
@@ -119,7 +112,7 @@ fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) u16 {
 }
 
 fn fsErase(ctx: ?*anyopaque, lba: u64, count: u64) u16 {
-    const raw = ctx orelse return nullPtr(ctx_null);
+    const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
     const bd: *const Device = @ptrCast(@alignCast(raw));
     var caps = zeroCaps();
     const rc = ra8_io_blockdev_get_caps(bd, &caps);
@@ -143,7 +136,7 @@ fn zeroCaps() Caps {
 
 pub fn ra8_io_blockdev_as_fs_backend(bd: ?*const Device, out: ?*FsBackend) u16 {
     if (validate(bd)) |rc| return rc;
-    const backend = out orelse return nullPtr("out must not be nullptr");
+    const backend = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     backend.* = .{
         .read_block = fsRead,
         .write_block = fsWrite,
@@ -169,7 +162,7 @@ const unit_tests = struct {
     const bd = io.blockdev;
     const log = io.log;
 
-    const err_io: u16 = 0x401;
+    const err_io: u16 = io_err.comm_error;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

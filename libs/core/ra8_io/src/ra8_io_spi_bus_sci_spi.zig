@@ -9,6 +9,8 @@
 //! SPI_B unit so there is one Zig mirror of the C vtable.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const spib = @import("ra8_io_types.zig").spi;
 pub const Iface = spib.Iface;
 pub const Bus = spib.Bus;
@@ -17,19 +19,16 @@ const channelOf = spib.channelOf;
 const tag = "ra8_io_spi_bus_sci_spi";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_invalid_arg: u16 = 0x103;
-pub const err_not_supported: u16 = 0x107;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_invalid_arg: u16 = io_err.invalid_arg;
+pub const err_not_supported: u16 = io_err.not_supported;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_sci_regs: ra8_sci_channel_count (SCI0..SCI9).
 pub const channel_count: u8 = 10;
 /// ra8_spi: ra8_spi_width_8, the only frame width SCI SPI carries.
 pub const width_8: u8 = 7;
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 fn ra8_sci_spi_xfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
     return io_hooks.sci_spi.xfer8(ch, tx, rx);
 }
@@ -57,7 +56,7 @@ pub const iface = Iface{ .xfer8 = &xfer8, .write_read = &writeRead, .set_clock =
 
 pub fn ra8_io_spi_bus_bind_sci_spi(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
-        ra8_log_emit_error(tag, "bus must not be nullptr");
+        io_log.emitError(tag, "bus must not be nullptr");
         return err_null_ptr;
     };
     if (channel >= channel_count) return err_invalid_arg;
@@ -80,7 +79,7 @@ const unit_tests = struct {
     const sci = io.spi_bus_sci_spi;
     const ut_Bus = sci.Bus;
 
-    const err_busy: u16 = 0x10B;
+    const err_busy: u16 = io_err.would_block;
 
     var errors_logged: u32 = 0;
     var calls: u32 = 0;

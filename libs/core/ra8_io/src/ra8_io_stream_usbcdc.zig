@@ -8,6 +8,8 @@
 //! ra8_io_stream.zig.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const log = @import("ra8_io_log.zig");
 const io_stream = @import("ra8_io_stream.zig");
 const ram = @import("ra8_io_stream_ram.zig");
@@ -16,8 +18,8 @@ const Iface = ram.Iface;
 
 const tag = "ra8_io_stream_usbcdc";
 
-pub const ok: u16 = 0;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// Largest single ra8_usb_pal_ep_send length (its len is a u16).
 pub const max_chunk: u32 = 65535;
@@ -27,23 +29,15 @@ pub const State = extern struct {
     ep_addr: u8,
 };
 
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
 fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*]const u8, len: u16) u16 {
     return io_hooks.usbcdc.ep_send(ep_addr, data, len);
-}
-
-fn nullPtr(message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
-    return err_null_ptr;
 }
 
 /// Sends in chunks of at most max_chunk. A send error publishes the bytes
 /// already sent and returns that error; success publishes len.
 fn usbcdcWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
-    const raw = ctx orelse return nullPtr("ctx must not be nullptr");
-    const src = buf orelse return nullPtr("buf must not be nullptr");
+    const raw = ctx orelse return io_log.nullPtr(tag, "ctx must not be nullptr");
+    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     const st: *const State = @ptrCast(raw);
     var done: u32 = 0;
     while (done < len) {
@@ -62,8 +56,8 @@ fn usbcdcWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32
 pub const iface = Iface{ .write = &usbcdcWrite, .flush = null };
 
 pub fn ra8_io_stream_usbcdc_init(s: ?*Stream, state: ?*State, ep_addr: u8) u16 {
-    const stream = s orelse return nullPtr("s must not be nullptr");
-    const st = state orelse return nullPtr("state must not be nullptr");
+    const stream = s orelse return io_log.nullPtr(tag, "s must not be nullptr");
+    const st = state orelse return io_log.nullPtr(tag, "state must not be nullptr");
     st.ep_addr = ep_addr;
     return io_stream.ra8_io_stream_bind(stream, &iface, st);
 }
@@ -83,7 +77,7 @@ const unit_tests = struct {
     const ut_Stream = io.log.Stream;
     const ut_Iface = io.stream_ram.Iface;
 
-    const err_busy: u16 = 0x10B;
+    const err_busy: u16 = io_err.would_block;
 
     var errors_logged: u32 = 0;
     var bound_iface: ?*const ut_Iface = null;

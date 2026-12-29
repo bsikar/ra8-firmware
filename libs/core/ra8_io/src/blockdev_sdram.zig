@@ -8,14 +8,16 @@
 //! stay opaque here; only ra8_io_blockdev_ram reads their layout.
 
 const io_hooks = @import("io_hooks.zig");
+const io_err = @import("err.zig");
+const io_log = @import("log.zig");
 const io_blockdev_ram = @import("ra8_io_blockdev_ram.zig");
 
 const tag = "ra8_io_blockdev_sdram";
 
 /// ra8_err_t values this unit returns (ra8_err).
-pub const ok: u16 = 0;
-pub const err_invalid_size: u16 = 0x105;
-pub const err_null_ptr: u16 = 0x504;
+pub const ok: u16 = io_err.ok;
+pub const err_invalid_size: u16 = io_err.invalid_size;
+pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ra8_sdramc_regs: ra8_sdram_base_addr, ra8_sdram_size_bytes.
 pub const window_base: usize = 0x68000000;
@@ -34,28 +36,22 @@ comptime {
 fn ra8_sdramc_init() u16 {
     return io_hooks.sdram.init();
 }
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
-    io_hooks.log.emit_error(t, m);
-}
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
-    io_hooks.log.emit_error_val(t, m, v);
-}
 
 pub fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) u16 {
     const device = bd orelse {
-        ra8_log_emit_error(tag, "bd must not be nullptr");
+        io_log.emitError(tag, "bd must not be nullptr");
         return err_null_ptr;
     };
     const ram_state = state orelse {
-        ra8_log_emit_error(tag, "state must not be nullptr");
+        io_log.emitError(tag, "state must not be nullptr");
         return err_null_ptr;
     };
     if (block_count < min_blocks) return err_invalid_size;
     if (block_count > max_blocks) return err_invalid_size;
     const rc = ra8_sdramc_init();
     if (rc != ok) {
-        ra8_log_emit_error(tag, "sdram bring-up");
-        ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
+        io_log.emitError(tag, "sdram bring-up");
+        io_log.emitErrorVal(tag, "Error", @as(u32, rc));
         return rc;
     }
     const window: [*]u8 = @ptrFromInt(window_base);
@@ -78,7 +74,7 @@ const unit_tests = struct {
     const log = io.log;
     const ram = io.blockdev_ram;
 
-    const err_io: u16 = 0x10A;
+    const err_io: u16 = io_err.no_data;
 
     var sdramc_calls: u32 = 0;
     var sdramc_status: u16 = sdram.ok;
