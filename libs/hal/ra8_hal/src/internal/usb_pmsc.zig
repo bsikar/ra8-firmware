@@ -175,22 +175,22 @@ const Dev = struct {
         const c = ctx orelse return null;
         return @ptrCast(@alignCast(c));
     }
-    fn read(ctx: ?*anyopaque, _: u32, n: u32, buf: [*]u8) callconv(.c) u16 {
+    fn read(ctx: ?*anyopaque, _: u32, n: u32, buf: [*]u8) u16 {
         const d = of(ctx) orelse return pmsc.err_invalid_arg;
         d.reads += n;
         @memset(buf[0 .. n * 512], 0xA5);
         return 0;
     }
-    fn write(_: ?*anyopaque, _: u32, _: u32, _: [*]const u8) callconv(.c) u16 {
+    fn write(_: ?*anyopaque, _: u32, _: u32, _: [*]const u8) u16 {
         return 0;
     }
-    fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) callconv(.c) u16 {
+    fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) u16 {
         const d = of(ctx) orelse return pmsc.err_invalid_arg;
         n.* = d.blocks;
         size.* = 512;
         return 0;
     }
-    fn inquiry(_: ?*anyopaque, v: [*]u8, _: [*]u8, _: [*]u8) callconv(.c) u16 {
+    fn inquiry(_: ?*anyopaque, v: [*]u8, _: [*]u8, _: [*]u8) u16 {
         v[0] = 'R';
         return 0;
     }

@@ -27,7 +27,7 @@ const cr_tcstf: u8 = 0x02;
 pub const cr_tstop: u8 = 0x04;
 
 /// `ra8_ulpt_event_fn_t`.
-pub const Handler = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+pub const Handler = ?*const fn (?*anyopaque, u8) void;
 
 /// MSTPE9 ULPT0, MSTPE8 ULPT1.
 pub fn mstpId(channel: u8) u16 {
@@ -272,7 +272,7 @@ test "getStatus checks out_mask before the channel" {
 
 var seen: u8 = 0xFF;
 var seen_ctx: ?*anyopaque = null;
-fn onEvent(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, ch: u8) void {
     seen = ch;
     seen_ctx = ctx;
 }

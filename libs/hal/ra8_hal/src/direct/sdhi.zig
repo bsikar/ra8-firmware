@@ -14,7 +14,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
         const ok = common.ok;
         const hosted = common.hosted;
 
-        const EventFn = *const fn (ctx: ?*anyopaque, instance: u8, status_mask: u32) callconv(.c) void;
+        const EventFn = *const fn (ctx: ?*anyopaque, instance: u8, status_mask: u32) void;
 
         var event_fn: ?EventFn = null;
         var event_ctx: ?*anyopaque = null;

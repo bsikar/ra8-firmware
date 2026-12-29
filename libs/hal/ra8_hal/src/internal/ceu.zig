@@ -66,7 +66,7 @@ const cstsr_cpton: u32 = 1 << 0;
 pub const cstsr_cpfld: u32 = 1 << 16;
 const cstsr_crst: u32 = 1 << 24;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
 
 pub const Status = extern struct {
     events: u32,

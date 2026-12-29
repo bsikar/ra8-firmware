@@ -9,7 +9,7 @@ const pdm = @import("internal/pdm.zig");
 
 const tag = "PDM";
 
-const IsrFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+const IsrFn = *const fn (ctx: ?*anyopaque) void;
 
 inline fn ra8_isr_register(_p0: u16, _p1: IsrFn, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
     const target = @import("isr.zig").ra8_isr_register;
@@ -26,7 +26,7 @@ pub const streams_slot = common.SharedVar([pdm.ch_count]pdm.Stream, "__ra8_hal_p
 
 const Mmio = common.FixedMmio(pdm.base);
 
-fn dataIsr(ctx: ?*anyopaque) callconv(.c) void {
+fn dataIsr(ctx: ?*anyopaque) void {
     const ch: u8 = @truncate(@intFromPtr(ctx));
     pdm.dataIsr(Mmio{}, &streams_slot.ptr().*, ch);
 }

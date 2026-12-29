@@ -18,7 +18,7 @@ const status_refresh: u16 = 0x8000;
 pub const status_all: u16 = status_underflow | status_refresh;
 
 /// `ra8_iwdt_event_fn_t`.
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u16) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u16) void;
 
 pub const Handler = struct {
     func: ?EventFn = null,
@@ -112,7 +112,7 @@ test "clearStatus zeroes both flags and writes CNTVAL back unchanged" {
 
 const Seen = struct { calls: u32 = 0, mask: u16 = 0 };
 
-fn record(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u16) void {
     const seen: *Seen = @ptrCast(@alignCast(ctx.?));
     seen.calls += 1;
     seen.mask = mask;

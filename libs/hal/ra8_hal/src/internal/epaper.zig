@@ -418,7 +418,7 @@ const MockHw = struct {
     pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 
-fn dummyXfer(_: ?*anyopaque, _: u8, _: ?*u8) callconv(.c) u16 {
+fn dummyXfer(_: ?*anyopaque, _: u8, _: ?*u8) u16 {
     return 0;
 }
 

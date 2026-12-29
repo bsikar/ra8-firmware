@@ -14,7 +14,7 @@ const channel_count = 3;
 const base: usize = 0x4025E000; // HUM Ch 39.2.1, IICn = base + 0x100 * n
 const stride: usize = 0x100;
 
-const Handler = *const fn (?*anyopaque, u8) callconv(.c) void;
+const Handler = *const fn (?*anyopaque, u8) void;
 
 /// Mirror of ra8_i2c_state_t (natural C layout).
 const State = extern struct {

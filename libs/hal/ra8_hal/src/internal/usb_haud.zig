@@ -32,7 +32,7 @@ pub const HaudDevice = extern struct {
     sample_rate_max_hz: u32 = 0,
 };
 
-pub const AttachFn = *const fn (?*anyopaque, *const HaudDevice) callconv(.c) void;
+pub const AttachFn = *const fn (?*anyopaque, *const HaudDevice) void;
 
 pub const State = struct {
     initialized: bool = false,

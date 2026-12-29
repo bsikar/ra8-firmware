@@ -28,7 +28,7 @@ const dvstctr_vbusen: u16 = 1 << 9;
 
 pub const dcpctr_sureq: u16 = 1 << 14;
 
-pub const EventFn = *const fn (?*anyopaque, u8, u16) callconv(.c) void;
+pub const EventFn = *const fn (?*anyopaque, u8, u16) void;
 
 pub const HandlerTable = struct {
     fns: [2]?EventFn = .{ null, null },
@@ -220,7 +220,7 @@ const FakeOps = struct {
 
 var cb_calls: u32 = 0;
 var cb_mask: u16 = 0;
-fn testCb(ctx: ?*anyopaque, _: u8, mask: u16) callconv(.c) void {
+fn testCb(ctx: ?*anyopaque, _: u8, mask: u16) void {
     _ = ctx;
     cb_calls += 1;
     cb_mask = mask;

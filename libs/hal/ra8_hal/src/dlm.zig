@@ -13,11 +13,11 @@ const dlm = @import("internal/dlm.zig");
 
 const opt_in: bool = opts.dlm_lockdown_opt_in;
 
-fn defaultRead32(_: ?*anyopaque, addr: usize) callconv(.c) u32 {
+fn defaultRead32(_: ?*anyopaque, addr: usize) u32 {
     return @as(*const volatile u32, @ptrFromInt(addr)).*;
 }
 
-fn defaultWrite32(_: ?*anyopaque, addr: usize, val: u32) callconv(.c) void {
+fn defaultWrite32(_: ?*anyopaque, addr: usize, val: u32) void {
     @as(*volatile u32, @ptrFromInt(addr)).* = val;
 }
 

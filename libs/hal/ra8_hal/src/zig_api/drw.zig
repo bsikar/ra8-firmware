@@ -50,8 +50,7 @@ pub inline fn rectOffSurface(_p0: ?*const anyopaque) bool {
 pub const rectBelowMin = drw_mod.rectBelowMin;
 pub const rectAboveMax = drw_mod.rectAboveMax;
 
-// Temporary callconv(.c) for untouched W5B tests/misc/tests/ra8_drw_render.zig `@ptrCast(&hal.drw.ra8_drw_dlist_begin)`.
-pub fn ra8_drw_dlist_begin(_p0: ?*Dlist, _p1: ?[*]align(1) u32, _p2: u32) callconv(.c) u16 {
+pub fn ra8_drw_dlist_begin(_p0: ?*Dlist, _p1: ?[*]align(1) u32, _p2: u32) u16 {
     const target = @import("../drw.zig").ra8_drw_dlist_begin;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));

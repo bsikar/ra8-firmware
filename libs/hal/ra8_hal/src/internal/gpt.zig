@@ -70,7 +70,7 @@ pub const mstp_ids = [channel_count]u16{
     0x41B, 0x41B, 0x41B, 0x415, 0x414, 0x413, 0x412,
 };
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 /// Mirror of ra8_gpt_cfg_t.
 pub const Cfg = extern struct {

@@ -17,9 +17,9 @@ pub const rdr_mask_data8: u32 = 0xFF;
 /// Highest SCI channel index (SCI0..SCI9).
 pub const channel_max: u8 = 9;
 
-pub const RxFn = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
-pub const TxFn = *const fn (ctx: ?*anyopaque, byte: *u8) callconv(.c) bool;
-pub const DoneFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+pub const RxFn = *const fn (ctx: ?*anyopaque, byte: u8) void;
+pub const TxFn = *const fn (ctx: ?*anyopaque, byte: *u8) bool;
+pub const DoneFn = *const fn (ctx: ?*anyopaque) void;
 
 /// `ra8_sci_state_t`; storage lives in sci.zig.
 pub const State = extern struct {
@@ -153,13 +153,13 @@ const Regs = struct {
 
 const Seen = struct { bytes: [8]u8 = @splat(0), n: usize = 0, give: u8 = 0, more: bool = true };
 
-fn onRx(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn onRx(ctx: ?*anyopaque, byte: u8) void {
     const s: *Seen = @ptrCast(@alignCast(ctx.?));
     s.bytes[s.n] = byte;
     s.n += 1;
 }
 
-fn onTx(ctx: ?*anyopaque, byte: *u8) callconv(.c) bool {
+fn onTx(ctx: ?*anyopaque, byte: *u8) bool {
     const s: *Seen = @ptrCast(@alignCast(ctx.?));
     s.bytes[s.n] = byte.*;
     s.n += 1;

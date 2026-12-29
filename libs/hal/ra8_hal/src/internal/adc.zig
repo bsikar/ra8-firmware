@@ -73,7 +73,7 @@ pub const adstopr_all: u32 = 0x0101;
 pub const status_busy: u16 = 0x8000;
 pub const status_ie: u16 = 0x1000;
 
-pub const CompleteFn = *const fn (?*anyopaque, u16) callconv(.c) void;
+pub const CompleteFn = *const fn (?*anyopaque, u16) void;
 
 pub const AdcCfg = extern struct {
     resolution: u8 = 1,

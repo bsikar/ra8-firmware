@@ -15,7 +15,7 @@ const block = cac.Block{};
 const mstp_cac: u16 = 2 << 8;
 
 /// `ra8_cac_event_fn_t`.
-const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) void;
 
 pub const handler_slot = common.SharedVar(?EventFn, "__ra8_hal_cac_handler", null);
 pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_cac_handler_ctx", null);

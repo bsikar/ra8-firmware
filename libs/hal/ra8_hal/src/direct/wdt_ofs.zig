@@ -14,11 +14,11 @@ const tag = "WDT";
 const instance_count: u8 = 2;
 
 /// `ra8_wdt_ofs_reader_fn_t`.
-const Reader = *const fn (ofs_addr: usize, out_word: ?*u32) callconv(.c) u16;
+const Reader = *const fn (ofs_addr: usize, out_word: ?*u32) u16;
 
 /// Option-setting words are ordinary readable memory in the extra-MRAM
 /// configuration area (HUM Ch 7.1 Figure 7.1, p 279).
-fn defaultReader(ofs_addr: usize, out_word: ?*u32) callconv(.c) u16 {
+fn defaultReader(ofs_addr: usize, out_word: ?*u32) u16 {
     const out = out_word orelse return common.err_null_ptr;
     const src: *const volatile u32 = @ptrFromInt(ofs_addr);
     out.* = src.*;

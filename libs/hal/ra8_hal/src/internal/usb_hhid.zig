@@ -37,7 +37,7 @@ pub const HhidDevice = extern struct {
     report_descriptor: ?[*]const u8 = null,
 };
 
-pub const AttachFn = *const fn (?*anyopaque, *const HhidDevice) callconv(.c) void;
+pub const AttachFn = *const fn (?*anyopaque, *const HhidDevice) void;
 
 pub const State = struct {
     initialized: bool = false,

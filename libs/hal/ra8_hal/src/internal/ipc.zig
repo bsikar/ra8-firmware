@@ -50,8 +50,8 @@ pub const clr_fclr: u32 = 0x0200_0000;
 pub const elc_event_irq0: u16 = 0x05B;
 pub const elc_event_irq1: u16 = 0x05C;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) callconv(.c) void;
-pub const IrqFn = *const fn (ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) void;
+pub const IrqFn = *const fn (ctx: ?*anyopaque, channel: u8, event_id: u8) void;
 
 pub const Config = extern struct {
     channel: u8,

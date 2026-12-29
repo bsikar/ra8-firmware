@@ -115,7 +115,7 @@ pub const eth = struct {
     pub const Stats = impl.Stats;
     pub const RmacConfig = rmac_impl.Config;
     pub const EthaConfig = etha_impl.Config;
-    pub const EventFn = *const fn (ctx: ?*anyopaque, event: u32) callconv(.c) void;
+    pub const EventFn = *const fn (ctx: ?*anyopaque, event: u32) void;
 };
 
 pub const glcdc = struct {
@@ -127,7 +127,7 @@ pub const glcdc = struct {
 pub const pdm = struct {
     const impl = @import("internal/pdm.zig");
     pub const Config = impl.Config;
-    pub const StreamFn = *const fn (ctx: ?*anyopaque, samples: [*]const i32, count: u32) callconv(.c) void;
+    pub const StreamFn = *const fn (ctx: ?*anyopaque, samples: [*]const i32, count: u32) void;
 };
 
 pub const sau = struct {

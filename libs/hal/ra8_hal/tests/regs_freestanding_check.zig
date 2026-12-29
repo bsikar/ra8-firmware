@@ -4,7 +4,7 @@
 
 const soc = @import("ra8_regs");
 
-export fn ra8_regs_freestanding_smoke() callconv(.c) usize {
+export fn ra8_regs_freestanding_smoke() usize {
     inline for (.{
         soc.common,
         soc.acmphs,

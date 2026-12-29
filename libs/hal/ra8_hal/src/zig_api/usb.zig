@@ -64,7 +64,7 @@ pub const ep_type_bulk: u8 = 0;
 pub const ep_type_intr: u8 = 1;
 pub const ep_type_iso: u8 = 2;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) void;
 
 pub const Setup = extern struct {
     bm_request_type: u8 = 0,

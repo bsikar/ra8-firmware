@@ -116,7 +116,7 @@ comptime {
         @compileError("Config must match ra8_glcdc_config_t");
 }
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 pub const State = struct {
     fn_cb: ?EventFn = null,

@@ -13,7 +13,7 @@ const tag: [:0]const u8 = "RMAC";
 const ok = common.ok;
 const is_arm = builtin.cpu.arch.isArm();
 
-const EventFn = *const fn (ctx: ?*anyopaque, port: u8, err_mask: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, port: u8, err_mask: u32, m0: u32, m1: u32, m2: u32) void;
 
 const Slot = struct {
     cb: ?EventFn = null,

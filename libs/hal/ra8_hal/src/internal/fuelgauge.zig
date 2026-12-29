@@ -27,9 +27,9 @@ const probe_float: u16 = 0xFFFF;
 
 /// `ra8_i2c_bus_ops_t`.
 pub const BusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, [*]const u8, u32, bool) callconv(.c) u16 = null,
-    read: ?*const fn (?*anyopaque, u8, [*]u8, u32) callconv(.c) u16 = null,
-    transfer: ?*const fn (?*anyopaque, u8, [*]const u8, u32, [*]u8, u32) callconv(.c) u16 = null,
+    write: ?*const fn (?*anyopaque, u8, [*]const u8, u32, bool) u16 = null,
+    read: ?*const fn (?*anyopaque, u8, [*]u8, u32) u16 = null,
+    transfer: ?*const fn (?*anyopaque, u8, [*]const u8, u32, [*]u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -116,7 +116,7 @@ const Chip = struct {
     last_addr: u8 = 0,
     reads: u32 = 0,
 
-    fn transfer(ctx: ?*anyopaque, addr: u8, wr: [*]const u8, wr_len: u32, rd: [*]u8, rd_len: u32) callconv(.c) u16 {
+    fn transfer(ctx: ?*anyopaque, addr: u8, wr: [*]const u8, wr_len: u32, rd: [*]u8, rd_len: u32) u16 {
         const chip: *Chip = @ptrCast(@alignCast(ctx.?));
         if (wr_len != 1 or rd_len != 2) return 0x103;
         chip.last_addr = addr;

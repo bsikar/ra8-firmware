@@ -37,8 +37,8 @@ pub const Status = enum { ok, invalid_arg, not_supported };
 const PushStatus = enum { ok, invalid_arg, no_mem };
 
 pub const Transport = extern struct {
-    send: ?*const fn (ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 = null,
-    poll: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
+    send: ?*const fn (ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) u16 = null,
+    poll: ?*const fn (ctx: ?*anyopaque) u16 = null,
     ctx: ?*anyopaque = null,
 };
 

@@ -27,7 +27,7 @@ pub const sem_take_max: u16 = 1024;
 const lock: u32 = 1;
 const nmi_bit: u32 = 1;
 
-pub const NmiFn = *const fn (ctx: ?*anyopaque, unit: u8) callconv(.c) void;
+pub const NmiFn = *const fn (ctx: ?*anyopaque, unit: u8) void;
 
 /// The attached NMI handler; file-static state in the C.
 pub const NmiSlot = struct {
@@ -342,7 +342,7 @@ test "nmi send, clear and status hit the unit's window" {
 const Seen = struct {
     var unit: ?u8 = null;
     var seen_ctx: ?*anyopaque = null;
-    fn handler(ctx: ?*anyopaque, unit_arg: u8) callconv(.c) void {
+    fn handler(ctx: ?*anyopaque, unit_arg: u8) void {
         unit = unit_arg;
         seen_ctx = ctx;
     }

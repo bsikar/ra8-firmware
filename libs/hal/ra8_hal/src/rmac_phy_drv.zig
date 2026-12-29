@@ -9,8 +9,8 @@ const drv = @import("internal/rmac_phy_drv.zig");
 
 const tag = "RMPHY";
 
-const ReadFn = *const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) u16;
-const WriteFn = *const fn (?*anyopaque, u8, u8, u16) callconv(.c) u16;
+const ReadFn = *const fn (?*anyopaque, u8, u8, ?*u16) u16;
+const WriteFn = *const fn (?*anyopaque, u8, u8, u16) u16;
 
 /// Mirror of ra8_rmac_phy_io_t.
 const IoCfg = extern struct { read: ?ReadFn, write: ?WriteFn, ctx: ?*anyopaque };

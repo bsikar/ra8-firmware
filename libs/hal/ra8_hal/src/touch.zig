@@ -12,7 +12,7 @@ const t = @import("internal/touch.zig");
 const tag = "TOUCH";
 const ok = common.ok;
 
-const EventFn = *const fn (?*anyopaque) callconv(.c) void;
+const EventFn = *const fn (?*anyopaque) void;
 const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 
 /// ra8_touch_cfg_t.

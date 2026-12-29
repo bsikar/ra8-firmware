@@ -18,7 +18,7 @@ pub const err_ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_null_ptr: u16 = 0x504;
 
-pub const CompleteFn = *const fn (?*anyopaque) callconv(.c) void;
+pub const CompleteFn = *const fn (?*anyopaque) void;
 
 /// Wraps the caller's RX completion so the D-cache is invalidated first and any
 /// cache-maintenance fault is observed before handing the buffer to user code.
@@ -170,7 +170,7 @@ test "roundUp to whole cache lines" {
     try std.testing.expectEqual(@as(u32, 7), dma.roundUp(7, 0));
 }
 
-fn noop(_: ?*anyopaque) callconv(.c) void {}
+fn noop(_: ?*anyopaque) void {}
 
 test "tx and rx requests point the right way" {
     var byte: u8 = 0;
@@ -221,7 +221,7 @@ test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
     };
     const UserCb = struct {
         var hits: usize = 0;
-        fn call(_: ?*anyopaque) callconv(.c) void {
+        fn call(_: ?*anyopaque) void {
             hits += 1;
         }
     };

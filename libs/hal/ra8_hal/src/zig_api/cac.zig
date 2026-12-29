@@ -11,7 +11,7 @@ pub const status_ferrf: u8 = cac_mod.status_ferrf;
 pub const status_mendf: u8 = cac_mod.status_mendf;
 pub const status_ovff: u8 = cac_mod.status_ovff;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) void;
 
 pub inline fn ra8_cac_init(_p0: u16, _p1: u16) u16 {
     const target = @import("../cac.zig").ra8_cac_init;

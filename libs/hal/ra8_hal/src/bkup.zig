@@ -14,7 +14,7 @@ const tag = "BKUP";
 /// `k_ra8_bkup_vbae_settle_iters`: >= 500 ns at 1 GHz (HUM Ch 12.2.6).
 const vbae_settle_iters: u32 = 1000;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) void;
 
 pub const ra8_bkup_initialized_slot = common.SharedVar(bool, "__ra8_hal_bkup_ra8_bkup_initialized", false);
 pub const bkup_fn_slot = common.SharedVar(?EventFn, "__ra8_hal_bkup_bkup_fn", null);

@@ -9,7 +9,7 @@ const common = @import("../hal_common.zig");
 const hw_lpm = @import("../hw_lpm.zig");
 const impl = @import("../internal/lpm_ulpt.zig");
 
-pub const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
+pub const IsrHandler = ?*const fn (?*anyopaque) void;
 
 inline fn ra8_ulpt_init() u16 {
     const target = @import("../ulpt.zig").ra8_ulpt_init;
@@ -47,7 +47,7 @@ inline fn ra8_isr_lookup_slot(_p0: u16, _p1: ?*u16) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 
-fn defaultWakeIsr(ctx: ?*anyopaque) callconv(.c) void {
+fn defaultWakeIsr(ctx: ?*anyopaque) void {
     _ = ctx;
 }
 

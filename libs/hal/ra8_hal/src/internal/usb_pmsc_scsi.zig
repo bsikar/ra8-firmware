@@ -19,10 +19,10 @@ const inq_vendor = 8;
 const inq_product = 16;
 const inq_revision = 32;
 
-pub const ReadFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]u8) callconv(.c) u16;
-pub const WriteFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]const u8) callconv(.c) u16;
-pub const CapacityFn = *const fn (ctx: ?*anyopaque, count: *u32, size: *u32) callconv(.c) u16;
-pub const InquiryFn = *const fn (ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) callconv(.c) u16;
+pub const ReadFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]u8) u16;
+pub const WriteFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: [*]const u8) u16;
+pub const CapacityFn = *const fn (ctx: ?*anyopaque, count: *u32, size: *u32) u16;
+pub const InquiryFn = *const fn (ctx: ?*anyopaque, vendor8: [*]u8, product16: [*]u8, revision4: [*]u8) u16;
 
 /// `ra8_usb_pmsc_storage_t`.
 pub const Storage = extern struct {
@@ -173,26 +173,26 @@ const Dev = struct {
         const raw = ctx orelse return null;
         return @ptrCast(@alignCast(raw));
     }
-    fn read(ctx: ?*anyopaque, lba: u32, n: u32, buf: [*]u8) callconv(.c) u16 {
+    fn read(ctx: ?*anyopaque, lba: u32, n: u32, buf: [*]u8) u16 {
         const d = of(ctx) orelse return scsi.err_null_ptr;
         d.lba = lba;
         d.blocks = n;
         buf[0] = 0xAB;
         return d.fail;
     }
-    fn write(ctx: ?*anyopaque, lba: u32, n: u32, _: [*]const u8) callconv(.c) u16 {
+    fn write(ctx: ?*anyopaque, lba: u32, n: u32, _: [*]const u8) u16 {
         const d = of(ctx) orelse return scsi.err_null_ptr;
         d.lba = lba;
         d.blocks = n;
         return d.fail;
     }
-    fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) callconv(.c) u16 {
+    fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) u16 {
         const d = of(ctx) orelse return scsi.err_null_ptr;
         n.* = d.count;
         size.* = d.size;
         return d.fail;
     }
-    fn inquiry(ctx: ?*anyopaque, v: [*]u8, p: [*]u8, r: [*]u8) callconv(.c) u16 {
+    fn inquiry(ctx: ?*anyopaque, v: [*]u8, p: [*]u8, r: [*]u8) u16 {
         const d = of(ctx) orelse return scsi.err_null_ptr;
         v[0] = 'R';
         p[0] = 'X';

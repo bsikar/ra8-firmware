@@ -24,7 +24,7 @@ const Mmio = struct {
     }
 };
 
-const EventFn = *const fn (?*anyopaque, u8) callconv(.c) void;
+const EventFn = *const fn (?*anyopaque, u8) void;
 
 const hw = Mmio{};
 pub const state_slot = common.SharedVar(v.State, "__ra8_hal_vreg_state", .{});

@@ -28,7 +28,7 @@ comptime {
     if (@sizeOf(Device) != 6) @compileError("ra8_usb_hhub_device_t is 6 bytes");
 }
 
-pub const AttachFn = *const fn (?*anyopaque, *const Device) callconv(.c) void;
+pub const AttachFn = *const fn (?*anyopaque, *const Device) void;
 
 pub const Step = enum(u8) { idle, bus_reset, set_address, get_dev_desc, get_cfg_desc, set_config, get_hub_desc, done };
 
@@ -156,7 +156,7 @@ const Fake = struct {
 var seen: ?h.Device = null;
 var seen_ctx: ?*anyopaque = null;
 
-fn onAttach(ctx: ?*anyopaque, dev: *const h.Device) callconv(.c) void {
+fn onAttach(ctx: ?*anyopaque, dev: *const h.Device) void {
     seen = dev.*;
     seen_ctx = ctx;
 }

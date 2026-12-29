@@ -88,7 +88,7 @@ pub const scickcr_sel_pll1r: u8 = 0x08;
 pub const scickcr_cksreq: u8 = 1 << 6;
 pub const scickcr_cksrdy: u8 = 1 << 7;
 
-pub const OstdFn = *const fn (?*anyopaque) callconv(.c) void;
+pub const OstdFn = *const fn (?*anyopaque) void;
 
 pub const State = struct {
     clock_hz: [clock_count]u32 = @splat(moco_hz),
@@ -431,7 +431,7 @@ const Ops = struct {
     }
 };
 
-fn testOstdCb(ctx: ?*anyopaque) callconv(.c) void {
+fn testOstdCb(ctx: ?*anyopaque) void {
     const p: *u32 = @ptrCast(@alignCast(ctx.?));
     p.* += 1;
 }

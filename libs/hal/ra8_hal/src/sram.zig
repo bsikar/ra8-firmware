@@ -14,7 +14,7 @@ const tag = "SRAM";
 const ok = sram.codes.ok;
 const invalid_arg = sram.codes.invalid_arg;
 
-const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void;
+const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void;
 
 inline fn ra8_sram_on_error_ptr() *?ErrFn {
     return @ptrCast(@alignCast(@import("sram_security.zig").ra8_sram_on_error_slot.ptr()));

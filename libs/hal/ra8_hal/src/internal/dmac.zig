@@ -8,7 +8,7 @@
 const dma = @import("dma.zig");
 
 const Config = dma.Config;
-pub const CallbackFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+pub const CallbackFn = *const fn (ctx: ?*anyopaque) void;
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -455,12 +455,12 @@ test "software trigger, is_active and wait_idle" {
 
 var hits: [2]u32 = .{ 0, 0 };
 
-fn onFull(ctx: ?*anyopaque) callconv(.c) void {
+fn onFull(ctx: ?*anyopaque) void {
     _ = ctx;
     hits[0] += 1;
 }
 
-fn onHalf(ctx: ?*anyopaque) callconv(.c) void {
+fn onHalf(ctx: ?*anyopaque) void {
     const n: *u32 = @ptrCast(@alignCast(ctx.?));
     n.* += 1;
     hits[1] += 1;

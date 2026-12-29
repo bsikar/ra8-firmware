@@ -53,7 +53,7 @@ pub const Cfg = extern struct {
     block_count: u16,
 };
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status: u16) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status: u16) void;
 
 fn modeValid(m: u8) bool {
     return m == mode_normal or m == mode_block;
@@ -405,7 +405,7 @@ test "reconfigure swaps the table and toggles RRS" {
 var seen_mask: u16 = 0;
 var seen_ctx: ?*anyopaque = null;
 
-fn handler(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn handler(ctx: ?*anyopaque, mask: u16) void {
     seen_mask = mask;
     seen_ctx = ctx;
 }

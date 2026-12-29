@@ -42,7 +42,7 @@ pub const Status = bkup_mod.Status;
 pub const SecurityConfig = sec_mod.Config;
 pub const TamperChanCfg = tamper_mod.ChanCfg;
 pub const TamperConfig = tamper_mod.Config;
-pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) void;
 
 pub inline fn ra8_bkup_init(_p0: ?*const Config) u16 {
     const target = @import("../bkup.zig").ra8_bkup_init;

@@ -14,7 +14,7 @@ const ok = pdg.codes.ok;
 const invalid_arg = pdg.codes.invalid_arg;
 const not_initialized = pdg.codes.not_initialized;
 
-const EventFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque) void;
 
 const ra8_hw_nop = common.hwNop;
 

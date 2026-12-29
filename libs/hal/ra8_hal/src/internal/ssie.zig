@@ -89,7 +89,7 @@ pub const evt_tx_over: u8 = 0x10;
 pub const evt_rx_under: u8 = 0x20;
 pub const evt_rx_over: u8 = 0x40;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) void;
 
 pub const Runtime = extern struct {
     tx_dma_channel: u8 = dma_ch_unused,

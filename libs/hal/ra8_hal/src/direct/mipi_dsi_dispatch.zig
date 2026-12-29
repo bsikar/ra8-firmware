@@ -13,7 +13,7 @@ const tag = "MIPI_DSI";
 const base_addr: usize = 0x40346000;
 
 /// `ra8_mipi_dsi_event_fn_t`; the event enum is 1 byte under -fshort-enums.
-const EventFn = *const fn (ctx: ?*anyopaque, event: u8, mask: u32) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, event: u8, mask: u32) void;
 
 inline fn ra8_mipi_dsi_event_fn_ptr() *?*const anyopaque {
     return @ptrCast(@alignCast(@import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_event_fn_slot.ptr()));
