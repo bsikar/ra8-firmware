@@ -63,7 +63,7 @@ test "listdir: full subdir sector, walk fails -> err (line 156)" {
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_unmount(h));
 }
 
-test "listdir: 16-entry root, no EoD -> k_ra8_ok at line 159" {
+test "listdir: 16-entry root, no EoD -> ra8_ok at line 159" {
     fat_dir.buildFat16Vol();
     defer fat_dir.freeVol();
     var h: ?*c.Ra8FsMount = null;

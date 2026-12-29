@@ -34,7 +34,7 @@ fn makeCfg() pal.Config {
         .width_px = test_app_fb_w,
         .height_px = test_app_fb_h,
         .pixfmt = @as(u8, 0),
-        .panel_timing = &defs.s_ra8_panel_ek_ra8d2_timing,
+        .panel_timing = &defs.panel_ek_ra8d2_timing,
     };
 }
 
@@ -66,7 +66,7 @@ test "display_pal_animation: full main() bring-up sequence" {
     try std.testing.expectEqual(fw_err.ok, pal.display_deinit(d));
 }
 
-// MC/DC: `s_caps.continuous_refresh ? k_display_refresh_fast : k_display_refresh_quality`.
+// MC/DC: `s_caps.continuous_refresh ? display_refresh_fast : display_refresh_quality`.
 test "display_pal_animation: per-frame paint + flush" {
     resetWorld();
 

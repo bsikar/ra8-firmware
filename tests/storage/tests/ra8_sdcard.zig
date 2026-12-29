@@ -173,7 +173,7 @@ test "sdcard init: double init returns invalid_state" {
 test "sdcard init: bad instance" {
     prep();
     const cfg: Ra8SdcardCfg = .{ .instance = ra8_sdcard_test_bad_inst };
-    // SDHI init rejects out-of-range instances with k_ra8_err_null_ptr.
+    // SDHI init rejects out-of-range instances with ra8_err_null_ptr.
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_init(&cfg));
 }
 
@@ -239,7 +239,7 @@ test "sdcard read/write past capacity rejected" {
     sdcardHookDisarm();
 
     var buf: [t_block_len]u8 = @splat(0);
-    // Capacity is k_ra8_sdcard_test_expected_blocks. Reading from the very
+    // Capacity is ra8_sdcard_test_expected_blocks. Reading from the very
     // last block with a span of 2 must overflow.
     const lba: u32 = ra8_sdcard_test_expected_blocks - 1;
     try std.testing.expectEqual(fw_core.err.out_of_range, hal.abi.ra8_sdcard_read_blocks(lba, &buf, 2));

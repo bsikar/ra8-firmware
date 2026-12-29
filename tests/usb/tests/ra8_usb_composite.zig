@@ -170,12 +170,12 @@ fn prep() void {
     msc_state = .{};
 }
 
-test "ra8_usb_composite_init FS returns k_ra8_ok" {
+test "ra8_usb_composite_init FS returns ra8_ok" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_composite_init(hal.usb.speed_fs));
 }
 
-test "ra8_usb_composite_init HS returns k_ra8_ok" {
+test "ra8_usb_composite_init HS returns ra8_ok" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_composite_init(hal.usb.speed_hs));
 }
@@ -230,7 +230,7 @@ test "register_class accepts CDC + HID + MSC, calls each init once" {
     try std.testing.expectEqual(@as(u8, 3), count);
 }
 
-test "register_class rejects overlapping IF range with k_ra8_err_exists" {
+test "register_class rejects overlapping IF range with ra8_err_exists" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_composite_init(hal.usb.speed_fs));
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_composite_register_class(&cdc_layer));
@@ -273,7 +273,7 @@ test "register_class rejects NULL struct + NULL callbacks" {
     try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_composite_register_class(&bad));
 }
 
-test "register_class returns k_ra8_err_no_mem when table is full" {
+test "register_class returns ra8_err_no_mem when table is full" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_composite_init(hal.usb.speed_fs));
 

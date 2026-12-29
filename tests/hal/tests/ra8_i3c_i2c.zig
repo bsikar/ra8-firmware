@@ -185,7 +185,7 @@ test "ra8_i3c_i2c_write: TDBEF0 never sets => timeout" {
     );
 }
 
-test "ra8_i3c_i2c_write: BCST.BFREF=0 => k_ra8_err_busy" {
+test "ra8_i3c_i2c_write: BCST.BFREF=0 => ra8_err_busy" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_i3c_i2c_init(0, &iic_b_cfg));
     soc.i3c_i2c.i3c_i2c_regs(0).?.*.NTST = @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_rdbff0);
@@ -196,7 +196,7 @@ test "ra8_i3c_i2c_write: BCST.BFREF=0 => k_ra8_err_busy" {
     );
 }
 
-test "ra8_i3c_i2c_write: NACKDF latched mid-transfer => k_ra8_err_nack + STOP" {
+test "ra8_i3c_i2c_write: NACKDF latched mid-transfer => ra8_err_nack + STOP" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_i3c_i2c_init(0, &iic_b_cfg));
     primeNtst(0);
@@ -282,7 +282,7 @@ test "ra8_i3c_i2c_read: TDBEF0 never sets => timeout" {
     );
 }
 
-test "ra8_i3c_i2c_read: BCST.BFREF=0 => k_ra8_err_busy" {
+test "ra8_i3c_i2c_read: BCST.BFREF=0 => ra8_err_busy" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_i3c_i2c_init(0, &iic_b_cfg));
     soc.i3c_i2c.i3c_i2c_regs(0).?.*.NTST = @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_rdbff0);
@@ -337,7 +337,7 @@ test "ra8_i3c_i2c_transfer: null buffers / zero lens rejected" {
     );
 }
 
-test "ra8_i3c_i2c_transfer: bus-busy => k_ra8_err_busy" {
+test "ra8_i3c_i2c_transfer: bus-busy => ra8_err_busy" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_i3c_i2c_init(0, &iic_b_cfg));
     soc.i3c_i2c.i3c_i2c_regs(0).?.*.NTST = @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_rdbff0);

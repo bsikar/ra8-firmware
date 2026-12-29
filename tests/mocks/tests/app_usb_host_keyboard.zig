@@ -46,7 +46,7 @@ test "usb_host_keyboard: PFS routes SCI8 TXD8 + RXD8" {
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_hkbd_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
 }
 
-// MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (ok vector).
+// MC/DC: Decision `ra8_sci_init() != ra8_ok` (ok vector).
 test "usb_host_keyboard: SCI8 init 115200 8N1" {
     resetWorld();
     const cfg: defs.Ra8SciCfg = .{

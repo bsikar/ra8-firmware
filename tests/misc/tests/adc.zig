@@ -37,7 +37,7 @@ test "adc read_channel MC/DC: (chcr==NULL || addr==NULL)" {
     try testSetup();
     var raw: u16 = 0;
     try std.testing.expect(hal.direct.ra8_adc_read_channel(test_adc_ch_in_range, &raw) != err.out_of_range);
-    // k_test_adc_ch_max_idx == 23: ADCHCR[23] exists but ADDR[23] does not.
+    // test_adc_ch_max_idx == 23: ADCHCR[23] exists but ADDR[23] does not.
     try std.testing.expectEqual(err.out_of_range, hal.direct.ra8_adc_read_channel(test_adc_ch_max_idx, &raw));
     try std.testing.expectEqual(err.out_of_range, hal.direct.ra8_adc_read_channel(test_adc_ch_oob, &raw));
     try std.testing.expectEqual(err.out_of_range, hal.direct.ra8_adc_read_channel(test_adc_ch_huge, &raw));

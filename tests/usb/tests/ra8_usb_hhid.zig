@@ -55,7 +55,7 @@ fn mirrorHhidReportTypeOk(t: u8) i32 {
         (t == defs.hhid_report_type_feature)) 1 else 0;
 }
 
-test "ra8_usb_hhid_init FS returns k_ra8_ok and flips DCFM" {
+test "ra8_usb_hhid_init FS returns ra8_ok and flips DCFM" {
     prep();
 
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));

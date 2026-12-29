@@ -107,7 +107,7 @@ test "doc window_compare: each call re-reads DOSR" {
     try std.testing.expect(!flag);
 }
 
-test "doc set_window lower > upper -> k_ra8_err_invalid_arg" {
+test "doc set_window lower > upper -> ra8_err_invalid_arg" {
     prepWindow();
     try std.testing.expectEqual(
         err.invalid_arg,
@@ -115,7 +115,7 @@ test "doc set_window lower > upper -> k_ra8_err_invalid_arg" {
     );
 }
 
-test "doc set_window lower == upper -> k_ra8_err_invalid_arg" {
+test "doc set_window lower == upper -> ra8_err_invalid_arg" {
     prepWindow();
     try std.testing.expectEqual(
         err.invalid_arg,
@@ -123,7 +123,7 @@ test "doc set_window lower == upper -> k_ra8_err_invalid_arg" {
     );
 }
 
-test "doc set_window bad polarity -> k_ra8_err_invalid_arg" {
+test "doc set_window bad polarity -> ra8_err_invalid_arg" {
     prepWindow();
     try std.testing.expectEqual(
         err.invalid_arg,
@@ -131,7 +131,7 @@ test "doc set_window bad polarity -> k_ra8_err_invalid_arg" {
     );
 }
 
-test "doc window_compare null out_flag -> k_ra8_err_null_ptr" {
+test "doc window_compare null out_flag -> ra8_err_null_ptr" {
     prepWindow();
     try std.testing.expectEqual(
         err.ok,
@@ -140,7 +140,7 @@ test "doc window_compare null out_flag -> k_ra8_err_null_ptr" {
     try std.testing.expectEqual(err.null_ptr, hal.sys.doc.ra8_doc_window_compare(doc_wt_mid, null));
 }
 
-test "doc window_compare OMS!=0 -> k_ra8_err_invalid_state" {
+test "doc window_compare OMS!=0 -> ra8_err_invalid_state" {
     prepWindow();
     const reg = docRegs();
     reg.DOCR = @as(u8, soc.doc.ra8_doc_mode_add);

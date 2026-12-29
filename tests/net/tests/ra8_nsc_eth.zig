@@ -16,7 +16,7 @@ const test_eth_len_over: u16 = 1519;
 
 // MC/DC:
 // Decision: `ra8_nsc_eth_send` line 53,
-// `if ((len == 0U) || (len > (uint16_t)k_ra8_nsc_eth_frame_max))`
+// `if ((len == 0U) || (len > ra8_nsc_eth_frame_max))`
 // (libs/security/ra8_nsc/src/ra8_nsc_eth.zig). 2 conditions, `||`.
 // N+1 = 3 vectors:
 // - V1: len=64   -> C1=F, C2=F -> dec F (proceeds; tail call fails with non-invalid_arg)

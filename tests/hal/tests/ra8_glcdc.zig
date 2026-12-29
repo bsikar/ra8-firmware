@@ -306,20 +306,20 @@ test "glcdc layer2_chroma_key_enable: AB1 OR-in preserves DISPSEL" {
     try std.testing.expectEqual(test_l2s_ab1 | test_ckey_ab1_arcon, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr2_ab1).*);
 }
 
-test "glcdc set_blend k_ra8_blend_alpha" {
+test "glcdc set_blend ra8_blend_alpha" {
     resetFake();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_alpha, test_alpha_half));
     try std.testing.expectEqual(@as(u32, 0x1002), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);
     try std.testing.expectEqual(@as(u32, test_alpha_half) << 16, soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab7).*);
 }
 
-test "glcdc set_blend k_ra8_blend_normal" {
+test "glcdc set_blend ra8_blend_normal" {
     resetFake();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_normal, 0xFF));
     try std.testing.expectEqual(@as(u32, 2), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);
 }
 
-test "glcdc set_blend k_ra8_blend_overwrite" {
+test "glcdc set_blend ra8_blend_overwrite" {
     resetFake();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_glcdc_set_blend(ht.ra8_blend_overwrite, 0));
     try std.testing.expectEqual(@as(u32, 1), soc.glcdc.ra8_glcdc_reg32(soc.glcdc.ra8_glcdc_off_gr1_ab1).*);

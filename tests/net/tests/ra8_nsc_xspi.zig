@@ -18,7 +18,7 @@ const test_xspi_offset: u32 = 0;
 
 // MC/DC:
 // Decision: `ra8_nsc_xspi_read` line 67,
-// `if ((len == 0U) || (len > k_ra8_nsc_xspi_max_read))`
+// `if ((len == 0U) || (len > ra8_nsc_xspi_max_read))`
 // (libs/security/ra8_nsc/src/ra8_nsc_xspi.zig). 2 conditions, `||`.
 // N+1 = 3 vectors:
 // - V1: len=256  -> C1=F, C2=F -> dec F (validator accepts; tail call fails non-invalid_arg)

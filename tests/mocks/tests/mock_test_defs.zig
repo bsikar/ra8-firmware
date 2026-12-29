@@ -542,7 +542,7 @@ pub const ra8_usb_pal_state_attached: Ra8UsbPalState = 1;
 
 pub const ra8_usb_pal_state_detached: Ra8UsbPalState = 0;
 
-pub const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
+pub const panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .h_active = 1024,
     .h_front = 160,
     .h_back = 160,

@@ -248,7 +248,7 @@ test "rmac_phy link_status MC/DC: link_up && auto_neg_done" {
 }
 
 // MC/DC:
-// Decision: `err == k_ra8_ok && (reg & mask) != 0` (2 conditions, AND).
+// Decision: `err == ra8_ok && (reg & mask) != 0` (2 conditions, AND).
 // - V1: err=ok, mask&val=0 -> false
 // - V2: err=ok, mask&val!=0 -> true
 // - V3: err=fail, mask&val!=0 -> false

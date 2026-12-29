@@ -59,7 +59,7 @@ fn stubOnAttach(ctx: ?*anyopaque, device: *const hal.usb.HmscDevice) void {
     attach_last_device = device.*;
 }
 
-test "ra8_usb_hmsc_init FS returns k_ra8_ok" {
+test "ra8_usb_hmsc_init FS returns ra8_ok" {
     prep();
 
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hmsc_init(hal.usb.speed_fs));

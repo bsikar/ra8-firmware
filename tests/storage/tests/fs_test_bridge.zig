@@ -38,7 +38,7 @@ pub const protocol_error = fw_core.err.protocol_error;
 pub const validation_failed = fw_core.err.validation_failed;
 pub const null_ptr = fw_core.err.null_ptr;
 
-// ---- fw_fs types & constants (direct from fw_fs.c) -------------------------
+// ---- fw_fs types & constants (direct from fw_fs) -------------------------
 pub const Ra8FsMode = fc.FsMode;
 pub const ra8_fs_mode_read = fc.ra8_fs_mode_read;
 pub const ra8_fs_mode_write = fc.ra8_fs_mode_write;

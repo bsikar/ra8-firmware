@@ -53,7 +53,7 @@ test "blink_hal: toggle LED1+LED2+LED3 loop" {
 }
 
 // Out-of-range LED id during init must be rejected.
-// MC/DC: `led_id >= k_ra8_board_led_count` failure vector.
+// MC/DC: `led_id >= ra8_board_led_count` failure vector.
 test "blink_hal: init rejects out-of-range LED id" {
     resetWorld();
     try std.testing.expectEqual(
@@ -63,7 +63,7 @@ test "blink_hal: init rejects out-of-range LED id" {
 }
 
 // Out-of-range LED id during toggle is also rejected.
-// MC/DC: `led_id >= k_ra8_board_led_count` failure vector.
+// MC/DC: `led_id >= ra8_board_led_count` failure vector.
 test "blink_hal: toggle rejects out-of-range LED id" {
     resetWorld();
     try std.testing.expectEqual(

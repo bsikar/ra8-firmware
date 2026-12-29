@@ -412,7 +412,7 @@ test "c6link wire guard vectors" {
     try std.testing.expectEqual(@as(u8, 0), text[0]);
 }
 
-// MC/DC: `(out == nullptr) || (cap < k_ra8_c6link_caps_bytes)` in `c6link_caps`.
+// MC/DC: `(out == nullptr) || (cap < ra8_c6link_caps_bytes)` in `c6link_caps`.
 test "c6link caps guard vectors" {
     frame = @splat(0);
     const caps_bytes: u8 = @intCast(@as(u8, 17));

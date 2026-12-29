@@ -17,14 +17,14 @@ fn resetWorld() void {
     fw_core.pin_validator.reset();
 }
 
-// MC/DC: Decision `ra8_board_led_init() != k_ra8_ok` (both ok vector).
+// MC/DC: Decision `ra8_board_led_init() != ra8_ok` (both ok vector).
 test "blink: led_init(LED1)+led_init(LED2) succeed" {
     resetWorld();
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led2));
 }
 
-// MC/DC: Decision `ra8_board_led_toggle(led) != k_ra8_ok` (LED1 ok-loop vector).
+// MC/DC: Decision `ra8_board_led_toggle(led) != ra8_ok` (LED1 ok-loop vector).
 test "blink: thread A toggles LED1 N iterations" {
     resetWorld();
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
@@ -34,7 +34,7 @@ test "blink: thread A toggles LED1 N iterations" {
     }
 }
 
-// MC/DC: Decision `ra8_board_led_toggle(LED2) != k_ra8_ok` (LED2 ok-loop vector).
+// MC/DC: Decision `ra8_board_led_toggle(LED2) != ra8_ok` (LED2 ok-loop vector).
 test "blink: thread B toggles LED2 N iterations" {
     resetWorld();
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led2));
@@ -44,7 +44,7 @@ test "blink: thread B toggles LED2 N iterations" {
     }
 }
 
-// MC/DC: Decision `ra8_board_led_init() != k_ra8_ok` (invalid LED id vector).
+// MC/DC: Decision `ra8_board_led_init() != ra8_ok` (invalid LED id vector).
 test "blink: invalid LED id rejected at init" {
     resetWorld();
     try std.testing.expectEqual(
@@ -53,7 +53,7 @@ test "blink: invalid LED id rejected at init" {
     );
 }
 
-// MC/DC: Decision `ra8_board_led_toggle() != k_ra8_ok` (invalid LED id failure vector).
+// MC/DC: Decision `ra8_board_led_toggle() != ra8_ok` (invalid LED id failure vector).
 test "blink: invalid LED id rejected at toggle" {
     resetWorld();
     try std.testing.expectEqual(

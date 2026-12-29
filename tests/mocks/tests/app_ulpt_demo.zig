@@ -29,7 +29,7 @@ test "ulpt_demo: arm + status + stop + re-arm" {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(test_ulpt_app_channel, test_ulpt_app_period_2));
 }
 
-// MC/DC: Decision `channel < k_ra8_ulpt_max_channel` (out-of-range vector).
+// MC/DC: Decision `channel < ra8_ulpt_max_channel` (out-of-range vector).
 test "ulpt_demo: bad channel rejected" {
     resetWorld();
     try std.testing.expect(hal.abi.ra8_ulpt_start(test_ulpt_app_bad, 0) != err.ok);

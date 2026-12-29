@@ -134,7 +134,7 @@ test "glcdc gamma_enable false: GAMSW.GAMON=0" {
     try std.testing.expectEqual(test_gamsw_off, gamsw.*);
 }
 
-test "glcdc set_gamma: null gain -> k_ra8_err_null_ptr" {
+test "glcdc set_gamma: null gain -> ra8_err_null_ptr" {
     prep();
 
     try std.testing.expectEqual(
@@ -143,7 +143,7 @@ test "glcdc set_gamma: null gain -> k_ra8_err_null_ptr" {
     );
 }
 
-test "glcdc set_gamma: null threshold -> k_ra8_err_null_ptr" {
+test "glcdc set_gamma: null threshold -> ra8_err_null_ptr" {
     prep();
 
     try std.testing.expectEqual(
@@ -152,7 +152,7 @@ test "glcdc set_gamma: null threshold -> k_ra8_err_null_ptr" {
     );
 }
 
-test "glcdc set_gamma: channel >= count -> k_ra8_err_invalid_arg" {
+test "glcdc set_gamma: channel >= count -> ra8_err_invalid_arg" {
     prep();
 
     try std.testing.expectEqual(

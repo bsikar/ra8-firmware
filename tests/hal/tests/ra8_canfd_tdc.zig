@@ -103,13 +103,13 @@ test "tdc disable: TDE cleared in FDCFG" {
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDC2[0].FDCFG & soc.canfd.ra8_fdcfg_mask_tde);
 }
 
-test "tdc null cfg -> k_ra8_err_null_ptr" {
+test "tdc null cfg -> ra8_err_null_ptr" {
     prepTdc();
 
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_canfd_set_tdc(tdc_ch0, null));
 }
 
-test "tdc bad channel -> k_ra8_err_null_ptr" {
+test "tdc bad channel -> ra8_err_null_ptr" {
     prepTdc();
 
     const cfg: ht.Ra8CanfdTdcCfg = .{
@@ -120,7 +120,7 @@ test "tdc bad channel -> k_ra8_err_null_ptr" {
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_canfd_set_tdc(tdc_ch_bad, &cfg));
 }
 
-test "tdc offset=128 (overflow) -> k_ra8_err_invalid_arg" {
+test "tdc offset=128 (overflow) -> ra8_err_invalid_arg" {
     prepTdc();
 
     const reg = soc.canfd.ra8_canfd(tdc_ch0);

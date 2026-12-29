@@ -403,7 +403,7 @@ test "mem_subsystem: vmem_stream_init rejects a zero frame size" {
     try std.testing.expectEqual(@as(u32, 0), st.frame_bytes);
 }
 
-// MC/DC: Decision `if (fw_vmem_get(...) != k_ra8_ok)` inside `fw_vmem_stream_read()`.
+// MC/DC: Decision `if (fw_vmem_get(...) != ra8_ok)` inside `fw_vmem_stream_read()`.
 test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
     const State = struct {
         var ffrm: [vmem_frames * vmem_frame_bytes]u8 align(8) = @splat(0);

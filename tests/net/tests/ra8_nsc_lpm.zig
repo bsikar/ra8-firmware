@@ -43,7 +43,7 @@ test "ra8_nsc_lpm_standby_ms: rejects zero and overflow duration" {
 // MC/DC:
 // Decision in ra8_nsc_lpm_idle_prepare: `if (s_nsc_lpm_ready)`
 // - Vector 1: s_nsc_lpm_ready == false -> prepares LPM, ULPT0, LOCO, ISR, WUPEN1
-// - Vector 2: s_nsc_lpm_ready == true  -> idempotent fast return k_ra8_ok
+// - Vector 2: s_nsc_lpm_ready == true  -> idempotent fast return ra8_ok
 test "ra8_nsc_lpm: prepare idempotent, standby arms/clears, wake count increments" {
     try prep();
 

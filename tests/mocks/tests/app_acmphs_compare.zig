@@ -36,7 +36,7 @@ test "acmphs_compare: bring-up ok" {
 }
 
 // read_output returns one of the legal levels.
-// MC/DC: `lv == k_ra8_level_high` (1 condition x 2 vectors -- HIGH path LED1 and LOW path LED2).
+// MC/DC: `lv == ra8_level_high` (1 condition x 2 vectors -- HIGH path LED1 and LOW path LED2).
 test "acmphs_compare: read_output returns legal value" {
     resetWorld();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_init());

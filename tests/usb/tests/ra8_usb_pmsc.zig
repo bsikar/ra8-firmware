@@ -171,12 +171,12 @@ fn buildCbw(cbw: *[test_pmsc_cbw_len]u8, tag: u32, data_xfer_len: u32, data_in: 
     }
 }
 
-test "ra8_usb_pmsc_init FS returns k_ra8_ok" {
+test "ra8_usb_pmsc_init FS returns ra8_ok" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
 }
 
-test "ra8_usb_pmsc_init HS returns k_ra8_ok" {
+test "ra8_usb_pmsc_init HS returns ra8_ok" {
     prep();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_hs));
 }

@@ -85,7 +85,7 @@ test "rtc_alarm: out-of-range fields rejected" {
     try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
 }
 
-// MC/DC: Decision `(status & k_ra8_rtc_irq_alarm) == 0` (bit set + bit clear vectors).
+// MC/DC: Decision `(status & ra8_rtc_irq_alarm) == 0` (bit set + bit clear vectors).
 test "rtc_alarm: status set + clear" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_init());

@@ -59,12 +59,12 @@ test "spi_b_target: xfer roundtrip -- SPSR pre-staged" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_spi_deinit(test_channel_0));
 }
 
-test "spi_b_target: init null cfg -> k_ra8_err_null_ptr" {
+test "spi_b_target: init null cfg -> ra8_err_null_ptr" {
     prep();
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_spi_b_target_init(test_channel_0, null));
 }
 
-test "spi_b_target: init OOR channel -> k_ra8_err_invalid_arg" {
+test "spi_b_target: init OOR channel -> ra8_err_invalid_arg" {
     prep();
     const cfg: ht.Ra8SpiCfg = .{
         .baud_hz = 0,
@@ -75,13 +75,13 @@ test "spi_b_target: init OOR channel -> k_ra8_err_invalid_arg" {
     try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_spi_b_target_init(test_channel_oor, &cfg));
 }
 
-test "spi_b_target: xfer OOR channel -> k_ra8_err_null_ptr" {
+test "spi_b_target: xfer OOR channel -> ra8_err_null_ptr" {
     prep();
     var rx: u8 = 0;
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_spi_b_target_xfer(test_channel_oor, test_tx_byte, &rx));
 }
 
-test "spi_b_target: xfer null rx -> k_ra8_ok (discard)" {
+test "spi_b_target: xfer null rx -> ra8_ok (discard)" {
     prep();
     try initTargetCh0();
 

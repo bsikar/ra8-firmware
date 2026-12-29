@@ -17,7 +17,7 @@ fn advanceTicks(n: u32) void {
     }
 }
 
-test "g_ra8_time_interface_systick is defined and populated" {
+test "fw_core.time_interface.systick() is defined and populated" {
     try std.testing.expect(@intFromPtr(fw_core.time_interface.systick()) != 0);
     try std.testing.expect(fw_core.time_interface.systick().now_ms != null);
     try std.testing.expect(fw_core.time_interface.systick().delay_ms != null);
