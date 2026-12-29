@@ -1,13 +1,11 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi.zig",
     "src/fw_box.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/fw_box.zig",
-    "tests/abi.zig"
+    "src/fw_box.zig"
   ],
   "minimum_tests": 10
 }

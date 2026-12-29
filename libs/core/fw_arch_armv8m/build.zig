@@ -110,14 +110,5 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_decode })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_record })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_scb })).step);
-
-    const fault_tests = b.createModule(.{
-        .root_source_file = b.path("tests/fault.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    fault_tests.addImport("fault_decode", fault_decode);
-    fault_tests.addImport("fault_record", fault_record);
-    fault_tests.addImport("fault_scb", fault_scb);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = exception_unit })).step);
 }

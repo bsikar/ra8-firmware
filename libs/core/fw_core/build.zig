@@ -99,15 +99,7 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(freestanding_library);
     }
 
-    const freestanding_tests = b.createModule(.{
-        .root_source_file = b.path("tests/freestanding.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (freestanding_units) |unit| {
-        freestanding_tests.addImport(b.fmt("freestanding_{s}", .{unit}), freestanding_modules.get(unit).?);
-    }
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = freestanding_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = freestanding_unit })).step);
 
     // ---- the general archive ------------------------------------------
     const pin_validator_registry = b.createModule(.{
@@ -186,6 +178,7 @@ pub fn build(b: *std.Build) void {
     log_unit.addImport("log_itm", log_itm);
     log_unit.addImport("log_line", log_line);
     log_unit.addImport("log_err_names", log_err_names);
+    log_unit.addImport("log_format", log_format);
 
     const decomp_units = [_][]const u8{ "policy", "ratio", "budget", "zip_eocd" };
     var decomp_modules_by_unit = std.StringHashMap(*std.Build.Module).init(b.allocator);
@@ -462,76 +455,16 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_registry })).step);
 
-    const time_tests = b.createModule(.{
-        .root_source_file = b.path("tests/time.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (time_units) |unit| {
-        time_tests.addImport(b.fmt("time_{s}", .{unit}), time_modules_by_unit.get(unit).?);
-    }
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = time_tests })).step);
-
-    const log_tests = b.createModule(.{
-        .root_source_file = b.path("tests/log.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    log_tests.addImport("log_format", log_format);
-    log_tests.addImport("log_line", log_line);
-    log_tests.addImport("log_err_names", log_err_names);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = log_tests })).step);
-
-    const decomp_tests = b.createModule(.{
-        .root_source_file = b.path("tests/decomp.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (decomp_units) |unit| {
-        decomp_tests.addImport(b.fmt("decomp_{s}", .{unit}), decomp_modules_by_unit.get(unit).?);
-    }
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = decomp_tests })).step);
-
-    const fault_tests = b.createModule(.{
-        .root_source_file = b.path("tests/fault.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    fault_tests.addImport("fault_crashlog", fault_crashlog);
-    fault_tests.addImport("fault_crc32", fault_crc32);
-    fault_tests.addImport("fault_record", fault_record);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_tests })).step);
-
-    const error_tests = b.createModule(.{
-        .root_source_file = b.path("tests/error.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (error_units) |unit| {
-        error_tests.addImport(b.fmt("error_{s}", .{unit}), error_modules_by_unit.get(unit).?);
-    }
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = error_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = time_unit })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = log_unit })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = decomp_unit })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = crashlog_unit })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = error_unit_modules.get("error_handler").? })).step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = infrastructure_canary })).step);
-
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = heap_sbrk })).step);
-
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_region })).step);
 
-    const secure_tests = b.createModule(.{
-        .root_source_file = b.path("tests/secure.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    secure_tests.addImport("secure_compare", secure_compare);
-    secure_tests.addImport("secure_scrub", secure_scrub);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = secure_tests })).step);
-
-    const di_tests = b.createModule(.{
-        .root_source_file = b.path("tests/di.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    di_tests.addImport("fw_core", exported_core);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = di_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = secure_unit })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = exported_core })).step);
 }

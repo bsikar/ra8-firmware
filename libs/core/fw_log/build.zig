@@ -44,22 +44,6 @@ pub fn build(b: *std.Build) void {
     ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit);
     test_step.dependOn(&run_unit.step);
 
-    const fw_log_test_mod = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const integ_mod = b.createModule(.{
-        .root_source_file = b.path("tests/integration.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    integ_mod.addImport("fw_log", fw_log_test_mod);
-    const integ_tests = b.addTest(.{ .root_module = integ_mod });
-    const run_integ = b.addRunArtifact(integ_tests);
-    ra8_build.configureHostTestRun(b, test_step, integ_tests, run_integ);
-    test_step.dependOn(&run_integ.step);
-
     const cm85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,

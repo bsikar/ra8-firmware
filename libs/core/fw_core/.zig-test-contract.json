@@ -1,17 +1,17 @@
 {
   "test_roots": [
     "src/internal/boot/region.zig",
-    "tests/decomp.zig",
-    "tests/error.zig",
-    "tests/fault.zig",
-    "tests/freestanding.zig",
+    "src/decomp.zig",
+    "src/error_handler.zig",
+    "src/crashlog.zig",
+    "src/freestanding.zig",
     "src/internal/heap/sbrk.zig",
     "src/internal/infrastructure/canary.zig",
-    "tests/log.zig",
+    "src/log.zig",
     "src/internal/pin_validator/registry.zig",
-    "tests/secure.zig",
-    "tests/time.zig",
-    "tests/di.zig"
+    "src/secure.zig",
+    "src/time.zig",
+    "src/fw_core.zig"
   ],
   "covered_sources": [
     "src/boot_region.zig",
@@ -60,16 +60,7 @@
     "src/standalone_build_options.zig",
     "src/time.zig",
     "src/time_interface_systick.zig",
-    "src/zig_api.zig",
-    "tests/decomp.zig",
-    "tests/di.zig",
-    "tests/error.zig",
-    "tests/fault.zig",
-    "tests/freestanding.zig",
-    "tests/log.zig",
-    "tests/secure.zig",
-    "tests/time.zig"
-  ],
+    "src/zig_api.zig"  ],
   "standalone_source_args": {
     "src/boot_region.zig": [
       "--dep",

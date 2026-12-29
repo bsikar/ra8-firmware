@@ -66,12 +66,15 @@ fn addPosixTestStep(
     core_lib: *std.Build.Step.Compile,
 ) void {
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/posix.zig"),
+        .root_source_file = b.path("src/posix_api.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    test_mod.addImport("ra8_posix", posix_api_mod);
+    test_mod.addImport("fw_if_api", posix_api_mod.import_table.get("fw_if_api").?);
+    test_mod.addImport("ra8_io", posix_api_mod.import_table.get("ra8_io").?);
+    test_mod.addImport("fw_mem", posix_api_mod.import_table.get("fw_mem").?);
+    test_mod.addImport("fw_core", posix_api_mod.import_table.get("fw_core").?);
     test_mod.addImport("build_options", options_mod);
     const posix_tests = b.addTest(.{ .root_module = test_mod });
     test_mod.linkLibrary(library);
