@@ -328,10 +328,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         if (graph.modules.contains(bmod)) try ex_libs.put(bmod, {});
 
         const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
-            .{ .triggers = &.{"apps/shared_libs/fw_comic"}, .extras = &.{"unarch"} },
-            .{ .triggers = &.{"apps/shared_libs/fw_epub"}, .extras = &.{"xml"} },
-            .{ .triggers = &.{"apps/shared_libs/fw_reflow"}, .extras = &.{ "fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem" } },
-            .{ .triggers = &.{ "libs/drivers/fw_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "fw_jpeg" } },
+            .{ .triggers = &.{"libs/drivers/fw_camera"}, .extras = &.{ "ra8_io", "fw_jpeg" } },
         };
         for (exp_rules) |rule| {
             var hit = false;
@@ -360,7 +357,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
     }
 
     var aux_hdrs = std.StringHashMap(std.ArrayList([]const u8)).init(alloc);
-    for ([_][]const u8{ "examples", "apps/board" }) |p| {
+    for ([_][]const u8{"examples"}) |p| {
         const dir_p = try std.fs.path.join(alloc, &.{ repo_root, p });
         var files: std.ArrayList([]const u8) = .empty;
         try fs_util.collectFilesRecursive(alloc, io, dir_p, &.{"build"}, &files);
@@ -373,7 +370,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         }
     }
 
-    for ([_][]const u8{ "tests", "apps/board/stand_alone", "apps/shared_libs" }) |aroot| {
+    for ([_][]const u8{"tests"}) |aroot| {
         const tdir = try std.fs.path.join(alloc, &.{ repo_root, aroot });
         var tfiles: std.ArrayList([]const u8) = .empty;
         try fs_util.collectFilesRecursive(alloc, io, tdir, &.{"build"}, &tfiles);
@@ -390,10 +387,6 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         }
     }
 
-    if (fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ repo_root, "tests/host/src/exfat_fs_test.c" }))) {
-        try ensureCtest(alloc, &graph, "test_ra8_fs_exfat", "test_ra8_fs_exfat");
-        try registerSource(alloc, io, &graph, &aux_hdrs, "test_ra8_fs_exfat", "tests/host/src/exfat_fs_test.c");
-    }
     if (fs_util.dirExists(io, try std.fs.path.join(alloc, &.{ repo_root, "libs/boards/ra8_board_ra8p1" }))) {
         try ensureCtest(alloc, &graph, "ra8_board_ra8p1_prefixed_zig_library", "test_ra8_board_ra8p1_cov");
         try addToSetMap(alloc, &graph.module_to_tests, "libs/boards/ra8_board_ra8p1", "ra8_board_ra8p1_prefixed_zig_library");

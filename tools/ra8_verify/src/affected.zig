@@ -53,7 +53,6 @@ const skip_exact = [_][]const u8{
 
 const universal_app_modules = [_][]const u8{
     "libs/hal/ra8_hal",
-    "libs/ra8_regs",
     "libs/core/fw_arch_armv8m",
 };
 
@@ -138,16 +137,29 @@ fn resolveRelativeModule(
     return resolveShortModuleName(arena, modules, base);
 }
 
+const lib_domain_roots = [_][]const u8{
+    "libs/boards",
+    "libs/codecs",
+    "libs/core",
+    "libs/drivers",
+    "libs/hal",
+    "libs/net",
+    "libs/os",
+    "libs/security",
+};
+
 fn resolveShortModuleName(
     arena: std.mem.Allocator,
     modules: *const std.StringHashMap(void),
     tok: []const u8,
 ) !?[]const u8 {
     if (modules.contains(tok)) return tok;
-    const cand1 = try std.fmt.allocPrint(arena, "libs/{s}", .{tok});
-    if (modules.contains(cand1)) return cand1;
-    const cand2 = try std.fmt.allocPrint(arena, "apps/shared_libs/{s}", .{tok});
-    if (modules.contains(cand2)) return cand2;
+    const flat = try std.fmt.allocPrint(arena, "libs/{s}", .{tok});
+    if (modules.contains(flat)) return flat;
+    for (lib_domain_roots) |root_sub| {
+        const cand = try std.fmt.allocPrint(arena, "{s}/{s}", .{ root_sub, tok });
+        if (modules.contains(cand)) return cand;
+    }
     return null;
 }
 
@@ -161,18 +173,17 @@ fn addEdge(arena: std.mem.Allocator, map: *std.StringHashMap(std.ArrayList([]con
 }
 
 fn owningModule(arena: std.mem.Allocator, p: []const u8, modules: *const std.StringHashMap(void)) !?[]const u8 {
-    if (std.mem.startsWith(u8, p, "libs/")) {
-        const rest = p["libs/".len..];
-        const seg = std.mem.sliceTo(rest, '/');
-        const cand = try std.fmt.allocPrint(arena, "libs/{s}", .{seg});
-        if (modules.contains(cand)) return cand;
+    if (!std.mem.startsWith(u8, p, "libs/")) return null;
+    const rest = p["libs/".len..];
+    const seg1 = std.mem.sliceTo(rest, '/');
+    if (rest.len > seg1.len + 1) {
+        const rest2 = rest[seg1.len + 1 ..];
+        const seg2 = std.mem.sliceTo(rest2, '/');
+        const nested = try std.fmt.allocPrint(arena, "libs/{s}/{s}", .{ seg1, seg2 });
+        if (modules.contains(nested)) return nested;
     }
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/")) {
-        const rest = p["apps/shared_libs/".len..];
-        const seg = std.mem.sliceTo(rest, '/');
-        const cand = try std.fmt.allocPrint(arena, "apps/shared_libs/{s}", .{seg});
-        if (modules.contains(cand)) return cand;
-    }
+    const flat = try std.fmt.allocPrint(arena, "libs/{s}", .{seg1});
+    if (modules.contains(flat)) return flat;
     return null;
 }
 
@@ -266,10 +277,17 @@ pub fn computeAffected(
     if (changed.items.len == 0) return skipReport();
 
     var modules = std.StringHashMap(void).init(arena);
-    for ([_][]const u8{ "libs", "apps/shared_libs" }) |root_sub| {
+    for (lib_domain_roots) |root_sub| {
         const subs = try fs_util.collectImmediateSubdirs(arena, io, try fs_util.joinRel(arena, repo_root, root_sub));
         for (subs) |s| {
             try modules.put(try std.fmt.allocPrint(arena, "{s}/{s}", .{ root_sub, s }), {});
+        }
+    }
+    const flat_subs = try fs_util.collectImmediateSubdirs(arena, io, try fs_util.joinRel(arena, repo_root, "libs"));
+    for (flat_subs) |s| {
+        const rel = try std.fmt.allocPrint(arena, "libs/{s}", .{s});
+        if (fs_util.fileExists(io, try std.fs.path.join(arena, &.{ repo_root, rel, "build.zig.zon" }))) {
+            try modules.put(rel, {});
         }
     }
 

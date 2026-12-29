@@ -4,7 +4,7 @@ How the firmware is put together, from reset vector to `main()`.
 
 ## Layers
 
-<img src="diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/fw_* packages, hardware-neutral libs/if* seams, silicon/board libs/ra8_* drivers, and apps/ and examples/ consumers" width="100%">
+<img src="diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/{core,os,codecs,net,security}/ packages, hardware-neutral libs/core/if seams, silicon/board libs/{hal,drivers,boards}/ drivers, and examples/ consumers" width="100%">
 
 `fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
@@ -23,9 +23,9 @@ boundary mechanisms that carry traffic between them.
 
 ```
 examples/ek_ra8d2/<tier>/.../<app>/ one RA8D2 example per directory
-apps/board/stand_alone/<product>/ a proving product, structured as its own repo
-  apps/board/stand_alone/<product>/src/main.zig application entry
-  apps/board/stand_alone/<product>/src/*.zig    app-private implementations
+examples/<board>/<tier>/<app>/   board application or proving example
+  examples/<board>/<tier>/<app>/src/main.zig    application entry
+  examples/<board>/<tier>/<app>/src/*.zig       app-private implementations
   app.zon                          declarative firmware manifest
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
@@ -38,9 +38,9 @@ libs/hal/ra8_hal/                           RA8 HAL drivers, SoC register module
 libs/core/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
 libs/core/ra8_posix/                         host-side POSIX stream and filesystem adapters
 
-libs/ra8_board_<board>/            board-specific boot profiles and linker scripts
-  libs/ra8_board_<board>/src/boot/<profile>/   optional board boot profiles
-  libs/ra8_board_<board>/ld/linker_script.ld
+libs/boards/ra8_board_<board>/     board-specific boot profiles and linker scripts
+  libs/boards/ra8_board_<board>/src/boot/<profile>/ optional board boot profiles
+  libs/boards/ra8_board_<board>/ld/linker_script.ld
 
 libs/                         the standard library -- see libs/README.md
 ```
@@ -68,7 +68,7 @@ wiring lives in `build/`, so the per-app manifest only declares metadata and dep
 }
 ```
 
-First-party Zig packages live strictly in-tree under `libs/` and `apps/shared_libs/`
+First-party Zig packages live strictly in-tree under `libs/<domain>/`
 in `bsikar/ra8-firmware` and are wired via `build.zig.zon` and direct `@import`s.
 `cross_image.zig` links the selected app's sources, the boot files, and the linker script
 (the app-local copy if present, else the board's) and the `ra8_*` libraries,
@@ -108,8 +108,8 @@ forwards to `ra8_exception_report()` for a full SCB dump.
 `fw_core` defines the vtables a driver injects through --
 `ra8_pin_interface_t`, `ra8_time_interface_t` and `ra8_error_interface_t`,
 with production instances
-`g_ra8_gpio_pin_interface`, `g_ra8_time_interface_systick` and
-`g_ra8_error_sink_log`. A driver that wants to be unit-testable takes them in
+`default_pin_interface` (`libs/hal/ra8_hal/src/gpio.zig`), SysTick time
+interfaces, and `ErrorSink` (`libs/core/fw_core/src/di.zig`). A driver that wants to be unit-testable takes them in
 its `init()` config and calls through the vtable rather than reaching for a
 global; tests plug in mocks that record every call.
 

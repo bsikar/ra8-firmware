@@ -21,6 +21,6 @@ software-only static library with no hardware-accelerator dispatch, configured
 for an external RNG.
 
 **The RNG shim is test-only.** the deterministic test RNG shim supplies a deterministic RNG
-and an `mbedtls_ms_time` purely so `psa_crypto_init` succeeds; the KAT
+and a stub millisecond clock callback purely so `psa_crypto_init` succeeds; the KAT
 operations draw no randomness, so this is sound here and nowhere else. A
 production build needs a real entropy source.

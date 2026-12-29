@@ -125,7 +125,7 @@ tail below the first `test` block must be non-`pub`. Do not keep dead flat
 
 - **Hosted tools and tests (`tools/`, `tests/`):** Standard Zig `pub fn main(...)`
   or `test "..."` blocks.
-- **Freestanding firmware (`examples/`, `apps/board/`):** Bare-metal entry
+- **Freestanding firmware (`examples/`):** Bare-metal entry
   reached from `Reset_Handler` in `libs/hal/ra8_hal/src/boot/vector_table.zig` (which
   invokes `SystemInit`, copies `.data`, zeroes `.bss`, and calls `main`).
 
@@ -159,7 +159,7 @@ Chapters and page ranges should match `docs/reference/CHAPTER_MAP.md`.
   semantics.
 - **Interface Segregation (I):** Keep narrow ops interfaces (separate read,
   write, configure) instead of monolithic dispatchers.
-- **Dependency Inversion (D):** Portable `libs/fw_*` modules depend on
+- **Dependency Inversion (D):** Portable `fw_*` modules under `libs/` depend on
   abstractions in `libs/core/if/` rather than concrete `libs/hal/ra8_hal/` peripherals.
 
 ## NASA Power of 10

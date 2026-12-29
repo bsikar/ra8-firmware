@@ -30,7 +30,7 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `core/` | Core library unit tests: `fw_core`, memory arenas, ring buffers, math, timestamping, error reporting, and task scheduler tests. |
 | `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `ra8_fs/` a gzipped exFAT image, and `ahem.ttf` font fixtures. |
 | `fuzz/` | Fuzz harnesses under `src/` (`fuzz_*.zig`) and seed corpora under `corpus/`; `scripts/checks/run_fuzz.sh` drives local runs. |
-| `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `ra8_emulator` and compared by `scripts/gen/ereader_golden.py` (invoked via `scripts/emu/smoke.sh ereader_ui`). |
+| `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `ra8_emulator` and compared by `tools/ra8_gen/src/ereader_golden.zig` (`zig build gen-tool && ./zig-out/bin/ra8_gen ereader-golden check`). |
 | `graphics/` | Graphics subsystem and display pipeline unit tests: GLCDC display controller, DRW2D vector accelerator, E-Ink refresh, and pixel format transforms. |
 | `if/` | Host vectors for the `libs/core/if` intent ports (clock, PWM, timer): each port is tested through a fake binding and against its RA8 adapter (`*_ra8.zig`). |
 | `hal/` | Hardware Abstraction Layer peripheral tests: GPIO, Timer, RTC, WDT, SPI, I2C, SCI, DMAC, DTC, CAC, and POEG. |

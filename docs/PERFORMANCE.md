@@ -7,7 +7,7 @@ recipe reads it, and refuses to run when a `tests/bench/src/bench_*.zig` is not 
 it, so a harness cannot be added and then silently skipped.
 
 `test_ra8_bench_output`, the deterministic CSV golden, is not a benchmark and is
-not run by that recipe. It is an ordinary ctest case, picked up by the
+not run by that recipe. It is run via `zig build host-tests` / `zig test`, picked up by the
 `tests/build.zig` (`-Dsuite=bench`), so it runs in the
 normal host test flow with `RA8_BENCH=OFF`; the bench build
 reuses that target rather than declaring its own.

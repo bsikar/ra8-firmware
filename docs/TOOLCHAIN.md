@@ -50,8 +50,7 @@ parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
   (`scripts/checks/check_language_ledger.py`). `arm-none-eabi-gcc`,
   `.clang-format`, `.clangd`, `gcovr`, and `libunicorn` are retired;
   `ra8-emulator` is a standalone pure-Zig repo (`bsikar/ra8-emulator`) pinned
-  by commit SHA in `ci/ci-config.json` and resolved by
-  `scripts/emu/resolve_emulator.sh`.
+  in `tools/eil_harness/build.zig.zon` and run via `zig build eil`.
 - **Managed tools over SSH:** Fleet Linux hosts prepend
   `/opt/ra8-python-tools/bin` in login profiles; invoke managed tools over SSH
   with `/bin/bash -p -lc "<cmd>"`.

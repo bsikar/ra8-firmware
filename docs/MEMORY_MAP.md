@@ -22,7 +22,7 @@ Anything not grounded in the codebase is intentionally omitted.
 | MRAM (code)   | `0x02000000` | 1 MiB           | Non-volatile code + rodata + vectors + OFS   | `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`MRAM`) |
 | Factory cal   | `0x02C1EDA0` | (TSN cal block) | TSN factory-calibration data window          | `libs/hal/ra8_hal/src/regs/tsn.zig`      |
 | DTCM          | `0x20000000` | 64 KiB          | Cortex-M85 data tightly-coupled mem          | `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`DTCM`) |
-| SRAM (ECC)    | `0x22000000` | 1664 KiB        | Main SRAM, ECC-protected, secure alias       | `libs/ra8_target_model/src/`; `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SRAM`, the low 1024 KiB less the 256-byte NOINIT carve-out) |
+| SRAM (ECC)    | `0x22000000` | 1664 KiB        | Main SRAM, ECC-protected, secure alias       | `libs/hal/ra8_hal/src/regs/sram.zig`; `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SRAM`, the low 1024 KiB less the 256-byte NOINIT carve-out) |
 | SRAM NS alias | `0x22100000` | 640 KiB         | Non-secure single-image alias of SRAM        | `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_SRAM`) |
 | MRAM NS alias | `0x02080000` | 512 KiB         | Non-secure single-image alias of MRAM        | `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_MRAM`) |
 | External SDRAM| `0x68000000` | 64 MiB on EK    | Driven by SDRAMC, EK-RA8D2 v1 populates 64MB | `libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SDRAM`) |
@@ -46,8 +46,8 @@ Notes on the core memory layout:
   see `libs/hal/ra8_hal/src/internal/sdramc.zig`
   (`"sdramc_init (64 MiB @ 0x68000000)"`).
 - The xSPI / Octo-SPI memory-mapped (XIP) read windows are pinned as typed
-  constants in `libs/ra8_target_model/src/`: `k_ra8_mem_ospi_cs0_base =
-  0x80000000` and `k_ra8_mem_ospi_cs1_base = 0x90000000`. The board layer
+  constants (formerly in `ra8_target_model`): OSPI CS0 XIP base `0x80000000`
+  and CS1 XIP base `0x90000000`. The board layer
   names the populated part at CS0 (`k_ra8_board_xspi_flash_base` in
   `libs/boards/ra8_board_ek_ra8d2/src/`). The xSPI
   register windows (`0x40268000` / `0x40268400`) are separate and live in

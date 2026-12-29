@@ -6,7 +6,7 @@ documents the qualification basis for external components used by this project.
 ## External Components
 
 No external C/C++ packages are linked into the RA8 firmware image. All runtime
-stacks under `libs/` and `apps/shared_libs/` are first-party MIT-licensed Zig.
+stacks under `libs/` are first-party MIT-licensed Zig.
 
 Two external components are tracked with `scope: excluded` (not linked into the
 RA8 firmware image):

@@ -25,8 +25,8 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
   2. A native `std.testing.fuzz({}, one, .{ .corpus = &seeds })` block (runs
      under `zig build host-tests -Dsuite=fuzz --fuzz[=limit]`).
 - **App-local fuzz targets:** Additional app-local Zig fuzz suites wired under
-  `-Dsuite=fuzz` live in `apps/shared_libs/` (`fuzz_unarch_{gzip,tar,xz}`,
-  `fuzz_epub`, `fuzz_jof`, `fuzz_jof_produce`, `fuzz_reflow_xml`).
+  `-Dsuite=fuzz` live in `libs/codecs/fw_unarch/tests/` (`fuzz_unarch_{gzip,tar,xz}`);
+  e-reader fuzzers (`fuzz_epub`, `fuzz_jof`, `fuzz_jof_produce`, `fuzz_reflow_xml`) moved to `bsikar/ra8-dap-ereader`.
 
 ## Registered Targets (`tests/fuzz/tests/`)
 

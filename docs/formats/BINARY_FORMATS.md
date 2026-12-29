@@ -155,7 +155,7 @@ format:
 1. Update the authoritative parser constants and structs in `libs/`.
 2. Update the specification page here (including rationale and failure modes).
 3. Update the producer tool (`tools/vela`, `libs/os/fw_app/tools/fwapp_pack.zig`,
-   or `scripts/secrets/rot_sign.py`) and host unit/fuzz tests in the same commit.
+   or `zig build dfu-tool && ./zig-out/bin/ra8_dfu_tool rot-sign`) and host unit/fuzz tests in the same commit.
 
 @dot
 digraph fmt_layers {
