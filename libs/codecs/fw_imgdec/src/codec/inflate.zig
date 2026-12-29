@@ -158,6 +158,26 @@ fn reverseBits(val: u32, len: u5) usize {
     return @intCast(out);
 }
 
+const fixed_litlen_table: HuffTable = blk: {
+    @setEvalBranchQuota(50000);
+    var lit_lens: [288]u8 = undefined;
+    for (0..144) |i| lit_lens[i] = 8;
+    for (144..256) |i| lit_lens[i] = 9;
+    for (256..280) |i| lit_lens[i] = 7;
+    for (280..288) |i| lit_lens[i] = 8;
+    var tbl: HuffTable = .{};
+    tbl.build(&lit_lens, false) catch unreachable;
+    break :blk tbl;
+};
+
+const fixed_dist_table: HuffTable = blk: {
+    @setEvalBranchQuota(10000);
+    const dist_lens: [32]u8 = @splat(5);
+    var tbl: HuffTable = .{};
+    tbl.build(&dist_lens, false) catch unreachable;
+    break :blk tbl;
+};
+
 const BlockMode = enum(u8) {
     block_header,
     stored,
@@ -193,6 +213,7 @@ pub const Inflater = struct {
     match_rem: u16 = 0,
     match_dist: u16 = 0,
 
+    use_fixed: bool = false,
     litlen: HuffTable = .{},
     dist: HuffTable = .{},
     codelen: HuffTable = .{},
@@ -339,19 +360,6 @@ pub const Inflater = struct {
         return error.CorruptData;
     }
 
-    fn loadFixedTables(self: *Inflater) DecodeError!void {
-        var lit_lens: [288]u8 = undefined;
-        @memset(lit_lens[0..144], 8);
-        @memset(lit_lens[144..256], 9);
-        @memset(lit_lens[256..280], 7);
-        @memset(lit_lens[280..288], 8);
-        try self.litlen.build(&lit_lens, false);
-
-        var dist_lens: [32]u8 = undefined;
-        @memset(&dist_lens, 5);
-        try self.dist.build(&dist_lens, false);
-    }
-
     fn loadDynamicTables(self: *Inflater) DecodeError!void {
         const hlit: usize = (try self.readBits(5)) + 257;
         const hdist: usize = (try self.readBits(5)) + 1;
@@ -409,6 +417,40 @@ pub const Inflater = struct {
         self.total_out += 1;
     }
 
+    fn pushWindowSlice(self: *Inflater, src: []const u8) void {
+        const win_len = self.window.len;
+        if (src.len >= win_len) {
+            @memcpy(self.window, src[src.len - win_len ..]);
+            self.win_pos = 0;
+        } else {
+            const first = @min(src.len, win_len - self.win_pos);
+            @memcpy(self.window[self.win_pos .. self.win_pos + first], src[0..first]);
+            const rest = src.len - first;
+            if (rest > 0) {
+                @memcpy(self.window[0..rest], src[first..]);
+            }
+            self.win_pos = (self.win_pos + src.len) & self.win_mask;
+        }
+        self.total_out += src.len;
+    }
+
+    fn fillWindowByte(self: *Inflater, b: u8, count: usize) void {
+        const win_len = self.window.len;
+        if (count >= win_len) {
+            @memset(self.window, b);
+            self.win_pos = 0;
+        } else {
+            const first = @min(count, win_len - self.win_pos);
+            @memset(self.window[self.win_pos .. self.win_pos + first], b);
+            const rest = count - first;
+            if (rest > 0) {
+                @memset(self.window[0..rest], b);
+            }
+            self.win_pos = (self.win_pos + count) & self.win_mask;
+        }
+        self.total_out += count;
+    }
+
     fn updateAdler(self: *Inflater, bytes: []const u8) void {
         if (!self.is_zlib or !self.verify_adler32 or bytes.len == 0) return;
         const mod: u32 = 65521;
@@ -454,11 +496,12 @@ pub const Inflater = struct {
                             self.mode = .stored;
                         },
                         1 => {
-                            try self.loadFixedTables();
+                            self.use_fixed = true;
                             self.mode = .huffman;
                         },
                         2 => {
                             try self.loadDynamicTables();
+                            self.use_fixed = false;
                             self.mode = .huffman;
                         },
                         else => return error.CorruptData,
@@ -478,8 +521,10 @@ pub const Inflater = struct {
                     }
                 },
                 .huffman => {
+                    const lit_tbl: *const HuffTable = if (self.use_fixed) &fixed_litlen_table else &self.litlen;
+                    const dist_tbl: *const HuffTable = if (self.use_fixed) &fixed_dist_table else &self.dist;
                     while (written < out.len) {
-                        const sym = try self.decodeSymbol(&self.litlen);
+                        const sym = try self.decodeSymbol(lit_tbl);
                         if (sym < 256) {
                             self.emitByte(out, &written, @intCast(sym));
                         } else if (sym == 256) {
@@ -493,7 +538,7 @@ pub const Inflater = struct {
                             const lextra = try self.readBits(len_extra[lidx]);
                             const length: u16 = len_base[lidx] + @as(u16, @intCast(lextra));
 
-                            const dsym = try self.decodeSymbol(&self.dist);
+                            const dsym = try self.decodeSymbol(dist_tbl);
                             if (dsym >= 30) return error.CorruptData;
                             const dextra = try self.readBits(dist_extra[dsym]);
                             const distance: u16 = dist_base[dsym] + @as(u16, @intCast(dextra));
@@ -510,11 +555,44 @@ pub const Inflater = struct {
                     }
                 },
                 .copy_match => {
-                    while (self.match_rem > 0 and written < out.len) {
-                        const src_idx = (self.win_pos +% self.window.len -% self.match_dist) & self.win_mask;
-                        const b = self.window[src_idx];
-                        self.emitByte(out, &written, b);
-                        self.match_rem -= 1;
+                    const todo = @min(@as(usize, self.match_rem), out.len - written);
+                    if (todo > 0) {
+                        const dist: usize = self.match_dist;
+                        const win_len = self.window.len;
+                        if (dist == 1) {
+                            const b = self.window[(self.win_pos +% win_len -% 1) & self.win_mask];
+                            @memset(out[written .. written + todo], b);
+                            self.fillWindowByte(b, todo);
+                        } else if (dist >= todo) {
+                            const src_start = (self.win_pos +% win_len -% dist) & self.win_mask;
+                            const first = @min(todo, win_len - src_start);
+                            @memcpy(out[written .. written + first], self.window[src_start .. src_start + first]);
+                            const rest = todo - first;
+                            if (rest > 0) {
+                                @memcpy(out[written + first .. written + todo], self.window[0..rest]);
+                            }
+                            self.pushWindowSlice(out[written .. written + todo]);
+                        } else {
+                            const src_start = (self.win_pos +% win_len -% dist) & self.win_mask;
+                            const first = @min(dist, win_len - src_start);
+                            @memcpy(out[written .. written + first], self.window[src_start .. src_start + first]);
+                            const rest = dist - first;
+                            if (rest > 0) {
+                                @memcpy(out[written + first .. written + dist], self.window[0..rest]);
+                            }
+                            var copied: usize = dist;
+                            while (copied < todo) {
+                                const chunk = @min(copied, todo - copied);
+                                @memcpy(
+                                    out[written + copied .. written + copied + chunk],
+                                    out[written .. written + chunk],
+                                );
+                                copied += chunk;
+                            }
+                            self.pushWindowSlice(out[written .. written + todo]);
+                        }
+                        written += todo;
+                        self.match_rem -= @intCast(todo);
                     }
                     if (self.match_rem == 0) {
                         self.mode = .huffman;
@@ -589,4 +667,97 @@ pub fn decompressZlib(
         total += n;
     }
     return total;
+}
+
+test "inflate copy_match fast paths handle dist=1, overlapping dist<len, and 256-byte window with len=258" {
+    // Emit a valid raw fixed-Huffman DEFLATE stream:
+    // literals 'A','B','C', match(len=258, dist=3) [overlapping > 256],
+    // literal 'Z', match(len=258, dist=1) [RLE > 256],
+    // match(len=25, dist=200) [non-overlapping across wrap], EOB.
+    var bitbuf: u64 = 0;
+    var bitcnt: u6 = 0;
+    var stream: [64]u8 = undefined;
+    var slen: usize = 0;
+
+    const pushBits = struct {
+        fn call(buf: *[64]u8, pos: *usize, bb: *u64, bc: *u6, val: u32, n: u6) void {
+            bb.* |= @as(u64, val) << bc.*;
+            bc.* += n;
+            while (bc.* >= 8) {
+                buf[pos.*] = @truncate(bb.*);
+                pos.* += 1;
+                bb.* >>= 8;
+                bc.* -= 8;
+            }
+        }
+        fn pushFixedLit(buf: *[64]u8, pos: *usize, bb: *u64, bc: *u6, sym: u16) void {
+            var code: u32 = 0;
+            var width: u6 = 0;
+            if (sym <= 143) {
+                code = 0x30 + sym;
+                width = 8;
+            } else if (sym <= 255) {
+                code = 0x190 + (sym - 144);
+                width = 9;
+            } else if (sym <= 279) {
+                code = sym - 256;
+                width = 7;
+            } else {
+                code = 0xC0 + (sym - 280);
+                width = 8;
+            }
+            const rev: u32 = @intCast(reverseBits(code, @intCast(width)));
+            call(buf, pos, bb, bc, rev, width);
+        }
+        fn pushFixedDist(buf: *[64]u8, pos: *usize, bb: *u64, bc: *u6, dsym: u5) void {
+            const rev: u32 = @intCast(reverseBits(dsym, 5));
+            call(buf, pos, bb, bc, rev, 5);
+        }
+    };
+
+    // BFINAL=1, BTYPE=01 (fixed Huffman)
+    pushBits.call(&stream, &slen, &bitbuf, &bitcnt, 0b011, 3);
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 'A');
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 'B');
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 'C');
+    // Match len=258 (sym 285, 0 extra), dist=3 (dsym 2, 0 extra)
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 285);
+    pushBits.pushFixedDist(&stream, &slen, &bitbuf, &bitcnt, 2);
+    // Literal 'Z'
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 'Z');
+    // Match len=258 (sym 285), dist=1 (dsym 0)
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 285);
+    pushBits.pushFixedDist(&stream, &slen, &bitbuf, &bitcnt, 0);
+    // Match len=25 (sym 270 -> base 23 + extra 2 in 2 bits), dist=200 (dsym 15 -> base 193 + extra 7 in 6 bits)
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 270);
+    pushBits.call(&stream, &slen, &bitbuf, &bitcnt, 2, 2);
+    pushBits.pushFixedDist(&stream, &slen, &bitbuf, &bitcnt, 15);
+    pushBits.call(&stream, &slen, &bitbuf, &bitcnt, 7, 6);
+    // EOB (sym 256)
+    pushBits.pushFixedLit(&stream, &slen, &bitbuf, &bitcnt, 256);
+    if (bitcnt > 0) {
+        stream[slen] = @truncate(bitbuf);
+        slen += 1;
+    }
+
+    var expected: [3 + 258 + 1 + 258 + 25]u8 = undefined;
+    expected[0] = 'A';
+    expected[1] = 'B';
+    expected[2] = 'C';
+    for (0..258) |i| expected[3 + i] = expected[i];
+    expected[261] = 'Z';
+    @memset(expected[262 .. 262 + 258], 'Z');
+    @memcpy(expected[520..545], expected[320..345]);
+
+    // Test with both a tight scratch (forces 256-byte window < 258 match!) and a full 64 KiB scratch.
+    for ([_]usize{ @sizeOf(Inflater) + 320, 48 * 1024 }) |cap| {
+        var backing: [48 * 1024]u8 align(16) = undefined;
+        var scratch = ScratchArena.init(backing[0..cap]);
+        var src = SliceSource{ .data = stream[0..slen] };
+        const inf = try Inflater.initRaw(&scratch, src.source());
+        var out: [expected.len]u8 = undefined;
+        try inf.readExact(&out);
+        try inf.finish();
+        try std.testing.expectEqualSlices(u8, &expected, &out);
+    }
 }

@@ -693,3 +693,101 @@ test "adversarial: dims.probe handles empty and 1-byte slices" {
     try std.testing.expectError(dims.Error.Protocol, dims.probe(&.{}));
     try std.testing.expectError(dims.Error.Protocol, dims.probe(&.{0xFF}));
 }
+
+test "per-MCU streaming encode matches rowToYcc+sampling and round-trips odd dimensions" {
+    const color = @import("color");
+    const sampling = @import("sampling");
+
+    const cases = [_]struct { w: u16, h: u16 }{
+        .{ .w = 1, .h = 1 },
+        .{ .w = 19, .h = 17 },
+        .{ .w = 33, .h = 15 },
+    };
+
+    var rgb: [33 * 17 * 3]u8 = undefined;
+    var jpeg_buf: [16384]u8 = undefined;
+    var decoded: [33 * 17 * 3]u8 = undefined;
+
+    for (cases) |tc| {
+        const px_bytes = @as(usize, tc.w) * @as(usize, tc.h) * 3;
+        for (0..tc.h) |y| {
+            for (0..tc.w) |x| {
+                const idx = (y * tc.w + x) * 3;
+                rgb[idx] = @intCast((x * 13 + y * 7) & 0xFF);
+                rgb[idx + 1] = @intCast((x * 5 + y * 19 + 40) & 0xFF);
+                rgb[idx + 2] = @intCast((x * 11 + y * 3 + 120) & 0xFF);
+            }
+        }
+
+        var out_len: u32 = 0;
+        const enc_rc = encode(rgb[0..px_bytes], tc.w, tc.h, 85, &jpeg_buf, &out_len);
+        try testing.expectEqual(@as(u16, 0), enc_rc);
+        try testing.expect(out_len > 20);
+
+        var dec_w: u16 = 0;
+        var dec_h: u16 = 0;
+        const dec_rc = decode(jpeg_buf[0..out_len], decoded[0..px_bytes], &dec_w, &dec_h);
+        try testing.expectEqual(@as(u16, 0), dec_rc);
+        try testing.expectEqual(tc.w, dec_w);
+        try testing.expectEqual(tc.h, dec_h);
+    }
+
+    // Verify per-MCU pixelToYcc + 2x2 chroma sum matches rowToYcc + sampling bit-for-bit on 19x17.
+    const w: usize = 19;
+    const h: usize = 17;
+    const pw: usize = 32;
+    var row_rgb: [pw * 3]u8 = undefined;
+    var ref_y: [16 * pw]i32 = undefined;
+    var ref_cb: [16 * pw]i32 = undefined;
+    var ref_cr: [16 * pw]i32 = undefined;
+    for (0..16) |row| {
+        const sy = @min(row, h - 1);
+        for (0..pw) |col| {
+            const sx = @min(col, w - 1);
+            const src_i = (sy * w + sx) * 3;
+            row_rgb[col * 3] = rgb[src_i];
+            row_rgb[col * 3 + 1] = rgb[src_i + 1];
+            row_rgb[col * 3 + 2] = rgb[src_i + 2];
+        }
+        color.rowToYcc(row_rgb[0 .. pw * 3], ref_y[row * pw ..][0..pw], ref_cb[row * pw ..][0..pw], ref_cr[row * pw ..][0..pw]);
+    }
+
+    var cb_sum: [64]u16 = @splat(0);
+    var cr_sum: [64]u16 = @splat(0);
+    for (0..2) |by| {
+        for (0..2) |bx| {
+            var got_y: [64]i32 = undefined;
+            var exp_y: [64]i32 = undefined;
+            sampling.luma(&ref_y, pw, 16, 16 + bx * 8, by * 8, &exp_y);
+            for (0..8) |r| {
+                const sy = @min(by * 8 + r, h - 1);
+                for (0..8) |c| {
+                    const sx = @min(16 + bx * 8 + c, w - 1);
+                    const from = (sy * w + sx) * 3;
+                    const px = color.pixelToYcc(rgb[from], rgb[from + 1], rgb[from + 2]);
+                    got_y[r * 8 + c] = px.y - spec.Block.level_offset;
+                    const ci = ((by * 4 + (r >> 1)) * 8) + (bx * 4) + (c >> 1);
+                    cb_sum[ci] += @intCast(px.cb);
+                    cr_sum[ci] += @intCast(px.cr);
+                }
+            }
+            try testing.expectEqualSlices(i32, &exp_y, &got_y);
+        }
+    }
+    var exp_cb: [64]i32 = undefined;
+    var exp_cr: [64]i32 = undefined;
+    sampling.chroma420(&ref_cb, pw, 16, 16, 0, &exp_cb);
+    sampling.chroma420(&ref_cr, pw, 16, 16, 0, &exp_cr);
+    for (0..64) |i| {
+        try testing.expectEqual(exp_cb[i], @as(i32, cb_sum[i] >> 2) - spec.Block.level_offset);
+        try testing.expectEqual(exp_cr[i], @as(i32, cr_sum[i] >> 2) - spec.Block.level_offset);
+    }
+
+    // Width exceeding max_width remains rejected.
+    var dummy_out: [64]u8 = undefined;
+    var dummy_len: u32 = 0;
+    try testing.expectEqual(
+        @backingInt(enc.Error.invalid_arg),
+        encodeCode(&rgb, @intCast(spec.Limits.max_width + 1), 1, 80, &dummy_out, dummy_out.len, &dummy_len),
+    );
+}

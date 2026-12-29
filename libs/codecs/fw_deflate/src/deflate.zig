@@ -98,6 +98,10 @@ pub const Deflater = struct {
     lit_freqs: [huffman.max_active_litlen_syms]u32 = @splat(0),
     dist_freqs: [huffman.max_active_dist_syms]u32 = @splat(0),
 
+    // Scratch buffers owned by Deflater to keep flushBlock/buildDynamicPlan off RTOS stacks.
+    dyn_plan: DynamicPlan = undefined,
+    huff_scratch: huffman.BuildScratch(huffman.max_active_litlen_syms) = undefined,
+
     // Persistent bit accumulator across streaming update/finish calls.
     bit_buf: u64 = 0,
     bit_count: u7 = 0,
@@ -367,11 +371,10 @@ pub const Deflater = struct {
         ) + 3;
 
         // Build candidate dynamic trees if mode allows dynamic.
-        var dyn_plan: DynamicPlan = undefined;
         var dyn_bits: usize = std.math.maxInt(usize);
         if (self.opts.block_mode == .auto or self.opts.block_mode == .dynamic_only) {
-            dyn_plan = buildDynamicPlan(&self.lit_freqs, &self.dist_freqs);
-            dyn_bits = dyn_plan.total_bits;
+            buildDynamicPlan(&self.lit_freqs, &self.dist_freqs, &self.dyn_plan, &self.huff_scratch);
+            dyn_bits = self.dyn_plan.total_bits;
         }
 
         const chosen: enum { stored, fixed, dynamic } = switch (self.opts.block_mode) {
@@ -392,15 +395,17 @@ pub const Deflater = struct {
         switch (chosen) {
             .stored => try emitStoredBlock(bw, raw, final_bit),
             .fixed => {
-                var lit_codes: [huffman.max_litlen_syms]u16 = undefined;
-                var dist_codes: [huffman.max_dist_syms]u16 = undefined;
-                huffman.assignCanonicalCodes(huffman.max_code_bits, &huffman.fixed_litlen_lengths, &lit_codes);
-                huffman.assignCanonicalCodes(huffman.max_code_bits, &huffman.fixed_dist_lengths, &dist_codes);
-
                 try bw.writeBits(final_bit | (1 << 1), 3);
-                try self.emitTokens(bw, &lit_codes, &huffman.fixed_litlen_lengths, &dist_codes, &huffman.fixed_dist_lengths);
+                try self.emitTokens(
+                    bw,
+                    &huffman.fixed_litlen_codes,
+                    &huffman.fixed_litlen_lengths,
+                    &huffman.fixed_dist_codes,
+                    &huffman.fixed_dist_lengths,
+                );
             },
             .dynamic => {
+                const dyn_plan = &self.dyn_plan;
                 var lit_codes: [huffman.max_active_litlen_syms]u16 = undefined;
                 var dist_codes: [huffman.max_active_dist_syms]u16 = undefined;
                 var cl_codes: [huffman.max_cl_syms]u16 = undefined;
@@ -542,10 +547,32 @@ const DynamicPlan = struct {
     total_bits: usize,
 };
 
-fn buildDynamicPlan(lit_freqs: []const u32, dist_freqs: []const u32) DynamicPlan {
-    var plan: DynamicPlan = undefined;
-    huffman.buildCodeLengths(huffman.max_active_litlen_syms, lit_freqs, &plan.lit_lens, huffman.max_code_bits);
-    huffman.buildCodeLengths(huffman.max_active_dist_syms, dist_freqs, &plan.dist_lens, huffman.max_code_bits);
+inline fn planLenAt(plan: *const DynamicPlan, idx: usize) u8 {
+    return if (idx < plan.hlit) plan.lit_lens[idx] else plan.dist_lens[idx - plan.hlit];
+}
+
+fn buildDynamicPlan(
+    lit_freqs: []const u32,
+    dist_freqs: []const u32,
+    plan: *DynamicPlan,
+    scratch: *huffman.BuildScratch(huffman.max_active_litlen_syms),
+) void {
+    huffman.buildCodeLengthsWithScratch(
+        lit_freqs,
+        &plan.lit_lens,
+        huffman.max_code_bits,
+        &scratch.active_sym,
+        &scratch.active_freq,
+        &scratch.int_node,
+    );
+    huffman.buildCodeLengthsWithScratch(
+        dist_freqs,
+        &plan.dist_lens,
+        huffman.max_code_bits,
+        &scratch.active_sym,
+        &scratch.active_freq,
+        &scratch.int_node,
+    );
 
     // Ensure at least one valid distance code for maximum decoder compatibility.
     var any_dist = false;
@@ -564,19 +591,16 @@ fn buildDynamicPlan(lit_freqs: []const u32, dist_freqs: []const u32) DynamicPlan
     plan.hlit = hlit;
     plan.hdist = hdist;
 
-    // Concatenate lit_lens[0..hlit] ++ dist_lens[0..hdist] and RLE-encode.
-    var combined: [huffman.max_active_litlen_syms + huffman.max_active_dist_syms]u8 = undefined;
-    @memcpy(combined[0..hlit], plan.lit_lens[0..hlit]);
-    @memcpy(combined[hlit .. hlit + hdist], plan.dist_lens[0..hdist]);
+    // RLE-encode lit_lens[0..hlit] ++ dist_lens[0..hdist] directly without a stack copy.
     const total_lens = hlit + hdist;
 
     var cl_freqs: [huffman.max_cl_syms]u32 = @splat(0);
     var rle_count: usize = 0;
     var i: usize = 0;
     while (i < total_lens) {
-        const val = combined[i];
+        const val = planLenAt(plan, i);
         var run: usize = 1;
-        while (i + run < total_lens and combined[i + run] == val) : (run += 1) {}
+        while (i + run < total_lens and planLenAt(plan, i + run) == val) : (run += 1) {}
         i += run;
 
         if (val == 0) {
@@ -626,7 +650,14 @@ fn buildDynamicPlan(lit_freqs: []const u32, dist_freqs: []const u32) DynamicPlan
     }
     plan.rle_count = rle_count;
 
-    huffman.buildCodeLengths(huffman.max_cl_syms, &cl_freqs, &plan.cl_lens, huffman.max_cl_bits);
+    huffman.buildCodeLengthsWithScratch(
+        &cl_freqs,
+        &plan.cl_lens,
+        huffman.max_cl_bits,
+        &scratch.active_sym,
+        &scratch.active_freq,
+        &scratch.int_node,
+    );
 
     var hclen: usize = huffman.max_cl_syms;
     while (hclen > 4 and plan.cl_lens[huffman.cl_order[hclen - 1]] == 0) : (hclen -= 1) {}
@@ -645,7 +676,6 @@ fn buildDynamicPlan(lit_freqs: []const u32, dist_freqs: []const u32) DynamicPlan
     }
 
     plan.total_bits = header_bits + computeHuffmanCost(lit_freqs, dist_freqs, &plan.lit_lens, &plan.dist_lens);
-    return plan;
 }
 
 /// Conservative upper bound on raw DEFLATE output size for `src_len` input bytes.
