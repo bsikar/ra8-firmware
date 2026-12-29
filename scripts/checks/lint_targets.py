@@ -50,8 +50,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Vendored SOUP and generated tables. Matches the CLAUDE.md exemption list and
 # the sibling gates' EXCLUDE_FRAGMENTS.
 EXCLUDED_PREFIXES = (
-    "libs/third_party/",
-    "apps/shared_libs/third_party/",
     "libs/os/fw_fonts/",
     "tools/vela/generated/",
 )

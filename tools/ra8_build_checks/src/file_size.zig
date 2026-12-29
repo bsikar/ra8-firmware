@@ -11,7 +11,7 @@
 const std = @import("std");
 
 pub const threshold_lines: usize = 1000;
-const head_scan_lines: usize = 30;
+const head_scan_lines: usize = 40;
 
 pub fn isCheckedPath(rel_path: []const u8) bool {
     const exts = [_][]const u8{ ".c", ".h", ".cpp", ".hpp", ".cc", ".S", ".s", ".zig", ".py", ".sh" };
@@ -21,38 +21,69 @@ pub fn isCheckedPath(rel_path: []const u8) bool {
     return false;
 }
 
-const Grandfathered = struct { path: []const u8, max_lines: usize };
-const legacy_ratchet = [_]Grandfathered{
-    .{ .path = "libs/core/fw_fs/tests/check.zig", .max_lines = 1133 },
-    .{ .path = "tests/zig_build_graph/build_graph.zig", .max_lines = 1125 },
-    .{ .path = "libs/os/fw_ota/tests/orchestration.zig", .max_lines = 1050 },
-    .{ .path = "scripts/checks/check_freestanding_runtime.py", .max_lines = 1060 },
+// Aligned with scripts/checks/lint_targets.py (BUILD_TREE_ROOTS & TOOL_OUTPUT_DIR_NAMES).
+const build_tree_roots = [_][]const u8{
+    "docs",
+    "examples",
+    "local-poc",
+    "tests",
+    "tools",
+    "apps",
 };
 
-fn capFor(rel_path: []const u8) usize {
-    for (legacy_ratchet) |entry| {
-        if (std.mem.eql(u8, rel_path, entry.path)) return entry.max_lines;
+const tool_output_dir_names = [_][]const u8{
+    ".zig-cache",
+    "CMakeFiles",
+    "_deps",
+    "__pycache__",
+    "node_modules",
+};
+
+const ignored_prefixes = [_][]const u8{
+    "libs/os/fw_fonts/",
+    "tools/vela/generated/",
+    "zig-pkg/",
+    "zig-out/",
+    ".git/",
+};
+
+fn isBuildDirName(name: []const u8) bool {
+    return std.mem.eql(u8, name, "build") or
+        std.mem.startsWith(u8, name, "build-") or
+        std.mem.startsWith(u8, name, "build_") or
+        std.mem.startsWith(u8, name, "cmake-build-");
+}
+
+fn containsStr(haystack: []const []const u8, needle: []const u8) bool {
+    for (haystack) |item| {
+        if (std.mem.eql(u8, item, needle)) return true;
     }
-    return threshold_lines;
+    return false;
+}
+
+fn isBuildOutput(rel_path: []const u8) bool {
+    var it = std.mem.splitAny(u8, rel_path, "/\\");
+    const first = it.next() orelse return false;
+    var curr = first;
+    var index: usize = 0;
+    while (it.next()) |next| {
+        // Only inspect directory components (next != null means curr is not the basename).
+        if (containsStr(&tool_output_dir_names, curr)) return true;
+        if (index == 0 and (std.mem.startsWith(u8, curr, "build-") or
+            std.mem.startsWith(u8, curr, "build_") or
+            std.mem.startsWith(u8, curr, "cmake-build-"))) return true;
+        if (index > 0 and isBuildDirName(curr) and containsStr(&build_tree_roots, first)) return true;
+        curr = next;
+        index += 1;
+    }
+    return false;
 }
 
 pub fn isVendoredOrIgnored(rel_path: []const u8) bool {
-    const skips = [_][]const u8{
-        "third_party/",
-        "/third_party/",
-        "libs/os/fw_fonts/",
-        "tools/vela/generated/",
-        "zig-pkg/",
-        ".zig-cache/",
-        "zig-out/",
-        ".git/",
-        "/build/",
-        "/build-",
-    };
-    for (skips) |s| {
-        if (std.mem.indexOf(u8, rel_path, s) != null) return true;
+    for (ignored_prefixes) |prefix| {
+        if (std.mem.startsWith(u8, rel_path, prefix)) return true;
     }
-    return false;
+    return isBuildOutput(rel_path);
 }
 
 fn stripOneCr(raw: []const u8) []const u8 {
@@ -115,7 +146,7 @@ pub fn countZigProductionLines(content: []const u8) ZigCount {
             var tail_it = it;
             while (tail_it.next()) |tail_raw| {
                 const tail_line = stripOneCr(tail_raw);
-                if (std.mem.startsWith(u8, tail_line, "pub ")) {
+                if (std.mem.startsWith(u8, tail_line, "pub ") or std.mem.startsWith(u8, tail_line, "pub\t")) {
                     return .{ .lines = countLines(content), .pub_below_first_test = true };
                 }
             }
@@ -156,11 +187,11 @@ pub fn checkContentDetailed(rel_path: []const u8, content: []const u8) ?CheckIss
     if (std.mem.endsWith(u8, rel_path, ".zig")) {
         const z = countZigProductionLines(content);
         if (z.pub_below_first_test) return .{ .pub_below_first_test = z.lines };
-        if (z.lines > capFor(rel_path)) return .{ .over_cap = z.lines };
+        if (z.lines > threshold_lines) return .{ .over_cap = z.lines };
         return null;
     }
     const n = countLines(content);
-    if (n > capFor(rel_path)) return .{ .over_cap = n };
+    if (n > threshold_lines) return .{ .over_cap = n };
     return null;
 }
 
@@ -193,7 +224,7 @@ pub fn runRepo(
         if (checkContentDetailed(entry.path, content)) |issue| {
             switch (issue) {
                 .pub_below_first_test => try err.print("file-size: {s}: pub declaration below first test block\n", .{entry.path}),
-                .over_cap => |n| try err.print("file-size: {s}: {d} lines (cap {d})\n", .{ entry.path, n, capFor(entry.path) }),
+                .over_cap => |n| try err.print("file-size: {s}: {d} lines (cap {d})\n", .{ entry.path, n, threshold_lines }),
             }
             violations += 1;
         }
@@ -264,4 +295,46 @@ test "production test-at-line-1 returns zero production lines" {
     const r = countZigProductionLines(src);
     try std.testing.expectEqual(@as(usize, 0), r.lines);
     try std.testing.expect(!r.pub_below_first_test);
+}
+
+test "anchored build directory skips match lint_targets.py" {
+    try std.testing.expect(!isVendoredOrIgnored("scripts/build/foo.sh"));
+    try std.testing.expect(!isVendoredOrIgnored("scripts/builders/foo.sh"));
+    try std.testing.expect(!isVendoredOrIgnored("libs/foo/build/bar.zig"));
+    try std.testing.expect(isVendoredOrIgnored("examples/app/build/foo.zig"));
+    try std.testing.expect(isVendoredOrIgnored("tools/x/build-out/a.py"));
+    try std.testing.expect(isVendoredOrIgnored("tests/build-cov/x.zig"));
+    try std.testing.expect(isVendoredOrIgnored("build-linux/x.zig"));
+    try std.testing.expect(isVendoredOrIgnored("libs/foo/.zig-cache/x.zig"));
+    try std.testing.expect(isVendoredOrIgnored("libs/os/fw_fonts/font.zig"));
+    try std.testing.expect(isVendoredOrIgnored("tools/vela/generated/out.zig"));
+}
+
+test "pub tab below first test block is rejected and head scan is 40 lines" {
+    const bad = "const a: u32 = 1;\ntest \"first\" {}\npub\tfn leaked() void {}\n";
+    const r = countZigProductionLines(bad);
+    try std.testing.expect(r.pub_below_first_test);
+
+    const waiver = "# FILE-SIZE-OK: justified\n";
+    var buf40: [39 * 4 + waiver.len + 4]u8 = undefined;
+    var pos: usize = 0;
+    for (0..39) |_| {
+        @memcpy(buf40[pos .. pos + 4], "# x\n");
+        pos += 4;
+    }
+    @memcpy(buf40[pos .. pos + waiver.len], waiver);
+    pos += waiver.len;
+    @memcpy(buf40[pos .. pos + 4], "x\nx\n");
+    try std.testing.expect(hasHeadWaiver(&buf40));
+
+    var buf41: [40 * 4 + waiver.len + 4]u8 = undefined;
+    pos = 0;
+    for (0..40) |_| {
+        @memcpy(buf41[pos .. pos + 4], "# x\n");
+        pos += 4;
+    }
+    @memcpy(buf41[pos .. pos + waiver.len], waiver);
+    pos += waiver.len;
+    @memcpy(buf41[pos .. pos + 4], "x\nx\n");
+    try std.testing.expect(!hasHeadWaiver(&buf41));
 }
