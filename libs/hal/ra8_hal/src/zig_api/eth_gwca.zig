@@ -11,7 +11,7 @@ pub const Desc = q.Desc;
 pub const ExtDesc = q.ExtDesc;
 pub const QueueCfg = q.QueueCfg;
 pub const DefaultState = r.DefaultState;
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 pub const step_ok_1: u32 = 1;
 pub const step_ok_2: u32 = 2;

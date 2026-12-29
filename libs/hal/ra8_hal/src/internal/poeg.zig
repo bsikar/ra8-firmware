@@ -35,7 +35,7 @@ pub const Cfg = extern struct {
 };
 
 /// `ra8_poeg_event_fn_t`.
-pub const Handler = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+pub const Handler = ?*const fn (?*anyopaque, u32) void;
 
 pub const Slot = struct {
     handler: Handler = null,
@@ -265,7 +265,7 @@ test "stop entry and exit toggle module stop, range checked" {
 
 var seen_mask: u32 = 0;
 var seen_ctx: ?*anyopaque = null;
-fn record(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u32) void {
     seen_ctx = ctx;
     seen_mask = mask;
 }

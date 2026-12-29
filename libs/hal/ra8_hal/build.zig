@@ -449,7 +449,7 @@ fn addFpuLoweringCheck(b: *std.Build, test_step: *std.Build.Step) void {
     });
     const witness_src = b.addWriteFiles().add("fpu_probe_witness.zig",
         \\const probe = @import("fpu_probe");
-        \\export fn ra8_fpu_dp_madd_witness(a: f64, b: f64, c: f64) callconv(.c) f64 {
+        \\export fn ra8_fpu_dp_madd_witness(a: f64, b: f64, c: f64) f64 {
         \\    return probe.ra8_fpu_dp_madd(a, b, c);
         \\}
         \\

@@ -9,7 +9,7 @@ const acmphs = @import("internal/acmphs.zig");
 
 const tag = "ACMPHS";
 
-const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) void;
 
 pub const handler_slot = common.SharedVar(?EventFn, "__ra8_hal_acmphs_handler", null);
 pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_acmphs_handler_ctx", null);

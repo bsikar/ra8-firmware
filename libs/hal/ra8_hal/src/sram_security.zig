@@ -14,7 +14,7 @@ const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 
 /// `ra8_sram_error_fn_t`.
-const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void;
+const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void;
 
 inline fn ra8_sram_get_status(_p0: *sec.Status) u16 {
     const target = @import("sram.zig").ra8_sram_get_status;

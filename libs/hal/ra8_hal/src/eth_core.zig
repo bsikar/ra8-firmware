@@ -13,7 +13,7 @@ const tag: [:0]const u8 = "ETH";
 const ok = common.ok;
 const hosted = common.hosted;
 
-const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
     const target = @import("etha_life.zig").ra8_etha_set_mode;

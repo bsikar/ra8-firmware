@@ -18,7 +18,7 @@ comptime {
 }
 
 /// `ra8_eth_gwca_event_fn_t`.
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 /// Write `mask` to ICLR, then clear those bits in STS.
 pub fn clearStatus(regs: *volatile Regs, mask: u32) void {
@@ -41,7 +41,7 @@ var seen_mask: u32 = 0;
 var seen_ctx: ?*anyopaque = null;
 var calls: u32 = 0;
 
-fn record(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u32) void {
     seen_ctx = ctx;
     seen_mask = mask;
     calls += 1;

@@ -32,7 +32,7 @@ pub const EcmDevice = extern struct {
     mac_address: [mac_bytes]u8 = @splat(0),
 };
 
-pub const AttachFn = *const fn (?*anyopaque, *const EcmDevice) callconv(.c) void;
+pub const AttachFn = *const fn (?*anyopaque, *const EcmDevice) void;
 
 pub const State = struct {
     initialized: bool = false,

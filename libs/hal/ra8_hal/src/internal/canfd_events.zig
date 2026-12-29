@@ -17,7 +17,7 @@ comptime {
 }
 
 /// `ra8_canfd_event_fn_t`.
-pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, status_mask: u32) void;
 
 pub const Handler = struct {
     func: ?EventFn = null,
@@ -45,7 +45,7 @@ const ev = @This();
 
 const Seen = struct { channel: u8 = 0xFF, mask: u32 = 0, calls: u32 = 0 };
 
-fn record(ctx: ?*anyopaque, channel: u8, mask: u32) callconv(.c) void {
+fn record(ctx: ?*anyopaque, channel: u8, mask: u32) void {
     const raw = ctx orelse return;
     const seen: *Seen = @ptrCast(@alignCast(raw));
     seen.* = .{ .channel = channel, .mask = mask, .calls = seen.calls + 1 };

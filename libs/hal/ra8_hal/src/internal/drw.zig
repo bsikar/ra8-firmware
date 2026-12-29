@@ -196,7 +196,7 @@ pub const Gradient = extern struct {
     color2_argb8888: u32,
 };
 
-pub const EventFn = *const fn (?*anyopaque, u32) callconv(.c) void;
+pub const EventFn = *const fn (?*anyopaque, u32) void;
 
 pub fn rectBelowMin(min_dim: u16, width: u16, height: u16) bool {
     return (width < min_dim) or (height < min_dim);

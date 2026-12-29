@@ -11,8 +11,8 @@ const tag = "BLE";
 const ok = common.ok;
 const err_no_mem: u16 = 0x102;
 
-const EventFn = *const fn (ctx: ?*anyopaque, code: u8, params: [*]const u8, len: u8) callconv(.c) void;
-const AclFn = *const fn (ctx: ?*anyopaque, handle: u16, payload: [*]const u8, len: u16) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, code: u8, params: [*]const u8, len: u8) void;
+const AclFn = *const fn (ctx: ?*anyopaque, handle: u16, payload: [*]const u8, len: u16) void;
 
 pub const state_slot = common.SharedVar(ble.State, "__ra8_hal_ble_state", .{});
 pub const bound_slot = common.SharedVar(ble.Transport, "__ra8_hal_ble_bound", .{});

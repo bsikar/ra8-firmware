@@ -36,7 +36,7 @@ pub const Setup = extern struct {
     w_length: u16,
 };
 
-pub const SetupFn = *const fn (?*anyopaque, *const Setup) callconv(.c) u16;
+pub const SetupFn = *const fn (?*anyopaque, *const Setup) u16;
 
 const vendor_envelopes = [_]u8{ 0xC0, 0x40, 0xC1, 0x41, 0xC2, 0x42 };
 
@@ -300,14 +300,14 @@ test "recv checks pointers before state and reports the length" {
     try std.testing.expectEqual(@as(u16, 0), got);
 }
 
-fn okHandler(ctx: ?*anyopaque, _: *const pvnd.Setup) callconv(.c) u16 {
+fn okHandler(ctx: ?*anyopaque, _: *const pvnd.Setup) u16 {
     const raw = ctx orelse return codes.null_ptr;
     const n: *u32 = @ptrCast(@alignCast(raw));
     n.* += 1;
     return 0;
 }
 
-fn failHandler(_: ?*anyopaque, _: *const pvnd.Setup) callconv(.c) u16 {
+fn failHandler(_: ?*anyopaque, _: *const pvnd.Setup) u16 {
     return 0x107;
 }
 

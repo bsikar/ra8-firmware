@@ -7,7 +7,7 @@
 const power = @import("dotf_power.zig");
 
 /// `ra8_dotf_event_fn_t`.
-pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) void;
 
 /// Call `f(ctx, channel)` unless the channel is out of range or `f` is null.
 pub fn dispatch(f: ?EventFn, ctx: ?*anyopaque, channel: u8) void {
@@ -20,7 +20,7 @@ const test_sut = @This();
 
 const Seen = struct { calls: u32 = 0, channel: u8 = 0xFF };
 
-fn record(ctx: ?*anyopaque, channel: u8) callconv(.c) void {
+fn record(ctx: ?*anyopaque, channel: u8) void {
     const raw = ctx orelse return;
     const s: *Seen = @ptrCast(@alignCast(raw));
     s.calls += 1;

@@ -18,7 +18,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
 
         var state: ipc.DispatcherState = .{};
 
-        const IsrHandler = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+        const IsrHandler = *const fn (ctx: ?*anyopaque) void;
         inline fn ra8_isr_register(_p0: u16, _p1: ?IsrHandler, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
             const target = @import("../isr.zig").ra8_isr_register;
             const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
@@ -42,7 +42,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             pub const infoVal = common.Log(tag).infoVal;
         };
 
-        fn internalIpcIsr(ctx: ?*anyopaque) callconv(.c) void {
+        fn internalIpcIsr(ctx: ?*anyopaque) void {
             const unit: usize = @intFromPtr(ctx);
             if (unit >= ipc.nmi_unit_count) return;
             const base: u8 = @intCast(unit * 2);

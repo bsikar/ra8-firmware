@@ -44,7 +44,7 @@ pub const HmscDevice = extern struct {
     product_id: u16 = 0,
 };
 
-pub const AttachFn = *const fn (?*anyopaque, *const HmscDevice) callconv(.c) void;
+pub const AttachFn = *const fn (?*anyopaque, *const HmscDevice) void;
 
 pub const HmscState = extern struct {
     initialized: bool = false,

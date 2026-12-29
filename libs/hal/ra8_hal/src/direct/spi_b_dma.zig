@@ -36,7 +36,7 @@ const Hw = struct {
     pub const logErrorVal = common.Log(tag).logErrorVal;
 };
 
-fn rxComplete(ctx: ?*anyopaque) callconv(.c) void {
+fn rxComplete(ctx: ?*anyopaque) void {
     const rxc: *dma.RxCtx = @ptrCast(@alignCast(ctx orelse return));
     dma.finishRx(Hw{}, rxc);
 }

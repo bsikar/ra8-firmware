@@ -77,8 +77,8 @@ pub const mtcstop_req: u32 = 0x0000_0001;
 pub const mtcstop_outstand: u32 = 0x003F_0000;
 pub const mb_align_mask: u32 = 0x0000_007F;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
-pub const FrameFn = *const fn (ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
+pub const FrameFn = *const fn (ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) void;
 
 pub const Config = extern struct {
     input_fmt: u8,

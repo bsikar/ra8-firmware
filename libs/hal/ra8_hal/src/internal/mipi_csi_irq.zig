@@ -66,10 +66,10 @@ const ErrorReport = extern struct {
     raw_vcst: u32,
 };
 
-pub const EventFn = ?*const fn (ctx: ?*anyopaque, rxst: u32) callconv(.c) void;
-pub const LaneFn = ?*const fn (ctx: ?*anyopaque, lane: u8, dlst: u32) callconv(.c) void;
-pub const VcFn = ?*const fn (ctx: ?*anyopaque, vc: u8, vcst: u32) callconv(.c) void;
-pub const ErrorFn = ?*const fn (ctx: ?*anyopaque, report: *const ErrorReport) callconv(.c) void;
+pub const EventFn = ?*const fn (ctx: ?*anyopaque, rxst: u32) void;
+pub const LaneFn = ?*const fn (ctx: ?*anyopaque, lane: u8, dlst: u32) void;
+pub const VcFn = ?*const fn (ctx: ?*anyopaque, vc: u8, vcst: u32) void;
+pub const ErrorFn = ?*const fn (ctx: ?*anyopaque, report: *const ErrorReport) void;
 
 pub fn Handler(comptime F: type) type {
     return struct { f: F = null, ctx: ?*anyopaque = null };
@@ -248,7 +248,7 @@ const Rec = struct {
     last: irq.ErrorReport = .{ .vc = 0, .ecc_corrected = false, .ecc_two_bit_error = false, .crc_error = false, .raw_vcst = 0 },
 };
 
-fn onEvent(ctx: ?*anyopaque, v: u32) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, v: u32) void {
     const raw = ctx orelse return;
     const r: *Rec = @ptrCast(@alignCast(raw));
     if (r.calls >= r.vals.len) return;
@@ -256,7 +256,7 @@ fn onEvent(ctx: ?*anyopaque, v: u32) callconv(.c) void {
     r.calls += 1;
 }
 
-fn onPair(ctx: ?*anyopaque, id: u8, v: u32) callconv(.c) void {
+fn onPair(ctx: ?*anyopaque, id: u8, v: u32) void {
     const raw = ctx orelse return;
     const r: *Rec = @ptrCast(@alignCast(raw));
     if (r.calls >= r.vals.len) return;
@@ -265,7 +265,7 @@ fn onPair(ctx: ?*anyopaque, id: u8, v: u32) callconv(.c) void {
     r.calls += 1;
 }
 
-fn onError(ctx: ?*anyopaque, report: *const irq.ErrorReport) callconv(.c) void {
+fn onError(ctx: ?*anyopaque, report: *const irq.ErrorReport) void {
     const raw = ctx orelse return;
     const r: *Rec = @ptrCast(@alignCast(raw));
     r.last = report.*;

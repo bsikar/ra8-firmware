@@ -50,8 +50,8 @@ pub const DlmStatus = extern struct {
 };
 
 pub const DlmHw = extern struct {
-    read32: ?*const fn (?*anyopaque, usize) callconv(.c) u32,
-    write32: ?*const fn (?*anyopaque, usize, u32) callconv(.c) void,
+    read32: ?*const fn (?*anyopaque, usize) u32,
+    write32: ?*const fn (?*anyopaque, usize, u32) void,
     ctx: ?*anyopaque,
 };
 
@@ -137,7 +137,7 @@ const MockCtx = struct {
     write_fault: bool = false,
 };
 
-fn mockRead32(ctx: ?*anyopaque, addr: usize) callconv(.c) u32 {
+fn mockRead32(ctx: ?*anyopaque, addr: usize) u32 {
     const m: *const MockCtx = @ptrCast(@alignCast(ctx.?));
     if (addr == d.dlmmon_addr) return m.dlmmon;
     if (addr == d.dbgauth0_addr) return m.dbgauth0;
@@ -146,7 +146,7 @@ fn mockRead32(ctx: ?*anyopaque, addr: usize) callconv(.c) u32 {
     return 0;
 }
 
-fn mockWrite32(ctx: ?*anyopaque, addr: usize, val: u32) callconv(.c) void {
+fn mockWrite32(ctx: ?*anyopaque, addr: usize, val: u32) void {
     const m: *MockCtx = @ptrCast(@alignCast(ctx.?));
     if (addr == d.dbgauth0_addr and !m.write_fault) m.dbgauth0 = val;
 }

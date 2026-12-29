@@ -8,7 +8,7 @@ const gptp_mod = @import("../internal/eth_gptp.zig");
 const mfwd_mod = @import("../internal/eth_mfwd.zig");
 
 pub const coma = struct {
-    pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+    pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
     pub inline fn ra8_eth_coma_init() u16 {
         const target = @import("../eth_coma.zig").ra8_eth_coma_init;
@@ -128,7 +128,7 @@ pub const gptp = struct {
 };
 
 pub const mfwd = struct {
-    pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+    pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
     pub inline fn ra8_eth_mfwd_init() u16 {
         const target = @import("../eth_mfwd.zig").ra8_eth_mfwd_init;

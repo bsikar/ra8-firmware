@@ -179,7 +179,7 @@ fn captureFrame(state: *State, buffer: *const core.Buffer, out_frame: *core.Fram
 }
 
 /// Source vtable row: report the configured capture metadata.
-fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
+fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) u16 {
     const raw = ctx orelse return err.not_initialized;
     const info = out_info orelse return err.null_ptr;
     const state: *const State = @ptrCast(@alignCast(raw));
@@ -189,7 +189,7 @@ fn getInfo(ctx: ?*anyopaque, out_info: ?*core.Info) callconv(.c) u16 {
 }
 
 /// Source vtable row: capture one frame.
-fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) callconv(.c) u16 {
+fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Frame) u16 {
     const raw = ctx orelse return err.not_initialized;
     const span = buffer orelse return err.null_ptr;
     const out = out_frame orelse return err.null_ptr;
@@ -202,7 +202,7 @@ fn capture(ctx: ?*anyopaque, buffer: ?*const core.Buffer, out_frame: ?*core.Fram
 /// State is cleared only once the HAL confirms the release, so a refused
 /// deinit leaves a still-valid source rather than a handle pointing at a
 /// peripheral nobody owns.
-fn stop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn stop(ctx: ?*anyopaque) u16 {
     const raw = ctx orelse return err.not_initialized;
     const state: *State = @ptrCast(@alignCast(raw));
     if (!state.initialized) return err.not_initialized;
@@ -289,6 +289,6 @@ pub fn ra8_hal_cam_ceu_capture(
     state: ?*State,
     buffer: ?*const core.Buffer,
     out_frame: ?*core.Frame,
-) callconv(.c) u16 {
+) u16 {
     return capture(state, buffer, out_frame);
 }

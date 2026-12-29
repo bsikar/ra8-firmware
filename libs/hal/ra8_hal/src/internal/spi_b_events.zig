@@ -4,7 +4,7 @@
 //! SPI_B per-channel state and the SPEI report rule (RA8FW-894, was part of
 //! ra8_spi_b). Exports live in src/spi_b_events.zig.
 
-pub const CompleteFn = *const fn (ctx: ?*anyopaque, err_mask: u8) callconv(.c) void;
+pub const CompleteFn = *const fn (ctx: ?*anyopaque, err_mask: u8) void;
 
 /// Per-channel handler state; C never sees its layout.
 pub const State = extern struct {
@@ -27,7 +27,7 @@ var calls: u32 = 0;
 var last_mask: u8 = 0;
 var last_ctx: ?*anyopaque = null;
 
-fn record(ctx: ?*anyopaque, mask: u8) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u8) void {
     calls += 1;
     last_mask = mask;
     last_ctx = ctx;

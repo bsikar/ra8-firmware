@@ -7,7 +7,7 @@
 const common = @import("hal_common.zig");
 const flash = @import("internal/flash.zig");
 
-const Callback = *const fn (?*const anyopaque) callconv(.c) void;
+const Callback = *const fn (?*const anyopaque) void;
 
 /// ra8_flash_runtime_t.
 pub const Runtime = extern struct {

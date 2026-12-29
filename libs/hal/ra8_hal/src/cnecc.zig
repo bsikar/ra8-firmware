@@ -15,7 +15,7 @@ const invalid_arg = cn.codes.invalid_arg;
 const Hw = common.AbsMmio;
 
 const hw = Hw{};
-const IsrFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+const IsrFn = *const fn (ctx: ?*anyopaque) void;
 
 inline fn ra8_isr_register(_p0: u16, _p1: IsrFn, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
     const target = @import("isr.zig").ra8_isr_register;
@@ -213,7 +213,7 @@ pub fn ra8_cnecc_detach_isr() u16 {
     return ok;
 }
 
-fn cneccIsrHandler(ctx: ?*anyopaque) callconv(.c) void {
+fn cneccIsrHandler(ctx: ?*anyopaque) void {
     const instance: u8 = @truncate(@intFromPtr(ctx) & 0xFF);
     if (instance >= cn.count) return;
     const c = hw.read32(ctlAddr(instance));

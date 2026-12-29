@@ -85,7 +85,7 @@ pub const mstpc_bit_dsi: u5 = 10;
 pub const mstpc_bit_csi: u5 = 17;
 pub const lane_mask_default: u8 = (1 << 0) | (1 << 1) | (1 << 2);
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, event: u8, sfr: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, event: u8, sfr: u32) void;
 
 pub const Config = extern struct {
     mode: u8,

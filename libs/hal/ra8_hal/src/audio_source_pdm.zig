@@ -117,7 +117,7 @@ comptime {
 }
 
 /// `ra8_pdm_data_callback_t`.
-pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) callconv(.c) void;
+pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) void;
 
 pub const Hooks = struct {
     pdm_init: ?*const fn () u16 = null,
@@ -223,7 +223,7 @@ fn stateOf(ctx: *anyopaque) *PdmState {
     return @ptrCast(@alignCast(ctx));
 }
 
-fn pdmGetInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) callconv(.c) u16 {
+fn pdmGetInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) u16 {
     const context = ctx orelse return abi.err.not_initialized;
     const state = constStateOf(context);
     if (!state.initialized) return abi.err.not_initialized;
@@ -236,7 +236,7 @@ fn pdmCapture(
     ctx: ?*anyopaque,
     buffer: ?*const abi.Buffer,
     out_frame: ?*abi.Frame,
-) callconv(.c) u16 {
+) u16 {
     const context = ctx orelse return abi.err.not_initialized;
     const state = constStateOf(context);
     if (!state.initialized) return abi.err.not_initialized;
@@ -271,7 +271,7 @@ fn pdmCapture(
 
 /// FIFO span handler installed with the HAL. Runs in interrupt context and
 /// performs only bounded copies into the caller's assembly buffer.
-fn pdmStreamData(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) callconv(.c) void {
+fn pdmStreamData(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) void {
     const context = ctx orelse return;
     const state = stateOf(context);
     if (!state.streaming) return;
@@ -316,7 +316,7 @@ fn pdmStreamStart(
     buffer: ?*const abi.Buffer,
     callback: ?abi.FrameCallback,
     callback_ctx: ?*anyopaque,
-) callconv(.c) u16 {
+) u16 {
     const context = ctx orelse return abi.err.not_initialized;
     const state = stateOf(context);
     if (!state.initialized) return abi.err.not_initialized;
@@ -341,7 +341,7 @@ fn pdmStreamStart(
     return status;
 }
 
-fn pdmStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn pdmStop(ctx: ?*anyopaque) u16 {
     const context = ctx orelse return abi.err.not_initialized;
     const state = stateOf(context);
     if (!state.initialized) return abi.err.not_initialized;

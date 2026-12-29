@@ -123,7 +123,7 @@ pub const handle_words_rsa3072_priv: u32 = 196;
 pub const handle_words_rsa4096_priv: u32 = 260;
 
 pub const Config = extern struct { run_bist: bool };
-pub const EventFn = *const fn (ctx: ?*anyopaque, isr: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, isr: u32) void;
 
 pub const Handle = extern struct {
     alg: u32 = 0,

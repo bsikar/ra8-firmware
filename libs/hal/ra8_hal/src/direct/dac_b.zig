@@ -10,7 +10,7 @@ const dac = @import("../internal/dac_b.zig");
 const tag = "DAC_B";
 
 /// `ra8_dac_b_update_fn_t`.
-const UpdateFn = *const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
+const UpdateFn = *const fn (ctx: ?*anyopaque, channel: u8) void;
 
 pub const handler_slot = common.SharedVar(?UpdateFn, "__ra8_hal_direct_dac_b_handler", null);
 pub const handler_ctx_slot = common.SharedVar(?*anyopaque, "__ra8_hal_direct_dac_b_handler_ctx", null);

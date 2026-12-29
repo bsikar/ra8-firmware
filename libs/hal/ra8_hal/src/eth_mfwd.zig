@@ -18,7 +18,7 @@ const ra8_log_emit_error_val = common.logErrorVal;
 const mstp_eswm: u16 = (2 << 8) | 30;
 
 /// `ra8_eth_mfwd_event_fn_t`.
-const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 const tag = "ETHMFW";
 const window: mfwd.Window = .{};

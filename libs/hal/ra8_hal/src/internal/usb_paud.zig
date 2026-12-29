@@ -43,7 +43,7 @@ pub const Setup = extern struct {
     w_length: u16,
 };
 
-pub const SetupFn = *const fn (ctx: ?*anyopaque, setup: *const Setup) callconv(.c) u16;
+pub const SetupFn = *const fn (ctx: ?*anyopaque, setup: *const Setup) u16;
 
 pub const State = struct {
     initialized: bool = false,
@@ -306,7 +306,7 @@ test "set_format enforces rate, channel and sample-size bounds" {
     try std.testing.expectEqual(@as(u32, 8000), s.format.sample_rate_hz);
 }
 
-fn failCb(_: ?*anyopaque, _: *const pa.Setup) callconv(.c) u16 {
+fn failCb(_: ?*anyopaque, _: *const pa.Setup) u16 {
     return 0x104;
 }
 

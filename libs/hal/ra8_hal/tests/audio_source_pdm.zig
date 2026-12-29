@@ -168,7 +168,7 @@ var seen_frames: u32 = 0;
 var seen_last: abi.Frame = .{};
 var seen_ctx_token: ?*anyopaque = null;
 
-fn frameSink(ctx: ?*anyopaque, frame: ?*const abi.Frame) callconv(.c) void {
+fn frameSink(ctx: ?*anyopaque, frame: ?*const abi.Frame) void {
     seen_frames += 1;
     seen_ctx_token = ctx;
     if (frame) |view| seen_last = view.*;

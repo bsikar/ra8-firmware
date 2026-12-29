@@ -17,7 +17,7 @@ pub const ints_mask_all: u32 = 0xFFFF_FFFF;
 /// MSTPB16 (OSPI0 + DOTF0), MSTPB17 (OSPI1 + DOTF1).
 pub const mstp_ids = [_]u16{ (1 << 8) | 16, (1 << 8) | 17 };
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 /// C `ra8_xspi_state_t` (the C typedef went with ra8_xspi, RA8FW-868).
 pub const State = extern struct {
@@ -66,7 +66,7 @@ const Fake = struct {
 var seen: u32 = 0;
 var seen_ctx: ?*anyopaque = null;
 
-fn record(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u32) void {
     seen = mask;
     seen_ctx = ctx;
 }

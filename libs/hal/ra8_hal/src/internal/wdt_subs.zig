@@ -8,7 +8,7 @@
 const max_subs: u8 = 6;
 pub const legacy_slot: u8 = 0;
 
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u16) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u16) void;
 
 pub const Slot = struct {
     func: ?EventFn = null,
@@ -68,7 +68,7 @@ const subs = @This();
 var hits: [8]u16 = undefined;
 var hit_count: usize = 0;
 
-fn record(ctx: ?*anyopaque, mask: u16) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u16) void {
     const tagged: u16 = if (ctx) |c| @as(*u16, @ptrCast(@alignCast(c))).* else 0;
     hits[hit_count] = tagged | mask;
     hit_count += 1;

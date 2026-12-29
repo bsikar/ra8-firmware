@@ -247,11 +247,11 @@ fn ready(fake: *Fake, speed: u8) pprn.State {
     return s;
 }
 
-fn okHandler(_: ?*anyopaque, _: *const pprn.Setup) callconv(.c) u16 {
+fn okHandler(_: ?*anyopaque, _: *const pprn.Setup) u16 {
     return codes.ok;
 }
 
-fn failHandler(ctx: ?*anyopaque, _: *const pprn.Setup) callconv(.c) u16 {
+fn failHandler(ctx: ?*anyopaque, _: *const pprn.Setup) u16 {
     const raw = ctx orelse return codes.null_ptr;
     const hits: *u8 = @ptrCast(raw);
     hits.* += 1;

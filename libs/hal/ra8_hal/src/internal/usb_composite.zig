@@ -26,9 +26,9 @@ pub const req_type_mask: u8 = 0x60;
 pub const req_type_standard: u8 = 0x00;
 pub const std_set_address: u8 = 0x05;
 
-pub const InitFn = *const fn (?*anyopaque) callconv(.c) u16;
-pub const SetupFn = *const fn (?*anyopaque, *const Setup) callconv(.c) u16;
-pub const CloseFn = *const fn (?*anyopaque) callconv(.c) u16;
+pub const InitFn = *const fn (?*anyopaque) u16;
+pub const SetupFn = *const fn (?*anyopaque, *const Setup) u16;
+pub const CloseFn = *const fn (?*anyopaque) u16;
 
 /// Mirror of ra8_usb_setup_t.
 pub const Setup = extern struct {
@@ -150,10 +150,10 @@ pub fn speedOk(speed: u8) bool {
 
 const test_sut = @This();
 
-fn initOk(_: ?*anyopaque) callconv(.c) u16 {
+fn initOk(_: ?*anyopaque) u16 {
     return 0;
 }
-fn setupEcho(ctx: ?*anyopaque, s: *const test_sut.Setup) callconv(.c) u16 {
+fn setupEcho(ctx: ?*anyopaque, s: *const test_sut.Setup) u16 {
     const raw = ctx orelse return test_sut.err_null_ptr;
     const seen: *u8 = @ptrCast(raw);
     seen.* = s.b_request;

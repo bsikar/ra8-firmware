@@ -17,7 +17,7 @@ const IcuCfg = extern struct { sense: u8, filter_div: u8, filter_en: bool };
 /// Mirror of ra8_gpio_irq_cfg_t.
 pub const IrqCfg = extern struct { pull: u8, sense: u8, filter_div: u8, filter_en: bool, priority: u8 };
 
-pub const Handler = *const fn (?*anyopaque) callconv(.c) void;
+pub const Handler = *const fn (?*anyopaque) void;
 
 const ra8_pin_validator_claim = common.pinClaim;
 const ra8_pin_validator_release = common.pinRelease;
@@ -133,32 +133,32 @@ pub fn ra8_gpio_detach_irq(pin: u16, irq_num: u8) u16 {
 
 // ---- Default pin interface (ra8_pin_interface_t) -----------------------
 
-pub const PinInterface = extern struct {
-    output_init: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    input_init: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    write: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    read: *const fn (?*anyopaque, u16, ?*u8) callconv(.c) u16,
-    toggle: *const fn (?*anyopaque, u16) callconv(.c) u16,
-    release: *const fn (?*anyopaque, u16) callconv(.c) u16,
+pub const PinInterface = struct {
+    output_init: *const fn (?*anyopaque, u16, u8) u16,
+    input_init: *const fn (?*anyopaque, u16, u8) u16,
+    write: *const fn (?*anyopaque, u16, u8) u16,
+    read: *const fn (?*anyopaque, u16, ?*u8) u16,
+    toggle: *const fn (?*anyopaque, u16) u16,
+    release: *const fn (?*anyopaque, u16) u16,
     ctx: ?*anyopaque,
 };
 
-fn ifOutputInit(_: ?*anyopaque, pin: u16, level: u8) callconv(.c) u16 {
+fn ifOutputInit(_: ?*anyopaque, pin: u16, level: u8) u16 {
     return ra8_gpio_output_init(pin, level);
 }
-fn ifInputInit(_: ?*anyopaque, pin: u16, pull: u8) callconv(.c) u16 {
+fn ifInputInit(_: ?*anyopaque, pin: u16, pull: u8) u16 {
     return ra8_gpio_input_init(pin, pull);
 }
-fn ifWrite(_: ?*anyopaque, pin: u16, level: u8) callconv(.c) u16 {
+fn ifWrite(_: ?*anyopaque, pin: u16, level: u8) u16 {
     return ra8_gpio_write(pin, level);
 }
-fn ifRead(_: ?*anyopaque, pin: u16, out: ?*u8) callconv(.c) u16 {
+fn ifRead(_: ?*anyopaque, pin: u16, out: ?*u8) u16 {
     return ra8_gpio_read(pin, out);
 }
-fn ifToggle(_: ?*anyopaque, pin: u16) callconv(.c) u16 {
+fn ifToggle(_: ?*anyopaque, pin: u16) u16 {
     return ra8_gpio_toggle(pin);
 }
-fn ifRelease(_: ?*anyopaque, pin: u16) callconv(.c) u16 {
+fn ifRelease(_: ?*anyopaque, pin: u16) u16 {
     return ra8_gpio_release(pin);
 }
 

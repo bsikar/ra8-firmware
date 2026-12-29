@@ -30,7 +30,7 @@ pub const CbsParam = cbs.Param;
 pub const TasEntry = tas.Entry;
 pub const TasQueue = tas.Queue;
 pub const TasQueues = tas.Queues;
-pub const EventFn = *const fn (ctx: ?*anyopaque, port: u8, s0: u32, s1: u32, s2: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, port: u8, s0: u32, s1: u32, s2: u32) void;
 
 pub inline fn ra8_etha_init(_p0: u8, _p1: ?*const Config) u16 {
     const target = @import("../etha_life.zig").ra8_etha_init;

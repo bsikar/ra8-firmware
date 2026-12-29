@@ -41,7 +41,7 @@ pub const Map = extern struct {
 };
 
 /// Mirrors ra8_lvd_event_fn_t.
-pub const EventFn = ?*const fn (ctx: ?*anyopaque, channel: u8) callconv(.c) void;
+pub const EventFn = ?*const fn (ctx: ?*anyopaque, channel: u8) void;
 
 pub const State = struct {
     fn_shared: EventFn = null,
@@ -206,7 +206,7 @@ var hits: u8 = 0;
 var last_ctx: ?*anyopaque = null;
 var last_channel: u8 = 0;
 
-fn onEvent(ctx: ?*anyopaque, channel: u8) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, channel: u8) void {
     hits += 1;
     last_ctx = ctx;
     last_channel = channel;

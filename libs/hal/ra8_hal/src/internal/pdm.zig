@@ -72,7 +72,7 @@ pub const Config = extern struct {
 };
 
 /// `ra8_pdm_data_callback_t`.
-pub const DataFn = *const fn (ctx: ?*anyopaque, samples: [*]const i32, count: u32) callconv(.c) void;
+pub const DataFn = *const fn (ctx: ?*anyopaque, samples: [*]const i32, count: u32) void;
 
 pub const Stream = struct { callback: ?DataFn = null, ctx: ?*anyopaque = null };
 
@@ -325,7 +325,7 @@ fn testCfg() pdm.Config {
 
 var got_count: u32 = 0;
 var got_first: i32 = 0;
-fn sink(_: ?*anyopaque, s: [*]const i32, n: u32) callconv(.c) void {
+fn sink(_: ?*anyopaque, s: [*]const i32, n: u32) void {
     got_count = n;
     got_first = s[0];
 }

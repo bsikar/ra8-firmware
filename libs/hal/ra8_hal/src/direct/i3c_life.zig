@@ -24,7 +24,7 @@ const I2cCfg = extern struct { bus_hz: u32, pclka_hz: u32 };
 /// `ra8_i3c_chan_state_t`.
 const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 /// `ra8_i3c_event_fn_t`.
-const EventFn = *const fn (ctx: ?*anyopaque, status: u32) callconv(.c) void;
+const EventFn = *const fn (ctx: ?*anyopaque, status: u32) void;
 
 /// Per-channel mode and init flag; the other I3C units and the C tests read it by this name.
 inline fn ra8_i3c_chan_ptr() *[channel_count]Chan {

@@ -9,7 +9,7 @@
 pub const irq_all: u8 = 0x07;
 
 /// `ra8_rtc_event_fn_t`.
-pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u8) void;
 
 pub const Handler = struct {
     func: ?EventFn = null,
@@ -47,7 +47,7 @@ const ev = @This();
 var seen_mask: u8 = 0xFF;
 var seen_ctx: ?*anyopaque = null;
 
-fn record(ctx: ?*anyopaque, mask: u8) callconv(.c) void {
+fn record(ctx: ?*anyopaque, mask: u8) void {
     seen_ctx = ctx;
     seen_mask = mask;
 }

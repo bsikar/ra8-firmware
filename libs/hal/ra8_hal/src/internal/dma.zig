@@ -22,7 +22,7 @@ pub const channel_none: u8 = 0xFF;
 pub const mstp_dmac0_dtc0: u16 = 22;
 pub const width_word: u8 = 2;
 
-pub const CompleteFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+pub const CompleteFn = *const fn (ctx: ?*anyopaque) void;
 
 /// Mirror of `ra8_dma_request_t`.
 pub const Request = extern struct {
@@ -231,7 +231,7 @@ const Ops = struct {
 };
 
 var hits: u32 = 0;
-fn onDone(ctx: ?*anyopaque) callconv(.c) void {
+fn onDone(ctx: ?*anyopaque) void {
     const raw = ctx orelse return;
     const p: *u32 = @ptrCast(@alignCast(raw));
     p.* += 1;
