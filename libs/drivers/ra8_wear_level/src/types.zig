@@ -103,19 +103,29 @@ pub const Crc32Hasher = struct {
     }
 };
 
-/// CRC16-CCITT (poly 0x1021, init 0xFFFF) for compact NAND OOB headers.
-pub fn crc16Ccitt(data: []const u8) u16 {
-    var crc: u16 = 0xFFFF;
-    for (data) |byte| {
-        crc ^= @as(u16, byte) << 8;
-        var bit: u4 = 0;
-        while (bit < 8) : (bit += 1) {
+const crc16_ccitt_table: [256]u16 = blk: {
+    @setEvalBranchQuota(4000);
+    var table: [256]u16 = undefined;
+    for (0..256) |i| {
+        var crc: u16 = @as(u16, @intCast(i)) << 8;
+        for (0..8) |_| {
             if ((crc & 0x8000) != 0) {
                 crc = (crc << 1) ^ 0x1021;
             } else {
                 crc <<= 1;
             }
         }
+        table[i] = crc;
+    }
+    break :blk table;
+};
+
+/// CRC16-CCITT (poly 0x1021, init 0xFFFF) for compact NAND OOB headers.
+pub fn crc16Ccitt(data: []const u8) u16 {
+    var crc: u16 = 0xFFFF;
+    for (data) |byte| {
+        const idx: u8 = @truncate((crc >> 8) ^ byte);
+        crc = (crc << 8) ^ crc16_ccitt_table[idx];
     }
     return crc;
 }

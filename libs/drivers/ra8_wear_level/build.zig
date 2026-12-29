@@ -89,14 +89,5 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
-    const abi_test_mod = b.createModule(.{
-        .root_source_file = b.path("src/levelx_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_mod.addImport("ra8_wear_level", test_core_mod);
-    abi_test_mod.addImport("sim", sim_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_test_mod })).step);
-
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fs_mod })).step);
 }

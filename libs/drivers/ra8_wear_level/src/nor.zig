@@ -41,26 +41,8 @@ const slot_commit_valid = fmt.slot_commit_valid;
 const slot_commit_tombstone = fmt.slot_commit_tombstone;
 const meta_flag_has_ecc = fmt.meta_flag_has_ecc;
 
-/// Low-level NOR flash driver interface.
-pub const NorDriver = struct {
-    ctx: ?*anyopaque = null,
-    readFn: *const fn (ctx: ?*anyopaque, byte_offset: u64, dst: []u8) Error!void,
-    programFn: *const fn (ctx: ?*anyopaque, byte_offset: u64, src: []const u8) Error!void,
-    eraseBlockFn: *const fn (ctx: ?*anyopaque, block: u32) Error!void,
-    verifyErasedFn: ?*const fn (ctx: ?*anyopaque, block: u32) Error!bool = null,
-
-    pub fn read(self: NorDriver, byte_offset: u64, dst: []u8) Error!void {
-        return self.readFn(self.ctx, byte_offset, dst);
-    }
-
-    pub fn program(self: NorDriver, byte_offset: u64, src: []const u8) Error!void {
-        return self.programFn(self.ctx, byte_offset, src);
-    }
-
-    pub fn eraseBlock(self: NorDriver, block: u32) Error!void {
-        return self.eraseBlockFn(self.ctx, block);
-    }
-};
+pub const NorDriver = fmt.NorDriver;
+pub const SectorCacheEntry = fmt.SectorCacheEntry;
 
 /// Geometry and policy configuration for `NorStore`.
 pub const NorConfig = struct {
@@ -78,15 +60,6 @@ pub const NorConfig = struct {
     verify_erased: bool = true,
     /// Optional pluggable ECC hook (must require `<= 16` spare bytes).
     ecc: ?EccHook = null,
-};
-
-/// Caller-owned RAM entry for the sector-mapping table or bounded sector cache.
-pub const SectorCacheEntry = struct {
-    logical_sector: u32 = 0,
-    block: u32 = invalid_block,
-    slot: ?u16 = null,
-    valid: bool = false,
-    present: bool = false,
 };
 
 /// Caller-owned per-physical-block runtime bookkeeping.
@@ -623,92 +596,131 @@ pub const NorStore = struct {
         return best;
     }
 
+    fn obsoleteRecoverySlot(self: *NorStore, block: u32, slot: u16) Error!void {
+        var zero: [4]u8 = .{ 0, 0, 0, 0 };
+        try self.driver.program(self.slotMetaOffset(block, slot) + 44, &zero);
+        self.block_meta[block].obsolete_slots += 1;
+    }
+
+    fn resolveRecoveryCandidate(
+        self: *NorStore,
+        blk: u32,
+        slot: u16,
+        meta: *const SlotMeta,
+        is_valid: bool,
+        win_start: u32,
+    ) Error!void {
+        const idx: usize = meta.logical_sector - win_start;
+        const prev = self.sector_cache[idx];
+        if (prev.valid) {
+            const prev_meta = try self.readSlotMeta(prev.block, prev.slot.?);
+            if (meta.seq <= prev_meta.seq) {
+                if (is_valid) try self.obsoleteRecoverySlot(blk, slot);
+                return;
+            }
+        }
+        if (is_valid) {
+            self.readAndVerifySlotPayload(blk, slot, meta, self.sector_scratch) catch |err| {
+                if (err == Error.PowerLoss) return err;
+                try self.obsoleteRecoverySlot(blk, slot);
+                return;
+            };
+        }
+        if (prev.valid and prev.present) {
+            try self.obsoleteRecoverySlot(prev.block, prev.slot.?);
+            if (self.block_meta[prev.block].live_slots > 0) self.block_meta[prev.block].live_slots -= 1;
+            self.mapped_sectors -|= 1;
+        }
+        self.sector_cache[idx] = .{
+            .logical_sector = meta.logical_sector,
+            .block = blk,
+            .slot = slot,
+            .valid = true,
+            .present = is_valid,
+        };
+        if (is_valid) {
+            self.block_meta[blk].live_slots += 1;
+            self.mapped_sectors += 1;
+        }
+    }
+
     fn recoverSlotsAndMap(self: *NorStore) Error!void {
         var raw: [slot_meta_bytes]u8 = undefined;
+        const win_size: u32 = @intCast(@min(self.sector_cache.len, self.usable_sectors));
+        var has_tombstones = false;
 
-        // Pass 3a: Classify free/torn slots and discover global max sequence number.
+        // Pass 3a+3b: Windowed O(N) recovery (single pass in full_map_mode;
+        // ceil(usable_sectors / cache_len) linear passes in bounded-cache mode).
+        var win_start: u32 = 0;
+        while (win_start < self.usable_sectors) {
+            const remaining = self.usable_sectors - win_start;
+            const win_end: u32 = win_start + @min(win_size, remaining);
+            if (win_start > 0) self.invalidateCache();
+
+            var blk: u32 = 0;
+            while (blk < self.cfg.total_blocks) : (blk += 1) {
+                if (!self.bbt.isUsable(blk)) continue;
+                if (win_start == 0) {
+                    self.block_meta[blk] = .{
+                        .usage = .free,
+                        .block_gen = self.block_meta[blk].block_gen,
+                        .next_free_slot = self.slots_per_block,
+                    };
+                } else if (self.block_meta[blk].free_slots == self.slots_per_block) continue;
+
+                var slot: u16 = 0;
+                while (slot < self.slots_per_block) : (slot += 1) {
+                    const meta = try self.readSlotMetaRaw(blk, slot, &raw);
+                    if (win_start == 0 and meta.isFree()) {
+                        if (self.block_meta[blk].next_free_slot == self.slots_per_block) self.block_meta[blk].next_free_slot = slot;
+                        self.block_meta[blk].free_slots += 1;
+                        continue;
+                    }
+                    const is_valid = meta.state_commit == slot_commit_valid;
+                    const is_tomb = meta.state_commit == slot_commit_tombstone;
+                    if (!(is_valid or is_tomb)) {
+                        if (win_start == 0) self.block_meta[blk].obsolete_slots += 1;
+                        continue;
+                    }
+                    if (win_start > 0 and (meta.logical_sector < win_start or meta.logical_sector >= win_end)) continue;
+                    if (!meta.isMetaCrcValid(&raw) or meta.logical_sector >= self.usable_sectors) {
+                        if (win_start == 0) self.block_meta[blk].obsolete_slots += 1;
+                        continue;
+                    }
+                    if (win_start == 0) {
+                        if (meta.seq >= self.next_seq) self.next_seq = std.math.add(u64, meta.seq, 1) catch return Error.CorruptMetadata;
+                        if (is_tomb) has_tombstones = true;
+                    }
+                    if (meta.logical_sector >= win_start and meta.logical_sector < win_end) {
+                        try self.resolveRecoveryCandidate(blk, slot, &meta, is_valid, win_start);
+                    }
+                }
+                if (win_start == 0) {
+                    self.block_usages[blk] = if (self.block_meta[blk].free_slots == self.slots_per_block) .free else .in_use;
+                }
+            }
+            win_start = win_end;
+        }
+
+        // Pass 3c: Clean up committed tombstones and finalize block usages.
         var blk: u32 = 0;
         while (blk < self.cfg.total_blocks) : (blk += 1) {
             if (!self.bbt.isUsable(blk)) continue;
-            var free_c: u16 = 0;
-            var obs_c: u16 = 0;
-            var first_free: u16 = self.slots_per_block;
-
-            var slot: u16 = 0;
-            while (slot < self.slots_per_block) : (slot += 1) {
-                const meta = try self.readSlotMetaRaw(blk, slot, &raw);
-                if (meta.isFree()) {
-                    if (first_free == self.slots_per_block) first_free = slot;
-                    free_c += 1;
-                    continue;
-                }
-                const is_valid = meta.state_commit == slot_commit_valid;
-                const is_tomb = meta.state_commit == slot_commit_tombstone;
-                if ((is_valid or is_tomb) and meta.isMetaCrcValid(&raw) and meta.logical_sector < self.usable_sectors) {
-                    if (meta.seq >= self.next_seq) self.next_seq = std.math.add(u64, meta.seq, 1) catch return Error.CorruptMetadata;
-                } else {
-                    obs_c += 1;
-                }
-            }
-            self.block_meta[blk].free_slots = free_c;
-            self.block_meta[blk].live_slots = 0;
-            self.block_meta[blk].obsolete_slots = obs_c;
-            self.block_meta[blk].next_free_slot = first_free;
-            self.block_usages[blk] = if (free_c == self.slots_per_block) .free else .in_use;
-        }
-
-        // Pass 3b: Resolve all committed VALID data slots while tombstones remain
-        // intact, obsoleting every superseded or tombstoned data slot first.
-        blk = 0;
-        while (blk < self.cfg.total_blocks) : (blk += 1) {
-            if (!self.bbt.isUsable(blk)) continue;
-            if (self.block_meta[blk].free_slots == self.slots_per_block) continue;
-
-            var slot: u16 = 0;
-            while (slot < self.slots_per_block) : (slot += 1) {
-                const meta = try self.readSlotMetaRaw(blk, slot, &raw);
-                if (meta.state_commit != slot_commit_valid) continue;
-                if (!meta.isMetaCrcValid(&raw) or meta.logical_sector >= self.usable_sectors) continue;
-
-                const winner_opt = try self.scanFlashForLba(meta.logical_sector);
-                const is_winner = if (winner_opt) |w|
-                    (w.block == blk and w.slot == slot and !w.is_tombstone)
-                else
-                    false;
-
-                if (is_winner) {
-                    self.block_meta[blk].live_slots += 1;
-                    self.mapped_sectors += 1;
-                    if (self.full_map_mode) {
-                        self.cacheSet(meta.logical_sector, blk, slot, true);
+            if (has_tombstones and self.block_meta[blk].free_slots != self.slots_per_block) {
+                var slot: u16 = 0;
+                while (slot < self.slots_per_block) : (slot += 1) {
+                    const meta = try self.readSlotMetaRaw(blk, slot, &raw);
+                    if (meta.state_commit != slot_commit_tombstone) continue;
+                    if (!meta.isMetaCrcValid(&raw) or meta.logical_sector >= self.usable_sectors) continue;
+                    try self.obsoleteRecoverySlot(blk, slot);
+                    if (self.full_map_mode and !self.sector_cache[meta.logical_sector].present) {
+                        self.sector_cache[meta.logical_sector] = .{};
                     }
-                } else {
-                    var zero: [4]u8 = .{ 0, 0, 0, 0 };
-                    try self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero);
-                    self.block_meta[blk].obsolete_slots += 1;
                 }
-            }
-        }
-
-        // Pass 3c: Now that all shadowed data slots are durably obsoleted,
-        // clean up all committed tombstones so they never resurface or linger.
-        blk = 0;
-        while (blk < self.cfg.total_blocks) : (blk += 1) {
-            if (!self.bbt.isUsable(blk)) continue;
-            if (self.block_meta[blk].free_slots == self.slots_per_block) continue;
-
-            var slot: u16 = 0;
-            while (slot < self.slots_per_block) : (slot += 1) {
-                const meta = try self.readSlotMetaRaw(blk, slot, &raw);
-                if (meta.state_commit != slot_commit_tombstone) continue;
-                if (!meta.isMetaCrcValid(&raw) or meta.logical_sector >= self.usable_sectors) continue;
-
-                var zero: [4]u8 = .{ 0, 0, 0, 0 };
-                try self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero);
-                self.block_meta[blk].obsolete_slots += 1;
             }
             self.updateBlockUsage(blk);
         }
+        if (!self.full_map_mode) self.invalidateCache();
     }
 
     // Write, Obsolete, Garbage Collection & Wear-Leveling
@@ -1330,5 +1342,221 @@ const nor_tests = struct {
         try be.releaseBlocks(4, 1);
         try be.readBlocks(4, 1, r4[0..1024]);
         try std.testing.expect(lx.types.isAllErased(r4[0..1024]));
+    }
+
+    test "NOR O(N) mount read count scales linearly in full_map_mode" {
+        const alloc = std.testing.allocator;
+        const cfg: lx.NorConfig = .{
+            .total_blocks = 32,
+            .block_size = 4096,
+            .sector_size = 512,
+            .spare_blocks = 2,
+        };
+        const h = try NorHarness.init(alloc, cfg, 256);
+        defer h.deinit();
+        try h.store.format();
+
+        var wbuf: [512]u8 = undefined;
+        var rbuf: [512]u8 = undefined;
+
+        // Populate 180 sectors, overwrite 60, release 20 -> 160 mapped sectors.
+        for (0..180) |i| {
+            sim.fillPattern(&wbuf, i, 1);
+            try h.store.writeSector(@intCast(i), &wbuf);
+        }
+        for (0..60) |i| {
+            sim.fillPattern(&wbuf, i, 2);
+            try h.store.writeSector(@intCast(i), &wbuf);
+        }
+        for (160..180) |i| {
+            try h.store.releaseSector(@intCast(i));
+        }
+
+        h.store.close();
+        h.sim_flash.read_count = 0;
+        try h.store.open();
+        const mount_reads = h.sim_flash.read_count;
+
+        const total_slots: u64 = @as(u64, cfg.total_blocks) * @as(u64, h.store.slots_per_block);
+        const mapped = h.store.stats().mapped_sectors;
+        try std.testing.expectEqual(@as(u64, 160), mapped);
+        // Single-pass mount reads: block headers + slot metadata + live payload CRCs.
+        // O(N^2) mount would execute >35,000 reads here; O(N) must stay <= blocks + slots + mapped.
+        try std.testing.expect(mount_reads <= @as(u64, cfg.total_blocks) + total_slots + mapped);
+
+        for (0..180) |i| {
+            const lba: u32 = @intCast(i);
+            if (i >= 160) {
+                try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
+            } else {
+                const gen: u32 = if (i < 60) 2 else 1;
+                sim.fillPattern(&wbuf, i, gen);
+                try h.store.readSector(lba, &rbuf);
+                try std.testing.expectEqualSlices(u8, &wbuf, &rbuf);
+            }
+        }
+    }
+
+    test "NOR O(N) recovery handles duplicate LBAs, corrupt payloads, and tombstones identically in full and bounded cache" {
+        const alloc = std.testing.allocator;
+        const cfg: lx.NorConfig = .{
+            .total_blocks = 8,
+            .block_size = 4096,
+            .sector_size = 512,
+            .spare_blocks = 2,
+        };
+
+        var base = try sim.NorSim.init(alloc, cfg.total_blocks, cfg.block_size);
+        defer base.deinit();
+
+        const slots = computeSlotsPerBlock(cfg.block_size, cfg.sector_size);
+        const data_region = @as(usize, slots) * cfg.sector_size;
+        const writeRawBlockHdr = struct {
+            fn call(flash: *sim.NorSim, blk: u32, gen: u32, slots_pb: u16) void {
+                const off = @as(usize, blk) * 4096;
+                var body: [28]u8 = undefined;
+                fmt.encodeBlockHeaderBody(&body, 1, gen, 512, slots_pb);
+                @memcpy(flash.data[off .. off + 28], &body);
+                types.writeU32Le(flash.data[off + 28 .. off + 32], header_commit_marker);
+            }
+        }.call;
+        const writeRawSlot = struct {
+            fn call(
+                flash: *sim.NorSim,
+                blk: u32,
+                slot: u16,
+                slots_pb: u16,
+                lba: u32,
+                seq: u64,
+                payload_opt: ?*const [512]u8,
+                is_tomb: bool,
+                corrupt_data: bool,
+            ) void {
+                const blk_base = @as(usize, blk) * 4096;
+                const meta_off = blk_base + block_header_bytes + @as(usize, slot) * slot_meta_bytes;
+                const data_off = blk_base + (4096 - @as(usize, slots_pb) * 512) + @as(usize, slot) * 512;
+                types.writeU32Le(flash.data[meta_off .. meta_off + 4], slot_state_writing);
+                var data_crc: u32 = 0xFFFF_FFFF;
+                const spare: [slot_spare_bytes]u8 = @splat(0xFF);
+                if (payload_opt) |p| {
+                    @memcpy(flash.data[data_off .. data_off + 512], p);
+                    data_crc = types.crc32(p);
+                    if (corrupt_data) flash.data[data_off] ^= 0x01;
+                }
+                var body: [40]u8 = undefined;
+                fmt.encodeSlotMetaBody(&body, lba, seq, data_crc, 0xFFFF_FFFF, &spare);
+                @memcpy(flash.data[meta_off + 4 .. meta_off + 44], &body);
+                types.writeU32Le(
+                    flash.data[meta_off + 44 .. meta_off + 48],
+                    if (is_tomb) slot_commit_tombstone else slot_commit_valid,
+                );
+            }
+        }.call;
+        _ = data_region;
+
+        for (0..cfg.total_blocks) |b| writeRawBlockHdr(&base, @intCast(b), @intCast(b + 1), slots);
+
+        var p_old: [512]u8 = undefined;
+        var p_new: [512]u8 = undefined;
+        sim.fillPattern(&p_old, 1, 1);
+        sim.fillPattern(&p_new, 1, 2);
+        // LBA 1: ascending duplicate (seq 10 in blk 0, seq 20 in blk 1 -> seq 20 wins).
+        writeRawSlot(&base, 0, 0, slots, 1, 10, &p_old, false, false);
+        writeRawSlot(&base, 1, 0, slots, 1, 20, &p_new, false, false);
+
+        var p2_old: [512]u8 = undefined;
+        var p2_new: [512]u8 = undefined;
+        sim.fillPattern(&p2_old, 2, 1);
+        sim.fillPattern(&p2_new, 2, 2);
+        // LBA 2: descending duplicate (seq 30 in blk 0, seq 15 in blk 1 -> seq 30 wins).
+        writeRawSlot(&base, 0, 1, slots, 2, 30, &p2_new, false, false);
+        writeRawSlot(&base, 1, 1, slots, 2, 15, &p2_old, false, false);
+
+        var p3_good: [512]u8 = undefined;
+        var p3_bad: [512]u8 = undefined;
+        sim.fillPattern(&p3_good, 3, 1);
+        sim.fillPattern(&p3_bad, 3, 2);
+        // LBA 3: newer seq 40 has corrupt payload -> older seq 25 must survive.
+        writeRawSlot(&base, 0, 2, slots, 3, 25, &p3_good, false, false);
+        writeRawSlot(&base, 1, 2, slots, 3, 40, &p3_bad, false, true);
+
+        var p4: [512]u8 = undefined;
+        sim.fillPattern(&p4, 4, 1);
+        // LBA 4: data (seq 50) followed by newer tombstone (seq 60) -> unmapped.
+        writeRawSlot(&base, 0, 3, slots, 4, 50, &p4, false, false);
+        writeRawSlot(&base, 1, 3, slots, 4, 60, null, true, false);
+
+        var p5: [512]u8 = undefined;
+        sim.fillPattern(&p5, 5, 1);
+        // LBA 5: newer tombstone (seq 70) before older data (seq 55) -> unmapped.
+        writeRawSlot(&base, 0, 4, slots, 5, 70, null, true, false);
+        writeRawSlot(&base, 1, 4, slots, 5, 55, &p5, false, false);
+
+        var p6: [512]u8 = undefined;
+        sim.fillPattern(&p6, 6, 2);
+        // LBA 6: older tombstone (seq 65) superseded by newer data (seq 80) -> mapped.
+        writeRawSlot(&base, 0, 5, slots, 6, 65, null, true, false);
+        writeRawSlot(&base, 1, 5, slots, 6, 80, &p6, false, false);
+
+        // Also test a higher LBA (> bounded cache size 4) to exercise multi-window recovery.
+        var p11_old: [512]u8 = undefined;
+        var p11_new: [512]u8 = undefined;
+        sim.fillPattern(&p11_old, 11, 1);
+        sim.fillPattern(&p11_new, 11, 2);
+        writeRawSlot(&base, 2, 0, slots, 11, 90, &p11_old, false, false);
+        writeRawSlot(&base, 3, 0, slots, 11, 95, &p11_new, false, false);
+
+        // Mount cloned flash in full_map_mode and in bounded-cache mode (cap=4).
+        const cache_sizes = [_]usize{ 64, 4 };
+        var snapshots: [2]sim.NorSim = undefined;
+        for (cache_sizes, 0..) |csz, idx| {
+            var flash = try base.clone(alloc);
+            errdefer flash.deinit();
+
+            const cache = try alloc.alloc(lx.SectorCacheEntry, csz);
+            defer alloc.free(cache);
+            const ecs = try alloc.alloc(u32, cfg.total_blocks);
+            defer alloc.free(ecs);
+            const bmeta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
+            defer alloc.free(bmeta);
+            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+            defer alloc.free(usages);
+            const bbt_buf = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            defer alloc.free(bbt_buf);
+            const scratch = try alloc.alloc(u8, cfg.sector_size);
+            defer alloc.free(scratch);
+
+            var store = try lx.NorStore.init(flash.driver(), cfg, .{
+                .sector_cache = cache,
+                .erase_counts = ecs,
+                .block_meta = bmeta,
+                .block_usages = usages,
+                .bbt_storage = bbt_buf,
+                .sector_scratch = scratch,
+            });
+            try store.open();
+
+            try std.testing.expectEqual(@as(u64, 5), store.stats().mapped_sectors);
+            try std.testing.expectEqual(@as(u64, 96), store.next_seq);
+
+            var rbuf: [512]u8 = undefined;
+            try store.readSector(1, &rbuf);
+            try std.testing.expectEqualSlices(u8, &p_new, &rbuf);
+            try store.readSector(2, &rbuf);
+            try std.testing.expectEqualSlices(u8, &p2_new, &rbuf);
+            try store.readSector(3, &rbuf);
+            try std.testing.expectEqualSlices(u8, &p3_good, &rbuf);
+            try std.testing.expectError(lx.Error.SectorNotFound, store.readSector(4, &rbuf));
+            try std.testing.expectError(lx.Error.SectorNotFound, store.readSector(5, &rbuf));
+            try store.readSector(6, &rbuf);
+            try std.testing.expectEqualSlices(u8, &p6, &rbuf);
+            try store.readSector(11, &rbuf);
+            try std.testing.expectEqualSlices(u8, &p11_new, &rbuf);
+
+            snapshots[idx] = flash;
+        }
+        defer snapshots[0].deinit();
+        defer snapshots[1].deinit();
+        try std.testing.expectEqualSlices(u8, snapshots[0].data, snapshots[1].data);
     }
 };

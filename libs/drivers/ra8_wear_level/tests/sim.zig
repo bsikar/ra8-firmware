@@ -27,6 +27,7 @@ pub const NorSim = struct {
     erase_counts: []u32,
 
     strict_nor_physics: bool = true,
+    read_count: u64 = 0,
     op_count: u64 = 0,
     power_fail_after: ?u64 = null,
     torn_mode: TornMode = .cut_before,
@@ -108,6 +109,7 @@ pub const NorSim = struct {
         const self: *NorSim = @ptrCast(@alignCast(ctx.?));
         const off: usize = @intCast(byte_offset);
         if (off + dst.len > self.data.len) return Error.OutOfRange;
+        self.read_count += 1;
         @memcpy(dst, self.data[off .. off + dst.len]);
     }
 
