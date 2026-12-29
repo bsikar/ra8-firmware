@@ -369,25 +369,32 @@ pub fn nx_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?*?*nt.NxP
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
     const pool = (slot.ip_ptr orelse return nt.NX_PTR_ERROR).nx_ip_default_packet_pool orelse return nt.NX_PTR_ERROR;
 
-    var rx_buf: [types.ethernet_mtu]u8 = undefined;
     var elapsed: usize = 0;
     while (true) {
         slot.lock();
-        const got = slot.stack.tcpRecv(h, &rx_buf) catch 0;
-        const st = slot.stack.tcpState(h) catch .closed;
-        slot.unlock();
-
+        const got = slot.stack.tcpRecv(h, slot.tx_buf[0..types.ethernet_mtu]) catch 0;
         if (got > 0) {
             var pkt_opt: ?*nt.NxPacket = null;
-            if (pool_compat.nx_packet_allocate(pool, &pkt_opt, 0, nt.NX_NO_WAIT) != nt.NX_SUCCESS) return nt.NX_NO_PACKET;
-            const pkt = pkt_opt orelse return nt.NX_NO_PACKET;
-            if (pool_compat.nx_packet_data_append(pkt, &rx_buf, @intCast(got), pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+            if (pool_compat.nx_packet_allocate(pool, &pkt_opt, 0, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+                slot.unlock();
+                return nt.NX_NO_PACKET;
+            }
+            const pkt = pkt_opt orelse {
+                slot.unlock();
+                return nt.NX_NO_PACKET;
+            };
+            if (pool_compat.nx_packet_data_append(pkt, &slot.tx_buf, @intCast(got), pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+                slot.unlock();
                 _ = pool_compat.nx_packet_release(pkt);
                 return nt.NX_SIZE_ERROR;
             }
+            slot.unlock();
             out.* = pkt;
             return nt.NX_SUCCESS;
         }
+        const st = slot.stack.tcpState(h) catch .closed;
+        slot.unlock();
+
         if (st == .closed or st == .close_wait or st == .time_wait or st == .last_ack) return nt.NX_NOT_CONNECTED;
         if (wait_opt == nt.NX_NO_WAIT) return nt.NX_NO_PACKET;
         if (wait_opt != nt.NX_WAIT_FOREVER and elapsed >= wait_opt) return nt.NX_NO_PACKET;
@@ -449,18 +456,17 @@ const net_sock_host_tests = struct {
 
     fn setupIpSlot(ip: *nt.NxIp) *net_ip.IpSlot {
         const slot = &net_ip.s_ip_slots[0];
-        slot.* = .{
-            .in_use = true,
-            .ip_ptr = ip,
-            .stack = tcpip.stack.Stack.init(.{
-                .mac = tcpip.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x02 }),
-                .ip = tcpip.types.Ipv4Addr.init(192, 0, 2, 20),
-                .subnet_mask = tcpip.types.Ipv4Addr.init(255, 255, 255, 0),
-                .gateway = tcpip.types.Ipv4Addr.init(192, 0, 2, 1),
-            }),
-            .udp_enabled = true,
-            .tcp_enabled = true,
-        };
+        @memset(std.mem.asBytes(slot), 0);
+        slot.in_use = true;
+        slot.ip_ptr = ip;
+        slot.stack.initInPlace(.{
+            .mac = tcpip.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x02 }),
+            .ip = tcpip.types.Ipv4Addr.init(192, 0, 2, 20),
+            .subnet_mask = tcpip.types.Ipv4Addr.init(255, 255, 255, 0),
+            .gateway = tcpip.types.Ipv4Addr.init(192, 0, 2, 1),
+        });
+        slot.udp_enabled = true;
+        slot.tcp_enabled = true;
         return slot;
     }
 
