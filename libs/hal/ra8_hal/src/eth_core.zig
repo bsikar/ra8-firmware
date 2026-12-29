@@ -46,12 +46,12 @@ inline fn ra8_eth_gwca_default_open(_p0: *eth.GwcaDefaultState) u16 {
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }
 inline fn ra8_eth_gwca_default_send(_p0: *eth.GwcaDefaultState, _p1: [*]const u8, _p2: u32) u16 {
-    const target = @import("eth_gwca_send.zig").ra8_eth_gwca_default_send;
+    const target = @import("direct/eth_gwca_send.zig").ra8_eth_gwca_default_send;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
 }
 inline fn ra8_eth_gwca_default_recv(_p0: *eth.GwcaDefaultState, _p1: [*]u8, _p2: u32, _p3: *u32) u16 {
-    const target = @import("eth_gwca_recv.zig").ra8_eth_gwca_default_recv;
+    const target = @import("direct/eth_gwca_recv.zig").ra8_eth_gwca_default_recv;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
 }

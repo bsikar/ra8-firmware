@@ -76,15 +76,6 @@ pub fn build(b: *std.Build) void {
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
     options.addOption(bool, "has_core_arch", false);
     const options_module = options.createModule();
-    const archive_options = b.addOptions();
-    archive_options.addOption(bool, "periph_ns_alias", ns_alias);
-    archive_options.addOption(bool, "off_target", off_target);
-    archive_options.addOption(bool, "insecure_stub_crypto", insecure_stub_crypto);
-    archive_options.addOption(u32, "ofs1", ofs1_val);
-    archive_options.addOption(u32, "ofs1_sec", ofs1_sec_val);
-    archive_options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    archive_options.addOption(bool, "has_core_arch", false);
-    const archive_options_module = archive_options.createModule();
     _ = b.addModule("ra8_hal", .{
         .root_source_file = b.path("src/ra8_hal.zig"),
         .imports = &.{
@@ -112,7 +103,7 @@ pub fn build(b: *std.Build) void {
             .unwind_tables = unwind,
         }),
     });
-    library.root_module.addImport("ra8_hal_options", archive_options_module);
+    library.root_module.addImport("ra8_hal_options", options_module);
     library.root_module.addImport("fw_if", fw_if_mod);
     library.root_module.addImport("ra8_regs", ra8_regs_mod);
     library.root_module.addImport("audio_abi_types", audio_abi_types_mod);
@@ -129,7 +120,7 @@ pub fn build(b: *std.Build) void {
             .unwind_tables = unwind,
         }),
     });
-    ofs_obj.root_module.addImport("ra8_hal_options", archive_options_module);
+    ofs_obj.root_module.addImport("ra8_hal_options", options_module);
     ofs_obj.bundle_compiler_rt = false;
     ofs_obj.link_function_sections = true;
     ofs_obj.link_data_sections = true;

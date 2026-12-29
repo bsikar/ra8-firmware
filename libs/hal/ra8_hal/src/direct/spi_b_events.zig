@@ -16,9 +16,11 @@ const spcr_off = 0x08;
 const spsr_off = 0x50;
 const spsrc_off = 0x68;
 
-/// Also written by ra8_spi_init / ra8_spi_deinit (src/spi_b_setup.zig).
+/// Also written by ra8_spi_init / ra8_spi_deinit (direct/spi_b_setup.zig).
+pub var ra8_spi_state: [channel_count]events.State = @splat(.{});
+
 inline fn ra8_spi_state_ptr() *[channel_count]events.State {
-    return @ptrCast(@alignCast(&@import("../spi_b_events.zig").ra8_spi_state));
+    return &ra8_spi_state;
 }
 
 fn reg(channel: u8, off: usize) *volatile u32 {

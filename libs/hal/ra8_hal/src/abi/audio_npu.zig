@@ -287,7 +287,7 @@ pub inline fn ra8_ssie_send_iso(_p0: u8, _p1: ?*const anyopaque, _p2: u16) Err {
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_ssie_set_fifo_threshold(_p0: u8, _p1: u8, _p2: u8) Err {
-    const target = @import("../forwarders.zig").ra8_ssie_set_fifo_threshold;
+    const target = @import("../direct/forwarders.zig").ra8_ssie_set_fifo_threshold;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }

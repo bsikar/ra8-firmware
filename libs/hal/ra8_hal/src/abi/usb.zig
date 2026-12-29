@@ -28,12 +28,12 @@ pub inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) Err {
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_usb_host_set_target(_p0: u8, _p1: u8) Err {
-    const target = @import("../usb_host_bulk.zig").ra8_usb_host_set_target;
+    const target = @import("../hw_usb_host_bulk.zig").setTarget;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
 }
 pub inline fn ra8_usb_host_line_state(_p0: u8) Err {
-    const target = @import("../usb_host_bulk.zig").ra8_usb_host_line_state;
+    const target = @import("../hw_usb_host_bulk.zig").lineState;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
@@ -456,12 +456,12 @@ pub inline fn ra8_usb_hmsc_write10(_p0: u8, _p1: u32, _p2: u16, _p3: ?*const any
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
 pub inline fn ra8_usb_host_bulk_in(_p0: u8, _p1: u8, _p2: ?*anyopaque, _p3: u16, _p4: ?*anyopaque) Err {
-    const target = @import("../usb_host_bulk.zig").ra8_usb_host_bulk_in;
+    const target = @import("../hw_usb_host_bulk.zig").bulkIn;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
 }
 pub inline fn ra8_usb_host_bulk_out(_p0: u8, _p1: u8, _p2: ?*const anyopaque, _p3: u16) Err {
-    const target = @import("../usb_host_bulk.zig").ra8_usb_host_bulk_out;
+    const target = @import("../hw_usb_host_bulk.zig").bulkOut;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
@@ -470,7 +470,7 @@ pub inline fn ra8_usb_host_ctrl_stage() u8 {
     return hal_common.coerceRet(u8, target());
 }
 pub inline fn ra8_usb_host_pipe_setup(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: bool, _p5: u16) Err {
-    const target = @import("../usb_host_bulk.zig").ra8_usb_host_pipe_setup;
+    const target = @import("../hw_usb_host_bulk.zig").pipeSetup;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4), hal_common.coerceArg(P[5].?, _p5)));
 }

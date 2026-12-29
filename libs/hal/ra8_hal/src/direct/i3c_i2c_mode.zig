@@ -18,7 +18,7 @@ comptime {
 }
 
 inline fn ra8_i3c_chan_ptr() *[1]Chan {
-    return @ptrCast(@alignCast(&@import("../i3c_life.zig").ra8_i3c_chan));
+    return @ptrCast(@alignCast(&@import("i3c_life.zig").ra8_i3c_chan));
 }
 inline fn ra8_i3c_i2c_set_clock(_p0: u8, _p1: u32, _p2: u32) u16 {
     const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_set_clock;

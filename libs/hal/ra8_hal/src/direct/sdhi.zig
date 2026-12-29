@@ -261,7 +261,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
     };
 }
 
-pub const default = WithNs(false);
+pub const default = WithNs(@import("ra8_hal_options").periph_ns_alias);
 pub const ra8_sdhi_init = default.ra8_sdhi_init;
 pub const ra8_sdhi_deinit = default.ra8_sdhi_deinit;
 pub const ra8_sdhi_send_command = default.ra8_sdhi_send_command;

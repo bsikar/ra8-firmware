@@ -12,12 +12,12 @@ const dma = @import("internal/dma.zig");
 const tag = "DMA";
 
 inline fn ra8_dmac_start(_p0: u8, _p1: *const dma.Config) u16 {
-    const target = @import("dmac.zig").ra8_dmac_start;
+    const target = @import("direct/dmac.zig").ra8_dmac_start;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
 inline fn ra8_dmac_stop(_p0: u8) u16 {
-    const target = @import("dmac.zig").ra8_dmac_stop;
+    const target = @import("direct/dmac.zig").ra8_dmac_stop;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
 }

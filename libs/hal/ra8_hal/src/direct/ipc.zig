@@ -183,7 +183,7 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
     };
 }
 
-pub const default = WithNs(false);
+pub const default = WithNs(@import("ra8_hal_options").periph_ns_alias);
 pub const ra8_ipc_init = default.ra8_ipc_init;
 pub const ra8_ipc_deinit = default.ra8_ipc_deinit;
 pub const ra8_ipc_reset_fifo = default.ra8_ipc_reset_fifo;

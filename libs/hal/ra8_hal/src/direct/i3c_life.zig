@@ -26,9 +26,11 @@ const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 /// `ra8_i3c_event_fn_t`.
 const EventFn = *const fn (ctx: ?*anyopaque, status: u32) void;
 
-/// Per-channel mode and init flag; the other I3C units and the C tests read it by this name.
+/// Per-channel mode and init flag shared across the I3C units.
+pub var ra8_i3c_chan: [channel_count]Chan = .{.{}};
+
 inline fn ra8_i3c_chan_ptr() *[channel_count]Chan {
-    return @ptrCast(@alignCast(&@import("../i3c_life.zig").ra8_i3c_chan));
+    return &ra8_i3c_chan;
 }
 var handler_fn: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;

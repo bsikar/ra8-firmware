@@ -24,7 +24,7 @@ pub inline fn ra8_glcdc_set_background_color(argb: u32) Err {
     return direct.ra8_glcdc_set_background_color(argb);
 }
 pub inline fn ra8_glcdc_start(_p0: bool) Err {
-    const target = @import("../glcdc.zig").ra8_glcdc_start;
+    const target = @import("../direct/glcdc.zig").ra8_glcdc_start;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
@@ -42,7 +42,7 @@ pub inline fn ra8_epaper_display_area(area: ?*const anyopaque, waveform: u8) Err
 }
 pub const ra8_epaper_sleep = epaper.ra8_epaper_sleep;
 pub inline fn ra8_glcdc_init(_p0: ?*const anyopaque) Err {
-    const target = @import("../glcdc.zig").ra8_glcdc_init;
+    const target = @import("../direct/glcdc.zig").ra8_glcdc_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
@@ -50,7 +50,7 @@ pub inline fn ra8_glcdc_layer1_show(fb_addr: usize) Err {
     return direct.ra8_glcdc_layer1_show(fb_addr);
 }
 pub inline fn ra8_glcdc_deinit() Err {
-    const target = @import("../glcdc.zig").ra8_glcdc_deinit;
+    const target = @import("../direct/glcdc.zig").ra8_glcdc_deinit;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_ceu_init(_p0: ?*const anyopaque) Err {
@@ -111,17 +111,17 @@ pub inline fn ra8_touch_read(_p0: ?*anyopaque, _p1: u8, _p2: ?*u8) Err {
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_mipi_phy_init(_p0: ?*const anyopaque) Err {
-    const target = @import("../mipi_phy.zig").ra8_mipi_phy_init;
+    const target = @import("../direct/mipi_phy.zig").ra8_mipi_phy_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_mipi_dsi_init(_p0: ?*const anyopaque) Err {
-    const target = @import("../mipi_dsi_lifecycle.zig").ra8_mipi_dsi_init;
+    const target = @import("../direct/mipi_dsi_lifecycle.zig").ra8_mipi_dsi_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_mipi_dsi_hs_clock_start() Err {
-    const target = @import("../mipi_dsi_lanes.zig").ra8_mipi_dsi_hs_clock_start;
+    const target = @import("../direct/mipi_dsi_lanes.zig").ra8_mipi_dsi_hs_clock_start;
     return hal_common.coerceRet(Err, target());
 }
 pub inline fn fw_camera_source_ceu_get_last_events(_p0: ?*const anyopaque, _p1: ?*anyopaque) Err {
