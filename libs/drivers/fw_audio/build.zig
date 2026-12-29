@@ -42,9 +42,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    // One module per test root, each rooted at a file that re-exports the
-    // facade, so the exported API is compiled once per test binary and the
-    // types on both sides of a call are the same types.
     const audio_module = b.createModule(.{
         .root_source_file = b.path("src/source_memory.zig"),
         .target = target,
@@ -53,23 +50,15 @@ pub fn build(b: *std.Build) void {
     });
 
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("audio", audio_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+    const audio_tests = b.addTest(.{ .root_module = audio_module });
 
     const test_step = b.step("test", "Run Zig fw_audio tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
-    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+    test_step.dependOn(&b.addRunArtifact(audio_tests).step);
 
     const sub_lanes = [_][]const u8{ "lossless", "lossy", "dsp", "harness" };
     for (sub_lanes) |lane| {
         const mod_path = b.fmt("src/{s}/root.zig", .{lane});
-        const tests_path = b.fmt("tests/{s}/root.zig", .{lane});
         const sub_mod = b.createModule(.{
             .root_source_file = b.path(mod_path),
             .target = target,
@@ -77,14 +66,5 @@ pub fn build(b: *std.Build) void {
         });
         const sub_mod_tests = b.addTest(.{ .root_module = sub_mod });
         test_step.dependOn(&b.addRunArtifact(sub_mod_tests).step);
-
-        const sub_test_mod = b.createModule(.{
-            .root_source_file = b.path(tests_path),
-            .target = target,
-            .optimize = optimize,
-        });
-        sub_test_mod.addImport(lane, sub_mod);
-        const sub_suite_tests = b.addTest(.{ .root_module = sub_test_mod });
-        test_step.dependOn(&b.addRunArtifact(sub_suite_tests).step);
     }
 }

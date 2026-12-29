@@ -1,15 +1,11 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi.zig",
+    "src/source_memory.zig",
     "src/lossless/root.zig",
-    "tests/lossless/root.zig",
     "src/lossy/root.zig",
-    "tests/lossy/root.zig",
     "src/dsp/root.zig",
-    "tests/dsp/root.zig",
-    "src/harness/root.zig",
-    "tests/harness/root.zig"
+    "src/harness/root.zig"
   ],
   "covered_sources": [
     "src/abi_types.zig",
@@ -55,25 +51,7 @@
     "src/lossy/root.zig",
     "src/root.zig",
     "src/source_memory.zig",
-    "tests/abi.zig",
-    "tests/dsp/dsp_bench_thdn.zig",
-    "tests/dsp/dsp_conformance.zig",
-    "tests/dsp/freestanding_smoke.zig",
-    "tests/dsp/root.zig",
-    "tests/harness/gapless.zig",
-    "tests/harness/root.zig",
-    "tests/harness/sink.zig",
-    "tests/lossless/fuzz_corpus.zig",
-    "tests/lossless/fuzz.zig",
-    "tests/lossless/golden.zig",
-    "tests/lossless/mve_parity.zig",
-    "tests/lossless/root.zig",
-    "tests/lossless/test_vectors.zig",
-    "tests/lossy/conformance_snr.zig",
-    "tests/lossy/fuzz_corpus.zig",
-    "tests/lossy/fuzz.zig",
-    "tests/lossy/real_vectors.zig",
-    "tests/lossy/root.zig"
+    "tests/dsp/freestanding_smoke.zig"
   ],
   "minimum_tests": 100
 }

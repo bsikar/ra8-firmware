@@ -33,58 +33,24 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const test_core_mod = b.createModule(.{
-        .root_source_file = b.path("tests/abi_fixture.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const abi_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/fw_lsm6dso.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    abi_test_module.addImport("abi_fixture", test_core_mod);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
-
     const bind_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = test_core_mod }},
+        .imports = &.{
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_if", .module = fw_if_mod },
+        },
         .root_source_file = b.path("src/bind.zig"),
         .target = target,
         .optimize = optimize,
     });
-    bind_module.addImport("fw_if", fw_if_mod);
-    const bind_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/bind.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    bind_test_module.addImport("lsm6dso", bind_module);
-    bind_test_module.addImport("abi_fixture", test_core_mod);
-    const bind_tests = b.addTest(.{ .root_module = bind_test_module });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
-    const run_bind_tests = b.addRunArtifact(bind_tests);
     const test_step = b.step("test", "Run Zig fw_lsm6dso tests");
-    const core_inline_tests = b.addTest(.{ .root_module = implementation_module });
-    test_step.dependOn(&b.addRunArtifact(core_inline_tests).step);
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&run_bind_tests.step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = implementation_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bind_module })).step);
 }

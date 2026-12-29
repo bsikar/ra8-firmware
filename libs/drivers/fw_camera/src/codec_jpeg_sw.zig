@@ -6,6 +6,7 @@
 //! encoding through the unchanged `fw_jpeg_sw_encode` seam, and translates the
 //! produced byte count into a generic JPEG frame view.
 
+const builtin = @import("builtin");
 const std = @import("std");
 pub const abi = @import("camera_abi_types");
 
@@ -13,7 +14,30 @@ const core = abi.core;
 const err = abi.err;
 
 /// Direct Zig call to `fw_jpeg` (or `tests/test_fw_jpeg.zig` in standalone unit tests).
-const fw_jpeg_sw_encode = @import("fw_jpeg").abi.swEncode;
+pub const SwEncodeFn = *const fn (?[*]const u8, u16, u16, u8, ?[*]u8, u32, ?*u32) u16;
+var test_sw_encode_hook: ?SwEncodeFn = null;
+
+pub fn setTestSwEncodeHook(hook: ?SwEncodeFn) void {
+    if (!builtin.is_test) @compileError("setTestSwEncodeHook is test-only");
+    test_sw_encode_hook = hook;
+}
+
+fn fw_jpeg_sw_encode(
+    rgb_buf: ?[*]const u8,
+    width: u16,
+    height: u16,
+    quality: u8,
+    out_buf: ?[*]u8,
+    out_capacity: u32,
+    out_bytes: ?*u32,
+) u16 {
+    if (builtin.is_test) {
+        if (test_sw_encode_hook) |hook| {
+            return hook(rgb_buf, width, height, quality, out_buf, out_capacity, out_bytes);
+        }
+    }
+    return @import("fw_jpeg").abi.swEncode(rgb_buf, width, height, quality, out_buf, out_capacity, out_bytes);
+}
 
 /// `fw_camera_codec_jpeg_sw_cfg_t`.
 pub const Cfg = extern struct {
