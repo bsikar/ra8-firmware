@@ -26,7 +26,8 @@ export fn fw_tls_freestanding_probe(
     var tag: [16]u8 = undefined;
     vault.aeadEncrypt(&prov, kh, @splat(0), "", "ra8!", &ct, &tag) catch return -2;
 
-    var client = tls.client.TlsClient(tls.rsip_backend.RsipHybridProvider, .{}).init(&prov, .{
+    var client: tls.client.TlsClient(tls.rsip_backend.RsipHybridProvider, .{}) = undefined;
+    client.initInPlace(&prov, .{
         .server_name = "ota.example.com",
         .verify_mode = .required,
         .trust_store = store,

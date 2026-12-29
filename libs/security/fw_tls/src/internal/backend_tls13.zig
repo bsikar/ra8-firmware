@@ -202,6 +202,20 @@ pub const SlotState = struct {
     active: bool = false,
     /// Optional wall-clock override used by deterministic tests (0 = query clock callback).
     now_unix: i64 = 0,
+
+    pub fn resetInPlace(self: *SlotState) void {
+        self.provider = .{};
+        self.trust_store.resetInPlace();
+        self.has_trust_store = false;
+        @memset(&self.ca_der_buf, 0);
+        @memset(&self.server_name_buf, 0);
+        self.server_name_len = 0;
+        self.c_transport = .{};
+        self.verify_mode = .required;
+        self.client = undefined;
+        self.active = false;
+        self.now_unix = 0;
+    }
 };
 
 pub fn globalInit() u16 {
@@ -217,7 +231,7 @@ fn mapVerifyMode(mode: vocab.VerifyMode) zclient.VerifyMode {
 }
 
 fn loadCaTrustStore(state: *SlotState, session: *const cfg.Session) void {
-    state.trust_store = .{};
+    state.trust_store.resetInPlace();
     state.has_trust_store = false;
     const raw_pem = session.caPem() orelse return;
     if (raw_pem.len == 0) return;
@@ -250,7 +264,7 @@ pub fn sessionSetup(state: *SlotState, session: *const cfg.Session) u16 {
     state.c_transport = .{ .transport = session.transport };
     const effective_now = if (state.now_unix > 0) state.now_unix else currentNowUnix();
     state.now_unix = effective_now;
-    state.client = TlsClient.init(&state.provider, .{
+    state.client.initInPlace(&state.provider, .{
         .server_name = sname,
         .verify_mode = state.verify_mode,
         .trust_store = if (state.has_trust_store) &state.trust_store else null,
@@ -270,7 +284,7 @@ pub fn sessionFree(state: *SlotState) void {
     state.server_name_len = 0;
     state.now_unix = 0;
     state.has_trust_store = false;
-    state.trust_store = .{};
+    state.trust_store.resetInPlace();
 }
 
 fn bindSessionPointers(state: *SlotState, session: *const cfg.Session) zclient.Transport {
@@ -579,4 +593,27 @@ test "TlsServer rejects out-of-order finishHandshake and initiateKeyUpdate witho
     server.suite = .tls_aes_128_gcm_sha256;
     try std.testing.expectError(error.InvalidState, server.finishHandshake(pipe.serverTransport()));
     try std.testing.expectError(error.InvalidState, server.initiateKeyUpdate(pipe.serverTransport(), false));
+}
+
+test "SlotState.resetInPlace and sessionSetup initialize cleanly from dirty memory" {
+    var slot: SlotState = undefined;
+    @memset(std.mem.asBytes(&slot), 0xA5);
+    slot.resetInPlace();
+    try std.testing.expect(!slot.active);
+    try std.testing.expect(!slot.has_trust_store);
+    try std.testing.expectEqual(@as(usize, 0), slot.server_name_len);
+    try std.testing.expectEqual(@as(usize, 0), slot.trust_store.count);
+    try std.testing.expectEqual(@as(i64, 0), slot.now_unix);
+
+    const sess = Session{
+        .transport = .{ .send = noopSend, .recv = noopRecv, .ctx = null },
+        .server_name = "dirty.local",
+        .verify_mode = .none,
+    };
+    try std.testing.expectEqual(Err.ok, sessionSetup(&slot, &sess));
+    defer sessionFree(&slot);
+    try std.testing.expect(slot.active);
+    try std.testing.expectEqual(zclient.State.init, slot.client.state);
+    try std.testing.expectEqualStrings("dirty.local", slot.client.cfg.server_name.?);
+    try std.testing.expectEqual(@as(u32, 0), verifyResult(&slot));
 }

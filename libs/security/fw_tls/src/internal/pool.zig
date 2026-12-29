@@ -12,6 +12,14 @@ fn blankSlot(comptime Slot: type) Slot {
     return if (@hasDecl(Slot, "initBlank")) Slot.initBlank() else @as(Slot, .{});
 }
 
+fn resetSlot(comptime Slot: type, slot: *Slot) void {
+    if (@hasDecl(Slot, "resetInPlace")) {
+        slot.resetInPlace();
+    } else {
+        slot.* = blankSlot(Slot);
+    }
+}
+
 pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
     comptime {
         if (@sizeOf(Slot) == 0) @compileError("Pool Slot must have non-zero size");
@@ -60,7 +68,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
             const index = self.indexOf(slot) orelse return;
             if (!self.used[index]) return;
             self.used[index] = false;
-            self.slots[index] = blankSlot(Slot);
+            resetSlot(Slot, &self.slots[index]);
         }
 
         /// Return every slot to "never issued", running `on_release` over the
@@ -73,7 +81,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
             for (&self.used, 0..) |*flag, index| {
                 if (flag.*) on_release(context, &self.slots[index]);
                 flag.* = false;
-                self.slots[index] = blankSlot(Slot);
+                resetSlot(Slot, &self.slots[index]);
             }
         }
     };

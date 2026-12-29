@@ -205,11 +205,55 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         app_start: usize = 0,
         app_end: usize = 0,
 
+        /// Initializes a `TlsClient` directly in place without staging a ~20 KiB
+        /// struct temporary on the caller's stack (critical for RTOS threads).
+        pub fn initInPlace(self: *Self, provider: *Crypto, cfg: ClientConfig) void {
+            comptime std.debug.assert(@typeInfo(Self).@"struct".field_names.len == 39);
+            self.provider = provider;
+            self.cfg = cfg;
+            self.state = .init;
+            self.suite = null;
+            self.selected_group = .x25519;
+            self.key_schedule = null;
+            self.transcript = c.Hasher.init(.sha256);
+            self.ch_t256 = c.Hasher.init(.sha256);
+            self.ch_t384 = c.Hasher.init(.sha384);
+            self.read_cipher = .{};
+            self.write_cipher = .{};
+            @memset(&self.x25519_sk, 0);
+            @memset(&self.x25519_pk, 0);
+            @memset(&self.p256_sk, 0);
+            @memset(&self.p256_pk, 0);
+            @memset(&self.client_random, 0);
+            @memset(&self.legacy_session_id, 0);
+            self.active_group = .x25519;
+            self.received_hrr = false;
+            @memset(&self.negotiated_alpn_buf, 0);
+            self.negotiated_alpn_len = 0;
+            self.offered_psk = false;
+            self.resumed = false;
+            self.resumption_master_secret = .{};
+            self.received_ticket = null;
+            self.server_pubkey = null;
+            self.cert_verified = false;
+            self.server_requested_client_cert = false;
+            self.sent_client_cert = false;
+            self.leaf_der_buf = undefined;
+            self.leaf_der_len = 0;
+            self.last_alert = null;
+            self.tx_buf = undefined;
+            self.rx_buf = undefined;
+            self.plain_buf = undefined;
+            self.hs_buf = undefined;
+            self.hs_len = 0;
+            self.app_start = 0;
+            self.app_end = 0;
+        }
+
         pub fn init(provider: *Crypto, cfg: ClientConfig) Self {
-            return .{
-                .provider = provider,
-                .cfg = cfg,
-            };
+            var self: Self = undefined;
+            self.initInPlace(provider, cfg);
+            return self;
         }
 
         pub fn deinit(self: *Self) void {
@@ -1245,5 +1289,117 @@ const endurance_tests = struct {
         try std.testing.expectEqual(@as(usize, 40), keyupdate_count);
         try std.testing.expect(c_prov.stats.hw_trng_calls >= 2000);
         try std.testing.expect(c_prov.stats.hw_sha256_calls >= 1000);
+    }
+
+    test "TlsClient.initInPlace matches init() from dirty storage and handshakes with TlsServer.initInPlace" {
+        const SmallCfg: cli.BufferConfig = .{ .record_buf_size = 2048, .hs_buf_size = 2048 };
+        const Client = cli.TlsClient(crypto.SoftwareProvider, SmallCfg);
+        const Server = srv.TlsServer(crypto.SoftwareProvider, SmallCfg);
+
+        var c_rng = crypto.DeterministicRng.init(@splat(0x19));
+        var c_prov = crypto.SoftwareProvider.init(&c_rng);
+        var s_rng = crypto.DeterministicRng.init(@splat(0x2A));
+        var s_prov = crypto.SoftwareProvider.init(&s_rng);
+
+        var ca_sk: [32]u8 = undefined;
+        var ca_pk: [32]u8 = undefined;
+        try s_prov.ed25519Keypair(&ca_sk, &ca_pk);
+        var srv_sk: [32]u8 = undefined;
+        var srv_pk: [32]u8 = undefined;
+        try s_prov.ed25519Keypair(&srv_sk, &srv_pk);
+
+        var ca_b: [1280]u8 = undefined;
+        var srv_b: [1280]u8 = undefined;
+        const ca_der = try makeEdCert(&s_prov, 10, "InPlace CA", "InPlace CA", true, false, ca_pk, ca_sk, &ca_b);
+        const srv_der = try makeEdCert(&s_prov, 11, "inplace.local", "InPlace CA", false, false, srv_pk, ca_sk, &srv_b);
+
+        var store: verify.TrustStore = .{};
+        try store.addDer(ca_der);
+        const now = try asn1.civilToUnix(2026, 6, 15, 0, 0, 0);
+
+        const cfg: cli.ClientConfig = .{
+            .server_name = "inplace.local",
+            .verify_mode = .required,
+            .trust_store = &store,
+            .now_unix = now,
+            .alpn_protocols = &.{"h2"},
+        };
+
+        var in_place: Client = undefined;
+        @memset(std.mem.asBytes(&in_place), 0xA5);
+        in_place.initInPlace(&c_prov, cfg);
+        defer in_place.deinit();
+
+        var by_val = Client.init(&c_prov, cfg);
+        defer by_val.deinit();
+
+        try std.testing.expectEqual(by_val.provider, in_place.provider);
+        try std.testing.expectEqualStrings(by_val.cfg.server_name.?, in_place.cfg.server_name.?);
+        try std.testing.expectEqual(by_val.cfg.verify_mode, in_place.cfg.verify_mode);
+        try std.testing.expectEqual(by_val.cfg.trust_store, in_place.cfg.trust_store);
+        try std.testing.expectEqual(by_val.cfg.now_unix, in_place.cfg.now_unix);
+        try std.testing.expectEqual(by_val.state, in_place.state);
+        try std.testing.expectEqual(by_val.suite, in_place.suite);
+        try std.testing.expectEqual(by_val.selected_group, in_place.selected_group);
+        try std.testing.expect(in_place.key_schedule == null);
+        try std.testing.expect(by_val.key_schedule == null);
+
+        var d_a: [c.Hasher.max_digest_len]u8 = undefined;
+        var d_b: [c.Hasher.max_digest_len]u8 = undefined;
+        try std.testing.expectEqualSlices(u8, by_val.transcript.peekDigest(&d_a), in_place.transcript.peekDigest(&d_b));
+        try std.testing.expectEqualSlices(u8, by_val.ch_t256.peekDigest(&d_a), in_place.ch_t256.peekDigest(&d_b));
+        try std.testing.expectEqualSlices(u8, by_val.ch_t384.peekDigest(&d_a), in_place.ch_t384.peekDigest(&d_b));
+
+        try std.testing.expectEqual(by_val.read_cipher, in_place.read_cipher);
+        try std.testing.expectEqual(by_val.write_cipher, in_place.write_cipher);
+        try std.testing.expectEqualSlices(u8, &by_val.x25519_sk, &in_place.x25519_sk);
+        try std.testing.expectEqualSlices(u8, &by_val.x25519_pk, &in_place.x25519_pk);
+        try std.testing.expectEqualSlices(u8, &by_val.p256_sk, &in_place.p256_sk);
+        try std.testing.expectEqualSlices(u8, &by_val.p256_pk, &in_place.p256_pk);
+        try std.testing.expectEqualSlices(u8, &by_val.client_random, &in_place.client_random);
+        try std.testing.expectEqualSlices(u8, &by_val.legacy_session_id, &in_place.legacy_session_id);
+        try std.testing.expectEqual(by_val.active_group, in_place.active_group);
+        try std.testing.expectEqual(by_val.received_hrr, in_place.received_hrr);
+        try std.testing.expectEqualSlices(u8, &by_val.negotiated_alpn_buf, &in_place.negotiated_alpn_buf);
+        try std.testing.expectEqual(by_val.negotiated_alpn_len, in_place.negotiated_alpn_len);
+        try std.testing.expectEqual(by_val.offered_psk, in_place.offered_psk);
+        try std.testing.expectEqual(by_val.resumed, in_place.resumed);
+        try std.testing.expectEqual(by_val.resumption_master_secret, in_place.resumption_master_secret);
+        try std.testing.expect(in_place.received_ticket == null);
+        try std.testing.expect(in_place.server_pubkey == null);
+        try std.testing.expectEqual(by_val.cert_verified, in_place.cert_verified);
+        try std.testing.expectEqual(by_val.server_requested_client_cert, in_place.server_requested_client_cert);
+        try std.testing.expectEqual(by_val.sent_client_cert, in_place.sent_client_cert);
+        try std.testing.expectEqual(by_val.leaf_der_len, in_place.leaf_der_len);
+        try std.testing.expectEqual(by_val.last_alert, in_place.last_alert);
+        try std.testing.expectEqual(by_val.hs_len, in_place.hs_len);
+        try std.testing.expectEqual(by_val.app_start, in_place.app_start);
+        try std.testing.expectEqual(by_val.app_end, in_place.app_end);
+
+        // End-to-end TLS 1.3 handshake + application data exchange using initInPlace on both peers.
+        var server: Server = undefined;
+        @memset(std.mem.asBytes(&server), 0x5A);
+        server.initInPlace(&s_prov, .{
+            .cert_chain_ders = &.{srv_der},
+            .signer = .{ .ed25519 = srv_sk },
+            .alpn_protocols = &.{"h2"},
+        });
+        defer server.deinit();
+
+        var pipe: srv.LoopbackPipe(8192) = .{};
+        try in_place.startHandshake(pipe.clientTransport());
+        try server.acceptClientHello(pipe.serverTransport());
+        try in_place.completeHandshake(pipe.clientTransport());
+        try server.finishHandshake(pipe.serverTransport());
+
+        try std.testing.expect(in_place.isConnected());
+        try std.testing.expect(in_place.cert_verified);
+        try std.testing.expectEqualStrings("h2", in_place.negotiatedAlpn().?);
+        try std.testing.expectEqualStrings("inplace.local", server.sni().?);
+
+        _ = try in_place.send(pipe.clientTransport(), "ping-inplace");
+        var rx: [32]u8 = undefined;
+        const n = try server.recv(pipe.serverTransport(), &rx);
+        try std.testing.expectEqualStrings("ping-inplace", rx[0..n]);
     }
 };
