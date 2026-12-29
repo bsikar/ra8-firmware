@@ -58,25 +58,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run fw_deflate unit, property, and fuzz tests");
 
     const inline_tests = b.addTest(.{ .root_module = fw_deflate_mod });
-    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
-
-    const suite_files = [_][]const u8{
-        "tests/checksum.zig",
-        "tests/huffman.zig",
-        "tests/inflate_deflate.zig",
-        "tests/zip.zig",
-        "tests/fuzz_malformed.zig",
-    };
-    for (suite_files) |sf| {
-        const tmod = b.createModule(.{
-            .root_source_file = b.path(sf),
-            .target = target,
-            .optimize = optimize,
-        });
-        tmod.addImport("fw_deflate", fw_deflate_mod);
-        const tests = b.addTest(.{ .root_module = tmod });
-        const run_tests = b.addRunArtifact(tests);
-        ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
-        test_step.dependOn(&run_tests.step);
-    }
+    const run_inline_tests = b.addRunArtifact(inline_tests);
+    ra8_build.configureHostTestRun(b, test_step, inline_tests, run_inline_tests);
+    test_step.dependOn(&run_inline_tests.step);
 }

@@ -79,14 +79,5 @@ pub fn build(b: *std.Build) void {
     abi_test_mod.addImport("fw_deflate", fw_deflate_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_test_mod })).step);
 
-    const zig_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/fw_compress.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    zig_test_mod.addImport("fw_compress", compress_mod);
-    zig_test_mod.addImport("fw_deflate", fw_deflate_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = zig_test_mod })).step);
-
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compress_mod })).step);
 }

@@ -1,7 +1,6 @@
 {
   "test_roots": [
-    "src/root.zig",
-    "tests/layout.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/root.zig",
@@ -15,8 +14,7 @@
     "src/display_list.zig",
     "src/inline.zig",
     "src/table.zig",
-    "src/layout.zig",
-    "tests/layout.zig"
+    "src/layout.zig"
   ],
   "minimum_tests": 30
 }

@@ -1,14 +1,12 @@
 {
   "test_roots": [
     "src/fw_compress.zig",
-    "src/compress.zig",
-    "tests/fw_compress.zig"
+    "src/compress.zig"
   ],
   "covered_sources": [
     "src/fw_compress.zig",
     "src/compress.zig",
-    "src/root.zig",
-    "tests/fw_compress.zig"
+    "src/root.zig"
   ],
   "minimum_tests": 4
 }

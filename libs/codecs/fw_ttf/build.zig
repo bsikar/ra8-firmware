@@ -63,45 +63,21 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    ttf_under_test.addAnonymousImport("ahem_ttf", .{
+        .root_source_file = b.path("../../../tests/fixtures/ahem.ttf"),
+    });
+    ttf_under_test.addAnonymousImport("literata_latin1_ttf", .{
+        .root_source_file = b.path("../../os/fw_fonts/literata_latin1.ttf"),
+    });
+    ttf_under_test.addAnonymousImport("literata_regular_ttf", .{
+        .root_source_file = b.path("../../os/fw_fonts/Literata-Regular.ttf"),
+    });
+    ttf_under_test.addAnonymousImport("ui_sans_ttf", .{
+        .root_source_file = b.path("../../os/fw_fonts/RA8UISans/RA8UISans-Regular.ttf"),
+    });
     const inline_tests = b.addTest(.{ .root_module = ttf_under_test });
-    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
-
-    const Suite = struct {
-        root: []const u8,
-        needs_fonts: bool,
-    };
-    const test_suites = [_]Suite{
-        .{ .root = "tests/unit.zig", .needs_fonts = false },
-        .{ .root = "tests/opentype.zig", .needs_fonts = false },
-        .{ .root = "tests/golden.zig", .needs_fonts = true },
-        .{ .root = "tests/fuzz.zig", .needs_fonts = true },
-    };
-
-    for (test_suites) |suite| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(suite.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_mod.addImport("fw_ttf", ttf_under_test);
-        if (suite.needs_fonts) {
-            test_mod.addAnonymousImport("ahem_ttf", .{
-                .root_source_file = b.path("../../../tests/fixtures/ahem.ttf"),
-            });
-            test_mod.addAnonymousImport("literata_latin1_ttf", .{
-                .root_source_file = b.path("../../os/fw_fonts/literata_latin1.ttf"),
-            });
-            test_mod.addAnonymousImport("literata_regular_ttf", .{
-                .root_source_file = b.path("../../os/fw_fonts/Literata-Regular.ttf"),
-            });
-            test_mod.addAnonymousImport("ui_sans_ttf", .{
-                .root_source_file = b.path("../../os/fw_fonts/RA8UISans/RA8UISans-Regular.ttf"),
-            });
-        }
-        const tests = b.addTest(.{ .root_module = test_mod });
-        const run_tests = b.addRunArtifact(tests);
-        ra8_build.configureHostTestRun(b, test_step, tests, run_tests);
-        test_step.dependOn(&run_tests.step);
-    }
+    const run_inline_tests = b.addRunArtifact(inline_tests);
+    ra8_build.configureHostTestRun(b, test_step, inline_tests, run_inline_tests);
+    test_step.dependOn(&run_inline_tests.step);
     _ = ttf_mod;
 }

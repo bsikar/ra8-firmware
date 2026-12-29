@@ -74,23 +74,22 @@ pub fn build(b: *std.Build) void {
     sut_module.linkLibrary(core_lib);
     sut_module.linkLibrary(arch_lib);
     sut_module.linkLibrary(mem_lib);
+    const golden_fixtures_mod = b.createModule(.{
+        .root_source_file = b.path("tests/golden_fixtures.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    sut_module.addImport("golden_fixtures", golden_fixtures_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sut_module })).step);
 
-    const core_test_roots = [_][]const u8{
-        "tests/unit.zig",
-        "tests/golden.zig",
-        "tests/fuzz.zig",
-        "tests/adversarial_oom.zig",
-    };
-    for (core_test_roots) |root_path| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(root_path),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_mod.addImport("fw_webp", webp_core_mod);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_mod })).step);
-    }
+    const core_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/core/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    core_test_mod.addImport("golden_fixtures", golden_fixtures_mod);
+    _ = webp_core_mod;
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_test_mod })).step);
 
     const arm_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
