@@ -155,9 +155,10 @@ fn validateCfg(cfg: *const Config) u16 {
     return ok;
 }
 
-/// Program every channel register in the HUM order, DTE cleared first.
+/// Program every channel register in the HUM order, DTE and stale DMSTS cleared first.
 fn programChannel(reg: *volatile ChannelRegs, cfg: *const Config) void {
     reg.dmcnt = 0;
+    reg.dmsts = 0;
     reg.dmtmd = dmtmdValue(cfg);
     reg.dmamd = dmamdValue(cfg.src_inc, cfg.dst_inc);
     reg.dmsar = cfg.src;
@@ -265,11 +266,11 @@ pub const Slots = struct {
         if (channel >= channel_count) return out_of_range;
         const s = &self.slots[channel];
         if (half) {
-            s.half_fn = f;
             s.half_ctx = ctx;
+            s.half_fn = f;
         } else {
-            s.full_fn = f;
             s.full_ctx = ctx;
+            s.full_fn = f;
         }
         return ok;
     }
@@ -352,12 +353,14 @@ test "encoders: DMTMD, DMAMD, DMINT, DMCRA" {
     try expectEqual(@as(u16, 0x8000), dmac.dmamdValue(true, false));
 }
 
-test "start programs the channel, sets DMST and DTE" {
+test "start programs the channel, clears stale DMSTS, sets DMST and DTE" {
     var f = Fake{};
     f.regs[3].dmofr = 0xFFFF;
+    f.regs[3].dmsts = 0x11; // stale DTIF + ESIF flags
     const cfg = dmac.Config{ .src = 0x2000_0000, .dst = 0x2000_1000, .count = 16, .width = 1, .src_inc = true, .dst_inc = true, .mode = dmac.mode_block, .block_count = 4, .enable_dtie = true };
     try expectEqual(dmac.ok, dmac.start(&f, 3, &cfg));
     const r = f.regs[3];
+    try expectEqual(@as(u8, 0), r.dmsts);
     try expectEqual(@as(u32, 0x2000_0000), r.dmsar);
     try expectEqual(@as(u32, 0x2000_1000), r.dmdar);
     try expectEqual(@as(u32, 0x0010_0010), r.dmcra);

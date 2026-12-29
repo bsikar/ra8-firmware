@@ -126,9 +126,11 @@ pub fn ra8_usb_paud_get_volume(out_volume: ?*i16) u16 {
 }
 
 pub fn ra8_usb_paud_attach_setup_handler(setup_fn: ?pa.SetupFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     if (!state.initialized) return pa.invalid_state;
-    state.setup_cb = setup_fn;
     state.setup_ctx = ctx;
+    state.setup_cb = setup_fn;
     return pa.ok;
 }
 

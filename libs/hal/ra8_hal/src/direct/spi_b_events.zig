@@ -29,8 +29,10 @@ fn reg(channel: u8, off: usize) *volatile u32 {
 
 pub fn ra8_spi_attach_transfer_handler(channel: u8, cb: ?events.CompleteFn, ctx: ?*anyopaque) u16 {
     if (channel >= channel_count) return common.err_invalid_arg;
-    ra8_spi_state_ptr().*[channel].cb = cb;
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     ra8_spi_state_ptr().*[channel].ctx = ctx;
+    ra8_spi_state_ptr().*[channel].cb = cb;
     return common.ok;
 }
 

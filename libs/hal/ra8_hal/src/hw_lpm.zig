@@ -63,8 +63,8 @@ pub fn enterSleep(mode: u8) u16 {
         common.logErrorVal(tag, "Error", lpm.codes.invalid_arg);
         return lpm.codes.invalid_arg;
     }
-    lpm.armSleep(hw, mode);
     common.logInfoVal(tag, "lpm_enter_sleep mode", mode);
+    lpm.armSleep(hw, mode);
     waitForInterrupt();
     lpm.disarmSleep(hw);
     return ok;

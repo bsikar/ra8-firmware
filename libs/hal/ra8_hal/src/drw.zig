@@ -59,6 +59,8 @@ pub fn ra8_drw_set_irq_enables(enable_mask: u32) u16 {
 }
 
 pub fn ra8_drw_attach_handler(fn_cb: ?drw.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.attachHandler(fn_cb, ctx);
 }
 

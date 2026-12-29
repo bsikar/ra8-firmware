@@ -207,8 +207,10 @@ pub fn ra8_eth_clear_status(mask: u32) u16 {
 }
 
 pub fn ra8_eth_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) void {
-    eth_fn = fn_ptr;
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     eth_ctx = ctx;
+    eth_fn = fn_ptr;
 }
 
 pub fn ra8_eth_dispatch() void {

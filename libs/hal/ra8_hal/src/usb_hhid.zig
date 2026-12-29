@@ -104,6 +104,8 @@ pub fn ra8_usb_hhid_close() u16 {
     return hhid.close(Ops{}, &state);
 }
 pub fn ra8_usb_hhid_attach_callback(on_attach: ?hhid.AttachFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return hhid.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_hhid_get_report(target_report_type: u8, target_report_id: u8, out_buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {

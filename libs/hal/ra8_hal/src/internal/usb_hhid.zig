@@ -149,8 +149,8 @@ pub fn close(ops: anytype, st: *State) u16 {
 
 pub fn attachCallback(st: *State, on_attach: ?AttachFn, ctx: ?*anyopaque) u16 {
     if (!st.initialized) return err_invalid_state;
-    st.attach_cb = on_attach;
     st.attach_ctx = ctx;
+    st.attach_cb = on_attach;
     return ok;
 }
 

@@ -57,8 +57,10 @@ pub fn ra8_rsip_clear_status(mask: u32) u16 {
 }
 
 pub fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
-    state.fn_cb = fn_cb;
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     state.ctx = ctx;
+    state.fn_cb = fn_cb;
     return common.ok;
 }
 

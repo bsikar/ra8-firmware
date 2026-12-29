@@ -60,6 +60,8 @@ pub fn ra8_adc_clear_status() u16 {
 }
 
 pub fn ra8_adc_attach_handler(fn_cb: ?adc.CompleteFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return adc.attachHandler(&state, fn_cb, ctx);
 }
 

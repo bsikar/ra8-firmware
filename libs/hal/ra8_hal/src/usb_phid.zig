@@ -98,6 +98,8 @@ pub fn ra8_usb_phid_recv_report(report_id: u8, buf: ?[*]u8, max_len: u16, got_le
 }
 
 pub fn ra8_usb_phid_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.attachSetupHandler(cb, ctx);
 }
 

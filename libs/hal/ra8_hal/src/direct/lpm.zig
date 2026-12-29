@@ -154,17 +154,24 @@ pub fn ra8_lpm_wait_for_opccr(poll_limit: u32) u16 {
     return fail("wait_for_opccr timeout", lpm.codes.hw_timeout);
 }
 
+/// Arm sleep, execute DSB+WFI, and disarm sleep without logging inside an
+/// interrupt-masked wakeup check window.
+pub fn enterSleepMasked(mode: u8) u16 {
+    if (!lpm.validMode(mode)) return lpm.codes.invalid_arg;
+    lpm.armSleep(hw, mode);
+    waitForInterrupt();
+    lpm.disarmSleep(hw);
+    return ok;
+}
+
 pub fn ra8_lpm_enter_sleep(mode: u8) u16 {
     if (!lpm.validMode(mode)) {
         common.logError(tag, "lpm_enter_sleep: bad mode");
         common.logErrorVal(tag, "Error", lpm.codes.invalid_arg);
         return lpm.codes.invalid_arg;
     }
-    lpm.armSleep(hw, mode);
     common.logInfoVal(tag, "lpm_enter_sleep mode", mode);
-    waitForInterrupt();
-    lpm.disarmSleep(hw);
-    return ok;
+    return enterSleepMasked(mode);
 }
 
 pub fn ra8_lpm_enter_deep_standby() u16 {

@@ -96,6 +96,8 @@ pub fn ra8_usb_pvnd_recv(buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
 }
 
 pub fn ra8_usb_pvnd_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.attachSetupHandler(cb, ctx);
 }
 

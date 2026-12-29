@@ -52,7 +52,9 @@ const ra8_lpm_dcssmode_128us: u8 = 1;
 const ra8_lpm_clock_hoco: u8 = 1;
 const ra8_sleep_mode_sleep: u8 = 0;
 
-const hal_abi = @import("ra8_hal").abi;
+const hal = @import("ra8_hal");
+const hal_abi = hal.abi;
+const on_arm_target = freestanding and builtin.cpu.arch.isArm();
 const ra8_hw_dsb = hal_abi.ra8_hw_dsb;
 const ra8_sram_set_boundary = hal_abi.ra8_sram_set_boundary;
 const ra8_cpu1_release = hal_abi.ra8_cpu1_release;
@@ -67,7 +69,7 @@ fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err {
     return hal_abi.ra8_lpm_init(cfg);
 }
 const ra8_lpm_set_clock_stop = hal_abi.ra8_lpm_set_clock_stop;
-const ra8_lpm_enter_sleep = hal_abi.ra8_lpm_enter_sleep;
+const ra8_lpm_enter_sleep_masked = hal.direct.lpm.enterSleepMasked;
 
 var s_ipc0_wake_flag: u32 = 0;
 var s_lpm_ready: bool = false;
@@ -81,6 +83,32 @@ fn hwDsb() void {
         asm volatile ("dsb 0xF" ::: .{ .memory = true });
     } else {
         ra8_hw_dsb();
+    }
+}
+
+fn irqSave() u32 {
+    if (comptime on_arm_target) {
+        const saved = asm volatile ("mrs %[r], primask"
+            : [r] "=r" (-> u32),
+        );
+        asm volatile (
+            \\cpsid i
+            \\isb
+            ::: .{ .memory = true });
+        return saved;
+    }
+    return 0;
+}
+
+fn irqRestore(saved: u32) void {
+    if (comptime on_arm_target) {
+        asm volatile (
+            \\dsb sy
+            \\msr primask, %[s]
+            \\isb
+            :
+            : [s] "r" (saved),
+            : .{ .memory = true });
     }
 }
 
@@ -241,16 +269,25 @@ pub fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
         if (err == abi.ok) {
             var iter: u32 = 0;
             while (iter < max_wake_iters) : (iter += 1) {
+                // Mask PRIMASK across wake-flag check + armSleep + DSB + WFI
+                // so a pending enabled IPC0 IRQ wakes WFI with zero lost-wakeup
+                // window, then runs once PRIMASK is restored.
+                const saved = irqSave();
                 if (wakeFlagPtr().* != 0) {
                     woken_ptr.* = 1;
                     wakeFlagPtr().* = 0;
+                    irqRestore(saved);
                     break;
                 }
-                err = ra8_lpm_enter_sleep(ra8_sleep_mode_sleep);
+                err = ra8_lpm_enter_sleep_masked(ra8_sleep_mode_sleep);
+                irqRestore(saved);
                 if (err != abi.ok) break;
-                if (wakeFlagPtr().* != 0) {
+                const post_saved = irqSave();
+                const woke = wakeFlagPtr().* != 0;
+                if (woke) wakeFlagPtr().* = 0;
+                irqRestore(post_saved);
+                if (woke) {
                     woken_ptr.* = 1;
-                    wakeFlagPtr().* = 0;
                     break;
                 }
             }

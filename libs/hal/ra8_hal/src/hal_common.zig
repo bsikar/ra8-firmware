@@ -304,7 +304,10 @@ pub inline fn irqSave() u32 {
         const saved = asm volatile ("mrs %[r], primask"
             : [r] "=r" (-> u32),
         );
-        asm volatile ("cpsid i" ::: .{ .memory = true });
+        asm volatile (
+            \\cpsid i
+            \\isb
+            ::: .{ .memory = true });
         return saved;
     }
     return 0;
@@ -312,7 +315,10 @@ pub inline fn irqSave() u32 {
 
 pub inline fn irqRestore(saved: u32) void {
     if (comptime on_arm_target) {
-        asm volatile ("msr primask, %[s]"
+        asm volatile (
+            \\dsb sy
+            \\msr primask, %[s]
+            \\isb
             :
             : [s] "r" (saved),
             : .{ .memory = true });

@@ -68,6 +68,8 @@ pub fn ra8_usb_hmsc_close() u16 {
     return hmsc.close(Ops{}, &usb_hmsc_state);
 }
 pub fn ra8_usb_hmsc_attach_callback(on_attach: ?hmsc.AttachFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return hmsc.attachCallback(&usb_hmsc_state, on_attach, ctx);
 }
 pub fn ra8_usb_hmsc_inquiry(target_lun: u8, response: ?*hmsc.InquiryResponse) u16 {

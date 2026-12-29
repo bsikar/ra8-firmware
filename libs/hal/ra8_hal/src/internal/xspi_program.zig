@@ -15,21 +15,45 @@ pub const op_page_program: u8 = 0x02;
 pub const op_erase_sector: u8 = 0x20;
 /// NOR flash page length: one Page Program must not cross a page boundary.
 pub const page_len: u32 = 256;
-/// Flash program timeout in microseconds (RDSR polls before giving up).
-const wip_polls: u32 = 32000;
+/// Bounded nop count guaranteeing >= 1 us at max 1 GHz CPUCLK0.
+pub const nop_loops_per_us: u32 = 1000;
+/// Page-program WIP poll budget (typ <= 3 ms; 32k RDSR polls).
+pub const program_wip_polls: u32 = 32_000;
+/// Delay between busy RDSR polls during sector erase (microseconds).
+pub const erase_poll_delay_us: u32 = 10;
+/// Sector-erase WIP poll budget (4 KB/64 KB erase 45-400 ms; 100k * 10 us >= 1 s).
+pub const erase_wip_polls: u32 = 100_000;
 pub const status_wip: u8 = 1 << 0;
 pub const timeout: u16 = 0x108;
 
+fn maybeDelayUs(regs: anytype, usec: u32) void {
+    if (usec == 0) return;
+    const T = switch (@typeInfo(@TypeOf(regs))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(regs),
+    };
+    if (comptime @hasDecl(T, "delayUs")) {
+        regs.delayUs(usec);
+    }
+}
+
 /// RDSR until WIP clears; a read fault wins over the timeout.
-fn pollWipClear(regs: anytype) u16 {
+/// Optional `regs.delayUs(step_us)` spaces polls so long erases cannot outrun WIP.
+fn pollWipClearBudget(regs: anytype, max_polls: u32, step_us: u32) u16 {
     var i: u32 = 0;
-    while (i < wip_polls) : (i += 1) {
+    while (i < max_polls) : (i += 1) {
         var status: u8 = 0;
         const rc = cmd.readStatus(regs, &status);
         if (rc != 0) return rc;
         if (status & status_wip == 0) return 0;
+        maybeDelayUs(regs, step_us);
     }
     return timeout;
+}
+
+/// RDSR until WIP clears using the default page-program poll budget.
+fn pollWipClear(regs: anytype) u16 {
+    return pollWipClearBudget(regs, program_wip_polls, 0);
 }
 
 /// Pack bytes 0..3 into CDD0 and 4..7 into CDD1, little-endian.
@@ -48,7 +72,7 @@ fn programChunk(regs: anytype, addr: u32, data: []const u8) u16 {
     stagePayload(regs, data);
     const rc = cmd.kick(regs);
     if (rc != 0) return rc;
-    return pollWipClear(regs);
+    return pollWipClearBudget(regs, program_wip_polls, 0);
 }
 
 /// Range-check, then program in chunks clamped to 8 bytes and to the page.
@@ -67,7 +91,7 @@ pub fn program(regs: anytype, addr: u32, data: []const u8) u16 {
     return 0;
 }
 
-/// WREN, 0x20 with no payload, TRREQ, then the WIP poll.
+/// WREN, 0x20 with no payload, TRREQ, then the erase WIP poll.
 pub fn eraseSector(regs: anytype, addr: u32) u16 {
     const rng = rd.rangeCheck(addr, 0);
     if (rng != 0) return rng;
@@ -76,7 +100,7 @@ pub fn eraseSector(regs: anytype, addr: u32) u16 {
     rd.chunkHeader(regs, op_erase_sector, addr, 0, 1);
     const rc = cmd.kick(regs);
     if (rc != 0) return rc;
-    return pollWipClear(regs);
+    return pollWipClearBudget(regs, erase_wip_polls, erase_poll_delay_us);
 }
 
 const std = @import("std");
@@ -152,8 +176,50 @@ test "pollWipClear waits out WIP and times out when it stays set" {
     var r = Regs{ .busy = 3 };
     try std.testing.expectEqual(@as(u16, 0), pg.pollWipClear(&r));
     try std.testing.expectEqual(@as(u32, 4), r.kicks);
-    r.busy = pg.wip_polls;
+    r.busy = pg.program_wip_polls;
     try std.testing.expectEqual(pg.timeout, pg.pollWipClear(&r));
+}
+
+test "eraseSector uses extended WIP poll budget and delayUs spacing" {
+    const DelayRegs = struct {
+        inner: Regs = .{},
+        delay_us: u64 = 0,
+        pub fn read(self: *@This(), off: usize) u32 {
+            return self.inner.read(off);
+        }
+        pub fn write(self: *@This(), off: usize, v: u32) void {
+            self.inner.write(off, v);
+        }
+        pub fn poll(self: *@This(), iter: u32, cond: bool) bool {
+            return self.inner.poll(iter, cond);
+        }
+        pub fn delayUs(self: *@This(), usec: u32) void {
+            self.delay_us += usec;
+        }
+    };
+
+    // Fast path: WIP already clear on first RDSR performs zero delay calls.
+    var fast = DelayRegs{};
+    try std.testing.expectEqual(@as(u16, 0), pg.eraseSector(&fast, 0x1000));
+    try std.testing.expectEqual(@as(u64, 0), fast.delay_us);
+
+    // Busy longer than page-program budget still completes during sector erase.
+    const long_erase_polls = pg.program_wip_polls + 64;
+    var prog_r = DelayRegs{ .inner = .{ .busy = long_erase_polls } };
+    try std.testing.expectEqual(pg.timeout, pg.programChunk(&prog_r, 0x1000, &.{0xAA}));
+    try std.testing.expectEqual(@as(u64, 0), prog_r.delay_us);
+
+    var erase_ok = DelayRegs{ .inner = .{ .busy = long_erase_polls } };
+    try std.testing.expectEqual(@as(u16, 0), pg.eraseSector(&erase_ok, 0x1000));
+    try std.testing.expectEqual(
+        @as(u64, long_erase_polls) * pg.erase_poll_delay_us,
+        erase_ok.delay_us,
+    );
+
+    // Full erase timeout waits >= 500 ms before returning timeout.
+    var erase_to = DelayRegs{ .inner = .{ .busy = pg.erase_wip_polls } };
+    try std.testing.expectEqual(pg.timeout, pg.eraseSector(&erase_to, 0x1000));
+    try std.testing.expect(erase_to.delay_us >= 500_000);
 }
 
 test "eraseSector sends WREN then 0x20 with no data" {

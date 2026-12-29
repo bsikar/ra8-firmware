@@ -97,6 +97,8 @@ pub fn ra8_usb_hcdc_ecm_close() u16 {
     return ecm.close(Ops{}, &state);
 }
 pub fn ra8_usb_hcdc_ecm_attach_callback(on_attach: ?ecm.AttachFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return ecm.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_hcdc_ecm_send_frame(buf: ?[*]const u8, len: u16) u16 {

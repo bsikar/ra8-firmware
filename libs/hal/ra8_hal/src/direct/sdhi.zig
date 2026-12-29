@@ -183,8 +183,10 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
         }
 
         pub fn ra8_sdhi_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
-            event_fn = fn_ptr;
+            const irq = common.irqSave();
+            defer common.irqRestore(irq);
             event_ctx = ctx;
+            event_fn = fn_ptr;
             return ok;
         }
 

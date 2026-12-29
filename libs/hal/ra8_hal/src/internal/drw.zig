@@ -402,8 +402,8 @@ pub const State = struct {
     }
 
     pub fn attachHandler(self: *State, fn_cb: ?EventFn, ctx: ?*anyopaque) u16 {
-        self.fn_cb = fn_cb;
         self.ctx = ctx;
+        self.fn_cb = fn_cb;
         return ok;
     }
 

@@ -27,6 +27,14 @@ const Regs = struct {
     pub fn poll(self: Regs, iter: u32, cond: bool) bool {
         return common.mmioPoll(self.ptr(cmd.off_ints), iter, cond);
     }
+    pub fn delayUs(_: Regs, usec: u32) void {
+        if (comptime !common.on_arm_target) return;
+        var u: u32 = 0;
+        while (u < usec) : (u += 1) {
+            var i: u32 = 0;
+            while (i < pg.nop_loops_per_us) : (i += 1) asm volatile ("nop");
+        }
+    }
 };
 
 fn instanceRegs(instance: u8) ?Regs {

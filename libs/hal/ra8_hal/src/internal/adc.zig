@@ -295,8 +295,8 @@ pub fn clearStatus(hw: anytype) u16 {
 }
 
 pub fn attachHandler(st: *State, fn_cb: ?CompleteFn, ctx: ?*anyopaque) u16 {
-    st.fn_cb = fn_cb;
     st.ctx = ctx;
+    st.fn_cb = fn_cb;
     return ok;
 }
 

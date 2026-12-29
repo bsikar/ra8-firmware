@@ -155,8 +155,8 @@ pub const State = struct {
 
     pub fn attachSetupHandler(s: *State, cb: ?SetupFn, ctx: ?*anyopaque) u16 {
         if (!s.initialized) return err.invalid_state;
-        s.setup_cb = cb;
         s.setup_ctx = ctx;
+        s.setup_cb = cb;
         return err.ok;
     }
 

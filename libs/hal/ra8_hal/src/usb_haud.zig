@@ -97,6 +97,8 @@ pub fn ra8_usb_haud_close() u16 {
     return haud.close(Ops{}, &state);
 }
 pub fn ra8_usb_haud_attach_callback(on_attach: ?haud.AttachFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return haud.attachCallback(&state, on_attach, ctx);
 }
 pub fn ra8_usb_haud_set_format(channel_count: u8, bits_per_sample: u8, sample_rate_hz: u32) u16 {

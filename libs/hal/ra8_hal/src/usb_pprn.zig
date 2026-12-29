@@ -105,6 +105,8 @@ pub fn ra8_usb_pprn_get_port_status(out: ?*u8) u16 {
 }
 
 pub fn ra8_usb_pprn_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.attachSetupHandler(cb, ctx);
 }
 
