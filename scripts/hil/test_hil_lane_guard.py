@@ -162,12 +162,16 @@ class RealLaneDeclarationTests(unittest.TestCase):
         _expect_eq(coproc["on_absent"], "SKIP")
 
     def test_dynamic_c6_discovery_matches_live_directory(self) -> None:
-        """Dynamic C6 discovery enumerates every hil.conf app under hw_validated/c6."""
+        """Dynamic C6 discovery matches every hw_validated_c6 app with a live verify.zon."""
         cfg = hlg.validate_lanes_config(LANES_PATH, REPO_ROOT, check_pins_env=True)
         discovered = hlg.discover_lane_apps(cfg, "ek-ra8d2", "c6", REPO_ROOT)
-        c6_root = REPO_ROOT / "examples/ek_ra8d2/hw_validated/c6"
+        ci_cfg = json.loads(CI_CONFIG_PATH.read_text(encoding="utf-8"))
+        excludes = ci_cfg["hil"]["ek-ra8d2"]["selectors"]["exclude"]
         expected_live = sorted(
-            p.parent.relative_to(REPO_ROOT).as_posix() for p in c6_root.glob("*/verify.zon")
+            app_id
+            for app_id, reason in excludes.items()
+            if str(reason).startswith("bucket: hw_validated_c6")
+            and (REPO_ROOT / app_id / "verify.zon").is_file()
         )
         _expect(len(discovered) >= 1, "expected at least one C6 app")
         _expect_eq(discovered, expected_live)
@@ -387,12 +391,19 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
 
     def test_dynamic_discovery_picks_up_added_and_removed_c6_apps(self) -> None:
         """Adding or removing a C6 app directory updates discovery without config changes."""
-        cfg = hlg.validate_lanes_config(
-            self.root / "ci/hil-lanes.json", self.root, check_pins_env=True
+        lanes_path = self.root / "ci/hil-lanes.json"
+        raw = json.loads(lanes_path.read_text(encoding="utf-8"))
+        c6_lane = raw["boards"]["ek-ra8d2"]["lanes"]["c6"]
+        c6_lane["app_roots"] = ["examples/ek_ra8d2/hw_validated/c6"]
+        c6_lane["coprocessor_probe"]["probe_case_id"] = (
+            "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe"
         )
+        lanes_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+
+        cfg = hlg.validate_lanes_config(lanes_path, self.root, check_pins_env=True)
         _write_app(
             self.root,
-            "examples/ek_ra8d2/c6_spi_probe",
+            "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
             'HIL_MODE=uart_scrape\nHIL_EXPECT="c6_probe: PASS esp-hosted link up"\n',
         )
         _write_app(
@@ -405,7 +416,7 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
             first,
             [
                 "examples/ek_ra8d2/hw_validated/c6/c6_brand_new_radio",
-                "examples/ek_ra8d2/c6_spi_probe",
+                "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
             ],
         )
 
@@ -425,24 +436,32 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
         _expect_eq(
             third,
             [
-                "examples/ek_ra8d2/c6_spi_probe",
+                "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
                 "examples/ek_ra8d2/hw_validated/c6/c6_third_app",
             ],
         )
 
     def test_mixed_lane_case_ids_rejected(self) -> None:
         """Mixing default/hil and c6 cases in one manifest fails lane resolution."""
-        cfg = hlg.validate_lanes_config(
-            self.root / "ci/hil-lanes.json", self.root, check_pins_env=True
+        lanes_path = self.root / "ci/hil-lanes.json"
+        raw = json.loads(lanes_path.read_text(encoding="utf-8"))
+        ek_lanes = raw["boards"]["ek-ra8d2"]["lanes"]
+        ek_lanes["default"]["app_roots"] = ["examples/ek_ra8d2/hw_validated/hil"]
+        ek_lanes["c6"]["app_roots"] = ["examples/ek_ra8d2/hw_validated/c6"]
+        ek_lanes["c6"]["coprocessor_probe"]["probe_case_id"] = (
+            "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe"
         )
+        lanes_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+
+        cfg = hlg.validate_lanes_config(lanes_path, self.root, check_pins_env=True)
         _expect_schema_error(
             "mixes cases from incompatible lanes",
             lambda: hlg.resolve_lane(
                 cfg,
                 "ek-ra8d2",
                 case_ids=[
-                    "examples/ek_ra8d2/blink",
-                    "examples/ek_ra8d2/c6_spi_probe",
+                    "examples/ek_ra8d2/hw_validated/hil/blink",
+                    "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
                 ],
             ),
         )

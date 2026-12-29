@@ -107,7 +107,18 @@ mkdir -p \
   "${synth}/examples/fpb_ra8e1/blink/build" \
   "${synth}/examples/fpb_ra4t1/blink/build"
 
-cp "${repo_root}/ci/hil-lanes.json" "${synth}/ci/hil-lanes.json"
+python3 - "${repo_root}/ci/hil-lanes.json" "${synth}/ci/hil-lanes.json" <<'PY'
+import json, sys
+from pathlib import Path
+cfg = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+ek_lanes = cfg["boards"]["ek-ra8d2"]["lanes"]
+ek_lanes["default"]["app_roots"] = ["examples/ek_ra8d2/hw_validated/hil"]
+ek_lanes["c6"]["app_roots"] = ["examples/ek_ra8d2/hw_validated/c6"]
+ek_lanes["c6"]["coprocessor_probe"]["probe_case_id"] = (
+    "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe"
+)
+Path(sys.argv[2]).write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+PY
 printf 'RA8_SW4_1=OFF\nRA8_SW4_2=OFF\nRA8_SW4_3=ON\nRA8_SW4_4=OFF\n' \
   >"${synth}/coprocessor/esp32c6/pins.env"
 
@@ -297,7 +308,7 @@ ids = [c["id"] for c in s["cases"]]
 assert ids == [
     "examples/ek_ra8d2/hw_validated/c6/c6_dynamic_cam",
     "examples/ek_ra8d2/hw_validated/c6/c6_dynamic_radio",
-    "examples/ek_ra8d2/c6_spi_probe",
+    "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
 ], ids
 assert all(c["verdict"] == "SKIP" for c in s["cases"]), s["cases"]
 PY

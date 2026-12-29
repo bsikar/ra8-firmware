@@ -15,6 +15,7 @@ only when a client happens to call it -- so the two are compared here.
 from __future__ import annotations
 
 import os
+import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -29,9 +30,28 @@ from mcp_protocol import (
     dispatch,
 )
 from mcp_tools import TOOL_INDEX
-from mcp_util import discover_apps, require_app
-from ra8_apps import app_id as authoritative_app_id
-from ra8_apps import get_apps as authoritative_apps
+from mcp_util import REPO_ROOT, discover_apps, require_app
+
+
+def _authoritative_app_ids() -> list[str]:
+    """Read the authoritative app IDs from ``scripts/dev/ra8_dev.sh apps``."""
+    proc = subprocess.run(  # noqa: S603  # trusted: fixed repository launcher
+        ["/bin/bash", "-p", "scripts/dev/ra8_dev.sh", "apps", "matrix", "--nul"],
+        cwd=str(REPO_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
+    )
+    seen: set[str] = set()
+    ids: list[str] = []
+    for raw in proc.stdout.decode("utf-8").split("\0"):
+        if not raw:
+            continue
+        base_id = raw.partition("@")[0]
+        if base_id not in seen:
+            seen.add(base_id)
+            ids.append(base_id)
+    return ids
 
 
 def _req(method: str, **params: object) -> dict[str, object]:
@@ -143,19 +163,18 @@ def _schema_matches_handlers() -> list[tuple[str, bool]]:
 
 def _catalogue_matches_authority() -> list[tuple[str, bool]]:
     """Prove MCP preserves the authoritative app set and identifier aliases."""
-    authoritative = authoritative_apps()
-    authoritative_ids = [authoritative_app_id(app) for app in authoritative]
+    authoritative_ids = _authoritative_app_ids()
     exposed = discover_apps()
     exposed_ids = [app["id"] for app in exposed]
     blink_id = "ek_ra8d2::blink"
     ra8p1_id = "ra8p1_foundation::blink_ra8p1"
     return [
         (
-            "MCP catalogue count matches scripts/dev/ra8_apps.py",
-            len(exposed) == len(authoritative),
+            "MCP catalogue count matches scripts/dev/ra8_dev.sh apps",
+            len(exposed) == len(authoritative_ids),
         ),
         (
-            "MCP catalogue membership matches scripts/dev/ra8_apps.py",
+            "MCP catalogue membership matches scripts/dev/ra8_dev.sh apps",
             exposed_ids == authoritative_ids,
         ),
         (
@@ -296,3 +315,7 @@ def selftest() -> int:
         ok = ok and passed
     print(f"\nselftest: {'PASS' if ok else 'FAIL'} ({sum(p for _, p in checks)}/{len(checks)})")
     return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(selftest())
