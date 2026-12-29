@@ -4,7 +4,7 @@
 //! RIIC target (peripheral) role (RA8FW-769). Every op takes a *volatile Regs, so host tests can drive
 //! a plain struct. HUM Ch 39.2 (registers) and Ch 39.3.5 (target flow).
 
-/// Mirror of RI2cRegs (22 bytes, one byte per register).
+/// Mirror of RI2cRegs (24 bytes: +0x14..+0x15 reserved, ICWUR/ICWUR2 at +0x16/+0x17 on ch 0).
 pub const Regs = extern struct {
     iccr1: u8 = 0,
     iccr2: u8 = 0,
@@ -26,17 +26,20 @@ pub const Regs = extern struct {
     icbrh: u8 = 0,
     icdrt: u8 = 0,
     icdrr: u8 = 0,
+    _r_icwur: [2]u8 = .{ 0, 0 },
     icwur: u8 = 0,
     icwur2: u8 = 0,
 };
 
 comptime {
-    if (@sizeOf(Regs) != 22) @compileError("r_i2c_regs_t is 22 bytes");
+    if (@sizeOf(Regs) != 24) @compileError("r_i2c_regs_t is 24 bytes");
     if (@offsetOf(Regs, "icser") != 0x06) @compileError("ICSER at +0x06");
     if (@offsetOf(Regs, "icsr2") != 0x09) @compileError("ICSR2 at +0x09");
     if (@offsetOf(Regs, "sarl0") != 0x0A) @compileError("SARL0 at +0x0A");
     if (@offsetOf(Regs, "icdrt") != 0x12) @compileError("ICDRT at +0x12");
     if (@offsetOf(Regs, "icdrr") != 0x13) @compileError("ICDRR at +0x13");
+    if (@offsetOf(Regs, "icwur") != 0x16) @compileError("ICWUR at +0x16");
+    if (@offsetOf(Regs, "icwur2") != 0x17) @compileError("ICWUR2 at +0x17");
 }
 
 pub const msk = struct {

@@ -5,6 +5,9 @@
 pub const Ra8DmacAddr = usize;
 pub const ra8_dmac0_base_addr: Ra8DmacAddr = 0x4000A000;
 pub const ra8_dma_base_addr: Ra8DmacAddr = 0x4000A800;
+/// DMAC Event Link Setting Registers (DELSR0..7) live in R_ICU at
+/// 0x4000_6000 + 0x6280 = 0x4000_C280 (HUM R01UH1065EJ Ch 14.2), not R_DMA + 0x80.
+pub const ra8_dma_delsr_base_addr: Ra8DmacAddr = 0x4000C280;
 
 pub const Ra8DmacLimits = u8;
 pub const ra8_dmac_channel_count: Ra8DmacLimits = 8;
@@ -40,8 +43,9 @@ pub const Ra8DmaSharedLimits = u8;
 pub const ra8_dma_delsr_count: Ra8DmaSharedLimits = 8;
 pub const ra8_dma_pad0_words: Ra8DmaSharedLimits = 3;
 pub const ra8_dma_pad1_words: Ra8DmaSharedLimits = 11;
-pub const ra8_dma_pad2_words: Ra8DmaSharedLimits = 15;
 
+/// Shared R_DMA control block at 0x4000_A800 (HUM R01UH1065EJ Ch 17.2).
+/// DELSR0..7 live in R_ICU at 0x4000_C280; access them via `ra8_dma_delsr()`.
 pub const RDmaSharedRegs = extern struct {
     DMAST: u8,
     _r0: u8,
@@ -52,8 +56,6 @@ pub const RDmaSharedRegs = extern struct {
     _r4: u16,
     _r5: [ra8_dma_pad1_words]u32,
     DMECHR: u32,
-    _r6: [ra8_dma_pad2_words]u32,
-    DELSR: [ra8_dma_delsr_count]u32,
 };
 
 pub const Ra8DmtmdPos = u16;
@@ -168,4 +170,10 @@ pub inline fn ra8_dmac(channel: u8) ?*volatile RDmacChannelRegs {
 
 pub inline fn ra8_dma_shared() *volatile RDmaSharedRegs {
     return @ptrFromInt(@as(usize, @intCast(ra8_dma_base_addr)));
+}
+
+/// R_ICU DELSRn (0x4000_C280 + 4*n, HUM R01UH1065EJ Ch 14.2).
+pub inline fn ra8_dma_delsr(channel: u8) ?*volatile u32 {
+    if (channel >= ra8_dma_delsr_count) return null;
+    return @ptrFromInt(ra8_dma_delsr_base_addr + (@as(usize, channel) * @sizeOf(u32)));
 }

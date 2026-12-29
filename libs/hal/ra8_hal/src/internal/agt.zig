@@ -16,7 +16,7 @@ pub const codes = struct {
 /// AGT0 base; channel n is at base + n * stride (HUM 24.2).
 pub const base: usize = 0x4022_1000;
 pub const stride: usize = 0x100;
-pub const channel_count: u8 = 10;
+pub const channel_count: u8 = 2;
 
 pub const off_agt: usize = 0x00;
 pub const off_cma: usize = 0x02;
@@ -191,8 +191,8 @@ const a1: usize = 0x4022_1100;
 
 test "channel addressing and mstp ids" {
     try expectEqual(@as(?usize, a0), agt.regs(0));
-    try expectEqual(@as(?usize, 0x4022_1900), agt.regs(9));
-    try expectEqual(@as(?usize, null), agt.regs(10));
+    try expectEqual(@as(?usize, a1), agt.regs(1));
+    try expectEqual(@as(?usize, null), agt.regs(2));
     try expectEqual(@as(u16, 0x305), agt.mstp_ids[0]);
     try expectEqual(@as(u16, 0x304), agt.mstp_ids[1]);
 }

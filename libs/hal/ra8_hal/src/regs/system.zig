@@ -2,6 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `system` peripheral register definitions and MMIO accessors.
 
+const common = @import("common.zig");
+
 pub const Ra8SystemAddr = usize;
 pub const ra8_system_base_addr: Ra8SystemAddr = 0x4001E000;
 
@@ -36,7 +38,9 @@ pub const ra8_sys_off_pdctreswm: Ra8SystemOffset = 0x118;
 pub const ra8_sys_off_pllccr: Ra8SystemOffset = 0x0AC;
 pub const ra8_sys_off_rstsr1: Ra8SystemOffset = 0x0C0;
 pub const ra8_sys_off_pll2ccr: Ra8SystemOffset = 0x0C8;
+/// RA8D2/RA8P1/RA8E1 PRCR_S offset (HUM R01UH1065EJ Ch 13.2.1); RA4T1 uses 0x3FE.
 pub const ra8_sys_off_prcr: Ra8SystemOffset = 0x3FA;
+pub const ra4t1_sys_off_prcr: Ra8SystemOffset = 0x3FE;
 pub const ra8_sys_off_rstsr0: Ra8SystemOffset = 0xA40;
 pub const ra8_sys_off_rstsr2: Ra8SystemOffset = 0xA44;
 pub const ra8_sys_off_lococr: Ra8SystemOffset = 0x400;
@@ -279,4 +283,17 @@ pub inline fn ra8_sys_prcr_unlock_cgc() void {
 
 pub inline fn ra8_sys_prcr_lock_all() void {
     ra8_sys_prcr().* = ra8_prcr_lock_all;
+}
+
+/// Device-aware PRCR offset (0x3FA on RA8D2/RA8P1/RA8E1; 0x3FE on RA4T1).
+pub inline fn ra8_sys_prcr_off_for(dev: common.Ra8Device) Ra8SystemOffset {
+    return switch (dev) {
+        .ra8d2, .ra8p1, .ra8e1 => ra8_sys_off_prcr,
+        .ra4t1 => ra4t1_sys_off_prcr,
+    };
+}
+
+/// Device-aware PRCR pointer (prevents 0x3FA misuse on RA4T1).
+pub inline fn ra8_sys_prcr_for(comptime dev: common.Ra8Device) *volatile u16 {
+    return @ptrFromInt(ra8_system_base_addr + @as(usize, ra8_sys_prcr_off_for(dev)));
 }

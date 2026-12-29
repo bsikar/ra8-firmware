@@ -93,3 +93,33 @@ test "the RA8P1 CPU1 window module sets what the EK-RA8D2 one sets" {
     try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, ".RA8_CPU1_IMAGE_ORIGIN = \"0x020C0000\",") != null);
     try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, ".RA8_CPU1_SRAM_ORIGIN = \"0x22190000\",") != null);
 }
+
+test "NS memory maps and board linker scripts do not overlap CPU1 MRAM or SRAM" {
+    const allocator = std.testing.allocator;
+    const ek_ld = try readScript("libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld");
+    defer allocator.free(ek_ld);
+    const ra8p1_ld = try readScript("libs/boards/ra8_board_ra8p1/ld/linker_script.ld");
+    defer allocator.free(ra8p1_ld);
+    const ns_map = try readScript("libs/boards/ra8_board_ek_ra8d2/ld/ns_memory_map.zon");
+    defer allocator.free(ns_map);
+    const ns_inline = try readScript("libs/boards/ra8_board_ek_ra8d2/ld/ns_inline_memory_map.zon");
+    defer allocator.free(ns_inline);
+
+    // NS MRAM: 0x0208_0000 + 256K = 0x020C_0000 == MRAM_CPU1 origin (no overlap).
+    try std.testing.expect(std.mem.indexOf(u8, ek_ld, "NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 256K") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ra8p1_ld, "NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 256K") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ns_map, ".RA8_NS_MRAM_LENGTH = \"256K\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ns_inline, ".RA8_NS_INLINE_MRAM_LENGTH = \"256K\",") != null);
+
+    // NS SRAM: EK-RA8D2 uses 512K (SRAM2) across all 3 files; RA8P1 uses 576K (reserves top 64K for SRAM_CPU1).
+    try std.testing.expect(std.mem.indexOf(u8, ek_ld, "NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 512K") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ns_map, ".RA8_NS_SRAM_LENGTH = \"512K\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ns_inline, ".RA8_NS_INLINE_SRAM_LENGTH = \"512K\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ra8p1_ld, "NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 576K") != null);
+
+    const cpu1_mram_origin: u32 = 0x020C_0000;
+    const cpu1_sram_origin: u32 = 0x2219_0000;
+    try std.testing.expect((0x0208_0000 + 256 * 1024) <= cpu1_mram_origin);
+    try std.testing.expect((0x2210_0000 + 512 * 1024) <= cpu1_sram_origin);
+    try std.testing.expect((0x2210_0000 + 576 * 1024) <= cpu1_sram_origin);
+}

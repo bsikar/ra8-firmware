@@ -20,7 +20,7 @@ const ErrCode = u16;
 
 // Fixed NS-image addresses matching libs/boards/ra8_board_ek_ra8d2/ld/ns_memory_map.zon.
 const ns_load_base: usize = 0x02080000; // Secure MRAM LMA.
-const ns_ospi_run_base: usize = 0x90000000; // NS OSPI XIP alias (bit[28]=1).
+const ns_ospi_run_base: usize = 0x90000000; // OSPI0 CS1 XIP window (separate CS1 aperture, not a bit[28] NS alias of CS0 at 0x8000_0000).
 const ns_sram_run_base: usize = 0x32100000; // SRAM2 NS alias VMA.
 const ns_run_base: usize = if (boot_options.ns_xip) ns_ospi_run_base else ns_sram_run_base;
 const ns_copy_size: usize = 0x00040000; // 256 KB LMA->VMA window.
@@ -112,10 +112,20 @@ const ns_sram_base: u32 = 0x30000000;
 const ns_sram_size: u32 = 0x10000000;
 const ns_per_base: u32 = 0x50000000;
 const ns_per_size: u32 = 0x90000000;
-const sramsabar0_val: u32 = 0x00080000; // SRAM0 all Secure.
-const sramsabar1_val: u32 = 0x00100000; // SRAM1 all Secure.
-const sramsabar2_val: u32 = 0x00100000; // SRAM2 all NS.
-const sramsabar3_val: u32 = 0x001A0000; // SRAM3 all Secure.
+// RA8D2 4-bank SRAMSABAR0..3: SRAM0..1 Secure, SRAM2 [0x10_0000, 0x18_0000) NS, SRAM3 Secure.
+const sramsabar_ra8d2 = [sram_bank_count]u32{
+    0x00080000, // SRAM0 (512 KiB) all Secure.
+    0x00100000, // SRAM1 (512 KiB) all Secure.
+    0x00100000, // SRAM2 (512 KiB) all NS.
+    0x001A0000, // SRAM3 (128 KiB) all Secure.
+};
+// RA8P1 2-bank SRAMSABAR0..1: SRAM0 (1024 KiB) all Secure, SRAM1 (640 KiB) NS; slots 2..3 unused.
+const sramsabar_ra8p1 = [sram_bank_count]u32{
+    0x00100000, // SRAM0 (1024 KiB) all Secure.
+    0x00100000, // SRAM1 (640 KiB) NS from 0x10_0000.
+    0x00000000, // Unused on RA8P1 (2-bank SRAM).
+    0x00000000, // Unused on RA8P1 (2-bank SRAM).
+};
 
 /// Do not wrap in `RA8_PROTECTED_WRITE`: `ra8_tz_partition_apply` owns PRC4.
 fn tzPartitionApply() ErrCode {
@@ -135,12 +145,7 @@ fn tzPartitionApply() ErrCode {
         .{ .base = ns_per_base, .size = ns_per_size, .attr = sau_attr_ns },
     };
 
-    const sram_boundary = [sram_bank_count]u32{
-        sramsabar0_val,
-        sramsabar1_val,
-        sramsabar2_val,
-        sramsabar3_val,
-    };
+    const sram_boundary = if (boot_options.is_ra8p1) sramsabar_ra8p1 else sramsabar_ra8d2;
 
     const partition = TzPartition{
         .sau_regions = &regions,

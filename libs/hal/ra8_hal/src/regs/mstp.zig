@@ -2,6 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Pure-Zig RA8 `mstp` peripheral register definitions and MMIO accessors.
 
+const common = @import("common.zig");
+
 pub const Ra8MstpAddr = usize;
 pub const ra8_mstp_base_addr: Ra8MstpAddr = 0x40203000;
 
@@ -94,6 +96,8 @@ pub const ra8_mstp_gpt13: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) |
 pub const ra8_mstp_gpt12: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 19);
 pub const ra8_mstp_gpt11: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 20);
 pub const ra8_mstp_gpt10: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 21);
+/// RA8D2/RA8P1-only shared module-stop bit MSTPE27 for GPT4..9 (HUM R01UH1065EJ Ch 11.2).
+/// Do not use on RA8E1/RA4T1; prefer `ra8_mstp_gpt4_9_for` / `ra8_mstp_gpt4_9_opt`.
 pub const ra8_mstp_gpt4_9: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 27);
 pub const ra8_mstp_gpt3: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 28);
 pub const ra8_mstp_gpt2: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 29);
@@ -102,3 +106,14 @@ pub const ra8_mstp_gpt0: Ra8Mstp = ((@as(u16, @intCast(ra8_mstp_reg_e)) << 8) | 
 
 // Non-Secure IDAU bit[28] alias bases (when targeting NS TrustZone world).
 pub const ra8_mstp_ns_base_addr: usize = 0x50203000;
+
+/// Comptime-guarded MSTPE27 accessor: fails compilation on RA8E1/RA4T1.
+pub inline fn ra8_mstp_gpt4_9_for(comptime dev: common.Ra8Device) Ra8Mstp {
+    common.assertRa8d2Map(dev, "MSTPE27 (ra8_mstp_gpt4_9)");
+    return ra8_mstp_gpt4_9;
+}
+
+/// Runtime-guarded MSTPE27 accessor: returns `null` on RA8E1/RA4T1.
+pub inline fn ra8_mstp_gpt4_9_opt(dev: common.Ra8Device) ?Ra8Mstp {
+    return if (common.supportsRa8d2Map(dev)) ra8_mstp_gpt4_9 else null;
+}

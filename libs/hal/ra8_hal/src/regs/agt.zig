@@ -6,7 +6,8 @@ pub const Ra8AgtAddr = usize;
 pub const ra8_agt0_base_addr: Ra8AgtAddr = 0x40221000;
 
 pub const Ra8AgtLimits = u16;
-pub const ra8_agt_channel_count: Ra8AgtLimits = 10;
+/// HUM R01UH1065EJ Ch 24: RA8D2/RA8P1 implement 2 AGT channels (AGT0, AGT1).
+pub const ra8_agt_channel_count: Ra8AgtLimits = 2;
 pub const ra8_agt_channel_stride: Ra8AgtLimits = 0x100;
 
 pub const Ra8AgtAgtcrBits = u8;

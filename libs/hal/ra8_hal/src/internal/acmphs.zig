@@ -4,10 +4,10 @@
 //! High-speed analog comparator helpers (HUM Ch 56). Pure code; the C
 //! ABI and register access live in acmphs.zig (RA8FW-578).
 
-/// FSP R_ACMPHS0_BASE; channels sit 0x100 apart.
+/// FSP R_ACMPHS0_BASE; channels sit 0x100 apart (HUM Ch 56: 4 channels, 0..3).
 pub const base: usize = 0x40236000;
 pub const stride: usize = 0x100;
-pub const channel_count: u8 = 6;
+pub const channel_count: u8 = 4;
 
 pub const off_cmpctl: usize = 0x00;
 pub const off_cmpsel0: usize = 0x04;
@@ -32,8 +32,7 @@ const cdfs_enabled: u8 = 1;
 pub const level_low: u8 = 0;
 pub const level_high: u8 = 1;
 
-/// MSTPD28..25 (MSTPCRD = 3) for channels 0..3; 4 and 5 have
-/// no module-stop bit on this package.
+/// MSTPD28..25 (MSTPCRD = 3) for all 4 channels 0..3.
 pub const mstp_ids = [_]u16{ (3 << 8) | 28, (3 << 8) | 27, (3 << 8) | 26, (3 << 8) | 25 };
 
 /// Mirror of ra8_acmphs_cfg_t.
@@ -82,15 +81,15 @@ test "Cfg mirrors ra8_acmphs_cfg_t" {
     try std.testing.expectEqual(@as(usize, 4), @offsetOf(acmphs.Cfg, "invert_out"));
 }
 
-test "channelOk bounds channels 0..5" {
+test "channelOk bounds channels 0..3" {
     try std.testing.expect(acmphs.channelOk(0));
-    try std.testing.expect(acmphs.channelOk(5));
-    try std.testing.expect(!acmphs.channelOk(6));
+    try std.testing.expect(acmphs.channelOk(3));
+    try std.testing.expect(!acmphs.channelOk(4));
 }
 
 test "regAddr steps channels 0x100 apart" {
     try std.testing.expectEqual(@as(usize, 0x40236000), acmphs.regAddr(0, acmphs.off_cmpctl));
-    try std.testing.expectEqual(@as(usize, 0x4023650C), acmphs.regAddr(5, acmphs.off_cmpmon));
+    try std.testing.expectEqual(@as(usize, 0x4023630C), acmphs.regAddr(3, acmphs.off_cmpmon));
 }
 
 test "mstpId maps MSTPD28..25 and none past channel 3" {

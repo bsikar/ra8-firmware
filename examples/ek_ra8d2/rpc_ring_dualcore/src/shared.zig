@@ -19,7 +19,7 @@ pub const ring_window_bytes: usize = ring_count * ring_stride;
 pub const magic_ok: u32 = 0x5250_4331;
 pub const poll_budget: u32 = 5_000_000;
 pub const max_body: usize = 64;
-pub const max_frame: usize = rpc.frame.maxSize(rpc.Envelope(max_body).Response);
+pub const max_frame: usize = rpc.Envelope(max_body).max_frame;
 
 pub const method_m33_mul_add: u16 = 1;
 pub const method_m85_xor_sum: u16 = 2;

@@ -77,8 +77,8 @@ MEMORY
      * (see libs/boards/ra8_board_ek_ra8d2/src/boot/ns_usb_handoff/trustzone_init.zig) so the CPU sees them as
      * Non-Secure aliases. With RA8_TRUSTZONE_ENABLE off the linker
      * is allowed to place sections in either region freely. */
-    NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 512K   /* bit-28 NS alias of upper MRAM (RA8FW-510) */
-    NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 640K   /* bit-28 NS alias of SRAM1 upper half; unused placeholder w/ TrustZone off */
+    NS_MRAM (rx) : ORIGIN = 0x12080000, LENGTH = 256K   /* bit-28 NS alias of [0x0208_0000, 0x020C_0000); disjoint from MRAM_CPU1 at 0x020C_0000 */
+    NS_SRAM (rwx) : ORIGIN = 0x32100000, LENGTH = 512K   /* bit-28 NS alias of SRAM2 [0x2210_0000, 0x2218_0000); disjoint from SRAM3 / SRAM_CPU1 at 0x2219_0000 */
 }
 
 /*
