@@ -89,7 +89,6 @@ fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void)
     }
     if (std.mem.startsWith(u8, p, "libs/codecs/fw_imgdec/") or std.mem.startsWith(u8, p, "libs/codecs/fw_ttf/")) {
         if (modules.contains("apps/shared_libs/fw_reflow")) try out.put("apps/shared_libs/fw_reflow", {});
-        if (modules.contains("apps/shared_libs/fw_rabook_compile")) try out.put("apps/shared_libs/fw_rabook_compile", {});
         return true;
     }
     return false;

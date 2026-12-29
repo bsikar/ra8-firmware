@@ -22,6 +22,9 @@ pub const specs: []const ws.Spec = &.{
 };
 
 fn buildFwNpu(pb: *ws.PkgBuilder) void {
+    _ = pb.addModule("npu_vela", .{
+        .root_source_file = pb.path("src/vela.zig"),
+    });
     const pkg_mod = pb.addModule("fw_npu", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,

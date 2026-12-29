@@ -330,7 +330,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
             .{ .triggers = &.{"apps/shared_libs/fw_comic"}, .extras = &.{"unarch"} },
             .{ .triggers = &.{"apps/shared_libs/fw_epub"}, .extras = &.{"xml"} },
-            .{ .triggers = &.{ "apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile" }, .extras = &.{ "fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem" } },
+            .{ .triggers = &.{"apps/shared_libs/fw_reflow"}, .extras = &.{ "fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem" } },
             .{ .triggers = &.{ "libs/drivers/fw_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "fw_jpeg" } },
         };
         for (exp_rules) |rule| {

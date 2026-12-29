@@ -25,6 +25,10 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("camera_abi_types");
+    const npu_vela_mod = b.dependency("fw_npu", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("npu_vela");
     // A TrustZone Non-secure image reaches peripherals through the IDAU
     // bit[28]=1 alias (`periph_ns_alias`, RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
@@ -91,6 +95,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "ra8_regs", .module = ra8_regs_mod },
             .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
             .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
+            .{ .name = "npu_vela", .module = npu_vela_mod },
         },
     });
     // No unwind tables in a freestanding archive, as in fw_core's: an
@@ -114,6 +119,7 @@ pub fn build(b: *std.Build) void {
     library.root_module.addImport("ra8_regs", ra8_regs_mod);
     library.root_module.addImport("audio_abi_types", audio_abi_types_mod);
     library.root_module.addImport("camera_abi_types", camera_abi_types_mod);
+    library.root_module.addImport("npu_vela", npu_vela_mod);
     library.bundle_compiler_rt = false;
     const ofs_obj = b.addObject(.{
         .name = "ra8_hal_ofs_words",
@@ -375,6 +381,7 @@ pub fn build(b: *std.Build) void {
         unit_module.addImport("fw_if", fw_if_mod);
         unit_module.addImport("audio_abi_types", audio_abi_types_mod);
         unit_module.addImport("camera_abi_types", camera_abi_types_mod);
+        unit_module.addImport("npu_vela", npu_vela_mod);
         const test_module = if (unit.root) |test_root| blk: {
             const tm = b.createModule(.{
                 .root_source_file = b.path(test_root),

@@ -131,7 +131,7 @@ def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None
         mod = resolve_module_name("fw_epub", modules)
         return {mod} if mod else set()
     if path.startswith(("libs/codecs/fw_imgdec/", "libs/codecs/fw_ttf/")):
-        names = ("fw_reflow", "fw_rabook_compile")
+        names = ("fw_reflow",)
         return {m for n in names if (m := resolve_module_name(n, modules))}
     return None
 

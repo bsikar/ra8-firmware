@@ -46,13 +46,15 @@ pub const cmd1_set_dma0_dst: u10 = 0x031;
 pub const cmd1_set_ifm2_base0: u10 = 0x080;
 pub const cmd1_set_ifm2_base3: u10 = 0x083;
 
-// .npub ("NPU1") container constants.
+// .npub ("NPU1") container constants (single authoritative definition shared with ra8_hal).
 pub const npub_magic: u32 = 0x3155_504E;
 pub const npub_version: u32 = 1;
 pub const npub_header_bytes: usize = 32;
 pub const npub_region_desc_bytes: usize = 16;
 pub const npub_flag_baked: u32 = 0x1;
 pub const npub_flag_alias: u32 = 0x2;
+pub const npub_fnv_offset: u32 = 0x811C_9DC5;
+pub const npub_fnv_prime: u32 = 0x0100_0193;
 
 pub const Op = enum(u10) {
     stop = 0x000,
@@ -83,6 +85,7 @@ pub const Error = error{
     InvalidMetadata,
     BadNpubMagic,
     UnsupportedNpubVersion,
+    EmptyCommandStream,
     NpubChecksumMismatch,
     NpubOutOfBounds,
 };
@@ -453,16 +456,25 @@ pub const NpubView = struct {
 };
 
 pub fn fnv1a32(data: []const u8) u32 {
-    var digest: u32 = 0x811C_9DC5;
+    var digest: u32 = npub_fnv_offset;
     for (data) |b| {
-        digest = (digest ^ @as(u32, b)) *% 0x0100_0193;
+        digest = (digest ^ @as(u32, b)) *% npub_fnv_prime;
     }
     return digest;
 }
 
-/// Parse and verify a `.npub` ("NPU1") Ethos-U55 container blob (matches
-/// `ra8_npu_blob` and `tools/vela/src/vela_gen.py`).
-pub fn parseNpub(blob: []const u8) Error!NpubView {
+pub const NpubHeader = struct {
+    blob_bytes: u32,
+    region_count: u8,
+    cmd_offset: u32,
+    cmd_bytes: u32,
+    accel_macs: u32,
+    fnv1a_digest: u32,
+};
+
+/// Validate the 32-byte `.npub` ("NPU1") header, table/command bounds, and
+/// FNV-1a payload digest (O(1) structural bounds checked before O(N) checksum).
+pub fn parseNpubHeader(blob: []const u8) Error!NpubHeader {
     if (blob.len < npub_header_bytes) return error.TruncatedPayload;
     const magic = readU32(blob, 0);
     if (magic != npub_magic) return error.BadNpubMagic;
@@ -480,19 +492,36 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
         return error.NpubOutOfBounds;
     }
     if (region_count_u32 > max_regions) return error.InvalidRegionIndex;
-
-    const actual_fnv = fnv1a32(blob[npub_header_bytes..total_bytes]);
-    if (actual_fnv != expected_fnv) return error.NpubChecksumMismatch;
+    if (cmd_len == 0) return error.EmptyCommandStream;
 
     const region_count: u8 = @intCast(region_count_u32);
     const table_end = npub_header_bytes + @as(usize, region_count) * npub_region_desc_bytes;
     if (table_end > total_bytes) return error.NpubOutOfBounds;
 
-    if ((cmd_len & 3) != 0) return error.UnalignedPayload;
     const cmd_end = std.math.add(usize, cmd_off, cmd_len) catch return error.NpubOutOfBounds;
-    if (cmd_off < table_end or cmd_len == 0 or cmd_end > total_bytes) {
+    if (cmd_off < table_end or cmd_end > total_bytes) {
         return error.NpubOutOfBounds;
     }
+    if ((cmd_len & 3) != 0) return error.UnalignedPayload;
+
+    const actual_fnv = fnv1a32(blob[npub_header_bytes..total_bytes]);
+    if (actual_fnv != expected_fnv) return error.NpubChecksumMismatch;
+
+    return .{
+        .blob_bytes = total_bytes,
+        .region_count = region_count,
+        .cmd_offset = cmd_off,
+        .cmd_bytes = cmd_len,
+        .accel_macs = accel,
+        .fnv1a_digest = expected_fnv,
+    };
+}
+
+/// Parse and verify a `.npub` ("NPU1") Ethos-U55 container blob (matches
+/// `ra8_npu_blob` and `tools/vela/src/vela_gen.py`).
+pub fn parseNpub(blob: []const u8) Error!NpubView {
+    const hdr = try parseNpubHeader(blob);
+    const table_end = npub_header_bytes + @as(usize, hdr.region_count) * npub_region_desc_bytes;
 
     var regions: [max_regions]NpubRegion = undefined;
     for (0..max_regions) |i| {
@@ -506,7 +535,7 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
         };
     }
 
-    for (0..region_count) |i| {
+    for (0..hdr.region_count) |i| {
         const off = npub_header_bytes + i * npub_region_desc_bytes;
         const role: NpubRegionRole = @fromBackingInt(@intCast(readU32(blob, off)));
         const flags = readU32(blob, off + 4);
@@ -521,11 +550,13 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
         if ((flags & npub_flag_baked) != 0) {
             const end = std.math.add(usize, data_off, size_bytes) catch
                 return error.NpubOutOfBounds;
-            if (data_off < table_end or end > total_bytes) return error.NpubOutOfBounds;
+            if (data_off < table_end or end > hdr.blob_bytes) return error.NpubOutOfBounds;
             baked = blob[data_off..end];
         } else if ((flags & npub_flag_alias) != 0) {
             if (data_off >= i) return error.InvalidRegionIndex;
-            alias_target = @intCast(data_off);
+            const target: u8 = @intCast(data_off);
+            if (size_bytes != regions[target].size_bytes) return error.InvalidMetadata;
+            alias_target = target;
         }
 
         regions[i] = .{
@@ -538,12 +569,13 @@ pub fn parseNpub(blob: []const u8) Error!NpubView {
         };
     }
 
+    const cmd_end = @as(usize, hdr.cmd_offset) + @as(usize, hdr.cmd_bytes);
     return .{
-        .blob_bytes = total_bytes,
-        .region_count = region_count,
-        .accel_macs = accel,
-        .fnv1a_digest = expected_fnv,
-        .cmd_stream = blob[cmd_off..cmd_end],
+        .blob_bytes = hdr.blob_bytes,
+        .region_count = hdr.region_count,
+        .accel_macs = hdr.accel_macs,
+        .fnv1a_digest = hdr.fnv1a_digest,
+        .cmd_stream = blob[hdr.cmd_offset..cmd_end],
         .regions = regions,
     };
 }

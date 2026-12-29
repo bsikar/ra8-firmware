@@ -39,7 +39,6 @@ pub fn build(b: *std.Build) void {
         "tests/ui_layout.zig",
         "tests/state_store.zig",
         "tests/power_policy.zig",
-        "tests/fwapp.zig",
         "tests/crash_recovery.zig",
         "tests/typography.zig",
         "tests/ipc_transport.zig",

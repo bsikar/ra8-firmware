@@ -14,6 +14,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    _ = b.addModule("npu_vela", .{
+        .root_source_file = b.path("src/vela.zig"),
+    });
+
     const pkg_module = b.addModule("fw_npu", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,

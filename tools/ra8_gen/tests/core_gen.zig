@@ -48,7 +48,7 @@ test "flate gzip round-trip and ppm validator" {
     try std.testing.expectEqualStrings(ppm, plain);
 }
 
-test "comic and manga and rabook_gray8 emitters" {
+test "comic and manga emitters" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -58,8 +58,6 @@ test "comic and manga and rabook_gray8 emitters" {
     try std.testing.expect(lcbz.len > 100);
     const mpng = try ra8_gen.manga_fixture.generatePng(a);
     try std.testing.expect(std.mem.startsWith(u8, mpng, "\x89PNG\r\n\x1a\n"));
-    const blob = try ra8_gen.rabook_gray8.buildBlob(a);
-    try std.testing.expectEqual(@as(usize, 4785), blob.len);
 }
 
 test "pure-Zig fixture renderers emit ASCII Zig without C headers" {
@@ -78,14 +76,4 @@ test "pure-Zig fixture renderers emit ASCII Zig without C headers" {
     try std.testing.expect(ra8_gen.fs_util.isAsciiString(comic_large_zig));
     try std.testing.expect(std.mem.indexOf(u8, comic_large_zig, "pub const bytes =") != null);
     try std.testing.expect(std.mem.indexOf(u8, comic_large_zig, "#pragma once") == null);
-
-    const ds_zig = try ra8_gen.rabook_parity.generateDownscaleZig(a);
-    try std.testing.expect(ra8_gen.fs_util.isAsciiString(ds_zig));
-    try std.testing.expect(std.mem.indexOf(u8, ds_zig, "pub const s_ds_golden =") != null);
-    try std.testing.expect(std.mem.indexOf(u8, ds_zig, "#include") == null);
-
-    const color_zig = try ra8_gen.rabook_parity.generateColorZig(a);
-    try std.testing.expect(ra8_gen.fs_util.isAsciiString(color_zig));
-    try std.testing.expect(std.mem.indexOf(u8, color_zig, "pub const s_color_golden =") != null);
-    try std.testing.expect(std.mem.indexOf(u8, color_zig, "#include") == null);
 }

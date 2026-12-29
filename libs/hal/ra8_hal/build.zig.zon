@@ -5,6 +5,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .@"if" = .{ .path = "../../core/if" },
+        .fw_npu = .{ .path = "../../core/fw_npu" },
         .fw_audio = .{ .path = "../../drivers/fw_audio" },
         .fw_camera = .{ .path = "../../drivers/fw_camera" },
         // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).

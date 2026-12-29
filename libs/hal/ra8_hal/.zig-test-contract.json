@@ -708,6 +708,12 @@
       "camera_abi_types",
       "-Mroot=src/camera_ov5640_open.zig",
       "-Mcamera_abi_types=../fw_camera/src/abi_types.zig"
+    ],
+    "src/internal/npu_loader.zig": [
+      "--dep",
+      "npu_vela",
+      "-Mroot=src/internal/npu_loader.zig",
+      "-Mnpu_vela=../../core/fw_npu/src/vela.zig"
     ]
   },
   "minimum_tests": 1150

@@ -86,9 +86,8 @@ digraph tflite_vs_npub {
 
 The left column is a compiler running on a microcontroller, every boot, over
 attacker-reachable data. The right column is a table walk. That is the entire
-argument -- and it is the same "move the unbounded work to the host" move that
-JOF makes for images and RBKC makes for books, which is why all four formats end
-up looking structurally similar.
+argument -- move the unbounded compilation work to the host once so the device
+performs only bounded table validation and pointer wiring.
 
 ### Why baked and runtime regions are distinguished
 
@@ -244,8 +243,8 @@ cannot disagree with the load about either the verdict or the number.
   5. Write the header with total_bytes and checksum filled in
 ```
 
-Sizes are all known before any bytes are written, so -- as with RBKC -- the
-file is emitted in one forward pass with the tables at the front.
+Sizes are all known before any bytes are written, so the file is emitted in
+one forward pass with the tables at the front.
 
 ### 4.2 Loading
 
@@ -358,8 +357,8 @@ Cross-checks a loader performs on these exact numbers: `32 + 2*16 <= total`;
 into an out-of-bounds pointer.
 
 > The byte values above are an annotated layout illustrating the specified
-> field order, not a dump of a committed fixture -- unlike the JOF, RBKC and
-> ROT1 pages, whose hexdumps are captured from real generated files. A
+> field order, not a dump of a committed fixture -- unlike the ROT1 page, whose hexdump
+> is captured from a real generated file. A
 > `.npub` requires the Vela compiler and an RA8P1 target, neither of which is
 > available in this checkout. The field offsets, sizes and constants are taken
 > directly from `libs/hal/ra8_hal/src/internal/npu_loader.zig`; regenerate this section from a real
@@ -443,7 +442,8 @@ and delete the old path. There is no dual-version loader.
 
 ## See also
 
-- `libs/hal/ra8_hal/src/internal/npu_loader.zig` -- format constants, validation, and turning a validated blob into an `ra8_npu_job_t`
+- `libs/core/fw_npu/src/vela.zig` -- single authoritative `NPU1` header, FNV-1a checksum, and region descriptor parser (`parseNpubHeader`, `parseNpub`)
+- `libs/hal/ra8_hal/src/internal/npu_loader.zig` -- delegates wire parsing to `fw_npu/src/vela.zig` and wires RA8P1 arenas, OSPI XIP windows, and `NpuJob`
 - `libs/hal/ra8_hal/src/npu_loader.zig` -- ABI boundary exports
 - `tools/vela/src/vela_gen.py` -- the producing tool
 - @ref md_docs_2formats_2ROT1 -- the signed wrapper to use when a model must be

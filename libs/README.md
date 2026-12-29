@@ -139,25 +139,14 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_arch_armv8m` | portable | no library imports; shared Armv8-M PPB/SCS/NVIC/SysTick primitives |
 | `fw_board_rp2350` | portable | `if` only; RP2350 implementation of portable `fw_if` seams |
 | `fw_diag` | portable | fw_log only; chip-agnostic diagnostics helpers |
-| `fw_library` | portable | no library imports; pure-Zig library catalog |
 | `fw_log` | portable | no library imports; pure-Zig logging facade |
-| `fw_reader` | portable | no library imports; pure-Zig reader engine and bench harness |
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
-| `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
-| `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
 | `libs/codecs/fw_compress` | portable | fw_deflate only |
-| `apps/shared_libs/fw_epub` | portable | fw_core, fw_fs, fw_mem, jof, fw_xml |
-| `apps/shared_libs/fw_jof` | portable | fw_core, fw_imgdec, fw_jpeg, compress |
-| `apps/shared_libs/fw_longstrip` | portable | fw_core, fw_mem, jof |
-| `apps/shared_libs/fw_rabook_compile` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, webp, fw_xml |
-| `apps/shared_libs/fw_rabook_import` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, fw_mem, book, compress, epub, rabook_compile, reflow, webp, fw_xml |
-| `apps/shared_libs/fw_reflow` | portable | fw_layout only |
 | `libs/codecs/fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
 | `libs/codecs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
 | `libs/codecs/fw_deflate` | portable | freestanding pure-Zig DEFLATE core |
 | `libs/codecs/fw_layout` | portable | freestanding text layout engine |
 | `libs/codecs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
-| `libs/codecs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |
 
 ## Adding a Library
 

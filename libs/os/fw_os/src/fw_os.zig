@@ -17,7 +17,6 @@ pub const compositor_mod = @import("compositor.zig");
 pub const os_mod = @import("os.zig");
 pub const state_store_mod = @import("state_store.zig");
 pub const power_policy_mod = @import("power_policy.zig");
-pub const fwapp_mod = @import("fwapp.zig");
 pub const crash_recovery_mod = @import("crash_recovery.zig");
 pub const typography_mod = @import("typography.zig");
 pub const ipc_transport_mod = @import("ipc_transport.zig");
@@ -157,19 +156,6 @@ pub const PowerPolicyConfig = power_policy_mod.PowerPolicyConfig;
 pub const EffectiveFrontlight = power_policy_mod.EffectiveFrontlight;
 pub const PowerDecision = power_policy_mod.PowerDecision;
 pub const PowerPolicy = power_policy_mod.PowerPolicy;
-
-// .fwapp manifest, capability policy & Cortex-M85 PMSAv8 MPU builder
-pub const FwappError = fwapp_mod.FwappError;
-pub const FwappManifest = fwapp_mod.FwappManifest;
-pub const SignatureVerifier = fwapp_mod.SignatureVerifier;
-pub const CapabilityPolicy = fwapp_mod.CapabilityPolicy;
-pub const MpuAccess = fwapp_mod.MpuAccess;
-pub const MpuShareability = fwapp_mod.MpuShareability;
-pub const MpuRegionKind = fwapp_mod.MpuRegionKind;
-pub const MpuRegion = fwapp_mod.MpuRegion;
-pub const MpuArenaLayout = fwapp_mod.MpuArenaLayout;
-pub const MpuPlan = fwapp_mod.MpuPlan;
-pub const fwapp = fwapp_mod;
 
 // NOINIT crash recovery & safe-mode shell
 pub const ResetReason = crash_recovery_mod.ResetReason;

@@ -20,8 +20,6 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  manga-fixture [OUT_PNG]
         \\  unarch-xz-fixture
         \\  widget-icons [--check]
-        \\  rabook-gray8
-        \\  rabook-parity [SRC_DIR OUT_DIR [EXAMPLE_ZIG] | --realbook SRC OUT_DIR | --downscale OUT_ZIG | --color OUT_ZIG]
         \\  atlas-verify
         \\  crash-decode <dump.bin> [--elf <fw.elf>] [--json] | --selftest
         \\
@@ -60,8 +58,6 @@ pub fn main(init: std.process.Init) !u8 {
     if (std.mem.eql(u8, sub, "manga-fixture")) return try root.manga_fixture.run(gpa, io, rest, out, err_out);
     if (std.mem.eql(u8, sub, "unarch-xz-fixture")) return try root.unarch_xz_fixture.run(gpa, io, rest, out, err_out);
     if (std.mem.eql(u8, sub, "widget-icons")) return try root.widget_icons.run(gpa, io, rest, out, err_out);
-    if (std.mem.eql(u8, sub, "rabook-gray8")) return try root.rabook_gray8.run(gpa, io, rest, out, err_out);
-    if (std.mem.eql(u8, sub, "rabook-parity")) return try root.rabook_parity.run(gpa, io, rest, out, err_out);
     if (std.mem.eql(u8, sub, "atlas-verify")) return try root.atlas_verify.run(gpa, io, rest, out, err_out);
     if (std.mem.eql(u8, sub, "crash-decode")) return try root.crash_decode.run(gpa, io, rest, out, err_out);
 

@@ -286,7 +286,7 @@ def _expand_transitive_app_libs(libs: set[str], modules: set[str]) -> None:
         (("apps/shared_libs/fw_comic",), ("fw_unarch",)),
         (("apps/shared_libs/fw_epub",), ("fw_xml",)),
         (
-            ("apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile"),
+            ("apps/shared_libs/fw_reflow",),
             ("fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem"),
         ),
         (("libs/drivers/fw_camera",), ("ra8_io", "fw_jpeg")),

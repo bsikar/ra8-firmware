@@ -154,7 +154,7 @@ test "FwappVerifierBinding and OtaVerifierBinding adapt cleanly to fw_os vtables
     var rev = fv.RevocationList.init();
     var verifier = fv.ArtifactVerifier.init(&ring, &rev, null);
 
-    // Test fw_os.fwapp.SignatureVerifier binding
+    // Test .fwapp SignatureVerifier binding
     const hdr = "FWAPP_168B_HDR";
     const pay = "CODE_BYTES";
     const fwapp_sig = try fv.signArtifact(.fwapp_bundle, 1, 2, hdr, fv.sha256Bytes(pay), kp);

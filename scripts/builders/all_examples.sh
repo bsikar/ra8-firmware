@@ -71,52 +71,6 @@ case "${1:-}" in
     ;;
 esac
 
-# ereader_shelf includes a generated baked-book-library fixture (library_data.zig): the
-# full version (real .rabook blobs + cover thumbnails) is produced from the
-# Git-LFS e-reader content library .epub sources (now hosted in bsikar/ra8-dap-ereader) by
-# tools/epub_compile/src/bake_library.py via
-# `just tools::books`, and is gitignored as a build artifact. A fresh checkout has
-# none, so the app fails to compile with "library.h: No such file or directory".
-# For the cross-build we only need ereader_shelf to COMPILE, not to embed real
-# books, and regenerating from LFS sources needs git-lfs + Pillow that CI lacks.
-# So emit a 0-book stub (with the same struct/symbols) when the real header is
-# absent; `just tools::books` still produces the full library for HIL / deployment.
-need_shelf=1
-if ((selected_mode)); then
-  need_shelf=0
-  for selected_app in "${RA8_APP_BATCH_ITEMS[@]}"; do
-    [[ "$selected_app" == *"::ereader_shelf" ]] && need_shelf=1
-  done
-fi
-shelf_lib="examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
-if ((need_shelf)) && [ ! -f "$shelf_lib" ]; then
-  echo "build_all: emitting a 0-book stub $shelf_lib (run 'just tools::books' for the full library)"
-  mkdir -p "$(dirname "$shelf_lib")"
-  cat >"$shelf_lib" <<'STUB'
-pub const LibraryBook = extern struct {
-    blob: ?[*]const u8,
-    len: u32,
-    thumb: ?[*]const u8,
-    thumb_len: u32,
-    thumb_w: u16,
-    thumb_h: u16,
-    title: [*:0]const u8,
-    author: [*:0]const u8,
-};
-pub export const k_library_count: u16 = 0;
-pub export const k_library = [1]LibraryBook{.{
-    .blob = null,
-    .len = 0,
-    .thumb = null,
-    .thumb_len = 0,
-    .thumb_w = 0,
-    .thumb_h = 0,
-    .title = "",
-    .author = "",
-}};
-STUB
-fi
-
 apps=()
 if ((selected_mode)); then
   apps=("${RA8_APP_BATCH_ITEMS[@]}")
