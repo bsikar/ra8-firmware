@@ -101,13 +101,10 @@ fn drawKey(kbd: *const Keyboard, backend: *const Paint, info: *const KeyInfo) vo
     if (!paint_ops.hasText(backend)) return;
 
     var glyph_buf: [1:0]u8 = .{key.no_glyph};
-    var text: [*:0]const u8 = undefined;
-    if (info.glyph != key.no_glyph) {
+    const text: [*:0]const u8 = if (info.glyph != key.no_glyph) blk: {
         glyph_buf[0] = info.glyph;
-        text = &glyph_buf;
-    } else {
-        text = info.label orelse return;
-    }
+        break :blk &glyph_buf;
+    } else info.label orelse return;
 
     paint_ops.drawTextInRect(backend, info.rect, text, geometry.no_pad, .center, .sans, .regular, .size_3, kbd.key_fg, kbd.key_face);
 }
@@ -229,15 +226,13 @@ const inline_test_target = @This();
 const InlineTests = struct {
     const abi = inline_test_target;
 
-    const test_fw_core = @import("fw_core");
-
     /// Link-time substitutes for the two C symbols the library leaves undefined:
     /// the logger and `fw_widget_invalidate` from `fw_widget`.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -358,7 +353,7 @@ const InlineTests = struct {
         Engine.applied.clearRetainingCapacity();
         Engine.commit_answer = false;
         Engine.info_calls = 0;
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;

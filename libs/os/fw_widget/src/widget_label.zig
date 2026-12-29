@@ -86,7 +86,7 @@ fn renderLabel(w: *Widget) void {
 
     const size = ops.normalizeTextSize(label.size);
     if (label.wrap != .none) {
-        renderWrapped(backend, &w.rect, text, label, size);
+        renderWrapped(backend, &w.rect, std.mem.span(text), label, size);
         return;
     }
     ops.drawTextInRect(backend, w.rect, text, label.pad, label.alignment, label.face, label.weight, size, label.fg, label.bg);
@@ -98,8 +98,7 @@ const MeasureContext = struct {
     size: paint_abi.TextSize,
 };
 
-fn renderWrapped(backend: *const Paint, rect: *const Rect, text: [*:0]const u8, label: *const Label, size: paint_abi.TextSize) void {
-    const bytes = std.mem.span(text);
+fn renderWrapped(backend: *const Paint, rect: *const Rect, bytes: []const u8, label: *const Label, size: paint_abi.TextSize) void {
     if (bytes.len == 0) return;
     const inner_width = @max(rect.w - 2 * @as(i32, label.pad), 0);
     const inner_height = @max(rect.h - 2 * @as(i32, label.pad), 0);
@@ -236,13 +235,11 @@ const inline_test_target = @This();
 const InlineTests = struct {
     const abi = inline_test_target;
 
-    const test_fw_core = @import("fw_core");
+    /// Test observer for `refuseNull` diagnostics; records the last guard
+    /// message so each refusal can be told apart.
+    var last_message: ?[]const u8 = null;
 
-    /// Link-time substitute for the C logger the library leaves undefined; it
-    /// records the last guard message so each refusal can be told apart.
-    var last_message: ?[*:0]const u8 = null;
-
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -259,7 +256,7 @@ const InlineTests = struct {
         y: i32,
         fg: u32,
         bg: u32,
-        text: [*:0]const u8,
+        text: []const u8,
         face: ?u8 = null,
         weight: ?u8 = null,
         size: ?u8 = null,
@@ -292,7 +289,7 @@ const InlineTests = struct {
             styled_face = null;
             styled_weight = null;
             styled_size = null;
-            test_fw_core.log.on_error = observeLogError;
+            types.setTestLogErrorObserver(observeLogError);
             last_message = null;
         }
 
@@ -300,16 +297,15 @@ const InlineTests = struct {
             fills.appendBounded(.{ .x = x, .y = y, .w = w, .h = h, .color = color }) catch unreachable;
         }
 
-        fn record(x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32, face: ?u8, weight: ?u8, size: ?u8) void {
-            var draw: Draw = .{ .x = x, .y = y, .fg = fg, .bg = bg, .text = str, .face = face, .weight = weight, .size = size };
-            const bytes = std.mem.span(str);
+        fn record(x: i32, y: i32, bytes: []const u8, fg: u32, bg: u32, face: ?u8, weight: ?u8, size: ?u8) void {
+            var draw: Draw = .{ .x = x, .y = y, .fg = fg, .bg = bg, .text = bytes, .face = face, .weight = weight, .size = size };
             draw.copied_len = @min(bytes.len, draw.copied.len);
             @memcpy(draw.copied[0..draw.copied_len], bytes[0..draw.copied_len]);
             draws.appendBounded(draw) catch unreachable;
         }
 
         fn drawText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) void {
-            record(x, y, str, fg, bg, null, null, null);
+            record(x, y, std.mem.span(str), fg, bg, null, null, null);
         }
 
         fn textSize(_: ?*anyopaque, _: [*:0]const u8, out_w: *i32, out_h: *i32) void {
@@ -318,7 +314,7 @@ const InlineTests = struct {
         }
 
         fn drawTextFace(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) void {
-            record(x, y, str, fg, bg, face, null, null);
+            record(x, y, std.mem.span(str), fg, bg, face, null, null);
             styled_face = face;
         }
 
@@ -329,7 +325,7 @@ const InlineTests = struct {
         }
 
         fn drawTextStyle(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, face: u8, weight: u8, size: u8, fg: u32, bg: u32) void {
-            record(x, y, str, fg, bg, face, weight, size);
+            record(x, y, std.mem.span(str), fg, bg, face, weight, size);
             styled_face = face;
             styled_weight = weight;
             styled_size = size;
@@ -425,18 +421,18 @@ const InlineTests = struct {
         try std.testing.expectEqual(abi.fw_widget_label_vtable(), w.vt.?);
         try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&label)), w.ctx);
         try std.testing.expect(w.visible);
-        try std.testing.expectEqual(@as(?[*:0]const u8, null), last_message);
+        try std.testing.expectEqual(@as(?[]const u8, null), last_message);
     }
 
     test "init refuses a null widget and a null descriptor by their own messages" {
         Recorder.reset();
         var label = labelOn(&full_backend, "hi");
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_label_init(null, &label));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
 
         var w = emptyWidget();
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_label_init(&w, null));
-        try std.testing.expectEqualStrings("label must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("label must not be nullptr", last_message.?);
         try std.testing.expectEqual(@as(?*const abi.Vtable, null), w.vt);
     }
 
@@ -470,7 +466,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(@as(i32, 24), draw.y);
         try std.testing.expectEqual(@as(u32, 0x112233), draw.fg);
         try std.testing.expectEqual(@as(u32, 0x445566), draw.bg);
-        try std.testing.expectEqualStrings("hi", std.mem.span(draw.text));
+        try std.testing.expectEqualStrings("hi", draw.text);
     }
 
     test "a centred label is placed by the backend's measurement" {

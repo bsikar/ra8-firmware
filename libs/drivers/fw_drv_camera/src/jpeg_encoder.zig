@@ -523,19 +523,6 @@ fn writeSosYCbCr(w: *BitWriter) Error!void {
     });
 }
 
-fn crc32(data: []const u8) u32 {
-    var crc: u32 = 0xFFFF_FFFF;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @bitCast(-%@as(i32, @intCast(crc & 1)));
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    return crc ^ 0xFFFF_FFFF;
-}
-
 const ParsedJpegSummary = struct {
     has_app0: bool = false,
     dqt_count: u8 = 0,
@@ -628,8 +615,8 @@ test "jpeg_encoder emits valid baseline grayscale JFIF with deterministic CRC-32
     const len_hi2 = try encodeGrayscale(&img, w, h, w, 90, &out_hi2);
     try std.testing.expectEqual(@as(usize, 397), len_hi);
     try std.testing.expectEqual(len_hi, len_hi2);
-    try std.testing.expectEqual(@as(u32, 0x0409_4E5A), crc32(out_hi[0..len_hi]));
-    try std.testing.expectEqual(crc32(out_hi[0..len_hi]), crc32(out_hi2[0..len_hi2]));
+    try std.testing.expectEqual(@as(u32, 0x0409_4E5A), std.hash.Crc32.hash(out_hi[0..len_hi]));
+    try std.testing.expectEqual(std.hash.Crc32.hash(out_hi[0..len_hi]), std.hash.Crc32.hash(out_hi2[0..len_hi2]));
 
     // Bounded output buffer rejection.
     try std.testing.expectError(error.BufferTooSmall, encodeGrayscale(&img, w, h, w, 80, out_lo[0..32]));
@@ -661,7 +648,7 @@ test "jpeg_encoder emits valid YCbCr 4:2:0 color JFIF with all 4 Huffman & 2 qua
     try std.testing.expectEqual(@as(u8, 3), s.sof_components);
     // Exact PIL-verified golden length & CRC-32.
     try std.testing.expectEqual(@as(usize, 770), len);
-    try std.testing.expectEqual(@as(u32, 0xC395_9559), crc32(out[0..len]));
+    try std.testing.expectEqual(@as(u32, 0xC395_9559), std.hash.Crc32.hash(out[0..len]));
 
     // Bounded slice guard.
     try std.testing.expectError(error.BufferTooSmall, encodeRgbYCbCr420(&rgb, w, h, w * 3, 80, out[0..100]));

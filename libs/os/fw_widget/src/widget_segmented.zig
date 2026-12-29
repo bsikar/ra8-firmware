@@ -149,16 +149,15 @@ const inline_test_target = @This();
 
 const InlineTests = struct {
     const abi = inline_test_target;
-    const test_fw_core = @import("fw_core");
 
     var invalidations: u32 = 0;
     var damaged: abi.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
     var fills: [8]u32 = .{ 0, 0, 0, 0, 0, 0, 0, 0 };
     var fill_count: usize = 0;
     var draws: usize = 0;
-    var last_text: ?[*:0]const u8 = null;
-    var last_message: ?[*:0]const u8 = null;
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    var last_text: ?[]const u8 = null;
+    var last_message: ?[]const u8 = null;
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
     fn observeInvalidate(w: *abi.Widget, _: abi.types.Refresh) void {
@@ -171,7 +170,7 @@ const InlineTests = struct {
     }
     fn drawText(_: ?*anyopaque, _: i32, _: i32, text: [*:0]const u8, _: u32, _: u32) void {
         draws += 1;
-        last_text = text;
+        last_text = std.mem.span(text);
     }
     const paint: abi.Paint = .{ .user = null, .fill_rect = fillRect, .draw_text = drawText, .text_size = null };
     const labels = [_][*:0]const u8{ "Serif", "Sans", "Mono" };
@@ -192,7 +191,7 @@ const InlineTests = struct {
         fill_count = 0;
         draws = 0;
         last_text = null;
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
     }
 
@@ -235,7 +234,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(@as(u32, 4), fills[1]);
         try std.testing.expectEqual(@as(u32, 5), fills[2]);
         try std.testing.expectEqual(@as(usize, 3), draws);
-        try std.testing.expectEqualStrings("Mono", std.mem.span(last_text.?));
+        try std.testing.expectEqualStrings("Mono", last_text.?);
     }
 
     test "tap selects matching segment and invalidates its widget rect" {

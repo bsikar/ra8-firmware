@@ -139,12 +139,11 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitute for the logger the library leaves undefined.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -159,7 +158,7 @@ const InlineTests = struct {
     const Draw = struct {
         x: i32,
         y: i32,
-        text: [*:0]const u8,
+        text: []const u8,
         fg: u32,
         bg: u32,
     };
@@ -174,7 +173,7 @@ const InlineTests = struct {
         fn reset() void {
             fills.clearRetainingCapacity();
             draws.clearRetainingCapacity();
-            test_fw_core.log.on_error = observeLogError;
+            types.setTestLogErrorObserver(observeLogError);
             last_message = null;
         }
 
@@ -190,7 +189,7 @@ const InlineTests = struct {
             fg: u32,
             bg: u32,
         ) void {
-            draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
+            draws.appendBounded(.{ .x = x, .y = y, .text = std.mem.span(str), .fg = fg, .bg = bg }) catch unreachable;
         }
 
         /// Fixed-width measurement so right alignment has something to subtract.
@@ -264,7 +263,7 @@ const InlineTests = struct {
         var bar = barOn(&full_backend, "left", "right", 1);
 
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_status_bar_init(null, &bar));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
     }
 
     test "init refuses a null descriptor with the C's message" {
@@ -272,7 +271,7 @@ const InlineTests = struct {
         var widget = widgetAt(.{ .x = 0, .y = 0, .w = 100, .h = 20 });
 
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_status_bar_init(&widget, null));
-        try std.testing.expectEqualStrings("bar must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("bar must not be nullptr", last_message.?);
     }
 
     test "init binds the vtable, the context and visibility" {
@@ -322,9 +321,9 @@ const InlineTests = struct {
         try std.testing.expectEqual(Fill{ .x = 10, .y = 42, .w = 200, .h = 2, .color = rule_color }, Recorder.fills.items[1]);
 
         try std.testing.expectEqual(@as(usize, 2), Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("9:41", std.mem.span(Recorder.draws.items[0].text));
+        try std.testing.expectEqualStrings("9:41", Recorder.draws.items[0].text);
         try std.testing.expectEqual(fg_color, Recorder.draws.items[0].fg);
-        try std.testing.expectEqualStrings("88%", std.mem.span(Recorder.draws.items[1].text));
+        try std.testing.expectEqualStrings("88%", Recorder.draws.items[1].text);
         try std.testing.expectEqual(fg_right_color, Recorder.draws.items[1].fg);
         try std.testing.expectEqual(bg_color, Recorder.draws.items[1].bg);
     }
@@ -347,7 +346,7 @@ const InlineTests = struct {
         try render(&widget, &bar);
 
         try std.testing.expectEqual(@as(usize, 1), Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("only", std.mem.span(Recorder.draws.items[0].text));
+        try std.testing.expectEqualStrings("only", Recorder.draws.items[0].text);
         try std.testing.expectEqual(fg_right_color, Recorder.draws.items[0].fg);
     }
 

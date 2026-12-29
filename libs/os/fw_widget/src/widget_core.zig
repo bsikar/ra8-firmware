@@ -96,19 +96,18 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     // Substitutes for the sibling archives.
 
-    var last_log: ?[*:0]const u8 = null;
+    var last_log: ?[]const u8 = null;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_log = message;
     }
 
     var init_calls: u32 = 0;
     var layout_calls: u32 = 0;
-    var layout_root: i16 = -1;
+    var layout_root: ?u16 = null;
     var layout_frame: abi.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
     var init_fails: bool = false;
     var layout_fails: bool = false;
@@ -126,19 +125,19 @@ const InlineTests = struct {
             return abi.err.ok;
         }
 
-        pub fn boxAdd(tree: *abi.BoxTree, parent: i16, node: *const abi.Box) i16 {
+        pub fn boxAdd(tree: *abi.BoxTree, parent: ?u16, node: *const abi.Box) ?u16 {
             if (add_fails_at) |n| {
-                if (tree.count == n) return -1;
+                if (tree.count == n) return null;
             }
-            if (tree.count >= tree.cap) return -1;
+            if (tree.count >= tree.cap) return null;
             const idx = tree.count;
             tree.nodes.?[idx] = node.*;
-            tree.nodes.?[idx].first_child = parent;
+            tree.nodes.?[idx].first_child = if (parent) |p| @intCast(p) else abi.box.none;
             tree.count += 1;
-            return @intCast(idx);
+            return idx;
         }
 
-        pub fn boxLayout(tree: *abi.BoxTree, root: i16, frame: *const abi.Rect) u16 {
+        pub fn boxLayout(tree: *abi.BoxTree, root: u16, frame: *const abi.Rect) u16 {
             layout_calls += 1;
             layout_root = root;
             layout_frame = frame.*;
@@ -153,11 +152,11 @@ const InlineTests = struct {
     const core_impl = abi.For(TestSeams);
 
     fn resetSubstitutes() void {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_log = null;
         init_calls = 0;
         layout_calls = 0;
-        layout_root = -1;
+        layout_root = null;
         layout_frame = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
         init_fails = false;
         layout_fails = false;
@@ -378,7 +377,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(1002, ws[1].rect.x);
         try std.testing.expectEqual(1003, ws[2].rect.x);
         try std.testing.expectEqual(1, layout_calls);
-        try std.testing.expectEqual(0, layout_root);
+        try std.testing.expectEqual(@as(?u16, 0), layout_root);
         try std.testing.expectEqual(frame, layout_frame);
     }
 

@@ -110,12 +110,11 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitute for the logger the library leaves undefined.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -134,7 +133,7 @@ const InlineTests = struct {
 
         fn reset() void {
             fills.clearRetainingCapacity();
-            test_fw_core.log.on_error = observeLogError;
+            types.setTestLogErrorObserver(observeLogError);
             last_message = null;
         }
 
@@ -195,7 +194,7 @@ const InlineTests = struct {
         var bar = barOf(&fill_backend, 1, 2);
 
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_progress_bar_init(null, &bar));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
     }
 
     test "init refuses a null descriptor with the C's message" {
@@ -203,7 +202,7 @@ const InlineTests = struct {
         var widget = widgetAt(.{ .x = 0, .y = 0, .w = 10, .h = 4 });
 
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_progress_bar_init(&widget, null));
-        try std.testing.expectEqualStrings("bar must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("bar must not be nullptr", last_message.?);
     }
 
     test "init binds the vtable, the context and visibility" {
@@ -215,7 +214,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(abi.fw_widget_progress_bar_vtable(), widget.vt.?);
         try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&bar)), widget.ctx);
         try std.testing.expect(widget.visible);
-        try std.testing.expectEqual(@as(?[*:0]const u8, null), last_message);
+        try std.testing.expectEqual(@as(?[]const u8, null), last_message);
     }
 
     test "the bar vtable is display only" {

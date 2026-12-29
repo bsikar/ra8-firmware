@@ -292,7 +292,7 @@ const InlineTests = struct {
     };
 
     const rect: abi.Rect = .{ .x = 10, .y = 20, .w = 100, .h = 40 };
-    const text: [*:0]const u8 = "hello";
+    const text = "hello";
 
     fn measuringBackend() abi.Paint {
         return .{

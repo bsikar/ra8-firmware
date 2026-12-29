@@ -155,12 +155,11 @@ const inline_test_target = @This();
 
 const InlineTests = struct {
     const abi = inline_test_target;
-    const test_fw_core = @import("fw_core");
 
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -192,7 +191,7 @@ const InlineTests = struct {
     }
 
     test "each signed value lights exactly its cells around the marked centre" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         for ([_]i8{ -6, -1, 0, 1, 6 }) |value| {
             for (0..abi.geometry.cell_count) |raw| {
                 const index: u8 = @intCast(raw);
@@ -203,7 +202,7 @@ const InlineTests = struct {
     }
 
     test "cell geometry tiles the whole height without overlap" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         const rect = abi.Rect{ .x = 5, .y = 7, .w = 12, .h = 101 };
         var next_y = rect.y;
         for (0..abi.geometry.cell_count) |raw| {
@@ -216,7 +215,7 @@ const InlineTests = struct {
     }
 
     test "tap and drag update the value and report only changed cell bounds" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;
         var w = widget(.{ .x = 10, .y = 20, .w = 20, .h = 130 });
@@ -239,7 +238,7 @@ const InlineTests = struct {
     }
 
     test "unchanged value has empty damage and does not invalidate" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;
         var w = widget(.{ .x = 0, .y = 0, .w = 10, .h = 130 });
@@ -252,7 +251,7 @@ const InlineTests = struct {
     }
 
     test "render marks the centre and paints the selected side" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         Recorder.fills.clearRetainingCapacity();
         var w = widget(.{ .x = 0, .y = 0, .w = 10, .h = 130 });
         var b = bar(-6);
@@ -267,14 +266,14 @@ const InlineTests = struct {
     }
 
     test "init rejects values outside the signed cell range" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         var w = widget(.{ .x = 0, .y = 0, .w = 10, .h = 130 });
         var b = bar(7);
         try std.testing.expectEqual(abi.err.invalid_arg, abi.fw_widget_level_bar_init(&w, &b));
     }
 
     test "cellFilled clamps out-of-range i8 values without overflow or underflow" {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         try std.testing.expect(abi.cellFilled(127, 0));
         try std.testing.expect(!abi.cellFilled(127, 6));
         try std.testing.expect(abi.cellFilled(std.math.minInt(i8), 12));
