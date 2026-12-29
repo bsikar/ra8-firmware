@@ -219,7 +219,7 @@ pub fn ble_npl_eventq_is_empty(evq_opt: ?*abi.BleNplEventq) bool {
     return enqueued == 0;
 }
 
-fn internalCalloutTrampoline(arg: tx.ULONG) callconv(.c) void {
+fn internalCalloutTrampoline(arg: tx.ULONG) void {
     if (arg == 0) return;
     const co: *abi.BleNplCallout = @ptrFromInt(@as(usize, @intCast(arg)));
     if (co.evq) |evq| {
@@ -370,15 +370,15 @@ pub fn ble_npl_hw_is_in_critical() bool {
 /// Pluggable NPL backend ops for host tests (`nimble_npl_host`) and unit tests.
 /// On freestanding targets, defaults to the `fw_rtos` (`_tx_*`) implementations above.
 pub const Ops = struct {
-    eventq_init: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    eventq_put: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null,
-    eventq_get: ?*const fn (?*anyopaque, u32) callconv(.c) ?*anyopaque = null,
-    eventq_is_empty: ?*const fn (?*anyopaque) callconv(.c) bool = null,
-    event_init: ?*const fn (?*anyopaque, ?*const anyopaque, ?*anyopaque) callconv(.c) void = null,
-    event_run: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    time_get: ?*const fn () callconv(.c) u32 = null,
-    hw_enter_critical: ?*const fn () callconv(.c) u32 = null,
-    hw_exit_critical: ?*const fn (u32) callconv(.c) void = null,
+    eventq_init: ?*const fn (?*anyopaque) void = null,
+    eventq_put: ?*const fn (?*anyopaque, ?*anyopaque) void = null,
+    eventq_get: ?*const fn (?*anyopaque, u32) ?*anyopaque = null,
+    eventq_is_empty: ?*const fn (?*anyopaque) bool = null,
+    event_init: ?*const fn (?*anyopaque, ?*const anyopaque, ?*anyopaque) void = null,
+    event_run: ?*const fn (?*anyopaque) void = null,
+    time_get: ?*const fn () u32 = null,
+    hw_enter_critical: ?*const fn () u32 = null,
+    hw_exit_critical: ?*const fn (u32) void = null,
 };
 
 const is_freestanding = builtin.os.tag == .freestanding;

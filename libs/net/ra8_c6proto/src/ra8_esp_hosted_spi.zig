@@ -129,7 +129,7 @@ pub fn spiSetPinInterface(iface: ?*const abi.Ra8PinInterface) void {
     pin_if_override = iface;
 }
 
-fn busInit() callconv(.c) ?*anyopaque {
+fn busInit() ?*anyopaque {
     if (activeBus() == null) {
         abi.ra8_log_emit_warn(spi_tag, "bus init before the port opened the channel");
         return null;
@@ -137,7 +137,7 @@ fn busInit() callconv(.c) ?*anyopaque {
     return &spi_bus;
 }
 
-fn busDeinit(bus_handle: ?*anyopaque) callconv(.c) i32 {
+fn busDeinit(bus_handle: ?*anyopaque) i32 {
     if (bus_handle == null or bus_handle != @as(?*anyopaque, @ptrCast(&spi_bus))) {
         return abi.RET_INVALID;
     }
@@ -150,7 +150,7 @@ fn csSetupDelay() void {
     _ = usleep_fn(cs_setup_us);
 }
 
-fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
+fn doBusTransfer(transfer_context: ?*anyopaque) i32 {
     const ctx_ptr = transfer_context orelse return abi.RET_INVALID;
     if (!std.mem.isAligned(@intFromPtr(ctx_ptr), @alignOf(abi.HostedTransportContext))) {
         return abi.RET_INVALID;

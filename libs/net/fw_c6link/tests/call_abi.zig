@@ -48,7 +48,7 @@ fn pumpHook(h: *c.Link, _: u16, _: *c.Stats) u16 {
     return script.pump_ret;
 }
 
-fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn take(_: ?*anyopaque, _: ?*const anyopaque) c.Ra8Err {
     return ok;
 }
 

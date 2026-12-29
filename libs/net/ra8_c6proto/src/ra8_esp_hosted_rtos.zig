@@ -21,8 +21,8 @@ const name_max: usize = 16;
 const max_threads: usize = abi.ra8_esp_hosted_max_threads;
 const max_timers: usize = abi.ra8_esp_hosted_max_timers;
 
-const ThreadEntryFn = *const fn (?*const anyopaque) callconv(.c) void;
-const TimerCbFn = *const fn (?*anyopaque) callconv(.c) void;
+const ThreadEntryFn = *const fn (?*const anyopaque) void;
+const TimerCbFn = *const fn (?*anyopaque) void;
 
 const ThreadSlot = struct {
     cb: tx.TxThread = .{},
@@ -97,7 +97,7 @@ fn copyName(dst: *[name_max - 1:0]tx.CHAR, src_opt: ?[]const u8) void {
     @memcpy(dst[0..n], src[0..n]);
 }
 
-fn threadEntry(index: tx.ULONG) callconv(.c) void {
+fn threadEntry(index: tx.ULONG) void {
     if (index >= max_threads) return;
     const idx: usize = @intCast(index);
     if (rtos_state.thread_used[idx]) {
@@ -105,7 +105,7 @@ fn threadEntry(index: tx.ULONG) callconv(.c) void {
     }
 }
 
-fn timerExpiry(index: tx.ULONG) callconv(.c) void {
+fn timerExpiry(index: tx.ULONG) void {
     if (index >= max_timers) return;
     const idx: usize = @intCast(index);
     if (rtos_state.timer_used[idx]) {
@@ -140,7 +140,7 @@ fn hThreadCreate(
     tstack_size: u32,
     start_opt: ?ThreadEntryFn,
     sr_arg: ?*anyopaque,
-) callconv(.c) ?*anyopaque {
+) ?*anyopaque {
     if (!rtos_state.ready) return null;
     const start_routine = start_opt orelse return null;
     if (tstack_size < tx.TX_MINIMUM_STACK or tstack_size > thread_stack_bytes) return null;
@@ -176,7 +176,7 @@ fn hThreadCreate(
     return slot;
 }
 
-fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) i32 {
+fn hThreadCancel(thread_handle: ?*anyopaque) i32 {
     const idx = rtosSlotIndex(
         thread_handle,
         &rtos_state.threads,
@@ -196,23 +196,23 @@ fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-fn hThreadYield() callconv(.c) void {
+fn hThreadYield() void {
     if (rtos_state.ready) tx.threadRelinquish();
 }
 
-fn hMsleep(mseconds: u32) callconv(.c) u32 {
+fn hMsleep(mseconds: u32) u32 {
     if (rtos_state.ready) {
         _ = tx.threadSleep(@as(tx.ULONG, @intCast(mseconds)) *| @as(tx.ULONG, ms_per_tick));
     }
     return mseconds;
 }
 
-fn hSleep(seconds: u32) callconv(.c) u32 {
+fn hSleep(seconds: u32) u32 {
     _ = hMsleep(seconds *| @as(u32, ms_per_sec));
     return seconds;
 }
 
-fn hUsleep(useconds: u32) callconv(.c) u32 {
+fn hUsleep(useconds: u32) u32 {
     if (useconds == 0) return 0;
     const whole_ms: u32 = @as(u32, @intCast(useconds)) / us_per_ms;
     const rem_us: u32 = @as(u32, @intCast(useconds)) % us_per_ms;
@@ -221,7 +221,7 @@ fn hUsleep(useconds: u32) callconv(.c) u32 {
     return useconds;
 }
 
-fn hBlockingDelay(number: u32) callconv(.c) u32 {
+fn hBlockingDelay(number: u32) u32 {
     const iters: u32 = @min(@as(u32, @intCast(number)), delay_iters_max);
     var sink: u32 = 0;
     for (0..delay_iters_max) |i| {
@@ -237,7 +237,7 @@ fn hTimerStart(
     timer_type: i32,
     timeout_opt: ?TimerCbFn,
     arg: ?*anyopaque,
-) callconv(.c) ?*anyopaque {
+) ?*anyopaque {
     if (!rtos_state.ready or duration_ms <= 0) return null;
     const timeout_handler = timeout_opt orelse return null;
     if (timer_type != abi.H_TIMER_TYPE_ONESHOT and timer_type != abi.H_TIMER_TYPE_PERIODIC) {
@@ -273,7 +273,7 @@ fn hTimerStart(
     return slot;
 }
 
-fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
+fn hTimerStop(timer_handle: ?*anyopaque) i32 {
     const idx = rtosSlotIndex(
         timer_handle,
         &rtos_state.timers,
@@ -293,7 +293,7 @@ fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
     return rc;
 }
 
-fn hGetTimeMs() callconv(.c) u64 {
+fn hGetTimeMs() u64 {
     const saved = irqSave();
     defer irqRestore(saved);
     if (!rtos_state.ready) return 0;

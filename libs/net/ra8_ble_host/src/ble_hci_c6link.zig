@@ -16,12 +16,12 @@ pub const null_ptr: u16 = fw_core.err.null_ptr;
 pub const poll_budget: u16 = 8;
 
 pub const C6LinkStats = fw_c6link.Stats;
-pub const HciRxFn = *const fn (?*anyopaque, ?[*]const u8, u16) callconv(.c) void;
+pub const HciRxFn = *const fn (?*anyopaque, ?[*]const u8, u16) void;
 
 pub const BleTransport = extern struct {
-    send: *const fn (ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16,
-    poll: *const fn (ctx: ?*anyopaque) callconv(.c) u16,
-    ctx: ?*anyopaque,
+    send: ?*const fn (ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) u16 = null,
+    poll: ?*const fn (ctx: ?*anyopaque) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 pub const LinkOps = struct {
@@ -107,7 +107,7 @@ pub fn resetHalOps() void {
 
 var bound_c6link: ?*anyopaque = null;
 
-fn internalC6linkHciRx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+fn internalC6linkHciRx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) void {
     if (frame == null or len == 0) return;
     const err = hal_ops.rx_push(frame, len);
     if (err != ok) {
@@ -115,13 +115,13 @@ fn internalC6linkHciRx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.
     }
 }
 
-fn internalC6linkHciSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) callconv(.c) u16 {
+fn internalC6linkHciSend(ctx: ?*anyopaque, h4_pkt: ?[*]const u8, len: u16) u16 {
     const link = ctx orelse return null_ptr;
     const pkt = h4_pkt orelse return null_ptr;
     return link_ops.hci_send(link, pkt, len);
 }
 
-fn internalC6linkHciPoll(ctx: ?*anyopaque) callconv(.c) u16 {
+fn internalC6linkHciPoll(ctx: ?*anyopaque) u16 {
     const link = ctx orelse return null_ptr;
     if (builtin.os.tag == .freestanding) {
         if (!ra8_c6proto.esp_port.port.ra8_esp_hosted_port_rx_pending()) return ok;

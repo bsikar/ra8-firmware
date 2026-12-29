@@ -63,12 +63,12 @@ const err_invalid_size: u16 = 0x0105;
 
 /// The event sink the handle registers on its link, so an association change
 /// reaches the flags `service` reads.
-fn onEvent(ctx: ?*anyopaque, ev: ?*const implementation.Event) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, ev: ?*const implementation.Event) void {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return));
     implementation.noteEvent(self, ev orelse return);
 }
 
-fn opOpen(ctx: ?*anyopaque) callconv(.c) u16 {
+fn opOpen(ctx: ?*anyopaque) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     if (self.arena == null) return nullPtr("ctx.arena");
@@ -93,25 +93,25 @@ fn opOpen(ctx: ?*anyopaque) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn opClose(ctx: ?*anyopaque) callconv(.c) u16 {
+fn opClose(ctx: ?*anyopaque) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     return fw_c6link_close(self.link);
 }
 
-fn opRadioUp(ctx: ?*anyopaque) callconv(.c) u16 {
+fn opRadioUp(ctx: ?*anyopaque) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     return fw_c6link_wifi_start(self.link);
 }
 
-fn opRadioDown(ctx: ?*anyopaque) callconv(.c) u16 {
+fn opRadioDown(ctx: ?*anyopaque) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     return fw_c6link_wifi_stop(self.link);
 }
 
-fn opJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16 {
+fn opJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     const name = ssid orelse return nullPtr("ssid");
@@ -129,13 +129,13 @@ fn opJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(
     return joined;
 }
 
-fn opLeave(ctx: ?*anyopaque) callconv(.c) u16 {
+fn opLeave(ctx: ?*anyopaque) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     return fw_c6link_wifi_leave(self.link);
 }
 
-fn opService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
+fn opService(ctx: ?*anyopaque, out_link: ?*u8) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     const sink = out_link orelse return nullPtr("out_link");
@@ -148,7 +148,7 @@ fn opService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn opGetMac(ctx: ?*anyopaque, out: ?*core.Mac) callconv(.c) u16 {
+fn opGetMac(ctx: ?*anyopaque, out: ?*core.Mac) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     const sink = out orelse return nullPtr("out");
@@ -161,7 +161,7 @@ fn opGetMac(ctx: ?*anyopaque, out: ?*core.Mac) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn opGetAp(ctx: ?*anyopaque, out: ?*core.Ap) callconv(.c) u16 {
+fn opGetAp(ctx: ?*anyopaque, out: ?*core.Ap) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     const sink = out orelse return nullPtr("out");
@@ -174,7 +174,7 @@ fn opGetAp(ctx: ?*anyopaque, out: ?*core.Ap) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn opScan(ctx: ?*anyopaque, out: ?[*]core.Ap, max: u16, count: ?*u16) callconv(.c) u16 {
+fn opScan(ctx: ?*anyopaque, out: ?[*]core.Ap, max: u16, count: ?*u16) u16 {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     if (self.link == null) return nullPtr("ctx.link");
     const records = out orelse return nullPtr("out");
@@ -198,7 +198,7 @@ fn opScan(ctx: ?*anyopaque, out: ?[*]core.Ap, max: u16, count: ?*u16) callconv(.
     return core.err_ok;
 }
 
-fn opIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn opIdle(ctx: ?*anyopaque, ms: u16) void {
     const self: *implementation.Handle = @ptrCast(@alignCast(ctx orelse return));
     const delay = self.transport.delay_ms orelse return;
     delay(self.transport.ctx, ms);

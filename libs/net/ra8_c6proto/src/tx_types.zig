@@ -20,7 +20,7 @@ const compat = struct {
     pub fn threadCreate(
         thread_ptr: ?*TxThread,
         name_ptr: ?[*:0]CHAR,
-        entry_function: ?*const fn (ULONG) callconv(.c) void,
+        entry_function: ?*const fn (ULONG) void,
         entry_input: ULONG,
         stack_start: ?*anyopaque,
         stack_size: ULONG,
@@ -35,7 +35,7 @@ const compat = struct {
     pub fn txeThreadCreate(
         thread_ptr: ?*TxThread,
         name_ptr: ?[*:0]CHAR,
-        entry_function: ?*const fn (ULONG) callconv(.c) void,
+        entry_function: ?*const fn (ULONG) void,
         entry_input: ULONG,
         stack_start: ?*anyopaque,
         stack_size: ULONG,
@@ -131,7 +131,7 @@ const compat = struct {
     pub fn timerCreate(
         timer_ptr: ?*TxTimer,
         name_ptr: ?[*:0]CHAR,
-        expiration_function: ?*const fn (ULONG) callconv(.c) void,
+        expiration_function: ?*const fn (ULONG) void,
         expiration_input: ULONG,
         initial_ticks: ULONG,
         reschedule_ticks: ULONG,
@@ -244,7 +244,7 @@ pub const TX_MINIMUM_STACK: u32 = 512;
 pub const TxTimerInternal = extern struct {
     tx_timer_internal_remaining_ticks: ULONG = 0,
     tx_timer_internal_re_initialize_ticks: ULONG = 0,
-    tx_timer_internal_timeout_function: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_timer_internal_timeout_function: ?*const fn (ULONG) void = null,
     tx_timer_internal_timeout_param: ULONG = 0,
     tx_timer_internal_active_next: ?*TxTimerInternal = null,
     tx_timer_internal_active_previous: ?*TxTimerInternal = null,
@@ -277,10 +277,10 @@ pub const TxThread = extern struct {
     tx_thread_delayed_suspend: UINT = 0,
     tx_thread_suspending: UINT = 0,
     tx_thread_preempt_threshold: UINT = 0,
-    tx_thread_entry: ?*const fn (ULONG) callconv(.c) void = null,
+    tx_thread_entry: ?*const fn (ULONG) void = null,
     tx_thread_entry_parameter: ULONG = 0,
     tx_thread_timer: TxTimerInternal = .{},
-    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) callconv(.c) void = null,
+    tx_thread_suspend_cleanup: ?*const fn (*TxThread, ULONG) void = null,
     tx_thread_suspend_control_block: ?*anyopaque = null,
     tx_thread_suspended_next: ?*TxThread = null,
     tx_thread_suspended_previous: ?*TxThread = null,
@@ -377,7 +377,7 @@ pub const Ops = struct {
     thread_create: ?*const fn (
         ?*TxThread,
         ?[*:0]CHAR,
-        ?*const fn (ULONG) callconv(.c) void,
+        ?*const fn (ULONG) void,
         ULONG,
         ?*anyopaque,
         ULONG,
@@ -389,7 +389,7 @@ pub const Ops = struct {
     txe_thread_create: ?*const fn (
         ?*TxThread,
         ?[*:0]CHAR,
-        ?*const fn (ULONG) callconv(.c) void,
+        ?*const fn (ULONG) void,
         ULONG,
         ?*anyopaque,
         ULONG,
@@ -422,7 +422,7 @@ pub const Ops = struct {
     timer_create: ?*const fn (
         ?*TxTimer,
         ?[*:0]CHAR,
-        ?*const fn (ULONG) callconv(.c) void,
+        ?*const fn (ULONG) void,
         ULONG,
         ULONG,
         ULONG,
@@ -492,7 +492,7 @@ pub fn resetOps() void {
 pub fn _tx_thread_create(
     thread_ptr: ?*TxThread,
     name_ptr: ?[*:0]CHAR,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -511,7 +511,7 @@ pub fn _tx_thread_create(
 pub fn _txe_thread_create(
     thread_ptr: ?*TxThread,
     name_ptr: ?[*:0]CHAR,
-    entry_function: ?*const fn (ULONG) callconv(.c) void,
+    entry_function: ?*const fn (ULONG) void,
     entry_input: ULONG,
     stack_start: ?*anyopaque,
     stack_size: ULONG,
@@ -660,7 +660,7 @@ pub fn _tx_queue_flush(q_ptr: ?*TxQueue) UINT {
 pub fn _tx_timer_create(
     timer_ptr: ?*TxTimer,
     name_ptr: ?[*:0]CHAR,
-    expiration_function: ?*const fn (ULONG) callconv(.c) void,
+    expiration_function: ?*const fn (ULONG) void,
     expiration_input: ULONG,
     initial_ticks: ULONG,
     reschedule_ticks: ULONG,

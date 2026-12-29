@@ -23,8 +23,8 @@ comptime {
     if (@offsetOf(arena.Arena, "last") != ptr + 8) @compileError("arena_last offset drifted");
 }
 
-const AllocFn = *const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque;
-const FreeFn = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
+const AllocFn = *const fn (?*anyopaque, usize) ?*anyopaque;
+const FreeFn = *const fn (?*anyopaque, ?*anyopaque) void;
 
 /// protobuf-c's `ProtobufCAllocator`.
 const Allocator = extern struct {
@@ -39,13 +39,13 @@ fn state(ctx: ?*anyopaque) ?*arena.Arena {
 }
 
 /// `arenaAlloc`: the allocator's `alloc` row.
-pub fn arenaAlloc(ctx: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
+pub fn arenaAlloc(ctx: ?*anyopaque, size: usize) ?*anyopaque {
     const a = state(ctx) orelse return null;
     return @ptrCast(a.alloc(size));
 }
 
 /// `arenaFree`: the allocator's `free` row.
-pub fn arenaFree(ctx: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void {
+pub fn arenaFree(ctx: ?*anyopaque, pointer: ?*anyopaque) void {
     const a = state(ctx) orelse return;
     a.free(pointer);
 }

@@ -36,7 +36,7 @@ fn dn(tag: []const u8, ipif: *nt.Ra8Ipif) void {
     std.debug.print("  down {s} -> 0x{x}, ip_created_count={d}\n", .{ tag, @as(u32, e), nt.ipCreatedCount() });
 }
 
-fn fakeDriver(req_opt: ?*nt.NxIpDriver) callconv(.c) void {
+fn fakeDriver(req_opt: ?*nt.NxIpDriver) void {
     if (req_opt) |req| {
         req.nx_ip_driver_status = nt.NX_SUCCESS;
     }
@@ -144,7 +144,7 @@ fn checkDhcpPath() void {
     dn("d2", &d2_ipif);
 }
 
-fn runTests(_: nt.ULONG) callconv(.c) void {
+fn runTests(_: nt.ULONG) void {
     checkStaticPath();
     checkUdpPath();
     checkDhcpPath();

@@ -14,7 +14,7 @@ var line_len: usize = 0;
 var last_log: [64]u8 = undefined;
 var last_log_len: usize = 0;
 
-fn sinkByte(_: ?*anyopaque, byte: u8) callconv(.c) void {
+fn sinkByte(_: ?*anyopaque, byte: u8) void {
     if (byte == '\r') return;
     if (byte == '\n') {
         const line = line_buf[0..line_len];

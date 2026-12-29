@@ -29,10 +29,10 @@ const ra8_hal = @import("ra8_hal");
 const hooks_only = @hasDecl(build_config, "hooks_only") and build_config.hooks_only;
 
 /// Stack-facing event callback.
-pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
+pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
 
 pub const EthLink = ra8_hal.eth.Link;
-pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 /// Pure-Zig DI hooks replacing link-time `ra8_eth_*` / `ra8_log_*` interposition.
 pub const Hooks = struct {
@@ -172,7 +172,7 @@ fn refreshLink(st: *State) u32 {
     return edge;
 }
 
-fn ethEvent(ctx: ?*anyopaque, status_mask: u32) callconv(.c) void {
+fn ethEvent(ctx: ?*anyopaque, status_mask: u32) void {
     _ = ctx;
     const st = getState();
     const saved = irqSave();

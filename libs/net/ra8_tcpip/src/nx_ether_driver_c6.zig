@@ -65,7 +65,7 @@ fn rxAcceptable(frame: []const u8) bool {
     return true;
 }
 
-pub fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) void {
     const frame_ptr = frame orelse {
         s_nx_c6_diag.rx_drop += 1;
         return;
@@ -118,7 +118,7 @@ pub fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) call
     }
 }
 
-fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
+fn rxWorkerEntry(_: nt.ULONG) void {
     while (true) {
         var pumpable = true;
         if (!is_open) pumpable = false;
@@ -229,7 +229,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
 
-pub fn nx_ether_driver_c6(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
+pub fn nx_ether_driver_c6(driver_req: ?*nt.NxIpDriver) void {
     const req = driver_req orelse return;
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => handleInit(req),

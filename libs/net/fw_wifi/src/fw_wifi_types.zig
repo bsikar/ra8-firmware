@@ -17,32 +17,32 @@ pub const IpBindFn = *const fn (
     ip_ctx: ?*anyopaque,
     mac: ?*const Mac,
     out: ?*Lease,
-) callconv(.c) u16;
+) u16;
 
 /// The radio-operation vtable (`fw_wifi_backend_t`). Every row is optional
 /// here because the C struct holds plain function pointers a caller may leave
 /// null, which is exactly what `fw_wifi_init` rejects.
 pub const Backend = extern struct {
-    open: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
-    close: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
-    radio_up: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
-    radio_down: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
+    open: ?*const fn (ctx: ?*anyopaque) u16 = null,
+    close: ?*const fn (ctx: ?*anyopaque) u16 = null,
+    radio_up: ?*const fn (ctx: ?*anyopaque) u16 = null,
+    radio_down: ?*const fn (ctx: ?*anyopaque) u16 = null,
     join: ?*const fn (
         ctx: ?*anyopaque,
         ssid: ?[*:0]const u8,
         psk: ?[*:0]const u8,
-    ) callconv(.c) u16 = null,
-    leave: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16 = null,
-    service: ?*const fn (ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 = null,
-    get_mac: ?*const fn (ctx: ?*anyopaque, out: ?*Mac) callconv(.c) u16 = null,
-    get_ap: ?*const fn (ctx: ?*anyopaque, out: ?*Ap) callconv(.c) u16 = null,
+    ) u16 = null,
+    leave: ?*const fn (ctx: ?*anyopaque) u16 = null,
+    service: ?*const fn (ctx: ?*anyopaque, out_link: ?*u8) u16 = null,
+    get_mac: ?*const fn (ctx: ?*anyopaque, out: ?*Mac) u16 = null,
+    get_ap: ?*const fn (ctx: ?*anyopaque, out: ?*Ap) u16 = null,
     scan: ?*const fn (
         ctx: ?*anyopaque,
         out: ?[*]Ap,
         max: u16,
         count: ?*u16,
-    ) callconv(.c) u16 = null,
-    idle: ?*const fn (ctx: ?*anyopaque, ms: u16) callconv(.c) void = null,
+    ) u16 = null,
+    idle: ?*const fn (ctx: ?*anyopaque, ms: u16) void = null,
 };
 
 /// Selection a caller hands `fw_wifi_init` (`fw_wifi_cfg_t`).

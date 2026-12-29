@@ -189,7 +189,7 @@ pub const ra8_ipif_pkt_payload_min: u32 = 1520;
 
 pub const Ra8IpifCfg = extern struct {
     name: ?[*:0]const u8 = null,
-    driver: ?*const fn (?*NxIpDriver) callconv(.c) void = null,
+    driver: ?*const fn (?*NxIpDriver) void = null,
     pool_mem: ?*anyopaque = null,
     pool_bytes: u32 = 0,
     pkt_payload: u32 = 0,

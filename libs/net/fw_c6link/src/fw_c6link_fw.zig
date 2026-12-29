@@ -20,7 +20,7 @@ pub const Id = struct {
     pub const response: u32 = @backingInt(schema.RpcId.resp_get_coprocessor_fw_version);
 };
 
-fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn takeFw(ctx: ?*anyopaque, msg_v: ?*const anyopaque) c.Ra8Err {
     const take: *c.TakeCtx = @ptrCast(@alignCast(ctx orelse return Err.null_ptr));
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return Err.null_ptr));
     const out: *c.FwVersion = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));

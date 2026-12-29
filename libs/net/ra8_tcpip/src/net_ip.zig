@@ -34,7 +34,7 @@ pub fn effectiveTcpMss(iface_mtu: usize) u16 {
 
 pub var ip_created_count: usize = 0;
 
-pub const DriverFn = *const fn (?*nt.NxIpDriver) callconv(.c) void;
+pub const DriverFn = *const fn (?*nt.NxIpDriver) void;
 
 pub const IpSlot = struct {
     in_use: bool = false,
@@ -172,7 +172,7 @@ pub fn flushTx(slot: *IpSlot) void {
     }
 }
 
-fn ipWorkerThread(arg: usize) callconv(.c) void {
+fn ipWorkerThread(arg: usize) void {
     const idx: usize = @intCast(arg);
     const slot = &s_ip_slots[idx];
     while (@atomicLoad(bool, &slot.running, .acquire)) {

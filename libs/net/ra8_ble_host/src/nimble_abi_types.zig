@@ -41,7 +41,7 @@ pub const npl_error: BleNplError = 7;
 pub const npl_time_forever: BleNplTime = 0xFFFFFFFF;
 pub const npl_eventq_depth: u32 = 64;
 
-pub const BleNplEventFn = *const fn (?*BleNplEvent) callconv(.c) void;
+pub const BleNplEventFn = *const fn (?*BleNplEvent) void;
 
 pub const BleNplEvent = extern struct {
     queued: u8 = 0,

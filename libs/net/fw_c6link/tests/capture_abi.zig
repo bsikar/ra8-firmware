@@ -18,7 +18,7 @@ const Inner = struct {
     reply: [4]u8 = .{ 0xDE, 0xAD, 0x00, 0x01 },
 };
 
-fn innerTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
+fn innerTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) c.Ra8Err {
     const inner: *Inner = @ptrCast(@alignCast(ctx.?));
     _ = tx;
     @memset(rx.?[0..len], 0);
@@ -26,14 +26,14 @@ fn innerTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callc
     return inner.verdict;
 }
 
-fn innerHandshake(ctx: ?*anyopaque) callconv(.c) bool {
+fn innerHandshake(ctx: ?*anyopaque) bool {
     const inner: *Inner = @ptrCast(@alignCast(ctx.?));
     const level = inner.levels[@min(inner.sampled, inner.levels.len - 1)];
     inner.sampled += 1;
     return level;
 }
 
-fn innerDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn innerDelay(ctx: ?*anyopaque, ms: u16) void {
     const inner: *Inner = @ptrCast(@alignCast(ctx.?));
     inner.delayed += ms;
 }
@@ -48,7 +48,7 @@ const Text = struct {
     }
 };
 
-fn sink(ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void {
+fn sink(ctx: ?*anyopaque, text: ?[*]const u8, len: u16) void {
     const out: *Text = @ptrCast(@alignCast(ctx.?));
     @memcpy(out.buf[out.len..][0..len], text.?[0..len]);
     out.len += len;

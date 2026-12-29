@@ -20,17 +20,17 @@ const Code = struct {
 var arena: [c.ra8_c6link_arena_min]u8 = undefined;
 var marker: u8 = 0;
 
-fn transfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u16) callconv(.c) c.Ra8Err {
+fn transfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u16) c.Ra8Err {
     return Code.ok;
 }
 
-fn handshakeActive(_: ?*anyopaque) callconv(.c) bool {
+fn handshakeActive(_: ?*anyopaque) bool {
     return false;
 }
 
-fn delayMs(_: ?*anyopaque, _: u16) callconv(.c) void {}
+fn delayMs(_: ?*anyopaque, _: u16) void {}
 
-fn onEvent(_: ?*anyopaque, _: ?*const c.Event) callconv(.c) void {}
+fn onEvent(_: ?*anyopaque, _: ?*const c.Event) void {}
 
 fn goodCfg() c.Cfg {
     var cfg: c.Cfg = .{};

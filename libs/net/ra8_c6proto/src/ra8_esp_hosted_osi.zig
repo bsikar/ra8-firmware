@@ -16,7 +16,7 @@ var event_cb: abi.Ra8EspHostedEventCb = null;
 var event_ctx: ?*anyopaque = null;
 
 comptime {
-    std.debug.assert(@sizeOf(abi.HostedOsiFuncs) % @sizeOf(*const fn () callconv(.c) void) == 0);
+    std.debug.assert(@sizeOf(abi.HostedOsiFuncs) % @sizeOf(*const fn () void) == 0);
 }
 
 pub fn ra8_esp_hosted_port_set_event_cb(
@@ -47,7 +47,7 @@ fn eventPost(
     event_data: ?*anyopaque,
     event_data_size: usize,
     ticks_to_wait: u32,
-) callconv(.c) i32 {
+) i32 {
     _ = ticks_to_wait;
     return osiDispatchEvent(event_base, event_id, event_data, event_data_size);
 }
@@ -57,7 +57,7 @@ fn eventWifiPost(
     event_data: ?*anyopaque,
     event_data_size: usize,
     ticks_to_wait: u32,
-) callconv(.c) i32 {
+) i32 {
     _ = ticks_to_wait;
     return osiDispatchEvent(event_base_wifi, event_id, event_data, event_data_size);
 }
@@ -68,7 +68,7 @@ fn hPrintf(level: i32, tag: ?[*:0]const u8, format: ?[*:0]const u8, ...) callcon
     abi.logVwrite(level, tag, format, abi.va.fromLocal(&ap));
 }
 
-fn hInitHook() callconv(.c) void {
+fn hInitHook() void {
     if (!abi.ra8_esp_hosted_port_is_ready()) {
         abi.ra8_esp_hosted_log_write(
             abi.ESP_LOG_ERROR,
@@ -80,7 +80,7 @@ fn hInitHook() callconv(.c) void {
     abi.ra8_esp_hosted_mem_dump("hosted_init_hook");
 }
 
-fn hRestartHost() callconv(.c) i32 {
+fn hRestartHost() i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
@@ -94,7 +94,7 @@ fn hConfigHostPowerSave(
     gpio_port: ?*anyopaque,
     gpio_num: u32,
     level: i32,
-) callconv(.c) i32 {
+) i32 {
     _ = gpio_port;
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
@@ -107,7 +107,7 @@ fn hConfigHostPowerSave(
     return abi.RET_FAIL;
 }
 
-fn hStartHostPowerSave(power_save_type: u32) callconv(.c) i32 {
+fn hStartHostPowerSave(power_save_type: u32) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,

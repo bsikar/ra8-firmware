@@ -10,8 +10,8 @@ const runtime = @import("runtime.zig");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 
-pub const EventFn = *const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void;
-pub const AclFn = *const fn (?*anyopaque, u16, ?[*]const u8, u16) callconv(.c) void;
+pub const EventFn = *const fn (?*anyopaque, u8, ?[*]const u8, u8) void;
+pub const AclFn = *const fn (?*anyopaque, u16, ?[*]const u8, u16) void;
 
 pub const HsOps = struct {
     alloc_evt: *const fn (i32) ?*anyopaque = runtime.ble_transport_alloc_evt,
@@ -126,7 +126,7 @@ fn internalEventCb(
     evt_code: u8,
     params: ?[*]const u8,
     params_len: u8,
-) callconv(.c) void {
+) void {
     _ = ctx;
     if (state != .running) return;
     if (params == null and params_len > 0) return;
@@ -147,7 +147,7 @@ fn internalAclCb(
     handle: u16,
     payload: ?[*]const u8,
     len: u16,
-) callconv(.c) void {
+) void {
     _ = ctx;
     if (state != .running) return;
     if (payload == null and len > 0) return;

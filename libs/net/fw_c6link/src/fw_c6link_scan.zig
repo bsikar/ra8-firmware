@@ -37,7 +37,7 @@ fn view(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ?struct { *c.TakeCtx, *const
     return .{ @ptrCast(@alignCast(raw_ctx)), @ptrCast(@alignCast(raw_msg)) };
 }
 
-fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
@@ -50,7 +50,7 @@ fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     return resp_mod.record(handle, take.rpc_id, body.resp);
 }
 
-fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const out: *u16 = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
@@ -68,7 +68,7 @@ fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
     return Err.ok;
 }
 
-fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) c.Ra8Err {
     const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const recs: *Records = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
