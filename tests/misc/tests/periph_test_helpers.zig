@@ -3,75 +3,65 @@
 
 //! Pure-Zig peripheral test types and constants for `tests/misc/tests/ra8_{lvd,smbus,ssie,ulpt,riic,io_*,port_constants,npu_quant}*.zig`.
 
-const err = @import("fw_core").err;
+const common = @import("hal_mock_common.zig");
 const ra8_io = @import("ra8_io");
-pub const Ra8Err = err.Err;
+pub const Ra8Err = common.Ra8Err;
 
-// ---- Error codes & host fake seams (re-exported from host_common_api) -----
+// ---- Port & pin constants (shared via hal_mock_common.zig) ----------------
+pub const Ra8Port = common.Ra8Port;
+pub const ra8_port_0 = common.ra8_port_0;
+pub const ra8_port_1 = common.ra8_port_1;
+pub const ra8_port_2 = common.ra8_port_2;
+pub const ra8_port_3 = common.ra8_port_3;
+pub const ra8_port_4 = common.ra8_port_4;
+pub const ra8_port_5 = common.ra8_port_5;
+pub const ra8_port_6 = common.ra8_port_6;
+pub const ra8_port_7 = common.ra8_port_7;
+pub const ra8_port_8 = common.ra8_port_8;
+pub const ra8_port_9 = common.ra8_port_9;
+pub const ra8_port_10 = common.ra8_port_10;
+pub const ra8_port_11 = common.ra8_port_11;
+pub const ra8_port_12 = common.ra8_port_12;
+pub const ra8_port_13 = common.ra8_port_13;
+pub const ra8_port_14 = common.ra8_port_14;
+pub const ra8_port_count = common.ra8_port_count;
+pub const ra8_port_max = common.ra8_port_max;
 
-// ---- Port & pin constants (fw_core ra8_port_constants) ----------
-pub const Ra8Port = u8;
-pub const ra8_port_0: Ra8Port = 0;
-pub const ra8_port_1: Ra8Port = 1;
-pub const ra8_port_2: Ra8Port = 2;
-pub const ra8_port_3: Ra8Port = 3;
-pub const ra8_port_4: Ra8Port = 4;
-pub const ra8_port_5: Ra8Port = 5;
-pub const ra8_port_6: Ra8Port = 6;
-pub const ra8_port_7: Ra8Port = 7;
-pub const ra8_port_8: Ra8Port = 8;
-pub const ra8_port_9: Ra8Port = 9;
-pub const ra8_port_10: Ra8Port = 10;
-pub const ra8_port_11: Ra8Port = 11;
-pub const ra8_port_12: Ra8Port = 12;
-pub const ra8_port_13: Ra8Port = 13;
-pub const ra8_port_14: Ra8Port = 14;
-pub const ra8_port_count: Ra8Port = 15;
-pub const ra8_port_max: Ra8Port = 14;
+pub const Ra8Pin = common.Ra8Pin;
+pub const ra8_pin_0 = common.ra8_pin_0;
+pub const ra8_pin_1 = common.ra8_pin_1;
+pub const ra8_pin_2 = common.ra8_pin_2;
+pub const ra8_pin_3 = common.ra8_pin_3;
+pub const ra8_pin_4 = common.ra8_pin_4;
+pub const ra8_pin_5 = common.ra8_pin_5;
+pub const ra8_pin_6 = common.ra8_pin_6;
+pub const ra8_pin_7 = common.ra8_pin_7;
+pub const ra8_pin_8 = common.ra8_pin_8;
+pub const ra8_pin_9 = common.ra8_pin_9;
+pub const ra8_pin_10 = common.ra8_pin_10;
+pub const ra8_pin_11 = common.ra8_pin_11;
+pub const ra8_pin_12 = common.ra8_pin_12;
+pub const ra8_pin_13 = common.ra8_pin_13;
+pub const ra8_pin_14 = common.ra8_pin_14;
+pub const ra8_pin_15 = common.ra8_pin_15;
+pub const ra8_pin_count = common.ra8_pin_count;
+pub const ra8_pin_max = common.ra8_pin_max;
 
-pub const Ra8Pin = u8;
-pub const ra8_pin_0: Ra8Pin = 0;
-pub const ra8_pin_1: Ra8Pin = 1;
-pub const ra8_pin_2: Ra8Pin = 2;
-pub const ra8_pin_3: Ra8Pin = 3;
-pub const ra8_pin_4: Ra8Pin = 4;
-pub const ra8_pin_5: Ra8Pin = 5;
-pub const ra8_pin_6: Ra8Pin = 6;
-pub const ra8_pin_7: Ra8Pin = 7;
-pub const ra8_pin_8: Ra8Pin = 8;
-pub const ra8_pin_9: Ra8Pin = 9;
-pub const ra8_pin_10: Ra8Pin = 10;
-pub const ra8_pin_11: Ra8Pin = 11;
-pub const ra8_pin_12: Ra8Pin = 12;
-pub const ra8_pin_13: Ra8Pin = 13;
-pub const ra8_pin_14: Ra8Pin = 14;
-pub const ra8_pin_15: Ra8Pin = 15;
-pub const ra8_pin_count: Ra8Pin = 16;
-pub const ra8_pin_max: Ra8Pin = 15;
+pub const Ra8PortPin = common.Ra8PortPin;
+pub const ra8_pin_none = common.ra8_pin_none;
+pub const ra8_pin_led1 = common.ra8_pin_led1;
+pub const ra8_pin_led2 = common.ra8_pin_led2;
+pub const ra8_pin_led3 = common.ra8_pin_led3;
+pub const ra8_pin_lcd_reset_l = common.ra8_pin_lcd_reset_l;
+pub const ra8_pin_lcd_blen = common.ra8_pin_lcd_blen;
 
-pub const Ra8PortPin = u16;
-pub const ra8_pin_none: Ra8PortPin = 0xFFFF;
-pub const ra8_pin_led1: Ra8PortPin = 0x0600;
-pub const ra8_pin_led2: Ra8PortPin = 0x0303;
-pub const ra8_pin_led3: Ra8PortPin = 0x0A07;
-pub const ra8_pin_lcd_reset_l: Ra8PortPin = 0x0606;
-pub const ra8_pin_lcd_blen: Ra8PortPin = 0x050E;
-
-pub inline fn RA8_PIN(port: Ra8Port, pin: Ra8Pin) Ra8PortPin {
-    return (@as(u16, port) << 8) | @as(u16, pin);
-}
-
-pub inline fn RA8_PIN_PORT(p: Ra8PortPin) Ra8Port {
-    return @truncate((p >> 8) & 0xFF);
-}
-
-pub inline fn RA8_PIN_PIN(p: Ra8PortPin) Ra8Pin {
-    return @truncate(p & 0xFF);
-}
+pub const RA8_PIN = common.RA8_PIN;
+pub const RA8_PIN_PORT = common.RA8_PIN_PORT;
+pub const RA8_PIN_PIN = common.RA8_PIN_PIN;
 
 // ---- I2C / RIIC & bus ops (ra8_i2c, ra8_i2c_bus_ops, ra8_i2c_internal)
 pub const Ra8I2cSpeed = u32;
-pub const ra8_i2c_speed_standard: Ra8I2cSpeed = 100_000;
+pub const ra8_i2c_speed_standard: Ra8I2cSpeed = common.ra8_i2c_speed_standard;
 pub const ra8_i2c_speed_fast: Ra8I2cSpeed = 400_000;
 pub const ra8_i2c_speed_fast_plus: Ra8I2cSpeed = 1_000_000;
 
@@ -86,12 +76,7 @@ pub const ra8_i2c_err_arb_lost: Ra8I2cErrMask = 0x01;
 pub const ra8_i2c_err_nack: Ra8I2cErrMask = 0x02;
 pub const ra8_i2c_err_timeout: Ra8I2cErrMask = 0x04;
 
-pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8I2cBusOps = common.Ra8I2cBusOps;
 
 pub const Ra8I2cPeripheralSlot = u8;
 pub const ra8_i2c_peripheral_slot_0: Ra8I2cPeripheralSlot = 0;

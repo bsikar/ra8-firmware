@@ -26,18 +26,22 @@ const MemDisk = struct {
     img: []u8,
     blocks: u32,
 
+    fn blockSlice(self: *@This(), lba: u64, count: u32, buf_len: usize) fs.Error![]u8 {
+        if (count > self.blocks or lba > self.blocks - count) return error.OutOfRange;
+        const off = std.math.mul(usize, @intCast(lba), exfat_test_block_bytes) catch return error.OutOfRange;
+        const len = std.math.mul(usize, count, exfat_test_block_bytes) catch return error.OutOfRange;
+        if (len > buf_len or off > self.img.len or len > self.img.len - off) return error.OutOfRange;
+        return self.img[off..][0..len];
+    }
+
     pub fn readBlocks(self: *@This(), lba: u64, count: u32, dst: []u8) fs.Error!void {
-        const off: usize = @intCast(lba * exfat_test_block_bytes);
-        const len: usize = @intCast(count * exfat_test_block_bytes);
-        if (off + len > self.img.len or len > dst.len) return error.OutOfRange;
-        @memcpy(dst[0..len], self.img[off .. off + len]);
+        const src = try self.blockSlice(lba, count, dst.len);
+        @memcpy(dst[0..src.len], src);
     }
 
     pub fn writeBlocks(self: *@This(), lba: u64, count: u32, src: []const u8) fs.Error!void {
-        const off: usize = @intCast(lba * exfat_test_block_bytes);
-        const len: usize = @intCast(count * exfat_test_block_bytes);
-        if (off + len > self.img.len or len > src.len) return error.OutOfRange;
-        @memcpy(self.img[off .. off + len], src[0..len]);
+        const dst = try self.blockSlice(lba, count, src.len);
+        @memcpy(dst, src[0..dst.len]);
     }
 
     pub fn getGeometry(self: *@This()) fs.Error!fs.BlockDevice.Geometry {

@@ -3,19 +3,18 @@
 
 //! Pure-Zig EK-RA8D2 board test helpers for `tests/misc/tests/ra8_board_ek_ra8d2*.zig`.
 
-const fw_core = @import("fw_core");
-const err = fw_core.err;
+const err = @import("fw_core").err;
+const common = @import("hal_mock_common.zig");
 const hal = @import("ra8_hal");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_if_api = @import("fw_if_api");
 const ra8_io = @import("ra8_io");
 const fw_ov5640 = @import("fw_ov5640");
 const mocks = @import("ra8_test_mocks");
-const soc = @import("ra8_regs");
 const ceu_h = @import("ceu_test_helpers.zig");
 pub const Ra8CeuConfig = ceu_h.Ra8CeuConfig;
 
-pub const Ra8Err = err.Err;
+pub const Ra8Err = common.Ra8Err;
 pub const ok = err.ok;
 pub const fail = err.fail;
 pub const no_mem = err.no_mem;
@@ -33,22 +32,22 @@ pub const gpio_conflict = err.gpio_conflict;
 pub const gpio_invalid_pin = err.gpio_invalid_pin;
 pub const null_ptr = err.null_ptr;
 
-pub const ra8_fake_mmap_reset = mocks.ra8_fake_mmap_reset;
-pub const ra8_fake_mmio_reset = mocks.ra8_fake_mmio_reset;
-pub const ra8_fake_mmio_fail_wait = mocks.ra8_fake_mmio_fail_wait;
+pub const ra8_fake_mmap_reset = ceu_h.ra8_fake_mmap_reset;
+pub const ra8_fake_mmio_reset = ceu_h.ra8_fake_mmio_reset;
+pub const ra8_fake_mmio_fail_wait = ceu_h.ra8_fake_mmio_fail_wait;
 pub const ra8_fake_mmio_fail_nth_wait = mocks.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_set_poll_hook = mocks.ra8_fake_mmio_set_poll_hook;
 
-pub const Ra8IoStream = ra8_io.Stream;
+pub const Ra8IoStream = ceu_h.Ra8IoStream;
 pub const ra8_io_stream_puts = ra8_io.abi.ra8_io_stream_puts;
 
 pub const Ra8I2cCfg = hal.i2c.Cfg;
-pub const ra8_i2c_speed_standard: u32 = 100_000;
+pub const ra8_i2c_speed_standard = common.ra8_i2c_speed_standard;
 
-pub const ra8_mstp_init = hal.abi.ra8_mstp_init;
+pub const ra8_mstp_init = ceu_h.ra8_mstp_init;
 pub const ra8_mstp_get_refcount = hal.abi.ra8_mstp_get_refcount;
 pub const ra8_cgc_init = hal.abi.ra8_cgc_init;
-pub const ra8_cgc_get_clock_hz = hal.abi.ra8_cgc_get_clock_hz;
+pub const ra8_cgc_get_clock_hz = ceu_h.ra8_cgc_get_clock_hz;
 pub const ra8_gpio_output_init = hal.abi.ra8_gpio_output_init;
 pub const ra8_i2c_init = hal.abi.ra8_i2c_init;
 pub const ra8_pdm_init = hal.abi.ra8_pdm_init;
@@ -57,62 +56,56 @@ pub const ra8_pdm_configure = hal.abi.ra8_pdm_configure;
 pub const ra8_touch_close = hal.abi.ra8_touch_close;
 
 // Port, GPIO, Time, Bit Constants, CGC, ISR, Fake IRQ, Exception
-pub const Ra8Port = u8;
-pub const ra8_port_0: Ra8Port = 0;
-pub const ra8_port_1: Ra8Port = 1;
-pub const ra8_port_2: Ra8Port = 2;
-pub const ra8_port_3: Ra8Port = 3;
-pub const ra8_port_4: Ra8Port = 4;
-pub const ra8_port_5: Ra8Port = 5;
-pub const ra8_port_6: Ra8Port = 6;
-pub const ra8_port_7: Ra8Port = 7;
-pub const ra8_port_8: Ra8Port = 8;
-pub const ra8_port_9: Ra8Port = 9;
-pub const ra8_port_10: Ra8Port = 10;
-pub const ra8_port_11: Ra8Port = 11;
-pub const ra8_port_12: Ra8Port = 12;
-pub const ra8_port_13: Ra8Port = 13;
-pub const ra8_port_14: Ra8Port = 14;
-pub const ra8_port_count: Ra8Port = 15;
-pub const ra8_port_max: Ra8Port = 14;
+pub const Ra8Port = common.Ra8Port;
+pub const ra8_port_0 = common.ra8_port_0;
+pub const ra8_port_1 = common.ra8_port_1;
+pub const ra8_port_2 = common.ra8_port_2;
+pub const ra8_port_3 = common.ra8_port_3;
+pub const ra8_port_4 = common.ra8_port_4;
+pub const ra8_port_5 = common.ra8_port_5;
+pub const ra8_port_6 = common.ra8_port_6;
+pub const ra8_port_7 = common.ra8_port_7;
+pub const ra8_port_8 = common.ra8_port_8;
+pub const ra8_port_9 = common.ra8_port_9;
+pub const ra8_port_10 = common.ra8_port_10;
+pub const ra8_port_11 = common.ra8_port_11;
+pub const ra8_port_12 = common.ra8_port_12;
+pub const ra8_port_13 = common.ra8_port_13;
+pub const ra8_port_14 = common.ra8_port_14;
+pub const ra8_port_count = common.ra8_port_count;
+pub const ra8_port_max = common.ra8_port_max;
 
-pub const Ra8Pin = u8;
-pub const ra8_pin_0: Ra8Pin = 0;
-pub const ra8_pin_1: Ra8Pin = 1;
-pub const ra8_pin_2: Ra8Pin = 2;
-pub const ra8_pin_3: Ra8Pin = 3;
-pub const ra8_pin_4: Ra8Pin = 4;
-pub const ra8_pin_5: Ra8Pin = 5;
-pub const ra8_pin_6: Ra8Pin = 6;
-pub const ra8_pin_7: Ra8Pin = 7;
-pub const ra8_pin_8: Ra8Pin = 8;
-pub const ra8_pin_9: Ra8Pin = 9;
-pub const ra8_pin_10: Ra8Pin = 10;
-pub const ra8_pin_11: Ra8Pin = 11;
-pub const ra8_pin_12: Ra8Pin = 12;
-pub const ra8_pin_13: Ra8Pin = 13;
-pub const ra8_pin_14: Ra8Pin = 14;
-pub const ra8_pin_15: Ra8Pin = 15;
-pub const ra8_pin_count: Ra8Pin = 16;
-pub const ra8_pin_max: Ra8Pin = 15;
+pub const Ra8Pin = common.Ra8Pin;
+pub const ra8_pin_0 = common.ra8_pin_0;
+pub const ra8_pin_1 = common.ra8_pin_1;
+pub const ra8_pin_2 = common.ra8_pin_2;
+pub const ra8_pin_3 = common.ra8_pin_3;
+pub const ra8_pin_4 = common.ra8_pin_4;
+pub const ra8_pin_5 = common.ra8_pin_5;
+pub const ra8_pin_6 = common.ra8_pin_6;
+pub const ra8_pin_7 = common.ra8_pin_7;
+pub const ra8_pin_8 = common.ra8_pin_8;
+pub const ra8_pin_9 = common.ra8_pin_9;
+pub const ra8_pin_10 = common.ra8_pin_10;
+pub const ra8_pin_11 = common.ra8_pin_11;
+pub const ra8_pin_12 = common.ra8_pin_12;
+pub const ra8_pin_13 = common.ra8_pin_13;
+pub const ra8_pin_14 = common.ra8_pin_14;
+pub const ra8_pin_15 = common.ra8_pin_15;
+pub const ra8_pin_count = common.ra8_pin_count;
+pub const ra8_pin_max = common.ra8_pin_max;
 
-pub const Ra8PortPin = u16;
-pub const ra8_pin_none: Ra8PortPin = 0xFFFF;
-pub const ra8_pin_led1: Ra8PortPin = 0x0600;
-pub const ra8_pin_led2: Ra8PortPin = 0x0303;
-pub const ra8_pin_led3: Ra8PortPin = 0x0A07;
-pub const ra8_pin_lcd_reset_l: Ra8PortPin = 0x0606;
-pub const ra8_pin_lcd_blen: Ra8PortPin = 0x050E;
+pub const Ra8PortPin = common.Ra8PortPin;
+pub const ra8_pin_none = common.ra8_pin_none;
+pub const ra8_pin_led1 = common.ra8_pin_led1;
+pub const ra8_pin_led2 = common.ra8_pin_led2;
+pub const ra8_pin_led3 = common.ra8_pin_led3;
+pub const ra8_pin_lcd_reset_l = common.ra8_pin_lcd_reset_l;
+pub const ra8_pin_lcd_blen = common.ra8_pin_lcd_blen;
 
-pub inline fn RA8_PIN(port: anytype, pin: anytype) Ra8PortPin {
-    return (@as(u16, @intCast(port)) << 8) | @as(u16, @intCast(pin));
-}
-pub inline fn RA8_PIN_PORT(p: anytype) Ra8Port {
-    return @truncate((@as(u16, @intCast(p)) >> 8) & 0xFF);
-}
-pub inline fn RA8_PIN_PIN(p: anytype) Ra8Pin {
-    return @truncate(@as(u16, @intCast(p)) & 0xFF);
-}
+pub const RA8_PIN = common.RA8_PIN;
+pub const RA8_PIN_PORT = common.RA8_PIN_PORT;
+pub const RA8_PIN_PIN = common.RA8_PIN_PIN;
 
 pub const Ra8Level = u8;
 pub const ra8_level_low: Ra8Level = 0;
@@ -230,14 +223,14 @@ pub const ra8_board_pmod2_spi_copi: Ra8PortPin = RA8_PIN(ra8_port_6, ra8_pin_3);
 pub const ra8_board_pmod2_spi_cipo: Ra8PortPin = RA8_PIN(ra8_port_6, ra8_pin_2);
 pub const ra8_board_pmod2_spi_sck: Ra8PortPin = RA8_PIN(ra8_port_6, ra8_pin_1);
 
-pub const ra8_board_cam_d0: Ra8PortPin = RA8_PIN(ra8_port_4, ra8_pin_0);
-pub const ra8_board_cam_d7: Ra8PortPin = RA8_PIN(ra8_port_7, ra8_pin_3);
-pub const ra8_board_cam_vsync: Ra8PortPin = RA8_PIN(ra8_port_11, ra8_pin_2);
-pub const ra8_board_cam_hsync: Ra8PortPin = RA8_PIN(ra8_port_11, ra8_pin_3);
-pub const ra8_board_cam_pclk: Ra8PortPin = RA8_PIN(ra8_port_11, ra8_pin_4);
-pub const ra8_board_cam_xclk: Ra8PortPin = RA8_PIN(ra8_port_5, ra8_pin_1);
-pub const ra8_board_cam_rst: Ra8PortPin = RA8_PIN(ra8_port_7, ra8_pin_9);
-pub const ra8_board_camera_i2c_channel: u8 = 1;
+pub const ra8_board_cam_d0 = ceu_h.ra8_board_cam_d0;
+pub const ra8_board_cam_d7 = ceu_h.ra8_board_cam_d7;
+pub const ra8_board_cam_vsync = ceu_h.ra8_board_cam_vsync;
+pub const ra8_board_cam_hsync = ceu_h.ra8_board_cam_hsync;
+pub const ra8_board_cam_pclk = ceu_h.ra8_board_cam_pclk;
+pub const ra8_board_cam_xclk = ceu_h.ra8_board_cam_xclk;
+pub const ra8_board_cam_rst = ceu_h.ra8_board_cam_rst;
+pub const ra8_board_camera_i2c_channel = ceu_h.ra8_board_camera_i2c_channel;
 
 pub const ra8_board_xspi_cs: Ra8PortPin = RA8_PIN(ra8_port_1, ra8_pin_4);
 pub const ra8_board_xspi_clk: Ra8PortPin = RA8_PIN(ra8_port_8, ra8_pin_8);
@@ -463,12 +456,7 @@ pub const FwTimer = extern struct {
 };
 
 // ---- fw_ov5640 -----------------------------------------------------------
-pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8I2cBusOps = common.Ra8I2cBusOps;
 
 pub const FwOv5640ReadFn = ?*const fn (?*anyopaque, u8, u16, ?[*]u8) Ra8Err;
 pub const FwOv5640WriteFn = ?*const fn (?*anyopaque, u8, u16, u8) Ra8Err;
@@ -519,42 +507,42 @@ pub const Ra8PdmChannelCfg = extern struct {
 
 // HAL Peripherals: ADC, ACMPHS, SRAM, BLE, CRC, Dual-Core, I2C, Arena, GFX, JPEG
 
-pub const Ra8CeuCaptureFormat = u8;
-pub const ra8_ceu_fmt_image_capture: Ra8CeuCaptureFormat = 0;
-pub const ra8_ceu_fmt_data_synchronous: Ra8CeuCaptureFormat = 1;
-pub const ra8_ceu_fmt_data_enable: Ra8CeuCaptureFormat = 2;
-pub const Ra8CeuCaptureMode = u8;
-pub const ra8_ceu_capture_single: Ra8CeuCaptureMode = 0;
-pub const ra8_ceu_capture_continuous: Ra8CeuCaptureMode = 1;
-pub const Ra8CeuDataBus = u8;
-pub const ra8_ceu_bus_8_bit: Ra8CeuDataBus = 0;
-pub const ra8_ceu_bus_16_bit: Ra8CeuDataBus = 1;
-pub const Ra8CeuPolarity = u8;
-pub const ra8_ceu_pol_high_active: Ra8CeuPolarity = 0;
-pub const ra8_ceu_pol_low_active: Ra8CeuPolarity = 1;
-pub const Ra8CeuEdge = u8;
-pub const ra8_ceu_edge_rising: Ra8CeuEdge = 0;
-pub const ra8_ceu_edge_falling: Ra8CeuEdge = 1;
-pub const Ra8CeuInputOrder = u8;
-pub const ra8_ceu_input_cb0_y0_cr0_y1: Ra8CeuInputOrder = 0;
-pub const ra8_ceu_input_cr0_y0_cb0_y1: Ra8CeuInputOrder = 1;
-pub const ra8_ceu_input_y0_cb0_y1_cr0: Ra8CeuInputOrder = 2;
-pub const ra8_ceu_input_y0_cr0_y1_cb0: Ra8CeuInputOrder = 3;
-pub const Ra8CeuOutputFormat = u8;
-pub const ra8_ceu_output_ycbcr_420: Ra8CeuOutputFormat = 0;
-pub const ra8_ceu_output_ycbcr_422: Ra8CeuOutputFormat = 1;
-pub const Ra8CeuBurstMode = u8;
-pub const ra8_ceu_burst_32: Ra8CeuBurstMode = 0;
-pub const ra8_ceu_burst_64: Ra8CeuBurstMode = 1;
-pub const ra8_ceu_burst_128: Ra8CeuBurstMode = 2;
-pub const ra8_ceu_burst_256: Ra8CeuBurstMode = 3;
-pub const Ra8CeuFieldSelect = u8;
-pub const ra8_ceu_field_immediate: Ra8CeuFieldSelect = 0;
-pub const ra8_ceu_field_top: Ra8CeuFieldSelect = 1;
-pub const ra8_ceu_field_bottom: Ra8CeuFieldSelect = 2;
-pub const Ra8CeuPlane = u8;
-pub const ra8_ceu_plane_a: Ra8CeuPlane = 0;
-pub const ra8_ceu_plane_b: Ra8CeuPlane = 1;
+pub const Ra8CeuCaptureFormat = ceu_h.Ra8CeuCaptureFormat;
+pub const ra8_ceu_fmt_image_capture = ceu_h.ra8_ceu_fmt_image_capture;
+pub const ra8_ceu_fmt_data_synchronous = ceu_h.ra8_ceu_fmt_data_synchronous;
+pub const ra8_ceu_fmt_data_enable = ceu_h.ra8_ceu_fmt_data_enable;
+pub const Ra8CeuCaptureMode = ceu_h.Ra8CeuCaptureMode;
+pub const ra8_ceu_capture_single = ceu_h.ra8_ceu_capture_single;
+pub const ra8_ceu_capture_continuous = ceu_h.ra8_ceu_capture_continuous;
+pub const Ra8CeuDataBus = ceu_h.Ra8CeuDataBus;
+pub const ra8_ceu_bus_8_bit = ceu_h.ra8_ceu_bus_8_bit;
+pub const ra8_ceu_bus_16_bit = ceu_h.ra8_ceu_bus_16_bit;
+pub const Ra8CeuPolarity = ceu_h.Ra8CeuPolarity;
+pub const ra8_ceu_pol_high_active = ceu_h.ra8_ceu_pol_high_active;
+pub const ra8_ceu_pol_low_active = ceu_h.ra8_ceu_pol_low_active;
+pub const Ra8CeuEdge = ceu_h.Ra8CeuEdge;
+pub const ra8_ceu_edge_rising = ceu_h.ra8_ceu_edge_rising;
+pub const ra8_ceu_edge_falling = ceu_h.ra8_ceu_edge_falling;
+pub const Ra8CeuInputOrder = ceu_h.Ra8CeuInputOrder;
+pub const ra8_ceu_input_cb0_y0_cr0_y1 = ceu_h.ra8_ceu_input_cb0_y0_cr0_y1;
+pub const ra8_ceu_input_cr0_y0_cb0_y1 = ceu_h.ra8_ceu_input_cr0_y0_cb0_y1;
+pub const ra8_ceu_input_y0_cb0_y1_cr0 = ceu_h.ra8_ceu_input_y0_cb0_y1_cr0;
+pub const ra8_ceu_input_y0_cr0_y1_cb0 = ceu_h.ra8_ceu_input_y0_cr0_y1_cb0;
+pub const Ra8CeuOutputFormat = ceu_h.Ra8CeuOutputFormat;
+pub const ra8_ceu_output_ycbcr_420 = ceu_h.ra8_ceu_output_ycbcr_420;
+pub const ra8_ceu_output_ycbcr_422 = ceu_h.ra8_ceu_output_ycbcr_422;
+pub const Ra8CeuBurstMode = ceu_h.Ra8CeuBurstMode;
+pub const ra8_ceu_burst_32 = ceu_h.ra8_ceu_burst_32;
+pub const ra8_ceu_burst_64 = ceu_h.ra8_ceu_burst_64;
+pub const ra8_ceu_burst_128 = ceu_h.ra8_ceu_burst_128;
+pub const ra8_ceu_burst_256 = ceu_h.ra8_ceu_burst_256;
+pub const Ra8CeuFieldSelect = ceu_h.Ra8CeuFieldSelect;
+pub const ra8_ceu_field_immediate = ceu_h.ra8_ceu_field_immediate;
+pub const ra8_ceu_field_top = ceu_h.ra8_ceu_field_top;
+pub const ra8_ceu_field_bottom = ceu_h.ra8_ceu_field_bottom;
+pub const Ra8CeuPlane = ceu_h.Ra8CeuPlane;
+pub const ra8_ceu_plane_a = ceu_h.ra8_ceu_plane_a;
+pub const ra8_ceu_plane_b = ceu_h.ra8_ceu_plane_b;
 
 // ---- Pure-Zig board facade bindings (`ra8_board_ek_ra8d2`) -----------------
 pub const board_glcdc_rgb565_pins = board.panel.glcdc_rgb565_pins.ptr;
@@ -593,10 +581,10 @@ pub const ra8_board_io_expander_set_usbhs_device_mode = board.io_expander.setUsb
 pub const ra8_board_usbhs_device_init = board.usb.hsDeviceInit;
 pub const ra8_board_usbhs_host_init = board.usb.hsHostInit;
 pub const ra8_board_usb_port_init = board.usb.portInit;
-pub const ra8_board_camera_xclk_start = board.camera.xclkStart;
-pub const ra8_board_camera_select_parallel = board.camera.selectParallel;
-pub const ra8_board_camera_route_parallel_pins = board.camera.routeParallelPins;
-pub const ra8_board_camera_reset = board.camera.reset;
+pub const ra8_board_camera_xclk_start = ceu_h.ra8_board_camera_xclk_start;
+pub const ra8_board_camera_select_parallel = ceu_h.ra8_board_camera_select_parallel;
+pub const ra8_board_camera_route_parallel_pins = ceu_h.ra8_board_camera_route_parallel_pins;
+pub const ra8_board_camera_reset = ceu_h.ra8_board_camera_reset;
 pub fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) void {
     board.camera.delayMs(ctx, ms);
 }
