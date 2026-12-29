@@ -371,3 +371,259 @@ test "sealed_backup rejects corrupt payload_len mismatch and oversized context_l
     const long_ctx: [max_context_label_len + 1]u8 = @splat('A');
     try std.testing.expectError(error.InvalidContext, sealWithRawKey(key, ent, .{ .context_label = &long_ctx }, "hi", &out));
 }
+
+const sec = @import("root.zig");
+
+const DeterministicRng = struct {
+    state: u64 = 0xCAFE_BABE_1122_3344,
+    fail: bool = false,
+
+    fn fill(ctx: *anyopaque, dst: []u8) bool {
+        const self: *DeterministicRng = @ptrCast(@alignCast(ctx));
+        if (self.fail) return false;
+        for (dst) |*b| {
+            self.state +%= 0x9E37_79B9_7F4A_7C15;
+            var z = self.state;
+            z = (z ^ (z >> 30)) *% 0xBF58_476D_1CE4_E5B9;
+            z = (z ^ (z >> 27)) *% 0x94D0_49BB_1331_11EB;
+            b.* = @truncate(z ^ (z >> 31));
+        }
+        return true;
+    }
+
+    fn source(self: *DeterministicRng) sec.EntropySource {
+        return .{ .ptr = self, .fill = fill };
+    }
+};
+
+fn makeSeed(seed_byte: u8) [32]u8 {
+    var out: [32]u8 = undefined;
+    for (&out, 0..) |*b, i| b.* = seed_byte ^ @as(u8, @truncate((i * 29) + 7));
+    return out;
+}
+
+test "sealed_backup seals and unseals FBK1 backup payload via non-exportable TrustZone KeyStore handle" {
+    var ks = sec.KeyStore.init();
+    const raw_key = makeSeed(0x91);
+    const key_handle = try ks.importKey(.secure, .nsc_callable, sec.KeyPurpose.aead, false, &raw_key);
+    var rng = DeterministicRng{};
+
+    const backup_payload = "FBK1\x01\x00bookmarks=42;highlights=19;eq=warm-hd600;prefs=dark";
+    const dev_prefix: [8]u8 = .{ 0xDE, 0xAD, 0xBE, 0xEF, 0x12, 0x34, 0x56, 0x78 };
+
+    var env_buf: [256]u8 = undefined;
+    const envelope = try sec.sealed_backup.sealWithKeyStore(
+        &ks,
+        .non_secure,
+        key_handle,
+        rng.source(),
+        .{
+            .flags = sec.EnvelopeFlags.device_bound,
+            .backup_epoch = 12,
+            .created_unix_s = 1_760_000_500,
+            .device_id_prefix = dev_prefix,
+            .context_label = "FBK1-USER-BACKUP",
+        },
+        backup_payload,
+        &env_buf,
+    );
+    try std.testing.expectEqual(sec.sealed_backup.sealedSize(backup_payload.len), envelope.len);
+
+    // Plaintext must not appear in the sealed envelope.
+    try std.testing.expect(std.mem.indexOf(u8, envelope, "bookmarks=42") == null);
+
+    // Header inspection works without decrypting.
+    const hdr = try sec.sealed_backup.inspectHeader(envelope);
+    try std.testing.expectEqual(@as(u32, 12), hdr.backup_epoch);
+    try std.testing.expectEqual(@as(u64, 1_760_000_500), hdr.created_unix_s);
+    try std.testing.expectEqual(@as(u32, backup_payload.len), hdr.payload_len);
+
+    var pt_buf: [128]u8 = undefined;
+    const res = try sec.sealed_backup.unsealWithKeyStore(
+        &ks,
+        .non_secure,
+        key_handle,
+        .{
+            .min_backup_epoch = 12,
+            .expected_device_id_prefix = dev_prefix,
+            .context_label = "FBK1-USER-BACKUP",
+        },
+        envelope,
+        &pt_buf,
+    );
+    try std.testing.expectEqualStrings(backup_payload, res.plaintext);
+    try std.testing.expectEqual(@as(u32, 12), res.header.backup_epoch);
+}
+
+test "sealed_backup rejects tampered header AAD, ciphertext, tag, nonce, and wrong context with zeroed output" {
+    var ks = sec.KeyStore.init();
+    const key_handle = try ks.importKey(.secure, .nsc_callable, sec.KeyPurpose.aead, false, &makeSeed(0xA2));
+    var rng = DeterministicRng{};
+
+    const payload = "SENSITIVE_READING_HISTORY_AND_NOTES_2026";
+    const dev_prefix: [8]u8 = .{ 1, 2, 3, 4, 5, 6, 7, 8 };
+
+    var orig_buf: [256]u8 = undefined;
+    const orig = try sec.sealed_backup.sealWithKeyStore(
+        &ks,
+        .non_secure,
+        key_handle,
+        rng.source(),
+        .{
+            .flags = sec.EnvelopeFlags.compressed | sec.EnvelopeFlags.device_bound,
+            .backup_epoch = 7,
+            .created_unix_s = 1_760_100_000,
+            .device_id_prefix = dev_prefix,
+            .context_label = "SD-EXPORT",
+        },
+        payload,
+        &orig_buf,
+    );
+
+    const policy: sec.UnsealPolicy = .{
+        .min_backup_epoch = 7,
+        .expected_device_id_prefix = dev_prefix,
+        .context_label = "SD-EXPORT",
+    };
+
+    var out: [128]u8 = undefined;
+
+    // 1. Flip 1 bit in header flags (AAD tamper).
+    {
+        var copy: [256]u8 = undefined;
+        @memcpy(copy[0..orig.len], orig);
+        copy[7] ^= 0x01;
+        @memset(&out, 0xEE);
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, policy, copy[0..orig.len], &out),
+        );
+        for (out[0..payload.len]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+    }
+
+    // 2. Flip 1 bit in header created_unix_s (AAD tamper).
+    {
+        var copy: [256]u8 = undefined;
+        @memcpy(copy[0..orig.len], orig);
+        copy[18] ^= 0x80;
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, policy, copy[0..orig.len], &out),
+        );
+    }
+
+    // 3. Flip 1 bit in ciphertext.
+    {
+        var copy: [256]u8 = undefined;
+        @memcpy(copy[0..orig.len], orig);
+        copy[sec.sealed_backup.header_bytes + 4] ^= 0x02;
+        @memset(&out, 0xAA);
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, policy, copy[0..orig.len], &out),
+        );
+        for (out[0..payload.len]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+    }
+
+    // 4. Flip 1 bit in Poly1305 tag.
+    {
+        var copy: [256]u8 = undefined;
+        @memcpy(copy[0..orig.len], orig);
+        copy[orig.len - 1] ^= 0x40;
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, policy, copy[0..orig.len], &out),
+        );
+    }
+
+    // 5. Flip 1 bit in nonce.
+    {
+        var copy: [256]u8 = undefined;
+        @memcpy(copy[0..orig.len], orig);
+        copy[45] ^= 0x08;
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, policy, copy[0..orig.len], &out),
+        );
+    }
+
+    // 6. Wrong context_label (AAD mismatch).
+    {
+        var wrong_ctx = policy;
+        wrong_ctx.context_label = "CLOUD-EXPORT";
+        try std.testing.expectError(
+            error.AuthenticationFailed,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, wrong_ctx, orig, &out),
+        );
+    }
+
+    // 7. Policy guards: epoch rollback and device mismatch.
+    {
+        var higher_epoch = policy;
+        higher_epoch.min_backup_epoch = 8;
+        try std.testing.expectError(
+            error.EpochRollback,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, higher_epoch, orig, &out),
+        );
+
+        var other_dev = policy;
+        other_dev.expected_device_id_prefix = .{ 9, 9, 9, 9, 9, 9, 9, 9 };
+        try std.testing.expectError(
+            error.DeviceMismatch,
+            sec.sealed_backup.unsealWithKeyStore(&ks, .non_secure, key_handle, other_dev, orig, &out),
+        );
+    }
+}
+
+test "sealed_backup raw-key portable backup round-trip and wrong-key refusal" {
+    const key_a = makeSeed(0xB1);
+    const key_b = makeSeed(0xB2);
+    var rng = DeterministicRng{};
+
+    const payload = "PORTABLE_ENCRYPTED_USER_BACKUP_ARCHIVE";
+    var env_buf: [256]u8 = undefined;
+    const env = try sec.sealed_backup.sealWithRawKey(
+        key_a,
+        rng.source(),
+        .{ .backup_epoch = 3, .created_unix_s = 1_760_200_000 },
+        payload,
+        &env_buf,
+    );
+
+    var out: [128]u8 = undefined;
+    const res = try sec.sealed_backup.unsealWithRawKey(key_a, .{ .min_backup_epoch = 3 }, env, &out);
+    try std.testing.expectEqualStrings(payload, res.plaintext);
+
+    @memset(&out, 0xFF);
+    try std.testing.expectError(
+        error.AuthenticationFailed,
+        sec.sealed_backup.unsealWithRawKey(key_b, .{ .min_backup_epoch = 3 }, env, &out),
+    );
+    for (out[0..payload.len]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}
+
+test "sealed_backup handles empty payload, entropy failure, and truncated envelope cleanly" {
+    var rng = DeterministicRng{};
+    const key = makeSeed(0xC3);
+
+    var env_buf: [128]u8 = undefined;
+    const env = try sec.sealed_backup.sealWithRawKey(key, rng.source(), .{}, "", &env_buf);
+    try std.testing.expectEqual(sec.sealed_backup.overhead_bytes, env.len);
+
+    var out: [16]u8 = undefined;
+    const res = try sec.sealed_backup.unsealWithRawKey(key, .{}, env, &out);
+    try std.testing.expectEqual(@as(usize, 0), res.plaintext.len);
+
+    // Truncated envelope rejected.
+    try std.testing.expectError(
+        error.CorruptEnvelope,
+        sec.sealed_backup.unsealWithRawKey(key, .{}, env[0 .. env.len - 1], &out),
+    );
+
+    // Entropy failure refuses sealing.
+    rng.fail = true;
+    try std.testing.expectError(
+        error.EntropyFailed,
+        sec.sealed_backup.sealWithRawKey(key, rng.source(), .{}, "abc", &env_buf),
+    );
+}

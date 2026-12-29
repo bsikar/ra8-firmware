@@ -173,3 +173,52 @@ pub const ListView = struct {
         canvas.fillRect(Rect.init(track.x + 2, thumb_y, track.w -| 4, thumb_h), theme.fg);
     }
 };
+
+test "ui.ListView pagination, selection scrolling, hit-testing, and scrollbar" {
+    const vp = os.Rect.init(0, 0, 1000, 360); // 5 visible rows at row_height = 72
+    var list = os.ui.ListView{ .item_count = 13, .row_height = 72 };
+
+    try testing.expectEqual(@as(usize, 5), list.visibleCount(vp));
+    try testing.expectEqual(@as(usize, 3), list.pageCount(vp));
+    try testing.expectEqual(@as(usize, 0), list.currentPage(vp));
+
+    // Hit-test item 2 (y = 160 -> row 2) and reject scrollbar gutter.
+    try testing.expectEqual(@as(?usize, 2), list.hitTest(vp, 200, 160));
+    try testing.expectEqual(@as(?usize, null), list.hitTest(vp, 995, 160));
+
+    // Page turn forward & clamp on last page (max scroll_offset = 13 - 5 = 8).
+    try testing.expect(list.nextPage(vp));
+    try testing.expectEqual(@as(usize, 5), list.scroll_offset);
+    try testing.expectEqual(@as(?usize, 5), list.hitTest(vp, 200, 10));
+    try testing.expect(list.nextPage(vp));
+    try testing.expectEqual(@as(usize, 8), list.scroll_offset);
+    try testing.expect(!list.nextPage(vp));
+
+    // Page turn backward.
+    try testing.expect(list.prevPage(vp));
+    try testing.expectEqual(@as(usize, 3), list.scroll_offset);
+    try testing.expect(list.prevPage(vp));
+    try testing.expectEqual(@as(usize, 0), list.scroll_offset);
+    try testing.expect(!list.prevPage(vp));
+
+    // Selection navigation auto-scrolls viewport.
+    var i: usize = 0;
+    while (i < 7) : (i += 1) {
+        _ = list.selectNext(vp);
+    }
+    try testing.expectEqual(@as(?usize, 6), list.selected_index);
+    try testing.expectEqual(@as(usize, 2), list.scroll_offset);
+    try testing.expect(list.itemRect(vp, 6) != null);
+    try testing.expect(list.itemRect(vp, 0) == null);
+
+    // Render scrollbar onto dirty-tracked canvas.
+    var dirty = os.DirtyTracker.init(1000, 360, 8);
+    var canvas = os.Canvas{ .viewport = vp, .dirty = &dirty };
+    const theme = os.ui.Theme.light();
+    list.renderScrollbar(&canvas, vp, &theme);
+    try testing.expect(dirty.isDirty());
+}
+
+const std = @import("std");
+const testing = std.testing;
+const os = @import("../fw_os.zig");

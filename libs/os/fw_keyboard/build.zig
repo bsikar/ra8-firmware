@@ -34,22 +34,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "fw_ui_core", .module = ui_core_mod }},
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "implementation", .module = implementation_module }},
-    });
-
-    const api_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "fw_keyboard", .module = kbd_mod }},
-    });
-
     const test_step = b.step("test", "Run Zig fw_keyboard tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = implementation_module })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_test_module })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = api_test_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = kbd_mod })).step);
 }

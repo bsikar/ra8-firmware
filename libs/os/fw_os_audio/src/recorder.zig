@@ -368,3 +368,68 @@ test "recorder linearToDbfsX10 guards non-finite floats and updateMeters handles
     rec.updateMeters(std.math.minInt(i32), std.math.minInt(i32));
     try std.testing.expect(rec.clipped_latched);
 }
+
+const audio = @import("root.zig");
+const dec = audio.decoder;
+const rec_mod = @This();
+
+test "AudioRecorder capture -> RIFF/WAVE header patch -> WavDecoder sample-exact round-trip" {
+    var wav_storage: [4096]u8 = @splat(0);
+    var sw = rec_mod.SliceByteWriter.init(&wav_storage);
+    var recorder_inst: rec_mod.AudioRecorder = .{};
+
+    try recorder_inst.start(sw.writer(), .{
+        .sample_rate_hz = 48_000,
+        .channels = 2,
+        .bit_depth = 24,
+    });
+
+    // Push 128 stereo 24-bit ADC frames including one clipped peak sample
+    var adc_frames: [128][2]i32 = undefined;
+    for (&adc_frames, 0..) |*f, i| {
+        const l: i32 = if (i == 64) 8_388_607 else @intCast(@as(i64, @intCast(i)) * 40_000 - 2_500_000);
+        const r: i32 = -l;
+        f.* = .{ l, r };
+    }
+    try std.testing.expectEqual(@as(usize, 128), recorder_inst.pushAdcFrames(&adc_frames));
+    try std.testing.expectEqual(@as(usize, 128), try recorder_inst.flush());
+
+    const meters = recorder_inst.meterSnapshot();
+    try std.testing.expect(meters.clipped_latched);
+    try std.testing.expectEqual(@as(u32, 1), meters.clip_count);
+    try std.testing.expectEqual(@as(u64, 128), meters.frames_recorded);
+    try std.testing.expect(meters.rms_left > 0.1);
+    try std.testing.expect(meters.peak_dbfs_x10 >= -1);
+
+    const total_bytes = try recorder_inst.stop();
+    try std.testing.expectEqual(@as(u32, 44 + 128 * 6), total_bytes);
+    try std.testing.expect(!recorder_inst.isRecording());
+
+    // Read the written RIFF/WAVE file right back with WavDecoder and verify every sample!
+    var sr = dec.SliceByteReader.init(sw.written());
+    var wd = try dec.WavDecoder.open(sr.reader());
+    try std.testing.expectEqual(@as(u32, 48_000), wd.info().sample_rate_hz);
+    try std.testing.expectEqual(@as(u8, 24), wd.info().bit_depth);
+    try std.testing.expectEqual(@as(u8, 2), wd.info().channels);
+    try std.testing.expectEqual(@as(u64, 128), wd.info().total_frames);
+
+    var decoded: [128][2]f64 = undefined;
+    const read_res = wd.readFrames(&decoded);
+    try std.testing.expectEqual(@as(usize, 128), read_res.frames_read);
+    try std.testing.expect(read_res.end_of_track);
+    for (0..128) |i| {
+        const exp_l = @as(f64, @floatFromInt(adc_frames[i][0])) / 8_388_608.0;
+        const exp_r = @as(f64, @floatFromInt(adc_frames[i][1])) / 8_388_608.0;
+        try std.testing.expectApproxEqAbs(exp_l, decoded[i][0], 1e-6);
+        try std.testing.expectApproxEqAbs(exp_r, decoded[i][1], 1e-6);
+    }
+
+    // Verify CaptureRing overflow drop telemetry & 16-bit mono WAV recording
+    var small_buf: [256]u8 = @splat(0);
+    var sw16 = rec_mod.SliceByteWriter.init(&small_buf);
+    try recorder_inst.start(sw16.writer(), .{ .sample_rate_hz = 44_100, .channels = 1, .bit_depth = 16 });
+    var burst: [1200][2]i32 = @splat(.{ 1_000_000, 1_000_000 });
+    const pushed = recorder_inst.pushAdcFrames(&burst);
+    try std.testing.expectEqual(rec_mod.AudioRecorder.Ring.capacity, pushed);
+    try std.testing.expectEqual(@as(u64, 1200 - rec_mod.AudioRecorder.Ring.capacity), recorder_inst.meterSnapshot().dropped_frames);
+}

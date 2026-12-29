@@ -337,3 +337,114 @@ test "DcAndUnderrunWatchdog trips emergency mute immediately on NaN or Inf PCM s
     try std.testing.expect(wd.isFaulted());
     try std.testing.expectEqual(@as(u32, 2), hs.mutes);
 }
+
+const audio = @import("root.zig");
+
+test "DcAndUnderrunWatchdog passes clean AC sine and trips emergency relay mute on DC or rail-stuck" {
+    var ctrl = audio.RouteController.init(audio.AmpHardware.noop(), .{});
+    try ctrl.powerUpDefault(0);
+    var t: u64 = 0;
+    while (ctrl.isTransitioning()) {
+        t += 10;
+        _ = ctrl.tick(t);
+    }
+    try std.testing.expectEqual(audio.AmpRailLevel.portable_5v, ctrl.active_rail);
+    try std.testing.expect(!ctrl.dac_muted);
+
+    var wd = audio.DcAndUnderrunWatchdog.init(
+        audio.EmergencyRelayHook.fromRouteController(&ctrl),
+        .{ .dc_threshold = 0.15, .dc_persist_frames = 120, .rail_stuck_frames = 64 },
+    );
+
+    // 1. Clean 1 kHz AC sine (1000 frames) has zero DC -> stays healthy!
+    var sine_chunk: [256][2]f64 = undefined;
+    for (0..4) |blk| {
+        for (&sine_chunk, 0..) |*f, i| {
+            const idx: f64 = @floatFromInt(blk * 256 + i);
+            const s = 0.8 * @sin(2.0 * std.math.pi * 1000.0 * idx / 48_000.0);
+            f.* = .{ s, -s };
+        }
+        try std.testing.expect(wd.inspectFramesF64(&sine_chunk));
+    }
+    try std.testing.expectEqual(audio.WatchdogState.healthy, wd.state);
+    try std.testing.expect(!ctrl.hasCriticalFault());
+
+    // 2. Sustained +0.40 DC offset -> trips emergency relay mute directly on RouteController!
+    const dc_chunk: [256][2]f64 = @splat(.{ 0.40, 0.0 });
+    try std.testing.expect(!wd.inspectFramesF64(&dc_chunk));
+    try std.testing.expectEqual(audio.WatchdogState.fault_dc_offset, wd.state);
+    try std.testing.expectEqual(@as(u32, 1), wd.telemetry().dc_trip_count);
+    try std.testing.expect(ctrl.dac_muted);
+    try std.testing.expectEqual(audio.AmpRailLevel.off, ctrl.active_rail);
+    try std.testing.expect((ctrl.active_faults & audio.FaultBits.dc_offset) != 0);
+
+    // 3. Clear fault and verify fast rail-stuck trip on 24-bit signed PCM!
+    try std.testing.expect(ctrl.clearFaults());
+    wd.clearFault();
+    const stuck_24: [96][2]i32 = @splat(.{ 8_350_000, 0 });
+    try std.testing.expect(!wd.inspectFrames24(&stuck_24));
+    try std.testing.expectEqual(audio.WatchdogState.fault_dc_offset, wd.state);
+    try std.testing.expect(ctrl.dac_muted);
+}
+
+test "DcAndUnderrunWatchdog recovers transient DMA underruns and escalates storm to emergency mute" {
+    const SpyHook = struct {
+        soft_muted: bool = false,
+        emergency_bits: u16 = 0,
+        emergency_calls: u32 = 0,
+
+        fn onEmergency(ctx: *anyopaque, bits: u16) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.emergency_bits |= bits;
+            self.emergency_calls += 1;
+            self.soft_muted = true;
+        }
+        fn onSoft(ctx: *anyopaque, muted: bool) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.soft_muted = muted;
+        }
+        fn iface(self: *@This()) audio.EmergencyRelayHook {
+            return .{
+                .ptr = @ptrCast(self),
+                .emergencyMute = onEmergency,
+                .softMute = onSoft,
+            };
+        }
+    };
+
+    var spy: SpyHook = .{};
+    var wd = audio.DcAndUnderrunWatchdog.init(spy.iface(), .{
+        .underrun_recovery_threshold = 2,
+        .prefill_target_frames = 128,
+        .max_recovery_attempts = 2,
+    });
+
+    // Transient single underrun -> zero-fill only (no soft-mute)
+    try std.testing.expectEqual(audio.RecoveryDecision.zero_fill, wd.onUnderrun());
+    try std.testing.expect(!spy.soft_muted);
+
+    // 2nd consecutive underrun -> enters recovering_underrun & asserts soft-mute
+    try std.testing.expectEqual(audio.RecoveryDecision.soft_mute_reprime, wd.onUnderrun());
+    try std.testing.expect(wd.isRecovering());
+    try std.testing.expect(spy.soft_muted);
+
+    // Partial prefill stays muted; reaching prefill_target_frames unmutes cleanly
+    try std.testing.expect(!wd.onHealthyFrames(64));
+    try std.testing.expect(spy.soft_muted);
+    try std.testing.expect(wd.onHealthyFrames(64));
+    try std.testing.expect(!spy.soft_muted);
+    try std.testing.expectEqual(audio.WatchdogState.healthy, wd.state);
+    try std.testing.expectEqual(@as(u32, 1), wd.telemetry().recoveries_succeeded);
+
+    // Recovery attempt #2 succeeds
+    _ = wd.onUnderrun();
+    try std.testing.expectEqual(audio.RecoveryDecision.soft_mute_reprime, wd.onUnderrun());
+    try std.testing.expect(wd.onHealthyFrames(128));
+
+    // Attempt #3 exceeds max_recovery_attempts (2) -> escalates to emergency relay mute!
+    _ = wd.onUnderrun();
+    try std.testing.expectEqual(audio.RecoveryDecision.emergency_shutdown, wd.onUnderrun());
+    try std.testing.expectEqual(audio.WatchdogState.fault_underrun_storm, wd.state);
+    try std.testing.expectEqual(@as(u32, 1), spy.emergency_calls);
+    try std.testing.expect((spy.emergency_bits & audio.FaultBits.underrun_storm) != 0);
+}

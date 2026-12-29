@@ -224,3 +224,71 @@ fn drawTile(canvas: *Canvas, theme: *const Theme, rect: Rect, label: []const u8,
         14,
     );
 }
+
+test "ui.QuickShade sliders, toggles, dismissal, and applyToOs wiring" {
+    const vp = os.Rect.init(0, 0, 1072, 1408);
+    var shade = os.ui.QuickShade{};
+    shade.openShade();
+    try testing.expect(shade.isOpen());
+
+    var runtime = os.Os.init(.{});
+    defer runtime.deinit();
+    var mode: os.ui.ThemeMode = .light;
+
+    const snap = os.ui.ShadeSnapshot{ .warm = 0, .cool = 0, .theme_mode = mode };
+
+    // Drag warm slider to midpoint -> ~127.
+    const warm_r = os.ui.QuickShade.warmSliderRect(vp);
+    const a_warm = shade.handleTouch(vp, .{
+        .action = .move,
+        .x = warm_r.x + warm_r.w / 2,
+        .y = warm_r.y + warm_r.h / 2,
+    }, snap);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_warm);
+    try testing.expect(runtime.compositor.frontlight.warm >= 125 and runtime.compositor.frontlight.warm <= 129);
+
+    // Tap toggle tiles: Dark mode, Wi-Fi, BT, Audio Route, GC16.
+    const row = os.ui.QuickShade.toggleRowRect(vp);
+    const tile_w = row.w / 5;
+    const ty = row.y + row.h / 2;
+
+    const a_dark = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w / 2, .y = ty }, snap);
+    try testing.expectEqual(os.ui.ShadeAction.toggle_dark_mode, a_dark);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_dark);
+    try testing.expectEqual(os.ui.ThemeMode.dark, mode);
+
+    const a_wifi = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w + tile_w / 2, .y = ty }, snap);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_wifi);
+    try testing.expect(runtime.wifi_connected);
+    try testing.expectEqual(@as(u8, 0), runtime.wifi_rssi_bars);
+
+    const a_bt = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w * 2 + tile_w / 2, .y = ty }, snap);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_bt);
+    try testing.expect(runtime.bt_connected);
+
+    const a_route = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w * 3 + tile_w / 2, .y = ty }, snap);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_route);
+    try testing.expectEqual(os.OutputRoute.bal_4_4mm, runtime.services.audio.status().route);
+
+    const a_gc16 = shade.handleTouch(vp, .{ .action = .tap, .x = row.x + tile_w * 4 + tile_w / 2, .y = ty }, snap);
+    try testing.expectEqual(os.ui.ShadeAction.force_gc16, a_gc16);
+    os.ui.QuickShade.applyToOs(&runtime, &mode, a_gc16);
+    try testing.expect(runtime.compositor.force_full_refresh);
+
+    // Render shade onto canvas.
+    var canvas = runtime.compositor.beginAppCanvas();
+    const theme = os.ui.Theme.forMode(mode);
+    try testing.expectEqual(os.RefreshMode.du, shade.render(&canvas, &theme, snap));
+
+    // Swipe up dismisses shade.
+    try testing.expectEqual(os.ui.ShadeAction.dismissed, shade.handleTouch(vp, .{
+        .action = .swipe_up,
+        .x = 500,
+        .y = 200,
+    }, snap));
+    try testing.expect(!shade.isOpen());
+}
+
+const std = @import("std");
+const testing = std.testing;
+const os = @import("../fw_os.zig");

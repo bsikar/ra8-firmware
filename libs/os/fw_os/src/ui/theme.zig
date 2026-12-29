@@ -137,3 +137,62 @@ fn fallbackScale(size_px: u16, default_scale: u8) u8 {
     const s = (size_px + 4) / 8;
     return @intCast(@max(@as(u16, 1), @min(s, 6)));
 }
+
+test "ui.Theme light/dark tokens and pluggable FontRenderer with 5x7 fallback" {
+    const light = os.ui.Theme.light();
+    const dark = os.ui.Theme.dark();
+    try testing.expectEqual(os.WHITE, light.bg);
+    try testing.expectEqual(os.BLACK, light.fg);
+    try testing.expectEqual(os.BLACK, dark.bg);
+    try testing.expectEqual(os.WHITE, dark.fg);
+    try testing.expectEqual(os.ui.ThemeMode.dark, os.ui.ThemeMode.light.toggled());
+
+    // Fallback measurement without external FontRenderer.
+    const m = light.measureText("HELLO", 16);
+    try testing.expect(m.width > 0);
+    try testing.expect(m.height > 0);
+
+    // Pluggable FontRenderer vtable intercepts measureText and drawText.
+    const MockFont = struct {
+        draws: u32 = 0,
+        last_size: u16 = 0,
+
+        fn draw(
+            raw: *anyopaque,
+            canvas: *os.Canvas,
+            x: u16,
+            y: u16,
+            text: []const u8,
+            color: os.Gray,
+            size_px: u16,
+        ) void {
+            const self: *@This() = @ptrCast(@alignCast(raw));
+            self.draws += 1;
+            self.last_size = size_px;
+            canvas.fillRect(os.Rect.init(x, y, @intCast(@min(text.len * 8, 200)), size_px), color);
+        }
+
+        fn measure(_: *anyopaque, text: []const u8, size_px: u16) os.ui.TextMetrics {
+            return .{ .width = @intCast(text.len * 10), .height = size_px, .ascent = size_px };
+        }
+    };
+
+    var mock = MockFont{};
+    const themed = light.withFont(.{
+        .ptr = @ptrCast(&mock),
+        .drawText = MockFont.draw,
+        .measureText = MockFont.measure,
+    });
+    try testing.expectEqual(@as(u16, 40), themed.measureText("TEST", 24).width);
+
+    var dirty = os.DirtyTracker.init(200, 200, 8);
+    var canvas = os.Canvas{ .viewport = os.Rect.init(0, 0, 200, 200), .dirty = &dirty };
+    themed.drawText(&canvas, 10, 10, "TEST", os.BLACK, 24);
+    try testing.expectEqual(@as(u32, 1), mock.draws);
+    try testing.expectEqual(@as(u16, 24), mock.last_size);
+    try testing.expect(dirty.isDirty());
+}
+
+const std = @import("std");
+const testing = std.testing;
+const os = @import("../fw_os.zig");

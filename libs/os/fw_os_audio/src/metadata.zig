@@ -625,3 +625,216 @@ test "metadata parsers handle max u32 vendor_len and desc_len without u32 overfl
     try parseFlacPictureOffset(pr.reader(), 0, pic_raw.len, &cover);
     try std.testing.expect(!cover.present);
 }
+
+const audio = @import("root.zig");
+const meta_mod = @This();
+const dec = audio.decoder;
+
+fn writeSynchsafe32(dst: *[4]u8, val: u32) void {
+    dst[0] = @intCast((val >> 21) & 0x7F);
+    dst[1] = @intCast((val >> 14) & 0x7F);
+    dst[2] = @intCast((val >> 7) & 0x7F);
+    dst[3] = @intCast(val & 0x7F);
+}
+
+fn appendId3Frame(buf: []u8, pos: *usize, major: u8, id: *const [4]u8, payload: []const u8) void {
+    @memcpy(buf[pos.*..][0..4], id);
+    if (major == 4) {
+        writeSynchsafe32(buf[pos.* + 4 ..][0..4], @intCast(payload.len));
+    } else {
+        std.mem.writeInt(u32, buf[pos.* + 4 ..][0..4], @intCast(payload.len), .big);
+    }
+    buf[pos.* + 8] = 0;
+    buf[pos.* + 9] = 0;
+    @memcpy(buf[pos.* + 10 ..][0..payload.len], payload);
+    pos.* += 10 + payload.len;
+}
+
+test "parseId3v2 extracts ID3v2.4 tags, ReplayGain, and zero-copy APIC cover offset" {
+    var tag: [512]u8 = @splat(0);
+    @memcpy(tag[0..3], "ID3");
+    tag[3] = 4; // ID3v2.4
+    tag[4] = 0;
+    tag[5] = 0;
+
+    var pos: usize = 10;
+    appendId3Frame(&tag, &pos, 4, "TIT2", "\x03So What");
+    appendId3Frame(&tag, &pos, 4, "TPE1", "\x03Miles Davis");
+    appendId3Frame(&tag, &pos, 4, "TALB", "\x03Kind of Blue");
+    appendId3Frame(&tag, &pos, 4, "TRCK", "\x0301/05");
+    appendId3Frame(&tag, &pos, 4, "TDRC", "\x031959");
+    appendId3Frame(&tag, &pos, 4, "TXXX", "\x03REPLAYGAIN_TRACK_GAIN\x00-4.5 dB");
+
+    // APIC frame: enc=0, "image/jpeg\0", pic_type=3, desc="cover\0", fake 12-byte JPEG payload
+    const apic_hdr = "\x00image/jpeg\x00\x03cover\x00";
+    const fake_jpg = "\xFF\xD8\xFF\xE0JPEG_PAYLOAD";
+    var apic_full: [apic_hdr.len + fake_jpg.len]u8 = undefined;
+    @memcpy(apic_full[0..apic_hdr.len], apic_hdr);
+    @memcpy(apic_full[apic_hdr.len..], fake_jpg);
+    const expected_jpg_offset = pos + 10 + apic_hdr.len;
+    appendId3Frame(&tag, &pos, 4, "APIC", &apic_full);
+
+    writeSynchsafe32(tag[6..10], @intCast(pos - 10));
+
+    var r = dec.SliceByteReader.init(tag[0..pos]);
+    var out: meta_mod.TrackMetadata = .{};
+    const end_off = try meta_mod.parseId3v2(r.reader(), &out);
+
+    try std.testing.expectEqual(@as(u64, pos), end_off);
+    try std.testing.expectEqualStrings("So What", out.title.slice());
+    try std.testing.expectEqualStrings("Miles Davis", out.artist.slice());
+    try std.testing.expectEqualStrings("Kind of Blue", out.album.slice());
+    try std.testing.expectEqual(@as(u16, 1), out.track_number);
+    try std.testing.expectEqual(@as(u16, 1959), out.year);
+    try std.testing.expectEqual(@as(i16, -45), out.replaygain_track_tenth_db);
+
+    try std.testing.expect(out.cover_art.present);
+    try std.testing.expectEqualStrings("image/jpeg", out.cover_art.mime.slice());
+    try std.testing.expectEqual(@as(u64, expected_jpg_offset), out.cover_art.offset);
+    try std.testing.expectEqual(@as(u32, fake_jpg.len), out.cover_art.length);
+    try std.testing.expectEqualStrings(fake_jpg, tag[out.cover_art.offset..][0..out.cover_art.length]);
+}
+
+test "parseFlacMetadata extracts STREAMINFO, VORBIS_COMMENT, and zero-copy PICTURE offset" {
+    var flac: [512]u8 = @splat(0);
+    var p: usize = 0;
+    @memcpy(flac[p..][0..4], "fLaC");
+    p += 4;
+
+    // Block 0: STREAMINFO (34 bytes): 96000 Hz, 2 ch, 24-bit, 960000 samples (10_000 ms)
+    flac[p] = 0; // not last, type=0
+    flac[p + 1] = 0;
+    flac[p + 2] = 0;
+    flac[p + 3] = 34;
+    p += 4;
+    const sr: u32 = 96_000;
+    const ch_m1: u8 = 1; // 2 ch
+    const bps_m1: u8 = 23; // 24-bit
+    const total_samples: u64 = 960_000;
+    flac[p + 10] = @intCast((sr >> 12) & 0xFF);
+    flac[p + 11] = @intCast((sr >> 4) & 0xFF);
+    flac[p + 12] = @intCast(((sr & 0x0F) << 4) | (ch_m1 << 1) | ((bps_m1 >> 4) & 0x01));
+    flac[p + 13] = @intCast(((bps_m1 & 0x0F) << 4) | @as(u8, @intCast((total_samples >> 32) & 0x0F)));
+    std.mem.writeInt(u32, flac[p + 14 ..][0..4], @truncate(total_samples), .big);
+    p += 34;
+
+    // Block 4: VORBIS_COMMENT
+    var vc: [128]u8 = undefined;
+    var vp: usize = 0;
+    std.mem.writeInt(u32, vc[vp..][0..4], 3, .little);
+    @memcpy(vc[vp + 4 ..][0..3], "RA8");
+    vp += 7;
+    std.mem.writeInt(u32, vc[vp..][0..4], 3, .little);
+    vp += 4;
+    const comments = [_][]const u8{
+        "TITLE=Blue in Green",
+        "ARTIST=Miles Davis",
+        "REPLAYGAIN_ALBUM_GAIN=-3.2 dB",
+    };
+    for (comments) |c| {
+        std.mem.writeInt(u32, vc[vp..][0..4], @intCast(c.len), .little);
+        @memcpy(vc[vp + 4 ..][0..c.len], c);
+        vp += 4 + c.len;
+    }
+    flac[p] = 4; // not last, type=4
+    flac[p + 1] = 0;
+    flac[p + 2] = 0;
+    flac[p + 3] = @intCast(vp);
+    p += 4;
+    @memcpy(flac[p..][0..vp], vc[0..vp]);
+    p += vp;
+
+    // Block 6: PICTURE (last=1, type=6)
+    const mime = "image/png";
+    const fake_png = "\x89PNG_IMAGE_BYTES";
+    var pic: [64]u8 = @splat(0);
+    var pp: usize = 0;
+    std.mem.writeInt(u32, pic[pp..][0..4], 3, .big); // Front cover
+    std.mem.writeInt(u32, pic[pp + 4 ..][0..4], mime.len, .big);
+    pp += 8;
+    @memcpy(pic[pp..][0..mime.len], mime);
+    pp += mime.len;
+    std.mem.writeInt(u32, pic[pp..][0..4], 0, .big); // desc_len = 0
+    pp += 4 + 16; // skip width/height/depth/colors
+    std.mem.writeInt(u32, pic[pp..][0..4], fake_png.len, .big);
+    pp += 4;
+    const rel_png_off = pp;
+    @memcpy(pic[pp..][0..fake_png.len], fake_png);
+    pp += fake_png.len;
+
+    flac[p] = 0x80 | 6; // last=1, type=6
+    flac[p + 1] = 0;
+    flac[p + 2] = 0;
+    flac[p + 3] = @intCast(pp);
+    p += 4;
+    const expected_png_off = p + rel_png_off;
+    @memcpy(flac[p..][0..pp], pic[0..pp]);
+    p += pp;
+
+    var r = dec.SliceByteReader.init(flac[0..p]);
+    var out: meta_mod.TrackMetadata = .{};
+    const audio_start = try meta_mod.parseFlacMetadata(r.reader(), &out);
+
+    try std.testing.expectEqual(@as(u64, p), audio_start);
+    try std.testing.expectEqual(@as(u32, 96_000), out.sample_rate_hz);
+    try std.testing.expectEqual(@as(u8, 24), out.bit_depth);
+    try std.testing.expectEqual(@as(u8, 2), out.channels);
+    try std.testing.expectEqual(@as(u32, 10_000), out.duration_ms);
+    try std.testing.expectEqualStrings("Blue in Green", out.title.slice());
+    try std.testing.expectEqualStrings("Miles Davis", out.artist.slice());
+    try std.testing.expectEqual(@as(i16, -32), out.replaygain_album_tenth_db);
+    try std.testing.expect(out.cover_art.present);
+    try std.testing.expectEqualStrings("image/png", out.cover_art.mime.slice());
+    try std.testing.expectEqual(@as(u64, expected_png_off), out.cover_art.offset);
+    try std.testing.expectEqualStrings(fake_png, flac[out.cover_art.offset..][0..out.cover_art.length]);
+}
+
+test "parseCueSheet extracts multi-track spans and FixedUtf8 truncates on codepoint bounds" {
+    const cue_text =
+        \\PERFORMER "Miles Davis"
+        \\TITLE "Kind of Blue"
+        \\FILE "kind_of_blue.flac" WAVE
+        \\  TRACK 01 AUDIO
+        \\    TITLE "So What"
+        \\    INDEX 01 00:00:00
+        \\  TRACK 02 AUDIO
+        \\    TITLE "Freddie Freeloader"
+        \\    INDEX 01 09:22:30
+        \\  TRACK 03 AUDIO
+        \\    TITLE "Blue in Green"
+        \\    PERFORMER "Miles Davis Quartet"
+        \\    INDEX 01 19:08:00
+    ;
+
+    const sheet = try meta_mod.parseCueSheet(cue_text, 1_500_000);
+    try std.testing.expectEqual(@as(u16, 3), sheet.count);
+    try std.testing.expectEqualStrings("Kind of Blue", sheet.album_title.slice());
+    try std.testing.expectEqualStrings("kind_of_blue.flac", sheet.file_name.slice());
+
+    // 09:22:30 = (9*60 + 22)*1000 + (30*1000)/75 = 562_400 ms
+    try std.testing.expectEqual(@as(u32, 0), sheet.tracks[0].start_ms);
+    try std.testing.expectEqual(@as(u32, 562_400), sheet.tracks[0].end_ms);
+    try std.testing.expectEqual(@as(u32, 562_400), sheet.tracks[1].start_ms);
+    try std.testing.expectEqual(@as(u32, 1_148_000), sheet.tracks[1].end_ms);
+    try std.testing.expectEqual(@as(u32, 1_148_000), sheet.tracks[2].start_ms);
+    try std.testing.expectEqual(@as(u32, 1_500_000), sheet.tracks[2].end_ms);
+
+    const qt2 = sheet.toQueueTrack(2, 100, 1_500_000, 96_000, 24, .flac).?;
+    try std.testing.expectEqual(@as(u32, 102), qt2.track_id);
+    try std.testing.expectEqualStrings("Blue in Green", qt2.title());
+    try std.testing.expectEqualStrings("Miles Davis Quartet", qt2.artist());
+    try std.testing.expectEqual(@as(u32, 352_000), qt2.effectiveDurationMs());
+
+    // UTF-8-safe truncation: 3-byte codepoint (e.g. U+3042) must never be split!
+    var small: meta_mod.FixedUtf8(5) = .{};
+    // "ab" (2 bytes) + 3-byte char + 3-byte char = 8 bytes -> cap 5 keeps "ab" + 1st 3-byte char
+    small.setUtf8("ab\xe3\x81\x82\xe3\x81\x84");
+    try std.testing.expectEqual(@as(usize, 5), small.slice().len);
+    try std.testing.expect(std.unicode.utf8ValidateSlice(small.slice()));
+
+    // Cap 4 cannot fit the 3-byte char after "ab", so it truncates cleanly to "ab" (2 bytes)
+    var tiny: meta_mod.FixedUtf8(4) = .{};
+    tiny.setUtf8("ab\xe3\x81\x82");
+    try std.testing.expectEqualStrings("ab", tiny.slice());
+    try std.testing.expect(std.unicode.utf8ValidateSlice(tiny.slice()));
+}

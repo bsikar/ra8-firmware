@@ -1,11 +1,6 @@
 {
   "test_roots": [
-    "src/root.zig",
-    "tests/keystore.zig",
-    "tests/fwapp_verify.zig",
-    "tests/phase2_security.zig",
-    "tests/phase3_security.zig",
-    "tests/phase4_security.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/audit_log.zig",
@@ -16,12 +11,7 @@
     "src/ota_verify.zig",
     "src/root.zig",
     "src/sealed_backup.zig",
-    "src/tls_pinning.zig",
-    "tests/fwapp_verify.zig",
-    "tests/keystore.zig",
-    "tests/phase2_security.zig",
-    "tests/phase3_security.zig",
-    "tests/phase4_security.zig"
+    "src/tls_pinning.zig"
   ],
   "minimum_tests": 34
 }

@@ -228,3 +228,141 @@ test "AuditLog verifyChain stays valid across u32 sequence wraparound" {
     try std.testing.expectEqual(@as(usize, 4), v.entries_checked);
     try std.testing.expectEqual(@as(?u32, null), v.first_bad_seq);
 }
+
+const sec = @import("root.zig");
+
+test "audit_log records security lifecycle events and passes verifyChain" {
+    var log = sec.SecurityAuditLog.init();
+    try std.testing.expect(log.verifyChain().valid);
+    try std.testing.expectEqual(@as(usize, 0), log.len());
+
+    _ = log.append(100, .boot_verified, .info, 0, 1);
+    _ = log.append(250, .fwapp_rejected, .warning, 0x42, 0x03);
+    _ = log.append(400, .anti_rollback_trip, .critical, 0x01, 0x09);
+    _ = log.append(550, .ota_committed, .info, 0x02, 0x00);
+    _ = log.append(700, .ota_rolled_back, .warning, 0x02, 0x04);
+    _ = log.append(850, .key_revoked, .warning, 0x11, 0x01);
+    _ = log.append(950, .secret_tamper_detected, .critical, 0x05, 0x01);
+    _ = log.append(1100, .factory_reset, .critical, 0x00, 0x00);
+
+    try std.testing.expectEqual(@as(usize, 8), log.len());
+    try std.testing.expectEqual(@as(u64, 8), log.totalLogged());
+
+    const res = log.verifyChain();
+    try std.testing.expect(res.valid);
+    try std.testing.expectEqual(@as(usize, 8), res.entries_checked);
+    try std.testing.expectEqual(@as(?u32, null), res.first_bad_seq);
+
+    // copyRecent returns entries newest-first.
+    var recent: [3]sec.AuditEntry = undefined;
+    const n = log.copyRecent(&recent);
+    try std.testing.expectEqual(@as(usize, 3), n);
+    try std.testing.expectEqual(@as(u32, 8), recent[0].seq);
+    try std.testing.expectEqual(sec.AuditEventKind.factory_reset, recent[0].kind);
+    try std.testing.expectEqual(@as(u32, 7), recent[1].seq);
+    try std.testing.expectEqual(@as(u32, 6), recent[2].seq);
+}
+
+test "audit_log preserves SHA-256 chain continuity across ring wraparound" {
+    var log = sec.SecurityAuditLog.init();
+    const total: usize = 100;
+    for (0..total) |i| {
+        const kind: sec.AuditEventKind = switch (i % 4) {
+            0 => .boot_verified,
+            1 => .fwapp_verified,
+            2 => .ota_staged,
+            else => .key_imported,
+        };
+        _ = log.append(@as(u64, i) * 10, kind, .info, @intCast(i), @intCast(i * 3));
+    }
+
+    try std.testing.expectEqual(@as(usize, 64), log.len());
+    try std.testing.expectEqual(@as(u64, 36), log.dropped_entries);
+    try std.testing.expectEqual(@as(u64, 100), log.totalLogged());
+
+    // Oldest retained entry is seq 37, newest is seq 100.
+    try std.testing.expectEqual(@as(u32, 37), log.get(0).?.seq);
+    try std.testing.expectEqual(@as(u32, 100), log.get(63).?.seq);
+
+    const res = log.verifyChain();
+    try std.testing.expect(res.valid);
+    try std.testing.expectEqual(@as(usize, 64), res.entries_checked);
+    try std.testing.expectEqual(@as(?u32, null), res.first_bad_seq);
+}
+
+test "audit_log detects tampering in payload, link hash, sequence, and tail anchor" {
+    var base = sec.AuditLog(8).init();
+    for (0..12) |i| {
+        _ = base.append(@as(u64, i + 1) * 50, .fwapp_rejected, .warning, @intCast(i), 0x10);
+    }
+    // Retained sequences: 5..12.
+    try std.testing.expect(base.verifyChain().valid);
+
+    // 1. Tamper payload field in middle entry (seq 8 -> retained index 3).
+    {
+        var log = base;
+        const idx = (log.head + 3) % 8;
+        log.ring[idx].detail_code ^= 0x01;
+        const v = log.verifyChain();
+        try std.testing.expect(!v.valid);
+        try std.testing.expectEqual(@as(?u32, 8), v.first_bad_seq);
+    }
+
+    // 2. Tamper prev_hash in entry seq 9 (retained index 4).
+    {
+        var log = base;
+        const idx = (log.head + 4) % 8;
+        log.ring[idx].prev_hash[0] ^= 0xFF;
+        const v = log.verifyChain();
+        try std.testing.expect(!v.valid);
+        try std.testing.expectEqual(@as(?u32, 9), v.first_bad_seq);
+    }
+
+    // 3. Re-hash a tampered middle entry (seq 7) without updating successor (seq 8):
+    // chain break is caught at seq 8.
+    {
+        var log = base;
+        const idx = (log.head + 2) % 8;
+        log.ring[idx].severity = .info;
+        log.ring[idx].entry_hash = sec.audit_log.computeEntryHash(&log.ring[idx]);
+        const v = log.verifyChain();
+        try std.testing.expect(!v.valid);
+        try std.testing.expectEqual(@as(?u32, 8), v.first_bad_seq);
+    }
+
+    // 4. Tamper tail anchor `last_hash`.
+    {
+        var log = base;
+        log.last_hash[31] ^= 0x01;
+        const v = log.verifyChain();
+        try std.testing.expect(!v.valid);
+        try std.testing.expectEqual(@as(?u32, 12), v.first_bad_seq);
+    }
+
+    // 5. Tamper oldest retained entry's sequence number (seq 5 -> 4).
+    {
+        var log = base;
+        log.ring[log.head].seq = 4;
+        const v = log.verifyChain();
+        try std.testing.expect(!v.valid);
+        try std.testing.expectEqual(@as(?u32, 4), v.first_bad_seq);
+    }
+}
+
+test "audit_log detects empty-log tail hash corruption and genesis prev_hash tamper" {
+    var empty = sec.SecurityAuditLog.init();
+    empty.last_hash[0] = 0xAA;
+    const ev = empty.verifyChain();
+    try std.testing.expect(!ev.valid);
+    try std.testing.expectEqual(@as(usize, 0), ev.entries_checked);
+    try std.testing.expectEqual(@as(?u32, 0), ev.first_bad_seq);
+
+    var one = sec.SecurityAuditLog.init();
+    _ = one.append(10, .boot_verified, .info, 0, 0);
+    one.ring[0].prev_hash[3] ^= 0x01;
+    one.ring[0].entry_hash = sec.audit_log.computeEntryHash(&one.ring[0]);
+    one.last_hash = one.ring[0].entry_hash;
+    const ov = one.verifyChain();
+    try std.testing.expect(!ov.valid);
+    try std.testing.expectEqual(@as(?u32, 1), ov.first_bad_seq);
+}

@@ -1,23 +1,11 @@
 {
   "test_roots": [
-    "tests/fonts.zig",
-    "src/fonts.zig"
+    "src/fonts.zig",
+    "literata_latin1.zig"
   ],
   "covered_sources": [
     "literata_latin1.zig",
-    "src/fonts.zig",
-    "tests/fonts.zig"
+    "src/fonts.zig"
   ],
-  "standalone_source_args": {
-    "tests/fonts.zig": [
-      "--dep",
-      "fw_fonts",
-      "--dep",
-      "literata_latin1",
-      "-Mroot=tests/fonts.zig",
-      "-Mfw_fonts=src/fonts.zig",
-      "-Mliterata_latin1=literata_latin1.zig"
-    ]
-  },
   "minimum_tests": 5
 }

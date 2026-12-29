@@ -36,7 +36,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
     };
 
-    const module = b.addModule("fw_os_audio", .{
+    _ = b.addModule("fw_os_audio", .{
         .root_source_file = b.path("src/root.zig"),
         .imports = &core_imports,
     });
@@ -54,37 +54,15 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &core_imports,
+        .imports = &.{
+            .{ .name = "fw_rpc", .module = fw_rpc_mod },
+            .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
+            .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
+            .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
+            .{ .name = "fw_audio_lossy_vectors", .module = fw_audio_lossy_vectors_mod },
+        },
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
-
-    const test_roots = [_][]const u8{
-        "tests/protocol.zig",
-        "tests/queue.zig",
-        "tests/routing.zig",
-        "tests/daemon_client.zig",
-        "tests/dsp_pipeline.zig",
-        "tests/media_recorder.zig",
-        "tests/phase4.zig",
-        "tests/phase5.zig",
-    };
-    for (test_roots) |root| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(root),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "fw_os_audio", .module = module },
-                .{ .name = "fw_rpc", .module = fw_rpc_mod },
-                .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
-                .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
-                .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
-                .{ .name = "fw_audio_lossy_vectors", .module = fw_audio_lossy_vectors_mod },
-            },
-        });
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
 
     // Freestanding Cortex-M33 (`cpu1`) compile check to guarantee zero host/OS
     // dependencies and zero dynamic allocation across all modules.

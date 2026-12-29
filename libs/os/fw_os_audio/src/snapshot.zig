@@ -183,3 +183,28 @@ test "SharedSnapshot publish stays readable across u32 sequence wraparound" {
     try std.testing.expectEqualStrings("WrapTest", out_st.title());
     try std.testing.expectEqual(@as(u64, 777), out_tel.frames_rendered);
 }
+
+const audio = @import("root.zig");
+
+test "SharedSnapshot SeqLock rejects uninitialized and active-writer windows" {
+    var slot: audio.SharedSnapshot = .{};
+    var st: audio.AudioStatus = .{};
+    var tel: audio.TelemetrySnapshot = .{};
+
+    // Uninitialized slot returns false
+    try std.testing.expect(!slot.read(&st, &tel));
+    try std.testing.expectEqual(@as(u32, 0), slot.publishCount());
+
+    // Published snapshot reads cleanly and increments monotonic publishCount
+    var pub_status: audio.AudioStatus = .{ .state = .playing, .volume_half_db = -20 };
+    pub_status.setTitle("Test Song");
+    slot.publish(pub_status, .{ .gapless_transitions = 3 });
+    try std.testing.expectEqual(@as(u32, 1), slot.publishCount());
+    try std.testing.expect(slot.read(&st, &tel));
+    try std.testing.expectEqualStrings("Test Song", st.title());
+    try std.testing.expectEqual(@as(u32, 3), tel.gapless_transitions);
+
+    // Odd sequence (simulated concurrent cpu1 writer in progress) never returns torn data
+    slot.seq.store(3, .release);
+    try std.testing.expect(!slot.read(&st, &tel));
+}

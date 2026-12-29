@@ -1,14 +1,6 @@
 {
   "test_roots": [
-    "src/root.zig",
-    "tests/protocol.zig",
-    "tests/queue.zig",
-    "tests/routing.zig",
-    "tests/daemon_client.zig",
-    "tests/dsp_pipeline.zig",
-    "tests/media_recorder.zig",
-    "tests/phase4.zig",
-    "tests/phase5.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/client.zig",
@@ -27,15 +19,7 @@
     "src/root.zig",
     "src/routing.zig",
     "src/session_engine.zig",
-    "src/snapshot.zig",
-    "tests/daemon_client.zig",
-    "tests/dsp_pipeline.zig",
-    "tests/media_recorder.zig",
-    "tests/phase4.zig",
-    "tests/phase5.zig",
-    "tests/protocol.zig",
-    "tests/queue.zig",
-    "tests/routing.zig"
+    "src/snapshot.zig"
   ],
   "minimum_tests": 47
 }

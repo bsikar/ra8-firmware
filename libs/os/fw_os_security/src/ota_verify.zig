@@ -398,3 +398,279 @@ test "OtaStreamVerifier finishAndAdvanceEpoch rejects concurrent epoch floor adv
     try epochs.advance(keystore.EpochSlot.ota_cpu0_floor, 7);
     try std.testing.expectError(error.EpochRollback, stream.finishAndAdvanceEpoch(&epochs));
 }
+
+const sec = @import("root.zig");
+
+fn makeSeed(seed_byte: u8) [32]u8 {
+    var out: [32]u8 = undefined;
+    for (&out, 0..) |*b, i| b.* = seed_byte ^ @as(u8, @truncate((i * 29) + 7));
+    return out;
+}
+
+fn hashBytes(data: []const u8) [32]u8 {
+    var out: [32]u8 = undefined;
+    Sha256.hash(data, &out, .{});
+    return out;
+}
+
+test "ota_verify streams multi-chunk firmware image, validates Ed25519 manifest, and advances epoch only on match" {
+    const signer_seed = makeSeed(0x41);
+    const kp = try Ed25519.KeyPair.generateDeterministic(signer_seed);
+
+    var ring = sec.KeyRing.init();
+    try ring.addKey(101, kp.public_key.toBytes(), sec.DomainMask.all_ota, 1);
+    const rev = sec.RevocationList.init();
+    var epochs: sec.EpochStore = .{};
+    try epochs.advance(sec.EpochSlot.ota_cpu0_floor, 4);
+
+    // Deterministic synthetic 1024-byte firmware payload streamed across uneven chunks.
+    var firmware: [1024]u8 = undefined;
+    for (&firmware, 0..) |*b, i| b.* = @truncate((i * 17) ^ 0x5A);
+
+    var manifest: sec.OtaFirmwareManifest = .{
+        .target = .cpu0_m85,
+        .board_id = 0x5241_3850,
+        .min_hardware_rev = 1,
+        .max_hardware_rev = 5,
+        .version = .{ .major = 1, .minor = 4, .patch = 0 },
+        .security_epoch = 5,
+        .image_size = firmware.len,
+        .image_sha256 = hashBytes(&firmware),
+    };
+    try manifest.sign(signer_seed, 101);
+
+    // Wire round-trip of the 136-byte signed manifest.
+    var wire: [sec.OtaFirmwareManifest.wire_bytes]u8 = undefined;
+    const raw = try manifest.serialize(&wire);
+    const parsed = try sec.OtaFirmwareManifest.deserialize(raw);
+
+    const policy: sec.OtaDevicePolicy = .{
+        .expected_board_id = 0x5241_3850,
+        .hardware_rev = 3,
+        .current_version = .{ .major = 1, .minor = 3, .patch = 9 },
+    };
+
+    var stream = try sec.OtaStreamVerifier.begin(parsed, policy, &ring, &rev, &epochs);
+    try stream.update(firmware[0..137]);
+    try stream.update(firmware[137..512]);
+    try stream.update(firmware[512..999]);
+    try stream.update(firmware[999..1024]);
+
+    const receipt = try stream.finishAndAdvanceEpoch(&epochs);
+    try std.testing.expectEqual(sec.OtaImageTarget.cpu0_m85, receipt.target);
+    try std.testing.expectEqual(@as(u32, 5), receipt.security_epoch);
+    try std.testing.expectEqual(@as(u32, 1024), receipt.image_size);
+    try std.testing.expectEqual(@as(u32, 5), try epochs.get(sec.EpochSlot.ota_cpu0_floor));
+
+    // Double-finalize or post-finalize update rejected.
+    try std.testing.expectError(error.AlreadyFinalized, stream.finish());
+    try std.testing.expectError(error.AlreadyFinalized, stream.update("x"));
+}
+
+test "ota_verify enforces fail-closed board-ID, hardware-rev, SemVer downgrade, and epoch anti-rollback guards" {
+    const signer_seed = makeSeed(0x52);
+    const kp = try Ed25519.KeyPair.generateDeterministic(signer_seed);
+
+    var ring = sec.KeyRing.init();
+    try ring.addKey(201, kp.public_key.toBytes(), sec.DomainMask.all_ota, 2);
+    const rev = sec.RevocationList.init();
+    var epochs: sec.EpochStore = .{};
+    try epochs.advance(sec.EpochSlot.ota_cpu0_floor, 10);
+
+    const img = "RA8P1_FIRMWARE_IMAGE_PAYLOAD";
+    const base_policy: sec.OtaDevicePolicy = .{
+        .expected_board_id = 0xAA01,
+        .hardware_rev = 3,
+        .current_version = .{ .major = 2, .minor = 1, .patch = 0 },
+        .max_image_bytes = 64,
+    };
+
+    // 1. Board ID mismatch.
+    {
+        var m: sec.OtaFirmwareManifest = .{
+            .board_id = 0xAA02,
+            .version = .{ .major = 2, .minor = 2, .patch = 0 },
+            .security_epoch = 10,
+            .image_size = img.len,
+            .image_sha256 = hashBytes(img),
+        };
+        try m.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.BoardIdMismatch,
+            sec.OtaStreamVerifier.begin(m, base_policy, &ring, &rev, &epochs),
+        );
+    }
+
+    // 2. Hardware revision out of range.
+    {
+        var m: sec.OtaFirmwareManifest = .{
+            .board_id = 0xAA01,
+            .min_hardware_rev = 4,
+            .max_hardware_rev = 6,
+            .version = .{ .major = 2, .minor = 2, .patch = 0 },
+            .security_epoch = 10,
+            .image_size = img.len,
+            .image_sha256 = hashBytes(img),
+        };
+        try m.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.HardwareRevMismatch,
+            sec.OtaStreamVerifier.begin(m, base_policy, &ring, &rev, &epochs),
+        );
+    }
+
+    // 3. SemVer downgrade (strictly older and equal when allow_same_version=false).
+    {
+        var m_old: sec.OtaFirmwareManifest = .{
+            .board_id = 0xAA01,
+            .version = .{ .major = 2, .minor = 0, .patch = 9 },
+            .security_epoch = 11,
+            .image_size = img.len,
+            .image_sha256 = hashBytes(img),
+        };
+        try m_old.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.VersionDowngrade,
+            sec.OtaStreamVerifier.begin(m_old, base_policy, &ring, &rev, &epochs),
+        );
+
+        var m_same = m_old;
+        m_same.version = base_policy.current_version;
+        try m_same.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.VersionDowngrade,
+            sec.OtaStreamVerifier.begin(m_same, base_policy, &ring, &rev, &epochs),
+        );
+    }
+
+    // 4. Anti-rollback security epoch regression.
+    {
+        var m: sec.OtaFirmwareManifest = .{
+            .board_id = 0xAA01,
+            .version = .{ .major = 2, .minor = 2, .patch = 0 },
+            .security_epoch = 9,
+            .image_size = img.len,
+            .image_sha256 = hashBytes(img),
+        };
+        try m.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.EpochRollback,
+            sec.OtaStreamVerifier.begin(m, base_policy, &ring, &rev, &epochs),
+        );
+    }
+
+    // 5. Image size exceeds partition ceiling.
+    {
+        var m: sec.OtaFirmwareManifest = .{
+            .board_id = 0xAA01,
+            .version = .{ .major = 2, .minor = 2, .patch = 0 },
+            .security_epoch = 10,
+            .image_size = 65,
+            .image_sha256 = hashBytes(img),
+        };
+        try m.sign(signer_seed, 201);
+        try std.testing.expectError(
+            error.ImageTooLarge,
+            sec.OtaStreamVerifier.begin(m, base_policy, &ring, &rev, &epochs),
+        );
+    }
+}
+
+test "ota_verify rejects tampered stream, truncated stream, overflow, cross-core replay, and revoked key/digest" {
+    const signer_seed = makeSeed(0x63);
+    const kp = try Ed25519.KeyPair.generateDeterministic(signer_seed);
+
+    var ring = sec.KeyRing.init();
+    try ring.addKey(301, kp.public_key.toBytes(), sec.DomainMask.ota_cpu0, 1);
+    var rev = sec.RevocationList.init();
+    var epochs: sec.EpochStore = .{};
+    try epochs.advance(sec.EpochSlot.ota_cpu0_floor, 1);
+
+    const img = "CLEAN_CPU0_FIRMWARE_BYTES_0123456789";
+    var m: sec.OtaFirmwareManifest = .{
+        .target = .cpu0_m85,
+        .board_id = 0xBB01,
+        .version = .{ .major = 1, .minor = 1, .patch = 0 },
+        .security_epoch = 2,
+        .image_size = img.len,
+        .image_sha256 = hashBytes(img),
+    };
+    try m.sign(signer_seed, 301);
+
+    const policy: sec.OtaDevicePolicy = .{
+        .expected_board_id = 0xBB01,
+        .hardware_rev = 1,
+        .current_version = .{ .major = 1, .minor = 0, .patch = 0 },
+    };
+
+    // 1. Single-bit flip in streamed firmware fails digest check and does NOT advance epoch.
+    {
+        var bad_img = img.*;
+        bad_img[10] ^= 0x01;
+        var stream = try sec.OtaStreamVerifier.begin(m, policy, &ring, &rev, &epochs);
+        try stream.update(&bad_img);
+        try std.testing.expectError(error.DigestMismatch, stream.finishAndAdvanceEpoch(&epochs));
+        try std.testing.expectEqual(@as(u32, 1), try epochs.get(sec.EpochSlot.ota_cpu0_floor));
+    }
+
+    // 2. Truncated stream fails with SizeMismatch.
+    {
+        var stream = try sec.OtaStreamVerifier.begin(m, policy, &ring, &rev, &epochs);
+        try stream.update(img[0 .. img.len - 1]);
+        try std.testing.expectError(error.SizeMismatch, stream.finish());
+    }
+
+    // 3. Overflowing stream fails immediately in update().
+    {
+        var stream = try sec.OtaStreamVerifier.begin(m, policy, &ring, &rev, &epochs);
+        try stream.update(img);
+        try std.testing.expectError(error.ImageOverflow, stream.update("X"));
+    }
+
+    // 4. Cross-core target replay (CPU0 manifest retagged as CPU1) fails domain/signature check.
+    {
+        var m_cpu1 = m;
+        m_cpu1.target = .cpu1_m33;
+        try std.testing.expectError(
+            error.DomainNotAllowed,
+            sec.OtaStreamVerifier.begin(m_cpu1, policy, &ring, &rev, &epochs),
+        );
+    }
+
+    // 5. Revoked artifact digest or revoked key is refused.
+    {
+        try rev.revokeDigest(m.image_sha256);
+        try std.testing.expectError(
+            error.ArtifactRevoked,
+            sec.OtaStreamVerifier.begin(m, policy, &ring, &rev, &epochs),
+        );
+        try rev.revokeKey(301);
+        try std.testing.expectError(
+            error.KeyRevoked,
+            sec.OtaStreamVerifier.begin(m, policy, &ring, &rev, &epochs),
+        );
+    }
+}
+
+test "ota_verify manifest deserialization rejects CRC corruption and bad magic" {
+    const signer_seed = makeSeed(0x74);
+    var m: sec.OtaFirmwareManifest = .{
+        .board_id = 0xCC01,
+        .version = .{ .major = 1, .minor = 0, .patch = 1 },
+        .security_epoch = 1,
+        .image_size = 16,
+        .image_sha256 = hashBytes("0123456789ABCDEF"),
+    };
+    try m.sign(signer_seed, 401);
+
+    var wire: [sec.OtaFirmwareManifest.wire_bytes]u8 = undefined;
+    _ = try m.serialize(&wire);
+
+    var bad_crc = wire;
+    bad_crc[40] ^= 0x04;
+    try std.testing.expectError(error.CorruptData, sec.OtaFirmwareManifest.deserialize(&bad_crc));
+
+    var bad_magic = wire;
+    bad_magic[0] = 'X';
+    try std.testing.expectError(error.CorruptData, sec.OtaFirmwareManifest.deserialize(&bad_magic));
+}

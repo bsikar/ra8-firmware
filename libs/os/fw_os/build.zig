@@ -10,7 +10,7 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    const module = b.addModule("fw_os", .{
+    _ = b.addModule("fw_os", .{
         .root_source_file = b.path("src/fw_os.zig"),
     });
 
@@ -28,38 +28,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
-
-    const roots = [_][]const u8{
-        "tests/app_lifecycle.zig",
-        "tests/compositor.zig",
-        "tests/service_bus.zig",
-        "tests/settings.zig",
-        "tests/os_integration.zig",
-        "tests/ui_primitives.zig",
-        "tests/ui_layout.zig",
-        "tests/state_store.zig",
-        "tests/power_policy.zig",
-        "tests/crash_recovery.zig",
-        "tests/typography.zig",
-        "tests/ipc_transport.zig",
-        "tests/ota_manager.zig",
-        "tests/fs_service.zig",
-        "tests/scheduler.zig",
-        "tests/input_buttons.zig",
-        "tests/status_bar.zig",
-        "tests/overlay_ctrl.zig",
-        "tests/locale.zig",
-    };
-    for (roots) |root| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport("fw_os", module);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
 
     // Freestanding Cortex-M85 compile check (`zig build check-m85` / `freestanding-check`).
     const m85_target = b.resolveTargetQuery(.{

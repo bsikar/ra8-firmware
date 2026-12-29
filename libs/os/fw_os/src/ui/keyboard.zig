@@ -435,3 +435,79 @@ test "VirtualKeyboard overlayRect and handleTouch handle huge u16 viewports with
     try std.testing.expectEqual(KeyboardEvent.changed, ev);
     try std.testing.expectEqualStrings("", kb.text());
 }
+
+const testing = std.testing;
+const os = @import("../fw_os.zig");
+
+fn wifiPasswordValidator(text: []const u8) bool {
+    return text.len >= 8;
+}
+
+test "ui.VirtualKeyboard layers, cursor editing, backspace, and input validation" {
+    const vp = os.Rect.init(0, 0, 1000, 1400);
+    const r = os.ui.VirtualKeyboard.overlayRect(vp);
+    const header_h = r.h / 5;
+    const keys_y = r.y + header_h;
+    const row_h = (r.h - header_h) / 4;
+
+    var kb = os.ui.VirtualKeyboard{};
+    kb.openFor("Wi-Fi Password", "abc", .{
+        .password_mask = true,
+        .validator = wifiPasswordValidator,
+    });
+    try testing.expect(kb.isOpen());
+    try testing.expectEqualStrings("abc", kb.text());
+
+    // Tap Shift (row 2 col 0), then tap 'q' (row 0 col 0) -> inserts 'Q' and auto-unshifts!
+    try testing.expectEqual(os.ui.KeyboardEvent.changed, kb.handleTouch(vp, .{
+        .action = .tap,
+        .x = 10,
+        .y = keys_y + row_h * 2 + 10,
+    }));
+    try testing.expectEqual(os.ui.KeyboardLayer.upper, kb.layer);
+    try testing.expectEqual(os.ui.KeyboardEvent.changed, kb.handleTouch(vp, .{
+        .action = .tap,
+        .x = 10,
+        .y = keys_y + 10,
+    }));
+    try testing.expectEqual(os.ui.KeyboardLayer.lower, kb.layer);
+    try testing.expectEqualStrings("abcQ", kb.text());
+
+    // Move cursor left twice, insert 'Z', verify mid-string insertion.
+    kb.moveCursorLeft();
+    kb.moveCursorLeft();
+    try testing.expect(kb.insertChar('Z'));
+    try testing.expectEqualStrings("abZcQ", kb.text());
+
+    // Backspace deletes 'Z'.
+    try testing.expect(kb.backspace());
+    try testing.expectEqualStrings("abcQ", kb.text());
+
+    // Submitting 4 chars fails Wi-Fi validator (>= 8 chars) and keeps keyboard open.
+    try testing.expectEqual(os.ui.KeyboardEvent.invalid_input, kb.submit());
+    try testing.expect(kb.validation_failed);
+    try testing.expect(kb.isOpen());
+
+    // Switch to numbers layer via bottom row band 0, type digits, then submit passes.
+    try testing.expectEqual(os.ui.KeyboardEvent.changed, kb.handleTouch(vp, .{
+        .action = .tap,
+        .x = 20,
+        .y = keys_y + row_h * 3 + 10,
+    }));
+    try testing.expectEqual(os.ui.KeyboardLayer.numbers, kb.layer);
+    try testing.expect(kb.insertChar('1'));
+    try testing.expect(kb.insertChar('2'));
+    try testing.expect(kb.insertChar('3'));
+    try testing.expect(kb.insertChar('4'));
+    try testing.expectEqual(os.ui.KeyboardEvent.submitted, kb.submit());
+    try testing.expect(!kb.isOpen());
+    try testing.expectEqual(@as(usize, 8), kb.text().len);
+
+    // Render smoke test.
+    kb.openFor("Search", "dune", .{});
+    var dirty = os.DirtyTracker.init(1000, 1400, 16);
+    var canvas = os.Canvas{ .viewport = vp, .dirty = &dirty };
+    const theme = os.ui.Theme.dark();
+    try testing.expectEqual(os.RefreshMode.du, kb.render(&canvas, &theme));
+    try testing.expect(dirty.isDirty());
+}

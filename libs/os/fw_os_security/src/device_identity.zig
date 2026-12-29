@@ -477,3 +477,204 @@ fn isAllZero(bytes: []const u8) bool {
     for (bytes) |b| acc |= b;
     return acc == 0;
 }
+
+test "device_identity irreversible provisioning FSM and TrustZone non-exportable key isolation" {
+    var ks = sec.KeyStore.init();
+    const uid: [16]u8 = .{ 0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xA9, 0xBA, 0xCB, 0xDC, 0xED, 0xFE, 0x0F };
+    var dev = sec.DeviceIdentity.init(uid);
+
+    try std.testing.expectEqual(sec.ProvisioningState.unprovisioned, dev.state);
+    try std.testing.expect(!dev.isProvisioned());
+    try std.testing.expect(!dev.isProductionLocked());
+
+    // FSM transition table strictly forward-only.
+    try std.testing.expect(sec.DeviceIdentity.canTransition(.unprovisioned, .provisioned));
+    try std.testing.expect(sec.DeviceIdentity.canTransition(.provisioned, .production_locked));
+    try std.testing.expect(!sec.DeviceIdentity.canTransition(.unprovisioned, .production_locked));
+    try std.testing.expect(!sec.DeviceIdentity.canTransition(.provisioned, .unprovisioned));
+    try std.testing.expect(!sec.DeviceIdentity.canTransition(.production_locked, .provisioned));
+    try std.testing.expect(!sec.DeviceIdentity.canTransition(.production_locked, .unprovisioned));
+
+    const dev_seed = makeHash(0x33);
+    // Non-secure callers cannot provision or lock the device.
+    try std.testing.expectError(
+        error.AccessDenied,
+        dev.provision(&ks, .non_secure, dev_seed, 3, 202601, "RA8E-000042"),
+    );
+    // Cannot lock before provisioning.
+    try std.testing.expectError(error.NotProvisioned, dev.lockProduction(.secure));
+
+    // Provision in secure world.
+    const handle = try dev.provision(&ks, .secure, dev_seed, 3, 202601, "RA8E-000042");
+    try std.testing.expectEqual(sec.ProvisioningState.provisioned, dev.state);
+    try std.testing.expect(dev.isProvisioned());
+    try std.testing.expectEqualStrings("RA8E-000042", dev.info.serialSlice());
+
+    // Private key MUST NOT be exportable from either secure or non-secure world.
+    var leak_buf: [64]u8 = undefined;
+    try std.testing.expectError(error.NonExportable, ks.exportKey(.secure, handle, &leak_buf));
+    try std.testing.expectError(error.AccessDenied, ks.exportKey(.non_secure, handle, &leak_buf));
+
+    // Re-provisioning is refused.
+    try std.testing.expectError(
+        error.AlreadyProvisioned,
+        dev.provision(&ks, .secure, makeHash(0x44), 3, 202601, "RA8E-000099"),
+    );
+
+    // Bind factory CA certificate while in `.provisioned`.
+    const factory_seed = makeHash(0x88);
+    const factory_kp = try Ed25519.KeyPair.generateDeterministic(factory_seed);
+    const factory_pub = factory_kp.public_key.toBytes();
+    const cert_sig = try sec.device_identity.signFactoryCert(factory_seed, &dev.info);
+
+    // Bad cert signature rejected before mutating state.
+    var bad_sig = cert_sig;
+    bad_sig[0] ^= 0x01;
+    try std.testing.expectError(
+        error.SignatureInvalid,
+        dev.installFactoryCertificate(.secure, factory_pub, bad_sig),
+    );
+    try std.testing.expect(!dev.info.has_factory_cert);
+
+    // Valid cert signature accepted.
+    try dev.installFactoryCertificate(.secure, factory_pub, cert_sig);
+    try std.testing.expect(dev.info.has_factory_cert);
+    try std.testing.expect(dev.info.verifyFactoryCert(factory_pub));
+
+    // Lock production irreversibly.
+    try std.testing.expectError(error.AccessDenied, dev.lockProduction(.non_secure));
+    try dev.lockProduction(.secure);
+    try std.testing.expectEqual(sec.ProvisioningState.production_locked, dev.state);
+    try std.testing.expect(dev.isProductionLocked());
+
+    // Further provisioning, cert edits, or re-locking are permanently blocked.
+    try std.testing.expectError(error.ProductionLocked, dev.lockProduction(.secure));
+    try std.testing.expectError(
+        error.ProductionLocked,
+        dev.installFactoryCertificate(.secure, factory_pub, cert_sig),
+    );
+    try std.testing.expectError(
+        error.ProductionLocked,
+        dev.provision(&ks, .secure, makeHash(0x55), 4, 202602, "RA8E-BAD"),
+    );
+}
+
+const sec = @import("root.zig");
+
+fn makeHash(seed: u8) [32]u8 {
+    var out: [32]u8 = undefined;
+    for (&out, 0..) |*b, i| b.* = seed ^ @as(u8, @truncate((i * 37) + 11));
+    return out;
+}
+
+test "device_identity Ed25519 attestation challenge/response verifies genuine device, firmware hash, and epoch" {
+    var ks = sec.KeyStore.init();
+    const uid: [16]u8 = .{ 0xAA, 0xBB, 0xCC, 0xDD, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    var dev = sec.DeviceIdentity.init(uid);
+
+    const dev_seed = makeHash(0x21);
+    const factory_seed = makeHash(0x71);
+    const factory_pub = (try Ed25519.KeyPair.generateDeterministic(factory_seed)).public_key.toBytes();
+
+    // Unprovisioned device cannot attest.
+    const challenge: sec.AttestationChallenge = .{ .nonce = makeHash(0xA1), .requested_at_epoch_s = 1_760_000_000 };
+    const fw_hash = makeHash(0xF0);
+    try std.testing.expectError(
+        error.NotProvisioned,
+        dev.attest(&ks, .non_secure, challenge, fw_hash, 5, 0, 12_345),
+    );
+
+    _ = try dev.provision(&ks, .secure, dev_seed, 2, 202603, "RA8E-100001");
+    const cert_sig = try sec.device_identity.signFactoryCert(factory_seed, &dev.info);
+    try dev.installFactoryCertificate(.secure, factory_pub, cert_sig);
+    try dev.lockProduction(.secure);
+
+    // Zero challenge nonce is rejected.
+    try std.testing.expectError(
+        error.InvalidChallenge,
+        dev.attest(&ks, .non_secure, .{ .nonce = @splat(0) }, fw_hash, 5, 0, 12_345),
+    );
+
+    // Non-secure caller triggers NSC Ed25519 attestation without ever seeing private key bytes.
+    const report = try dev.attest(&ks, .non_secure, challenge, fw_hash, 5, 1, 98_765);
+    try std.testing.expectEqual(@as(u32, 1), dev.attestation_count);
+
+    // Full verification including factory CA certificate chain.
+    try report.verifyWithFactoryCert(&dev.info, factory_pub, challenge.nonce, fw_hash, 5, true);
+    const zero_digest: [32]u8 = @splat(0);
+    try std.testing.expect(!std.mem.eql(u8, &dev.info.deviceIdDigest(), &zero_digest));
+
+    // Adversarial checks: wrong challenge, tampered firmware hash, stale epoch, tampered signature, wrong CA.
+    try std.testing.expectError(
+        error.ChallengeMismatch,
+        report.verify(makeHash(0xA2), dev.info.device_pubkey, fw_hash, 5, true),
+    );
+    try std.testing.expectError(
+        error.FirmwareHashMismatch,
+        report.verify(challenge.nonce, dev.info.device_pubkey, makeHash(0xF1), 5, true),
+    );
+    try std.testing.expectError(
+        error.EpochTooOld,
+        report.verify(challenge.nonce, dev.info.device_pubkey, fw_hash, 6, true),
+    );
+    var tampered = report;
+    tampered.security_epoch = 99;
+    try std.testing.expectError(
+        error.SignatureInvalid,
+        tampered.verify(challenge.nonce, dev.info.device_pubkey, fw_hash, 5, true),
+    );
+    const wrong_ca_pub = (try Ed25519.KeyPair.generateDeterministic(makeHash(0x99))).public_key.toBytes();
+    try std.testing.expectError(
+        error.SignatureInvalid,
+        report.verifyWithFactoryCert(&dev.info, wrong_ca_pub, challenge.nonce, fw_hash, 5, true),
+    );
+}
+
+test "device_identity public serialization enforces CRC-32 and blocks provisioning state downgrade" {
+    var ks = sec.KeyStore.init();
+    const uid: [16]u8 = @splat(0x4E);
+    var dev = sec.DeviceIdentity.init(uid);
+    const handle = try dev.provision(&ks, .secure, makeHash(0x12), 1, 202604, "RA8E-PERSIST-1");
+
+    var prov_blob: [sec.DeviceIdentity.serialized_bytes]u8 = undefined;
+    const prov_bytes = try dev.serializePublic(&prov_blob);
+
+    try dev.lockProduction(.secure);
+    var lock_blob: [sec.DeviceIdentity.serialized_bytes]u8 = undefined;
+    const lock_bytes = try dev.serializePublic(&lock_blob);
+
+    // Fresh instance restores production_locked cleanly.
+    var restored = sec.DeviceIdentity.init(uid);
+    try restored.loadPublicMonotonic(lock_bytes, handle);
+    try std.testing.expect(restored.isProductionLocked());
+    try std.testing.expectEqualStrings("RA8E-PERSIST-1", restored.info.serialSlice());
+
+    // Downgrading production_locked back to provisioned via older NVM blob is refused.
+    try std.testing.expectError(
+        error.InvalidStateTransition,
+        restored.loadPublicMonotonic(prov_bytes, handle),
+    );
+
+    // Corrupted CRC rejected.
+    var bad_blob = lock_blob;
+    bad_blob[50] ^= 0x80;
+    var fresh = sec.DeviceIdentity.init(uid);
+    try std.testing.expectError(error.CorruptData, fresh.loadPublicMonotonic(&bad_blob, handle));
+}
+
+test "device_identity rejects non-production-locked report when require_production_locked is true" {
+    var ks = sec.KeyStore.init();
+    var dev = sec.DeviceIdentity.init(@splat(0x7A));
+    _ = try dev.provision(&ks, .secure, makeHash(0x61), 1, 202605, "RA8E-UNL-1");
+
+    const challenge: sec.AttestationChallenge = .{ .nonce = makeHash(0x62) };
+    const fw_hash = makeHash(0x63);
+    const report = try dev.attest(&ks, .non_secure, challenge, fw_hash, 2, 0, 500);
+
+    // Passes when production lock is not required, fails when required.
+    try report.verify(challenge.nonce, dev.info.device_pubkey, fw_hash, 2, false);
+    try std.testing.expectError(
+        error.NotProductionLocked,
+        report.verify(challenge.nonce, dev.info.device_pubkey, fw_hash, 2, true),
+    );
+}

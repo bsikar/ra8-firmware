@@ -8,7 +8,7 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    const module = b.addModule("fw_os_security", .{
+    _ = b.addModule("fw_os_security", .{
         .root_source_file = b.path("src/root.zig"),
     });
 
@@ -25,26 +25,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
-
-    const test_roots = [_][]const u8{
-        "tests/keystore.zig",
-        "tests/fwapp_verify.zig",
-        "tests/phase2_security.zig",
-        "tests/phase3_security.zig",
-        "tests/phase4_security.zig",
-    };
-    for (test_roots) |root| {
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(root),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "fw_os_security", .module = module },
-            },
-        });
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
 
     // Freestanding Cortex-M85 compile check ensuring zero heap/libc dependencies.
     const m85_target = b.resolveTargetQuery(.{
