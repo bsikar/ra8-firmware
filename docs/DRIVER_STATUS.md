@@ -61,12 +61,12 @@ Where each column comes from:
 | `ra8_direct` | 2 | 9 | 0 | 0 |
 | `ra8_dlm` | 3 | 10 | 1 | 1 |
 | `ra8_dma` | 2 | 11 | 7 | 1 |
-| `ra8_dmac` | 3 | 34 | 30 | 13 |
+| `ra8_dmac` | 3 | 35 | 30 | 13 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
 | `ra8_drw` | 9 | 48 | 4 | 3 |
 | `ra8_dtc` | 4 | 16 | 1 | 3 |
-| `ra8_dual_core` | 2 | 10 | 2 | 9 |
+| `ra8_dual_core` | 2 | 12 | 2 | 9 |
 | `ra8_elc` | 3 | 12 | 13 | 4 |
 | `ra8_epaper` | 7 | 23 | 4 | 1 |
 | `ra8_eth` | 32 | 106 | 15 | 9 |
@@ -103,7 +103,7 @@ Where each column comes from:
 | `ra8_mpc` | 2 | 18 | 2 | 6 |
 | `ra8_mpu` | 1 | 1 | 3 | 4 |
 | `ra8_mrms` | 1 | 3 | 1 | 1 |
-| `ra8_mstp` | 5 | 10 | 164 | 3 |
+| `ra8_mstp` | 5 | 10 | 165 | 3 |
 | `ra8_net` | 1 | 71 | 11 | 4 |
 | `ra8_nmi_exception` | 1 | 0 | 0 | 0 |
 | `ra8_npu` | 7 | 27 | 3 | 0 |
