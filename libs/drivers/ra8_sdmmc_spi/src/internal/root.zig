@@ -172,20 +172,30 @@ pub fn crc7(bytes: []const u8) u8 {
     return crc;
 }
 
-/// CRC16-CCITT over `bytes`, generator `0x1021` with the implicit x^16 term
-/// (spec 4.5).
-pub fn crc16(bytes: []const u8) u16 {
-    var crc: u16 = 0;
-    for (bytes) |byte| {
-        crc ^= @as(u16, byte) << 8;
-        var b: u8 = 0;
-        while (b < 8) : (b += 1) {
+const crc16_table: [256]u16 = blk: {
+    @setEvalBranchQuota(4000);
+    var table: [256]u16 = undefined;
+    for (0..256) |i| {
+        var crc: u16 = @as(u16, @intCast(i)) << 8;
+        for (0..8) |_| {
             if ((crc & 0x8000) != 0) {
                 crc = (crc << 1) ^ 0x1021;
             } else {
                 crc <<= 1;
             }
         }
+        table[i] = crc;
+    }
+    break :blk table;
+};
+
+/// CRC16-CCITT over `bytes`, generator `0x1021` with the implicit x^16 term
+/// (spec 4.5).
+pub fn crc16(bytes: []const u8) u16 {
+    var crc: u16 = 0;
+    for (bytes) |byte| {
+        const idx: u8 = @truncate((crc >> 8) ^ byte);
+        crc = (crc << 8) ^ crc16_table[idx];
     }
     return crc;
 }

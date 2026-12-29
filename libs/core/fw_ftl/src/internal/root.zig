@@ -270,21 +270,10 @@ pub fn putLe32(out: []u8, value: u32) void {
     out[3] = @truncate(value >> 24);
 }
 
-/// `internal_crc32`: CRC-32/ISO-HDLC, bit-by-bit, no lookup table.
-///
-/// The C builds its mask as `0U - (crc & 1U)`, which relies on unsigned wrap;
-/// `-%` keeps that exact shape instead of trapping.
+/// `internal_crc32`: CRC-32/ISO-HDLC (IEEE 802.3, poly 0xEDB88320,
+/// init/xorout 0xFFFFFFFF) backed by std.hash.Crc32 lookup table.
 pub fn crc32(data: []const u8) u32 {
-    var crc: u32 = ck_crc_seed;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u32 = 0;
-        while (bit < ck_bits_per_byte) : (bit += 1) {
-            const mask: u32 = 0 -% (crc & 1);
-            crc = (crc >> 1) ^ (ck_crc_poly & mask);
-        }
-    }
-    return crc ^ ck_crc_seed;
+    return std.hash.Crc32.hash(data);
 }
 
 /// `internal_ranges_overlap`, taking the two bases as integer addresses.

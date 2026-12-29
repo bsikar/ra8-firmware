@@ -612,9 +612,12 @@ fn eraseRange(lba: u32, count: u32) u16 {
 }
 
 fn readBlockPayload(buf: *[core.block_size]u8) u16 {
+    const code = xfer(null, buf, core.block_size);
+    if (code == core.err.ok) return core.err.ok;
+    // Some transports require non-NULL tx or reject bulk reads -- fall back to per-byte.
     for (buf) |*slot| {
-        const code = xferOne(core.token.idle, slot);
-        if (code != core.err.ok) return code;
+        const byte_code = xferOne(core.token.idle, slot);
+        if (byte_code != core.err.ok) return byte_code;
     }
     return core.err.ok;
 }
@@ -2094,6 +2097,22 @@ const driver_tests = struct {
         try testing.expectEqual(@as(usize, 2), card.cs_log.items.len);
         try testing.expect(card.cs_log.items[0]);
         try testing.expect(!card.cs_log.items[1]);
+        // Bulk 512-byte payload transfer keeps SPI xfer calls tiny (<< 512).
+        try testing.expect(card.xfer_calls < 32);
+    }
+
+    test "read_block falls back to per-byte exchange when a bulk read is refused" {
+        var card = Card.init(testing.allocator);
+        defer card.deinit();
+        card.respond = true;
+        card.data_fill = 0xA5;
+        card.fail_bulk_reads = true;
+        openWith(&card, .sdhc, 8);
+
+        var block: [512]u8 = @splat(0);
+        try testing.expectEqual(err_ok, abi.ra8_sdmmc_spi_read_block(2, &block));
+        for (block) |byte| try testing.expectEqual(@as(u8, 0xA5), byte);
+        try testing.expect(card.xfer_calls > 512);
     }
 
     test "read_block reports a CRC mismatch when the trailer disagrees" {

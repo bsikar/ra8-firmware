@@ -12,5 +12,3 @@ see [`libs/README.md`](../README.md) and
 - **NAND FTL (`NandStore`):** Sequential copy-on-write page programming, OOB
   generation commits, dual-slot `BadBlockTable`, pluggable `EccHook` + built-in
   Hamming SEC-DED `SoftwareEcc`, and read-disturb scrubbing.
-- **Handle API (`src/levelx_api.zig`):** `fw_lx_nor_*` / `fw_lx_nand_*`
-  functions over caller-owned arenas.

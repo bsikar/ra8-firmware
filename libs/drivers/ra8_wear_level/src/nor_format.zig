@@ -24,6 +24,36 @@ pub const meta_flag_has_ecc: u32 = 0x0000_0001;
 pub const invalid_block: u32 = 0xFFFF_FFFF;
 pub const invalid_slot: u16 = 0xFFFF;
 
+/// Low-level NOR flash driver interface.
+pub const NorDriver = struct {
+    ctx: ?*anyopaque = null,
+    readFn: *const fn (ctx: ?*anyopaque, byte_offset: u64, dst: []u8) types.Error!void,
+    programFn: *const fn (ctx: ?*anyopaque, byte_offset: u64, src: []const u8) types.Error!void,
+    eraseBlockFn: *const fn (ctx: ?*anyopaque, block: u32) types.Error!void,
+    verifyErasedFn: ?*const fn (ctx: ?*anyopaque, block: u32) types.Error!bool = null,
+
+    pub fn read(self: NorDriver, byte_offset: u64, dst: []u8) types.Error!void {
+        return self.readFn(self.ctx, byte_offset, dst);
+    }
+
+    pub fn program(self: NorDriver, byte_offset: u64, src: []const u8) types.Error!void {
+        return self.programFn(self.ctx, byte_offset, src);
+    }
+
+    pub fn eraseBlock(self: NorDriver, block: u32) types.Error!void {
+        return self.eraseBlockFn(self.ctx, block);
+    }
+};
+
+/// Caller-owned RAM entry for the sector-mapping table or bounded sector cache.
+pub const SectorCacheEntry = struct {
+    logical_sector: u32 = 0,
+    block: u32 = invalid_block,
+    slot: ?u16 = null,
+    valid: bool = false,
+    present: bool = false,
+};
+
 pub const BlockHeader = struct {
     erase_count: u32,
     block_gen: u32,
