@@ -3,7 +3,7 @@
 //!
 //! Build graph for `fw_audio`: the audio facade plus memory and PDM source
 //! backends rooted at `src/root.zig`, plus lossless/lossy codecs, DSP,
-//! music library, and harness suites (`RA8FW-1664`).
+//! and harness suites (`RA8FW-1664`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -66,7 +66,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
 
-    const sub_lanes = [_][]const u8{ "lossless", "lossy", "dsp", "library", "harness" };
+    const sub_lanes = [_][]const u8{ "lossless", "lossy", "dsp", "harness" };
     for (sub_lanes) |lane| {
         const mod_path = b.fmt("src/{s}/root.zig", .{lane});
         const tests_path = b.fmt("tests/{s}/root.zig", .{lane});

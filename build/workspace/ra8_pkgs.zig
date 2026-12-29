@@ -102,6 +102,7 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     const audio_abi_types_mod = pb.depMod("fw_audio", "audio_abi_types");
     const camera_abi_types_mod = pb.depMod("fw_camera", "camera_abi_types");
     const fw_ov5640_mod = pb.depMod("fw_ov5640", "fw_ov5640");
+    const npu_vela_mod = pb.depMod("fw_npu", "npu_vela");
     const mod_imps = &[_]Import{
         .{ .name = "ra8_hal_options", .module = opts_mod },
         .{ .name = "fw_core", .module = fw_core_mod },
@@ -111,6 +112,7 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
         .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
         .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
         .{ .name = "fw_ov5640", .module = fw_ov5640_mod },
+        .{ .name = "npu_vela", .module = npu_vela_mod },
     };
     const arc_imps = mod_imps;
     _ = pb.addModule("ra8_hal", .{

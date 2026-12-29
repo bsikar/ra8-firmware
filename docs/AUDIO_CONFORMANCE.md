@@ -12,7 +12,7 @@
 
 ## 1. Repository & Embedded Hardening Invariants
 
-All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
+All four active `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`,
 `harness`) enforce the repository-wide pure-Zig firmware gates:
 
 | Invariant | Policy | Enforcement |
@@ -63,34 +63,13 @@ Owned across `libs/drivers/fw_audio/src/dsp/` (`RA8FW-1686..1694`) and coordinat
 
 ---
 
-## 4. Music Library Index, Playlists, Cover Art & Audiobook Subsystem
+## 4. Music Library & Metadata Ownership
 
-Owned by `libs/drivers/fw_audio/src/library/` (`RA8FW-1695..1701`):
-
-- **Unified Metadata Normalization (`RA8FW-1696`):** Zero-heap extraction from
-  ID3v2.3/v2.4, VorbisComment (FLAC/Ogg/Opus), and MP4/iTunes `ilst` atoms into
-  one canonical fixed-width `TrackMeta` struct (Title, Artist, Album, AlbumArtist,
-  Genre, Track/Disc numbers, Year, Duration, ReplayGain track/album gain & peak,
-  gapless delay/padding).
-- **CRC-32 Journaled On-Flash Catalog (`RA8FW-1697`):** Incremental music library
-  catalog over a hardware-neutral block/page storage vtable (decoupled from
-  `ra8_wear_level` / `fw_fs`), maintaining deterministic sorted Artist, Album, Track,
-  and Genre lookup tables with atomic journal commit and CRC-32 corruption
-  recovery on power loss.
-- **CUE Sheet Multi-Track Playback (`RA8FW-1698`):** Parses single-file FLAC/WAV
-  `.cue` sheets with `PERFORMER`, `TITLE`, `FILE`, `TRACK`, `PREGAP`, `INDEX 00`,
-  and `INDEX 01` MM:SS:FF (75 frames/sec) offsets into sample-accurate seek ranges.
-- **Playlists & Queue Persistence (`RA8FW-1699`):** M3U, M3U8, and PLS
-  parser/writer plus bounded play-queue persistence (shuffle seed, repeat mode,
-  track index, and resume sample position).
-- **Cover Art Pipeline (`RA8FW-1700`):** Embedded (FLAC `PICTURE`, ID3v2 `APIC`,
-  MP4 `covr`) and folder (`cover.*`, `folder.*`) image sniffing (JPEG/PNG/WebP),
-  bounded-RAM dispatch contract for `fw_imgdec`/`fw_webp`, and LRU thumbnail
-  cache metadata.
-- **Audiobook Engine (`RA8FW-1701`):** Per-book bookmark & chapter-progress
-  persistence, pitch-preserving **WSOLA** (Waveform Similarity Overlap-Add)
-  variable-speed time-scaler (`0.5x` .. `2.5x`, zero heap), and monotonic sleep
-  timer with smooth fade-out hook.
+Unwired `fw_audio/src/library/` (including the bespoke `RA8CAT01` binary catalog)
+was retired from `ra8-firmware`. Product music-library indexing, playlists, and
+metadata management live in downstream consumer firmware (`bsikar/ra8-dap-ereader`)
+using standard formats alongside `fw_audio`'s `lossless`, `lossy`, `dsp`, and
+`harness` lanes.
 
 ---
 

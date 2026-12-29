@@ -10,8 +10,8 @@
 //!   domain mask and minimum epoch).
 //! - Key-ID and artifact SHA-256 revocation lists (constant-time digest checks).
 //! - Monotonic anti-rollback epoch enforcement via `keystore.EpochStore`.
-//! - Comptime structural adapters plugging straight into `fw_os.SignatureVerifier`
-//!   and `fw_os.OtaSignatureVerifier` with zero circular package dependencies.
+//! - Comptime structural adapters plugging straight into signature verifier
+//!   vtables (including `fw_os.OtaSignatureVerifier`) with zero circular package dependencies.
 
 const std = @import("std");
 const Ed25519 = std.crypto.sign.Ed25519;
@@ -399,14 +399,14 @@ pub const ArtifactVerifier = struct {
     }
 };
 
-/// Context binding `ArtifactVerifier` directly to `fw_os.fwapp.SignatureVerifier`.
+/// Context binding `ArtifactVerifier` to any structurally matching `.fwapp` signature verifier vtable.
 pub const FwappVerifierBinding = struct {
     verifier: *const ArtifactVerifier,
     key_id: u32,
     version: u32,
     security_epoch: u32,
 
-    /// Returns any structurally matching `fw_os.SignatureVerifier` vtable.
+    /// Returns any structurally matching signature verifier vtable.
     pub fn bind(self: *const FwappVerifierBinding, comptime TargetVerifier: type) TargetVerifier {
         const Bridge = struct {
             fn onVerify(

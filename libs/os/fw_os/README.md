@@ -77,11 +77,11 @@ const CounterApp = struct {
   pluggable `FontRenderer`, `ModalDialog`/`ToastQueue`/`NotificationTray`,
   `VirtualKeyboard` with layers & validation, `QuickShade` pull-down toggles,
   and page-turn `ListView`/`GridView` layouts with hit-testing & scrollbars).
-- **`os.StateStore`, `os.PowerPolicy`, `os.fwapp`:** CRC-32 double-buffered
-  A/B atomic KV store with torn-write recovery; inactivity dim -> screensaver ->
-  sleep -> deep-sleep wake routing with low-battery nag & thermal auto-dim; and
-  `.fwapp` manifest/signature/capability validation + Cortex-M85 PMSAv8 (32B
-  aligned, strict W^X) MPU region descriptor builder.
+- **`os.StateStore`, `os.PowerPolicy`:** CRC-32 double-buffered
+  A/B atomic KV store with torn-write recovery; and inactivity dim ->
+  screensaver -> sleep -> deep-sleep wake routing with low-battery nag &
+  thermal auto-dim. (Signed `.fwapp` v3 manifest/signature/capability parsing
+  lives in `libs/os/fw_app/`.)
 - **`os.CrashRecovery`, `os.typography`, `os.ipc_transport`:** 256-byte CRC-32
   NOINIT SRAM boot-loop guard & safe-mode recovery shell trigger; zero-heap
   glyph metrics cache, kerning, soft-hyphen word wrap & RTL bidirectional runs;

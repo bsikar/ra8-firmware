@@ -2,10 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `.npub` Vela blob loader over `ra8_npu` (RA8P1).
-//! Pure: parses caller-provided `.npub` buffers and outputs `NpuJob`.
+//! Delegates wire-format header, FNV-1a checksum, and region descriptor
+//! parsing to the single authoritative `NPU1` parser in `fw_npu/src/vela.zig`
+//! (`npu_vela`), adding RA8P1 arena planning, OSPI XIP window checks, and
+//! `NpuJob` pointer wiring.
 
 const mmio_bus = @import("mmio_bus.zig");
 const npu = @import("npu.zig");
+const npub = @import("npu_vela");
 const NpuJob = npu.NpuJob;
 
 pub const ok: u16 = 0;
@@ -16,30 +20,13 @@ pub const out_of_range: u16 = 0x208;
 pub const checksum_mismatch: u16 = 0x502;
 pub const null_ptr: u16 = 0x504;
 
-const blob_magic: u32 = 0x3155_504E;
-const blob_version: u32 = 1;
 pub const word_bytes: u32 = 4;
-pub const header_bytes: u32 = 32;
-pub const region_desc_bytes: u32 = 16;
+pub const header_bytes: u32 = npub.npub_header_bytes;
+pub const region_desc_bytes: u32 = npub.npub_region_desc_bytes;
 pub const arena_align: u32 = 16;
 pub const align_mask: u32 = arena_align - 1;
-
-const word_magic: u32 = 0;
-const word_version: u32 = 1;
-const word_total_bytes: u32 = 2;
-const word_region_count: u32 = 3;
-const word_cmd_offset: u32 = 4;
-const word_cmd_bytes: u32 = 5;
-const word_checksum: u32 = 7;
-
-const rdesc_flags: u32 = 1;
-const rdesc_size: u32 = 2;
-const rdesc_data_offset: u32 = 3;
-const rflag_baked: u32 = 0x1;
-pub const rflag_alias: u32 = 0x2;
-
-const fnv_offset: u32 = 0x811C_9DC5;
-pub const fnv_prime: u32 = 0x0100_0193;
+pub const rflag_alias: u32 = npub.npub_flag_alias;
+pub const fnv_prime: u32 = npub.npub_fnv_prime;
 
 pub const max_models: u32 = 16;
 const xip_ospi_cs0_min: u32 = 0x8000_0000;
@@ -68,139 +55,61 @@ pub const NpuModelTable = extern struct {
     count: u32 = 0,
 };
 
-fn readWord(buf: [*]const u8, byte_off: u32) u32 {
-    return @as(u32, buf[byte_off]) |
-        (@as(u32, buf[byte_off + 1]) << 8) |
-        (@as(u32, buf[byte_off + 2]) << 16) |
-        (@as(u32, buf[byte_off + 3]) << 24);
-}
-
-fn spanOk(offset: u32, size: u32, limit: u32) bool {
-    return size <= limit and offset <= (limit - size);
-}
-
 fn alignUp(cursor: u32) u32 {
     return (cursor + align_mask) & ~align_mask;
 }
 
-const HeaderInfo = struct {
-    total: u32,
-    rcount: u32,
-    coff: u32,
-    cbytes: u32,
-};
-
-fn validate(ops: anytype, p: [*]const u8, blob_bytes: u32, out: *HeaderInfo) u16 {
-    if (blob_bytes < header_bytes) {
-        ops.err("load: buffer smaller than header");
-        return invalid_size;
-    }
-    if (readWord(p, word_magic * word_bytes) != blob_magic) {
-        ops.err("load: bad magic");
-        return invalid_arg;
-    }
-    if (readWord(p, word_version * word_bytes) != blob_version) {
-        ops.err("load: unsupported version");
-        return invalid_arg;
-    }
-    const total = readWord(p, word_total_bytes * word_bytes);
-    if (!spanOk(0, total, blob_bytes)) {
-        ops.err("load: total_bytes exceeds buffer");
-        return out_of_range;
-    }
-    const rcount = readWord(p, word_region_count * word_bytes);
-    if (rcount > npu.region_count) {
-        ops.err("load: too many regions");
-        return invalid_arg;
-    }
-    const coff = readWord(p, word_cmd_offset * word_bytes);
-    const cbytes = readWord(p, word_cmd_bytes * word_bytes);
-    if (cbytes == 0) {
-        ops.err("load: empty command stream");
-        return invalid_size;
-    }
-    if (!spanOk(coff, cbytes, total)) {
-        ops.err("load: command stream outside blob");
-        return out_of_range;
-    }
-    if (!spanOk(header_bytes, rcount * region_desc_bytes, total)) {
-        ops.err("load: region table outside blob");
-        return out_of_range;
-    }
-    var digest = fnv_offset;
-    var i: u32 = header_bytes;
-    while (i < total) : (i += 1) {
-        digest = (digest ^ p[i]) *% fnv_prime;
-    }
-    if (digest != readWord(p, word_checksum * word_bytes)) {
-        ops.err("load: checksum mismatch");
-        return checksum_mismatch;
-    }
-    out.* = .{ .total = total, .rcount = rcount, .coff = coff, .cbytes = cbytes };
-    return ok;
+fn mapNpubError(ops: anytype, err: npub.Error) u16 {
+    return switch (err) {
+        error.TruncatedPayload => blk: {
+            ops.err("load: buffer smaller than header");
+            break :blk invalid_size;
+        },
+        error.EmptyCommandStream => blk: {
+            ops.err("load: empty command stream");
+            break :blk invalid_size;
+        },
+        error.BadNpubMagic => blk: {
+            ops.err("load: bad magic");
+            break :blk invalid_arg;
+        },
+        error.UnsupportedNpubVersion => blk: {
+            ops.err("load: unsupported version");
+            break :blk invalid_arg;
+        },
+        error.InvalidRegionIndex, error.InvalidMetadata, error.UnalignedPayload => blk: {
+            ops.err("load: invalid region or metadata");
+            break :blk invalid_arg;
+        },
+        error.NpubChecksumMismatch => blk: {
+            ops.err("load: checksum mismatch");
+            break :blk checksum_mismatch;
+        },
+        error.NpubOutOfBounds => blk: {
+            ops.err("load: container span outside blob");
+            break :blk out_of_range;
+        },
+        else => invalid_arg,
+    };
 }
 
-fn planArena(ops: anytype, p: [*]const u8, rcount: u32, out_bytes: *u32) u16 {
+fn planArena(ops: anytype, view: *const npub.NpubView, out_bytes: *u32) u16 {
     var used: u32 = 0;
-    var r: u32 = 0;
-    while (r < rcount) : (r += 1) {
-        const desc_off = header_bytes + r * region_desc_bytes;
-        const flags = readWord(p, desc_off + rdesc_flags * word_bytes);
-        if ((flags & (rflag_baked | rflag_alias)) == 0) {
-            const size = readWord(p, desc_off + rdesc_size * word_bytes);
+    for (view.regions[0..view.region_count]) |region| {
+        if (region.baked == null and region.alias_target == null) {
             if (used > (0xFFFF_FFFF - align_mask)) {
                 ops.err("plan: arena cursor alignment overflows");
                 return invalid_size;
             }
             const aligned = alignUp(used);
-            if (size > (0xFFFF_FFFF - aligned)) {
+            if (region.size_bytes > (0xFFFF_FFFF - aligned)) {
                 ops.err("plan: arena requirement exceeds 32 bits");
                 return invalid_size;
             }
-            used = aligned + size;
+            used = aligned + region.size_bytes;
         }
     }
     out_bytes.* = used;
-    return ok;
-}
-
-fn placeAlias(ops: anytype, p: [*]const u8, desc_off: u32, index: u32, flags: u32, job: *const NpuJob, out_base: *u64) u16 {
-    if ((flags & rflag_baked) != 0) {
-        ops.err("load: region is both baked and an alias");
-        return invalid_arg;
-    }
-    const target = readWord(p, desc_off + rdesc_data_offset * word_bytes);
-    if (target >= index) {
-        ops.err("load: alias target is not an earlier region");
-        return invalid_arg;
-    }
-    const size = readWord(p, desc_off + rdesc_size * word_bytes);
-    const target_off = header_bytes + target * region_desc_bytes;
-    const target_size = readWord(p, target_off + rdesc_size * word_bytes);
-    if (size != target_size) {
-        ops.err("load: alias size differs from its target");
-        return invalid_arg;
-    }
-    out_base.* = job.region_base[target];
-    return ok;
-}
-
-fn placeRegion(ops: anytype, p: [*]const u8, total: u32, desc_off: u32, arena: *const NpuArena, used: *u32, out_base: *u64) u16 {
-    const flags = readWord(p, desc_off + rdesc_flags * word_bytes);
-    const size = readWord(p, desc_off + rdesc_size * word_bytes);
-    if ((flags & rflag_baked) != 0) {
-        const data_off = readWord(p, desc_off + rdesc_data_offset * word_bytes);
-        if (!spanOk(data_off, size, total)) {
-            ops.err("load: baked region outside blob");
-            return out_of_range;
-        }
-        out_base.* = @intFromPtr(p + data_off);
-        return ok;
-    }
-    const base_ptr = arena.base orelse return null_ptr;
-    const aligned = alignUp(used.*);
-    out_base.* = @intFromPtr(base_ptr + aligned);
-    used.* = aligned + size;
     return ok;
 }
 
@@ -218,12 +127,10 @@ pub fn load(ops: anytype, blob_opt: ?*const anyopaque, blob_bytes: u32, arena_op
         return null_ptr;
     };
     const p: [*]const u8 = @ptrCast(blob);
-    var info: HeaderInfo = undefined;
-    const val = validate(ops, p, blob_bytes, &info);
-    if (val != ok) return val;
+    const view = npub.parseNpub(p[0..blob_bytes]) catch |e| return mapNpubError(ops, e);
 
     var needed: u32 = 0;
-    const plan = planArena(ops, p, info.rcount, &needed);
+    const plan = planArena(ops, &view, &needed);
     if (plan != ok) return plan;
     if (needed > arena.bytes) {
         ops.err("load: runtime arena smaller than the blob requires");
@@ -232,19 +139,21 @@ pub fn load(ops: anytype, blob_opt: ?*const anyopaque, blob_bytes: u32, arena_op
 
     var job = NpuJob{};
     var used: u32 = 0;
-    var r: u32 = 0;
-    while (r < info.rcount) : (r += 1) {
-        const desc_off = header_bytes + r * region_desc_bytes;
-        const flags = readWord(p, desc_off + rdesc_flags * word_bytes);
-        const rgn = if ((flags & rflag_alias) != 0)
-            placeAlias(ops, p, desc_off, r, flags, &job, &job.region_base[r])
-        else
-            placeRegion(ops, p, info.total, desc_off, arena, &used, &job.region_base[r]);
-        if (rgn != ok) return rgn;
+    for (view.regions[0..view.region_count], 0..) |region, r| {
+        if (region.baked) |baked| {
+            job.region_base[r] = @intFromPtr(baked.ptr);
+        } else if (region.alias_target) |target| {
+            job.region_base[r] = job.region_base[target];
+        } else {
+            const base_ptr = arena.base orelse return null_ptr;
+            const aligned = alignUp(used);
+            job.region_base[r] = @intFromPtr(base_ptr + aligned);
+            used = aligned + region.size_bytes;
+        }
     }
-    job.cmd_stream = p + info.coff;
-    job.cmd_stream_bytes = info.cbytes;
-    job.region_count = @truncate(info.rcount);
+    job.cmd_stream = view.cmd_stream.ptr;
+    job.cmd_stream_bytes = @intCast(view.cmd_stream.len);
+    job.region_count = view.region_count;
     out_job.* = job;
     return ok;
 }
@@ -259,10 +168,8 @@ pub fn arenaBytes(ops: anytype, blob_opt: ?*const anyopaque, blob_bytes: u32, ou
         return null_ptr;
     };
     const p: [*]const u8 = @ptrCast(blob);
-    var info: HeaderInfo = undefined;
-    const val = validate(ops, p, blob_bytes, &info);
-    if (val != ok) return val;
-    return planArena(ops, p, info.rcount, out_bytes);
+    const view = npub.parseNpub(p[0..blob_bytes]) catch |e| return mapNpubError(ops, e);
+    return planArena(ops, &view, out_bytes);
 }
 
 fn validateTable(ops: anytype, table_opt: ?*const NpuModelTable) u16 {
@@ -400,27 +307,21 @@ fn writeWord(buf: []u8, word_idx: u32, val: u32) void {
     std.mem.writeInt(u32, buf[word_idx * 4 ..][0..4], val, .little);
 }
 
-fn fnv1a(bytes: []const u8) u32 {
-    var d = l.fnv_offset;
-    for (bytes) |b| d = (d ^ b) *% l.fnv_prime;
-    return d;
-}
-
 fn buildBlob(buf: []u8) u32 {
     @memset(buf, 0);
     const total: u32 = 88;
-    writeWord(buf, l.word_magic, l.blob_magic);
-    writeWord(buf, l.word_version, l.blob_version);
-    writeWord(buf, l.word_total_bytes, total);
-    writeWord(buf, l.word_region_count, 2);
-    writeWord(buf, l.word_cmd_offset, 80);
-    writeWord(buf, l.word_cmd_bytes, 8);
-    writeWord(buf[32..], l.rdesc_flags, l.rflag_baked);
-    writeWord(buf[32..], l.rdesc_size, 16);
-    writeWord(buf[32..], l.rdesc_data_offset, 64);
-    writeWord(buf[48..], l.rdesc_flags, 0);
-    writeWord(buf[48..], l.rdesc_size, 20);
-    writeWord(buf, l.word_checksum, fnv1a(buf[32..total]));
+    writeWord(buf, 0, npub.npub_magic);
+    writeWord(buf, 1, npub.npub_version);
+    writeWord(buf, 2, total);
+    writeWord(buf, 3, 2);
+    writeWord(buf, 4, 80);
+    writeWord(buf, 5, 8);
+    writeWord(buf[32..], 1, npub.npub_flag_baked);
+    writeWord(buf[32..], 2, 16);
+    writeWord(buf[32..], 3, 64);
+    writeWord(buf[48..], 1, 0);
+    writeWord(buf[48..], 2, 20);
+    writeWord(buf, 7, npub.fnv1a32(buf[32..total]));
     return total;
 }
 

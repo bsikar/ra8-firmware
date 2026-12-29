@@ -127,7 +127,7 @@ test "corpus seed replay handles arbitrary binary/text parser inputs without pan
 
     const fallback_seeds = [_][]const u8{
         "PK\x03\x04\x14\x00", // EPUB/ZIP magic
-        "RABOOK1\x00", // .rabook magic
+        "NPU1\x01\x00\x00\x00", // .npub magic
         "\x89PNG\r\n\x1a\n", // PNG magic
         "RIFF\x00\x00\x00\x00WEBP", // WebP magic
         "AT+GMR\r\nOK\r\n", // AT modem

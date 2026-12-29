@@ -26,7 +26,6 @@ docs/sbom/patches/**/*.patch -whitespace
 *.bin binary
 *.ttf binary
 *.xz binary
-*.rabook binary
 *.thumb binary
 *.epub binary
 *.hex binary

@@ -488,7 +488,7 @@ def _selftest_cap(cases: tuple) -> list[str]:
             # beneath REPO_ROOT. Use a real tracked generator in these local
             # fixtures by substituting its path rather than weakening that rule.
             if "tools/generator.py" in body:
-                tracked = REPO_ROOT / "tools" / "ra8_gen" / "src" / "rabook_parity.zig"
+                tracked = REPO_ROOT / "tools" / "ra8_gen" / "src" / "bluenoise_mask.zig"
                 rewritten = body.replace("tools/generator.py", str(tracked.relative_to(REPO_ROOT)))
                 path.write_bytes(rewritten.encode("utf-8"))
             got = len(over_cap([path]))

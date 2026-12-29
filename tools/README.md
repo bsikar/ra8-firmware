@@ -18,20 +18,17 @@ discovers every `tools/*/build.zig` (driving `just tools::list` and
 `just tools::clean` too), installing binaries under `<tool>/build/bin/`; a
 missing toolchain dependency fails loudly rather than silently skipping.
 
-Multi-module Python tools (`epub_compile`, `mcp`, `vela`) keep entry modules
-in `src/` and tests in `tests/`. Offline translation model/eval tools now live
-in [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
-Single-file scripts (`check_portability.py`) and data/fixture directories stay
-flat. Dependency ownership follows the product domain -- see
-[`apps/shared_libs/README.md`](../apps/shared_libs/README.md) for the rule
-governing content libraries and reserved `tools/<tool>/third_party/` paths.
+Multi-module Python tools (`mcp`, `vela`) keep entry modules in `src/` and
+tests in `tests/`. Offline translation model/eval tools live in
+[`bsikar/fw-translate`](https://github.com/bsikar/fw-translate). Single-file
+scripts (`check_portability.py`) and data/fixture directories stay flat.
 
 ## Categories
 
 | Category | Role & Notes |
 | :--- | :--- |
-| **Emulation smoke** | Unmodified-ELF emulation lives in [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) (pinned in `ci/ci-config.json`); `scripts/emu/smoke.sh` gates every display app and chrome render. |
-| **Image & content builders** | FAT/FAT32/exFAT builders write volumes through `fw_fs` so on-card layout matches target reads. Content compilers produce `.rabook` (`RBKC`), `JOF` tile atlases, MRAM library headers, and offline Ethos-U Vela `.npub` streams (nothing Vela emits is linked into firmware). |
-| **Inspection & MCP** | Native viewers render or headlessly dump compiled documents; `rabook_imagepack` inspects and round-trip verifies first-party containers; [`tools/mcp`](mcp/README.md) exposes repo workflows over stdio MCP. |
-| **Cache benchmarks** | Three host sweeps ([`tools/cache_bench`](cache_bench/README.md)) drive the real `fw_vmem`/`ra8_vsource` firmware stack to measure eviction policy, chunk size, and glyph-atlas sizing. |
+| **Emulation & EIL** | Unmodified-ELF emulation lives in [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) (pinned in `ci/ci-config.json`); `tools/eil_harness` and `tools/ra8_emu_hil` drive emulation smoke and HIL checks. |
+| **Image & asset builders** | `tools/exfat_mkimage` and `tools/mkfontimg` build FAT/exFAT volumes through `fw_fs`; `tools/font_to_c` embeds `.ttf` assets; `tools/ra8_gen` generates SBOM, pinouts, blue-noise masks, and fixtures; `tools/vela` emits offline Ethos-U55 `.npub` streams (nothing Vela emits is linked into firmware). |
+| **Verification & CI** | `tools/ra8_build_checks`, `tools/ra8_ci_tools`, `tools/ra8_size_gates`, `tools/ra8_verify`, `tools/check_rtos_module_relocs`, `tools/firmware_fingerprint`, and `tools/firmware_report` enforce size, relocation, portability, and test gates. |
+| **Flashing & MCP** | `tools/ra8_dfu_tool`, `tools/gen_jlink_w4`, `tools/merge_ihex`, `tools/ra8_dev`, and [`tools/mcp`](mcp/README.md) support flashing, firmware packaging, and stdio MCP workflows. |
 | **Image signing** | Root-of-trust key ceremony and public-key provisioning run via `scripts/secrets/rot_provision.sh` (never hand-run half a ceremony). |

@@ -19,7 +19,5 @@ pub const comic_large_fixture = @import("comic_large_fixture.zig");
 pub const manga_fixture = @import("manga_fixture.zig");
 pub const unarch_xz_fixture = @import("unarch_xz_fixture.zig");
 pub const widget_icons = @import("widget_icons.zig");
-pub const rabook_gray8 = @import("rabook_gray8.zig");
-pub const rabook_parity = @import("rabook_parity.zig");
 pub const atlas_verify = @import("atlas_verify.zig");
 pub const crash_decode = @import("crash_decode.zig");

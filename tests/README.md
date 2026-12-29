@@ -4,8 +4,7 @@ Host-side tests, compiled with the host toolchain and never cross-compiled --
 the target build is the root `build.zig`. `just tests::local::run all` runs them.
 
 `tests/build.zig` and `tests/zig_host/*.zig` register pure-Zig host tests
-under each category's `tests/` or `src/` directory and app-local suites
-under `apps/shared_libs/*/tests/` or `apps/board/stand_alone/*/tests/`.
+under each category's `tests/` or `src/` directory.
 Example-local tests and suites needing special host fakes are defined in
 `tests/zig_host/*.zig`. The runner enforces a shrink-only test count floor
 so a moved directory cannot silently reduce the suite.
@@ -29,7 +28,7 @@ cell of each row below and fails if it drifts from the tree in either direction
 |---|---|
 | `bench/` | Host microbenchmarks under `src/` (`bench_ra8_*.zig`), not correctness tests, each printing a CSV `name,iterations,ns_per_op,MB_per_s` row. |
 | `core/` | Core library unit tests: `fw_core`, memory arenas, ring buffers, math, timestamping, error reporting, and task scheduler tests. |
-| `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `fw_fs/` a gzipped exFAT image, and the unzipped EPUB source trees the rabook parity tests read. |
+| `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `ra8_fs/` a gzipped exFAT image, and `ahem.ttf` font fixtures. |
 | `fuzz/` | Fuzz harnesses under `src/` (`fuzz_*.zig`) and seed corpora under `corpus/`; `scripts/checks/run_fuzz.sh` drives local runs. |
 | `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `ra8_emulator` and compared by `scripts/gen/ereader_golden.py` (invoked via `scripts/emu/smoke.sh ereader_ui`). |
 | `graphics/` | Graphics subsystem and display pipeline unit tests: GLCDC display controller, DRW2D vector accelerator, E-Ink refresh, and pixel format transforms. |

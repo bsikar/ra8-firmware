@@ -28,11 +28,11 @@ and `STYLE_GUIDE.md` before changing shipping code.
 
 ## Subsystems, Formats, and Conformance
 
-- [`READER_FORMATS.md`](READER_FORMATS.md) -- unified e-reader pipeline, formats, typography, tile cache, and `RAD1` dictionary
+- [`READER_FORMATS.md`](READER_FORMATS.md) -- e-reader codecs, typography, storage stack, and out-of-repo format ownership
 - [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md) -- EPUB supported subset and degradation contract
 - [`AUDIO_CONFORMANCE.md`](AUDIO_CONFORMANCE.md) -- pure-Zig `fw_audio` codecs, DSP, `AudioSink` ABI, and HIL plan
 - [`STACK_CONFORMANCE.md`](STACK_CONFORMANCE.md) -- fuzzing, TLS/crypto, TCP/IP, USB, BLE, RTOS, and flash hardening matrix
-- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`JOF`, `RBKC`, `NPU1`, `ROT1`, `NSR1`, `FWAP`, `TRN1`, `TMNT`, `RAD1`)
+- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`NPU1`, `ROT1`, `NSR1`, `FWAP`)
 
 ## Style, Tooling, and Policies
 

@@ -205,14 +205,12 @@ fn mapTier2ForModule(mod: []const u8, suites: *std.StringHashMap(void)) !void {
         try suites.put("test-eil-faults", {});
     }
     if (std.mem.indexOf(u8, base, "epub") != null or
-        std.mem.indexOf(u8, base, "rabook") != null or
         std.mem.indexOf(u8, base, "fs") != null or
         std.mem.indexOf(u8, base, "imgdec") != null or
         std.mem.indexOf(u8, base, "ttf") != null or
         std.mem.indexOf(u8, base, "jpeg") != null or
         std.mem.indexOf(u8, base, "webp") != null or
-        std.mem.indexOf(u8, base, "net") != null or
-        std.mem.indexOf(u8, base, "jof") != null)
+        std.mem.indexOf(u8, base, "net") != null)
     {
         try suites.put("test-fuzz-regress", {});
     }
