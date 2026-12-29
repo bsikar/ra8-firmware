@@ -2,8 +2,9 @@
 
 Zero-dependency pure-Zig freestanding security library for `fw_os` on
 Cortex-M85 (`cpu0`): TrustZone-aware key-slot policy manager, domain-separated
-Ed25519 + SHA-256 `.fwapp` and OTA verifier, and power-loss-safe dual-copy
-CRC-32 + Ed25519 signed boot manifest store.
+Ed25519 + SHA-256 `.fwapp` and OTA verifier, encrypted credential store, audit
+log, device identity, TLS pinning, and sealed backups. A/B boot metadata lives
+in `fw_os.OtaManager`; signed N-image update bundles live in `fw_update`.
 
 ## Modules
 
@@ -15,10 +16,6 @@ CRC-32 + Ed25519 signed boot manifest store.
   (`ArtifactVerifier`, `KeyRing` rotation/retirement, `RevocationList` for keys
   and digests, anti-rollback floor checks, and comptime `FwappVerifierBinding`
   / `OtaVerifierBinding` adapters matching `fw_os`).
-- `src/secure_boot_meta.zig`: Power-loss-safe dual-copy A/B `DualBootMetaStore`
-  and `SignedBootManifest` (CRC-32 + Ed25519 signed over `boot_manifest`
-  domain, layout-compatible with `fw_os.OtaBootMeta` and `fw_os.CrashRecovery`
-  trial-boot rollback).
 - `src/encrypted_store.zig`: Zero-heap XChaCha20-Poly1305 AEAD encrypted
   credential store (`EncryptedSecretStore`) with monotonic nonce + CSPRNG salt,
   AAD binding `(slot, key_handle, epoch, name)`, CRC-32 monotonic persistence,
