@@ -13,21 +13,36 @@ pub const is_armv8m_target: bool =
     builtin.os.tag == .freestanding;
 
 /// Save `PRIMASK` and disable interrupts; returns previous `PRIMASK`.
+///
+/// Armv8-M / ARM AN321 (section 4.6): `isb` after `cpsid i` ensures the
+/// interrupt mask takes effect before subsequent critical-section instructions
+/// execute on pipelined/superscalar cores (Cortex-M85 / Cortex-M33).
 pub fn enterCritical() u32 {
     if (comptime is_armv8m_target) {
-        const saved = asm volatile ("mrs %[r], primask"
+        return asm volatile (
+            \\mrs %[r], primask
+            \\cpsid i
+            \\isb
             : [r] "=r" (-> u32),
-        );
-        asm volatile ("cpsid i" ::: .{ .memory = true });
-        return saved;
+            :
+            : .{ .memory = true });
     }
     return 0;
 }
 
 /// Restore `PRIMASK` returned by `enterCritical()`.
+///
+/// Armv8-M / ARM AN321 (sections 4.6, 4.10): `dsb sy` completes prior
+/// critical-section and `SCB.ICSR` writes before unmasking, and `isb` after
+/// `msr primask` synchronizes the pipeline so a pended `PendSV` is taken
+/// before post-critical-section loads (e.g. `wait_result`) execute on
+/// superscalar cores such as Cortex-M85.
 pub fn exitCritical(saved_primask: u32) void {
     if (comptime is_armv8m_target) {
-        asm volatile ("msr primask, %[s]"
+        asm volatile (
+            \\dsb sy
+            \\msr primask, %[s]
+            \\isb
             :
             : [s] "r" (saved_primask),
             : .{ .memory = true });

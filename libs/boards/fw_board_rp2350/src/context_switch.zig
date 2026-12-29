@@ -114,6 +114,7 @@ pub const Scheduler = struct {
     tasks: [max_tasks]TaskControlBlock = @splat(.{}),
     task_count: usize = 0,
     current_idx: usize = 0,
+    started: bool = false,
     ticks: u64 = 0,
     switches: u64 = 0,
 
@@ -181,9 +182,11 @@ pub const Scheduler = struct {
         return .{ .sp = self.tasks[next].sp, .limit = self.tasks[next].stack_limit };
     }
 
-    /// Return the first task's `(sp, stack_limit)` and mark it running.
+    /// Return the first task's `(sp, stack_limit)` and mark it running once.
+    /// Returns `null` if no tasks exist or the scheduler has already started.
     pub fn startFirst(self: *Scheduler) ?struct { sp: usize, limit: usize } {
-        if (self.task_count == 0) return null;
+        if (self.task_count == 0 or self.started) return null;
+        self.started = true;
         self.current_idx = 0;
         self.tasks[0].state = .running;
         self.tasks[0].run_count += 1;
@@ -232,23 +235,22 @@ pub export fn rp2350SysTickHandler() callconv(.c) void {
 }
 
 /// Bootstrap the first task on RP2350 by setting `PSP = 0` and pending `PendSV`.
+/// `rp2350PendSvSelect(0)` invokes `Scheduler.startFirst()` once and arms `PSPLIM`.
 pub fn startFirstThread() noreturn {
     if (comptime is_cortex_m33) {
-        if (g_active_sched) |sched| {
-            if (sched.startFirst()) |first| {
-                asm volatile ("msr psplim, %[lim]\nisb"
-                    :
-                    : [lim] "r" (first.limit),
-                    : .{ .memory = true });
-            }
-        }
         asm volatile (
+            \\cpsid i
             \\movs r0, #0
             \\msr psp, r0
+            \\msr psplim, r0
+            \\dsb sy
             \\isb
-            \\cpsie i
             ::: .{ .r0 = true, .memory = true });
         pendContextSwitch();
+        asm volatile (
+            \\cpsie i
+            \\isb
+            ::: .{ .memory = true });
     }
     while (true) {
         if (comptime is_cortex_m33) {
@@ -292,13 +294,16 @@ pub export fn rp2350PendSvHandler() callconv(.naked) void {
             \\vstmdbeq r0!, {s16-s31}
             \\stmdb r0!, {r4-r11, lr}
             \\1:
+            \\push {r4, lr}
             \\bl rp2350PendSvSelect
+            \\pop {r4, lr}
             \\cbz r0, 2f
             \\ldmia r0!, {r4-r11, lr}
             \\tst lr, #0x10
             \\it eq
             \\vldmiaeq r0!, {s16-s31}
             \\msr psp, r0
+            \\dsb sy
             \\isb
             \\2:
             \\cpsie i
@@ -351,4 +356,28 @@ test "Scheduler builds Cortex-M33 SavedFrame and round-robins tasks" {
     try std.testing.expectEqual(@as(usize, 0), sched.current_idx);
     try std.testing.expectEqual(first.sp - 16, back_a.sp);
     try std.testing.expectEqual(@as(u64, 2), sched.switches);
+}
+
+test "startFirst and rp2350PendSvSelect guard against double start" {
+    var sched = Scheduler.init();
+    var stack_a: [256]u8 align(8) = @splat(0);
+    var stack_b: [256]u8 align(8) = @splat(0);
+
+    _ = try sched.addTask(&stack_a, 0x1000_0201, 0xA1, 0x1000_0001);
+    _ = try sched.addTask(&stack_b, 0x1000_0301, 0xB2, 0x1000_0001);
+
+    defer g_active_sched = null;
+    g_active_sched = null;
+    try std.testing.expectEqual(@as(usize, 0), rp2350PendSvSelect(0));
+
+    bindScheduler(&sched);
+    const first_sp = rp2350PendSvSelect(0);
+    try std.testing.expect(first_sp != 0);
+    try std.testing.expectEqual(@as(u32, 1), sched.tasks[0].run_count);
+    try std.testing.expectEqual(TaskState.running, sched.tasks[0].state);
+
+    // Duplicate initial PendSV must not double-count run_count or restart task 0.
+    try std.testing.expectEqual(@as(usize, 0), rp2350PendSvSelect(0));
+    try std.testing.expectEqual(@as(u32, 1), sched.tasks[0].run_count);
+    try std.testing.expect(sched.startFirst() == null);
 }
