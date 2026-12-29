@@ -22,7 +22,24 @@ const Ed25519 = std.crypto.sign.Ed25519;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const keystore = @import("keystore.zig");
 const fwapp_verify = @import("fwapp_verify.zig");
-const secure_boot_meta = @import("secure_boot_meta.zig");
+
+/// Firmware semantic version (`8` bytes, structural mirror of `fw_os.SemVer`).
+pub const SemVer = extern struct {
+    major: u16 = 0,
+    minor: u16 = 0,
+    patch: u16 = 0,
+    _pad: u16 = 0,
+
+    pub fn compare(a: SemVer, b: SemVer) std.math.Order {
+        if (a.major != b.major) return std.math.order(a.major, b.major);
+        if (a.minor != b.minor) return std.math.order(a.minor, b.minor);
+        return std.math.order(a.patch, b.patch);
+    }
+
+    pub fn toPackedU32(self: SemVer) u32 {
+        return (@as(u32, self.major) << 16) | (@as(u32, self.minor) << 8) | @as(u32, @truncate(self.patch));
+    }
+};
 
 const manifest_domain = "RA8-OTA-MANIFEST-V1\x00";
 const manifest_magic: [4]u8 = .{ 'R', 'A', '8', 'M' };
@@ -77,7 +94,7 @@ pub const OtaImageTarget = enum(u8) {
 pub const OtaDevicePolicy = struct {
     expected_board_id: u32,
     hardware_rev: u16,
-    current_version: secure_boot_meta.SemVer,
+    current_version: SemVer,
     allow_same_version: bool = false,
     max_image_bytes: u32 = default_max_image_bytes,
 };
@@ -96,7 +113,7 @@ pub const OtaFirmwareManifest = struct {
     board_id: u32 = 0,
     min_hardware_rev: u16 = 1,
     max_hardware_rev: u16 = 0xFFFF,
-    version: secure_boot_meta.SemVer = .{ .major = 0, .minor = 0, .patch = 0 },
+    version: SemVer = .{ .major = 0, .minor = 0, .patch = 0 },
     security_epoch: u32 = 0,
     image_size: u32 = 0,
     image_sha256: [32]u8 = @splat(0),
@@ -169,7 +186,7 @@ pub const OtaFirmwareManifest = struct {
 pub const OtaReceipt = struct {
     target: OtaImageTarget,
     board_id: u32,
-    version: secure_boot_meta.SemVer,
+    version: SemVer,
     security_epoch: u32,
     image_size: u32,
     image_sha256: [32]u8,
@@ -207,7 +224,7 @@ pub const OtaStreamVerifier = struct {
         if (isAllZero(&manifest.image_sha256)) return error.InvalidManifest;
 
         // Fail-closed SemVer downgrade guard.
-        const cmp = compareSemVer(manifest.version, policy.current_version);
+        const cmp = SemVer.compare(manifest.version, policy.current_version);
         if (cmp == .lt or (cmp == .eq and !policy.allow_same_version)) {
             return error.VersionDowngrade;
         }
@@ -344,12 +361,6 @@ fn encodeSigningMessage(buf: *[signing_msg_max_len]u8, m: *const OtaFirmwareMani
     encodeBody(buf[p..][0..OtaFirmwareManifest.signed_body_bytes], m);
     p += OtaFirmwareManifest.signed_body_bytes;
     return buf[0..p];
-}
-
-fn compareSemVer(a: secure_boot_meta.SemVer, b: secure_boot_meta.SemVer) std.math.Order {
-    if (a.major != b.major) return std.math.order(a.major, b.major);
-    if (a.minor != b.minor) return std.math.order(a.minor, b.minor);
-    return std.math.order(a.patch, b.patch);
 }
 
 fn isAllZero(bytes: []const u8) bool {

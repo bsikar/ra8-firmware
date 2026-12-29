@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_os_security`: zero-dependency pure-Zig TrustZone-aware
-//! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier, and
-//! dual-copy CRC-32 + Ed25519-signed boot manifest library.
+//! key-slot policy manager and Ed25519 + SHA-256 `.fwapp` and OTA verifier
+//! library.
 
 const std = @import("std");
 
@@ -29,7 +29,6 @@ pub fn build(b: *std.Build) void {
     const test_roots = [_][]const u8{
         "tests/keystore.zig",
         "tests/fwapp_verify.zig",
-        "tests/secure_boot_meta.zig",
         "tests/phase2_security.zig",
         "tests/phase3_security.zig",
         "tests/phase4_security.zig",

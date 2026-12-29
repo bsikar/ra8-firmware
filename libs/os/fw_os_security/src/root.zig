@@ -3,15 +3,13 @@
 //!
 //! Public umbrella for `fw_os_security`: zero-dependency pure-Zig TrustZone
 //! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier,
-//! dual-copy CRC-32 + Ed25519-signed boot manifest store, XChaCha20-Poly1305
-//! encrypted credential store, SHA-256 hash-chained security audit log,
+//! XChaCha20-Poly1305 encrypted credential store, SHA-256 hash-chained security audit log,
 //! per-unit device identity & attestation, and SPKI SHA-256 TLS pinning.
 
 const std = @import("std");
 
 pub const keystore = @import("keystore.zig");
 pub const fwapp_verify = @import("fwapp_verify.zig");
-pub const secure_boot_meta = @import("secure_boot_meta.zig");
 pub const encrypted_store = @import("encrypted_store.zig");
 pub const audit_log = @import("audit_log.zig");
 pub const device_identity = @import("device_identity.zig");
@@ -42,16 +40,6 @@ pub const ArtifactVerifier = fwapp_verify.ArtifactVerifier;
 pub const FwappVerifierBinding = fwapp_verify.FwappVerifierBinding;
 pub const OtaVerifierBinding = fwapp_verify.OtaVerifierBinding;
 
-pub const BootMetaError = secure_boot_meta.BootMetaError;
-pub const BootCopy = secure_boot_meta.BootCopy;
-pub const OtaSlot = secure_boot_meta.OtaSlot;
-pub const SemVer = secure_boot_meta.SemVer;
-pub const OtaBootMeta = secure_boot_meta.OtaBootMeta;
-pub const SignedBootManifest = secure_boot_meta.SignedBootManifest;
-pub const LoadResult = secure_boot_meta.LoadResult;
-pub const TrialAuditResult = secure_boot_meta.TrialAuditResult;
-pub const DualBootMetaStore = secure_boot_meta.DualBootMetaStore;
-
 pub const SecretStoreError = encrypted_store.SecretStoreError;
 pub const EntropySource = encrypted_store.EntropySource;
 pub const EncryptedEntry = encrypted_store.EncryptedEntry;
@@ -80,6 +68,7 @@ pub const PinEntry = tls_pinning.PinEntry;
 pub const TlsPinTable = tls_pinning.TlsPinTable;
 
 pub const OtaVerifyError = ota_verify.OtaVerifyError;
+pub const SemVer = ota_verify.SemVer;
 pub const OtaImageTarget = ota_verify.OtaImageTarget;
 pub const OtaDevicePolicy = ota_verify.OtaDevicePolicy;
 pub const OtaFirmwareManifest = ota_verify.OtaFirmwareManifest;
@@ -97,7 +86,6 @@ test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(keystore);
     std.testing.refAllDecls(fwapp_verify);
-    std.testing.refAllDecls(secure_boot_meta);
     std.testing.refAllDecls(encrypted_store);
     std.testing.refAllDecls(audit_log);
     std.testing.refAllDecls(device_identity);
