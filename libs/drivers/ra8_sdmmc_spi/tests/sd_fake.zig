@@ -385,7 +385,7 @@ const PinInterface = extern struct {
     output_init: ?*const fn (ctx: ?*anyopaque, pin: u16, init_level: u8) u16,
     input_init: ?*const fn (ctx: ?*anyopaque, pin: u16, pull: u8) u16,
     write: ?*const fn (ctx: ?*anyopaque, pin: u16, lvl: u8) u16,
-    read: ?*const fn (ctx: ?*anyopaque, pin: u16, out_lvl: *u8) u16,
+    read: ?*const fn (ctx: ?*anyopaque, pin: u16, out_lvl: ?*u8) u16,
     toggle: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
     release: ?*const fn (ctx: ?*anyopaque, pin: u16) u16,
     ctx: ?*anyopaque,
@@ -410,9 +410,9 @@ fn pinInputInit(ctx: ?*anyopaque, pin: u16, pull: u8) u16 {
     return err_ok;
 }
 
-fn pinRead(ctx: ?*anyopaque, pin: u16, out_lvl: *u8) u16 {
+fn pinRead(ctx: ?*anyopaque, pin: u16, out_lvl: ?*u8) u16 {
     _ = .{ ctx, pin };
-    out_lvl.* = 0;
+    if (out_lvl) |p| p.* = 0;
     return err_ok;
 }
 

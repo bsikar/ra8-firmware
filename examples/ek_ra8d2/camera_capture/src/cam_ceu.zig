@@ -108,7 +108,7 @@ fn releaseProbePins(count: usize) void {
     const bounded = @min(count, ceu_pins.len);
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..bounded) |i| {
-        _ = pins.release(pins.ctx, ra8Pin(ceu_pins[i].port, ceu_pins[i].pin));
+        _ = pins.release.?(pins.ctx, ra8Pin(ceu_pins[i].port, ceu_pins[i].pin));
     }
 }
 
@@ -116,7 +116,7 @@ fn claimProbePins() u16 {
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..ceu_pins.len) |i| {
         const pin = ra8Pin(ceu_pins[i].port, ceu_pins[i].pin);
-        if (pins.input_init(pins.ctx, pin, ra8_pull_none) != core.err.ok) {
+        if (pins.input_init.?(pins.ctx, pin, ra8_pull_none) != core.err.ok) {
             releaseProbePins(i);
             return gpio_conflict;
         }

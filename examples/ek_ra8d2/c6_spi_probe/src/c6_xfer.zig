@@ -39,7 +39,7 @@ fn fillIdleTx() void {
 
 fn cs(level: u8) void {
     const pins = hal.abi.ra8_pin_interface_default();
-    _ = pins.write(pins.ctx, ra8_board_pmod1_spi_cs, level);
+    _ = pins.write.?(pins.ctx, ra8_board_pmod1_spi_cs, level);
     core.time.delayMs(c6_probe_cs_hold_ms);
 }
 
@@ -135,7 +135,7 @@ pub fn c6_probe_spi_pins_init() u16 {
     err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_copi, ra8_psel_sci_async, "c6probe.copi");
     if (err != ok) return err;
     const pins = hal.abi.ra8_pin_interface_default();
-    return pins.output_init(pins.ctx, ra8_board_pmod1_spi_cs, ra8_level_high);
+    return pins.output_init.?(pins.ctx, ra8_board_pmod1_spi_cs, ra8_level_high);
 }
 
 pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, hs_opt: ?*u8) bool {

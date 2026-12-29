@@ -133,14 +133,14 @@ pub fn ra8_gpio_detach_irq(pin: u16, irq_num: u8) u16 {
 
 // ---- Default pin interface (ra8_pin_interface_t) -----------------------
 
-pub const PinInterface = struct {
-    output_init: *const fn (?*anyopaque, u16, u8) u16,
-    input_init: *const fn (?*anyopaque, u16, u8) u16,
-    write: *const fn (?*anyopaque, u16, u8) u16,
-    read: *const fn (?*anyopaque, u16, ?*u8) u16,
-    toggle: *const fn (?*anyopaque, u16) u16,
-    release: *const fn (?*anyopaque, u16) u16,
-    ctx: ?*anyopaque,
+pub const PinInterface = extern struct {
+    output_init: ?*const fn (?*anyopaque, u16, u8) u16 = null,
+    input_init: ?*const fn (?*anyopaque, u16, u8) u16 = null,
+    write: ?*const fn (?*anyopaque, u16, u8) u16 = null,
+    read: ?*const fn (?*anyopaque, u16, ?*u8) u16 = null,
+    toggle: ?*const fn (?*anyopaque, u16) u16 = null,
+    release: ?*const fn (?*anyopaque, u16) u16 = null,
+    ctx: ?*anyopaque = null,
 };
 
 fn ifOutputInit(_: ?*anyopaque, pin: u16, level: u8) u16 {

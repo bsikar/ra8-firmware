@@ -289,11 +289,11 @@ test "vtable output_init + write" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().output_init(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_low),
+        hal.direct.ra8_pin_interface_default().output_init.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_low),
     );
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().write(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_high),
+        hal.direct.ra8_pin_interface_default().write.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_high),
     );
 }
 
@@ -302,12 +302,12 @@ test "vtable read + toggle" {
     var got: ht.Ra8Level = ht.ra8_level_low;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().read(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, &got),
+        hal.direct.ra8_pin_interface_default().read.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, &got),
     );
     try std.testing.expectEqual(ht.ra8_level_low, got);
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().toggle(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt),
+        hal.direct.ra8_pin_interface_default().toggle.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt),
     );
 }
 

@@ -63,7 +63,7 @@ fn chipSelect(ctx: ?*anyopaque, asserted: bool) u16 {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
         const pin_iface = hal_abi.ra8_pin_interface_default();
         const level: u8 = if (asserted) level_low else level_high;
-        return pin_iface.write(pin_iface.ctx, bus.cs_pin, level);
+        return pin_iface.write.?(pin_iface.ctx, bus.cs_pin, level);
     }
 }
 
@@ -82,7 +82,7 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
             if (r != err.ok) return r;
         }
         const pin_iface = hal_abi.ra8_pin_interface_default();
-        const cs_err = pin_iface.output_init(pin_iface.ctx, pins.cs, level_high);
+        const cs_err = pin_iface.output_init.?(pin_iface.ctx, pins.cs, level_high);
         if (cs_err != err.ok) return cs_err;
 
         const spi_cfg: SciSpiCfg = .{

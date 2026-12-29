@@ -66,16 +66,6 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-const Ra8PinInterface = extern struct {
-    output_init: ?*const fn (?*anyopaque, u16, u8) i32 = null,
-    input_init: ?*const fn (?*anyopaque, u16, u8) i32 = null,
-    write: ?*const fn (?*anyopaque, u16, u8) i32 = null,
-    read: ?*const fn (?*anyopaque, u16, *u8) i32 = null,
-    toggle: ?*const fn (?*anyopaque, u16) i32 = null,
-    release: ?*const fn (?*anyopaque, u16) i32 = null,
-    ctx: ?*anyopaque = null,
-};
-
 const Ra8SpiCfg = extern struct {
     baud_hz: u32 = 0,
     pclka_hz: u32 = 0,
@@ -168,9 +158,7 @@ inline fn ra8_board_led_toggle(led: u8) i32 {
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_now_ms = core.time.ms;
-inline fn ra8_pin_interface_default() *const Ra8PinInterface {
-    return @ptrCast(hal.abi.ra8_pin_interface_default());
-}
+const ra8_pin_interface_default = hal.abi.ra8_pin_interface_default;
 inline fn ra8_spi_init(channel: u8, cfg: *const Ra8SpiCfg) i32 {
     return @intCast(hal.abi.ra8_spi_init(channel, @ptrCast(cfg)));
 }
@@ -279,10 +267,10 @@ fn epBringupCore(out_pclka_hz: *u32) void {
 
 fn epBringupPanelBus(pclka_hz: u32) void {
     const pins = ra8_pin_interface_default();
-    if (pins.output_init.?(pins.ctx, ep_reset_pin, ra8_level_high) != ok) {
+    if (pins.output_init.?(pins.ctx, ep_reset_pin, ra8_level_high) != core.err.ok) {
         epPanicHalt();
     }
-    if (pins.input_init.?(pins.ctx, ep_hrdy_pin, ra8_pull_up) != ok) {
+    if (pins.input_init.?(pins.ctx, ep_hrdy_pin, ra8_pull_up) != core.err.ok) {
         epPanicHalt();
     }
 

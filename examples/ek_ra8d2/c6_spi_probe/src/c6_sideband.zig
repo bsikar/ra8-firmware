@@ -61,7 +61,7 @@ const c6_wire_label = [c6_wire_count + 1][]const u8{
 pub fn c6_probe_sideband_init() u16 {
     const pins = hal.abi.ra8_pin_interface_default();
     for (c6_sideband_pin) |p| {
-        const err = pins.input_init(pins.ctx, p, ra8_pull_none);
+        const err = pins.input_init.?(pins.ctx, p, ra8_pull_none);
         if (err != ok) return err;
     }
     return ok;
@@ -72,7 +72,7 @@ pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) void {
     const pins = hal.abi.ra8_pin_interface_default();
     for (c6_sideband_pin, 0..) |p, i| {
         var level: u8 = ra8_level_low;
-        if (pins.read(pins.ctx, p, &level) != ok) level = ra8_level_low;
+        if (pins.read.?(pins.ctx, p, &level) != ok) level = ra8_level_low;
         out.level[i] = if (level == ra8_level_high) 1 else 0;
     }
 }
@@ -132,21 +132,21 @@ pub fn c6_probe_best(votes_opt: ?[*]const u32, ignore: u8, min_votes: u32) u8 {
 }
 
 fn pullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
-    var err = pins.release(pins.ctx, pin);
-    if (err == ok) err = pins.input_init(pins.ctx, pin, ra8_pull_up);
+    var err = pins.release.?(pins.ctx, pin);
+    if (err == ok) err = pins.input_init.?(pins.ctx, pin, ra8_pull_up);
     var low: u8 = 0;
     if (err == ok) {
         core.time.delayMs(c6_probe_pull_settle_ms);
         for (0..c6_probe_pull_samples) |_| {
             var level: u8 = ra8_level_high;
-            err = pins.read(pins.ctx, pin, &level);
+            err = pins.read.?(pins.ctx, pin, &level);
             if (err != ok) break;
             if (level == ra8_level_low) low += 1;
             core.time.delayMs(c6_probe_pull_settle_ms);
         }
     }
-    const released = pins.release(pins.ctx, pin);
-    const restored = pins.input_init(pins.ctx, pin, ra8_pull_none);
+    const released = pins.release.?(pins.ctx, pin);
+    const restored = pins.input_init.?(pins.ctx, pin, ra8_pull_none);
     if (err == ok) err = if (released != ok) released else restored;
     out_low.* = low;
     return err;
@@ -197,22 +197,22 @@ pub fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, dr_opt: 
 }
 
 fn kickNet(pins: *const Ra8PinInterface, pin: u16, level: u8, out_level: *u8) u16 {
-    var err = pins.output_init(pins.ctx, pin, level);
+    var err = pins.output_init.?(pins.ctx, pin, level);
     if (err != ok) return err;
     core.time.delayMs(c6_probe_cs_hold_ms);
-    err = pins.release(pins.ctx, pin);
+    err = pins.release.?(pins.ctx, pin);
     if (err != ok) return err;
-    err = pins.input_init(pins.ctx, pin, ra8_pull_none);
+    err = pins.input_init.?(pins.ctx, pin, ra8_pull_none);
     if (err != ok) return err;
     core.time.delayMs(c6_probe_cs_hold_ms);
     var sampled: u8 = ra8_level_low;
-    err = pins.read(pins.ctx, pin, &sampled);
+    err = pins.read.?(pins.ctx, pin, &sampled);
     if (err != ok) {
-        _ = pins.release(pins.ctx, pin);
+        _ = pins.release.?(pins.ctx, pin);
         return err;
     }
     out_level.* = if (sampled == ra8_level_high) 1 else 0;
-    return pins.release(pins.ctx, pin);
+    return pins.release.?(pins.ctx, pin);
 }
 
 fn c6_probe_wire_kind(after_high: u8, after_low: u8) u8 {
@@ -254,19 +254,19 @@ pub fn c6_probe_wire_test() void {
 fn csTry(idx: usize, st: *C6ProbeStats) bool {
     const pins = hal.abi.ra8_pin_interface_default();
     const pin = c6_wire_pin[idx];
-    if (pins.output_init(pins.ctx, pin, ra8_level_high) != ok) return false;
+    if (pins.output_init.?(pins.ctx, pin, ra8_level_high) != ok) return false;
     core.time.delayMs(c6_probe_settle_ms);
     var idle = C6SidebandSample{};
     c6_probe_sample_sideband(&idle);
 
-    _ = pins.write(pins.ctx, pin, ra8_level_low);
+    _ = pins.write.?(pins.ctx, pin, ra8_level_low);
     core.time.delayMs(c6_probe_cs_hold_ms);
     var asserted = C6SidebandSample{};
     c6_probe_sample_sideband(&asserted);
 
-    _ = pins.write(pins.ctx, pin, ra8_level_high);
+    _ = pins.write.?(pins.ctx, pin, ra8_level_high);
     core.time.delayMs(c6_probe_settle_ms);
-    _ = pins.release(pins.ctx, pin);
+    _ = pins.release.?(pins.ctx, pin);
 
     var answered = false;
     for (0..c6_sb_count) |i| {
