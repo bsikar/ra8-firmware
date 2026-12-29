@@ -1,0 +1,178 @@
+{
+  "schema_version": "1.0.0",
+  "issue": "RA8FW-2088",
+  "stage": "phase0_locked_spec",
+  "updated_date": "2026-12-29",
+  "purchasing_authorized": false,
+  "target_machine": {
+    "model": "Gaggia Classic E24 (SIN035R)",
+    "mains_voltage_rms_v": 120.0,
+    "mains_freq_hz": 60.0,
+    "branch_circuit_breaker_a": 15.0,
+    "continuous_derating_limit_a": 12.0,
+    "hrc_fuse_rating_a": 15.0,
+    "enclosure_ambient_max_c": 75.0
+  },
+  "mains_loads": {
+    "boiler_heater": {
+      "power_w": 1350.0,
+      "current_rms_a": 11.25,
+      "resistance_ohm": 10.67,
+      "switching_device": "Omron G3NA-220B-UTU DC5-24 (genuine DigiKey chassis SSR)",
+      "series_safety_interlock": "Omron G2RL-1A-E DC5 16A mechanical relay (OPEN in Standby)",
+      "modulation": "full_cycle_bresenham_60hz"
+    },
+    "ulka_ex5_pump": {
+      "power_w": 41.0,
+      "current_rms_a": 0.34,
+      "inductive_power_factor": 0.65,
+      "internal_diode": "1N4007 half-wave",
+      "switching_device": "BTA16-600BW + MOC3052M (600V) + 47R/100nF X2 snubber + V150LA20AP MOV",
+      "modulation": "full_cycle_bresenham_psm"
+    },
+    "three_way_solenoid": {
+      "power_w": 13.5,
+      "current_rms_a": 0.11,
+      "inductive_power_factor": 0.60,
+      "switching_device": "BTA08-600BW + MOC3063M (600V) + 47R/100nF X2 snubber",
+      "modulation": "on_off_brew_valve"
+    }
+  },
+  "selv_psu": {
+    "primary_part": "RECOM RAC15-05SK",
+    "alternate_part": "Mornsun LD15-23B05R2",
+    "safety_standard": "IEC 60335-1 / EN 62368-1",
+    "isolation_kvac": 4.0,
+    "nominal_v": 5.0,
+    "rated_current_a": 3.0,
+    "rated_power_w": 15.0,
+    "thermal_derating_factor_75c": 0.50,
+    "derated_continuous_power_w": 7.5,
+    "no_load_standby_loss_w": 0.10,
+    "efficiency_typical": 0.83,
+    "efficiency_light_load": 0.62
+  },
+  "rails": {
+    "+5V0_SELV": {
+      "source": "selv_psu",
+      "nominal_v": 5.0,
+      "min_v": 4.75,
+      "max_v": 5.25,
+      "max_current_a": 1.50,
+      "notes": "2x derated from 3.0A nameplate for 65-75 degC internal rear enclosure"
+    },
+    "+5V0_HV_EN": {
+      "source": "+5V0_SELV",
+      "regulator": "TPS3823-33DBVR + Si2305CDS P-MOSFET load switch + 10k pull-downs",
+      "nominal_v": 5.0,
+      "min_v": 4.70,
+      "max_v": 5.25,
+      "max_current_a": 0.25,
+      "watchdog_cutoff_max_ms": 200.0,
+      "gated_loads": [
+        "16A safety relay coil (Omron G2RL-1A-E DC5, ~80 mA)",
+        "BOILER_SSR_CTRL input (~15 mA)",
+        "MOC3052M pump optotriac LED (~12 mA)",
+        "MOC3063M solenoid optotriac LED (~12 mA)",
+        "Optional 24V BLDC PWM enable opto-isolator (~10 mA)"
+      ]
+    },
+    "+3V3_MCU": {
+      "source": "+5V0_SELV",
+      "regulator": "TI TPS563201DDCR synchronous buck (3A rated)",
+      "nominal_v": 3.3,
+      "min_v": 3.135,
+      "max_v": 3.465,
+      "max_current_a": 1.50,
+      "efficiency": 0.90,
+      "notes": "Supplies RA8D2, ESP32-C6, MAX31865, GT911, NAU7802 (DNP), TPS3823"
+    },
+    "VBATT_RTC": {
+      "source": "CR2032_3V0_COIN",
+      "nominal_v": 3.0,
+      "min_v": 2.2,
+      "max_v": 3.6,
+      "max_current_a": 0.00001,
+      "notes": "Backs RA8D2 Hardware RTC wake schedule across mains outages"
+    },
+    "LCD_BIAS_RAILS": {
+      "source": "+5V0_SELV",
+      "regulator": "TI TPS65150RGER triple bias + TPS61169 backlight boost",
+      "avdd_v": 10.4,
+      "vgh_v": 16.0,
+      "vgl_v": -7.0,
+      "vcom_v": 3.8,
+      "vgh_minus_vgl_v": 23.0,
+      "vgh_minus_vgl_abs_max_v": 35.0,
+      "backlight_v": 9.6,
+      "backlight_max_ma": 180.0,
+      "backlight_max_w": 1.73,
+      "efficiency": 0.85,
+      "notes": "7.0-inch 1024x600 ER-TFT070-6 parallel TFT bias + LED backlight; disabled in Standby"
+    }
+  },
+  "operating_modes": {
+    "standby_sleep": {
+      "safety_relay_closed": false,
+      "lcd_enabled": false,
+      "max_mains_power_budget_w": 0.50,
+      "selv_loads_w": {
+        "ra8d2_m33_rtc_standby": 0.035,
+        "esp32_c6_light_sleep": 0.045,
+        "tps3823_and_pullups": 0.015,
+        "pressure_and_rtd_idle": 0.025
+      },
+      "psu_efficiency": 0.62,
+      "psu_no_load_w": 0.10,
+      "expected_total_mains_w": 0.294
+    },
+    "preheat": {
+      "safety_relay_closed": true,
+      "lcd_enabled": true,
+      "selv_loads_w": {
+        "ra8d2_m85_m33_active": 0.85,
+        "esp32_c6_wifi_idle": 0.35,
+        "lcd_bias_and_backlight": 2.05,
+        "hv_en_relay_and_ssr": 0.52,
+        "sensors_rtd_pressure": 0.08
+      },
+      "expected_selv_total_w": 3.85
+    },
+    "brew_active": {
+      "safety_relay_closed": true,
+      "lcd_enabled": true,
+      "selv_loads_w": {
+        "ra8d2_m85_m33_active": 0.95,
+        "esp32_c6_wifi_ble_scale": 0.55,
+        "lcd_bias_and_backlight": 2.15,
+        "hv_en_relay_triacs_ssr": 0.65,
+        "sensors_rtd_pressure": 0.09
+      },
+      "expected_selv_total_w": 4.39
+    },
+    "steam_active": {
+      "safety_relay_closed": true,
+      "lcd_enabled": true,
+      "selv_loads_w": {
+        "ra8d2_m85_m33_active": 0.90,
+        "esp32_c6_wifi_idle": 0.35,
+        "lcd_bias_and_backlight": 2.15,
+        "hv_en_relay_triacs_ssr": 0.60,
+        "sensors_rtd_pressure": 0.09
+      },
+      "expected_selv_total_w": 4.09
+    },
+    "wifi_ota_peak": {
+      "safety_relay_closed": false,
+      "lcd_enabled": true,
+      "selv_loads_w": {
+        "ra8d2_m85_m33_ota_mram": 1.15,
+        "esp32_c6_wifi_tx_burst": 1.10,
+        "lcd_bias_and_backlight": 2.15,
+        "hv_en_idle": 0.02,
+        "sensors_rtd_pressure": 0.08
+      },
+      "expected_selv_total_w": 4.50
+    }
+  }
+}
