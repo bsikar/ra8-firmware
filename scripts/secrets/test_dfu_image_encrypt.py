@@ -32,8 +32,6 @@ STAGE_SLOT_SCRIPT = (
     REPO_ROOT
     / "examples"
     / "ek_ra8d2"
-    / "hw_validated"
-    / "hil"
     / "dfu_bootloader"
     / "scripts"
     / "stage_slot_image.py"
@@ -42,7 +40,6 @@ SIGN_AND_MERGE_SCRIPT = (
     REPO_ROOT
     / "examples"
     / "ek_ra8d2"
-    / "hw_pending"
     / "secure_boot_ns_hil"
     / "scripts"
     / "sign_and_merge.py"
