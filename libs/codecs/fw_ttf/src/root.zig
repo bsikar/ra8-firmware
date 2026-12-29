@@ -131,29 +131,29 @@ pub const Font = struct {
         };
     }
 
-    pub inline fn unitsPerEm(self: Font) u16 {
+    pub inline fn unitsPerEm(self: *const Font) u16 {
         return self.head.units_per_em;
     }
 
-    pub inline fn numGlyphs(self: Font) u16 {
+    pub inline fn numGlyphs(self: *const Font) u16 {
         return self.maxp.num_glyphs;
     }
 
-    pub inline fn fontBBox(self: Font) BBox {
+    pub inline fn fontBBox(self: *const Font) BBox {
         return self.head.bbox;
     }
 
-    pub inline fn vMetrics(self: Font) VMetrics {
+    pub inline fn vMetrics(self: *const Font) VMetrics {
         return self.hhea.vmetrics;
     }
 
-    pub inline fn os2Metrics(self: Font) ?Os2Metrics {
+    pub inline fn os2Metrics(self: *const Font) ?Os2Metrics {
         return self.os2;
     }
 
     /// Compute the uniform scale factor so `(ascent - descent)` equals `pixel_height`
     /// (matching `stbtt_ScaleForPixelHeight`).
-    pub fn scaleForPixelHeight(self: Font, pixel_height: f32) f32 {
+    pub fn scaleForPixelHeight(self: *const Font, pixel_height: f32) f32 {
         const span: i32 = @as(i32, self.hhea.vmetrics.ascent) - @as(i32, self.hhea.vmetrics.descent);
         if (span <= 0) return pixel_height / @as(f32, @floatFromInt(self.head.units_per_em));
         return pixel_height / @as(f32, @floatFromInt(span));
@@ -161,17 +161,17 @@ pub const Font = struct {
 
     /// Compute the uniform scale factor mapping `unitsPerEm` to `pixels`
     /// (matching `stbtt_ScaleForMappingEmToPixels`).
-    pub fn scaleForMappingEmToPixels(self: Font, pixels: f32) f32 {
+    pub fn scaleForMappingEmToPixels(self: *const Font, pixels: f32) f32 {
         return pixels / @as(f32, @floatFromInt(self.head.units_per_em));
     }
 
     /// Map Unicode `codepoint` to its glyph index (`0` = `.notdef`).
-    pub fn findGlyphIndex(self: Font, codepoint: u21) u16 {
+    pub fn findGlyphIndex(self: *const Font, codepoint: u21) u16 {
         return self.cmap.findGlyph(codepoint, self.maxp.num_glyphs);
     }
 
     /// Look up horizontal advance width and left side bearing for `glyph_id`.
-    pub fn glyphHMetrics(self: Font, glyph_id: u16) HMetrics {
+    pub fn glyphHMetrics(self: *const Font, glyph_id: u16) HMetrics {
         return sfnt.glyphHMetrics(
             self.hmtx_table,
             self.hhea.number_of_h_metrics,
@@ -181,39 +181,39 @@ pub const Font = struct {
     }
 
     /// Look up horizontal metrics for Unicode `codepoint`.
-    pub fn codepointHMetrics(self: Font, codepoint: u21) HMetrics {
+    pub fn codepointHMetrics(self: *const Font, codepoint: u21) HMetrics {
         return self.glyphHMetrics(self.findGlyphIndex(codepoint));
     }
 
     /// Look up horizontal kerning adjustment in font units for glyph pair `(g1, g2)`.
-    pub fn glyphKernAdvance(self: Font, g1: u16, g2: u16) i16 {
+    pub fn glyphKernAdvance(self: *const Font, g1: u16, g2: u16) i16 {
         return self.kerner.glyphKernAdvance(g1, g2);
     }
 
     /// Look up horizontal kerning adjustment in font units for codepoint pair `(cp1, cp2)`.
-    pub fn codepointKernAdvance(self: Font, cp1: u21, cp2: u21) i16 {
+    pub fn codepointKernAdvance(self: *const Font, cp1: u21, cp2: u21) i16 {
         return self.glyphKernAdvance(self.findGlyphIndex(cp1), self.findGlyphIndex(cp2));
     }
 
     /// Look up full `GPOS` pair positioning adjustment (ValueRecord1 + ValueRecord2)
     /// for glyph pair `(g1, g2)`, with legacy `kern` fallback.
-    pub fn glyphPairPos(self: Font, g1: u16, g2: u16) PairPosition {
+    pub fn glyphPairPos(self: *const Font, g1: u16, g2: u16) PairPosition {
         return self.kerner.glyphPairPos(g1, g2);
     }
 
     /// Look up full `GPOS` pair positioning adjustment for codepoint pair `(cp1, cp2)`.
-    pub fn codepointPairPos(self: Font, cp1: u21, cp2: u21) PairPosition {
+    pub fn codepointPairPos(self: *const Font, cp1: u21, cp2: u21) PairPosition {
         return self.glyphPairPos(self.findGlyphIndex(cp1), self.findGlyphIndex(cp2));
     }
 
     /// Look up vertical kerning adjustment (`GPOS` `"vkrn"` or vertical `kern`) for `(g1, g2)`.
-    pub fn glyphVertKernAdvance(self: Font, g1: u16, g2: u16) i16 {
+    pub fn glyphVertKernAdvance(self: *const Font, g1: u16, g2: u16) i16 {
         return self.kerner.glyphVertKernAdvance(g1, g2);
     }
 
     /// Look up vertical metrics (`advance_height`, `top_side_bearing`) from `vmtx`/`vhea`,
     /// falling back to `units_per_em` when vertical metric tables are absent.
-    pub fn glyphVMetrics(self: Font, glyph_id: u16) GlyphVMetrics {
+    pub fn glyphVMetrics(self: *const Font, glyph_id: u16) GlyphVMetrics {
         if (self.vhea) |vh| {
             if (self.vmtx_table) |vmtx| {
                 return sfnt.glyphVMetrics(vmtx, vh.num_of_long_ver_metrics, self.maxp.num_glyphs, glyph_id, self.head.units_per_em);
@@ -223,32 +223,32 @@ pub const Font = struct {
     }
 
     /// Substitute `glyph_id` using OpenType `GSUB` `vrt2` / `vert` vertical forms.
-    pub fn substituteVerticalGlyph(self: Font, glyph_id: u16, prefer_vrt2: bool) u16 {
+    pub fn substituteVerticalGlyph(self: *const Font, glyph_id: u16, prefer_vrt2: bool) u16 {
         return self.gsub.substituteVertical(glyph_id, prefer_vrt2);
     }
 
     /// Resolve `codepoint` to a glyph ID and apply OpenType `vrt2` / `vert` substitution.
-    pub fn substituteVerticalCodepoint(self: Font, codepoint: u21, prefer_vrt2: bool) u16 {
+    pub fn substituteVerticalCodepoint(self: *const Font, codepoint: u21, prefer_vrt2: bool) u16 {
         return self.gsub.substituteVertical(self.findGlyphIndex(codepoint), prefer_vrt2);
     }
 
     /// Match an OpenType `GSUB` ligature (`liga`/`clig`/`rlig`, optionally `dlig`) at `glyphs[0..]`.
-    pub fn substituteLigature(self: Font, glyphs: []const u16, include_discretionary: bool) ?LigatureMatch {
+    pub fn substituteLigature(self: *const Font, glyphs: []const u16, include_discretionary: bool) ?LigatureMatch {
         return self.gsub.substituteLigature(glyphs, include_discretionary);
     }
 
     /// Apply OpenType `GSUB` ligature substitutions from `in_glyphs` into `out_glyphs` (zero heap).
-    pub fn applyLigatures(self: Font, in_glyphs: []const u16, out_glyphs: []u16, include_discretionary: bool) usize {
+    pub fn applyLigatures(self: *const Font, in_glyphs: []const u16, out_glyphs: []u16, include_discretionary: bool) usize {
         return self.gsub.applyLigatures(in_glyphs, out_glyphs, include_discretionary);
     }
 
     /// Apply OpenType `GSUB` `vrt2` / `vert` substitutions to `glyphs` in-place.
-    pub fn applyVerticalGlyphs(self: Font, glyphs: []u16, prefer_vrt2: bool) void {
+    pub fn applyVerticalGlyphs(self: *const Font, glyphs: []u16, prefer_vrt2: bool) void {
         self.gsub.applyVertical(glyphs, prefer_vrt2);
     }
 
     /// Read the font-unit bounding box for `glyph_id` (`null` for empty glyphs).
-    pub fn glyphBox(self: Font, glyph_id: u16) Error!?BBox {
+    pub fn glyphBox(self: *const Font, glyph_id: u16) Error!?BBox {
         return glyf.glyphBox(
             self.glyf_table,
             self.loca_table,
@@ -259,14 +259,14 @@ pub const Font = struct {
     }
 
     /// Read the font-unit bounding box for Unicode `codepoint`.
-    pub fn codepointBox(self: Font, codepoint: u21) Error!?BBox {
+    pub fn codepointBox(self: *const Font, codepoint: u21) Error!?BBox {
         return self.glyphBox(self.findGlyphIndex(codepoint));
     }
 
     /// Compute the integer pixel bitmap box for `glyph_id` at `(scale_x, scale_y)`
     /// with sub-pixel offset `(shift_x, shift_y)`.
     pub fn glyphBitmapBoxSubpixel(
-        self: Font,
+        self: *const Font,
         glyph_id: u16,
         scale_x: f32,
         scale_y: f32,
@@ -297,12 +297,12 @@ pub const Font = struct {
         };
     }
 
-    pub fn glyphBitmapBox(self: Font, glyph_id: u16, scale_x: f32, scale_y: f32) Error!BitmapBox {
+    pub fn glyphBitmapBox(self: *const Font, glyph_id: u16, scale_x: f32, scale_y: f32) Error!BitmapBox {
         return self.glyphBitmapBoxSubpixel(glyph_id, scale_x, scale_y, 0.0, 0.0);
     }
 
     pub fn codepointBitmapBoxSubpixel(
-        self: Font,
+        self: *const Font,
         codepoint: u21,
         scale_x: f32,
         scale_y: f32,
@@ -312,12 +312,12 @@ pub const Font = struct {
         return self.glyphBitmapBoxSubpixel(self.findGlyphIndex(codepoint), scale_x, scale_y, shift_x, shift_y);
     }
 
-    pub fn codepointBitmapBox(self: Font, codepoint: u21, scale_x: f32, scale_y: f32) Error!BitmapBox {
+    pub fn codepointBitmapBox(self: *const Font, codepoint: u21, scale_x: f32, scale_y: f32) Error!BitmapBox {
         return self.glyphBitmapBox(self.findGlyphIndex(codepoint), scale_x, scale_y);
     }
 
     /// Decode a glyph's raw outline vertices (font coordinates) into `scratch`.
-    pub fn decodeGlyphOutline(self: Font, glyph_id: u16, scratch: *Scratch) Error![]const Vertex {
+    pub fn decodeGlyphOutline(self: *const Font, glyph_id: u16, scratch: *Scratch) Error![]const Vertex {
         return glyf.decodeOutline(
             self.glyf_table,
             self.loca_table,
@@ -331,7 +331,7 @@ pub const Font = struct {
     /// Rasterize `glyph_id` into caller-supplied 8-bit grayscale buffer `out`
     /// (`width x height`, row `stride >= width`). Restores `scratch` before returning.
     pub fn makeGlyphBitmapSubpixel(
-        self: Font,
+        self: *const Font,
         glyph_id: u16,
         scale_x: f32,
         scale_y: f32,
@@ -369,7 +369,7 @@ pub const Font = struct {
     }
 
     pub fn makeGlyphBitmap(
-        self: Font,
+        self: *const Font,
         glyph_id: u16,
         scale_x: f32,
         scale_y: f32,
@@ -383,7 +383,7 @@ pub const Font = struct {
     }
 
     pub fn makeCodepointBitmapSubpixel(
-        self: Font,
+        self: *const Font,
         codepoint: u21,
         scale_x: f32,
         scale_y: f32,
@@ -408,7 +408,7 @@ pub const Font = struct {
     }
 
     pub fn makeCodepointBitmap(
-        self: Font,
+        self: *const Font,
         codepoint: u21,
         scale_x: f32,
         scale_y: f32,
@@ -423,7 +423,7 @@ pub const Font = struct {
 
     /// Rasterize `glyph_id` into caller-supplied 1-bit packed monochrome buffer `out`.
     pub fn makeGlyphBitmapMono1(
-        self: Font,
+        self: *const Font,
         glyph_id: u16,
         scale_x: f32,
         scale_y: f32,
@@ -462,7 +462,7 @@ pub const Font = struct {
     }
 
     pub fn makeCodepointBitmapMono1(
-        self: Font,
+        self: *const Font,
         codepoint: u21,
         scale_x: f32,
         scale_y: f32,
@@ -1930,7 +1930,7 @@ test "golden Literata-Regular.ttf and RA8UISans-Regular.ttf: OpenType GPOS PairP
 
 // ---- Inlined from tests/fuzz.zig ----
 
-fn exerciseParsedFont(font: ttf.Font, scratch_buf: []u8) void {
+fn exerciseParsedFont(font: *const ttf.Font, scratch_buf: []u8) void {
     var s = ttf.Scratch.init(scratch_buf);
     const scale = font.scaleForPixelHeight(16.0);
     if (!std.math.isFinite(scale) or scale <= 0.0 or scale > 10.0) return;
@@ -1981,7 +1981,7 @@ test "fuzz random arbitrary blobs never panic" {
         _ = ttf.getNumberOfFonts(blob[0..len]);
         _ = ttf.sfntDirInBounds(blob[0..len], 0);
         if (ttf.Font.init(blob[0..len])) |font| {
-            exerciseParsedFont(font, &scratch_buf);
+            exerciseParsedFont(&font, &scratch_buf);
         } else |_| {}
     }
 }
@@ -1994,14 +1994,14 @@ test "fuzz truncation sweep across real fonts never panics" {
         const len = @min(cut, ahem_ttf.len);
         _ = ttf.sfntDirInBounds(ahem_ttf[0..len], 0);
         if (ttf.Font.init(ahem_ttf[0..len])) |font| {
-            exerciseParsedFont(font, &scratch_buf);
+            exerciseParsedFont(&font, &scratch_buf);
         } else |_| {}
     }
     var pos: usize = 256;
     while (pos < ahem_ttf.len) : (pos += 137) {
         _ = ttf.sfntDirInBounds(ahem_ttf[0..pos], 0);
         if (ttf.Font.init(ahem_ttf[0..pos])) |font| {
-            exerciseParsedFont(font, &scratch_buf);
+            exerciseParsedFont(&font, &scratch_buf);
         } else |_| {}
     }
 
@@ -2010,7 +2010,7 @@ test "fuzz truncation sweep across real fonts never panics" {
     while (pos < literata_latin1_ttf.len) : (pos += 293) {
         _ = ttf.sfntDirInBounds(literata_latin1_ttf[0..pos], 0);
         if (ttf.Font.init(literata_latin1_ttf[0..pos])) |font| {
-            exerciseParsedFont(font, &scratch_buf);
+            exerciseParsedFont(&font, &scratch_buf);
         } else |_| {}
     }
 }
@@ -2033,7 +2033,7 @@ test "fuzz byte-mutation of real fonts never panics or escapes bounded scratch" 
         }
         _ = ttf.sfntDirInBounds(buf, 0);
         if (ttf.Font.init(buf)) |font| {
-            exerciseParsedFont(font, &scratch_buf);
+            exerciseParsedFont(&font, &scratch_buf);
         } else |_| {}
     }
 }

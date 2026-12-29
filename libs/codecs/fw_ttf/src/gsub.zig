@@ -51,16 +51,16 @@ pub const Gsub = struct {
         return self;
     }
 
-    pub inline fn hasLigatures(self: Gsub) bool {
+    pub inline fn hasLigatures(self: *const Gsub) bool {
         return self.liga_count > 0 or self.dlig_count > 0;
     }
 
-    pub inline fn hasVertical(self: Gsub) bool {
+    pub inline fn hasVertical(self: *const Gsub) bool {
         return self.vert_count > 0 or self.vrt2_count > 0;
     }
 
     /// Return true if `feature_tag` appears in the `GSUB` FeatureList.
-    pub fn hasFeature(self: Gsub, feature_tag: u32) bool {
+    pub fn hasFeature(self: *const Gsub, feature_tag: u32) bool {
         const gsub = self.table orelse return false;
         if (gsub.len < 10) return false;
         const rd = Reader.init(gsub);
@@ -81,7 +81,7 @@ pub const Gsub = struct {
     /// Substitute a single glyph for vertical writing mode (`vrt2` / `vert`).
     /// When `prefer_vrt2` is true, tries `vrt2` first and falls back to `vert`.
     /// Returns the original `glyph_id` when no substitution applies.
-    pub fn substituteVertical(self: Gsub, glyph_id: u16, prefer_vrt2: bool) u16 {
+    pub fn substituteVertical(self: *const Gsub, glyph_id: u16, prefer_vrt2: bool) u16 {
         const gsub = self.table orelse return glyph_id;
         if (prefer_vrt2 and self.vrt2_count > 0) {
             if (applySingleLookupList(gsub, self.lookup_list_off, self.vrt2_lookups[0..self.vrt2_count], glyph_id)) |sub| {
@@ -103,7 +103,7 @@ pub const Gsub = struct {
 
     /// Match a ligature starting at `glyphs[0]` using standard (`liga`/`clig`/`rlig`)
     /// lookups and optionally discretionary (`dlig`) lookups.
-    pub fn substituteLigature(self: Gsub, glyphs: []const u16, include_discretionary: bool) ?LigatureMatch {
+    pub fn substituteLigature(self: *const Gsub, glyphs: []const u16, include_discretionary: bool) ?LigatureMatch {
         const gsub = self.table orelse return null;
         if (glyphs.len < 2) return null;
         if (self.liga_count > 0) {
@@ -122,7 +122,7 @@ pub const Gsub = struct {
     /// Apply ligature substitutions across `in_glyphs` into caller buffer `out_glyphs`.
     /// Safe for in-place operation (`out_glyphs.ptr == in_glyphs.ptr`) because
     /// every ligature shrinks (`consumed >= 2`, writes 1 glyph). Returns written length.
-    pub fn applyLigatures(self: Gsub, in_glyphs: []const u16, out_glyphs: []u16, include_discretionary: bool) usize {
+    pub fn applyLigatures(self: *const Gsub, in_glyphs: []const u16, out_glyphs: []u16, include_discretionary: bool) usize {
         var src: usize = 0;
         var dst: usize = 0;
         while (src < in_glyphs.len and dst < out_glyphs.len) {
@@ -140,7 +140,7 @@ pub const Gsub = struct {
     }
 
     /// Substitute every glyph in `glyphs` in-place using `vrt2`/`vert`.
-    pub fn applyVertical(self: Gsub, glyphs: []u16, prefer_vrt2: bool) void {
+    pub fn applyVertical(self: *const Gsub, glyphs: []u16, prefer_vrt2: bool) void {
         if (!self.hasVertical()) return;
         for (glyphs) |*g| {
             g.* = self.substituteVertical(g.*, prefer_vrt2);

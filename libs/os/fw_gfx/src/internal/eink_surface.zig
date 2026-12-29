@@ -41,6 +41,15 @@ pub fn colorLuma(color: u32) u8 {
     return @truncate(((77 * r) + (150 * g) + (29 * b)) >> 8);
 }
 
+inline fn div255Round(v: u32) u8 {
+    const t = v + 128;
+    return @truncate((t + (t >> 8)) >> 8);
+}
+
+inline fn rgbLuma(r: u32, g: u32, b: u32) u8 {
+    return @truncate(((77 * r) + (150 * g) + (29 * b)) >> 8);
+}
+
 /// Caller-backed packed gray4 e-ink framebuffer with blue-noise dithering.
 pub const EinkSurface = struct {
     width: u32,
@@ -154,10 +163,33 @@ pub const EinkSurface = struct {
         const top: u32 = colorLuma(color);
         const bottom: u32 = self.gray8At(px, py);
         const a: u32 = alpha;
-        const mixed: u8 = @truncate((top * a + bottom * (255 - a) + 127) / 255);
+        const mixed = div255Round(top * a + bottom * (255 - a));
         const thr = dither.thresholdAt(x, y);
         const level: u4 = @intCast(dither.quantiseAny(self.tone_map, mixed, thr));
         self.writeNibble(px, py, level);
+    }
+
+    inline fn blendRowPixel(
+        tone_map: ?*const tone.Map,
+        dst_row: []u8,
+        mask_row: *const [dither.dither.mask_dim]u8,
+        px: u32,
+        top: u32,
+        a: u32,
+        inv_a: u32,
+    ) void {
+        const byte_idx = px >> 1;
+        const old = dst_row[byte_idx];
+        const nib: u32 = if ((px & 1) == 0) old >> 4 else old & 0x0F;
+        const bottom: u32 = (nib << 4) | nib;
+        const mixed = div255Round(top * a + bottom * inv_a);
+        const thr = mask_row[px & dither.dither.mask_index_mask];
+        const level: u8 = dither.quantiseAny(tone_map, mixed, thr);
+        if ((px & 1) == 0) {
+            dst_row[byte_idx] = (old & 0x0F) | (level << 4);
+        } else {
+            dst_row[byte_idx] = (old & 0xF0) | level;
+        }
     }
 
     /// Fill `rect` inside the current clip using blue-noise ordered dithering.
@@ -165,13 +197,76 @@ pub const EinkSurface = struct {
         const area = self.clip().intersect(rect);
         if (area.w == 0 or area.h == 0) return;
         const luma = colorLuma(color);
-        var y = area.y;
-        while (y < area.y + area.h) : (y += 1) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += 1) {
-                const thr = dither.thresholdAt(x, y);
-                const level: u4 = @intCast(dither.quantiseAny(self.tone_map, luma, thr));
-                self.writeNibble(@intCast(x), @intCast(y), level);
+        const x0: u32 = @intCast(area.x);
+        const y0: u32 = @intCast(area.y);
+        const w: u32 = @intCast(area.w);
+        const h: u32 = @intCast(area.h);
+        const x1: u32 = x0 + w;
+        const stride: usize = self.stride_bytes;
+
+        const base_level: u8 = if (self.tone_map) |map| map.level[luma] else luma / dither.dither.step;
+        const up_thr: u16 = if (self.tone_map) |map|
+            map.up_threshold[luma]
+        else blk: {
+            const rem: u32 = luma - (base_level * dither.dither.step);
+            if (rem == 0) break :blk 0;
+            break :blk @intCast(((rem * dither.dither.byte_levels) + dither.dither.step - 1) / dither.dither.step);
+        };
+
+        // Constant-level fast path (solid black, solid white, and any exact tone knot).
+        if (up_thr == 0 or (up_thr > 255 and base_level < dither.dither.max_level)) {
+            const lvl: u8 = if (up_thr == 0) base_level else base_level + 1;
+            const packed_byte: u8 = (lvl << 4) | lvl;
+            if (x0 == 0 and w == self.width and (self.width & 1) == 0 and stride == packedRowBytes(self.width)) {
+                @memset(self.pixels[@as(usize, y0) * stride ..][0 .. @as(usize, h) * stride], packed_byte);
+                return;
+            }
+            const hi_lvl: u8 = lvl << 4;
+            var row_i: u32 = 0;
+            while (row_i < h) : (row_i += 1) {
+                const dst_row = self.pixels[@as(usize, y0 + row_i) * stride ..];
+                var cur = x0;
+                if ((cur & 1) == 1) {
+                    const b = cur >> 1;
+                    dst_row[b] = (dst_row[b] & 0xF0) | lvl;
+                    cur += 1;
+                }
+                const pairs = (x1 - cur) >> 1;
+                if (pairs > 0) {
+                    @memset(dst_row[cur >> 1 ..][0..pairs], packed_byte);
+                    cur += pairs * 2;
+                }
+                if (cur < x1) {
+                    const b = cur >> 1;
+                    dst_row[b] = (dst_row[b] & 0x0F) | hi_lvl;
+                }
+            }
+            return;
+        }
+
+        // Dithered fill with hoisted base/up_thr and byte-pair writes.
+        const mask_mask = dither.dither.mask_index_mask;
+        var row_i: u32 = 0;
+        while (row_i < h) : (row_i += 1) {
+            const py = y0 + row_i;
+            const dst_row = self.pixels[@as(usize, py) * stride ..];
+            const mask_row = dither.mask[(py & mask_mask) * dither.dither.mask_dim ..][0..dither.dither.mask_dim];
+            var cur = x0;
+            if ((cur & 1) == 1) {
+                const b = cur >> 1;
+                const lvl: u8 = base_level + @intFromBool(@as(u16, mask_row[cur & mask_mask]) < up_thr);
+                dst_row[b] = (dst_row[b] & 0xF0) | lvl;
+                cur += 1;
+            }
+            while (cur + 1 < x1) : (cur += 2) {
+                const hi: u8 = base_level + @intFromBool(@as(u16, mask_row[cur & mask_mask]) < up_thr);
+                const lo: u8 = base_level + @intFromBool(@as(u16, mask_row[(cur + 1) & mask_mask]) < up_thr);
+                dst_row[cur >> 1] = (hi << 4) | lo;
+            }
+            if (cur < x1) {
+                const b = cur >> 1;
+                const lvl: u8 = base_level + @intFromBool(@as(u16, mask_row[cur & mask_mask]) < up_thr);
+                dst_row[b] = (dst_row[b] & 0x0F) | (lvl << 4);
             }
         }
     }
@@ -182,11 +277,42 @@ pub const EinkSurface = struct {
         if (alpha == 0) return;
         const area = self.clip().intersect(rect);
         if (area.w == 0 or area.h == 0) return;
-        var y = area.y;
-        while (y < area.y + area.h) : (y += 1) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += 1) {
-                self.blend(x, y, color, alpha);
+
+        const x0: u32 = @intCast(area.x);
+        const y0: u32 = @intCast(area.y);
+        const x1: u32 = x0 + @as(u32, @intCast(area.w));
+        const h: u32 = @intCast(area.h);
+        const stride: usize = self.stride_bytes;
+        const top: u32 = colorLuma(color);
+        const a: u32 = alpha;
+        const inv_a: u32 = 255 - a;
+        const top_term: u32 = top * a;
+        const tone_map = self.tone_map;
+        const mask_mask = dither.dither.mask_index_mask;
+
+        var row_i: u32 = 0;
+        while (row_i < h) : (row_i += 1) {
+            const py = y0 + row_i;
+            const dst_row = self.pixels[@as(usize, py) * stride ..];
+            const mask_row = dither.mask[(py & mask_mask) * dither.dither.mask_dim ..][0..dither.dither.mask_dim];
+            var cur = x0;
+            if ((cur & 1) == 1) {
+                blendRowPixel(tone_map, dst_row, mask_row, cur, top, a, inv_a);
+                cur += 1;
+            }
+            while (cur + 1 < x1) : (cur += 2) {
+                const b = cur >> 1;
+                const old = dst_row[b];
+                const bot0: u32 = ((@as(u32, old >> 4) << 4) | @as(u32, old >> 4));
+                const bot1: u32 = ((@as(u32, old & 0x0F) << 4) | @as(u32, old & 0x0F));
+                const m0 = div255Round(top_term + bot0 * inv_a);
+                const m1 = div255Round(top_term + bot1 * inv_a);
+                const hi: u8 = dither.quantiseAny(tone_map, m0, mask_row[cur & mask_mask]);
+                const lo: u8 = dither.quantiseAny(tone_map, m1, mask_row[(cur + 1) & mask_mask]);
+                dst_row[b] = (hi << 4) | lo;
+            }
+            if (cur < x1) {
+                blendRowPixel(tone_map, dst_row, mask_row, cur, top, a, inv_a);
             }
         }
     }
@@ -199,37 +325,193 @@ pub const EinkSurface = struct {
     /// Blit packed gray4 (high nibble first) source pixels into `rect`, clipped.
     pub fn blitGray4(self: *EinkSurface, rect: Rect, src_pixels: []const u8, src_stride: usize) void {
         const area = self.clip().intersect(rect);
-        var y = area.y;
-        while (y < area.y + area.h) : (y += 1) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
-                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
-                const row_off = std.math.mul(usize, sy, src_stride) catch continue;
-                const idx = std.math.add(usize, row_off, sx / dither.dither.ppb) catch continue;
-                if (idx >= src_pixels.len) continue;
-                const packed_byte = src_pixels[idx];
-                const nibble: u4 = @truncate(if ((sx & 1) == 0) packed_byte >> dither.dither.nib_shift else packed_byte);
-                self.writeNibble(@intCast(x), @intCast(y), nibble);
+        if (area.w == 0 or area.h == 0) return;
+
+        const w: usize = @intCast(area.w);
+        const h: usize = @intCast(area.h);
+        const sx0: usize = @intCast(@as(i64, area.x) - @as(i64, rect.x));
+        const sy0: usize = @intCast(@as(i64, area.y) - @as(i64, rect.y));
+        const dx0: usize = @intCast(area.x);
+        const dy0: usize = @intCast(area.y);
+        const dst_stride: usize = self.stride_bytes;
+        const src_odd: usize = sx0 & 1;
+        const dst_odd: usize = dx0 & 1;
+        const max_src_bytes: usize = (src_odd + w + 1) >> 1;
+
+        var row: usize = 0;
+        while (row < h) : (row += 1) {
+            const row_off = std.math.mul(usize, sy0 + row, src_stride) catch continue;
+            const s_start = std.math.add(usize, row_off, sx0 >> 1) catch continue;
+            if (s_start >= src_pixels.len) continue;
+            const usable_bytes = @min(src_pixels.len - s_start, max_src_bytes);
+            const count = @min(w, usable_bytes * 2 - src_odd);
+            if (count == 0) continue;
+
+            const dst_row = self.pixels[(dy0 + row) * dst_stride ..];
+            var d_byte = dx0 >> 1;
+            var s_byte = s_start;
+            var rem = count;
+
+            if (src_odd == dst_odd) {
+                if (dst_odd == 1) {
+                    dst_row[d_byte] = (dst_row[d_byte] & 0xF0) | (src_pixels[s_byte] & 0x0F);
+                    d_byte += 1;
+                    s_byte += 1;
+                    rem -= 1;
+                }
+                const full_bytes = rem >> 1;
+                if (full_bytes > 0) {
+                    @memcpy(dst_row[d_byte..][0..full_bytes], src_pixels[s_byte..][0..full_bytes]);
+                    d_byte += full_bytes;
+                    s_byte += full_bytes;
+                }
+                if ((rem & 1) == 1) {
+                    dst_row[d_byte] = (dst_row[d_byte] & 0x0F) | (src_pixels[s_byte] & 0xF0);
+                }
+            } else {
+                if (dst_odd == 1) {
+                    // dst starts at odd pixel (low nibble); src starts at even pixel (high nibble).
+                    dst_row[d_byte] = (dst_row[d_byte] & 0xF0) | (src_pixels[s_byte] >> 4);
+                    d_byte += 1;
+                    rem -= 1;
+                }
+                // Now dst is byte-aligned (even pixel) and src is at odd pixel (low nibble of s_byte).
+                var full_bytes = rem >> 1;
+                while (full_bytes > 0) : ({
+                    full_bytes -= 1;
+                    d_byte += 1;
+                    s_byte += 1;
+                }) {
+                    dst_row[d_byte] = (src_pixels[s_byte] << 4) | (src_pixels[s_byte + 1] >> 4);
+                }
+                if ((rem & 1) == 1) {
+                    dst_row[d_byte] = (dst_row[d_byte] & 0x0F) | (src_pixels[s_byte] << 4);
+                }
             }
         }
+    }
+
+    inline fn writeOpaqueDitheredRow(
+        tone_map: ?*const tone.Map,
+        dst_row: []u8,
+        mask_row: *const [dither.dither.mask_dim]u8,
+        dx0: u32,
+        count: usize,
+        src_row: []const u8,
+        comptime format: Format,
+    ) void {
+        const mask_mask = dither.dither.mask_index_mask;
+        const bpp = comptime format.bytes();
+        var i: usize = 0;
+        var off: usize = 0;
+        var px: u32 = dx0;
+
+        if ((px & 1) == 1 and i < count) {
+            const luma = readOpaqueLuma(src_row, off, format);
+            const lvl: u8 = dither.quantiseAny(tone_map, luma, mask_row[px & mask_mask]);
+            const b = px >> 1;
+            dst_row[b] = (dst_row[b] & 0xF0) | lvl;
+            i += 1;
+            off += bpp;
+            px += 1;
+        }
+        while (i + 1 < count) : ({
+            i += 2;
+            off += bpp * 2;
+            px += 2;
+        }) {
+            const l0 = readOpaqueLuma(src_row, off, format);
+            const l1 = readOpaqueLuma(src_row, off + bpp, format);
+            const hi: u8 = dither.quantiseAny(tone_map, l0, mask_row[px & mask_mask]);
+            const lo: u8 = dither.quantiseAny(tone_map, l1, mask_row[(px + 1) & mask_mask]);
+            dst_row[px >> 1] = (hi << 4) | lo;
+        }
+        if (i < count) {
+            const luma = readOpaqueLuma(src_row, off, format);
+            const lvl: u8 = dither.quantiseAny(tone_map, luma, mask_row[px & mask_mask]);
+            const b = px >> 1;
+            dst_row[b] = (dst_row[b] & 0x0F) | (lvl << 4);
+        }
+    }
+
+    inline fn readOpaqueLuma(src_row: []const u8, off: usize, comptime format: Format) u8 {
+        return switch (format) {
+            .gray8 => src_row[off],
+            .rgb565 => colorLuma(blit_formats.widen565(@as(u16, src_row[off]) | (@as(u16, src_row[off + 1]) << 8))),
+            .rgb888 => rgbLuma(src_row[off + 2], src_row[off + 1], src_row[off]),
+            .argb8888 => unreachable,
+        };
     }
 
     /// Copy `rect`'s worth of `format` pixels, rows `stride` bytes apart, dithering into gray4.
     pub fn blit(self: *EinkSurface, rect: Rect, src_pixels: []const u8, stride: usize, format: Format) void {
         const area = self.clip().intersect(rect);
-        var y = area.y;
-        while (y < area.y + area.h) : (y += 1) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
-                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
-                const row_off = std.math.mul(usize, sy, stride) catch continue;
-                const col_off = std.math.mul(usize, sx, format.bytes()) catch continue;
-                const offset = std.math.add(usize, row_off, col_off) catch continue;
-                const source = blit_formats.read(src_pixels, offset, format) orelse continue;
-                self.blend(x, y, source & 0xFF_FFFF, @truncate(source >> 24));
-            }
+        if (area.w == 0 or area.h == 0) return;
+
+        const w: usize = @intCast(area.w);
+        const h: usize = @intCast(area.h);
+        const sx0: usize = @intCast(@as(i64, area.x) - @as(i64, rect.x));
+        const sy0: usize = @intCast(@as(i64, area.y) - @as(i64, rect.y));
+        const dx0: u32 = @intCast(area.x);
+        const dy0: u32 = @intCast(area.y);
+        const dst_stride: usize = self.stride_bytes;
+        const tone_map = self.tone_map;
+        const mask_mask = dither.dither.mask_index_mask;
+
+        switch (format) {
+            inline .gray8, .rgb565, .rgb888 => |fmt| {
+                const bpp = comptime fmt.bytes();
+                const col_off0 = std.math.mul(usize, sx0, bpp) catch return;
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, col_off0) catch continue;
+                    if (row_start >= src_pixels.len) continue;
+                    const count = @min(w, (src_pixels.len - row_start) / bpp);
+                    if (count == 0) continue;
+                    const py = dy0 + @as(u32, @intCast(row));
+                    const dst_row = self.pixels[@as(usize, py) * dst_stride ..];
+                    const mask_row = dither.mask[(py & mask_mask) * dither.dither.mask_dim ..][0..dither.dither.mask_dim];
+                    writeOpaqueDitheredRow(tone_map, dst_row, mask_row, dx0, count, src_pixels[row_start..], fmt);
+                }
+            },
+            .argb8888 => {
+                const col_off0 = std.math.mul(usize, sx0, 4) catch return;
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, col_off0) catch continue;
+                    if (row_start >= src_pixels.len) continue;
+                    const count = @min(w, (src_pixels.len - row_start) >> 2);
+                    if (count == 0) continue;
+                    const py = dy0 + @as(u32, @intCast(row));
+                    const dst_row = self.pixels[@as(usize, py) * dst_stride ..];
+                    const mask_row = dither.mask[(py & mask_mask) * dither.dither.mask_dim ..][0..dither.dither.mask_dim];
+                    const src_row = src_pixels[row_start..];
+                    var i: usize = 0;
+                    var off: usize = 0;
+                    while (i < count) : ({
+                        i += 1;
+                        off += 4;
+                    }) {
+                        const alpha = src_row[off + 3];
+                        if (alpha == 0) continue;
+                        const px = dx0 + @as(u32, @intCast(i));
+                        const top: u32 = rgbLuma(src_row[off + 2], src_row[off + 1], src_row[off]);
+                        if (alpha == 0xFF) {
+                            const lvl: u8 = dither.quantiseAny(tone_map, @intCast(top), mask_row[px & mask_mask]);
+                            const b = px >> 1;
+                            if ((px & 1) == 0) {
+                                dst_row[b] = (dst_row[b] & 0x0F) | (lvl << 4);
+                            } else {
+                                dst_row[b] = (dst_row[b] & 0xF0) | lvl;
+                            }
+                        } else {
+                            blendRowPixel(tone_map, dst_row, mask_row, px, top, alpha, 255 - @as(u32, alpha));
+                        }
+                    }
+                }
+            },
         }
     }
 
@@ -472,4 +754,79 @@ test "eink surface packedRowBytes and init guard extreme dimensions" {
     try std.testing.expectEqual(@as(u32, 0x8000_0000), packedRowBytes(std.math.maxInt(u32)));
     var buf: [4]u8 = @splat(0);
     try std.testing.expectError(error.InvalidDimensions, EinkSurface.init(&buf, @as(u32, std.math.maxInt(i32)) + 1, 1, 0, 0, null));
+}
+
+test "eink fast paths match reference across solid/dithered fills, blitGray4 alignments, and blit formats" {
+    // 1. Solid knot fills and dithered fills on odd/even rects match quantiseAny pixel-for-pixel.
+    var buf: [16 * 12]u8 = @splat(0xAA);
+    var panel = try EinkSurface.init(&buf, 31, 12, 16, 0xFFFFFF, null);
+    panel.fill(.{ .x = 1, .y = 1, .w = 9, .h = 3 }, 0x000000);
+    panel.fill(.{ .x = 11, .y = 1, .w = 10, .h = 3 }, 0x777777);
+    panel.fill(.{ .x = 2, .y = 5, .w = 13, .h = 4 }, 0x55AA33);
+    for (0..12) |y| {
+        for (0..31) |x| {
+            const ux: u32 = @intCast(x);
+            const uy: u32 = @intCast(y);
+            if (x >= 1 and x < 10 and y >= 1 and y < 4) {
+                try std.testing.expectEqual(@as(u4, 0), panel.nibbleAt(ux, uy));
+            } else if (x >= 11 and x < 21 and y >= 1 and y < 4) {
+                try std.testing.expectEqual(@as(u4, 7), panel.nibbleAt(ux, uy));
+            } else if (x >= 2 and x < 15 and y >= 5 and y < 9) {
+                const exp: u4 = @intCast(dither.quantise(colorLuma(0x55AA33), dither.thresholdAt(@intCast(x), @intCast(y))));
+                try std.testing.expectEqual(exp, panel.nibbleAt(ux, uy));
+            } else {
+                try std.testing.expectEqual(@as(u4, 15), panel.nibbleAt(ux, uy));
+            }
+        }
+    }
+
+    // 2. blitGray4 same-parity (even->even, odd->odd) and opposite-parity (even->odd, odd->even) + clip.
+    const g4 = [_]u8{ 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC };
+    panel.fill(panel.bounds(), 0xFFFFFF);
+    panel.blitGray4(.{ .x = 0, .y = 0, .w = 6, .h = 1 }, &g4, 3);
+    panel.blitGray4(.{ .x = 1, .y = 1, .w = 5, .h = 1 }, &g4, 3);
+    panel.blitGray4(.{ .x = -1, .y = 2, .w = 6, .h = 1 }, &g4, 3);
+    panel.pushClip(.{ .x = 3, .y = 3, .w = 4, .h = 1 });
+    panel.blitGray4(.{ .x = 2, .y = 3, .w = 6, .h = 1 }, &g4, 3);
+    panel.popClip();
+
+    const exp_row0 = [_]u4{ 1, 2, 3, 4, 5, 6 };
+    for (exp_row0, 0..) |e, i| try std.testing.expectEqual(e, panel.nibbleAt(@intCast(i), 0));
+    const exp_row1 = [_]u4{ 15, 1, 2, 3, 4, 5, 15 };
+    for (exp_row1, 0..) |e, i| try std.testing.expectEqual(e, panel.nibbleAt(@intCast(i), 1));
+    const exp_row2 = [_]u4{ 2, 3, 4, 5, 6, 15 };
+    for (exp_row2, 0..) |e, i| try std.testing.expectEqual(e, panel.nibbleAt(@intCast(i), 2));
+    const exp_row3 = [_]u4{ 15, 15, 15, 2, 3, 4, 5, 15 };
+    for (exp_row3, 0..) |e, i| try std.testing.expectEqual(e, panel.nibbleAt(@intCast(i), 3));
+
+    // 3. blit across gray8, rgb565, rgb888, argb8888, and fillAlpha.
+    panel.fill(panel.bounds(), 0xFFFFFF);
+    const g8 = [_]u8{ 0x00, 0x80, 0xFF, 0x44, 0xBB };
+    panel.blit(.{ .x = 1, .y = 0, .w = 5, .h = 1 }, &g8, 5, .gray8);
+    for (g8, 0..) |v, i| {
+        const px: u32 = @intCast(1 + i);
+        const exp: u4 = @intCast(dither.quantise(v, dither.thresholdAt(@intCast(px), 0)));
+        try std.testing.expectEqual(exp, panel.nibbleAt(px, 0));
+    }
+
+    const rgb8 = [_]u8{ 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x20, 0x80, 0xE0 };
+    panel.blit(.{ .x = 0, .y = 1, .w = 3, .h = 1 }, &rgb8, 9, .rgb888);
+    try std.testing.expectEqual(@as(u4, 0), panel.nibbleAt(0, 1));
+    try std.testing.expectEqual(@as(u4, 15), panel.nibbleAt(1, 1));
+    const exp_rgb8: u4 = @intCast(dither.quantise(colorLuma(0xE08020), dither.thresholdAt(2, 1)));
+    try std.testing.expectEqual(exp_rgb8, panel.nibbleAt(2, 1));
+
+    const argb = [_]u8{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0xFF };
+    panel.blit(.{ .x = 1, .y = 2, .w = 3, .h = 1 }, &argb, 12, .argb8888);
+    try std.testing.expectEqual(@as(u4, 15), panel.nibbleAt(1, 2));
+    const exp_blend_luma: u8 = @truncate((0 * 128 + 255 * 127 + 127) / 255);
+    const exp_blend: u4 = @intCast(dither.quantise(exp_blend_luma, dither.thresholdAt(2, 2)));
+    try std.testing.expectEqual(exp_blend, panel.nibbleAt(2, 2));
+    try std.testing.expectEqual(@as(u4, 0), panel.nibbleAt(3, 2));
+
+    panel.fillAlpha(.{ .x = 1, .y = 4, .w = 5, .h = 1 }, 0x000000, 128);
+    for (1..6) |x| {
+        const exp_a: u4 = @intCast(dither.quantise(exp_blend_luma, dither.thresholdAt(@intCast(x), 4)));
+        try std.testing.expectEqual(exp_a, panel.nibbleAt(@intCast(x), 4));
+    }
 }

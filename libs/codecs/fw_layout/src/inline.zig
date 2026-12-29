@@ -432,7 +432,6 @@ fn tokenizeTextIntoAtoms(
 
 const PlacedRun = struct {
     atom: InlineAtom,
-    x: i32 = 0,
     bidi_level: u8 = 0,
     append_hyphen: bool = false,
 };
@@ -452,6 +451,8 @@ fn breakAndEmitLines(
     var max_line_w: i32 = 0;
     var line_idx: u32 = 0;
     var i: usize = 0;
+    var stack_runs: [16]PlacedRun = undefined;
+    var heap_runs: FixedArena.List(PlacedRun) = .{};
 
     while (i < atoms.len) {
         // Skip leading collapsible spaces on wrapped lines
@@ -543,9 +544,8 @@ fn breakAndEmitLines(
         }
 
         // Build placed runs for this line (excluding invisible soft_hyphen markers)
-        var stack_runs: [64]PlacedRun = undefined;
         var stack_len: usize = 0;
-        var heap_runs: FixedArena.List(PlacedRun) = .{};
+        heap_runs.clearRetainingCapacity();
         var line_h: i32 = params.block_style.resolvedLineHeight();
         var line_ascent: i32 = dl_mod.FontMeasurer.ascent(params.block_style.font_size_px);
         var line_content_w: i32 = 0;
@@ -847,4 +847,44 @@ test "inline: layoutInlineRange wraps lines, honors br, and records hyperlink hi
     try testing.expect(res.height > 0);
     try testing.expect(dl.link_targets.items.len >= 1);
     try testing.expectEqualStrings("ch02.xhtml", dl.link_targets.items[0].href);
+}
+
+test "inline: lines with more than 16 runs spill cleanly to arena and reuse buffer" {
+    const testing = std.testing;
+    var buf: [64 * 1024]u8 = undefined;
+    var a = FixedArena.init(&buf);
+    const html = "<p>a b c d e f g h i j k l m n o p q r s t<br/>u v w x y z 1 2 3 4 5 6 7 8 9 0 aa bb</p>";
+    const doc = try xhtml.parse(&a, html);
+    var sheet: css.Stylesheet = .{};
+    const styles = try style_mod.resolveTree(&a, &doc, &sheet, .{ .font_px = 10 });
+    var dl: DisplayList = .{};
+    var ictx = InlineContext{
+        .arena = &a,
+        .doc = &doc,
+        .styles = styles,
+        .dl = &dl,
+        .measurer = .{},
+        .prober = .{},
+        .root_font_px = 10,
+    };
+    var p_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, idx| {
+        if (n.kind == .element and n.tag == .p) {
+            p_idx = @intCast(idx);
+            break;
+        }
+    }
+    const res = try layoutInlineRange(&ictx, doc.node(p_idx).first_child, xhtml.none, .{
+        .x = 0,
+        .y = 0,
+        .max_width = 2000,
+        .block_style = &styles[p_idx],
+        .emit = true,
+    });
+    try testing.expectEqual(@as(u32, 2), res.line_count);
+    var text_ops: usize = 0;
+    for (dl.ops.items) |op| {
+        if (op.kind == .text_run) text_ops += 1;
+    }
+    try testing.expectEqual(@as(usize, 38), text_ops);
 }
