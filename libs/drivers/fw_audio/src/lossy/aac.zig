@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const bs = @import("bitstream.zig");
+const fft = @import("fft.zig");
 const fixed = @import("fixed.zig");
 const tbl = @import("aac_tables.zig");
 
@@ -169,6 +170,24 @@ const IcsState = struct {
     tns: TnsData = .{},
 };
 
+fn resetIcsState(st: *IcsState) void {
+    st.global_gain = 0;
+    st.info = .{};
+    @memset(&st.sfb_cb, @splat(0));
+    @memset(&st.scale_factors, @splat(0));
+    st.tns.present = false;
+    @memset(&st.tns.n_filt, 0);
+    st.tns.coef_res = 0;
+    for (&st.tns.filters) |*win| {
+        for (win) |*filt| {
+            filt.length = 0;
+            filt.order = 0;
+            filt.direction_down = false;
+            @memset(&filt.coef, 0.0);
+        }
+    }
+}
+
 pub const DecodedFrame = struct {
     sample_rate_hz: u32,
     channels: u4,
@@ -202,10 +221,25 @@ pub const AacDecoder = struct {
         return init(asc.sample_rate_idx, asc.channels);
     }
 
+    pub fn initInPlace(self: *AacDecoder, sample_rate_idx: u4, channels: u4) void {
+        self.sample_rate_idx = if (sample_rate_idx < tbl.sample_rates.len) sample_rate_idx else 3;
+        self.channels = if (channels >= 2) 2 else 1;
+        self.rng_state = 0xAAC1_2026;
+        self.prev_window_shape = .{ .sine, .sine };
+        @memset(&self.overlap, @splat(0.0));
+        @memset(&self.spec, @splat(0.0));
+        @memset(&self.time_out, @splat(0.0));
+        @memset(&self.imdct_buf, 0.0);
+        for (&self.ics) |*st| resetIcsState(st);
+        @memset(&self.ms_used, @splat(false));
+    }
+
+    pub fn initFromAscInPlace(self: *AacDecoder, asc: AudioSpecificConfig) void {
+        self.initInPlace(asc.sample_rate_idx, asc.channels);
+    }
+
     pub fn reset(self: *AacDecoder) void {
-        const sr = self.sample_rate_idx;
-        const ch = self.channels;
-        self.* = init(sr, ch);
+        self.initInPlace(self.sample_rate_idx, self.channels);
     }
 
     fn nextNoiseF32(self: *AacDecoder) f32 {
@@ -604,12 +638,13 @@ pub const AacDecoder = struct {
                 .eight_short => unreachable,
             }
         } else {
-            // Eight short 256-point IMDCTs overlapped at offsets 448 + w * 128
-            @memset(&self.imdct_buf, 0.0);
-            var short_out: [256]f32 = undefined;
+            // Eight short 256-point IMDCTs overlapped at offsets 448 + w * 128.
+            // Reuse unused imdct_buf[0..256] as scratch (disjoint from [448..1600]) to avoid 1 KiB stack.
+            @memset(self.imdct_buf[448..1600], 0.0);
+            const short_out = self.imdct_buf[0..256];
             for (0..8) |w| {
                 const s_in = self.spec[ch][w * 128 ..][0..128];
-                imdctF32(s_in, &short_out);
+                imdctF32(s_in, short_out);
                 const left_w = if (w == 0) w_short_prev else w_short_cur;
                 const dst = 448 + w * 128;
                 for (0..128) |i| {
@@ -617,10 +652,16 @@ pub const AacDecoder = struct {
                     self.imdct_buf[dst + 128 + i] += short_out[128 + i] * w_short_cur[127 - i];
                 }
             }
-            for (0..1024) |i| {
+            for (0..448) |i| {
+                self.time_out[ch][i] = self.overlap[ch][i];
+            }
+            for (448..1024) |i| {
                 self.time_out[ch][i] = self.overlap[ch][i] + self.imdct_buf[i];
+            }
+            for (0..576) |i| {
                 self.overlap[ch][i] = self.imdct_buf[1024 + i];
             }
+            @memset(self.overlap[ch][576..1024], 0.0);
         }
         self.prev_window_shape[ch] = cur_shape;
     }
@@ -813,35 +854,10 @@ fn decodeEscape(br: *bs.BitReader) i32 {
     return @intCast((@as(u32, 1) << n) + extra);
 }
 
-/// Zero-libm IMDCT of length `n` (1024 long -> 2048 time, or 128 short -> 256 time)
-/// using exact quarter-wave integer cosine LUT and IMDCT mirror symmetry.
+/// Zero-libm fast radix-2 FFT IMDCT of length `n` (1024 long -> 2048 time, or
+/// 128 short -> 256 time), completely in-place in `out[0 .. 2*n]`.
 pub fn imdctF32(freq: []const f32, out: []f32) void {
-    const n = freq.len;
-    if (n == 0 or out.len < 2 * n) return;
-    const half_n = n / 2;
-    const unit_phase: u64 = (@as(u64, 1) << 29) / @as(u64, n);
-    const scale: f32 = (2.0 / @as(f32, @floatFromInt(n))) * (1.0 / 2147483647.0);
-
-    for (0..n) |i| {
-        const t = half_n + i;
-        const a: u64 = 2 * t + 1 + n;
-        var acc: f32 = 0.0;
-        for (0..n) |k| {
-            const x = freq[k];
-            if (x == 0.0) continue;
-            const b: u64 = 2 * k + 1;
-            const phase: u32 = @truncate(unit_phase *% a *% b);
-            const c: f32 = @floatFromInt(fixed.cosQ31(phase));
-            acc += x * c;
-        }
-        const sample = acc * scale;
-        out[t] = sample;
-        if (t < n) {
-            out[n - 1 - t] = -sample;
-        } else {
-            out[3 * n - 1 - t] = sample;
-        }
-    }
+    fft.imdctF32Fast(freq, out);
 }
 
 /// Matching forward MDCT (length `n`, from `2*n` windowed samples -> `n` spectral bins)
@@ -979,4 +995,21 @@ test "aac mdct and tns guard empty, short, and malformed bounds" {
     ics.tns.filters[0][0].length = 4;
     var spec: [frame_samples]f32 = @splat(0.0);
     applyTns(&ics, 3, &spec);
+}
+
+test "AacDecoder initInPlace, reset, and eight-short filterbank work without stack temp" {
+    var dec: AacDecoder = undefined;
+    dec.initInPlace(3, 1);
+    dec.ics[0].info = .{ .window_sequence = .eight_short, .window_shape = .sine, .num_windows = 8 };
+    for (0..8) |w| {
+        dec.spec[0][w * 128 + 3] = 0.25;
+    }
+    dec.applyFilterbank(0);
+    var energy: f32 = 0.0;
+    for (dec.time_out[0]) |s| energy += s * s;
+    for (dec.overlap[0]) |s| energy += s * s;
+    try std.testing.expect(energy > 1e-4);
+
+    dec.reset();
+    for (dec.overlap[0]) |s| try std.testing.expectEqual(@as(f32, 0.0), s);
 }

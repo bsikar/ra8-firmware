@@ -86,7 +86,7 @@ pub const LoudnessScanner = struct {
         }
     }
 
-    /// Streams an entire `AudioDecoder` offline in fixed 128-frame zero-heap chunks
+    /// Streams an entire `AudioDecoder` offline in fixed 32-frame zero-heap chunks
     /// (capped at `max_frames` if nonzero) and returns the finalized `ScanReport`.
     pub fn scanDecoder(
         self: *LoudnessScanner,
@@ -96,7 +96,7 @@ pub const LoudnessScanner = struct {
         self.reset();
         dec.reset(dec.ptr);
 
-        var buf: [128][2]f64 = undefined;
+        var buf: [32][2]f64 = undefined;
         var remaining: u64 = if (max_frames == 0) std.math.maxInt(u64) else max_frames;
 
         while (remaining > 0) {

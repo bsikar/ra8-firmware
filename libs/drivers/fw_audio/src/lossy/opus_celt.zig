@@ -8,6 +8,7 @@
 //! comb postfilter, and de-emphasis.
 
 const std = @import("std");
+const fft = @import("fft.zig");
 const fixed = @import("fixed.zig");
 const rc = @import("opus_range.zig");
 
@@ -178,6 +179,18 @@ fn cwrsRow(n: usize, k: usize, u_out: []u32) void {
     }
 }
 
+fn cwrsStepDown(k: usize, u: []u32) void {
+    var prev_old: u32 = 0;
+    var prev_new: u32 = 0;
+    for (1..k + 2) |j| {
+        const cur_old = u[j];
+        const cur_new = cur_old -% prev_old -% prev_new;
+        prev_old = cur_old;
+        prev_new = cur_new;
+        u[j] = cur_new;
+    }
+}
+
 /// Exact RFC 6716 CWRS decoder: maps `index` in [0, V(n, k)) to signed integer
 /// pulse vector `y[0..n]` with sum(|y[j]|) == k.
 pub fn cwrsDecode(n: usize, k_in: usize, index_in: u32, y: []i32) void {
@@ -191,11 +204,13 @@ pub fn cwrsDecode(n: usize, k_in: usize, index_in: u32, y: []i32) void {
     var u: [130]u32 = @splat(0);
     var idx = index_in;
     var k = k_in;
+    cwrsRow(n - 1, k, u[0 .. k + 2]);
     var j: usize = 0;
 
     while (j < n - 1 and k > 0) : (j += 1) {
-        const rem_n = n - j;
-        cwrsRow(rem_n - 1, k, u[0 .. k + 2]);
+        if (j > 0) {
+            cwrsStepDown(k, u[0 .. k + 2]);
+        }
         const v_zero = u[k] +% u[k + 1];
         if (idx < v_zero) {
             y[j] = 0;
@@ -235,10 +250,12 @@ pub fn cwrsEncode(n: usize, y: []const i32) u32 {
     var u: [130]u32 = @splat(0);
     var idx: u32 = 0;
     var rem_k = k;
+    cwrsRow(n - 1, rem_k, u[0 .. rem_k + 2]);
     var j: usize = 0;
     while (j < n - 1 and rem_k > 0) : (j += 1) {
-        const rem_n = n - j;
-        cwrsRow(rem_n - 1, rem_k, u[0 .. rem_k + 2]);
+        if (j > 0) {
+            cwrsStepDown(rem_k, u[0 .. rem_k + 2]);
+        }
         const v_zero = u[rem_k] +% u[rem_k + 1];
         if (y[j] == 0) continue;
         idx +%= v_zero;
@@ -283,33 +300,7 @@ pub fn pvqNormalizeQ15(y: []const i32, x_q15: []i32) void {
 /// Pure fixed-point Type-IV IMDCT of length `n` (producing `2 * n` time samples
 /// in `out_q31[0 .. 2*n]` before windowing). Supports n = 120, 240, 480, 960.
 pub fn imdctFixedQ31(freq_q31: []const i32, out_q31: []i32) void {
-    const n = freq_q31.len;
-    const n2 = 2 * n;
-    std.debug.assert(out_q31.len >= n2);
-
-    const unit_phase: u64 = (@as(u64, 1) << 29) / @as(u64, n);
-    const half_n = n / 2;
-
-    for (0..n) |i| {
-        const t = half_n + i;
-        const a: u64 = 2 * t + 1 + n;
-        var acc: i64 = 0;
-        for (0..n) |k| {
-            const x = freq_q31[k];
-            if (x == 0) continue;
-            const b: u64 = 2 * k + 1;
-            const phase: u32 = @truncate(unit_phase *% a *% b);
-            const c: i64 = fixed.cosQ31(phase);
-            acc += (@as(i64, x) * c) >> 31;
-        }
-        const sample: i32 = fixed.satI32(acc * 2);
-        out_q31[t] = sample;
-        if (t < n) {
-            out_q31[n - 1 - t] = if (sample == std.math.minInt(i32)) std.math.maxInt(i32) else -sample;
-        } else {
-            out_q31[3 * n - 1 - t] = sample;
-        }
-    }
+    fft.imdctFixedQ31Fast(freq_q31, out_q31);
 }
 
 /// Pure fixed-point forward MDCT of length `n` (from `2 * n` windowed time samples
@@ -355,9 +346,23 @@ pub const CeltDecoder = struct {
         return .{ .channels = if (channels == 2) 2 else 1 };
     }
 
+    pub fn initInPlace(self: *CeltDecoder, channels: u2) void {
+        self.channels = if (channels == 2) 2 else 1;
+        self.rng_state = 0x5241_3843;
+        @memset(&self.old_band_e, @splat(0));
+        @memset(&self.overlap_mem, @splat(0));
+        @memset(&self.deemph_mem, 0);
+        @memset(&self.postfilter_mem, @splat(0));
+        self.postfilter_period = 0;
+        self.postfilter_gain_q15 = 0;
+        self.postfilter_tapset = 0;
+        @memset(&self.freq_q31, @splat(0));
+        @memset(&self.imdct_tmp, 0);
+        @memset(&self.out_q31, @splat(0));
+    }
+
     pub fn reset(self: *CeltDecoder) void {
-        const ch = self.channels;
-        self.* = init(ch);
+        self.initInPlace(self.channels);
     }
 
     fn nextRng(self: *CeltDecoder) u32 {
@@ -662,7 +667,7 @@ pub const CeltDecoder = struct {
         }
     }
 
-    fn getPostfilterSample(self: CeltDecoder, c: usize, cur_i: usize, delay: usize) i32 {
+    fn getPostfilterSample(self: *const CeltDecoder, c: usize, cur_i: usize, delay: usize) i32 {
         if (cur_i >= delay) {
             return self.out_q31[c][cur_i - delay];
         }
@@ -719,7 +724,7 @@ test "CWRS PVQ count and encode/decode bijection across (N, K)" {
     try std.testing.expectEqual(@as(?u32, 18), cwrsCount(3, 2));
     try std.testing.expectEqual(@as(?u32, 32), cwrsCount(4, 2));
 
-    var y: [8]i32 = undefined;
+    var y: [32]i32 = undefined;
     const total = cwrsCount(4, 2).?;
     for (0..total) |idx| {
         cwrsDecode(4, 2, @intCast(idx), y[0..4]);
@@ -728,6 +733,26 @@ test "CWRS PVQ count and encode/decode bijection across (N, K)" {
         try std.testing.expectEqual(@as(usize, 2), l1);
         const re = cwrsEncode(4, y[0..4]);
         try std.testing.expectEqual(@as(u32, @intCast(idx)), re);
+    }
+
+    // Verify O(N*K) step-down CWRS bijection on larger (N, K) bands.
+    const total_big = cwrsCount(16, 4).?;
+    var step_idx: u32 = 0;
+    while (step_idx < total_big) : (step_idx += 257) {
+        cwrsDecode(16, 4, step_idx, y[0..16]);
+        var l1: usize = 0;
+        for (y[0..16]) |v| l1 += @abs(v);
+        try std.testing.expectEqual(@as(usize, 4), l1);
+        try std.testing.expectEqual(step_idx, cwrsEncode(16, y[0..16]));
+    }
+    const total_wide = cwrsCount(32, 3).?;
+    step_idx = 0;
+    while (step_idx < total_wide) : (step_idx += 311) {
+        cwrsDecode(32, 3, step_idx, y[0..32]);
+        var l1: usize = 0;
+        for (y[0..32]) |v| l1 += @abs(v);
+        try std.testing.expectEqual(@as(usize, 3), l1);
+        try std.testing.expectEqual(step_idx, cwrsEncode(32, y[0..32]));
     }
 }
 
@@ -769,4 +794,8 @@ test "CELT decoder decodes range-coded frame and silence frame cleanly" {
     var srdec = rc.RangeDecoder.init(senc.done());
     const n2 = try dec_state.decodeFrame(&srdec, .{ .lm = 2, .channels = 1 }, &pcm);
     try std.testing.expectEqual(@as(usize, 480), n2);
+
+    dec_state.reset();
+    try std.testing.expectEqual(@as(usize, 0), dec_state.postfilter_period);
+    for (dec_state.overlap_mem[0]) |s| try std.testing.expectEqual(@as(i32, 0), s);
 }

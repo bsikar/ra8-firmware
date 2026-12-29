@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const bs = @import("bitstream.zig");
+const fft = @import("fft.zig");
 const fixed = @import("fixed.zig");
 const tbl = @import("mp3_tables.zig");
 
@@ -190,6 +191,7 @@ pub const Mp3Decoder = struct {
     reservoir_len: usize = 0,
     prev_block: [max_channels][32][18]f32 = @splat(@splat(@splat(0.0))),
     synth_v: [max_channels][1024]f32 = @splat(@splat(0.0)),
+    synth_v_off: [max_channels]usize = @splat(0),
 
     // Reusable per-frame scratch buffers inside struct (keeps stack minimal on Cortex-M85).
     is_vals: [max_channels][576]i32 = @splat(@splat(0)),
@@ -201,8 +203,23 @@ pub const Mp3Decoder = struct {
         return .{};
     }
 
+    pub fn initInPlace(self: *Mp3Decoder) void {
+        @memset(&self.reservoir, 0);
+        self.reservoir_len = 0;
+        @memset(&self.prev_block, @splat(@splat(0.0)));
+        @memset(&self.synth_v, @splat(0.0));
+        @memset(&self.synth_v_off, 0);
+        @memset(&self.is_vals, @splat(0));
+        @memset(&self.xr, @splat(0.0));
+        @memset(&self.hybrid_out, @splat(@splat(0.0)));
+        for (&self.sf) |*s| {
+            @memset(&s.long, 0);
+            @memset(&s.short, @splat(0));
+        }
+    }
+
     pub fn reset(self: *Mp3Decoder) void {
-        self.* = init();
+        self.initInPlace();
     }
 
     /// Decode a single MP3 frame starting at `frame_data[0..]` into interleaved
@@ -270,7 +287,7 @@ pub const Mp3Decoder = struct {
                     var sb_in: [32]f32 = undefined;
                     for (0..32) |sb| sb_in[sb] = self.hybrid_out[c][sb][ss];
                     var pcm32: [32]f32 = undefined;
-                    synthPolyphase(&self.synth_v[c], &sb_in, &pcm32);
+                    synthPolyphaseRing(&self.synth_v[c], &self.synth_v_off[c], &sb_in, &pcm32);
                     for (0..32) |j| {
                         const dst_idx = (out_sample_off + ss * 32 + j) * ch + c;
                         pcm_out[dst_idx] = fixed.f32ToS16(pcm32[j]);
@@ -690,35 +707,44 @@ pub fn imdct12x3(in18: *const [18]f32, out36: *[36]f32) void {
     }
 }
 
+/// Ring-buffered ISO/IEC 11172-3 Figure A.2 32-subband polyphase synthesis filterbank.
+/// Eliminates the 3.84 KiB per-call FIFO `copyBackwards` and 2 KiB `u[512]` stack array.
+pub fn synthPolyphaseRing(v: *[1024]f32, v_offset: *usize, sb_in: *const [32]f32, pcm_out: *[32]f32) void {
+    const off: usize = (v_offset.* -% 64) & 1023;
+    v_offset.* = off;
+
+    fft.mp3PolyphaseMatrix64(sb_in, v[off..][0..64]);
+
+    @memset(pcm_out, 0.0);
+    for (0..8) |i| {
+        const base0 = (off + i * 128) & 1023;
+        const base1 = (off + i * 128 + 96) & 1023;
+        const v0 = v[base0..][0..32];
+        const v1 = v[base1..][0..32];
+        const d0 = tbl.synth_window_d[i * 64 ..][0..32];
+        const d1 = tbl.synth_window_d[i * 64 + 32 ..][0..32];
+        for (0..32) |j| {
+            pcm_out[j] += v0[j] * d0[j] + v1[j] * d1[j];
+        }
+    }
+}
+
 /// ISO/IEC 11172-3 Figure A.2 32-subband polyphase synthesis filterbank.
 pub fn synthPolyphase(v: *[1024]f32, sb_in: *const [32]f32, pcm_out: *[32]f32) void {
-    // Shift FIFO right by 64 samples.
+    // Shift FIFO right by 64 samples (preserves external non-ring caller contract).
     std.mem.copyBackwards(f32, v[64..1024], v[0..960]);
 
-    // 64x32 cosine matrixing.
-    for (0..64) |i| {
-        var sum: f32 = 0.0;
-        for (0..32) |k| {
-            sum += tbl.synth_matrix_n[i][k] * sb_in[k];
-        }
-        v[i] = sum;
-    }
+    fft.mp3PolyphaseMatrix64(sb_in, v[0..64]);
 
-    // Build 512-sample windowed vector and accumulate 32 PCM outputs.
-    var u: [512]f32 = undefined;
+    @memset(pcm_out, 0.0);
     for (0..8) |i| {
+        const v0 = v[i * 128 ..][0..32];
+        const v1 = v[i * 128 + 96 ..][0..32];
+        const d0 = tbl.synth_window_d[i * 64 ..][0..32];
+        const d1 = tbl.synth_window_d[i * 64 + 32 ..][0..32];
         for (0..32) |j| {
-            u[i * 64 + j] = v[i * 128 + j];
-            u[i * 64 + 32 + j] = v[i * 128 + 96 + j];
+            pcm_out[j] += v0[j] * d0[j] + v1[j] * d1[j];
         }
-    }
-
-    for (0..32) |j| {
-        var acc: f32 = 0.0;
-        for (0..16) |i| {
-            acc += u[j + 32 * i] * tbl.synth_window_d[j + 32 * i];
-        }
-        pcm_out[j] = acc;
     }
 }
 
@@ -824,4 +850,24 @@ test "MP3 Decoder decodes a valid MPEG-1 Layer III frame cleanly" {
     const res = try dec.decodeFrame(&frame, &pcm);
     try std.testing.expectEqual(@as(usize, 1152), res.samples_per_channel);
     try std.testing.expectEqual(@as(usize, 417), res.bytes_consumed);
+}
+
+test "MP3 synthPolyphaseRing matches synthPolyphase bit-for-bit across ring wraps" {
+    var v_shift: [1024]f32 = @splat(0.0);
+    var v_ring: [1024]f32 = @splat(0.0);
+    var ring_off: usize = 0;
+
+    for (0..40) |blk| {
+        var sb: [32]f32 = undefined;
+        for (0..32) |k| {
+            sb[k] = @floatCast(0.5 * std.math.sin(@as(f64, @floatFromInt(blk * 32 + k)) * 0.29));
+        }
+        var out_shift: [32]f32 = undefined;
+        var out_ring: [32]f32 = undefined;
+        synthPolyphase(&v_shift, &sb, &out_shift);
+        synthPolyphaseRing(&v_ring, &ring_off, &sb, &out_ring);
+        for (0..32) |j| {
+            try std.testing.expectEqual(out_shift[j], out_ring[j]);
+        }
+    }
 }
