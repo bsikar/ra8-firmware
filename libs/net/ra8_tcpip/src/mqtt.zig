@@ -155,26 +155,60 @@ fn readUtf8(buf: []const u8, pos: *usize) types.Error![]const u8 {
     return slice;
 }
 
-fn finishPacket(out: []u8, first_byte: u8, body: []const u8) types.Error!usize {
-    if (body.len > 268_435_455) return error.MessageTooLarge;
-    var vbuf: [4]u8 = undefined;
-    const vlen = try encodeVarInt(&vbuf, @intCast(body.len));
-    const total = 1 + vlen + body.len;
-    if (out.len < total) return error.BufferTooSmall;
-    out[0] = first_byte;
-    @memcpy(out[1 .. 1 + vlen], vbuf[0..vlen]);
-    @memcpy(out[1 + vlen .. total], body);
-    return total;
+fn varIntLen(value: u32) types.Error!usize {
+    if (value > 268_435_455) return error.MessageTooLarge;
+    if (value < 128) return 1;
+    if (value < 16_384) return 2;
+    if (value < 2_097_152) return 3;
+    return 4;
 }
 
-/// Encode an MQTT 3.1.1 or MQTT 5.0 `CONNECT` control packet.
-pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
-    var body: [1024]u8 = undefined;
-    var pos: usize = 0;
+fn utf8FieldLen(s: []const u8) types.Error!usize {
+    if (s.len > 65535) return error.MessageTooLarge;
+    return 2 + s.len;
+}
 
-    try writeUtf8(&body, &pos, "MQTT");
-    if (body.len - pos < 4) return error.BufferTooSmall;
-    body[pos] = @backingInt(cfg.version);
+fn startPacket(out: []u8, first_byte: u8, rem_len: usize) types.Error!usize {
+    if (rem_len > 268_435_455) return error.MessageTooLarge;
+    const vlen = try varIntLen(@intCast(rem_len));
+    const total = 1 + vlen + rem_len;
+    if (out.len < total) return error.BufferTooSmall;
+    out[0] = first_byte;
+    _ = try encodeVarInt(out[1 .. 1 + vlen], @intCast(rem_len));
+    return 1 + vlen;
+}
+
+fn finishPacket(out: []u8, first_byte: u8, body: []const u8) types.Error!usize {
+    const pos = try startPacket(out, first_byte, body.len);
+    @memcpy(out[pos .. pos + body.len], body);
+    return pos + body.len;
+}
+
+/// Encode an MQTT 3.1.1 or MQTT 5.0 `CONNECT` control packet directly into `out`.
+pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
+    var rem_len: usize = 10; // "MQTT" (6) + version (1) + flags (1) + keep_alive (2)
+    var plen: usize = 0;
+    if (cfg.version == .v5_0) {
+        if (cfg.session_expiry_s != null) plen += 5;
+        if (cfg.receive_maximum != null) plen += 3;
+        rem_len += 1 + plen;
+    }
+    rem_len += try utf8FieldLen(cfg.client_id);
+    var wplen: usize = 0;
+    if (cfg.will) |w| {
+        if (cfg.version == .v5_0) {
+            if (w.delay_interval_s != null) wplen += 5;
+            rem_len += 1 + wplen;
+        }
+        rem_len += try utf8FieldLen(w.topic);
+        rem_len += try utf8FieldLen(w.payload);
+    }
+    if (cfg.username) |u| rem_len += try utf8FieldLen(u);
+    if (cfg.password) |p| rem_len += try utf8FieldLen(p);
+
+    var pos = try startPacket(out, @as(u8, @backingInt(PacketType.connect)) << 4, rem_len);
+    try writeUtf8(out, &pos, "MQTT");
+    out[pos] = @backingInt(cfg.version);
     pos += 1;
 
     var flags: u8 = 0;
@@ -186,83 +220,72 @@ pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
     }
     if (cfg.password != null) flags |= 0x40;
     if (cfg.username != null) flags |= 0x80;
-    body[pos] = flags;
+    out[pos] = flags;
     pos += 1;
 
-    std.mem.writeInt(u16, body[pos..][0..2], cfg.keep_alive_s, .big);
+    std.mem.writeInt(u16, out[pos..][0..2], cfg.keep_alive_s, .big);
     pos += 2;
 
-    // MQTT 5.0 CONNECT Properties.
     if (cfg.version == .v5_0) {
-        var props: [32]u8 = undefined;
-        var plen: usize = 0;
+        out[pos] = @intCast(plen);
+        pos += 1;
         if (cfg.session_expiry_s) |exp| {
-            props[plen] = prop_session_expiry;
-            std.mem.writeInt(u32, props[plen + 1 ..][0..4], exp, .big);
-            plen += 5;
+            out[pos] = prop_session_expiry;
+            std.mem.writeInt(u32, out[pos + 1 ..][0..4], exp, .big);
+            pos += 5;
         }
         if (cfg.receive_maximum) |rmax| {
-            props[plen] = prop_receive_max;
-            std.mem.writeInt(u16, props[plen + 1 ..][0..2], rmax, .big);
-            plen += 3;
+            out[pos] = prop_receive_max;
+            std.mem.writeInt(u16, out[pos + 1 ..][0..2], rmax, .big);
+            pos += 3;
         }
-        pos += try encodeVarInt(body[pos..], @intCast(plen));
-        if (plen > body.len - pos) return error.BufferTooSmall;
-        @memcpy(body[pos .. pos + plen], props[0..plen]);
-        pos += plen;
     }
 
-    try writeUtf8(&body, &pos, cfg.client_id);
-
+    try writeUtf8(out, &pos, cfg.client_id);
     if (cfg.will) |w| {
         if (cfg.version == .v5_0) {
-            var wprops: [16]u8 = undefined;
-            var wplen: usize = 0;
+            out[pos] = @intCast(wplen);
+            pos += 1;
             if (w.delay_interval_s) |d| {
-                wprops[wplen] = prop_will_delay;
-                std.mem.writeInt(u32, wprops[wplen + 1 ..][0..4], d, .big);
-                wplen += 5;
+                out[pos] = prop_will_delay;
+                std.mem.writeInt(u32, out[pos + 1 ..][0..4], d, .big);
+                pos += 5;
             }
-            pos += try encodeVarInt(body[pos..], @intCast(wplen));
-            if (wplen > body.len - pos) return error.BufferTooSmall;
-            @memcpy(body[pos .. pos + wplen], wprops[0..wplen]);
-            pos += wplen;
         }
-        try writeUtf8(&body, &pos, w.topic);
-        try writeUtf8(&body, &pos, w.payload);
+        try writeUtf8(out, &pos, w.topic);
+        try writeUtf8(out, &pos, w.payload);
     }
-
-    if (cfg.username) |u| try writeUtf8(&body, &pos, u);
-    if (cfg.password) |p| try writeUtf8(&body, &pos, p);
-
-    return finishPacket(out, (@as(u8, @backingInt(PacketType.connect)) << 4), body[0..pos]);
+    if (cfg.username) |u| try writeUtf8(out, &pos, u);
+    if (cfg.password) |p| try writeUtf8(out, &pos, p);
+    return pos;
 }
 
-/// Encode an MQTT 3.1.1 or 5.0 `PUBLISH` packet.
+/// Encode an MQTT 3.1.1 or 5.0 `PUBLISH` packet directly into `out`.
 pub fn encodePublish(out: []u8, version: Version, msg: PublishMsg) types.Error!usize {
-    var body: [1536]u8 = undefined;
-    var pos: usize = 0;
-    try writeUtf8(&body, &pos, msg.topic);
-    if (msg.qos != .at_most_once) {
-        if (msg.packet_id == 0) return error.MalformedPacket;
-        if (body.len - pos < 2) return error.BufferTooSmall;
-        std.mem.writeInt(u16, body[pos..][0..2], msg.packet_id, .big);
-        pos += 2;
-    }
-    if (version == .v5_0) {
-        if (pos >= body.len) return error.BufferTooSmall;
-        body[pos] = 0; // 0-length properties
-        pos += 1;
-    }
-    if (msg.payload.len > body.len - pos) return error.BufferTooSmall;
-    @memcpy(body[pos .. pos + msg.payload.len], msg.payload);
-    pos += msg.payload.len;
+    const topic_len = try utf8FieldLen(msg.topic);
+    if (msg.qos != .at_most_once and msg.packet_id == 0) return error.MalformedPacket;
+    const pid_len: usize = if (msg.qos != .at_most_once) 2 else 0;
+    const props_len: usize = if (version == .v5_0) 1 else 0;
+    const rem_len = std.math.add(usize, topic_len + pid_len + props_len, msg.payload.len) catch
+        return error.MessageTooLarge;
 
     const hdr_byte: u8 = (@as(u8, @backingInt(PacketType.publish)) << 4) |
         (@as(u8, @intFromBool(msg.dup)) << 3) |
         (@as(u8, @backingInt(msg.qos)) << 1) |
         @as(u8, @intFromBool(msg.retain));
-    return finishPacket(out, hdr_byte, body[0..pos]);
+    var pos = try startPacket(out, hdr_byte, rem_len);
+    try writeUtf8(out, &pos, msg.topic);
+    if (msg.qos != .at_most_once) {
+        std.mem.writeInt(u16, out[pos..][0..2], msg.packet_id, .big);
+        pos += 2;
+    }
+    if (version == .v5_0) {
+        out[pos] = 0; // 0-length properties
+        pos += 1;
+    }
+    @memcpy(out[pos .. pos + msg.payload.len], msg.payload);
+    pos += msg.payload.len;
+    return pos;
 }
 
 /// Encode a 2-byte ACK control packet (`PUBACK`, `PUBREC`, `PUBREL`, `PUBCOMP`).
@@ -280,19 +303,20 @@ pub fn encodeSubscribe(
     topic_filter: []const u8,
     qos: QoS,
 ) types.Error!usize {
-    var body: [512]u8 = undefined;
-    var pos: usize = 0;
-    std.mem.writeInt(u16, body[0..2], packet_id, .big);
-    pos = 2;
+    const topic_len = try utf8FieldLen(topic_filter);
+    const props_len: usize = if (version == .v5_0) 1 else 0;
+    const rem_len = 2 + props_len + topic_len + 1;
+    var pos = try startPacket(out, (@as(u8, @backingInt(PacketType.subscribe)) << 4) | 0x02, rem_len);
+    std.mem.writeInt(u16, out[pos..][0..2], packet_id, .big);
+    pos += 2;
     if (version == .v5_0) {
-        body[pos] = 0; // 0-length properties
+        out[pos] = 0; // 0-length properties
         pos += 1;
     }
-    try writeUtf8(&body, &pos, topic_filter);
-    if (pos >= body.len) return error.BufferTooSmall;
-    body[pos] = @backingInt(qos);
+    try writeUtf8(out, &pos, topic_filter);
+    out[pos] = @backingInt(qos);
     pos += 1;
-    return finishPacket(out, (@as(u8, @backingInt(PacketType.subscribe)) << 4) | 0x02, body[0..pos]);
+    return pos;
 }
 
 pub fn encodeUnsubscribe(
@@ -301,16 +325,18 @@ pub fn encodeUnsubscribe(
     packet_id: u16,
     topic_filter: []const u8,
 ) types.Error!usize {
-    var body: [512]u8 = undefined;
-    var pos: usize = 0;
-    std.mem.writeInt(u16, body[0..2], packet_id, .big);
-    pos = 2;
+    const topic_len = try utf8FieldLen(topic_filter);
+    const props_len: usize = if (version == .v5_0) 1 else 0;
+    const rem_len = 2 + props_len + topic_len;
+    var pos = try startPacket(out, (@as(u8, @backingInt(PacketType.unsubscribe)) << 4) | 0x02, rem_len);
+    std.mem.writeInt(u16, out[pos..][0..2], packet_id, .big);
+    pos += 2;
     if (version == .v5_0) {
-        body[pos] = 0;
+        out[pos] = 0;
         pos += 1;
     }
-    try writeUtf8(&body, &pos, topic_filter);
-    return finishPacket(out, (@as(u8, @backingInt(PacketType.unsubscribe)) << 4) | 0x02, body[0..pos]);
+    try writeUtf8(out, &pos, topic_filter);
+    return pos;
 }
 
 pub fn encodePingReq(out: []u8) types.Error!usize {
@@ -941,4 +967,30 @@ test "MQTT v5 decode rejects oversized property lengths and truncated props" {
     const huge: [2000]u8 = @splat('x');
     try testing.expectError(error.BufferTooSmall, client.publish("t", &huge, .at_least_once, false, 1));
     try testing.expectEqual(@as(usize, 0), client.inflightCount());
+}
+
+test "MQTT direct-write encoders handle multi-byte remaining length and exact bounds" {
+    const big_payload: [200]u8 = @splat('Z');
+    var wire: [256]u8 = undefined;
+    const n = try encodePublish(&wire, .v5_0, .{
+        .qos = .at_least_once,
+        .packet_id = 42,
+        .topic = "sensors/temp",
+        .payload = &big_payload,
+    });
+    try testing.expectError(error.BufferTooSmall, encodePublish(wire[0 .. n - 1], .v5_0, .{
+        .qos = .at_least_once,
+        .packet_id = 42,
+        .topic = "sensors/temp",
+        .payload = &big_payload,
+    }));
+    const dec = (try decodePacket(wire[0..n], .v5_0)).?;
+    try testing.expectEqual(n, dec.consumed);
+    try testing.expectEqualStrings("sensors/temp", dec.packet.publish.topic);
+    try testing.expectEqualSlices(u8, &big_payload, dec.packet.publish.payload);
+    try testing.expectEqual(@as(u16, 42), dec.packet.publish.packet_id);
+    const sn = try encodeSubscribe(&wire, .v3_1_1, 7, "a/b", .at_least_once);
+    try testing.expectEqual(@as(usize, 10), sn);
+    const un = try encodeUnsubscribe(&wire, .v5_0, 8, "a/b");
+    try testing.expectEqual(@as(usize, 10), un);
 }

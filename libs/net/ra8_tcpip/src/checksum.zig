@@ -25,18 +25,23 @@ pub const Checksum = struct {
     /// Feed a byte slice as big-endian 16-bit words; an odd trailing byte is
     /// zero-padded on the right per RFC 1071 Section 4.1.
     pub fn update(self: *Checksum, data: []const u8) void {
+        var acc: u64 = self.sum;
         var i: usize = 0;
-        while (data.len - i >= 2) : (i += 2) {
-            const word = (@as(u32, data[i]) << 8) | @as(u32, data[i + 1]);
-            self.sum += word;
-            if ((self.sum & 0x8000_0000) != 0) {
-                self.foldOnce();
-            }
+        while (data.len - i >= 4) : (i += 4) {
+            acc += std.mem.readInt(u32, data[i..][0..4], .big);
+        }
+        if (data.len - i >= 2) {
+            acc += std.mem.readInt(u16, data[i..][0..2], .big);
+            i += 2;
         }
         if (i < data.len) {
-            self.sum += @as(u32, data[i]) << 8;
+            acc += @as(u64, data[i]) << 8;
         }
-        self.foldOnce();
+        var s32: u64 = (acc & 0xffff_ffff) + (acc >> 32);
+        s32 = (s32 & 0xffff_ffff) + (s32 >> 32);
+        var s16: u32 = @truncate((s32 & 0xffff) + (s32 >> 16));
+        s16 = (s16 & 0xffff) + (s16 >> 16);
+        self.sum = s16;
     }
 
     /// Fold carries and return the one's complement 16-bit checksum.
@@ -125,4 +130,37 @@ test "checksum handles empty, odd-length, RFC 1071 vector, and oversized pseudo-
     // Payload exceeding 65535 bytes must not panic in pseudoHeaderChecksum.
     const big: [65536]u8 = @splat(0);
     _ = pseudoHeaderChecksum(types.Ipv4Addr.unspecified, types.Ipv4Addr.unspecified, 17, &big);
+}
+
+test "u64 32-bit accumulator matches 16-bit RFC 1071 reference across odd/even/carry edge cases" {
+    const refSum = struct {
+        fn calc(data: []const u8) u16 {
+            var s: u32 = 0;
+            var i: usize = 0;
+            while (data.len - i >= 2) : (i += 2) {
+                s += (@as(u32, data[i]) << 8) | @as(u32, data[i + 1]);
+                s = (s & 0xffff) + (s >> 16);
+            }
+            if (i < data.len) s += @as(u32, data[i]) << 8;
+            while ((s >> 16) != 0) s = (s & 0xffff) + (s >> 16);
+            return @truncate(~s);
+        }
+    }.calc;
+
+    var buf: [68]u8 = undefined;
+    for (&buf, 0..) |*b, idx| b.* = @truncate(idx * 173 + 29);
+    // Test every length 0..=67 and unaligned starting offsets 0..3.
+    for (0..4) |start| {
+        var len: usize = 0;
+        while (start + len <= buf.len) : (len += 1) {
+            const slice = buf[start .. start + len];
+            try std.testing.expectEqual(refSum(slice), internetChecksum(slice));
+        }
+    }
+    // Maximum carry stress: all 0xFF bytes across odd and even lengths.
+    const ones: [257]u8 = @splat(0xff);
+    try std.testing.expectEqual(refSum(ones[0..256]), internetChecksum(ones[0..256]));
+    try std.testing.expectEqual(refSum(ones[0..257]), internetChecksum(ones[0..257]));
+    try std.testing.expectEqual(refSum(ones[0..1]), internetChecksum(ones[0..1]));
+    try std.testing.expectEqual(refSum(ones[0..3]), internetChecksum(ones[0..3]));
 }

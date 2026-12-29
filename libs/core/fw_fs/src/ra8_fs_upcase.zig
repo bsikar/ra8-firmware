@@ -404,11 +404,55 @@ fn word(w: u32) u16 {
     return std.mem.readInt(u16, table[w * 2 ..][0..2], .little);
 }
 
+const Checkpoint = struct {
+    cp: u16,
+    word_off: u16,
+};
+
+const checkpoint_count: usize = 32;
+const checkpoints: [checkpoint_count]Checkpoint = blk: {
+    @setEvalBranchQuota(20_000);
+    var out: [checkpoint_count]Checkpoint = undefined;
+    var count: usize = 0;
+    var idx: u32 = 0;
+    var w: u32 = 0;
+    var next_w: u32 = 0;
+    while (w < words and count < checkpoint_count) {
+        if (w >= next_w and (count == 0 or idx > out[count - 1].cp)) {
+            if (idx > std.math.maxInt(u16)) @compileError("upcase checkpoint cp overflow");
+            out[count] = .{ .cp = @intCast(idx), .word_off = @intCast(w) };
+            count += 1;
+            next_w = (@as(u32, @intCast(count)) * words) / checkpoint_count;
+        }
+        const v = word(w);
+        w += 1;
+        if (v != run_tag) {
+            idx += 1;
+        } else {
+            if (w >= words) break;
+            idx +|= word(w);
+            w += 1;
+        }
+    }
+    if (count != checkpoint_count) @compileError("upcase checkpoint table underfilled");
+    break :blk out;
+};
+
 /// Upper-case form of one UTF-16 unit; identity for units the table leaves alone.
 pub fn exfat_upcase_unit(unit: u16) u16 {
     if (unit <= 0x7F) return std.ascii.toUpper(@intCast(unit));
-    var idx: u32 = 0;
-    var w: u32 = 0;
+    var lo: usize = 0;
+    var hi: usize = checkpoints.len;
+    while (lo + 1 < hi) {
+        const mid = lo + (hi - lo) / 2;
+        if (checkpoints[mid].cp <= unit) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    var idx: u32 = checkpoints[lo].cp;
+    var w: u32 = checkpoints[lo].word_off;
     while (w < words) {
         const v = word(w);
         w += 1;
@@ -488,6 +532,28 @@ const unit_tests = struct {
         defer @memset(&fs.fat_state.fs_scratch, 0);
         const same = [_]u16{ 0x00C9, 0x0391, 0x00D7, 0x4E00, 0xD800, 0xFFFF };
         for (same) |u| try std.testing.expectEqual(u, up.exfat_upcase_unit(u));
+    }
+
+    test "checkpoint binary search matches full linear table scan for all 65536 UTF-16 units" {
+        var expected: [65536]u16 = undefined;
+        for (&expected, 0..) |*slot, i| slot.* = @intCast(i);
+        var idx: u32 = 0;
+        var w: u32 = 0;
+        while (w < words) {
+            const v = word(w);
+            w += 1;
+            if (v != run_tag) {
+                if (idx < expected.len) expected[idx] = v;
+                idx += 1;
+            } else {
+                if (w >= words) break;
+                idx +|= word(w);
+                w += 1;
+            }
+        }
+        for (expected, 0..) |exp, i| {
+            try std.testing.expectEqual(exp, up.exfat_upcase_unit(@intCast(i)));
+        }
     }
 
     test "table checksum is the canonical Microsoft value" {

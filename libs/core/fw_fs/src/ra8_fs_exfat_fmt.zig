@@ -138,10 +138,8 @@ pub fn exfat_geometry(total_sectors: u64, g: *Geom) u16 {
 /// Build the 512-byte exFAT Main Boot Sector: zero the sector, then write
 /// every mandatory VBR field as little-endian per the Microsoft spec.
 pub fn exfat_build_vbr(sec: [*]u8, g: *const Geom) void {
+    @memset(sec[0..g.bps], 0);
     var i: u32 = 0;
-    while (i < g.bps) : (i += 1) {
-        sec[i] = 0;
-    }
     sec[@as(u32, @intCast(c.exfat_foff_jump))] = @intCast(c.exfat_fmt_jump0);
     sec[@as(u32, @intCast(c.exfat_foff_jump)) + 1] = @intCast(c.exfat_fmt_jump1);
     sec[@as(u32, @intCast(c.exfat_foff_jump)) + 2] = @intCast(c.exfat_fmt_jump2);
@@ -190,10 +188,7 @@ pub fn exfat_write_boot_tail(backend: *const c.FsBackend, g: *const Geom, cs_in:
     var cs = cs_in;
     // Sectors 1-8: extended boot (ext-boot signature only). The extended
     // boot signature sits in the sector's LAST four bytes (exFAT spec 3.2).
-    var i: u32 = 0;
-    while (i < g.bps) : (i += 1) {
-        fs_fat_state.fs_scratch[i] = 0;
-    }
+    @memset(fs_fat_state.fs_scratch[0..g.bps], 0);
     fs_fat_core.wr32(fs_fat_state.fs_scratch[g.bps - (sector_min - @as(u32, @intCast(c.exfat_foff_ext_sig))) ..].ptr, @intCast(c.exfat_fmt_ext_sig));
     var s: u32 = fmt_ext_first;
     while (s < fmt_ext_first + fmt_ext_count) : (s += 1) {
@@ -204,10 +199,7 @@ pub fn exfat_write_boot_tail(backend: *const c.FsBackend, g: *const Geom, cs_in:
         }
     }
     // Sectors 9 (OEM) + 10 (reserved): all zero.
-    i = 0;
-    while (i < g.bps) : (i += 1) {
-        fs_fat_state.fs_scratch[i] = 0;
-    }
+    @memset(fs_fat_state.fs_scratch[0..g.bps], 0);
     cs = exfat_csum32(cs, &fs_fat_state.fs_scratch, g.bps);
     var err = exfat_wr_dual(backend, g.part_lba, fmt_oem_lba, &fs_fat_state.fs_scratch);
     if (err != ok) {
@@ -219,7 +211,7 @@ pub fn exfat_write_boot_tail(backend: *const c.FsBackend, g: *const Geom, cs_in:
         return err;
     }
     // Checksum sector: every 32-bit word = the boot checksum.
-    i = 0;
+    var i: u32 = 0;
     while (i < g.bps / 4) : (i += 1) {
         exfat_put32(&fs_fat_state.fs_scratch, i, cs);
     }

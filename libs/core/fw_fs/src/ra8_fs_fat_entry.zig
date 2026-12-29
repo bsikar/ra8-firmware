@@ -11,17 +11,13 @@
 //!
 //! Sector I/O goes through the primitive module; the FAT sector cache stays in
 //! the allocator module and is reached over the same ABI every other module
-//! uses. The two scratch sectors below carry the old arena roles locally.
+//! uses. FAT sector buffers come from the shared `fat_bytes` four-role arena.
 
 const std = @import("std");
 const c = @import("standalone_fs_types.zig");
 const prim = @import("ra8_fs_fat_prim.zig");
 const core = @import("ra8_fs_fat_core.zig");
-/// Scratch sectors, the same fixed-role discipline the C arena uses: one
-/// buffer for the entry sector, a second when a FAT12 entry straddles two
-/// sectors. Static because 4 KiB frames do not belong on firmware stacks.
-var scratch_sector: [c.ra8_fs_sector_max]u8 = @splat(0);
-var scratch_sector2: [c.ra8_fs_sector_max]u8 = @splat(0);
+const fat_bytes = @import("ra8_fs_fat_bytes.zig");
 
 const alloc = @import("ra8_fs_alloc.zig");
 
@@ -72,7 +68,7 @@ pub fn fat_get(m: *const Mount, cluster: u32, out_value: *u32) u16 {
     const sec_num: u64 = m.*.first_fat_lba + sec_rel;
     const sec_off: u32 = @intCast(fat_offset % bps64);
 
-    const buf: [*]u8 = &scratch_sector;
+    const buf: [*]u8 = fat_bytes.fat_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -86,7 +82,7 @@ pub fn fat_get(m: *const Mount, cluster: u32, out_value: *u32) u16 {
             b1 = buf[sec_off + 1];
         } else {
             if (sec_rel + 1 >= m.*.fat_size_sectors) return c.ra8_err_protocol_error;
-            const buf2: [*]u8 = &scratch_sector2;
+            const buf2: [*]u8 = fat_bytes.fat2_sector;
             const err2 = fatSectorRead(m, sec_num + 1, buf2);
             if (err2 != ok) {
                 return err2;
@@ -134,8 +130,8 @@ fn fat12Store(m: *const Mount, buf: [*]u8, buf2: [*]u8, sec_num: u64, straddle: 
 /// Write a FAT12 entry, handling sector-straddling 12-bit packing.
 fn fat12SetOne(m: *const Mount, sec_num: u64, sec_off: u32, cluster: u32, value: u32) u16 {
     const bps = prim.bps(m);
-    const buf: [*]u8 = &scratch_sector;
-    const buf2: [*]u8 = &scratch_sector2;
+    const buf: [*]u8 = fat_bytes.fat_sector;
+    const buf2: [*]u8 = fat_bytes.fat2_sector;
     var straddle = false;
     var err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
@@ -170,7 +166,7 @@ fn fat12SetOne(m: *const Mount, sec_num: u64, sec_off: u32, cluster: u32, value:
 
 /// Write a FAT16 entry: a plain 16-bit little-endian field.
 fn fat16SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*]u8 = &scratch_sector;
+    const buf: [*]u8 = fat_bytes.fat_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -186,7 +182,7 @@ fn fat16SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
 
 /// Write a FAT32 entry: the top four bits are reserved and preserved.
 fn fat32SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*]u8 = &scratch_sector;
+    const buf: [*]u8 = fat_bytes.fat_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -206,7 +202,7 @@ fn fat32SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
 /// exFAT through the FAT32 setter would mask the end-of-chain marker to
 /// 0x0FFFFFFF, which a host fsck reads as a chain pointing past the volume.
 fn exfatFatSetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*]u8 = &scratch_sector;
+    const buf: [*]u8 = fat_bytes.fat_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
