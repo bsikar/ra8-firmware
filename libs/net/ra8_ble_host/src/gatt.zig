@@ -489,10 +489,9 @@ pub const Server = struct {
                 if (!is_primary and !is_secondary) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.read_by_group_type_req, req.start_handle, .unsupported_group_type) };
                 }
-                var data_buf: [types.max_att_mtu]u8 = undefined;
                 var pos: usize = 0;
                 var entry_len: usize = 0;
-                const max_data = @as(usize, mtu) - 2;
+                const max_data = @min(@as(usize, mtu) -| 2, types.max_att_mtu);
 
                 for (self.db.slice()) |attr| {
                     if (attr.handle < req.start_handle or attr.handle > req.end_handle) continue;
@@ -503,30 +502,28 @@ pub const Server = struct {
                     } else if (entry_len != cur_len) {
                         break;
                     }
-                    if (pos + cur_len > max_data or pos + cur_len > data_buf.len) break;
-                    types.writeU16Le(data_buf[pos .. pos + 2], attr.handle);
-                    types.writeU16Le(data_buf[pos + 2 .. pos + 4], attr.group_end_handle);
-                    @memcpy(data_buf[pos + 4 .. pos + cur_len], attr.value.slice());
+                    if (pos + cur_len > max_data) break;
+                    if (2 + pos + cur_len > rsp_buf.len) return error.BufferTooSmall;
+                    types.writeU16Le(rsp_buf[2 + pos .. 4 + pos], attr.handle);
+                    types.writeU16Le(rsp_buf[4 + pos .. 6 + pos], attr.group_end_handle);
+                    @memcpy(rsp_buf[6 + pos .. 2 + pos + cur_len], attr.value.slice());
                     pos += cur_len;
                 }
                 if (pos == 0) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.read_by_group_type_req, req.start_handle, .attribute_not_found) };
                 }
-                const rsp = try att.encode(rsp_buf, .{ .read_by_group_type_rsp = .{
-                    .entry_len = @intCast(entry_len),
-                    .data = data_buf[0..pos],
-                } }, mtu);
-                return .{ .response = rsp };
+                rsp_buf[0] = att.Opcode.read_by_group_type_rsp;
+                rsp_buf[1] = @intCast(entry_len);
+                return .{ .response = rsp_buf[0 .. 2 + pos] };
             },
 
             .read_by_type_req => |req| {
                 if (req.start_handle == 0 or req.start_handle > req.end_handle) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.read_by_type_req, req.start_handle, .invalid_handle) };
                 }
-                var data_buf: [types.max_att_mtu]u8 = undefined;
                 var pos: usize = 0;
                 var entry_len: usize = 0;
-                const max_data = @as(usize, mtu) - 2;
+                const max_data = @min(@as(usize, mtu) -| 2, types.max_att_mtu);
 
                 for (self.db.slice()) |attr| {
                     if (attr.handle < req.start_handle or attr.handle > req.end_handle) continue;
@@ -550,29 +547,27 @@ pub const Server = struct {
                     } else if (entry_len != cur_len) {
                         break;
                     }
-                    if (pos + cur_len > max_data or pos + cur_len > data_buf.len) break;
-                    types.writeU16Le(data_buf[pos .. pos + 2], attr.handle);
-                    @memcpy(data_buf[pos + 2 .. pos + cur_len], attr.value.slice()[0..val_len]);
+                    if (pos + cur_len > max_data) break;
+                    if (2 + pos + cur_len > rsp_buf.len) return error.BufferTooSmall;
+                    types.writeU16Le(rsp_buf[2 + pos .. 4 + pos], attr.handle);
+                    @memcpy(rsp_buf[4 + pos .. 2 + pos + cur_len], attr.value.slice()[0..val_len]);
                     pos += cur_len;
                 }
                 if (pos == 0) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.read_by_type_req, req.start_handle, .attribute_not_found) };
                 }
-                const rsp = try att.encode(rsp_buf, .{ .read_by_type_rsp = .{
-                    .entry_len = @intCast(entry_len),
-                    .data = data_buf[0..pos],
-                } }, mtu);
-                return .{ .response = rsp };
+                rsp_buf[0] = att.Opcode.read_by_type_rsp;
+                rsp_buf[1] = @intCast(entry_len);
+                return .{ .response = rsp_buf[0 .. 2 + pos] };
             },
 
             .find_info_req => |req| {
                 if (req.start_handle == 0 or req.start_handle > req.end_handle) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.find_info_req, req.start_handle, .invalid_handle) };
                 }
-                var data_buf: [types.max_att_mtu]u8 = undefined;
                 var pos: usize = 0;
                 var fmt: u8 = 0;
-                const max_data = @as(usize, mtu) - 2;
+                const max_data = @min(@as(usize, mtu) -| 2, types.max_att_mtu);
 
                 for (self.db.slice()) |attr| {
                     if (attr.handle < req.start_handle or attr.handle > req.end_handle) continue;
@@ -586,28 +581,26 @@ pub const Server = struct {
                         break;
                     }
                     const item_len: usize = if (cur_fmt == 1) 4 else 18;
-                    if (pos + item_len > max_data or pos + item_len > data_buf.len) break;
-                    types.writeU16Le(data_buf[pos .. pos + 2], attr.handle);
-                    _ = try attr.uuid.encode(data_buf[pos + 2 .. pos + item_len]);
+                    if (pos + item_len > max_data) break;
+                    if (2 + pos + item_len > rsp_buf.len) return error.BufferTooSmall;
+                    types.writeU16Le(rsp_buf[2 + pos .. 4 + pos], attr.handle);
+                    _ = try attr.uuid.encode(rsp_buf[4 + pos .. 2 + pos + item_len]);
                     pos += item_len;
                 }
                 if (pos == 0) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.find_info_req, req.start_handle, .attribute_not_found) };
                 }
-                const rsp = try att.encode(rsp_buf, .{ .find_info_rsp = .{
-                    .format = fmt,
-                    .data = data_buf[0..pos],
-                } }, mtu);
-                return .{ .response = rsp };
+                rsp_buf[0] = att.Opcode.find_info_rsp;
+                rsp_buf[1] = fmt;
+                return .{ .response = rsp_buf[0 .. 2 + pos] };
             },
 
             .find_by_type_value_req => |req| {
                 if (req.start_handle == 0 or req.start_handle > req.end_handle) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.find_by_type_value_req, req.start_handle, .invalid_handle) };
                 }
-                var data_buf: [types.max_att_mtu]u8 = undefined;
                 var pos: usize = 0;
-                const max_data = @as(usize, mtu) - 1;
+                const max_data = @min(@as(usize, mtu) -| 1, types.max_att_mtu);
                 const target_uuid = Uuid.from16(req.attr_type);
 
                 for (self.db.slice()) |attr| {
@@ -616,18 +609,18 @@ pub const Server = struct {
                     if (!attr.perms.read) continue;
                     if (checkSecurity(attr.perms.read_sec, sec_level) != null) continue;
                     if (!std.mem.eql(u8, attr.value.slice(), req.attr_value)) continue;
-                    if (pos + 4 > max_data or pos + 4 > data_buf.len) break;
-                    types.writeU16Le(data_buf[pos .. pos + 2], attr.handle);
+                    if (pos + 4 > max_data) break;
+                    if (1 + pos + 4 > rsp_buf.len) return error.BufferTooSmall;
+                    types.writeU16Le(rsp_buf[1 + pos .. 3 + pos], attr.handle);
                     const end_h = if (attr.group_end_handle != 0) attr.group_end_handle else attr.handle;
-                    types.writeU16Le(data_buf[pos + 2 .. pos + 4], end_h);
+                    types.writeU16Le(rsp_buf[3 + pos .. 5 + pos], end_h);
                     pos += 4;
                 }
                 if (pos == 0) {
                     return .{ .response = try att.encodeError(rsp_buf, att.Opcode.find_by_type_value_req, req.start_handle, .attribute_not_found) };
                 }
-                return .{ .response = try att.encode(rsp_buf, .{ .find_by_type_value_rsp = .{
-                    .handles_info = data_buf[0..pos],
-                } }, mtu) };
+                rsp_buf[0] = att.Opcode.find_by_type_value_rsp;
+                return .{ .response = rsp_buf[0 .. 1 + pos] };
             },
 
             .read_req => |req| {
@@ -821,6 +814,21 @@ pub const Server = struct {
         }
     }
 
+    fn assemblePreparedValue(
+        queue: *const att_pipeline.PrepareQueue,
+        conn_handle: u12,
+        attr_handle: u16,
+        out: *types.StaticBuf(max_attr_value_len),
+    ) void {
+        out.len = 0;
+        for (&queue.entries) |*entry| {
+            if (!entry.in_use or entry.conn_handle != conn_handle or entry.attr_handle != attr_handle) continue;
+            const end_off: usize = @as(usize, entry.offset) + entry.part.len;
+            @memcpy(out.data[entry.offset..end_off], entry.part.slice());
+            if (end_off > out.len) out.len = end_off;
+        }
+    }
+
     fn commitPreparedWrites(
         self: *Server,
         conn_handle: u12,
@@ -828,14 +836,11 @@ pub const Server = struct {
         mtu: u16,
         rsp_buf: []u8,
     ) BleError!ServerResult {
-        const Staging = struct {
-            handle: u16 = 0,
-            buf: types.StaticBuf(max_attr_value_len) = .{},
-        };
-        var staged: [att_pipeline.max_prepare_entries]Staging = @splat(.{});
-        var staged_n: usize = 0;
+        var handles: [att_pipeline.max_prepare_entries]u16 = @splat(0);
+        var handle_lens: [att_pipeline.max_prepare_entries]u16 = @splat(0);
+        var handle_n: usize = 0;
 
-        for (self.db.prepare_queue.entries) |entry| {
+        for (&self.db.prepare_queue.entries) |*entry| {
             if (!entry.in_use or entry.conn_handle != conn_handle) continue;
             const attr = self.db.findByHandleConst(entry.attr_handle) orelse {
                 self.db.prepare_queue.clearConnection(conn_handle);
@@ -851,19 +856,20 @@ pub const Server = struct {
             }
 
             var slot_idx: ?usize = null;
-            for (0..staged_n) |i| {
-                if (staged[i].handle == entry.attr_handle) {
+            for (0..handle_n) |i| {
+                if (handles[i] == entry.attr_handle) {
                     slot_idx = i;
                     break;
                 }
             }
             if (slot_idx == null) {
-                slot_idx = staged_n;
-                staged[staged_n] = .{ .handle = entry.attr_handle };
-                staged_n += 1;
+                slot_idx = handle_n;
+                handles[handle_n] = entry.attr_handle;
+                handle_lens[handle_n] = 0;
+                handle_n += 1;
             }
-            const st = &staged[slot_idx.?];
-            if (entry.offset > st.buf.len) {
+            const idx = slot_idx.?;
+            if (entry.offset > handle_lens[idx]) {
                 self.db.prepare_queue.clearConnection(conn_handle);
                 return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .invalid_offset) };
             }
@@ -872,18 +878,21 @@ pub const Server = struct {
                 self.db.prepare_queue.clearConnection(conn_handle);
                 return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .invalid_attr_value_len) };
             }
-            @memcpy(st.buf.data[entry.offset..end_off], entry.part.slice());
-            if (end_off > st.buf.len) st.buf.len = end_off;
+            if (end_off > handle_lens[idx]) handle_lens[idx] = @intCast(end_off);
         }
 
+        // Assemble one attribute at a time into a single scratch buffer to avoid ~2.2 KiB stack staging.
+        var stage_buf: types.StaticBuf(max_attr_value_len) = .{};
+
         // Validate all on_write callbacks before committing any attribute (atomic).
-        for (0..staged_n) |i| {
-            const attr = self.db.findByHandleConst(staged[i].handle).?;
+        for (0..handle_n) |i| {
+            const attr = self.db.findByHandleConst(handles[i]).?;
             if (attr.on_write) |cb| {
-                const status = cb(attr.on_write_ctx, conn_handle, staged[i].handle, staged[i].buf.slice());
+                assemblePreparedValue(&self.db.prepare_queue, conn_handle, handles[i], &stage_buf);
+                const status = cb(attr.on_write_ctx, conn_handle, handles[i], stage_buf.slice());
                 if (@backingInt(status) != 0) {
                     self.db.prepare_queue.clearConnection(conn_handle);
-                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, staged[i].handle, status) };
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, handles[i], status) };
                 }
             }
         }
@@ -891,16 +900,17 @@ pub const Server = struct {
         // Commit atomically and clear prepare queue.
         var last_handle: u16 = 0;
         var last_len: usize = 0;
-        for (0..staged_n) |i| {
-            const attr = self.db.findByHandle(staged[i].handle).?;
-            try attr.value.set(staged[i].buf.slice());
-            last_handle = staged[i].handle;
-            last_len = staged[i].buf.len;
+        for (0..handle_n) |i| {
+            const attr = self.db.findByHandle(handles[i]).?;
+            assemblePreparedValue(&self.db.prepare_queue, conn_handle, handles[i], &stage_buf);
+            try attr.value.set(stage_buf.slice());
+            last_handle = handles[i];
+            last_len = stage_buf.len;
         }
         self.db.prepare_queue.clearConnection(conn_handle);
         return .{
             .response = try att.encode(rsp_buf, .execute_write_rsp, mtu),
-            .event = if (staged_n > 0) .{ .attr_written = .{
+            .event = if (handle_n > 0) .{ .attr_written = .{
                 .conn_handle = conn_handle,
                 .attr_handle = last_handle,
                 .len = last_len,
@@ -1144,5 +1154,65 @@ const att_gatt_tests = struct {
         const bad_next = try disc.onAttPdu(.{ .read_by_group_type_rsp = .{ .entry_len = 6, .data = &page1 } }, 23, &out_pdu);
         try testing.expect(bad_next == null);
         try testing.expectEqual(ble.gatt_client.DiscoveryPhase.failed, disc.phase);
+    }
+
+    test "commitPreparedWrites handles multi-chunk multi-handle atomic commit and rollback" {
+        var db = gatt.Database{};
+        _ = try db.addPrimaryService(t_types.Uuid.from16(0xFFE0));
+        const c1 = try db.addCharacteristic(
+            t_types.Uuid.from16(0xFFE1),
+            gatt.CharProp.read | gatt.CharProp.write,
+            .{ .read = true, .write = true },
+            "OLD1",
+        );
+        const c2 = try db.addCharacteristic(
+            t_types.Uuid.from16(0xFFE2),
+            gatt.CharProp.read | gatt.CharProp.write,
+            .{ .read = true, .write = true },
+            "OLD2",
+        );
+
+        const Hooks = struct {
+            fn rejectBad(_: ?*anyopaque, _: u12, _: u16, value: []const u8) t_att.ErrorCode {
+                return if (std.mem.eql(u8, value, "REJECT")) .invalid_attr_value_len else @fromBackingInt(0);
+            }
+        };
+        db.findByHandle(c2.value_handle).?.on_write = Hooks.rejectBad;
+
+        var srv = gatt.Server{ .db = &db };
+        var mtu: u16 = 64;
+        var req_buf: [64]u8 = undefined;
+        var rsp_buf: [64]u8 = undefined;
+
+        // Multi-chunk write to c1 + single-chunk rejected write to c2 -> atomic rollback!
+        const p1 = try gatt.Client.buildPrepareWrite(&req_buf, c1.value_handle, 0, "NEW_", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, p1, &rsp_buf);
+        const p2 = try gatt.Client.buildPrepareWrite(&req_buf, c1.value_handle, 4, "VAL1", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, p2, &rsp_buf);
+        const p3 = try gatt.Client.buildPrepareWrite(&req_buf, c2.value_handle, 0, "REJECT", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, p3, &rsp_buf);
+
+        const exec_req = try gatt.Client.buildExecuteWrite(&req_buf, true, mtu);
+        const exec_res = try srv.handlePdu(1, &mtu, .none, exec_req, &rsp_buf);
+        const err_pdu = (try t_att.decode(exec_res.response.?)).error_rsp;
+        try testing.expectEqual(t_att.ErrorCode.invalid_attr_value_len, err_pdu.err_code);
+        try testing.expectEqual(c2.value_handle, err_pdu.handle);
+        try testing.expectEqualStrings("OLD1", try db.getValue(c1.value_handle));
+        try testing.expectEqualStrings("OLD2", try db.getValue(c2.value_handle));
+
+        // Now commit valid multi-chunk writes across both handles atomically.
+        const q1 = try gatt.Client.buildPrepareWrite(&req_buf, c1.value_handle, 0, "HELLO_", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, q1, &rsp_buf);
+        const q2 = try gatt.Client.buildPrepareWrite(&req_buf, c2.value_handle, 0, "OK", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, q2, &rsp_buf);
+        const q3 = try gatt.Client.buildPrepareWrite(&req_buf, c1.value_handle, 6, "WORLD", mtu);
+        _ = try srv.handlePdu(1, &mtu, .none, q3, &rsp_buf);
+
+        const exec_req2 = try gatt.Client.buildExecuteWrite(&req_buf, true, mtu);
+        const ok_res = try srv.handlePdu(1, &mtu, .none, exec_req2, &rsp_buf);
+        try testing.expect((try t_att.decode(ok_res.response.?)) == .execute_write_rsp);
+        try testing.expectEqualStrings("HELLO_WORLD", try db.getValue(c1.value_handle));
+        try testing.expectEqualStrings("OK", try db.getValue(c2.value_handle));
+        try testing.expectEqual(@as(usize, 0), db.prepare_queue.countForConnection(1));
     }
 };

@@ -210,18 +210,20 @@ pub const TxPipeline = struct {
         var pushed: usize = 0;
         const max_v = @as(usize, @max(types.default_att_mtu, conn_mtu)) -| 3;
 
+        // Single shared L2CAP frame buffer; encode ATT directly into l2_buf[4..] (zero copy).
+        var l2_buf: [hci.max_l2cap_frame]u8 = undefined;
+
         // 1. Send at most one indication if none is currently awaiting confirmation.
         if (!c.ind_in_flight) {
             if (c.ind_queue.peek()) |item| {
-                var att_buf: [types.max_att_mtu]u8 = undefined;
-                var l2_buf: [hci.max_l2cap_frame]u8 = undefined;
                 const val = item.value.slice()[0..@min(item.value.len, max_v)];
-                const ind = try att.encode(&att_buf, .{ .handle_value_ind = .{
+                const ind = try att.encode(l2_buf[4..], .{ .handle_value_ind = .{
                     .handle = item.value_handle,
                     .value = val,
                 } }, conn_mtu);
-                const l2 = try l2cap.encodeFrame(&l2_buf, l2cap.Cid.att, ind);
-                flow.enqueueL2capFrame(conn_handle, l2) catch |err| {
+                types.writeU16Le(l2_buf[0..2], @intCast(ind.len));
+                types.writeU16Le(l2_buf[2..4], l2cap.Cid.att);
+                flow.enqueueL2capFrame(conn_handle, l2_buf[0 .. 4 + ind.len]) catch |err| {
                     if (err == error.QueueFull) return pushed;
                     return err;
                 };
@@ -235,15 +237,14 @@ pub const TxPipeline = struct {
 
         // 2. Pipeline all queued notifications while HCI ACL queue accepts fragments.
         while (c.ntf_queue.peek()) |item| {
-            var att_buf: [types.max_att_mtu]u8 = undefined;
-            var l2_buf: [hci.max_l2cap_frame]u8 = undefined;
             const val = item.value.slice()[0..@min(item.value.len, max_v)];
-            const ntf = try att.encode(&att_buf, .{ .handle_value_ntf = .{
+            const ntf = try att.encode(l2_buf[4..], .{ .handle_value_ntf = .{
                 .handle = item.value_handle,
                 .value = val,
             } }, conn_mtu);
-            const l2 = try l2cap.encodeFrame(&l2_buf, l2cap.Cid.att, ntf);
-            flow.enqueueL2capFrame(conn_handle, l2) catch |err| {
+            types.writeU16Le(l2_buf[0..2], @intCast(ntf.len));
+            types.writeU16Le(l2_buf[2..4], l2cap.Cid.att);
+            flow.enqueueL2capFrame(conn_handle, l2_buf[0 .. 4 + ntf.len]) catch |err| {
                 if (err == error.QueueFull) break;
                 return err;
             };

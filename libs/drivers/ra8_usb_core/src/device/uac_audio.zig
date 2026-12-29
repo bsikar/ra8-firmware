@@ -83,11 +83,27 @@ pub const UacAudioDevice = struct {
         };
     }
 
+    /// Initialize in-place without materializing a ~4.6 KiB struct value on stack.
     pub fn initInPlace(self: *UacAudioDevice, cfg: UacConfig) void {
-        self.* = .{
-            .cfg = cfg,
-            .sample_rate_hz = cfg.default_sample_rate,
-        };
+        self.cfg = cfg;
+        self.configured = false;
+        self.speaker_active = false;
+        self.mic_active = false;
+        self.muted = false;
+        self.volume_db256 = -1536;
+        self.sample_rate_hz = cfg.default_sample_rate;
+        @memset(&self.rx_ring, 0);
+        self.rx_head = 0;
+        self.rx_tail = 0;
+        self.rx_len = 0;
+        @memset(&self.rx_pkt, 0);
+        self.rx_armed = false;
+        @memset(&self.tx_ring, 0);
+        self.tx_head = 0;
+        self.tx_tail = 0;
+        self.tx_len = 0;
+        @memset(&self.tx_pkt, 0);
+        self.tx_busy = false;
     }
 
     pub fn classDriver(self: *UacAudioDevice) dev_stack.ClassDriver {
@@ -444,7 +460,8 @@ const device_uac_tests = struct {
         var bus = wire.WireBus.init();
         const node = bus.rootNode();
 
-        var audio_dev = uac.UacAudioDevice.init(.{});
+        var audio_dev: uac.UacAudioDevice = undefined;
+        audio_dev.initInPlace(.{});
         var cfg_buf: [256]u8 = undefined;
         var w = desc.DescWriter.init(&cfg_buf);
         try w.beginConfig(.{ .num_interfaces = 3, .configuration_value = 1 });
@@ -572,7 +589,8 @@ const device_uac_tests = struct {
     test "adversarial UAC 1.0: wrong direction and undersized w_length/resp_buf stall cleanly" {
         var bus = wire.WireBus.init();
         const node = bus.rootNode();
-        var audio_dev = uac.UacAudioDevice.init(.{});
+        var audio_dev: uac.UacAudioDevice = undefined;
+        audio_dev.initInPlace(.{});
         var cfg_buf: [256]u8 = undefined;
         var w = desc.DescWriter.init(&cfg_buf);
         try w.beginConfig(.{ .num_interfaces = 3, .configuration_value = 1 });
@@ -609,5 +627,14 @@ const device_uac_tests = struct {
             .w_index = (@as(u16, audio_dev.cfg.feature_unit_id) << 8) | audio_dev.cfg.ac_iface,
             .w_length = 1,
         }, &[_]u8{1}));
+    }
+
+    test "UacAudioDevice.initInPlace resets dirty storage identically to init" {
+        const cfg: uac.UacConfig = .{ .default_sample_rate = 44100, .ac_iface = 3 };
+        const ref = uac.UacAudioDevice.init(cfg);
+        var dev: uac.UacAudioDevice = undefined;
+        @memset(std.mem.asBytes(&dev), 0x5A);
+        dev.initInPlace(cfg);
+        try std.testing.expectEqualDeep(ref, dev);
     }
 };
