@@ -144,17 +144,17 @@ pub const Controller = struct {
     }
 };
 
-fn ifaceConfigure(ctx: ?*anyopaque, pin: u16, cfg: gpio.PinCfg) callconv(.c) core.Err {
+fn ifaceConfigure(ctx: ?*anyopaque, pin: u16, cfg: gpio.PinCfg) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.configurePin(pin, cfg);
 }
 
-fn ifaceWrite(ctx: ?*anyopaque, pin: u16, value: bool) callconv(.c) core.Err {
+fn ifaceWrite(ctx: ?*anyopaque, pin: u16, value: bool) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.writePin(pin, value);
 }
 
-fn ifaceRead(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) callconv(.c) core.Err {
+fn ifaceRead(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) core.Err {
     const ctrl: *const Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.readPin(pin, out_value);
 }

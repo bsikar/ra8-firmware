@@ -98,7 +98,7 @@ pub const TaskState = enum(u8) {
     running = 2,
 };
 
-pub const TaskEntry = *const fn (usize) callconv(.c) void;
+pub const TaskEntry = *const fn (usize) void;
 
 pub const TaskControlBlock = struct {
     sp: usize = 0,

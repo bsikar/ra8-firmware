@@ -8,23 +8,14 @@
 //! at reset from the address in its VTOR register (shared by RA8D2 and RA8P1).
 //! Slot 0 is the initial main stack pointer, slot 1 is `Reset_Handler`, and
 //! slots 2..15 are the standard ARM core exceptions. Slots 16..127 are
-//! peripheral IRQs routed through the ICU's IELSR table (`ra8_isr_dispatch`).
+//! peripheral IRQs routed through the ICU's IELSR table (`isr_dispatch`).
 //!
-//! Core exceptions `NMI_Handler`, `SecureFault_Handler`, `SVC_Handler`,
-//! `DebugMon_Handler`, and `PendSV_Handler` are weak aliases to
-//! `Default_Handler`, while `HardFault_Handler`, `MemManage_Handler`,
-//! `BusFault_Handler`, and `UsageFault_Handler` are weak naked trampolines to
-//! `ra8_exception_report()`. Peripheral IRQ stubs `IRQ0_Handler`..`IRQ111_Handler`
-//! are weak functions forwarding to `ra8_isr_dispatch(slot)`.
-//!
-//! The `.vectors` table itself is emitted via assembly `.word` directives so
-//! relocations reference the global/weak handler symbols (`R_ARM_ABS32`),
-//! allowing strong overrides (such as `nmi_exception.zig`,
-//! `secure_exception.zig`, or app/RTOS handlers) to replace the weak slots
-//! at link time. `exportWeakHandlers()` emits `Default_Handler` and all weak
-//! exception/IRQ defaults in a separate object file so strong `@export`
-//! handlers inside `app_mod` (e.g. `fw_rtos` `Port.exportHandlers()`) never
-//! collide with weak aliases in the same compilation unit.
+//! `BindStartup` / `BindStartupWith` binds comptime Zig handlers directly with
+//! zero `extern fn` declarations. `exportWeakHandlers` / `exportWeakHandlersWith`
+//! emits `Default_Handler` and weak exception/IRQ defaults in a separate object
+//! file so strong `@export` handlers inside `app_mod` (e.g. `fw_rtos`
+//! `Port.exportHandlers()` or app `export fn SysTick_Handler`) override weak
+//! defaults deterministically at link time.
 
 /// Number of peripheral IRQ slots exposed by the RA8 ICU (HUM Ch 13 + 14).
 const irq_count: usize = 112;
@@ -37,6 +28,42 @@ pub const VectorExc = enum(u32) {
     usagefault = 6,
 };
 
+/// Optional comptime vector and runtime hooks for `BindStartupWith` and
+/// `exportWeakHandlersWith`. Omitted fields default to the built-in trap or
+/// fault-trampoline handlers. Callers may also pass an anonymous struct literal
+/// with `callconv(.naked)` handlers for core exception slots.
+pub const VectorHandler = *const fn () callconv(.c) void;
+
+pub const StartupHandlers = struct {
+    nmi: ?VectorHandler = null,
+    hard_fault: ?VectorHandler = null,
+    mem_manage: ?VectorHandler = null,
+    bus_fault: ?VectorHandler = null,
+    usage_fault: ?VectorHandler = null,
+    secure_fault: ?VectorHandler = null,
+    sv_call: ?VectorHandler = null,
+    debug_mon: ?VectorHandler = null,
+    pend_sv: ?VectorHandler = null,
+    sys_tick: ?VectorHandler = null,
+    /// Optional pure-Zig SysTick callback invoked by the default `SysTick_Handler`.
+    systick_default: ?*const fn () void = null,
+    /// Optional pure-Zig ICU peripheral IRQ dispatcher invoked by `IRQ0_Handler`..`IRQ111_Handler`.
+    isr_dispatch: ?*const fn (u16) void = null,
+};
+
+const core_handler_fields = .{
+    .{ "nmi", "NMI_Handler" },
+    .{ "hard_fault", "HardFault_Handler" },
+    .{ "mem_manage", "MemManage_Handler" },
+    .{ "bus_fault", "BusFault_Handler" },
+    .{ "usage_fault", "UsageFault_Handler" },
+    .{ "secure_fault", "SecureFault_Handler" },
+    .{ "sv_call", "SVC_Handler" },
+    .{ "debug_mon", "DebugMon_Handler" },
+    .{ "pend_sv", "PendSV_Handler" },
+    .{ "sys_tick", "SysTick_Handler" },
+};
+
 // Required linker-provided section boundaries (`g_ra8_ls_*`).
 extern const g_ra8_ls_stack_top: u32;
 extern const g_ra8_ls_sdata: u32;
@@ -45,7 +72,6 @@ extern const g_ra8_ls_sidata: u32;
 extern const g_ra8_ls_sbss: u32;
 extern const g_ra8_ls_ebss: u32;
 
-// Boot / runtime / exception / ISR hooks.
 /// Restore SYSC LPM registers to cold-reset values before any WFI (see `ra8_lpm_safe_boot.h`).
 inline fn lpmSafeBoot() void {
     const prcr: *volatile u16 = @ptrFromInt(0x4001_E3FA);
@@ -58,10 +84,6 @@ inline fn lpmSafeBoot() void {
     dpsbycr.* = 0x14;
     prcr.* = 0xA500;
 }
-extern fn ra8_exception_report(frame: ?*const anyopaque, exc: u32) callconv(.c) noreturn;
-extern fn ra8_isr_dispatch(slot: u16) callconv(.c) void;
-extern fn SysTick_Handler() callconv(.c) void;
-extern fn ra8_systick_default() callconv(.c) void;
 
 inline fn weakAddr(comptime name: []const u8) usize {
     return @intFromPtr(@extern(?*const anyopaque, .{ .name = name, .linkage = .weak }));
@@ -158,16 +180,52 @@ fn makeFaultTrampoline(comptime exc: VectorExc) *const fn () callconv(.naked) no
     }.handler;
 }
 
-fn defaultSysTickHandler() callconv(.c) void {
-    ra8_systick_default();
-}
-
-fn makeIrqStub(comptime slot: u16) *const fn () callconv(.c) void {
+fn makeSysTickStub(comptime cb: anytype) VectorHandler {
     return struct {
         fn handler() callconv(.c) void {
-            ra8_isr_dispatch(slot);
+            cb();
         }
     }.handler;
+}
+
+fn makeIrqStub(comptime slot: u16, comptime dispatch: anytype) VectorHandler {
+    return struct {
+        fn handler() callconv(.c) void {
+            dispatch(slot);
+        }
+    }.handler;
+}
+
+fn validateHandlers(comptime handlers: anytype) void {
+    const info = @typeInfo(@TypeOf(handlers));
+    if (info != .@"struct") {
+        @compileError("vector_table handlers must be a struct");
+    }
+    inline for (info.@"struct".field_names) |field_name| {
+        if (!@hasField(StartupHandlers, field_name)) {
+            @compileError("unknown vector_table handler field: " ++ field_name);
+        }
+    }
+}
+
+fn hasNonNullHandler(comptime handlers: anytype, comptime field_name: []const u8) bool {
+    if (!@hasField(@TypeOf(handlers), field_name)) return false;
+    const val = @field(handlers, field_name);
+    if (@TypeOf(val) == @TypeOf(null)) return false;
+    if (@typeInfo(@TypeOf(val)) == .optional) return val != null;
+    return true;
+}
+
+fn unwrapHandler(comptime handlers: anytype, comptime field_name: []const u8) @TypeOf(blk: {
+    const val = @field(handlers, field_name);
+    break :blk if (@typeInfo(@TypeOf(val)) == .optional) val.? else val;
+}) {
+    const val = @field(handlers, field_name);
+    return if (@typeInfo(@TypeOf(val)) == .optional) val.? else val;
+}
+
+fn exportPtr(comptime h: anytype) @TypeOf(if (@typeInfo(@TypeOf(h)) == .@"fn") &h else h) {
+    return if (@typeInfo(@TypeOf(h)) == .@"fn") &h else h;
 }
 
 fn comptimeDec(comptime n: usize) []const u8 {
@@ -219,13 +277,24 @@ fn vectorTableAsm() []const u8 {
     }
 }
 
-/// Comptime startup binder: emits `.vectors`, `Reset_Handler`, weak core
-/// exceptions, and weak ICU IRQ stubs wired directly to Zig `system_init` and
-/// `entry_fn` (no `extern fn SystemInit()` / `extern fn main()` linker seam).
+/// Comptime startup binder: emits `.vectors`, `Reset_Handler`, and optional
+/// comptime-bound core exception / ICU IRQ handlers wired directly to Zig
+/// `system_init` and `app_mod.main` with zero `extern fn` linker seams.
 pub fn BindStartup(
     comptime app_mod: type,
     comptime system_init: fn () void,
 ) type {
+    return BindStartupWith(app_mod, system_init, .{});
+}
+
+/// Comptime startup binder with explicit optional handler hooks (`StartupHandlers`
+/// or an anonymous struct literal).
+pub fn BindStartupWith(
+    comptime app_mod: type,
+    comptime system_init: fn () void,
+    comptime handlers: anytype,
+) type {
+    comptime validateHandlers(handlers);
     const entry_fn = app_mod.main;
     return struct {
         /// Enter an RA8 Cortex-M85 firmware image after processor reset.
@@ -279,36 +348,42 @@ pub fn BindStartup(
         pub fn exportVectors() void {
             const Emitter = struct {
                 comptime {
-                    // Keep external undefined symbols visible to the linker.
+                    @setEvalBranchQuota(4000);
+                    // Keep external linker-script stack top visible to the linker.
                     _ = &g_ra8_ls_stack_top;
-                    _ = &SysTick_Handler;
 
                     @export(&resetHandler, .{ .name = "Reset_Handler" });
 
                     // Reference any handler decls on `app_mod` so they are analyzed;
-                    // weak defaults are emitted separately by `exportWeakHandlers()`
+                    // weak defaults are emitted separately by `exportWeakHandlersWith()`
                     // to avoid same-ZCU weak/strong `@export` collisions in Zig 0.17.
-                    const core_handlers = .{
-                        "NMI_Handler",
-                        "SecureFault_Handler",
-                        "SVC_Handler",
-                        "DebugMon_Handler",
-                        "PendSV_Handler",
-                        "HardFault_Handler",
-                        "MemManage_Handler",
-                        "BusFault_Handler",
-                        "UsageFault_Handler",
-                    };
-                    for (core_handlers) |name| {
-                        if (@hasDecl(app_mod, name)) {
-                            _ = &@field(app_mod, name);
+                    for (core_handler_fields) |entry| {
+                        const field_name = entry[0];
+                        const sym_name = entry[1];
+                        if (@hasDecl(app_mod, sym_name)) {
+                            _ = &@field(app_mod, sym_name);
+                        } else if (hasNonNullHandler(handlers, field_name)) {
+                            @export(exportPtr(unwrapHandler(handlers, field_name)), .{ .name = sym_name });
                         }
+                    }
+
+                    if (!@hasDecl(app_mod, "SysTick_Handler") and
+                        !hasNonNullHandler(handlers, "sys_tick") and
+                        hasNonNullHandler(handlers, "systick_default"))
+                    {
+                        @export(makeSysTickStub(unwrapHandler(handlers, "systick_default")), .{
+                            .name = "SysTick_Handler",
+                        });
                     }
 
                     for (0..irq_count) |i| {
                         const name = irqName(i);
                         if (@hasDecl(app_mod, name)) {
                             _ = &@field(app_mod, name);
+                        } else if (hasNonNullHandler(handlers, "isr_dispatch")) {
+                            @export(makeIrqStub(@intCast(i), unwrapHandler(handlers, "isr_dispatch")), .{
+                                .name = name,
+                            });
                         }
                     }
 
@@ -324,32 +399,82 @@ pub fn BindStartup(
 /// Compiled into its own object file (separate from `BindStartup`) so strong
 /// `@export` handlers in `app_mod` always override weak aliases at link time.
 pub fn exportWeakHandlers() void {
+    exportWeakHandlersWith(.{});
+}
+
+/// Emit `Default_Handler` and weak core-exception / ICU IRQ defaults using
+/// optional comptime handler bindings (`StartupHandlers` or anonymous struct).
+pub fn exportWeakHandlersWith(comptime handlers: anytype) void {
+    comptime validateHandlers(handlers);
     const Emitter = struct {
         comptime {
-            _ = &ra8_exception_report;
+            @setEvalBranchQuota(4000);
             @export(&defaultHandler, .{ .name = "Default_Handler" });
 
-            const weak_defaults = .{
-                .{ "NMI_Handler", &defaultHandler },
-                .{ "SecureFault_Handler", &defaultHandler },
-                .{ "SVC_Handler", &defaultHandler },
-                .{ "DebugMon_Handler", &defaultHandler },
-                .{ "PendSV_Handler", &defaultHandler },
-                .{ "SysTick_Handler", &defaultSysTickHandler },
-                .{ "HardFault_Handler", makeFaultTrampoline(.hardfault) },
-                .{ "MemManage_Handler", makeFaultTrampoline(.memmanage) },
-                .{ "BusFault_Handler", makeFaultTrampoline(.busfault) },
-                .{ "UsageFault_Handler", makeFaultTrampoline(.usagefault) },
+            const simple_defaults = .{
+                .{ "nmi", "NMI_Handler" },
+                .{ "secure_fault", "SecureFault_Handler" },
+                .{ "sv_call", "SVC_Handler" },
+                .{ "debug_mon", "DebugMon_Handler" },
+                .{ "pend_sv", "PendSV_Handler" },
             };
-            for (weak_defaults) |entry| {
-                @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+            for (simple_defaults) |entry| {
+                if (hasNonNullHandler(handlers, entry[0])) {
+                    @export(exportPtr(unwrapHandler(handlers, entry[0])), .{
+                        .name = entry[1],
+                        .linkage = .weak,
+                    });
+                } else {
+                    @export(&defaultHandler, .{ .name = entry[1], .linkage = .weak });
+                }
+            }
+
+            if (hasNonNullHandler(handlers, "sys_tick")) {
+                @export(exportPtr(unwrapHandler(handlers, "sys_tick")), .{
+                    .name = "SysTick_Handler",
+                    .linkage = .weak,
+                });
+            } else if (hasNonNullHandler(handlers, "systick_default")) {
+                @export(makeSysTickStub(unwrapHandler(handlers, "systick_default")), .{
+                    .name = "SysTick_Handler",
+                    .linkage = .weak,
+                });
+            } else {
+                @export(&defaultHandler, .{ .name = "SysTick_Handler", .linkage = .weak });
+            }
+
+            const fault_defaults = .{
+                .{ "hard_fault", "HardFault_Handler", VectorExc.hardfault },
+                .{ "mem_manage", "MemManage_Handler", VectorExc.memmanage },
+                .{ "bus_fault", "BusFault_Handler", VectorExc.busfault },
+                .{ "usage_fault", "UsageFault_Handler", VectorExc.usagefault },
+            };
+            for (fault_defaults) |entry| {
+                if (hasNonNullHandler(handlers, entry[0])) {
+                    @export(exportPtr(unwrapHandler(handlers, entry[0])), .{
+                        .name = entry[1],
+                        .linkage = .weak,
+                    });
+                } else {
+                    @export(makeFaultTrampoline(entry[2]), .{
+                        .name = entry[1],
+                        .linkage = .weak,
+                    });
+                }
             }
 
             for (0..irq_count) |i| {
-                @export(makeIrqStub(@intCast(i)), .{
-                    .name = irqName(i),
-                    .linkage = .weak,
-                });
+                if (hasNonNullHandler(handlers, "isr_dispatch")) {
+                    @export(makeIrqStub(@intCast(i), unwrapHandler(handlers, "isr_dispatch")), .{
+                        .name = irqName(i),
+                        .linkage = .weak,
+                    });
+                } else {
+                    @export(&defaultHandler, .{
+                        .name = irqName(i),
+                        .linkage = .weak,
+                    });
+                }
             }
         }
     };

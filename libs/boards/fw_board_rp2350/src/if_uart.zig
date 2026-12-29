@@ -196,12 +196,12 @@ pub const Controller = struct {
     }
 };
 
-fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: uart.Config) callconv(.c) core.Err {
+fn ifaceConfigure(ctx: ?*anyopaque, index: u8, cfg: uart.Config) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     return ctrl.configurePort(index, cfg);
 }
 
-fn ifaceWrite(ctx: ?*anyopaque, index: u8, bytes: ?[*]const u8, len: usize) callconv(.c) core.Err {
+fn ifaceWrite(ctx: ?*anyopaque, index: u8, bytes: ?[*]const u8, len: usize) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const ptr = bytes orelse return core.err_invalid_arg;
     return ctrl.writeBytes(index, ptr[0..len]);
@@ -213,7 +213,7 @@ fn ifaceRead(
     out: ?[*]u8,
     len: usize,
     out_count: ?*usize,
-) callconv(.c) core.Err {
+) core.Err {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return core.err_invalid_arg));
     const ptr = out orelse return core.err_invalid_arg;
     return ctrl.readBytes(
@@ -229,7 +229,7 @@ pub const vtable: uart.Iface = .{
     .read = &ifaceRead,
 };
 
-fn streamWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
+fn streamWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return stream.err_null_ptr));
     const ptr = buf orelse return stream.err_null_ptr;
     const rc = ctrl.writeBytes(ctrl.stream_uart_index, ptr[0..len]);
@@ -239,7 +239,7 @@ fn streamWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32
     return rc;
 }
 
-fn streamFlush(ctx: ?*anyopaque) callconv(.c) u16 {
+fn streamFlush(ctx: ?*anyopaque) u16 {
     const ctrl: *Controller = @ptrCast(@alignCast(ctx orelse return stream.err_null_ptr));
     if (ctrl.hardware_mmio) {
         if (regs.baseFor(ctrl.stream_uart_index)) |base| {

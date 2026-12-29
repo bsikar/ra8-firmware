@@ -101,6 +101,7 @@ pub const Options = struct {
 pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.LazyPath {
     const name = imageName(b.allocator, options.app);
     const entry_obj = zigEntry(b, options, name);
+    const weak_obj = zigWeakVectors(b, options, name);
 
     const link = lld_toolchain.startLink(b, options.zigcc, options.gcc);
     lld_toolchain.addLinkArgs(link, options.zigcc, options.global_link_flags);
@@ -110,6 +111,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{name}));
     link.addFileArg(entry_obj);
+    link.addFileArg(weak_obj);
     for (options.extra_objects) |object| link.addFileArg(object);
 
     if (options.zigcc != null) {
@@ -166,14 +168,13 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
         \\const fw_core = @import("fw_core");
         \\const fw_arch = @import("fw_arch_armv8m");
         \\const freestanding = @import("freestanding");
-        \\fn cpu1DefaultSysTick() callconv(.c) void {
+        \\export fn ra8_cpu1_systick_default() callconv(.c) void {
         \\    fw_core.time.systickHandler();
         \\}
         \\comptime {
         \\    _ = cpu1_app;
         \\    _ = freestanding;
         \\    _ = &fw_arch.exception.ra8_exception_report;
-        \\    @export(&cpu1DefaultSysTick, .{ .name = "SysTick_Handler", .linkage = .weak });
         \\}
         \\
     );
@@ -190,6 +191,35 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
         },
     });
     return b.addObject(.{ .name = b.fmt("{s}_entry", .{name}), .root_module = wrap_mod }).getEmittedBin();
+}
+
+fn zigWeakVectors(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPath {
+    const m33_target = b.resolveTargetQuery(zig_target_query);
+    const weak_src = b.addWriteFiles().add(b.fmt("{s}_cpu1_weak_vectors.zig", .{name}),
+        \\const cpu1_boot = @import("cpu1_boot");
+        \\fn defaultSysTickBridge() callconv(.naked) void {
+        \\    asm volatile ("b ra8_cpu1_systick_default");
+        \\}
+        \\comptime {
+        \\    cpu1_boot.exportWeakHandlersWith(.{
+        \\        .sys_tick = &defaultSysTickBridge,
+        \\    });
+        \\}
+        \\
+    );
+    const weak_mod = b.createModule(.{
+        .root_source_file = weak_src,
+        .target = m33_target,
+        .optimize = options.zig_optimize,
+        .unwind_tables = .none,
+        .imports = &.{
+            .{ .name = "cpu1_boot", .module = zigModule(b, options, "libs/os/fw_rtos/src/cpu1_boot.zig") },
+        },
+    });
+    return b.addObject(.{
+        .name = b.fmt("{s}_weak_vectors", .{name}),
+        .root_module = weak_mod,
+    }).getEmittedBin();
 }
 
 fn zigModule(b: *std.Build, options: Options, path: []const u8) *std.Build.Module {
