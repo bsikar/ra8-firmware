@@ -75,8 +75,6 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
     const run_internal_tests = b.addRunArtifact(internal_tests);
 
-    // The membrane, compiled as its own test roots so both the internal
-    // unit suite and the exported C ABI tests exercise the same build_options.
     const abi_module = b.createModule(.{
         .imports = &.{
             .{ .name = "ra8_hal", .module = hal_mod },
@@ -88,27 +86,10 @@ pub fn build(b: *std.Build) void {
     });
     abi_module.addOptions("build_options", test_options);
 
-    const unit_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unit.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    unit_test_module.addImport("abi", abi_module);
-    const unit_tests = b.addTest(.{ .root_module = unit_test_module });
-    const run_unit_tests = b.addRunArtifact(unit_tests);
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+    const abi_tests = b.addTest(.{ .root_module = abi_module });
     const run_abi_tests = b.addRunArtifact(abi_tests);
 
     const test_step = b.step("test", "Run Zig ra8_tz_secure_boot tests");
-    test_step.dependOn(&run_unit_tests.step);
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
 }

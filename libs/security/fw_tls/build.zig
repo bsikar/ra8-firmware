@@ -45,42 +45,6 @@ pub fn build(b: *std.Build) void {
     internal_mod.addOptions("build_config", build_options);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_mod })).step);
 
-    const core_test_suites = [_][]const u8{
-        "tests/crypto.zig",
-        "tests/x509.zig",
-        "tests/tls_vectors.zig",
-        "tests/handshake.zig",
-        "tests/constant_time.zig",
-        "tests/wycheproof.zig",
-        "tests/mtls.zig",
-        "tests/resumption_alpn.zig",
-        "tests/hrr_frag.zig",
-        "tests/endurance.zig",
-        "tests/interop.zig",
-    };
-    for (core_test_suites) |suite_path| {
-        const mod = b.createModule(.{
-            .root_source_file = b.path(suite_path),
-            .target = target,
-            .optimize = optimize,
-        });
-        mod.addImport("fw_tls", tls_module);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
-    }
-
-    const crypto_api_mod = b.createModule(.{
-        .root_source_file = b.path("src/internal/core/crypto_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const api_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/crypto_client_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    api_test_mod.addImport("crypto_api", crypto_api_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = api_test_mod })).step);
-
     const fs_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,

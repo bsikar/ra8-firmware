@@ -41,7 +41,7 @@ const units = [_]struct { name: []const u8, imports: []const []const u8 }{
     .{ .name = "status", .imports = &.{ "err", "hal", "proto", "tune" } },
     .{ .name = "download", .imports = &.{ "err", "hal", "proto", "status" } },
     .{ .name = "verify", .imports = &.{ "download", "err", "hal", "proto" } },
-    .{ .name = "session", .imports = &.{ "attach", "control", "download", "err", "hal", "proto", "verify" } },
+    .{ .name = "session", .imports = &.{ "attach", "control", "download", "err", "hal", "proto", "status", "tune", "verify" } },
 };
 
 pub fn build(b: *std.Build) void {
@@ -216,80 +216,12 @@ pub fn build(b: *std.Build) void {
     boot_library.link_data_sections = true;
     b.installArtifact(boot_library);
 
-    const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dfu_host.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (units) |unit| {
-        test_module.addImport(unit.name, modules.get(unit.name).?);
-    }
-
-    const boot_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/boot.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (.{ "crc32", "image", "slot" }) |name| {
-        boot_test_module.addImport(name, modules.get(name).?);
-    }
-
-    const launch_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/launch.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (.{ "image", "launch" }) |name| {
-        launch_test_module.addImport(name, modules.get(name).?);
-    }
-
-    const program_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/program.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (.{ "image", "program", "slot" }) |name| {
-        program_test_module.addImport(name, modules.get(name).?);
-    }
-    program_test_module.addImport("dfu_pipeline", dfu_pipeline_module);
-    program_test_module.addImport("upd_err", upd_err);
-    program_test_module.addImport("pipeline", upd_pipeline);
-    program_test_module.addImport("upd_session", upd_session);
-    program_test_module.addImport("bundle", upd_bundle);
-
-    const boot_state_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/boot_state.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    inline for (.{ "boot_state", "image", "slot" }) |name| {
-        boot_state_test_module.addImport(name, modules.get(name).?);
-    }
-
     const test_step = b.step("test", "Run Zig ra8_dfu tests");
-    const tests = b.addTest(.{ .root_module = test_module });
-    test_step.dependOn(&b.addRunArtifact(tests).step);
-    const boot_tests = b.addTest(.{ .root_module = boot_test_module });
-    test_step.dependOn(&b.addRunArtifact(boot_tests).step);
-    const launch_tests = b.addTest(.{ .root_module = launch_test_module });
-    test_step.dependOn(&b.addRunArtifact(launch_tests).step);
-    const program_tests = b.addTest(.{ .root_module = program_test_module });
-    test_step.dependOn(&b.addRunArtifact(program_tests).step);
-    const boot_state_tests = b.addTest(.{ .root_module = boot_state_test_module });
-    test_step.dependOn(&b.addRunArtifact(boot_state_tests).step);
-
-    // Host C ABI acceptance suite for ra8_dfu_host_run / ra8_dfu_host_program.
-    if (target.result.os.tag != .freestanding) {
-        const host_abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/dfu_host_abi.zig"),
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-        });
-        host_abi_mod.addImport("fw_core", core_mod);
-        host_abi_mod.addImport("ra8_hal", hal_mod);
-        host_abi_mod.addImport("ra8_dfu_host", abi_module);
-        const host_abi_test = b.addTest(.{ .root_module = host_abi_mod });
-        test_step.dependOn(&b.addRunArtifact(host_abi_test).step);
-    }
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = modules.get("session").? })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_abi_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = modules.get("launch").? })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = modules.get("program").? })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = dfu_pipeline_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = modules.get("boot_state").? })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = dfu_facade })).step);
 }

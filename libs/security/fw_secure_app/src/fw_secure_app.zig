@@ -159,9 +159,30 @@ test {
     _ = aes;
     _ = cmac;
     _ = key_handle;
-    _ = key_import;
-    _ = ota;
-    _ = trng;
-    _ = vault;
     _ = vocab;
+    if (vault.enabled) {
+        _ = key_import;
+        _ = ota;
+        _ = trng;
+        _ = vault;
+    }
+}
+
+test "set_mac_key with a bad length reports the vault's state first" {
+    const std = @import("std");
+    const key: [vault.Limits.mac_key_256]u8 = @splat(0x5A);
+    // The 192-bit length `secure_app_vault_kat` sends: neither AES-128 nor AES-256.
+    const bad_len: u16 = 24;
+    const expected: vault.vocab.Err = if (vault.enabled) .invalid_arg else .not_supported;
+    try std.testing.expectEqual(expected.code(), abi.fw_key_vault_set_mac_key(&key, bad_len));
+}
+
+test "set_mac_key with a good length reaches the vault" {
+    const std = @import("std");
+    const key: [vault.Limits.mac_key_256]u8 = @splat(0x5A);
+    const expected: vault.vocab.Err = if (vault.enabled) .ok else .not_supported;
+    try std.testing.expectEqual(
+        expected.code(),
+        abi.fw_key_vault_set_mac_key(&key, vault.Limits.mac_key_128),
+    );
 }

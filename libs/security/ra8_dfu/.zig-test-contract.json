@@ -1,10 +1,12 @@
 {
   "test_roots": [
-    "tests/dfu_host.zig",
-    "tests/boot.zig",
-    "tests/launch.zig",
-    "tests/program.zig",
-    "tests/boot_state.zig"
+    "src/internal/session.zig",
+    "src/dfu_boot.zig",
+    "src/internal/launch.zig",
+    "src/internal/program.zig",
+    "src/internal/dfu_pipeline.zig",
+    "src/internal/boot_state.zig",
+    "src/ra8_dfu.zig"
   ],
   "covered_sources": [
     "src/boot_root.zig",
@@ -31,12 +33,8 @@
     "src/launch.zig",
     "src/mram_port.zig",
     "src/program.zig",
-    "src/root.zig",
-    "tests/boot_state.zig",
-    "tests/boot.zig",
-    "tests/dfu_host.zig",
-    "tests/launch.zig",
-    "tests/program.zig"
+    "src/ra8_dfu.zig",
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/boot_state.zig": [
@@ -114,7 +112,7 @@
     "src/dfu_host.zig": [
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "session",
       "-Mroot=src/dfu_host.zig",
-      "--dep", "attach", "--dep", "control", "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "verify",
+      "--dep", "attach", "--dep", "control", "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "status", "--dep", "tune", "--dep", "verify",
       "-Msession=src/internal/session.zig",
       "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "-Mverify=src/internal/verify.zig",
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "status", "-Mdownload=src/internal/download.zig",
@@ -162,7 +160,7 @@
       "--dep", "crc32", "--dep", "image", "--dep", "slot", "-Mdfu_boot=src/dfu_boot.zig",
       "-Mslot=src/internal/slot.zig", "-Mimage=src/internal/image.zig", "-Mcrc32=src/internal/crc32.zig",
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "session", "-Mdfu_host=src/dfu_host.zig",
-      "--dep", "attach", "--dep", "control", "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "verify",
+      "--dep", "attach", "--dep", "control", "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "status", "--dep", "tune", "--dep", "verify",
       "-Msession=src/internal/session.zig",
       "--dep", "download", "--dep", "err", "--dep", "hal", "--dep", "proto", "-Mverify=src/internal/verify.zig",
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "status", "-Mdownload=src/internal/download.zig",

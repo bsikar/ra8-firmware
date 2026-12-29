@@ -20,6 +20,7 @@ const implementation = @This();
 
 test "every module's own tests are reachable from here" {
     std.testing.refAllDecls(implementation);
+    _ = @import("hal.zig");
 }
 
 test "the board map passes the validator it will be checked by" {

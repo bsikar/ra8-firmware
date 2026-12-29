@@ -51,12 +51,6 @@ pub fn build(b: *std.Build) void {
         });
         side_mod.addOptions("build_config", side_opts);
 
-        const test_module = b.createModule(.{
-            .root_source_file = b.path("tests/abi.zig"),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport("fw_secure_app", side_mod);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_module })).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = side_mod })).step);
     }
 }
