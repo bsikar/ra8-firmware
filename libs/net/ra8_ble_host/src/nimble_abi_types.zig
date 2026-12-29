@@ -6,10 +6,22 @@
 
 const fw_core = @import("fw_core");
 const tx = @import("tx_types");
+const types = @import("types.zig");
 
 pub const Ra8Err = u16;
 pub const ok: Ra8Err = fw_core.err.ok;
 pub const not_initialized: Ra8Err = fw_core.err.not_initialized;
+
+/// NimBLE C-ABI compatibility status (`0` = success, `-1` = failure).
+pub const NimbleStatus = i32;
+pub const nimble_ok: NimbleStatus = 0;
+pub const nimble_err: NimbleStatus = -1;
+
+/// Translate a typed `BleError!void` result at NimBLE C-ABI boundaries.
+pub inline fn toNimbleStatus(res: types.BleError!void) NimbleStatus {
+    res catch return nimble_err;
+    return nimble_ok;
+}
 
 pub const evt_buf_max: usize = 257;
 pub const acl_buf_max: usize = 255;

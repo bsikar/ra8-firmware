@@ -10,7 +10,7 @@ pub const BleNplTime = u32;
 pub const BleNplStime = i32;
 pub const nimble_host_evq_cap: u16 = 64;
 
-pub const BleNplError = c_uint;
+pub const BleNplError = u32;
 pub const BLE_NPL_OK: BleNplError = 0;
 pub const BLE_NPL_INVALID_PARAM: BleNplError = 3;
 pub const BLE_NPL_TIMEOUT: BleNplError = 6;

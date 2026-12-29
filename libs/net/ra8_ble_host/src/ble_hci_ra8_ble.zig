@@ -7,6 +7,7 @@ const builtin = @import("builtin");
 pub const abi = @import("nimble_abi_types.zig");
 const tx = @import("tx_types");
 const runtime = @import("runtime.zig");
+const types = @import("types.zig");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 
@@ -212,9 +213,9 @@ pub fn ble_transport_ll_init() void {
     }
 }
 
-/// Forward an HCI command buffer from NimBLE host to `ra8_ble`.
-pub fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) i32 {
-    const ptr = buf orelse return -1;
+fn sendLlCmd(buf: ?*anyopaque) types.BleError!void {
+    const ptr = buf orelse return error.InvalidParameter;
+    defer hs_ops.free(ptr);
     const bytes: [*]const u8 = @ptrCast(ptr);
     const opcode: u16 = @as(u16, bytes[0]) | (@as(u16, bytes[1]) << 8);
     const params_len: u8 = bytes[2];
@@ -223,23 +224,26 @@ pub fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) i32 {
     lockHci();
     const err = hal_ops.send_command(opcode, params, params_len);
     unlockHci();
-    hs_ops.free(ptr);
-    return if (err == abi.ok) 0 else -1;
+    if (err != abi.ok) return error.TransportFailed;
 }
 
-/// Forward an ACL mbuf chain from NimBLE host to `ra8_ble`.
-pub fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) i32 {
-    const om = om_opt orelse return -1;
+/// Forward an HCI command buffer from NimBLE host to `ra8_ble`.
+pub fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) i32 {
+    return abi.toNimbleStatus(sendLlCmd(buf));
+}
+
+fn sendLlAcl(om_opt: ?*abi.OsMbuf) types.BleError!void {
+    const om = om_opt orelse return error.InvalidParameter;
     const total = hs_ops.mbuf_len(om);
     if (total < AclLayout.header_len or total > abi.acl_buf_max) {
         _ = hs_ops.mbuf_free_chain(om);
-        return -1;
+        return error.InvalidLength;
     }
 
     var flat: [abi.acl_buf_max]u8 = undefined;
-    if (hs_ops.mbuf_copydata(om, 0, @intCast(total), &flat) != 0) {
+    if (hs_ops.mbuf_copydata(om, 0, @intCast(total), &flat) != abi.nimble_ok) {
         _ = hs_ops.mbuf_free_chain(om);
-        return -1;
+        return error.BufferTooSmall;
     }
     _ = hs_ops.mbuf_free_chain(om);
 
@@ -248,14 +252,19 @@ pub fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) i32 {
     const len: u16 = @as(u16, flat[AclLayout.off_len_lo]) |
         (@as(u16, flat[AclLayout.off_len_hi]) << 8);
     if (len > total - AclLayout.header_len) {
-        return -1;
+        return error.InvalidLength;
     }
 
     const payload: ?[*]const u8 = if (len == 0) null else flat[AclLayout.off_payload..].ptr;
     lockHci();
     const err = hal_ops.send_acl_data(handle, payload, len);
     unlockHci();
-    return if (err == abi.ok) 0 else -1;
+    if (err != abi.ok) return error.TransportFailed;
+}
+
+/// Forward an ACL mbuf chain from NimBLE host to `ra8_ble`.
+pub fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) i32 {
+    return abi.toNimbleStatus(sendLlAcl(om_opt));
 }
 
 /// Accept and free ISO mbuf chains until BLE Audio ISO is supported.
@@ -263,7 +272,7 @@ pub fn ble_transport_to_ll_iso_impl(om_opt: ?*abi.OsMbuf) i32 {
     if (om_opt) |om| {
         _ = hs_ops.mbuf_free_chain(om);
     }
-    return 0;
+    return abi.nimble_ok;
 }
 
 test {
@@ -327,25 +336,30 @@ const ble_hci_ra8_ble_tests = struct {
         mock_hs_acl_called += 1;
         return 0;
     }
-    fn mockMbufAppend(om_opt: ?*t_abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
-        const om = om_opt orelse return -1;
-        const data = data_opt orelse return if (len == 0) 0 else -1;
-        if (@as(usize, om.om_len) + @as(usize, len) > mock_mbuf_storage.len) return -1;
+    fn mockMbufAppendInner(om_opt: ?*t_abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) types.BleError!void {
+        const om = om_opt orelse return error.InvalidParameter;
+        if (len == 0) return;
+        const data = data_opt orelse return error.InvalidParameter;
+        if (@as(usize, om.om_len) + @as(usize, len) > mock_mbuf_storage.len) return error.BufferTooSmall;
         const src: [*]const u8 = @ptrCast(data);
         @memcpy(mock_mbuf_storage[om.om_len .. om.om_len + len], src[0..len]);
         om.om_len += len;
-        return 0;
     }
-    fn mockMbufCopydata(om_opt: ?*const t_abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) i32 {
-        const om = om_opt orelse return -1;
-        const dst = dst_opt orelse return -1;
-        if (off < 0 or len < 0) return -1;
+    fn mockMbufAppend(om_opt: ?*t_abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) i32 {
+        return t_abi.toNimbleStatus(mockMbufAppendInner(om_opt, data_opt, len));
+    }
+    fn mockMbufCopydataInner(om_opt: ?*const t_abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) types.BleError!void {
+        const om = om_opt orelse return error.InvalidParameter;
+        const dst = dst_opt orelse return error.InvalidParameter;
+        if (off < 0 or len < 0) return error.InvalidParameter;
         const uoff: usize = @intCast(off);
         const ulen: usize = @intCast(len);
-        if (uoff + ulen > om.om_len) return -1;
+        if (uoff + ulen > om.om_len) return error.InvalidLength;
         const out: [*]u8 = @ptrCast(dst);
         @memcpy(out[0..ulen], mock_mbuf_storage[uoff .. uoff + ulen]);
-        return 0;
+    }
+    fn mockMbufCopydata(om_opt: ?*const t_abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) i32 {
+        return t_abi.toNimbleStatus(mockMbufCopydataInner(om_opt, off, len, dst_opt));
     }
     fn mockMbufLen(om_opt: ?*const t_abi.OsMbuf) u16 {
         const om = om_opt orelse return 0;
@@ -427,6 +441,9 @@ const ble_hci_ra8_ble_tests = struct {
 
         try std.testing.expectEqual(t_abi.ok, hci_ra8.ble_hci_ra8_ble_dispatch());
         try std.testing.expectEqual(@as(u32, 1), mock_dispatch_calls);
+
+        try std.testing.expectEqual(t_abi.nimble_err, hci_ra8.ble_transport_to_ll_cmd_impl(null));
+        try std.testing.expectEqual(t_abi.nimble_err, hci_ra8.ble_transport_to_ll_acl_impl(null));
 
         try std.testing.expectEqual(t_abi.ok, hci_ra8.ble_hci_ra8_ble_deinit());
         try std.testing.expect(mock_evt_cb == null);

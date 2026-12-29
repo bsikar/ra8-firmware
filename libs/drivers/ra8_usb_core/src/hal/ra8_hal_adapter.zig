@@ -66,6 +66,7 @@ pub const Ra8Setup = extern struct {
 /// Matches `ra8_err` status conventions (0 = ok, negative = error).
 pub const Ra8Err = i32;
 pub const ra8_ok: Ra8Err = 0;
+pub const ra8_err_io: Ra8Err = -1;
 
 /// Injectable operations table matching `ra8_hal.usb`.
 pub const Ra8HalOps = struct {
@@ -580,7 +581,7 @@ var mock_state: MockState = .{};
 fn okOrFail() Ra8Err {
     if (mock_state.fail_next) {
         mock_state.fail_next = false;
-        return -1;
+        return ra8_err_io;
     }
     return ra8_ok;
 }

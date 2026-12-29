@@ -26,18 +26,20 @@ fn recordSnapshot(intsts0: u16) void {
     if ((intsts0 & ctrt_bit) != 0) {
         state.volInc(u32, &state.intsts0_ctrt_count);
     }
-    const interesting_mask: u16 = ctrt_bit | valid_bit | dvst_bit;
-    if ((intsts0 & interesting_mask) != 0) {
-        const snap_cnt = state.volRead(u32, &state.intsts0_snapshot_count);
-        const slot: usize = @intCast(snap_cnt % state.ra8_usb_dcd_intsts0_hist_n);
-        state.volWrite(u16, &state.intsts0_snapshot[slot], intsts0);
-        state.volWrite(u8, &state.ctsq_history[slot], @truncate(intsts0 & soc.usb.ra8_intsts0_mask_ctsq));
-        state.volWrite(
-            u8,
-            &state.dvsq_history[slot],
-            @truncate((intsts0 & soc.usb.ra8_intsts0_mask_dvsq) >> state.ra8_int0_dvsq_shift),
-        );
-        state.volWrite(u32, &state.intsts0_snapshot_count, snap_cnt +% 1);
+    if (comptime state.enable_diag) {
+        const interesting_mask: u16 = ctrt_bit | valid_bit | dvst_bit;
+        if ((intsts0 & interesting_mask) != 0) {
+            const snap_cnt = state.volRead(u32, &state.intsts0_snapshot_count);
+            const slot: usize = @intCast(snap_cnt % state.ra8_usb_dcd_intsts0_hist_n);
+            state.volWrite(u16, &state.intsts0_snapshot[slot], intsts0);
+            state.volWrite(u8, &state.ctsq_history[slot], @truncate(intsts0 & soc.usb.ra8_intsts0_mask_ctsq));
+            state.volWrite(
+                u8,
+                &state.dvsq_history[slot],
+                @truncate((intsts0 & soc.usb.ra8_intsts0_mask_dvsq) >> state.ra8_int0_dvsq_shift),
+            );
+            state.volWrite(u32, &state.intsts0_snapshot_count, snap_cnt +% 1);
+        }
     }
 }
 
