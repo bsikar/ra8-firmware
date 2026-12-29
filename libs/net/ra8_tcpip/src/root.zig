@@ -27,6 +27,7 @@ pub const tcp = stack_root.tcp;
 pub const stack = stack_root.stack;
 pub const transport = stack_root.transport;
 pub const http1 = stack_root.http1;
+pub const http1_server = stack_root.http1_server;
 pub const websocket = stack_root.websocket;
 pub const mqtt = stack_root.mqtt;
 pub const mdns_dnssd = stack_root.mdns_dnssd;

@@ -24,6 +24,7 @@ pub const tcp = @import("tcp.zig");
 pub const stack = @import("stack.zig");
 pub const transport = @import("transport.zig");
 pub const http1 = @import("http1.zig");
+pub const http1_server = @import("http1_server.zig");
 pub const websocket = @import("websocket.zig");
 pub const mqtt = @import("mqtt.zig");
 pub const mdns_dnssd = @import("mdns_dnssd.zig");
@@ -51,6 +52,7 @@ comptime {
     _ = stack;
     _ = transport;
     _ = http1;
+    _ = http1_server;
     _ = websocket;
     _ = mqtt;
     _ = mdns_dnssd;
@@ -76,6 +78,7 @@ test {
     _ = dns;
     _ = transport;
     _ = http1;
+    _ = http1_server;
     _ = websocket;
     _ = mqtt;
     _ = mdns_dnssd;

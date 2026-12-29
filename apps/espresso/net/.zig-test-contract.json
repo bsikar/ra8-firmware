@@ -1,0 +1,15 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/state.zig",
+    "src/web_ui_html.zig",
+    "src/web_server.zig",
+    "src/ha_mqtt.zig",
+    "src/ntp_sync.zig",
+    "src/ota_manager.zig"
+  ],
+  "minimum_tests": 12
+}
