@@ -1,6 +1,6 @@
 # FWAP -- The `.fwapp` Signed Module Container (Format v3)
 
-**Magic:** `FWAP` (`0x46574150`) &nbsp;|&nbsp;
+**Magic:** `[4]u8{ 'F', 'W', 'A', 'P' }` (`0x46 0x57 0x41 0x50` on disk) &nbsp;|&nbsp;
 **Library:** `libs/os/fw_app` &nbsp;|&nbsp;
 **Producer:** `fwapp_pack` (`libs/os/fw_app/tools/fwapp_pack.zig`) &nbsp;|&nbsp;
 **Size:** 224-byte header (format v3 only), then the module payload
@@ -34,10 +34,10 @@ Before any of the image is trusted, the loader settles four things:
 
 | Offset | Size | Field | Rule |
 |-------:|-----:|-------|------|
-| `0x00` | 4 | `magic` | `0x46574150` (`"FWAP"`) |
+| `0x00` | 4 | `magic` | Exact 4-byte ASCII `[4]u8{ 'F', 'W', 'A', 'P' }` (`0x46 0x57 0x41 0x50` on disk) |
 | `0x04` | 4 | `format_version` | `3` (all other values rejected) |
-| `0x08` | 2 | `abi_major` | `1 ..= api_version_current` (`2` for resident `appimg`, `3` for `package_v3`) |
-| `0x0A` | 2 | `abi_minor` | If `abi_major == host.abi_major`, `<= api_minor_current` (`0`) |
+| `0x08` | 2 | `abi_major` | `1 ..= fw_app.abi_major` (`3`, unified across `appimg`, `package_v3`, and `fw_app`) |
+| `0x0A` | 2 | `abi_minor` | If `abi_major == host.abi_major`, `<= fw_app.abi_minor` (`0`) |
 | `0x0C` | 2 | `app_version_major` | Semantic app version major |
 | `0x0E` | 2 | `app_version_minor` | Semantic app version minor |
 | `0x10` | 2 | `app_version_patch` | Semantic app version patch |
@@ -67,6 +67,12 @@ The signed message is always:
 (`libs/os/fw_app/src/internal/package_v3.zig`) are asserted at compile time to share
 this exact 224-byte layout and `signature_offset = 160` (`0xA0`).
 
+`payload_sha256` is retained in the 224-byte header alongside the Ed25519 signature over
+`header[0..0xA0] || payload` so consumers (`parseWithLimits`, flash/SD readback checks) can
+verify payload integrity without running Ed25519 curve math and fast-fail tampered payloads
+before signature verification. During packing, `package_v3.packInto` validates the header
+with `parseHeaderWithLimits` so the payload is only SHA-256 hashed once.
+
 ---
 
 ## 3. Algorithms
@@ -79,7 +85,7 @@ fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.
 
 1. Validate optional 64-byte icon file if `--icon` is passed.
 2. Read the `RMOD` module preamble (`txm_preamble.read`) for `entry_offset`, `stack_size`, and length.
-3. Populate the 224-byte v3 header (`format_version = 3`, `abi_major = 2`, `ram_cap_bytes`, `flash_cap_bytes`, identity, capabilities, icon metadata).
+3. Populate the 224-byte v3 header (`magic = "FWAP"`, `format_version = 3`, `abi_major = 3`, `ram_cap_bytes`, `flash_cap_bytes`, identity, capabilities, icon metadata).
 4. Lay out `header || code || data [|| icon]`, compute `payload_sha256`, and validate with `appimg.parse`.
 5. Sign `file[0x00 .. 0xA0] || file[0xE0 .. 0xE0 + payload_len]` with deterministic RFC 8032 Ed25519 and write the 64-byte signature at `0xA0`.
 

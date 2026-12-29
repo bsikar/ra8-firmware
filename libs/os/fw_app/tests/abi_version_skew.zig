@@ -289,14 +289,35 @@ test "v3 containers packed by appimg_pack admit on v3 host while legacy v1/v2 ar
     try std.testing.expectEqual(@as(usize, 64), m3.iconSlice(v3_img).?.len);
 
     var legacy_v1: [160 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, legacy_v1[0..4], pkg.Format.magic, .little);
+    @memcpy(legacy_v1[0..4], &pkg.Format.magic);
     std.mem.writeInt(u32, legacy_v1[4..8], 1, .little);
     try std.testing.expectError(pkg.Error.UnsupportedFormat, pkg.verify(policy, &legacy_v1));
 
     var legacy_v2: [168 + 64]u8 = @splat(0);
-    std.mem.writeInt(u32, legacy_v2[0..4], pkg.Format.magic, .little);
+    @memcpy(legacy_v2[0..4], &pkg.Format.magic);
     std.mem.writeInt(u32, legacy_v2[4..8], 2, .little);
     try std.testing.expectError(pkg.Error.UnsupportedFormat, pkg.verify(policy, &legacy_v2));
+
+    // Cross-compatibility: package_v3.packInto default (abi_major = 3) must be
+    // admitted by BOTH package_v3.verify and appimg_verify.verify with "FWAP" on disk.
+    var v3_buf: [512]u8 = undefined;
+    const packed_v3 = try pkg.packInto(&v3_buf, .{
+        .app_id = "com.ra8.unified",
+        .display_name = "Unified",
+        .stack_size = 2048,
+        .ram_cap_bytes = 8192,
+        .flash_cap_bytes = 16384,
+        .capability_mask = pkg.CapMask.display | pkg.CapMask.led,
+    }, &code, &.{}, &icon, kp);
+    try std.testing.expectEqualSlices(u8, "FWAP", packed_v3[0..4]);
+    const admitted_appimg = try appimg_pack.gate.verify(
+        appimg_pack.hostBackend(&pubkey, api.appimg.Capability.known),
+        packed_v3,
+    );
+    try std.testing.expectEqual(pkg.abi_major, admitted_appimg.abi_major);
+    try std.testing.expectEqualSlices(u8, "FWAP", &admitted_appimg.magic);
+    const admitted_pkg = try pkg.verify(policy, packed_v3);
+    try std.testing.expectEqual(pkg.abi_major, admitted_pkg.abi_major);
 }
 
 test "version-skew host gating: v1/v2 host rejects newer requests without touching backend" {

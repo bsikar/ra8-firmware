@@ -73,7 +73,7 @@ var lr_box: [lr_box_cap]fw_box.Node = @splat(.{});
 
 fn zeroAppImgHeader() fw_app.AppImgHeader {
     return .{
-        .magic = 0,
+        .magic = @splat(0),
         .format_version = 0,
         .abi_major = 0,
         .abi_minor = 0,
@@ -348,7 +348,7 @@ test "fw_app: launcher reads and renders .fwapp v3 icon" {
 
     // Legacy v1 container is refused as validation_failed.
     var v1_file: [160 + 64]u8 align(@alignOf(u32)) = @splat(0);
-    std.mem.writeInt(u32, v1_file[0..4], fw_app.appimg.Format.magic, .little);
+    @memcpy(v1_file[0..4], &fw_app.appimg.Format.magic);
     std.mem.writeInt(u32, v1_file[4..8], 1, .little);
     try std.testing.expectEqual(fw_err.validation_failed, lrRenderAppimgIcon(&v1_file, v1_file.len, 108, 24));
 

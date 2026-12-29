@@ -48,31 +48,31 @@ pub const CapMask = struct {
     pub const known: u64 = 0x0000_0000_0000_FFFF;
 };
 
-/// Package flags for v3 headers.
-pub const Flags = struct {
-    pub const none: u16 = 0x0000;
-    pub const pic_code: u16 = 1 << 0;
-    pub const xip_capable: u16 = 1 << 1;
-    pub const debug_build: u16 = 1 << 2;
-    pub const known: u16 = pic_code | xip_capable | debug_build;
-};
+/// Package flags for v3 headers (shared with `appimg.Flags`).
+pub const Flags = appimg.Flags;
 
-/// Format constants for `.fwapp` v3.
+/// Format constants for `.fwapp` v3 (single source of truth in `appimg.Format`).
 pub const Format = struct {
-    pub const magic: u32 = appimg.Format.magic;
-    pub const version_v3: u32 = 0x0000_0003;
-    pub const header_bytes_v3: usize = 224;
-    pub const signature_offset_v3: usize = 160;
+    pub const magic: [4]u8 = appimg.Format.magic;
+    pub const version_v3: u32 = appimg.Format.version;
+    pub const header_bytes_v3: usize = appimg.Format.header_bytes;
+    pub const signature_offset_v3: usize = appimg.Header.signature_offset;
     pub const pubkey_bytes: usize = 32;
-    pub const sha256_bytes: usize = 32;
-    pub const signature_bytes: usize = 64;
+    pub const sha256_bytes: usize = appimg.Width.sha256;
+    pub const signature_bytes: usize = appimg.Width.signature;
     pub const icon_bytes: u32 = appimg.Format.icon_bytes;
     pub const stack_min: u32 = appimg.Format.stack_min;
 
-    /// Current syscall ABI published by v3 firmware.
-    pub const abi_major_current: u16 = 3;
-    pub const abi_minor_current: u16 = 0;
+    /// Authoritative syscall ABI published by v3 firmware.
+    pub const abi_major_current: u16 = appimg.Format.abi_major;
+    pub const abi_minor_current: u16 = appimg.Format.abi_minor;
 };
+
+/// Top-level convenience aliases for freestanding consumers.
+pub const magic: [4]u8 = Format.magic;
+pub const header_size: usize = Format.header_bytes_v3;
+pub const abi_major: u16 = Format.abi_major_current;
+pub const abi_minor: u16 = Format.abi_minor_current;
 
 /// Platform hardware admission ceilings.
 pub const PlatformLimits = struct {
@@ -85,7 +85,7 @@ pub const PlatformLimits = struct {
 
 /// On-disk wire header for `.fwapp` format revision 3 (224 bytes, zero padding).
 pub const HeaderV3 = extern struct {
-    magic: u32 = 0,
+    magic: [4]u8 = @splat(0),
     format_version: u32 = 0,
     abi_major: u16 = 0,
     abi_minor: u16 = 0,
@@ -134,6 +134,11 @@ pub const HeaderV3 = extern struct {
 comptime {
     std.debug.assert(@sizeOf(HeaderV3) == Format.header_bytes_v3);
     std.debug.assert(@sizeOf(HeaderV3) == @sizeOf(appimg.Header));
+    std.debug.assert(@offsetOf(HeaderV3, "magic") == 0);
+    std.debug.assert(@sizeOf(@FieldType(HeaderV3, "magic")) == 4);
+    std.debug.assert(@offsetOf(HeaderV3, "format_version") == 4);
+    std.debug.assert(Format.abi_major_current == appimg.Format.abi_major);
+    std.debug.assert(Format.abi_minor_current == appimg.Format.abi_minor);
     std.debug.assert(@offsetOf(HeaderV3, "signature") == appimg.Header.signature_offset);
     std.debug.assert(@offsetOf(HeaderV3, "capability_mask") == 48);
     std.debug.assert(@offsetOf(HeaderV3, "app_id") == 56);
@@ -340,8 +345,9 @@ pub fn packInto(
     Sha256.hash(payload_slice, &hdr.payload_sha256, .{});
     @memcpy(out_buf[0..Format.header_bytes_v3], std.mem.asBytes(&hdr));
 
-    // Validate layout and caps before signing.
-    _ = try parseWithLimits(out_buf[0..need], .{
+    // Validate header layout and caps before signing without re-hashing
+    // `payload_slice` a second time (payload_sha256 was just computed above).
+    _ = try parseHeaderWithLimits(out_buf[0..need], .{
         .max_ram_bytes = std.math.maxInt(u32),
         .max_stack_bytes = std.math.maxInt(u32),
         .max_flash_bytes = std.math.maxInt(u32),
@@ -364,18 +370,35 @@ pub fn packInto(
     return out_buf[0..need];
 }
 
-/// Parse a v3 `.fwapp` container without verifying the Ed25519 signature.
-/// Rejects legacy v1/v2 or unknown format revisions with `Error.UnsupportedFormat`.
-pub fn parseWithLimits(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
+/// Parse and validate a v3 `.fwapp` header, budgets, and bounds without running
+/// SHA-256 or Ed25519. Rejects legacy v1/v2 or unknown format revisions with
+/// `Error.UnsupportedFormat`.
+pub fn parseHeaderWithLimits(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     if (bytes.len < 8) return Error.ShortImage;
-    const magic = std.mem.readInt(u32, bytes[0..4], .little);
-    if (magic != Format.magic) return Error.InvalidMagic;
+    if (!std.mem.eql(u8, bytes[0..4], &Format.magic)) return Error.InvalidMagic;
 
     const version = std.mem.readInt(u32, bytes[4..8], .little);
     return switch (version) {
-        Format.version_v3 => parseV3(bytes, limits),
+        Format.version_v3 => parseV3Header(bytes, limits),
         else => Error.UnsupportedFormat,
     };
+}
+
+/// Parse a v3 `.fwapp` container and verify `payload_sha256` without running Ed25519.
+/// Rejects legacy v1/v2 or unknown format revisions with `Error.UnsupportedFormat`.
+///
+/// Design note: the 224-byte v3 wire header retains `payload_sha256` at `0x80..0xA0`
+/// alongside the full Ed25519 signature over `header[0..0xA0] || payload` so callers
+/// can check payload integrity cheaply before (or without) Ed25519 curve verification.
+pub fn parseWithLimits(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
+    const manifest = try parseHeaderWithLimits(bytes, limits);
+    const payload = bytes[manifest.payload_offset..][0..manifest.payload_len];
+    var computed: [Format.sha256_bytes]u8 = undefined;
+    Sha256.hash(payload, &computed, .{});
+    if (!std.crypto.timing_safe.eql([Format.sha256_bytes]u8, computed, manifest.payload_sha256)) {
+        return Error.DigestMismatch;
+    }
+    return manifest;
 }
 
 /// Full admission check: parse container, enforce resource caps, enforce ABI
@@ -397,7 +420,7 @@ pub fn verify(policy: AdmissionPolicy, bytes: []const u8) Error!NormalizedManife
     return manifest;
 }
 
-fn parseV3(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
+fn parseV3Header(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     if (bytes.len < Format.header_bytes_v3) return Error.ShortImage;
     var hdr: HeaderV3 = undefined;
     @memcpy(std.mem.asBytes(&hdr), bytes[0..Format.header_bytes_v3]);
@@ -444,11 +467,6 @@ fn parseV3(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     const total_len = hdr.imageLenChecked() orelse return Error.OutOfRange;
     if (bytes.len < total_len) return Error.ShortImage;
     const plen = hdr.payloadLenChecked() orelse return Error.OutOfRange;
-
-    const payload = bytes[Format.header_bytes_v3..][0..plen];
-    var computed: [Format.sha256_bytes]u8 = undefined;
-    Sha256.hash(payload, &computed, .{});
-    if (!std.mem.eql(u8, &computed, &hdr.payload_sha256)) return Error.DigestMismatch;
 
     return .{
         .format_version = hdr.format_version,
@@ -511,6 +529,9 @@ test "v3 pack, parse, Ed25519 verify, and tamper detection (zero heap)" {
         .ram_cap_bytes = 8192,
         .flash_cap_bytes = 16384,
     }, &code, &data, &icon, kp);
+
+    // On-disk magic must be exact ASCII "FWAP" (0x46 0x57 0x41 0x50), never reversed "PAWF".
+    try std.testing.expectEqualSlices(u8, "FWAP", img[0..4]);
 
     const manifest = try verify(.{
         .public_key = &pubkey,
@@ -606,8 +627,12 @@ test "v3 parser rejects malformed headers and manifest slicers guard truncated b
     var short_magic = [_]u8{ 0, 0, 0, 0, 3, 0, 0, 0 };
     try std.testing.expectError(Error.InvalidMagic, parseWithLimits(&short_magic, .{}));
 
+    // Legacy reversed little-endian "PAWF" magic must be rejected.
+    const reversed_magic = [_]u8{ 'P', 'A', 'W', 'F', 3, 0, 0, 0 };
+    try std.testing.expectError(Error.InvalidMagic, parseWithLimits(&reversed_magic, .{}));
+
     var bad_ver: [8]u8 = undefined;
-    std.mem.writeInt(u32, bad_ver[0..4], Format.magic, .little);
+    @memcpy(bad_ver[0..4], &Format.magic);
     std.mem.writeInt(u32, bad_ver[4..8], 99, .little);
     try std.testing.expectError(Error.UnsupportedFormat, parseWithLimits(&bad_ver, .{}));
 
