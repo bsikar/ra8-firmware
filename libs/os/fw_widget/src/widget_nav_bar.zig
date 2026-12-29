@@ -210,15 +210,14 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitutes for the two C symbols the library leaves undefined:
     /// the logger and `fw_widget_invalidate` from `fw_widget`.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -238,7 +237,7 @@ const InlineTests = struct {
     const Draw = struct {
         x: i32,
         y: i32,
-        text: [*:0]const u8,
+        text: []const u8,
         fg: u32,
         bg: u32,
     };
@@ -262,7 +261,7 @@ const InlineTests = struct {
             fg: u32,
             bg: u32,
         ) void {
-            draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
+            draws.appendBounded(.{ .x = x, .y = y, .text = std.mem.span(str), .fg = fg, .bg = bg }) catch unreachable;
         }
 
         /// Fixed-width measurement so centring has something to halve.
@@ -284,7 +283,7 @@ const InlineTests = struct {
         Recorder.fills.clearRetainingCapacity();
         Recorder.draws.clearRetainingCapacity();
         selections.clearRetainingCapacity();
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;
@@ -539,7 +538,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(4, Recorder.draws.items.len);
 
         // "read" is 4 glyphs at 6px, centred in cell 1 (x = 35, w = 25).
-        try std.testing.expectEqualStrings("read", std.mem.span(Recorder.draws.items[1].text));
+        try std.testing.expectEqualStrings("read", Recorder.draws.items[1].text);
         try std.testing.expectEqual(35 + @divTrunc(25 - 24, 2), Recorder.draws.items[1].x);
         try std.testing.expectEqual(strip.y + @divTrunc(strip.h - 12, 2), Recorder.draws.items[1].y);
         try std.testing.expectEqual(bg_color, Recorder.draws.items[1].bg);
@@ -580,8 +579,8 @@ const InlineTests = struct {
         abi.fw_widget_nav_bar_vtable().render.?(&w);
 
         try std.testing.expectEqual(2, Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("one", std.mem.span(Recorder.draws.items[0].text));
-        try std.testing.expectEqualStrings("three", std.mem.span(Recorder.draws.items[1].text));
+        try std.testing.expectEqualStrings("one", Recorder.draws.items[0].text);
+        try std.testing.expectEqualStrings("three", Recorder.draws.items[1].text);
     }
 
     test "an empty strip, a null item array and no draw_text all stop after the fill" {

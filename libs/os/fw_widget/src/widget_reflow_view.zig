@@ -229,15 +229,14 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitutes for the two C symbols the library leaves undefined:
     /// the logger and `fw_widget_invalidate` from `fw_widget`.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -268,7 +267,7 @@ const InlineTests = struct {
     var figure_answer: bool = false;
 
     fn reset() void {
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
         abi.types.test_invalidate_observer = observeInvalidate;
         invalidations = 0;

@@ -35,11 +35,6 @@ pub fn build(b: *std.Build) void {
     const box_dep = b.dependency("fw_box", .{ .target = target, .optimize = optimize });
     const ui_dep = b.dependency("fw_ui", .{ .target = target, .optimize = optimize });
     const core_mod = core_dep.module("fw_core");
-    const test_core_mod = b.createModule(.{
-        .root_source_file = b.path("tests/test_fw_core.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const gfx_module = gfx_dep.module("fw_gfx");
     const box_module = box_dep.module("fw_box");
     const ui_module = ui_dep.module("fw_ui");
@@ -119,7 +114,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "fw_core", .module = test_core_mod },
+                .{ .name = "fw_core", .module = core_mod },
                 .{ .name = "fw_box_core", .module = box_core_mod },
                 .{ .name = "fw_ui_core", .module = ui_core_mod },
             },
@@ -132,7 +127,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "fw_core", .module = test_core_mod },
+            .{ .name = "fw_core", .module = core_mod },
             .{ .name = "fw_box_core", .module = box_core_mod },
             .{ .name = "fw_ui_core", .module = ui_core_mod },
             .{ .name = "debug", .module = debug_module },
@@ -145,7 +140,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "fw_core", .module = test_core_mod },
+            .{ .name = "fw_core", .module = core_mod },
             .{ .name = "fw_box_core", .module = box_core_mod },
             .{ .name = "fw_ui_core", .module = ui_core_mod },
             .{ .name = "debug", .module = debug_module },
@@ -217,37 +212,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "host", .module = host_paint_module },
-            .{ .name = "test_fw_core", .module = test_core_mod },
             .{ .name = "abi", .module = host_render_abi_module },
             .{ .name = "debug", .module = debug_module },
         },
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = host_render_test_module })).step);
-
-    const icon_render_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/icon_render.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "host", .module = host_paint_module },
-            .{ .name = "test_fw_core", .module = test_core_mod },
-            .{ .name = "abi", .module = host_render_abi_module },
-            .{ .name = "debug", .module = debug_module },
-        },
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = icon_render_test_module })).step);
-
-    const text_field_render_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/text_field_render.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "host", .module = host_paint_module },
-            .{ .name = "test_fw_core", .module = test_core_mod },
-            .{ .name = "abi", .module = host_render_abi_module },
-        },
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = text_field_render_test_module })).step);
 
     const surface_render_test_module = b.createModule(.{
         .root_source_file = b.path("tests/surface_render.zig"),
@@ -256,7 +225,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "surface_paint", .module = surface_paint_module },
             .{ .name = "fw_gfx", .module = gfx_module },
-            .{ .name = "test_fw_core", .module = test_core_mod },
+            .{ .name = "host", .module = host_paint_module },
+            .{ .name = "debug", .module = debug_module },
             .{ .name = "abi", .module = host_render_abi_module },
         },
     });

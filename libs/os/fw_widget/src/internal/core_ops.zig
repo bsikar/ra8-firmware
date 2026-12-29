@@ -106,26 +106,26 @@ pub const RealSeams = struct {
         return err.ok;
     }
 
-    pub fn boxAdd(tree: *BoxTree, parent: i16, node: *const Box) i16 {
-        const raw = tree.nodes orelse return box.none;
-        if (tree.cap == 0 or tree.cap > max_stack_nodes or tree.count >= tree.cap) return box.none;
-        const parent_opt: ?usize = if (parent == box.none) null else if (parent < 0) return box.none else @intCast(parent);
+    pub fn boxAdd(tree: *BoxTree, parent: ?u16, node: *const Box) ?u16 {
+        const raw = tree.nodes orelse return null;
+        if (tree.cap == 0 or tree.cap > max_stack_nodes or tree.count >= tree.cap) return null;
+        const parent_opt: ?usize = if (parent) |p| p else null;
         var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
         for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
         var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.cap], .count = tree.count };
-        const idx = zig_tree.add(parent_opt, toBoxNode(node.*)) catch return box.none;
+        const idx = zig_tree.add(parent_opt, toBoxNode(node.*)) catch return null;
         tree.count = @intCast(zig_tree.count);
         for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
         return @intCast(idx);
     }
 
-    pub fn boxLayout(tree: *BoxTree, root: i16, frame: *const Rect) u16 {
+    pub fn boxLayout(tree: *BoxTree, root: u16, frame: *const Rect) u16 {
         const raw = tree.nodes orelse return err.invalid_arg;
-        if (tree.count == 0 or tree.count > max_stack_nodes or root < 0) return err.invalid_arg;
+        if (tree.count == 0 or tree.count > max_stack_nodes or root >= tree.count) return err.invalid_arg;
         var scratch: [max_stack_nodes]fw_box.Node = @splat(.{});
         for (0..tree.count) |i| scratch[i] = toBoxNode(raw[i]);
         var zig_tree = fw_box.Tree{ .nodes = scratch[0..tree.count], .count = tree.count };
-        zig_tree.layout(@intCast(root), .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h }) catch return err.invalid_arg;
+        zig_tree.layout(root, .{ .x = frame.x, .y = frame.y, .w = frame.w, .h = frame.h }) catch return err.invalid_arg;
         for (0..tree.count) |i| syncBoxNode(&raw[i], scratch[i]);
         return err.ok;
     }
@@ -214,7 +214,7 @@ pub fn For(comptime Seams: type) type {
             pad: i16,
             scratch: []Box,
             out_tree: *BoxTree,
-            out_root: *i16,
+            out_root: *u16,
         ) u16 {
             const vis = visibleCount(widgets);
             if (scratch.len < @as(usize, vis) + 1) return err.invalid_arg;
@@ -229,8 +229,7 @@ pub fn For(comptime Seams: type) type {
                 .flex = 1,
                 .tag = box.none,
             };
-            out_root.* = Seams.boxAdd(out_tree, box.none, &container);
-            if (out_root.* == box.none) return err.invalid_arg;
+            out_root.* = Seams.boxAdd(out_tree, null, &container) orelse return err.invalid_arg;
 
             const inset: i64 = 2 * @as(i64, pad);
             const avail_w: i32 = @intCast(std.math.clamp(@as(i64, frame.w) - inset, 0, std.math.maxInt(i32)));
@@ -245,7 +244,7 @@ pub fn For(comptime Seams: type) type {
                     .tag = @bitCast(wg.action_id),
                 };
                 if (leaf.fixed == 0) leaf.fixed = measuredExtent(wg, axis, avail_w, avail_h);
-                if (Seams.boxAdd(out_tree, out_root.*, &leaf) == box.none) return err.invalid_arg;
+                if (Seams.boxAdd(out_tree, out_root.*, &leaf) == null) return err.invalid_arg;
             }
             return err.ok;
         }
@@ -259,7 +258,7 @@ pub fn For(comptime Seams: type) type {
             scratch: []Box,
         ) u16 {
             var tree: BoxTree = .{};
-            var root: i16 = box.none;
+            var root: u16 = 0;
             const berr = buildStackTree(widgets, frame, axis, gap, pad, scratch, &tree, &root);
             if (berr != err.ok) return berr;
 

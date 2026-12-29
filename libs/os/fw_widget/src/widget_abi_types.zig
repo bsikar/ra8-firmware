@@ -9,6 +9,7 @@
 //! lives here is only what all of them share, so porting the next translation
 //! unit does not re-declare `fw_widget` a tenth time.
 
+const std = @import("std");
 const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 const paint_abi = @import("widget_paint.zig");
@@ -31,15 +32,24 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log under the caller's tag, then
-/// answer null_ptr.
-pub fn setTestLogErrorObserver(cb: ?*const fn ([*:0]const u8, [*:0]const u8) void) void {
-    if (@hasDecl(fw_core.log, "on_error")) {
-        fw_core.log.on_error = cb;
+/// Test-only observer hook for unit tests that assert null-guard diagnostics.
+/// Dead-code eliminated in all non-test builds.
+pub const LogErrorObserver = *const fn ([]const u8, []const u8) void;
+var test_log_error_observer: ?LogErrorObserver = null;
+
+pub fn setTestLogErrorObserver(cb: ?LogErrorObserver) void {
+    if (builtin.is_test) {
+        test_log_error_observer = cb;
     }
 }
 
+/// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log under the caller's tag, then
+/// answer null_ptr.
 pub fn refuseNull(tag: [*:0]const u8, message: [*:0]const u8) u16 {
+    if (builtin.is_test) {
+        if (test_log_error_observer) |cb| cb(std.mem.span(tag), std.mem.span(message));
+        return err.null_ptr;
+    }
     fw_core.log.emitError(tag, message);
     return err.null_ptr;
 }

@@ -145,15 +145,14 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitutes for the two C symbols the library leaves undefined:
     /// the logger, and `fw_widget_invalidate` from `fw_widget`.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -187,7 +186,7 @@ const InlineTests = struct {
         fn reset() void {
             fills.clearRetainingCapacity();
             draws.clearRetainingCapacity();
-            test_fw_core.log.on_error = observeLogError;
+            types.setTestLogErrorObserver(observeLogError);
             last_message = null;
             abi.types.test_invalidate_observer = observeInvalidate;
             invalidations = 0;
@@ -286,18 +285,18 @@ const InlineTests = struct {
         try std.testing.expectEqual(abi.fw_widget_button_vtable(), w.vt.?);
         try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&button)), w.ctx);
         try std.testing.expect(w.visible);
-        try std.testing.expectEqual(@as(?[*:0]const u8, null), last_message);
+        try std.testing.expectEqual(@as(?[]const u8, null), last_message);
     }
 
     test "init refuses a null widget and a null descriptor by their own messages" {
         Recorder.reset();
         var button = buttonOn(&full_backend, "ok");
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_button_init(null, &button));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
 
         var w = emptyWidget();
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_button_init(&w, null));
-        try std.testing.expectEqualStrings("button must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("button must not be nullptr", last_message.?);
         try std.testing.expectEqual(@as(?*const abi.Vtable, null), w.vt);
     }
 

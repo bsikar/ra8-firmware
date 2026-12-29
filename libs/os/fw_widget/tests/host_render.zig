@@ -768,8 +768,8 @@ test "host backend renders word-wrapped and clipped labels at reading and title 
         .draw_text_style = host.Canvas.drawTextStyle,
         .text_size_style = host.Canvas.textSizeStyle,
     };
-    const paragraph: [*:0]const u8 = "A title wraps at spaces and extraordinarilylongwords break.";
-    const clipped: [*:0]const u8 = "This long label ends with an ellipsis when the text does not fit.";
+    const paragraph = "A title wraps at spaces and extraordinarilylongwords break.";
+    const clipped = "This long label ends with an ellipsis when the text does not fit.";
     var serif_wrap = abi.label.Label{ .paint = &paint, .text = paragraph, .fg = 0x111111, .bg = 0xffffff, .pad = 18, .alignment = .left, .face = .serif, .size = .size_3, .wrap = .word };
     var serif_clip = abi.label.Label{ .paint = &paint, .text = clipped, .fg = 0x111111, .bg = 0xffffff, .pad = 18, .alignment = .left, .face = .serif, .size = .size_3, .wrap = .clip };
     var title_wrap = abi.label.Label{ .paint = &paint, .text = paragraph, .fg = 0x111111, .bg = 0xffffff, .pad = 18, .alignment = .left, .face = .sans, .size = .title_68, .wrap = .word };

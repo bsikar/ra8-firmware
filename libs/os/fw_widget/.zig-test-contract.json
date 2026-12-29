@@ -23,8 +23,6 @@
     "src/eink_panel_paint.zig",
     "src/host_package.zig",
     "tests/host_render.zig",
-    "tests/icon_render.zig",
-    "tests/text_field_render.zig",
     "tests/surface_render.zig"
   ],
   "covered_sources": [
@@ -38,7 +36,6 @@
     "src/paint_ops.zig",
     "src/panel_paint.zig",
     "src/fw_widget.zig",
-    "src/standalone_build_options.zig",
     "src/widget_abi_types.zig",
     "src/widget_book.zig",
     "src/widget_button.zig",
@@ -63,107 +60,7 @@
     "src/widget_toggle.zig",
     "src/widget_toolbar.zig",
     "tests/host_render.zig",
-    "tests/icon_render.zig",
-    "tests/surface_render.zig",
-    "tests/test_fw_core.zig",
-    "tests/text_field_render.zig"
+    "tests/surface_render.zig"
   ],
-  "standalone_source_args": {
-    "src/widget_debug.zig": [
-      "--dep",
-      "build_options",
-      "-Mroot=src/widget_debug.zig",
-      "-Mbuild_options=src/standalone_build_options.zig"
-    ],
-    "src/widget_panel.zig": [
-      "--dep",
-      "debug",
-      "-Mroot=src/widget_panel.zig",
-      "--dep",
-      "build_options",
-      "-Mdebug=src/widget_debug.zig",
-      "-Mbuild_options=src/standalone_build_options.zig"
-    ],
-    "src/fw_widget.zig": [
-      "--dep",
-      "debug",
-      "-Mroot=src/fw_widget.zig",
-      "--dep",
-      "build_options",
-      "-Mdebug=src/widget_debug.zig",
-      "-Mbuild_options=src/standalone_build_options.zig"
-    ],
-    "src/host_paint.zig": [
-      "--dep",
-      "fw_gfx",
-      "-Mroot=src/host_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ],
-    "src/host_surface_paint.zig": [
-      "--dep",
-      "fw_gfx",
-      "--dep",
-      "panel_paint",
-      "-Mroot=src/host_surface_paint.zig",
-      "--dep",
-      "fw_gfx",
-      "-Mpanel_paint=src/panel_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ],
-    "src/eink_panel_paint.zig": [
-      "--dep",
-      "fw_gfx",
-      "--dep",
-      "panel_paint",
-      "-Mroot=src/eink_panel_paint.zig",
-      "--dep",
-      "fw_gfx",
-      "-Mpanel_paint=src/panel_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ],
-    "src/panel_paint.zig": [
-      "--dep",
-      "fw_gfx",
-      "-Mroot=src/panel_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ],
-    "src/host_desktop.zig": [
-      "--dep",
-      "fw_gfx",
-      "--dep",
-      "panel_paint",
-      "-Mroot=src/host_desktop.zig",
-      "--dep",
-      "fw_gfx",
-      "-Mpanel_paint=src/panel_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ],
-    "src/host_package.zig": [
-      "--dep",
-      "box",
-      "--dep",
-      "ui",
-      "--dep",
-      "fw_widget",
-      "--dep",
-      "fw_gfx",
-      "--dep",
-      "panel_paint",
-      "-Mroot=src/host_package.zig",
-      "-Mbox=../fw_box/src/fw_box.zig",
-      "-Mui=../fw_ui/src/fw_ui.zig",
-      "--dep",
-      "debug",
-      "-Mra8_widget=src/fw_widget.zig",
-      "--dep",
-      "build_options",
-      "-Mdebug=src/widget_debug.zig",
-      "-Mbuild_options=src/standalone_build_options.zig",
-      "--dep",
-      "fw_gfx",
-      "-Mpanel_paint=src/panel_paint.zig",
-      "-Mra8_gfx=../fw_gfx/src/fw_gfx.zig"
-    ]
-  },
   "minimum_tests": 385
 }

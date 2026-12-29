@@ -305,7 +305,6 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
     const debug = @import("debug");
 
     const Op = enum { layout, damage, render_dirty, dispatch, invalidate };
@@ -344,9 +343,9 @@ const InlineTests = struct {
 
     var invalidations_buffer: [16]Invalidation = undefined;
     var invalidations: std.ArrayList(Invalidation) = .initBuffer(&invalidations_buffer);
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -429,7 +428,7 @@ const InlineTests = struct {
         Flat.render_recurses = false;
         Flat.dispatch_handled = false;
         invalidations.clearRetainingCapacity();
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
     }
 

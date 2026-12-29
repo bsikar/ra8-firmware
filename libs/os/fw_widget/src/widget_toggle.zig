@@ -114,17 +114,16 @@ const inline_test_target = @This();
 
 const InlineTests = struct {
     const abi = inline_test_target;
-    const test_fw_core = @import("fw_core");
 
     var invalidations: u32 = 0;
     var damaged: abi.Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
     var fills: u32 = 0;
     var last_color: u32 = 0;
     var draws: u32 = 0;
-    var last_text: ?[*:0]const u8 = null;
-    var last_message: ?[*:0]const u8 = null;
+    var last_text: ?[]const u8 = null;
+    var last_message: ?[]const u8 = null;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
     fn observeInvalidate(w: *abi.Widget, _: abi.types.Refresh) void {
@@ -138,7 +137,7 @@ const InlineTests = struct {
     }
     fn drawText(_: ?*anyopaque, _: i32, _: i32, text: [*:0]const u8, _: u32, _: u32) void {
         draws += 1;
-        last_text = text;
+        last_text = std.mem.span(text);
     }
     const paint: abi.Paint = .{ .user = null, .fill_rect = fillRect, .draw_text = drawText, .text_size = null };
 
@@ -158,7 +157,7 @@ const InlineTests = struct {
         draws = 0;
         last_color = 0;
         last_text = null;
-        test_fw_core.log.on_error = observeLogError;
+        types.setTestLogErrorObserver(observeLogError);
         last_message = null;
         damaged = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
     }
@@ -177,7 +176,7 @@ const InlineTests = struct {
         reset();
         var t = toggle();
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_toggle_init(null, &t));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
         var w = widget();
         try std.testing.expectEqual(abi.err.null_ptr, abi.fw_widget_toggle_init(&w, null));
     }
@@ -191,7 +190,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(@as(u32, 2), fills);
         try std.testing.expectEqual(@as(u32, 2), last_color);
         try std.testing.expectEqual(@as(u32, 1), draws);
-        try std.testing.expectEqualStrings("Wifi", std.mem.span(last_text.?));
+        try std.testing.expectEqualStrings("Wifi", last_text.?);
     }
 
     test "checked render paints mark" {

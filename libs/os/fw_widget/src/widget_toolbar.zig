@@ -206,17 +206,16 @@ const InlineTests = struct {
     const abi = inline_test_target;
 
     const std = @import("std");
-    const test_fw_core = @import("fw_core");
 
     /// Link-time substitutes for the three symbols the library leaves
     /// undefined: the logger, `fw_widget_invalidate` from
     /// `fw_widget`, and `fw_ui_rect_contains` from `libs/os/fw_ui`.
-    var last_message: ?[*:0]const u8 = null;
+    var last_message: ?[]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
     var contains_calls: u32 = 0;
 
-    fn observeLogError(_: [*:0]const u8, message: [*:0]const u8) void {
+    fn observeLogError(_: []const u8, message: []const u8) void {
         last_message = message;
     }
 
@@ -244,7 +243,7 @@ const InlineTests = struct {
     const Draw = struct {
         x: i32,
         y: i32,
-        text: [*:0]const u8,
+        text: []const u8,
         fg: u32,
         bg: u32,
     };
@@ -259,7 +258,7 @@ const InlineTests = struct {
         fn reset() void {
             fills.clearRetainingCapacity();
             draws.clearRetainingCapacity();
-            test_fw_core.log.on_error = observeLogError;
+            types.setTestLogErrorObserver(observeLogError);
             last_message = null;
             abi.types.test_invalidate_observer = observeInvalidate;
             invalidations = 0;
@@ -280,7 +279,7 @@ const InlineTests = struct {
             fg: u32,
             bg: u32,
         ) void {
-            draws.appendBounded(.{ .x = x, .y = y, .text = str, .fg = fg, .bg = bg }) catch unreachable;
+            draws.appendBounded(.{ .x = x, .y = y, .text = std.mem.span(str), .fg = fg, .bg = bg }) catch unreachable;
         }
 
         /// Fixed-width measurement so right alignment has something to subtract.
@@ -368,7 +367,7 @@ const InlineTests = struct {
         var bar = toolbarOn(&full_backend, "Search", "12 books", null);
 
         try std.testing.expectEqual(abi.err.null_ptr, impl.fw_widget_toolbar_init(null, &bar));
-        try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("w must not be nullptr", last_message.?);
     }
 
     test "init refuses a null descriptor with the C's message" {
@@ -376,7 +375,7 @@ const InlineTests = struct {
         var widget = widgetAt(.{ .x = 0, .y = 0, .w = 320, .h = 48 });
 
         try std.testing.expectEqual(abi.err.null_ptr, impl.fw_widget_toolbar_init(&widget, null));
-        try std.testing.expectEqualStrings("bar must not be nullptr", std.mem.span(last_message.?));
+        try std.testing.expectEqualStrings("bar must not be nullptr", last_message.?);
     }
 
     test "init binds the vtable, the context and visibility" {
@@ -452,10 +451,10 @@ const InlineTests = struct {
         try std.testing.expectEqual(Recorder.fills.items[1].x + 1, Recorder.fills.items[2].x);
 
         try std.testing.expectEqual(@as(usize, 2), Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("Search", std.mem.span(Recorder.draws.items[0].text));
+        try std.testing.expectEqualStrings("Search", Recorder.draws.items[0].text);
         try std.testing.expectEqual(hint_color, Recorder.draws.items[0].fg);
         try std.testing.expectEqual(field_color, Recorder.draws.items[0].bg);
-        try std.testing.expectEqualStrings("12 books", std.mem.span(Recorder.draws.items[1].text));
+        try std.testing.expectEqualStrings("12 books", Recorder.draws.items[1].text);
         try std.testing.expectEqual(count_color, Recorder.draws.items[1].fg);
         try std.testing.expectEqual(bg_color, Recorder.draws.items[1].bg);
         try std.testing.expect(Recorder.draws.items[1].x > Recorder.draws.items[0].x);
@@ -469,14 +468,14 @@ const InlineTests = struct {
         try bind(&widget, &no_hint);
         widget.vt.?.render.?(&widget);
         try std.testing.expectEqual(@as(usize, 1), Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("12 books", std.mem.span(Recorder.draws.items[0].text));
+        try std.testing.expectEqualStrings("12 books", Recorder.draws.items[0].text);
 
         Recorder.reset();
         var no_count = toolbarOn(&full_backend, "Search", null, null);
         try bind(&widget, &no_count);
         widget.vt.?.render.?(&widget);
         try std.testing.expectEqual(@as(usize, 1), Recorder.draws.items.len);
-        try std.testing.expectEqualStrings("Search", std.mem.span(Recorder.draws.items[0].text));
+        try std.testing.expectEqualStrings("Search", Recorder.draws.items[0].text);
     }
 
     test "a backend with no draw_text still paints the band and the field" {

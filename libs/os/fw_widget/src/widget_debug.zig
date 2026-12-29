@@ -110,17 +110,22 @@ pub export var fw_widget_debug_tree: Channel = .{
 /// panel internals from this channel's protocol module.
 pub const ChildrenFn = *const fn (*SnapshotWidget) ?[]SnapshotWidget;
 
-/// Copy a bounded NUL-terminated string, rejecting values without room for a
-/// terminator. All input reads stop at the destination's fixed capacity.
-fn copyText(comptime size: usize, out: *[size]u8, text: [*:0]const u8) bool {
-    out.* = @splat(0);
-    for (0..size) |index| {
-        const byte = text[index];
-        out[index] = byte;
-        if (byte == 0) return true;
+/// Return a bounded slice up to the first NUL within `max_len` bytes, or `null`
+/// if no terminator fits. Never reads past `max_len`.
+fn boundedSpan(ptr: [*:0]const u8, max_len: usize) ?[]const u8 {
+    for (0..max_len) |index| {
+        if (ptr[index] == 0) return ptr[0..index];
     }
-    out[size - 1] = 0;
-    return false;
+    return null;
+}
+
+/// Copy a bounded string slice into a NUL-terminated fixed buffer, rejecting
+/// values without room for a terminator.
+fn copyText(comptime size: usize, out: *[size]u8, text: []const u8) bool {
+    out.* = @splat(0);
+    if (text.len >= size) return false;
+    @memcpy(out[0..text.len], text);
+    return true;
 }
 
 fn find(widget: *SnapshotWidget) ?usize {
@@ -148,9 +153,12 @@ pub fn fw_widget_debug_register(
         .kind = undefined,
         .state = undefined,
     };
-    if (!copyText(limits.name_bytes, &entry.name, widget_name)) return err.invalid_arg;
-    if (!copyText(limits.kind_bytes, &entry.kind, widget_kind)) return err.invalid_arg;
-    if (!copyText(limits.state_bytes, &entry.state, widget_state)) return err.invalid_arg;
+    const name_slice = boundedSpan(widget_name, limits.name_bytes) orelse return err.invalid_arg;
+    const kind_slice = boundedSpan(widget_kind, limits.kind_bytes) orelse return err.invalid_arg;
+    const state_slice = boundedSpan(widget_state, limits.state_bytes) orelse return err.invalid_arg;
+    if (!copyText(limits.name_bytes, &entry.name, name_slice)) return err.invalid_arg;
+    if (!copyText(limits.kind_bytes, &entry.kind, kind_slice)) return err.invalid_arg;
+    if (!copyText(limits.state_bytes, &entry.state, state_slice)) return err.invalid_arg;
 
     if (find(instance)) |index| {
         registered[index] = entry;
@@ -172,7 +180,8 @@ pub fn fw_widget_debug_set_state(
     const value = state orelse return err.null_ptr;
     const index = find(instance) orelse return err.invalid_arg;
     var next_state: [limits.state_bytes]u8 = @splat(0);
-    if (!copyText(limits.state_bytes, &next_state, value)) return err.invalid_arg;
+    const state_slice = boundedSpan(value, limits.state_bytes) orelse return err.invalid_arg;
+    if (!copyText(limits.state_bytes, &next_state, state_slice)) return err.invalid_arg;
     registered[index].state = next_state;
     return err.ok;
 }
