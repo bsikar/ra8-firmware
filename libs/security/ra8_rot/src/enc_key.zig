@@ -41,11 +41,10 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
 /// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_rot`.
-// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `security_api.zig` and `dfu_bootloader`).
 pub const Provider = extern struct {
-    read_rsip: ?*const fn (slot_id: u32, out_slot: ?*enc.Slot) callconv(.c) u16,
-    read_otp: ?*const fn (out_record: ?*enc.Record) callconv(.c) u16,
-    read_dev: ?*const fn (out_record: ?*enc.Record) callconv(.c) u16,
+    read_rsip: ?*const fn (slot_id: u32, out_slot: ?*enc.Slot) u16,
+    read_otp: ?*const fn (out_record: ?*enc.Record) u16,
+    read_dev: ?*const fn (out_record: ?*enc.Record) u16,
     allow_dev: u8,
     reserved0: u8,
     reserved1: u8,
@@ -76,7 +75,7 @@ fn readRawOtp(dst: *[enc.Size.record_bytes]u8) void {
 /// HUM Ch 52 "Renesas Secure IP (RSIP-E50D)" documents no raw register-level
 /// ECC key-slot command map; until procedural RSIP primitives are enabled,
 /// report `not_supported` so the loader falls through cleanly to OTP.
-fn defaultReadRsip(slot_id: u32, out_slot: ?*enc.Slot) callconv(.c) u16 {
+fn defaultReadRsip(slot_id: u32, out_slot: ?*enc.Slot) u16 {
     _ = out_slot orelse {
         ra8_log_emit_error(tag, "enc_key: rsip out_slot is NULL");
         return Err.null_ptr;
@@ -88,7 +87,7 @@ fn defaultReadRsip(slot_id: u32, out_slot: ?*enc.Slot) callconv(.c) u16 {
 }
 
 /// Secondary Extra-MRAM OTP sealed record reader.
-fn defaultReadOtp(out_record: ?*enc.Record) callconv(.c) u16 {
+fn defaultReadOtp(out_record: ?*enc.Record) u16 {
     const out = out_record orelse {
         ra8_log_emit_error(tag, "enc_key: otp out_record is NULL");
         return Err.null_ptr;

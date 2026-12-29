@@ -210,20 +210,19 @@ fn simWriteHdr(ctx: ?*anyopaque, which: slot.Slot, hdr: *const image.Header) u16
     return 0;
 }
 
-// Temporary W5A->W5C C-ABI test callbacks matching sibling-owned `fw_update` (`upd_session.*Iface`).
-fn simShaInit(ctx: ?*anyopaque) callconv(.c) u16 {
+fn simShaInit(ctx: ?*anyopaque) u16 {
     const sim = simFrom(ctx);
     sim.sha_ctx = std.crypto.hash.sha2.Sha256.init(.{});
     return 0;
 }
 
-fn simShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn simShaUpdate(ctx: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const sim = simFrom(ctx);
     sim.sha_ctx.update(data[0..len]);
     return 0;
 }
 
-fn simShaFinal(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) u16 {
+fn simShaFinal(ctx: ?*anyopaque, out32: [*]u8) u16 {
     const sim = simFrom(ctx);
     var digest: [32]u8 = undefined;
     sim.sha_ctx.final(&digest);
@@ -231,7 +230,7 @@ fn simShaFinal(ctx: ?*anyopaque, out32: [*]u8) callconv(.c) u16 {
     return 0;
 }
 
-fn simEcdsa(ctx: ?*anyopaque, pubkey: u32, digest: [*]const u8, _: [*]const u8, _: u32) callconv(.c) u16 {
+fn simEcdsa(ctx: ?*anyopaque, pubkey: u32, digest: [*]const u8, _: [*]const u8, _: u32) u16 {
     const sim = simFrom(ctx);
     sim.ecdsa_calls += 1;
     if (sim.reject_ecdsa or pubkey != 0xA8D2) return upd_err.Err.validation_failed.raw();
@@ -239,12 +238,12 @@ fn simEcdsa(ctx: ?*anyopaque, pubkey: u32, digest: [*]const u8, _: [*]const u8, 
     return 0;
 }
 
-fn simReadFloor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) u16 {
+fn simReadFloor(ctx: ?*anyopaque, out_floor: *u32) u16 {
     out_floor.* = simFrom(ctx).floor;
     return 0;
 }
 
-fn simCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) u16 {
+fn simCommitFloor(ctx: ?*anyopaque, new_floor: u32) u16 {
     const sim = simFrom(ctx);
     if (new_floor > sim.floor) sim.floor = new_floor;
     sim.floor_commits += 1;

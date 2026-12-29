@@ -116,7 +116,7 @@ const Wire = struct {
         recv_calls = 0;
     }
 
-    fn sendCb(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
+    fn sendCb(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
         if (send_status != Err.ok) return send_status;
         @memcpy(sent[0..len], buf.?[0..len]);
         sent_len = len;
@@ -124,7 +124,7 @@ const Wire = struct {
         return Err.ok;
     }
 
-    fn recvCb(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) u16 {
+    fn recvCb(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) u16 {
         recv_calls += 1;
         if (recv_status != Err.ok) return recv_status;
         buf.?[0] = recv_byte;

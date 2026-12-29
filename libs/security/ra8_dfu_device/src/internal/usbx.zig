@@ -17,24 +17,24 @@ pub const notification_end_download: usize = 0x2;
 pub const capability_can_download: usize = 0x01;
 pub const capability_can_upload: usize = 0x02;
 
-pub const Activate = *const fn (?*anyopaque) callconv(.c) void;
-pub const Read = *const fn (?*anyopaque, usize, [*]u8, usize, *usize) callconv(.c) u32;
-pub const Write = *const fn (?*anyopaque, usize, [*]u8, usize, *usize) callconv(.c) u32;
-pub const GetStatus = *const fn (?*anyopaque, *usize) callconv(.c) u32;
-pub const Notify = *const fn (?*anyopaque, usize) callconv(.c) u32;
-pub const ClassEntry = *const fn (?*anyopaque) callconv(.c) u32;
-pub const SlaveChange = *const fn (usize) callconv(.c) u32;
+pub const Activate = *const fn (?*anyopaque) void;
+pub const Read = *const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32;
+pub const Write = *const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32;
+pub const GetStatus = *const fn (?*anyopaque, *usize) u32;
+pub const Notify = *const fn (?*anyopaque, usize) u32;
+pub const ClassEntry = *const fn (?*anyopaque) u32;
+pub const SlaveChange = *const fn (usize) u32;
 
 /// UX_SLAVE_CLASS_DFU_PARAMETER, matching `ra8_usb_core`'s `UxSlaveClassDfuParameter`.
 pub const DfuParameter = extern struct {
     will_detach: usize,
     capabilities: usize,
-    instance_activate: Activate,
-    instance_deactivate: Activate,
-    read: Read,
-    write: Write,
-    get_status: GetStatus,
-    notify: Notify,
+    instance_activate: ?Activate = null,
+    instance_deactivate: ?Activate = null,
+    read: ?Read = null,
+    write: ?Write = null,
+    get_status: ?GetStatus = null,
+    notify: ?Notify = null,
     framework: [*]u8,
     framework_length: usize,
 };
@@ -97,8 +97,7 @@ pub fn _ux_device_stack_class_register(
     );
 }
 
-// Temporary W5A->W5C C-ABI callback matching `ra8_usb_core` (`UxSlaveClassDfuParameter` / `ClassEntry`).
-pub fn _ux_device_class_dfu_entry(command: ?*anyopaque) callconv(.c) u32 {
+pub fn _ux_device_class_dfu_entry(command: ?*anyopaque) u32 {
     if (builtin.is_test) return success;
     return @import("ra8_usb_core_runtime").dfu._ux_device_class_dfu_entry(@ptrCast(@alignCast(command)));
 }

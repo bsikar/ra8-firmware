@@ -56,25 +56,24 @@ const KeyBackend = struct {
 };
 
 /// Mirrors `ra8_dfu_decrypt_crypto_t` in `ra8_rot`.
-// Temporary W5A->W5C C-ABI callback vtable (mirrored via @ptrCast in `security_api.zig` and `dfu_bootloader`).
 const CryptoVtable = extern struct {
     ecdh_p256: ?*const fn (
         secret_scalar32: [*]const u8,
         peer_pubkey65: [*]const u8,
         out_shared32: [*]u8,
-    ) callconv(.c) u16,
+    ) u16,
     aes128_ctr: ?*const fn (
         key16: [*]const u8,
         iv16: [*]const u8,
         in: [*]const u8,
         out: [*]u8,
         len: u32,
-    ) callconv(.c) u16,
+    ) u16,
     sha256: ?*const fn (
         data: ?[*]const u8,
         len: u32,
         out32: [*]u8,
-    ) callconv(.c) u16,
+    ) u16,
 };
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;

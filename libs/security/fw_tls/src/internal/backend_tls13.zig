@@ -149,8 +149,7 @@ fn currentNowUnix() i64 {
     return cb();
 }
 
-/// Bridges `cfg.Transport` (temporary W5A->W5C `callconv(.c)` callbacks)
-/// into pure-Zig `zclient.Transport`.
+/// Bridges `cfg.Transport` callbacks into pure-Zig `zclient.Transport`.
 const CTransportBridge = struct {
     transport: cfg.Transport = .{},
 
@@ -363,8 +362,7 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
             }
         }
 
-        // Temporary W5A->W5C C-ABI test callbacks matching `cfg.Transport`.
-        fn sendCb(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
+        fn sendCb(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             const n = self.pipe.clientTransport().write(buf.?[0..len]) catch return Err.comm_error;
             out_sent.?.* = n;
@@ -372,7 +370,7 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
             return Err.ok;
         }
 
-        fn recvCb(ctx: ?*anyopaque, buf: ?[*]u8, len: usize, out_recv: ?*usize) callconv(.c) u16 {
+        fn recvCb(ctx: ?*anyopaque, buf: ?[*]u8, len: usize, out_recv: ?*usize) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             self.pump();
             const n = self.pipe.clientTransport().read(buf.?[0..len]) catch |err| {
@@ -511,12 +509,11 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
     try std.testing.expectEqualStrings("ack-tls13", cli_rx[0..got]);
 }
 
-// Temporary W5A->W5C C-ABI callbacks matching `cfg.Transport` (used via @ptrCast by `wireless_api.zig`/`fuzz_bench_api.zig`/`tls_client`).
-fn noopSend(_: ?*anyopaque, _: ?[*]const u8, _: usize, _: ?*usize) callconv(.c) u16 {
+fn noopSend(_: ?*anyopaque, _: ?[*]const u8, _: usize, _: ?*usize) u16 {
     return Err.ok;
 }
 
-fn noopRecv(_: ?*anyopaque, _: ?[*]u8, _: usize, _: ?*usize) callconv(.c) u16 {
+fn noopRecv(_: ?*anyopaque, _: ?[*]u8, _: usize, _: ?*usize) u16 {
     return Err.ok;
 }
 
