@@ -200,7 +200,7 @@ const unit_tests = struct {
         try std.testing.expect(bd.iface == null);
     }
 
-    test "init accepts LUN 0 through k_ra8_hmsc_max_lun and rejects the next" {
+    test "init accepts LUN 0 through max_lun and rejects the next" {
         installTestHooks();
         reset();
         var bd: ut_Bd = .{ .iface = null, .ctx = null };

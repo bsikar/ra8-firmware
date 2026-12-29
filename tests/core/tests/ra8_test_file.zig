@@ -31,8 +31,8 @@ const MockFile = struct {
     eintr_remaining: [mock_op_count]usize = @splat(0),
     fail_call: [mock_op_count]usize = @splat(0),
     fail_error: [mock_op_count]c_int = @splat(0),
-    before: c.struct_stat = c.zeroStat(),
-    after: c.struct_stat = c.zeroStat(),
+    before: c.PosixStat = c.PosixStat{},
+    after: c.PosixStat = c.PosixStat{},
     source: [mock_data_cap]u8 = @splat(0),
     source_length: usize = 0,
     written: [mock_data_cap]u8 = @splat(0),
@@ -55,8 +55,8 @@ const MockFile = struct {
     generation: c_uint = 0,
 };
 
-fn setStatTimes(status: *c.struct_stat, nanoseconds: c_long) void {
-    if (@hasField(c.struct_stat, "st_mtimespec")) {
+fn setStatTimes(status: *c.PosixStat, nanoseconds: c_long) void {
+    if (@hasField(c.PosixStat, "st_mtimespec")) {
         status.mtimespec = .{ .sec = 100, .nsec = nanoseconds };
         status.ctimespec = .{ .sec = 101, .nsec = nanoseconds };
     } else {
@@ -126,7 +126,7 @@ fn mockOpenAt(
     return mock_temp_fd;
 }
 
-fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) c_int {
+fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.PosixStat) c_int {
     const mock: *MockFile = @ptrCast(@alignCast(context.?));
     if (!mockGate(mock, .stat_fd)) return -1;
     if (descriptor == mock_read_fd) {
@@ -134,7 +134,7 @@ fn mockStatFd(context: ?*anyopaque, descriptor: c_int, status: ?*c.struct_stat) 
         mock.read_stat_calls += 1;
         status.?.* = if (idx == 0) mock.before else mock.after;
     } else {
-        status.?.* = c.zeroStat();
+        status.?.* = c.PosixStat{};
         status.?.*.mode = c.S_IFREG | @as(c.Mode, 0o600);
         const extra: usize = if (mock.final_size_wrong) 1 else 0;
         status.?.*.size = @intCast(mock.written_length + extra);
@@ -146,7 +146,7 @@ fn mockStatAt(
     context: ?*anyopaque,
     dir_fd: c_int,
     path: ?[*:0]const u8,
-    status: ?*c.struct_stat,
+    status: ?*c.PosixStat,
     flags: c_int,
 ) c_int {
     _ = dir_fd;
@@ -158,7 +158,7 @@ fn mockStatAt(
         c.__errno_location().* = c.ENOENT;
         return -1;
     }
-    status.?.* = c.zeroStat();
+    status.?.* = c.PosixStat{};
     status.?.*.mode = mock.destination_mode;
     return 0;
 }

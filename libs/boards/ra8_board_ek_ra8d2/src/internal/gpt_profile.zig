@@ -22,7 +22,7 @@ pub const BoardHooks = hooks.BoardHooks;
 pub const setHooks = hooks.set;
 pub const resetHooks = hooks.reset;
 
-/// `k_ra8_psel_gpt0` / `vocab.Psel.gpt0` (HUM Ch 20.6 "Register settings for
+/// `vocab.Psel.gpt0` (HUM Ch 20.6 "Register settings for
 /// input/output pin function (PORT5)" p 861): 00011b, GTIOCnA/B timer I/O.
 const psel_gtioc: u8 = @intCast(vocab.Psel.gpt0);
 

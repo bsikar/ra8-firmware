@@ -14,7 +14,7 @@ pub const Timespec = extern struct {
     nsec: i64 = 0,
 };
 
-pub const struct_stat = extern struct {
+pub const PosixStat = extern struct {
     dev: u64 = 0,
     ino: u64 = 0,
     mode: Mode = 0,
@@ -22,10 +22,6 @@ pub const struct_stat = extern struct {
     mtim: Timespec = .{},
     ctim: Timespec = .{},
 };
-
-pub fn zeroStat() struct_stat {
-    return .{};
-}
 
 pub const STDERR_FILENO: c_int = 2;
 pub const F_OK: c_int = 0;
@@ -92,7 +88,7 @@ fn linuxResult(rc: usize) c_int {
     return @intCast(signed);
 }
 
-fn fillStatFromStatx(buf: *struct_stat, sx: *const std.os.linux.Statx) void {
+fn fillStatFromStatx(buf: *PosixStat, sx: *const std.os.linux.Statx) void {
     buf.* = .{
         .dev = (@as(u64, sx.dev_major) << 32) | @as(u64, sx.dev_minor),
         .ino = sx.ino,
@@ -103,14 +99,14 @@ fn fillStatFromStatx(buf: *struct_stat, sx: *const std.os.linux.Statx) void {
     };
 }
 
-pub fn fstat(fd: c_int, buf: *struct_stat) c_int {
+pub fn fstat(fd: c_int, buf: *PosixStat) c_int {
     var sx: std.os.linux.Statx = undefined;
     const rc = linuxResult(std.os.linux.statx(fd, "", std.os.linux.AT.EMPTY_PATH, std.os.linux.STATX.BASIC_STATS, &sx));
     if (rc == 0) fillStatFromStatx(buf, &sx);
     return rc;
 }
 
-pub fn fstatat(dirfd: c_int, path: ?[*:0]const u8, buf: *struct_stat, flags: c_int) c_int {
+pub fn fstatat(dirfd: c_int, path: ?[*:0]const u8, buf: *PosixStat, flags: c_int) c_int {
     const p = path orelse {
         __errno_location().* = EINVAL;
         return -1;
@@ -542,8 +538,8 @@ pub const Ra8TestFileOps = extern struct {
     context: ?*anyopaque = null,
     open_path: ?*const fn (?*anyopaque, ?[*:0]const u8, c_int, Mode) c_int = null,
     open_at: ?*const fn (?*anyopaque, c_int, ?[*:0]const u8, c_int, Mode) c_int = null,
-    stat_fd: ?*const fn (?*anyopaque, c_int, ?*struct_stat) c_int = null,
-    stat_at: ?*const fn (?*anyopaque, c_int, ?[*:0]const u8, ?*struct_stat, c_int) c_int = null,
+    stat_fd: ?*const fn (?*anyopaque, c_int, ?*PosixStat) c_int = null,
+    stat_at: ?*const fn (?*anyopaque, c_int, ?[*:0]const u8, ?*PosixStat, c_int) c_int = null,
     read_at: ?*const fn (?*anyopaque, c_int, ?*anyopaque, usize, Off) isize = null,
     write_at: ?*const fn (?*anyopaque, c_int, ?*const anyopaque, usize, Off) isize = null,
     sync_fd: ?*const fn (?*anyopaque, c_int) c_int = null,
@@ -596,7 +592,7 @@ fn tfOpenAt(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, fla
     }
 }
 
-fn tfStat(ops: *const Ra8TestFileOps, descriptor: c_int, status: *struct_stat) c_int {
+fn tfStat(ops: *const Ra8TestFileOps, descriptor: c_int, status: *PosixStat) c_int {
     var retries: usize = 0;
     while (true) {
         const r = ops.stat_fd.?(ops.context, descriptor, status);
@@ -606,7 +602,7 @@ fn tfStat(ops: *const Ra8TestFileOps, descriptor: c_int, status: *struct_stat) c
     }
 }
 
-fn tfStatAt(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, status: *struct_stat, flags: c_int) c_int {
+fn tfStatAt(ops: *const Ra8TestFileOps, dir_fd: c_int, path: ?[*:0]const u8, status: *PosixStat, flags: c_int) c_int {
     var retries: usize = 0;
     while (true) {
         const r = ops.stat_at.?(ops.context, dir_fd, path, status, flags);
@@ -677,7 +673,7 @@ fn tfClose(ops: *const Ra8TestFileOps, descriptor: c_int, result: *Ra8TestFileRe
     }
 }
 
-fn tfSameStat(before: *const struct_stat, after: *const struct_stat) bool {
+fn tfSameStat(before: *const PosixStat, after: *const PosixStat) bool {
     const same_times = before.mtim.sec == after.mtim.sec and
         before.mtim.nsec == after.mtim.nsec and
         before.ctim.sec == after.ctim.sec and
@@ -763,7 +759,7 @@ pub fn internal_test_file_read_with_ops(
         return result;
     }
 
-    var before: struct_stat = zeroStat();
+    var before: PosixStat = PosixStat{};
     if (tfStat(ops, descriptor, &before) != 0) {
         tfFail(&result, ra8_test_file_error, __errno_location().*);
     } else if (!tfIsReg(before.mode)) {
@@ -806,7 +802,7 @@ pub fn internal_test_file_read_with_ops(
         }
     }
     if (result.status == ra8_test_file_ok or result.status == ra8_test_file_capacity) {
-        var after: struct_stat = zeroStat();
+        var after: PosixStat = PosixStat{};
         if (tfStat(ops, descriptor, &after) != 0) {
             result.status = ra8_test_file_error;
             result.os_error = __errno_location().*;
@@ -857,7 +853,7 @@ pub fn internal_test_file_replace_with_ops(
         return result;
     }
 
-    var dest: struct_stat = zeroStat();
+    var dest: PosixStat = PosixStat{};
     if (tfStatAt(ops, parent_fd, &leaf, &dest, AT_SYMLINK_NOFOLLOW) == 0) {
         if (!tfIsReg(dest.mode)) {
             tfFail(&result, ra8_test_file_nonregular, 0);
@@ -908,7 +904,7 @@ pub fn internal_test_file_replace_with_ops(
                 offset += @intCast(wrote);
             }
         }
-        var staged: struct_stat = .{};
+        var staged: PosixStat = .{};
         if (result.status == ra8_test_file_ok and tfStat(ops, staged_fd, &staged) != 0) {
             tfFail(&result, ra8_test_file_error, __errno_location().*);
         } else if (result.status == ra8_test_file_ok and
@@ -949,10 +945,10 @@ fn tfPosixOpen(_: ?*anyopaque, path: ?[*:0]const u8, flags: c_int, mode: Mode) c
 fn tfPosixOpenAt(_: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, flags: c_int, mode: Mode) c_int {
     return openat(dir_fd, path, flags, mode);
 }
-fn tfPosixStat(_: ?*anyopaque, descriptor: c_int, status: ?*struct_stat) c_int {
+fn tfPosixStat(_: ?*anyopaque, descriptor: c_int, status: ?*PosixStat) c_int {
     return fstat(descriptor, @ptrCast(status));
 }
-fn tfPosixStatAt(_: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, status: ?*struct_stat, flags: c_int) c_int {
+fn tfPosixStatAt(_: ?*anyopaque, dir_fd: c_int, path: ?[*:0]const u8, status: ?*PosixStat, flags: c_int) c_int {
     return fstatat(dir_fd, path, @ptrCast(status), flags);
 }
 fn tfPosixPread(_: ?*anyopaque, descriptor: c_int, destination: ?*anyopaque, length: usize, offset: Off) isize {

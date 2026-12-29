@@ -15,22 +15,7 @@
     "src/internal/vocab.zig",
     "src/ra8_board_ra8p1.zig",
     "src/root.zig",
-    "src/standalone_build_config.zig",
     "src/internal/workloads.zig"
   ],
-  "standalone_source_args": {
-    "src/ra8_board_ra8p1.zig": [
-      "--dep",
-      "build_config",
-      "-Mroot=src/ra8_board_ra8p1.zig",
-      "-Mbuild_config=src/standalone_build_config.zig"
-    ],
-    "src/root.zig": [
-      "--dep",
-      "build_config",
-      "-Mroot=src/root.zig",
-      "-Mbuild_config=src/standalone_build_config.zig"
-    ]
-  },
   "minimum_tests": 27
 }

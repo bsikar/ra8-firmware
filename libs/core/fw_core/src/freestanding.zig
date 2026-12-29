@@ -7,15 +7,12 @@
 //! `strlen`, and on ARM targets `__errno` plus all `__aeabi_*` helpers) are
 //! ALWAYS exported (LLVM lowers `std.mem.span` and byte scans to `strlen`).
 //!
-//! Extra C stdlib exports (`memchr`, `strnlen`, `strcmp`, `strncmp`,
+//! Extra C stdlib helpers (`memchr`, `strnlen`, `strcmp`, `strncmp`,
 //! `strchr`, `strrchr`, `strstr`, `strcpy`, `strncpy`, `abs`, `srand`, `rand`)
-//! have zero firmware callers and are pruned from freestanding target builds;
-//! they are emitted ONLY when `-Dabi-prefix` is non-empty (e.g. `ra8_`) for
-//! the legacy host suites `tests/core/tests/ra8_freestanding.zig` and
-//! `tests/core/tests/ra8_rand_stub.zig` until final integration.
+//! are exposed purely as Zig functions via `src/freestanding_api.zig` (zero
+//! host symbol exports, so host tests never collide with host libc).
 
 const builtin = @import("builtin");
-const options = @import("build_options");
 const math = @import("freestanding_math");
 const mem = @import("freestanding_mem");
 const rng = @import("freestanding_rand");
@@ -180,34 +177,16 @@ const compiler_required_surface = .{
     .{ "strlen", &strlen },
 };
 
-/// COMPAT(@fw-final-integrator): extra C stdlib exports pruned on freestanding
-/// images and emitted only for prefixed host test builds (`-Dabi-prefix=ra8_`)
-/// consumed by `tests/core/tests/ra8_freestanding.zig` and `ra8_rand_stub.zig`.
-const host_test_compat_surface = .{
-    .{ "memchr", &memchr },
-    .{ "strnlen", &strnlen },
-    .{ "strcmp", &strcmp },
-    .{ "strncmp", &strncmp },
-    .{ "strchr", &strchr },
-    .{ "strrchr", &strrchr },
-    .{ "strstr", &strstr },
-    .{ "strcpy", &strcpy },
-    .{ "strncpy", &strncpy },
-    .{ "abs", &abs },
-    .{ "srand", &srand },
-    .{ "rand", &rand },
-};
-
 comptime {
     // Emit compiler-rt memory/EABI builtins strictly on freestanding targets.
     if (builtin.target.os.tag == .freestanding) {
         for (compiler_required_surface) |entry| {
-            @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
+            @export(entry[1], .{ .name = entry[0], .linkage = .strong });
         }
         if (builtin.target.cpu.arch.isArm() or builtin.target.cpu.arch.isThumb()) {
-            @export(&errnoLocation, .{ .name = options.abi_prefix ++ "__errno", .linkage = .strong });
+            @export(&errnoLocation, .{ .name = "__errno", .linkage = .strong });
             for (aeabi_surface) |entry| {
-                @export(entry[1], .{ .name = options.abi_prefix ++ entry[0], .linkage = .strong });
+                @export(entry[1], .{ .name = entry[0], .linkage = .strong });
             }
         }
     }
