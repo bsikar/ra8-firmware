@@ -70,9 +70,9 @@ const FwClock = board.clock.FwClock;
 const SciSpiCfg = hal.sci_spi.Cfg;
 
 const SdmmcTransport = extern struct {
-    set_clock: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
-    cs: ?*const fn (?*anyopaque, bool) callconv(.c) u16 = null,
-    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) u16 = null,
+    set_clock: ?*const fn (?*anyopaque, u32) u16 = null,
+    cs: ?*const fn (?*anyopaque, bool) u16 = null,
+    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -83,7 +83,7 @@ const FsFormatOpts = fs.FormatOpts;
 const FsMount = fs.Mount;
 
 const FsFile = fs.File;
-const ListdirCb = ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
+const ListdirCb = ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) void;
 
 fn fw_clock_rate_for(clk: ?*const FwClock, module: ClockModule, out_hz: *u32) u16 {
     return fw_if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
@@ -116,18 +116,18 @@ fn printLine(fs_type: u8, suffix: []const u8) void {
     printStr(suffix);
 }
 
-fn spiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
+fn spiSetClock(ctx: ?*anyopaque, hz: u32) u16 {
     const raw = ctx orelse return invalid_state;
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(raw));
     return hal.abi.ra8_sci_spi_set_clock(fs_fmt_spi_channel, hz, pclka_ptr.*);
 }
 
-fn spiCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+fn spiCs(ctx: ?*anyopaque, asserted: bool) u16 {
     _ = ctx;
     return board.pins.pmod2SpiCsSet(asserted);
 }
 
-fn spiXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+fn spiXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     _ = ctx;
     return hal.abi.ra8_sci_spi_xfer(fs_fmt_spi_channel, tx, rx, len);
 }
@@ -284,7 +284,7 @@ fn runOneType(fs_type: u8) u16 {
     return ok;
 }
 
-fn countCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

@@ -79,7 +79,7 @@ const Ra8TileKey = extern struct {
 const Ra8TileDims = extern struct { w: u16 = 0, h: u16 = 0 };
 const FwKeycacheCell = extern struct { raw: [16]u8 align(4) = @splat(0) };
 const Ra8Tile = extern struct { pixels: ?[*]const u8 = null, width: u16 = 0, height: u16 = 0 };
-const ra8_tile_decode_fn = *const fn (?*anyopaque, *const Ra8TileKey, [*]u8, u32, *u16, *u16) callconv(.c) Ra8Err;
+const ra8_tile_decode_fn = *const fn (?*anyopaque, *const Ra8TileKey, [*]u8, u32, *u16, *u16) Ra8Err;
 const FwTileCacheCfg = extern struct {
     cell_mem: [*]u8,
     cell_bytes: u32,
@@ -89,13 +89,13 @@ const FwTileCacheCfg = extern struct {
     dims: [*]Ra8TileDims,
     buckets: [*]i32,
     bucket_count: u32,
-    decode: ra8_tile_decode_fn,
+    decode: ?ra8_tile_decode_fn = null,
     decode_ctx: ?*anyopaque,
 };
 const FwTileCache = extern struct { raw: [104]u8 align(4) = @splat(0) };
 const FwVmemFrame = extern struct { raw: [16]u8 align(4) = @splat(0) };
 const FwVmemKey = extern struct { raw: [16]u8 align(8) = @splat(0) };
-const fw_vmem_loader_fn = *const fn (?*anyopaque, u32, u64, [*]u8, u32) callconv(.c) Ra8Err;
+const fw_vmem_loader_fn = *const fn (?*anyopaque, u32, u64, [*]u8, u32) Ra8Err;
 const FwVmemCfg = extern struct {
     frame_mem: [*]u8,
     frame_bytes: u32,
@@ -104,7 +104,7 @@ const FwVmemCfg = extern struct {
     keys: [*]FwVmemKey,
     buckets: [*]i32,
     bucket_count: u32,
-    loader: fw_vmem_loader_fn,
+    loader: ?fw_vmem_loader_fn = null,
     loader_ctx: ?*anyopaque,
     protected_pct: u8 = 0,
 };
@@ -112,7 +112,7 @@ const FwVmem = extern struct { raw: [140]u8 align(4) = @splat(0) };
 const FwVmemStream = extern struct { raw: [24]u8 align(8) = @splat(0) };
 const Ra8VsourceObj = extern struct { raw: [32]u8 align(8) = @splat(0) };
 const Ra8Vsource = extern struct { raw: [12]u8 align(4) = @splat(0) };
-const ra8_vsource_read_fn = *const fn (?*anyopaque, u64, ?[*]u8, u32) callconv(.c) Ra8Err;
+const ra8_vsource_read_fn = *const fn (?*anyopaque, u64, ?[*]u8, u32) Ra8Err;
 
 comptime {
     if (@sizeOf(Ra8Slab) != 20) @compileError("slab");
@@ -276,7 +276,7 @@ fn memRunArena(r: *MemReport) bool {
     return r.arena_free == mem_arena_pool_bytes;
 }
 
-fn memTileDecode(_: ?*anyopaque, key: *const Ra8TileKey, cell: [*]u8, cell_bytes: u32, out_w: *u16, out_h: *u16) callconv(.c) Ra8Err {
+fn memTileDecode(_: ?*anyopaque, key: *const Ra8TileKey, cell: [*]u8, cell_bytes: u32, out_w: *u16, out_h: *u16) Ra8Err {
     @memset(cell[0..cell_bytes], 0);
     cell[0] = @truncate(key.tile_x);
     out_w.* = mem_tile_dim;
@@ -323,7 +323,7 @@ fn memRunTiles(r: *MemReport) bool {
         r.tile_evictions == mem_tile_exp_evict;
 }
 
-fn memBackingRead(_: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) Ra8Err {
+fn memBackingRead(_: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) Ra8Err {
     const out = buf orelse return null_ptr;
     var i: u32 = 0;
     while (i < len) : (i += 1) {

@@ -86,7 +86,7 @@ fn c6_ble_nimble_put_hex(value: u32, digits: u8) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub fn c6_ble_nimble_put_bd_addr_le(bd_addr: ?[*]const u8) callconv(.c) void {
+pub fn c6_ble_nimble_put_bd_addr_le(bd_addr: ?[*]const u8) void {
     const addr = bd_addr orelse return;
     for (0..ra8_ble_addr_bytes) |i| {
         if (i != 0) c6_ble_nimble_puts(":");

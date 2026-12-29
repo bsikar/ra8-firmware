@@ -43,13 +43,13 @@ fn dtc_demo_panic_halt() noreturn {
     }
 }
 
-fn dtc_demo_complete_cb(ctx: ?*anyopaque, status: u16) callconv(.c) void {
+fn dtc_demo_complete_cb(ctx: ?*anyopaque, status: u16) void {
     _ = ctx;
     _ = status;
     @as(*volatile u32, &g_dtc_isr_count).* +%= 1;
 }
 
-fn dtc_demo_swevt_isr(ctx: ?*anyopaque) callconv(.c) void {
+fn dtc_demo_swevt_isr(ctx: ?*anyopaque) void {
     _ = ctx;
     hal.dtc.ra8_dtc_dispatch();
 }

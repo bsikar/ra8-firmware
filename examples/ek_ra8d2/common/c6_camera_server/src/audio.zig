@@ -31,7 +31,7 @@ const FwAudioFrame = extern struct {
     _pad: [2]u8 = .{ 0, 0 },
 };
 
-const FwAudioFrameCallback = *const fn (?*anyopaque, ?*const FwAudioFrame) callconv(.c) void;
+const FwAudioFrameCallback = *const fn (?*anyopaque, ?*const FwAudioFrame) void;
 
 const FwAudioSource = extern struct {
     iface: ?*const anyopaque = null,
@@ -108,7 +108,7 @@ var audio_wav: [wav.wav_capacity]u8 align(8) linksection(".sdram_data") = @splat
 var audio_active_bank: u8 = 0;
 var audio_banks: [wav.bank_count]wav.AudioBank = .{ .{}, .{} };
 
-fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const FwAudioFrame) callconv(.c) void {
+fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const FwAudioFrame) void {
     _ = ctx;
     const frame = frame_opt orelse return;
     const data_ptr = frame.data orelse return;

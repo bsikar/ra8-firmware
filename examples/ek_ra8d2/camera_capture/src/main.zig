@@ -198,7 +198,7 @@ fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) u16 {
 fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     return hal.abi.ra8_i2c_transfer(channel, peripheral_7b, @ptrCast(wr), wr_len, @ptrCast(rd), rd_len);
 }
-fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) u16 {
+fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) void) u16 {
     return ov5640.bindI2c(@ptrCast(@alignCast(out_dev)), @ptrCast(@alignCast(out_ctx)), @ptrCast(@alignCast(ops)), delay_ms);
 }
 fn fw_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, out_events: ?*u32) u16 {
@@ -207,7 +207,7 @@ fn fw_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, 
     return @import("example_helpers").c6_cam_types.fw_camera_source_ceu_get_last_events(@ptrCast(@alignCast(s)), o);
 }
 
-fn cameraDelayMs(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
+fn cameraDelayMs(ctx: ?*anyopaque, ms: u32) void {
     board.camera.delayMs(ctx, ms);
 }
 

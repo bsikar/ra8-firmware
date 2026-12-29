@@ -38,9 +38,9 @@ pub const Ra8DfuEncKeySlot = extern struct {
     pub_fingerprint: [12]u8 = @splat(0),
 };
 
-const Ra8DfuEncKeyReadRsipFn = *const fn (u32, *Ra8DfuEncKeySlot) callconv(.c) Ra8Err;
-const Ra8DfuEncKeyReadOtpFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
-const Ra8DfuEncKeyReadDevFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) Ra8Err;
+const Ra8DfuEncKeyReadRsipFn = *const fn (u32, *Ra8DfuEncKeySlot) Ra8Err;
+const Ra8DfuEncKeyReadOtpFn = *const fn (*Ra8DfuEncKeyRecord) Ra8Err;
+const Ra8DfuEncKeyReadDevFn = *const fn (*Ra8DfuEncKeyRecord) Ra8Err;
 
 pub const Ra8DfuEncKeyProvider = extern struct {
     read_rsip: ?Ra8DfuEncKeyReadRsipFn = null,
@@ -52,32 +52,32 @@ pub const Ra8DfuEncKeyProvider = extern struct {
     reserved2: u8 = 0,
 };
 
-const Ra8DfuDecryptEcdhFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]u8) callconv(.c) Ra8Err;
-const Ra8DfuDecryptAesCtrFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]const u8, ?[*]u8, u32) callconv(.c) Ra8Err;
-const Ra8DfuDecryptSha256Fn = *const fn (?[*]const u8, u32, ?[*]u8) callconv(.c) Ra8Err;
+const Ra8DfuDecryptEcdhFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]u8) Ra8Err;
+const Ra8DfuDecryptAesCtrFn = *const fn (?[*]const u8, ?[*]const u8, ?[*]const u8, ?[*]u8, u32) Ra8Err;
+const Ra8DfuDecryptSha256Fn = *const fn (?[*]const u8, u32, ?[*]u8) Ra8Err;
 
 const Ra8DfuDecryptCrypto = extern struct {
-    ecdh_p256: Ra8DfuDecryptEcdhFn,
-    aes128_ctr: Ra8DfuDecryptAesCtrFn,
-    sha256: Ra8DfuDecryptSha256Fn,
+    ecdh_p256: ?Ra8DfuDecryptEcdhFn = null,
+    aes128_ctr: ?Ra8DfuDecryptAesCtrFn = null,
+    sha256: ?Ra8DfuDecryptSha256Fn = null,
 };
 
-const mbedtls_aes_context = extern struct {
+const AesContext = extern struct {
     opaque_bytes: [256]u8 align(4) = @splat(0),
 };
 
 const fw_tls_p256_ecdh_shared = tls.crypto_api.fw_tls_p256_ecdh_shared;
-fn fw_tls_aes_init(ctx: *mbedtls_aes_context) void {
+fn fw_tls_aes_init(ctx: *AesContext) void {
     tls.crypto_api.fw_tls_aes_init(@ptrCast(@alignCast(ctx)));
 }
-fn fw_tls_aes_free(ctx: *mbedtls_aes_context) void {
+fn fw_tls_aes_free(ctx: *AesContext) void {
     tls.crypto_api.fw_tls_aes_free(@ptrCast(@alignCast(ctx)));
 }
-fn fw_tls_aes_setkey_enc(ctx: *mbedtls_aes_context, key: [*]const u8, keybits: u32) i32 {
+fn fw_tls_aes_setkey_enc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
     return tls.crypto_api.fw_tls_aes_setkey_enc(@ptrCast(@alignCast(ctx)), key, keybits);
 }
 fn fw_tls_aes_crypt_ctr(
-    ctx: *mbedtls_aes_context,
+    ctx: *AesContext,
     length: usize,
     nc_off: *usize,
     nonce_counter: *[16]u8,
@@ -94,13 +94,15 @@ fn ra8_dfu_decrypt_set_crypto(crypto: *const Ra8DfuDecryptCrypto) Ra8Err {
 fn ra8_dfu_decrypt_set_key_provider(provider: *const Ra8DfuEncKeyProvider) Ra8Err {
     return rot.abi.ra8_dfu_decrypt_set_key_provider(@ptrCast(@alignCast(provider)));
 }
-const OptInDevKeyFn = *const fn (*Ra8DfuEncKeyRecord) callconv(.c) bool;
+pub const OptInDevKeyFn = *const fn (*Ra8DfuEncKeyRecord) bool;
+var opt_in_dev_key_hook: ?OptInDevKeyFn = null;
+
+pub fn setOptInDevKeyHook(hook: ?OptInDevKeyFn) void {
+    opt_in_dev_key_hook = hook;
+}
 
 fn blc_opt_in_dev_key_get(out_record: *Ra8DfuEncKeyRecord) bool {
-    const getter = @extern(?OptInDevKeyFn, .{
-        .name = "blc_opt_in_dev_key_get",
-        .linkage = .weak,
-    }) orelse return false;
+    const getter = opt_in_dev_key_hook orelse return false;
     return getter(out_record);
 }
 
@@ -108,7 +110,7 @@ fn blc_p256m_ecdh(
     secret_scalar32: ?[*]const u8,
     peer_pubkey65: ?[*]const u8,
     out_shared32: ?[*]u8,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     const priv = secret_scalar32 orelse return core.err.null_ptr;
     const peer = peer_pubkey65 orelse return core.err.null_ptr;
     const out = out_shared32 orelse return core.err.null_ptr;
@@ -127,14 +129,14 @@ fn blc_tfpsa_aes128_ctr(
     in: ?[*]const u8,
     out: ?[*]u8,
     len: u32,
-) callconv(.c) Ra8Err {
+) Ra8Err {
     const k = key16 orelse return core.err.null_ptr;
     const iv = iv16 orelse return core.err.null_ptr;
     const src = in orelse return core.err.null_ptr;
     const dst = out orelse return core.err.null_ptr;
     if (len == 0) return core.err.ok;
 
-    var ctx = mbedtls_aes_context{};
+    var ctx = AesContext{};
     fw_tls_aes_init(&ctx);
 
     var nonce_ctr: [ra8_dfu_enc_nonce_iv_bytes]u8 = @splat(0);
@@ -154,13 +156,13 @@ fn blc_tfpsa_aes128_ctr(
     return if (rc == 0) core.err.ok else hw_error;
 }
 
-fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) callconv(.c) Ra8Err {
+fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) Ra8Err {
     const out = out32 orelse return core.err.null_ptr;
     const empty_byte = [1]u8{0};
     return hal.abi.ra8_rsip_sha256(data orelse &empty_byte, len, out);
 }
 
-fn blc_read_dev_enc_key(out_record: *Ra8DfuEncKeyRecord) callconv(.c) Ra8Err {
+fn blc_read_dev_enc_key(out_record: *Ra8DfuEncKeyRecord) Ra8Err {
     if (!blc_opt_in_dev_key_get(out_record)) {
         return core.err.null_ptr;
     }

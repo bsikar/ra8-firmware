@@ -39,7 +39,7 @@ const ra8_esp_hosted_pin_irq_num = c6proto.esp_port.pins.ra8_esp_hosted_pin_irq_
 var c6_hosted_events: u32 = 0;
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
-    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
+    const ReadGpioFn = *const fn (?*anyopaque, u32) i32;
     const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }
@@ -116,7 +116,7 @@ pub fn c6_hosted_on_event(
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
-) callconv(.c) void {
+) void {
     _ = ctx;
     _ = data;
     @as(*volatile u32, &c6_hosted_events).* +%= 1;

@@ -122,7 +122,7 @@ fn decodeSccbReg(data: ?[*]const u8, len: u32) u16 {
     return (high << sccb_frame_high_shift) | low;
 }
 
-fn tracedSccbWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
+fn tracedSccbWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const raw_ctx = ctx orelse return null_ptr;
     const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(raw_ctx));
     const write_fn = seam.write orelse return null_ptr;
@@ -133,7 +133,7 @@ fn tracedSccbWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, sen
     return err;
 }
 
-fn tracedSccbTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
+fn tracedSccbTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     const raw_ctx = ctx orelse return null_ptr;
     const seam: *const Ra8I2cBusOps = @ptrCast(@alignCast(raw_ctx));
     const xfer_fn = seam.transfer orelse return null_ptr;

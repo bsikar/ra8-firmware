@@ -70,7 +70,7 @@ fn setupOrHalt() void {
     pclka_hz_val = bringup_out.pclka_hz;
 }
 
-fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
+fn waitCb(ctx: ?*anyopaque, ms: u32) void {
     _ = ctx;
     core_fw.time.delayMs(ms);
 }
@@ -121,7 +121,7 @@ fn reportResult(res: *const core.C6BleResult) void {
     console.c6_ble_puts("\r\n");
 }
 
-fn workerEntry(thread_input: u32) callconv(.c) void {
+fn workerEntry(thread_input: u32) void {
     _ = thread_input;
     console.c6_ble_puts("c6_ble: port_init=");
     console.c6_ble_puts(core_fw.err.toStr(init_err));

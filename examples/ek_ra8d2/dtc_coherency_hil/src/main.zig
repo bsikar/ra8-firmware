@@ -51,12 +51,12 @@ fn dtc_coh_park() noreturn {
     }
 }
 
-fn dtc_coh_complete_cb(ctx: ?*anyopaque, status: u16) callconv(.c) void {
+fn dtc_coh_complete_cb(ctx: ?*anyopaque, status: u16) void {
     _ = ctx;
     _ = status;
 }
 
-fn dtc_coh_swevt_isr(ctx: ?*anyopaque) callconv(.c) void {
+fn dtc_coh_swevt_isr(ctx: ?*anyopaque) void {
     _ = ctx;
     hal.dtc.ra8_dtc_dispatch();
 }

@@ -72,7 +72,7 @@ const off_reader_byte_len: usize = 12;
 
 const Ra8CacheStoreCfg = extern struct {
     nor_flash: *csp_nor.LxNorFlash,
-    nor_driver_init: *const fn (?*csp_nor.LxNorFlash) callconv(.c) u32,
+    nor_driver_init: ?*const fn (?*csp_nor.LxNorFlash) u32,
     name: [*:0]const u8,
     index: [*]Ra8CacheStoreEntry,
     staging: [*]u8,

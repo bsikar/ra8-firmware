@@ -67,13 +67,13 @@ const Ra8BoardBringupOut = extern struct {
 };
 
 const Ra8PinInterface = extern struct {
-    output_init: *const fn (?*anyopaque, u16, u8) callconv(.c) i32,
-    input_init: *const fn (?*anyopaque, u16, u8) callconv(.c) i32,
-    write: *const fn (?*anyopaque, u16, u8) callconv(.c) i32,
-    read: *const fn (?*anyopaque, u16, *u8) callconv(.c) i32,
-    toggle: *const fn (?*anyopaque, u16) callconv(.c) i32,
-    release: *const fn (?*anyopaque, u16) callconv(.c) i32,
-    ctx: ?*anyopaque,
+    output_init: ?*const fn (?*anyopaque, u16, u8) i32 = null,
+    input_init: ?*const fn (?*anyopaque, u16, u8) i32 = null,
+    write: ?*const fn (?*anyopaque, u16, u8) i32 = null,
+    read: ?*const fn (?*anyopaque, u16, *u8) i32 = null,
+    toggle: ?*const fn (?*anyopaque, u16) i32 = null,
+    release: ?*const fn (?*anyopaque, u16) i32 = null,
+    ctx: ?*anyopaque = null,
 };
 
 const Ra8SpiCfg = extern struct {
@@ -90,7 +90,7 @@ const Ra8IoSpiBus = extern struct {
 };
 
 const Ra8SpiBusOps = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) callconv(.c) i32 = null,
+    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) i32 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -279,10 +279,10 @@ fn epBringupCore(out_pclka_hz: *u32) void {
 
 fn epBringupPanelBus(pclka_hz: u32) void {
     const pins = ra8_pin_interface_default();
-    if (pins.output_init(pins.ctx, ep_reset_pin, ra8_level_high) != ok) {
+    if (pins.output_init.?(pins.ctx, ep_reset_pin, ra8_level_high) != ok) {
         epPanicHalt();
     }
-    if (pins.input_init(pins.ctx, ep_hrdy_pin, ra8_pull_up) != ok) {
+    if (pins.input_init.?(pins.ctx, ep_hrdy_pin, ra8_pull_up) != ok) {
         epPanicHalt();
     }
 

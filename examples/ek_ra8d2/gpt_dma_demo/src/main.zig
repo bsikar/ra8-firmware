@@ -24,7 +24,7 @@ const BringupOut = board.bringup.Rates;
 
 const GptCfg = hal.gpt.Cfg;
 
-const DmaCompleteFn = ?*const fn (?*anyopaque) callconv(.c) void;
+const DmaCompleteFn = ?*const fn (?*anyopaque) void;
 
 const ra8_dma_release = hal.direct.ra8_dma_release;
 const ra8_gpt_write_dma = hal.direct.ra8_gpt_write_dma;
@@ -50,7 +50,7 @@ fn setupOrHalt() void {
     if (hal.abi.ra8_dma_init() != ok) panicHalt();
 }
 
-fn onComplete(ctx: ?*anyopaque) callconv(.c) void {
+fn onComplete(ctx: ?*anyopaque) void {
     _ = ctx;
     const done_ptr: *volatile u8 = &dma_done;
     done_ptr.* = 1;

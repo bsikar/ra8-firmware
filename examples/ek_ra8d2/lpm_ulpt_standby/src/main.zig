@@ -26,7 +26,7 @@ fn panicHalt() noreturn {
     }
 }
 
-fn ulptIsr(_: ?*anyopaque) callconv(.c) void {
+fn ulptIsr(_: ?*anyopaque) void {
     const p: *volatile u32 = @ptrCast(&g_lpm_ulpt_wake_count);
     p.* += 1;
 }

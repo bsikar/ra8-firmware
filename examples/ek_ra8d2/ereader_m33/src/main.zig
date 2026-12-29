@@ -92,10 +92,10 @@ inline fn ra8_isr_init() i32 {
 inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) i32 {
     return @intCast(hal.abi.ra8_ipc_init(cfg));
 }
-inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) i32 {
+inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) void, ctx: ?*anyopaque) i32 {
     return @intCast(hal.abi.ra8_ipc_attach_event_handler(channel, event_id, cb, ctx));
 }
-inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) i32 {
+inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) i32 {
     return @intCast(hal.isr.register(event, handler, ctx, prio, out_slot));
 }
 inline fn ra8_isr_globals_enable() void {
@@ -243,12 +243,12 @@ fn emitVerdict(crc: u32, pass: bool) void {
     vcomEmit("\r\n");
 }
 
-fn ipcWakeHandler(ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void {
+fn ipcWakeHandler(ctx: ?*anyopaque, channel: u8, event_id: u8) void {
     _ = .{ ctx, channel, event_id };
     @as(*volatile bool, @ptrCast(&m33_woke)).* = true;
 }
 
-fn ipc0ReceiveIsr(ctx: ?*anyopaque) callconv(.c) void {
+fn ipc0ReceiveIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     ra8_ipc_dispatch(ipc_wake_channel);
 }

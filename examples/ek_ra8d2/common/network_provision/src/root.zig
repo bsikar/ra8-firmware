@@ -56,9 +56,9 @@ pub const Credentials = extern struct {
     }
 };
 
-pub const UartWriteFn = *const fn (?[*]const u8, usize) callconv(.c) u16;
-pub const UartReadFn = *const fn (?[*]u8, usize, ?*usize) callconv(.c) u16;
-pub const WaitFn = *const fn (u32) callconv(.c) void;
+pub const UartWriteFn = *const fn (?[*]const u8, usize) u16;
+pub const UartReadFn = *const fn (?[*]u8, usize, ?*usize) u16;
+pub const WaitFn = *const fn (u32) void;
 
 /// ABI-compatible UART byte-I/O callback table (`ra8_net_provision_uart_t`).
 pub const Uart = extern struct {
@@ -274,7 +274,7 @@ pub fn receive(uart: ?*const Uart, timeout_ms: u32, out: *Credentials) u16 {
     return err;
 }
 
-pub fn ra8_net_provision_clear(credentials: ?*Credentials) callconv(.c) void {
+pub fn ra8_net_provision_clear(credentials: ?*Credentials) void {
     if (credentials) |c| c.clear();
 }
 
@@ -282,7 +282,7 @@ pub fn ra8_net_provision_parse(
     line: ?[*]const u8,
     line_length: usize,
     out: ?*Credentials,
-) callconv(.c) u16 {
+) u16 {
     const dst = out orelse return @backingInt(Err.null_ptr);
     dst.clear();
     const src = line orelse return @backingInt(Err.null_ptr);
@@ -293,7 +293,7 @@ pub fn ra8_net_provision_receive(
     uart: ?*const Uart,
     timeout_ms: u32,
     out: ?*Credentials,
-) callconv(.c) u16 {
+) u16 {
     const dst = out orelse return @backingInt(Err.null_ptr);
     return receive(uart, timeout_ms, dst);
 }
@@ -328,14 +328,14 @@ test "network_provision receive enforces null uart, invalid timeout, and timeout
     var creds: Credentials = .{};
     try testing.expectEqual(@backingInt(Err.null_ptr), receive(null, 10, &creds));
     const Stub = struct {
-        fn w(_: ?[*]const u8, _: usize) callconv(.c) u16 {
+        fn w(_: ?[*]const u8, _: usize) u16 {
             return @backingInt(Err.ok);
         }
-        fn r(_: ?[*]u8, _: usize, got: ?*usize) callconv(.c) u16 {
+        fn r(_: ?[*]u8, _: usize, got: ?*usize) u16 {
             if (got) |g| g.* = 0;
             return @backingInt(Err.ok);
         }
-        fn wait(_: u32) callconv(.c) void {}
+        fn wait(_: u32) void {}
     };
     const uart: Uart = .{ .write = Stub.w, .read = Stub.r, .wait_ms = Stub.wait };
     try testing.expectEqual(@backingInt(Err.invalid_arg), receive(&uart, 0, &creds));

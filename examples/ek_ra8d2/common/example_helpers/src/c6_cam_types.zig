@@ -14,10 +14,10 @@ pub const C6CamFrameTiming = extern struct {
     encode_ms: u32 = 0,
 };
 
-pub const DelayFn = *const fn (?*anyopaque, u32) callconv(.c) void;
-pub const WriteFn = *const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) callconv(.c) u16;
-pub const ReadFn = *const fn (?*anyopaque, u8, ?[*]u8, u32) callconv(.c) u16;
-pub const TransferFn = *const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) callconv(.c) u16;
+pub const DelayFn = *const fn (?*anyopaque, u32) void;
+pub const WriteFn = *const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) u16;
+pub const ReadFn = *const fn (?*anyopaque, u8, ?[*]u8, u32) u16;
+pub const TransferFn = *const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) u16;
 
 pub const Ra8I2cBusOps = extern struct {
     write: ?WriteFn = null,
@@ -144,7 +144,7 @@ pub const Ra8CameraSourceCeuState = extern struct {
     initialized: bool = false,
 };
 
-pub fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
+pub fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) void {
     board.camera.delayMs(ctx, milliseconds);
 }
 

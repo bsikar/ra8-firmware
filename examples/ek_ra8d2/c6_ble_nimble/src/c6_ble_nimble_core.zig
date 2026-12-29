@@ -50,9 +50,9 @@ pub const Ra8C6linkFwVersion = extern struct {
 };
 
 pub const Ra8C6linkTransport = extern struct {
-    transfer: ?*const fn (?*anyopaque, [*]const u8, [*]u8, u16) callconv(.c) u16 = null,
-    handshake_active: ?*const fn (?*anyopaque) callconv(.c) bool = null,
-    delay_ms: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
+    transfer: ?*const fn (?*anyopaque, [*]const u8, [*]u8, u16) u16 = null,
+    handshake_active: ?*const fn (?*anyopaque) bool = null,
+    delay_ms: ?*const fn (?*anyopaque, u16) void = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -109,7 +109,7 @@ pub const C6BleNimbleLinkCfg = extern struct {
 pub const C6BleNimbleAppCfg = extern struct {
     device_name: ?[*:0]const u8 = null,
     initial_battery_pct: u8 = 0,
-    notify_cb: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null,
+    notify_cb: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) void = null,
     notify_ctx: ?*anyopaque = null,
 };
 
@@ -171,7 +171,7 @@ const ble_hci_ra8_ble_deinit = ble.hci_ra8_ble.ble_hci_ra8_ble_deinit;
 fn ble_gap_adv_set_fields(adv_fields: *const BleHsAdvFields) i32 {
     return ble.runtime.ble_gap_adv_set_fields(@ptrCast(adv_fields));
 }
-fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) callconv(.c) i32, cb_arg: ?*anyopaque) i32 {
+fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) i32, cb_arg: ?*anyopaque) i32 {
     return ble.runtime.ble_gap_adv_start(own_addr_type, direct_addr, duration_ms, @ptrCast(@alignCast(adv_params)), @ptrCast(cb), cb_arg);
 }
 fn ble_gap_conn_find(handle: u16, out_desc: *BleGapConnDesc) i32 {
@@ -192,7 +192,7 @@ const ble_store_config_delete = ble.runtime.ble_store_config_delete;
 const ble_store_util_status_rr = ble.runtime.ble_store_util_status_rr;
 
 var state = C6BleNimbleState{};
-var notify_cb_val: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null;
+var notify_cb_val: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) void = null;
 var notify_ctx_val: ?*anyopaque = null;
 var dev_name: [c6_ble_nimble_name_max + 1]u8 = init: {
     var buf: [c6_ble_nimble_name_max + 1]u8 = @splat(0);
@@ -261,7 +261,7 @@ fn capturePeerAddr(conn_handle: u16) void {
     }
 }
 
-fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) i32 {
+fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) i32 {
     _ = arg;
     const event = event_opt orelse return 0;
     const raw: [*]const u8 = @ptrCast(event);
@@ -311,7 +311,7 @@ fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) i32 {
     return 0;
 }
 
-fn onSync() callconv(.c) void {
+fn onSync() void {
     var rc = ble_hs_util_ensure_addr(0);
     if (rc != 0) {
         state.synced = false;
@@ -334,7 +334,7 @@ fn onSync() callconv(.c) void {
     startAdvertising();
 }
 
-fn onReset(reason: i32) callconv(.c) void {
+fn onReset(reason: i32) void {
     state.synced = false;
     state.advertising = false;
     state.connected = false;

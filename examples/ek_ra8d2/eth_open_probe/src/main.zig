@@ -62,13 +62,13 @@ const ra8_ether_phy_link_status_get = hal.direct.ra8_ether_phy_link_status_get;
 pub export var g_eop_rmac_err: u32 = 0;
 pub export var g_eop_phy_up: u32 = 0;
 
-const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+const LogSinkFn = ?*const fn (?*anyopaque, u8) void;
 
 fn printStr(s: []const u8) void {
     _ = board.console.write(s);
 }
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     const b = byte;
     _ = board.console.write(&.{b});

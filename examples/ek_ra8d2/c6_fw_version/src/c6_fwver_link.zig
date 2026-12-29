@@ -6,7 +6,7 @@
 const con = @import("c6_fwver_console.zig");
 const c6proto = @import("ra8_c6proto");
 
-pub const C6FwverSink = *const fn (u8, u8, [*]const u8, u16) callconv(.c) bool;
+pub const C6FwverSink = *const fn (u8, u8, [*]const u8, u16) bool;
 
 const HostedTransportCtx = extern struct {
     tx_buf: [*]u8,
@@ -52,19 +52,19 @@ var c6_fwver_tx: [c6_fwver_frame_bytes_val]u8 align(c6_fwver_dma_align) = @splat
 var c6_fwver_rx: [c6_fwver_frame_bytes_val]u8 align(c6_fwver_dma_align) = @splat(0);
 
 fn msleepVtable(ms: u32) void {
-    const MsleepFn = *const fn (u32) callconv(.c) u32;
+    const MsleepFn = *const fn (u32) u32;
     const f: MsleepFn = @as(*const MsleepFn, @ptrCast(@alignCast(&h.funcs[44]))).*;
     _ = f(@intCast(ms));
 }
 
 fn readGpioVtable(port: ?*anyopaque, pin: u32) i32 {
-    const ReadGpioFn = *const fn (?*anyopaque, u32) callconv(.c) i32;
+    const ReadGpioFn = *const fn (?*anyopaque, u32) i32;
     const f: ReadGpioFn = @as(*const ReadGpioFn, @ptrCast(@alignCast(&h.funcs[144]))).*;
     return @intCast(f(port, pin));
 }
 
 fn doBusTransferVtable(ctx: *HostedTransportCtx) i32 {
-    const TransferFn = *const fn (*HostedTransportCtx) callconv(.c) i32;
+    const TransferFn = *const fn (*HostedTransportCtx) i32;
     const f: TransferFn = @as(*const TransferFn, @ptrCast(@alignCast(&h.funcs[172]))).*;
     return @intCast(f(ctx));
 }

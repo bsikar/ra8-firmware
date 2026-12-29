@@ -88,7 +88,7 @@ fn c6HostedHeartbeat() noreturn {
     }
 }
 
-fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
+fn c6HostedWorkerEntry(thread_input: u32) void {
     _ = thread_input;
     con.c6_hosted_puts("c6_hosted_init: port_init=");
     con.c6_hosted_puts(core.err.toStr(c6_hosted_init_err));

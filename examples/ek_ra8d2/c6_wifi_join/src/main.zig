@@ -38,9 +38,9 @@ const Ra8NetCredentials = extern struct {
 };
 
 const Ra8NetProvisionUart = extern struct {
-    write: ?*const fn ([*]const u8, usize) callconv(.c) u16 = null,
-    read: ?*const fn ([*]u8, usize, *usize) callconv(.c) u16 = null,
-    wait_ms: ?*const fn (u32) callconv(.c) void = null,
+    write: ?*const fn ([*]const u8, usize) u16 = null,
+    read: ?*const fn ([*]u8, usize, *usize) u16 = null,
+    wait_ms: ?*const fn (u32) void = null,
 };
 
 const Ra8C6linkTransport = extern struct {
@@ -84,8 +84,8 @@ const Ra8C6linkCfg = extern struct {
     transport: Ra8C6linkTransport = .{},
     arena: [*]u8 = undefined,
     arena_bytes: u32 = 0,
-    event_cb: ?*const fn (?*anyopaque, ?*const Ra8C6linkEvent) callconv(.c) void = null,
-    rx_cb: ?*const fn (?*anyopaque, [*]const u8, u16) callconv(.c) void = null,
+    event_cb: ?*const fn (?*anyopaque, ?*const Ra8C6linkEvent) void = null,
+    rx_cb: ?*const fn (?*anyopaque, [*]const u8, u16) void = null,
     cb_ctx: ?*anyopaque = null,
 };
 
@@ -125,13 +125,13 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-fn provisionConsoleWrite(data: [*]const u8, len: usize) callconv(.c) u16 {
+fn provisionConsoleWrite(data: [*]const u8, len: usize) u16 {
     return board.console.write(data[0..len]);
 }
-fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
+fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) u16 {
     return board.console.read(data[0..max_len], out_len);
 }
-fn provisionDelayMs(ms: u32) callconv(.c) void {
+fn provisionDelayMs(ms: u32) void {
     core.time.delayMs(ms);
 }
 fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
@@ -164,7 +164,7 @@ fn fw_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]cons
 fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) u16 {
     return c6link.abi.fw_c6link_wifi_join(link, cfg);
 }
-fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) callconv(.c) void {
+fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) void {
     nt.nx_ether_driver_c6_rx(ctx, frame, len);
 }
 fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) u16 {
@@ -207,7 +207,7 @@ fn c6JoinSetupOrHalt() void {
     pclka_hz_val = bringup_out.pclka_hz;
 }
 
-fn c6JoinOnEvent(ctx: ?*anyopaque, ev_opt: ?*const Ra8C6linkEvent) callconv(.c) void {
+fn c6JoinOnEvent(ctx: ?*anyopaque, ev_opt: ?*const Ra8C6linkEvent) void {
     _ = ctx;
     const ev = ev_opt orelse return;
     @as(*volatile u32, &events).* +%= 1;
@@ -345,7 +345,7 @@ fn c6JoinHeartbeat(passed: bool) noreturn {
     }
 }
 
-fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
+fn c6JoinWorkerEntry(thread_input: u32) void {
     _ = thread_input;
     con.c6_join_puts("c6_join: port_init=");
     con.c6_join_puts(core.err.toStr(init_err));

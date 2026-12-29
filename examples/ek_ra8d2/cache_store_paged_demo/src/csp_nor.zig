@@ -33,7 +33,7 @@ fn writeField(comptime T: type, nor: *LxNorFlash, off: usize, val: T) void {
     ptr.* = val;
 }
 
-fn norRead(flash_address: ?[*]u32, destination: ?[*]u32, words: u32) callconv(.c) u32 {
+fn norRead(flash_address: ?[*]u32, destination: ?[*]u32, words: u32) u32 {
     const src = flash_address orelse return lx_error;
     const dst = destination orelse return lx_error;
     for (0..words) |i| {
@@ -42,7 +42,7 @@ fn norRead(flash_address: ?[*]u32, destination: ?[*]u32, words: u32) callconv(.c
     return lx_success;
 }
 
-fn norWrite(flash_address: ?[*]u32, source: ?[*]u32, words: u32) callconv(.c) u32 {
+fn norWrite(flash_address: ?[*]u32, source: ?[*]u32, words: u32) u32 {
     const dst = flash_address orelse return lx_error;
     const src = source orelse return lx_error;
     for (0..words) |i| {
@@ -51,7 +51,7 @@ fn norWrite(flash_address: ?[*]u32, source: ?[*]u32, words: u32) callconv(.c) u3
     return lx_success;
 }
 
-fn norBlockErase(block: u32, erase_count: u32) callconv(.c) u32 {
+fn norBlockErase(block: u32, erase_count: u32) u32 {
     _ = erase_count;
     if (block >= csp_nor_blocks) return lx_error;
     const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
@@ -61,7 +61,7 @@ fn norBlockErase(block: u32, erase_count: u32) callconv(.c) u32 {
     return lx_success;
 }
 
-fn norBlockErasedVerify(block: u32) callconv(.c) u32 {
+fn norBlockErasedVerify(block: u32) u32 {
     if (block >= csp_nor_blocks) return lx_error;
     const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
     for (0..csp_nor_words_per_blk) |i| {
@@ -70,7 +70,7 @@ fn norBlockErasedVerify(block: u32) callconv(.c) u32 {
     return lx_success;
 }
 
-pub fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
+pub fn csp_nor_init(nor_flash: ?*LxNorFlash) u32 {
     const nor = nor_flash orelse return lx_error;
     writeField([*]u32, nor, off_base_address, &nor_backing);
     writeField(u32, nor, off_total_blocks, csp_nor_blocks);

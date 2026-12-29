@@ -38,9 +38,9 @@ pub const Ra8C6linkFwVersion = extern struct {
 };
 
 pub const Ra8C6linkTransport = extern struct {
-    transfer: ?*const fn (?*anyopaque, [*]const u8, [*]u8, u16) callconv(.c) u16 = null,
-    handshake_active: ?*const fn (?*anyopaque) callconv(.c) bool = null,
-    delay_ms: ?*const fn (?*anyopaque, u16) callconv(.c) void = null,
+    transfer: ?*const fn (?*anyopaque, [*]const u8, [*]u8, u16) u16 = null,
+    handshake_active: ?*const fn (?*anyopaque) bool = null,
+    delay_ms: ?*const fn (?*anyopaque, u16) void = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -83,7 +83,7 @@ pub const C6BleRunCfg = extern struct {
     transport: Ra8C6linkTransport = .{},
     arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    wait_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void = null,
+    wait_ms: ?*const fn (?*anyopaque, u32) void = null,
     wait_ctx: ?*anyopaque = null,
     poll_budget: u16 = 0,
 };
@@ -112,7 +112,7 @@ fn ra8_ble_open(cfg: *const Ra8BleConfig) u16 {
 fn ra8_ble_close() u16 {
     return hal.abi.ra8_ble_close();
 }
-fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void, ctx: ?*anyopaque) u16 {
+fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) void, ctx: ?*anyopaque) u16 {
     return hal.abi.ra8_ble_attach_event_handler(@ptrCast(cb), ctx);
 }
 fn ra8_ble_dispatch() u16 {
@@ -130,7 +130,7 @@ fn ra8_ble_set_advertising_enable(enable: u8) u16 {
 const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
 const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;
 
-fn onHciEvent(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, params_len: u8) callconv(.c) void {
+fn onHciEvent(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, params_len: u8) void {
     const wait: *C6BleEvtWait = @ptrCast(@alignCast(ctx orelse return));
     wait.events_seen +%= 1;
     const p = params orelse return;

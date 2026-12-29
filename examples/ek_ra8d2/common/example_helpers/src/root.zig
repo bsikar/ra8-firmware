@@ -221,7 +221,7 @@ pub const usb_selftest = struct {
         langid_cap: u32 = 0,
         langid_len: u32 = 0,
     };
-    pub const ClassDriver = extern struct { name: ?[*:0]const u8 = null, entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null };
+    pub const ClassDriver = extern struct { name: ?[*:0]const u8 = null, entry: ?*const fn (?*anyopaque) u32 = null };
     pub const DeviceOpenCfg = extern struct {
         port: u8 = 0,
         configuration: u8 = 0,
@@ -244,13 +244,13 @@ pub const usb_selftest = struct {
         buffer: [32]u8 = @splat(0),
     };
     pub const HidParam = extern struct {
-        activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-        deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+        activate: ?*const fn (?*anyopaque) void = null,
+        deactivate: ?*const fn (?*anyopaque) void = null,
         report_address: ?[*]u8 = null,
         report_id: u32 = 0,
         report_length: u32 = 0,
-        callback: ?*const fn (?*anyopaque, *HidEvent) callconv(.c) u32 = null,
-        get_callback: ?*const fn (?*anyopaque, *HidEvent) callconv(.c) u32 = null,
+        callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
+        get_callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
     };
     pub const StorageLun = extern struct {
         last_lba: u32 = 0,
@@ -264,10 +264,10 @@ pub const usb_selftest = struct {
         last_session_state: u32 = 0,
         prevent_medium_removal: u32 = 0,
         medium_loaded_status: u32 = 0,
-        media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-        media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
+        media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+        media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
         media_flush: ?*const anyopaque = null,
-        media_status: ?*const fn (?*anyopaque, u32, u32, *u32) callconv(.c) u32 = null,
+        media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
         media_notification: ?*const anyopaque = null,
         media_start_stop: ?*const anyopaque = null,
     };
@@ -293,28 +293,28 @@ pub const usb_selftest = struct {
     };
     pub const FsMountHeader = extern struct { backend: FsBackend = .{}, type: u8 = 0 };
     pub const CdcAcmParam = extern struct {
-        activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-        deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+        activate: ?*const fn (?*anyopaque) void = null,
+        deactivate: ?*const fn (?*anyopaque) void = null,
         parameter_change: ?*const anyopaque = null,
     };
     pub const DfuParam = extern struct {
         will_detach: u32 = 0,
         capabilities: u32 = 0,
-        activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-        deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-        read: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) callconv(.c) u32 = null,
-        write: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) callconv(.c) u32 = null,
-        get_status: ?*const fn (?*anyopaque, *u32) callconv(.c) u32 = null,
-        notify: ?*const fn (?*anyopaque, u32) callconv(.c) u32 = null,
+        activate: ?*const fn (?*anyopaque) void = null,
+        deactivate: ?*const fn (?*anyopaque) void = null,
+        read: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
+        write: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
+        get_status: ?*const fn (?*anyopaque, *u32) u32 = null,
+        notify: ?*const fn (?*anyopaque, u32) u32 = null,
         framework: ?[*]u8 = null,
         framework_length: u32 = 0,
     };
     pub const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
     pub const SciSpiCfg = extern struct { baud_hz: u32 = 0, pclk_hz: u32 = 0, mode: u8 = 0, lsb_first: bool = false };
     pub const SdmmcSpiTransport = extern struct {
-        set_clock: ?*const fn (?*const anyopaque, u32) callconv(.c) u16 = null,
-        cs: ?*const fn (?*const anyopaque, bool) callconv(.c) u16 = null,
-        xfer: ?*const fn (?*const anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) u16 = null,
+        set_clock: ?*const fn (?*const anyopaque, u32) u16 = null,
+        cs: ?*const fn (?*const anyopaque, bool) u16 = null,
+        xfer: ?*const fn (?*const anyopaque, ?[*]const u8, ?[*]u8, u32) u16 = null,
         ctx: ?*const anyopaque = null,
     };
 
