@@ -7,6 +7,10 @@
 //! escapes into application code.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const vocab = @import("vocab.zig");
 
 /// The rates the standard EK-RA8D2 tree settles on, for the standard EK-RA8D2 clock tree.

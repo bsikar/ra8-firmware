@@ -22,21 +22,21 @@ var isr_ctx: ?*anyopaque = null;
 var isr_slot_ptr_was_null: bool = false;
 var isr_calls: u32 = 0;
 
-const Cfg = extern struct { sense: u8, filter_div: u8, filter_en: bool };
+const Cfg = switches.IcuIrqCfg;
 
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
+fn mockGpioInputInit(pin: u16, pull: u8) u16 {
     input_pin = pin;
     input_pull = pull;
     return 0;
 }
 
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
+fn mockGpioRead(pin: u16, out_level: *u8) u16 {
     input_pin = pin;
-    out_level.* = read_level;
+    out_level.* = @intCast(read_level);
     return read_err;
 }
 
-export fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const Cfg) u16 {
+fn mockIcuConfigureIrqPin(irq_num: u8, cfg: *const Cfg) u16 {
     icu_calls += 1;
     icu_irq = irq_num;
     icu_sense = cfg.sense;
@@ -45,13 +45,13 @@ export fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const Cfg) u16 {
     return icu_err;
 }
 
-export fn ra8_isr_register(
+fn mockIsrRegister(
     event: u16,
-    handler: *const fn (?*anyopaque) callconv(.c) void,
+    handler: switches.IsrHandler,
     ctx: ?*anyopaque,
     priority: u8,
     out_slot: ?*u16,
-) u32 {
+) u16 {
     _ = handler;
     isr_calls += 1;
     isr_event = event;
@@ -61,9 +61,15 @@ export fn ra8_isr_register(
     return 0;
 }
 
-fn noopHandler(_: ?*anyopaque) callconv(.c) void {}
+fn noopHandler(_: ?*anyopaque) void {}
 
 fn reset() void {
+    switches.setHooks(.{
+        .gpio_input_init = &mockGpioInputInit,
+        .gpio_read = &mockGpioRead,
+        .icu_configure_irq_pin = &mockIcuConfigureIrqPin,
+        .isr_register = &mockIsrRegister,
+    });
     input_pin = 0xFFFF;
     input_pull = 0xFFFF_FFFF;
     read_level = 1;

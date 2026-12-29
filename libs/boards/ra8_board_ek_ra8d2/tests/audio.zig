@@ -23,6 +23,11 @@ var write_short_by: u16 = 0;
 var write_err: u16 = ok;
 
 fn reset() void {
+    audio.setHooks(.{
+        .pfs_route_peripheral = &mockPfsRoute,
+        .ssie_init = &mockSsieInit,
+        .ssie_write_buffer = &mockSsieWriteBuffer,
+    });
     routed = 0;
     route_fails = false;
     ssie_init_calls = 0;
@@ -34,7 +39,7 @@ fn reset() void {
     audio.forgetInit();
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     _ = pin;
     _ = psel;
     _ = owner;
@@ -43,14 +48,14 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u1
     return ok;
 }
 
-export fn ra8_ssie_init(channel: u8, cfg: *const anyopaque) u16 {
+fn mockSsieInit(channel: u8, cfg: *const audio.hooks.SsieCfg) u16 {
     _ = cfg;
     ssie_init_calls += 1;
     last_channel = channel;
     return if (ssie_init_fails) hw_init_failed else ok;
 }
 
-export fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) u16 {
+fn mockSsieWriteBuffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) u16 {
     _ = data;
     last_channel = channel;
     write_words = len;

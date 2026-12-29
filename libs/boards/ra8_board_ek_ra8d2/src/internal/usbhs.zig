@@ -5,6 +5,10 @@
 //! role strap, and the two public entry points.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const io_expander = @import("io_expander.zig");
 const vocab = @import("vocab.zig");
 

@@ -8,6 +8,7 @@
 
 const clock = @import("clock_types.zig");
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
 pub const Err = vocab.Err;
@@ -15,6 +16,9 @@ pub const ErrCode = clock.ErrCode;
 pub const Module = clock.Module;
 pub const Kind = clock.Kind;
 pub const FwClock = clock.FwClock;
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 pub const Iface = clock.FwClockIface;
 
 fn errCode(err: u16) ErrCode {
@@ -77,20 +81,20 @@ pub fn count(kind: u8) u8 {
     return wiring[kind].count;
 }
 
-fn rateFor(ctx: ?*anyopaque, module: Module, out_hz: *u32) callconv(.c) ErrCode {
+fn rateFor(ctx: ?*anyopaque, module: Module, out_hz: *u32) ErrCode {
     _ = ctx;
     var chip: Module = .{ .kind = Kind.none, .index = 0 };
     const err = toChip(module, &chip);
     if (err != Err.ok) return err;
-    return hal.fw_clock_ra8_iface().rate_for(null, chip, out_hz);
+    return hal.fw_clock_ra8_iface().rate_for.?(null, chip, out_hz);
 }
 
-fn setGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
+fn setGate(ctx: ?*anyopaque, module: Module, on: bool) ErrCode {
     _ = ctx;
     var chip: Module = .{ .kind = Kind.none, .index = 0 };
     const err = toChip(module, &chip);
     if (err != Err.ok) return err;
-    return hal.fw_clock_ra8_iface().set_gate(null, chip, on);
+    return hal.fw_clock_ra8_iface().set_gate.?(null, chip, on);
 }
 
 /// Whether this board wires @p module.
@@ -98,7 +102,7 @@ fn setGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
 /// Answered from the wiring table alone, so "present" means the board routes
 /// it, not that the chip binding happens to have a row. An unwired module is a
 /// false answer, not an error: the caller asked a question and got one.
-fn hasModule(ctx: ?*anyopaque, module: Module, out_present: *bool) callconv(.c) ErrCode {
+fn hasModule(ctx: ?*anyopaque, module: Module, out_present: *bool) ErrCode {
     _ = ctx;
     var chip: Module = .{ .kind = Kind.none, .index = 0 };
     out_present.* = toChip(module, &chip) == Err.ok;

@@ -6,7 +6,7 @@
 //! bus to the touch driver.
 
 const hal = @import("hal.zig");
-const hooks = @import("hooks.zig");
+pub const hooks = @import("hooks.zig");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;

@@ -121,7 +121,7 @@ pub const abi = struct {
     pub fn ra8_board_led_toggle(led: u8) u16 {
         return leds_impl.toggle(led);
     }
-    pub fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+    pub fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) void, ctx: ?*anyopaque) u16 {
         return switches_impl.attachIrq(sw, cb, ctx);
     }
     pub fn ra8_board_get_info(out: ?*anyopaque) u16 {
@@ -391,7 +391,7 @@ pub const switches = struct {
     pub const sw2: u8 = 1;
     pub const count: u8 = 2;
 
-    pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+    pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) void, ctx: ?*anyopaque) u16 {
         return switches_impl.attachIrq(sw, cb, ctx);
     }
 

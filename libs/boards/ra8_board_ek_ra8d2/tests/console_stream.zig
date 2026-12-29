@@ -17,7 +17,7 @@ fn fakeConsoleUp() bool {
     return console_up;
 }
 
-fn fakeUartStreamInit(s: *console_stream.IoStream, state: *anyopaque, channel: u8) callconv(.c) u16 {
+fn fakeUartStreamInit(s: *console_stream.IoStream, state: *anyopaque, channel: u8) u16 {
     _ = s;
     bound_state = state;
     bound_channel = channel;

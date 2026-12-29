@@ -12,6 +12,10 @@
 //! out for 60 MHz against a real 125 MHz clock, so the line ran twice too fast.
 
 const hal = @import("hal.zig");
+pub const hooks = @import("hooks.zig");
+pub const BoardHooks = hooks.BoardHooks;
+pub const setHooks = hooks.set;
+pub const resetHooks = hooks.reset;
 const vocab = @import("vocab.zig");
 
 /// Where the console sits on this board, and what it needs to work.

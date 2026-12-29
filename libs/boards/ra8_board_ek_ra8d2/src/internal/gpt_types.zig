@@ -23,15 +23,15 @@ pub const TimerCaps = extern struct {
 
 /// `fw_timer_iface_t`. `mode` is `fw_timer_mode_t`, an `enum : uint8_t`.
 pub const TimerIface = extern struct {
-    get_caps: *const fn (?*anyopaque, *TimerCaps) callconv(.c) ErrCode,
-    open: *const fn (?*anyopaque, TimerCh, u8, u32) callconv(.c) ErrCode,
-    close: *const fn (?*anyopaque, TimerCh) callconv(.c) ErrCode,
-    start: *const fn (?*anyopaque, TimerCh) callconv(.c) ErrCode,
-    stop: *const fn (?*anyopaque, TimerCh) callconv(.c) ErrCode,
-    read: *const fn (?*anyopaque, TimerCh, *u32) callconv(.c) ErrCode,
-    set_period: *const fn (?*anyopaque, TimerCh, u32) callconv(.c) ErrCode,
-    capture_read: *const fn (?*anyopaque, TimerCh, *u32) callconv(.c) ErrCode,
-    take_wrap: *const fn (?*anyopaque, TimerCh, *bool) callconv(.c) ErrCode,
+    get_caps: ?*const fn (?*anyopaque, *TimerCaps) ErrCode,
+    open: ?*const fn (?*anyopaque, TimerCh, u8, u32) ErrCode,
+    close: ?*const fn (?*anyopaque, TimerCh) ErrCode,
+    start: ?*const fn (?*anyopaque, TimerCh) ErrCode,
+    stop: ?*const fn (?*anyopaque, TimerCh) ErrCode,
+    read: ?*const fn (?*anyopaque, TimerCh, *u32) ErrCode,
+    set_period: ?*const fn (?*anyopaque, TimerCh, u32) ErrCode,
+    capture_read: ?*const fn (?*anyopaque, TimerCh, *u32) ErrCode,
+    take_wrap: ?*const fn (?*anyopaque, TimerCh, *bool) ErrCode,
 };
 
 /// `fw_timer_t`: the caller-allocated handle `fw_timer_bind` fills.
@@ -55,13 +55,13 @@ pub const PwmCaps = extern struct {
 
 /// `fw_pwm_iface_t`. `pol` is `fw_pwm_polarity_t`, an `enum : uint8_t`.
 pub const PwmIface = extern struct {
-    get_caps: *const fn (?*anyopaque, *PwmCaps) callconv(.c) ErrCode,
-    open: *const fn (?*anyopaque, PwmCh, u32, u8) callconv(.c) ErrCode,
-    close: *const fn (?*anyopaque, PwmCh) callconv(.c) ErrCode,
-    start: *const fn (?*anyopaque, PwmCh) callconv(.c) ErrCode,
-    stop: *const fn (?*anyopaque, PwmCh) callconv(.c) ErrCode,
-    set_period: *const fn (?*anyopaque, PwmCh, u32) callconv(.c) ErrCode,
-    set_duty: *const fn (?*anyopaque, PwmCh, u32) callconv(.c) ErrCode,
+    get_caps: ?*const fn (?*anyopaque, *PwmCaps) ErrCode,
+    open: ?*const fn (?*anyopaque, PwmCh, u32, u8) ErrCode,
+    close: ?*const fn (?*anyopaque, PwmCh) ErrCode,
+    start: ?*const fn (?*anyopaque, PwmCh) ErrCode,
+    stop: ?*const fn (?*anyopaque, PwmCh) ErrCode,
+    set_period: ?*const fn (?*anyopaque, PwmCh, u32) ErrCode,
+    set_duty: ?*const fn (?*anyopaque, PwmCh, u32) ErrCode,
 };
 
 /// `fw_pwm_t`: the caller-allocated handle `fw_pwm_bind` fills.

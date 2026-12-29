@@ -6,7 +6,7 @@
 //! sensor driver talks over.
 
 const hal = @import("hal.zig");
-const hooks = @import("hooks.zig");
+pub const hooks = @import("hooks.zig");
 const io_expander = @import("io_expander.zig");
 const pins = @import("camera_pins.zig");
 const vocab = @import("vocab.zig");

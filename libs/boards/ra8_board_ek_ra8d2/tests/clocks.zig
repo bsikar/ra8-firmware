@@ -11,12 +11,15 @@ const clocks = @import("clocks");
 var cgc_result: u16 = 0;
 var cgc_calls: usize = 0;
 
-export fn ra8_cgc_init() u16 {
+fn mockCgcInit() u16 {
     cgc_calls += 1;
     return cgc_result;
 }
 
 fn reset() void {
+    clocks.setHooks(.{
+        .cgc_init = &mockCgcInit,
+    });
     cgc_result = 0;
     cgc_calls = 0;
 }

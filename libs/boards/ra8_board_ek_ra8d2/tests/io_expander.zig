@@ -34,6 +34,17 @@ var pullup_fails: bool = false;
 var route_fails: bool = false;
 
 fn reset() void {
+    io_expander.setHooks(.{
+        .i2c_write = &mockI2cWrite,
+        .i2c_init = &mockI2cInit,
+        .gpio_output_init = &mockGpioOutputInit,
+        .gpio_input_init = &mockGpioInputInit,
+        .gpio_read = &mockGpioRead,
+        .gpio_write = &mockGpioWrite,
+        .gpio_release = &mockGpioRelease,
+        .pfs_route_peripheral = &mockPfsRoute,
+        .mpc_set_open_drain = &mockMpcOpenDrain,
+    });
     writes = 0;
     write_fail_at = 0xFF;
     i2c_inits = 0;
@@ -47,7 +58,7 @@ fn reset() void {
     io_expander.probe = 0;
 }
 
-export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u16 {
+fn mockI2cWrite(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u16 {
     _ = channel;
     defer writes += 1;
     if (writes == write_fail_at) return nack;
@@ -59,7 +70,7 @@ export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize,
     return ok;
 }
 
-export fn ra8_i2c_init(channel: u8, cfg: *const extern struct { bus_hz: u32, pclkb_hz: u32 }) u16 {
+fn mockI2cInit(channel: u8, cfg: *const io_expander.hooks.I2cCfg) u16 {
     i2c_inits += 1;
     i2c_channel = channel;
     i2c_bus_hz = cfg.bus_hz;
@@ -68,7 +79,7 @@ export fn ra8_i2c_init(channel: u8, cfg: *const extern struct { bus_hz: u32, pcl
 }
 
 // The bus layer underneath, stubbed at the GPIO/PFS boundary it sits on.
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
+fn mockGpioOutputInit(pin: u16, init_level: u8) u16 {
     _ = init_level;
     gpio_calls += 1;
     // The first two output claims belong to recovery, later ones to the pull-ups.
@@ -76,33 +87,33 @@ export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     if (pullup_fails and pin == (1 << 8 | 9)) return gpio_conflict;
     return ok;
 }
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
+fn mockGpioInputInit(pin: u16, pull: u8) u16 {
     _ = pin;
     _ = pull;
     return ok;
 }
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
+fn mockGpioRead(pin: u16, out_level: *u8) u16 {
     _ = pin;
     out_level.* = 1;
     return ok;
 }
-export fn ra8_gpio_write(pin: u16, level: u32) u16 {
+fn mockGpioWrite(pin: u16, level: u8) u16 {
     _ = pin;
     _ = level;
     return ok;
 }
-export fn ra8_gpio_release(pin: u16) u16 {
+fn mockGpioRelease(pin: u16) u16 {
     _ = pin;
     return ok;
 }
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
+fn mockPfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     _ = pin;
     _ = psel;
     _ = owner;
     routes += 1;
     return if (route_fails) gpio_conflict else ok;
 }
-export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u16 {
+fn mockMpcOpenDrain(port: u8, pin_index: u8, enable: bool) u16 {
     _ = port;
     _ = pin_index;
     _ = enable;
