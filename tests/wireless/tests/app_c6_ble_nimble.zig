@@ -33,7 +33,7 @@ const le_sub_conn_comp: u8 = 0x01;
 const test_conn_handle: u16 = 0x0001;
 const pump_budget: u32 = 64;
 
-const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) fw_err.Err;
+const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) fw_err.Err;
 
 const TestC6Responder = struct {
     base_transfer: TransferFn = null,
@@ -124,7 +124,7 @@ fn modelTransfer(
     tx: ?[*]const u8,
     rx: ?[*]u8,
     len: u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     const model = c6_model.ra8_c6_model();
     model.hci_tx_len = 0;
     model.hci_tx_pkt_type = 0;
@@ -168,7 +168,7 @@ fn recordEvt(
     ctx: ?*anyopaque,
     evt: u8,
     st: *const ble_nimble.C6BleNimbleState,
-) callconv(.c) void {
+) void {
     _ = ctx;
     _ = st;
     if (evt_n < max_evts) {

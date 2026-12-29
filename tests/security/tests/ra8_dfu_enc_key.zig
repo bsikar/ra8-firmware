@@ -58,19 +58,19 @@ var mock_otp_rec: ra8_rot.enc_key.Record = .{};
 var mock_dev_err: fw_err.Err = fw_err.not_found;
 var mock_dev_rec: ra8_rot.enc_key.Record = .{};
 
-fn mockReadRsip(_: u32, out_slot: ?*ra8_rot.enc_key.Slot) callconv(.c) fw_err.Err {
+fn mockReadRsip(_: u32, out_slot: ?*ra8_rot.enc_key.Slot) fw_err.Err {
     if (out_slot == null) return fw_err.null_ptr;
     if (mock_rsip_err == fw_err.ok) out_slot.?.* = mock_rsip_slot;
     return mock_rsip_err;
 }
 
-fn mockReadOtp(out_record: ?*ra8_rot.enc_key.Record) callconv(.c) fw_err.Err {
+fn mockReadOtp(out_record: ?*ra8_rot.enc_key.Record) fw_err.Err {
     if (out_record == null) return fw_err.null_ptr;
     if (mock_otp_err == fw_err.ok) out_record.?.* = mock_otp_rec;
     return mock_otp_err;
 }
 
-fn mockReadDev(out_record: ?*ra8_rot.enc_key.Record) callconv(.c) fw_err.Err {
+fn mockReadDev(out_record: ?*ra8_rot.enc_key.Record) fw_err.Err {
     if (out_record == null) return fw_err.null_ptr;
     if (mock_dev_err == fw_err.ok) out_record.?.* = mock_dev_rec;
     return mock_dev_err;

@@ -34,7 +34,7 @@ fn loopBioSend(
     buf: ?[*]const u8,
     len: usize,
     out_sent: ?*usize,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     out_sent.?.* = 0;
     var written: usize = 0;
@@ -52,7 +52,7 @@ fn loopBioRecv(
     buf: ?[*]u8,
     len: usize,
     out_received: ?*usize,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     out_received.?.* = 0;
     var read: usize = 0;

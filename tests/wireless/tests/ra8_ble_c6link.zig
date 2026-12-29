@@ -31,7 +31,7 @@ fn errCode(val: anytype) fw_err.Err {
     return @intCast(val);
 }
 
-fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, len: u8) callconv(.c) void {
+fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, len: u8) void {
     _ = ctx;
     evt_count += 1;
     test_evt_code = evt_code;
@@ -39,7 +39,7 @@ fn onHciEvt(ctx: ?*anyopaque, evt_code: u8, params: ?[*]const u8, len: u8) callc
     evt_param0 = if (len > 0) params.?[0] else 0;
 }
 
-fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) callconv(.c) void {
+fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) void {
     _ = ctx;
     acl_count += 1;
     test_acl_handle = handle;

@@ -19,7 +19,7 @@ const MockDlmCtx = struct {
     alctrl: u32 = 0,
     write_fault: bool = false,
 
-    fn read32(ctx: ?*anyopaque, addr: usize) callconv(.c) u32 {
+    fn read32(ctx: ?*anyopaque, addr: usize) u32 {
         const self: *const MockDlmCtx = @ptrCast(@alignCast(ctx.?));
         if (addr == dlm_regs.ra8_dlmmon_addr) return self.dlmmon;
         if (addr == dlm_regs.ra8_cpu_dbg_dbgauth0_addr) return self.dbgauth0;
@@ -28,7 +28,7 @@ const MockDlmCtx = struct {
         return 0;
     }
 
-    fn write32(ctx: ?*anyopaque, addr: usize, val: u32) callconv(.c) void {
+    fn write32(ctx: ?*anyopaque, addr: usize, val: u32) void {
         const self: *MockDlmCtx = @ptrCast(@alignCast(ctx.?));
         if (addr == dlm_regs.ra8_cpu_dbg_dbgauth0_addr) {
             if (!self.write_fault) {

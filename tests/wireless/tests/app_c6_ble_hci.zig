@@ -21,7 +21,7 @@ const test_hci_cmd_disallowed: u8 = 0x0C;
 const test_h4_pkt_cmd: u8 = 0x01;
 const test_h4_pkt_evt: u8 = 0x04;
 
-const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) callconv(.c) fw_err.Err;
+const TransferFn = ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u16) fw_err.Err;
 
 const TestHciScript = struct {
     base_transfer: TransferFn = null,
@@ -67,7 +67,7 @@ fn interceptTransfer(
     tx: ?[*]const u8,
     rx: ?[*]u8,
     len: u16,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     const model = c6_model.ra8_c6_model();
     model.hci_tx_len = 0;
 
@@ -93,7 +93,7 @@ fn interceptTransfer(
     return err;
 }
 
-fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
+fn waitCb(ctx: ?*anyopaque, ms: u32) void {
     _ = ctx;
     _ = ms;
     script.wait_calls += 1;

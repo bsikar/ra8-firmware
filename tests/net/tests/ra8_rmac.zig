@@ -126,7 +126,7 @@ var cb_last_m1: u32 = 0;
 var cb_last_m2: u32 = 0;
 var cb_last_port: rmac_regs.Ra8RmacPort = rmac_regs.ra8_rmac_port_0;
 
-fn stubCb(ctx: ?*anyopaque, port: rmac_regs.Ra8RmacPort, err: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void {
+fn stubCb(ctx: ?*anyopaque, port: rmac_regs.Ra8RmacPort, err: u32, m0: u32, m1: u32, m2: u32) void {
     _ = ctx;
     cb_count += 1;
     cb_last_err = err;
