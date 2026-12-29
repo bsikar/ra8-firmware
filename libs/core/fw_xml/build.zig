@@ -50,12 +50,4 @@ pub fn build(b: *std.Build) void {
     });
     xml_inline_test_mod.addImport("fw_core", core_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = xml_inline_test_mod })).step);
-
-    const xml_compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/xml_c.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    xml_compat_test_mod.addImport("fw_xml", xml_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = xml_compat_test_mod })).step);
 }

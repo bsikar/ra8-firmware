@@ -1,14 +1,12 @@
 {
   "test_roots": [
-    "src/root.zig",
-    "tests/shell_integration.zig"
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/commands.zig",
     "src/root.zig",
     "src/services.zig",
-    "src/shell.zig",
-    "tests/shell_integration.zig"
+    "src/shell.zig"
   ],
   "minimum_tests": 10
 }

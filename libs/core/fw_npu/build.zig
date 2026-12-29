@@ -69,21 +69,24 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const fb_builder_mod = b.createModule(.{
+        .root_source_file = b.path("tests/fb_builder.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const test_step = b.step("test", "Run Zig fw_npu unit, bounds, and parity tests");
-    const mmio_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/mmio.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(mmio_tests).step);
-    const test_suites = [_]struct { root: []const u8, needs_vela: bool, needs_abi: bool }{
-        .{ .root = "tests/flatbuffer.zig", .needs_vela = false, .needs_abi = false },
-        .{ .root = "tests/vela.zig", .needs_vela = true, .needs_abi = false },
-        .{ .root = "tests/ops.zig", .needs_vela = false, .needs_abi = false },
-        .{ .root = "tests/parity.zig", .needs_vela = true, .needs_abi = true },
+    const test_suites = [_]struct {
+        root: []const u8,
+        needs_pkg: bool = false,
+        needs_fb_builder: bool = false,
+        needs_vela: bool = false,
+    }{
+        .{ .root = "src/mmio.zig" },
+        .{ .root = "src/tflite.zig", .needs_fb_builder = true },
+        .{ .root = "src/vela.zig", .needs_vela = true },
+        .{ .root = "src/ops.zig", .needs_fb_builder = true },
+        .{ .root = "src/fw_npu.zig", .needs_pkg = true, .needs_fb_builder = true, .needs_vela = true },
     };
     for (test_suites) |suite| {
         const mod = b.createModule(.{
@@ -91,15 +94,16 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        mod.addImport("fw_npu", pkg_module);
+        if (suite.needs_pkg) {
+            mod.addImport("fw_npu", pkg_module);
+        }
+        if (suite.needs_fb_builder) {
+            mod.addImport("fb_builder", fb_builder_mod);
+        }
         if (suite.needs_vela) {
             mod.addImport("conv_int8_vela_model", conv_vela_model);
             mod.addImport("conv_int8_vela_golden", conv_vela_golden);
         }
-        if (suite.needs_abi) {
-            mod.addImport("abi", abi_module);
-        }
-        const tests = b.addTest(.{ .root_module = mod });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
     }
 }
