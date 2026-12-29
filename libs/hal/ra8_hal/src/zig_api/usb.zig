@@ -176,10 +176,11 @@ pub const composite = struct {
     }
 };
 
+pub const PaudFormat = @import("../internal/usb_paud.zig").Format;
+
 test "usb facade exposes cdc, device, and composite namespaces" {
     const std = @import("std");
     try std.testing.expect(@hasDecl(cdc, "send"));
     try std.testing.expect(@hasDecl(device, "attach"));
     try std.testing.expect(@hasDecl(composite, "step"));
 }
-pub const PaudFormat = @import("../internal/usb_paud.zig").Format;
