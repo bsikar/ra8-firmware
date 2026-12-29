@@ -70,7 +70,7 @@ fn mock__nx_rarp_packet_deferred_receive(_: ?*nt.NxIp, _: ?*nt.NxPacket) void {
 fn mockTxeThreadCreate(
     _: ?*nt.TxThread,
     _: ?[*:0]nt.CHAR,
-    _: ?*const fn (nt.ULONG) callconv(.c) void,
+    _: ?*const fn (nt.ULONG) void,
     _: nt.ULONG,
     _: ?*anyopaque,
     _: nt.ULONG,

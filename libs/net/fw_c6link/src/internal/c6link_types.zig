@@ -37,9 +37,9 @@ pub const ra8_c6link_event_wifi: u8 = 3;
 pub const ra8_c6link_event_scan_done: u8 = 4;
 
 pub const Transport = extern struct {
-    transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) Ra8Err = null,
-    handshake_active: ?*const fn (ctx: ?*anyopaque) callconv(.c) bool = null,
-    delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) callconv(.c) void = null,
+    transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) Ra8Err = null,
+    handshake_active: ?*const fn (ctx: ?*anyopaque) bool = null,
+    delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) void = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -89,8 +89,8 @@ pub const Stats = extern struct {
     hs_timeouts: u16 = 0,
 };
 
-pub const EventCb = ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) callconv(.c) void;
-pub const RxCb = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
+pub const EventCb = ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) void;
+pub const RxCb = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) void;
 
 pub const Cfg = extern struct {
     transport: Transport = .{},
@@ -101,7 +101,7 @@ pub const Cfg = extern struct {
     cb_ctx: ?*anyopaque = null,
 };
 
-pub const TakeFn = ?*const fn (ctx: ?*anyopaque, msg: ?*const anyopaque) callconv(.c) Ra8Err;
+pub const TakeFn = ?*const fn (ctx: ?*anyopaque, msg: ?*const anyopaque) Ra8Err;
 
 pub const Wait = extern struct {
     uid: u32 = 0,

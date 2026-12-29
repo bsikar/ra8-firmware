@@ -35,18 +35,18 @@ fn consumeHook(_: *c.Link, payload: []const u8) bool {
     return true;
 }
 
-fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
+fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) void {
     seen.emitted_count += 1;
     seen.emitted_kind = ev.?.kind;
 }
 
-fn receive(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) void {
+fn receive(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) void {
     seen.eth_ctx = ctx;
     seen.eth_len = len;
     seen.eth_first = payload.?[0];
 }
 
-fn receiveHci(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) void {
+fn receiveHci(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) void {
     seen.hci_ctx = ctx;
     seen.hci_len = len;
     seen.hci_first = payload.?[0];

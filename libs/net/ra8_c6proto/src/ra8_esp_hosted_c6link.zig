@@ -13,7 +13,7 @@ fn c6linkTransfer(
     tx_opt: ?[*]const u8,
     rx_opt: ?[*]u8,
     len: u16,
-) callconv(.c) abi.Ra8Err {
+) abi.Ra8Err {
     _ = ctx;
     if (!abi.ra8_esp_hosted_port_is_ready()) return abi.not_initialized;
     if (len > @as(u16, @intCast(abi.ra8_c6link_frame_bytes))) return abi.invalid_size;
@@ -34,7 +34,7 @@ fn c6linkTransfer(
     return if (moved == abi.RET_OK) abi.ok else abi.spi_error;
 }
 
-fn c6linkHandshake(ctx: ?*anyopaque) callconv(.c) bool {
+fn c6linkHandshake(ctx: ?*anyopaque) bool {
     _ = ctx;
     if (!abi.ra8_esp_hosted_port_is_ready()) return false;
     const funcs = abi.g_h.funcs orelse return false;
@@ -45,7 +45,7 @@ fn c6linkHandshake(ctx: ?*anyopaque) callconv(.c) bool {
     return level == abi.H_HS_VAL_ACTIVE;
 }
 
-fn c6linkDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn c6linkDelay(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     if (!abi.ra8_esp_hosted_port_is_ready()) return;
     const funcs = abi.g_h.funcs orelse return;

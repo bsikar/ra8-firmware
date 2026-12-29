@@ -61,7 +61,7 @@ fn openLink() c.Link {
     return link;
 }
 
-fn onHciRx(ctx: ?*anyopaque, pkt: ?[*]const u8, len: u16) callconv(.c) void {
+fn onHciRx(ctx: ?*anyopaque, pkt: ?[*]const u8, len: u16) void {
     _ = ctx;
     _ = pkt;
     _ = len;

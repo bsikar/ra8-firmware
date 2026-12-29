@@ -103,7 +103,7 @@ const HostTypes = struct {
 
     pub const TxThread = extern struct {
         magic: u32 = 0,
-        entry: ?*const fn (ULONG) callconv(.c) void = null,
+        entry: ?*const fn (ULONG) void = null,
         input: ULONG = 0,
         priority: UINT = 0,
         stack_size: ULONG = 0,
@@ -112,7 +112,7 @@ const HostTypes = struct {
 
     pub const TxTimer = extern struct {
         magic: u32 = 0,
-        expiry: ?*const fn (ULONG) callconv(.c) void = null,
+        expiry: ?*const fn (ULONG) void = null,
         input: ULONG = 0,
         initial: ULONG = 0,
         reschedule: ULONG = 0,
@@ -316,7 +316,7 @@ pub fn semaphorePut(s: *TxSemaphore) UINT {
 pub fn threadCreate(
     t: *TxThread,
     name: ?[*:0]CHAR,
-    entry: ?*const fn (ULONG) callconv(.c) void,
+    entry: ?*const fn (ULONG) void,
     input: ULONG,
     stack: *anyopaque,
     stack_size: ULONG,
@@ -370,7 +370,7 @@ pub fn threadRelinquish() void {
 pub fn timerCreate(
     tmr: *TxTimer,
     name: ?[*:0]CHAR,
-    expiry: ?*const fn (ULONG) callconv(.c) void,
+    expiry: ?*const fn (ULONG) void,
     input: ULONG,
     init_ticks: ULONG,
     resched: ULONG,

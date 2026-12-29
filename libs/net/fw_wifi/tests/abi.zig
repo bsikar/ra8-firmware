@@ -83,31 +83,31 @@ const Mock = struct {
 
 var m: Mock = .{};
 
-fn mockOpen(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockOpen(ctx: ?*anyopaque) u16 {
     _ = ctx;
     m.open_n += 1;
     return m.open_ret;
 }
 
-fn mockClose(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockClose(ctx: ?*anyopaque) u16 {
     _ = ctx;
     m.close_n += 1;
     return m.close_ret;
 }
 
-fn mockRadioUp(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockRadioUp(ctx: ?*anyopaque) u16 {
     _ = ctx;
     m.up_n += 1;
     return m.up_ret;
 }
 
-fn mockRadioDown(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockRadioDown(ctx: ?*anyopaque) u16 {
     _ = ctx;
     m.down_n += 1;
     return m.down_ret;
 }
 
-fn mockJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16 {
+fn mockJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) u16 {
     _ = ctx;
     m.join_n += 1;
     m.saw_psk_null = (psk == null);
@@ -119,13 +119,13 @@ fn mockJoin(ctx: ?*anyopaque, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) callcon
     return m.join_ret;
 }
 
-fn mockLeave(ctx: ?*anyopaque) callconv(.c) u16 {
+fn mockLeave(ctx: ?*anyopaque) u16 {
     _ = ctx;
     m.leave_n += 1;
     return m.leave_ret;
 }
 
-fn mockService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
+fn mockService(ctx: ?*anyopaque, out_link: ?*u8) u16 {
     _ = ctx;
     m.service_n += 1;
     // A radio busy on the air answers nothing for a while and then starts
@@ -141,7 +141,7 @@ fn mockService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
     return ok;
 }
 
-fn mockGetMac(ctx: ?*anyopaque, out: ?*impl.Mac) callconv(.c) u16 {
+fn mockGetMac(ctx: ?*anyopaque, out: ?*impl.Mac) u16 {
     _ = ctx;
     m.mac_n += 1;
     if (m.mac_ret != ok) return m.mac_ret;
@@ -149,7 +149,7 @@ fn mockGetMac(ctx: ?*anyopaque, out: ?*impl.Mac) callconv(.c) u16 {
     return ok;
 }
 
-fn mockGetAp(ctx: ?*anyopaque, out: ?*impl.Ap) callconv(.c) u16 {
+fn mockGetAp(ctx: ?*anyopaque, out: ?*impl.Ap) u16 {
     _ = ctx;
     m.ap_n += 1;
     if (m.ap_ret != ok) return m.ap_ret;
@@ -157,7 +157,7 @@ fn mockGetAp(ctx: ?*anyopaque, out: ?*impl.Ap) callconv(.c) u16 {
     return ok;
 }
 
-fn mockScan(ctx: ?*anyopaque, out: ?[*]impl.Ap, max: u16, count: ?*u16) callconv(.c) u16 {
+fn mockScan(ctx: ?*anyopaque, out: ?[*]impl.Ap, max: u16, count: ?*u16) u16 {
     _ = ctx;
     m.scan_n += 1;
     if (m.scan_ret != ok) return m.scan_ret;
@@ -171,13 +171,13 @@ fn mockScan(ctx: ?*anyopaque, out: ?[*]impl.Ap, max: u16, count: ?*u16) callconv
     return ok;
 }
 
-fn mockIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn mockIdle(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     m.idle_n += 1;
     m.idle_ms = ms;
 }
 
-fn mockIpBind(ctx: ?*anyopaque, mac: ?*const impl.Mac, out: ?*impl.Lease) callconv(.c) u16 {
+fn mockIpBind(ctx: ?*anyopaque, mac: ?*const impl.Mac, out: ?*impl.Lease) u16 {
     _ = ctx;
     _ = mac;
     m.ip_n += 1;

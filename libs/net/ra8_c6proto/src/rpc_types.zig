@@ -5,8 +5,8 @@
 //! `protobuf-c.h.in` for native ESP-Hosted RPC wire interop.
 
 pub const Allocator = extern struct {
-    alloc: ?*const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque = null,
-    free: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null,
+    alloc: ?*const fn (?*anyopaque, usize) ?*anyopaque = null,
+    free: ?*const fn (?*anyopaque, ?*anyopaque) void = null,
     allocator_data: ?*anyopaque = null,
 };
 
@@ -27,7 +27,7 @@ pub const MessageDescriptor = extern struct {
     fields_sorted_by_name: ?*const u32 = null,
     n_field_ranges: u32 = 0,
     field_ranges: ?*const anyopaque = null,
-    message_init: ?*const fn (?*Message) callconv(.c) void = null,
+    message_init: ?*const fn (?*Message) void = null,
     reserved1: ?*anyopaque = null,
     reserved2: ?*anyopaque = null,
     reserved3: ?*anyopaque = null,

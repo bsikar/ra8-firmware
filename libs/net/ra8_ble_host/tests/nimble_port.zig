@@ -9,11 +9,11 @@ const npl = ble.npl;
 
 var mock_crit_calls: u32 = 0;
 
-fn mockEnterCrit() callconv(.c) u32 {
+fn mockEnterCrit() u32 {
     mock_crit_calls += 1;
     return mock_crit_calls;
 }
-fn mockExitCrit(_: u32) callconv(.c) void {}
+fn mockExitCrit(_: u32) void {}
 
 var mock_c6_open: bool = true;
 var mock_bt_started: bool = false;
@@ -165,14 +165,14 @@ test "ble_hci_c6link init, send, poll, and deinit lifecycle" {
     const tp = mock_transport orelse return error.NotBound;
 
     const hci_cmd = [_]u8{ 0x01, 0x03, 0x0C, 0x00 };
-    try std.testing.expectEqual(c6link.ok, tp.send(tp.ctx, &hci_cmd, hci_cmd.len));
+    try std.testing.expectEqual(c6link.ok, tp.send.?(tp.ctx, &hci_cmd, hci_cmd.len));
     try std.testing.expectEqual(@as(u16, hci_cmd.len), mock_sent_len);
     try std.testing.expectEqualSlices(u8, &hci_cmd, mock_sent_buf[0..hci_cmd.len]);
 
     const hci_evt = [_]u8{ 0x04, 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x00 };
     mock_poll_rx_frame = &hci_evt;
     mock_poll_err = c6link.hw_timeout;
-    try std.testing.expectEqual(c6link.ok, tp.poll(tp.ctx));
+    try std.testing.expectEqual(c6link.ok, tp.poll.?(tp.ctx));
     try std.testing.expectEqual(@as(u16, hci_evt.len), mock_pushed_len);
     try std.testing.expectEqualSlices(u8, &hci_evt, mock_pushed_buf[0..hci_evt.len]);
 

@@ -12,7 +12,7 @@ const Err = @import("abi_err.zig");
 /// The public `fw_c6link` type module (`c6link_h`).
 pub const c = @import("c6link_h");
 
-pub const CaptureSink = ?*const fn (ctx: ?*anyopaque, text: ?[*]const u8, len: u16) callconv(.c) void;
+pub const CaptureSink = ?*const fn (ctx: ?*anyopaque, text: ?[*]const u8, len: u16) void;
 
 pub const Capture = extern struct {
     inner: c.Transport = .{},
@@ -41,7 +41,7 @@ fn capture(ctx: ?*anyopaque) ?*Capture {
     return @ptrCast(@alignCast(raw));
 }
 
-fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) c.Ra8Err {
     const cap = capture(ctx) orelse return Err.null_ptr;
     const clock = cap.inner.transfer orelse return Err.invalid_arg;
     const err = clock(cap.inner.ctx, tx, rx, len);
@@ -52,7 +52,7 @@ fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.
     return err;
 }
 
-fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {
+fn handshakeActive(ctx: ?*anyopaque) bool {
     const cap = capture(ctx) orelse return false;
     const sample = cap.inner.handshake_active orelse return false;
     const level = sample(cap.inner.ctx);
@@ -64,7 +64,7 @@ fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {
     return level;
 }
 
-fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn delayMs(ctx: ?*anyopaque, ms: u16) void {
     const cap = capture(ctx) orelse return;
     const delay = cap.inner.delay_ms orelse return;
     delay(cap.inner.ctx, ms);

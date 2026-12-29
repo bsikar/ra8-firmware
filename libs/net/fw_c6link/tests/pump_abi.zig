@@ -22,7 +22,7 @@ const Bench = struct {
 
 var bench: Bench = .{};
 
-fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.Ra8Err {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) c.Ra8Err {
     _ = ctx;
     _ = tx;
     if (bench.fail) return @intCast(c.spi_error);
@@ -30,12 +30,12 @@ fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.
     return @intCast(c.ok);
 }
 
-fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {
+fn handshakeActive(ctx: ?*anyopaque) bool {
     _ = ctx;
     return bench.armed;
 }
 
-fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn delayMs(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     _ = ms;
 }

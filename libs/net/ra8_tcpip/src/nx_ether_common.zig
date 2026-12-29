@@ -135,7 +135,7 @@ pub fn dispatchToNetx(ip: ?*nt.NxIp, pkt: *nt.NxPacket) bool {
 pub fn txThreadCreate(
     thread: *nt.TxThread,
     name: ?[*:0]nt.CHAR,
-    entry: *const fn (nt.ULONG) callconv(.c) void,
+    entry: *const fn (nt.ULONG) void,
     entry_input: nt.ULONG,
     stack_start: ?*anyopaque,
     stack_size: nt.ULONG,

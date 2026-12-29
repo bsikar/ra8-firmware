@@ -36,8 +36,8 @@ const RxSlot = struct {
     ev: [32]u8 align(8) = @splat(0),
 };
 
-pub const GapEventFn = *const fn (*BleGapEvent, ?*anyopaque) callconv(.c) i32;
-const SyncCb = *const fn () callconv(.c) void;
+pub const GapEventFn = *const fn (*BleGapEvent, ?*anyopaque) i32;
+const SyncCb = *const fn () void;
 
 pub const BleGapConnDesc = extern struct {
     bytes: [44]u8 align(2) = @splat(0),
@@ -126,7 +126,7 @@ var s_mbuf_used: [mbuf_count]bool = @splat(false);
 var s_evt_bufs: [evt_buf_count][evt_buf_cap]u8 = @splat(@splat(0));
 var s_evt_used: [evt_buf_count]bool = @splat(false);
 
-pub const CsPrngFn = *const fn (out: [*]u8, len: usize) callconv(.c) bool;
+pub const CsPrngFn = *const fn (out: [*]u8, len: usize) bool;
 var s_csprng_fn: ?CsPrngFn = null;
 var s_prng_state: u64 = 0x243F6A8885A308D3;
 
@@ -268,11 +268,11 @@ fn onHostEvent(_: ?*anyopaque, ev: host.Event) void {
     }
 }
 
-fn syncEventCb(_: ?*anyopaque) callconv(.c) void {
+fn syncEventCb(_: ?*anyopaque) void {
     s_host.startSync() catch {};
 }
 
-fn rxEventCb(ev_opt: ?*anyopaque) callconv(.c) void {
+fn rxEventCb(ev_opt: ?*anyopaque) void {
     const ev = ev_opt orelse return;
     const base = @intFromPtr(&s_rx_slots[0].ev);
     const cur = @intFromPtr(ev);

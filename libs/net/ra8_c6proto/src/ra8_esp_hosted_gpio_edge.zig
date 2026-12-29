@@ -12,7 +12,7 @@ const edge_low: u8 = 0;
 const edge_high: u8 = 1;
 
 const EdgeRow = struct {
-    handler: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    handler: ?*const fn (?*anyopaque) void = null,
     arg: ?*anyopaque = null,
     pin: abi.PortPin = 0,
     sense: u8 = 0,
@@ -51,7 +51,7 @@ fn samplePin(pin: abi.PortPin, out_level: *u8) bool {
     return true;
 }
 
-fn timerExpiry(arg: tx.ULONG) callconv(.c) void {
+fn timerExpiry(arg: tx.ULONG) void {
     _ = arg;
     gpioEdgePollOnce();
 }
@@ -106,7 +106,7 @@ pub fn gpioSetEdgePollMs(period_ms: u16) abi.Ra8Err {
 pub fn gpioEdgeRegister(
     pin: abi.PortPin,
     sense: u8,
-    handler_opt: ?*const fn (?*anyopaque) callconv(.c) void,
+    handler_opt: ?*const fn (?*anyopaque) void,
     arg: ?*anyopaque,
 ) abi.Ra8Err {
     const handler = handler_opt orelse return abi.null_ptr;

@@ -50,14 +50,14 @@ pub const Transport = extern struct {
         tx: ?[*]const u8,
         rx: ?[*]u8,
         len: u16,
-    ) callconv(.c) u16 = null,
-    handshake_active: ?*const fn (ctx: ?*anyopaque) callconv(.c) bool = null,
-    delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) callconv(.c) void = null,
+    ) u16 = null,
+    handshake_active: ?*const fn (ctx: ?*anyopaque) bool = null,
+    delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) void = null,
     ctx: ?*anyopaque = null,
 };
 
 /// `fw_c6link_rx_cb_t`: inbound ethernet frames, passed through untouched.
-pub const RxCb = *const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
+pub const RxCb = *const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) void;
 
 /// `fw_c6link_event_kind_t`.
 pub const EventKind = enum(u8) {
@@ -132,7 +132,7 @@ pub const LinkCfg = extern struct {
     transport: Transport = .{},
     arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
-    event_cb: ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) callconv(.c) void = null,
+    event_cb: ?*const fn (ctx: ?*anyopaque, ev: ?*const Event) void = null,
     rx_cb: ?RxCb = null,
     cb_ctx: ?*anyopaque = null,
 };

@@ -680,10 +680,10 @@ pub const Host = struct {
 };
 
 /// Adapter binding `ra8_ble` / `fw_c6link` C-style H4 send function
-/// (`fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) callconv(.c) u16`)
+/// (`fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) u16`)
 /// to `ra8_ble_host.types.Transport`.
 pub const Ra8H4Transport = struct {
-    pub const SendFn = *const fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) callconv(.c) u16;
+    pub const SendFn = *const fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) u16;
     pub const ok: u16 = 0;
 
     c_send: SendFn,

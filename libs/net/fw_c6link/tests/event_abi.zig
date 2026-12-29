@@ -17,7 +17,7 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) callconv(.c) void {
+fn onEvent(_: ?*anyopaque, ev: ?*const c.Event) void {
     seen.emits += 1;
     seen.ev = ev.?.*;
 }

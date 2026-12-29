@@ -18,20 +18,20 @@ fn mockToLlAcl(om: ?*compat.abi.OsMbuf) i32 {
     _ = compat.os_mbuf_free_chain(om);
     return 0;
 }
-fn mockEvqInit(_: ?*anyopaque) callconv(.c) void {}
-fn mockEvqPut(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {}
-fn mockEvqGet(_: ?*anyopaque, _: u32) callconv(.c) ?*anyopaque {
+fn mockEvqInit(_: ?*anyopaque) void {}
+fn mockEvqPut(_: ?*anyopaque, _: ?*anyopaque) void {}
+fn mockEvqGet(_: ?*anyopaque, _: u32) ?*anyopaque {
     return null;
 }
-fn mockEvInit(_: ?*anyopaque, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) void {}
-fn mockEvRun(_: ?*anyopaque) callconv(.c) void {}
-fn mockTimeGet() callconv(.c) u32 {
+fn mockEvInit(_: ?*anyopaque, _: ?*const anyopaque, _: ?*anyopaque) void {}
+fn mockEvRun(_: ?*anyopaque) void {}
+fn mockTimeGet() u32 {
     return 1;
 }
-fn mockEnterCrit() callconv(.c) u32 {
+fn mockEnterCrit() u32 {
     return 0;
 }
-fn mockExitCrit(_: u32) callconv(.c) void {}
+fn mockExitCrit(_: u32) void {}
 
 test "runtime mbuf lifecycle and adv field encoding" {
     npl.setOps(.{

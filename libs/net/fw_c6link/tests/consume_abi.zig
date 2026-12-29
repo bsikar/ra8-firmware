@@ -21,11 +21,11 @@ var seen: Seen = .{};
 var wire_buf: [256]u8 = @splat(0);
 var wire_len: u16 = 0;
 
-fn onEvent(_: ?*anyopaque, _: ?*const c.Event) callconv(.c) void {
+fn onEvent(_: ?*anyopaque, _: ?*const c.Event) void {
     seen.emits += 1;
 }
 
-fn take(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c.Ra8Err {
+fn take(_: ?*anyopaque, _: ?*const anyopaque) c.Ra8Err {
     seen.takes += 1;
     return 0x1234;
 }

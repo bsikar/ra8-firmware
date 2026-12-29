@@ -95,7 +95,7 @@ fn rxDrain() void {
     }
 }
 
-fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
+fn rxWorkerEntry(_: nt.ULONG) void {
     while (true) {
         if (s_netif_ip != null and is_open) {
             rxDrain();
@@ -241,7 +241,7 @@ pub fn nx_ether_driver_netif_bind(
     return fw_core.err.ok;
 }
 
-pub fn nx_ether_driver_netif(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
+pub fn nx_ether_driver_netif(driver_req: ?*nt.NxIpDriver) void {
     const req = driver_req orelse return;
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => handleInit(req),

@@ -200,7 +200,7 @@ fn pollLinkSync() void {
     rx_link_poll_cnt +%= 1;
 }
 
-fn rxWorkerEntry(_: nt.ULONG) callconv(.c) void {
+fn rxWorkerEntry(_: nt.ULONG) void {
     while (true) {
         if (rx_ip) |ip| {
             if (@atomicLoad(bool, &ra8_eth_open, .acquire)) {
@@ -349,7 +349,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
 
-pub fn nx_ether_driver_ra8_eth(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
+pub fn nx_ether_driver_ra8_eth(driver_req: ?*nt.NxIpDriver) void {
     const req = driver_req orelse return;
     _ = @atomicRmw(u32, &diag_state.dispatch_total, .Add, 1, .monotonic);
     diag_state.last_cmd = @intCast(req.nx_ip_driver_command);

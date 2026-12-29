@@ -109,8 +109,8 @@ pub const ProtobufCBinaryData = extern struct {
 };
 
 pub const ProtobufCAllocator = extern struct {
-    alloc: ?*const fn (allocator_data: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque = null,
-    free: ?*const fn (allocator_data: ?*anyopaque, pointer: ?*anyopaque) callconv(.c) void = null,
+    alloc: ?*const fn (allocator_data: ?*anyopaque, size: usize) ?*anyopaque = null,
+    free: ?*const fn (allocator_data: ?*anyopaque, pointer: ?*anyopaque) void = null,
     allocator_data: ?*anyopaque = null,
 };
 

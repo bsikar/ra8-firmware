@@ -39,7 +39,7 @@ var event_calls: u32 = 0;
 var last_event_mask: u32 = 0;
 var last_event_ctx: ?*anyopaque = null;
 
-fn countingEvent(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
+fn countingEvent(ctx: ?*anyopaque, mask: u32) void {
     event_calls += 1;
     last_event_mask = mask;
     last_event_ctx = ctx;

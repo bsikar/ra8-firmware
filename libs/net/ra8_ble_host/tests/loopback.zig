@@ -382,7 +382,7 @@ test "Ra8H4Transport C-ABI callback adapter forwards H4 frames cleanly" {
         last_len: u16 = 0,
         last_type: u8 = 0,
         fail_next: bool = false,
-        fn cSend(ctx: ?*anyopaque, pkt: [*]const u8, len: u16) callconv(.c) u16 {
+        fn cSend(ctx: ?*anyopaque, pkt: [*]const u8, len: u16) u16 {
             const self: *@This() = @ptrCast(@alignCast(ctx.?));
             if (self.fail_next) return 0x203;
             self.last_len = len;
