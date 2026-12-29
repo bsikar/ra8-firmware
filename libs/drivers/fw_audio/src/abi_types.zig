@@ -26,12 +26,12 @@ pub const err = struct {
 };
 
 /// `fw_audio_frame_callback_t`.
-pub const FrameCallback = *const fn (?*anyopaque, ?*const Frame) callconv(.c) void;
+pub const FrameCallback = *const fn (?*anyopaque, ?*const Frame) void;
 
-pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) callconv(.c) u16;
-pub const CaptureFn = *const fn (?*anyopaque, ?*const Buffer, ?*Frame) callconv(.c) u16;
-pub const StreamStartFn = *const fn (?*anyopaque, ?*const Buffer, ?FrameCallback, ?*anyopaque) callconv(.c) u16;
-pub const StopFn = *const fn (?*anyopaque) callconv(.c) u16;
+pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) u16;
+pub const CaptureFn = *const fn (?*anyopaque, ?*const Buffer, ?*Frame) u16;
+pub const StreamStartFn = *const fn (?*anyopaque, ?*const Buffer, ?FrameCallback, ?*anyopaque) u16;
+pub const StopFn = *const fn (?*anyopaque) u16;
 
 /// `struct fw_audio_source_iface`: the private backend vtable.
 pub const SourceIface = extern struct {

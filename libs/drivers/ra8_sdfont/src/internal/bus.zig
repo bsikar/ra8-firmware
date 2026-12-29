@@ -51,14 +51,14 @@ const sdmmc_abi = sdmmc.abi;
 const fs_abi = @import("fw_fs").abi;
 const Transport = sdmmc.Transport;
 
-fn setClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
+fn setClock(ctx: ?*anyopaque, hz: u32) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
         return hal_abi.ra8_sci_spi_set_clock(bus.channel, hz);
     }
 }
 
-fn chipSelect(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+fn chipSelect(ctx: ?*anyopaque, asserted: bool) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
         const pin_iface = hal_abi.ra8_pin_interface_default();
@@ -67,7 +67,7 @@ fn chipSelect(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
     }
 }
 
-fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
         return hal_abi.ra8_sci_spi_xfer(bus.channel, tx, rx, len);

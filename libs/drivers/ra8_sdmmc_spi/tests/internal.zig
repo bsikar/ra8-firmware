@@ -210,13 +210,13 @@ test "validateTransport rejects a null descriptor before a null callback" {
 
 test "validateTransport rejects each missing callback with invalid_arg" {
     const stub = struct {
-        fn setClock(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+        fn setClock(_: ?*anyopaque, _: u32) u16 {
             return 0;
         }
-        fn cs(_: ?*anyopaque, _: bool) callconv(.c) u16 {
+        fn cs(_: ?*anyopaque, _: bool) u16 {
             return 0;
         }
-        fn xfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u32) callconv(.c) u16 {
+        fn xfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
             return 0;
         }
     };
@@ -243,13 +243,13 @@ test "validateTransport rejects each missing callback with invalid_arg" {
 
 test "validateTransport accepts a null context, which is a legal value" {
     const stub = struct {
-        fn setClock(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+        fn setClock(_: ?*anyopaque, _: u32) u16 {
             return 0;
         }
-        fn cs(_: ?*anyopaque, _: bool) callconv(.c) u16 {
+        fn cs(_: ?*anyopaque, _: bool) u16 {
             return 0;
         }
-        fn xfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u32) callconv(.c) u16 {
+        fn xfer(_: ?*anyopaque, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
             return 0;
         }
     };

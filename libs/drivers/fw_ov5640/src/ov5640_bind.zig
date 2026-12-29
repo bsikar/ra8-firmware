@@ -65,7 +65,7 @@ fn logNull(message: [:0]const u8) u16 {
 /// Read one register through the bound house seam: one write-RESTART-read of
 /// the two-byte register pointer, which is exactly the seam's `transfer`
 /// shape, so this adds no framing of its own beyond packing the pointer.
-fn readTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) callconv(.c) u16 {
+fn readTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) u16 {
     const raw_ctx = ctx orelse return logNull("i2c_read: ctx");
     const out = out_value orelse return logNull("i2c_read: out_value");
     const binding: *const I2cCtx = @ptrCast(@alignCast(raw_ctx));
@@ -85,7 +85,7 @@ fn readTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) call
 /// Write one register through the bound house seam. The seam writes a whole
 /// frame in one call, so `[reg_hi][reg_lo][value]` is staged contiguously and
 /// sent as a single write terminated with STOP.
-fn writeTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) callconv(.c) u16 {
+fn writeTrampoline(ctx: ?*anyopaque, address: u8, reg: u16, value: u8) u16 {
     const raw_ctx = ctx orelse return logNull("i2c_write: ctx");
     const binding: *const I2cCtx = @ptrCast(@alignCast(raw_ctx));
     const write = binding.bus.write orelse return null_ptr;

@@ -10,7 +10,7 @@ const ux = @import("usb_types");
 pub const Hooks = struct {
     slave: ?*ux.UxSystemSlave = null,
     system_initialize: ?*const fn (?*anyopaque, usize, ?*anyopaque, usize) u32 = null,
-    error_callback_register: ?*const fn (?*const fn (u32, u32, u32) callconv(.c) void) void = null,
+    error_callback_register: ?*const fn (?*const fn (u32, u32, u32) void) void = null,
     device_stack_initialize: ?*const fn (
         ?[*]u8,
         usize,
@@ -20,7 +20,7 @@ pub const Hooks = struct {
         usize,
         ?[*]u8,
         usize,
-        ?*const fn (usize) callconv(.c) u32,
+        ?*const fn (usize) u32,
     ) u32 = null,
     device_stack_class_register: ?*const fn (?[*:0]u8, ?ux.ClassEntryFn, usize, usize, ?*anyopaque) u32 = null,
     device_stack_disconnect: ?*const fn () u32 = null,
@@ -47,7 +47,7 @@ pub fn systemInitialize(
     return @import("ra8_usb_core_runtime").system._ux_system_initialize(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
 }
 
-pub fn errorCallbackRegister(cb: ?*const fn (u32, u32, u32) callconv(.c) void) void {
+pub fn errorCallbackRegister(cb: ?*const fn (u32, u32, u32) void) void {
     if (builtin.is_test) {
         if (hooks.error_callback_register) |f| f(cb);
         return;
@@ -64,7 +64,7 @@ pub fn deviceStackInitialize(
     str_len: usize,
     lang_fw: ?[*]u8,
     lang_len: usize,
-    change_cb: ?*const fn (usize) callconv(.c) u32,
+    change_cb: ?*const fn (usize) u32,
 ) u32 {
     if (builtin.is_test) {
         if (hooks.device_stack_initialize) |f| {

@@ -107,7 +107,7 @@ pub const TxHooks = struct {
     semaphore_delete: ?*const fn (*TxSemaphore) u32 = null,
     semaphore_put: ?*const fn (*TxSemaphore) u32 = null,
     semaphore_get: ?*const fn (*TxSemaphore, usize) u32 = null,
-    thread_create: ?*const fn (*TxThread, [*:0]u8, *const fn (usize) callconv(.c) void, usize, ?*anyopaque, usize, u32, u32, usize, u32) u32 = null,
+    thread_create: ?*const fn (*TxThread, [*:0]u8, *const fn (usize) void, usize, ?*anyopaque, usize, u32, u32, usize, u32) u32 = null,
     thread_terminate: ?*const fn (*TxThread) u32 = null,
     thread_delete: ?*const fn (*TxThread) u32 = null,
     thread_sleep: ?*const fn (usize) u32 = null,
@@ -134,7 +134,7 @@ pub fn _tx_semaphore_get(sem: *TxSemaphore, wait_option: usize) u32 {
 pub fn _tx_thread_create(
     thread_ptr: *TxThread,
     name_ptr: [*:0]u8,
-    entry_function: *const fn (usize) callconv(.c) void,
+    entry_function: *const fn (usize) void,
     entry_input: usize,
     stack_start: ?*anyopaque,
     stack_size: usize,

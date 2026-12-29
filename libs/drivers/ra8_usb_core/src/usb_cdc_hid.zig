@@ -62,7 +62,7 @@ fn findEndpoints(
     }
 }
 
-pub fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
+pub fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
@@ -177,7 +177,7 @@ pub fn _ux_device_class_cdc_acm_write(
     return rc;
 }
 
-pub fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
+pub fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {

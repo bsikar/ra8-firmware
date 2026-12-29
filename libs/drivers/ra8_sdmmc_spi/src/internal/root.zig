@@ -120,9 +120,9 @@ pub const CardType = enum(u8) {
 
 /// `ra8_sdmmc_spi_transport_t`: three callbacks then the caller context.
 pub const Transport = extern struct {
-    set_clock: ?*const fn (?*anyopaque, u32) callconv(.c) u16 = null,
-    cs: ?*const fn (?*anyopaque, bool) callconv(.c) u16 = null,
-    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) u16 = null,
+    set_clock: ?*const fn (?*anyopaque, u32) u16 = null,
+    cs: ?*const fn (?*anyopaque, bool) u16 = null,
+    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) u16 = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -316,10 +316,10 @@ pub const SciSpiCfg = extern struct {
 
 /// `ra8_fs_backend_t`: the four operations in header order, then the cookie.
 pub const FsBackend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16 = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16 = null,
-    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) u16 = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
+    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) u16 = null,
+    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) u16 = null,
+    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) u16 = null,
+    erase_blocks: ?*const fn (?*anyopaque, u64, u64) u16 = null,
     ctx: ?*anyopaque = null,
 };
 

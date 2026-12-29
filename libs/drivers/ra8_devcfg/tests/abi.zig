@@ -29,13 +29,13 @@ const err_null_ptr: abi.RawErr = 0x504;
 var mem: [region]u8 = @splat(blank_byte);
 var write_budget: i32 = -1;
 
-fn mockRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) abi.RawErr {
+fn mockRead(offset: u32, dst: [*]u8, len: u32) abi.RawErr {
     if (offset + len > region) return err_out_of_range;
     @memcpy(dst[0..len], mem[offset..][0..len]);
     return ok;
 }
 
-fn mockWrite(offset: u32, src: [*]const u8, len: u32) callconv(.c) abi.RawErr {
+fn mockWrite(offset: u32, src: [*]const u8, len: u32) abi.RawErr {
     if (offset + len > region) return err_out_of_range;
     if (write_budget == 0) return err_hw;
     if (write_budget > 0) write_budget -= 1;
@@ -43,7 +43,7 @@ fn mockWrite(offset: u32, src: [*]const u8, len: u32) callconv(.c) abi.RawErr {
     return ok;
 }
 
-fn failingRead(offset: u32, dst: [*]u8, len: u32) callconv(.c) abi.RawErr {
+fn failingRead(offset: u32, dst: [*]u8, len: u32) abi.RawErr {
     _ = offset;
     _ = dst;
     _ = len;

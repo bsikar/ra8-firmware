@@ -45,8 +45,8 @@ fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?UsbEventFn, ctx: ?*anyopaque) void
     hal_abi.ra8_usb_attach_handler(speed, fn_ptr, ctx);
 }
 
-pub const UsbEventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void;
-pub const PalEventFn = *const fn (ctx: ?*anyopaque, speed: u8, event_mask: u16) callconv(.c) void;
+pub const UsbEventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) void;
+pub const PalEventFn = *const fn (ctx: ?*anyopaque, speed: u8, event_mask: u16) void;
 
 // Singleton state
 
@@ -114,7 +114,7 @@ fn translateEvent(intsts0: u16) u16 {
 
 // ra8_usb event handler installed at init
 
-fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void {
+fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) void {
     _ = ctx;
     const saved = irqSave();
     if (!getState().initialized or speed != getState().speed) {
@@ -136,7 +136,7 @@ fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) 
 
 // Lifecycle
 
-pub fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
+pub fn ra8_usb_pal_init(speed: u8) u16 {
     if (!core.speedValid(speed)) return err_invalid_arg;
 
     const usb_err = ra8_usb_device_init(speed);
@@ -202,7 +202,7 @@ pub fn ra8_usb_pal_ep_open(
     dir: u8,
     ep_type: u8,
     max_packet: u16,
-) callconv(.c) u16 {
+) u16 {
     const ep_addr = core.maskEpAddr(ep_addr_in);
     if (!getState().initialized) return err_invalid_state;
     if (core.epOutOfRange(ep_addr, core.ep_max)) return err_invalid_arg;
@@ -217,7 +217,7 @@ pub fn ra8_usb_pal_ep_open(
     return err_ok;
 }
 
-pub fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) callconv(.c) u16 {
+pub fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) u16 {
     const ep_addr = core.maskEpAddr(ep_addr_in);
     if (!getState().initialized) return err_invalid_state;
     if (core.epOutOfRange(ep_addr, core.ep_max)) return err_invalid_arg;
@@ -248,7 +248,7 @@ pub fn ra8_usb_pal_ep_recv(
     ep_addr_in: u8,
     out_buf: ?[*]u8,
     inout_len: ?*u16,
-) callconv(.c) u16 {
+) u16 {
     if (rejectNull(out_buf, "ep_recv: out_buf")) return err_null_ptr;
     if (rejectNull(inout_len, "ep_recv: inout_len")) return err_null_ptr;
 

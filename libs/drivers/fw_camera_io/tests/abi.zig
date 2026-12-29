@@ -48,7 +48,7 @@ fn sinkWrite(
     buf: ?[*]const u8,
     len: u32,
     out_written: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     _ = ctx;
     seam.saw_write = true;
     seam.saw_ptr = buf;

@@ -95,7 +95,7 @@ fn pcmCast(ctx: ?*anyopaque) ?*PcmCaptureSink {
     return @ptrCast(@alignCast(raw));
 }
 
-fn pcmConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) callconv(.c) u16 {
+fn pcmConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     const spec = spec_ptr orelse return err.null_ptr;
     const rc = spec.validate();
@@ -115,7 +115,7 @@ fn pcmWriteFrames(
     data: ?*const anyopaque,
     frame_count: u32,
     out_written: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     const written_ptr = out_written orelse return err.null_ptr;
     written_ptr.* = 0;
@@ -158,14 +158,14 @@ fn pcmWriteFrames(
     return err.ok;
 }
 
-fn pcmDrain(ctx: ?*anyopaque) callconv(.c) u16 {
+fn pcmDrain(ctx: ?*anyopaque) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     self.drained = true;
     return err.ok;
 }
 
-fn pcmPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
+fn pcmPause(ctx: ?*anyopaque, paused: bool) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     if (paused and !self.paused) self.stats.pause_count += 1;
@@ -173,7 +173,7 @@ fn pcmPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
     return err.ok;
 }
 
-fn pcmStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn pcmStop(ctx: ?*anyopaque) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     self.configured = false;
     self.paused = false;
@@ -181,7 +181,7 @@ fn pcmStop(ctx: ?*anyopaque) callconv(.c) u16 {
     return err.ok;
 }
 
-fn pcmGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
+fn pcmGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     const caps = out_caps orelse return err.null_ptr;
     caps.* = .{
@@ -198,7 +198,7 @@ fn pcmGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
     return err.ok;
 }
 
-fn pcmGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) callconv(.c) u16 {
+fn pcmGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) u16 {
     const self = pcmCast(ctx) orelse return err.null_ptr;
     const out = out_stats orelse return err.null_ptr;
     out.* = self.stats;
@@ -296,7 +296,7 @@ fn wavCast(ctx: ?*anyopaque) ?*WavSink {
     return @ptrCast(@alignCast(raw));
 }
 
-fn wavConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) callconv(.c) u16 {
+fn wavConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     const spec = spec_ptr orelse return err.null_ptr;
     const rc = spec.validate();
@@ -320,7 +320,7 @@ fn wavWriteFrames(
     data: ?*const anyopaque,
     frame_count: u32,
     out_written: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     const written_ptr = out_written orelse return err.null_ptr;
     written_ptr.* = 0;
@@ -353,12 +353,12 @@ fn wavWriteFrames(
     return err.ok;
 }
 
-fn wavDrain(ctx: ?*anyopaque) callconv(.c) u16 {
+fn wavDrain(ctx: ?*anyopaque) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     return self.finalizeHeader();
 }
 
-fn wavPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
+fn wavPause(ctx: ?*anyopaque, paused: bool) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     if (paused and !self.paused) self.stats.pause_count += 1;
@@ -366,7 +366,7 @@ fn wavPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
     return err.ok;
 }
 
-fn wavStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn wavStop(ctx: ?*anyopaque) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     if (self.configured) {
         const rc = self.finalizeHeader();
@@ -377,7 +377,7 @@ fn wavStop(ctx: ?*anyopaque) callconv(.c) u16 {
     return err.ok;
 }
 
-fn wavGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
+fn wavGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     const caps = out_caps orelse return err.null_ptr;
     const cap_bytes = if (self.storage.len > wav_header_bytes) self.storage.len - wav_header_bytes else 0;
@@ -395,7 +395,7 @@ fn wavGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
     return err.ok;
 }
 
-fn wavGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) callconv(.c) u16 {
+fn wavGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) u16 {
     const self = wavCast(ctx) orelse return err.null_ptr;
     const out = out_stats orelse return err.null_ptr;
     out.* = self.stats;
@@ -486,7 +486,7 @@ fn emuCast(ctx: ?*anyopaque) ?*EmulatorTapSink {
     return @ptrCast(@alignCast(raw));
 }
 
-fn emuConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) callconv(.c) u16 {
+fn emuConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     const spec = spec_ptr orelse return err.null_ptr;
     const rc = spec.validate();
@@ -517,7 +517,7 @@ fn emuWriteFrames(
     data: ?*const anyopaque,
     frame_count: u32,
     out_written: ?*u32,
-) callconv(.c) u16 {
+) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     const written_ptr = out_written orelse return err.null_ptr;
     written_ptr.* = 0;
@@ -603,13 +603,13 @@ fn emuWriteFrames(
     return err.ok;
 }
 
-fn emuDrain(ctx: ?*anyopaque) callconv(.c) u16 {
+fn emuDrain(ctx: ?*anyopaque) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     return err.ok;
 }
 
-fn emuPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
+fn emuPause(ctx: ?*anyopaque, paused: bool) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     if (!self.configured) return err.not_initialized;
     if (paused and !self.paused) self.stats.pause_count += 1;
@@ -617,14 +617,14 @@ fn emuPause(ctx: ?*anyopaque, paused: bool) callconv(.c) u16 {
     return err.ok;
 }
 
-fn emuStop(ctx: ?*anyopaque) callconv(.c) u16 {
+fn emuStop(ctx: ?*anyopaque) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     self.configured = false;
     self.paused = false;
     return err.ok;
 }
 
-fn emuGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
+fn emuGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) u16 {
     _ = emuCast(ctx) orelse return err.null_ptr;
     const caps = out_caps orelse return err.null_ptr;
     caps.* = .{
@@ -641,7 +641,7 @@ fn emuGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) callconv(.c) u16 {
     return err.ok;
 }
 
-fn emuGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) callconv(.c) u16 {
+fn emuGetStats(ctx: ?*anyopaque, out_stats: ?*SinkStats) u16 {
     const self = emuCast(ctx) orelse return err.null_ptr;
     const out = out_stats orelse return err.null_ptr;
     out.* = self.stats;

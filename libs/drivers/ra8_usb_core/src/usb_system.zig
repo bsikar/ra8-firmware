@@ -21,7 +21,7 @@ pub var classes: [max_classes]t.UxSlaveClass = @splat(.{});
 pub var ifaces: [max_ifaces]t.UxSlaveInterface = @splat(.{});
 pub var endpoints: [max_endpoints]t.UxSlaveEndpoint = @splat(.{});
 pub var ep0_buf: [ep0_buf_bytes]u8 = @splat(0);
-pub var error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null;
+pub var error_cb: ?*const fn (u32, u32, u32) void = null;
 
 pub fn resetState() void {
     slave_state = .{};
@@ -38,7 +38,7 @@ pub fn _ux_system_initialize(
     regular_memory_size: usize,
     cache_safe_memory_pool_start: ?*anyopaque,
     cache_safe_memory_size: usize,
-) callconv(.c) u32 {
+) u32 {
     _ = cache_safe_memory_pool_start;
     _ = cache_safe_memory_size;
     if (regular_memory_pool_start == null or regular_memory_size == 0) {
@@ -64,7 +64,7 @@ pub fn _ux_system_initialize(
 }
 
 pub fn _ux_utility_error_callback_register(
-    error_callback: ?*const fn (u32, u32, u32) callconv(.c) void,
-) callconv(.c) void {
+    error_callback: ?*const fn (u32, u32, u32) void,
+) void {
     error_cb = error_callback;
 }

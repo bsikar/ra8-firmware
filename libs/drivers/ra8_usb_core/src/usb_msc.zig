@@ -243,7 +243,7 @@ pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []
     sendCsw(ep_in);
 }
 
-fn storageThreadEntry(_: usize) callconv(.c) void {
+fn storageThreadEntry(_: usize) void {
     while (thread_running) {
         const ep_in = storage_state.ux_device_class_storage_ep_in orelse {
             _ = t._tx_thread_sleep(1);
@@ -259,7 +259,7 @@ fn storageThreadEntry(_: usize) callconv(.c) void {
     }
 }
 
-pub fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
+pub fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {

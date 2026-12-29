@@ -17,8 +17,8 @@ const err_ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
 const err_invalid_state: u16 = 0x104;
 
-pub const ErrorCb = *const fn (system_level: u32, system_context: u32, error_code: u32) callconv(.c) void;
-pub const ClassEntryFn = *const fn (command: ?*anyopaque) callconv(.c) u32;
+pub const ErrorCb = *const fn (system_level: u32, system_context: u32, error_code: u32) void;
+pub const ClassEntryFn = *const fn (command: ?*anyopaque) u32;
 
 /// `ra8_usb_device_class_driver_t`.
 pub const CClassDriver = extern struct {
@@ -28,8 +28,8 @@ pub const CClassDriver = extern struct {
 
 /// `ra8_usb_stack_ops_t`.
 pub const CStackOps = extern struct {
-    system_init: ?*const fn (pool: ?*anyopaque, pool_bytes: u32) callconv(.c) u16,
-    error_cb_register: ?*const fn (error_cb: ?ErrorCb) callconv(.c) u16,
+    system_init: ?*const fn (pool: ?*anyopaque, pool_bytes: u32) u16,
+    error_cb_register: ?*const fn (error_cb: ?ErrorCb) u16,
     device_stack_init: ?*const fn (
         hs_device_fw: ?[*]u8,
         hs_device_fw_len: u32,
@@ -39,15 +39,15 @@ pub const CStackOps = extern struct {
         strings_fw_len: u32,
         langid_fw: ?[*]u8,
         langid_fw_len: u32,
-    ) callconv(.c) u16,
+    ) u16,
     class_register: ?*const fn (
         class_name: [*:0]const u8,
         class_entry: ClassEntryFn,
         configuration: u8,
         interface: u8,
         class_param: ?*anyopaque,
-    ) callconv(.c) u16,
-    dcd_open: ?*const fn (port: u8) callconv(.c) u16,
+    ) u16,
+    dcd_open: ?*const fn (port: u8) u16,
 };
 
 /// `ra8_usb_device_open_cfg_t`.

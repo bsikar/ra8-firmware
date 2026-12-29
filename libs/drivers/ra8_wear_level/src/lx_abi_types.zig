@@ -18,12 +18,12 @@ pub const lx_sector_not_found: UINT = 3;
 pub const lx_all_ones: ULONG = 0xFFFF_FFFF;
 pub const lx_nor_sector_size: usize = 512 / @sizeOf(ULONG);
 
-pub const ReadFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
-pub const WriteFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
-pub const EraseFn = *const fn (ULONG, ULONG) callconv(.c) UINT;
-pub const VerifyFn = *const fn (ULONG) callconv(.c) UINT;
-pub const SysErrFn = *const fn (UINT) callconv(.c) UINT;
-pub const InitFn = *const fn (*LX_NOR_FLASH) callconv(.c) UINT;
+pub const ReadFn = *const fn (?*ULONG, ?*ULONG, ULONG) UINT;
+pub const WriteFn = *const fn (?*ULONG, ?*ULONG, ULONG) UINT;
+pub const EraseFn = *const fn (ULONG, ULONG) UINT;
+pub const VerifyFn = *const fn (ULONG) UINT;
+pub const SysErrFn = *const fn (UINT) UINT;
+pub const InitFn = *const fn (*LX_NOR_FLASH) UINT;
 
 pub const LX_NOR_FLASH = extern struct {
     lx_nor_flash_state: ULONG = 0,

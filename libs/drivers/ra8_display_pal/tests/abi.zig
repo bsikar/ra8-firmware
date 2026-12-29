@@ -72,27 +72,27 @@ const Fake = struct {
         last_color = 0;
     }
 
-    fn init(cfg: ?*const abi.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
+    fn init(cfg: ?*const abi.Config, out_ctx: ?*?*anyopaque) u16 {
         _ = cfg;
         if (init_result != 0) return init_result;
         out_ctx.?.* = @ptrCast(&context_marker);
         return 0;
     }
 
-    fn getCaps(ctx: ?*const anyopaque, out: ?*abi.Caps) callconv(.c) u16 {
+    fn getCaps(ctx: ?*const anyopaque, out: ?*abi.Caps) u16 {
         _ = ctx;
         if (caps_result != 0) return caps_result;
         out.?.* = .{ .width_px = 1024, .height_px = 600, .stride_bytes = 2048 };
         return 0;
     }
 
-    fn getFramebuffer(ctx: ?*anyopaque, out: ?*abi.Fb) callconv(.c) u16 {
+    fn getFramebuffer(ctx: ?*anyopaque, out: ?*abi.Fb) u16 {
         _ = ctx;
         out.?.* = .{ .width_px = 1024, .height_px = 600, .stride_bytes = 2048 };
         return 0;
     }
 
-    fn flush(ctx: ?*anyopaque, rect: abi.Rect, hint: u8) callconv(.c) u16 {
+    fn flush(ctx: ?*anyopaque, rect: abi.Rect, hint: u8) u16 {
         _ = ctx;
         _ = rect;
         flush_calls += 1;
@@ -100,14 +100,14 @@ const Fake = struct {
         return 0;
     }
 
-    fn clear(ctx: ?*anyopaque, color: u32) callconv(.c) u16 {
+    fn clear(ctx: ?*anyopaque, color: u32) u16 {
         _ = ctx;
         clear_calls += 1;
         last_color = color;
         return 0;
     }
 
-    fn deinitFn(ctx: ?*anyopaque) callconv(.c) u16 {
+    fn deinitFn(ctx: ?*anyopaque) u16 {
         _ = ctx;
         return deinit_result;
     }

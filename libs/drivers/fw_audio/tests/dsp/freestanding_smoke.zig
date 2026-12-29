@@ -16,7 +16,7 @@ export fn fw_audio_dsp_freestanding_probe(
     stereo_frames: [*]align(8) [2]f64,
     q31_frames: [*]align(4) [4]i32,
     count: usize,
-) callconv(.c) i32 {
+) i32 {
     if (count == 0 or count > 64) return -1;
     const frames = stereo_frames[0..count];
     const q4 = q31_frames[0..count];

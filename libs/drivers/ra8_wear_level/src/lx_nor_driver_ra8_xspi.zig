@@ -125,7 +125,7 @@ fn norRead(
     flash_address: ?*lx_types.ULONG,
     destination: ?*lx_types.ULONG,
     words: lx_types.ULONG,
-) callconv(.c) lx_types.UINT {
+) lx_types.UINT {
     const faddr = flash_address orelse return lx_types.lx_error;
     const dst = destination orelse return lx_types.lx_error;
     if (words == 0) return lx_types.lx_error;
@@ -144,7 +144,7 @@ fn norWrite(
     flash_address: ?*lx_types.ULONG,
     source: ?*lx_types.ULONG,
     words: lx_types.ULONG,
-) callconv(.c) lx_types.UINT {
+) lx_types.UINT {
     const faddr = flash_address orelse return lx_types.lx_error;
     const src = source orelse return lx_types.lx_error;
     if (words == 0) return lx_types.lx_error;
@@ -159,7 +159,7 @@ fn norWrite(
     return if (err == fw_core.err.ok) lx_types.lx_success else lx_types.lx_error;
 }
 
-fn norBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) callconv(.c) lx_types.UINT {
+fn norBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) lx_types.UINT {
     _ = erase_count;
     if (block >= @as(lx_types.ULONG, ra8_lx_nor_total_blocks)) {
         return lx_types.lx_error;
@@ -169,7 +169,7 @@ fn norBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) callconv(.c
     return if (err == fw_core.err.ok) lx_types.lx_success else lx_types.lx_error;
 }
 
-fn norBlockErasedVerify(block: lx_types.ULONG) callconv(.c) lx_types.UINT {
+fn norBlockErasedVerify(block: lx_types.ULONG) lx_types.UINT {
     if (block >= @as(lx_types.ULONG, ra8_lx_nor_total_blocks)) {
         return lx_types.lx_error;
     }

@@ -127,7 +127,7 @@ pub fn chunkBytes(len: u32, done: u32) u32 {
 }
 
 /// Code-MRAM read backend (`ra8_devcfg_read_fn_t`).
-fn read(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) abi.RawErr {
+fn read(offset: u32, dst: ?[*]u8, len: u32) abi.RawErr {
     const out = dst orelse {
         ra8_log_emit_error(tag, "xm read: dst null");
         return err_null_ptr;
@@ -148,7 +148,7 @@ fn read(offset: u32, dst: ?[*]u8, len: u32) callconv(.c) abi.RawErr {
 }
 
 /// Code-MRAM write backend (`ra8_devcfg_write_fn_t`).
-fn write(offset: u32, src: ?[*]const u8, len: u32) callconv(.c) abi.RawErr {
+fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
     const in = src orelse {
         ra8_log_emit_error(tag, "xm write: src null");
         return err_null_ptr;

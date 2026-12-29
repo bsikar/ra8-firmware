@@ -37,7 +37,7 @@ const FakePwm = struct {
         last_gate = 0xFF;
     }
 
-    fn getCaps(_: ?*anyopaque, out: *backlight_abi.PwmCaps) callconv(.c) u16 {
+    fn getCaps(_: ?*anyopaque, out: *backlight_abi.PwmCaps) u16 {
         out.* = .{
             .channel_count = 3,
             .counter_bits = 32,
@@ -47,37 +47,37 @@ const FakePwm = struct {
         return 0;
     }
 
-    fn open(_: ?*anyopaque, _: backlight_abi.PwmCh, _: u32, _: u8) callconv(.c) u16 {
+    fn open(_: ?*anyopaque, _: backlight_abi.PwmCh, _: u32, _: u8) u16 {
         open_calls += 1;
         return 0;
     }
 
-    fn close(_: ?*anyopaque, _: backlight_abi.PwmCh) callconv(.c) u16 {
+    fn close(_: ?*anyopaque, _: backlight_abi.PwmCh) u16 {
         close_calls += 1;
         return 0;
     }
 
-    fn start(_: ?*anyopaque, _: backlight_abi.PwmCh) callconv(.c) u16 {
+    fn start(_: ?*anyopaque, _: backlight_abi.PwmCh) u16 {
         start_calls += 1;
         return 0;
     }
 
-    fn stop(_: ?*anyopaque, _: backlight_abi.PwmCh) callconv(.c) u16 {
+    fn stop(_: ?*anyopaque, _: backlight_abi.PwmCh) u16 {
         stop_calls += 1;
         return 0;
     }
 
-    fn setPeriod(_: ?*anyopaque, _: backlight_abi.PwmCh, _: u32) callconv(.c) u16 {
+    fn setPeriod(_: ?*anyopaque, _: backlight_abi.PwmCh, _: u32) u16 {
         return 0;
     }
 
-    fn setDuty(_: ?*anyopaque, _: backlight_abi.PwmCh, duty: u32) callconv(.c) u16 {
+    fn setDuty(_: ?*anyopaque, _: backlight_abi.PwmCh, duty: u32) u16 {
         duty_calls += 1;
         last_duty = duty;
         return 0;
     }
 
-    fn setEnable(_: ?*anyopaque, on: u8) callconv(.c) u16 {
+    fn setEnable(_: ?*anyopaque, on: u8) u16 {
         gate_calls += 1;
         last_gate = on;
         return 0;

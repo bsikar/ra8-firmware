@@ -153,7 +153,7 @@ fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
     return ra8_glcdc_layer1_show(fb_addr);
 }
 
-fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
+fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) u16 {
     const config = cfg orelse return nullPtr("cfg");
     const out = out_ctx orelse return nullPtr("out_ctx");
 
@@ -186,14 +186,14 @@ fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
     return core.err_ok;
 }
 
-fn lcdGetCaps(ctx: ?*const anyopaque, out: ?*core.Caps) callconv(.c) u16 {
+fn lcdGetCaps(ctx: ?*const anyopaque, out: ?*core.Caps) u16 {
     const context: *const impl.Ctx = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     const destination = out orelse return nullPtr("out");
     destination.* = context.caps;
     return core.err_ok;
 }
 
-fn lcdGetFramebuffer(ctx: ?*anyopaque, out: ?*core.Fb) callconv(.c) u16 {
+fn lcdGetFramebuffer(ctx: ?*anyopaque, out: ?*core.Fb) u16 {
     const context: *const impl.Ctx = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     const destination = out orelse return nullPtr("out");
     destination.* = context.fb;
@@ -204,7 +204,7 @@ fn lcdGetFramebuffer(ctx: ?*anyopaque, out: ?*core.Fb) callconv(.c) u16 {
 /// land on the next scan. The rectangle is still validated, so code written
 /// against the backend-agnostic API learns about an out-of-bounds rectangle
 /// here rather than first discovering it on e-ink. The hint is informational.
-fn lcdFlush(ctx: ?*anyopaque, rect: core.Rect, hint: u8) callconv(.c) u16 {
+fn lcdFlush(ctx: ?*anyopaque, rect: core.Rect, hint: u8) u16 {
     _ = hint;
     const context: *const impl.Ctx = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     const v = impl.checkRect(context.caps, rect);
@@ -223,7 +223,7 @@ fn lcdFlush(ctx: ?*anyopaque, rect: core.Rect, hint: u8) callconv(.c) u16 {
 }
 
 /// A CPU loop rather than DMA: the simplest correct clear.
-fn lcdClear(ctx: ?*anyopaque, color: u32) callconv(.c) u16 {
+fn lcdClear(ctx: ?*anyopaque, color: u32) u16 {
     const context: *impl.Ctx = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     const pixels: ?[*]u16 = @ptrCast(@alignCast(context.fb.pixels));
     if (pixels) |buffer| {
@@ -243,7 +243,7 @@ fn lcdClear(ctx: ?*anyopaque, color: u32) callconv(.c) u16 {
 /// `ra8_board_lcd_panel_power_on` are deliberately left claimed: a follow-up
 /// init either resets the chip first or stays bound. The HAL's error is
 /// returned, but the context is dropped either way.
-fn lcdDeinit(ctx: ?*anyopaque) callconv(.c) u16 {
+fn lcdDeinit(ctx: ?*anyopaque) u16 {
     const context: *impl.Ctx = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx")));
     const err = ra8_glcdc_deinit();
     context.started = false;
