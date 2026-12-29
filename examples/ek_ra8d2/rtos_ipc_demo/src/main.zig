@@ -35,12 +35,6 @@ comptime {
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 const banner = "[ipc_demo] M85 starting\r\n";
@@ -59,7 +53,7 @@ fn panicHalt() noreturn {
 }
 
 fn logMsg(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn producerEntry(_: usize) void {
@@ -85,7 +79,7 @@ fn consumerEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = ipc_demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     kernel.initInPlace();

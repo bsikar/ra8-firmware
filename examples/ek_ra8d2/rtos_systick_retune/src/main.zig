@@ -42,9 +42,6 @@ comptime {
     if (@sizeOf(FwClockModule) != 2) @compileError("FwClockModule size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
@@ -76,7 +73,7 @@ fn threadEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
 
     var cpuclk_hz: u32 = 0;

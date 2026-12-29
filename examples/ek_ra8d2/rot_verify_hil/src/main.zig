@@ -54,12 +54,6 @@ const Ra8RotTrailer = extern struct {
     _align: [0]u32 = .{},
 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -68,9 +62,6 @@ fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
     tls.crypto_api.fw_tls_mem_init(buf, len);
 }
 const fw_crypto_init = crypto.abi.fw_crypto_init;
-inline fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) ?*const Ra8RotTrailer {
-    return @ptrCast(@alignCast(rot.abi.ra8_rot_trailer_after(image_base, body_len)));
-}
 const ra8_rot_verify_image = rot.abi.ra8_rot_verify_image;
 
 const rot_msg_pass = "rot verify: PASS\r\n";
@@ -89,13 +80,13 @@ var rot_heap: [rot_heap_bytes]u8 = @splat(0);
 var rot_buf: [rot_align_pad + rot_fixture_image.len]u8 align(4) = @splat(0);
 
 fn rotWrite(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn rotGenuineOk() bool {
     const img = rot_buf[rot_align_pad..];
     @memcpy(img, &rot_fixture_image);
-    const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
+    const trailer: *const Ra8RotTrailer = @ptrCast(@alignCast(rot.abi.ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false));
     return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) == ra8_ok;
 }
 
@@ -103,7 +94,7 @@ fn rotTamperRejected() bool {
     const img = rot_buf[rot_align_pad..];
     @memcpy(img, &rot_fixture_image);
     img[0] ^= rot_tamper_bit;
-    const trailer = ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false;
+    const trailer: *const Ra8RotTrailer = @ptrCast(@alignCast(rot.abi.ra8_rot_trailer_after(img.ptr, rot_fixture_body_len) orelse return false));
     return ra8_rot_verify_image(img.ptr, rot_fixture_body_len, trailer) != ra8_ok;
 }
 
@@ -119,7 +110,7 @@ fn setupOrHalt() void {
         .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ra8_ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ra8_ok) panicHalt();
     rotWrite(rot_diag_boot);
     fw_tls_mem_init(&rot_heap, rot_heap.len);
     if (fw_crypto_init() != ra8_ok) {

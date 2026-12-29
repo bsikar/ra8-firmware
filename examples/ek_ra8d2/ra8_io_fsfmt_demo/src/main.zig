@@ -111,47 +111,14 @@ const Ra8IoFsfmt = extern struct {
 
 const ra8_log_init = core.log.init;
 const ra8_log_emit_error_val = core.log.emitErrorVal;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) u32 {
-    return hal.abi.ra8_sci_init(chan, @ptrCast(@alignCast(cfg)));
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) u32 {
-    return io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(st)), chan);
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
-}
-inline fn ra8_io_stream_put_u32(s: *Ra8IoStream, v: u32) u32 {
-    return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), v);
-}
-inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, st: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) u32 {
-    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(st)), buf, blocks, ro);
-}
-inline fn ra8_io_blockdev_write(bd: *const Ra8IoBlockdev, lba: u32, count: u32, buf: [*]const u8) u32 {
-    return io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(bd)), lba, count, buf);
-}
-inline fn ra8_io_blockdev_as_fs_backend(bd: *const Ra8IoBlockdev, be: *Ra8FsBackend) u32 {
-    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), be);
-}
-inline fn ra8_fs_format(be: *const Ra8FsBackend, opts: *const Ra8FsFormatOpts) u32 {
-    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(be)), @ptrCast(@alignCast(opts)));
-}
 const ra8_io_fsfmt_init = io.abi.ra8_io_fsfmt_init;
 const ra8_io_fsfmt_register = io.abi.ra8_io_fsfmt_register;
-inline fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: *?*const Ra8IoFsfmt) u16 {
-    return io.abi.ra8_io_fsfmt_probe(backend, @ptrCast(out));
-}
 
 const tag = "ra8_io_fsfmt_demo";
 const demo_stub_payload = "registered-format-data";
@@ -175,7 +142,7 @@ fn checkErr(e: u32, msg: [:0]const u8) u32 {
 }
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, msg);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
 }
 
 fn stubProbe(be_opt: ?*const Ra8FsBackend) bool {
@@ -313,7 +280,7 @@ fn setupOrHalt() void {
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
     const cmod = FwClockModule{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
-    if (ra8_board_bringup(&bcfg, &bout) != ok or
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok or
         fw_clock_rate_for(ra8_board_clock(), cmod, &pclka_hz) != ok or
         ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != ok or
         ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != ok)
@@ -327,22 +294,22 @@ fn setupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(demo_uart_chan, &scfg) != ok) {
+    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
         while (true) {}
     }
 }
 
 fn probeFat(out_fmt: *?*const Ra8IoFsfmt) u32 {
-    var e = checkErr(ra8_io_blockdev_ram_init(&bd_state, &bstate, &disk, demo_disk_blocks, false), "blockdev init");
+    var e = checkErr(io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(&bd_state)), @ptrCast(@alignCast(&bstate)), &disk, demo_disk_blocks, false), "blockdev init");
     if (e != ok) return e;
-    e = checkErr(ra8_io_blockdev_as_fs_backend(&bd_state, &be_state), "fs bridge");
+    e = checkErr(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(&bd_state)), &be_state), "fs bridge");
     if (e != ok) return e;
     const opts = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RAIO" };
-    e = checkErr(ra8_fs_format(&be_state, &opts), "format");
+    e = checkErr(fs.abi.ra8_fs_format(@ptrCast(@alignCast(&be_state)), @ptrCast(@alignCast(&opts))), "format");
     if (e != ok) return e;
     e = checkErr(ra8_io_fsfmt_init(), "fsfmt init");
     if (e != ok) return e;
-    e = checkErr(ra8_io_fsfmt_probe(&be_state, out_fmt), "probe fat");
+    e = checkErr(io.abi.ra8_io_fsfmt_probe(&be_state, @ptrCast(out_fmt)), "probe fat");
     if (e != ok) return e;
     const fmt = out_fmt.* orelse return not_found;
     if (!std.mem.eql(u8, std.mem.sliceTo(fmt.name, 0), "fat")) return not_found;
@@ -356,17 +323,17 @@ fn probeForeign() u32 {
     if (e != ok) return e;
     var bd = Ra8IoBlockdev{};
     var state = Ra8IoBlockdevRamState{};
-    e = checkErr(ra8_io_blockdev_ram_init(&bd, &state, &stub_disk, demo_stub_blocks, false), "stub blockdev");
+    e = checkErr(io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(&bd)), @ptrCast(@alignCast(&state)), &stub_disk, demo_stub_blocks, false), "stub blockdev");
     if (e != ok) return e;
     var blk: [ra8_io_block_size_bytes]u8 = @splat(0);
     blk[0] = demo_stub_magic;
-    e = checkErr(ra8_io_blockdev_write(&bd, 0, 1, &blk), "stub mark");
+    e = checkErr(io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(&bd)), 0, 1, &blk), "stub mark");
     if (e != ok) return e;
     var be = Ra8FsBackend{};
-    e = checkErr(ra8_io_blockdev_as_fs_backend(&bd, &be), "stub bridge");
+    e = checkErr(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(&bd)), &be), "stub bridge");
     if (e != ok) return e;
     var fmt_opt: ?*const Ra8IoFsfmt = null;
-    e = checkErr(ra8_io_fsfmt_probe(&be, &fmt_opt), "probe stub");
+    e = checkErr(io.abi.ra8_io_fsfmt_probe(&be, @ptrCast(&fmt_opt)), "probe stub");
     if (e != ok) return e;
     const fmt = fmt_opt orelse return not_found;
     if (!std.mem.eql(u8, std.mem.sliceTo(fmt.name, 0), "stub")) return not_found;
@@ -377,8 +344,8 @@ fn probeForeign() u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_stream_uart_init(&uart, &ust, demo_uart_chan);
-    _ = ra8_io_log_attach(&uart);
+    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(&uart)), @ptrCast(@alignCast(&ust)), demo_uart_chan);
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     demoPrint("ra8_io_fsfmt_demo: boot\r\n");
 
     var fat_opt: ?*const Ra8IoFsfmt = null;
@@ -391,7 +358,7 @@ pub fn main() void {
         demoPrint("ra8_io_fsfmt_demo: probed ");
         demoPrint(std.mem.sliceTo(fat.name, 0));
         demoPrint(" maxname=");
-        _ = ra8_io_stream_put_u32(&uart, fat.caps.max_name_len);
+        _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), fat.caps.max_name_len);
         demoPrint(" + foreign stub seam PASS\r\n");
     } else {
         demoPrint("ra8_io_fsfmt_demo: FAIL\r\n");

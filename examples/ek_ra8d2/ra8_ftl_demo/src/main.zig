@@ -151,44 +151,14 @@ extern const g_ra8_ls_edata: u8;
 extern const g_ra8_ls_sidata: u8;
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u16 {
-    return hal.abi.ra8_sci_init(channel, @ptrCast(@alignCast(cfg)));
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 const ra8_flash_init = hal.abi.ra8_flash_init;
 const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
-inline fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState, base_addr: usize, block_count: u32, read_only: bool) u16 {
-    return io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(bd)), state, base_addr, block_count, read_only);
-}
-inline fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) u16 {
-    return io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(bd)), lba, count, buf);
-}
-inline fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) u16 {
-    return io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(bd)), lba, count, buf);
-}
-inline fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) u16 {
-    return io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(bd)), lba, count);
-}
-inline fn ra8_io_stream_uart_init(s: *IoStream, state: *IoStreamUartState, channel: u8) u16 {
-    return io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(state)), channel);
-}
-inline fn ra8_io_log_attach(s: *IoStream) u16 {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *IoStream, str: [:0]const u8) u16 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
-}
-inline fn ra8_io_stream_put_u32(s: *IoStream, value: u32) u16 {
-    return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), value);
-}
 
 var bd_val: IoBlockdev = .{};
 var mstate: IoBlockdevMramState = .{};
@@ -213,14 +183,14 @@ const demo_ftl_cfg = FtlCfg{
 };
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, msg);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
 }
 
 fn demoReportMap(lbn: u32, phys: u16) void {
     demoPrint("ra8_ftl_demo: logical ");
-    _ = ra8_io_stream_put_u32(&uart, lbn);
+    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), lbn);
     demoPrint(" now at physical ");
-    _ = ra8_io_stream_put_u32(&uart, phys);
+    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), phys);
     demoPrint("\r\n");
 }
 
@@ -240,7 +210,7 @@ fn demoSetupOrHalt() void {
         .kind = fw_clock_module_uart,
         .index = ra8_board_clock_uart_console,
     };
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) or
+    if ((board.bringup.run(@ptrCast(@alignCast(&bringup_cfg)), @ptrCast(@alignCast(&bringup_out))) != ok) or
         (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != ok) or
         (ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != ok) or
         (ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != ok))
@@ -254,7 +224,7 @@ fn demoSetupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(demo_uart_chan, &sci_cfg) != ok) {
+    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) {
         while (true) {}
     }
 }
@@ -279,9 +249,9 @@ fn demoOpen() u16 {
     if (err != ok) return err;
     err = ra8_flash_set_window(demo_mram_base, demo_mram_base + demo_mram_window_bytes);
     if (err != ok) return err;
-    err = ra8_io_blockdev_mram_init(&bd_val, &mstate, demo_mram_base, @intCast(demo_total_blocks), false);
+    err = io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(&bd_val)), &mstate, demo_mram_base, @intCast(demo_total_blocks), false);
     if (err != ok) return err;
-    return ra8_io_blockdev_erase(&bd_val, 0, @intCast(demo_total_blocks));
+    return io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(&bd_val)), 0, @intCast(demo_total_blocks));
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -297,10 +267,10 @@ fn demoWriteVerify(lbn: u32, tag: u32, out_phys: *u16) u16 {
     for (0..demo_block) |i| {
         blk[i] = @truncate((@as(u32, @intCast(i)) *% demo_seed_mul) +% (lbn *% demo_lbn_mul) +% tag);
     }
-    var err = ra8_io_blockdev_write(&present, lbn, demo_one_block, &blk);
+    var err = io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &blk);
     if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
-    err = ra8_io_blockdev_read(&present, lbn, demo_one_block, &got);
+    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &got);
     if (err != ok) return err;
     if (!bytesEqual(&got, &blk)) return checksum_mismatch;
     return ftl.fw_ftl_phys_of(@ptrCast(&ftl_val), lbn, out_phys);
@@ -347,7 +317,7 @@ fn demoReopenNaive() u16 {
     err = ftl.fw_ftl_as_blockdev(@ptrCast(&ftl_val), @ptrCast(&present));
     if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
-    err = ra8_io_blockdev_read(&present, demo_test_lbn, demo_one_block, &got);
+    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
     if (err != ok) return err;
     for (got) |b| {
         if (b != ra8_io_erase_value_ones) return invalid_state;
@@ -373,7 +343,7 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
         want[i] = @truncate((@as(u32, @intCast(i)) *% demo_seed_mul) +% (demo_test_lbn *% demo_lbn_mul) +% want_tag);
     }
     var got: [demo_block]u8 = @splat(0);
-    err = ra8_io_blockdev_read(&present, demo_test_lbn, demo_one_block, &got);
+    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
     if (err != ok) return err;
     if (!bytesEqual(&got, &want)) return checksum_mismatch;
 
@@ -392,9 +362,9 @@ fn demoReportWear() void {
         return;
     }
     demoPrint("ra8_ftl_demo: wear erase-count max ");
-    _ = ra8_io_stream_put_u32(&uart, hi);
+    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), hi);
     demoPrint(" min ");
-    _ = ra8_io_stream_put_u32(&uart, lo);
+    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), lo);
     demoPrint("\r\n");
 }
 
@@ -421,8 +391,8 @@ fn demoRun() u16 {
 pub fn main() void {
     ra8_log_init();
     demoSetupOrHalt();
-    _ = ra8_io_stream_uart_init(&uart, &ust, demo_uart_chan);
-    _ = ra8_io_log_attach(&uart);
+    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(&uart)), @ptrCast(@alignCast(&ust)), demo_uart_chan);
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     demoPrint("ra8_ftl_demo: boot\r\n");
 
     var e = demoOpen();

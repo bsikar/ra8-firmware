@@ -19,9 +19,6 @@ const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const RttBuf = extern struct { name: ?[*:0]const u8 = null, buf: ?[*]u8 = null, size: u32 = 0, wr_off: u32 = 0, rd_off: u32 = 0, flags: u32 = 0 };
 const RttCb = extern struct { id: [16]u8 = @splat(0), max_up: u32 = 0, max_down: u32 = 0, up: [1]RttBuf = @splat(.{}), down: [1]RttBuf = @splat(.{}) };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -91,7 +88,7 @@ fn formatLine(counter: u32, buf: []u8) usize {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     rttInit();
 }
 

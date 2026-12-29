@@ -31,12 +31,6 @@ comptime {
     if (@sizeOf(TxThread) != 176) @compileError("TxThread size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) u32 {
@@ -74,7 +68,7 @@ fn panicHalt() noreturn {
 }
 
 fn demoPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn demoPrintU32(value_in: u32) void {
@@ -188,7 +182,7 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[lx] booting RTOS + wear-levelling...\r\n");
     tx_rt.setAppDefine(&txApplicationDefine);

@@ -46,9 +46,6 @@ inline fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_h
 }
 const ra8_time_init = core.time.init;
 const ra8_board_uart_console_init = board.console.init;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_flash_init = hal.abi.ra8_flash_init;
@@ -72,7 +69,7 @@ var sb_heap: [sb_heap_bytes]u8 = undefined;
 var sb_tampered: [payload.sb_signed_payload.len]u8 align(4) = undefined;
 
 fn writeMsg(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn panicHalt() noreturn {

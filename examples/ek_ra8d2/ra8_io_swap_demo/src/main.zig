@@ -57,74 +57,14 @@ const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_clock() *const FwClock {
-    return @ptrCast(board.clock.handle());
-}
 inline fn fw_clock_rate_for(clk: *const FwClock, module: FwClockModule, out_hz: *u32) Ra8Err {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(channel: u8, cfg: *const Ra8SciCfg) Ra8Err {
-    return hal.abi.ra8_sci_init(channel, @ptrCast(cfg));
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, state: [*]u8, channel: u8) Ra8Err {
-    return io.abi.ra8_io_stream_uart_init(@ptrCast(s), @ptrCast(@alignCast(state)), channel);
-}
-inline fn ra8_io_stream_ram_init(s: *Ra8IoStream, state: *Ra8IoStreamRamState, buf: [*]u8, cap: u32) Ra8Err {
-    return io.abi.ra8_io_stream_ram_init(@ptrCast(s), state, buf, cap);
-}
-inline fn ra8_io_stream_ram_used(state: *const Ra8IoStreamRamState, out_used: *u32) Ra8Err {
-    return io.abi.ra8_io_stream_ram_used(state, out_used);
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(s), str.ptr);
-}
-inline fn ra8_io_stream_put_u32(s: *Ra8IoStream, value: u32) Ra8Err {
-    return io.abi.ra8_io_stream_put_u32(@ptrCast(s), value);
-}
-inline fn ra8_io_stream_write(s: *Ra8IoStream, buf: [*]const u8, len: u32, out_written: ?*u32) Ra8Err {
-    return io.abi.ra8_io_stream_write(s, buf, len, out_written);
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
-    return io.abi.ra8_io_log_attach(@ptrCast(s));
-}
-inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) Ra8Err {
-    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(bd), @ptrCast(@alignCast(state)), storage, block_count, read_only);
-}
-inline fn ra8_xspi_init(instance: u8, mode: u16) Ra8Err {
-    return hal.abi.ra8_xspi_init(instance, @as(u32, mode));
-}
-inline fn ra8_io_blockdev_xspi_init(bd: *Ra8IoBlockdev, state: [*]u8, instance: u8, base_off: u32, block_count: u32, read_only: bool) Ra8Err {
-    return io.abi.ra8_io_blockdev_xspi_init(@ptrCast(bd), state, instance, base_off, block_count, read_only);
-}
-inline fn ra8_io_blockdev_as_fs_backend(bd: *const Ra8IoBlockdev, out: *Ra8FsBackend) Ra8Err {
-    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(bd), out);
-}
-inline fn ra8_fs_format(backend: *const Ra8FsBackend, opts: *const Ra8FsFormatOpts) Ra8Err {
-    return fs.abi.ra8_fs_format(@ptrCast(backend), @ptrCast(opts));
-}
-inline fn ra8_fs_mount(backend: *const Ra8FsBackend, out_handle: *?*Ra8FsMount) Ra8Err {
-    return fs.abi.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle));
-}
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
 const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
-inline fn ra8_io_vfs_open(path: [:0]const u8, mode: u8, out_file: *?*Ra8FsFile) Ra8Err {
-    return io.abi.ra8_io_vfs_open(path.ptr, mode, @ptrCast(out_file));
-}
-inline fn ra8_fs_write(file: *Ra8FsFile, buf: [*]const u8, len: u32) Ra8Err {
-    return fs.abi.ra8_fs_write(@ptrCast(@alignCast(file)), buf, len);
-}
-inline fn ra8_fs_read(file: *Ra8FsFile, buf: [*]u8, max_len: u32, got_len: *u32) Ra8Err {
-    return fs.abi.ra8_fs_read(@ptrCast(@alignCast(file)), buf, max_len, got_len);
-}
-inline fn ra8_fs_close(file: *Ra8FsFile) Ra8Err {
-    return fs.abi.ra8_fs_close(@ptrCast(@alignCast(file)));
-}
 
 const swap_txd: Ra8PortPin = (ra8_port_13 << pin_shift) | ra8_pin_2;
 const swap_rxd: Ra8PortPin = (ra8_port_13 << pin_shift) | ra8_pin_3;
@@ -143,7 +83,7 @@ var payload: [payload_len]u8 = @splat(0);
 var readback: [payload_len]u8 = @splat(0);
 
 fn uartPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, msg);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(&uart), msg.ptr);
 }
 
 fn fillPattern(len: u32) void {
@@ -154,11 +94,11 @@ fn fillPattern(len: u32) void {
 fn vfsWrite(path: [:0]const u8, len: u32) Ra8Err {
     if (len > payload_len) return invalid_size;
     var wf: ?*Ra8FsFile = null;
-    const oe = ra8_io_vfs_open(path, ra8_fs_mode_write, &wf);
+    const oe = io.abi.ra8_io_vfs_open(path.ptr, ra8_fs_mode_write, @ptrCast(&wf));
     if (oe != ok) return oe;
     const f = wf orelse return null_ptr;
-    const werr = ra8_fs_write(f, &payload, len);
-    const cerr = ra8_fs_close(f);
+    const werr = fs.abi.ra8_fs_write(@ptrCast(@alignCast(f)), &payload, len);
+    const cerr = fs.abi.ra8_fs_close(@ptrCast(@alignCast(f)));
     if (cerr != ok) return cerr;
     return werr;
 }
@@ -166,13 +106,13 @@ fn vfsWrite(path: [:0]const u8, len: u32) Ra8Err {
 fn vfsReadVerify(path: [:0]const u8, len: u32) Ra8Err {
     if (len > payload_len) return invalid_size;
     var rf: ?*Ra8FsFile = null;
-    const oe = ra8_io_vfs_open(path, ra8_fs_mode_read, &rf);
+    const oe = io.abi.ra8_io_vfs_open(path.ptr, ra8_fs_mode_read, @ptrCast(&rf));
     if (oe != ok) return oe;
     const f = rf orelse return null_ptr;
     @memset(&readback, 0);
     var got: u32 = 0;
-    const rerr = ra8_fs_read(f, &readback, len, &got);
-    const cerr = ra8_fs_close(f);
+    const rerr = fs.abi.ra8_fs_read(@ptrCast(@alignCast(f)), &readback, len, &got);
+    const cerr = fs.abi.ra8_fs_close(@ptrCast(@alignCast(f)));
     if (cerr != ok) return cerr;
     if (rerr != ok) return rerr;
     if (got != len) return checksum_mismatch;
@@ -183,17 +123,17 @@ fn vfsReadVerify(path: [:0]const u8, len: u32) Ra8Err {
 }
 
 fn swapRunOne(b: *const SwapBackend, len: u32, log: *Ra8IoStream) Ra8Err {
-    _ = ra8_io_stream_puts(log, "swap[");
-    _ = ra8_io_stream_puts(log, b.name);
-    _ = ra8_io_stream_puts(log, "]: mount ");
-    _ = ra8_io_stream_puts(log, b.label);
-    var e = ra8_io_blockdev_as_fs_backend(b.bd, &be);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), "swap[".ptr);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), (b.name).ptr);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), "]: mount ".ptr);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), (b.label).ptr);
+    var e = io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(b.bd), &be);
     if (e != ok) return e;
     const opts = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = b.label.ptr };
-    e = ra8_fs_format(&be, &opts);
+    e = fs.abi.ra8_fs_format(@ptrCast(&be), @ptrCast(&opts));
     if (e != ok) return e;
     var mnt: ?*Ra8FsMount = null;
-    e = ra8_fs_mount(&be, &mnt);
+    e = fs.abi.ra8_fs_mount(@ptrCast(&be), @ptrCast(&mnt));
     if (e != ok) return e;
     const mount_handle = mnt orelse return null_ptr;
     e = ra8_io_vfs_mount(b.name.ptr, mount_handle);
@@ -207,19 +147,19 @@ fn swapRunOne(b: *const SwapBackend, len: u32, log: *Ra8IoStream) Ra8Err {
     if (e != ok) return e;
     e = ra8_fs_unmount(mount_handle);
     if (e != ok) return e;
-    _ = ra8_io_stream_puts(log, " -> ");
-    _ = ra8_io_stream_put_u32(log, len);
-    _ = ra8_io_stream_puts(log, " bytes ok\r\n");
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), " -> ".ptr);
+    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(log), len);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(log), " bytes ok\r\n".ptr);
     return ok;
 }
 
 fn swapRunAll(out_failed: *?[:0]const u8) Ra8Err {
     out_failed.* = null;
-    var e = ra8_io_blockdev_ram_init(&ram_bd, &ram_state, &ram_disk, ram_blocks, false);
+    var e = io.abi.ra8_io_blockdev_ram_init(@ptrCast(&ram_bd), @ptrCast(@alignCast(&ram_state)), &ram_disk, ram_blocks, false);
     if (e != ok) return e;
-    e = ra8_xspi_init(xspi_inst, ra8_xspi_lio_1s1s1s);
+    e = hal.abi.ra8_xspi_init(xspi_inst, @as(u32, ra8_xspi_lio_1s1s1s));
     if (e != ok) return e;
-    e = ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, xspi_inst, xspi_base, xspi_blocks, false);
+    e = io.abi.ra8_io_blockdev_xspi_init(@ptrCast(&xspi_bd), &xspi_state, xspi_inst, xspi_base, xspi_blocks, false);
     if (e != ok) return e;
     const table = [2]SwapBackend{
         .{ .bd = &ram_bd, .name = "ram", .label = "RAIORAM", .file = "ram:/DATA.BIN" },
@@ -237,10 +177,10 @@ fn swapRunAll(out_failed: *?[:0]const u8) Ra8Err {
 
 fn replayCapture(out_used: *u32) Ra8Err {
     var used: u32 = 0;
-    var e = ra8_io_stream_ram_used(&ram_log_state, &used);
+    var e = io.abi.ra8_io_stream_ram_used(&ram_log_state, &used);
     if (e != ok) return e;
     uartPrint("ra8_io_swap_demo: --- ram-captured stdio ---\r\n");
-    e = ra8_io_stream_write(&uart, &ram_log_buf, used, null);
+    e = io.abi.ra8_io_stream_write(&uart, &ram_log_buf, used, null);
     if (e != ok) return e;
     uartPrint("ra8_io_swap_demo: --- end capture ---\r\n");
     out_used.* = used;
@@ -252,24 +192,24 @@ fn setupOrHalt() void {
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
     const clk_sci = FwClockModule{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
-    if (ra8_board_bringup(&bcfg, &bout) != ok or
-        fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != ok or
+    if (board.bringup.run(@ptrCast(&bcfg), @ptrCast(&bout)) != ok or
+        fw_clock_rate_for(@ptrCast(board.clock.handle()), clk_sci, &pclka_hz) != ok or
         ra8_pfs_route_peripheral(swap_txd, ra8_psel_sci_async, "swap.txd") != ok or
         ra8_pfs_route_peripheral(swap_rxd, ra8_psel_sci_async, "swap.rxd") != ok)
     {
         while (true) {}
     }
     const scfg = Ra8SciCfg{ .baud = uart_baud, .data_bits = ra8_sci_data_8, .parity = ra8_sci_parity_none, .stop_bits = ra8_sci_stop_1, .pclk_hz = pclka_hz };
-    if (ra8_sci_init(uart_chan, &scfg) != ok) while (true) {};
+    if (hal.abi.ra8_sci_init(uart_chan, @ptrCast(&scfg)) != ok) while (true) {};
 }
 
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_stream_uart_init(&uart, &uart_state, uart_chan);
-    _ = ra8_io_log_attach(&uart);
+    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(&uart), @ptrCast(@alignCast(&uart_state)), uart_chan);
+    _ = io.abi.ra8_io_log_attach(@ptrCast(&uart));
     uartPrint("ra8_io_swap_demo: boot\r\n");
-    _ = ra8_io_stream_ram_init(&ram_log, &ram_log_state, &ram_log_buf, log_cap);
+    _ = io.abi.ra8_io_stream_ram_init(@ptrCast(&ram_log), &ram_log_state, &ram_log_buf, log_cap);
     var failed: ?[:0]const u8 = null;
     const swap_e = swapRunAll(&failed);
     var captured: u32 = 0;
@@ -285,7 +225,7 @@ pub fn main() void {
     }
     if (rep_e == ok and captured > 0) {
         uartPrint("ra8_io_swap_demo: ram-stream capture ");
-        _ = ra8_io_stream_put_u32(&uart, captured);
+        _ = io.abi.ra8_io_stream_put_u32(@ptrCast(&uart), captured);
         uartPrint(" bytes PASS\r\n");
     } else {
         uartPrint("ra8_io_swap_demo: ram-stream capture FAIL\r\n");

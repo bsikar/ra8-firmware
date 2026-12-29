@@ -17,12 +17,6 @@ const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8ScbFaultStatus = extern struct { cfsr: u32 = 0, hfsr: u32 = 0, dfsr: u32 = 0, mmfar: u32 = 0, bfar: u32 = 0, afsr: u32 = 0, sfsr: u32 = 0, sfar: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -34,7 +28,7 @@ fn ra8_scb_read_fault_status(out: *Ra8ScbFaultStatus) i32 {
 }
 
 fn writeStr(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.abi.ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn writeHex32(val: u32) void {
@@ -86,7 +80,7 @@ fn probeAndReport() bool {
 pub fn main() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = baud, .leds_mask = ra8_board_bringup_led1 };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) while (true) asm volatile ("wfi");
     ra8_isr_globals_enable();
     while (true) {
         writeStr(if (probeAndReport()) "scb: probe PASS\r\n" else "scb: probe FAIL\r\n");

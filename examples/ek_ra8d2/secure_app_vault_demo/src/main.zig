@@ -41,18 +41,6 @@ const io = @import("ra8_io");
 const sec_app = @import("fw_secure_app");
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
-    return board.console_stream.open(@ptrCast(out));
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
-    return io.abi.ra8_io_log_attach(@ptrCast(s));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(s), str.ptr);
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
 const fw_key_vault_init = sec_app.abi.fw_key_vault_init;
 const fw_key_vault_store = sec_app.abi.fw_key_vault_store;
@@ -68,7 +56,7 @@ const fw_ota_commit_get_bank_config = sec_app.abi.fw_ota_commit_get_bank_config;
 var uart: Ra8IoStream = .{};
 
 fn printStr(text: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, text);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(&uart), text.ptr);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -193,9 +181,9 @@ pub fn main() void {
     ra8_log_init();
     const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
-    const bringup_err = ra8_board_bringup(&bcfg, &bout);
-    _ = ra8_board_console_stream(&uart);
-    _ = ra8_io_log_attach(&uart);
+    const bringup_err = board.bringup.run(@ptrCast(&bcfg), @ptrCast(&bout));
+    _ = board.console_stream.open(@ptrCast(&uart));
+    _ = io.abi.ra8_io_log_attach(@ptrCast(&uart));
     printStr("secure_app_vault_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("secure_app_vault_demo: bringup FAIL\r\n");

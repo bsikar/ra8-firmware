@@ -54,12 +54,6 @@ comptime {
     if (@sizeOf(MpuCfg) != 20) @compileError("MpuCfg size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_mpu_configure(cfg: *const MpuCfg) u16 {
-    return mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(cfg)));
-}
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 
@@ -88,8 +82,8 @@ fn threadEntry(_: usize) void {
 pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) while (true) asm volatile ("wfi");
-    if (ra8_mpu_configure(&mpu_cfg) != ok) while (true) asm volatile ("wfi");
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) while (true) asm volatile ("wfi");
+    if (mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(&mpu_cfg))) != ok) while (true) asm volatile ("wfi");
     if (ra8_board_led_init(ra8_board_led1) != ok) while (true) asm volatile ("wfi");
 
     kernel.initInPlace();

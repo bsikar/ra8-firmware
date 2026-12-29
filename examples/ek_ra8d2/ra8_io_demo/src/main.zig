@@ -24,22 +24,7 @@ const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 =
 const Ra8IoStream = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_console_stream(out: *Ra8IoStream) u32 {
-    return board.console_stream.open(@ptrCast(@alignCast(out)));
-}
 const ra8_board_uart_console_flush = board.console.flush;
-inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
-}
-inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) u32 {
-    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), buf, blocks, ro);
-}
 
 const tag = "ra8_io_demo";
 const params = rt.RoundtripParams{
@@ -62,19 +47,19 @@ var be = Ra8FsBackend{};
 var uart = Ra8IoStream{};
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, msg);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
 }
 
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = demo_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok or ra8_board_console_stream(&uart) != ok) {
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok or board.console_stream.open(@ptrCast(@alignCast(&uart))) != ok) {
         while (true) {}
     }
 }
 
 fn demoRun(out_mount: *?*anyopaque) u32 {
-    var e = rt.check(ra8_io_blockdev_ram_init(&bd_state, &bstate, &disk, demo_disk_blocks, false), tag, "blockdev init");
+    var e = rt.check(io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(&bd_state)), @ptrCast(@alignCast(&bstate)), &disk, demo_disk_blocks, false), tag, "blockdev init");
     if (e != ok) return e;
     e = rt.check(rt.roundtripMount(&bd_state, &params, &be, out_mount), tag, "mount");
     if (e != ok) return e;
@@ -84,7 +69,7 @@ fn demoRun(out_mount: *?*anyopaque) u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_log_attach(&uart);
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     demoPrint("ra8_io_demo: boot\r\n");
 
     var mnt: ?*anyopaque = null;

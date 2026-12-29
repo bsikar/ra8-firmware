@@ -74,15 +74,6 @@ const Ra8BoardBringupOut = extern struct {
 const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
 const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return board.console.write(data[0..len]);
-}
-inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    return board.usb.portInit(port, role);
-}
 const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn ra8_usb_pprn_init(speed: u8) u16 {
@@ -200,7 +191,7 @@ fn pvDescriptor(action: PvAction) ?[]const u8 {
 }
 
 fn demoPuts(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn demoPrinterSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) u16 {
@@ -264,7 +255,7 @@ fn demoDrainPrintJob() void {
     var job: [demo_bulk_cap]u8 = @splat(0);
     var got: u16 = 0;
     if (ra8_usb_pprn_recv(&job, job.len, &got) == ok and got > 0) {
-        _ = ra8_board_uart_console_write(&job, got);
+        _ = board.console.write(job[0..got]);
         @as(*volatile u32, &g_usb_print_jobs).* +%= 1;
     }
 }
@@ -328,9 +319,9 @@ fn demoUsbBringup() u16 {
 pub fn main() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_console_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
+    if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) demoPanicHalt();
     if (ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
-    if (ra8_board_usb_port_init(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
+    if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     ra8_isr_globals_enable();
     if (demoUsbBringup() != ok) demoPanicHalt();
     demoPuts("USB PRINTER+VENDOR READY\r\n");

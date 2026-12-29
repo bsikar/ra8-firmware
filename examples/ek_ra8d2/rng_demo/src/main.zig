@@ -21,12 +21,6 @@ const rng_demo_bytes_per_line: usize = 32;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(buf, len);
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -49,7 +43,7 @@ fn nibbleToHex(nibble: u8) u8 {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = rng_demo_baud, .leds_mask = ra8_board_bringup_led1 };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     if (fw_crypto_init() != ok) panicHalt();
 }
 
@@ -67,17 +61,17 @@ fn emitOneLine() u32 {
     }
     if (all_same) {
         const fail_banner = "rng_demo: FAIL stuck\r\n";
-        _ = ra8_board_uart_console_write(fail_banner, fail_banner.len);
+        _ = board.abi.ra8_board_uart_console_write(fail_banner, fail_banner.len);
         return hw_error;
     }
     for (rng, 0..) |b, i| {
         hex[i * 2] = nibbleToHex(b >> 4);
         hex[i * 2 + 1] = nibbleToHex(b);
     }
-    if (ra8_board_uart_console_write(rng_demo_prefix, rng_demo_prefix.len) != ok) return hw_error;
-    if (ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
-    if (ra8_board_uart_console_write(rng_demo_eol, rng_demo_eol.len) != ok) return hw_error;
-    _ = ra8_board_uart_console_write(rng_demo_pass_msg, rng_demo_pass_msg.len);
+    if (board.abi.ra8_board_uart_console_write(rng_demo_prefix, rng_demo_prefix.len) != ok) return hw_error;
+    if (board.abi.ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
+    if (board.abi.ra8_board_uart_console_write(rng_demo_eol, rng_demo_eol.len) != ok) return hw_error;
+    _ = board.abi.ra8_board_uart_console_write(rng_demo_pass_msg, rng_demo_pass_msg.len);
     return ok;
 }
 

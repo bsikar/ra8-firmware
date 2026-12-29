@@ -64,34 +64,10 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
-}
-inline fn ra8_board_clock() ?*const anyopaque {
-    return @ptrCast(board.clock.handle());
-}
 inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    return board.console.init(baud);
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return board.console.write(data[0..len]);
-}
-inline fn ra8_board_led_init(led: u8) u16 {
-    return board.leds.init(led);
-}
-inline fn ra8_board_led_on(led: u8) u16 {
-    return board.leds.on(led);
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    return board.leds.toggle(led);
-}
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u16 {
-    return hal.abi.ra8_sci_init(channel, @ptrCast(cfg));
-}
 const ra8_sci_putc_polling = hal.abi.ra8_sci_putc_polling;
 const ra8_sci_getc_polling = hal.abi.ra8_sci_getc_polling;
 
@@ -185,7 +161,7 @@ fn modemU32ToDec(value: u32, out: *[modem_dec_cap]u8) usize {
 
 fn modemTx(bytes: []const u8) void {
     if (bytes.len == 0) return;
-    _ = ra8_board_uart_console_write(bytes.ptr, bytes.len);
+    _ = board.console.write(bytes);
 }
 
 fn modemEmitKv(label: []const u8, value: u32) void {
@@ -228,8 +204,8 @@ fn modemClocksOrHalt(out_pclka_hz: *u32) void {
         .kind = fw_clock_module_uart,
         .index = ra8_board_clock_uart_mikrobus,
     };
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) or
-        (fw_clock_rate_for(ra8_board_clock(), clk_sci, out_pclka_hz) != ra8_ok))
+    if ((board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ra8_ok) or
+        (fw_clock_rate_for(@ptrCast(board.clock.handle()), clk_sci, out_pclka_hz) != ra8_ok))
     {
         modemPanicHalt();
     }
@@ -248,7 +224,7 @@ fn modemSetupOrHalt() void {
     var pclka_hz: u32 = 0;
     modemClocksOrHalt(&pclka_hz);
     modemPfsOrHalt();
-    if (ra8_board_uart_console_init(modem_console_baud) != ra8_ok) modemPanicHalt();
+    if (board.console.init(modem_console_baud) != ra8_ok) modemPanicHalt();
     const cfg = SciCfg{
         .baud = modem_baud,
         .data_bits = ra8_sci_data_8,
@@ -256,9 +232,9 @@ fn modemSetupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(modem_uart_channel, &cfg) != ra8_ok) modemPanicHalt();
-    if (ra8_board_led_init(ra8_board_led1) != ra8_ok) modemPanicHalt();
-    if (ra8_board_led_init(ra8_board_led2) != ra8_ok) modemPanicHalt();
+    if (hal.abi.ra8_sci_init(modem_uart_channel, @ptrCast(&cfg)) != ra8_ok) modemPanicHalt();
+    if (board.leds.init(ra8_board_led1) != ra8_ok) modemPanicHalt();
+    if (board.leds.init(ra8_board_led2) != ra8_ok) modemPanicHalt();
 }
 
 fn modemBind(line_buf: []u8) u16 {
@@ -289,7 +265,7 @@ fn modemFail(step: []const u8) noreturn {
     modemTx("modem: ");
     modemTx(step);
     modemTx(" FAIL\r\n");
-    _ = ra8_board_led_on(ra8_board_led2);
+    _ = board.leds.on(ra8_board_led2);
     modemPanicHalt();
 }
 
@@ -357,7 +333,7 @@ pub fn main() void {
     modemTx(if (ok) " PASS\r\n" else " FAIL\r\n");
 
     while (true) {
-        _ = ra8_board_led_toggle(ra8_board_led1);
+        _ = board.leds.toggle(ra8_board_led1);
         ra8_delay_ms(modem_heartbeat_ms);
     }
 }

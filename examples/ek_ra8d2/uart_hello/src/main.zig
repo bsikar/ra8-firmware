@@ -22,12 +22,6 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
-    return board.abi.ra8_board_uart_console_write(data, len);
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
@@ -44,11 +38,11 @@ pub fn main() void {
         .leds_mask = ra8_board_bringup_led1,
     };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     while (true) {
-        _ = ra8_board_uart_console_write(greeting.ptr, greeting.len);
+        _ = board.abi.ra8_board_uart_console_write(greeting.ptr, greeting.len);
         if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
         ra8_delay_ms(uart_hello_period_ms);
     }

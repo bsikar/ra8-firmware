@@ -41,12 +41,6 @@ comptime {
     if (@sizeOf(SsieCfg) != 16) @compileError("SsieCfg size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_ssie_init = hal.abi.ra8_ssie_init;
 fn ra8_ssie_start(channel: u8, dir: u8) u16 {
     return hal.abi.ra8_ssie_start(channel, dir);
@@ -79,7 +73,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = ssie_loop_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
 }
 
 fn runLoop() u16 {
@@ -116,7 +110,7 @@ pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     if (runLoop() != ok) panicHalt();
-    if (ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) panicHalt();
+    if (board.abi.ra8_board_uart_console_write(log_msg.ptr, log_msg.len) != ok) panicHalt();
     _ = ra8_ssie_stop(ssie_loop_channel);
     _ = ra8_ssie_deinit(ssie_loop_channel);
     while (true) {

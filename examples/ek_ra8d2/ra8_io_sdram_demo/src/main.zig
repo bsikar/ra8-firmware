@@ -33,30 +33,12 @@ const Ra8IoStream = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .
 const Ra8IoStreamUartState = extern struct { bytes: [1]u8 = @splat(0) };
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
 const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-inline fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) u32 {
-    return hal.abi.ra8_sci_init(chan, @ptrCast(@alignCast(cfg)));
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) u32 {
-    return io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(st)), chan);
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [:0]const u8) u32 {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg.ptr);
-}
-inline fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, blocks: u32) u32 {
-    return io.abi.ra8_io_blockdev_sdram_init(@ptrCast(@alignCast(bd)), state, blocks);
-}
 
 const tag: [:0]const u8 = "ra8_io_sdram_demo";
 const params = rt.RoundtripParams{
@@ -79,7 +61,7 @@ var uart = Ra8IoStream{};
 var ust = Ra8IoStreamUartState{};
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, msg);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
 }
 
 fn setupOrHalt() void {
@@ -87,7 +69,7 @@ fn setupOrHalt() void {
     const bcfg = Ra8BoardBringupCfg{};
     var bout = Ra8BoardBringupOut{};
     const cmod = FwClockModule{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
-    if (ra8_board_bringup(&bcfg, &bout) != ok or
+    if (board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout))) != ok or
         fw_clock_rate_for(ra8_board_clock(), cmod, &pclka_hz) != ok or
         ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != ok or
         ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != ok)
@@ -101,13 +83,13 @@ fn setupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (ra8_sci_init(demo_uart_chan, &scfg) != ok) {
+    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
         while (true) {}
     }
 }
 
 fn demoRun(out_mount: *?*anyopaque) u32 {
-    var e = rt.check(ra8_io_blockdev_sdram_init(&bd_state, &bstate, demo_disk_blocks), tag, "sdram blockdev init");
+    var e = rt.check(io.abi.ra8_io_blockdev_sdram_init(@ptrCast(@alignCast(&bd_state)), &bstate, demo_disk_blocks), tag, "sdram blockdev init");
     if (e != ok) return e;
     e = rt.check(rt.roundtripMount(&bd_state, &params, &be, out_mount), tag, "mount");
     if (e != ok) return e;
@@ -117,8 +99,8 @@ fn demoRun(out_mount: *?*anyopaque) u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = ra8_io_stream_uart_init(&uart, &ust, demo_uart_chan);
-    _ = ra8_io_log_attach(&uart);
+    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(&uart)), @ptrCast(@alignCast(&ust)), demo_uart_chan);
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     demoPrint("ra8_io_sdram_demo: boot\r\n");
 
     var mnt: ?*anyopaque = null;

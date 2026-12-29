@@ -44,30 +44,9 @@ comptime {
     if (@sizeOf(FsLock) != 12) @compileError("FsLock size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-inline fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) u16 {
-    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
-}
-inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
-}
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-inline fn ra8_fs_open(handle: ?*anyopaque, path: [:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-    return fs.abi.ra8_fs_open(handle, path.ptr, mode, @ptrCast(@alignCast(out_file)));
-}
-inline fn ra8_fs_close(file: ?*anyopaque) u16 {
-    return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
-}
-inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
-    return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
-}
 const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
 inline fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) u16 {
     return lx_fs.lx_fs_backend_bind(@ptrCast(nor_flash), @ptrCast(out));
@@ -107,7 +86,7 @@ fn panicHalt() noreturn {
 }
 
 fn demoPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn fsLockAcquire(ctx: ?*anyopaque) void {
@@ -139,11 +118,11 @@ fn fsFormatOrPanic() void {
         panicHalt();
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "FSLX" };
-    if (ra8_fs_format(&fs_backend, &opts) != ok) {
+    if (fs.abi.ra8_fs_format(@ptrCast(@alignCast(&fs_backend)), @ptrCast(@alignCast(&opts))) != ok) {
         demoPrint("[fslx] ra8_fs_format failed\r\n");
         panicHalt();
     }
-    if (ra8_fs_mount(&fs_backend, &fs_mount) != ok) {
+    if (fs.abi.ra8_fs_mount(@ptrCast(@alignCast(&fs_backend)), @ptrCast(@alignCast(&fs_mount))) != ok) {
         demoPrint("[fslx] ra8_fs_mount failed\r\n");
         panicHalt();
     }
@@ -161,7 +140,7 @@ fn writeTestFile() void {
 
 fn readTestFile() void {
     var file: ?*anyopaque = null;
-    if (ra8_fs_open(fs_mount, file_path, ra8_fs_mode_read, &file) != ok) {
+    if (fs.abi.ra8_fs_open(fs_mount, file_path.ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&file))) != ok) {
         demoPrint("[fslx] ra8_fs_open(read) failed\r\n");
         return;
     }
@@ -169,13 +148,13 @@ fn readTestFile() void {
     var buf: [demo_file_chunk]u8 = undefined;
     while (true) {
         var got: u32 = 0;
-        if (ra8_fs_read(file, &buf, demo_file_chunk, &got) != ok) break;
+        if (fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, &buf, demo_file_chunk, &got) != ok) break;
         if (got == 0) break;
         const n: usize = @min(@as(usize, got), buf.len);
-        _ = ra8_board_uart_console_write(&buf, n);
+        _ = board.abi.ra8_board_uart_console_write(&buf, n);
     }
     demoPrint("\r\n");
-    _ = ra8_fs_close(file);
+    _ = fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
 }
 
 fn threadEntry(thread_input: u32) void {
@@ -204,7 +183,7 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
 pub fn main() void {
     const cfg = BringupCfg{ .console_baud = demo_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[fslx] booting RTOS + fw_fs wear-levelling...\r\n");
     tx_rt.setAppDefine(&txApplicationDefine);

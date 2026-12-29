@@ -143,40 +143,10 @@ const Ra8EpdCalResult = epd_cal.Result;
 
 const display_backend_eink_it8951 = display_pal.backend_eink_it8951;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) i32 {
-    return @intCast(board.bringup.run(@ptrCast(cfg), @ptrCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) i32 {
-    return @intCast(board.console.write(data[0..len]));
-}
-inline fn ra8_board_led_on(led: u8) i32 {
-    return @intCast(board.leds.on(led));
-}
-inline fn ra8_board_led_toggle(led: u8) i32 {
-    return @intCast(board.leds.toggle(led));
-}
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_now_ms = core.time.ms;
 const ra8_pin_interface_default = hal.abi.ra8_pin_interface_default;
-inline fn ra8_spi_init(channel: u8, cfg: *const Ra8SpiCfg) i32 {
-    return @intCast(hal.abi.ra8_spi_init(channel, @ptrCast(cfg)));
-}
-inline fn ra8_io_spi_bus_bind_spi_b(bus: *Ra8IoSpiBus, channel: u8) i32 {
-    return @intCast(io.abi.ra8_io_spi_bus_bind_spi_b(bus, channel));
-}
-inline fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) i32 {
-    return @intCast(io.abi.ra8_io_spi_bus_as_ops(bus, out));
-}
-inline fn ra8_epaper_waveform_cfg_for_lut(lut: [:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) i32 {
-    return @intCast(hal.epaper.ra8_epaper_waveform_cfg_for_lut(lut.ptr, @ptrCast(out_cfg)));
-}
-inline fn ra8_epaper_get_vcom(out_mv: *u16) i32 {
-    return @intCast(hal.epaper.ra8_epaper_get_vcom(out_mv));
-}
-inline fn ra8_epaper_set_vcom(mv: u16) i32 {
-    return @intCast(hal.epaper.ra8_epaper_set_vcom(mv));
-}
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) i32 {
     return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle)));
 }
@@ -243,14 +213,14 @@ fn epU32ToDec(buf: []u8, val: u32) usize {
 }
 
 fn epPanicHalt() noreturn {
-    _ = ra8_board_led_on(ra8_board_led_red);
+    _ = board.leds.on(ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
     }
 }
 
 fn epEmit(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn epBringupCore(out_pclka_hz: *u32) void {
@@ -259,7 +229,7 @@ fn epBringupCore(out_pclka_hz: *u32) void {
         .leds_mask = ra8_board_bringup_led1 | ra8_board_bringup_led3,
     };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ok) {
+    if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) {
         epPanicHalt();
     }
     out_pclka_hz.* = bringup_out.pclka_hz;
@@ -281,15 +251,15 @@ fn epBringupPanelBus(pclka_hz: u32) void {
         .lsb_first = false,
         .loopback = false,
     };
-    if (ra8_spi_init(ep_spi_channel, &spi_cfg) != ok) {
+    if (hal.abi.ra8_spi_init(ep_spi_channel, @ptrCast(&spi_cfg)) != ok) {
         epPanicHalt();
     }
-    if (ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != ok) {
+    if (io.abi.ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != ok) {
         epPanicHalt();
     }
 
     var ops = Ra8SpiBusOps{};
-    if (ra8_io_spi_bus_as_ops(&spi_bus, &ops) != ok) {
+    if (io.abi.ra8_io_spi_bus_as_ops(&spi_bus, &ops) != ok) {
         epPanicHalt();
     }
     epaper_cfg.bus = ops;
@@ -297,7 +267,7 @@ fn epBringupPanelBus(pclka_hz: u32) void {
     epaper_cfg.busy_pin = ep_hrdy_pin;
     epaper_cfg.panel_width = ep_panel_w;
     epaper_cfg.panel_height = ep_panel_h;
-    if (ra8_epaper_waveform_cfg_for_lut("M641", &epaper_cfg.waveform) != ok) {
+    if (hal.epaper.ra8_epaper_waveform_cfg_for_lut("M641".ptr, @ptrCast(&epaper_cfg.waveform)) != ok) {
         epPanicHalt();
     }
 }
@@ -461,7 +431,7 @@ pub fn main() void {
     epEmit(ep_msg_pass);
 
     while (true) {
-        _ = ra8_board_led_toggle(ra8_board_led_blue);
+        _ = board.leds.toggle(ra8_board_led_blue);
         ra8_delay_ms(ep_heartbeat_ms);
     }
 }

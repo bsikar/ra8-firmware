@@ -46,12 +46,6 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) Ra8Err {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_delay_ms = core.time.delayMs;
 const fw_key_vault_init = secure_app.abi.fw_key_vault_init;
 const fw_key_vault_store = secure_app.abi.fw_key_vault_store;
@@ -98,7 +92,7 @@ fn katPanicHalt() noreturn {
 }
 
 fn katWrite(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.abi.ra8_board_uart_console_write(s.ptr, s.len);
 }
 
 fn katWriteU32(val: u32) void {
@@ -207,7 +201,7 @@ fn katRunOtaGroup() bool {
 fn katSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = kat_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != ra8_ok) katPanicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&bringup_cfg)), @ptrCast(@alignCast(&bringup_out))) != ra8_ok) katPanicHalt();
 }
 
 pub fn main() void {

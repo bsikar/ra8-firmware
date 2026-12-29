@@ -18,12 +18,6 @@ const timer_demo_gpt_period: u32 = 0xFFFFFFFF;
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
-}
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
 const ra8_gpt_read = hal.abi.ra8_gpt_read;
@@ -58,7 +52,7 @@ fn timerDelta(start: u32, stop: u32) u32 {
 fn setupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = timer_demo_baud, .leds_mask = ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != ok) panicHalt();
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     if (ra8_gpt_start_free_run(timer_demo_gpt_channel, timer_demo_gpt_period) != ok) panicHalt();
 }
 
@@ -72,9 +66,9 @@ fn oneCapture() u16 {
     const delta = timerDelta(start, stop);
     var hex: [8]u8 = @splat(0);
     wordToHex(delta, &hex);
-    if (ra8_board_uart_console_write(prefix.ptr, prefix.len) != ok) return hw_error;
-    if (ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
-    return ra8_board_uart_console_write(eol.ptr, eol.len);
+    if (board.abi.ra8_board_uart_console_write(prefix.ptr, prefix.len) != ok) return hw_error;
+    if (board.abi.ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
+    return board.abi.ra8_board_uart_console_write(eol.ptr, eol.len);
 }
 
 pub fn main() void {

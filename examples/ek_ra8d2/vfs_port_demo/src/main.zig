@@ -68,31 +68,7 @@ const FwFsStat = extern struct { size_bytes: u64 = 0, created: FwFsTimestamp = .
 const FwFsDirentValue = extern struct { name: [512]u8 = @splat(0), size_bytes: u64 = 0, name_bytes: u16 = 0, type: u8 = 0 };
 
 const ra8_log_init = core.log.init;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) Ra8Err {
-    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
-}
-inline fn ra8_board_console_stream(out: *Ra8IoStream) Ra8Err {
-    return board.console_stream.open(@ptrCast(@alignCast(out)));
-}
-inline fn ra8_io_log_attach(s: *Ra8IoStream) Ra8Err {
-    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
-}
-inline fn ra8_io_stream_puts(s: *Ra8IoStream, str: [:0]const u8) Ra8Err {
-    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str.ptr);
-}
 const ra8_sci_flush = hal.abi.ra8_sci_flush;
-inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) Ra8Err {
-    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), storage, block_count, read_only);
-}
-inline fn ra8_io_blockdev_as_fs_backend(bd: *const Ra8IoBlockdev, out: *Ra8FsBackend) Ra8Err {
-    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), out);
-}
-inline fn ra8_fs_format(backend: *const Ra8FsBackend, opts: *const Ra8FsFormatOpts) Ra8Err {
-    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
-}
-inline fn ra8_fs_mount(backend: *const Ra8FsBackend, out_handle: *?*Ra8FsMount) Ra8Err {
-    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
-}
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
 const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
@@ -177,18 +153,18 @@ comptime {
 }
 
 fn printStr(text: [:0]const u8) void {
-    _ = ra8_io_stream_puts(&uart, text);
+    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), text.ptr);
 }
 
 fn bindVolume() Ra8Err {
-    var err = ra8_io_blockdev_ram_init(&blockdev, &ram_state, &disk, disk_blocks, false);
+    var err = io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(&blockdev)), @ptrCast(@alignCast(&ram_state)), &disk, disk_blocks, false);
     if (err != ok) return err;
-    err = ra8_io_blockdev_as_fs_backend(&blockdev, &backend_state);
+    err = io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(&blockdev)), &backend_state);
     if (err != ok) return err;
     const fmt = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "PORT" };
-    err = ra8_fs_format(&backend_state, &fmt);
+    err = fs.abi.ra8_fs_format(@ptrCast(@alignCast(&backend_state)), @ptrCast(@alignCast(&fmt)));
     if (err != ok) return err;
-    err = ra8_fs_mount(&backend_state, &mount_state);
+    err = fs.abi.ra8_fs_mount(@ptrCast(@alignCast(&backend_state)), @ptrCast(@alignCast(&mount_state)));
     if (err != ok) return err;
     err = ra8_io_vfs_init();
     if (err != ok) return err;
@@ -347,9 +323,9 @@ pub fn main() void {
     ra8_log_init();
     const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
-    const bringup_err = ra8_board_bringup(&bcfg, &bout);
-    _ = ra8_board_console_stream(&uart);
-    _ = ra8_io_log_attach(&uart);
+    const bringup_err = board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout)));
+    _ = board.console_stream.open(@ptrCast(@alignCast(&uart)));
+    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
     printStr("vfs_port_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("vfs_port_demo: bringup FAIL\r\n");
