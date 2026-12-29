@@ -115,7 +115,7 @@ fn fatFillSector(lba: u32, out: []u8) void {
     }
 }
 
-fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
+fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) u32 {
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
@@ -130,12 +130,12 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     return abi.ux_success;
 }
 
-fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
+fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
     return abi.ux_error;
 }
 
-fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
+fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
     return abi.ux_success;
 }
@@ -203,7 +203,7 @@ fn usbOpen() u32 {
     return abi.ra8_usb_device_open(&cfg);
 }
 
-pub fn selftestDeviceWorker(_: u32) callconv(.c) void {
+pub fn selftestDeviceWorker(_: u32) void {
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true) != abi.ok) return;
     while (true) _ = tx_rt._tx_thread_sleep(abi.idle_ticks);

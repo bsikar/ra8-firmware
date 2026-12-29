@@ -57,9 +57,9 @@ const SciSpiCfg = extern struct {
     lsb_first: bool = false,
 };
 const Transport = extern struct {
-    set_clock: ?*const fn (?*anyopaque, u32) callconv(.c) u32 = null,
-    cs: ?*const fn (?*anyopaque, bool) callconv(.c) u32 = null,
-    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) u32 = null,
+    set_clock: ?*const fn (?*anyopaque, u32) u32 = null,
+    cs: ?*const fn (?*anyopaque, bool) u32 = null,
+    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) u32 = null,
     ctx: ?*anyopaque = null,
 };
 const FsBackend = extern struct {
@@ -134,16 +134,16 @@ fn panicHalt() noreturn {
     }
 }
 
-fn spiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u32 {
+fn spiSetClock(ctx: ?*anyopaque, hz: u32) u32 {
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(ctx orelse return 259));
     return ra8_sci_spi_set_clock(sd_demo_spi_channel, hz, pclka_ptr.*);
 }
 
-fn spiCs(_: ?*anyopaque, asserted: bool) callconv(.c) u32 {
+fn spiCs(_: ?*anyopaque, asserted: bool) u32 {
     return ra8_board_pmod2_spi_cs_set(asserted);
 }
 
-fn spiXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u32 {
+fn spiXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u32 {
     return ra8_sci_spi_xfer(sd_demo_spi_channel, tx, rx, len);
 }
 

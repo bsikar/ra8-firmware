@@ -256,7 +256,7 @@ fn hostPass() u32 {
     return abi.ok;
 }
 
-pub fn cdcHostWorker(_: u32) callconv(.c) void {
+pub fn cdcHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(app_cfg.cdc_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;

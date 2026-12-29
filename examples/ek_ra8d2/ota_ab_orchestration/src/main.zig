@@ -132,7 +132,7 @@ fn appPrint(text: []const u8) void {
     _ = ra8_board_uart_console_write(text.ptr, text.len);
 }
 
-fn appNetOpen(ctx_opt: ?*anyopaque, _: [*:0]const u8, out_content_len: *u32) callconv(.c) u16 {
+fn appNetOpen(ctx_opt: ?*anyopaque, _: [*:0]const u8, out_content_len: *u32) u16 {
     const ctx = ctx_opt orelse return null_ptr;
     const src: *AppNetSource = @ptrCast(@alignCast(ctx));
     src.pos = 0;
@@ -140,7 +140,7 @@ fn appNetOpen(ctx_opt: ?*anyopaque, _: [*:0]const u8, out_content_len: *u32) cal
     return ok;
 }
 
-fn appNetRead(ctx_opt: ?*anyopaque, dst: [*]u8, cap: u32, out_len: *u32) callconv(.c) u16 {
+fn appNetRead(ctx_opt: ?*anyopaque, dst: [*]u8, cap: u32, out_len: *u32) u16 {
     const ctx = ctx_opt orelse return null_ptr;
     const src: *AppNetSource = @ptrCast(@alignCast(ctx));
     const remaining = src.len - src.pos;
@@ -154,34 +154,34 @@ fn appNetRead(ctx_opt: ?*anyopaque, dst: [*]u8, cap: u32, out_len: *u32) callcon
     return ok;
 }
 
-fn appNetClose(ctx_opt: ?*anyopaque) callconv(.c) u16 {
+fn appNetClose(ctx_opt: ?*anyopaque) u16 {
     if (ctx_opt == null) return null_ptr;
     return ok;
 }
 
-fn appShaInit(ctx_opt: ?*anyopaque) callconv(.c) u16 {
+fn appShaInit(ctx_opt: ?*anyopaque) u16 {
     const ctx = ctx_opt orelse return null_ptr;
     return ra8_rsip_sha256_init(@ptrCast(@alignCast(ctx)));
 }
 
-fn appShaUpdate(ctx_opt: ?*anyopaque, data: [*]const u8, len: u32) callconv(.c) u16 {
+fn appShaUpdate(ctx_opt: ?*anyopaque, data: [*]const u8, len: u32) u16 {
     const ctx = ctx_opt orelse return null_ptr;
     return ra8_rsip_sha256_update(@ptrCast(@alignCast(ctx)), data, len);
 }
 
-fn appShaFinal(ctx_opt: ?*anyopaque, out: [*]u8) callconv(.c) u16 {
+fn appShaFinal(ctx_opt: ?*anyopaque, out: [*]u8) u16 {
     const ctx = ctx_opt orelse return null_ptr;
     return ra8_rsip_sha256_final(@ptrCast(@alignCast(ctx)), out);
 }
 
-fn appEcdsaVerify(_: ?*anyopaque, pubkey: u32, _: [*]const u8, _: [*]const u8, sig_len: u32) callconv(.c) u16 {
+fn appEcdsaVerify(_: ?*anyopaque, pubkey: u32, _: [*]const u8, _: [*]const u8, sig_len: u32) u16 {
     if (pubkey != app_demo_pubkey or sig_len != app_sig_bytes) {
         return hw_error;
     }
     return ok;
 }
 
-fn appFlashErase(_: ?*anyopaque, addr: u32, len: u32) callconv(.c) u16 {
+fn appFlashErase(_: ?*anyopaque, addr: u32, len: u32) u16 {
     var off: u32 = 0;
     while (off < len) : (off += app_mram_block_bytes) {
         const e = ra8_flash_erase_block(addr + off, ra8_flash_world_s);
@@ -190,7 +190,7 @@ fn appFlashErase(_: ?*anyopaque, addr: u32, len: u32) callconv(.c) u16 {
     return ok;
 }
 
-fn appFlashProgram(_: ?*anyopaque, addr: u32, src: [*]const u8, len: u32) callconv(.c) u16 {
+fn appFlashProgram(_: ?*anyopaque, addr: u32, src: [*]const u8, len: u32) u16 {
     var off: u32 = 0;
     while (off < len) : (off += app_mram_block_bytes) {
         const n = @min(len - off, app_mram_block_bytes);
@@ -200,7 +200,7 @@ fn appFlashProgram(_: ?*anyopaque, addr: u32, src: [*]const u8, len: u32) callco
     return ok;
 }
 
-fn appFlashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) callconv(.c) u16 {
+fn appFlashReadback(_: ?*anyopaque, addr: u32, dst: [*]u8, len: u32) u16 {
     const src: [*]const u8 = @ptrFromInt(addr);
     @memcpy(dst[0..len], src[0..len]);
     return ok;
@@ -223,7 +223,7 @@ fn appWriteBootsel(bank: u8) u16 {
     return ra8_flash_write_block(@intCast(app_bootsel_addr), &rec, rec.len, ra8_flash_world_s);
 }
 
-fn appFlashSetStartup(_: ?*anyopaque, which_bank: u8, _: bool) callconv(.c) u16 {
+fn appFlashSetStartup(_: ?*anyopaque, which_bank: u8, _: bool) u16 {
     return appWriteBootsel(which_bank);
 }
 

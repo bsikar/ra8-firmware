@@ -21,7 +21,7 @@ const TxSemaphore = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -36,14 +36,14 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     ops: ?*const anyopaque = null,
     class_driver: ?*const Ra8UsbDeviceClassDriver = null,
     class_param: ?*anyopaque = null,
-    error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null,
+    error_cb: ?*const fn (u32, u32, u32) void = null,
     hs_device_framework_len: u32 = 0,
 };
 
 const UxSlaveClassCdcAcmParameter = extern struct {
-    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) void = null,
 };
 
 const DemoDiag = extern struct {
@@ -86,7 +86,7 @@ fn ux_device_port_stack_ops() ?*const anyopaque {
 }
 const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
 const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
-fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) u32 {
     return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
 }
 fn _ux_device_class_cdc_acm_read(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
@@ -129,7 +129,7 @@ fn pinConfiguredState() void {
     }
 }
 
-fn demoCdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn demoCdcActivate(cdc_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = cdc_instance;
     pinConfiguredState();
     @as(*volatile u32, &s_cdc_activate_count).* +%= 1;
@@ -138,7 +138,7 @@ fn demoCdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
     @as(*volatile u32, &s_cdc_activate_post_put).* +%= 1;
 }
 
-fn demoCdcDeactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn demoCdcDeactivate(cdc_instance: ?*anyopaque) void {
     _ = cdc_instance;
     @as(*volatile u32, &s_cdc_deactivate_count).* +%= 1;
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = null;
@@ -207,7 +207,7 @@ fn demoWorkerStartDcd() bool {
     return true;
 }
 
-fn intenb0WatchdogEntry(arg: u32) callconv(.c) void {
+fn intenb0WatchdogEntry(arg: u32) void {
     _ = arg;
     const intenb0: *volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr + ra8_usb_off_intenb0);
     @as(*volatile u32, &s_intenb0_watchdog_started).* = 1;
@@ -269,7 +269,7 @@ fn demoWorkerEchoLoop() void {
     }
 }
 
-fn demoWorker(arg: u32) callconv(.c) void {
+fn demoWorker(arg: u32) void {
     _ = arg;
     @as(*volatile u32, &boot_probe).* = 1;
     if (!demoWorkerUsbOpen()) return;

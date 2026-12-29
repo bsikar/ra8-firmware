@@ -30,8 +30,8 @@ const TxMutex = extern struct { raw: [13]u32 = @splat(0) };
 const FsBackend = extern struct { raw: [5]u32 = @splat(0) };
 const FsFormatOpts = extern struct { type: u8 = 0, label: ?[*:0]const u8 = null, sectors_per_cluster: u8 = 0 };
 const FsLock = extern struct {
-    acquire: *const fn (?*anyopaque) callconv(.c) void,
-    release: *const fn (?*anyopaque) callconv(.c) void,
+    acquire: ?*const fn (?*anyopaque) void = null,
+    release: ?*const fn (?*anyopaque) void = null,
     ctx: ?*anyopaque,
 };
 
@@ -72,16 +72,16 @@ const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
 inline fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) u16 {
     return lx_fs.lx_fs_backend_bind(@ptrCast(nor_flash), @ptrCast(out));
 }
-fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32 {
+fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) u32 {
     return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
 }
 inline fn fw_wl_nor_initialize() u32 {
     return wl_nor.fw_wl_nor_initialize();
 }
-inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
+inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32, info: ?*anyopaque) u32 {
     return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(&init_fn), info);
 }
-inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
+inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32) u32 {
     return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
 }
 inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
@@ -110,13 +110,13 @@ fn demoPrint(s: []const u8) void {
     _ = ra8_board_uart_console_write(s.ptr, s.len);
 }
 
-fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
+fn fsLockAcquire(ctx: ?*anyopaque) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = tx_rt._tx_mutex_get(@ptrCast(@alignCast(m)), TX_WAIT_FOREVER);
 }
 
-fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
+fn fsLockRelease(ctx: ?*anyopaque) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = tx_rt._tx_mutex_put(@ptrCast(@alignCast(m)));
@@ -178,7 +178,7 @@ fn readTestFile() void {
     _ = ra8_fs_close(file);
 }
 
-fn threadEntry(thread_input: u32) callconv(.c) void {
+fn threadEntry(thread_input: u32) void {
     _ = thread_input;
     demoPrint("[fslx] booting xSPI flash\r\n");
     demoPrint("[fslx] formatting + opening LevelX partition\r\n");

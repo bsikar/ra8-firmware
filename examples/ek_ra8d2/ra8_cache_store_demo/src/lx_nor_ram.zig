@@ -8,11 +8,11 @@ const lx_nor_ram_total_words: usize = lx_nor_ram_total_blocks * lx_nor_ram_words
 const lx_nor_ram_erased: Ulong = ~@as(Ulong, 0);
 const lx_nor_sector_size: usize = 512 / @sizeOf(Ulong);
 
-pub const ReadFn = *const fn (?[*]Ulong, ?[*]Ulong, Ulong) callconv(.c) u32;
-pub const WriteFn = *const fn (?[*]Ulong, ?[*]Ulong, Ulong) callconv(.c) u32;
-pub const EraseFn = *const fn (Ulong, Ulong) callconv(.c) u32;
-pub const VerifyFn = *const fn (Ulong) callconv(.c) u32;
-pub const SysErrFn = *const fn (u32) callconv(.c) u32;
+pub const ReadFn = *const fn (?[*]Ulong, ?[*]Ulong, Ulong) u32;
+pub const WriteFn = *const fn (?[*]Ulong, ?[*]Ulong, Ulong) u32;
+pub const EraseFn = *const fn (Ulong, Ulong) u32;
+pub const VerifyFn = *const fn (Ulong) u32;
+pub const SysErrFn = *const fn (u32) u32;
 
 pub const LxNorFlash = extern struct {
     lx_nor_flash_state: Ulong = 0,
@@ -34,7 +34,7 @@ pub const LxNorFlash = extern struct {
 var ram_backing: [lx_nor_ram_total_words]Ulong = @splat(0);
 var ram_sector_buf: [lx_nor_sector_size]Ulong = @splat(0);
 
-fn ramRead(flash_address: ?[*]Ulong, destination: ?[*]Ulong, words: Ulong) callconv(.c) u32 {
+fn ramRead(flash_address: ?[*]Ulong, destination: ?[*]Ulong, words: Ulong) u32 {
     const src = flash_address orelse return lx_error;
     const dst = destination orelse return lx_error;
     for (0..words) |i| {
@@ -43,7 +43,7 @@ fn ramRead(flash_address: ?[*]Ulong, destination: ?[*]Ulong, words: Ulong) callc
     return lx_success;
 }
 
-fn ramWrite(flash_address: ?[*]Ulong, source: ?[*]Ulong, words: Ulong) callconv(.c) u32 {
+fn ramWrite(flash_address: ?[*]Ulong, source: ?[*]Ulong, words: Ulong) u32 {
     const dst = flash_address orelse return lx_error;
     const src = source orelse return lx_error;
     for (0..words) |i| {
@@ -52,7 +52,7 @@ fn ramWrite(flash_address: ?[*]Ulong, source: ?[*]Ulong, words: Ulong) callconv(
     return lx_success;
 }
 
-fn ramBlockErase(block: Ulong, _: Ulong) callconv(.c) u32 {
+fn ramBlockErase(block: Ulong, _: Ulong) u32 {
     if (block >= lx_nor_ram_total_blocks) return lx_error;
     const base: usize = @as(usize, block) * lx_nor_ram_words_per_block;
     for (0..lx_nor_ram_words_per_block) |i| {
@@ -61,7 +61,7 @@ fn ramBlockErase(block: Ulong, _: Ulong) callconv(.c) u32 {
     return lx_success;
 }
 
-fn ramBlockErasedVerify(block: Ulong) callconv(.c) u32 {
+fn ramBlockErasedVerify(block: Ulong) u32 {
     if (block >= lx_nor_ram_total_blocks) return lx_error;
     const base: usize = @as(usize, block) * lx_nor_ram_words_per_block;
     for (0..lx_nor_ram_words_per_block) |i| {
@@ -70,7 +70,7 @@ fn ramBlockErasedVerify(block: Ulong) callconv(.c) u32 {
     return lx_success;
 }
 
-pub fn lx_nor_ram_init(nor_flash: ?*LxNorFlash) callconv(.c) u32 {
+pub fn lx_nor_ram_init(nor_flash: ?*LxNorFlash) u32 {
     const nf = nor_flash orelse return lx_error;
     nf.lx_nor_flash_base_address = &ram_backing;
     nf.lx_nor_flash_total_blocks = lx_nor_ram_total_blocks;

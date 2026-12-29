@@ -92,8 +92,8 @@ const Ra8RsipConfig = extern struct {
 };
 
 const FwTlsTransport = extern struct {
-    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) Ra8Err = null,
-    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) Ra8Err = null,
+    send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) Ra8Err = null,
+    recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -135,7 +135,7 @@ inline fn _tx_initialize_kernel_enter() noreturn {
 inline fn _txe_thread_create(
     thread: *TX_THREAD,
     name: [*:0]u8,
-    entry: *const fn (u32) callconv(.c) void,
+    entry: *const fn (u32) void,
     input: u32,
     stack_start: *anyopaque,
     stack_size: u32,
@@ -152,7 +152,7 @@ const _nx_system_initialize = net_types._nx_system_initialize;
 inline fn _nxe_packet_pool_create(pool: *NX_PACKET_POOL, name: [*:0]u8, payload_size: u32, mem: *anyopaque, mem_size: u32, cb_size: u32) u32 {
     return net_types._nxe_packet_pool_create(@ptrCast(pool), name, payload_size, mem, mem_size, cb_size);
 }
-fn nx_ether_driver_ra8_eth(req: *NX_IP_DRIVER) callconv(.c) void {
+fn nx_ether_driver_ra8_eth(req: *NX_IP_DRIVER) void {
     net_types.nx_ether_driver_ra8_eth(@ptrCast(@alignCast(req)));
 }
 fn nx_ether_driver_ra8_eth_set_mac(mac: *const [6]u8) void {
@@ -164,7 +164,7 @@ inline fn _nxe_ip_create(
     ip_addr: u32,
     mask: u32,
     pool: *NX_PACKET_POOL,
-    driver: *const fn (*NX_IP_DRIVER) callconv(.c) void,
+    driver: *const fn (*NX_IP_DRIVER) void,
     mem: *anyopaque,
     mem_size: u32,
     prio: u32,
@@ -338,7 +338,7 @@ fn tlsTransportReset() void {
     rx_off = 0;
 }
 
-fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) Ra8Err {
+fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) Ra8Err {
     const out_sent = out_sent_opt orelse return invalid_arg;
     out_sent.* = 0;
     const buf = buf_opt orelse return ok;
@@ -364,7 +364,7 @@ fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_
     return ok;
 }
 
-fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_opt: ?*usize) callconv(.c) Ra8Err {
+fn tlsTransportRecv(_: ?*anyopaque, buf_opt: ?[*]u8, len: usize, out_received_opt: ?*usize) Ra8Err {
     const out_received = out_received_opt orelse return invalid_arg;
     out_received.* = 0;
     const buf = buf_opt orelse return ok;
@@ -494,7 +494,7 @@ fn demoRunTls() Ra8Err {
     return err;
 }
 
-fn demoThreadEntry(_: u32) callconv(.c) void {
+fn demoThreadEntry(_: u32) void {
     if (fw_tls_crypto_init() != PSA_SUCCESS) {
         demoPrint("[tls] fw_tls_crypto_init failed\r\n");
         return;

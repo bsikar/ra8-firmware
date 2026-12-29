@@ -115,7 +115,7 @@ fn usbOpen() u32 {
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn deviceWorker(_: u32) callconv(.c) void {
+fn deviceWorker(_: u32) void {
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true) != abi.ok) return;
     while (true) {
@@ -123,7 +123,7 @@ fn deviceWorker(_: u32) callconv(.c) void {
     }
 }
 
-fn hostWorker(_: u32) callconv(.c) void {
+fn hostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (host.hostPass() == abi.ok) break;

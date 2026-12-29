@@ -51,9 +51,9 @@ const Ra8NetCredentials = extern struct {
 };
 
 const Ra8NetProvisionUart = extern struct {
-    write: ?*const fn ([*]const u8, usize) callconv(.c) u16 = null,
-    read: ?*const fn ([*]u8, usize, *usize) callconv(.c) u16 = null,
-    wait_ms: ?*const fn (u32) callconv(.c) void = null,
+    write: ?*const fn ([*]const u8, usize) u16 = null,
+    read: ?*const fn ([*]u8, usize, *usize) u16 = null,
+    wait_ms: ?*const fn (u32) void = null,
 };
 
 const ra8_ok: u16 = 0;
@@ -76,13 +76,13 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-fn provisionConsoleWrite(data: [*]const u8, len: usize) callconv(.c) u16 {
+fn provisionConsoleWrite(data: [*]const u8, len: usize) u16 {
     return board.console.write(data[0..len]);
 }
-fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
+fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) u16 {
     return board.console.read(data[0..max_len], out_len);
 }
-fn provisionDelayMs(ms: u32) callconv(.c) void {
+fn provisionDelayMs(ms: u32) void {
     core_fw.time.delayMs(ms);
 }
 fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
@@ -263,7 +263,7 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
     return report(&res, joined);
 }
 
-fn workerEntry(thread_input: u32) callconv(.c) void {
+fn workerEntry(thread_input: u32) void {
     _ = thread_input;
     console.wifi_hal_puts("wifi_hal: port_init=");
     console.wifi_hal_puts(core_fw.err.toStr(init_err_val));

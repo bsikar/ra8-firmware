@@ -252,7 +252,7 @@ fn neighborId(dir: i32) i16 {
     return @intCast((app orelse return fw_app.none_index).id);
 }
 
-fn appOnInput(a: *fw_app.App, ev_raw: *const fw_app.WidgetEvent) callconv(.c) bool {
+fn appOnInput(a: *fw_app.App, ev_raw: *const fw_app.WidgetEvent) bool {
     const ev: *const fw_widget.types.Event = @ptrCast(@alignCast(ev_raw));
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return false));
     if (ev.kind == .button) {
@@ -266,7 +266,7 @@ fn appOnInput(a: *fw_app.App, ev_raw: *const fw_app.WidgetEvent) callconv(.c) bo
     return handled;
 }
 
-fn appRender(a: *const fw_app.App) callconv(.c) void {
+fn appRender(a: *const fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     var scratch: [box_cap]fw_widget.core.Box = undefined;
     const frame: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = fb_w, .h = fb_h };
@@ -278,12 +278,12 @@ fn appRender(a: *const fw_app.App) callconv(.c) void {
     _ = fw_widget.core.fw_widget_render_dirty(&st.widgets, w_count);
 }
 
-fn appEnter(a: *fw_app.App) callconv(.c) void {
+fn appEnter(a: *fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.enters += 1;
 }
 
-fn appLeave(a: *fw_app.App) callconv(.c) void {
+fn appLeave(a: *fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.leaves += 1;
 }

@@ -49,7 +49,7 @@ comptime {
 }
 
 var s_sup_entry: ?*const fn () void = null;
-fn supEntryTrampoline(_: ?*anyopaque) callconv(.c) void {
+fn supEntryTrampoline(_: ?*anyopaque) void {
     if (s_sup_entry) |f| f();
 }
 fn rtosMutexInit(m: *anyopaque, inherit: bool) u16 {

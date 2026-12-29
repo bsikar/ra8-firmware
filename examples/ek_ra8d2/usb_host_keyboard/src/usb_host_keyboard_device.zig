@@ -66,7 +66,7 @@ fn pinConfigured() void {
     abi.markDeviceConfigured();
 }
 
-fn hidActivate(inst: ?*anyopaque) callconv(.c) void {
+fn hidActivate(inst: ?*anyopaque) void {
     const cls_val: *volatile ?*anyopaque = &hid_class;
     cls_val.* = inst;
     pinConfigured();
@@ -75,12 +75,12 @@ fn hidActivate(inst: ?*anyopaque) callconv(.c) void {
     }
 }
 
-fn hidDeactivate(_: ?*anyopaque) callconv(.c) void {
+fn hidDeactivate(_: ?*anyopaque) void {
     const cls_val: *volatile ?*anyopaque = &hid_class;
     cls_val.* = null;
 }
 
-fn hidGetCallback(_: ?*anyopaque, ev: *abi.HidEvent) callconv(.c) u32 {
+fn hidGetCallback(_: ?*anyopaque, ev: *abi.HidEvent) u32 {
     ev.length = abi.hid_report_len;
     ev.report_id = 0;
     ev.report_type = abi.ux_hid_report_type_input;
@@ -163,7 +163,7 @@ fn sendIter(seq: *u32) void {
     _ = tx_rt._tx_thread_sleep(1);
 }
 
-fn deviceWorker(_: u32) callconv(.c) void {
+fn deviceWorker(_: u32) void {
     const err_val: *volatile u32 = &dbg_dev_err;
     const step: *volatile u32 = &dbg_dev_step;
     var e = hidUsbOpen();

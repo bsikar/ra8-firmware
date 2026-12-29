@@ -33,8 +33,8 @@ const FsBackend = extern struct { raw: [5]u32 = @splat(0) };
 const FsFormatOpts = extern struct { type: u8 = 0, label: ?[*:0]const u8 = null, sectors_per_cluster: u8 = 0 };
 const FsStat = extern struct { raw: [7]u64 = @splat(0) };
 const FsLock = extern struct {
-    acquire: *const fn (?*anyopaque) callconv(.c) void,
-    release: *const fn (?*anyopaque) callconv(.c) void,
+    acquire: ?*const fn (?*anyopaque) void = null,
+    release: ?*const fn (?*anyopaque) void = null,
     ctx: ?*anyopaque,
 };
 
@@ -72,23 +72,23 @@ inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32
     return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
 }
 const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
-inline fn ra8_fs_listdir(handle: ?*anyopaque, path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+inline fn ra8_fs_listdir(handle: ?*anyopaque, path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
     return fs.abi.ra8_fs_listdir(handle, path, cb, ctx);
 }
 const ra8_fs_unlink = fs.abi.ra8_fs_unlink;
 inline fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) u16 {
     return lx_fs.lx_fs_backend_bind(@ptrCast(nor_flash), @ptrCast(out));
 }
-fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32 {
+fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) u32 {
     return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
 }
 inline fn fw_wl_nor_initialize() u32 {
     return wl_nor.fw_wl_nor_initialize();
 }
-inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) u32 {
+inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32, info: ?*anyopaque) u32 {
     return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(&init_fn), info);
 }
-inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) u32 {
+inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32) u32 {
     return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
 }
 inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
@@ -115,13 +115,13 @@ fn demoPrint(s: []const u8) void {
     _ = ra8_board_uart_console_write(s.ptr, s.len);
 }
 
-fn fsLockAcquire(ctx: ?*anyopaque) callconv(.c) void {
+fn fsLockAcquire(ctx: ?*anyopaque) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = tx_rt._tx_mutex_get(@ptrCast(@alignCast(m)), TX_WAIT_FOREVER);
 }
 
-fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
+fn fsLockRelease(ctx: ?*anyopaque) void {
     const raw = ctx orelse return;
     const m: *TxMutex = @ptrCast(@alignCast(raw));
     _ = tx_rt._tx_mutex_put(@ptrCast(@alignCast(m)));
@@ -184,7 +184,7 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
     return ok and off == expected.len;
 }
 
-fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;
@@ -224,7 +224,7 @@ fn fileOps(mount: ?*anyopaque) void {
     demoPrint("[fs] ospi FAT roundtrip ok\r\n");
 }
 
-fn threadEntry(thread_input: u32) callconv(.c) void {
+fn threadEntry(thread_input: u32) void {
     _ = thread_input;
     demoPrint("[fs] formatting + opening LevelX on OSPI flash\r\n");
     if (!lxOpen()) return;

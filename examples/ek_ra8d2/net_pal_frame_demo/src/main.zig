@@ -43,7 +43,7 @@ const IoStream = io.Stream;
 
 const NetPalMac = net_pal.Mac;
 
-const NetPalEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+const NetPalEventFn = ?*const fn (?*anyopaque, u32) void;
 
 const npf_mac_a = NetPalMac{ .bytes = .{ 0x02, 0x00, 0x5E, 0x10, 0x20, 0x30 } };
 const npf_mac_b = NetPalMac{ .bytes = .{ 0x02, 0x00, 0x5E, 0xAA, 0xBB, 0xCC } };
@@ -73,7 +73,7 @@ fn match(lhs: [*]const u8, rhs: [*]const u8, len: usize) bool {
     return true;
 }
 
-fn onEvent(ctx: ?*anyopaque, event_mask: u32) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, event_mask: u32) void {
     @as(*volatile ?*anyopaque, @ptrCast(&event_ctx)).* = ctx;
     const m = @as(*volatile u32, @ptrCast(&event_mask_state));
     m.* = m.* | event_mask;

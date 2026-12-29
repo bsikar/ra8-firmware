@@ -106,7 +106,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: *const fn (?*anyopaque) callconv(.c) u32,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -126,9 +126,9 @@ const Ra8UsbDeviceOpenCfg = extern struct {
 };
 
 const UxSlaveClassCdcAcmParameter = extern struct {
-    instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    parameter_change: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    instance_activate: ?*const fn (?*anyopaque) void = null,
+    instance_deactivate: ?*const fn (?*anyopaque) void = null,
+    parameter_change: ?*const fn (?*anyopaque) void = null,
 };
 
 comptime {
@@ -151,7 +151,7 @@ fn _tx_time_get() u32 {
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,
-    entry_function: *const fn (u32) callconv(.c) void,
+    entry_function: *const fn (u32) void,
     entry_input: u32,
     stack_start: *anyopaque,
     stack_size: u32,
@@ -167,7 +167,7 @@ inline fn _txe_thread_create(
 fn ux_device_port_stack_ops() *const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops());
 }
-fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) u32 {
     return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
 }
 const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
@@ -214,7 +214,7 @@ var ns_string_framework_len: u32 = 0;
 var ns_language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var ns_language_id_framework_len: u32 = 0;
 
-fn ns_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn ns_cdc_acm_entry(command: ?*anyopaque) u32 {
     return _ux_device_class_cdc_acm_entry(command);
 }
 
@@ -249,7 +249,7 @@ fn nsUsbBuildFrameworks() u16 {
     return core.err.ok;
 }
 
-fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn ns_cdc_activate(cdc_instance: ?*anyopaque) void {
     ns_cdc_acm = cdc_instance;
     if (usb_rt.system.slave()) |slave| {
         slave.ux_system_slave_device.ux_slave_device_state = ux_device_configured_val;
@@ -259,7 +259,7 @@ fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
     cfg_p.* += 1;
 }
 
-fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) void {
     _ = cdc_instance;
     ns_cdc_acm = null;
 }
@@ -297,7 +297,7 @@ fn nsUsbOpen() u16 {
     return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
-fn ns_usb_worker(arg: u32) callconv(.c) void {
+fn ns_usb_worker(arg: u32) void {
     _ = arg;
     const state_p: *volatile u32 = &g_tz_usb_state;
     const intsts_p: *volatile u32 = &g_tz_usb_intsts_or;

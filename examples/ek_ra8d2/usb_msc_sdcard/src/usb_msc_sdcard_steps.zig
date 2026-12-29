@@ -109,7 +109,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: ?[*:0]const u8 = null,
-    entry: ?*const fn (?*anyopaque) callconv(.c) u32 = null,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -140,17 +140,17 @@ const UxSlaveClassStorageLun = extern struct {
     ux_slave_class_storage_last_session_state: u32 = 0,
     ux_slave_class_storage_prevent_medium_removal: u32 = 0,
     ux_slave_class_storage_medium_loaded_status: u32 = 0,
-    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) callconv(.c) u32 = null,
-    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, u32, u32, *u32) callconv(.c) u32 = null,
+    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) u32 = null,
+    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
     ux_slave_class_storage_media_notification: ?*const anyopaque = null,
     ux_slave_class_storage_media_start_stop: ?*const anyopaque = null,
 };
 
 const UxSlaveClassStorageParameter = extern struct {
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) callconv(.c) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
+    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
     ux_slave_class_storage_parameter_number_lun: u32 = 0,
     ux_slave_class_storage_parameter_lun: [1]UxSlaveClassStorageLun = .{.{}},
     ux_slave_class_storage_parameter_vendor_id: ?[*:0]const u8 = null,
@@ -171,7 +171,7 @@ const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
 fn ux_device_port_stack_ops() *const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops());
 }
-fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_storage_entry(command: ?*anyopaque) u32 {
     return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
 }
 inline fn _tx_thread_sleep(timer_ticks: u32) u32 {
@@ -223,7 +223,7 @@ fn senseStatus(key: u8, asc: u8, ascq: u8) u32 {
     return @as(u32, key) | (@as(u32, asc) << 8) | (@as(u32, ascq) << 16);
 }
 
-fn uxDevicePortStorageEntry(command: ?*anyopaque) callconv(.c) u32 {
+fn uxDevicePortStorageEntry(command: ?*anyopaque) u32 {
     return _ux_device_class_storage_entry(command);
 }
 
@@ -265,7 +265,7 @@ fn sdmscMscRead(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = .{ storage, lun };
     dbg_read_calls +%= 1;
     const total: *volatile u32 = &s_usb_msc_sdcard_blocks;
@@ -292,7 +292,7 @@ fn sdmscMscWrite(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = .{ storage, lun };
     dbg_write_calls +%= 1;
     const total: *volatile u32 = &s_usb_msc_sdcard_blocks;
@@ -317,7 +317,7 @@ fn sdmscMscStatus(
     lun: u32,
     media_id: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = .{ storage, lun, media_id };
     media_status.* = 0;
     return UX_SUCCESS;
@@ -377,7 +377,7 @@ fn sdmscPrintReady() u16 {
     return console.sdmsc_print(" blocks)\r\n");
 }
 
-pub fn sdmsc_device_worker(arg: u32) callconv(.c) void {
+pub fn sdmsc_device_worker(arg: u32) void {
     _ = arg;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     if (total.* == 0) {

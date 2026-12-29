@@ -132,7 +132,7 @@ const Ra8UsbDeviceFrameworks = extern struct {
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
-    entry: *const fn (?*anyopaque) callconv(.c) u32,
+    entry: ?*const fn (?*anyopaque) u32 = null,
 };
 
 const Ra8UsbDeviceOpenCfg = extern struct {
@@ -158,10 +158,10 @@ const UxStorageLun = extern struct {
     removable_flag: u32 = 0,
     read_only_flag: u32 = 0,
     _pad14: [24]u8 = @splat(0),
-    media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
-    media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) callconv(.c) u32 = null,
+    media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
     _pad34: [4]u8 = @splat(0),
-    media_status: ?*const fn (?*anyopaque, u32, u32, *u32) callconv(.c) u32 = null,
+    media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
     _pad3c: [8]u8 = @splat(0),
 };
 
@@ -198,7 +198,7 @@ const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
 inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,
-    entry_function: *const fn (u32) callconv(.c) void,
+    entry_function: *const fn (u32) void,
     entry_input: u32,
     stack_start: *anyopaque,
     stack_size: u32,
@@ -214,7 +214,7 @@ inline fn _txe_thread_create(
 fn ux_device_port_stack_ops() *const anyopaque {
     return @ptrCast(ux_dcd.ux_device_port_stack_ops());
 }
-fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn _ux_device_class_storage_entry(command: ?*anyopaque) u32 {
     return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
 }
 const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
@@ -267,7 +267,7 @@ var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
 
-fn wlun_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn wlun_storage_entry(command: ?*anyopaque) u32 {
     return _ux_device_class_storage_entry(command);
 }
 
@@ -318,7 +318,7 @@ fn wlun_msc_read(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = storage;
     _ = lun;
     const rc: *volatile u32 = &s_dbg_read_calls;
@@ -342,7 +342,7 @@ fn wlun_msc_write(
     number_blocks: u32,
     lba: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = storage;
     _ = lun;
     const wc: *volatile u32 = &s_dbg_write_calls;
@@ -366,7 +366,7 @@ fn wlun_msc_status(
     lun: u32,
     media_id: u32,
     media_status: *u32,
-) callconv(.c) u32 {
+) u32 {
     _ = storage;
     _ = lun;
     _ = media_id;
@@ -425,7 +425,7 @@ fn wlunUsbOpen() u16 {
     return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
-fn wlun_device_worker(arg: u32) callconv(.c) void {
+fn wlun_device_worker(arg: u32) void {
     _ = arg;
     var e = wlunUsbOpen();
     if (e != core.err.ok) {

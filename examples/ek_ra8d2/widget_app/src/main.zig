@@ -83,7 +83,7 @@ fn stateInit(st: *WaAppState, color: u32) void {
     st.widgets[1] = .{ .vt = &fill_vt, .ctx = &st.content_fill, .flex = 1, .visible = true };
 }
 
-fn appRender(a: *const fw_app.App) callconv(.c) void {
+fn appRender(a: *const fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     var scratch: [4]fw_widget.core.Box = undefined;
     const frame: fw_widget.types.Rect = .{ .x = 0, .y = 0, .w = wa_fb_w, .h = wa_fb_h };
@@ -94,12 +94,12 @@ fn appRender(a: *const fw_app.App) callconv(.c) void {
     _ = fw_widget.core.fw_widget_render_dirty(&st.widgets, 2);
 }
 
-fn appEnter(a: *fw_app.App) callconv(.c) void {
+fn appEnter(a: *fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.enters += 1;
 }
 
-fn appLeave(a: *fw_app.App) callconv(.c) void {
+fn appLeave(a: *fw_app.App) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     st.leaves += 1;
 }

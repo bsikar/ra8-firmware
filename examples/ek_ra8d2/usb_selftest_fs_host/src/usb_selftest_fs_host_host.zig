@@ -223,7 +223,7 @@ fn hostPass() u32 {
     return abi.ok;
 }
 
-pub fn selftestHostWorker(_: u32) callconv(.c) void {
+pub fn selftestHostWorker(_: u32) void {
     _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;

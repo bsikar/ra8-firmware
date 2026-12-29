@@ -46,14 +46,14 @@ const Ra8WifiStatus = extern struct {
 pub const Ra8WifiCfg = extern struct {
     backend: ?*const anyopaque = null,
     backend_ctx: ?*anyopaque = null,
-    ip_bind: ?*const fn (?*anyopaque, *const Ra8WifiMac, *Ra8WifiLease) callconv(.c) u16 = null,
+    ip_bind: ?*const fn (?*anyopaque, *const Ra8WifiMac, *Ra8WifiLease) u16 = null,
     ip_ctx: ?*anyopaque = null,
 };
 
 pub const Ra8Wifi = extern struct {
     backend: ?*const anyopaque = null,
     backend_ctx: ?*anyopaque = null,
-    ip_bind: ?*const fn (?*anyopaque, *const Ra8WifiMac, *Ra8WifiLease) callconv(.c) u16 = null,
+    ip_bind: ?*const fn (?*anyopaque, *const Ra8WifiMac, *Ra8WifiLease) u16 = null,
     ip_ctx: ?*anyopaque = null,
     mac: Ra8WifiMac = .{},
     lease: Ra8WifiLease = .{},

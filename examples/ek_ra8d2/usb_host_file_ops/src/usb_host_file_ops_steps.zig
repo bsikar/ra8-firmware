@@ -149,7 +149,7 @@ pub fn mountVolume(out_mount: *?*Ra8FsMount) u16 {
     return print("\n");
 }
 
-fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listdirCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     const c: *ListdirCtx = @ptrCast(@alignCast(ctx orelse return));
     const name_slice = std.mem.sliceTo(name, 0);
     c.count +%= 1;

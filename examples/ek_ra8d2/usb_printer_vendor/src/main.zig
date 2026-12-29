@@ -71,8 +71,8 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u16;
-const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u16;
+const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
+const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
     return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
@@ -203,7 +203,7 @@ fn demoPuts(s: []const u8) void {
     _ = ra8_board_uart_console_write(s.ptr, s.len);
 }
 
-fn demoPrinterSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) callconv(.c) u16 {
+fn demoPrinterSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) u16 {
     _ = ctx;
     const setup = setup_opt orelse return null_ptr;
     if (setup.b_request == pv_pprn_get_port_status) {
@@ -219,7 +219,7 @@ fn demoPrinterSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) callconv(.
     return ok;
 }
 
-fn demoVendorSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) callconv(.c) u16 {
+fn demoVendorSetup(ctx: ?*anyopaque, setup_opt: ?*const Ra8UsbSetup) u16 {
     _ = ctx;
     if (setup_opt == null) return null_ptr;
     return ok;

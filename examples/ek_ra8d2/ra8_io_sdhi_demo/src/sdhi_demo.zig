@@ -53,7 +53,7 @@ const ListdirCb = *const fn (
     attr: u8,
     size: u64,
     ctx: ?*anyopaque,
-) callconv(.c) void;
+) void;
 
 const ra8_board_uart_console_write = board.abi.ra8_board_uart_console_write;
 inline fn ra8_io_vfs_init() i32 {
@@ -136,7 +136,7 @@ fn listdirEntryCb(
     attr: u8,
     size: u64,
     ctx: ?*anyopaque,
-) callconv(.c) void {
+) void {
     _ = ctx;
     // Skip FAT volume-label metadata entries (ATTR_VOLUME_ID = 0x08).
     if ((attr & fs_attr_volume_id) != 0) return;

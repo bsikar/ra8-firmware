@@ -55,7 +55,7 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
+fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) u32 {
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
@@ -72,7 +72,7 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     return abi.ux_success;
 }
 
-fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
+fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) u32 {
     @as(*volatile u32, &dbg_write_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
@@ -90,7 +90,7 @@ fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba
     return abi.ux_success;
 }
 
-fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) callconv(.c) u32 {
+fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
     return abi.ux_success;
 }
@@ -160,7 +160,7 @@ fn usbOpen() u32 {
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn ospirwDeviceWorker(_: u32) callconv(.c) void {
+fn ospirwDeviceWorker(_: u32) void {
     if (ospi_dev.ospiProvision() != abi.ra8_ok_u16) return;
     var e = usbOpen();
     if (e != abi.ok) {

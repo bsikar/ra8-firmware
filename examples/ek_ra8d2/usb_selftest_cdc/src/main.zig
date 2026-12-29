@@ -64,13 +64,13 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn cdcActivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn cdcActivate(cdc_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_state).* = cdc_instance;
     abi.markDeviceConfigured();
     _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
 }
 
-fn cdcDeactivate(_: ?*anyopaque) callconv(.c) void {
+fn cdcDeactivate(_: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_state).* = null;
 }
 
@@ -135,7 +135,7 @@ fn echoIter(cdc: ?*anyopaque) void {
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
 }
 
-fn cdcDeviceWorker(_: u32) callconv(.c) void {
+fn cdcDeviceWorker(_: u32) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;

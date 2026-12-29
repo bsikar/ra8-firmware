@@ -67,17 +67,17 @@ export fn SysTick_Handler() callconv(.c) void {
     }
 }
 
-fn hidActivate(hid_instance: ?*anyopaque) callconv(.c) void {
+fn hidActivate(hid_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &hid_class).* = hid_instance;
     abi.markDeviceConfigured();
     _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&hid_active_sem)));
 }
 
-fn hidDeactivate(_: ?*anyopaque) callconv(.c) void {
+fn hidDeactivate(_: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &hid_class).* = null;
 }
 
-fn hidGetCallback(_: ?*anyopaque, hid_event: *abi.HidEvent) callconv(.c) u32 {
+fn hidGetCallback(_: ?*anyopaque, hid_event: *abi.HidEvent) u32 {
     hid_event.length = abi.hid_report_len;
     hid_event.report_id = 0;
     hid_event.report_type = abi.ux_hid_report_type_input;
@@ -158,7 +158,7 @@ fn sendIter(hid: ?*anyopaque, seq: *u32) void {
     _ = tx_rt._tx_thread_sleep(1);
 }
 
-fn hidDeviceWorker(_: u32) callconv(.c) void {
+fn hidDeviceWorker(_: u32) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;

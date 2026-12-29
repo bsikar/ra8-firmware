@@ -46,8 +46,8 @@ const SciCfg = extern struct {
     pclk_hz: u32 = 0,
 };
 
-const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
-const SciRxFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
+const IsrHandler = ?*const fn (?*anyopaque) void;
+const SciRxFn = ?*const fn (?*anyopaque, u8) void;
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
     return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
@@ -85,19 +85,19 @@ fn panicHalt() noreturn {
     }
 }
 
-fn rxiIsr(_: ?*anyopaque) callconv(.c) void {
+fn rxiIsr(_: ?*anyopaque) void {
     ra8_sci_dispatch_rxi(uart_irq_sci_chan);
 }
 
-fn txiIsr(_: ?*anyopaque) callconv(.c) void {
+fn txiIsr(_: ?*anyopaque) void {
     ra8_sci_dispatch_txi(uart_irq_sci_chan);
 }
 
-fn teiIsr(_: ?*anyopaque) callconv(.c) void {
+fn teiIsr(_: ?*anyopaque) void {
     ra8_sci_dispatch_eri(uart_irq_sci_chan);
 }
 
-fn rxCb(_: ?*anyopaque, byte: u8) callconv(.c) void {
+fn rxCb(_: ?*anyopaque, byte: u8) void {
     const p: *volatile u32 = &g_uart_irq_echoes;
     p.* += 1;
     _ = ra8_board_led_toggle(ra8_board_led1);
