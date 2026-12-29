@@ -3,13 +3,13 @@
 //!
 //! Pure-Zig interface facade for `fw_uart`: the `fw_uart` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_uart_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_uart_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. UART indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
 //! `err_not_found` for one it does not carry. The line description is
 //! the one thing the membrane refuses on its own account: a zero baud is not
-//! a baud rate, and a zeroed `fw_uart_config_t` is the shape a caller gets by
+//! a baud rate, and a zeroed `fw_uart_config` is the shape a caller gets by
 //! forgetting to fill one in.
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_uart_data_bits_t`, `uint8_t`-backed as the header declares it.
+/// `fw_uart_data_bits`, `u8`-backed as the header declares it.
 pub const DataBits = struct {
     pub const none: u8 = 0;
     pub const seven: u8 = 1;
@@ -25,7 +25,7 @@ pub const DataBits = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_uart_parity_t`, `uint8_t`-backed as the header declares it.
+/// `fw_uart_parity`, `u8`-backed as the header declares it.
 pub const Parity = struct {
     pub const none: u8 = 0;
     pub const even: u8 = 1;
@@ -33,7 +33,7 @@ pub const Parity = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_uart_stop_bits_t`, `uint8_t`-backed as the header declares it.
+/// `fw_uart_stop_bits`, `u8`-backed as the header declares it.
 pub const StopBits = struct {
     pub const none: u8 = 0;
     pub const one: u8 = 1;
@@ -41,7 +41,7 @@ pub const StopBits = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_uart_config_t`: baud, width, parity and stop bits.
+/// Baud, width, parity and stop bits.
 pub const Config = extern struct {
     baud: u32 = 0,
     data_bits: u8 = 0,
@@ -49,14 +49,14 @@ pub const Config = extern struct {
     stop_bits: u8 = 0,
 };
 
-/// `fw_uart_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) Err,
     read: ?*const fn (?*anyopaque, u8, ?[*]u8, usize, ?*usize) Err,
 };
 
-/// `fw_uart_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Uart = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
@@ -64,7 +64,7 @@ pub const Uart = extern struct {
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C
-// uint32_t/uint8_t and C bool; both are load-bearing for the layouts above.
+// u32/u8 and C bool; both are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(Config) == 8);
     std.debug.assert(@sizeOf(bool) == 1);

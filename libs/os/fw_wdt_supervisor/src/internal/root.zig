@@ -9,9 +9,9 @@
 
 const std = @import("std");
 
-/// Max simultaneously registered threads (`k_ra8_wdt_sup_max_threads`).
+/// Max simultaneously registered threads.
 pub const max_threads: u8 = 8;
-/// Max bytes, NUL included, kept for a thread name (`k_ra8_wdt_sup_name_max`).
+/// Max bytes, NUL included, kept for a thread name.
 pub const name_max: usize = 16;
 /// Sentinel written to `*out_handle` on a failed registration.
 pub const handle_invalid: u8 = 0xFF;

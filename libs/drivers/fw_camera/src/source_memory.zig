@@ -10,7 +10,7 @@ pub const abi = @import("camera_abi_types");
 const core = abi.core;
 const err = abi.err;
 
-/// `fw_camera_source_memory_state_t`: the borrowed fixed frame.
+/// The borrowed fixed frame.
 pub const State = extern struct {
     frame: core.Frame = .{},
 };

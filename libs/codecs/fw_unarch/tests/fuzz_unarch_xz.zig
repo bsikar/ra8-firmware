@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fuzz test for the bounded XZ decoder wrapper (`fuzz_unarch_xz.c`).
+//! Fuzz test for the bounded XZ decoder wrapper.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

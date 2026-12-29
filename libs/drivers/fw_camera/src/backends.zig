@@ -364,7 +364,7 @@ test "jpeg encode: a zero-byte encode result fails the facade's output check" {
     try std.testing.expect(out.data == null);
 }
 
-test "jpeg cfg translation: every fault has its ra8_err_t" {
+test "jpeg cfg translation: every fault has its status code" {
     try std.testing.expectEqual(err.ok, jpeg_sw.cfgErr(.ok));
     try std.testing.expectEqual(err.null_ptr, jpeg_sw.cfgErr(.null_workspace));
     try std.testing.expectEqual(err.invalid_arg, jpeg_sw.cfgErr(.quality_below_min));

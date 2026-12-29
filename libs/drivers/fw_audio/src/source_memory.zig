@@ -10,7 +10,7 @@ const std = @import("std");
 pub const abi = @import("fw_audio.zig");
 pub const core = abi.core;
 
-/// `fw_audio_source_memory_state_t`: the borrowed fixture, nothing else.
+/// The borrowed fixture, nothing else.
 pub const MemoryState = extern struct {
     frame: abi.Frame = .{},
 };
@@ -533,7 +533,7 @@ fn fixtureInfo() abi.Info {
 }
 
 /// Injectable backend that reaches every facade failure path, the same shape
-/// the C suite's `t_audio_fake_t` uses.
+/// the fake audio source uses.
 const Fake = struct {
     info_status: u16 = 0,
     capture_status: u16 = 0,

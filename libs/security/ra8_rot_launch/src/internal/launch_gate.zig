@@ -4,7 +4,7 @@
 //! The default-deny rule the launch gate rests on, in one place so it cannot
 //! drift between the gates that use it.
 
-/// `ra8_err_t` success. The type is a C23 `enum : uint16_t`, so this is the
+/// `ra8_err` success. The type is a C23 `enum : u16`, so this is the
 /// ABI value.
 pub const ok: u16 = 0;
 
@@ -29,7 +29,7 @@ pub fn floorPolicyForLaunch(is_trial: bool) FloorPolicy {
     return if (is_trial) .verify_no_commit else .verify_and_commit;
 }
 
-/// Fixed DFU slot and trailer geometry shared with `ra8_dfu.h` and `ra8_dfu_decrypt.h`.
+/// Fixed DFU slot and trailer geometry shared with `ra8_dfu` and `ra8_rot`.
 pub const Layout = struct {
     pub const slot_img_max: u32 = 0x0006_EFE0;
     pub const envelope_bytes: u32 = 148;

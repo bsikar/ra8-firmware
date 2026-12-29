@@ -400,7 +400,7 @@ pub const SciPins = core.SciPins;
 pub const SciSpiCfg = core.SciSpiCfg;
 pub const FsBackend = core.FsBackend;
 
-/// `ra8_pin_interface_t`, whole
+/// `ra8_pin_interface`, whole
 /// vtable in declaration order so the layout matches what the C side hands
 /// back through the pointer.
 const PinInterface = extern struct {

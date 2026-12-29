@@ -8,7 +8,7 @@
 
 const std = @import("std");
 
-// Limits (mirror ra8_usb_pal_limits_t and the private ring dimensions)
+// Limits (mirror ra8_usb_pal_limits and the private ring dimensions)
 
 pub const ep_max: u8 = 10;
 pub const ep0_max_packet: u16 = 64;

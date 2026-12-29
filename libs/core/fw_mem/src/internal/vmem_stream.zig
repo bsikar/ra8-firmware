@@ -24,13 +24,13 @@ const vmem = @import("vmem.zig");
 const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
-/// The page cache this adapter streams over. One mirror of `fw_vmem_t` and
-/// `fw_vmem_cfg_t` exists, in `vmem.zig`, and this is it: a second copy here
+/// The page cache this adapter streams over. One mirror of `fw_vmem` and
+/// `fw_vmem_cfg` exists, in `vmem.zig`, and this is it: a second copy here
 /// would be free to drift from the header the first one tracks. Only
 /// `cfg.frame_bytes` is read, at bind time.
 const Cfg = vmem.Cfg;
 const Vmem = vmem.State;
-/// `fw_vmem_stream_t`, field for field.
+/// `fw_vmem_stream`, field for field.
 pub const Stream = extern struct {
     vm: ?*Vmem = null,
     object_id: u32 = 0,

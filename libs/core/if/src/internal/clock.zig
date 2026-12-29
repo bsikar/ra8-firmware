@@ -3,7 +3,7 @@
 //!
 //! Pure-Zig interface facade for `fw_clock`: the `fw_clock` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_clock_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_clock_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, call the binding, and refuse a binding answer that cannot be true.
 //!
@@ -22,33 +22,33 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_clock_module_kind_t`, `uint8_t`-backed as the header declares it.
+/// `fw_clock_module_kind`, `u8`-backed as the header declares it.
 pub const ModuleKind = struct {
     pub const none: u8 = 0;
     pub const count: u8 = 20;
 };
 
-/// `fw_clock_module_t`: which block a request is about.
+/// Which block a request is about.
 pub const Module = extern struct {
     kind: u8 = 0,
     index: u8 = 0,
 };
 
-/// `fw_clock_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     rate_for: ?*const fn (?*anyopaque, Module, ?*u32) Err,
     set_gate: ?*const fn (?*anyopaque, Module, bool) Err,
     has_module: ?*const fn (?*anyopaque, Module, ?*bool) Err,
 };
 
-/// `fw_clock_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Clock = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,
 };
 
-// The header pins the enum to uint8_t and the handle to a plain C bool; both
+// The header pins the enum to u8 and the handle to a plain C bool; both
 // are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(Module) == 2);
@@ -58,7 +58,7 @@ comptime {
 /// Whether a module names a kind this contract enumerates.
 ///
 /// `module_none` is rejected along with anything past the last
-/// enumerator: a zeroed `fw_clock_module_t` is the shape a caller gets by
+/// enumerator: a zeroed `fw_clock_module` is the shape a caller gets by
 /// forgetting to fill one in, and answering it would hide that mistake. The
 /// index is not range-checked here: how many instances exist is a board fact,
 /// so `has_module` owns it.

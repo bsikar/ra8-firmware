@@ -43,7 +43,7 @@ fn tta(addr: u32) u32 {
 /// RA8_NSC_CHECK_NS_RANGE_R on each buffer the backend touches: the
 /// two-run message struct itself, both signed runs it names, the
 /// 64-byte signature and the 32-byte public key. A range that is not
-/// Non-Secure-readable refuses with k_ra8_err_invalid_arg before the
+/// Non-Secure-readable refuses with invalid_arg before the
 /// backend runs.
 // Permanent TrustZone CMSE NSC entry body called from `.gnu.sgstubs` SG veneer below.
 export fn ra8_nsc_appimg_ed25519_verify_body(

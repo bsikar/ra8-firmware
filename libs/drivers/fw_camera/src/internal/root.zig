@@ -9,7 +9,7 @@
 
 const std = @import("std");
 
-/// `fw_camera_format_t` values. Kept as raw bytes rather than a Zig enum: the
+/// `fw_camera_format` values. Kept as raw bytes rather than a Zig enum: the
 /// format arrives inside a caller-built descriptor, so an out-of-range byte
 /// must stay rejectable instead of being undefined (the same rule the
 /// `fw_batt`, `ra8_mpu` and `fw_lsm6dso` ports follow for enum-by-value).
@@ -19,13 +19,13 @@ pub const format = struct {
     pub const jpeg: u8 = 2;
 };
 
-/// `fw_camera_buffer_t`: caller-owned writable byte span.
+/// Caller-owned writable byte span.
 pub const Buffer = extern struct {
     data: ?[*]u8 = null,
     capacity: u32 = 0,
 };
 
-/// `fw_camera_frame_t`: immutable view of one captured or encoded image.
+/// Immutable view of one captured or encoded image.
 pub const Frame = extern struct {
     data: ?[*]const u8 = null,
     bytes: u32 = 0,
@@ -35,7 +35,7 @@ pub const Frame = extern struct {
     format: u8 = 0,
 };
 
-/// `fw_camera_source_info_t`: native geometry plus the worst-case capture bound.
+/// Native geometry plus the worst-case capture bound.
 pub const Info = extern struct {
     frame_bytes_max: u32 = 0,
     stride_bytes: u32 = 0,
@@ -69,7 +69,7 @@ comptime {
 }
 
 /// Outcome of the packed-row-size lookup. The two rejections share one
-/// `ra8_err_t` in the C, but stay separate here so each is independently
+/// `ra8_err` in the C, but stay separate here so each is independently
 /// reachable in a test.
 const RowBytes = union(enum) {
     bytes: u32,
@@ -284,7 +284,7 @@ fn ycbcrToRgb(y: u8, cb: u8, cr: u8) [3]u8 {
 
 /// Byte offset of one packed RGB888 pixel.
 ///
-/// Wrapping arithmetic throughout, because the C's `uint32_t` address maths
+/// Wrapping arithmetic throughout, because the C's `u32` address maths
 /// wraps and a validated frame is what keeps it in range; plain Zig operators
 /// would panic instead of reproducing that.
 fn rgbOffset(stride_bytes: u32, x: u32, y: u32) u32 {

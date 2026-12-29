@@ -13,7 +13,7 @@ const io = @import("unarch_io.zig");
 const fields = @import("unarch_tar_fields.zig");
 const core_err = fw_core.err;
 
-// ---- unarch_tar_dims_t (unarch_tar, C23 enum : uint16_t) ------------
+// ---- Tar dimensions (u16) --------------------------------------
 
 const tar_block: usize = 512;
 const tar_meta_max: u32 = 4;
@@ -48,7 +48,7 @@ pub const UnarchTarEntry = struct {
     is_dir: u8 = 0,
 };
 
-/// tar_meta_t: overrides accumulated over one member's pax / GNU prelude.
+/// Overrides accumulated over one member's pax / GNU prelude.
 const Meta = struct {
     name_buf: []u8 = &.{},
     name_len: u16 = 0,

@@ -15,7 +15,7 @@ pub const max_retries_limit: u8 = 16;
 pub const max_backoff_shift: u8 = 10;
 pub const nv_crc_prefix_bytes: usize = 84;
 
-/// `fw_reconcile_state_t`.
+/// ABI type `OverallState`.
 pub const OverallState = enum(u8) {
     idle = 0,
     converged = 1,
@@ -33,7 +33,7 @@ pub const OverallState = enum(u8) {
     }
 };
 
-/// `fw_reconcile_target_status_t`.
+/// ABI type `TargetStatus`.
 pub const TargetStatus = enum(u8) {
     idle = 0,
     converged = 1,
@@ -51,7 +51,7 @@ pub const TargetStatus = enum(u8) {
     }
 };
 
-/// `fw_reconcile_policy_t` (12 bytes).
+/// `fw_reconcile_policy` (12 bytes).
 pub const Policy = extern struct {
     base_backoff_ms: u32,
     max_backoff_ms: u32,
@@ -61,7 +61,7 @@ pub const Policy = extern struct {
     reserved0: u8,
 };
 
-/// `fw_reconcile_target_nv_t` (16 bytes).
+/// `fw_reconcile_target_nv` (16 bytes).
 pub const TargetNv = extern struct {
     target: u32 = 0,
     desired_version: u32 = 0,
@@ -71,7 +71,7 @@ pub const TargetNv = extern struct {
     reserved0: u16 = 0,
 };
 
-/// `fw_reconcile_nv_state_t` (88 bytes).
+/// `fw_reconcile_nv_state` (88 bytes).
 pub const NvState = extern struct {
     magic: u32 = 0,
     format_version: u16 = 0,
@@ -85,7 +85,7 @@ pub const NvState = extern struct {
     crc32: u32 = 0,
 };
 
-/// `fw_reconcile_report_t` (28 bytes).
+/// `fw_reconcile_report` (28 bytes).
 pub const Report = extern struct {
     bundle_version: u32 = 0,
     last_backoff_ms: u32 = 0,
@@ -102,7 +102,7 @@ pub const Report = extern struct {
     reserved1: u16 = 0,
 };
 
-/// `fw_reconcile_ops_t` (7 pointer slots).
+/// `fw_reconcile_ops` (7 pointer slots).
 pub const Ops = extern struct {
     nv_load: ?*const fn (?*anyopaque, *NvState) u16,
     nv_save: ?*const fn (?*anyopaque, *const NvState) u16,

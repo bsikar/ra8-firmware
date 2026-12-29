@@ -3,7 +3,7 @@
 //!
 //! Core vocabulary, limits, pixel layouts, request options, and error set for
 //! `fw_imgdec`. Mirrors `libs/codecs/fw_imgdec` format/pixel bitmasks so the
-//! C ABI adapter can bind directly into `fw_imgdec_t` without translation.
+//! C ABI adapter can bind directly into `fw_imgdec` without translation.
 
 /// Container format of an encoded image.
 pub const Format = enum(u8) {
@@ -12,7 +12,7 @@ pub const Format = enum(u8) {
     gif,
     bmp,
 
-    /// Matching `fw_imgdec_format_t` bitmask value.
+    /// Matching `fw_imgdec_format` bitmask value.
     pub fn maskBit(self: Format) u32 {
         return switch (self) {
             .jpeg => FormatMask.jpeg,
@@ -22,7 +22,7 @@ pub const Format = enum(u8) {
         };
     }
 
-    /// Convert a single-bit `fw_imgdec_format_t` mask to `Format`.
+    /// Convert a single-bit `fw_imgdec_format` mask to `Format`.
     pub fn fromMaskBit(bit: u32) ?Format {
         return switch (bit) {
             FormatMask.jpeg => .jpeg,
@@ -34,7 +34,7 @@ pub const Format = enum(u8) {
     }
 };
 
-/// `fw_imgdec_format_t` bitmask constants.
+/// `fw_imgdec_format` bitmask constants.
 pub const FormatMask = struct {
     pub const none: u32 = 0;
     pub const jpeg: u32 = 1 << 0;
@@ -66,7 +66,7 @@ pub const PixelFormat = enum(u8) {
         };
     }
 
-    /// Matching `fw_imgdec_pixel_t` bitmask (0 for `rgb565` which is Zig-native).
+    /// Matching `fw_imgdec_pixel` bitmask (0 for `rgb565` which is Zig-native).
     pub fn imgdecBit(self: PixelFormat) u32 {
         return switch (self) {
             .gray8 => PixelMask.grey8,
@@ -77,7 +77,7 @@ pub const PixelFormat = enum(u8) {
     }
 };
 
-/// `fw_imgdec_pixel_t` bitmask constants.
+/// `fw_imgdec_pixel` bitmask constants.
 pub const PixelMask = struct {
     pub const none: u32 = 0;
     pub const grey8: u32 = 1 << 0;
@@ -86,11 +86,11 @@ pub const PixelMask = struct {
     pub const supported: u32 = grey8 | rgb888 | rgba8888;
 };
 
-/// Decoder limits matching `fw_imgdec_limits_t`.
+/// Decoder limits matching `fw_imgdec_limits`.
 pub const Limits = struct {
-    /// Maximum accepted width or height in pixels (`k_ra8_imgdec_dim_max`).
+    /// Maximum accepted width or height in pixels.
     pub const dim_max: u32 = 16384;
-    /// Default alignment of scratch arena allocations (`k_ra8_imgdec_scratch_align`).
+    /// Default alignment of scratch arena allocations.
     pub const scratch_align: usize = 16;
     /// Default scratch budget reported to `fw_imgdec` callers.
     pub const default_scratch_bytes: u32 = 128 * 1024;

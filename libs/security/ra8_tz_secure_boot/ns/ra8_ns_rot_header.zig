@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Emits the Non-Secure image's `ra8_ns_rot_header_t` record: 8 bytes at
+//! Emits the Non-Secure image's `ra8_ns_rot_header` record: 8 bytes at
 //! `ns_base + 0x40`, magic then signed body length.
 //!
 //! The magic comes from the same constant the Secure verifier compares
@@ -30,7 +30,7 @@ const Record = extern struct {
 
 comptime {
     if (@sizeOf(usize) == 4 and @sizeOf(Record) != 8)
-        @compileError("ra8_ns_rot_header_t must be 8 bytes on the 32-bit target");
+        @compileError("usize must be 8 bytes on the 32-bit target");
 }
 
 /// Permanent TrustZone NS boot header ABI boundary placed at `ns_base + 0x40`

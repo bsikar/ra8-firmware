@@ -18,7 +18,7 @@ pub const Event = types.Event;
 pub const EventKind = types.EventKind;
 pub const err = types.err;
 
-/// Segmented-control descriptor of the published `fw_widget_segmented_t`.
+/// Segmented-control descriptor of the published `fw_widget_segmented`.
 /// `labels` has `count` entries and `selected` is always less than `count`.
 pub const Segmented = extern struct {
     paint: ?*const Paint,
@@ -38,19 +38,19 @@ pub const Segmented = extern struct {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@alignOf(Segmented) != @alignOf(usize)) @compileError("fw_widget_segmented_t alignment");
+    if (@alignOf(Segmented) != @alignOf(usize)) @compileError("Segmented alignment");
     // 27 descriptor bytes follow the two pointers; C pads the tail to pointer alignment.
-    if (@sizeOf(Segmented) != std.mem.alignForward(usize, 2 * ptr + 27, @alignOf(usize))) @compileError("fw_widget_segmented_t size");
-    if (@offsetOf(Segmented, "paint") != 0) @compileError("fw_widget_segmented_t paint offset");
-    if (@offsetOf(Segmented, "labels") != ptr) @compileError("fw_widget_segmented_t labels offset");
-    if (@offsetOf(Segmented, "fg") != 2 * ptr) @compileError("fw_widget_segmented_t fg offset");
-    if (@offsetOf(Segmented, "selected_fg") != 2 * ptr + 4) @compileError("fw_widget_segmented_t selected_fg offset");
-    if (@offsetOf(Segmented, "bg") != 2 * ptr + 8) @compileError("fw_widget_segmented_t bg offset");
-    if (@offsetOf(Segmented, "selected_bg") != 2 * ptr + 12) @compileError("fw_widget_segmented_t selected_bg offset");
-    if (@offsetOf(Segmented, "border") != 2 * ptr + 16) @compileError("fw_widget_segmented_t border offset");
-    if (@offsetOf(Segmented, "count") != 2 * ptr + 20) @compileError("fw_widget_segmented_t count offset");
-    if (@offsetOf(Segmented, "selected") != 2 * ptr + 21) @compileError("fw_widget_segmented_t selected offset");
-    if (@offsetOf(Segmented, "pad") != 2 * ptr + 22) @compileError("fw_widget_segmented_t pad offset");
+    if (@sizeOf(Segmented) != std.mem.alignForward(usize, 2 * ptr + 27, @alignOf(usize))) @compileError("Segmented size");
+    if (@offsetOf(Segmented, "paint") != 0) @compileError("Segmented paint offset");
+    if (@offsetOf(Segmented, "labels") != ptr) @compileError("Segmented labels offset");
+    if (@offsetOf(Segmented, "fg") != 2 * ptr) @compileError("Segmented fg offset");
+    if (@offsetOf(Segmented, "selected_fg") != 2 * ptr + 4) @compileError("Segmented selected_fg offset");
+    if (@offsetOf(Segmented, "bg") != 2 * ptr + 8) @compileError("Segmented bg offset");
+    if (@offsetOf(Segmented, "selected_bg") != 2 * ptr + 12) @compileError("Segmented selected_bg offset");
+    if (@offsetOf(Segmented, "border") != 2 * ptr + 16) @compileError("Segmented border offset");
+    if (@offsetOf(Segmented, "count") != 2 * ptr + 20) @compileError("Segmented count offset");
+    if (@offsetOf(Segmented, "selected") != 2 * ptr + 21) @compileError("Segmented selected offset");
+    if (@offsetOf(Segmented, "pad") != 2 * ptr + 22) @compileError("Segmented pad offset");
 }
 
 /// Width of segment `index`, distributing remainder pixels to leading segments.

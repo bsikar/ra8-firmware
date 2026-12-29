@@ -6,7 +6,7 @@
 //! `fw_widget_reflow_view_init`.
 //!
 //! The view owns page state, body margins and tap routing; the reflow engine
-//! itself is reached through the injected `fw_widget_reflow_ops_t` seam, which
+//! itself is reached through the injected `fw_widget_reflow_ops` seam, which
 //! is what keeps this archive free of `ra8_reflow` and `fw_gfx`. So the paging
 //! decisions here are testable on the host and the pixel work stays in the
 //! app-bound callbacks.
@@ -14,19 +14,19 @@
 pub const types = @import("widget_abi_types.zig");
 const paint_ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// Fixed paging and body geometry.
@@ -45,7 +45,7 @@ pub const paging = struct {
 
 const tag = "fw_widget_reflow_view";
 
-/// Injected reflow-engine seam (`fw_widget_reflow_ops_t`).
+/// Injected reflow-engine seam.
 ///
 /// `follow_link` reports whether it followed a link and, when it did, writes
 /// the destination page through `out_page`. `open_figure` reports whether an
@@ -68,7 +68,7 @@ pub const Ops = extern struct {
     ) bool = null,
 };
 
-/// Caller-owned reflow-view descriptor (`fw_widget_reflow_view_t`).
+/// Caller-owned reflow-view descriptor.
 pub const ReflowView = extern struct {
     paint: ?*const Paint,
     ops: ?*const Ops,
@@ -203,20 +203,20 @@ pub fn fw_widget_reflow_view_init(w: ?*Widget, view: ?*ReflowView) u16 {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@offsetOf(Ops, "user") != 0) @compileError("fw_widget_reflow_ops_t user offset");
-    if (@offsetOf(Ops, "render_page") != ptr) @compileError("fw_widget_reflow_ops_t render_page offset");
-    if (@offsetOf(Ops, "follow_link") != 2 * ptr) @compileError("fw_widget_reflow_ops_t follow_link offset");
-    if (@offsetOf(Ops, "open_figure") != 3 * ptr) @compileError("fw_widget_reflow_ops_t open_figure offset");
-    if (@sizeOf(Ops) != 4 * ptr) @compileError("fw_widget_reflow_ops_t size");
+    if (@offsetOf(Ops, "user") != 0) @compileError("Ops user offset");
+    if (@offsetOf(Ops, "render_page") != ptr) @compileError("Ops render_page offset");
+    if (@offsetOf(Ops, "follow_link") != 2 * ptr) @compileError("Ops follow_link offset");
+    if (@offsetOf(Ops, "open_figure") != 3 * ptr) @compileError("Ops open_figure offset");
+    if (@sizeOf(Ops) != 4 * ptr) @compileError("Ops size");
 
-    if (@offsetOf(ReflowView, "paint") != 0) @compileError("fw_widget_reflow_view_t paint offset");
-    if (@offsetOf(ReflowView, "ops") != ptr) @compileError("fw_widget_reflow_view_t ops offset");
-    if (@offsetOf(ReflowView, "bg") != 2 * ptr) @compileError("fw_widget_reflow_view_t bg offset");
-    if (@offsetOf(ReflowView, "page") != 2 * ptr + 4) @compileError("fw_widget_reflow_view_t page offset");
-    if (@offsetOf(ReflowView, "page_count") != 2 * ptr + 6) @compileError("fw_widget_reflow_view_t page_count offset");
-    if (@offsetOf(ReflowView, "margin_x") != 2 * ptr + 8) @compileError("fw_widget_reflow_view_t margin_x offset");
-    if (@offsetOf(ReflowView, "margin_y") != 2 * ptr + 10) @compileError("fw_widget_reflow_view_t margin_y offset");
-    if (@alignOf(ReflowView) != @alignOf(usize)) @compileError("fw_widget_reflow_view_t alignment");
+    if (@offsetOf(ReflowView, "paint") != 0) @compileError("ReflowView paint offset");
+    if (@offsetOf(ReflowView, "ops") != ptr) @compileError("ReflowView ops offset");
+    if (@offsetOf(ReflowView, "bg") != 2 * ptr) @compileError("ReflowView bg offset");
+    if (@offsetOf(ReflowView, "page") != 2 * ptr + 4) @compileError("ReflowView page offset");
+    if (@offsetOf(ReflowView, "page_count") != 2 * ptr + 6) @compileError("ReflowView page_count offset");
+    if (@offsetOf(ReflowView, "margin_x") != 2 * ptr + 8) @compileError("ReflowView margin_x offset");
+    if (@offsetOf(ReflowView, "margin_y") != 2 * ptr + 10) @compileError("ReflowView margin_y offset");
+    if (@alignOf(ReflowView) != @alignOf(usize)) @compileError("ReflowView alignment");
 }
 
 test {
@@ -370,7 +370,7 @@ const InlineTests = struct {
         return .{ .kind = .touch, .reserved = 0, .button_id = 0, .x = x, .y = 400 };
     }
 
-    test "the descriptors mirror fw_widget_reflow_view_t and its ops seam" {
+    test "the descriptors match ReflowView ABI layout and its ops seam" {
         const ptr = @sizeOf(usize);
         try std.testing.expectEqual(0, @offsetOf(abi.Ops, "user"));
         try std.testing.expectEqual(ptr, @offsetOf(abi.Ops, "render_page"));

@@ -12,13 +12,13 @@
 
 const std = @import("std");
 
-/// Low-battery threshold, inclusive (`k_ra8_batt_low_pct`).
+/// Low-battery threshold, inclusive.
 const low_pct: u8 = 20;
-/// Critical threshold, inclusive (`k_ra8_batt_critical_pct`).
+/// Critical threshold, inclusive.
 const critical_pct: u8 = 10;
-/// Hysteresis above a band needed to re-arm it (`k_ra8_batt_rearm_margin`).
+/// Hysteresis above a band needed to re-arm it.
 const rearm_margin: u8 = 3;
-/// State-of-charge clamp ceiling (`k_ra8_batt_pct_max`).
+/// State-of-charge clamp ceiling.
 const pct_max: u8 = 100;
 
 /// SOC must rise strictly above this for the low band to re-arm.
@@ -26,14 +26,14 @@ const low_rearm_pct: u8 = low_pct + rearm_margin;
 /// SOC must rise strictly above this for the critical band to re-arm.
 const critical_rearm_pct: u8 = critical_pct + rearm_margin;
 
-/// Warning a single step raises (`fw_batt_nag_t`).
+/// Warning a single step raises.
 pub const Nag = enum(u8) {
     none = 0,
     low = 1,
     critical = 2,
 };
 
-/// Caller-owned nag state carried across steps (`fw_batt_monitor_t`).
+/// Caller-owned nag state carried across steps.
 ///
 /// A flag is true only between its band's nag and its re-arm.
 pub const Monitor = struct {

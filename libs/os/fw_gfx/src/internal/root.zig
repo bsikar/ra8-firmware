@@ -13,7 +13,7 @@
 
 const std = @import("std");
 
-/// `ra8_err_t` values this library can return.
+/// `ra8_err` values this library can return.
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const no_mem: u16 = 0x102;
@@ -23,7 +23,7 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `fw_gfx_format_t`. The numeric value IS the bytes-per-pixel, which the C
+/// `fw_gfx_format`. The numeric value IS the bytes-per-pixel, which the C
 /// relied on through `internal_bpp()` returning the enumerator unchanged.
 pub const format = struct {
     pub const rgb565: u8 = 2;
@@ -31,7 +31,7 @@ pub const format = struct {
     pub const argb8888: u8 = 4;
 };
 
-/// `fw_gfx_dim_limits_t`.
+/// ABI type `dim`.
 pub const dim = struct {
     pub const min: u16 = 1;
     pub const max: u16 = 4096;
@@ -55,7 +55,7 @@ const g565_shift_out: u5 = 5;
 /// Bytes per pixel of the RGB565 fast paths, spelled out where the rasteriser did.
 pub const rgb565_bpp: usize = 2;
 
-/// `fw_gfx_state_t` from `fw_widget`, the single module-wide
+/// `fw_gfx_state` from `fw_widget`, the single module-wide
 /// framebuffer binding. That header is still the record of this object for any
 /// C that includes it, so the layout is ABI and is pinned below. `pitch` is the row stride in bytes (RA8FW-304): every draw path
 /// addresses rows through it rather than recomputing `width * bpp`.
@@ -192,7 +192,7 @@ pub fn fillSpan(x: i32, y: i32, w: i32, h: i32, clip: Box) ?Box {
     return if (box.isEmpty()) null else box;
 }
 
-/// `fw_gfx_blit_gray8`'s RGB565 window. The C adds `dst_x + w` in `int32_t`,
+/// `fw_gfx_blit_gray8`'s RGB565 window. The C adds `dst_x + w` in `i32`,
 /// so the wrap is kept rather than promoted, and the empty case is null.
 pub fn blitWindow(dst_x: i32, dst_y: i32, w: i32, h: i32, clip: Box) ?Box {
     const x0 = if (dst_x > clip.x0) dst_x else clip.x0;
@@ -378,10 +378,10 @@ pub fn blitArgsOk(src_w: u16, src_h: u16, src_format: u8) bool {
 /// Nibble unpacking of the reader's native packed-gray4 format: two pixels
 /// per byte at flat index `y * src_w + x`, even index in the high nibble.
 pub const gray4 = struct {
-    /// Low-nibble mask (`k_ra8_g4_nib_lo`).
+    /// Low-nibble mask.
     pub const nibble_mask: u8 = 0x0F;
     /// Nibble shift, which is also the 4-bit to 8-bit replicate
-    /// (`k_ra8_g4_nib_sh`).
+    /// (4-bit shift).
     pub const nibble_shift: u3 = 4;
 };
 
@@ -432,7 +432,7 @@ pub const Gray4Window = struct {
 /// An off-image edge draws only its in-image portion, still at its natural
 /// `dst + offset * zoom` position, and a non-positive `sw`/`sh` collapses
 /// the range so nothing is drawn. The far edges are summed with wrapping
-/// arithmetic because the C's `sx + sw` was plain `int32_t` addition.
+/// arithmetic because the C's `sx + sw` was plain `i32` addition.
 pub fn gray4Window(sx: i32, sy: i32, sw: i32, sh: i32, src_w: i32, src_h: i32) Gray4Window {
     const x0 = if (sx > 0) sx else 0;
     const y0 = if (sy > 0) sy else 0;
@@ -461,16 +461,16 @@ pub fn gray4ZoomArgsOk(has_src: bool, zoom: i32, src_w: i32, src_h: i32) bool {
 
 // Monochrome glyph cells and text layout
 
-/// Bit geometry of a packed 1-bpp glyph row (`fw_gfx_glyph_bits_t`).
+/// Bit geometry of a packed 1-bpp glyph row.
 pub const glyph = struct {
     pub const bits_per_byte: u32 = 8;
     pub const msb_index: u32 = 7;
 };
 
-/// `fw_gfx_font_t` from `fw_gfx_font`. Callers pass a pointer to one
+/// `fw_gfx_font` from `fw_gfx_font`. Callers pass a pointer to one
 /// of these and the bundled 8x16 table is still a C object, so this layout is
 /// ABI and is pinned below. `-fshort-enums` cannot reach it: every field after
-/// the pointer is a plain `uint8_t`.
+/// the pointer is a plain `u8`.
 pub const Font = extern struct {
     glyph_data: ?[*]const u8 = null,
     glyph_width: u8 = 0,
@@ -494,7 +494,7 @@ comptime {
 }
 
 /// Ceiling on the glyphs one text call walks. The C bounded both text loops by
-/// `k_ra8_gfx_max_dim` ("at most one glyph per pixel column we could ever
+/// Maximum GFX dimension ("at most one glyph per pixel column we could ever
 /// cover") instead of trusting the string to terminate.
 pub const max_chars: u32 = dim.max;
 
@@ -518,8 +518,8 @@ pub fn glyphDataOffset(idx: u8, bytes_per_glyph: u8) usize {
 }
 
 /// Byte index within one glyph cell of the pixel at (`col`, `row`). The C did
-/// this in `uint32_t`, so the wrap is kept; both inputs are bounded by the
-/// glyph geometry, which is `uint8_t`-derived.
+/// this in `u32`, so the wrap is kept; both inputs are bounded by the
+/// glyph geometry, which is `u8`-derived.
 pub fn glyphByteIndex(row_bytes: u32, row: u32, col: u32) usize {
     return @as(usize, (row *% row_bytes) +% (col / glyph.bits_per_byte));
 }
@@ -565,7 +565,7 @@ pub fn textLength(str: [*]const u8) u32 {
     return n;
 }
 
-/// `n` cells wide by one cell tall, in the C's `uint32_t` arithmetic.
+/// `n` cells wide by one cell tall, in the C's `u32` arithmetic.
 pub fn textExtent(n: u32, glyph_width: u8, glyph_height: u8) TextExtent {
     return .{ .w = n *% @as(u32, glyph_width), .h = @as(u32, glyph_height) };
 }
@@ -603,7 +603,7 @@ test "clampClip guards negative framebuffer dimensions cleanly" {
 
 const impl = @This();
 
-test "state layout matches the C fw_gfx_state_t" {
+test "State layout matches ABI geometry" {
     const ptr = @sizeOf(usize);
     const clip_at = std.mem.alignForward(usize, ptr + 11, 4);
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(impl.State, "fb"));
@@ -1038,7 +1038,7 @@ test "gray4ZoomArgsOk demands a buffer, a positive zoom, then a non-empty image"
     try std.testing.expect(!impl.gray4ZoomArgsOk(true, 1, -1, -1));
 }
 
-test "font layout matches the C fw_gfx_font_t" {
+test "Font layout matches ABI geometry" {
     const ptr = @sizeOf(usize);
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(impl.Font, "glyph_data"));
     try std.testing.expectEqual(ptr, @offsetOf(impl.Font, "glyph_width"));

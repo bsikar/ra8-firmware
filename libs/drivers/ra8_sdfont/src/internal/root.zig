@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared constants for the SD-card font store: the `ra8_err_t` values this
+//! Shared constants for the SD-card font store: the `ra8_err` values this
 //! library can produce on its own, and the two limits that are policy rather
 //! than hardware.
 //!
 //! No externs and no exported symbols, so the whole file is host-testable.
 
-/// `ra8_err_t` values `ra8_sdfont` produces itself. Anything else a lower ring
+/// `ra8_err` values `ra8_sdfont` produces itself. Anything else a lower ring
 /// returns is forwarded untouched.
 pub const err = struct {
     pub const ok: u16 = 0;

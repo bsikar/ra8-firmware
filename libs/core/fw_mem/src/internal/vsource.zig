@@ -32,7 +32,7 @@ pub const ReadFn = *const fn (
     len: u32,
 ) u16;
 
-/// `ra8_vsource_obj_t`, field for field. The caller allocates the array, so
+/// `ra8_vsource_obj`, field for field. The caller allocates the array, so
 /// the layout is C's.
 pub const Obj = extern struct {
     read: ?ReadFn = null,
@@ -42,7 +42,7 @@ pub const Obj = extern struct {
     size: u64 = 0,
 };
 
-/// `ra8_vsource_t`, field for field, with `count <= cap` as its invariant.
+/// `ra8_vsource`, field for field, with `count <= cap` as its invariant.
 pub const Registry = extern struct {
     objs: ?[*]Obj = null,
     cap: u32 = 0,

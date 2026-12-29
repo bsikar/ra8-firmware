@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The static key-handle pool. `fw_psa_key_t` is a pointer to one `Slot`,
+//! The static key-handle pool. `fw_psa_key` is a pointer to one `Slot`,
 //! so slot identity and the "is this pointer really one of mine" test both
 //! live here and nowhere else.
 
@@ -10,7 +10,7 @@ const vocab = @import("vocab.zig");
 
 const Limits = vocab.Limits;
 
-/// One pool slot, backing exactly one `fw_psa_key_t`.
+/// One pool slot, backing exactly one `fw_psa_key`.
 pub const Slot = extern struct {
     in_use: bool = false,
     attr: vocab.KeyAttr = .{},

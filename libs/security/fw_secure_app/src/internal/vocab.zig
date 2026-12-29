@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `ra8_err_t` values this library returns, and nothing else.
+//! The `ra8_err` values this library returns, and nothing else.
 //!
 //!. The C header is the source of truth
 //! for the numbering; these are the subset `fw_secure_app` actually hands
 //! back, kept as a `u16` enum so the values cross the ABI unchanged.
 
-/// The `ra8_err_t` subset this library returns.
+/// The `ra8_err` subset this library returns.
 pub const Err = enum(u16) {
     ok = 0,
     no_mem = 0x102,
@@ -44,7 +44,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(u16, 0x504), vocab.Err.null_ptr.code());
     }
 
-    test "the enum crosses the ABI as uint16_t" {
+    test "the enum crosses the ABI as u16" {
         try std.testing.expectEqual(@as(usize, 2), @sizeOf(vocab.Err));
     }
 

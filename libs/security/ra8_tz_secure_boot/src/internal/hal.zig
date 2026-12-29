@@ -12,7 +12,7 @@ const mmio = @import("mmio.zig");
 const partition = @import("partition.zig");
 const regs = @import("regs.zig");
 
-/// Mirrors `ra8_sau_cfg_t`. Distinct from `partition.Partition`, which also
+/// Mirrors `ra8_sau_cfg`. Distinct from `partition.Partition`, which also
 /// carries the SRAM boundary; the SAU driver takes only its own half.
 pub const SauCfg = extern struct {
     regions: ?[*]const partition.SauRegion,
@@ -20,7 +20,7 @@ pub const SauCfg = extern struct {
     all_ns: bool,
 };
 
-// Both return `ra8_err_t`, which is `enum : uint16_t`; reading the result as
+// Both return `ra8_err`, which is `enum : u16`; reading the result as
 // a u32 would take the undefined upper half of the return register on x86-64.
 const ra8_hal = @import("ra8_hal").abi;
 inline fn ra8_sau_configure(cfg: *const SauCfg) u16 {

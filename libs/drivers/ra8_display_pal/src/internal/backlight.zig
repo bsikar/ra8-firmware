@@ -27,7 +27,7 @@ pub const err_not_supported: u16 = 0x107;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = core.err_null_ptr;
 
-/// `display_backlight_policy_cfg_t`.
+/// Backlight policy configuration.
 pub const BacklightPolicyCfg = extern struct {
     dim_after_ms: u32,
     off_after_ms: u32,
@@ -37,7 +37,7 @@ pub const BacklightPolicyCfg = extern struct {
     reserved: u8 = 0,
 };
 
-/// `display_backlight_policy_t`.
+/// Backlight policy state.
 pub const BacklightPolicy = extern struct {
     cfg: BacklightPolicyCfg,
     last_activity_ms: u32,
@@ -47,7 +47,7 @@ pub const BacklightPolicy = extern struct {
     reserved: u8 = 0,
 };
 
-/// `display_backlight_policy_decision_t`.
+/// Backlight policy decision.
 pub const BacklightPolicyDecision = extern struct {
     state: u8,
     target_pct: u8,

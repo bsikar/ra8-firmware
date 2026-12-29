@@ -28,7 +28,7 @@ const FlashCfg = extern struct {
     ecc_decoder_enable: bool,
 };
 
-/// `k_ra8_flash_world_s`: MRCPC1 secure gate.
+/// MRCPC1 secure gate selector.
 const world_secure: u8 = 1;
 
 const hal_abi = @import("ra8_hal").abi;

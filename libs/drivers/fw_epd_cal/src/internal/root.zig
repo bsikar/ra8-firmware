@@ -11,14 +11,14 @@
 
 const std = @import("std");
 
-/// Serialised record size in bytes (`k_ra8_epd_cal_blob_size`).
+/// Serialised record size in bytes.
 pub const blob_size: usize = 32;
-/// Current on-flash schema version (`k_ra8_epd_cal_schema_version`).
+/// Current on-flash schema version.
 pub const schema_version: u8 = 1;
-/// Schema-1 payload bytes, the VCOM magnitude (`k_ra8_epd_cal_payload_len`).
+/// Schema-1 payload bytes, the VCOM magnitude.
 const payload_len: u16 = 2;
 
-/// Byte offsets inside the serialised record (`fw_epd_cal_layout_t`).
+/// Byte offsets inside the serialised record.
 pub const offset = struct {
     pub const magic: usize = 0;
     pub const version: usize = 4;
@@ -29,7 +29,7 @@ pub const offset = struct {
     pub const crc32: usize = 28;
 };
 
-/// `'EVCM'`, the record's leading magic word (`fw_epd_cal_magic_t`).
+/// `'EVCM'`, the record's leading magic word.
 pub const magic = [4]u8{ 0x45, 0x56, 0x43, 0x4D };
 
 /// IEEE 802.3 CRC-32 parameters, shared with `fw_touch_cal`.
@@ -37,7 +37,7 @@ const crc_init: u32 = 0xFFFFFFFF;
 /// Reversed IEEE 802.3 polynomial.
 const crc_poly: u32 = 0xEDB88320;
 
-/// Decoded per-device calibration record (`fw_epd_cal_record_t`).
+/// Decoded per-device calibration record.
 pub const Record = extern struct {
     /// VCOM magnitude in millivolts; the sign is implicit.
     vcom_mv: u16 = 0,
@@ -45,7 +45,7 @@ pub const Record = extern struct {
     schema_version: u8 = 0,
 };
 
-/// Panel's documented VCOM window (`fw_epd_cal_limits_mv_t`).
+/// Panel's documented VCOM window.
 pub const Limits = extern struct {
     /// Lowest accepted VCOM magnitude, millivolts.
     min_mv: u16 = 0,
@@ -54,7 +54,7 @@ pub const Limits = extern struct {
 };
 
 /// Why a decode was refused. The resolver treats every variant the same way,
-/// but the codec's C callers map each to its own `ra8_err_t`.
+/// but the codec's C callers map each to its own `ra8_err`.
 const DecodeError = error{
     /// Fewer than `blob_size` bytes were offered.
     ShortBuffer,
@@ -171,11 +171,11 @@ pub fn deserialize(src: []const u8) DecodeError!Record {
 }
 
 comptime {
-    if (@sizeOf(Record) != 4) @compileError("fw_epd_cal_record_t size");
-    if (@offsetOf(Record, "vcom_mv") != 0) @compileError("fw_epd_cal_record_t vcom offset");
-    if (@offsetOf(Record, "schema_version") != 2) @compileError("fw_epd_cal_record_t schema offset");
-    if (@sizeOf(Limits) != 4) @compileError("fw_epd_cal_limits_mv_t size");
-    if (@offsetOf(Limits, "max_mv") != 2) @compileError("fw_epd_cal_limits_mv_t max offset");
+    if (@sizeOf(Record) != 4) @compileError("Record size");
+    if (@offsetOf(Record, "vcom_mv") != 0) @compileError("Record vcom offset");
+    if (@offsetOf(Record, "schema_version") != 2) @compileError("Record schema offset");
+    if (@sizeOf(Limits) != 4) @compileError("Limits size");
+    if (@offsetOf(Limits, "max_mv") != 2) @compileError("Limits max offset");
 }
 
 const implementation = @This();

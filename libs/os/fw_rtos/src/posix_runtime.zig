@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! POSIX pthread ThreadX C-ABI compatibility layer for host test harnesses
-//! (`zig build tcpip-host`, alias `netxduo-host`, `RA8FW-1621`). Mirrors the ABI of `libs/os/fw_rtos/inc/tx_api.h`
+//! (`zig build tcpip-host`, alias `netxduo-host`, `RA8FW-1621`). Mirrors the ThreadX API ABI
 //! on 64-bit Linux hosts with zero Eclipse ThreadX code.
 
 pub const std = @import("std");

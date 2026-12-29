@@ -70,7 +70,7 @@ pub fn msForTicks(ticks: u64, tick_hz: u32) u32 {
     return @truncate(ms);
 }
 
-/// Map a 4-band portable `fw_os_priority_t` (0=idle .. 3=high) onto
+/// Map a 4-band portable `fw_os_priority` (0=idle .. 3=high) onto
 /// `fw_rtos` priority scale (0..31, lower is more urgent).
 pub fn priorityForBand(band: u32) cfg_mod.Priority {
     return switch (band) {
@@ -81,7 +81,7 @@ pub fn priorityForBand(band: u32) cfg_mod.Priority {
     };
 }
 
-/// Map an `RtosError` onto an `ra8_err_t` status code.
+/// Map an `RtosError` onto a `ra8_err` status code.
 pub fn errForRtos(err: cfg_mod.RtosError, waited: bool) u16 {
     return switch (err) {
         error.InvalidArg, error.InvalidStack, error.OutOfRange => Err.invalid_arg,

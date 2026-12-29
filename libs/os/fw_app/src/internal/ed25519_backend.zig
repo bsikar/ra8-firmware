@@ -17,7 +17,7 @@ const std = @import("std");
 
 const Ed25519 = std.crypto.sign.Ed25519;
 
-/// The signed material as the implementation declares it (`ra8_appimg_msg_t`): the two
+/// The signed material as the implementation declares it: the two
 /// pointers, then the two lengths. The layout mirrors the unchanged C
 /// header, held in pointer-width multiples the way the exported API asserts
 /// its caller-owned structs.
@@ -35,7 +35,7 @@ comptime {
     std.debug.assert(@offsetOf(WireMsg, "tail_len") == 2 * word + 4);
 }
 
-/// The `ra8_err_t` subset this backend answers with. Only `ok` is an
+/// The `ra8_err` subset this backend answers with. Only `ok` is an
 /// admission; the gate maps every other code to a refusal and keeps only
 /// `not_supported` distinct, and a backend with a working primitive never
 /// has that one.
@@ -55,9 +55,9 @@ fn code(err: Code) u16 {
 /// two-run message, signature and pinned public key arrive as raw C
 /// pointers.
 ///
-/// Only `k_ra8_ok` admits. A signature that fails to verify is
-/// `k_ra8_err_validation_failed`, and a key or signature whose encoding the
-/// primitive rejects is `k_ra8_err_invalid_arg`; both are refusals to the
+/// Only `ok` (0) admits. A signature that fails to verify is
+/// `validation_failed`, and a key or signature whose encoding the
+/// primitive rejects is `invalid_arg`; both are refusals to the
 /// gate. A NULL argument is refused the same way.
 pub fn verify(
     ctx: ?*anyopaque,
@@ -136,7 +136,7 @@ fn signedImage(key_pair: Ed25519.KeyPair) ![]u8 {
 }
 
 /// The production export behind the gate's fn pointer, the wiring a C caller
-/// builds (`ra8_appimg_verifier_t.verify` -> `ra8_appimg_ed25519_verify`).
+/// builds (`ra8_appimg_verifier.verify` -> `ra8_appimg_ed25519_verify`).
 fn productionBackend(public_key: *const [gate.pubkey_bytes]u8, granted: u32) gate.Backend {
     return .{ .verify = &cVerdict, .public_key = public_key, .granted = granted };
 }

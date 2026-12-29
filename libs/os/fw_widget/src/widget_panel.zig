@@ -6,7 +6,7 @@
 //! `fw_widget_panel_compose`.
 //!
 //! A panel is the widget that makes the widget array a tree: it is itself a
-//! `fw_widget_t` whose `ctx` is a child array, so a panel nests in a panel.
+//! `fw_widget` whose `ctx` is a child array, so a panel nests in a panel.
 //! The compositing itself stays with the flat ops in the Zig
 //! `fw_widget`; this file is only the tree-recursion glue, and it
 //! carries no framebuffer dependency.
@@ -20,17 +20,17 @@ const core_ops = @import("internal/core_ops.zig");
 const ops = @import("paint_ops.zig");
 const builtin = @import("builtin");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 const DebugWidget = if (builtin.mode == .debug) @import("debug").SnapshotWidget else struct {};
@@ -39,11 +39,11 @@ const debug_channel = if (builtin.mode == .debug) @import("debug") else struct {
     pub fn publish(_: *Widget, _: DebugChildrenFn) void {}
 };
 
-/// The `fw_box_t` layout scratch node. A panel only forwards the array to
+/// The `fw_box` layout scratch node. A panel only forwards the array to
 /// the box engine, so its contents stay opaque here.
 pub const Box = opaque {};
 
-/// Main axis a container stacks its children along (`fw_widget_axis_t`).
+/// Main axis a container stacks its children along.
 pub const Axis = core_ops.Axis;
 
 /// Fixed rules of a panel's descriptor.
@@ -56,7 +56,7 @@ pub const layout = struct {
 
 const tag = "fw_widget_panel";
 
-/// Caller-owned container descriptor (`fw_widget_panel_t`).
+/// Caller-owned container descriptor.
 pub const Panel = extern struct {
     children: ?[*]Widget,
     box_scratch: ?*Box,
@@ -269,22 +269,22 @@ pub fn fw_widget_panel_compose(
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@offsetOf(Panel, "children") != 0) @compileError("fw_widget_panel_t children offset");
-    if (@offsetOf(Panel, "box_scratch") != ptr) @compileError("fw_widget_panel_t box_scratch offset");
-    if (@offsetOf(Panel, "count") != 2 * ptr) @compileError("fw_widget_panel_t count offset");
-    if (@offsetOf(Panel, "box_cap") != 2 * ptr + 2) @compileError("fw_widget_panel_t box_cap offset");
-    if (@offsetOf(Panel, "gap") != 2 * ptr + 4) @compileError("fw_widget_panel_t gap offset");
-    if (@offsetOf(Panel, "pad") != 2 * ptr + 6) @compileError("fw_widget_panel_t pad offset");
-    if (@offsetOf(Panel, "axis") != 2 * ptr + 8) @compileError("fw_widget_panel_t axis offset");
-    if (@offsetOf(Panel, "reserved") != 2 * ptr + 9) @compileError("fw_widget_panel_t reserved offset");
+    if (@offsetOf(Panel, "children") != 0) @compileError("Panel children offset");
+    if (@offsetOf(Panel, "box_scratch") != ptr) @compileError("Panel box_scratch offset");
+    if (@offsetOf(Panel, "count") != 2 * ptr) @compileError("Panel count offset");
+    if (@offsetOf(Panel, "box_cap") != 2 * ptr + 2) @compileError("Panel box_cap offset");
+    if (@offsetOf(Panel, "gap") != 2 * ptr + 4) @compileError("Panel gap offset");
+    if (@offsetOf(Panel, "pad") != 2 * ptr + 6) @compileError("Panel pad offset");
+    if (@offsetOf(Panel, "axis") != 2 * ptr + 8) @compileError("Panel axis offset");
+    if (@offsetOf(Panel, "reserved") != 2 * ptr + 9) @compileError("Panel reserved offset");
     const paint_offset = ((2 * ptr + 10 + ptr - 1) / ptr) * ptr;
-    if (@offsetOf(Panel, "paint") != paint_offset) @compileError("fw_widget_panel_t paint offset");
-    if (@offsetOf(Panel, "bg") != paint_offset + ptr) @compileError("fw_widget_panel_t bg offset");
-    if (@alignOf(Panel) != @alignOf(usize)) @compileError("fw_widget_panel_t alignment");
+    if (@offsetOf(Panel, "paint") != paint_offset) @compileError("Panel paint offset");
+    if (@offsetOf(Panel, "bg") != paint_offset + ptr) @compileError("Panel bg offset");
+    if (@alignOf(Panel) != @alignOf(usize)) @compileError("Panel alignment");
 
-    if (@sizeOf(Axis) != 1) @compileError("fw_widget_axis_t width");
-    if (@backingInt(Axis.col) != 0) @compileError("fw_widget_axis_t col value");
-    if (@backingInt(Axis.row) != 1) @compileError("fw_widget_axis_t row value");
+    if (@sizeOf(Axis) != 1) @compileError("Axis width");
+    if (@backingInt(Axis.col) != 0) @compileError("Axis col value");
+    if (@backingInt(Axis.row) != 1) @compileError("Axis row value");
 }
 
 comptime {

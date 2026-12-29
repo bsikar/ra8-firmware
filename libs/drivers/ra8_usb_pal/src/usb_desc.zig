@@ -4,13 +4,13 @@
 //! Exported USB descriptor builders for
 //! the USB descriptor ABI. Everything C-shaped stops here: the `const char*`
 //! string fields become slices, the caller's pointer and capacity become one
-//! slice, and the encoder's errors become `ra8_err_t` values.
+//! slice, and the encoder's errors become `ra8_err` values.
 
 const std = @import("std");
 const descriptor = @import("internal/descriptor.zig");
 const wire = @import("internal/wire.zig");
 
-// ra8_err_t values used on this surface
+// ra8_err values used on this surface
 
 const err_ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
@@ -28,7 +28,7 @@ fn code(err: descriptor.Error) u16 {
 
 // Mirrors of the C structures (USB descriptor wire layout)
 
-/// `ra8_usb_desc_device_t`. The three `bool` fields are `u8` here because the
+/// `ra8_usb_desc_device`. The three `bool` fields are `u8` here because the
 /// ABI checker keeps `bool` off this boundary; C's `_Bool` is one byte with
 /// the same 0/1 values.
 pub const CDevice = extern struct {
@@ -44,7 +44,7 @@ pub const CDevice = extern struct {
     remote_wakeup: u8,
 };
 
-/// `ra8_usb_desc_cdc_acm_t`.
+/// ABI type `CCdcAcm`.
 pub const CCdcAcm = extern struct {
     notify_ep: u8,
     notify_bytes: u16,
@@ -55,7 +55,7 @@ pub const CCdcAcm = extern struct {
     high_speed: u8,
 };
 
-/// `ra8_usb_desc_msc_t`.
+/// ABI type `CMsc`.
 pub const CMsc = extern struct {
     in_ep: u8,
     out_ep: u8,
@@ -63,7 +63,7 @@ pub const CMsc = extern struct {
     high_speed: u8,
 };
 
-/// `ra8_usb_desc_hid_t`.
+/// ABI type `CHid`.
 pub const CHid = extern struct {
     in_ep: u8,
     data_bytes: u16,
@@ -73,7 +73,7 @@ pub const CHid = extern struct {
     protocol: u8,
 };
 
-/// `ra8_usb_desc_dfu_t`.
+/// ABI type `CDfu`.
 pub const CDfu = extern struct {
     can_download: u8,
     can_upload: u8,
@@ -117,7 +117,7 @@ fn span(text: ?[*:0]const u8) descriptor.Error![]const u8 {
     return ptr[0..len];
 }
 
-/// `ra8_usb_desc_device_t` as the core's `Device`. Shared with the compose
+/// `ra8_usb_desc_device` as the core's `Device`. Shared with the compose
 /// membrane so both surfaces read a C device exactly the same way.
 pub fn deviceOf(c: *const CDevice) descriptor.Error!descriptor.Device {
     return .{
@@ -134,7 +134,7 @@ pub fn deviceOf(c: *const CDevice) descriptor.Error!descriptor.Device {
     };
 }
 
-/// `ra8_usb_desc_cdc_acm_t` as the core's `CdcAcm`.
+/// `ra8_usb_desc_cdc_acm` as the core's `CdcAcm`.
 pub fn cdcAcmOf(c: *const CCdcAcm) descriptor.CdcAcm {
     return .{
         .notify_ep = c.notify_ep,
@@ -147,7 +147,7 @@ pub fn cdcAcmOf(c: *const CCdcAcm) descriptor.CdcAcm {
     };
 }
 
-/// `ra8_usb_desc_msc_t` as the core's `Msc`.
+/// `ra8_usb_desc_msc` as the core's `Msc`.
 pub fn mscOf(c: *const CMsc) descriptor.Msc {
     return .{
         .in_ep = c.in_ep,
@@ -157,7 +157,7 @@ pub fn mscOf(c: *const CMsc) descriptor.Msc {
     };
 }
 
-/// `ra8_usb_desc_hid_t` as the core's `Hid`. A protocol byte outside the
+/// `ra8_usb_desc_hid` as the core's `Hid`. A protocol byte outside the
 /// three the specification names is refused here rather than encoded.
 pub fn hidOf(c: *const CHid) descriptor.Error!descriptor.Hid {
     return .{
@@ -171,7 +171,7 @@ pub fn hidOf(c: *const CHid) descriptor.Error!descriptor.Hid {
     };
 }
 
-/// `ra8_usb_desc_dfu_t` as the core's `Dfu`.
+/// `ra8_usb_desc_dfu` as the core's `Dfu`.
 pub fn dfuOf(c: *const CDfu) descriptor.Dfu {
     return .{
         .can_download = c.can_download != 0,
@@ -189,7 +189,7 @@ pub fn outSlice(out: [*]u8, cap: u32) []u8 {
     return out[0..cap];
 }
 
-/// Publish a successful encode: length out, `k_ra8_ok`.
+/// Publish a successful encode: length out, `ok`.
 fn wrote(len: usize, out_len: *u32) u16 {
     out_len.* = std.math.cast(u32, len) orelse return err_range_check_failed;
     return err_ok;

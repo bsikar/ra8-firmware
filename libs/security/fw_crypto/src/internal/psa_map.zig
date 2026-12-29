@@ -8,7 +8,7 @@
 
 const vocab = @import("vocab.zig");
 
-/// `fw_psa_key_type_t` -> `PSA_KEY_TYPE_*`. Anything unrecognised lands on
+/// `fw_psa_key_type` -> `PSA_KEY_TYPE_*`. Anything unrecognised lands on
 /// raw data, which is the C's `default:` arm.
 pub fn keyType(comptime Psa: type, key_type: vocab.KeyType) @TypeOf(Psa.key_type_raw_data) {
     return switch (key_type) {
@@ -21,7 +21,7 @@ pub fn keyType(comptime Psa: type, key_type: vocab.KeyType) @TypeOf(Psa.key_type
     };
 }
 
-/// `fw_psa_alg_t` -> `PSA_ALG_*`. `none` and anything unrecognised map to 0,
+/// `fw_psa_alg` -> `PSA_ALG_*`. `none` and anything unrecognised map to 0,
 /// which PSA reads as "no algorithm".
 pub fn algorithm(comptime Psa: type, alg: vocab.Alg) @TypeOf(Psa.alg_sha_256) {
     return switch (alg) {
@@ -33,7 +33,7 @@ pub fn algorithm(comptime Psa: type, alg: vocab.Alg) @TypeOf(Psa.alg_sha_256) {
     };
 }
 
-/// `fw_psa_key_usage_t` bitmask -> `PSA_KEY_USAGE_*` flags.
+/// `fw_psa_key_usage` bitmask -> `PSA_KEY_USAGE_*` flags.
 pub fn usage(comptime Psa: type, bits: u32) @TypeOf(Psa.usage_sign_hash) {
     var out: @TypeOf(Psa.usage_sign_hash) = 0;
     if (vocab.Usage.has(bits, vocab.Usage.sign)) out |= Psa.usage_sign_hash;

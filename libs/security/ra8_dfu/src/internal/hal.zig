@@ -12,13 +12,13 @@
 const std = @import("std");
 const Err = @import("err").Err;
 
-/// Which controller instance a call targets. Mirrors `ra8_usb_speed_t`.
+/// Which controller instance a call targets. Mirrors `ra8_usb_speed`.
 pub const Speed = enum(u8) {
     fs = 0,
     hs = 1,
 };
 
-/// USB 2.0 chapter-9 setup packet. Mirrors `ra8_usb_setup_t` byte for byte.
+/// USB 2.0 chapter-9 setup packet. Mirrors `ra8_usb_setup` byte for byte.
 pub const Setup = extern struct {
     bm_request_type: u8,
     b_request: u8,

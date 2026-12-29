@@ -20,7 +20,7 @@ pub const keycache = @import("keycache.zig");
 pub const vocab = @import("vocab.zig");
 
 const Err = vocab.Err;
-/// `ra8_glyph_key_t`: what identifies one rendered glyph. Compared byte-wise by
+/// What identifies one rendered glyph. Compared byte-wise by
 /// the engine, so the layout is padding-free and `reserved` must stay zero.
 pub const Key = extern struct {
     glyph_id: u32 = 0,
@@ -30,13 +30,13 @@ pub const Key = extern struct {
     reserved: u16 = 0,
 };
 
-/// `ra8_glyph_dims_t`: the per-cell descriptor the render seam writes.
+/// The per-cell descriptor the render seam writes.
 pub const Dims = extern struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
-/// `ra8_glyph_t`: a pinned view of a cached bitmap.
+/// A pinned view of a cached bitmap.
 pub const Glyph = extern struct {
     bitmap: ?[*]const u8 = null,
     width: u16 = 0,
@@ -53,7 +53,7 @@ pub const RenderFn = *const fn (
     out_h: ?*u16,
 ) u16;
 
-/// `fw_glyph_atlas_cfg_t`: caller-owned storage plus the renderer.
+/// Caller-owned storage plus the renderer.
 pub const Cfg = extern struct {
     cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
@@ -67,7 +67,7 @@ pub const Cfg = extern struct {
     render_ctx: ?*anyopaque = null,
 };
 
-/// `fw_glyph_atlas_t` over one engine seam. `KC` supplies `init`, `get`, `put`
+/// `fw_glyph_atlas` over one engine seam. `KC` supplies `init`, `get`, `put`
 /// and `stats` over a `keycache.State`.
 ///
 /// A bound atlas is pinned: `init` hands the engine a pointer back to the atlas
@@ -147,7 +147,7 @@ pub fn Atlas(comptime KC: type) type {
         }
 
         /// The C guarded an uninitialised atlas here rather than in the engine,
-        /// because a zeroed `fw_glyph_atlas_t` is indistinguishable from a
+        /// because a zeroed `fw_glyph_atlas` is indistinguishable from a
         /// bound one until you look at the storage it was given.
         pub fn stats(
             self: *const Self,

@@ -50,7 +50,7 @@ pub const StreamIface = extern struct {
     close: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
 };
 
-/// fw_fs_validate_fn_t.
+/// ABI type `ValidateFn`.
 pub const ValidateFn = ?*const fn (?*anyopaque, *File) Err;
 
 /// struct fw_fs_transaction_iface.
@@ -71,28 +71,28 @@ pub const TransactionIface = extern struct {
 
 // Caller-owned facades and handles (filesystem handle types).
 
-/// fw_fs_namespace_t.
+/// ABI type `Namespace`.
 pub const Namespace = extern struct {
     iface: ?*const NamespaceIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_stream_port_t.
+/// ABI type `StreamPort`.
 pub const StreamPort = extern struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_transaction_port_t.
+/// ABI type `TransactionPort`.
 pub const TransactionPort = extern struct {
     iface: ?*const TransactionIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
-/// fw_fs_t.
+/// ABI type `Fs`.
 pub const Fs = extern struct {
     names: Namespace = .{},
     streams: StreamPort = .{},
@@ -100,7 +100,7 @@ pub const Fs = extern struct {
     caps: core.Caps = .{},
 };
 
-/// fw_fs_file_t.
+/// ABI type `File`.
 pub const File = extern struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
@@ -109,7 +109,7 @@ pub const File = extern struct {
     is_open: bool = false,
 };
 
-/// fw_fs_dir_t.
+/// ABI type `Dir`.
 pub const Dir = extern struct {
     iface: ?*const NamespaceIface = null,
     ctx: ?*anyopaque = null,
@@ -119,7 +119,7 @@ pub const Dir = extern struct {
     is_open: bool = false,
 };
 
-/// fw_fs_transaction_t.
+/// ABI type `Transaction`.
 pub const Transaction = extern struct {
     iface: ?*const TransactionIface = null,
     ctx: ?*anyopaque = null,

@@ -39,7 +39,7 @@ fn fw_jpeg_sw_encode(
     return @import("fw_jpeg").abi.swEncode(rgb_buf, width, height, quality, out_buf, out_capacity, out_bytes);
 }
 
-/// `fw_camera_codec_jpeg_sw_cfg_t`.
+/// ABI type `Cfg`.
 pub const Cfg = extern struct {
     rgb_workspace: ?[*]u8 = null,
     rgb_workspace_capacity: u32 = 0,
@@ -48,7 +48,7 @@ pub const Cfg = extern struct {
     quality: u8 = 0,
 };
 
-/// `fw_camera_codec_jpeg_sw_state_t`.
+/// ABI type `State`.
 pub const State = extern struct {
     cfg: Cfg = .{},
 };
@@ -132,7 +132,7 @@ fn encode(
 /// Software JPEG codec vtable.
 pub const iface: abi.CodecIface = .{ .encode = encode };
 
-/// Configuration faults to `ra8_err_t`.
+/// Configuration faults to `ra8_err`.
 pub fn cfgErr(fault: core.JpegCfgFault) u16 {
     return switch (fault) {
         .ok => err.ok,

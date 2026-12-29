@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Shared C ABI types for `fw_audio` kept free of exported symbols so
-//! hardware source adapters in `libs/hal/ra8_hal` can bind `fw_audio_source_t`
+//! hardware source adapters in `libs/hal/ra8_hal` can bind `fw_audio_source`
 //! without duplicating `ra8_audio_*` archive exports.
 
 const std = @import("std");
@@ -12,7 +12,7 @@ pub const Frame = core.Frame;
 pub const Info = core.Info;
 pub const Buffer = core.Buffer;
 
-/// `ra8_err_t` values this library can produce or forward.
+/// `ra8_err` values this library can produce or forward.
 pub const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -25,7 +25,7 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `fw_audio_frame_callback_t`.
+/// ABI type `FrameCallback`.
 pub const FrameCallback = *const fn (?*anyopaque, ?*const Frame) void;
 
 pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) u16;
@@ -41,7 +41,7 @@ pub const SourceIface = extern struct {
     stop: ?StopFn = null,
 };
 
-/// `fw_audio_source_t`: caller-owned handle binding a backend to its state.
+/// Caller-owned handle binding a backend to its state.
 pub const Source = extern struct {
     iface: ?*const SourceIface = null,
     ctx: ?*anyopaque = null,

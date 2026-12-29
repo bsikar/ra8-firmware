@@ -19,7 +19,7 @@ pub const Event = types.Event;
 pub const EventKind = types.EventKind;
 pub const err = types.err;
 
-/// Toggle descriptor of the published `fw_widget_toggle_t`.
+/// Toggle descriptor of the published `fw_widget_toggle`.
 /// Caller-owned plain data; `checked` is the current state.
 pub const Toggle = extern struct {
     paint: ?*const Paint,
@@ -39,18 +39,18 @@ pub const Toggle = extern struct {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@alignOf(Toggle) != @alignOf(usize)) @compileError("fw_widget_toggle_t alignment");
+    if (@alignOf(Toggle) != @alignOf(usize)) @compileError("Toggle alignment");
     // 27 descriptor bytes follow the two pointers; C pads the tail to pointer alignment.
-    if (@sizeOf(Toggle) != std.mem.alignForward(usize, 2 * ptr + 27, @alignOf(usize))) @compileError("fw_widget_toggle_t size");
-    if (@offsetOf(Toggle, "paint") != 0) @compileError("fw_widget_toggle_t paint offset");
-    if (@offsetOf(Toggle, "label") != ptr) @compileError("fw_widget_toggle_t label offset");
-    if (@offsetOf(Toggle, "fg") != 2 * ptr) @compileError("fw_widget_toggle_t fg offset");
-    if (@offsetOf(Toggle, "bg") != 2 * ptr + 4) @compileError("fw_widget_toggle_t bg offset");
-    if (@offsetOf(Toggle, "border") != 2 * ptr + 8) @compileError("fw_widget_toggle_t border offset");
-    if (@offsetOf(Toggle, "mark") != 2 * ptr + 12) @compileError("fw_widget_toggle_t mark offset");
-    if (@offsetOf(Toggle, "box_size") != 2 * ptr + 16) @compileError("fw_widget_toggle_t box_size offset");
-    if (@offsetOf(Toggle, "gap") != 2 * ptr + 18) @compileError("fw_widget_toggle_t gap offset");
-    if (@offsetOf(Toggle, "checked") != 2 * ptr + 20) @compileError("fw_widget_toggle_t checked offset");
+    if (@sizeOf(Toggle) != std.mem.alignForward(usize, 2 * ptr + 27, @alignOf(usize))) @compileError("Toggle size");
+    if (@offsetOf(Toggle, "paint") != 0) @compileError("Toggle paint offset");
+    if (@offsetOf(Toggle, "label") != ptr) @compileError("Toggle label offset");
+    if (@offsetOf(Toggle, "fg") != 2 * ptr) @compileError("Toggle fg offset");
+    if (@offsetOf(Toggle, "bg") != 2 * ptr + 4) @compileError("Toggle bg offset");
+    if (@offsetOf(Toggle, "border") != 2 * ptr + 8) @compileError("Toggle border offset");
+    if (@offsetOf(Toggle, "mark") != 2 * ptr + 12) @compileError("Toggle mark offset");
+    if (@offsetOf(Toggle, "box_size") != 2 * ptr + 16) @compileError("Toggle box_size offset");
+    if (@offsetOf(Toggle, "gap") != 2 * ptr + 18) @compileError("Toggle gap offset");
+    if (@offsetOf(Toggle, "checked") != 2 * ptr + 20) @compileError("Toggle checked offset");
 }
 
 fn renderToggle(w: *Widget) void {

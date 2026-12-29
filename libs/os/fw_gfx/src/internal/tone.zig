@@ -12,7 +12,7 @@ const std = @import("std");
 /// same error codes without importing the file twice.
 pub const core = @import("root.zig");
 
-/// `fw_gfx_tone_const_t`.
+/// ABI type `tone`.
 pub const tone = struct {
     pub const knots: u16 = 16;
     pub const last_knot: u16 = 15;
@@ -21,13 +21,13 @@ pub const tone = struct {
     pub const scale: u32 = 256;
 };
 
-/// `fw_gfx_tone_lut_t`: the gray8 tone each panel level renders, in level
+/// The gray8 tone each panel level renders, in level
 /// order. This is the shape a bench measurement produces.
 pub const Lut = extern struct {
     level_gray8: [tone.knots]u8,
 };
 
-/// `fw_gfx_tone_map_t`: one prepared entry per gray8 sample. `level` is the
+/// One prepared entry per gray8 sample. `level` is the
 /// knot at or below the sample and `up_threshold` is the exclusive blue-noise
 /// threshold above which it takes the next level.
 pub const Map = extern struct {
@@ -123,7 +123,7 @@ const impl = @This();
 
 const gfx = impl.core;
 
-test "tone constants match the C fw_gfx_tone_const_t" {
+test "tone constants match ABI values" {
     try std.testing.expectEqual(@as(u16, 16), impl.tone.knots);
     try std.testing.expectEqual(@as(u16, 15), impl.tone.last_knot);
     try std.testing.expectEqual(@as(u16, 256), impl.tone.domain);

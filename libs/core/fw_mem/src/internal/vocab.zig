@@ -32,7 +32,7 @@ pub const Err = enum(u16) {
     }
 };
 
-/// `ra8_slab_const_t`.
+/// ABI type `Error`.
 pub const Error = error{
     NoMem,
     InvalidArg,
@@ -98,7 +98,7 @@ test {
 const unit_tests = struct {
     const vocab = @import("vocab.zig");
 
-    test "error codes match ra8_err.h" {
+    test "error codes match ra8_err numeric contract" {
         try std.testing.expectEqual(@as(u16, 0), vocab.Err.ok.code());
         try std.testing.expectEqual(@as(u16, 0x102), vocab.Err.no_mem.code());
         try std.testing.expectEqual(@as(u16, 0x103), vocab.Err.invalid_arg.code());

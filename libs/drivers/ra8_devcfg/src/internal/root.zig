@@ -6,12 +6,12 @@
 //! the four validation gates and the stale-slot selection rule.
 //!
 //! Nothing here touches a backing store or module state. The injected store
-//! seam, the cache and the `ra8_err_t` mapping live in the ABI membrane, which
+//! seam, the cache and the `ra8_err` mapping live in the ABI membrane, which
 //! is what keeps every branch below drivable from a plain Zig test.
 
 const std = @import("std");
 
-/// Record geometry, magic and backing-store slot offsets (`ra8_devcfg_layout_t`).
+/// Record geometry, magic and backing-store slot offsets.
 pub const magic: u32 = 0x52413843; // "RA8C"
 pub const schema_ver: u16 = 1;
 pub const hdr_bytes: u32 = 32;
@@ -24,7 +24,7 @@ pub const copy0_off: u32 = 0x00000040;
 pub const copy1_off: u32 = 0x00000100;
 
 /// Fixed byte lengths of the variable-width body fields
-/// (`ra8_devcfg_field_len_t`).
+///.
 const serial_len: usize = 16;
 const panel_serial_len: usize = 12;
 const panel_lut_len: usize = 8;
@@ -32,7 +32,7 @@ pub const touch_cal_len: usize = 36;
 const hdr_rsvd_len: usize = 12;
 const body_rsvd_len: usize = 10;
 
-/// Byte offset of every field inside a serialised record (`ra8_devcfg_off_t`).
+/// Byte offset of every field inside a serialised record.
 pub const off_magic: usize = 0;
 pub const off_schema: usize = 4;
 pub const off_reclen: usize = 6;
@@ -52,12 +52,12 @@ pub const off_vcom: usize = 116;
 pub const off_body_rsvd: usize = 118;
 
 /// Plausible-range guard for the stored VCOM magnitude, millivolts
-/// (`ra8_devcfg_vcom_range_t`).
+///.
 pub const vcom_min_mv: u16 = 500;
 pub const vcom_max_mv: u16 = 4000;
 
 /// Per-record status flags stored in the header `flags` word
-/// (`ra8_devcfg_flags_t`).
+///.
 pub const flag_provisioned: u32 = 0x00000001;
 pub const flag_vcom_valid: u32 = 0x00000002;
 pub const flag_touch_valid: u32 = 0x00000004;
@@ -67,7 +67,7 @@ pub const flag_touch_valid: u32 = 0x00000004;
 const crc_init: u32 = 0xFFFFFFFF;
 const crc_poly: u32 = 0xEDB88320;
 
-/// Decoded per-unit payload, the 96-byte record body (`ra8_devcfg_body_t`).
+/// Decoded per-unit payload, the 96-byte record body.
 pub const Body = extern struct {
     serial: [serial_len]u8 = @splat(0),
     panel_serial: [panel_serial_len]u8 = @splat(0),
@@ -81,7 +81,7 @@ pub const Body = extern struct {
 };
 
 /// Decoded record: the body plus the header discriminators
-/// (`ra8_devcfg_record_t`).
+///.
 pub const Record = extern struct {
     body: Body = .{},
     flags: u32 = 0,
@@ -254,7 +254,7 @@ pub const token_total_len: usize = 140;
 
 pub const token_flag_provision: u32 = 0x00000001;
 
-/// Decoded factory authorization token (ra8_devcfg_factory_token_t).
+/// Decoded factory authorization token.
 pub const FactoryToken = extern struct {
     magic: u32 = token_magic,
     version: u16 = token_ver,

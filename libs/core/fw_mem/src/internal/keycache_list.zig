@@ -14,11 +14,11 @@
 
 const std = @import("std");
 
-/// A list terminator. The links are `i32` because `fw_keycache_cell_t`
+/// A list terminator. The links are `i32` because `fw_keycache_cell`
 /// publishes them that way; -1 is C's "no cell".
 pub const none: i32 = -1;
 
-/// `fw_keycache_cell_t`: one cell's link metadata, caller-allocated, one per
+/// One cell's link metadata, caller-allocated, one per
 /// cell. `prev`/`next` are this file's; `hash_next` belongs to the bucket
 /// chain and `seg`/`pin_count`/`valid` to the engine, but C publishes them in
 /// one record and the layout is part of the ABI, so they ride together.
@@ -31,10 +31,10 @@ pub const Cell = extern struct {
     valid: u8 = 0,
 };
 
-/// The two ends of one recency list. C spells these as four loose `int32_t`
+/// The two ends of one recency list. C spells these as four loose `i32`
 /// on the cache state (`pb_head`, `pb_tail`, `pt_head`, `pt_tail`), which is
 /// how a caller ends up passing the probationary head beside the protected
-/// tail. Grouping them into a pair costs no bytes (two `int32_t` in the same
+/// tail. Grouping them into a pair costs no bytes (two `i32` in the same
 /// order) and makes that call impossible to write.
 pub const Segment = extern struct {
     /// Most recently used cell, or `none`.
@@ -89,8 +89,8 @@ pub const Segment = extern struct {
 };
 
 comptime {
-    // The ABI the C header fixes: three `int32_t`, a `uint16_t` and two
-    // `uint8_t`, in that order, with no tail padding.
+    // The ABI the C header fixes: three `i32`, a `u16` and two
+    // `u8`, in that order, with no tail padding.
     std.debug.assert(@offsetOf(Cell, "prev") == 0);
     std.debug.assert(@offsetOf(Cell, "next") == 4);
     std.debug.assert(@offsetOf(Cell, "hash_next") == 8);
@@ -99,7 +99,7 @@ comptime {
     std.debug.assert(@offsetOf(Cell, "valid") == 15);
     std.debug.assert(@sizeOf(Cell) == 16);
 
-    // A segment is exactly the two `int32_t` it replaces on the state.
+    // A segment is exactly the two `i32` it replaces on the state.
     std.debug.assert(@offsetOf(Segment, "head") == 0);
     std.debug.assert(@offsetOf(Segment, "tail") == 4);
     std.debug.assert(@sizeOf(Segment) == 8);

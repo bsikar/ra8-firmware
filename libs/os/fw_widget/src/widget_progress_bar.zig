@@ -13,19 +13,19 @@ const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// Empty-bar sentinel: at or below this fill width, no fill is painted. The C
-/// spelled it as a one-member `enum : int32_t`.
+/// spelled it as a one-member `enum : i32`.
 pub const geometry = struct {
     pub const empty: i32 = 0;
 };
@@ -33,7 +33,7 @@ pub const geometry = struct {
 /// The C names this literal `s_tag`.
 const tag = "fw_widget_progress_bar";
 
-/// Progress-bar descriptor of the published ABI (`fw_widget_progress_bar_t`).
+/// Progress-bar descriptor of the published ABI.
 /// Caller-owned plain data: a null `paint` draws nothing, a `total` of 0 is an
 /// empty bar rather than a divide, and `value` is clamped into `[0, total]`.
 pub const ProgressBar = extern struct {
@@ -47,12 +47,12 @@ pub const ProgressBar = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@alignOf(ProgressBar) != @alignOf(usize)) @compileError("fw_widget_progress_bar_t alignment");
-    if (@offsetOf(ProgressBar, "paint") != 0) @compileError("fw_widget_progress_bar_t paint offset");
-    if (@offsetOf(ProgressBar, "track") != ptr) @compileError("fw_widget_progress_bar_t track offset");
-    if (@offsetOf(ProgressBar, "fill") != ptr + 4) @compileError("fw_widget_progress_bar_t fill offset");
-    if (@offsetOf(ProgressBar, "value") != ptr + 8) @compileError("fw_widget_progress_bar_t value offset");
-    if (@offsetOf(ProgressBar, "total") != ptr + 10) @compileError("fw_widget_progress_bar_t total offset");
+    if (@alignOf(ProgressBar) != @alignOf(usize)) @compileError("ProgressBar alignment");
+    if (@offsetOf(ProgressBar, "paint") != 0) @compileError("ProgressBar paint offset");
+    if (@offsetOf(ProgressBar, "track") != ptr) @compileError("ProgressBar track offset");
+    if (@offsetOf(ProgressBar, "fill") != ptr + 4) @compileError("ProgressBar fill offset");
+    if (@offsetOf(ProgressBar, "value") != ptr + 8) @compileError("ProgressBar value offset");
+    if (@offsetOf(ProgressBar, "total") != ptr + 10) @compileError("ProgressBar total offset");
 }
 
 /// Vtable `render`: fill the track, then the proportional fill.

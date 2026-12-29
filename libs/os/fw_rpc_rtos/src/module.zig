@@ -160,7 +160,7 @@ fn infoGet(
     return @truncate(ref.dispatcher(Request.queue_info_get, word(ref.queue), word(name), word(&extra)));
 }
 
-test "the request numbers are the ones txm_module.h gives the three services" {
+test "request numbers match the ThreadX module ABI for the three services" {
     try testing.expectEqual(@as(tx.Ulong, 38), mod_self.Request.queue_info_get);
     try testing.expectEqual(@as(tx.Ulong, 42), mod_self.Request.queue_receive);
     try testing.expectEqual(@as(tx.Ulong, 43), mod_self.Request.queue_send);

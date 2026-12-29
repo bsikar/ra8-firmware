@@ -133,7 +133,7 @@ pub fn bind(tmr: ?*Timer) u16 {
 }
 
 /// Open `ch` free-running with GTCCRA capturing on `source_mask`
-/// (`ra8_gpt_capture_src_t` bits). Undone by the ordinary `close`.
+/// (`ra8_gpt_capture_src` bits). Undone by the ordinary `close`.
 pub fn openCapture(ch: Ch, period: u32, source_mask: u32) u16 {
     if (ch.index >= Limits.channel_count) return Err.not_found;
     if (period == 0 or !capture.validSources(source_mask)) return Err.invalid_arg;

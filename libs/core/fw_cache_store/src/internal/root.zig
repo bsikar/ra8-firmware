@@ -11,25 +11,25 @@
 
 const std = @import("std");
 
-/// LevelX logical-sector size (`k_ra8_cache_store_sector_bytes`).
+/// LevelX logical-sector size.
 pub const sector_bytes: u32 = 512;
-/// Longest run the 16-bit `sector_count` field carries (`k_ra8_cs_max_run`).
+/// Longest run the 16-bit `sector_count` field carries.
 pub const max_run: u32 = 0xFFFF;
-/// Entry-header tag 'R','C','S','E' (`k_ra8_cs_entry_magic`).
+/// Entry-header tag 'R','C','S','E'.
 pub const entry_magic: u32 = 0x52435345;
-/// Reflected CRC-32/ISO-HDLC polynomial (`k_ra8_cs_crc32_poly`).
+/// Reflected CRC-32/ISO-HDLC polynomial.
 pub const crc32_poly: u32 = 0xEDB88320;
-/// CRC-32 pre/post conditioning (`k_ra8_cs_crc32_seed`).
+/// CRC-32 pre/post conditioning.
 pub const crc32_seed: u32 = 0xFFFFFFFF;
 
-/// Empty slot (`k_ra8_cache_store_flag_none`).
+/// Empty slot.
 pub const flag_none: u8 = 0;
-/// Slot holds a live entry (`k_ra8_cache_store_flag_in_use`).
+/// Slot holds a live entry.
 pub const flag_in_use: u8 = 1 << 0;
-/// Never-evict marker (`k_ra8_cache_store_flag_pinned`).
+/// Never-evict marker.
 pub const flag_pinned: u8 = 1 << 1;
 
-/// One in-RAM index slot (`fw_cache_store_entry_t`), pinned at 16 bytes.
+/// One in-RAM index slot, pinned at 16 bytes.
 pub const Entry = extern struct {
     key: u32 = 0,
     start_sector: u32 = 0,
@@ -39,7 +39,7 @@ pub const Entry = extern struct {
     reserved: u8 = 0,
 };
 
-/// On-flash entry header (`ra8_cs_entry_hdr_t`), written last in a put so its
+/// On-flash entry header, written last in a put so its
 /// presence certifies a complete run.
 pub const EntryHeader = extern struct {
     magic: u32 = entry_magic,
@@ -121,7 +121,7 @@ pub fn findKey(entries: []const Entry, key: u32) ?u16 {
 
 /// True when `[start, start + count)` overlaps no live run (`internal_run_free`).
 /// Widened to 64-bit so a nonsense length cannot wrap past the comparison the
-/// way the C's `uint32_t` addition could.
+/// way the C's `u32` addition could.
 pub fn runFree(entries: []const Entry, start: u32, count: u32) bool {
     const end: u64 = @as(u64, start) + count;
     for (entries) |entry| {
@@ -336,7 +336,7 @@ test "runFree ignores freed slots" {
 }
 
 test "runFree does not wrap past a live run on an absurd length" {
-    // The C computed `start + count` in uint32_t, so a length this large wrapped
+    // The C computed `start + count` in u32, so a length this large wrapped
     // the end sector below the live run and reported the candidate free. The
     // 64-bit widening keeps the overlap visible.
     var entries = [_]Entry{live(1, 10, 2)};

@@ -56,15 +56,15 @@ pub const Pager = extern struct {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@alignOf(Pager) != @alignOf(usize)) @compileError("fw_widget_pager_t alignment");
-    if (@offsetOf(Pager, "paint") != 0) @compileError("fw_widget_pager_t paint offset");
-    if (@offsetOf(Pager, "item_count") != ptr) @compileError("fw_widget_pager_t item_count offset");
-    if (@offsetOf(Pager, "page_capacity") != ptr + 2) @compileError("fw_widget_pager_t page_capacity offset");
-    if (@offsetOf(Pager, "page") != ptr + 4) @compileError("fw_widget_pager_t page offset");
-    if (@offsetOf(Pager, "label_format") != ptr + 6) @compileError("fw_widget_pager_t label_format offset");
-    if (@offsetOf(Pager, "bg") != ptr + 8) @compileError("fw_widget_pager_t bg offset");
-    if (@offsetOf(Pager, "fg") != ptr + 12) @compileError("fw_widget_pager_t fg offset");
-    if (@offsetOf(Pager, "fg_disabled") != ptr + 16) @compileError("fw_widget_pager_t fg_disabled offset");
+    if (@alignOf(Pager) != @alignOf(usize)) @compileError("Pager alignment");
+    if (@offsetOf(Pager, "paint") != 0) @compileError("Pager paint offset");
+    if (@offsetOf(Pager, "item_count") != ptr) @compileError("Pager item_count offset");
+    if (@offsetOf(Pager, "page_capacity") != ptr + 2) @compileError("Pager page_capacity offset");
+    if (@offsetOf(Pager, "page") != ptr + 4) @compileError("Pager page offset");
+    if (@offsetOf(Pager, "label_format") != ptr + 6) @compileError("Pager label_format offset");
+    if (@offsetOf(Pager, "bg") != ptr + 8) @compileError("Pager bg offset");
+    if (@offsetOf(Pager, "fg") != ptr + 12) @compileError("Pager fg offset");
+    if (@offsetOf(Pager, "fg_disabled") != ptr + 16) @compileError("Pager fg_disabled offset");
 }
 
 /// Number of pages needed to show all items, or zero when paging is undefined.

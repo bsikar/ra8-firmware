@@ -4,7 +4,7 @@
 //! Exported `ra8_usb_device_open` entry point for
 //! the USB device-open ABI. Validates configuration, port rules, and framework
 //! buffers, runs `ra8_usb_device_compose` when `device_cfg` is supplied, and
-//! dispatches stack initialisation through the stack-agnostic `ra8_usb_stack_ops_t`
+//! dispatches stack initialisation through the stack-agnostic `ra8_usb_stack_ops`
 //! seam without referencing any middleware symbol in this archive.
 
 const std = @import("std");
@@ -20,13 +20,13 @@ const err_invalid_state: u16 = 0x104;
 pub const ErrorCb = *const fn (system_level: u32, system_context: u32, error_code: u32) void;
 pub const ClassEntryFn = *const fn (command: ?*anyopaque) u32;
 
-/// `ra8_usb_device_class_driver_t`.
+/// ABI type `CClassDriver`.
 pub const CClassDriver = extern struct {
     name: ?[*:0]const u8,
     entry: ?ClassEntryFn,
 };
 
-/// `ra8_usb_stack_ops_t`.
+/// ABI type `CStackOps`.
 pub const CStackOps = extern struct {
     system_init: ?*const fn (pool: ?*anyopaque, pool_bytes: u32) u16,
     error_cb_register: ?*const fn (error_cb: ?ErrorCb) u16,
@@ -50,7 +50,7 @@ pub const CStackOps = extern struct {
     dcd_open: ?*const fn (port: u8) u16,
 };
 
-/// `ra8_usb_device_open_cfg_t`.
+/// ABI type `COpenConfig`.
 pub const COpenConfig = extern struct {
     port: u8,
     configuration: u8,

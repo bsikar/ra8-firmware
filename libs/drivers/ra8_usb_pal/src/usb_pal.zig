@@ -21,7 +21,7 @@ comptime {
 
 const tag = "USBPAL";
 
-// ra8_err_t values used on this surface
+// ra8_err values used on this surface
 
 const err_ok: u16 = 0;
 const err_no_mem: u16 = 0x102;

@@ -12,7 +12,7 @@
 
 const std = @import("std");
 
-// Access permission levels, matching `ra8_mpu_perm_t`. These stay raw `u8`
+// Access permission levels, matching `ra8_mpu_perm`. These stay raw `u8`
 // rather than a Zig enum: the values arrive from C inside a caller-built
 // descriptor, so an out-of-range byte is input to reject, not a value a
 // tagged type may hold.
@@ -20,12 +20,12 @@ pub const perm_none: u8 = 0;
 pub const perm_ro: u8 = 1;
 pub const perm_rw: u8 = 2;
 
-// Shareability domain, matching `ra8_mpu_share_t`.
+// Shareability domain, matching `ra8_mpu_share`.
 const share_non: u8 = 0;
 pub const share_outer: u8 = 2;
 const share_inner: u8 = 3;
 
-/// Smallest region the architecture encodes (`k_ra8_mpu_min_region_size`).
+/// Smallest region the architecture encodes.
 const min_region_size: u32 = 32;
 
 // Encoded Armv8-M MPU AP[1:0] values.
@@ -58,7 +58,7 @@ pub const rlar_attridx_shift: u5 = 1;
 pub const rlar_attridx_mask: u32 = 0x0000000E;
 pub const rlar_limit_mask: u32 = 0xFFFFFFE0;
 
-/// One MPU region descriptor (`ra8_mpu_region_t`), caller-owned.
+/// One MPU region descriptor, caller-owned.
 pub const Region = extern struct {
     base: usize,
     size: u32,
@@ -69,7 +69,7 @@ pub const Region = extern struct {
     attr_idx: u8,
 };
 
-/// Whole-MPU static configuration (`ra8_mpu_cfg_t`), caller-owned.
+/// Whole-MPU static configuration, caller-owned.
 pub const Config = extern struct {
     regions: ?[*]const Region,
     region_count: u8,
@@ -100,7 +100,7 @@ comptime {
     std.debug.assert(@offsetOf(Config, "hfnmiena") == ptr + 13);
 }
 
-/// Why a descriptor was rejected. Every arm maps to `k_ra8_err_invalid_arg`
+/// Why a descriptor was rejected. Every arm maps to `invalid_arg`
 /// at the ABI; the split exists so unit tests can name
 /// which rule fired.
 const RegionFault = enum {
@@ -188,7 +188,7 @@ pub fn dregionOf(type_word: u32) u8 {
 
 // Canonical boot memory-attribute map
 
-/// Regions in the canonical boot map (`k_ra8_mpu_boot_region_count`).
+/// Regions in the canonical boot map.
 pub const boot_region_count: u8 = 5;
 
 /// Boot MAIR0: AttrIdx 0 = Normal WB/WA, 1 = Normal non-cacheable, 2 = Device.

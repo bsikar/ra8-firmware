@@ -4,7 +4,7 @@
 //! Exported `ra8_usb_device_compose` entry point for
 //! the USB compose ABI. The kind byte beside a bare union becomes a
 //! tagged union, the caller's pointer and capacity pairs become slices, and
-//! the core's errors become `ra8_err_t` values. Every refusal the C made on
+//! the core's errors become `ra8_err` values. Every refusal the C made on
 //! this surface is made here, with the same code.
 
 const std = @import("std");
@@ -16,7 +16,7 @@ const desc_mod = @import("usb_desc.zig");
 /// the same C structure mirrors through one import.
 pub const desc = desc_mod;
 
-// ra8_err_t values used on this surface
+// ra8_err values used on this surface
 
 const err_ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
@@ -35,7 +35,7 @@ fn code(err: compose.Error) u16 {
 
 // Extern layout structs for USB device composition
 
-/// `ra8_usb_class_kind_t`. Zero is the unset value the C refuses.
+/// `ra8_usb_class_kind`. Zero is the unset value the C refuses.
 pub const CKind = enum(u8) {
     none = 0,
     cdc_acm = 1,
@@ -44,7 +44,7 @@ pub const CKind = enum(u8) {
     dfu = 4,
 };
 
-/// The payload half of `ra8_usb_class_t`: C's bare union, read through the
+/// The payload half of `ra8_usb_class`: C's bare union, read through the
 /// arm the kind byte names.
 pub const CClassBody = extern union {
     cdc_acm: desc_mod.CCdcAcm,
@@ -53,20 +53,20 @@ pub const CClassBody = extern union {
     dfu: desc_mod.CDfu,
 };
 
-/// `ra8_usb_class_t`.
+/// ABI type `CClass`.
 pub const CClass = extern struct {
     kind: u8,
     body: CClassBody,
 };
 
-/// `ra8_usb_device_cfg_t`.
+/// ABI type `CConfig`.
 pub const CConfig = extern struct {
     desc: ?*const desc_mod.CDevice,
     classes: ?[*]const CClass,
     class_count: u8,
 };
 
-/// `ra8_usb_device_frameworks_t`.
+/// ABI type `CFrameworks`.
 pub const CFrameworks = extern struct {
     device: ?[*]u8,
     device_cap: u32,
@@ -107,7 +107,7 @@ fn class(entry: *const CClass) compose.Error!compose.Class {
 }
 
 /// Every pointer the C checked for NULL, in the C's own order. A missing one
-/// is `k_ra8_err_invalid_arg`, not the null-pointer code.
+/// is `invalid_arg`, not the null-pointer code.
 fn buffers(fw: *const CFrameworks) compose.Error!compose.Buffers {
     const device = fw.device orelse return compose.Error.InvalidArg;
     const strings = fw.strings orelse return compose.Error.InvalidArg;
@@ -119,7 +119,7 @@ fn buffers(fw: *const CFrameworks) compose.Error!compose.Buffers {
     };
 }
 
-/// Publish whatever the core wrote, truncating to the C's `uint32_t` fields.
+/// Publish whatever the core wrote, truncating to the C's `u32` fields.
 fn publish(len: compose.Lengths, fw: *CFrameworks) void {
     fw.device_len = @intCast(@min(len.device, std.math.maxInt(u32)));
     fw.strings_len = @intCast(@min(len.strings, std.math.maxInt(u32)));

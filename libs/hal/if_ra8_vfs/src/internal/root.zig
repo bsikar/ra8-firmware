@@ -6,7 +6,7 @@
 
 const std = @import("std");
 
-// ra8_err_t values used by this adapter, verbatim from ra8_err.
+// ra8_err values used by this adapter, verbatim from ra8_err.
 
 pub const Err = u16;
 pub const ok: Err = 0;
@@ -54,27 +54,27 @@ pub const fs_attr_directory: u8 = 0x10;
 /// Longest listed native name plus NUL (ra8_fs_dir_name_cap).
 pub const fs_dir_name_cap: u16 = 742;
 
-// fw_fs_node_type_t
+// fw_fs_node_type
 pub const node_none: u8 = 0;
 pub const node_file: u8 = 1;
 pub const node_directory: u8 = 2;
 
-// fw_fs_open_mode_t
+// fw_fs_open_mode
 pub const open_read: u8 = 0;
 pub const open_write_truncate: u8 = 1;
 pub const open_append: u8 = 2;
 pub const open_create_new: u8 = 3;
 
-// ra8_fs_mode_t
+// ra8_fs_mode
 pub const fs_mode_read: u8 = 0;
 pub const fs_mode_write: u8 = 1;
 pub const fs_mode_append: u8 = 2;
 
-// fw_fs_transaction_policy_t
+// fw_fs_transaction_policy
 pub const txn_create_new: u8 = 0;
 pub const txn_replace_atomic: u8 = 1;
 
-// fw_fs_capability_t
+// fw_fs_capability
 pub const cap_namespace: u32 = 1 << 0;
 pub const cap_stream: u32 = 1 << 1;
 pub const cap_space_query: u32 = 1 << 2;
@@ -97,7 +97,7 @@ pub const cap_accessed_time: u32 = 1 << 18;
 
 // Portable value types (fw_if_fs_types) mirrored for layout.
 
-/// fw_fs_datetime_t.
+/// ABI type `Datetime`.
 pub const Datetime = extern struct {
     nanosecond: u32 = 0,
     year: u16 = 0,
@@ -109,14 +109,14 @@ pub const Datetime = extern struct {
     second: u8 = 0,
 };
 
-/// fw_fs_timestamp_t.
+/// ABI type `Timestamp`.
 pub const Timestamp = extern struct {
     value: Datetime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
 
-/// fw_fs_stat_t. `kind` is the C member named `type`.
+/// fw_fs_stat. `kind` is the C member named `type`.
 pub const Stat = extern struct {
     size_bytes: u64 = 0,
     created: Timestamp = .{},
@@ -126,7 +126,7 @@ pub const Stat = extern struct {
     exists: bool = false,
 };
 
-/// fw_fs_dirent_t, valid only for one callback invocation.
+/// fw_fs_dirent, valid only for one callback invocation.
 pub const Dirent = extern struct {
     name: ?[*:0]const u8 = null,
     size_bytes: u64 = 0,
@@ -134,7 +134,7 @@ pub const Dirent = extern struct {
     kind: u8 = node_none,
 };
 
-/// fw_fs_dirent_value_t, the stable caller-owned copy.
+/// fw_fs_dirent_value, the stable caller-owned copy.
 pub const DirentValue = extern struct {
     name: [fw_path_cap]u8 = @splat(0),
     size_bytes: u64 = 0,
@@ -142,14 +142,14 @@ pub const DirentValue = extern struct {
     kind: u8 = 0,
 };
 
-/// fw_fs_space_t.
+/// ABI type `Space`.
 pub const Space = extern struct {
     total_bytes: u64 = 0,
     free_bytes: u64 = 0,
     used_bytes: u64 = 0,
 };
 
-/// fw_fs_caps_t.
+/// ABI type `Caps`.
 pub const Caps = extern struct {
     max_file_bytes: u64 = 0,
     flags: u32 = 0,
@@ -167,7 +167,7 @@ pub const Caps = extern struct {
 
 // Native value types (ra8_fs_types / ra8_io_vfs) mirrored for layout.
 
-/// ra8_fs_datetime_t.
+/// ABI type `NativeDatetime`.
 pub const NativeDatetime = extern struct {
     year: u16 = 0,
     utc_offset_min: i16 = 0,
@@ -179,14 +179,14 @@ pub const NativeDatetime = extern struct {
     centisecond: u8 = 0,
 };
 
-/// ra8_fs_timestamp_t.
+/// ABI type `NativeTimestamp`.
 pub const NativeTimestamp = extern struct {
     value: NativeDatetime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
 
-/// ra8_io_vfs_stat_t.
+/// ABI type `NativeStat`.
 pub const NativeStat = extern struct {
     size_bytes: u64 = 0,
     created: NativeTimestamp = .{},
@@ -197,14 +197,14 @@ pub const NativeStat = extern struct {
     exists: bool = false,
 };
 
-/// ra8_fs_dirent_t.
+/// ABI type `NativeDirent`.
 pub const NativeDirent = extern struct {
     name: [fs_dir_name_cap]u8 = @splat(0),
     size_bytes: u64 = 0,
     attr: u8 = 0,
 };
 
-/// ra8_fs_space_t. Only the first three fields reach the portable shape.
+/// ra8_fs_space. Only the first three fields reach the portable shape.
 pub const NativeSpace = extern struct {
     total_bytes: u64 = 0,
     free_bytes: u64 = 0,
@@ -215,7 +215,7 @@ pub const NativeSpace = extern struct {
     used_clusters: u32 = 0,
 };
 
-/// ra8_io_vfs_dir_t, the format-neutral cursor.
+/// ra8_io_vfs_dir, the format-neutral cursor.
 pub const NativeDir = extern struct {
     format: ?*const anyopaque = null,
     state: ?*anyopaque = null,
@@ -225,17 +225,17 @@ pub const NativeDir = extern struct {
 
 // Backend state stored in caller-owned workspaces.
 
-/// Backend state in a caller's file workspace (vfs_file_state_t).
+/// Backend state in a caller's file workspace.
 pub const FileState = extern struct {
     native: ?*anyopaque = null,
 };
 
-/// Backend state in a caller's directory workspace (vfs_directory_state_t).
+/// Backend state in a caller's directory workspace.
 pub const DirectoryState = extern struct {
     native: NativeDir = .{},
 };
 
-/// Backend state in a caller's transaction workspace (vfs_transaction_state_t).
+/// Backend state in a caller's transaction workspace.
 pub const TransactionState = extern struct {
     destination: [fw_path_cap]u8 = @splat(0),
     stage: [fw_path_cap]u8 = @splat(0),
@@ -481,7 +481,7 @@ pub fn capabilities(
     return caps;
 }
 
-/// fw_fs_list_fn_t.
+/// ABI type `ListFn`.
 pub const ListFn = *const fn (?*anyopaque, *const Dirent, *bool) Err;
 
 /// Callback-list bridge over a format-owned enumeration.
@@ -906,7 +906,7 @@ test "requirements: an unrepresentable total is refused" {
 }
 
 test "requirements: a degenerate zero alignment keeps the C arithmetic" {
-    // The C computed sizeof + align - 1 + bytes in uint64_t, so a zero
+    // The C computed sizeof + align - 1 + bytes in u64, so a zero
     // alignment simply loses one byte of slack rather than overflowing. The
     // capacity guards in dir_open are what actually refuse such a format.
     const got = core.requirements(0, 0).?;

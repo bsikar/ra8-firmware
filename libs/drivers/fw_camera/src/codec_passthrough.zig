@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-copy JPEG passthrough codec: accepts only `k_ra8_camera_format_jpeg`
+//! Zero-copy JPEG passthrough codec: accepts only the JPEG camera format
 //! and aliases the validated input view, never touching the output buffer.
 
 pub const abi = @import("camera_abi_types");

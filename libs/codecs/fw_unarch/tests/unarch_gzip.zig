@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the clean-room gzip member decoder (`test_unarch_gzip.c`).
+//! Tests for the clean-room gzip member decoder.
 
 const std = @import("std");
 const testing = std.testing;

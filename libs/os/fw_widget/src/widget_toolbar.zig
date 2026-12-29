@@ -17,21 +17,21 @@ const fw_ui = @import("fw_ui_core");
 pub const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = types.Alignment;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// The band's two geometry floors, both zero in the C: it asks the box helper
@@ -53,7 +53,7 @@ pub const RealSeams = struct {
     }
 };
 
-/// Toolbar descriptor of the published ABI (`fw_widget_toolbar_t`).
+/// Toolbar descriptor of the published ABI.
 /// Caller-owned plain data: a null `paint` draws nothing, either string may be
 /// null, and `on_search` is optional.
 pub const Toolbar = extern struct {
@@ -75,20 +75,20 @@ pub const Toolbar = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@alignOf(Toolbar) != @alignOf(usize)) @compileError("fw_widget_toolbar_t alignment");
-    if (@offsetOf(Toolbar, "paint") != 0) @compileError("fw_widget_toolbar_t paint offset");
-    if (@offsetOf(Toolbar, "hint") != ptr) @compileError("fw_widget_toolbar_t hint offset");
-    if (@offsetOf(Toolbar, "count") != 2 * ptr) @compileError("fw_widget_toolbar_t count offset");
-    if (@offsetOf(Toolbar, "on_search") != 3 * ptr) @compileError("fw_widget_toolbar_t on_search offset");
-    if (@offsetOf(Toolbar, "bg") != 4 * ptr) @compileError("fw_widget_toolbar_t bg offset");
-    if (@offsetOf(Toolbar, "field") != 4 * ptr + 4) @compileError("fw_widget_toolbar_t field offset");
-    if (@offsetOf(Toolbar, "border") != 4 * ptr + 8) @compileError("fw_widget_toolbar_t border offset");
-    if (@offsetOf(Toolbar, "hint_fg") != 4 * ptr + 12) @compileError("fw_widget_toolbar_t hint_fg offset");
-    if (@offsetOf(Toolbar, "count_fg") != 4 * ptr + 16) @compileError("fw_widget_toolbar_t count_fg offset");
-    if (@offsetOf(Toolbar, "searches") != 4 * ptr + 20) @compileError("fw_widget_toolbar_t searches offset");
-    if (@offsetOf(Toolbar, "pad") != 4 * ptr + 24) @compileError("fw_widget_toolbar_t pad offset");
-    if (@offsetOf(Toolbar, "border_w") != 4 * ptr + 26) @compileError("fw_widget_toolbar_t border_w offset");
-    if (@offsetOf(Toolbar, "count_w") != 4 * ptr + 28) @compileError("fw_widget_toolbar_t count_w offset");
+    if (@alignOf(Toolbar) != @alignOf(usize)) @compileError("Toolbar alignment");
+    if (@offsetOf(Toolbar, "paint") != 0) @compileError("Toolbar paint offset");
+    if (@offsetOf(Toolbar, "hint") != ptr) @compileError("Toolbar hint offset");
+    if (@offsetOf(Toolbar, "count") != 2 * ptr) @compileError("Toolbar count offset");
+    if (@offsetOf(Toolbar, "on_search") != 3 * ptr) @compileError("Toolbar on_search offset");
+    if (@offsetOf(Toolbar, "bg") != 4 * ptr) @compileError("Toolbar bg offset");
+    if (@offsetOf(Toolbar, "field") != 4 * ptr + 4) @compileError("Toolbar field offset");
+    if (@offsetOf(Toolbar, "border") != 4 * ptr + 8) @compileError("Toolbar border offset");
+    if (@offsetOf(Toolbar, "hint_fg") != 4 * ptr + 12) @compileError("Toolbar hint_fg offset");
+    if (@offsetOf(Toolbar, "count_fg") != 4 * ptr + 16) @compileError("Toolbar count_fg offset");
+    if (@offsetOf(Toolbar, "searches") != 4 * ptr + 20) @compileError("Toolbar searches offset");
+    if (@offsetOf(Toolbar, "pad") != 4 * ptr + 24) @compileError("Toolbar pad offset");
+    if (@offsetOf(Toolbar, "border_w") != 4 * ptr + 26) @compileError("Toolbar border_w offset");
+    if (@offsetOf(Toolbar, "count_w") != 4 * ptr + 28) @compileError("Toolbar count_w offset");
 }
 
 /// The search field inside a toolbar band: inset by `pad` on every side, with
@@ -208,9 +208,9 @@ const InlineTests = struct {
     const std = @import("std");
     const test_fw_core = @import("fw_core");
 
-    /// Link-time substitutes for the three C symbols the library leaves
-    /// undefined: the logger, `fw_widget_invalidate` from the Zig
-    /// `fw_widget.c`, and `fw_ui_rect_contains` from `libs/os/fw_ui`.
+    /// Link-time substitutes for the three symbols the library leaves
+    /// undefined: the logger, `fw_widget_invalidate` from
+    /// `fw_widget`, and `fw_ui_rect_contains` from `libs/os/fw_ui`.
     var last_message: ?[*:0]const u8 = null;
     var invalidations: u32 = 0;
     var last_refresh: u8 = 0xFF;
@@ -560,7 +560,7 @@ const InlineTests = struct {
         try std.testing.expectEqual(@as(u32, 2), invalidations);
     }
 
-    test "the counter wraps rather than trapping, as the C's uint32_t does" {
+    test "the counter wraps rather than trapping as u32" {
         Recorder.reset();
         var widget = widgetAt(.{ .x = 0, .y = 0, .w = 320, .h = 48 });
         var bar = toolbarOn(&full_backend, "Search", "12 books", null);

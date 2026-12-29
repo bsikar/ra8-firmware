@@ -13,7 +13,7 @@ pub const Alignment = enum(u8) {
     right = 2,
 };
 
-/// Axis-aligned rectangle, matching the published `fw_ui_rect_t`.
+/// Axis-aligned rectangle, matching the published `fw_ui_rect`.
 pub const Rect = extern struct {
     x: i32,
     y: i32,

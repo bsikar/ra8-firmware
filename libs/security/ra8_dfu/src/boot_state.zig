@@ -15,7 +15,7 @@ const slot = @import("slot");
 
 const off_target = builtin.target.os.tag != .freestanding;
 
-/// C-compatible layout for `ra8_dfu_boot_plan_t` in `ra8_dfu`.
+/// C-compatible layout for `ra8_dfu_boot_plan` in `ra8_dfu`.
 const CBootPlan = extern struct {
     action: slot.Action,
     is_trial: bool,

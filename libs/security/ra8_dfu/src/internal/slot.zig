@@ -4,14 +4,14 @@
 //! Which A/B slot wins at reset, and what the bootloader does about it
 //! (including trial-boot budget consumption and fallback on exhaustion).
 
-/// The slot a decision names. Values are the C `ra8_dfu_slot_t`.
+/// The slot a decision names. Values are the C `ra8_dfu_slot`.
 pub const Slot = enum(u8) {
     a = 0,
     b = 1,
     none = 2,
 };
 
-/// What the bootloader does at reset. Values are the C `ra8_dfu_action_t`.
+/// What the bootloader does at reset. Values are the C `ra8_dfu_action`.
 pub const Action = enum(u8) {
     dfu = 0,
     jump_a = 1,
@@ -31,7 +31,7 @@ pub const TrialState = struct {
     confirmed: bool,
 };
 
-/// Complete trial-aware reset boot plan (`ra8_dfu_boot_plan_t` in `ra8_dfu`).
+/// Complete trial-aware reset boot plan (`ra8_dfu_boot_plan` in `ra8_dfu`).
 pub const BootPlan = struct {
     action: Action,
     is_trial: bool,

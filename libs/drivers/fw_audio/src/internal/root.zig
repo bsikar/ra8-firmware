@@ -9,13 +9,13 @@
 
 const std = @import("std");
 
-/// PCM container layouts (`fw_audio_format_t`). Carried as a raw byte
+/// PCM container layouts. Carried as a raw byte
 /// because callers hand the value in by value and an out-of-range byte has
 /// to stay rejectable.
 const format_pcm_s16le: u8 = 0;
 pub const format_pcm_s32le: u8 = 1;
 
-/// `fw_audio_frame_t`: immutable view of one interleaved PCM frame.
+/// Immutable view of one interleaved PCM frame.
 pub const Frame = extern struct {
     data: ?*const anyopaque = null,
     bytes: u32 = 0,
@@ -27,7 +27,7 @@ pub const Frame = extern struct {
     format: u8 = 0,
 };
 
-/// `fw_audio_source_info_t`: a source's fixed output contract.
+/// A source's fixed output contract.
 pub const Info = extern struct {
     frame_bytes: u32 = 0,
     samples_per_frame: u32 = 0,
@@ -37,7 +37,7 @@ pub const Info = extern struct {
     format: u8 = 0,
 };
 
-/// `fw_audio_buffer_t`: caller-owned writable byte span.
+/// Caller-owned writable byte span.
 pub const Buffer = extern struct {
     data: ?*anyopaque = null,
     capacity: u32 = 0,

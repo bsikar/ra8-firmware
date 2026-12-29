@@ -20,7 +20,7 @@ pub const default_max_bytes: u32 = 0x80000;
 pub const max_meta_bytes: u32 = 512;
 pub const default_trial_budget: u8 = 3;
 
-/// `fw_update_transport_t`.
+/// ABI type `Transport`.
 pub const Transport = enum(u8) {
     ota = 0,
     dfu = 1,
@@ -36,7 +36,7 @@ pub const Transport = enum(u8) {
     }
 };
 
-/// `fw_update_payload_t`.
+/// ABI type `PayloadKind`.
 pub const PayloadKind = enum(u8) {
     bundle = 0,
     manifest_raw = 1,
@@ -52,7 +52,7 @@ pub const PayloadKind = enum(u8) {
     }
 };
 
-/// `fw_update_apply_t`.
+/// ABI type `ApplyMode`.
 pub const ApplyMode = enum(u8) {
     ab_slots = 0,
     ab_banks = 1,
@@ -68,7 +68,7 @@ pub const ApplyMode = enum(u8) {
     }
 };
 
-/// `fw_update_stage_t`.
+/// ABI type `Stage`.
 pub const Stage = enum(u8) {
     idle = 0,
     preflight = 1,
@@ -100,7 +100,7 @@ pub const Stage = enum(u8) {
     }
 };
 
-/// `fw_update_pipeline_decl_t`.
+/// ABI type `PipelineDecl`.
 pub const PipelineDecl = extern struct {
     transport: u8 = 0,
     payload: u8 = 0,

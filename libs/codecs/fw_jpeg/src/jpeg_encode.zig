@@ -4,7 +4,7 @@
 //! exported API for the baseline JPEG encoder: `fw_jpeg_sw_encode`
 //! from `fw_jpeg_sw`. The decisions live in the
 //! `internal/` modules; this file owns the exported symbol, the argument
-//! guards, the `ra8_err_t` mapping and the module-static working set.
+//! guards, the `ra8_err` mapping and the module-static working set.
 //!
 //! The working set is static for the same reason it was in C: the project
 //! budgets stack with `-Wstack-usage` and forbids the heap, so the strip
@@ -23,7 +23,7 @@ const headers = @import("headers");
 const entropy = @import("entropy");
 const sink_mod = @import("sink");
 
-/// Subset of `ra8_err_t` this entry point returns.
+/// Subset of `ra8_err` this entry point returns.
 pub const Error = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,

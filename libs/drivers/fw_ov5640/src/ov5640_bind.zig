@@ -3,8 +3,8 @@
 //!
 //! exported API for `fw_ov5640_bind_i2c`: the one adapter that used to be
 //! written out in every consuming app, translating between the part's SCCB
-//! transport interface (`fw_ov5640_bus_t`, 16-bit register pointers) and the
-//! house I2C seam `ra8_i2c_bus_ops_t`.
+//! transport interface (`fw_ov5640_bus`, 16-bit register pointers) and the
+//! house I2C seam `ra8_i2c_bus_ops`.
 //!
 //! Kept out of `ov5640.zig` deliberately, exactly as the C kept it out
 //! of `ov5640.zig`: that membrane is the pure register-level driver and names
@@ -16,7 +16,7 @@ const std = @import("std");
 const driver = @import("ov5640.zig");
 const framing = @import("internal/i2c_bind.zig");
 
-/// Subset of `ra8_err_t` this binder returns on its own behalf. Transport
+/// Subset of `ra8_err` this binder returns on its own behalf. Transport
 /// codes pass through from the bound seam untouched.
 const BindError = enum(u16) {
     ok = 0,
@@ -38,7 +38,7 @@ const ReadFn = i2c_ops.ReadFn;
 const TransferFn = i2c_ops.TransferFn;
 pub const BusOps = i2c_ops.BusOps;
 
-/// `fw_ov5640_i2c_ctx_t`: caller-owned binding state, holding the seam by
+/// Caller-owned binding state, holding the seam by
 /// value. It is what the sensor's `ctx` cookie points at once bound, so it
 /// must out-live the device.
 pub const I2cCtx = extern struct {

@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `ra8_err_t` codes the two GPT adapters return. Values match
-//! `libs/core/fw_core/inc/ra8_err`, which pins `ra8_err_t` to `uint16_t`, so
+//! The `ra8_err` codes the two GPT adapters return. Values match
+//! `libs/core/fw_core/inc/ra8_err`, which pins `ra8_err` to `u16`, so
 //! every op and extern here returns `u16`; a wider return would hand C
 //! callers stale upper bits.
 
@@ -16,7 +16,7 @@ pub const Err = struct {
     pub const would_block: u16 = 0x10B;
 };
 
-test "if_ra8_gpt Err codes match ra8_err_t numeric contract" {
+test "if_ra8_gpt Err codes match ra8_err numeric contract" {
     const testing = @import("std").testing;
     try testing.expectEqual(@as(u16, 0), Err.ok);
     try testing.expectEqual(@as(u16, 0x103), Err.invalid_arg);

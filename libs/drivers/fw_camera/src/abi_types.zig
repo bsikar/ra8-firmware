@@ -13,7 +13,7 @@ pub const Frame = core.Frame;
 pub const Info = core.Info;
 pub const format = core.format;
 
-/// `ra8_err_t` values this library can produce. Everything else a backend
+/// `ra8_err` values this library can produce. Everything else a backend
 /// returns is forwarded untouched.
 pub const err = struct {
     pub const ok: u16 = 0;
@@ -43,13 +43,13 @@ pub const CodecIface = extern struct {
     encode: ?EncodeFn = null,
 };
 
-/// `fw_camera_source_t`: caller-owned handle binding a source backend.
+/// Caller-owned handle binding a source backend.
 pub const Source = extern struct {
     iface: ?*const SourceIface = null,
     ctx: ?*anyopaque = null,
 };
 
-/// `fw_camera_codec_t`: caller-owned handle binding a codec backend.
+/// Caller-owned handle binding a codec backend.
 pub const Codec = extern struct {
     iface: ?*const CodecIface = null,
     ctx: ?*anyopaque = null,
@@ -70,7 +70,7 @@ comptime {
     std.debug.assert(@offsetOf(Codec, "ctx") == ptr_bytes);
 }
 
-/// Frame-validation faults to `ra8_err_t`.
+/// Frame-validation faults to `ra8_err`.
 pub fn frameErr(fault: core.FrameFault) u16 {
     return switch (fault) {
         .ok => err.ok,
@@ -85,7 +85,7 @@ pub fn frameErr(fault: core.FrameFault) u16 {
     };
 }
 
-/// Capture-buffer faults to `ra8_err_t`.
+/// Capture-buffer faults to `ra8_err`.
 pub fn bufferErr(fault: core.BufferFault) u16 {
     return switch (fault) {
         .ok => err.ok,
@@ -94,7 +94,7 @@ pub fn bufferErr(fault: core.BufferFault) u16 {
     };
 }
 
-/// Backend contract violations to `ra8_err_t`.
+/// Backend contract violations to `ra8_err`.
 pub fn captureErr(fault: core.CaptureFault) u16 {
     return switch (fault) {
         .ok => err.ok,

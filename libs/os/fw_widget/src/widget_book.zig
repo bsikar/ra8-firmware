@@ -16,19 +16,19 @@ pub const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
 const ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// One input event of the published ABI (`fw_widget_event_t`).
+/// One input event of the published ABI.
 pub const Event = types.Event;
-/// E-ink-style refresh hint of the published ABI (`fw_widget_refresh_t`).
+/// E-ink-style refresh hint of the published ABI.
 pub const Refresh = types.Refresh;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// Fixed geometry of the grid and its cards.
@@ -51,7 +51,7 @@ const tag = "fw_widget_book_grid";
 
 /// `fw_ui_rect_contains` from `libs/os/fw_ui`: the hit test the implementation grid used,
 /// kept so a card's tap target stays bit-identical to the C's.
-/// One card's data (`fw_widget_book_t`): the grid owns the backend and the
+/// One card's data: the grid owns the backend and the
 /// colours, so a record is just the per-book content.
 pub const Book = extern struct {
     title: ?[*:0]const u8,
@@ -60,9 +60,9 @@ pub const Book = extern struct {
     percent: u16,
 };
 
-/// Caller-owned book-grid descriptor (`fw_widget_book_grid_t`).
+/// Caller-owned book-grid descriptor.
 ///
-/// `books` is the implementation `const fw_widget_book_t*`: a bare pointer to `count`
+/// `books` is the implementation `const fw_widget_book*`: a bare pointer to `count`
 /// records. It becomes a slice in one place, `cards()`, which every entry
 /// point starts from, so nothing below indexes a raw pointer.
 pub const BookGrid = extern struct {
@@ -246,26 +246,26 @@ pub fn fw_widget_book_grid_init(w: ?*Widget, grid: ?*BookGrid) u16 {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@offsetOf(Book, "title") != 0) @compileError("fw_widget_book_t title offset");
-    if (@offsetOf(Book, "author") != ptr) @compileError("fw_widget_book_t author offset");
-    if (@offsetOf(Book, "cover") != 2 * ptr) @compileError("fw_widget_book_t cover offset");
-    if (@offsetOf(Book, "percent") != 2 * ptr + 4) @compileError("fw_widget_book_t percent offset");
-    if (@alignOf(Book) != @alignOf(usize)) @compileError("fw_widget_book_t alignment");
+    if (@offsetOf(Book, "title") != 0) @compileError("Book title offset");
+    if (@offsetOf(Book, "author") != ptr) @compileError("Book author offset");
+    if (@offsetOf(Book, "cover") != 2 * ptr) @compileError("Book cover offset");
+    if (@offsetOf(Book, "percent") != 2 * ptr + 4) @compileError("Book percent offset");
+    if (@alignOf(Book) != @alignOf(usize)) @compileError("Book alignment");
 
-    if (@offsetOf(BookGrid, "paint") != 0) @compileError("fw_widget_book_grid_t paint offset");
-    if (@offsetOf(BookGrid, "books") != ptr) @compileError("fw_widget_book_grid_t books offset");
-    if (@offsetOf(BookGrid, "on_open") != 2 * ptr) @compileError("fw_widget_book_grid_t on_open offset");
-    if (@offsetOf(BookGrid, "bg") != 3 * ptr) @compileError("fw_widget_book_grid_t bg offset");
-    if (@offsetOf(BookGrid, "title_fg") != 3 * ptr + 4) @compileError("fw_widget_book_grid_t title_fg offset");
-    if (@offsetOf(BookGrid, "author_fg") != 3 * ptr + 8) @compileError("fw_widget_book_grid_t author_fg offset");
-    if (@offsetOf(BookGrid, "bar_track") != 3 * ptr + 12) @compileError("fw_widget_book_grid_t bar_track offset");
-    if (@offsetOf(BookGrid, "bar_fill") != 3 * ptr + 16) @compileError("fw_widget_book_grid_t bar_fill offset");
-    if (@offsetOf(BookGrid, "count") != 3 * ptr + 20) @compileError("fw_widget_book_grid_t count offset");
-    if (@offsetOf(BookGrid, "cols") != 3 * ptr + 22) @compileError("fw_widget_book_grid_t cols offset");
-    if (@offsetOf(BookGrid, "selected") != 3 * ptr + 24) @compileError("fw_widget_book_grid_t selected offset");
-    if (@offsetOf(BookGrid, "pad") != 3 * ptr + 26) @compileError("fw_widget_book_grid_t pad offset");
-    if (@offsetOf(BookGrid, "gap") != 3 * ptr + 28) @compileError("fw_widget_book_grid_t gap offset");
-    if (@offsetOf(BookGrid, "label_h") != 3 * ptr + 30) @compileError("fw_widget_book_grid_t label_h offset");
-    if (@offsetOf(BookGrid, "bar_h") != 3 * ptr + 32) @compileError("fw_widget_book_grid_t bar_h offset");
-    if (@alignOf(BookGrid) != @alignOf(usize)) @compileError("fw_widget_book_grid_t alignment");
+    if (@offsetOf(BookGrid, "paint") != 0) @compileError("BookGrid paint offset");
+    if (@offsetOf(BookGrid, "books") != ptr) @compileError("BookGrid books offset");
+    if (@offsetOf(BookGrid, "on_open") != 2 * ptr) @compileError("BookGrid on_open offset");
+    if (@offsetOf(BookGrid, "bg") != 3 * ptr) @compileError("BookGrid bg offset");
+    if (@offsetOf(BookGrid, "title_fg") != 3 * ptr + 4) @compileError("BookGrid title_fg offset");
+    if (@offsetOf(BookGrid, "author_fg") != 3 * ptr + 8) @compileError("BookGrid author_fg offset");
+    if (@offsetOf(BookGrid, "bar_track") != 3 * ptr + 12) @compileError("BookGrid bar_track offset");
+    if (@offsetOf(BookGrid, "bar_fill") != 3 * ptr + 16) @compileError("BookGrid bar_fill offset");
+    if (@offsetOf(BookGrid, "count") != 3 * ptr + 20) @compileError("BookGrid count offset");
+    if (@offsetOf(BookGrid, "cols") != 3 * ptr + 22) @compileError("BookGrid cols offset");
+    if (@offsetOf(BookGrid, "selected") != 3 * ptr + 24) @compileError("BookGrid selected offset");
+    if (@offsetOf(BookGrid, "pad") != 3 * ptr + 26) @compileError("BookGrid pad offset");
+    if (@offsetOf(BookGrid, "gap") != 3 * ptr + 28) @compileError("BookGrid gap offset");
+    if (@offsetOf(BookGrid, "label_h") != 3 * ptr + 30) @compileError("BookGrid label_h offset");
+    if (@offsetOf(BookGrid, "bar_h") != 3 * ptr + 32) @compileError("BookGrid bar_h offset");
+    if (@alignOf(BookGrid) != @alignOf(usize)) @compileError("BookGrid alignment");
 }

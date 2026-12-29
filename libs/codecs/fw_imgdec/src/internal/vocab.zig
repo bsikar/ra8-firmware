@@ -22,7 +22,7 @@ pub const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// `fw_imgdec_format_t`: the container a buffer opens with, as a bit.
+/// The container a buffer opens with, as a bit.
 pub const Format = struct {
     pub const none: u32 = 0;
     pub const jpeg: u32 = 1 << 0;
@@ -31,21 +31,21 @@ pub const Format = struct {
     pub const gif: u32 = 1 << 3;
     pub const bmp: u32 = 1 << 4;
     pub const tga: u32 = 1 << 5;
-    /// Every defined bit. Matches `k_ra8_imgdec_format_mask`.
+    /// Every defined format bit.
     pub const mask: u32 = 0x3F;
 };
 
-/// `fw_imgdec_pixel_t`: the destination layout a decode writes, as a bit.
+/// The destination layout a decode writes, as a bit.
 pub const Pixel = struct {
     pub const none: u32 = 0;
     pub const grey8: u32 = 1 << 0;
     pub const rgb888: u32 = 1 << 1;
     pub const rgba8888: u32 = 1 << 2;
-    /// Every defined bit. Matches `k_ra8_imgdec_pixel_mask`.
+    /// Every defined pixel bit.
     pub const mask: u32 = 0x07;
 };
 
-/// `fw_imgdec_limits_t`: bounds the fabric enforces before a backend runs.
+/// Bounds the fabric enforces before a backend runs.
 pub const Limits = struct {
     pub const dim_max: u32 = 16384;
     pub const sniff_bytes: u32 = 12;
@@ -53,7 +53,7 @@ pub const Limits = struct {
 };
 
 /// Closed error set for the pure header readers. The fabric and the mux do not
-/// use it: they hand a backend's own `ra8_err_t` back untranslated, and a set
+/// use it: they hand a backend's own `ra8_err` back untranslated, and a set
 /// of named cases cannot carry a code this library never defined.
 pub const Fault = error{
     InvalidSize,
@@ -61,7 +61,7 @@ pub const Fault = error{
     NotSupported,
 };
 
-/// The `ra8_err_t` a `Fault` crosses the membrane as.
+/// The `ra8_err` a `Fault` crosses the membrane as.
 pub fn faultCode(fault: Fault) u16 {
     return switch (fault) {
         Fault.InvalidSize => Err.invalid_size,

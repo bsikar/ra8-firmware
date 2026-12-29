@@ -3,15 +3,15 @@
 //!
 //! Entropy-coded bit reader for the baseline decoder.
 //!
-//! The extern struct matches the `fw_jpeg_bitreader_t` ABI layout embedded
-//! inside `fw_jpeg_dec_ctx_t`, so its layout is asserted
+//! The extern struct matches the `fw_jpeg_bitreader` ABI layout embedded
+//! inside `fw_jpeg_dec_ctx`, so its layout is asserted
 //! below. Only the two operations a scan decode needs live here: refill, and
 //! take n bits.
 
 const std = @import("std");
 const spec = @import("spec");
 
-/// Mirror of C `fw_jpeg_bitreader_t`. Layout is asserted against the values
+/// Mirror of C `fw_jpeg_bitreader`. Layout is asserted against the values
 /// the C compiler reports for the real header, so a field reorder on either
 /// side fails the build rather than corrupting a decode.
 const empty_bytes = [_]u8{};

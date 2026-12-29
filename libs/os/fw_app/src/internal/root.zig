@@ -8,10 +8,10 @@
 
 const std = @import("std");
 
-/// `k_ra8_app_none`: no active app / not found.
+/// Sentinel meaning no active app / not found.
 pub const none_index: i16 = -1;
 
-/// Lifecycle state of one app (`fw_app_state_t`).
+/// Lifecycle state of one app.
 pub const AppState = enum(u8) {
     /// Not registered (initial, or after uninstall).
     unmounted = 0,
@@ -75,7 +75,7 @@ pub fn Table(comptime Slot: type) type {
         /// Index of the first live slot whose id matches, else `none_index`.
         ///
         /// A NULL slot is legitimate caller storage and is skipped rather than
-        /// dereferenced. The index narrows exactly as the C's `(int16_t)i` did.
+        /// dereferenced. The index narrows exactly as the C's `(i16)i` did.
         pub fn find(slots: []const ?*Slot, id: u16) i16 {
             for (slots, 0..) |maybe_slot, position| {
                 const slot = maybe_slot orelse continue;

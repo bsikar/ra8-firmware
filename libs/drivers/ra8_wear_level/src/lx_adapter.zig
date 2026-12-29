@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Uniform block-device adapter (`BlockBackend`) exposing either `NorStore` or
-//! `NandStore` with `ra8_fs_backend_t` / `port/levelx/src/lx_fs_backend.zig`
+//! `NandStore` with `ra8_fs_backend` / `port/levelx/src/lx_fs_backend.zig`
 //! semantics:
 //! - Multi-sector `readBlocks` / `writeBlocks` / `releaseBlocks`
 //! - Unmapped sectors (`Error.SectorNotFound`) read back as erased `0xFF`

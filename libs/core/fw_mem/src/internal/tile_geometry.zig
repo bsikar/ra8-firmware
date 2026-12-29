@@ -9,7 +9,7 @@
 
 const std = @import("std");
 
-/// `ra8_tile_rect_t`: an inclusive rectangle of tile coordinates.
+/// An inclusive rectangle of tile coordinates.
 pub const Rect = extern struct {
     tx0: u16 = 0,
     ty0: u16 = 0,
@@ -17,7 +17,7 @@ pub const Rect = extern struct {
     ty1: u16 = 0,
 };
 
-/// `ra8_tile_pan_dir_t`. Non-exhaustive: the C switch carried a `default`
+/// `ra8_tile_pan_dir`. Non-exhaustive: the C switch carried a `default`
 /// arm, and a forged direction arriving over the membrane has to land there
 /// rather than be illegal behaviour.
 pub const PanDir = enum(u8) {
@@ -29,7 +29,7 @@ pub const PanDir = enum(u8) {
     _,
 };
 
-/// `ra8_tile_prefetch_req_t`: what is visible, where it heads, how much of it
+/// What is visible, where it heads, how much of it
 /// may be warmed.
 pub const PrefetchReq = extern struct {
     image_id: u32 = 0,

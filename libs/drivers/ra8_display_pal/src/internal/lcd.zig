@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure decision logic for the GLCDC/LCD backend of the display PAL: what a
-//! caller's `display_cfg_t` has to satisfy, the geometry the backend snapshots
+//! caller's display configuration has to satisfy, the geometry the backend snapshots
 //! out of it, the bounds a flushed rectangle has to respect, and the spans a
 //! cache clean has to cover. Nothing here touches MMIO, the GLCDC HAL or the
 //! board; `../ra8_display_pal_lcd_abi.zig` owns the bring-up sequence, the
@@ -14,8 +14,8 @@ const std = @import("std");
 /// that imports this file reaches them through one import.
 pub const core = @import("root.zig");
 
-/// Numeric constants of the LCD bring-up, `ra8_display_pal_lcd_const_t` and
-/// `disp_lcd_mask_t` in the C.
+/// Numeric constants of the LCD bring-up, `ra8_display_pal_lcd_const` and
+/// LCD bit masks.
 pub const lcd = struct {
     /// Pin/clock settle after `ra8_board_glcdc_init`, in milliseconds.
     pub const settle_ms: u32 = 200;
@@ -29,7 +29,7 @@ pub const lcd = struct {
     pub const rgb565_mask: u32 = 0xFFFF;
 };
 
-/// `lcd_ctx_t`: the backend's private context, reached through the PAL
+/// The backend's private context, reached through the PAL
 /// handle's opaque `ctx` pointer. Carries the caps and framebuffer snapshots
 /// so `get_caps` and `get_framebuffer` stay O(1) reads.
 pub const Ctx = extern struct {
@@ -44,9 +44,9 @@ pub fn strideBytes(width_px: u16) u32 {
 }
 
 /// The smallest framebuffer this geometry can be painted into. Widened to 64
-/// bits on purpose: the C computed this in `uint32_t`, so a geometry needing
+/// bits on purpose: the C computed this in `u32`, so a geometry needing
 /// more than 4 GiB wrapped to a small figure and could be *accepted*. No
-/// `uint32_t` byte count can satisfy such a geometry, so computing it wide
+/// `u32` byte count can satisfy such a geometry, so computing it wide
 /// rejects it instead.
 pub fn neededBytes(width_px: u16, height_px: u16) u64 {
     return @as(u64, strideBytes(width_px)) * @as(u64, height_px);

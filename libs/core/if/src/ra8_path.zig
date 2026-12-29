@@ -29,7 +29,7 @@ comptime {
     std.debug.assert(@sizeOf(bool) == 1);
 }
 
-/// The caller's `char* out, size_t cap` pair as a slice, or null when the
+/// The caller's `char* out, usize cap` pair as a slice, or null when the
 /// pointer was null.
 fn outSlice(out: ?[*]u8, cap: usize) ?[]u8 {
     const base = out orelse return null;

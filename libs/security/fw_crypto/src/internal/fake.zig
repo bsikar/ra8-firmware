@@ -17,7 +17,7 @@ const Err = vocab.Err;
 const Limits = vocab.Limits;
 
 /// Scratch budget shared by the keystream and tag helpers. Matches the C's
-/// `k_ra8_psa_fake_scratch_bytes`, which the host AEAD tests pin.
+/// Scratch buffer size in bytes, which the host AEAD tests pin.
 const scratch_bytes: usize = 256;
 
 pub fn sha256(input: []const u8, out: *[Limits.sha256_len]u8) void {

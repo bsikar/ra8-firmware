@@ -7,8 +7,8 @@
 
 const std = @import("std");
 
-/// MRAM/SRAM layout the image rules read. Mirrors `ra8_dfu_layout_t` and
-/// `ra8_dfu_run_t` in `ra8_dfu`.
+/// MRAM/SRAM layout the image rules read. Mirrors `ra8_dfu_layout` and
+/// `ra8_dfu_run` in `ra8_dfu`.
 pub const layout = struct {
     /// MRAM program page (32 bytes); also the header size.
     pub const page_size: u32 = 0x0000_0020;
@@ -21,7 +21,7 @@ pub const layout = struct {
 };
 
 /// The 32-byte image header, programmed last into a slot so a torn write
-/// leaves the slot invalid. Layout is the C `ra8_dfu_img_hdr_t`.
+/// leaves the slot invalid. Layout is the C `ra8_dfu_img_hdr`.
 pub const Header = extern struct {
     magic: u32,
     seq: u32,

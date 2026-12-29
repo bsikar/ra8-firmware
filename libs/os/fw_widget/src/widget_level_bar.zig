@@ -139,12 +139,12 @@ pub fn fw_widget_level_bar_init(w: ?*Widget, bar: ?*LevelBar) u16 {
 
 comptime {
     const ptr = @sizeOf(usize);
-    if (@offsetOf(LevelBar, "paint") != 0) @compileError("fw_widget_level_bar_t paint offset");
-    if (@offsetOf(LevelBar, "track") != ptr) @compileError("fw_widget_level_bar_t track offset");
-    if (@offsetOf(LevelBar, "fill") != ptr + 4) @compileError("fw_widget_level_bar_t fill offset");
-    if (@offsetOf(LevelBar, "center_mark") != ptr + 8) @compileError("fw_widget_level_bar_t center_mark offset");
-    if (@offsetOf(LevelBar, "value") != ptr + 12) @compileError("fw_widget_level_bar_t value offset");
-    if (@offsetOf(LevelBar, "damage") != ptr + 16) @compileError("fw_widget_level_bar_t damage offset");
+    if (@offsetOf(LevelBar, "paint") != 0) @compileError("LevelBar paint offset");
+    if (@offsetOf(LevelBar, "track") != ptr) @compileError("LevelBar track offset");
+    if (@offsetOf(LevelBar, "fill") != ptr + 4) @compileError("LevelBar fill offset");
+    if (@offsetOf(LevelBar, "center_mark") != ptr + 8) @compileError("LevelBar center_mark offset");
+    if (@offsetOf(LevelBar, "value") != ptr + 12) @compileError("LevelBar value offset");
+    if (@offsetOf(LevelBar, "damage") != ptr + 16) @compileError("LevelBar damage offset");
 }
 
 test {

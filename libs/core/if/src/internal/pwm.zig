@@ -14,12 +14,12 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_pwm_duty_t` scale: 65536 is exactly 100%, so the range is inclusive.
+/// `fw_pwm_duty` scale: 65536 is exactly 100%, so the range is inclusive.
 pub const Duty = struct {
     pub const full: u32 = 65536;
 };
 
-/// `fw_pwm_polarity_t`, `uint8_t`-backed as the header declares it.
+/// `fw_pwm_polarity`, `u8`-backed as the header declares it.
 pub const Polarity = struct {
     pub const none: u8 = 0;
     pub const active_high: u8 = 1;
@@ -27,12 +27,12 @@ pub const Polarity = struct {
     pub const count: u8 = 3;
 };
 
-/// `fw_pwm_ch_t`: a zero-based board output.
+/// A zero-based board output.
 pub const Ch = extern struct {
     index: u8 = 0,
 };
 
-/// `fw_pwm_caps_t`: what a backend reported at bind time.
+/// What a backend reported at bind time.
 pub const Caps = extern struct {
     channel_count: u8 = 0,
     counter_bits: u8 = 0,
@@ -40,7 +40,7 @@ pub const Caps = extern struct {
     has_active_low: bool = false,
 };
 
-/// `fw_pwm_iface_t`: the ops a chip-and-board binding fills.
+/// The ops a chip-and-board binding fills.
 pub const Iface = extern struct {
     get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
     open: ?*const fn (?*anyopaque, Ch, u32, u8) Err,
@@ -51,7 +51,7 @@ pub const Iface = extern struct {
     set_duty: ?*const fn (?*anyopaque, Ch, u32) Err,
 };
 
-/// `fw_pwm_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Pwm = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,

@@ -40,7 +40,7 @@ pub const Breach = error{
 };
 
 /// Optional external charge hook for integrating with an outer budget owner
-/// (e.g. `ra8_decomp_budget_t` in `unarch_xz`).
+/// (e.g. `ra8_decomp_budget` in `unarch_xz`).
 pub const ChargeHook = struct {
     ctx: ?*anyopaque = null,
     on_iter: ?*const fn (ctx: ?*anyopaque) Breach!void = null,

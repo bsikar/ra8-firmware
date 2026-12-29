@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Unified module graph root for the extended `.fwapp` v3 runtime surface:
-//! - `api`: `fw_app_api_t` v1/v2 ABI, memory checks, sandbox, kernel, shims
+//! - `api`: `fw_app_api` v1/v2 ABI, memory checks, sandbox, kernel, shims
 //! - `appimg_pack`: host-side `.fwapp` v3 container packer
 //! - `package_v3`: `.fwapp` v3 signed binary package format & verifier
 //! - `syscall_abi`: versioned v1/v2/v3 syscall ABI & version-skew dispatcher

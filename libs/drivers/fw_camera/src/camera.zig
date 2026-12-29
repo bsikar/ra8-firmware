@@ -3,7 +3,7 @@
 //!
 //! exported API for the camera facade. Exports the five `ra8_camera_*`
 //! entry points, defines the source and codec vtable contracts, and
-//! translates the pure policy in `internal/root.zig` into `ra8_err_t` values.
+//! translates the pure policy in `internal/root.zig` into `ra8_err` values.
 
 const std = @import("std");
 const types = @import("camera_abi_types");
@@ -245,7 +245,7 @@ test "frame_validate: a null handle is null_ptr and a good frame is ok" {
     try std.testing.expectEqual(err.ok, abi.fw_camera_frame_validate(&frame));
 }
 
-test "frame_validate: every fault maps to its documented ra8_err_t" {
+test "frame_validate: every fault maps to its documented status code" {
     var frame = validFrame();
     frame.data = null;
     try std.testing.expectEqual(err.null_ptr, abi.fw_camera_frame_validate(&frame));
@@ -535,7 +535,7 @@ test "handle validation: the exported guard order is null then iface then rows" 
     try std.testing.expectEqual(err.ok, abi.sourceHandleErr(&complete));
 }
 
-test "translation: every fault enum has an ra8_err_t" {
+test "translation: every fault enum has a status code" {
     try std.testing.expectEqual(err.ok, abi.frameErr(.ok));
     try std.testing.expectEqual(err.null_ptr, abi.frameErr(.null_data));
     try std.testing.expectEqual(err.invalid_arg, abi.frameErr(.zero_width));

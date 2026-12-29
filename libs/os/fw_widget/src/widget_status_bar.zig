@@ -12,22 +12,22 @@
 const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
-/// Rectangle of the published ABI (`fw_ui_rect_t`).
+/// Rectangle of the published ABI.
 pub const Rect = types.Rect;
-/// Alignment selector of the published ABI (`fw_widget_align_t`).
+/// Alignment selector of the published ABI.
 pub const Alignment = types.Alignment;
-/// Draw backend of the published ABI (`fw_widget_paint_t`).
+/// Draw backend of the published ABI.
 pub const Paint = types.Paint;
-/// Widget instance of the published ABI (`fw_widget_t`).
+/// Widget instance of the published ABI.
 pub const Widget = types.Widget;
-/// Behaviour table of the published ABI (`fw_widget_vtable_t`).
+/// Behaviour table of the published ABI.
 pub const Vtable = types.Vtable;
-/// The `ra8_err_t` values this membrane answers with.
+/// The `ra8_err` values this membrane answers with.
 pub const err = types.err;
 
 /// The band's two thresholds, both zero in the C: it asks the box helper for
 /// no frame, and skips the hairline at or below this thickness. The C spelled
-/// the second as a one-member `enum : int16_t`.
+/// the second as a one-member `enum : i16`.
 pub const geometry = struct {
     pub const no_border: i16 = 0;
     pub const no_rule: i16 = 0;
@@ -36,7 +36,7 @@ pub const geometry = struct {
 /// The C names this literal `s_tag`.
 const tag = "fw_widget_status_bar";
 
-/// Status-bar descriptor of the published ABI (`fw_widget_status_bar_t`).
+/// Status-bar descriptor of the published ABI.
 /// Caller-owned plain data: a null `paint` draws nothing, either label may be
 /// null, and a `rule_h` at or below zero leaves the hairline off.
 pub const StatusBar = extern struct {
@@ -54,16 +54,16 @@ pub const StatusBar = extern struct {
 comptime {
     const ptr = @sizeOf(usize);
 
-    if (@alignOf(StatusBar) != @alignOf(usize)) @compileError("fw_widget_status_bar_t alignment");
-    if (@offsetOf(StatusBar, "paint") != 0) @compileError("fw_widget_status_bar_t paint offset");
-    if (@offsetOf(StatusBar, "left") != ptr) @compileError("fw_widget_status_bar_t left offset");
-    if (@offsetOf(StatusBar, "right") != 2 * ptr) @compileError("fw_widget_status_bar_t right offset");
-    if (@offsetOf(StatusBar, "bg") != 3 * ptr) @compileError("fw_widget_status_bar_t bg offset");
-    if (@offsetOf(StatusBar, "fg") != 3 * ptr + 4) @compileError("fw_widget_status_bar_t fg offset");
-    if (@offsetOf(StatusBar, "fg_right") != 3 * ptr + 8) @compileError("fw_widget_status_bar_t fg_right offset");
-    if (@offsetOf(StatusBar, "rule") != 3 * ptr + 12) @compileError("fw_widget_status_bar_t rule offset");
-    if (@offsetOf(StatusBar, "pad") != 3 * ptr + 16) @compileError("fw_widget_status_bar_t pad offset");
-    if (@offsetOf(StatusBar, "rule_h") != 3 * ptr + 18) @compileError("fw_widget_status_bar_t rule_h offset");
+    if (@alignOf(StatusBar) != @alignOf(usize)) @compileError("StatusBar alignment");
+    if (@offsetOf(StatusBar, "paint") != 0) @compileError("StatusBar paint offset");
+    if (@offsetOf(StatusBar, "left") != ptr) @compileError("StatusBar left offset");
+    if (@offsetOf(StatusBar, "right") != 2 * ptr) @compileError("StatusBar right offset");
+    if (@offsetOf(StatusBar, "bg") != 3 * ptr) @compileError("StatusBar bg offset");
+    if (@offsetOf(StatusBar, "fg") != 3 * ptr + 4) @compileError("StatusBar fg offset");
+    if (@offsetOf(StatusBar, "fg_right") != 3 * ptr + 8) @compileError("StatusBar fg_right offset");
+    if (@offsetOf(StatusBar, "rule") != 3 * ptr + 12) @compileError("StatusBar rule offset");
+    if (@offsetOf(StatusBar, "pad") != 3 * ptr + 16) @compileError("StatusBar pad offset");
+    if (@offsetOf(StatusBar, "rule_h") != 3 * ptr + 18) @compileError("StatusBar rule_h offset");
 }
 
 /// Place one aligned label inside the band and draw it. A null text or a

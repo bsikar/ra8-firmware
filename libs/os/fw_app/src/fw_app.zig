@@ -38,12 +38,12 @@ pub const verify = package_v3.verify;
 pub const packInto = package_v3.packInto;
 pub const packedSize = package_v3.packedSize;
 
-/// Lifecycle state of one app (`fw_app_state_t`).
+/// Lifecycle state of one app.
 pub const AppState = implementation.AppState;
-/// `k_ra8_app_none`.
+/// Sentinel meaning no active app / not found.
 pub const none_index = implementation.none_index;
 
-/// Subset of `ra8_err_t` this library returns.
+/// Subset of `ra8_err` this library returns.
 pub const AppError = enum(u16) {
     ok = 0,
     no_mem = 0x102,
@@ -89,12 +89,12 @@ fn code(err: AppError) u16 {
     return @backingInt(err);
 }
 
-/// `fw_widget_event_t`, forwarded to the focused app untouched. The framework
+/// `fw_widget_event`, forwarded to the focused app untouched. The framework
 /// never reads it, so it stays opaque here and `fw_widget` keeps owning the
 /// layout.
 pub const WidgetEvent = opaque {};
 
-/// App lifecycle callbacks (`fw_app_vtable_t`).
+/// App lifecycle callbacks.
 pub const Vtable = extern struct {
     init: ?*const fn (app: *App) u16 = null,
     on_enter: ?*const fn (app: *App) void = null,
@@ -105,7 +105,7 @@ pub const Vtable = extern struct {
     deinit: ?*const fn (app: *App) void = null,
 };
 
-/// One app instance and its metadata (`fw_app_t`, caller-owned static).
+/// One app instance and its metadata (`fw_app`, caller-owned static).
 pub const App = extern struct {
     vt: ?*const Vtable = null,
     ctx: ?*anyopaque = null,
@@ -115,7 +115,7 @@ pub const App = extern struct {
     initialized: bool = false,
 };
 
-/// Fixed table of registered apps plus the focused index (`fw_app_registry_t`).
+/// Fixed table of registered apps plus the focused index.
 pub const Registry = extern struct {
     apps: ?[*]?*App = null,
     cap: u16 = 0,
@@ -123,7 +123,7 @@ pub const Registry = extern struct {
     active: i16 = none_index,
 };
 
-/// Bounded back-stack of app ids over a registry (`fw_app_nav_t`).
+/// Bounded back-stack of app ids over a registry.
 pub const Nav = extern struct {
     reg: ?*Registry = null,
     stack: ?[*]u16 = null,
@@ -460,16 +460,16 @@ pub fn fw_app_uninstall(reg: ?*Registry, id: u16) u16 {
 
 // `.fwapp` container format
 
-/// The `.fwapp` file header, as laid out on disk (`ra8_appimg_header_t`).
+/// The `.fwapp` file header, as laid out on disk.
 pub const AppImgHeader = appimg.Header;
 
-/// A byte range within the file image (`ra8_appimg_span_t`).
+/// A byte range within the file image.
 pub const AppImgSpan = extern struct {
     offset: u32 = 0,
     length: u32 = 0,
 };
 
-/// Signed material as two runs (`ra8_appimg_msg_t`).
+/// Signed material as two runs.
 ///
 /// Field order is the C's: the two pointers, then the two lengths.
 pub const AppImgMsg = extern struct {
@@ -487,7 +487,7 @@ pub const AppImgVerifyFn = *const fn (
     public_key: [*]const u8,
 ) callconv(.c) u16;
 
-/// Admission gate configuration (`ra8_appimg_verifier_t`).
+/// Admission gate configuration.
 pub const AppImgVerifier = extern struct {
     verify: ?AppImgVerifyFn = null,
     verify_ctx: ?*anyopaque = null,
@@ -538,7 +538,7 @@ comptime {
     _ = &ed25519_backend.ra8_appimg_ed25519_verify;
 }
 
-/// Map a format refusal onto the `ra8_err_t` the implementation returned for it.
+/// Map a format refusal onto the `ra8_err` the implementation returned for it.
 fn imageCode(err: appimg.Error) u16 {
     return code(switch (err) {
         appimg.Error.Validation => .validation_failed,
@@ -548,7 +548,7 @@ fn imageCode(err: appimg.Error) u16 {
     });
 }
 
-/// Map an admission refusal onto the `ra8_err_t` the implementation returned for it.
+/// Map an admission refusal onto the `ra8_err` the implementation returned for it.
 ///
 /// A failed signature reports `crc_mismatch`, as the implementation did: the gate tells a
 /// caller the image did not authenticate without telling an attacker which of
@@ -787,10 +787,10 @@ const no_mem = @backingInt(abi.AppError.no_mem);
 const conflict = @backingInt(abi.AppError.conflict);
 const out_of_range = @backingInt(abi.AppError.out_of_range);
 
-/// `k_ra8_err_hw_init_failed`, the code the C fixture's failing init returns.
+/// Hardware init failure status code (`0x201`), returned by the failing init fixture.
 const hw_init_failed: u16 = 0x201;
 
-/// Recording context behind each fixture app, mirroring the C's `app_ctx_t`.
+/// Recording context behind each fixture app.
 const Recorder = struct {
     init_calls: u32 = 0,
     enter_calls: u32 = 0,

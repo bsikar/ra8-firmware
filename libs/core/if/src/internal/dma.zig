@@ -3,13 +3,13 @@
 //!
 //! Pure-Zig interface facade for `fw_dma`: the `fw_dma` facade exported to C.
 //!
-//! Everything chip-specific lives behind `fw_dma_iface_t`, so what is left
+//! Everything chip-specific lives behind `fw_dma_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound
 //! handle, and call the binding. Channel indexes are a board fact, so the
 //! membrane does not range-check them; the binding owns that and answers
 //! `err_not_found` for one it does not carry. The channel description
 //! and the transfer shape are what the membrane refuses on its own account:
-//! a zeroed `fw_dma_config_t` is the shape a caller gets by forgetting to
+//! a zeroed `fw_dma_config` is the shape a caller gets by forgetting to
 //! fill one in, and a DMA unit the pointers are not aligned to is a transfer
 //! the chip would silently corrupt.
 
@@ -18,7 +18,7 @@ const core = @import("root.zig");
 
 const Err = core.Err;
 
-/// `fw_dma_direction_t`, `uint8_t`-backed as the header declares it.
+/// `fw_dma_direction`, `u8`-backed as the header declares it.
 pub const Direction = struct {
     pub const none: u8 = 0;
     pub const mem_to_mem: u8 = 1;
@@ -27,7 +27,7 @@ pub const Direction = struct {
     pub const count: u8 = 4;
 };
 
-/// `fw_dma_width_t`, `uint8_t`-backed as the header declares it. The values
+/// `fw_dma_width`, `u8`-backed as the header declares it. The values
 /// are the unit sizes themselves, because they double as the alignment rule.
 pub const Width = struct {
     pub const none: u8 = 0;
@@ -37,19 +37,19 @@ pub const Width = struct {
     pub const count: u8 = 5;
 };
 
-/// `fw_dma_config_t`: direction and unit width.
+/// Direction and unit width.
 pub const Config = extern struct {
     direction: u8 = 0,
     width: u8 = 0,
 };
 
-/// `fw_dma_iface_t`: the narrow ops struct a chip-and-board binding fills.
+/// The narrow ops struct a chip-and-board binding fills.
 pub const Iface = extern struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     transfer: ?*const fn (?*anyopaque, u8, ?*const anyopaque, ?*anyopaque, usize) Err,
 };
 
-/// `fw_dma_t`: the caller-owned binding handle.
+/// The caller-owned binding handle.
 pub const Dma = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
@@ -57,7 +57,7 @@ pub const Dma = extern struct {
 };
 
 // The header pins the config's numeric width and the handle's flag to plain C
-// uint8_t and C bool; both are load-bearing for the layouts above.
+// u8 and C bool; both are load-bearing for the layouts above.
 comptime {
     std.debug.assert(@sizeOf(Config) == 2);
     std.debug.assert(@sizeOf(bool) == 1);

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fuzz test for the clean-room gzip member decoder (`fuzz_unarch_gzip.c`).
+//! Fuzz test for the clean-room gzip member decoder.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

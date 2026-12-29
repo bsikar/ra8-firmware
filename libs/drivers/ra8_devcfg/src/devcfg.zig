@@ -4,10 +4,10 @@
 //! Exported ABI membrane for `ra8_devcfg`. The record codec and
 //! the validation rules live in `internal/root.zig`; this file owns the
 //! injected store seam, the module cache, the argument guards and the
-//! `ra8_err_t` mapping the C implementation exposed.
+//! `ra8_err` mapping the C implementation exposed.
 //!
 //! No HAL header is reachable from here. The durable medium is touched only
-//! through the two function pointers in `ra8_devcfg_store_t`, which is what
+//! through the two function pointers in `ra8_devcfg_store`, which is what
 //! keeps the resolver and the commit path host-testable without MMIO. The
 //! production extra-MRAM binding stays in its own translation unit.
 //!
@@ -22,20 +22,20 @@ const build_config = @import("build_config");
 const implementation = @import("internal/root.zig");
 const hal_abi = @import("ra8_hal").abi;
 
-/// Decoded per-unit payload (`ra8_devcfg_body_t`).
+/// Decoded per-unit payload.
 pub const constants = implementation;
 pub const Body = implementation.Body;
-/// Decoded record: body plus header discriminators (`ra8_devcfg_record_t`).
+/// Decoded record: body plus header discriminators.
 pub const Record = implementation.Record;
-/// Factory authorization token (`ra8_devcfg_factory_token_t`).
+/// Factory authorization token.
 pub const FactoryToken = implementation.FactoryToken;
 
-/// Per-record status flags (`ra8_devcfg_flags_t`).
+/// Per-record status flags.
 pub const flag_provisioned = implementation.flag_provisioned;
 pub const flag_vcom_valid = implementation.flag_vcom_valid;
 pub const flag_touch_valid = implementation.flag_touch_valid;
 
-/// Subset of `ra8_err_t` this library returns.
+/// Subset of `ra8_err` this library returns.
 pub const CfgError = enum(u16) {
     ok = 0,
     invalid_arg = 0x103,
@@ -46,17 +46,17 @@ pub const CfgError = enum(u16) {
     null_ptr = 0x504,
 };
 
-/// Raw `ra8_err_t` as it crosses the ABI, so a store seam may hand back any
+/// Raw `ra8_err` as it crosses the ABI, so a store seam may hand back any
 /// code in the repo's error space and have it propagate unchanged.
 pub const RawErr = u16;
 
-/// Backing-store read seam (`ra8_devcfg_read_fn_t`).
+/// Backing-store read seam.
 pub const ReadFn = *const fn (offset: u32, dst: [*]u8, len: u32) RawErr;
-/// Backing-store write seam (`ra8_devcfg_write_fn_t`).
+/// Backing-store write seam.
 pub const WriteFn = *const fn (offset: u32, src: [*]const u8, len: u32) RawErr;
 
 /// Dependency-injection vtable for the record backing store
-/// (`ra8_devcfg_store_t`).
+///.
 pub const Store = extern struct {
     read: ?ReadFn = null,
     write: ?WriteFn = null,
@@ -70,7 +70,7 @@ const ra8_log_emit_error_val = log.emitErrorVal;
 const tag = "DEVCFG";
 
 comptime {
-    if (@sizeOf(CfgError) != 2) @compileError("ra8_err_t width");
+    if (@sizeOf(CfgError) != 2) @compileError("CfgError width");
     if (@backingInt(CfgError.ok) != 0) @compileError("ok value");
     if (@backingInt(CfgError.invalid_arg) != 0x103) @compileError("invalid_arg");
     if (@backingInt(CfgError.invalid_state) != 0x104) @compileError("invalid_state");
@@ -86,7 +86,7 @@ comptime {
     if (@sizeOf(Store) != word * 2) @compileError("store size");
 }
 
-/// Module cache state established by `ra8_devcfg_load` (`ra8_devcfg_state_t`).
+/// Module cache state established by `ra8_devcfg_load`.
 const State = enum(u8) {
     unloaded = 0,
     loaded = 1,

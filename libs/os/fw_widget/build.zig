@@ -3,7 +3,7 @@
 //!
 //! Build graph for `fw_widget`, which is now Zig end to end. The library's
 //! public C ABI (`fw_widget`) is unchanged; this archive carries the
-//! module-private paint helpers that `src/fw_widget_internal.h` declares,
+//! module-private paint helpers,
 //! nine leaf widgets, the container panel that nests them into a tree, and
 //! the flat container ops every one of them dispatches through. No C
 //! translation unit is left in `libs/os/fw_widget/src`.
