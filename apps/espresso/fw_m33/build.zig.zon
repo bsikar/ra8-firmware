@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .espresso_fw_m33,
+    .version = "0.1.0",
+    .fingerprint = 0x66e14e7f5083cc0f,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
+        .fw_wdt_supervisor = .{ .path = "../../../libs/os/fw_wdt_supervisor" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "README.md",
+    },
+}
