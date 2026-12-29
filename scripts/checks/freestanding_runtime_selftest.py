@@ -237,7 +237,7 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
-        library = root / "libs" / "fw_power_profile"
+        library = root / "libs" / "drivers" / "fw_power_profile"
         library.mkdir(parents=True)
         recipe = library / "build.zig"
         recipe.write_text("// first-party recipe\n", encoding="ascii")
@@ -311,7 +311,7 @@ def _selftest_multi_archive_zig_provenance(
     # (e.g. zig/fw_epub/<cpu>/lib/libfw_epub_open.a) must pass when the recipe
     # declares both archives, while undeclared archive names under the same
     # prefix still fail closed.
-    epub_dir = root / "apps" / "shared_libs" / "epub"
+    epub_dir = root / "libs" / "codecs" / "fw_epub"
     epub_dir.mkdir(parents=True)
     (epub_dir / "build.zig").write_text(
         'const a = b.addLibrary(.{\n    .name = "fw_epub",\n});\n'
@@ -330,7 +330,7 @@ def _selftest_multi_archive_zig_provenance(
     )["project_zig_archives"] != {"libfw_epub_open.a"}:
         failures.append("split-archive package member under zig/<pkg>/... not recognized")
     # Table-driven multi-archive specs (e.g. compat_specs -> .name = spec.name)
-    deflate_dir = root / "apps" / "shared_libs" / "fw_deflate"
+    deflate_dir = root / "libs" / "codecs" / "fw_deflate"
     deflate_dir.mkdir(parents=True)
     (deflate_dir / "build.zig").write_text(
         'const specs = [_]struct{ name: []const u8 }{ .{ .name = "fw_deflate_archive_api" } };\n'
@@ -362,9 +362,9 @@ def _selftest_shared_libs_zig_archive_provenance(
     build: pathlib.Path,
     root: pathlib.Path,
 ) -> list[str]:
-    """Verify apps/shared_libs Zig archives require a first-party build.zig recipe."""
+    """Verify libs/codecs Zig archives require a first-party build.zig recipe."""
     failures: list[str] = []
-    shared_lib = root / "apps" / "shared_libs" / "longstrip"
+    shared_lib = root / "libs" / "codecs" / "longstrip"
     shared_lib.mkdir(parents=True)
     shared_recipe = shared_lib / "build.zig"
     shared_recipe.write_text(
@@ -378,10 +378,10 @@ def _selftest_shared_libs_zig_archive_provenance(
     shared_map = f"Memory Map\n .text.zig 0x02000000 0x10 {shared_member}\n"
     parsed = core.parse_map_file(shared_map, map_dir=build, repo_root=root)
     if parsed["project_zig_archives"] != {"libfw_longstrip.a"}:
-        failures.append("apps/shared_libs Zig archive provenance not recognized")
+        failures.append("libs/codecs Zig archive provenance not recognized")
     shared_recipe.unlink()
     if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
-        failures.append("apps/shared_libs Zig archive without recipe gained approval")
+        failures.append("libs/codecs Zig archive without recipe gained approval")
     # First-party packages in arch/ or multi-archive build.zig recipes (where
     # `.name = "<archive>"` differs from the package directory) must be admitted
     # while undeclared sibling names under zig/ continue to fail closed.
@@ -628,10 +628,11 @@ def _selftest_source_asserts(repo_root: pathlib.Path) -> list[str]:
 
     # Pure-Zig POSIX backend check: verify the consolidated Zig module exists
     # with zero legacy C headers left in libs/core/ra8_posix/.
-    posix_zig = repo_root / "libs" / "ra8_posix" / "src" / "io_stream_posix.zig"
+    posix_dir = repo_root / "libs" / "core" / "ra8_posix"
+    posix_zig = posix_dir / "src" / "io_stream_posix.zig"
     if not posix_zig.is_file():
         failures.append("libs/core/ra8_posix/src/io_stream_posix.zig not found")
-    elif list((repo_root / "libs" / "ra8_posix").rglob("*.h")):
+    elif list(posix_dir.rglob("*.h")):
         failures.append("libs/core/ra8_posix still contains legacy .h headers")
 
     return failures

@@ -184,8 +184,8 @@ if [[ "$-" == *p* ]]; then
     fi
   fi
 
-  # 2b. Optionally persist the key into the versioned, tagged key store
-  # (OpenBao when reachable, else a local dir -- see scripts/secrets/rot_keystore.py).
+  # 2b. Optionally persist the key into the versioned local key store
+  # (via tools/ra8_ci_tools rot-keystore).
   if [[ "${STORE}" -eq 1 ]]; then
     /bin/bash -p "${REPO_ROOT}/scripts/ci/ra8_ci_tools.sh" rot-keystore --backend "${BACKEND}" \
       store --key "${KEY_FILE}" --note "provision ceremony"
@@ -200,9 +200,9 @@ Root-of-trust key ceremony complete.
   Provisioned into rot.zig:  $([[ "${PATCH}" -eq 1 ]] && echo yes || echo "no (re-run with --patch)")
 
 BACK UP THE PRIVATE KEY NOW so it cannot be lost. Persist it into the
-versioned, tagged key store (OpenBao when reachable, else a local dir):
-  scripts/secrets/rot_keystore.py store --key ${KEY_FILE}
-  scripts/secrets/rot_keystore.py history         # list every stored version + tags
+versioned key store:
+  /bin/bash -p scripts/ci/ra8_ci_tools.sh rot-keystore store --key ${KEY_FILE}
+  /bin/bash -p scripts/ci/ra8_ci_tools.sh rot-keystore history
 Re-run this ceremony with --store to do that automatically. Anyone with this
 key can sign firmware.
 

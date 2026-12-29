@@ -20,7 +20,10 @@ clean:
 
 # Summarize built app footprints into ignored build/reports/APP_SIZES.md
 sizes:
-    python3 scripts/report/app_sizes.py --write
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p build/reports
+    "${RA8_ZIG:-zig}" build app-sizes | tee build/reports/APP_SIZES.md
 
 # Run the read-only init-order audit across apps
 audit_init:
