@@ -32,24 +32,36 @@ fn xtime(x: u8) u8 {
     return (x << 1) ^ (0x1b & mask);
 }
 
-pub fn encryptBlock(key: []const u8, in_blk: *const [16]u8, out_blk: *[16]u8) void {
+pub const RoundKeys = [240]u8;
+
+/// Expand a 128-, 192-, or 256-bit AES key into `rk` and return round count `nr`.
+/// Callers must zero `rk` with `std.crypto.secureZero(u8, rk)` when finished.
+pub fn expandKey(key: []const u8, rk: *RoundKeys) usize {
     const nk: usize = key.len / 4;
     const nr: usize = nk + 6;
-    var rk: [240]u8 = undefined;
-    defer std.crypto.secureZero(u8, &rk);
     @memcpy(rk[0..key.len], key);
     var i: usize = nk;
+    var rcon_idx: usize = 1;
+    var mod_i: usize = 0;
     while (i < 4 * (nr + 1)) : (i += 1) {
         const prev: [4]u8 = rk[(i - 1) * 4 ..][0..4].*;
-        const t: [4]u8 = if (i % nk == 0)
-            .{ sbox[prev[1]] ^ rcon[i / nk], sbox[prev[2]], sbox[prev[3]], sbox[prev[0]] }
-        else if (nk > 6 and (i % nk == 4))
+        const t: [4]u8 = if (mod_i == 0) blk: {
+            const w = [4]u8{ sbox[prev[1]] ^ rcon[rcon_idx], sbox[prev[2]], sbox[prev[3]], sbox[prev[0]] };
+            rcon_idx += 1;
+            break :blk w;
+        } else if (nk > 6 and mod_i == 4)
             .{ sbox[prev[0]], sbox[prev[1]], sbox[prev[2]], sbox[prev[3]] }
         else
             prev;
+        mod_i += 1;
+        if (mod_i == nk) mod_i = 0;
         for (0..4) |b| rk[i * 4 + b] = rk[(i - nk) * 4 + b] ^ t[b];
     }
+    return nr;
+}
 
+/// Encrypt one 16-byte block using an expanded key schedule from `expandKey`.
+pub fn encryptBlockExpanded(rk: *const RoundKeys, nr: usize, in_blk: *const [16]u8, out_blk: *[16]u8) void {
     var s: [16]u8 = in_blk.*;
     for (0..16) |b| s[b] ^= rk[b];
     var round: usize = 1;
@@ -92,6 +104,13 @@ pub fn encryptBlock(key: []const u8, in_blk: *const [16]u8, out_blk: *[16]u8) vo
     out_blk.* = s;
 }
 
+pub fn encryptBlock(key: []const u8, in_blk: *const [16]u8, out_blk: *[16]u8) void {
+    var rk: RoundKeys = undefined;
+    defer std.crypto.secureZero(u8, &rk);
+    const nr = expandKey(key, &rk);
+    encryptBlockExpanded(&rk, nr, in_blk, out_blk);
+}
+
 test "AES-128 and AES-256 FIPS-197 Appendix C.1/C.3 KATs" {
     const pt = [16]u8{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff };
     const key128 = [16]u8{ 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f };
@@ -109,4 +128,17 @@ test "AES-128 and AES-256 FIPS-197 Appendix C.1/C.3 KATs" {
     const exp256 = [16]u8{ 0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf, 0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49, 0x60, 0x89 };
     encryptBlock(&key256, &pt, &out);
     try std.testing.expectEqualSlices(u8, &exp256, &out);
+
+    // FIPS-197 Appendix C.2 AES-192 KAT + expanded reuse check.
+    const key192 = [24]u8{
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+        0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+    };
+    const exp192 = [16]u8{ 0xdd, 0xa9, 0x7c, 0xa4, 0x86, 0x4c, 0xdf, 0xe0, 0x6e, 0xaf, 0x70, 0xa0, 0xec, 0x0d, 0x71, 0x91 };
+    var rk: RoundKeys = undefined;
+    defer std.crypto.secureZero(u8, &rk);
+    const nr = expandKey(&key192, &rk);
+    encryptBlockExpanded(&rk, nr, &pt, &out);
+    try std.testing.expectEqualSlices(u8, &exp192, &out);
 }

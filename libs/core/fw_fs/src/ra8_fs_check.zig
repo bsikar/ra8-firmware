@@ -100,10 +100,7 @@ fn check_visit(ctx: *CheckCtx, cluster: u32, oor_kind: u8) bool {
 /// Zero the scratch visited-bitmap over its valid bit range.
 fn check_zero_bitmap(ctx: *CheckCtx) void {
     const nbytes: usize = @intCast((@as(u64, ctx.bitmap_bits) + bit_mask) >> byte_shift);
-    var i: usize = 0;
-    while (i < nbytes) : (i += 1) {
-        ctx.bitmap.?[i] = 0;
-    }
+    if (nbytes > 0) @memset(ctx.bitmap.?[0..nbytes], 0);
 }
 
 // Pass 1: classify every FAT entry (RA8FW-1109)

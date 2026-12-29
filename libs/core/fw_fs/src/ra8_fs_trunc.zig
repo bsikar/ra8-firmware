@@ -78,10 +78,7 @@ pub fn trunc_zero_span(m: *const c.FsMount, cluster: u32, lo: u32, hi: u32) u16 
         if (re != ok) {
             return re;
         }
-        var j: u32 = 0;
-        while (j < n) : (j += 1) {
-            sec[@intCast(in_sector + j)] = 0;
-        }
+        @memset(sec[@intCast(in_sector)..][0..@intCast(n)], 0);
         const we = fs_prim.write_sector(m, base_lba + sec_idx, sec);
         if (we != ok) {
             return we;

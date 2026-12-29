@@ -119,13 +119,20 @@ pub const RsipHybridProvider = struct {
     stats: Telemetry = .{},
     scratch_handle: RsipHandle = .{},
 
+    pub fn initInPlace(self: *RsipHybridProvider, hooks: RsipHooks, rng: ?*c.DeterministicRng, policy: Policy) void {
+        self.hooks = hooks;
+        self.sw = c.SoftwareProvider.init(rng);
+        self.policy = policy;
+        self.stats = .{};
+        self.scratch_handle.alg = 0;
+        self.scratch_handle.body_words = 0;
+        @memset(&self.scratch_handle.body, 0);
+    }
+
     pub fn init(hooks: RsipHooks, rng: ?*c.DeterministicRng, policy: Policy) RsipHybridProvider {
-        return .{
-            .hooks = hooks,
-            .sw = c.SoftwareProvider.init(rng),
-            .policy = policy,
-            .stats = .{},
-        };
+        var self: RsipHybridProvider = undefined;
+        self.initInPlace(hooks, rng, policy);
+        return self;
     }
 
     pub fn backendFor(self: *const RsipHybridProvider, op: OpKind) BackendKind {
@@ -727,4 +734,16 @@ pub fn deriveDfuKeys(
     try provider.hkdfExpandSha256(prk, "ra8-dfu-ecies-p256-v1", &okm);
     out_aes_key.* = okm[0..16].*;
     out_mac_key.* = okm[16..48].*;
+}
+
+test "RsipHybridProvider.initInPlace initializes provider without stack return copy" {
+    var rng = c.DeterministicRng.init(@splat(0x5a));
+    var prov: RsipHybridProvider = undefined;
+    prov.initInPlace(.{}, &rng, .{ .allow_software_fallback = true });
+    try std.testing.expectEqual(BackendKind.software, prov.backendFor(.sha256));
+    try std.testing.expectEqual(@as(u32, 0), prov.scratch_handle.alg);
+    try std.testing.expectEqual(@as(u32, 0), prov.scratch_handle.body[259]);
+    var digest: [32]u8 = undefined;
+    try prov.sha256("abc", &digest);
+    try std.testing.expectEqual(@as(u32, 1), prov.stats.sw_fallbacks);
 }

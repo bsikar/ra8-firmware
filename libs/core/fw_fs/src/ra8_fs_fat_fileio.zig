@@ -132,10 +132,7 @@ pub fn read_span(file: *File, buf: [*]u8, remaining: u32, out_take: *u32) u16 {
     const m = file.mount orelse return err_invalid_state;
     const valid: u64 = if (m.type == type_exfat) file.valid_bytes else file.size_bytes;
     if (file.offset >= valid) {
-        var i: u32 = 0;
-        while (i < remaining) : (i += 1) {
-            buf[i] = 0;
-        }
+        @memset(buf[0..remaining], 0);
         out_take.* = remaining;
         return ok;
     }

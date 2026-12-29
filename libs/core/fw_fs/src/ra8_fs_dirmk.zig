@@ -56,12 +56,8 @@ const scan_used: u8 = 2;
 /// cluster, size 0. A parent that is the volume root is recorded as cluster 0
 /// per the FAT specification.
 fn pack_dot_entry(ent: [*]u8, dots: u32, cluster: u32) void {
-    for (0..entry_bytes) |i| {
-        ent[i] = 0;
-    }
-    for (0..name_field_len) |i| {
-        ent[i] = ' ';
-    }
+    @memset(ent[0..entry_bytes], 0);
+    @memset(ent[0..name_field_len], ' ');
     const dot_count = @min(@as(usize, dots), name_field_len);
     for (0..dot_count) |i| {
         ent[i] = '.';

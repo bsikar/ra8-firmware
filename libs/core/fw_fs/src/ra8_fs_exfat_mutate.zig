@@ -361,10 +361,7 @@ pub fn exfat_build_rename_set(set: [*]u8, file_e: [*]const u8, strm_e: [*]const 
     const name_entries: u32 = (new_len + name_per_entry - 1) / name_per_entry;
     const sec_count: u32 = 1 + name_entries;
     const total: u32 = (1 + sec_count) * entry_bytes;
-    var i: u32 = 0;
-    while (i < total) : (i += 1) {
-        set[i] = 0;
-    }
+    @memset(set[0..total], 0);
     @memcpy(set[0..entry_bytes], file_e[0..entry_bytes]);
     @memcpy(set[entry_bytes .. entry_bytes * 2], strm_e[0..entry_bytes]);
     set[off_file_secnt] = @truncate(sec_count);

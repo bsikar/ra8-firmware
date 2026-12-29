@@ -360,9 +360,13 @@ pub fn fw_tls_aes_setkey_enc(ctx_opt: ?*AesContext, key_opt: ?[*]const u8, keybi
     return 0;
 }
 
-fn aesEncryptBlock(ctx: *const AesContext, in_blk: *const [16]u8, out_blk: *[16]u8) void {
-    const kbytes: usize = if (ctx.bits == 256) 32 else if (ctx.bits == 192) 24 else 16;
-    aes_compact.encryptBlock(ctx.key[0..kbytes], in_blk, out_blk);
+fn incCounterBe128(nonce_counter: *[16]u8) void {
+    var j: usize = 16;
+    while (j > 0) {
+        j -= 1;
+        nonce_counter[j] +%= 1;
+        if (nonce_counter[j] != 0) break;
+    }
 }
 
 pub fn fw_tls_aes_crypt_ctr(
@@ -385,18 +389,45 @@ pub fn fw_tls_aes_crypt_ctr(
 
     var n: usize = nc_off.*;
     if (n > 15) return -1;
-    for (0..length) |i| {
-        if (n == 0) {
-            aesEncryptBlock(ctx, nonce_counter, stream_block);
-            var j: usize = 16;
-            while (j > 0) {
-                j -= 1;
-                nonce_counter[j] +%= 1;
-                if (nonce_counter[j] != 0) break;
-            }
+
+    var off: usize = 0;
+    if (n != 0) {
+        const take = @min(length, 16 - n);
+        for (0..take) |k| {
+            output[k] = input[k] ^ stream_block[n + k];
         }
-        output[i] = input[i] ^ stream_block[n];
-        n = (n + 1) & 0x0F;
+        off = take;
+        n = (n + take) & 0x0F;
+        if (off == length) {
+            nc_off.* = n;
+            return 0;
+        }
+    }
+
+    const kbytes: usize = if (ctx.bits == 256) 32 else if (ctx.bits == 192) 24 else 16;
+    var rk: aes_compact.RoundKeys = undefined;
+    defer std.crypto.secureZero(u8, &rk);
+    const nr = aes_compact.expandKey(ctx.key[0..kbytes], &rk);
+
+    while (length - off >= 16) : (off += 16) {
+        aes_compact.encryptBlockExpanded(&rk, nr, nonce_counter, stream_block);
+        incCounterBe128(nonce_counter);
+        const w0 = std.mem.readInt(u64, input[off..][0..8], .little) ^
+            std.mem.readInt(u64, stream_block[0..8], .little);
+        const w1 = std.mem.readInt(u64, input[off + 8 ..][0..8], .little) ^
+            std.mem.readInt(u64, stream_block[8..16], .little);
+        std.mem.writeInt(u64, output[off..][0..8], w0, .little);
+        std.mem.writeInt(u64, output[off + 8 ..][0..8], w1, .little);
+    }
+
+    if (off < length) {
+        aes_compact.encryptBlockExpanded(&rk, nr, nonce_counter, stream_block);
+        incCounterBe128(nonce_counter);
+        const rem = length - off;
+        for (0..rem) |k| {
+            output[off + k] = input[off + k] ^ stream_block[k];
+        }
+        n = rem;
     }
     nc_off.* = n;
     return 0;
@@ -566,5 +597,25 @@ const crypto_client_api_tests = struct {
         try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, msg.len, &off_enc, &iv_enc, &sb_enc, msg.ptr, &ct));
         try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, msg.len, &off_dec, &iv_dec, &sb_dec, &ct, &pt));
         try std.testing.expectEqualSlices(u8, msg, &pt);
+
+        // Multi-block AES-256 CTR with counter carry wrap, partial splits, and in-place aliasing.
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_setkey_enc(&ctx, &key256, 256));
+        var payload: [73]u8 = undefined;
+        for (&payload, 0..) |*b, idx| b.* = @truncate(idx * 37 + 11);
+        var iv_ref: [16]u8 = .{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFE };
+        var iv_ip = iv_ref;
+        var sb_ref: [16]u8 = @splat(0);
+        var sb_ip: [16]u8 = @splat(0);
+        var off_ref: usize = 0;
+        var off_ip: usize = 0;
+        var ct_ref: [payload.len]u8 = undefined;
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, payload.len, &off_ref, &iv_ref, &sb_ref, &payload, &ct_ref));
+        var ct_ip = payload;
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, 5, &off_ip, &iv_ip, &sb_ip, &ct_ip, &ct_ip));
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, 6, &off_ip, &iv_ip, &sb_ip, ct_ip[5..].ptr, ct_ip[5..].ptr));
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_aes_crypt_ctr(&ctx, payload.len - 11, &off_ip, &iv_ip, &sb_ip, ct_ip[11..].ptr, ct_ip[11..].ptr));
+        try std.testing.expectEqualSlices(u8, &ct_ref, &ct_ip);
+        try std.testing.expectEqual(off_ref, off_ip);
+        try std.testing.expectEqualSlices(u8, &iv_ref, &iv_ip);
     }
 };
