@@ -31,7 +31,7 @@ pub fn read(pixels: []const u8, offset: usize, format: Format) ?u32 {
     };
 }
 
-fn widen565(value: u16) u32 {
+pub inline fn widen565(value: u16) u32 {
     const r: u32 = (value >> 11) & 0x1F;
     const g: u32 = (value >> 5) & 0x3F;
     const b: u32 = value & 0x1F;

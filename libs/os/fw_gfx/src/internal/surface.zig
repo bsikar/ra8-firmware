@@ -322,19 +322,104 @@ pub const Surface = struct {
     /// the others are opaque.
     pub fn blit(self: *Surface, rect: Rect, pixels: []const u8, stride: usize, format: Format) void {
         const area = self.clip().intersect(rect);
-        var y = area.y;
-        while (y < area.y + area.h) : (y += 1) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
-                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
-                const row_off = std.math.mul(usize, sy, stride) catch continue;
-                const col_off = std.math.mul(usize, sx, format.bytes()) catch continue;
-                const offset = std.math.add(usize, row_off, col_off) catch continue;
-                const source = blit_formats.read(pixels, offset, format) orelse continue;
-                const slot = &self.pixels[self.index(x, y)];
-                slot.* = over(slot.*, source & 0xFF_FFFF, @truncate(source >> 24));
-            }
+        if (area.w == 0 or area.h == 0) return;
+
+        const w: usize = @intCast(area.w);
+        const h: usize = @intCast(area.h);
+        const sx0: usize = @intCast(@as(i64, area.x) - @as(i64, rect.x));
+        const sy0: usize = @intCast(@as(i64, area.y) - @as(i64, rect.y));
+        const dst_x0: usize = @intCast(area.x);
+        const dst_y0: usize = @intCast(area.y);
+        const dst_stride: usize = self.width;
+
+        switch (format) {
+            .gray8 => {
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, sx0) catch continue;
+                    if (row_start >= pixels.len) continue;
+                    const count = @min(w, pixels.len - row_start);
+                    const dst_row = self.pixels[(dst_y0 + row) * dst_stride + dst_x0 ..][0..count];
+                    const src_row = pixels[row_start..][0..count];
+                    for (dst_row, src_row) |*slot, g| {
+                        slot.* = opaque_alpha | (@as(u32, g) * 0x01_0101);
+                    }
+                }
+            },
+            .rgb565 => {
+                const col_off0 = std.math.mul(usize, sx0, 2) catch return;
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, col_off0) catch continue;
+                    if (row_start >= pixels.len) continue;
+                    const count = @min(w, (pixels.len - row_start) >> 1);
+                    const dst_row = self.pixels[(dst_y0 + row) * dst_stride + dst_x0 ..][0..count];
+                    const src_row = pixels[row_start..];
+                    var i: usize = 0;
+                    var off: usize = 0;
+                    while (i < count) : ({
+                        i += 1;
+                        off += 2;
+                    }) {
+                        const raw: u16 = @as(u16, src_row[off]) | (@as(u16, src_row[off + 1]) << 8);
+                        dst_row[i] = blit_formats.widen565(raw);
+                    }
+                }
+            },
+            .rgb888 => {
+                const col_off0 = std.math.mul(usize, sx0, 3) catch return;
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, col_off0) catch continue;
+                    if (row_start >= pixels.len) continue;
+                    const count = @min(w, (pixels.len - row_start) / 3);
+                    const dst_row = self.pixels[(dst_y0 + row) * dst_stride + dst_x0 ..][0..count];
+                    const src_row = pixels[row_start..];
+                    var i: usize = 0;
+                    var off: usize = 0;
+                    while (i < count) : ({
+                        i += 1;
+                        off += 3;
+                    }) {
+                        dst_row[i] = opaque_alpha |
+                            (@as(u32, src_row[off + 2]) << 16) |
+                            (@as(u32, src_row[off + 1]) << 8) |
+                            @as(u32, src_row[off]);
+                    }
+                }
+            },
+            .argb8888 => {
+                const col_off0 = std.math.mul(usize, sx0, 4) catch return;
+                var row: usize = 0;
+                while (row < h) : (row += 1) {
+                    const row_off = std.math.mul(usize, sy0 + row, stride) catch continue;
+                    const row_start = std.math.add(usize, row_off, col_off0) catch continue;
+                    if (row_start >= pixels.len) continue;
+                    const count = @min(w, (pixels.len - row_start) >> 2);
+                    const dst_row = self.pixels[(dst_y0 + row) * dst_stride + dst_x0 ..][0..count];
+                    const src_row = pixels[row_start..];
+                    var i: usize = 0;
+                    var off: usize = 0;
+                    while (i < count) : ({
+                        i += 1;
+                        off += 4;
+                    }) {
+                        const alpha = src_row[off + 3];
+                        if (alpha == 0) continue;
+                        const rgb: u32 = (@as(u32, src_row[off + 2]) << 16) |
+                            (@as(u32, src_row[off + 1]) << 8) |
+                            @as(u32, src_row[off]);
+                        if (alpha == 0xFF) {
+                            dst_row[i] = opaque_alpha | rgb;
+                        } else {
+                            dst_row[i] = over(dst_row[i], rgb, alpha);
+                        }
+                    }
+                }
+            },
         }
     }
 
@@ -353,17 +438,18 @@ pub const Surface = struct {
 };
 
 /// `color` at `alpha` composited source-over onto opaque `under`.
+/// Uses exact shift-add division `(v + 128 + ((v + 128) >> 8)) >> 8`, which
+/// equals `(v + 127) / 255` for every `v` in `0..65025`.
 pub fn over(under: u32, color: u32, alpha: u8) u32 {
     if (alpha == 0xFF) return opaque_alpha | (color & 0xFF_FFFF);
+    if (alpha == 0) return opaque_alpha | (under & 0xFF_FFFF);
     const a: u32 = alpha;
-    var result: u32 = opaque_alpha;
-    inline for (.{ 16, 8, 0 }) |shift| {
-        const top = (color >> shift) & 0xFF;
-        const bottom = (under >> shift) & 0xFF;
-        const mixed = (top * a + bottom * (255 - a) + 127) / 255;
-        result |= mixed << shift;
-    }
-    return result;
+    const inv_a: u32 = 255 - a;
+    const rb = (color & 0x00FF_00FF) * a + (under & 0x00FF_00FF) * inv_a + 0x0080_0080;
+    const rb_out = ((rb + ((rb >> 8) & 0x00FF_00FF)) >> 8) & 0x00FF_00FF;
+    const g = ((color >> 8) & 0xFF) * a + ((under >> 8) & 0xFF) * inv_a + 128;
+    const g_out = (g + (g >> 8)) & 0x0000_FF00;
+    return opaque_alpha | rb_out | g_out;
 }
 
 const white: u32 = 0xFFFFFF;
@@ -567,4 +653,45 @@ test "rect intersect and contains handle extreme coordinates without overflow" {
     defer s.deinit(std.testing.allocator);
     s.fillAlpha(.{ .x = 1000, .y = 0, .w = 10, .h = 4 }, 0x000000, 128);
     try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), s.at(0, 0));
+}
+
+test "over shift-add matches exact division by 255 across full channel range" {
+    const samples = [_]u8{ 0, 1, 2, 17, 64, 127, 128, 129, 200, 253, 254, 255 };
+    var a: u32 = 0;
+    while (a <= 255) : (a += 1) {
+        const alpha: u8 = @intCast(a);
+        for (samples) |tr| {
+            for (samples) |br| {
+                const under: u32 = 0xFF00_0000 | (@as(u32, br) << 16) | (@as(u32, 255 - br) << 8) | br;
+                const color: u32 = (@as(u32, tr) << 16) | (@as(u32, 255 - tr) << 8) | tr;
+                var expected: u32 = 0xFF00_0000;
+                inline for (.{ 16, 8, 0 }) |shift| {
+                    const top = (color >> shift) & 0xFF;
+                    const bot = (under >> shift) & 0xFF;
+                    const mixed = (top * a + bot * (255 - a) + 127) / 255;
+                    expected |= mixed << shift;
+                }
+                try std.testing.expectEqual(expected, over(under, color, alpha));
+            }
+        }
+    }
+}
+
+test "surface blit handles negative origin clip, multi-row stride, and alpha blend" {
+    var s = try surface(4, 3);
+    defer s.deinit(std.testing.allocator);
+    s.fill(s.bounds(), 0x102030);
+
+    // 3x2 argb8888 image placed at (-1, 0): column 0 clipped off, columns 1..2 land at x=0..1.
+    const argb = [_]u8{
+        // row 0: px0(ignored), px1(semi-red), px2(transparent)
+        0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0xFF, 0x80, 0xFF, 0xFF, 0xFF, 0x00,
+        // row 1: px0(ignored), px1(opaque green), px2(semi-blue)
+        0x00, 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0x40,
+    };
+    s.blit(.{ .x = -1, .y = 0, .w = 3, .h = 2 }, &argb, 12, .argb8888);
+    try std.testing.expectEqual(over(0xFF10_2030, 0xFF0000, 0x80), s.at(0, 0));
+    try std.testing.expectEqual(@as(u32, 0xFF10_2030), s.at(1, 0));
+    try std.testing.expectEqual(@as(u32, 0xFF00_FF00), s.at(0, 1));
+    try std.testing.expectEqual(over(0xFF10_2030, 0x0000FF, 0x40), s.at(1, 1));
 }

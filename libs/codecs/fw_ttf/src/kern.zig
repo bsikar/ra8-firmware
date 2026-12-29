@@ -76,7 +76,7 @@ pub const Kerner = struct {
     /// Return horizontal kerning advance in font units for glyph pair `(g1, g2)`.
     /// Checks `kern` table first, falling back to `GPOS` `"kern"` lookups when
     /// `kern` is absent or returns 0.
-    pub fn glyphKernAdvance(self: Kerner, g1: u16, g2: u16) i16 {
+    pub fn glyphKernAdvance(self: *const Kerner, g1: u16, g2: u16) i16 {
         if (self.kern_table) |kt| {
             const k = lookupKernTable(kt, g1, g2);
             if (k != 0) return k;
@@ -91,7 +91,7 @@ pub const Kerner = struct {
 
     /// Return full `PairPosition` adjustments (placement + advance for both glyphs)
     /// for `(g1, g2)` from `GPOS` `"kern"` lookups, falling back to legacy `kern`.
-    pub fn glyphPairPos(self: Kerner, g1: u16, g2: u16) PairPosition {
+    pub fn glyphPairPos(self: *const Kerner, g1: u16, g2: u16) PairPosition {
         if (self.gpos_table) |gpos| {
             if (self.gpos_kern_count > 0) {
                 const pos = self.lookupGposPairPos(gpos, self.gpos_kern_lookups[0..self.gpos_kern_count], g1, g2);
@@ -107,7 +107,7 @@ pub const Kerner = struct {
 
     /// Return vertical kerning adjustment in font units for glyph pair `(g1, g2)`.
     /// Checks `GPOS` `"vkrn"` lookups first, falling back to vertical `kern` subtables.
-    pub fn glyphVertKernAdvance(self: Kerner, g1: u16, g2: u16) i16 {
+    pub fn glyphVertKernAdvance(self: *const Kerner, g1: u16, g2: u16) i16 {
         if (self.gpos_table) |gpos| {
             if (self.gpos_vkrn_count > 0) {
                 const pos = self.lookupGposPairPos(gpos, self.gpos_vkrn_lookups[0..self.gpos_vkrn_count], g1, g2);
@@ -170,7 +170,7 @@ pub const Kerner = struct {
         }
     }
 
-    fn lookupGposPairPos(self: Kerner, gpos: []const u8, lookups: []const u16, g1: u16, g2: u16) PairPosition {
+    fn lookupGposPairPos(self: *const Kerner, gpos: []const u8, lookups: []const u16, g1: u16, g2: u16) PairPosition {
         const rd = Reader.init(gpos);
         const list_off = self.gpos_lookup_list_off;
         var total = PairPosition{};
@@ -206,7 +206,7 @@ pub const Kerner = struct {
         return total;
     }
 
-    fn lookupGposKern(self: Kerner, gpos: []const u8, g1: u16, g2: u16) i16 {
+    fn lookupGposKern(self: *const Kerner, gpos: []const u8, g1: u16, g2: u16) i16 {
         const rd = Reader.init(gpos);
         const list_off = self.gpos_lookup_list_off;
         var total: i32 = 0;

@@ -150,6 +150,22 @@ pub fn ditherImage(
     }
 }
 
+inline fn quantizeOrderedPixel(
+    row_mat: *const [8]u8,
+    depth: OutputDepth,
+    panel_lut: *const lut_mod.PanelLut,
+    raw_px: u8,
+    x: usize,
+    step: i32,
+) u4 {
+    const cal_lum: i32 = panel_lut.mapLuminance(raw_px);
+    const m_val: i32 = row_mat[x & 7];
+    // Centered perturbation in `[-step/2, +step/2]` using `(2*m - 63) / 128`.
+    const offset: i32 = @divTrunc((2 * m_val - 63) * step, 128);
+    const perturbed: u8 = clampU8(cal_lum + offset);
+    return quantize(panel_lut, depth, perturbed);
+}
+
 /// Zero-state single-row ordered dither (Bayer or Blue-Noise) for low-latency scrolling.
 pub fn ditherRowOrdered(
     matrix: *const [64]u8,
@@ -159,8 +175,7 @@ pub fn ditherRowOrdered(
     dst_packed_row: []u8,
     y: usize,
 ) void {
-    @memset(dst_packed_row, 0);
-    const row_base: usize = (y & 7) * 8;
+    const row_mat = matrix[(y & 7) * 8 ..][0..8];
     const black_lum: i32 = panel_lut.levels[0];
     const white_lum: i32 = panel_lut.levels[15];
     const range: i32 = @max(1, white_lum - black_lum);
@@ -170,14 +185,16 @@ pub fn ditherRowOrdered(
         .binary_1bit => range,
     };
 
-    for (src_row, 0..) |raw_px, x| {
-        const cal_lum: i32 = panel_lut.mapLuminance(raw_px);
-        const m_val: i32 = matrix[row_base + (x & 7)];
-        // Centered perturbation in `[-step/2, +step/2]` using `(2*m - 63) / 128`.
-        const offset: i32 = @divTrunc((2 * m_val - 63) * step, 128);
-        const perturbed: u8 = clampU8(cal_lum + offset);
-        const q = quantize(panel_lut, depth, perturbed);
-        putPackedNibble(dst_packed_row, x, q);
+    const width = src_row.len;
+    var x: usize = 0;
+    while (x + 1 < width) : (x += 2) {
+        const q0 = quantizeOrderedPixel(row_mat, depth, panel_lut, src_row[x], x, step);
+        const q1 = quantizeOrderedPixel(row_mat, depth, panel_lut, src_row[x + 1], x + 1, step);
+        dst_packed_row[x >> 1] = (@as(u8, q0) << 4) | @as(u8, q1);
+    }
+    if (x < width) {
+        const q0 = quantizeOrderedPixel(row_mat, depth, panel_lut, src_row[x], x, step);
+        dst_packed_row[x >> 1] = @as(u8, q0) << 4;
     }
 }
 
@@ -201,30 +218,50 @@ fn ditherFloydSteinberg(
     while (y < height) : (y += 1) {
         const src_row = src_gray8[y * src_stride ..][0..width];
         const dst_row = dst_packed[y * dst_stride ..][0..packedStride(width)];
-        @memset(dst_row, 0);
         @memset(sc.rows[next_row][0..clear_len], 0);
 
         const rtl = serpentine and ((y & 1) == 1);
-        var step_i: usize = 0;
-        while (step_i < width) : (step_i += 1) {
-            const x: usize = if (rtl) (width - 1 - step_i) else step_i;
-            const sx: usize = x + 2; // halo offset
+        if (!rtl) {
+            var pending_hi: u4 = 0;
+            var x: usize = 0;
+            while (x < width) : (x += 1) {
+                const sx: usize = x + 2; // halo offset
+                const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
+                const accum: i32 = base_lum + @as(i32, sc.rows[cur_row][sx]);
+                const q = quantize(panel_lut, depth, clampU8(accum));
+                if ((x & 1) == 0) {
+                    pending_hi = q;
+                } else {
+                    dst_row[x >> 1] = (@as(u8, pending_hi) << 4) | @as(u8, q);
+                }
 
-            const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
-            const accum: i32 = base_lum + @as(i32, sc.rows[cur_row][sx]);
-            const clamped: u8 = clampU8(accum);
-            const q = quantize(panel_lut, depth, clamped);
-            putPackedNibble(dst_row, x, q);
-
-            const quant_lum: i32 = panel_lut.levelLuminance(q);
-            const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
-
-            if (!rtl) {
+                const quant_lum: i32 = panel_lut.levelLuminance(q);
+                const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
                 addClampedError(&sc.rows[cur_row][sx + 1], @divTrunc(err * 7, 16));
                 addClampedError(&sc.rows[next_row][sx - 1], @divTrunc(err * 3, 16));
                 addClampedError(&sc.rows[next_row][sx], @divTrunc(err * 5, 16));
                 addClampedError(&sc.rows[next_row][sx + 1], @divTrunc(err, 16));
-            } else {
+            }
+            if ((width & 1) == 1) {
+                dst_row[width >> 1] = @as(u8, pending_hi) << 4;
+            }
+        } else {
+            var pending_lo: u4 = 0;
+            var step_i: usize = 0;
+            while (step_i < width) : (step_i += 1) {
+                const x: usize = width - 1 - step_i;
+                const sx: usize = x + 2; // halo offset
+                const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
+                const accum: i32 = base_lum + @as(i32, sc.rows[cur_row][sx]);
+                const q = quantize(panel_lut, depth, clampU8(accum));
+                if ((x & 1) == 1) {
+                    pending_lo = q;
+                } else {
+                    dst_row[x >> 1] = (@as(u8, q) << 4) | @as(u8, pending_lo);
+                }
+
+                const quant_lum: i32 = panel_lut.levelLuminance(q);
+                const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
                 addClampedError(&sc.rows[cur_row][sx - 1], @divTrunc(err * 7, 16));
                 addClampedError(&sc.rows[next_row][sx + 1], @divTrunc(err * 3, 16));
                 addClampedError(&sc.rows[next_row][sx], @divTrunc(err * 5, 16));
@@ -259,35 +296,60 @@ fn ditherAtkinson(
     while (y < height) : (y += 1) {
         const src_row = src_gray8[y * src_stride ..][0..width];
         const dst_row = dst_packed[y * dst_stride ..][0..packedStride(width)];
-        @memset(dst_row, 0);
 
         const rtl = serpentine and ((y & 1) == 1);
-        var step_i: usize = 0;
-        while (step_i < width) : (step_i += 1) {
-            const x: usize = if (rtl) (width - 1 - step_i) else step_i;
-            const sx: usize = x + 2; // 2-px halo on both left & right for x±2
+        if (!rtl) {
+            var pending_hi: u4 = 0;
+            var x: usize = 0;
+            while (x < width) : (x += 1) {
+                const sx: usize = x + 2; // 2-px halo on both left & right for x +/- 2
+                const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
+                const accum: i32 = base_lum + @as(i32, sc.rows[r0][sx]);
+                const q = quantize(panel_lut, depth, clampU8(accum));
+                if ((x & 1) == 0) {
+                    pending_hi = q;
+                } else {
+                    dst_row[x >> 1] = (@as(u8, pending_hi) << 4) | @as(u8, q);
+                }
 
-            const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
-            const accum: i32 = base_lum + @as(i32, sc.rows[r0][sx]);
-            const clamped: u8 = clampU8(accum);
-            const q = quantize(panel_lut, depth, clamped);
-            putPackedNibble(dst_row, x, q);
-
-            const quant_lum: i32 = panel_lut.levelLuminance(q);
-            const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
-            const eighth: i32 = @divTrunc(err, 8);
-
-            if (!rtl) {
+                const quant_lum: i32 = panel_lut.levelLuminance(q);
+                const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
+                const eighth: i32 = @divTrunc(err, 8);
                 addClampedError(&sc.rows[r0][sx + 1], eighth);
                 addClampedError(&sc.rows[r0][sx + 2], eighth);
-            } else {
+                addClampedError(&sc.rows[r1][sx - 1], eighth);
+                addClampedError(&sc.rows[r1][sx], eighth);
+                addClampedError(&sc.rows[r1][sx + 1], eighth);
+                addClampedError(&sc.rows[r2][sx], eighth);
+            }
+            if ((width & 1) == 1) {
+                dst_row[width >> 1] = @as(u8, pending_hi) << 4;
+            }
+        } else {
+            var pending_lo: u4 = 0;
+            var step_i: usize = 0;
+            while (step_i < width) : (step_i += 1) {
+                const x: usize = width - 1 - step_i;
+                const sx: usize = x + 2; // 2-px halo on both left & right for x +/- 2
+                const base_lum: i32 = panel_lut.mapLuminance(src_row[x]);
+                const accum: i32 = base_lum + @as(i32, sc.rows[r0][sx]);
+                const q = quantize(panel_lut, depth, clampU8(accum));
+                if ((x & 1) == 1) {
+                    pending_lo = q;
+                } else {
+                    dst_row[x >> 1] = (@as(u8, q) << 4) | @as(u8, pending_lo);
+                }
+
+                const quant_lum: i32 = panel_lut.levelLuminance(q);
+                const err: i32 = std.math.clamp(accum - quant_lum, -255, 255);
+                const eighth: i32 = @divTrunc(err, 8);
                 addClampedError(&sc.rows[r0][sx - 1], eighth);
                 addClampedError(&sc.rows[r0][sx - 2], eighth);
+                addClampedError(&sc.rows[r1][sx - 1], eighth);
+                addClampedError(&sc.rows[r1][sx], eighth);
+                addClampedError(&sc.rows[r1][sx + 1], eighth);
+                addClampedError(&sc.rows[r2][sx], eighth);
             }
-            addClampedError(&sc.rows[r1][sx - 1], eighth);
-            addClampedError(&sc.rows[r1][sx], eighth);
-            addClampedError(&sc.rows[r1][sx + 1], eighth);
-            addClampedError(&sc.rows[r2][sx], eighth);
         }
 
         // Rotate 3 rows and clear the recycled furthest row.
@@ -315,15 +377,6 @@ fn clampU8(v: i32) u8 {
 fn addClampedError(slot: *i16, delta: i32) void {
     const sum: i32 = @as(i32, slot.*) + delta;
     slot.* = @intCast(std.math.clamp(sum, -512, 512));
-}
-
-fn putPackedNibble(dst_row: []u8, x: usize, gray4: u4) void {
-    const idx = x >> 1;
-    if ((x & 1) == 0) {
-        dst_row[idx] = (dst_row[idx] & 0x0F) | (@as(u8, gray4) << 4);
-    } else {
-        dst_row[idx] = (dst_row[idx] & 0xF0) | @as(u8, gray4);
-    }
 }
 
 fn getPackedNibble(row: []const u8, x: usize) u4 {
@@ -444,4 +497,38 @@ test "dither serpentine differs from raster and matches deterministic golden che
     try std.testing.expectError(error.ZeroDimensions, ditherImage(.bayer_8x8, .gray4_16, &panel_lut, &src, w, &dst_blue, stride, 0, h, null));
     try std.testing.expectError(error.WidthTooLarge, ditherImage(.bayer_8x8, .gray4_16, &panel_lut, &src, max_width + 1, &dst_blue, stride, max_width + 1, 1, null));
     try std.testing.expectError(error.BufferTooSmall, ditherImage(.bayer_8x8, .gray4_16, &panel_lut, &src, w, dst_blue[0..4], stride, w, h, null));
+}
+
+test "dither odd width overwrites pre-filled dst bytes cleanly with zero trailing nibble" {
+    const cal = lut_mod.PanelCalibration.defaultLinear();
+    const panel_lut = cal.resolveAtTemp(25);
+    const w: usize = 17;
+    const h: usize = 9;
+    const stride = comptime packedStride(w);
+    var src: [w * h]u8 = undefined;
+    for (0..h) |y| {
+        for (0..w) |x| {
+            src[y * w + x] = @intCast(((x * 13 + y * 29) * 255) / ((w - 1) * 13 + (h - 1) * 29));
+        }
+    }
+    const algos = [_]Algorithm{
+        .floyd_steinberg_serpentine,
+        .floyd_steinberg_raster,
+        .atkinson_serpentine,
+        .atkinson_raster,
+        .bayer_8x8,
+        .blue_noise_8x8,
+    };
+    var scratch = ErrorScratch{};
+    for (algos) |algo| {
+        var dst_a: [h * stride]u8 = @splat(0x00);
+        var dst_b: [h * stride]u8 = @splat(0xAA);
+        try ditherImage(algo, .gray4_16, &panel_lut, &src, w, &dst_a, stride, w, h, &scratch);
+        try ditherImage(algo, .gray4_16, &panel_lut, &src, w, &dst_b, stride, w, h, &scratch);
+        try std.testing.expectEqualSlices(u8, &dst_a, &dst_b);
+        for (0..h) |y| {
+            // Trailing low nibble of the last packed byte must be 0 for odd width.
+            try std.testing.expectEqual(@as(u8, 0), dst_b[y * stride + stride - 1] & 0x0F);
+        }
+    }
 }
