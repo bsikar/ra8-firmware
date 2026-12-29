@@ -85,7 +85,6 @@ const KeySlot = struct {
 var psa_inited: bool = false;
 var key_slots: [max_key_slots]KeySlot = @splat(.{});
 var software_provider: zcrypto.SoftwareProvider = .{};
-var fallback_rng: zcrypto.DeterministicRng = zcrypto.DeterministicRng.init(@splat(0x5A));
 
 pub const ExternalRandomFn = *const fn (
     context: ?*anyopaque,
@@ -94,25 +93,86 @@ pub const ExternalRandomFn = *const fn (
     output_length: ?*usize,
 ) PsaStatus;
 
+/// Direct `ra8_rsip_trng_read`-compatible hardware TRNG callback (4-byte word multiples).
+pub const TrngReadFn = *const fn (buf: ?[*]u8, len: u32) u16;
+
 var external_random_hook: ?ExternalRandomFn = null;
+var trng_read_hook: ?TrngReadFn = null;
+var test_deterministic_rng: ?zcrypto.DeterministicRng = null;
 
 pub fn setExternalRandom(hook: ?ExternalRandomFn) void {
-    external_random_hook = hook;
+    @atomicStore(?ExternalRandomFn, &external_random_hook, hook, .release);
+}
+
+/// Wire a `ra8_rsip_trng_read`-compatible hardware TRNG callback into `fw_tls`.
+pub fn setTrngReadHook(hook: ?TrngReadFn) void {
+    @atomicStore(?TrngReadFn, &trng_read_hook, hook, .release);
+}
+
+/// Explicit host-unit-test-only deterministic seed hook (no-op on freestanding
+/// or non-test builds). Pass `null` to restore OS CSPRNG.
+pub fn setTestDeterministicSeed(seed: ?[32]u8) void {
+    if (comptime builtin.is_test and builtin.os.tag != .freestanding) {
+        test_deterministic_rng = if (seed) |s| zcrypto.DeterministicRng.init(s) else null;
+    }
+}
+
+fn fillFromTrngHook(hook: TrngReadFn, out: []u8) PsaStatus {
+    const aligned = out.len & ~@as(usize, 3);
+    var off: usize = 0;
+    while (off < aligned) {
+        const rem = aligned - off;
+        const max_chunk: usize = std.math.maxInt(u32) & ~@as(usize, 3);
+        const chunk: u32 = @intCast(@min(rem, max_chunk));
+        if (hook(out[off..].ptr, chunk) != 0) {
+            zcrypto.secureZero(out);
+            return psa_error_hardware_failure;
+        }
+        off += chunk;
+    }
+    const tail = out.len - aligned;
+    if (tail > 0) {
+        var scratch: [4]u8 = @splat(0);
+        defer zcrypto.secureZero(&scratch);
+        if (hook(&scratch, 4) != 0) {
+            zcrypto.secureZero(out);
+            return psa_error_hardware_failure;
+        }
+        @memcpy(out[aligned..], scratch[0..tail]);
+    }
+    return psa_success;
 }
 
 pub fn fillRandomBytes(out: []u8) PsaStatus {
     if (out.len == 0) return psa_success;
-    if (external_random_hook) |hook| {
+    if (@atomicLoad(?ExternalRandomFn, &external_random_hook, .acquire)) |hook| {
         var got: usize = 0;
         const st = hook(null, out.ptr, out.len, &got);
-        if (st != psa_success) return st;
-        if (got != out.len) return psa_error_hardware_failure;
+        if (st != psa_success) {
+            zcrypto.secureZero(out);
+            return st;
+        }
+        if (got != out.len) {
+            zcrypto.secureZero(out);
+            return psa_error_hardware_failure;
+        }
         return psa_success;
+    }
+    if (@atomicLoad(?TrngReadFn, &trng_read_hook, .acquire)) |hook| {
+        return fillFromTrngHook(hook, out);
     }
     if (comptime builtin.os.tag != .freestanding) {
-        fallback_rng.fill(out);
+        if (comptime builtin.is_test) {
+            if (test_deterministic_rng) |*rng| {
+                rng.fill(out);
+                return psa_success;
+            }
+        }
+        var threaded: std.Io.Threaded = .init_single_threaded;
+        threaded.io().random(out);
         return psa_success;
     }
+    zcrypto.secureZero(out);
     return psa_error_hardware_failure;
 }
 
@@ -617,5 +677,62 @@ const crypto_client_api_tests = struct {
         try std.testing.expectEqualSlices(u8, &ct_ref, &ct_ip);
         try std.testing.expectEqual(off_ref, off_ip);
         try std.testing.expectEqualSlices(u8, &iv_ref, &iv_ip);
+    }
+
+    test "fillRandomBytes wires TRNG hook, fails closed on error, and isolates test seed" {
+        const MockTrng = struct {
+            var calls: u32 = 0;
+            fn okTrng(buf_opt: ?[*]u8, len: u32) u16 {
+                const buf = buf_opt orelse return 0x504;
+                if (len == 0 or (len & 3) != 0) return 0x103;
+                calls += 1;
+                for (0..len) |i| buf[i] = @truncate(0x70 + i);
+                return 0;
+            }
+            fn failTrng(buf_opt: ?[*]u8, len: u32) u16 {
+                if (buf_opt) |buf| {
+                    for (0..len) |i| buf[i] = 0xAA;
+                }
+                return 0x107;
+            }
+        };
+
+        defer {
+            cc.setExternalRandom(null);
+            cc.setTrngReadHook(null);
+            cc.setTestDeterministicSeed(null);
+        }
+
+        // TRNG hook handles unaligned lengths (e.g. 5 bytes = 4-byte + 4-byte tail).
+        MockTrng.calls = 0;
+        cc.setTrngReadHook(MockTrng.okTrng);
+        var buf5: [5]u8 = @splat(0);
+        try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&buf5));
+        try std.testing.expectEqual(@as(u32, 2), MockTrng.calls);
+        try std.testing.expectEqualSlices(u8, &.{ 0x70, 0x71, 0x72, 0x73, 0x70 }, &buf5);
+
+        // Failing TRNG hook fails closed and scrubs output buffer.
+        cc.setTrngReadHook(MockTrng.failTrng);
+        var buf16: [16]u8 = @splat(0xCC);
+        try std.testing.expectEqual(cc.psa_error_hardware_failure, cc.fillRandomBytes(&buf16));
+        for (buf16) |b| try std.testing.expectEqual(@as(u8, 0), b);
+
+        // Explicit test-only deterministic seed is repeatable; clearing uses OS CSPRNG.
+        cc.setTrngReadHook(null);
+        const seed: [32]u8 = @splat(0x42);
+        cc.setTestDeterministicSeed(seed);
+        var d1: [16]u8 = undefined;
+        var d2: [16]u8 = undefined;
+        try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&d1));
+        cc.setTestDeterministicSeed(seed);
+        try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&d2));
+        try std.testing.expectEqualSlices(u8, &d1, &d2);
+
+        cc.setTestDeterministicSeed(null);
+        var r1: [32]u8 = undefined;
+        var r2: [32]u8 = undefined;
+        try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&r1));
+        try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&r2));
+        try std.testing.expect(!std.mem.eql(u8, &r1, &r2));
     }
 };

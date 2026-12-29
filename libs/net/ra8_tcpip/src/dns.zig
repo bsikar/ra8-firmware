@@ -424,15 +424,116 @@ pub const DnsResolver = struct {
         expires_at_ms: u64 = 0,
     };
 
+    /// Optional CSPRNG / TRNG fill hook used to randomize RFC 5452 DNS TXIDs.
+    pub const EntropyFn = *const fn (ctx: ?*anyopaque, out: []u8) bool;
+
     pending: [max_pending]PendingQuery = @splat(.{}),
     cache: [cache_size]CacheEntry = @splat(.{}),
     cache_v6: [cache_size]CacheEntryV6 = @splat(.{}),
-    next_id: u16 = 0x1000,
+    next_id: u16 = 0,
+    txid_secret: [16]u8 = @splat(0),
+    txid_secret_ready: bool = false,
+    txid_counter: u32 = 0,
+    entropy_fn: ?EntropyFn = null,
+    entropy_ctx: ?*anyopaque = null,
     next_cache_evict: usize = 0,
     next_cache_v6_evict: usize = 0,
 
+    fn sipHash64(key: *const [16]u8, data: []const u8) u64 {
+        var h = std.crypto.auth.siphash.SipHash64(2, 4).init(key);
+        h.update(data);
+        return h.finalInt();
+    }
+
+    fn deriveTxidKey(seed_id: u16) [16]u8 {
+        var base: [16]u8 = @splat(0);
+        std.mem.writeInt(u16, base[0..2], seed_id, .little);
+        std.mem.writeInt(u16, base[2..4], ~seed_id, .little);
+        std.mem.writeInt(u32, base[4..8], @as(u32, seed_id) *% 2654435761 ^ 0x5452_4E47, .little);
+        const k0 = sipHash64(&base, "ra8_dns_txid_k0");
+        const k1 = sipHash64(&base, "ra8_dns_txid_k1");
+        var out: [16]u8 = undefined;
+        std.mem.writeInt(u64, out[0..8], k0, .little);
+        std.mem.writeInt(u64, out[8..16], k1, .little);
+        return out;
+    }
+
     pub fn init(seed_id: u16) DnsResolver {
-        return .{ .next_id = if (seed_id == 0) 0x1000 else seed_id };
+        return .{
+            .next_id = seed_id,
+            .txid_secret = deriveTxidKey(seed_id),
+            .txid_secret_ready = true,
+        };
+    }
+
+    /// Install a CSPRNG / TRNG hook for RFC 5452 DNS query transaction IDs.
+    pub fn setEntropyHook(self: *DnsResolver, cb: ?EntropyFn, ctx: ?*anyopaque) void {
+        self.entropy_fn = cb;
+        self.entropy_ctx = ctx;
+        if (cb) |f| {
+            var key: [16]u8 = @splat(0);
+            if (f(ctx, &key)) {
+                self.txid_secret = key;
+                self.txid_secret_ready = true;
+            }
+        }
+    }
+
+    /// Install an explicit 128-bit SipHash-2-4 key for DNS TXID generation.
+    pub fn setTxidSecret(self: *DnsResolver, secret: [16]u8) void {
+        self.txid_secret = secret;
+        self.txid_secret_ready = true;
+    }
+
+    fn isTxidActive(self: *const DnsResolver, id: u16) bool {
+        for (&self.pending) |*p| {
+            if (p.active and p.id == id) return true;
+        }
+        return false;
+    }
+
+    fn generateTxid(self: *DnsResolver, hostname: []const u8, qtype: QType, now_ms: u64) u16 {
+        if (!self.txid_secret_ready) {
+            self.txid_secret = deriveTxidKey(self.next_id);
+            self.txid_secret_ready = true;
+        }
+        var attempt: usize = 0;
+        while (attempt < max_pending + 8) : (attempt += 1) {
+            self.txid_counter +%= 1;
+            var candidate: u16 = 0;
+            if (self.entropy_fn) |f| {
+                var raw: [2]u8 = @splat(0);
+                if (f(self.entropy_ctx, &raw)) {
+                    candidate = std.mem.readInt(u16, &raw, .little);
+                }
+            }
+            if (candidate == 0 or self.isTxidActive(candidate)) {
+                var h = std.crypto.auth.siphash.SipHash64(2, 4).init(&self.txid_secret);
+                var meta: [16]u8 = undefined;
+                std.mem.writeInt(u16, meta[0..2], self.next_id, .little);
+                std.mem.writeInt(u16, meta[2..4], @backingInt(qtype), .little);
+                std.mem.writeInt(u32, meta[4..8], self.txid_counter, .little);
+                std.mem.writeInt(u64, meta[8..16], now_ms, .little);
+                h.update(&meta);
+                h.update(hostname);
+                const digest = h.finalInt();
+                candidate = @truncate(digest ^ (digest >> 16) ^ (digest >> 32));
+            }
+            if (candidate == 0) candidate = 1;
+            if (!self.isTxidActive(candidate)) {
+                self.next_id = candidate;
+                return candidate;
+            }
+        }
+        self.txid_counter +%= 1;
+        var fallback: u16 = @truncate(self.txid_counter ^ 0xA55A);
+        if (fallback == 0) fallback = 1;
+        while (self.isTxidActive(fallback)) {
+            fallback +%= 1;
+            if (fallback == 0) fallback = 1;
+        }
+        self.next_id = fallback;
+        return fallback;
     }
 
     pub fn lookupCache(self: *const DnsResolver, hostname: []const u8, now_ms: u64) ?types.Ipv4Addr {
@@ -472,9 +573,7 @@ pub const DnsResolver = struct {
 
         for (&self.pending, 0..) |*slot, i| {
             if (!slot.active) {
-                const id = self.next_id;
-                self.next_id = self.next_id +% 1;
-                if (self.next_id == 0) self.next_id = 1;
+                const id = self.generateTxid(hostname, qtype, now_ms);
 
                 slot.* = .{
                     .active = true,
@@ -689,4 +788,39 @@ test "DNS AAAA query build, response parse, resolver state, and v6 TTL cache" {
         .resolved => |got| try testing.expect(got.eql(want_ip6)),
         else => return error.TestUnexpectedResult,
     }
+}
+
+test "DNS TXID uses CSPRNG / SipHash hook instead of sequential 0x1000++" {
+    const MockEntropy = struct {
+        val: u16 = 0x71A3,
+        calls: u32 = 0,
+        fn fill(ctx_opt: ?*anyopaque, out: []u8) bool {
+            const self: *@This() = @ptrCast(@alignCast(ctx_opt.?));
+            self.calls += 1;
+            for (out) |*b| {
+                self.val = self.val *% 25173 +% 13849;
+                b.* = @truncate(self.val >> 8);
+            }
+            return true;
+        }
+    };
+
+    var resolver = DnsResolver.init(0);
+    const q1 = try resolver.startQuery("a.example.org", 10);
+    const q2 = try resolver.startQuery("b.example.org", 10);
+    const q3 = try resolver.startQuery("c.example.org", 10);
+    try testing.expect(q1.id != 0x1000);
+    try testing.expect(q2.id != q1.id +% 1);
+    try testing.expect(q3.id != q2.id +% 1);
+    try testing.expect(q1.id != q2.id and q2.id != q3.id and q1.id != q3.id);
+    try resolver.releaseQuery(q1);
+    try resolver.releaseQuery(q2);
+    try resolver.releaseQuery(q3);
+
+    var ent = MockEntropy{};
+    resolver.setEntropyHook(MockEntropy.fill, &ent);
+    const qe = try resolver.startQuery("ent.example.org", 20);
+    try testing.expect(ent.calls >= 2);
+    try testing.expect(qe.id != 0);
+    try resolver.releaseQuery(qe);
 }

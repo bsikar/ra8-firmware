@@ -27,14 +27,10 @@ pub const TlsProvider = struct {
     }
 
     pub fn fillRandom(_: *TlsProvider, out: []u8) zcrypto.CryptoError!void {
-        if (builtin.os.tag == .freestanding) {
-            if (crypto_api.fillRandomBytes(out) != crypto_api.psa_success) {
-                return zcrypto.CryptoError.EntropyUnavailable;
-            }
-            return;
+        if (crypto_api.fillRandomBytes(out) != crypto_api.psa_success) {
+            zcrypto.secureZero(out);
+            return zcrypto.CryptoError.EntropyUnavailable;
         }
-        var threaded: std.Io.Threaded = .init_single_threaded;
-        threaded.io().random(out);
     }
 
     pub fn sha256(self: *TlsProvider, data: []const u8, out: *[32]u8) zcrypto.CryptoError!void {
@@ -142,6 +138,16 @@ var s_clock_fn: ?ClockFn = null;
 /// Install a Unix epoch clock callback used for X.509 validity checks and ticket expiry.
 pub fn setClockFn(cb: ?ClockFn) void {
     @atomicStore(?ClockFn, &s_clock_fn, cb, .release);
+}
+
+/// Wire a `ra8_rsip_trng_read`-compatible hardware TRNG callback into TLS 1.3 sessions.
+pub fn setTrngReadHook(hook: ?crypto_api.TrngReadFn) void {
+    crypto_api.setTrngReadHook(hook);
+}
+
+/// Wire a PSA external random callback into TLS 1.3 sessions.
+pub fn setExternalRandom(hook: ?crypto_api.ExternalRandomFn) void {
+    crypto_api.setExternalRandom(hook);
 }
 
 fn currentNowUnix() i64 {
@@ -616,4 +622,32 @@ test "SlotState.resetInPlace and sessionSetup initialize cleanly from dirty memo
     try std.testing.expectEqual(zclient.State.init, slot.client.state);
     try std.testing.expectEqualStrings("dirty.local", slot.client.cfg.server_name.?);
     try std.testing.expectEqual(@as(u32, 0), verifyResult(&slot));
+}
+
+test "TlsProvider.fillRandom routes through TRNG hook and fails closed on entropy error" {
+    const Hooks = struct {
+        fn okTrng(buf_opt: ?[*]u8, len: u32) u16 {
+            const buf = buf_opt orelse return 0x504;
+            if (len == 0 or (len & 3) != 0) return 0x103;
+            for (0..len) |i| buf[i] = @truncate(0xB0 + i);
+            return 0;
+        }
+        fn failTrng(_: ?[*]u8, _: u32) u16 {
+            return 0x107;
+        }
+    };
+
+    defer setTrngReadHook(null);
+    var prov = TlsProvider{};
+    var out: [16]u8 = @splat(0x55);
+
+    setTrngReadHook(Hooks.okTrng);
+    try prov.fillRandom(&out);
+    try std.testing.expectEqual(@as(u8, 0xB0), out[0]);
+    try std.testing.expectEqual(@as(u8, 0xBF), out[15]);
+
+    setTrngReadHook(Hooks.failTrng);
+    @memset(&out, 0x55);
+    try std.testing.expectError(zcrypto.CryptoError.EntropyUnavailable, prov.fillRandom(&out));
+    for (out) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }

@@ -11,14 +11,171 @@
 
 const std = @import("std");
 const cfg_mod = @import("config.zig");
+const mpu = @import("mpu.zig");
 
 /// Cortex-M85 D-Cache line size (bytes); isolates producer head from consumer tail.
 pub const cache_line_bytes: usize = 32;
 
-inline fn crossCoreBarrier() void {
-    if (comptime cfg_mod.is_armv8m_target) {
-        asm volatile ("dmb ish" ::: .{ .memory = true });
+/// Architectural Armv8-M System Control Block cache register addresses.
+const scb_ccr: usize = 0xE000_ED14;
+const scb_ctr: usize = 0xE000_ED7C;
+const scb_dcimvac: usize = 0xE000_EF5C;
+const scb_dccmvac: usize = 0xE000_EF68;
+const scb_dccimvac: usize = 0xE000_EF70;
+const ccr_dc_mask: u32 = 1 << 16;
+
+/// Optional cache maintenance + barrier hooks for board overrides or host verification.
+pub const CacheOps = struct {
+    clean_range: *const fn (addr: usize, len: usize) void,
+    invalidate_range: *const fn (addr: usize, len: usize) void,
+    clean_invalidate_range: *const fn (addr: usize, len: usize) void,
+    dsb_sy: *const fn () void,
+};
+
+var s_cache_ops: ?CacheOps = null;
+
+/// Install or clear explicit cache-maintenance / barrier hooks.
+pub fn setCacheOps(ops: ?CacheOps) void {
+    s_cache_ops = ops;
+}
+
+inline fn readReg32(addr: usize) u32 {
+    const ptr: *const volatile u32 = @ptrFromInt(addr);
+    return ptr.*;
+}
+
+inline fn writeReg32(addr: usize, val: u32) void {
+    const ptr: *volatile u32 = @ptrFromInt(addr);
+    ptr.* = val;
+}
+
+/// Full-system Data Synchronization Barrier (`dsb sy`) required between
+/// heterogeneous dual-core Cortex-M85 <-> Cortex-M33 shared-SRAM accesses.
+pub inline fn crossCoreBarrier() void {
+    if (s_cache_ops) |ops| {
+        ops.dsb_sy();
+        return;
     }
+    if (comptime cfg_mod.is_armv8m_target) {
+        asm volatile ("dsb sy" ::: .{ .memory = true });
+    }
+}
+
+/// True when the local Cortex-M D-Cache (`SCB.CCR.DC`) is enabled on target.
+pub fn isDcacheEnabled() bool {
+    if (comptime cfg_mod.is_armv8m_target) {
+        return (readReg32(scb_ccr) & ccr_dc_mask) != 0;
+    }
+    return false;
+}
+
+fn dcacheLineBytes() usize {
+    if (comptime cfg_mod.is_armv8m_target) {
+        const dmin: u5 = @intCast((readReg32(scb_ctr) >> 16) & 0xF);
+        const bytes: usize = @as(usize, 4) << dmin;
+        return if (bytes >= 4) bytes else cache_line_bytes;
+    }
+    return cache_line_bytes;
+}
+
+fn maintainMvaRange(addr: usize, len: usize, reg_addr: usize) void {
+    if (len == 0) return;
+    const line = dcacheLineBytes();
+    const mask = line - 1;
+    const start = addr & ~mask;
+    const end_ov = @addWithOverflow(addr, len - 1);
+    const last_byte: usize = if (end_ov[1] != 0) ~@as(usize, 0) else end_ov[0];
+    const last_line = last_byte & ~mask;
+    asm volatile ("dsb sy" ::: .{ .memory = true });
+    var cur = start;
+    while (true) {
+        writeReg32(reg_addr, @truncate(cur));
+        if (cur >= last_line) break;
+        cur +%= line;
+    }
+    asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
+}
+
+fn dcacheCleanRange(addr: usize, len: usize) void {
+    if (len == 0) return;
+    if (s_cache_ops) |ops| {
+        ops.clean_range(addr, len);
+        return;
+    }
+    if (comptime cfg_mod.is_armv8m_target) {
+        if (isDcacheEnabled()) maintainMvaRange(addr, len, scb_dccmvac);
+    }
+}
+
+fn dcacheInvalidateRange(addr: usize, len: usize) void {
+    if (len == 0) return;
+    if (s_cache_ops) |ops| {
+        ops.invalidate_range(addr, len);
+        return;
+    }
+    if (comptime cfg_mod.is_armv8m_target) {
+        if (isDcacheEnabled()) maintainMvaRange(addr, len, scb_dcimvac);
+    }
+}
+
+fn dcacheCleanInvalidateRange(addr: usize, len: usize) void {
+    if (len == 0) return;
+    if (s_cache_ops) |ops| {
+        ops.clean_invalidate_range(addr, len);
+        return;
+    }
+    if (comptime cfg_mod.is_armv8m_target) {
+        if (isDcacheEnabled()) maintainMvaRange(addr, len, scb_dccimvac);
+    }
+}
+
+/// Pure PMSAv8 check: returns `true` iff `[addr, addr + size)` is completely
+/// enclosed by an enabled MPU region (`rbar`/`rlar`) whose `MAIR` attribute
+/// byte equals Normal Non-Cacheable (`0x44`).
+pub fn isRegionNonCacheable(mair0: u32, mair1: u32, rbar: u32, rlar: u32, addr: usize, size: usize) bool {
+    if (size == 0) return false;
+    if ((rlar & mpu.regs.rlar_en_mask) == 0) return false;
+    const attr_idx: u3 = @intCast((rlar & mpu.regs.rlar_attridx_mask) >> mpu.regs.rlar_attridx_shift);
+    const mair_word: u32 = if (attr_idx < 4) mair0 else mair1;
+    const shift: u5 = @intCast((@as(u32, attr_idx) & 3) * 8);
+    const attr_byte: u8 = @truncate(mair_word >> shift);
+    if (attr_byte != @backingInt(mpu.MairAttr.normal_non_cacheable)) return false;
+
+    const region_base: usize = rbar & mpu.regs.rbar_base_mask;
+    const region_last: usize = (rlar & mpu.regs.rlar_limit_mask) | 0x1F;
+    if (region_last < region_base) return false;
+    const end_ov = @addWithOverflow(addr, size - 1);
+    if (end_ov[1] != 0) return false;
+    return addr >= region_base and end_ov[0] <= region_last;
+}
+
+/// Inspect live PMSAv8 MPU hardware registers on Armv8-M to verify that
+/// `[addr, addr + size)` is covered by an enabled Normal Non-Cacheable region.
+pub fn isRangeNonCacheableMpu(addr: usize, size: usize) bool {
+    if (size == 0) return false;
+    if (comptime cfg_mod.is_armv8m_target) {
+        const saved_irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(saved_irq);
+
+        if ((readReg32(mpu.regs.mpu_ctrl) & mpu.regs.ctrl_enable) == 0) return false;
+        const dregion: u32 = (readReg32(mpu.regs.mpu_type) >> 8) & 0xFF;
+        if (dregion == 0) return false;
+        const mair0 = readReg32(mpu.regs.mpu_mair0);
+        const mair1 = readReg32(mpu.regs.mpu_mair1);
+        const saved_rnr = readReg32(mpu.regs.mpu_rnr);
+        defer writeReg32(mpu.regs.mpu_rnr, saved_rnr);
+
+        var idx: u32 = 0;
+        while (idx < dregion) : (idx += 1) {
+            writeReg32(mpu.regs.mpu_rnr, idx);
+            const rbar = readReg32(mpu.regs.mpu_rbar);
+            const rlar = readReg32(mpu.regs.mpu_rlar);
+            if (isRegionNonCacheable(mair0, mair1, rbar, rlar, addr, size)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 /// Lock-free Single-Producer / Single-Consumer bounded ring buffer.
@@ -54,10 +211,22 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
             return capacity_pow2;
         }
 
+        /// True when this ring resides in an enabled PMSAv8 Non-Cacheable MPU region.
+        pub fn isNonCacheableMapped(self: *const Self) bool {
+            return isRangeNonCacheableMpu(@intFromPtr(self), @sizeOf(Self));
+        }
+
+        /// True when cross-core access is cache-safe (D-Cache off or NC-mapped).
+        pub fn isCoherentOnTarget(self: *const Self) bool {
+            return !isDcacheEnabled() or self.isNonCacheableMapped();
+        }
+
         /// Reset indices (caller must ensure both producer and consumer are quiescent).
         pub fn reset(self: *Self) void {
             self.head.store(0, .release);
             self.tail.store(0, .release);
+            dcacheCleanRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
+            dcacheCleanRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
             crossCoreBarrier();
         }
 
@@ -65,6 +234,8 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
         pub fn setQuiescentIndices(self: *Self, head_val: u32, tail_val: u32) void {
             self.head.store(head_val, .release);
             self.tail.store(tail_val, .release);
+            dcacheCleanRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
+            dcacheCleanRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
             crossCoreBarrier();
         }
 
@@ -72,7 +243,9 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
         pub fn len(self: *const Self) u32 {
             // Load tail before head so concurrent consumer advances cannot cause
             // `h -% t` to underflow to `0xFFFF_FFFF`.
+            dcacheInvalidateRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
             const t = self.tail.load(.acquire);
+            dcacheInvalidateRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
             const h = self.head.load(.acquire);
             return @min(h -% t, cap_u32);
         }
@@ -92,28 +265,39 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
         /// Producer-side non-blocking enqueue. Returns `false` if ring is full.
         pub fn tryPush(self: *Self, item: T) bool {
             const h = self.head.load(.monotonic);
+            dcacheInvalidateRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
             const t = self.tail.load(.acquire);
             if ((h -% t) >= cap_u32) return false;
-            self.slots[h & mask] = item;
+            const slot_idx: usize = @intCast(h & mask);
+            self.slots[slot_idx] = item;
+            dcacheCleanRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(T));
             crossCoreBarrier();
             self.head.store(h +% 1, .release);
+            dcacheCleanRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
+            crossCoreBarrier();
             return true;
         }
 
         /// Consumer-side non-blocking dequeue. Returns `null` if ring is empty.
         pub fn tryPop(self: *Self) ?T {
             const t = self.tail.load(.monotonic);
+            dcacheInvalidateRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
             const h = self.head.load(.acquire);
             if (h == t) return null;
-            const item = self.slots[t & mask];
+            const slot_idx: usize = @intCast(t & mask);
+            dcacheInvalidateRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(T));
+            const item = self.slots[slot_idx];
             crossCoreBarrier();
             self.tail.store(t +% 1, .release);
+            dcacheCleanRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
+            crossCoreBarrier();
             return item;
         }
 
         /// Batch enqueue; returns number of items actually pushed.
         pub fn tryPushSlice(self: *Self, items: []const T) usize {
             const h = self.head.load(.monotonic);
+            dcacheInvalidateRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
             const t = self.tail.load(.acquire);
             const avail: usize = @intCast(cap_u32 -| (h -% t));
             const count = @min(items.len, avail);
@@ -123,8 +307,16 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
                 cur +%= 1;
             }
             if (count > 0) {
+                const start_idx: usize = @intCast(h & mask);
+                const first_run = @min(count, capacity_pow2 - start_idx);
+                dcacheCleanRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(T));
+                if (count > first_run) {
+                    dcacheCleanRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(T));
+                }
                 crossCoreBarrier();
                 self.head.store(cur, .release);
+                dcacheCleanRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
+                crossCoreBarrier();
             }
             return count;
         }
@@ -132,17 +324,26 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
         /// Batch dequeue; returns number of items actually popped into `out`.
         pub fn tryPopSlice(self: *Self, out: []T) usize {
             const t = self.tail.load(.monotonic);
+            dcacheInvalidateRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
             const h = self.head.load(.acquire);
             const avail: usize = @intCast(h -% t);
             const count = @min(out.len, avail);
-            var cur = t;
-            for (out[0..count]) |*dst| {
-                dst.* = self.slots[cur & mask];
-                cur +%= 1;
-            }
             if (count > 0) {
+                const start_idx: usize = @intCast(t & mask);
+                const first_run = @min(count, capacity_pow2 - start_idx);
+                dcacheInvalidateRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(T));
+                if (count > first_run) {
+                    dcacheInvalidateRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(T));
+                }
+                var cur = t;
+                for (out[0..count]) |*dst| {
+                    dst.* = self.slots[cur & mask];
+                    cur +%= 1;
+                }
                 crossCoreBarrier();
                 self.tail.store(cur, .release);
+                dcacheCleanRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
+                crossCoreBarrier();
             }
             return count;
         }
@@ -220,6 +421,11 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
             return .{};
         }
 
+        /// True when the entire dual-core channel resides in a PMSAv8 Non-Cacheable MPU region.
+        pub fn isNonCacheableMapped(self: *const Self) bool {
+            return isRangeNonCacheableMpu(@intFromPtr(self), @sizeOf(Self));
+        }
+
         pub fn attachDoorbells(
             self: *Self,
             kick_cpu1: ?DoorbellFn,
@@ -239,7 +445,11 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
                 _ = self.drops_0_to_1.fetchAdd(1, .monotonic);
                 return false;
             }
-            if (self.doorbell_to_cpu1.swap(1, .acq_rel) == 0) {
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
+            const prev = self.doorbell_to_cpu1.swap(1, .acq_rel);
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
+            crossCoreBarrier();
+            if (prev == 0) {
                 _ = self.kicks_to_cpu1.fetchAdd(1, .monotonic);
                 if (self.kick_cpu1_fn) |f| f(self.kick_cpu1_ctx);
             }
@@ -252,7 +462,11 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
                 _ = self.drops_1_to_0.fetchAdd(1, .monotonic);
                 return false;
             }
-            if (self.doorbell_to_cpu0.swap(1, .acq_rel) == 0) {
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
+            const prev = self.doorbell_to_cpu0.swap(1, .acq_rel);
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
+            crossCoreBarrier();
+            if (prev == 0) {
                 _ = self.kicks_to_cpu0.fetchAdd(1, .monotonic);
                 if (self.kick_cpu0_fn) |f| f(self.kick_cpu0_ctx);
             }
@@ -265,6 +479,7 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
             if (self.cpu0_to_cpu1.tryPop()) |item| {
                 if (self.cpu0_to_cpu1.isEmpty()) {
                     self.doorbell_to_cpu1.store(0, .seq_cst);
+                    dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
                     crossCoreBarrier();
                     if (!self.cpu0_to_cpu1.isEmpty()) {
                         if (self.doorbell_to_cpu1.swap(1, .acq_rel) == 0) {
@@ -276,6 +491,7 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
                 return item;
             }
             self.doorbell_to_cpu1.store(0, .seq_cst);
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
             crossCoreBarrier();
             return self.cpu0_to_cpu1.tryPop();
         }
@@ -286,6 +502,7 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
             if (self.cpu1_to_cpu0.tryPop()) |item| {
                 if (self.cpu1_to_cpu0.isEmpty()) {
                     self.doorbell_to_cpu0.store(0, .seq_cst);
+                    dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
                     crossCoreBarrier();
                     if (!self.cpu1_to_cpu0.isEmpty()) {
                         if (self.doorbell_to_cpu0.swap(1, .acq_rel) == 0) {
@@ -297,6 +514,7 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
                 return item;
             }
             self.doorbell_to_cpu0.store(0, .seq_cst);
+            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
             crossCoreBarrier();
             return self.cpu1_to_cpu0.tryPop();
         }
@@ -576,6 +794,91 @@ test "DualCoreChannel recvOnCpu1 clears stale doorbell and never loses wakeup" {
     try std.testing.expectEqual(@as(u32, 1), kicks);
     try std.testing.expectEqual(@as(?u32, 42), ch.recvOnCpu1());
     try std.testing.expectEqual(@as(u32, 0), ch.doorbell_to_cpu1.load(.acquire));
+}
+
+test "ipc_ring D-Cache maintenance hooks and dsb sy ordering fire on push/pop and wrap slices" {
+    const Trace = struct {
+        var cleans: u32 = 0;
+        var invs: u32 = 0;
+        var clean_invs: u32 = 0;
+        var dsbs: u32 = 0;
+        fn clean(_: usize, _: usize) void {
+            cleans += 1;
+        }
+        fn inv(_: usize, _: usize) void {
+            invs += 1;
+        }
+        fn cleanInv(_: usize, _: usize) void {
+            clean_invs += 1;
+        }
+        fn dsb() void {
+            dsbs += 1;
+        }
+    };
+
+    Trace.cleans = 0;
+    Trace.invs = 0;
+    Trace.clean_invs = 0;
+    Trace.dsbs = 0;
+    ipc.setCacheOps(.{
+        .clean_range = Trace.clean,
+        .invalidate_range = Trace.inv,
+        .clean_invalidate_range = Trace.cleanInv,
+        .dsb_sy = Trace.dsb,
+    });
+    defer ipc.setCacheOps(null);
+
+    var ring = ipc.SpscRing(u32, 4).init();
+    try std.testing.expect(ring.tryPush(0x1122_3344));
+    try std.testing.expect(Trace.cleans >= 2);
+    try std.testing.expect(Trace.invs >= 1);
+    try std.testing.expect(Trace.dsbs >= 2);
+
+    const prev_invs = Trace.invs;
+    try std.testing.expectEqual(@as(?u32, 0x1122_3344), ring.tryPop());
+    try std.testing.expect(Trace.invs >= prev_invs + 2);
+
+    // Wrap-around slice push/pop exercises both halves of the ring buffer.
+    ring.setQuiescentIndices(3, 3);
+    const batch = [_]u32{ 10, 20, 30 };
+    try std.testing.expectEqual(@as(usize, 3), ring.tryPushSlice(&batch));
+    var out: [3]u32 = undefined;
+    try std.testing.expectEqual(@as(usize, 3), ring.tryPopSlice(&out));
+    try std.testing.expectEqualSlices(u32, &batch, &out);
+
+    var ch = ipc.DualCoreChannel(u32, 4).init();
+    try std.testing.expect(ch.sendFromCpu0(7));
+    try std.testing.expect(Trace.clean_invs >= 2);
+    try std.testing.expectEqual(@as(?u32, 7), ch.recvOnCpu1());
+}
+
+test "ipc_ring PMSAv8 non-cacheable MPU check accepts NC 0x44 and rejects WB/WT/disabled/oob" {
+    const mair = mpu.default_mair;
+    const base: u32 = 0x2210_0000;
+    const limit: u32 = 0x2210_0FE0; // inclusive end 0x2210_0FFF (4 KiB)
+
+    const rbar = base & mpu.regs.rbar_base_mask;
+    const rlar_nc = (limit & mpu.regs.rlar_limit_mask) |
+        (@as(u32, @backingInt(mpu.MairIndex.normal_nc)) << mpu.regs.rlar_attridx_shift) |
+        mpu.regs.rlar_en_mask;
+    const rlar_wb = (limit & mpu.regs.rlar_limit_mask) |
+        (@as(u32, @backingInt(mpu.MairIndex.normal_wb)) << mpu.regs.rlar_attridx_shift) |
+        mpu.regs.rlar_en_mask;
+    const rlar_disabled = rlar_nc & ~mpu.regs.rlar_en_mask;
+
+    // Contained inside NC region -> true.
+    try std.testing.expect(ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_nc, base, 4096));
+    try std.testing.expect(ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_nc, base + 64, 256));
+    // Write-back region, disabled region, partial spill, or zero length -> false.
+    try std.testing.expect(!ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_wb, base, 256));
+    try std.testing.expect(!ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_disabled, base, 256));
+    try std.testing.expect(!ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_nc, base + 4000, 256));
+    try std.testing.expect(!ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_nc, base, 0));
+    // MAIR1 slot (index 5 = normal_non_cacheable in default_mair) -> true.
+    const rlar_mair1_nc = (limit & mpu.regs.rlar_limit_mask) |
+        (@as(u32, 5) << mpu.regs.rlar_attridx_shift) |
+        mpu.regs.rlar_en_mask;
+    try std.testing.expect(ipc.isRegionNonCacheable(mair.mair0, mair.mair1, rbar, rlar_mair1_nc, base, 128));
 }
 
 const rtos = @import("root.zig");
