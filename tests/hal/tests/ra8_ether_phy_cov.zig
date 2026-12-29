@@ -106,7 +106,7 @@ test "open: BMCR poll read failure propagates and rolls back opened flag" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_close());
 }
 
-test "open: reset-poll timeout returns k_ra8_err_hw_timeout" {
+test "open: reset-poll timeout returns ra8_err_hw_timeout" {
     covPrep();
     const cfg = covMakeCfg();
 
@@ -130,7 +130,7 @@ test "link_status_get: BMSR read failure propagates error" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_close());
 }
 
-test "link_status_get: LPA 100half resolves speed to k_ra8_ether_phy_speed_100h" {
+test "link_status_get: LPA 100half resolves speed to ra8_ether_phy_speed_100h" {
     covPrep();
     const cfg = covMakeCfg();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_open(&cfg));
@@ -147,7 +147,7 @@ test "link_status_get: LPA 100half resolves speed to k_ra8_ether_phy_speed_100h"
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_close());
 }
 
-test "link_status_get: LPA 10full resolves speed to k_ra8_ether_phy_speed_10f" {
+test "link_status_get: LPA 10full resolves speed to ra8_ether_phy_speed_10f" {
     covPrep();
     const cfg = covMakeCfg();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_open(&cfg));
@@ -164,7 +164,7 @@ test "link_status_get: LPA 10full resolves speed to k_ra8_ether_phy_speed_10f" {
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_close());
 }
 
-test "link_status_get: LPA 10half resolves speed to k_ra8_ether_phy_speed_10h" {
+test "link_status_get: LPA 10half resolves speed to ra8_ether_phy_speed_10h" {
     covPrep();
     const cfg = covMakeCfg();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ether_phy_open(&cfg));

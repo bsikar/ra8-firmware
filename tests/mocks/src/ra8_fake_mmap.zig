@@ -13,7 +13,7 @@ const builtin = @import("builtin");
 const fake_mmap_options = @import("fake_mmap_options");
 const mm = @import("ra8_fake_mmap_regions.zig");
 
-var s_ra8_fake_mapped: u8 = 0;
+var fake_mapped: u8 = 0;
 
 const under_asan: bool = fake_mmap_options.under_asan;
 
@@ -106,7 +106,7 @@ fn internalReexecNoAslr(argv: [*:null]const ?[*:0]const u8, envp: ?[*:null]const
 }
 
 fn internalInstall(argv: ?[*:null]const ?[*:0]const u8, envp: ?[*:null]const ?[*:0]const u8) void {
-    if (s_ra8_fake_mapped != 0) return;
+    if (fake_mapped != 0) return;
 
     if (comptime os_tag == .linux) {
         if (std.c.getenv("RA8_FAKE_NO_ASLR") == null) {
@@ -120,7 +120,7 @@ fn internalInstall(argv: ?[*:null]const ?[*:0]const u8, envp: ?[*:null]const ?[*
     }
 
     internalMapRegions();
-    s_ra8_fake_mapped = 1;
+    fake_mapped = 1;
 }
 
 /// Permanent OS loader boundary: ELF/Mach-O pass `(argc, argv, envp)` to `.init_array`.

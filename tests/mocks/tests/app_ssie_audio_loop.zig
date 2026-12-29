@@ -90,14 +90,14 @@ test "ssie_audio_loop: NULL cfg rejected" {
     try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_init(test_ssie_app_channel, null));
 }
 
-// MC/DC: Decision `channel < k_ra8_ssie_max_channel` (out-of-range vector).
+// MC/DC: Decision `channel < ra8_ssie_max_channel` (out-of-range vector).
 test "ssie_audio_loop: bad channel rejected" {
     resetWorld();
     const cfg = defaultCfg();
     try std.testing.expect(hal.abi.ra8_ssie_init(test_ssie_app_bad_channel, &cfg) != err.ok);
 }
 
-// MC/DC: Decision `channel < k_ra8_ssie_max_channel` for write_sample (out-of-range vector).
+// MC/DC: Decision `channel < ra8_ssie_max_channel` for write_sample (out-of-range vector).
 test "ssie_audio_loop: write bad channel rejected" {
     resetWorld();
     try std.testing.expect(hal.abi.ra8_ssie_write_sample(test_ssie_app_bad_channel, 0xDEAD_BEEF) != err.ok);

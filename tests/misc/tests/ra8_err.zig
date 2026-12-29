@@ -7,7 +7,7 @@ const std = @import("std");
 const fw_core = @import("fw_core");
 const err = fw_core.err;
 
-test "k_ra8_ok is zero" {
+test "ra8_ok is zero" {
     try std.testing.expectEqual(@as(err.Err, 0), err.ok);
 }
 

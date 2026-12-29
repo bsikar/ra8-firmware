@@ -177,7 +177,7 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     try std.testing.expectEqual(@as(u16, 3), acl_len);
     try std.testing.expectEqual(@as(u8, 0x5A), acl_first);
 
-    // Idle handshake miss during dispatch poll returns k_ra8_ok cleanly.
+    // Idle handshake miss during dispatch poll returns ra8_ok cleanly.
     const model = c6_model.ra8_c6_model();
     model.handshake = false;
     try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_dispatch());

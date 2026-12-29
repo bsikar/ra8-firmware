@@ -269,7 +269,7 @@ test "c6link credentials reach the co-processor" {
     try std.testing.expectEqual(@as(u32, @intCast(@as(i32, @intCast(@backingInt(ra8_c6proto.RpcId.req_wifi_disconnect))))), c6_model.ra8_c6_model().*.seen[0]);
 }
 
-// MC/DC: `(ssid_len == 0) || (ssid_len > k_ra8_c6link_ssid_max)`.
+// MC/DC: `(ssid_len == 0) || (ssid_len > ra8_c6link_ssid_max)`.
 test "c6link station configuration builder" {
     var cfg: fw_c6link.rpc_types.StaCfg = .{};
     try std.testing.expectEqual(errCode(fw_err.null_ptr), fw_c6link.abi.fw_c6link_sta_cfg_set(null, "x", null));

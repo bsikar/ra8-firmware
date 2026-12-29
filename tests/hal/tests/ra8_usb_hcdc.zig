@@ -40,7 +40,7 @@ fn walkToAttach() !void {
     }
 }
 
-test "ra8_usb_hcdc_init FS returns k_ra8_ok and flips DCFM" {
+test "ra8_usb_hcdc_init FS returns ra8_ok and flips DCFM" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_usb_hcdc_init(ht.ra8_usb_speed_fs));
 
@@ -53,7 +53,7 @@ test "ra8_usb_hcdc_init FS returns k_ra8_ok and flips DCFM" {
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dprpu);
 }
 
-test "ra8_usb_hcdc_init HS returns k_ra8_ok and sets HSE" {
+test "ra8_usb_hcdc_init HS returns ra8_ok and sets HSE" {
     prep();
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_usb_hcdc_init(ht.ra8_usb_speed_hs));
     const hse: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_hse);

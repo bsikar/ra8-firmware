@@ -71,7 +71,7 @@ test "scb_diag_demo: VTOR query + fault-status dump" {
     try std.testing.expectEqual(app_plant_sfar, fs.sfar);
 }
 
-// MC/DC: (err == k_ra8_ok) && (cfsr == 0) && (hfsr == 0) -- 4 vectors.
+// MC/DC: (err == ra8_ok) && (cfsr == 0) && (hfsr == 0) -- 4 vectors.
 test "scb_diag_demo: verdict decision MC/DC" {
     try std.testing.expect(appScbDemoVerdict(fw_err.ok, 0, 0));
     try std.testing.expect(!appScbDemoVerdict(fw_err.null_ptr, 0, 0));

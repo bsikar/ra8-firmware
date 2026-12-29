@@ -281,7 +281,7 @@ test "eth frame fixture MC/DC: 4-cond OR null-check" {
     );
 }
 
-test "eth frame fixture: short frame -> k_ra8_err_invalid_arg" {
+test "eth frame fixture: short frame -> ra8_err_invalid_arg" {
     const frame: [eff_hdr_bytes]u8 = @splat(0);
     var out_dst: [eff_mac_bytes]u8 = undefined;
     var out_src: [eff_mac_bytes]u8 = undefined;

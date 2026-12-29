@@ -171,7 +171,7 @@ test "swap verdict MC/DC" {
     try std.testing.expect(swapVerdict(len, len, false));
 }
 
-// MC/DC: Decision `(rep_e == k_ra8_ok) && (captured > 0)` (2 conditions, N+1 = 3 vectors).
+// MC/DC: Decision `(rep_e == ra8_ok) && (captured > 0)` (2 conditions, N+1 = 3 vectors).
 test "swap capture-ok MC/DC" {
     try std.testing.expect(swapCaptureOk(fw_err.ok, 1));
     try std.testing.expect(!swapCaptureOk(fw_err.invalid_arg, 1));

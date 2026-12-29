@@ -31,14 +31,14 @@ test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
     try std.testing.expectEqual(err.ok, fw_core.time.init(hz));
 }
 
-// MC/DC: Decision `ra8_board_uart_console_init() != k_ra8_ok` (baud=115200 ok vector).
+// MC/DC: Decision `ra8_board_uart_console_init() != ra8_ok` (baud=115200 ok vector).
 test "rtos_wear_level_demo: console init at 115200" {
     resetWorld();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_lx_baud));
 }
 
-// MC/DC: Decision `ra8_board_uart_console_write != k_ra8_ok` (ok-loop vector).
+// MC/DC: Decision `ra8_board_uart_console_write != ra8_ok` (ok-loop vector).
 test "rtos_wear_level_demo: console heartbeat N iterations" {
     resetWorld();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());

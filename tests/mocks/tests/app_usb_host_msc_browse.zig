@@ -42,7 +42,7 @@ test "usb_host_msc_browse: PFS routes USBHS_VBUS sense" {
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(pin, test_hmsc_psel_usbhs, "test.vbus_sns"));
 }
 
-// MC/DC: Decision `ra8_usb_hmsc_init() != k_ra8_ok` (speed=hs vector).
+// MC/DC: Decision `ra8_usb_hmsc_init() != ra8_ok` (speed=hs vector).
 test "usb_host_msc_browse: hmsc_init HS" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hmsc_init(usb_pal.speed_hs));

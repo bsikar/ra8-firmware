@@ -393,7 +393,7 @@ test "vreg deinit clears regs" {
 
 // MC/DC:
 // Decision A: ``ra8_vreg_set_mode`` line 365,
-// ``if ((mode != k_ra8_vreg_mode_ldo) && (mode != k_ra8_vreg_mode_dcdc))``
+// ``if ((mode != ra8_vreg_mode_ldo) && (mode != ra8_vreg_mode_dcdc))``
 // - V1: mode=ldo -> C1=F (short) -> dec F (accept)
 // - V2: mode=dcdc -> C1=T,C2=F -> dec F (accept)
 // - V3: mode=99 -> C1=T,C2=T -> dec T (reject)

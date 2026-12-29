@@ -136,23 +136,23 @@ test "pmod2 SPI pins match UM Table 19" {
 }
 
 test "glcdc pin tables non-empty + sized correctly" {
-    try std.testing.expect(c.g_ra8_board_glcdc_rgb888_pin_count > 0);
-    try std.testing.expect(c.g_ra8_board_glcdc_rgb666_pin_count > 0);
-    try std.testing.expect(c.g_ra8_board_glcdc_rgb565_pin_count > 0);
-    try std.testing.expect(c.g_ra8_board_glcdc_rgb888_pin_count >= c.g_ra8_board_glcdc_rgb666_pin_count);
-    try std.testing.expect(c.g_ra8_board_glcdc_rgb666_pin_count >= c.g_ra8_board_glcdc_rgb565_pin_count);
+    try std.testing.expect(c.board_glcdc_rgb888_pin_count > 0);
+    try std.testing.expect(c.board_glcdc_rgb666_pin_count > 0);
+    try std.testing.expect(c.board_glcdc_rgb565_pin_count > 0);
+    try std.testing.expect(c.board_glcdc_rgb888_pin_count >= c.board_glcdc_rgb666_pin_count);
+    try std.testing.expect(c.board_glcdc_rgb666_pin_count >= c.board_glcdc_rgb565_pin_count);
 
     try std.testing.expectEqual(
         c.RA8_PIN(c.ra8_port_5, c.ra8_pin_14),
-        c.g_ra8_board_glcdc_rgb888_pins[0].pin,
+        c.board_glcdc_rgb888_pins[0].pin,
     );
     try std.testing.expectEqual(
         c.RA8_PIN(c.ra8_port_5, c.ra8_pin_14),
-        c.g_ra8_board_glcdc_rgb666_pins[0].pin,
+        c.board_glcdc_rgb666_pins[0].pin,
     );
     try std.testing.expectEqual(
         c.RA8_PIN(c.ra8_port_5, c.ra8_pin_14),
-        c.g_ra8_board_glcdc_rgb565_pins[0].pin,
+        c.board_glcdc_rgb565_pins[0].pin,
     );
 }
 

@@ -36,7 +36,7 @@ test "uart_hello: PFS routes TXD8 + RXD8" {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_uart_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
 }
 
-// MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (ok vector).
+// MC/DC: Decision `ra8_sci_init() != ra8_ok` (ok vector).
 test "uart_hello: ra8_sci_init 115200 8N1" {
     resetWorld();
     const cfg: defs.Ra8SciCfg = .{
@@ -76,7 +76,7 @@ test "uart_hello: write+toggle loop" {
     }
 }
 
-// MC/DC: Decision `ra8_sci_init() != k_ra8_ok` (failure vector).
+// MC/DC: Decision `ra8_sci_init() != ra8_ok` (failure vector).
 test "uart_hello: ra8_sci_init rejects channel 99" {
     resetWorld();
     const cfg: defs.Ra8SciCfg = .{

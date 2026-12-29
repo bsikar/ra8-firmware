@@ -45,7 +45,7 @@ fn walkToAttach() !void {
     try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
 
-test "ra8_usb_haud_init FS returns k_ra8_ok and flips DCFM" {
+test "ra8_usb_haud_init FS returns ra8_ok and flips DCFM" {
     prep();
 
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_haud_init(hal.usb.speed_fs));

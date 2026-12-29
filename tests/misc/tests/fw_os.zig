@@ -301,7 +301,7 @@ test "fw_os host: a forced failure leaves state untouched" {
     try std.testing.expectEqual(@as(u32, 0), os_host.fw_os_host_test_thread_count());
 }
 
-test "fw_os host: arming refuses k_ra8_ok and an unknown call" {
+test "fw_os host: arming refuses ra8_ok and an unknown call" {
     os_host.fw_os_host_test_reset();
 
     try std.testing.expectEqual(

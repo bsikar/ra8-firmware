@@ -54,7 +54,7 @@ test "adc_b_demo: NULL out_raw rejected" {
 }
 
 // Out-of-range channel rejected by `ra8_adc_read_channel`.
-// MC/DC: `channel < k_ra8_adc_max_channel` (1 condition x 2 vectors -- in-range + OOR).
+// MC/DC: `channel < ra8_adc_max_channel` (1 condition x 2 vectors -- in-range + OOR).
 test "adc_b_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();

@@ -127,8 +127,8 @@ test "ra8_nsc_log_emit: copies tag + message and returns ok" {
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_log_emit("TAG", "hello secure world"));
     const long_message =
         "this is a very long message that exceeds the secure scratch buffer " ++
-        "k_ra8_nsc_log_msg_max_len cap so the veneer should truncate it before " ++
-        "calling ra8_log_info from the secure side; the return code stays k_ra8_ok.";
+        "ra8_nsc_log_msg_max_len cap so the veneer should truncate it before " ++
+        "calling ra8_log_info from the secure side; the return code stays ra8_ok.";
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_log_emit("LONG", long_message));
 }
 

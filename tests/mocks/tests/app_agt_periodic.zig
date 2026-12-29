@@ -32,7 +32,7 @@ test "agt_periodic: arm + status + stop" {
 }
 
 // Bad channel rejected.
-// MC/DC: `channel < k_ra8_agt_max_channel` (1 condition x 2 vectors -- in-range + OOR).
+// MC/DC: `channel < ra8_agt_max_channel` (1 condition x 2 vectors -- in-range + OOR).
 test "agt_periodic: bad channel rejected" {
     resetWorld();
     try std.testing.expect(hal.sys.agt.ra8_agt_start_free_run(test_agt_app_bad_chan, 0) != err.ok);

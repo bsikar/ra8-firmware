@@ -62,7 +62,7 @@ test "touch_cal: pixel-in-bounds MC/DC" {
     try std.testing.expect(!tcPixelInBounds(512, t_tc_fb_w));
 }
 
-// MC/DC: Decision `(rc == k_ra8_ok) && (got >= 1)` (3 vectors).
+// MC/DC: Decision `(rc == ra8_ok) && (got >= 1)` (3 vectors).
 test "touch_cal: sample-usable MC/DC" {
     try std.testing.expect(tcSampleUsable(err.ok, 1));
     try std.testing.expect(!tcSampleUsable(err.hw_error, 1));

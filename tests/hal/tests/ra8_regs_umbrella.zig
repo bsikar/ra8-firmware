@@ -23,6 +23,6 @@ comptime {
     if (@sizeOf(soc.acmphs.RAcmphsRegs) == 0) @compileError("ACMPHS window is empty");
 }
 
-test "ra8_regs.h: one include reaches every re-exported domain" {
+test "ra8_regs: one import reaches every re-exported domain" {
     try std.testing.expect(@sizeOf(soc.i2c.RI2cRegs) > 0);
 }

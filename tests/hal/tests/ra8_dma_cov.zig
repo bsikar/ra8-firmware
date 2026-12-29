@@ -33,7 +33,7 @@ fn covMakeReq(src_addr: usize, dst_addr: usize) hal.dmac.Request {
     };
 }
 
-test "ra8_dma_request: width out of range -> k_ra8_err_invalid_arg" {
+test "ra8_dma_request: width out of range -> ra8_err_invalid_arg" {
     try covReset();
 
     var buf: [4]u8 = @splat(0);
@@ -44,7 +44,7 @@ test "ra8_dma_request: width out of range -> k_ra8_err_invalid_arg" {
     try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dma_request(&req, &ch));
 }
 
-test "ra8_dma_init: ra8_mstp_enable saturated -> k_ra8_err_hw_init_failed" {
+test "ra8_dma_init: ra8_mstp_enable saturated -> ra8_err_hw_init_failed" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
 
@@ -76,7 +76,7 @@ test "ra8_dma_deinit: in-use channel is stopped and cleared" {
     try std.testing.expect(!busy);
 }
 
-test "ra8_dma_deinit: ra8_mstp_disable underflow -> k_ra8_err_hw_error" {
+test "ra8_dma_deinit: ra8_mstp_disable underflow -> ra8_err_hw_error" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_init());
@@ -86,7 +86,7 @@ test "ra8_dma_deinit: ra8_mstp_disable underflow -> k_ra8_err_hw_error" {
     try std.testing.expectEqual(fw_core.err.hw_error, hal.direct.ra8_dma_deinit());
 }
 
-test "ra8_dma_request: ra8_dmac_start failure -> k_ra8_err_hw_error" {
+test "ra8_dma_request: ra8_dmac_start failure -> ra8_err_hw_error" {
     try covReset();
 
     var i: u16 = 0;
@@ -100,7 +100,7 @@ test "ra8_dma_request: ra8_dmac_start failure -> k_ra8_err_hw_error" {
     try std.testing.expectEqual(fw_core.err.hw_error, hal.direct.ra8_dma_request(&req, &ch));
 }
 
-test "ra8_dma_release: ra8_dmac_stop failure -> k_ra8_err_hw_error" {
+test "ra8_dma_release: ra8_dmac_stop failure -> ra8_err_hw_error" {
     try covReset();
 
     var buf: [4]u8 = @splat(0);

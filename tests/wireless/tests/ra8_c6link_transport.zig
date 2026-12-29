@@ -49,7 +49,7 @@ fn captureHciRx(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) void {
     @memcpy(cap.last_pkt[0..take], frame.?[0..take]);
 }
 
-// MC/DC: `(len == 0) || (len > k_ra8_c6link_max_payload)` in `fw_c6link_eth_send`.
+// MC/DC: `(len == 0) || (len > ra8_c6link_max_payload)` in `fw_c6link_eth_send`.
 test "c6link Ethernet data plane" {
     c6link_model.bringup();
     var frame: [c6_model.c6m_eth_len]u8 = @splat(0);

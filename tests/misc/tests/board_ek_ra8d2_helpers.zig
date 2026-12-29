@@ -557,12 +557,12 @@ pub const ra8_ceu_plane_a: Ra8CeuPlane = 0;
 pub const ra8_ceu_plane_b: Ra8CeuPlane = 1;
 
 // ---- Pure-Zig board facade bindings (`ra8_board_ek_ra8d2`) -----------------
-pub const g_ra8_board_glcdc_rgb565_pins = board.panel.glcdc_rgb565_pins.ptr;
-pub const g_ra8_board_glcdc_rgb565_pin_count: usize = board.panel.glcdc_rgb565_pins.len;
-pub const g_ra8_board_glcdc_rgb666_pins = board.panel.glcdc_rgb666_pins.ptr;
-pub const g_ra8_board_glcdc_rgb666_pin_count: usize = board.panel.glcdc_rgb666_pins.len;
-pub const g_ra8_board_glcdc_rgb888_pins = board.panel.glcdc_rgb888_pins.ptr;
-pub const g_ra8_board_glcdc_rgb888_pin_count: usize = board.panel.glcdc_rgb888_pins.len;
+pub const board_glcdc_rgb565_pins = board.panel.glcdc_rgb565_pins.ptr;
+pub const board_glcdc_rgb565_pin_count: usize = board.panel.glcdc_rgb565_pins.len;
+pub const board_glcdc_rgb666_pins = board.panel.glcdc_rgb666_pins.ptr;
+pub const board_glcdc_rgb666_pin_count: usize = board.panel.glcdc_rgb666_pins.len;
+pub const board_glcdc_rgb888_pins = board.panel.glcdc_rgb888_pins.ptr;
+pub const board_glcdc_rgb888_pin_count: usize = board.panel.glcdc_rgb888_pins.len;
 
 pub fn ra8_board_led_pin(led: Ra8BoardLedId, out_pin: ?*Ra8PortPin) Ra8Err {
     const dst = out_pin orelse return invalid_arg;

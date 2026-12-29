@@ -41,7 +41,7 @@ fn bindCapture() void {
     fw_core.log.init();
 }
 
-test "g_ra8_error_sink_log is bound and stateless" {
+test "fw_core.error_interface.logSink() is bound and stateless" {
     try std.testing.expect(fw_core.error_interface.logSink().report != null);
     try std.testing.expect(fw_core.error_interface.logSink().ctx == null);
 }

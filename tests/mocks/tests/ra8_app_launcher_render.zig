@@ -334,7 +334,7 @@ test "fw_app: launcher reads and renders .fwapp v3 icon" {
     try std.testing.expect(crc_with_icon != crc_base);
     try std.testing.expectEqual(lr_golden_icon, crc_with_icon);
 
-    // A v3 container with no icon returns k_ra8_err_not_found.
+    // A v3 container with no icon returns ra8_err_not_found.
     var no_icon: [@sizeOf(fw_app.AppImgHeader) + 64]u8 align(@alignOf(fw_app.AppImgHeader)) = @splat(0);
     const no_icon_hdr: *fw_app.AppImgHeader = @ptrCast(&no_icon[0]);
     no_icon_hdr.magic = fw_app.appimg.Format.magic;

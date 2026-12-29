@@ -73,7 +73,7 @@ test "exfat write cov: bmp_switch old-sector write fails (lines 153-155)" {
     wc_util.wr_remaining = wc_util.wc_wr_never;
 }
 
-test "exfat write cov: bmp_switch flush+load -> k_ra8_ok (lines 153,154,157)" {
+test "exfat write cov: bmp_switch flush+load -> ra8_ok (lines 153,154,157)" {
     wc_util.buildExfatVolume();
     defer wc_util.freeVolume();
     var h: ?*c.Ra8FsMount = null;
