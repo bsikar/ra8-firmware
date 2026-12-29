@@ -18,19 +18,8 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag = "DFU_DEC";
 
-/// `ra8_err_t` codes from `fw_core`.
-const Err = struct {
-    pub const ok: u16 = 0;
-    pub const invalid_arg: u16 = 0x103;
-    pub const invalid_size: u16 = 0x105;
-    pub const not_found: u16 = 0x106;
-    pub const not_supported: u16 = 0x107;
-    pub const hw_error: u16 = 0x204;
-    pub const crc_mismatch: u16 = 0x405;
-    pub const validation_failed: u16 = 0x501;
-    pub const checksum_mismatch: u16 = 0x502;
-    pub const null_ptr: u16 = 0x504;
-};
+/// Canonical `ra8_err_t` codes from `fw_core`.
+const Err = @import("fw_core").err;
 
 /// Mirrors `ra8_dfu_enc_key_slot_t` in `ra8_rot` (56 bytes).
 const EncKeySlot = extern struct {
@@ -124,10 +113,28 @@ comptime {
     if (@alignOf(AesContext) != 4) @compileError("AesContext alignment must be 4");
 }
 
-const p256_success: i32 = 0;
-const p256_invalid_pubkey: i32 = -2;
-const p256_invalid_privkey: i32 = -3;
 const aes128_bits: u32 = 128;
+
+const EcdhError = error{
+    InvalidPubkey,
+    InvalidPrivkey,
+    Fault,
+};
+
+const AesError = error{
+    InvalidKey,
+    CryptFailed,
+};
+
+const HashError = error{
+    LengthOverflow,
+    HwFailed,
+};
+
+const TrailerScreenError = error{
+    InvalidHeader,
+    InvalidSize,
+};
 
 /// Target-side pure-Zig crypto adapter bridging `fw_tls_crypto` (compact P-256
 /// ECDH + compact AES-128-CTR) and `ra8_rsip_sha256` into `dec.decryptBody`.
@@ -145,10 +152,11 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
             if (peer_pubkey[0] != dec.Format.uncompressed_point_tag) {
                 return .invalid_point;
             }
-            const rc = Externs.ecdhShared(out_shared, secret_scalar, peer_pubkey[1..].ptr);
-            if (rc == p256_success) return .ok;
-            if (rc == p256_invalid_pubkey or rc == p256_invalid_privkey) return .invalid_point;
-            return .fault;
+            Externs.ecdhShared(out_shared, secret_scalar, peer_pubkey[1..65]) catch |e| return switch (e) {
+                error.InvalidPubkey, error.InvalidPrivkey => .invalid_point,
+                error.Fault => .fault,
+            };
+            return .ok;
         }
 
         pub fn aes128Ctr(
@@ -171,26 +179,21 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
             defer enc_key.zeroizeBytes(&stream_block);
 
             var nc_off: usize = 0;
-            var rc = Externs.aesSetkeyEnc(&ctx, key, aes128_bits);
-            if (rc == 0) {
-                rc = Externs.aesCryptCtr(
-                    &ctx,
-                    input.len,
-                    &nc_off,
-                    &nonce_ctr,
-                    &stream_block,
-                    input.ptr,
-                    output.ptr,
-                );
-            }
-            return rc == 0;
+            Externs.aesSetkeyEnc(&ctx, key, aes128_bits) catch return false;
+            Externs.aesCryptCtr(
+                &ctx,
+                &nc_off,
+                &nonce_ctr,
+                &stream_block,
+                input,
+                output,
+            ) catch return false;
+            return true;
         }
 
         pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) bool {
-            const len_u32 = std.math.cast(u32, data.len) orelse return false;
-            const empty_byte = [1]u8{0};
-            const ptr: [*]const u8 = if (data.len == 0) &empty_byte else data.ptr;
-            return Externs.sha256(ptr, len_u32, out) == Err.ok;
+            Externs.sha256(data, out) catch return false;
+            return true;
         }
     };
 }
@@ -201,9 +204,22 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
 const FreestandingExterns = struct {
     const tls_crypto = @import("fw_tls").crypto_api;
     const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
+    const p256_success: i32 = 0;
+    const p256_invalid_pubkey: i32 = -2;
+    const p256_invalid_privkey: i32 = -3;
 
-    pub fn ecdhShared(shared: [*]u8, priv: [*]const u8, peer_xy: [*]const u8) i32 {
-        return tls_crypto.fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
+    pub fn ecdhShared(
+        shared: *[dec.Size.shared_secret_bytes]u8,
+        priv: *const [dec.Size.privkey_bytes]u8,
+        peer_xy: *const [64]u8,
+    ) EcdhError!void {
+        const rc = tls_crypto.fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
+        return switch (rc) {
+            p256_success => {},
+            p256_invalid_pubkey => error.InvalidPubkey,
+            p256_invalid_privkey => error.InvalidPrivkey,
+            else => error.Fault,
+        };
     }
 
     pub fn aesInit(ctx: *AesContext) void {
@@ -214,24 +230,45 @@ const FreestandingExterns = struct {
         tls_crypto.fw_tls_aes_free(@ptrCast(ctx));
     }
 
-    pub fn aesSetkeyEnc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
-        return tls_crypto.fw_tls_aes_setkey_enc(@ptrCast(ctx), key, keybits);
+    pub fn aesSetkeyEnc(
+        ctx: *AesContext,
+        key: *const [dec.Size.aes_key_bytes]u8,
+        keybits: u32,
+    ) AesError!void {
+        if (tls_crypto.fw_tls_aes_setkey_enc(@ptrCast(ctx), key, keybits) != 0) {
+            return error.InvalidKey;
+        }
     }
 
     pub fn aesCryptCtr(
         ctx: *AesContext,
-        length: usize,
         nc_off: *usize,
         nonce_counter: *[16]u8,
         stream_block: *[16]u8,
-        input: [*]const u8,
-        output: [*]u8,
-    ) i32 {
-        return tls_crypto.fw_tls_aes_crypt_ctr(@ptrCast(ctx), length, nc_off, nonce_counter, stream_block, input, output);
+        input: []const u8,
+        output: []u8,
+    ) AesError!void {
+        if (input.len != output.len) return error.CryptFailed;
+        if (tls_crypto.fw_tls_aes_crypt_ctr(
+            @ptrCast(ctx),
+            input.len,
+            nc_off,
+            nonce_counter,
+            stream_block,
+            input.ptr,
+            output.ptr,
+        ) != 0) {
+            return error.CryptFailed;
+        }
     }
 
-    pub fn sha256(data: [*]const u8, len: u32, out: [*]u8) u16 {
-        return ra8_rsip_sha256(data, len, out);
+    pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) HashError!void {
+        const len_u32 = std.math.cast(u32, data.len) orelse return error.LengthOverflow;
+        const empty_byte = [1]u8{0};
+        const ptr: [*]const u8 = if (data.len == 0) &empty_byte else data.ptr;
+        if (ra8_rsip_sha256(ptr, len_u32, out) != Err.ok) {
+            return error.HwFailed;
+        }
     }
 };
 
@@ -325,18 +362,24 @@ fn mapDecryptError(err: dec.DecryptError) u16 {
     };
 }
 
+fn mapTrailerScreenError(err: TrailerScreenError) u16 {
+    return switch (err) {
+        error.InvalidHeader => Err.validation_failed,
+        error.InvalidSize => Err.invalid_size,
+    };
+}
+
 noinline fn decryptBodyActive(
     ciphertext: []const u8,
     envelope: *const dec.Envelope,
     scalar: *const [dec.Size.privkey_bytes]u8,
     out_plaintext: []u8,
-) u16 {
+) dec.DecryptError!void {
     dec.decryptBody(ActiveCrypto, ciphertext, envelope, scalar, out_plaintext) catch |err| {
         enc_key.zeroizeBytes(out_plaintext);
         ra8_log_emit_error(tag, "decrypt: envelope auth or decrypt failed");
-        return mapDecryptError(err);
+        return err;
     };
-    return Err.ok;
 }
 
 fn readMagicAt(bytes: *const [4]u8) u32 {
@@ -345,21 +388,20 @@ fn readMagicAt(bytes: *const [4]u8) u32 {
 
 /// Screen a `ROT1` trailer header (magic, version, body_len, sig_len) before
 /// spending ECDH cycles on a malformed encrypted image.
-fn screenRotTrailerBytes(trailer_ptr: []const u8, expected_body_len: u32) u16 {
+fn screenRotTrailerBytes(trailer_ptr: *const [20]u8, expected_body_len: u32) TrailerScreenError!void {
     const magic = std.mem.readInt(u32, trailer_ptr[0..4], .little);
     const version = std.mem.readInt(u32, trailer_ptr[4..8], .little);
     const body_len = std.mem.readInt(u32, trailer_ptr[12..16], .little);
     const sig_len = std.mem.readInt(u32, trailer_ptr[16..20], .little);
     if (magic != dec.Format.rot_magic or version != 1) {
-        return Err.validation_failed;
+        return error.InvalidHeader;
     }
     if (body_len == 0 or body_len > dec.Format.body_max or body_len != expected_body_len) {
-        return Err.invalid_size;
+        return error.InvalidSize;
     }
     if (sig_len == 0 or sig_len > 64) {
-        return Err.invalid_size;
+        return error.InvalidSize;
     }
-    return Err.ok;
 }
 
 // exports --
@@ -465,7 +507,10 @@ pub fn ra8_dfu_decrypt_body_with_key(
     }
 
     const scalar: *const [dec.Size.privkey_bytes]u8 = @ptrCast(scalar_ptr);
-    return decryptBodyActive(ct_ptr[0..body_len], env, scalar, pt_ptr[0..body_len]);
+    decryptBodyActive(ct_ptr[0..body_len], env, scalar, pt_ptr[0..body_len]) catch |err| {
+        return mapDecryptError(err);
+    };
+    return Err.ok;
 }
 
 pub fn ra8_dfu_decrypt_copy_and_verify(
@@ -559,12 +604,11 @@ pub fn ra8_dfu_decrypt_copy_and_verify(
         // Screen trailing ROT1 trailer before loading device key / running ECDH.
         const rot_offset: u32 = body_len + dec.Size.envelope_bytes;
         const rot_bytes = src_bytes + rot_offset;
-        const rot_screen_err = screenRotTrailerBytes(rot_bytes[0..20], body_len);
-        if (rot_screen_err != Err.ok) {
+        screenRotTrailerBytes(rot_bytes[0..20], body_len) catch |err| {
             enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: trailing ROT1 header invalid");
-            return rot_screen_err;
-        }
+            return mapTrailerScreenError(err);
+        };
 
         // Load device decryption key from provider (explicit -> registered -> production default).
         const provider = key_provider orelse registered_key_provider orelse ra8_dfu_enc_key_default_provider();
@@ -584,15 +628,14 @@ pub fn ra8_dfu_decrypt_copy_and_verify(
         }
 
         // Authenticate R8EN HMAC-SHA256, unwrap K_img, and decrypt directly into run_dst.
-        const dec_err = decryptBodyActive(
+        decryptBodyActive(
             src_bytes[0..body_len],
             &env_copy,
             &key_slot.secret_scalar,
             dst_slice,
-        );
-        if (dec_err != Err.ok) {
-            return dec_err;
-        }
+        ) catch |err| {
+            return mapDecryptError(err);
+        };
 
         // Scrub device scalar immediately after decryption completes.
         ra8_dfu_enc_key_zeroize(&key_slot);
@@ -636,17 +679,19 @@ test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and sc
         var ecdh_calls: u32 = 0;
         var sha_calls: u32 = 0;
 
-        pub fn ecdhShared(shared: [*]u8, priv: [*]const u8, peer_xy: [*]const u8) i32 {
+        pub fn ecdhShared(
+            shared: *[dec.Size.shared_secret_bytes]u8,
+            priv: *const [dec.Size.privkey_bytes]u8,
+            peer_xy: *const [64]u8,
+        ) EcdhError!void {
             ecdh_calls += 1;
             var sec1: [dec.Size.pubkey_bytes]u8 = undefined;
             sec1[0] = dec.Format.uncompressed_point_tag;
-            @memcpy(sec1[1..], peer_xy[0..64]);
-            const key_ptr: *const [dec.Size.privkey_bytes]u8 = @ptrCast(priv);
-            const out_ptr: *[dec.Size.shared_secret_bytes]u8 = @ptrCast(shared);
-            return switch (dec.HostCrypto.ecdhP256(key_ptr, &sec1, out_ptr)) {
-                .ok => p256_success,
-                .invalid_point => p256_invalid_pubkey,
-                .fault => -1,
+            @memcpy(sec1[1..], peer_xy);
+            return switch (dec.HostCrypto.ecdhP256(priv, &sec1, shared)) {
+                .ok => {},
+                .invalid_point => error.InvalidPubkey,
+                .fault => error.Fault,
             };
         }
 
@@ -660,31 +705,34 @@ test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and sc
             enc_key.zeroizeBytes(&ctx.opaque_bytes);
         }
 
-        pub fn aesSetkeyEnc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
-            if (keybits != aes128_bits) return -1;
-            @memcpy(ctx.opaque_bytes[0..16], key[0..16]);
-            return 0;
+        pub fn aesSetkeyEnc(
+            ctx: *AesContext,
+            key: *const [dec.Size.aes_key_bytes]u8,
+            keybits: u32,
+        ) AesError!void {
+            if (keybits != aes128_bits) return error.InvalidKey;
+            @memcpy(ctx.opaque_bytes[0..16], key);
         }
 
         pub fn aesCryptCtr(
             ctx: *AesContext,
-            length: usize,
             nc_off: *usize,
             nonce_counter: *[16]u8,
             stream_block: *[16]u8,
-            input: [*]const u8,
-            output: [*]u8,
-        ) i32 {
+            input: []const u8,
+            output: []u8,
+        ) AesError!void {
             _ = nc_off;
             _ = stream_block;
             const k: *const [16]u8 = @ptrCast(ctx.opaque_bytes[0..16]);
-            return if (dec.HostCrypto.aes128Ctr(k, nonce_counter, input[0..length], output[0..length])) 0 else -1;
+            if (!dec.HostCrypto.aes128Ctr(k, nonce_counter, input, output)) {
+                return error.CryptFailed;
+            }
         }
 
-        pub fn sha256(data: [*]const u8, len: u32, out: [*]u8) u16 {
+        pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) HashError!void {
             sha_calls += 1;
-            const out_ptr: *[dec.Size.sha256_digest_bytes]u8 = @ptrCast(out);
-            return if (dec.HostCrypto.sha256(data[0..len], out_ptr)) Err.ok else Err.hw_error;
+            if (!dec.HostCrypto.sha256(data, out)) return error.HwFailed;
         }
     };
 
@@ -734,17 +782,21 @@ test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and sc
 
 test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles empty inputs" {
     const FaultExterns = struct {
-        var ecdh_rc: i32 = p256_success;
-        var setkey_rc: i32 = 0;
-        var ctr_rc: i32 = 0;
-        var sha_rc: u16 = Err.ok;
+        var ecdh_err: ?EcdhError = null;
+        var setkey_err: ?AesError = null;
+        var ctr_err: ?AesError = null;
+        var sha_err: ?HashError = null;
         var ecdh_calls: u32 = 0;
         var free_calls: u32 = 0;
-        var last_sha_len: u32 = 0xFFFF;
+        var last_sha_len: usize = 0xFFFF;
 
-        pub fn ecdhShared(_: [*]u8, _: [*]const u8, _: [*]const u8) i32 {
+        pub fn ecdhShared(
+            _: *[dec.Size.shared_secret_bytes]u8,
+            _: *const [dec.Size.privkey_bytes]u8,
+            _: *const [64]u8,
+        ) EcdhError!void {
             ecdh_calls += 1;
-            return ecdh_rc;
+            if (ecdh_err) |err| return err;
         }
         pub fn aesInit(ctx: *AesContext) void {
             ctx.* = .{};
@@ -752,16 +804,27 @@ test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles
         pub fn aesFree(_: *AesContext) void {
             free_calls += 1;
         }
-        pub fn aesSetkeyEnc(_: *AesContext, _: [*]const u8, _: u32) i32 {
-            return setkey_rc;
+        pub fn aesSetkeyEnc(
+            _: *AesContext,
+            _: *const [dec.Size.aes_key_bytes]u8,
+            _: u32,
+        ) AesError!void {
+            if (setkey_err) |err| return err;
         }
-        pub fn aesCryptCtr(_: *AesContext, _: usize, _: *usize, _: *[16]u8, _: *[16]u8, _: [*]const u8, _: [*]u8) i32 {
-            return ctr_rc;
+        pub fn aesCryptCtr(
+            _: *AesContext,
+            _: *usize,
+            _: *[16]u8,
+            _: *[16]u8,
+            _: []const u8,
+            _: []u8,
+        ) AesError!void {
+            if (ctr_err) |err| return err;
         }
-        pub fn sha256(_: [*]const u8, len: u32, out: [*]u8) u16 {
-            last_sha_len = len;
-            @memset(out[0..32], 0x11);
-            return sha_rc;
+        pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) HashError!void {
+            last_sha_len = data.len;
+            @memset(out, 0x11);
+            if (sha_err) |err| return err;
         }
     };
 
@@ -776,11 +839,11 @@ test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles
     try std.testing.expectEqual(@as(u32, 0), FaultExterns.ecdh_calls);
 
     pubkey[0] = dec.Format.uncompressed_point_tag;
-    FaultExterns.ecdh_rc = p256_invalid_pubkey;
+    FaultExterns.ecdh_err = error.InvalidPubkey;
     try std.testing.expectEqual(ActiveCrypto.EcdhStatus.invalid_point, Adapter.ecdhP256(&scalar, &pubkey, &shared));
-    FaultExterns.ecdh_rc = p256_invalid_privkey;
+    FaultExterns.ecdh_err = error.InvalidPrivkey;
     try std.testing.expectEqual(ActiveCrypto.EcdhStatus.invalid_point, Adapter.ecdhP256(&scalar, &pubkey, &shared));
-    FaultExterns.ecdh_rc = -99;
+    FaultExterns.ecdh_err = error.Fault;
     try std.testing.expectEqual(ActiveCrypto.EcdhStatus.fault, Adapter.ecdhP256(&scalar, &pubkey, &shared));
 
     // AES-CTR empty input succeeds without touching externs; mismatched lengths fail.
@@ -794,23 +857,23 @@ test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles
     try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, out4[0..2]));
 
     // AES setkey failure still frees context.
-    FaultExterns.setkey_rc = -1;
-    FaultExterns.ctr_rc = 0;
+    FaultExterns.setkey_err = error.InvalidKey;
+    FaultExterns.ctr_err = null;
     try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, &out4));
     try std.testing.expectEqual(@as(u32, 1), FaultExterns.free_calls);
 
     // AES crypt failure still frees context.
-    FaultExterns.setkey_rc = 0;
-    FaultExterns.ctr_rc = -1;
+    FaultExterns.setkey_err = null;
+    FaultExterns.ctr_err = error.CryptFailed;
     try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, &out4));
     try std.testing.expectEqual(@as(u32, 2), FaultExterns.free_calls);
 
     // SHA-256 handles empty slice and maps errors cleanly.
     var digest: [32]u8 = @splat(0);
-    FaultExterns.sha_rc = Err.ok;
+    FaultExterns.sha_err = null;
     try std.testing.expect(Adapter.sha256(&.{}, &digest));
-    try std.testing.expectEqual(@as(u32, 0), FaultExterns.last_sha_len);
-    FaultExterns.sha_rc = Err.hw_error;
+    try std.testing.expectEqual(@as(usize, 0), FaultExterns.last_sha_len);
+    FaultExterns.sha_err = error.HwFailed;
     try std.testing.expect(!Adapter.sha256(&in4, &digest));
 }
 

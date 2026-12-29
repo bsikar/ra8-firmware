@@ -68,9 +68,20 @@ pub const LanDropServer = struct {
     rejected_requests: u32 = 0,
     rx_buf: [1536]u8 = @splat(0),
 
-    pub fn init(cfg: LanServerConfig) LanServerError!LanDropServer {
+    /// Initialize a `LanDropServer` in place without returning a 1.5+ KiB struct by value.
+    pub fn initInPlace(self: *LanDropServer, cfg: LanServerConfig) LanServerError!void {
         if (!isValidSixDigitPin(&cfg.pin)) return LanServerError.InvalidPinFormat;
-        return .{ .cfg = cfg };
+        self.cfg = cfg;
+        self.failed_attempts = 0;
+        self.locked_out = false;
+        self.accepted_uploads = 0;
+        self.rejected_requests = 0;
+    }
+
+    pub fn init(cfg: LanServerConfig) LanServerError!LanDropServer {
+        var srv: LanDropServer = undefined;
+        try srv.initInPlace(cfg);
+        return srv;
     }
 
     pub fn rotatePin(self: *LanDropServer, new_pin: [PIN_LEN]u8) LanServerError!void {
@@ -231,8 +242,16 @@ pub const LanDropServer = struct {
             return LanServerError.PayloadTooLarge;
         }
 
+        // Preserve filename out of `self.rx_buf` before reusing `self.rx_buf` for body streaming.
+        var result = HandledRequest{
+            .status_code = 201,
+            .filename_len = @intCast(raw_name.len),
+        };
+        @memcpy(result.filename_buf[0..raw_name.len], raw_name);
+        const filename_slice = result.filename_buf[0..result.filename_len];
+
         // Stream upload into `sink` while hashing incrementally with SHA-256.
-        sink.begin(sink.ptr, raw_name, cl) catch {
+        sink.begin(sink.ptr, filename_slice, cl) catch {
             try writeSimpleResponse(transport, 500, "Internal Server Error", "{\"error\":\"sink_begin_failed\"}");
             return LanServerError.SinkFailed;
         };
@@ -249,7 +268,7 @@ pub const LanDropServer = struct {
             written += pref_take;
         }
 
-        var chunk_buf: [512]u8 = undefined;
+        const chunk_buf = self.rx_buf[0..512];
         while (written < cl) {
             const want: usize = @intCast(@min(cl - written, chunk_buf.len));
             const n = transport.readSome(transport.ptr, chunk_buf[0..want]) catch {
@@ -283,21 +302,15 @@ pub const LanDropServer = struct {
         self.accepted_uploads +|= 1;
         var hex_sha: [64]u8 = undefined;
         formatHexLower(&digest, &hex_sha);
-        var resp_body: [256]u8 = undefined;
         const json = std.fmt.bufPrint(
-            &resp_body,
+            self.rx_buf[0..256],
             "{{\"status\":\"ok\",\"bytes\":{d},\"sha256\":\"{s}\"}}",
             .{ written, hex_sha[0..64] },
         ) catch "{\"status\":\"ok\"}";
         try writeSimpleResponse(transport, 201, "Created", json);
 
-        var result = HandledRequest{
-            .status_code = 201,
-            .uploaded_bytes = written,
-            .sha256 = digest,
-            .filename_len = @intCast(raw_name.len),
-        };
-        @memcpy(result.filename_buf[0..raw_name.len], raw_name);
+        result.uploaded_bytes = written;
+        result.sha256 = digest;
         return result;
     }
 };
@@ -492,6 +505,19 @@ test "LanDropServer rejects non-strict Content-Length digits and trailing reques
     conn = MockConn{};
     conn.setRx("POST /upload?name=a.epub HTTP/1.1\r\nX-Pin: 246810\r\nContent-Length: 1_0\r\n\r\n0123456789");
     try testing.expectError(comms.LanServerError.MalformedRequest, srv.handleConnection(conn.transport(), sink.sink()));
+}
+
+test "LanDropServer.initInPlace validates PIN and initializes without by-value return" {
+    var srv: comms.LanDropServer = undefined;
+    try testing.expectError(comms.LanServerError.InvalidPinFormat, srv.initInPlace(.{ .pin = "12ab56".* }));
+    try srv.initInPlace(.{ .pin = "739104".*, .max_upload_bytes = 512 });
+    try testing.expect(!srv.isLockedOut());
+
+    var conn = MockConn{};
+    var sink = MemSink{};
+    conn.setRx("GET /status HTTP/1.1\r\nHost: local\r\n\r\n");
+    const st = try srv.handleConnection(conn.transport(), sink.sink());
+    try testing.expectEqual(@as(u16, 200), st.status_code);
 }
 
 const comms = @import("root.zig");
