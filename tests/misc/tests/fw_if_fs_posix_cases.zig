@@ -372,8 +372,8 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const opened_fd = state.root_fd;
-    var opened_meta: c.struct_stat = .{};
-    var canonical_meta: c.struct_stat = .{};
+    var opened_meta: c.PosixStat = .{};
+    var canonical_meta: c.PosixStat = .{};
     var opened_stat: c_int = -1;
     var canonical_stat: c_int = -1;
     if (comptime builtin.os.tag == .macos) {
