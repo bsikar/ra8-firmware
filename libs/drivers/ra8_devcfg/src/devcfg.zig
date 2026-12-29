@@ -62,10 +62,7 @@ pub const Store = extern struct {
     write: ?WriteFn = null,
 };
 
-const log = @import("fw_core").log;
-const ra8_log_emit_error = log.emitError;
-const ra8_log_emit_warn = log.emitWarn;
-const ra8_log_emit_error_val = log.emitErrorVal;
+const fw_core = @import("fw_core");
 
 const tag = "DEVCFG";
 
@@ -149,11 +146,11 @@ fn probe(read: ReadFn, offset: u32, out: *Record) bool {
 /// Load and resolve the device configuration record from both copies.
 pub fn ra8_devcfg_load(store: ?*const Store) RawErr {
     const s = store orelse {
-        ra8_log_emit_error(tag, "load: store null");
+        fw_core.logError(tag, "load: store null");
         return raw(.null_ptr);
     };
     const read = s.read orelse {
-        ra8_log_emit_error(tag, "load: store->read null");
+        fw_core.logError(tag, "load: store->read null");
         return raw(.null_ptr);
     };
 
@@ -171,7 +168,7 @@ pub fn ra8_devcfg_load(store: ?*const Store) RawErr {
         s_record = rec1;
     } else {
         s_state = .unprovisioned;
-        ra8_log_emit_warn(tag, "no valid device config -- UNPROVISIONED");
+        fw_core.logWarn(tag, "no valid device config -- UNPROVISIONED");
         return raw(.validation_failed);
     }
     s_state = .loaded;
@@ -182,19 +179,19 @@ pub fn ra8_devcfg_load(store: ?*const Store) RawErr {
 /// INV-VCOM-1 forbids driving the panel.
 pub fn ra8_devcfg_get_vcom_mv(out_mv: ?*u16) RawErr {
     const out = out_mv orelse {
-        ra8_log_emit_error(tag, "get_vcom: out_mv null");
+        fw_core.logError(tag, "get_vcom: out_mv null");
         return raw(.null_ptr);
     };
     if (s_state != .loaded) {
         return raw(.not_initialized);
     }
     if ((s_record.flags & implementation.flag_vcom_valid) == 0) {
-        ra8_log_emit_error(tag, "VCOM not marked valid -- refuse the panel");
+        fw_core.logError(tag, "VCOM not marked valid -- refuse the panel");
         return raw(.validation_failed);
     }
     const mv = s_record.body.panel_vcom_mv;
     if (!implementation.vcomInRange(mv)) {
-        ra8_log_emit_error(tag, "VCOM out of plausible range -- refuse the panel");
+        fw_core.logError(tag, "VCOM out of plausible range -- refuse the panel");
         return raw(.validation_failed);
     }
     out.* = mv;
@@ -205,7 +202,7 @@ pub fn ra8_devcfg_get_vcom_mv(out_mv: ?*u16) RawErr {
 /// module cache and stays valid until the next load or reset.
 pub fn ra8_devcfg_get_body(out_body: ?*?*const Body) RawErr {
     const out = out_body orelse {
-        ra8_log_emit_error(tag, "get_body: out_body null");
+        fw_core.logError(tag, "get_body: out_body null");
         return raw(.null_ptr);
     };
     if (s_state != .loaded) {
@@ -226,24 +223,24 @@ pub fn ra8_devcfg_is_blank() bool {
 /// other copy the sole survivor.
 pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) RawErr {
     const s = store orelse {
-        ra8_log_emit_error(tag, "commit: store null");
+        fw_core.logError(tag, "commit: store null");
         return raw(.null_ptr);
     };
     const read = s.read orelse {
-        ra8_log_emit_error(tag, "commit: store->read null");
+        fw_core.logError(tag, "commit: store->read null");
         return raw(.null_ptr);
     };
     const write = s.write orelse {
-        ra8_log_emit_error(tag, "commit: store->write null");
+        fw_core.logError(tag, "commit: store->write null");
         return raw(.null_ptr);
     };
     const record = rec orelse {
-        ra8_log_emit_error(tag, "commit: rec null");
+        fw_core.logError(tag, "commit: rec null");
         return raw(.null_ptr);
     };
 
     if (s_state == .loaded and (s_record.flags & implementation.flag_provisioned) != 0) {
-        ra8_log_emit_error(tag, "commit: unit already provisioned -- re-entry refused");
+        fw_core.logError(tag, "commit: unit already provisioned -- re-entry refused");
         return raw(.access_denied);
     }
 
@@ -254,7 +251,7 @@ pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) RawErr {
     if ((valid0 and (cur0.flags & implementation.flag_provisioned) != 0) or
         (valid1 and (cur1.flags & implementation.flag_provisioned) != 0))
     {
-        ra8_log_emit_error(tag, "commit: store holds provisioned record -- refused");
+        fw_core.logError(tag, "commit: store holds provisioned record -- refused");
         return raw(.access_denied);
     }
     const seq0: u32 = if (valid0) cur0.seq else 0;
@@ -271,14 +268,14 @@ pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) RawErr {
         implementation.body_bytes,
     );
     if (body_err != raw(.ok)) {
-        ra8_log_emit_error(tag, "commit: body write failed");
-        ra8_log_emit_error_val(tag, "Error", body_err);
+        fw_core.logError(tag, "commit: body write failed");
+        fw_core.logErrorVal(tag, "Error", body_err);
         return body_err;
     }
     const hdr_err = write(target, &buf, implementation.hdr_bytes);
     if (hdr_err != raw(.ok)) {
-        ra8_log_emit_error(tag, "commit: header write failed");
-        ra8_log_emit_error_val(tag, "Error", hdr_err);
+        fw_core.logError(tag, "commit: header write failed");
+        fw_core.logErrorVal(tag, "Error", hdr_err);
         return hdr_err;
     }
     return raw(.ok);
@@ -298,18 +295,18 @@ pub fn ra8_devcfg_reset() void {
 /// Permanently refuses if the unit is already provisioned (gate closed).
 pub fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) RawErr {
     const out = out_nonce orelse {
-        ra8_log_emit_error(tag, "get_challenge: out_nonce null");
+        fw_core.logError(tag, "get_challenge: out_nonce null");
         return raw(.null_ptr);
     };
     if (s_state == .loaded and (s_record.flags & implementation.flag_provisioned) != 0) {
-        ra8_log_emit_error(tag, "get_challenge: unit already provisioned -- permanently refused");
+        fw_core.logError(tag, "get_challenge: unit already provisioned -- permanently refused");
         return raw(.access_denied);
     }
     if (!s_challenge_active) {
         var nonce: [implementation.token_nonce_len]u8 = @splat(0);
         defer std.crypto.secureZero(u8, &nonce);
         if (!fillChallengeEntropy(&nonce)) {
-            ra8_log_emit_error(tag, "get_challenge: entropy unavailable -- fail closed");
+            fw_core.logError(tag, "get_challenge: entropy unavailable -- fail closed");
             return raw(.not_initialized);
         }
         @memcpy(&s_challenge_nonce, &nonce);
@@ -327,29 +324,29 @@ pub fn ra8_devcfg_provision(
     token: ?*const implementation.FactoryToken,
 ) RawErr {
     const s = store orelse {
-        ra8_log_emit_error(tag, "provision: store null");
+        fw_core.logError(tag, "provision: store null");
         return raw(.null_ptr);
     };
     const read = s.read orelse {
-        ra8_log_emit_error(tag, "provision: store->read null");
+        fw_core.logError(tag, "provision: store->read null");
         return raw(.null_ptr);
     };
     const write = s.write orelse {
-        ra8_log_emit_error(tag, "provision: store->write null");
+        fw_core.logError(tag, "provision: store->write null");
         return raw(.null_ptr);
     };
     const record = rec orelse {
-        ra8_log_emit_error(tag, "provision: rec null");
+        fw_core.logError(tag, "provision: rec null");
         return raw(.null_ptr);
     };
     const tok = token orelse {
-        ra8_log_emit_error(tag, "provision: token null");
+        fw_core.logError(tag, "provision: token null");
         return raw(.null_ptr);
     };
 
     // Gate 1: Permanently refuse re-entry if already provisioned in memory cache.
     if (s_state == .loaded and (s_record.flags & implementation.flag_provisioned) != 0) {
-        ra8_log_emit_error(tag, "provision: permanently locked -- unit already provisioned");
+        fw_core.logError(tag, "provision: permanently locked -- unit already provisioned");
         return raw(.access_denied);
     }
 
@@ -361,13 +358,13 @@ pub fn ra8_devcfg_provision(
     if ((valid0 and (cur0.flags & implementation.flag_provisioned) != 0) or
         (valid1 and (cur1.flags & implementation.flag_provisioned) != 0))
     {
-        ra8_log_emit_error(tag, "provision: store holds provisioned record -- permanently refused");
+        fw_core.logError(tag, "provision: store holds provisioned record -- permanently refused");
         return raw(.access_denied);
     }
 
     // Gate 2: Challenge must be active
     if (!s_challenge_active) {
-        ra8_log_emit_error(tag, "provision: no active challenge -- request challenge first");
+        fw_core.logError(tag, "provision: no active challenge -- request challenge first");
         return raw(.access_denied);
     }
 
@@ -381,7 +378,7 @@ pub fn ra8_devcfg_provision(
         if (comptime builtin.target.os.tag == .freestanding) {
             s_challenge_active = false;
             std.crypto.secureZero(u8, &s_challenge_nonce);
-            ra8_log_emit_error(tag, "provision: no production factory pubkey configured");
+            fw_core.logError(tag, "provision: no production factory pubkey configured");
             return raw(.access_denied);
         }
         break :blk implementation.default_factory_pubkey;
@@ -395,7 +392,7 @@ pub fn ra8_devcfg_provision(
     std.crypto.secureZero(u8, &s_challenge_nonce);
 
     if (!verified) {
-        ra8_log_emit_error(tag, "provision: token verification failed (forged, tampered, or replayed)");
+        fw_core.logError(tag, "provision: token verification failed (forged, tampered, or replayed)");
         return raw(.validation_failed);
     }
 
@@ -418,8 +415,8 @@ pub fn ra8_devcfg_provision(
         implementation.sig_headroom,
     );
     if (sig_err != raw(.ok)) {
-        ra8_log_emit_error(tag, "provision: signature write failed");
-        ra8_log_emit_error_val(tag, "Error", sig_err);
+        fw_core.logError(tag, "provision: signature write failed");
+        fw_core.logErrorVal(tag, "Error", sig_err);
         return sig_err;
     }
 
@@ -430,16 +427,16 @@ pub fn ra8_devcfg_provision(
         implementation.body_bytes,
     );
     if (body_err != raw(.ok)) {
-        ra8_log_emit_error(tag, "provision: body write failed");
-        ra8_log_emit_error_val(tag, "Error", body_err);
+        fw_core.logError(tag, "provision: body write failed");
+        fw_core.logErrorVal(tag, "Error", body_err);
         return body_err;
     }
 
     // 3. Write header page (32 bytes) LAST to target
     const hdr_err = write(target, &buf, implementation.hdr_bytes);
     if (hdr_err != raw(.ok)) {
-        ra8_log_emit_error(tag, "provision: header write failed");
-        ra8_log_emit_error_val(tag, "Error", hdr_err);
+        fw_core.logError(tag, "provision: header write failed");
+        fw_core.logErrorVal(tag, "Error", hdr_err);
         return hdr_err;
     }
 
@@ -449,7 +446,7 @@ pub fn ra8_devcfg_provision(
     s_record.schema_version = implementation.schema_ver;
     s_state = .loaded;
 
-    ra8_log_emit_warn(tag, "factory provisioning SUCCESS");
+    fw_core.logWarn(tag, "factory provisioning SUCCESS");
     return raw(.ok);
 }
 

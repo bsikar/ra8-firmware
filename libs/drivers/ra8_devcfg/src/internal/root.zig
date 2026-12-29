@@ -62,11 +62,6 @@ pub const flag_provisioned: u32 = 0x00000001;
 pub const flag_vcom_valid: u32 = 0x00000002;
 pub const flag_touch_valid: u32 = 0x00000004;
 
-/// IEEE 802.3 CRC-32 parameters, shared with `fw_epd_cal` and
-/// `fw_touch_cal` so every calibration record in the tree checks the same way.
-const crc_init: u32 = 0xFFFFFFFF;
-const crc_poly: u32 = 0xEDB88320;
-
 /// Decoded per-unit payload, the 96-byte record body.
 pub const Body = extern struct {
     serial: [serial_len]u8 = @splat(0),
@@ -115,19 +110,9 @@ comptime {
     if (vcom_min_mv > vcom_max_mv) @compileError("vcom window inverted");
 }
 
-/// Compute the IEEE 802.3 CRC-32 of a byte span. Bit-banged reflected-
-/// polynomial form, no lookup table, matching the C implementation exactly.
+/// Compute the IEEE 802.3 CRC-32 of a byte span.
 pub fn crc32(data: []const u8) u32 {
-    var crc: u32 = crc_init;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = 0 -% (crc & 1);
-            crc = (crc >> 1) ^ (crc_poly & mask);
-        }
-    }
-    return crc ^ crc_init;
+    return std.hash.Crc32.hash(data);
 }
 
 /// Store a little-endian 16-bit value into a blob.

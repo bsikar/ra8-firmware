@@ -9,20 +9,18 @@ const cmse = @import("internal/cmse.zig");
 const ra8_ota_bank_a: u8 = 0;
 const ra8_ota_bank_b: u8 = 1;
 
-const sa_abi = @import("fw_secure_app").abi;
-const fw_ota_commit_swap_bank = sa_abi.fw_ota_commit_swap_bank;
-const fw_ota_commit_set_bank_config = sa_abi.fw_ota_commit_set_bank_config;
+const secure_ota = @import("fw_secure_app").ota;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn otaCommit(target_bank: u8) callconv(.c) abi.Err {
     if (target_bank != ra8_ota_bank_a and target_bank != ra8_ota_bank_b) {
         return abi.invalid_arg;
     }
-    return fw_ota_commit_swap_bank(target_bank);
+    return secure_ota.swapBank(target_bank).code();
 }
 
 pub fn flashBankConfig(raw_value: u32) callconv(.c) abi.Err {
-    return fw_ota_commit_set_bank_config(raw_value);
+    return secure_ota.setBankConfig(raw_value).code();
 }
 
 comptime {

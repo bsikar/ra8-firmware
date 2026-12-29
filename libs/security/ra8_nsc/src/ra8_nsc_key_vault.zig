@@ -11,18 +11,12 @@ const s_tag = "NSCKV";
 const ra8_key_vault_chal_bytes: u32 = 32;
 const ra8_key_vault_digest_bytes: u32 = 32;
 
-const fw_key_vault_sha256_xor_challenge = @import("fw_secure_app").abi.fw_key_vault_sha256_xor_challenge;
+const secure_vault = @import("fw_secure_app").vault;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) abi.Err {
-    const chal_ptr = ns_chal orelse {
-        abi.ra8_log_emit_error(s_tag, "challenge: ns_chal");
-        return abi.null_ptr;
-    };
-    const digest_ptr = ns_digest orelse {
-        abi.ra8_log_emit_error(s_tag, "challenge: ns_digest");
-        return abi.null_ptr;
-    };
+    const chal_ptr = ns_chal orelse return abi.nullErr(s_tag, "challenge: ns_chal");
+    const digest_ptr = ns_digest orelse return abi.nullErr(s_tag, "challenge: ns_digest");
     if (!cmse.nsRangeR(chal_ptr, ra8_key_vault_chal_bytes)) return abi.invalid_arg;
     if (!cmse.nsRangeRW(digest_ptr, ra8_key_vault_digest_bytes)) return abi.invalid_arg;
     var local_chal: [ra8_key_vault_chal_bytes]u8 = undefined;
@@ -30,7 +24,7 @@ pub fn challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.
     defer std.crypto.secureZero(u8, &local_chal);
     defer std.crypto.secureZero(u8, &local_digest);
     @memcpy(&local_chal, chal_ptr[0..ra8_key_vault_chal_bytes]);
-    const rc = fw_key_vault_sha256_xor_challenge(slot, &local_chal, &local_digest);
+    const rc = secure_vault.sha256XorChallenge(slot, &local_chal, &local_digest).code();
     if (rc == abi.ok) {
         @memcpy(digest_ptr[0..ra8_key_vault_digest_bytes], &local_digest);
     }

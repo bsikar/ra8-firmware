@@ -16,16 +16,18 @@ pub const not_initialized: Err = 0x10f;
 pub const hw_init_failed: Err = 0x201;
 pub const null_ptr: Err = 0x504;
 
-const core_log = @import("fw_core").log;
-pub const ra8_log_emit_info = core_log.emitInfo;
-pub const ra8_log_emit_error = core_log.emitError;
-pub const ra8_log_emit_error_val = core_log.emitErrorVal;
+const fw_core = @import("fw_core");
+pub const logInfo = fw_core.logInfo;
+pub const logError = fw_core.logError;
+pub const logErrorVal = fw_core.logErrorVal;
 
-pub inline fn checkNullPtr(ptr: anytype, tag: [:0]const u8, msg: [:0]const u8) ?Err {
-    if (ptr == null) {
-        ra8_log_emit_error(tag.ptr, msg.ptr);
-        return null_ptr;
-    }
+pub inline fn nullErr(tag: []const u8, msg: []const u8) Err {
+    logError(tag, msg);
+    return null_ptr;
+}
+
+pub inline fn checkNullPtr(ptr: anytype, tag: []const u8, msg: []const u8) ?Err {
+    if (ptr == null) return nullErr(tag, msg);
     return null;
 }
 

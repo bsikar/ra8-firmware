@@ -32,11 +32,6 @@ pub const offset = struct {
 /// `'EVCM'`, the record's leading magic word.
 pub const magic = [4]u8{ 0x45, 0x56, 0x43, 0x4D };
 
-/// IEEE 802.3 CRC-32 parameters, shared with `fw_touch_cal`.
-const crc_init: u32 = 0xFFFFFFFF;
-/// Reversed IEEE 802.3 polynomial.
-const crc_poly: u32 = 0xEDB88320;
-
 /// Decoded per-device calibration record.
 pub const Record = extern struct {
     /// VCOM magnitude in millivolts; the sign is implicit.
@@ -77,20 +72,8 @@ const EncodeError = error{
 };
 
 /// Compute the IEEE 802.3 CRC-32 of a byte span.
-///
-/// Bit-banged reflected-polynomial form. No lookup table, because a build
-/// that checksums 32 bytes once per boot should not carry a 1 KiB table.
 fn crc32(data: []const u8) u32 {
-    var crc: u32 = crc_init;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @bitCast(-%@as(i32, @intCast(crc & 1)));
-            crc = (crc >> 1) ^ (crc_poly & mask);
-        }
-    }
-    return crc ^ crc_init;
+    return std.hash.Crc32.hash(data);
 }
 
 /// Store a little-endian 16-bit value.

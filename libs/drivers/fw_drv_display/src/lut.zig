@@ -30,10 +30,6 @@ pub const max_gamma_permille: u16 = 3000;
 pub const min_contrast_permille: u16 = 500;
 pub const max_contrast_permille: u16 = 2000;
 
-/// IEEE 802.3 CRC-32 polynomial (bit-banged, zero 1 KiB table).
-const crc_init: u32 = 0xFFFF_FFFF;
-const crc_poly: u32 = 0xEDB8_8320;
-
 /// Comptime table: `round(-log2(y / 255.0) * 4096)` for `y = 1..255` (`Q12`).
 const neg_log2_q12: [256]u16 = blk: {
     @setEvalBranchQuota(10_000);
@@ -63,16 +59,7 @@ const exp2_neg_frac_q15: [257]u16 = blk: {
 
 /// Compute IEEE 802.3 CRC-32 over an arbitrary byte slice.
 pub fn crc32(data: []const u8) u32 {
-    var crc: u32 = crc_init;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @bitCast(-%@as(i32, @intCast(crc & 1)));
-            crc = (crc >> 1) ^ (crc_poly & mask);
-        }
-    }
-    return crc ^ crc_init;
+    return std.hash.Crc32.hash(data);
 }
 
 /// Pure integer fixed-point gamma curve `round(255 * (y / 255)^(gamma_permille / 1000))`.

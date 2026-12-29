@@ -86,9 +86,7 @@ const err_ok: abi.RawErr = 0;
 const err_out_of_range: abi.RawErr = 0x208;
 const err_null_ptr: abi.RawErr = 0x504;
 
-const log = @import("fw_core").log;
-const ra8_log_emit_error = log.emitError;
-const ra8_log_emit_error_val = log.emitErrorVal;
+const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
 
 /// Host-test RAM shadow of the devcfg region, blank-filled on first access so
@@ -129,7 +127,7 @@ pub fn chunkBytes(len: u32, done: u32) u32 {
 /// Code-MRAM read backend.
 fn read(offset: u32, dst: ?[*]u8, len: u32) abi.RawErr {
     const out = dst orelse {
-        ra8_log_emit_error(tag, "xm read: dst null");
+        fw_core.logError(tag, "xm read: dst null");
         return err_null_ptr;
     };
     if (!inRegion(offset, len)) return err_out_of_range;
@@ -150,7 +148,7 @@ fn read(offset: u32, dst: ?[*]u8, len: u32) abi.RawErr {
 /// Code-MRAM write backend.
 fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
     const in = src orelse {
-        ra8_log_emit_error(tag, "xm write: src null");
+        fw_core.logError(tag, "xm write: src null");
         return err_null_ptr;
     };
     if (!inRegion(offset, len)) return err_out_of_range;
@@ -162,14 +160,14 @@ fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
 
     const open_err = hal_abi.ra8_flash_open(&default_flash_cfg);
     if (open_err != err_ok) {
-        ra8_log_emit_error(tag, "xm write: flash open failed");
-        ra8_log_emit_error_val(tag, "Error", open_err);
+        fw_core.logError(tag, "xm write: flash open failed");
+        fw_core.logErrorVal(tag, "Error", open_err);
         return open_err;
     }
     const win_err = hal_abi.ra8_flash_set_window(store_base, store_base + region_size);
     if (win_err != err_ok) {
-        ra8_log_emit_error(tag, "xm write: set window failed");
-        ra8_log_emit_error_val(tag, "Error", win_err);
+        fw_core.logError(tag, "xm write: set window failed");
+        fw_core.logErrorVal(tag, "Error", win_err);
         return win_err;
     }
 
@@ -178,8 +176,8 @@ fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
         const chunk = chunkBytes(len, done);
         const err = hal_abi.ra8_flash_write_block(store_base + offset + done, in + done, chunk, world_secure);
         if (err != err_ok) {
-            ra8_log_emit_error(tag, "xm write: page program failed");
-            ra8_log_emit_error_val(tag, "Error", err);
+            fw_core.logError(tag, "xm write: page program failed");
+            fw_core.logErrorVal(tag, "Error", err);
             return err;
         }
         done += chunk;

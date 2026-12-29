@@ -10,10 +10,6 @@ const has_ra8_io = @hasDecl(nsc_options, "has_ra8_io") and nsc_options.has_ra8_i
 
 const s_tag = "NSCETH";
 
-inline fn nullErr(msg: [:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.null_ptr;
-}
 const ra8_nsc_eth_frame_max: u16 = 1518;
 
 pub const NetifOps = struct {
@@ -56,7 +52,7 @@ pub fn bindLegacyNetif(netif: ?*const anyopaque) abi.Err {
 
 // Permanent TrustZone CMSE NSC entry veneers (AAPCS across SG gateway).
 pub fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
-    const frame_ptr = ns_frame orelse return nullErr("eth_send: ns_frame");
+    const frame_ptr = ns_frame orelse return abi.nullErr(s_tag, "eth_send: ns_frame");
     if (len == 0 or len > ra8_nsc_eth_frame_max) return abi.invalid_arg;
     if (!cmse.nsRangeR(frame_ptr, len)) return abi.invalid_arg;
     if (s_netif) |netif| {
@@ -67,8 +63,8 @@ pub fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
 }
 
 pub fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
-    const buf_ptr = ns_buf orelse return nullErr("eth_recv: ns_buf");
-    const len_ptr = inout_len orelse return nullErr("eth_recv: inout_len");
+    const buf_ptr = ns_buf orelse return abi.nullErr(s_tag, "eth_recv: ns_buf");
+    const len_ptr = inout_len orelse return abi.nullErr(s_tag, "eth_recv: inout_len");
     if (!cmse.nsRangeRW(len_ptr, @sizeOf(u16))) return abi.invalid_arg;
     const cap = len_ptr.*;
     if (cap < ra8_nsc_eth_frame_max) return abi.invalid_arg;

@@ -9,10 +9,6 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag = "NSCCOM";
 
-inline fn nullErr(msg: [:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.null_ptr;
-}
 const ra8_i3c_mode_i2c: u8 = 1;
 const ra8_spi_width_8: u8 = 7;
 const ra8_spi_width_16: u8 = 15;
@@ -45,7 +41,7 @@ const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("sci_init: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "sci_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SciCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_sci_init(channel, &local_cfg);
@@ -56,7 +52,7 @@ pub fn sciPutc(channel: u8, byte: u8) callconv(.c) abi.Err {
 }
 
 pub fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
-    const out_ptr = out_byte orelse return nullErr("sci_getc: out_byte");
+    const out_ptr = out_byte orelse return abi.nullErr(s_tag, "sci_getc: out_byte");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.invalid_arg;
     var local_byte: u8 = 0;
     const err = ra8_sci_getc_polling(channel, &local_byte);
@@ -66,7 +62,7 @@ pub fn sciGetc(channel: u8, out_byte: ?*u8) callconv(.c) abi.Err {
 }
 
 pub fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("iic_init: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "iic_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.I3cCfg))) return abi.invalid_arg;
     var local = cfg_ptr.*;
     local.mode = ra8_i3c_mode_i2c;
@@ -74,19 +70,19 @@ pub fn iicInit(channel: u8, cfg: ?*const abi.I3cCfg) callconv(.c) abi.Err {
 }
 
 pub fn iicWrite(channel: u8, target_7b: u8, data: ?[*]const u8, len: u32) callconv(.c) abi.Err {
-    const data_ptr = data orelse return nullErr("iic_write: data");
+    const data_ptr = data orelse return abi.nullErr(s_tag, "iic_write: data");
     if (!cmse.nsRangeR(data_ptr, len)) return abi.invalid_arg;
     return ra8_i3c_write(channel, target_7b, data_ptr, len, false);
 }
 
 pub fn iicRead(channel: u8, target_7b: u8, out_buf: ?[*]u8, len: u32) callconv(.c) abi.Err {
-    const buf_ptr = out_buf orelse return nullErr("iic_read: out_buf");
+    const buf_ptr = out_buf orelse return abi.nullErr(s_tag, "iic_read: out_buf");
     if (!cmse.nsRangeRW(buf_ptr, len)) return abi.invalid_arg;
     return ra8_i3c_read(channel, target_7b, buf_ptr, len, false);
 }
 
 pub fn spiInit(channel: u8, cfg: ?*const abi.SpiCfg) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("spi_init: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "spi_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.SpiCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_spi_init(channel, &local_cfg);
