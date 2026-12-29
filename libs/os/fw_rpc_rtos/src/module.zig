@@ -159,3 +159,386 @@ fn infoGet(
     extra[Extra.next_queue] = word(next_queue);
     return @truncate(ref.dispatcher(Request.queue_info_get, word(ref.queue), word(name), word(&extra)));
 }
+
+test "the request numbers are the ones txm_module.h gives the three services" {
+    try testing.expectEqual(@as(tx.Ulong, 38), mod_self.Request.queue_info_get);
+    try testing.expectEqual(@as(tx.Ulong, 42), mod_self.Request.queue_receive);
+    try testing.expectEqual(@as(tx.Ulong, 43), mod_self.Request.queue_send);
+}
+
+test "the handle is the reference, and the reference names the queue" {
+    var bench: Bench = .{};
+    try bench.init();
+    try testing.expectEqual(@intFromPtr(&bench.ref), @intFromPtr(bench.ref.handle()));
+    try testing.expectEqual(@intFromPtr(&bench.kernel), @intFromPtr(bench.ref.queue));
+}
+
+test "send is request 43 with the queue, the message and the wait option" {
+    var bench: Bench = .{};
+    try bench.init();
+    var message: [test_words]u32 align(4) = .{ 0x11111111, 0x22222222 };
+    // A wait of seven ticks, to see it arrive. The fake service refuses to
+    // wait, and its refusal is what comes back.
+    const status = mod_self.api.send(bench.ref.handle(), &message, 7);
+    try testing.expectEqual(FakeStatus.wait_error, status);
+
+    const call = dispLast();
+    try testing.expectEqual(@as(usize, 1), dispCalls().len);
+    try testing.expectEqual(mod_self.Request.queue_send, call.request);
+    try testing.expectEqual(bench.queueWord(), call.params[0]);
+    try testing.expectEqual(address(&message), call.params[1]);
+    try testing.expectEqual(@as(tx.Ulong, 7), call.params[2]);
+}
+
+test "receive is request 42 with the queue, the destination and the wait option" {
+    var bench: Bench = .{};
+    try bench.init();
+    var message: [test_words]u32 align(4) = undefined;
+    const status = mod_self.api.receive(bench.ref.handle(), &message, tx.Wait.none);
+    try testing.expectEqual(tx.Status.queue_empty, status);
+
+    const call = dispLast();
+    try testing.expectEqual(@as(usize, 1), dispCalls().len);
+    try testing.expectEqual(mod_self.Request.queue_receive, call.request);
+    try testing.expectEqual(bench.queueWord(), call.params[0]);
+    try testing.expectEqual(address(&message), call.params[1]);
+    try testing.expectEqual(tx.Wait.none, call.params[2]);
+}
+
+test "info_get is request 38 with the queue, the name and five more in an array" {
+    var bench: Bench = .{};
+    try bench.init();
+    var name: ?[*:0]u8 = null;
+    var enqueued: tx.Ulong = 99;
+    var available: tx.Ulong = 99;
+    var suspended: tx.Ulong = 99;
+    var first: ?*anyopaque = null;
+    var next: ?*anyopaque = null;
+    // The fake service takes only the two counts, so it is told to answer
+    // without looking; this is about where each pointer lands on the way.
+    bench.kernel.force_info = tx.Status.success;
+    _ = mod_self.api.info_get(
+        bench.ref.handle(),
+        &name,
+        &enqueued,
+        &available,
+        &first,
+        &suspended,
+        &next,
+    );
+
+    const call = dispLast();
+    try testing.expectEqual(mod_self.Request.queue_info_get, call.request);
+    try testing.expectEqual(bench.queueWord(), call.params[0]);
+    try testing.expectEqual(address(&name), call.params[1]);
+    try testing.expect(call.params[2] != 0);
+    const extra = disp_last_extra;
+    try testing.expectEqual(address(&enqueued), extra[0]);
+    try testing.expectEqual(address(&available), extra[1]);
+    try testing.expectEqual(address(&first), extra[2]);
+    try testing.expectEqual(address(&suspended), extra[3]);
+    try testing.expectEqual(address(&next), extra[4]);
+}
+
+test "an output nobody asked for goes to the dispatcher as zero" {
+    var bench: Bench = .{};
+    try bench.init();
+    var enqueued: tx.Ulong = 99;
+    var available: tx.Ulong = 99;
+    const handle = bench.ref.handle();
+    const status = mod_self.api.info_get(handle, null, &enqueued, &available, null, null, null);
+    try testing.expectEqual(tx.Status.success, status);
+    try testing.expectEqual(@as(tx.Ulong, 0), enqueued);
+    try testing.expectEqual(@as(tx.Ulong, test_depth), available);
+
+    try testing.expectEqual(@as(tx.Ulong, 0), dispLast().params[1]);
+    const extra = disp_last_extra;
+    try testing.expectEqual(address(&enqueued), extra[0]);
+    try testing.expectEqual(address(&available), extra[1]);
+    for (extra[2..]) |extra_word| try testing.expectEqual(@as(tx.Ulong, 0), extra_word);
+}
+
+test "the status that comes back is the one the dispatcher returned" {
+    var bench: Bench = .{};
+    try bench.init();
+    var message: [test_words]u32 align(4) = undefined;
+    const handle = bench.ref.handle();
+    bench.kernel.force_send = FakeStatus.deleted;
+    try testing.expectEqual(FakeStatus.deleted, mod_self.api.send(handle, &message, 0));
+    bench.kernel.force_receive = FakeStatus.queue_error;
+    try testing.expectEqual(FakeStatus.queue_error, mod_self.api.receive(handle, &message, 0));
+}
+
+test "a bound queue sends and receives through the dispatcher, without waiting" {
+    var bench: Bench = .{};
+    try bench.init();
+    const queue = bench.bound.queue();
+    try queue.send("abcdefgh");
+    try testing.expectEqualSlices(u8, "abcdefgh", std.mem.sliceAsBytes(bench.kernel.message(0)));
+    try testing.expectEqual(@as(usize, 1), queue.waiting());
+    try testing.expectEqual(@as(usize, test_depth - 1), queue.free());
+
+    var got: [test_msg_bytes]u8 = undefined;
+    try testing.expect(try queue.receive(&got));
+    try testing.expectEqualSlices(u8, "abcdefgh", &got);
+
+    // Nothing reached the fake kernel except through the dispatcher, and
+    // every send and receive carried TX_NO_WAIT.
+    const requests = [_]tx.Ulong{
+        mod_self.Request.queue_send,
+        mod_self.Request.queue_info_get,
+        mod_self.Request.queue_info_get,
+        mod_self.Request.queue_receive,
+    };
+    try testing.expectEqual(requests.len, dispCalls().len);
+    for (requests, dispCalls()) |request, call| {
+        try testing.expectEqual(request, call.request);
+        try testing.expectEqual(bench.queueWord(), call.params[0]);
+    }
+    try testing.expectEqual(tx.Wait.none, dispCalls()[0].params[2]);
+    try testing.expectEqual(tx.Wait.none, dispCalls()[3].params[2]);
+}
+
+test "a full queue is QueueFull and an empty one is no message, as on the resident side" {
+    var bench: Bench = .{};
+    try bench.init();
+    const queue = bench.bound.queue();
+    var got: [test_msg_bytes]u8 = @splat(0x7E);
+    try testing.expect(!try queue.receive(&got));
+    for (got) |byte| try testing.expectEqual(@as(u8, 0x7E), byte);
+
+    for (0..test_depth) |_| try queue.send("abcdefgh");
+    try testing.expectError(error.QueueFull, queue.send("12345678"));
+    try testing.expectEqual(@as(usize, test_depth), bench.kernel.count);
+    try testing.expectEqual(null, bench.bound.failure);
+}
+
+test "any other status takes the queue down and the dispatcher is not asked again" {
+    var bench: Bench = .{};
+    try bench.init();
+    const queue = bench.bound.queue();
+    bench.kernel.force_send = FakeStatus.deleted;
+    try testing.expectError(error.QueueDown, queue.send("abcdefgh"));
+    try testing.expectEqual(FakeStatus.deleted, bench.bound.failure.?);
+
+    bench.kernel.force_send = null;
+    const asked = dispCalls().len;
+    var got: [test_msg_bytes]u8 = undefined;
+    try testing.expectError(error.QueueDown, queue.send("abcdefgh"));
+    try testing.expectError(error.QueueDown, queue.receive(&got));
+    try testing.expect(queue.waiting() != 0);
+    try testing.expectEqual(asked, dispCalls().len);
+
+    bench.bound.clear();
+    try queue.send("abcdefgh");
+}
+
+test "a request the manager does not serve takes the queue down too" {
+    var bench: Bench = .{};
+    try bench.init();
+    // A dispatcher that serves nothing: every request is TX_NOT_AVAILABLE.
+    const Deaf = struct {
+        fn dispatch(_: tx.Ulong, _: tx.Ulong, _: tx.Ulong, _: tx.Ulong) tx.Ulong {
+            return disp_not_available;
+        }
+    };
+    bench.ref.dispatcher = Deaf.dispatch;
+    try testing.expectError(error.QueueDown, bench.bound.queue().send("abcdefgh"));
+    try testing.expectEqual(disp_not_available, bench.bound.failure.?);
+}
+
+const testing = std.testing;
+const rpc = @import("fw_rpc");
+const rpc_tx = @import("fw_rpc_rtos.zig");
+const mod_self = @This();
+const TxQueue = rpc_tx.TxQueue(mod_self.api);
+const test_words = 2;
+const test_msg_bytes = test_words * 4;
+const test_depth = 4;
+const Bench = struct {
+    storage: [test_depth * test_words]u32 = undefined,
+    kernel: FakeQueue = undefined,
+    ref: mod_self.QueueRef = undefined,
+    bound: TxQueue = undefined,
+
+    fn init(self: *Bench) !void {
+        dispClear();
+        self.kernel = FakeQueue.init(&self.storage, test_words);
+        self.ref = .{ .dispatcher = dispDispatch, .queue = self.kernel.handle() };
+        self.bound = try TxQueue.init(self.ref.handle(), test_msg_bytes);
+    }
+
+    /// The `TX_QUEUE *` as the word the dispatcher should be given.
+    fn queueWord(self: *Bench) tx.Ulong {
+        return @intCast(@intFromPtr(self.kernel.handle()));
+    }
+};
+
+fn address(pointer: anytype) tx.Ulong {
+    return @intCast(@intFromPtr(pointer));
+}
+
+const FakeStatus = struct {
+    const deleted: tx.Uint = 0x01;
+    const ptr_error: tx.Uint = 0x03;
+    const wait_error: tx.Uint = 0x04;
+    const queue_error: tx.Uint = 0x09;
+};
+
+const fake_valid_id = 0x5155_4555;
+
+const FakeQueue = struct {
+    id: u32 = fake_valid_id,
+    storage: []u32,
+    words: usize,
+    head: usize = 0,
+    count: usize = 0,
+    force_send: ?tx.Uint = null,
+    force_receive: ?tx.Uint = null,
+    force_info: ?tx.Uint = null,
+    sends: usize = 0,
+    receives: usize = 0,
+    infos: usize = 0,
+
+    fn init(storage: []u32, word_count: usize) FakeQueue {
+        return .{ .storage = storage, .words = word_count };
+    }
+
+    fn handle(self: *FakeQueue) tx.Handle {
+        return self;
+    }
+
+    fn depth(self: *const FakeQueue) usize {
+        return self.storage.len / self.words;
+    }
+
+    fn message(self: *FakeQueue, offset: usize) []u32 {
+        const index = (self.head + offset) % self.depth();
+        return self.storage[index * self.words ..][0..self.words];
+    }
+
+    fn delete(self: *FakeQueue) void {
+        self.id = 0;
+    }
+};
+
+const fake_api: tx.Api = .{ .send = fakeSend, .receive = fakeReceive, .info_get = fakeInfoGet };
+
+fn fakeFrom(queue: tx.Handle) *FakeQueue {
+    return @ptrCast(@alignCast(queue));
+}
+
+fn fakeCheck(self: *FakeQueue, msg: *anyopaque, wait: tx.Ulong) tx.Uint {
+    if (self.id != fake_valid_id) return FakeStatus.queue_error;
+    if (@intFromPtr(msg) % @alignOf(u32) != 0) return FakeStatus.ptr_error;
+    if (wait != tx.Wait.none) return FakeStatus.wait_error;
+    return tx.Status.success;
+}
+
+fn fakeSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
+    const self = fakeFrom(queue);
+    self.sends += 1;
+    if (self.force_send) |status| return status;
+    const checked = fakeCheck(self, source, wait);
+    if (checked != tx.Status.success) return checked;
+    if (self.count == self.depth()) return tx.Status.queue_full;
+
+    const src_words: [*]const u32 = @ptrCast(@alignCast(source));
+    @memcpy(self.message(self.count), src_words[0..self.words]);
+    self.count += 1;
+    return tx.Status.success;
+}
+
+fn fakeReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
+    const self = fakeFrom(queue);
+    self.receives += 1;
+    if (self.force_receive) |status| return status;
+    const checked = fakeCheck(self, destination, wait);
+    if (checked != tx.Status.success) return checked;
+    if (self.count == 0) return tx.Status.queue_empty;
+
+    const dst_words: [*]u32 = @ptrCast(@alignCast(destination));
+    @memcpy(dst_words[0..self.words], self.message(0));
+    self.head = (self.head + 1) % self.depth();
+    self.count -= 1;
+    return tx.Status.success;
+}
+
+fn fakeInfoGet(
+    queue: tx.Handle,
+    name: ?*?[*:0]u8,
+    enqueued: ?*tx.Ulong,
+    available_storage: ?*tx.Ulong,
+    first_suspended: ?*?*anyopaque,
+    suspended_count: ?*tx.Ulong,
+    next_queue: ?*?*anyopaque,
+) tx.Uint {
+    const self = fakeFrom(queue);
+    self.infos += 1;
+    if (self.force_info) |status| return status;
+    if (self.id != fake_valid_id) return FakeStatus.queue_error;
+    std.debug.assert(name == null and first_suspended == null);
+    std.debug.assert(suspended_count == null and next_queue == null);
+    enqueued.?.* = @intCast(self.count);
+    available_storage.?.* = @intCast(self.depth() - self.count);
+    return tx.Status.success;
+}
+const disp_not_available: tx.Uint = 0x1D;
+const DispCall = struct { request: tx.Ulong, params: [3]tx.Ulong };
+const disp_capacity = 64;
+var disp_log: [disp_capacity]DispCall = undefined;
+var disp_count: usize = 0;
+var disp_last_extra: [mod_self.Extra.words]tx.Ulong = undefined;
+
+fn dispClear() void {
+    disp_count = 0;
+}
+
+fn dispCalls() []const DispCall {
+    return disp_log[0..@min(disp_count, disp_capacity)];
+}
+
+fn dispLast() DispCall {
+    return disp_log[disp_count - 1];
+}
+
+fn dispPointer(comptime T: type, raw: tx.Ulong) T {
+    return @ptrFromInt(@as(usize, @intCast(raw)));
+}
+
+fn dispDispatch(
+    request: tx.Ulong,
+    param_1: tx.Ulong,
+    param_2: tx.Ulong,
+    param_3: tx.Ulong,
+) tx.Ulong {
+    if (disp_count < disp_capacity) disp_log[disp_count] = .{
+        .request = request,
+        .params = .{ param_1, param_2, param_3 },
+    };
+    disp_count += 1;
+
+    const queue = dispPointer(tx.Handle, param_1);
+    switch (request) {
+        mod_self.Request.queue_send => {
+            return fake_api.send(queue, dispPointer(*anyopaque, param_2), param_3);
+        },
+        mod_self.Request.queue_receive => {
+            return fake_api.receive(queue, dispPointer(*anyopaque, param_2), param_3);
+        },
+        mod_self.Request.queue_info_get => {
+            const extra = dispPointer(*const [mod_self.Extra.words]tx.Ulong, param_3);
+            disp_last_extra = extra.*;
+            return fake_api.info_get(
+                queue,
+                dispPointer(?*?[*:0]u8, param_2),
+                dispPointer(?*tx.Ulong, extra[mod_self.Extra.enqueued]),
+                dispPointer(?*tx.Ulong, extra[mod_self.Extra.available_storage]),
+                dispPointer(?*?*anyopaque, extra[mod_self.Extra.first_suspended]),
+                dispPointer(?*tx.Ulong, extra[mod_self.Extra.suspended_count]),
+                dispPointer(?*?*anyopaque, extra[mod_self.Extra.next_queue]),
+            );
+        },
+        else => return disp_not_available,
+    }
+}

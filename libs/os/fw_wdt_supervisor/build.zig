@@ -25,14 +25,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const api_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "fw_wdt_supervisor", .module = sup_mod }},
-    });
-
     const test_step = b.step("test", "Run Zig fw_wdt_supervisor tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = api_test_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sup_mod })).step);
 }

@@ -9,11 +9,6 @@ const abi = @import("abi");
 const host = @import("host");
 const debug = @import("debug");
 
-comptime {
-    _ = @import("host_box_shims.zig");
-    _ = @import("host_box_shims.zig").Shims(abi);
-}
-
 fn widget(rect: abi.label.Rect) abi.label.Widget {
     return .{ .vt = null, .ctx = null, .rect = rect, .fixed = 0, .flex = 0, .action_id = 0, .refresh = 0, .visible = false, .dirty = false };
 }

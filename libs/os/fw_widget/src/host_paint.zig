@@ -112,3 +112,121 @@ pub const Canvas = struct {
         out_h.* = @intCast(extent.height);
     }
 };
+
+test {
+    _ = InlineLabelUiTests;
+    _ = InlineGfxModuleTests;
+}
+
+const inline_test_target = @This();
+
+const InlineLabelUiTests = struct {
+    const host = inline_test_target;
+
+    const abi = @import("fw_widget");
+
+    const ink_threshold: u8 = 128;
+
+    fn widget(rect: abi.label.Rect) abi.label.Widget {
+        return .{ .vt = null, .ctx = null, .rect = rect, .fixed = 0, .flex = 0, .action_id = 0, .refresh = 0, .visible = false, .dirty = false };
+    }
+
+    fn paintFor(canvas: *host.Canvas) abi.types.Paint {
+        return .{
+            .user = canvas,
+            .fill_rect = host.Canvas.fillRect,
+            .draw_text = host.Canvas.drawText,
+            .text_size = host.Canvas.textSize,
+            .draw_text_face = host.Canvas.drawTextFace,
+            .text_size_face = host.Canvas.textSizeFace,
+            .draw_text_style = host.Canvas.drawTextStyle,
+            .text_size_style = host.Canvas.textSizeStyle,
+        };
+    }
+
+    /// Dark pixels inside rows [top, bottom) of the canvas.
+    fn inkRows(canvas: host.Canvas, top: usize, bottom: usize) usize {
+        var count: usize = 0;
+        for (canvas.pixels[top * canvas.width .. bottom * canvas.width]) |p| {
+            if (p < ink_threshold) count += 1;
+        }
+        return count;
+    }
+
+    fn renderLabel(canvas: *host.Canvas, label_text: [*:0]const u8, size: abi.paint.TextSize, wrap: abi.label.WrapMode, rect: abi.label.Rect) !void {
+        const paint = paintFor(canvas);
+        var label = abi.label.Label{ .paint = &paint, .text = label_text, .fg = 0x000000, .bg = 0xffffff, .pad = 0, .alignment = .left, .face = .sans, .size = size, .wrap = wrap };
+        var w = widget(rect);
+        try std.testing.expectEqual(abi.label.err.ok, abi.label.fw_widget_label_init(&w, &label));
+        w.vt.?.render.?(&w);
+    }
+
+    test "a sans ui_26 clip label draws ink in a 32 px box" {
+        const allocator = std.testing.allocator;
+        var canvas = try host.Canvas.init(allocator, 480, 64, 255);
+        defer canvas.deinit(allocator);
+        try renderLabel(&canvas, "Short text", .ui_26, .clip, .{ .x = 0, .y = 0, .w = 440, .h = 32 });
+        try std.testing.expect(inkRows(canvas, 0, 32) > 0);
+    }
+
+    test "a sans ui_30 word label wraps onto a second 36 px line" {
+        const allocator = std.testing.allocator;
+        var canvas = try host.Canvas.init(allocator, 480, 120, 255);
+        defer canvas.deinit(allocator);
+        try renderLabel(&canvas, "Short\ntext", .ui_30, .word, .{ .x = 0, .y = 0, .w = 440, .h = 72 });
+        try std.testing.expect(inkRows(canvas, 0, 36) > 0);
+        try std.testing.expect(inkRows(canvas, 36, 72) > 0);
+        try std.testing.expectEqual(@as(usize, 0), inkRows(canvas, 72, 120));
+    }
+};
+
+const InlineGfxModuleTests = struct {
+    const gfx = @import("fw_gfx");
+
+    const width = 64;
+    const height = 16;
+
+    const Grid = struct {
+        pixels: [width * height]u32 = @splat(0),
+
+        fn put(user: ?*anyopaque, x: i32, y: i32, color: u32) void {
+            const self: *Grid = @ptrCast(@alignCast(user.?));
+            if (x < 0 or y < 0 or x >= width or y >= height) return;
+            self.pixels[@as(usize, @intCast(y)) * width + @as(usize, @intCast(x))] = color;
+        }
+
+        fn count(self: *const Grid, color: u32) usize {
+            var n: usize = 0;
+            for (self.pixels) |pixel| n += @intFromBool(pixel == color);
+            return n;
+        }
+    };
+
+    test "the sans face measures eight pixels a character and one cell high" {
+        const extent = gfx.text.measure("RA8", gfx.Face.sans);
+        try std.testing.expectEqual(@as(u32, 3 * gfx.text.sans.width), extent.width);
+        try std.testing.expectEqual(@as(u32, gfx.text.sans.height), extent.height);
+    }
+
+    test "drawing a run through the module paints ink inside its measured box and nowhere else" {
+        var grid = Grid{};
+        const ink: u32 = 0xFFFFFF;
+        const paper: u32 = 0x000001;
+        gfx.text.drawSans("RA8", 0, 0, ink, paper, &grid, Grid.put);
+        const extent = gfx.text.measure("RA8", .sans);
+        try std.testing.expect(grid.count(ink) > 0);
+        try std.testing.expect(grid.count(paper) > 0);
+        for (grid.pixels, 0..) |pixel, index| {
+            if (pixel == 0) continue;
+            try std.testing.expect(index % width < extent.width);
+            try std.testing.expect(index / width < extent.height);
+        }
+    }
+
+    test "the serif reading face measures a wider run as wider" {
+        const short = gfx.text.measure("i", .serif);
+        const long = gfx.text.measure("iii", .serif);
+        try std.testing.expect(short.width > 0 and short.height > 0);
+        try std.testing.expect(long.width > short.width);
+    }
+};

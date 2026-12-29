@@ -49,48 +49,39 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "implementation", .module = implementation_module }},
-    });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "abi", .module = parse_module }},
-    });
-
-    const orchestration_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/orchestration.zig"),
+    const ota_module = b.createModule(.{
+        .root_source_file = b.path("src/ota.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "abi", .module = fw_ota_mod },
+            .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "err", .module = update_err },
             .{ .name = "pipeline", .module = update_pipeline },
+            .{ .name = "session", .module = update_session },
             .{ .name = "bundle", .module = update_bundle },
         },
     });
 
     const test_step = b.step("test", "Run Zig fw_ota tests");
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_test_module })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi_test_module })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = orchestration_test_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = implementation_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = parse_module })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ota_module })).step);
 
     if (target.result.os.tag != .freestanding) {
         const bundle_test_mod = b.createModule(.{
-            .root_source_file = b.path("tests/ota_bundle_abi.zig"),
+            .root_source_file = b.path("src/fw_ota.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
             .imports = &.{
                 .{ .name = "fw_core", .module = core_mod },
-                .{ .name = "fw_ota", .module = fw_ota_mod },
-                .{ .name = "fw_bundle", .module = update_bundle },
+                .{ .name = "err", .module = update_err },
+                .{ .name = "pipeline", .module = update_pipeline },
+                .{ .name = "session", .module = update_session },
+                .{ .name = "bundle", .module = update_bundle },
             },
         });
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bundle_test_mod })).step);
     }
+    _ = fw_ota_mod;
 }

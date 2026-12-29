@@ -89,48 +89,34 @@ pub fn build(b: *std.Build) void {
     root_mod.addImport("bundle_api", bundle_abi_mod);
     root_mod.addImport("reconcile_api", reconcile_abi_mod);
 
-    const pipeline_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/pipeline.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pipeline_test_mod.addImport("err", err_mod);
-    pipeline_test_mod.addImport("pipeline", pipeline_mod);
-    const pipeline_tests = b.addTest(.{ .root_module = pipeline_test_mod });
-
-    const bundle_tests = b.addTest(.{ .root_module = bundle_mod });
-
-    const reconcile_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/reconcile.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    reconcile_test_mod.addImport("err", err_mod);
-    reconcile_test_mod.addImport("bundle", bundle_mod);
-    reconcile_test_mod.addImport("reconcile", reconcile_mod);
-    const reconcile_tests = b.addTest(.{ .root_module = reconcile_test_mod });
-
     const test_step = b.step("test", "Run Zig fw_update tests");
-    test_step.dependOn(&b.addRunArtifact(pipeline_tests).step);
-    test_step.dependOn(&b.addRunArtifact(bundle_tests).step);
-    test_step.dependOn(&b.addRunArtifact(reconcile_tests).step);
-    for ([_]*std.Build.Module{ err_mod, abi_mod, bundle_abi_mod, reconcile_abi_mod }) |m| {
+    for ([_]*std.Build.Module{
+        err_mod,
+        pipeline_mod,
+        bundle_mod,
+        reconcile_mod,
+        abi_mod,
+        bundle_abi_mod,
+        reconcile_abi_mod,
+    }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
     if (target.result.os.tag != .freestanding) {
         const upd_abi_mod = b.createModule(.{
-            .root_source_file = b.path("tests/update_abi.zig"),
+            .root_source_file = b.path("src/root.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
+        upd_abi_mod.addImport("update_api", abi_mod);
+        upd_abi_mod.addImport("bundle_api", bundle_abi_mod);
+        upd_abi_mod.addImport("reconcile_api", reconcile_abi_mod);
         upd_abi_mod.addImport("err", err_mod);
         upd_abi_mod.addImport("pipeline", pipeline_mod);
         upd_abi_mod.addImport("session", session_mod);
         upd_abi_mod.addImport("bundle", bundle_mod);
         upd_abi_mod.addImport("reconcile", reconcile_mod);
-        upd_abi_mod.addImport("fw_update", root_mod);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = upd_abi_mod })).step);
     }
 }

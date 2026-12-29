@@ -8,11 +8,6 @@ const std = @import("std");
 const abi = @import("abi");
 const host = @import("host");
 
-comptime {
-    _ = @import("host_box_shims.zig");
-    _ = @import("host_box_shims.zig").Shims(abi);
-}
-
 const expected = @embedFile("golden/font_faces.ppm");
 const expected_weights = @embedFile("golden/font_weights.ppm");
 const pager_expected = @embedFile("golden/pager.ppm");
