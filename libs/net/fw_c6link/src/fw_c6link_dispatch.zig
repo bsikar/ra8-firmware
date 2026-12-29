@@ -9,7 +9,7 @@ const rx_route = @import("internal/rx_route.zig");
 const frame = @import("internal/frame.zig");
 const consume_mod = @import("fw_c6link_consume.zig");
 const emit_mod = @import("fw_c6link_emit.zig");
-pub const header = @import("c6link_c.zig");
+pub const header = @import("c6link_api.zig");
 
 const c = header.c;
 
@@ -63,8 +63,8 @@ const abi_tests = struct {
     const dispatch_abi = abi_self;
     const test_consume_mod = @import("fw_c6link_consume.zig");
 
-    const c6link_c = dispatch_abi.header;
-    const RxView = c6link_c.RxView;
+    const c6link_api = dispatch_abi.header;
+    const RxView = c6link_api.RxView;
 
     /// What the stand-in decoder and receive callback saw.
     const Seen = struct {

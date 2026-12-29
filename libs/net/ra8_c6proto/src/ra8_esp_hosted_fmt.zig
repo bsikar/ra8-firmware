@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI exports for the bounded freestanding printf-subset formatter.
+//! Pure-Zig bounded freestanding formatter entry points.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
@@ -26,11 +26,11 @@ pub fn fmtParse(
     return core.parseSpec(std.mem.sliceTo(text, 0), out);
 }
 
-pub fn fmtVformat(
+pub fn fmtFormat(
     out_opt: ?[*]u8,
     cap: u32,
-    fmt_opt: ?[*:0]const u8,
-    ap_in: abi.va.CValistParam,
+    comptime fmt_opt: ?[]const u8,
+    args: anytype,
 ) u32 {
     const out = out_opt orelse return 0;
     if (cap == 0) return 0;
@@ -38,5 +38,5 @@ pub fn fmtVformat(
         out[0] = 0;
         return 0;
     };
-    return core.vformat(out[0..cap], std.mem.sliceTo(fmt, 0), ap_in);
+    return core.format(out[0..cap], fmt, args);
 }

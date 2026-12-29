@@ -9,7 +9,7 @@ const Err = @import("abi_err.zig");
 const bare_mod = @import("fw_c6link_bare.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const take_mod = @import("fw_c6link_take.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 const wifi_init = @import("internal/wifi_init.zig");
 
 const c = header.c;

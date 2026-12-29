@@ -5,7 +5,7 @@
 //! announcement from the co-processor passes through on its way to the
 //! application's event callback.
 
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view, re-exported for the host test.
 const c = header.c;

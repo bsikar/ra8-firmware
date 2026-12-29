@@ -449,7 +449,7 @@ const abi_tests = struct {
     fn rxByte(ctx: ?*anyopaque, out_byte: *u8) u16 {
         _ = ctx;
         fifo.now += fifo.tick_per_rx;
-        if (fifo.rx_pos >= fifo.rx.len) return 0x10A; // k_ra8_err_no_data
+        if (fifo.rx_pos >= fifo.rx.len) return 0x10A; // Err.no_data
         out_byte.* = fifo.rx[fifo.rx_pos];
         fifo.rx_pos += 1;
         return 0;

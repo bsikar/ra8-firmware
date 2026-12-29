@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const field_copy = @import("internal/field_copy.zig");
-pub const header = @import("c6link_c.zig");
+pub const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view, re-exported for the host test.
 const c = header.c;
@@ -75,8 +75,8 @@ const abi_self = @This();
 const abi_tests = struct {
     const field_abi = abi_self;
 
-    const c6link_c = field_abi.header;
-    const t_BinaryData = c6link_c.BinaryData;
+    const c6link_api = field_abi.header;
+    const t_BinaryData = c6link_api.BinaryData;
 
     fn field(bytes: []const u8) t_BinaryData {
         return .{ .len = bytes.len, .data = bytes.ptr };

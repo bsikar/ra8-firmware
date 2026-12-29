@@ -7,16 +7,16 @@
 
 const std = @import("std");
 const Err = @import("abi_err.zig");
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view of the handle and its configuration.
 const c = header.c;
 
 comptime {
-    if (Err.null_ptr != c.null_ptr) @compileError("k_ra8_err_null_ptr drifted");
-    if (Err.invalid_state != c.invalid_state) @compileError("k_ra8_err_invalid_state drifted");
-    if (Err.invalid_size != c.invalid_size) @compileError("k_ra8_err_invalid_size drifted");
-    if (Err.not_initialized != c.not_initialized) @compileError("k_ra8_err_not_initialized drifted");
+    if (Err.null_ptr != c.null_ptr) @compileError("Err.null_ptr drifted");
+    if (Err.invalid_state != c.invalid_state) @compileError("Err.invalid_state drifted");
+    if (Err.invalid_size != c.invalid_size) @compileError("Err.invalid_size drifted");
+    if (Err.not_initialized != c.not_initialized) @compileError("Err.not_initialized drifted");
 }
 
 /// The first reason `cfg` is unusable, or `ok`.

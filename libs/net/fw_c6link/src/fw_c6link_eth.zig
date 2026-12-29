@@ -10,7 +10,7 @@ const tx_admit = @import("internal/tx_admit.zig");
 const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view of the handle.
 const c = header.c;
@@ -34,7 +34,7 @@ fn admitted(open: bool, len: u16, tx_len: u16) u16 {
 
 /// `fw_c6link_eth_send`: stage one 802.3 frame and clock it out.
 ///
-/// Returns the pump's fault if it failed, `k_ra8_err_hw_timeout` if the
+/// Returns the pump's fault if it failed, `Err.hw_timeout` if the
 /// frame is still staged when the handshake budget runs out, else `ok`.
 /// The staged length is always clear on return.
 pub fn fw_c6link_eth_send(link: ?*c.Link, frame: ?[*]const u8, len: u16) c.Ra8Err {

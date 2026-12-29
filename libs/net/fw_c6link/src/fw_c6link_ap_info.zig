@@ -9,7 +9,7 @@ const Err = @import("abi_err.zig");
 const record = @import("fw_c6link_ap_record.zig");
 const resp_mod = @import("fw_c6link_resp.zig");
 const rpc_call = @import("fw_c6link_call.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 
 const c = header.c;
 const schema = c6proto.schema;

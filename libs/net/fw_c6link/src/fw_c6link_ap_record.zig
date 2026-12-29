@@ -5,7 +5,7 @@
 
 const c6proto = @import("c6proto");
 const field = @import("fw_c6link_field.zig");
-const header = @import("c6link_rpc_c.zig");
+const header = @import("c6link_rpc_api.zig");
 
 const c = header.c;
 const schema = c6proto.schema;

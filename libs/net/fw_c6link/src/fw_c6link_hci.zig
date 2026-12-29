@@ -9,7 +9,7 @@ const tx_admit = @import("internal/tx_admit.zig");
 const rx_route = @import("internal/rx_route.zig");
 const Err = @import("abi_err.zig");
 const pump_mod = @import("fw_c6link_pump.zig");
-const header = @import("c6link_c.zig");
+const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view of the handle.
 const c = header.c;
