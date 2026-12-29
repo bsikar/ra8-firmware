@@ -65,8 +65,14 @@
     "src/boot_region.zig": [
       "--dep",
       "boot_region",
+      "--dep",
+      "err",
       "-Mroot=src/boot_region.zig",
-      "-Mboot_region=src/internal/boot/region.zig"
+      "-Mboot_region=src/internal/boot/region.zig",
+      "--dep",
+      "log_err_names",
+      "-Merr=src/internal/err.zig",
+      "-Mlog_err_names=src/internal/log/err_names.zig"
     ],
     "src/crashlog.zig": [
       "--dep",
@@ -93,6 +99,8 @@
       "decomp_budget",
       "--dep",
       "decomp_zip_eocd",
+      "--dep",
+      "err",
       "-Mroot=src/decomp.zig",
       "-Mdecomp_policy=src/internal/decomp/policy.zig",
       "--dep",
@@ -103,7 +111,11 @@
       "--dep",
       "decomp_ratio",
       "-Mdecomp_budget=src/internal/decomp/budget.zig",
-      "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig"
+      "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig",
+      "--dep",
+      "log_err_names",
+      "-Merr=src/internal/err.zig",
+      "-Mlog_err_names=src/internal/log/err_names.zig"
     ],
     "src/error_handler.zig": [
       "--dep",
@@ -371,8 +383,14 @@
     "src/pin_validator.zig": [
       "--dep",
       "pin_validator_registry",
+      "--dep",
+      "err",
       "-Mroot=src/pin_validator.zig",
-      "-Mpin_validator_registry=src/internal/pin_validator/registry.zig"
+      "-Mpin_validator_registry=src/internal/pin_validator/registry.zig",
+      "--dep",
+      "log_err_names",
+      "-Merr=src/internal/err.zig",
+      "-Mlog_err_names=src/internal/log/err_names.zig"
     ],
     "src/root.zig": [
       "--dep",
@@ -529,6 +547,8 @@
       "time_delay",
       "--dep",
       "time_hooks",
+      "--dep",
+      "err",
       "-Mroot=src/time.zig",
       "-Mtime_reload=src/internal/time/reload.zig",
       "-Mtime_tick=src/internal/time/tick.zig",
@@ -540,7 +560,11 @@
       "-Mtime_delay=src/internal/time/delay.zig",
       "--dep",
       "time_cpu",
-      "-Mtime_hooks=src/internal/time/hooks.zig"
+      "-Mtime_hooks=src/internal/time/hooks.zig",
+      "--dep",
+      "log_err_names",
+      "-Merr=src/internal/err.zig",
+      "-Mlog_err_names=src/internal/log/err_names.zig"
     ]
   },
   "minimum_tests": 137

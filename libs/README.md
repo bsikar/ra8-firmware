@@ -4,7 +4,8 @@ First-party pure-Zig libraries, one directory per package (`build.zig` +
 `build.zig.zon` + `src/`). Per [`ADR-0027`](../docs/adr/0027-portable-libraries-fw-prefix.md),
 chip-agnostic portable libraries use the `fw_` prefix (with `libs/core/if` as
 the neutral interface seam), and Renesas RA8-coupled libraries
-use `ra8_` or `if_ra8_`. `ls libs/` is the registry; this file summarizes
+use `ra8_` or `if_ra8_`. Packages are grouped by domain under
+`libs/{boards,codecs,core,drivers,hal,net,os,security}/<pkg>/`; this file summarizes
 layering, subsystem maps, and the enforced portability table.
 
 Every package builds and tests via standard Zig package commands
@@ -14,7 +15,7 @@ root; see [`AGENTS.md`](../AGENTS.md)). Bundled open font assets live under
 
 ## Layering
 
-<img src="../docs/diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/fw_* packages, hardware-neutral libs/if* seams, silicon/board libs/ra8_* drivers, and apps/ and examples/ consumers" width="100%">
+<img src="../docs/diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/{core,os,codecs,net,security}/ packages, hardware-neutral libs/core/if seams, silicon/board libs/{hal,drivers,boards}/ drivers, and examples/ consumers" width="100%">
 
 Dependencies flow strictly downward via explicit `build.zig.zon` path
 dependencies, enforced by `tools/check_portability.py` and
@@ -28,11 +29,12 @@ world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
   `ra8_hal`, `ra8_io`).
 - **Memory:** Zero-heap arenas, slabs, and software caches (`fw_mem`,
   `fw_cache_store`).
-- **Content pipeline:** Document/image decoding, reflow, pagination, compiled
-  containers, and comic/EPUB readers (`fw_reader`, `fw_ttf`,
-  `apps/shared_libs/fw_*`). Standalone PDF/DjVu and offline Marian NMT
-  translation stacks live in [`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf)
-  and [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
+- **Content pipeline:** Image/archive codecs, text layout, and TrueType font
+  rasterization (`libs/codecs/fw_{imgdec,jpeg,webp,layout,ttf,unarch,deflate,xz,compress}`).
+  EPUB/comic reader stacks live in [`bsikar/ra8-dap-ereader`](https://github.com/bsikar/ra8-dap-ereader);
+  standalone PDF/DjVu and offline Marian NMT translation stacks live in
+  [`bsikar/fw-pdf`](https://github.com/bsikar/fw-pdf) and
+  [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 - **UI:** Interaction core, widget tree, box layout, and loadable app runtime
   (`fw_ui`, `fw_box`, `fw_widget`, `fw_app`).
 - **Capture and sensors:** Audio, camera, and IMU facades behind injected
@@ -44,7 +46,7 @@ world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 
 Pure-Zig package coupling maps under `docs/diagrams/`:
 
-- [System map](../docs/diagrams/system_map.svg) -- dual-core RA8D2, TrustZone S/NS split, loadable modules, ESP32-C6 link, and `apps/` categories.
+- [System map](../docs/diagrams/system_map.svg) -- dual-core RA8D2, TrustZone S/NS split, loadable modules, ESP32-C6 link, and `examples/` categories.
 - [RTOS modules](../docs/diagrams/rtos_modules.svg) -- `.fwapp` Ed25519 verify, capability grant, W^X MPU arena, `SVC` syscall gate, and IPC queues.
 - [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io`, `libs/core/if` seams, `fw_fs`, and storage/bus adapters.
 - [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB, PDF, and comics through compiled containers and codecs.

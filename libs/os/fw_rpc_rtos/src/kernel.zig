@@ -5,7 +5,10 @@
 //! forwarding to the first-party `fw_rtos` `IpcQueuePool` via `bind(...)`
 //! rather than ThreadX `_txe_queue_*` symbols.
 
+const std = @import("std");
 const tx = @import("api.zig");
+
+const invalid_qid: u32 = std.math.maxInt(u32);
 
 pub const Vtable = struct {
     ctx: *anyopaque,
@@ -22,31 +25,24 @@ pub fn bind(vtable: Vtable, msg_bytes: u32) void {
     default_msg_bytes = msg_bytes;
 }
 
-fn mapStatus(rc: i32) tx.Uint {
-    if (rc == 0) return tx.Status.success;
-    if (rc == @as(i32, @intCast(tx.Status.queue_empty))) return tx.Status.queue_empty;
-    if (rc == @as(i32, @intCast(tx.Status.queue_full))) return tx.Status.queue_full;
-    return 0xFF;
-}
-
 fn qidFrom(handle: tx.Handle) u32 {
     const raw = @intFromPtr(handle);
-    if (raw == 0) return std.math.maxInt(u32);
-    return std.math.cast(u32, raw - 1) orelse std.math.maxInt(u32);
+    if (raw == 0) return invalid_qid;
+    return std.math.cast(u32, raw - 1) orelse invalid_qid;
 }
-
-const std = @import("std");
 
 fn kernelSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
     _ = wait;
-    const vt = bound_vtable orelse return 0xFF;
-    return mapStatus(vt.send(vt.ctx, qidFrom(queue), @ptrCast(source), default_msg_bytes));
+    const vt = bound_vtable orelse return tx.Status.failure;
+    const src: [*]const u8 = @ptrCast(source);
+    return tx.statusFromReturnCode(vt.send(vt.ctx, qidFrom(queue), src, default_msg_bytes));
 }
 
 fn kernelReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
     _ = wait;
-    const vt = bound_vtable orelse return 0xFF;
-    return mapStatus(vt.receive(vt.ctx, qidFrom(queue), @ptrCast(destination), default_msg_bytes));
+    const vt = bound_vtable orelse return tx.Status.failure;
+    const dst: [*]u8 = @ptrCast(destination);
+    return tx.statusFromReturnCode(vt.receive(vt.ctx, qidFrom(queue), dst, default_msg_bytes));
 }
 
 fn kernelInfoGet(
@@ -62,11 +58,11 @@ fn kernelInfoGet(
     _ = first_suspended;
     _ = suspended_count;
     _ = next_queue;
-    const vt = bound_vtable orelse return 0xFF;
+    const vt = bound_vtable orelse return tx.Status.failure;
     var enq: u32 = 0;
     var avail: u32 = 0;
-    const rc = vt.info_get(vt.ctx, qidFrom(queue), &enq, &avail);
-    if (rc != 0) return 0xFF;
+    tx.decodeReturnCode(vt.info_get(vt.ctx, qidFrom(queue), &enq, &avail)) catch
+        return tx.Status.failure;
     if (enqueued) |e| e.* = enq;
     if (available_storage) |a| a.* = avail;
     return tx.Status.success;

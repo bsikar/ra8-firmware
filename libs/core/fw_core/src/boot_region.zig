@@ -4,12 +4,7 @@
 //! Pure-Zig boot region zeroing unit (zero `export fn`, zero `extern fn`).
 
 const region = @import("boot_region");
-
-const err = struct {
-    pub const ok: u16 = 0;
-    pub const invalid_arg: u16 = 0x103;
-    pub const null_ptr: u16 = 0x504;
-};
+const err = @import("err");
 
 pub fn zeroRegion(start: ?*anyopaque, end: ?*const anyopaque) u16 {
     const first = start orelse return err.null_ptr;

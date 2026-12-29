@@ -36,6 +36,33 @@ pub const QueueStatus = struct {
     pub const err: i32 = -1;
 };
 
+/// Typed error set for `IpcQueuePool` operations.
+pub const QueueError = error{
+    InvalidQueue,
+    InvalidMessageSize,
+    PoolFull,
+    QueueFull,
+    QueueEmpty,
+};
+
+/// Map a `QueueError` onto the `SVC #2` / `_tx_queue_*` wire status code.
+pub fn statusFromQueueError(e: QueueError) i32 {
+    return switch (e) {
+        error.QueueEmpty => QueueStatus.empty,
+        error.QueueFull => QueueStatus.full,
+        error.InvalidQueue, error.InvalidMessageSize, error.PoolFull => QueueStatus.err,
+    };
+}
+
+/// Named `SVC #2` syscall return status codes shared with `ModuleManager`.
+pub const SyscallStatus = struct {
+    pub const ok: i32 = 0;
+    pub const invalid_syscall: i32 = -1;
+    pub const invalid_module: i32 = -2;
+    pub const invalid_arg: i32 = -3;
+    pub const not_supported: i32 = -6;
+};
+
 /// Kernel-managed bounded IPC message queue pool shared between privileged
 /// kernel services and unprivileged `RMOD` modules over `SVC #2`.
 pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, comptime depth: usize) type {
@@ -63,8 +90,8 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
             self.slots = @splat(.{});
         }
 
-        pub fn create(self: *Self, msg_bytes: u32) i32 {
-            if (msg_bytes == 0 or msg_bytes > max_msg_bytes) return QueueStatus.err;
+        pub fn createChecked(self: *Self, msg_bytes: u32) QueueError!u32 {
+            if (msg_bytes == 0 or msg_bytes > max_msg_bytes) return error.InvalidMessageSize;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             for (&self.slots, 0..) |*s, idx| {
@@ -76,19 +103,29 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
                     return @intCast(idx);
                 }
             }
-            return QueueStatus.err;
+            return error.PoolFull;
         }
 
-        pub fn sendSlice(self: *Self, qid: u32, src: []const u8) i32 {
-            if (qid >= max_queues) return QueueStatus.err;
+        pub fn create(self: *Self, msg_bytes: u32) i32 {
+            const qid = self.createChecked(msg_bytes) catch |e| return statusFromQueueError(e);
+            return @intCast(qid);
+        }
+
+        pub fn sendChecked(self: *Self, qid: u32, src: []const u8) QueueError!void {
+            if (qid >= max_queues) return error.InvalidQueue;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             const s = &self.slots[qid];
-            if (!s.active or src.len < s.msg_bytes or src.len > max_msg_bytes) return QueueStatus.err;
-            if (s.count >= depth) return QueueStatus.full;
+            if (!s.active) return error.InvalidQueue;
+            if (src.len < s.msg_bytes or src.len > max_msg_bytes) return error.InvalidMessageSize;
+            if (s.count >= depth) return error.QueueFull;
             @memcpy(s.buf[s.tail][0..s.msg_bytes], src[0..s.msg_bytes]);
             s.tail = (s.tail + 1) % depth;
             s.count += 1;
+        }
+
+        pub fn sendSlice(self: *Self, qid: u32, src: []const u8) i32 {
+            self.sendChecked(qid, src) catch |e| return statusFromQueueError(e);
             return QueueStatus.ok;
         }
 
@@ -96,16 +133,21 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
             return self.sendSlice(qid, src[0..len]);
         }
 
-        pub fn receiveSlice(self: *Self, qid: u32, dst: []u8) i32 {
-            if (qid >= max_queues) return QueueStatus.err;
+        pub fn receiveChecked(self: *Self, qid: u32, dst: []u8) QueueError!void {
+            if (qid >= max_queues) return error.InvalidQueue;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             const s = &self.slots[qid];
-            if (!s.active or dst.len < s.msg_bytes or dst.len > max_msg_bytes) return QueueStatus.err;
-            if (s.count == 0) return QueueStatus.empty;
+            if (!s.active) return error.InvalidQueue;
+            if (dst.len < s.msg_bytes or dst.len > max_msg_bytes) return error.InvalidMessageSize;
+            if (s.count == 0) return error.QueueEmpty;
             @memcpy(dst[0..s.msg_bytes], s.buf[s.head][0..s.msg_bytes]);
             s.head = (s.head + 1) % depth;
             s.count -= 1;
+        }
+
+        pub fn receiveSlice(self: *Self, qid: u32, dst: []u8) i32 {
+            self.receiveChecked(qid, dst) catch |e| return statusFromQueueError(e);
             return QueueStatus.ok;
         }
 
@@ -113,16 +155,20 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
             return self.receiveSlice(qid, dst[0..len]);
         }
 
-        pub fn infoGet(self: *const Self, qid: u32, out: *QueueInfo) i32 {
-            if (qid >= max_queues) return QueueStatus.err;
+        pub fn infoGetChecked(self: *const Self, qid: u32) QueueError!QueueInfo {
+            if (qid >= max_queues) return error.InvalidQueue;
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
             const s = &self.slots[qid];
-            if (!s.active) return QueueStatus.err;
-            out.* = .{
+            if (!s.active) return error.InvalidQueue;
+            return .{
                 .enqueued = @intCast(s.count),
                 .available = @intCast(depth - s.count),
             };
+        }
+
+        pub fn infoGet(self: *const Self, qid: u32, out: *QueueInfo) i32 {
+            out.* = self.infoGetChecked(qid) catch |e| return statusFromQueueError(e);
             return QueueStatus.ok;
         }
     };
@@ -243,6 +289,10 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
             active_queues = queueVtable(pool);
         }
 
+        fn setFrameStatus(frame: *tcb_mod.HardwareFrame, status: i32) void {
+            frame.r0 = @bitCast(status);
+        }
+
         fn onSvc(svc_num: u8, frame: *tcb_mod.HardwareFrame) void {
             const mgr = active_mgr orelse return;
             const k = mgr.kernel;
@@ -254,95 +304,94 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                 },
                 @backingInt(arch_mod.SvcNumber.module_syscall) => {
                     const kind = std.enums.fromInt(SyscallKind, frame.r0) orelse {
-                        frame.r0 = @bitCast(@as(i32, -1));
+                        setFrameStatus(frame, SyscallStatus.invalid_syscall);
                         return;
                     };
                     if (kind == .app_request) {
                         const tcb = k.tcbConst(tid) catch {
-                            frame.r0 = @bitCast(@as(i32, -1));
+                            setFrameStatus(frame, SyscallStatus.invalid_syscall);
                             return;
                         };
                         if (tcb.privilege == .unprivileged) {
                             if (tcb.module_id >= cfg.max_modules or !mgr.modules[tcb.module_id].active) {
-                                frame.r0 = @bitCast(@as(i32, -2));
+                                setFrameStatus(frame, SyscallStatus.invalid_module);
                                 return;
                             }
                             const mod = &mgr.modules[tcb.module_id];
                             mod.grants.checkUserSpan(frame.r1, @sizeOf(AppRequestFrame), false) catch {
                                 mgr.denied_syscall_count += 1;
-                                frame.r0 = @bitCast(@as(i32, -3));
+                                setFrameStatus(frame, SyscallStatus.invalid_arg);
                                 return;
                             };
                         }
                         if (frame.r1 == 0 or (frame.r1 % @alignOf(AppRequestFrame)) != 0) {
-                            frame.r0 = @bitCast(@as(i32, -3));
+                            setFrameStatus(frame, SyscallStatus.invalid_arg);
                             return;
                         }
                         var req: AppRequestFrame = undefined;
                         const req_bytes: [*]const u8 = @ptrFromInt(frame.r1);
                         @memcpy(std.mem.asBytes(&req), req_bytes[0..@sizeOf(AppRequestFrame)]);
                         const handler = mgr.app_request_handler orelse {
-                            frame.r0 = @bitCast(@as(i32, -6));
+                            setFrameStatus(frame, SyscallStatus.not_supported);
                             return;
                         };
-                        const rc = handler(tcb.module_id, req.request, req.arg0, req.arg1, req.arg2);
-                        frame.r0 = @bitCast(rc);
+                        setFrameStatus(frame, handler(tcb.module_id, req.request, req.arg0, req.arg1, req.arg2));
                         return;
                     }
                     const res = mgr.dispatchSyscall(tid, kind, frame.r1, frame.r2, frame.r3);
                     if (res.status < 0) {
-                        frame.r0 = @bitCast(res.status);
+                        setFrameStatus(frame, res.status);
                         return;
                     }
                     switch (kind) {
                         .queue_create => {
                             const qt = active_queues orelse {
-                                frame.r0 = @bitCast(@as(i32, -6));
+                                setFrameStatus(frame, SyscallStatus.not_supported);
                                 return;
                             };
-                            frame.r0 = @bitCast(qt.create(qt.ctx, frame.r1));
+                            setFrameStatus(frame, qt.create(qt.ctx, frame.r1));
                         },
                         .queue_send => {
                             const qt = active_queues orelse {
-                                frame.r0 = @bitCast(@as(i32, -6));
+                                setFrameStatus(frame, SyscallStatus.not_supported);
                                 return;
                             };
                             if (frame.r2 == 0 or frame.r3 == 0) {
-                                frame.r0 = @bitCast(@as(i32, -3));
+                                setFrameStatus(frame, SyscallStatus.invalid_arg);
                                 return;
                             }
                             const src: [*]const u8 = @ptrFromInt(frame.r2);
-                            frame.r0 = @bitCast(qt.send(qt.ctx, frame.r1, src[0..frame.r3]));
+                            setFrameStatus(frame, qt.send(qt.ctx, frame.r1, src[0..frame.r3]));
                         },
                         .queue_recv => {
                             const qt = active_queues orelse {
-                                frame.r0 = @bitCast(@as(i32, -6));
+                                setFrameStatus(frame, SyscallStatus.not_supported);
                                 return;
                             };
                             if (frame.r2 == 0 or frame.r3 == 0) {
-                                frame.r0 = @bitCast(@as(i32, -3));
+                                setFrameStatus(frame, SyscallStatus.invalid_arg);
                                 return;
                             }
                             const dst: [*]u8 = @ptrFromInt(frame.r2);
-                            frame.r0 = @bitCast(qt.receive(qt.ctx, frame.r1, dst[0..frame.r3]));
+                            setFrameStatus(frame, qt.receive(qt.ctx, frame.r1, dst[0..frame.r3]));
                         },
                         .queue_info => {
                             const qt = active_queues orelse {
-                                frame.r0 = @bitCast(@as(i32, -6));
+                                setFrameStatus(frame, SyscallStatus.not_supported);
                                 return;
                             };
                             if (frame.r2 == 0 or (frame.r2 % @alignOf(QueueInfo)) != 0) {
-                                frame.r0 = @bitCast(@as(i32, -3));
+                                setFrameStatus(frame, SyscallStatus.invalid_arg);
                                 return;
                             }
                             var local_info: QueueInfo = .{};
                             const rc = qt.info_get(qt.ctx, frame.r1, &local_info);
                             const out_bytes: [*]u8 = @ptrFromInt(frame.r2);
                             @memcpy(out_bytes[0..@sizeOf(QueueInfo)], std.mem.asBytes(&local_info));
-                            frame.r0 = @bitCast(rc);
+                            setFrameStatus(frame, rc);
                         },
                         else => {
-                            frame.r0 = if (kind == .ticks and res.status == 0) res.value else @bitCast(res.status);
+                            frame.r0 = if (kind == .ticks and res.status == SyscallStatus.ok) res.value else @bitCast(res.status);
                         },
                     }
                 },
@@ -435,3 +484,33 @@ pub const client = struct {
         return syscall(.queue_info, qid, @intFromPtr(info), 0);
     }
 };
+
+test "IpcQueuePool typed error APIs and status mapping" {
+    var pool = IpcQueuePool(2, 8, 2).init();
+    try std.testing.expectError(error.InvalidMessageSize, pool.createChecked(0));
+    try std.testing.expectError(error.InvalidMessageSize, pool.createChecked(9));
+
+    const q0 = try pool.createChecked(4);
+    const q1 = try pool.createChecked(4);
+    try std.testing.expectEqual(@as(u32, 0), q0);
+    try std.testing.expectEqual(@as(u32, 1), q1);
+    try std.testing.expectError(error.PoolFull, pool.createChecked(4));
+
+    var rx: [4]u8 = @splat(0);
+    try std.testing.expectError(error.QueueEmpty, pool.receiveChecked(q0, &rx));
+    try std.testing.expectError(error.InvalidQueue, pool.infoGetChecked(9));
+
+    try pool.sendChecked(q0, "abcd");
+    try pool.sendChecked(q0, "efgh");
+    try std.testing.expectError(error.QueueFull, pool.sendChecked(q0, "ijkl"));
+
+    const info = try pool.infoGetChecked(q0);
+    try std.testing.expectEqual(@as(u32, 2), info.enqueued);
+    try std.testing.expectEqual(@as(u32, 0), info.available);
+
+    try pool.receiveChecked(q0, &rx);
+    try std.testing.expectEqualStrings("abcd", &rx);
+    try std.testing.expectEqual(QueueStatus.empty, statusFromQueueError(error.QueueEmpty));
+    try std.testing.expectEqual(QueueStatus.full, statusFromQueueError(error.QueueFull));
+    try std.testing.expectEqual(QueueStatus.err, statusFromQueueError(error.InvalidQueue));
+}

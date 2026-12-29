@@ -331,13 +331,13 @@ test "kernel binding handles large host pointer handles without intCast panic" {
         fn sendFn(ctx: *anyopaque, qid: u32, _: [*]const u8, _: u32) i32 {
             const self: *@This() = @ptrCast(@alignCast(ctx));
             self.last_qid = qid;
-            return -1;
+            return tx.ReturnCode.failed;
         }
         fn recvFn(_: *anyopaque, _: u32, _: [*]u8, _: u32) i32 {
-            return -1;
+            return tx.ReturnCode.failed;
         }
         fn infoFn(_: *anyopaque, _: u32, _: *u32, _: *u32) i32 {
-            return -1;
+            return tx.ReturnCode.failed;
         }
     };
     var stub: Stub = .{};
@@ -352,10 +352,21 @@ test "kernel binding handles large host pointer handles without intCast panic" {
 
     var dummy: u64 = 0;
     const status = rtos_rpc.kernel.api.send(&dummy, &dummy, rtos_rpc.Wait.none);
-    try testing.expectEqual(@as(rtos_rpc.api.Uint, 0xFF), status);
+    try testing.expectEqual(rtos_rpc.Status.failure, status);
     if (@sizeOf(usize) > 4 and @intFromPtr(&dummy) > std.math.maxInt(u32)) {
         try testing.expectEqual(std.math.maxInt(u32), stub.last_qid);
     }
+}
+
+test "api.decodeReturnCode and statusFromReturnCode map all status cases" {
+    try tx.decodeReturnCode(tx.ReturnCode.ok);
+    try testing.expectError(error.QueueEmpty, tx.decodeReturnCode(tx.ReturnCode.queue_empty));
+    try testing.expectError(error.QueueFull, tx.decodeReturnCode(tx.ReturnCode.queue_full));
+    try testing.expectError(error.Failed, tx.decodeReturnCode(tx.ReturnCode.failed));
+    try testing.expectEqual(tx.Status.success, tx.statusFromReturnCode(tx.ReturnCode.ok));
+    try testing.expectEqual(tx.Status.queue_empty, tx.statusFromReturnCode(tx.ReturnCode.queue_empty));
+    try testing.expectEqual(tx.Status.queue_full, tx.statusFromReturnCode(tx.ReturnCode.queue_full));
+    try testing.expectEqual(tx.Status.failure, tx.statusFromReturnCode(tx.ReturnCode.failed));
 }
 
 const testing = std.testing;

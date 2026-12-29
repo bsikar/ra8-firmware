@@ -8,10 +8,11 @@ const tick = @import("time_tick");
 const cpu = @import("time_cpu");
 const delay = @import("time_delay");
 const hooks = @import("time_hooks");
+const core_err = @import("err");
 
 pub const err = struct {
-    pub const ok: u16 = 0;
-    pub const invalid_arg: u16 = 0x103;
+    pub const ok: u16 = core_err.ok;
+    pub const invalid_arg: u16 = core_err.invalid_arg;
 };
 
 pub var dwt_read_hook: ?*const fn () u32 = null;

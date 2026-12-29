@@ -20,6 +20,17 @@ const boot_internal = @import("internal/boot/region.zig");
 const canary_internal = @import("internal/infrastructure/canary.zig");
 const heap_sbrk = @import("internal/heap/sbrk.zig");
 
+const err_code = struct {
+    pub const ok: u16 = 0;
+    pub const invalid_arg: u16 = 0x103;
+    pub const gpio_conflict: u16 = 0x205;
+    pub const gpio_invalid_port: u16 = 0x206;
+    pub const gpio_invalid_pin: u16 = 0x207;
+    pub const validation_failed: u32 = 0x501;
+    pub const null_ptr: u16 = 0x504;
+    pub const canary_corrupt: u16 = 0x506;
+};
+
 pub const log = struct {
     pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
@@ -90,36 +101,68 @@ pub const log = struct {
         writeSlice("\r\n");
     }
 
+    pub fn logError(tag: []const u8, message: []const u8) void {
+        emitPlainSlice(level.err, tag, message);
+    }
+
+    pub fn logWarn(tag: []const u8, message: []const u8) void {
+        emitPlainSlice(level.warn, tag, message);
+    }
+
+    pub fn logInfo(tag: []const u8, message: []const u8) void {
+        emitPlainSlice(level.info, tag, message);
+    }
+
+    pub fn logDebug(tag: []const u8, message: []const u8) void {
+        emitPlainSlice(level.debug, tag, message);
+    }
+
+    pub fn logErrorVal(tag: []const u8, message: []const u8, value: u32) void {
+        emitUnsignedSlice(level.err, tag, message, value);
+    }
+
+    pub fn logWarnVal(tag: []const u8, message: []const u8, value: u32) void {
+        emitUnsignedSlice(level.warn, tag, message, value);
+    }
+
+    pub fn logInfoVal(tag: []const u8, message: []const u8, value: u32) void {
+        emitUnsignedSlice(level.info, tag, message, value);
+    }
+
+    pub fn logDebugVal(tag: []const u8, message: []const u8, value: i32) void {
+        emitSignedSlice(level.debug, tag, message, value);
+    }
+
     pub fn emitError(tag: [*:0]const u8, message: [*:0]const u8) void {
-        emitPlainSlice(level.err, std.mem.span(tag), std.mem.span(message));
+        logError(std.mem.span(tag), std.mem.span(message));
     }
 
     pub fn emitWarn(tag: [*:0]const u8, message: [*:0]const u8) void {
-        emitPlainSlice(level.warn, std.mem.span(tag), std.mem.span(message));
+        logWarn(std.mem.span(tag), std.mem.span(message));
     }
 
     pub fn emitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
-        emitPlainSlice(level.info, std.mem.span(tag), std.mem.span(message));
+        logInfo(std.mem.span(tag), std.mem.span(message));
     }
 
     pub fn emitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
-        emitPlainSlice(level.debug, std.mem.span(tag), std.mem.span(message));
+        logDebug(std.mem.span(tag), std.mem.span(message));
     }
 
     pub fn emitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-        emitUnsignedSlice(level.err, std.mem.span(tag), std.mem.span(message), value);
+        logErrorVal(std.mem.span(tag), std.mem.span(message), value);
     }
 
     pub fn emitWarnVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-        emitUnsignedSlice(level.warn, std.mem.span(tag), std.mem.span(message), value);
+        logWarnVal(std.mem.span(tag), std.mem.span(message), value);
     }
 
     pub fn emitInfoVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-        emitUnsignedSlice(level.info, std.mem.span(tag), std.mem.span(message), value);
+        logInfoVal(std.mem.span(tag), std.mem.span(message), value);
     }
 
     pub fn emitDebugVal(tag: [*:0]const u8, message: [*:0]const u8, value: i32) void {
-        emitSignedSlice(level.debug, std.mem.span(tag), std.mem.span(message), value);
+        logDebugVal(std.mem.span(tag), std.mem.span(message), value);
     }
 };
 
@@ -147,13 +190,12 @@ pub const time = struct {
     const demcr_trcena: u32 = 1 << 24;
     const dwt_cyccntena: u32 = 1 << 0;
 
-    const err_ok: u16 = 0;
-    const err_invalid_arg: u16 = 0x103;
-    const err_systick_invalid_reload: i32 = -1;
+    const systick_ok: i32 = 0;
+    const systick_invalid_reload: i32 = -1;
     const clock_source_cpu: u8 = 1;
     const max_reload: u32 = 0x00FF_FFFF;
 
-    const tag: [*:0]const u8 = "time";
+    const tag: []const u8 = "time";
 
     var hw_hooks: HwHooks = .{};
     var rtos_tick_hook: ?TickHookFn = null;
@@ -180,8 +222,8 @@ pub const time = struct {
     }
 
     fn defaultSystickConfigure(reload: u32, src: u8, tick_irq: bool) i32 {
-        if (reload == 0 or reload > max_reload) return err_systick_invalid_reload;
-        if (!on_arm_target) return 0;
+        if (reload == 0 or reload > max_reload) return systick_invalid_reload;
+        if (!on_arm_target) return systick_ok;
         mmio(syst_csr).* = 0;
         mmio(syst_rvr).* = reload;
         mmio(syst_cvr).* = 0;
@@ -189,7 +231,7 @@ pub const time = struct {
         if (tick_irq) csr |= csr_tickint;
         if (src == clock_source_cpu) csr |= csr_clksource;
         mmio(syst_csr).* = csr;
-        return 0;
+        return systick_ok;
     }
 
     fn defaultDwtEnable() void {
@@ -206,9 +248,9 @@ pub const time = struct {
     fn arm(reload: u32) ?u16 {
         if (!time_cpu.on_target) return null;
         const code = hw_hooks.systickConfigure(reload, clock_source_cpu, true);
-        if (code != err_ok) {
-            log.emitError(tag, "systick configure failed");
-            return if (code > 0 and code <= 0xFFFF) @intCast(code) else err_invalid_arg;
+        if (code != systick_ok) {
+            log.logError(tag, "systick configure failed");
+            return if (code > 0 and code <= 0xFFFF) @intCast(code) else err_code.invalid_arg;
         }
         hw_hooks.dwtEnable();
         return null;
@@ -217,19 +259,19 @@ pub const time = struct {
     pub fn init(cpu_hz: u32) u16 {
         const reload = time_reload.reloadFor(cpu_hz) catch |e| switch (e) {
             error.ZeroClock => {
-                log.emitError(tag, "cpu_hz must be non-zero");
-                return err_invalid_arg;
+                log.logError(tag, "cpu_hz must be non-zero");
+                return err_code.invalid_arg;
             },
             error.ClockTooLow => {
-                log.emitError(tag, "cpu_hz too low for 1kHz tick");
-                return err_invalid_arg;
+                log.logError(tag, "cpu_hz too low for 1kHz tick");
+                return err_code.invalid_arg;
             },
         };
         if (arm(reload)) |code| return code;
         time_tick.setCyclesPerMs(time_reload.cyclesPerMs(cpu_hz));
         time_tick.reset();
-        log.emitInfoVal(tag, "systick reload", reload);
-        return err_ok;
+        log.logInfoVal(tag, "systick reload", reload);
+        return err_code.ok;
     }
 
     pub fn ms() u32 {
@@ -271,20 +313,41 @@ pub const time = struct {
 pub const fatal = struct {
     pub const HookFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8, code: u32) noreturn;
 
-    const err_label: [*:0]const u8 = "err=";
+    const err_label: []const u8 = "err=";
     var fatal_hook: ?HookFn = null;
 
     pub fn setHook(hook: ?HookFn) void {
         fatal_hook = hook;
     }
 
-    pub fn fatalError(tag: [*:0]const u8, message: [*:0]const u8, code: u32) noreturn {
-        if (fatal_hook) |cb| cb(tag, message, code);
+    fn copyToZBuf(buf: []u8, text: []const u8) [*:0]const u8 {
+        const cap = buf.len - 1;
+        const n = @min(text.len, cap);
+        @memcpy(buf[0..n], text[0..n]);
+        buf[n] = 0;
+        return @ptrCast(buf.ptr);
+    }
+
+    fn haltWithLog(tag: []const u8, message: []const u8, code: u32) noreturn {
         err_fatal.maskInterrupts();
-        log.emitError(tag, message);
-        log.emitErrorVal(tag, err_label, code);
+        log.logError(tag, message);
+        log.logErrorVal(tag, err_label, code);
         err_fatal.breakpoint();
         err_fatal.park();
+    }
+
+    pub fn fatalErrorSlice(tag: []const u8, message: []const u8, code: u32) noreturn {
+        if (fatal_hook) |cb| {
+            var tag_buf: [64]u8 = undefined;
+            var msg_buf: [192]u8 = undefined;
+            cb(copyToZBuf(&tag_buf, tag), copyToZBuf(&msg_buf, message), code);
+        }
+        haltWithLog(tag, message, code);
+    }
+
+    pub fn fatalError(tag: [*:0]const u8, message: [*:0]const u8, code: u32) noreturn {
+        if (fatal_hook) |cb| cb(tag, message, code);
+        haltWithLog(std.mem.span(tag), std.mem.span(message), code);
     }
 };
 
@@ -296,7 +359,11 @@ pub const error_sink = struct {
 
     fn reportCallback(ctx: ?*anyopaque, tag: ?[*:0]const u8, msg: ?[*:0]const u8, code: u16) void {
         _ = ctx;
-        log.emitErrorVal(err_sink_policy.tagOr(tag), err_sink_policy.messageOr(msg), code);
+        log.logErrorVal(
+            std.mem.span(err_sink_policy.tagOr(tag)),
+            std.mem.span(err_sink_policy.messageOr(msg)),
+            code,
+        );
     }
 
     pub const log_sink: Interface = .{
@@ -330,41 +397,33 @@ pub const time_interface = struct {
 };
 
 pub const pin_validator = struct {
-    const err = struct {
-        pub const ok: u16 = 0;
-        pub const gpio_conflict: u16 = 0x205;
-        pub const gpio_invalid_port: u16 = 0x206;
-        pub const gpio_invalid_pin: u16 = 0x207;
-        pub const null_ptr: u16 = 0x504;
-    };
-
-    const tag: [*:0]const u8 = "PINVAL";
+    const tag: []const u8 = "PINVAL";
     var state: pin_registry.Registry = .{};
 
     fn errorFor(e: pin_registry.IndexError) u16 {
         return switch (e) {
-            error.InvalidPort => err.gpio_invalid_port,
-            error.InvalidPin => err.gpio_invalid_pin,
+            error.InvalidPort => err_code.gpio_invalid_port,
+            error.InvalidPin => err_code.gpio_invalid_pin,
         };
     }
 
     pub fn claim(pin: u16, owner: ?*const anyopaque) u16 {
         const held = owner orelse {
-            log.emitError(tag, "owner must not be nullptr");
-            return err.null_ptr;
+            log.logError(tag, "owner must not be nullptr");
+            return err_code.null_ptr;
         };
         const slot = pin_registry.slotOf(pin) catch |e| return errorFor(e);
         state.claim(slot, held) catch {
-            log.emitError(tag, "pin already claimed");
-            return err.gpio_conflict;
+            log.logError(tag, "pin already claimed");
+            return err_code.gpio_conflict;
         };
-        return err.ok;
+        return err_code.ok;
     }
 
     pub fn release(pin: u16) u16 {
         const slot = pin_registry.slotOf(pin) catch |e| return errorFor(e);
         state.release(slot);
-        return err.ok;
+        return err_code.ok;
     }
 
     pub fn isClaimed(pin: u16) bool {
@@ -378,37 +437,30 @@ pub const pin_validator = struct {
 };
 
 pub const boot_region = struct {
-    const err = struct {
-        pub const ok: u16 = 0;
-        pub const invalid_arg: u16 = 0x103;
-        pub const null_ptr: u16 = 0x504;
-        pub const validation_failed: u32 = 0x501;
-    };
-
-    const tag: [*:0]const u8 = "boot_region";
+    const tag: []const u8 = "boot_region";
 
     pub fn zeroRegion(start: ?*anyopaque, end: ?*const anyopaque) u16 {
         const first = start orelse {
-            log.emitError(tag, "start must not be nullptr");
-            return err.null_ptr;
+            log.logError(tag, "start must not be nullptr");
+            return err_code.null_ptr;
         };
         const last = end orelse {
-            log.emitError(tag, "end must not be nullptr");
-            return err.null_ptr;
+            log.logError(tag, "end must not be nullptr");
+            return err_code.null_ptr;
         };
         const bytes = boot_internal.spanLength(@intFromPtr(first), @intFromPtr(last)) orelse {
-            log.emitError(tag, "zero_region: end precedes start");
-            return err.invalid_arg;
+            log.logError(tag, "zero_region: end precedes start");
+            return err_code.invalid_arg;
         };
         const base: [*]u8 = @ptrCast(first);
         boot_internal.zero(base[0..bytes]);
-        return err.ok;
+        return err_code.ok;
     }
 
     pub fn zeroSdramBss() u16 {
         const section = boot_internal.sdramSection();
         boot_internal.zero(section);
-        return err.ok;
+        return err_code.ok;
     }
 
     pub fn testSdramWindow(out_bytes: ?*usize) [*]u8 {
@@ -416,7 +468,7 @@ pub const boot_region = struct {
             @compileError("boot_region.testSdramWindow is off-target only");
         }
         const out = out_bytes orelse
-            fatal.fatalError("ASSERT", "out_bytes must not be nullptr", err.validation_failed);
+            fatal.fatalError("ASSERT", "out_bytes must not be nullptr", err_code.validation_failed);
         const window = boot_internal.sdramSection();
         out.* = window.len;
         return window.ptr;
@@ -424,19 +476,17 @@ pub const boot_region = struct {
 };
 
 pub const infrastructure = struct {
-    const err_ok: u16 = 0;
-    const err_corrupt: u16 = 0x506;
-    const tag: [*:0]const u8 = "INFRA";
+    const tag: []const u8 = "INFRA";
 
     pub fn init() void {
         log.init();
         pin_validator.reset();
         canary_internal.seed();
-        log.emitInfo(tag, "infrastructure initialized");
+        log.logInfo(tag, "infrastructure initialized");
     }
 
     pub fn stackCanaryCheck() u16 {
-        return if (canary_internal.intact()) err_ok else err_corrupt;
+        return if (canary_internal.intact()) err_code.ok else err_code.canary_corrupt;
     }
 };
 

@@ -38,7 +38,48 @@ pub const Status = struct {
     pub const success: Uint = 0x00;
     pub const queue_empty: Uint = 0x0A;
     pub const queue_full: Uint = 0x0B;
+    pub const failure: Uint = 0xFF;
 };
+
+/// Signed `i32` return codes spoken by `fw_rtos` queue adapters and `SVC #2`.
+pub const ReturnCode = struct {
+    pub const ok: i32 = 0;
+    pub const queue_empty: i32 = @intCast(Status.queue_empty);
+    pub const queue_full: i32 = @intCast(Status.queue_full);
+    pub const failed: i32 = -1;
+};
+
+/// Typed error set for `fw_rtos` queue adapter and `SVC #2` results.
+pub const QueueStatusError = error{
+    QueueEmpty,
+    QueueFull,
+    Failed,
+};
+
+/// Decode a signed `fw_rtos` queue return code into a typed Zig error union.
+pub fn decodeReturnCode(rc: i32) QueueStatusError!void {
+    return switch (rc) {
+        ReturnCode.ok => {},
+        ReturnCode.queue_empty => error.QueueEmpty,
+        ReturnCode.queue_full => error.QueueFull,
+        else => error.Failed,
+    };
+}
+
+/// Map a `QueueStatusError` back to the `_tx_queue_*` wire `Status` value.
+pub fn statusFromError(err: QueueStatusError) Uint {
+    return switch (err) {
+        error.QueueEmpty => Status.queue_empty,
+        error.QueueFull => Status.queue_full,
+        error.Failed => Status.failure,
+    };
+}
+
+/// Translate a signed `fw_rtos` return code to the `_tx_queue_*` wire `Status`.
+pub fn statusFromReturnCode(rc: i32) Uint {
+    decodeReturnCode(rc) catch |err| return statusFromError(err);
+    return Status.success;
+}
 
 pub const Wait = struct {
     /// `TX_NO_WAIT`: return at once instead of suspending the caller.

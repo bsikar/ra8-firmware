@@ -17,6 +17,7 @@
 //! migrates external libraries and test fixtures off link-time interposition.
 
 const runtime = @import("core_runtime.zig");
+const log_fmt = @import("internal/log/format.zig");
 
 /// Severity level for `Logger` records.
 pub const Level = enum(u8) {
@@ -35,44 +36,6 @@ pub const Level = enum(u8) {
         };
     }
 };
-
-fn formatUnsigned(buf: *[10]u8, value: u32) []const u8 {
-    if (value == 0) {
-        buf[0] = '0';
-        return buf[0..1];
-    }
-    var rest = value;
-    var first: usize = buf.len;
-    while (rest != 0) {
-        first -= 1;
-        buf[first] = '0' + @as(u8, @intCast(rest % 10));
-        rest /= 10;
-    }
-    return buf[first..];
-}
-
-fn formatSigned(buf: *[11]u8, value: i32) []const u8 {
-    if (value >= 0) {
-        var digits: [10]u8 = undefined;
-        const written = formatUnsigned(&digits, @intCast(value));
-        @memcpy(buf[0..written.len], written);
-        return buf[0..written.len];
-    }
-    buf[0] = '-';
-    var digits: [10]u8 = undefined;
-    const magnitude: u32 = @intCast(-@as(i64, value));
-    const written = formatUnsigned(&digits, magnitude);
-    @memcpy(buf[1 .. 1 + written.len], written);
-    return buf[0 .. 1 + written.len];
-}
-
-fn copyToZBuf(buf: []u8, text: []const u8) [*:0]const u8 {
-    const cap = buf.len - 1;
-    const n = @min(text.len, cap);
-    @memcpy(buf[0..n], text[0..n]);
-    buf[n] = 0;
-    return @ptrCast(buf.ptr);
-}
 
 /// Injectable logging interface (vtable + comptime adapters).
 pub const Logger = struct {
@@ -111,8 +74,8 @@ pub const Logger = struct {
             cb(self.ctx, level, tag, message, value);
             return;
         }
-        var digits: [10]u8 = undefined;
-        const num = formatUnsigned(&digits, value);
+        var digits: [log_fmt.limits.u32_digits]u8 = undefined;
+        const num = log_fmt.unsigned(&digits, value);
         var line_buf: [128]u8 = undefined;
         const max_msg = line_buf.len - 1 - num.len;
         const msg_len = @min(message.len, max_msg);
@@ -127,8 +90,8 @@ pub const Logger = struct {
             cb(self.ctx, level, tag, message, value);
             return;
         }
-        var chars: [11]u8 = undefined;
-        const num = formatSigned(&chars, value);
+        var chars: [log_fmt.limits.i32_chars]u8 = undefined;
+        const num = log_fmt.signed(&chars, value);
         var line_buf: [128]u8 = undefined;
         const max_msg = line_buf.len - 1 - num.len;
         const msg_len = @min(message.len, max_msg);
@@ -264,16 +227,16 @@ pub const ByteSinkLogger = struct {
     pub fn emitUnsigned(self: *ByteSinkLogger, level: Level, tag: []const u8, message: []const u8, value: u32) void {
         self.writePrefix(level, tag, message);
         self.put_byte(self.ctx, '=');
-        var digits: [10]u8 = undefined;
-        self.putAll(formatUnsigned(&digits, value));
+        var digits: [log_fmt.limits.u32_digits]u8 = undefined;
+        self.putAll(log_fmt.unsigned(&digits, value));
         self.writeEol();
     }
 
     pub fn emitSigned(self: *ByteSinkLogger, level: Level, tag: []const u8, message: []const u8, value: i32) void {
         self.writePrefix(level, tag, message);
         self.put_byte(self.ctx, '=');
-        var chars: [11]u8 = undefined;
-        self.putAll(formatSigned(&chars, value));
+        var chars: [log_fmt.limits.i32_chars]u8 = undefined;
+        self.putAll(log_fmt.signed(&chars, value));
         self.writeEol();
     }
 
@@ -456,9 +419,7 @@ pub const Assert = struct {
     pub fn fatalCompat() Assert {
         const Bridge = struct {
             fn failFn(_: ?*anyopaque, tag: []const u8, message: []const u8, code: u32) noreturn {
-                var tag_buf: [64]u8 = undefined;
-                var msg_buf: [192]u8 = undefined;
-                runtime.fatal.fatalError(copyToZBuf(&tag_buf, tag), copyToZBuf(&msg_buf, message), code);
+                runtime.fatal.fatalErrorSlice(tag, message, code);
             }
 
             fn reportFn(_: ?*anyopaque, tag: []const u8, message: []const u8, code: u16) void {
