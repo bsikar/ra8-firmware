@@ -93,10 +93,10 @@ fn runKeygen(
 
     var kp = try dfu.pem.generateKeypair(io);
     defer std.crypto.secureZero(u8, &kp.scalar);
-    const priv_pem = try dfu.pem.encodeSec1Pem(alloc, &kp.scalar);
-    defer std.crypto.secureZero(u8, priv_pem);
+    const secret_pem = try dfu.pem.encodeSec1Pem(alloc, &kp.scalar);
+    defer std.crypto.secureZero(u8, secret_pem);
 
-    writeFileMode(io, cwd, key_path, priv_pem, secret_mode, force) catch |e| {
+    writeFileMode(io, cwd, key_path, secret_pem, secret_mode, force) catch |e| {
         try err_w.print("keygen: failed writing private key {s}: {s}\n", .{ key_path, @errorName(e) });
         try err_w.flush();
         return 1;
@@ -354,13 +354,13 @@ fn runDecrypt(
         try err_w.flush();
         return 1;
     };
-    const priv_raw = readArgFile(io, cwd, alloc, priv_path) catch |e| {
+    const secret_raw = readArgFile(io, cwd, alloc, priv_path) catch |e| {
         try err_w.print("decrypt: failed reading --priv-pem {s}: {s}\n", .{ priv_path, @errorName(e) });
         try err_w.flush();
         return 1;
     };
-    defer std.crypto.secureZero(u8, priv_raw);
-    var priv32 = dfu.pem.decodePrivScalar32(alloc, priv_raw) catch |e| {
+    defer std.crypto.secureZero(u8, secret_raw);
+    var priv32 = dfu.pem.decodePrivScalar32(alloc, secret_raw) catch |e| {
         try err_w.print("decrypt: invalid private key {s}: {s}\n", .{ priv_path, @errorName(e) });
         try err_w.flush();
         return 1;
