@@ -12,19 +12,14 @@ const tag = "SPI_B";
 
 var rx_ctx: [dma.channel_count]dma.RxCtx = @splat(.{});
 
-inline fn ra8_dma_request(_p0: *const dma.Request, _p1: *u8) u16 {
-    const target = @import("../dma.zig").ra8_dma_request;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-const ra8_cache_dcache_clean_by_addr = @import("cache.zig").ra8_cache_dcache_clean_by_addr;
+const ra8_dma_request = @import("../dma.zig").ra8_dma_request;
 
 const Hw = struct {
-    pub fn dcacheLineBytes(_: Hw) u32 {
-        return hw_cache.dcacheLineBytes();
-    }
     pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
-        return ra8_cache_dcache_clean_by_addr(addr, size);
+        return hw_cache.dcacheCleanByAddr(addr, size);
+    }
+    pub fn dcacheCleanInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return hw_cache.dcacheCleanInvalidateByAddr(addr, size);
     }
     pub fn dcacheInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
         return hw_cache.dcacheInvalidateByAddr(addr, size);

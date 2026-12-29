@@ -191,13 +191,15 @@ pub fn ldoStandby(hw: anytype, c: LdoCfg) u16 {
     return codes.ok;
 }
 
-/// Protected write under CGC PRCR unlock: open PRC0, RMW, lock all.
+/// Protected write under CGC PRCR unlock: open PRC0 while preserving other
+/// PRCR unlock bits (such as PRC1), RMW the clock stop bit, then restore PRCR.
 pub fn clockStop(hw: anytype, clock: u8, stop: bool) void {
     const a = sysc + off.clock[clock];
-    hw.write16(sysc + off.prcr, prcr_key | prcr_prc0);
+    const prev = hw.read16(sysc + off.prcr) & 0x00FF;
+    hw.write16(sysc + off.prcr, prcr_key | prev | prcr_prc0);
     const v = hw.read8(a);
     hw.write8(a, if (stop) v | 0x01 else v & ~@as(u8, 0x01));
-    hw.write16(sysc + off.prcr, prcr_key);
+    hw.write16(sysc + off.prcr, prcr_key | prev);
 }
 
 pub fn clockStopped(hw: anytype, clock: u8) bool {
@@ -386,7 +388,7 @@ test "LDO standby refuses OPCM != 0 and merges SKEEP otherwise" {
     });
 }
 
-test "clock stop opens PRC0, flips STOP, then locks all" {
+test "clock stop opens PRC0, flips STOP, then restores prior PRCR bits" {
     var f = Fake{};
     f.set(sysc + 0x400, 0x80);
     lpm.clockStop(&f, 2, true);
@@ -401,6 +403,27 @@ test "clock stop opens PRC0, flips STOP, then locks all" {
         .{ .addr = sysc + off.prcr, .val = 0xA500 },
     });
     try std.testing.expectEqualSlices(usize, &.{ 0x038, 0x036, 0x400, 0x032, 0xC00 }, &off.clock);
+}
+
+test "clock stop preserves caller-held PRC1 and other PRCR bits" {
+    var f = Fake{};
+    f.set(sysc + off.prcr, 0xFF02); // PRC1 unlocked, noisy upper byte
+    f.set(sysc + 0x038, 0x00);
+    lpm.clockStop(&f, 0, true);
+    try f.expectLog(&.{
+        .{ .addr = sysc + off.prcr, .val = 0xA503 },
+        .{ .addr = sysc + 0x038, .val = 0x01 },
+        .{ .addr = sysc + off.prcr, .val = 0xA502 },
+    });
+
+    f.nlog = 0;
+    f.set(sysc + off.prcr, 0x000B); // PRC0, PRC1, PRC3 already unlocked
+    lpm.clockStop(&f, 0, false);
+    try f.expectLog(&.{
+        .{ .addr = sysc + off.prcr, .val = 0xA50B },
+        .{ .addr = sysc + 0x038, .val = 0x00 },
+        .{ .addr = sysc + off.prcr, .val = 0xA50B },
+    });
 }
 
 test "sleep modes arm LPSCR and SLEEPDEEP, then disarm" {

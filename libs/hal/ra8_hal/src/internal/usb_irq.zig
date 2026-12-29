@@ -41,8 +41,9 @@ fn cbSlot(speed: u8) usize {
 
 pub fn attachHandler(table: *HandlerTable, speed: u8, fn_ptr: ?EventFn, ctx: ?*anyopaque) void {
     const slot = cbSlot(speed);
-    table.fns[slot] = fn_ptr;
+    // Write ctx before fn_ptr so enabling a handler never exposes a stale ctx.
     table.ctxs[slot] = ctx;
+    table.fns[slot] = fn_ptr;
 }
 
 pub fn dispatch(ops: anytype, table: *const HandlerTable, speed: u8) void {
@@ -236,6 +237,26 @@ test "dispatch uses race-free W0C ack and invokes per-speed handler" {
     try std.testing.expectEqual(@as(u32, 1), cb_calls);
     try std.testing.expectEqual(@as(u16, 0x1808), cb_mask);
     try std.testing.expectEqual(@as(u16, ~@as(u16, 0x1800)), ops.hs.read16(0x040));
+
+    var tag_val: u32 = 0x1234_5678;
+    const CtxCb = struct {
+        var seen: u32 = 0;
+        fn call(ctx: ?*anyopaque, _: u8, _: u16) void {
+            const p: *u32 = @ptrCast(@alignCast(ctx orelse return));
+            seen = p.*;
+        }
+    };
+    CtxCb.seen = 0;
+    irq.attachHandler(&table, 0, &CtxCb.call, &tag_val);
+    ops.fs.write16(0x040, 0x0400);
+    irq.dispatch(&ops, &table, 0);
+    try std.testing.expectEqual(@as(u32, 0x1234_5678), CtxCb.seen);
+
+    CtxCb.seen = 0;
+    irq.attachHandler(&table, 0, null, null);
+    ops.fs.write16(0x040, 0x0400);
+    irq.dispatch(&ops, &table, 0);
+    try std.testing.expectEqual(@as(u32, 0), CtxCb.seen);
 }
 
 test "hostInit, hostDeinit, hostBusReset, hostSetUact, hostSetupRequest" {

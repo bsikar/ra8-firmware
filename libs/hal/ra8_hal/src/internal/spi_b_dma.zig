@@ -18,7 +18,9 @@ pub const err_ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
 pub const err_null_ptr: u16 = 0x504;
 
-pub const CompleteFn = *const fn (?*anyopaque) void;
+const dma_core = @import("dma.zig");
+
+pub const CompleteFn = dma_core.CompleteFn;
 
 /// Wraps the caller's RX completion so the D-cache is invalidated first and any
 /// cache-maintenance fault is observed before handing the buffer to user code.
@@ -30,18 +32,8 @@ pub const RxCtx = struct {
     last_cache_err: u16 = err_ok,
 };
 
-/// Mirror of ra8_dma_request_t.
-pub const Request = extern struct {
-    src_addr: usize,
-    dst_addr: usize,
-    count: u16,
-    width: u8,
-    src_inc: bool,
-    dst_inc: bool,
-    trigger: u8,
-    on_complete: ?CompleteFn,
-    ctx: ?*anyopaque,
-};
+/// Canonical ra8_dma_request_t shared with internal/dma.zig so layout drift is impossible.
+pub const Request = dma_core.Request;
 
 pub fn argsOk(channel: u8, len: u16) bool {
     return channel < channel_count and len != 0;
@@ -49,12 +41,6 @@ pub fn argsOk(channel: u8, len: u16) bool {
 
 fn spdrAddr(channel: u8) usize {
     return spi0_base + @as(usize, channel) * channel_stride + off_spdr;
-}
-
-/// Round up to a whole number of cache lines; line must be a power of two.
-pub fn roundUp(bytes: u32, line: u32) u32 {
-    if (bytes == 0 or line == 0) return bytes;
-    return (bytes + (line - 1)) & ~(line - 1);
 }
 
 /// Memory -> SPDR, source increments.
@@ -71,8 +57,9 @@ pub fn rxRequest(channel: u8, dst: usize, len: u16, cb: ?CompleteFn, ctx: ?*anyo
 /// suppress the user callback if cache invalidation fails (preventing delivery
 /// of stale/incoherent DMA data).
 pub fn finishRx(hw: anytype, rxc: *RxCtx) void {
-    const bytes = roundUp(rxc.len, hw.dcacheLineBytes());
-    const cache_err = hw.dcacheInvalidate(rxc.buf, bytes);
+    // Pass raw byte length: cache.maintainRange aligns [buf, buf + len) to exact
+    // covering lines without over-invalidating an extra adjacent cache line.
+    const cache_err = hw.dcacheInvalidate(rxc.buf, rxc.len);
     rxc.last_cache_err = cache_err;
     if (cache_err != err_ok) {
         hw.logErrorVal("spi_read_dma: dcache_invalidate", cache_err);
@@ -100,7 +87,7 @@ pub fn writeDma(
         return err_null_ptr;
     };
     if (!argsOk(channel, len)) return err_invalid_arg;
-    const cache_err = hw.dcacheClean(src, roundUp(len, hw.dcacheLineBytes()));
+    const cache_err = hw.dcacheClean(src, len);
     if (cache_err != err_ok) {
         hw.logErrorVal("spi_write_dma: dcache_clean", cache_err);
         return cache_err;
@@ -109,8 +96,9 @@ pub fn writeDma(
     return hw.dmaRequest(&req, out);
 }
 
-/// Clean any dirty lines in the RX buffer before DMA writes to SRAM, then arm
-/// RX DMA with `rx_cb` wrapping user completion.
+/// Clean and invalidate cache lines covering the RX buffer before DMA writes to
+/// SRAM (flushing any unowned neighbor data sharing partial leading/trailing
+/// lines and evicting stale entries), then arm RX DMA with `rx_cb`.
 pub fn readDma(
     hw: anytype,
     rxc: *RxCtx,
@@ -131,9 +119,9 @@ pub fn readDma(
         return err_null_ptr;
     };
     if (!argsOk(channel, len)) return err_invalid_arg;
-    const cache_err = hw.dcacheClean(dst, roundUp(len, hw.dcacheLineBytes()));
+    const cache_err = hw.dcacheCleanInvalidate(dst, len);
     if (cache_err != err_ok) {
-        hw.logErrorVal("spi_read_dma: dcache_clean", cache_err);
+        hw.logErrorVal("spi_read_dma: dcache_clean_invalidate", cache_err);
         return cache_err;
     }
     rxc.* = .{ .buf = dst, .len = len, .user_fn = on_complete, .user_ctx = ctx };
@@ -142,14 +130,17 @@ pub fn readDma(
 }
 
 const std = @import("std");
+const cache_core = @import("cache.zig");
 const dma = @This();
 
-test "Request mirrors ra8_dma_request_t field order" {
+test "Request is canonical dma.Request with matching ra8_dma_request_t layout" {
+    try std.testing.expectEqual(dma_core.Request, dma.Request);
     const p = @sizeOf(usize);
     try std.testing.expectEqual(@as(usize, 2 * p), @offsetOf(dma.Request, "count"));
     try std.testing.expectEqual(@as(usize, 2 * p + 2), @offsetOf(dma.Request, "width"));
-    try std.testing.expectEqual(@as(usize, 2 * p + 5), @offsetOf(dma.Request, "trigger"));
-    try std.testing.expectEqual(std.mem.alignForward(usize, 2 * p + 6, p), @offsetOf(dma.Request, "on_complete"));
+    try std.testing.expectEqual(@as(usize, 2 * p + 6), @offsetOf(dma.Request, "trigger"));
+    try std.testing.expectEqual(std.mem.alignForward(usize, 2 * p + 8, p), @offsetOf(dma.Request, "on_complete"));
+    try std.testing.expectEqual(@as(usize, 4 * p + 8), @sizeOf(dma.Request));
 }
 
 test "argsOk rejects a bad channel and a zero length" {
@@ -163,48 +154,51 @@ test "spdrAddr steps by the channel stride" {
     try std.testing.expectEqual(@as(usize, 0x4035C100), dma.spdrAddr(1));
 }
 
-test "roundUp to whole cache lines" {
-    try std.testing.expectEqual(@as(u32, 0), dma.roundUp(0, 32));
-    try std.testing.expectEqual(@as(u32, 32), dma.roundUp(1, 32));
-    try std.testing.expectEqual(@as(u32, 64), dma.roundUp(33, 32));
-    try std.testing.expectEqual(@as(u32, 7), dma.roundUp(7, 0));
-}
-
 fn noop(_: ?*anyopaque) void {}
 
-test "tx and rx requests point the right way" {
+test "tx and rx requests point the right way and initialize u16 trigger" {
     var byte: u8 = 0;
     const tx = dma.txRequest(1, 0x2000, 16, noop, &byte);
     try std.testing.expectEqual(@as(usize, 0x2000), tx.src_addr);
     try std.testing.expectEqual(@as(usize, 0x4035C100), tx.dst_addr);
     try std.testing.expect(tx.src_inc and !tx.dst_inc);
     try std.testing.expectEqual(@as(u16, 16), tx.count);
+    try std.testing.expectEqual(@as(u16, 0), tx.trigger);
     const rx = dma.rxRequest(0, 0x3000, 8, null, null);
     try std.testing.expectEqual(@as(usize, 0x4035C000), rx.src_addr);
     try std.testing.expectEqual(@as(usize, 0x3000), rx.dst_addr);
     try std.testing.expect(!rx.src_inc and rx.dst_inc);
     try std.testing.expectEqual(dma.width_byte, rx.width);
-    try std.testing.expectEqual(@as(u8, 0), rx.trigger);
+    try std.testing.expectEqual(@as(u16, 0), rx.trigger);
 }
 
 test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
     const FakeHw = struct {
         clean_err: u16 = dma.err_ok,
+        clean_inv_err: u16 = dma.err_ok,
         inv_err: u16 = dma.err_ok,
         dma_calls: usize = 0,
         err_vals: usize = 0,
         last_err_val: u32 = 0,
+        last_clean_addr: usize = 0,
         last_clean_bytes: u32 = 0,
+        last_clean_inv_addr: usize = 0,
+        last_clean_inv_bytes: u32 = 0,
+        last_inv_addr: usize = 0,
         last_inv_bytes: u32 = 0,
 
-        pub fn dcacheLineBytes(_: *@This()) u32 {
-            return 32;
-        }
-        pub fn dcacheClean(self: *@This(), _: ?*const anyopaque, size: u32) u16 {
+        pub fn dcacheClean(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.last_clean_addr = @intFromPtr(addr);
             self.last_clean_bytes = size;
             return self.clean_err;
         }
-        pub fn dcacheInvalidate(self: *@This(), _: ?*const anyopaque, size: u32) u16 {
+        pub fn dcacheCleanInvalidate(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.last_clean_inv_addr = @intFromPtr(addr);
+            self.last_clean_inv_bytes = size;
+            return self.clean_inv_err;
+        }
+        pub fn dcacheInvalidate(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.last_inv_addr = @intFromPtr(addr);
             self.last_inv_bytes = size;
             return self.inv_err;
         }
@@ -226,7 +220,7 @@ test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
         }
     };
 
-    var hw: FakeHw = .{ .clean_err = 0x204 };
+    var hw: FakeHw = .{ .clean_err = 0x204, .clean_inv_err = 0x204 };
     var src = [_]u8{ 1, 2, 3, 4 };
     var dst = [_]u8{ 0, 0, 0, 0 };
     var ch: u8 = 0xFF;
@@ -234,13 +228,14 @@ test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
 
     try std.testing.expectEqual(@as(u16, 0x204), dma.writeDma(&hw, 0, &src, src.len, null, null, &ch));
     try std.testing.expectEqual(@as(usize, 0), hw.dma_calls);
-    try std.testing.expectEqual(@as(u32, 32), hw.last_clean_bytes);
+    try std.testing.expectEqual(@as(u32, src.len), hw.last_clean_bytes);
     try std.testing.expectEqual(@as(u32, 0x204), hw.last_err_val);
 
     try std.testing.expectEqual(@as(u16, 0x204), dma.readDma(&hw, &rxc, 0, &dst, dst.len, UserCb.call, null, noop, &ch));
     try std.testing.expectEqual(@as(usize, 0), hw.dma_calls);
+    try std.testing.expectEqual(@as(u32, dst.len), hw.last_clean_inv_bytes);
 
-    hw.clean_err = dma.err_ok;
+    hw.clean_inv_err = dma.err_ok;
     try std.testing.expectEqual(dma.err_ok, dma.readDma(&hw, &rxc, 0, &dst, dst.len, UserCb.call, null, noop, &ch));
     try std.testing.expectEqual(@as(usize, 1), hw.dma_calls);
 
@@ -248,10 +243,81 @@ test "spi_b_dma checks D-cache clean/invalidate errors and fails closed" {
     hw.inv_err = dma.err_null_ptr;
     dma.finishRx(&hw, &rxc);
     try std.testing.expectEqual(dma.err_null_ptr, rxc.last_cache_err);
+    try std.testing.expectEqual(@as(u32, dst.len), hw.last_inv_bytes);
     try std.testing.expectEqual(@as(usize, 0), UserCb.hits);
 
     hw.inv_err = dma.err_ok;
     dma.finishRx(&hw, &rxc);
     try std.testing.expectEqual(dma.err_ok, rxc.last_cache_err);
     try std.testing.expectEqual(@as(usize, 1), UserCb.hits);
+}
+
+test "unaligned RX and TX buffers do not over-invalidate adjacent cache lines" {
+    const FakeHw = struct {
+        clean_addr: usize = 0,
+        clean_size: u32 = 0,
+        clean_inv_addr: usize = 0,
+        clean_inv_size: u32 = 0,
+        inv_addr: usize = 0,
+        inv_size: u32 = 0,
+
+        pub fn dcacheClean(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.clean_addr = @intFromPtr(addr);
+            self.clean_size = size;
+            return dma.err_ok;
+        }
+        pub fn dcacheCleanInvalidate(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.clean_inv_addr = @intFromPtr(addr);
+            self.clean_inv_size = size;
+            return dma.err_ok;
+        }
+        pub fn dcacheInvalidate(self: *@This(), addr: ?*const anyopaque, size: u32) u16 {
+            self.inv_addr = @intFromPtr(addr);
+            self.inv_size = size;
+            return dma.err_ok;
+        }
+        pub fn dmaRequest(_: *@This(), _: *const dma.Request, out_ch: *u8) u16 {
+            out_ch.* = 0;
+            return dma.err_ok;
+        }
+        pub fn logError(_: *@This(), _: [:0]const u8) void {}
+        pub fn logErrorVal(_: *@This(), _: [:0]const u8, _: u32) void {}
+    };
+
+    var arena: [96]u8 align(32) = @splat(0);
+    const base = @intFromPtr(&arena);
+    var hw: FakeHw = .{};
+    var ch: u8 = 0xFF;
+    var rxc: dma.RxCtx = .{};
+
+    // Unaligned 16-byte buffer at +16 sits entirely within line 0 ([base, base+32)).
+    // Previously roundUp(16, 32) = 32 caused cache.span to also invalidate line 1.
+    const unaligned_one_line: [*]u8 = arena[16..32].ptr;
+    try std.testing.expectEqual(dma.err_ok, dma.readDma(&hw, &rxc, 0, unaligned_one_line, 16, null, null, noop, &ch));
+    const pre_span = cache_core.span(hw.clean_inv_addr, hw.clean_inv_size, 32);
+    try std.testing.expectEqual(base, pre_span.start);
+    try std.testing.expectEqual(@as(u32, 1), pre_span.lines);
+
+    dma.finishRx(&hw, &rxc);
+    const post_span = cache_core.span(hw.inv_addr, hw.inv_size, 32);
+    try std.testing.expectEqual(base, post_span.start);
+    try std.testing.expectEqual(@as(u32, 1), post_span.lines);
+
+    try std.testing.expectEqual(dma.err_ok, dma.writeDma(&hw, 0, unaligned_one_line, 16, null, null, &ch));
+    const tx_span = cache_core.span(hw.clean_addr, hw.clean_size, 32);
+    try std.testing.expectEqual(base, tx_span.start);
+    try std.testing.expectEqual(@as(u32, 1), tx_span.lines);
+
+    // Unaligned 16-byte buffer crossing line 0 -> line 1 ([base+24, base+40)) spans
+    // exactly 2 lines and must never touch line 2 ([base+64, base+96)).
+    const unaligned_two_lines: [*]u8 = arena[24..40].ptr;
+    try std.testing.expectEqual(dma.err_ok, dma.readDma(&hw, &rxc, 0, unaligned_two_lines, 16, null, null, noop, &ch));
+    const pre_span2 = cache_core.span(hw.clean_inv_addr, hw.clean_inv_size, 32);
+    try std.testing.expectEqual(base, pre_span2.start);
+    try std.testing.expectEqual(@as(u32, 2), pre_span2.lines);
+
+    dma.finishRx(&hw, &rxc);
+    const post_span2 = cache_core.span(hw.inv_addr, hw.inv_size, 32);
+    try std.testing.expectEqual(base, post_span2.start);
+    try std.testing.expectEqual(@as(u32, 2), post_span2.lines);
 }

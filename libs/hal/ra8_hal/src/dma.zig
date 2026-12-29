@@ -39,6 +39,9 @@ const C = struct {
     pub fn fail(_: C, msg: [:0]const u8, err: u16) void {
         common.logErrorVal(tag, msg, err);
     }
+    pub inline fn dsb(_: C) void {
+        common.dsb();
+    }
 };
 
 pub fn ra8_dma_init() u16 {
@@ -50,10 +53,14 @@ pub fn ra8_dma_deinit() u16 {
 }
 
 pub fn ra8_dma_request(req: ?*const dma.Request, out_channel: ?*u8) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.request(C{}, req, out_channel);
 }
 
 pub fn ra8_dma_release(channel: u8) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.release(C{}, channel);
 }
 
