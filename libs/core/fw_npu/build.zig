@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/vela.zig"),
     });
 
-    const pkg_module = b.addModule("fw_npu", .{
+    _ = b.addModule("fw_npu", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -26,14 +26,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "npu_vela", .module = vela_module },
         },
     });
-
-    const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_npu.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    abi_module.addImport("fw_npu", pkg_module);
 
     // Freestanding Cortex-M85 compilation proof (zero heap, zero OS dependency).
     const m85_target = b.resolveTargetQuery(.{
@@ -50,16 +42,10 @@ pub fn build(b: *std.Build) void {
             .{ .name = "npu_vela", .module = vela_module },
         },
     });
-    const m85_abi = b.createModule(.{
-        .root_source_file = b.path("src/fw_npu.zig"),
-        .target = m85_target,
-        .optimize = .ReleaseSmall,
-    });
-    m85_abi.addImport("fw_npu", m85_pkg);
     const m85_lib = b.addLibrary(.{
         .name = "fw_npu_m85",
         .linkage = .static,
-        .root_module = m85_abi,
+        .root_module = m85_pkg,
     });
     m85_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step(
@@ -88,7 +74,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_npu unit, bounds, and parity tests");
     const test_suites = [_]struct {
         root: []const u8,
-        needs_pkg: bool = false,
         needs_fb_builder: bool = false,
         needs_vela: bool = false,
     }{
@@ -96,7 +81,6 @@ pub fn build(b: *std.Build) void {
         .{ .root = "src/tflite.zig", .needs_fb_builder = true },
         .{ .root = "src/vela.zig", .needs_vela = true },
         .{ .root = "src/ops.zig", .needs_fb_builder = true },
-        .{ .root = "src/fw_npu.zig", .needs_pkg = true, .needs_fb_builder = true, .needs_vela = true },
     };
     for (test_suites) |suite| {
         const mod = b.createModule(.{
@@ -104,9 +88,6 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        if (suite.needs_pkg) {
-            mod.addImport("fw_npu", pkg_module);
-        }
         if (suite.needs_fb_builder) {
             mod.addImport("fb_builder", fb_builder_mod);
         }

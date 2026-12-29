@@ -852,13 +852,13 @@ pub fn _tx_timer_create(
         if (!slot.in_use) {
             slot.* = .{
                 .in_use = true,
-                .active = (auto_activate == TX_AUTO_ACTIVATE),
                 .remaining = init_u32,
                 .reschedule = resch_u32,
                 .cb = expiration_function,
                 .param = expiration_input,
                 .ptr = tp,
             };
+            root.setTimerActive(slot, auto_activate == TX_AUTO_ACTIVATE);
             found = i;
             break;
         }
@@ -898,7 +898,9 @@ pub fn _tx_timer_delete(timer_opt: ?*TxTimer) UINT {
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
     if (!timerValid(tp)) return TX_TIMER_ERROR;
-    root.timer_objs[@intCast(tp.ra8_slot)] = .{};
+    const slot = &root.timer_objs[@intCast(tp.ra8_slot)];
+    root.setTimerActive(slot, false);
+    slot.* = .{};
     tp.tx_timer_id = 0;
     tp.ra8_magic = 0;
     return TX_SUCCESS;
@@ -917,7 +919,7 @@ pub fn _tx_timer_activate(timer_opt: ?*TxTimer) UINT {
     if (slot.remaining == 0) {
         slot.remaining = if (slot.reschedule != 0) slot.reschedule else 1;
     }
-    slot.active = true;
+    root.setTimerActive(slot, true);
     return TX_SUCCESS;
 }
 
@@ -930,7 +932,7 @@ pub fn _tx_timer_deactivate(timer_opt: ?*TxTimer) UINT {
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
     if (!timerValid(tp)) return TX_TIMER_ERROR;
-    root.timer_objs[@intCast(tp.ra8_slot)].active = false;
+    root.setTimerActive(&root.timer_objs[@intCast(tp.ra8_slot)], false);
     return TX_SUCCESS;
 }
 

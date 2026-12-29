@@ -197,32 +197,6 @@ fn wrote(len: usize, out_len: *u32) u16 {
 
 // C ABI exports
 
-pub fn ra8_usb_desc_build_langid(
-    langid: u16,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16 {
-    const buf = out orelse return err_null_ptr;
-    const len_out = out_len orelse return err_null_ptr;
-    const len = descriptor.langid(langid, outSlice(buf, cap)) catch |err| return code(err);
-    return wrote(len, len_out);
-}
-
-pub fn ra8_usb_desc_build_strings(
-    dev: ?*const CDevice,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16 {
-    const c_dev = dev orelse return err_null_ptr;
-    const buf = out orelse return err_null_ptr;
-    const len_out = out_len orelse return err_null_ptr;
-    const model = deviceOf(c_dev) catch |err| return code(err);
-    const len = descriptor.strings(model, outSlice(buf, cap)) catch |err| return code(err);
-    return wrote(len, len_out);
-}
-
 pub fn ra8_usb_desc_build_cdc_acm(
     dev: ?*const CDevice,
     cdc: ?*const CCdcAcm,
@@ -237,57 +211,6 @@ pub fn ra8_usb_desc_build_cdc_acm(
     const port = cdcAcmOf(c_cdc);
     const model = deviceOf(c_dev) catch |err| return code(err);
     const len = descriptor.cdcAcm(model, port, outSlice(buf, cap)) catch |err| return code(err);
-    return wrote(len, len_out);
-}
-
-pub fn ra8_usb_desc_build_msc(
-    dev: ?*const CDevice,
-    msc: ?*const CMsc,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16 {
-    const c_dev = dev orelse return err_null_ptr;
-    const c_msc = msc orelse return err_null_ptr;
-    const buf = out orelse return err_null_ptr;
-    const len_out = out_len orelse return err_null_ptr;
-    const storage = mscOf(c_msc);
-    const model = deviceOf(c_dev) catch |err| return code(err);
-    const len = descriptor.msc(model, storage, outSlice(buf, cap)) catch |err| return code(err);
-    return wrote(len, len_out);
-}
-
-pub fn ra8_usb_desc_build_hid(
-    dev: ?*const CDevice,
-    hid: ?*const CHid,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16 {
-    const c_dev = dev orelse return err_null_ptr;
-    const c_hid = hid orelse return err_null_ptr;
-    const buf = out orelse return err_null_ptr;
-    const len_out = out_len orelse return err_null_ptr;
-    const human = hidOf(c_hid) catch |err| return code(err);
-    const model = deviceOf(c_dev) catch |err| return code(err);
-    const len = descriptor.hid(model, human, outSlice(buf, cap)) catch |err| return code(err);
-    return wrote(len, len_out);
-}
-
-pub fn ra8_usb_desc_build_dfu(
-    dev: ?*const CDevice,
-    dfu: ?*const CDfu,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16 {
-    const c_dev = dev orelse return err_null_ptr;
-    const c_dfu = dfu orelse return err_null_ptr;
-    const buf = out orelse return err_null_ptr;
-    const len_out = out_len orelse return err_null_ptr;
-    const upgrade = dfuOf(c_dfu);
-    const model = deviceOf(c_dev) catch |err| return code(err);
-    const len = descriptor.dfu(model, upgrade, outSlice(buf, cap)) catch |err| return code(err);
     return wrote(len, len_out);
 }
 
@@ -326,85 +249,6 @@ const desc_abi_tests = struct {
         .data_bytes = 64,
         .high_speed = 0,
     };
-
-    const c_msc = abi.CMsc{ .in_ep = 0x81, .out_ep = 0x02, .data_bytes = 64, .high_speed = 0 };
-
-    const c_hid = abi.CHid{
-        .in_ep = 0x81,
-        .data_bytes = 8,
-        .poll_interval_ms = 10,
-        .report_bytes = 63,
-        .boot_interface = 0,
-        .protocol = 0,
-    };
-
-    const c_dfu = abi.CDfu{
-        .can_download = 1,
-        .can_upload = 0,
-        .manifestation_tolerant = 0,
-        .will_detach = 0,
-        .dfu_mode = 0,
-        .detach_timeout_ms = 1000,
-        .transfer_bytes = 256,
-        .bcd_dfu = 0x0110,
-    };
-
-    test "langid export writes the default language" {
-        var buf: [2]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_ok, ra8_usb_desc_build_langid(0, &buf, buf.len, &len));
-        try testing.expectEqual(@as(u32, 2), len);
-        try testing.expectEqual(@as(u8, 0x09), buf[0]);
-    }
-
-    test "langid export reports a null buffer and a null length separately" {
-        var buf: [2]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_null_ptr, ra8_usb_desc_build_langid(0, null, 2, &len));
-        try testing.expectEqual(err_null_ptr, ra8_usb_desc_build_langid(0, &buf, buf.len, null));
-    }
-
-    test "langid export refuses a capacity under two bytes" {
-        var buf: [2]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_invalid_size, ra8_usb_desc_build_langid(0, &buf, 1, &len));
-    }
-
-    test "strings export writes every published slot" {
-        var buf: [64]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(
-            err_ok,
-            ra8_usb_desc_build_strings(&c_device, &buf, buf.len, &len),
-        );
-        try testing.expectEqual(@as(u32, 26), len);
-    }
-
-    test "strings export treats a null string field as an unpublished slot" {
-        var device = c_device;
-        device.serial = null;
-        var buf: [64]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_ok, ra8_usb_desc_build_strings(&device, &buf, buf.len, &len));
-        try testing.expectEqual(@as(u32, 18), len);
-    }
-
-    test "strings export refuses a run-on string" {
-        var device = c_device;
-        device.product = &@as([65:0]u8, @splat('x'));
-        var buf: [256]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(
-            err_range_check_failed,
-            ra8_usb_desc_build_strings(&device, &buf, buf.len, &len),
-        );
-    }
-
-    test "strings export reports a null device" {
-        var buf: [64]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_null_ptr, ra8_usb_desc_build_strings(null, &buf, buf.len, &len));
-    }
 
     test "cdc acm export writes the framework and its length" {
         var buf: [128]u8 = undefined;
@@ -465,63 +309,6 @@ const desc_abi_tests = struct {
             ra8_usb_desc_build_cdc_acm(&c_device, &high, &buf, buf.len, &len),
         );
         try testing.expectEqual(@as(u32, 103), len);
-    }
-
-    test "msc export writes a per-interface framework" {
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_ok, ra8_usb_desc_build_msc(&c_device, &c_msc, &buf, buf.len, &len));
-        try testing.expectEqual(@as(u32, 50), len);
-        try testing.expectEqual(@as(u8, 0x00), buf[4]);
-    }
-
-    test "msc export refuses more power than a configuration may request" {
-        var device = c_device;
-        device.max_power_ma = 501;
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(
-            err_range_check_failed,
-            ra8_usb_desc_build_msc(&device, &c_msc, &buf, buf.len, &len),
-        );
-    }
-
-    test "hid export writes the class descriptor" {
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_ok, ra8_usb_desc_build_hid(&c_device, &c_hid, &buf, buf.len, &len));
-        try testing.expectEqual(@as(u32, 52), len);
-        try testing.expectEqual(@as(u8, 0x21), buf[18 + 9 + 9 + 1]);
-    }
-
-    test "hid export refuses a protocol outside the published set" {
-        var wrong = c_hid;
-        wrong.protocol = 9;
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(
-            err_invalid_arg,
-            ra8_usb_desc_build_hid(&c_device, &wrong, &buf, buf.len, &len),
-        );
-    }
-
-    test "dfu export writes the functional descriptor" {
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(err_ok, ra8_usb_desc_build_dfu(&c_device, &c_dfu, &buf, buf.len, &len));
-        try testing.expectEqual(@as(u32, 45), len);
-        try testing.expectEqual(@as(u8, 0x01), buf[18 + 9 + 9 + 2]);
-    }
-
-    test "dfu export refuses a device that can neither download nor upload" {
-        var wrong = c_dfu;
-        wrong.can_download = 0;
-        var buf: [128]u8 = undefined;
-        var len: u32 = 0;
-        try testing.expectEqual(
-            err_invalid_arg,
-            ra8_usb_desc_build_dfu(&c_device, &wrong, &buf, buf.len, &len),
-        );
     }
 
     test "the C structures keep the layouts the header declares" {

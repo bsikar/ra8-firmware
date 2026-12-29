@@ -3,11 +3,9 @@
     "src/tflite.zig",
     "src/vela.zig",
     "src/mmio.zig",
-    "src/ops.zig",
-    "src/fw_npu.zig"
+    "src/ops.zig"
   ],
   "covered_sources": [
-    "src/fw_npu.zig",
     "src/flatbuffer.zig",
     "src/mmio.zig",
     "src/ops.zig",
