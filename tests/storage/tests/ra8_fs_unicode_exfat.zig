@@ -73,7 +73,7 @@ fn expectedNameHash(units: []const u16) u32 {
     return h;
 }
 
-fn seenCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn seenCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const want: *?[*:0]const u8 = @ptrCast(@alignCast(ctx));

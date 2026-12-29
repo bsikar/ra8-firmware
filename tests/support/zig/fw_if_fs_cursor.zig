@@ -42,7 +42,7 @@ fn internalCursorFaultNext(
     state: ?*anyopaque,
     out: *fs_core.DirentValue,
     out_entry: *bool,
-) callconv(.c) err_mod.Err {
+) err_mod.Err {
     _ = state;
     const fault: *const CursorTestFault = @ptrCast(@alignCast(ctx.?));
     out.* = fault.entry;
@@ -78,7 +78,7 @@ fn internalCursorNested(
     ctx: ?*anyopaque,
     entry: *const fs_core.Dirent,
     out_continue: *bool,
-) callconv(.c) err_mod.Err {
+) err_mod.Err {
     const nested: *CursorTestNested = @ptrCast(@alignCast(ctx.?));
     var path: [fs_core.path_cap:0]u8 = @splat(0);
     const entry_name = if (entry.name) |n| std.mem.sliceTo(n, 0) else return err_mod.invalid_size;

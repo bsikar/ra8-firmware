@@ -32,7 +32,7 @@ const LogCapture = struct {
 
 var log_capture: LogCapture = .{};
 
-fn captureByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn captureByte(ctx: ?*anyopaque, byte: u8) void {
     const cap: *LogCapture = @ptrCast(@alignCast(ctx.?));
     if (cap.len >= log_sink_cap - 1) {
         cap.dropped += 1;

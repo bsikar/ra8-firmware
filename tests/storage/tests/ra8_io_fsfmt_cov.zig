@@ -8,38 +8,38 @@ const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
 const c = @import("fs_test_bridge.zig");
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     _ = byte;
 }
 
-fn covProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
+fn covProbe(backend: ?*const c.Ra8FsBackend) bool {
     return backend.?.*.ctx != null;
 }
 
-fn covMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn covMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) c.Ra8Err {
     out_mount.?.* = backend.?.*.ctx;
     return c.ok;
 }
 
-fn covUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn covUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     _ = mount_ctx;
     return c.ok;
 }
 
-fn covOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn covOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     _ = path;
     _ = mode;
     out_file.?.* = mount_ctx;
     return c.ok;
 }
 
-fn covClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn covClose(file_ctx: ?*anyopaque) c.Ra8Err {
     _ = file_ctx;
     return c.ok;
 }
 
-fn covRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
+fn covRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) c.Ra8Err {
     _ = file_ctx;
     _ = buf;
     _ = bytes;
@@ -47,39 +47,39 @@ fn covRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32)
     return c.ok;
 }
 
-fn covWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv(.c) c.Ra8Err {
+fn covWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) c.Ra8Err {
     _ = file_ctx;
     _ = buf;
     _ = bytes;
     return c.ok;
 }
 
-fn covSeek(file_ctx: ?*anyopaque, offset: u64) callconv(.c) c.Ra8Err {
+fn covSeek(file_ctx: ?*anyopaque, offset: u64) c.Ra8Err {
     _ = file_ctx;
     _ = offset;
     return c.ok;
 }
 
-fn covTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
+fn covTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) c.Ra8Err {
     _ = file_ctx;
     out_offset.?.* = 0;
     return c.ok;
 }
 
-fn covSize(file_ctx: ?*const anyopaque, out_size: ?*u64) callconv(.c) c.Ra8Err {
+fn covSize(file_ctx: ?*const anyopaque, out_size: ?*u64) c.Ra8Err {
     _ = file_ctx;
     out_size.?.* = 0;
     return c.ok;
 }
 
-fn covStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) callconv(.c) c.Ra8Err {
+fn covStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     out.* = .{};
     return c.ok;
 }
 
-fn covListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn covListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     _ = cb;
@@ -87,7 +87,7 @@ fn covListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namesp
     return c.ok;
 }
 
-fn covDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) callconv(.c) c.Ra8Err {
+fn covDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     _ = dir_state;
@@ -95,7 +95,7 @@ fn covDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque
     return c.ok;
 }
 
-fn covDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) callconv(.c) c.Ra8Err {
+fn covDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) c.Ra8Err {
     _ = dir_state;
     const ent: *c.Ra8FsDirent = @ptrCast(@alignCast(out));
     ent.* = .{};
@@ -103,7 +103,7 @@ fn covDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) callcon
     return c.ok;
 }
 
-fn covDirClose(dir_state: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn covDirClose(dir_state: ?*anyopaque) c.Ra8Err {
     _ = dir_state;
     return c.ok;
 }

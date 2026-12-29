@@ -47,7 +47,7 @@ pub fn forC(comptime C: type) type {
 
         pub var disk: MemDisk = .{};
 
-        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * fmt_block_size;
@@ -56,7 +56,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             if (lba + count > d.block_count) return C.out_of_range;
             const n: usize = @as(usize, count) * fmt_block_size;
@@ -65,7 +65,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             block_count.?.* = d.block_count;
             block_size.?.* = fmt_block_size;
@@ -83,7 +83,7 @@ pub fn forC(comptime C: type) type {
         pub var sink_vbr: [fmt_block_size]u8 = @splat(0);
         pub var sink_blocks: u32 = 0;
 
-        pub fn sinkRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn sinkRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             _ = ctx;
             _ = lba;
             const n: usize = @as(usize, count) * fmt_block_size;
@@ -91,7 +91,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn sinkWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn sinkWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             _ = ctx;
             const b = buf orelse return C.null_ptr;
             if (lba == 0 and count >= 1) {
@@ -103,7 +103,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn sinkCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.Ra8Err {
+        pub fn sinkCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) C.Ra8Err {
             _ = ctx;
             block_count.?.* = sink_blocks;
             block_size.?.* = fmt_block_size;
@@ -125,7 +125,7 @@ pub fn forC(comptime C: type) type {
         pub var erase_mode: EraseMode = erase_mode_zero;
         pub var erase_calls: u32 = 0;
 
-        pub fn memErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) C.Ra8Err {
+        pub fn memErase(ctx: ?*anyopaque, lba: u64, count: u64) C.Ra8Err {
             const d: *MemDisk = @ptrCast(@alignCast(ctx orelse return C.invalid_arg));
             erase_calls += 1;
             if (erase_mode == erase_mode_unsupported) return C.not_supported;
@@ -167,7 +167,7 @@ pub fn forC(comptime C: type) type {
             fault_lba_armed = true;
         }
 
-        pub fn faultRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.Ra8Err {
+        pub fn faultRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) C.Ra8Err {
             if (fault_lba_armed and lba == fault_read_lba) {
                 if (fault_lba_skip == 0) {
                     fault_lba_armed = false;
@@ -182,7 +182,7 @@ pub fn forC(comptime C: type) type {
             return memRead(ctx, lba, count, buf);
         }
 
-        pub fn faultWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.Ra8Err {
+        pub fn faultWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) C.Ra8Err {
             if (fault_write_all) return C.hw_error;
             return memWrite(ctx, lba, count, buf);
         }
@@ -209,7 +209,7 @@ pub fn forC(comptime C: type) type {
             @memset(disk.bytes[0..total], fmt_fill_unformatted);
         }
 
-        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             _ = attr;
             _ = size;
             const lc: *ListCtx = @ptrCast(@alignCast(ctx orelse return));

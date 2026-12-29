@@ -69,13 +69,13 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn mock_set_clock(ctx: ?*anyopaque, hz: u32) callconv(.c) C.Ra8Err {
+        pub fn mock_set_clock(ctx: ?*anyopaque, hz: u32) C.Ra8Err {
             _ = ctx;
             mock.clock_hz = hz;
             return C.ok;
         }
 
-        pub fn mock_cs(ctx: ?*anyopaque, asserted: bool) callconv(.c) C.Ra8Err {
+        pub fn mock_cs(ctx: ?*anyopaque, asserted: bool) C.Ra8Err {
             _ = ctx;
             mock.cs_asserted = asserted;
             if (asserted) {
@@ -84,7 +84,7 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn mock_xfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
+        pub fn mock_xfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) C.Ra8Err {
             _ = ctx;
             mock.xfer_calls += 1;
             if (mock.xfer_fail_at != 0 and mock.xfer_calls >= mock.xfer_fail_at) {
@@ -109,14 +109,14 @@ pub fn forC(comptime C: type) type {
             return C.ok;
         }
 
-        pub fn mock_xfer_no_bulk(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) C.Ra8Err {
+        pub fn mock_xfer_no_bulk(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) C.Ra8Err {
             if (len >= mock_bulk_min_len) {
                 return C.not_supported;
             }
             return mock_xfer(ctx, tx, rx, len);
         }
 
-        pub fn mock_set_clock_fail_second(ctx: ?*anyopaque, hz: u32) callconv(.c) C.Ra8Err {
+        pub fn mock_set_clock_fail_second(ctx: ?*anyopaque, hz: u32) C.Ra8Err {
             _ = ctx;
             mock.clock_hz = hz;
             setclk_calls += 1;

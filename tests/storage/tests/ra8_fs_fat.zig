@@ -27,7 +27,7 @@ const MemDisk = struct {
 
 var disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *const MemDisk = @ptrCast(@alignCast(ctx));
     if (lba + count > d.block_count) {
         return c.out_of_range;
@@ -39,7 +39,7 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx));
     if (lba + count > d.block_count) {
         return c.out_of_range;
@@ -51,7 +51,7 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const MemDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
     block_size.?.* = @intCast(disk_block_size);
@@ -96,7 +96,7 @@ fn buildFat16Volume() ![]u8 {
     return buf;
 }
 
-fn listdirCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listdirCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

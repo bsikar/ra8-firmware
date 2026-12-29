@@ -33,19 +33,19 @@ var stub_file: StubFile = .{};
 var stub_open_calls: u32 = 0;
 var stub_unmount_calls: u32 = 0;
 
-fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+fn logSink(ctx: ?*anyopaque, byte: u8) void {
     _ = ctx;
     _ = byte;
 }
 
-fn stubProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
+fn stubProbe(backend: ?*const c.Ra8FsBackend) bool {
     if (backend == null or backend.?.*.read_block == null) return false;
     var block: [ra8_io.blockdev_sdhi.block_bytes]u8 = @splat(0);
     if (backend.?.*.read_block.?(backend.?.*.ctx, 0, 1, &block) != c.ok) return false;
     return block[0] == t_stub_magic;
 }
 
-fn stubMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn stubMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) c.Ra8Err {
     if (!stubProbe(backend)) return c.not_found;
     if (stub_mount.mounted) return c.busy;
     stub_mount.mounted = true;
@@ -53,14 +53,14 @@ fn stubMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv
     return c.ok;
 }
 
-fn stubUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn stubUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_arg;
     stub_mount.mounted = false;
     stub_unmount_calls += 1;
     return c.ok;
 }
 
-fn stubOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn stubOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     stub_open_calls += 1;
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
     if (mode != c.ra8_fs_mode_read) return c.not_supported;
@@ -72,13 +72,13 @@ fn stubOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_
     return c.ok;
 }
 
-fn stubClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn stubClose(file_ctx: ?*anyopaque) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &stub_file)) return c.invalid_arg;
     stub_file.open = false;
     return c.ok;
 }
 
-fn stubRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
+fn stubRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &stub_file)) return c.invalid_arg;
     const total: u32 = stub_payload.len;
     const remaining: u32 = @min(bytes, total - stub_file.offset);
@@ -89,26 +89,26 @@ fn stubRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32
     return c.ok;
 }
 
-fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) callconv(.c) c.Ra8Err {
+fn stubSeek(file_ctx: ?*anyopaque, offset_bytes: u64) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &stub_file)) return c.invalid_arg;
     const size: u32 = stub_payload.len;
     stub_file.offset = if (offset_bytes > size) size else @intCast(offset_bytes);
     return c.ok;
 }
 
-fn stubTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
+fn stubTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &stub_file)) return c.invalid_arg;
     out_offset.?.* = stub_file.offset;
     return c.ok;
 }
 
-fn stubSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) callconv(.c) c.Ra8Err {
+fn stubSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &stub_file)) return c.invalid_arg;
     out_bytes.?.* = stub_payload.len;
     return c.ok;
 }
 
-fn stubStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) callconv(.c) c.Ra8Err {
+fn stubStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
     out.* = .{};
     const path_s = std.mem.sliceTo(path, 0);
@@ -125,7 +125,7 @@ fn stubStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namesp
     return c.not_found;
 }
 
-fn stubListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn stubListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
     if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) return c.not_found;
     cb("README.TXT", c.ra8_fs_attr_read_only, stub_payload.len, cb_ctx);
@@ -163,7 +163,7 @@ const stub_format: ra8_io.fsfmt.Format = .{
     .ops = &stub_ops,
 };
 
-fn countEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     std.testing.expectEqualStrings("README.TXT", std.mem.sliceTo(name.?, 0)) catch unreachable;
     std.testing.expectEqual(@as(u8, c.ra8_fs_attr_read_only), attr) catch unreachable;
     std.testing.expectEqual(@as(u64, stub_payload.len), size) catch unreachable;
@@ -171,7 +171,7 @@ fn countEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callc
     count.* += 1;
 }
 
-fn countAny(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countAny(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

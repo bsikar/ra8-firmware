@@ -49,7 +49,7 @@ const xts_payload: usize = 64;
 
 var state_now: c.Ra8FsDatetime = .{};
 
-fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) callconv(.c) c.Ra8Err {
+fn fakeNow(ctx: ?*anyopaque, out: ?*c.Ra8FsDatetime) c.Ra8Err {
     _ = ctx;
     out.?.* = state_now;
     return c.ok;

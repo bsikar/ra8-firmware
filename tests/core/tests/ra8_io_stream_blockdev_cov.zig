@@ -21,7 +21,7 @@ fn mockFaultRead(
     lba: u32,
     count: u32,
     buf: ?[*]u8,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     _ = ctx;
     _ = lba;
     const total = @as(usize, count) * @as(usize, ra8_io.blockdev_sdhi.block_bytes);
@@ -34,7 +34,7 @@ fn mockFaultWrite(
     lba: u32,
     count: u32,
     buf: ?[*]const u8,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     _ = lba;
     _ = count;
     _ = buf;
@@ -49,7 +49,7 @@ fn mockFaultWrite(
 fn mockFaultGetCaps(
     ctx: ?*const anyopaque,
     out: ?*ra8_io.blockdev.Caps,
-) callconv(.c) fw_core.err.Err {
+) fw_core.err.Err {
     _ = ctx;
     out.?.*.block_count = 16;
     out.?.*.erase_unit_blocks = 1;

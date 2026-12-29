@@ -7,7 +7,7 @@ const ra8_io = @import("ra8_io");
 
 const t_log_cap: u32 = 128;
 
-fn discardLogByte(context: ?*anyopaque, byte: u8) callconv(.c) void {
+fn discardLogByte(context: ?*anyopaque, byte: u8) void {
     _ = context;
     _ = byte;
 }

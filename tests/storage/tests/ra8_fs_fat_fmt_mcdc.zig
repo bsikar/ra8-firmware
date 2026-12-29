@@ -45,7 +45,7 @@ fn seedValidBpb() void {
     scratchPut16(@intCast(c.bpb_off_fat_sz_16), 1);
 }
 
-fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.Ra8Err {
+fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) c.Ra8Err {
     _ = lba;
     _ = count;
     const clr: *ClrCtx = @ptrCast(@alignCast(ctx.?));
@@ -53,7 +53,7 @@ fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.Ra8Err {
     return if (clr.erase_ok) c.ok else c.out_of_range;
 }
 
-fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     _ = lba;
     _ = count;
     _ = buf;
@@ -62,7 +62,7 @@ fn clrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
@@ -71,7 +71,7 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * disk_block_size);
@@ -80,7 +80,7 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = disk_block_size;

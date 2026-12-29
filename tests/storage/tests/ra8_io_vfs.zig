@@ -75,7 +75,7 @@ fn setupVolume() ?*c.Ra8FsMount {
     return mnt;
 }
 
-fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;
@@ -83,14 +83,14 @@ fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
     n.* += 1;
 }
 
-fn mockProbe(backend: ?*const c.Ra8FsBackend) callconv(.c) bool {
+fn mockProbe(backend: ?*const c.Ra8FsBackend) bool {
     if (backend == null or backend.?.*.read_block == null) return false;
     var block: [ra8_io.blockdev_sdhi.block_bytes]u8 = @splat(0);
     if (backend.?.*.read_block.?(backend.?.*.ctx, 0, 1, &block) != c.ok) return false;
     return block[t_marker_index] == t_mock_magic;
 }
 
-fn mockMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) c.Ra8Err {
     if (!mockProbe(backend)) return c.not_found;
     if (mock.mounted) return c.busy;
     mock.mounted = true;
@@ -98,14 +98,14 @@ fn mockMount(backend: ?*const c.Ra8FsBackend, out_mount: ?*?*anyopaque) callconv
     return c.ok;
 }
 
-fn mockUnmount(mount_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_arg;
     mock.mounted = false;
     mock.unmounts += 1;
     return mock.unmount_status;
 }
 
-fn mockOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     _ = path;
     mock_stream.opens += 1;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
@@ -114,7 +114,7 @@ fn mockOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_
     return c.ok;
 }
 
-fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv(.c) c.Ra8Err {
+fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) c.Ra8Err {
     _ = buf;
     _ = bytes;
     if (file_ctx != @as(?*anyopaque, &mock_stream)) return c.invalid_arg;
@@ -122,13 +122,13 @@ fn mockWrite(file_ctx: ?*anyopaque, buf: ?*const anyopaque, bytes: u32) callconv
     return c.ok;
 }
 
-fn mockClose(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockClose(file_ctx: ?*anyopaque) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &mock_stream)) return c.invalid_arg;
     mock_stream.closes += 1;
     return c.ok;
 }
 
-fn mockRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) callconv(.c) c.Ra8Err {
+fn mockRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32) c.Ra8Err {
     _ = buf;
     _ = bytes;
     if (file_ctx != @as(?*anyopaque, &mock_stream)) return c.invalid_arg;
@@ -136,31 +136,31 @@ fn mockRead(file_ctx: ?*anyopaque, buf: ?*anyopaque, bytes: u32, out_read: ?*u32
     return c.ok;
 }
 
-fn mockSeek(file_ctx: ?*anyopaque, offset: u64) callconv(.c) c.Ra8Err {
+fn mockSeek(file_ctx: ?*anyopaque, offset: u64) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &mock_stream)) return c.invalid_arg;
     mock_stream.offset = offset;
     return c.ok;
 }
 
-fn mockTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) callconv(.c) c.Ra8Err {
+fn mockTell(file_ctx: ?*const anyopaque, out_offset: ?*u64) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &mock_stream)) return c.invalid_arg;
     out_offset.?.* = mock_stream.offset;
     return c.ok;
 }
 
-fn mockSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) callconv(.c) c.Ra8Err {
+fn mockSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) c.Ra8Err {
     if (file_ctx != @as(?*const anyopaque, &mock_stream)) return c.invalid_arg;
     out_bytes.?.* = 0;
     return c.ok;
 }
 
-fn mockSync(file_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockSync(file_ctx: ?*anyopaque) c.Ra8Err {
     if (file_ctx != @as(?*anyopaque, &mock_stream)) return c.invalid_arg;
     mock_stream.syncs += 1;
     return c.ok;
 }
 
-fn mockStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) callconv(.c) c.Ra8Err {
+fn mockStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
     out.* = .{};
     if (std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) {
@@ -171,7 +171,7 @@ fn mockStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namesp
     return c.not_found;
 }
 
-fn mockListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     _ = cb;
     _ = cb_ctx;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
@@ -179,7 +179,7 @@ fn mockListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_names
     return c.ok;
 }
 
-fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) callconv(.c) c.Ra8Err {
+fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
     _ = path;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
     if (state_bytes < t_mock_cursor_bytes) return c.invalid_size;
@@ -188,7 +188,7 @@ fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaqu
     return mock.dir_open_status;
 }
 
-fn mockDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) callconv(.c) c.Ra8Err {
+fn mockDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) c.Ra8Err {
     if (dir_state == null) return c.null_ptr;
     const ent: *c.Ra8FsDirent = @ptrCast(@alignCast(out));
     ent.* = .{};
@@ -196,7 +196,7 @@ fn mockDirNext(dir_state: ?*anyopaque, out: *anyopaque, out_entry: *bool) callco
     return c.ok;
 }
 
-fn mockDirClose(dir_state: ?*anyopaque) callconv(.c) c.Ra8Err {
+fn mockDirClose(dir_state: ?*anyopaque) c.Ra8Err {
     if (dir_state == null) return c.null_ptr;
     const dst: [*]u8 = @ptrCast(dir_state);
     @memset(dst[0..t_mock_cursor_bytes], 0);

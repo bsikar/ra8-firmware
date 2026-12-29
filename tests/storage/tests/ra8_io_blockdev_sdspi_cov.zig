@@ -65,19 +65,19 @@ fn mockQueueIdle(count: u32) void {
     }
 }
 
-fn mockSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) fw_core.err.Err {
+fn mockSetClock(ctx: ?*anyopaque, hz: u32) fw_core.err.Err {
     _ = ctx;
     mock.clock_hz = hz;
     return fw_core.err.ok;
 }
 
-fn mockCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) fw_core.err.Err {
+fn mockCs(ctx: ?*anyopaque, asserted: bool) fw_core.err.Err {
     _ = ctx;
     mock.cs_asserted = asserted;
     return fw_core.err.ok;
 }
 
-fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) fw_core.err.Err {
+fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) fw_core.err.Err {
     _ = ctx;
     _ = tx;
     for (0..len) |i| {

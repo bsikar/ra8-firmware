@@ -37,7 +37,7 @@ pub const FwOsIrqKey = u32;
 
 pub const FwOsThreadCfg = extern struct {
     name: ?[*:0]const u8 = null,
-    entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    entry: ?*const fn (?*anyopaque) void = null,
     arg: ?*anyopaque = null,
     stack: ?*anyopaque = null,
     stack_bytes: usize = 0,
@@ -75,7 +75,7 @@ const SemBlock = extern struct {
 };
 
 const ThreadSlot = struct {
-    entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    entry: ?*const fn (?*anyopaque) void = null,
     arg: ?*anyopaque = null,
     live: bool = false,
 };

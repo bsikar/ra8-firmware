@@ -28,19 +28,19 @@ const SubDev = struct {
     sectors: u32,
 };
 
-fn subRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn subRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     if (lba + count > d.sectors) return c.out_of_range;
     return fm_util.mcRead(@ptrCast(&fm_util.disk), lba + d.base, count, buf);
 }
 
-fn subWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn subWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     if (lba + count > d.sectors) return c.out_of_range;
     return fm_util.mcWrite(@ptrCast(&fm_util.disk), lba + d.base, count, buf);
 }
 
-fn subCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn subCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.null_ptr));
     block_count.?.* = d.sectors;
     block_size.?.* = fm_util.mc_blk;
@@ -53,7 +53,7 @@ const NamesT = struct {
     saw_p1: i32 = 0,
 };
 
-fn namesCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn namesCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const n: *NamesT = @ptrCast(@alignCast(ctx orelse return));

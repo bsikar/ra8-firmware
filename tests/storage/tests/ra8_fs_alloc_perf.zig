@@ -37,7 +37,7 @@ const ap_byte_mask: u32 = 0xFF;
 var reads: u32 = 0;
 var writes: u32 = 0;
 
-fn cntRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn cntRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     _ = ctx;
     reads += 1;
     if (lba + count > fat_dir.disk.block_count) return c.out_of_range;
@@ -47,7 +47,7 @@ fn cntRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn cntWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn cntWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     _ = ctx;
     writes += 1;
     if (lba + count > fat_dir.disk.block_count) return c.out_of_range;
@@ -57,7 +57,7 @@ fn cntWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn cntCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn cntCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     _ = ctx;
     block_count.?.* = fat_dir.disk.block_count;
     block_size.?.* = @intCast(fat_dir.geo_blk_sz);

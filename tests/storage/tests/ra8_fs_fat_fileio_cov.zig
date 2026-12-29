@@ -50,7 +50,7 @@ const InjectDisk = struct {
 var disk: MemDisk = .{};
 var inject: InjectDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * fio_block_size);
@@ -59,7 +59,7 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * fio_block_size);
@@ -68,7 +68,7 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn memCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = fio_block_size;
@@ -82,7 +82,7 @@ const state_backend: c.Ra8FsBackend = .{
     .ctx = &disk,
 };
 
-fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.fail_read_lba != fio_lba_none and lba == d.fail_read_lba) return c.hw_error;
     if (d.reads_left == 0) return c.hw_error;
@@ -94,7 +94,7 @@ fn injRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     if (d.writes_fail != 0) return c.hw_error;
     if (d.fail_write_lba != fio_lba_none and lba == d.fail_write_lba) return c.hw_error;
@@ -105,7 +105,7 @@ fn injWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn injCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *InjectDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = fio_block_size;

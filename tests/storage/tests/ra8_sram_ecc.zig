@@ -97,7 +97,7 @@ var bank_cb_last_2bit: bool = false;
 var bank_cb_last_addr: usize = 0;
 var bank_cb_last_ctx: ?*anyopaque = null;
 
-fn stubErrorCb(ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void {
+fn stubErrorCb(ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void {
     cb_count += 1;
     cb_last_bank = bank;
     cb_last_2bit = is_2bit;
@@ -105,7 +105,7 @@ fn stubErrorCb(ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callc
     cb_last_ctx = ctx;
 }
 
-fn stubBankErrorCb(ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) callconv(.c) void {
+fn stubBankErrorCb(ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void {
     bank_cb_count += 1;
     bank_cb_last_bank = bank;
     bank_cb_last_2bit = is_2bit;

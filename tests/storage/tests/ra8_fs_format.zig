@@ -71,7 +71,7 @@ fn formatMountCycle(blocks: u32, fs_type: c.Ra8FsType, label: ?[*:0]const u8) !v
     try verifyMountFileCycle(&fmt_fix.backend, fs_type);
 }
 
-fn badCap(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn badCap(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     _ = ctx;
     block_count.?.* = fmt_fix.fmt_blocks_fat16;
     block_size.?.* = fmt_fix.fs_block_size_unsupported;

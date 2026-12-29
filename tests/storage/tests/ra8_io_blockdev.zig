@@ -18,7 +18,7 @@ const test_payload_len: u32 = 100;
 var disk: [test_disk_blocks * ra8_io.blockdev_sdhi.block_bytes]u8 = @splat(0);
 var small: [test_small_blocks * ra8_io.blockdev_sdhi.block_bytes]u8 = @splat(0);
 
-fn fkRead(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]u8) callconv(.c) c.Ra8Err {
+fn fkRead(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]u8) c.Ra8Err {
     _ = ctx;
     _ = l;
     _ = n;
@@ -26,7 +26,7 @@ fn fkRead(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]u8) callconv(.c) c.Ra8Err {
     return c.ok;
 }
 
-fn fkWrite(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn fkWrite(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]const u8) c.Ra8Err {
     _ = ctx;
     _ = l;
     _ = n;
@@ -34,14 +34,14 @@ fn fkWrite(ctx: ?*anyopaque, l: u32, n: u32, b: ?[*]const u8) callconv(.c) c.Ra8
     return c.ok;
 }
 
-fn fkErase(ctx: ?*anyopaque, l: u32, n: u32) callconv(.c) c.Ra8Err {
+fn fkErase(ctx: ?*anyopaque, l: u32, n: u32) c.Ra8Err {
     _ = ctx;
     _ = l;
     _ = n;
     return c.ok;
 }
 
-fn fkCapsOnes(ctx: ?*const anyopaque, out: ?*ra8_io.blockdev.Caps) callconv(.c) c.Ra8Err {
+fn fkCapsOnes(ctx: ?*const anyopaque, out: ?*ra8_io.blockdev.Caps) c.Ra8Err {
     _ = ctx;
     out.?.* = .{};
     out.?.*.block_count = test_small_blocks;

@@ -18,7 +18,7 @@ pub fn forC(comptime C: type) type {
             sizes: [exfat_listing_cap]u32 = @splat(0),
         };
 
-        pub fn nameCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+        pub fn nameCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             const listing: *NameCtx = @ptrCast(@alignCast(ctx orelse return));
             if (listing.count < exfat_listing_cap) {
                 const src = std.mem.sliceTo(name orelse return, 0);

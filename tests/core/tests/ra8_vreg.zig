@@ -90,7 +90,7 @@ fn makeCfgLdo() Ra8VregCfg {
 var vreg_cb_count: u32 = 0;
 var vreg_cb_last_word: u8 = 0;
 
-fn stubVregCb(ctx: ?*anyopaque, word: u8) callconv(.c) void {
+fn stubVregCb(ctx: ?*anyopaque, word: u8) void {
     _ = ctx;
     vreg_cb_count += 1;
     vreg_cb_last_word = word;

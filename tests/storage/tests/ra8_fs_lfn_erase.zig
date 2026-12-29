@@ -28,7 +28,7 @@ fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
-fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const list: *lfn_util.NameList = @ptrCast(@alignCast(ctx orelse return));

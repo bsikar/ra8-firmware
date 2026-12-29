@@ -9,7 +9,7 @@ const std = @import("std");
 
 // Note for W5C: `fw_core.log.ByteSinkFn` (`libs/core/fw_core/src/core_runtime.zig`)
 // still requires C calling convention.
-fn discardByte(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn discardByte(_: ?*anyopaque, _: u8) void {}
 
 var sink_installed: bool = false;
 

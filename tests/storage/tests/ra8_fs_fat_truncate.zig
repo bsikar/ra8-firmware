@@ -27,7 +27,7 @@ const FtrDisk = struct {
 
 var state_disk: FtrDisk = .{};
 
-fn ftrRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn ftrRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *const FtrDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ftr_block_size);
@@ -36,7 +36,7 @@ fn ftrRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn ftrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn ftrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *FtrDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + count > d.block_count) return c.out_of_range;
     const off: usize = @intCast(lba * ftr_block_size);
@@ -45,7 +45,7 @@ fn ftrWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn ftrCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn ftrCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const FtrDisk = @ptrCast(@alignCast(ctx.?));
     block_count.?.* = d.block_count;
     block_size.?.* = ftr_block_size;

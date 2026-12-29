@@ -35,7 +35,7 @@ const FknDisk = struct {
 
 var disk: FknDisk = .{};
 
-fn fknRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.Ra8Err {
+fn fknRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) c.Ra8Err {
     const d: *FknDisk = @ptrCast(@alignCast(ctx));
     if (d.bytes.len == 0) return c.out_of_range;
     if (lba >= d.block_count or count > d.block_count - lba) return c.out_of_range;
@@ -45,7 +45,7 @@ fn fknRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) c.R
     return c.ok;
 }
 
-fn fknWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) c.Ra8Err {
+fn fknWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) c.Ra8Err {
     const d: *FknDisk = @ptrCast(@alignCast(ctx));
     if (lba >= d.block_count or count > d.block_count - lba) return c.out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * d.bps;
@@ -54,7 +54,7 @@ fn fknWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(
     return c.ok;
 }
 
-fn fknCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) c.Ra8Err {
+fn fknCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) c.Ra8Err {
     const d: *const FknDisk = @ptrCast(@alignCast(ctx));
     block_count.?.* = d.block_count;
     block_size.?.* = d.bps;
