@@ -33,7 +33,7 @@ fn testUartReset() void {
     test_uart = .{};
 }
 
-fn testUartWrite(data: ?[*]const u8, length: usize) callconv(.c) fw_err.Err {
+fn testUartWrite(data: ?[*]const u8, length: usize) fw_err.Err {
     if ((test_uart.output_length + length) > test_uart.output.len) {
         return fw_err.invalid_size;
     }
@@ -44,7 +44,7 @@ fn testUartWrite(data: ?[*]const u8, length: usize) callconv(.c) fw_err.Err {
     return test_uart.write_result;
 }
 
-fn testUartRead(data: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c) fw_err.Err {
+fn testUartRead(data: ?[*]u8, capacity: usize, out_length: ?*usize) fw_err.Err {
     test_uart.reads += 1;
     if (test_uart.output_length == 0) {
         test_uart.read_before_write = true;
@@ -64,7 +64,7 @@ fn testUartRead(data: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c)
     return fw_err.ok;
 }
 
-fn testUartWait(delay_ms: u32) callconv(.c) void {
+fn testUartWait(delay_ms: u32) void {
     test_uart.waits += delay_ms;
 }
 

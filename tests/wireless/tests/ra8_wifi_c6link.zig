@@ -41,7 +41,7 @@ fn tIpBind(
     ctx: ?*anyopaque,
     mac: ?*const fw_wifi.Mac,
     out: ?*fw_wifi.Lease,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     _ = ctx;
     _ = mac;
     ip_calls += 1;

@@ -50,7 +50,7 @@ fn errCode(val: anytype) fw_err.Err {
     return @intCast(val);
 }
 
-fn noTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) fw_err.Err {
+fn noTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) fw_err.Err {
     _ = ctx;
     _ = tx;
     _ = len;
@@ -58,12 +58,12 @@ fn noTransfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv
     return errCode(fw_err.ok);
 }
 
-fn noHandshake(ctx: ?*anyopaque) callconv(.c) bool {
+fn noHandshake(ctx: ?*anyopaque) bool {
     _ = ctx;
     return false;
 }
 
-fn noDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
+fn noDelay(ctx: ?*anyopaque, ms: u16) void {
     _ = ctx;
     _ = ms;
 }

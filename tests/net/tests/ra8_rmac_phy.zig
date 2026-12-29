@@ -11,8 +11,8 @@ const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
 
 const RmacPhyIo = extern struct {
-    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) callconv(.c) fw_err.Err = null,
-    write: ?*const fn (?*anyopaque, u8, u8, u16) callconv(.c) fw_err.Err = null,
+    read: ?*const fn (?*anyopaque, u8, u8, ?*u16) fw_err.Err = null,
+    write: ?*const fn (?*anyopaque, u8, u8, u16) fw_err.Err = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -56,7 +56,7 @@ const TestRmacIo = struct {
 
 var test_io: TestRmacIo = .{};
 
-fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) fw_err.Err {
+fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) fw_err.Err {
     _ = phy;
     const st: *TestRmacIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_read != 0) {
@@ -74,7 +74,7 @@ fn internalBusRead(ctx: ?*anyopaque, phy: u8, reg: u8, out: ?*u16) callconv(.c) 
     return fw_err.ok;
 }
 
-fn internalBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) callconv(.c) fw_err.Err {
+fn internalBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) fw_err.Err {
     _ = phy;
     const st: *TestRmacIo = @ptrCast(@alignCast(ctx.?));
     if (st.fail_next_write != 0) {

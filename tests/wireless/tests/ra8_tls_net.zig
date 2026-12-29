@@ -37,7 +37,7 @@ fn npBioSend(
     buf: ?[*]const u8,
     len: usize,
     out_sent: ?*usize,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     const b: *NpBio = @ptrCast(@alignCast(ctx));
     var off: usize = 0;
     out_sent.?.* = 0;
@@ -58,7 +58,7 @@ fn npBioRecv(
     buf: ?[*]u8,
     len: usize,
     out_received: ?*usize,
-) callconv(.c) fw_err.Err {
+) fw_err.Err {
     const b: *NpBio = @ptrCast(@alignCast(ctx));
     out_received.?.* = 0;
     if (b.reasm_pos >= b.reasm_len) {

@@ -15,7 +15,7 @@ pub const BLE_NPL_OK: BleNplError = 0;
 pub const BLE_NPL_INVALID_PARAM: BleNplError = 3;
 pub const BLE_NPL_TIMEOUT: BleNplError = 6;
 
-pub const BleNplEventFn = fn (?*Event) callconv(.c) void;
+pub const BleNplEventFn = fn (?*Event) void;
 pub const PumpFn = ?*const fn (?*anyopaque) void;
 
 pub const Event = extern struct {
@@ -65,22 +65,22 @@ pub fn nimble_npl_host_set_pump(
     pump_ctx = ctx;
 }
 
-fn hostEventqInit(evq: ?*anyopaque) callconv(.c) void {
+fn hostEventqInit(evq: ?*anyopaque) void {
     ble_npl_eventq_init(@ptrCast(@alignCast(evq)));
 }
-fn hostEventqPut(evq: ?*anyopaque, ev: ?*anyopaque) callconv(.c) void {
+fn hostEventqPut(evq: ?*anyopaque, ev: ?*anyopaque) void {
     ble_npl_eventq_put(@ptrCast(@alignCast(evq)), @ptrCast(@alignCast(ev)));
 }
-fn hostEventqGet(evq: ?*anyopaque, tmo: u32) callconv(.c) ?*anyopaque {
+fn hostEventqGet(evq: ?*anyopaque, tmo: u32) ?*anyopaque {
     return @ptrCast(ble_npl_eventq_get(@ptrCast(@alignCast(evq)), tmo));
 }
-fn hostEventqIsEmpty(evq: ?*anyopaque) callconv(.c) bool {
+fn hostEventqIsEmpty(evq: ?*anyopaque) bool {
     return ble_npl_eventq_is_empty(@ptrCast(@alignCast(evq)));
 }
-fn hostEventInit(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) callconv(.c) void {
+fn hostEventInit(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) void {
     ble_npl_event_init(@ptrCast(@alignCast(ev)), @ptrCast(@alignCast(fn_cb)), arg);
 }
-fn hostEventRun(ev: ?*anyopaque) callconv(.c) void {
+fn hostEventRun(ev: ?*anyopaque) void {
     ble_npl_event_run(@ptrCast(@alignCast(ev)));
 }
 
@@ -369,7 +369,7 @@ pub fn ble_npl_callout_set_arg(
     callout.ev.arg = arg;
 }
 
-pub fn ble_npl_time_get() callconv(.c) BleNplTime {
+pub fn ble_npl_time_get() BleNplTime {
     return now_ticks;
 }
 
@@ -403,13 +403,13 @@ pub fn ble_npl_time_delay(ticks: BleNplTime) void {
     nimble_npl_host_tick(@as(u32, ticks));
 }
 
-pub fn ble_npl_hw_enter_critical() callconv(.c) u32 {
+pub fn ble_npl_hw_enter_critical() u32 {
     const prev = crit_nesting;
     crit_nesting += 1;
     return prev;
 }
 
-pub fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
+pub fn ble_npl_hw_exit_critical(ctx: u32) void {
     crit_nesting = ctx;
 }
 

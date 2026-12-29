@@ -223,7 +223,7 @@ fn buildGoldenEncryptedSlot(out_slot: *[EncryptedSlotLen]u8) !void {
     @memcpy(out_slot[t_golden_body_len + ra8_rot.dfu_decrypt.Size.envelope_bytes ..], std.mem.asBytes(&trailer));
 }
 
-fn readGoldenDevKey(out_record: ?*ra8_rot.enc_key.Record) callconv(.c) fw_err.Err {
+fn readGoldenDevKey(out_record: ?*ra8_rot.enc_key.Record) fw_err.Err {
     if (out_record == null) return fw_err.null_ptr;
     return ra8_rot.enc_key_api.ra8_dfu_enc_key_record_seal(
         t_key_id,
@@ -602,14 +602,14 @@ test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset t
     const FaultVtable = struct {
         var ecdh_calls: u32 = 0;
 
-        fn failEcdh(_: [*]const u8, _: [*]const u8, _: [*]u8) callconv(.c) fw_err.Err {
+        fn failEcdh(_: [*]const u8, _: [*]const u8, _: [*]u8) fw_err.Err {
             ecdh_calls += 1;
             return fw_err.hw_error;
         }
-        fn failAes(_: [*]const u8, _: [*]const u8, _: [*]const u8, _: [*]u8, _: u32) callconv(.c) fw_err.Err {
+        fn failAes(_: [*]const u8, _: [*]const u8, _: [*]const u8, _: [*]u8, _: u32) fw_err.Err {
             return fw_err.hw_error;
         }
-        fn failSha(_: ?[*]const u8, _: u32, _: [*]u8) callconv(.c) fw_err.Err {
+        fn failSha(_: ?[*]const u8, _: u32, _: [*]u8) fw_err.Err {
             return fw_err.hw_error;
         }
     };

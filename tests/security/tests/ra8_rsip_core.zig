@@ -30,7 +30,7 @@ const ra8_rsip_test_kat_repeats: usize = 1000;
 var test_isr_count: u32 = 0;
 var test_isr_last: u32 = 0;
 
-fn internalStubRsipCb(_: ?*anyopaque, isr: u32) callconv(.c) void {
+fn internalStubRsipCb(_: ?*anyopaque, isr: u32) void {
     test_isr_count +%= 1;
     test_isr_last = isr;
 }

@@ -41,7 +41,7 @@ fn errCode(val: anytype) fw_err.Err {
     return @intCast(val);
 }
 
-fn captureHciRx(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+fn captureHciRx(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) void {
     const cap: *HciRxCap = @ptrCast(@alignCast(ctx));
     cap.calls += 1;
     cap.last_len = len;

@@ -42,9 +42,9 @@ var test_meta: [t_cells]kc_mod.Cell = undefined;
 var test_buckets: [t_buckets]i32 = @splat(0);
 var render_calls: u32 = 0;
 
-fn hostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
+fn hostLogSink(_: ?*anyopaque, _: u8) void {}
 
-fn renderOk(_: ?*anyopaque, key: ?*const anyopaque, cell: ?[*]u8, cell_bytes: u32, user: ?*anyopaque) callconv(.c) fw_err.Err {
+fn renderOk(_: ?*anyopaque, key: ?*const anyopaque, cell: ?[*]u8, cell_bytes: u32, user: ?*anyopaque) fw_err.Err {
     render_calls += 1;
     const k: *const Key = @ptrCast(@alignCast(key.?));
     const dst = cell.?[0..cell_bytes];
@@ -59,7 +59,7 @@ fn renderOk(_: ?*anyopaque, key: ?*const anyopaque, cell: ?[*]u8, cell_bytes: u3
     return fw_err.ok;
 }
 
-fn renderFail(_: ?*anyopaque, _: ?*const anyopaque, _: ?[*]u8, _: u32, _: ?*anyopaque) callconv(.c) fw_err.Err {
+fn renderFail(_: ?*anyopaque, _: ?*const anyopaque, _: ?[*]u8, _: u32, _: ?*anyopaque) fw_err.Err {
     return fw_err.timeout;
 }
 
