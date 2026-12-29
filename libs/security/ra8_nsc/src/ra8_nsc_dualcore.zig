@@ -10,11 +10,6 @@ const cmse = @import("internal/cmse.zig");
 const freestanding = builtin.os.tag == .freestanding;
 const s_tag = "NSC_DC";
 
-inline fn nullErr(msg: [:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.null_ptr;
-}
-
 const dc_cpu1_mram_base: usize = 0x020C_0000;
 const dc_cpu1_mram_end: usize = 0x0210_0000;
 const dc_sram3_mbox_base: usize = 0x2218_0000;
@@ -231,7 +226,7 @@ pub fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.E
 }
 
 pub fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
-    const woken_ptr = out_woken orelse return nullErr("park_m85: out_woken");
+    const woken_ptr = out_woken orelse return abi.nullErr(s_tag, "park_m85: out_woken");
     if (max_wake_iters < 1 or max_wake_iters > dc_max_wake_iters_cap) return abi.invalid_arg;
     if (!cmse.nsRangeRW(woken_ptr, @sizeOf(u32))) return abi.invalid_arg;
 

@@ -9,10 +9,6 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag = "nsc.panel";
 
-inline fn nullErr(msg: [:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.null_ptr;
-}
 const ra8_board_sw_count: u8 = 2;
 const ra8_board_sw_pressed: u8 = 1;
 const ra8_board_lcd_reset_l: u16 = 0x0606;
@@ -61,7 +57,7 @@ pub fn backlightSetBrightness(percent: u8) callconv(.c) abi.Err {
 }
 
 pub fn backlightGetCaps(out_caps: ?*abi.BacklightCaps) callconv(.c) abi.Err {
-    const caps_ptr = out_caps orelse return nullErr("backlight_get_caps: out_caps");
+    const caps_ptr = out_caps orelse return abi.nullErr(s_tag, "backlight_get_caps: out_caps");
     if (!cmse.nsRangeRW(caps_ptr, @sizeOf(abi.BacklightCaps))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     var board_caps: abi.BacklightCaps = .{};
@@ -78,7 +74,7 @@ pub fn swInit(sw_id: u8) callconv(.c) abi.Err {
 }
 
 pub fn swRead(sw_id: u8, out_pressed: ?*bool) callconv(.c) abi.Err {
-    const pressed_ptr = out_pressed orelse return nullErr("sw_read: out_pressed");
+    const pressed_ptr = out_pressed orelse return abi.nullErr(s_tag, "sw_read: out_pressed");
     if (!cmse.nsRangeRW(pressed_ptr, @sizeOf(bool))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     if (sw_id >= ra8_board_sw_count) return abi.invalid_arg;
@@ -111,7 +107,7 @@ pub fn boardGlcdcInit(fmt: u8) callconv(.c) abi.Err {
 }
 
 pub fn boardTouchOpen(cfg: ?*const abi.TouchCfg) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("board_touch_open: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "board_touch_open: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.TouchCfg))) return abi.invalid_arg;
     if (!nsc_options.has_ek_ra8d2_panel) return abi.not_supported;
     const board_cfg = cfg_ptr.*;
@@ -119,10 +115,10 @@ pub fn boardTouchOpen(cfg: ?*const abi.TouchCfg) callconv(.c) abi.Err {
 }
 
 pub fn touchRead(out_points: ?[*]abi.TouchPoint, max_count: u8, out_got_count: ?*u8) callconv(.c) abi.Err {
-    const got_ptr = out_got_count orelse return nullErr("touch_read: out_got_count");
+    const got_ptr = out_got_count orelse return abi.nullErr(s_tag, "touch_read: out_got_count");
     if (!cmse.nsRangeRW(got_ptr, @sizeOf(u8))) return abi.invalid_arg;
     if (max_count == 0) return abi.invalid_arg;
-    const pts_ptr = out_points orelse return nullErr("touch_read: out_points");
+    const pts_ptr = out_points orelse return abi.nullErr(s_tag, "touch_read: out_points");
     if (!cmse.nsRangeRW(pts_ptr, @as(u32, max_count) * @sizeOf(abi.TouchPoint))) {
         return abi.invalid_arg;
     }

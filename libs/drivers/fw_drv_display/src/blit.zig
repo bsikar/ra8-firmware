@@ -417,20 +417,11 @@ pub const Surface = struct {
     /// Compute IEEE CRC-32 across all active pixel rows (ignoring trailing stride padding).
     pub fn checksumCrc32(self: *const Surface) u32 {
         const row_bytes = packedStride(self.width);
-        var crc: u32 = 0xFFFF_FFFF;
-        var y: usize = 0;
-        while (y < self.height) : (y += 1) {
-            const row = self.pixels[y * self.stride ..][0..row_bytes];
-            for (row) |byte| {
-                crc ^= byte;
-                var bit: u8 = 0;
-                while (bit < 8) : (bit += 1) {
-                    const mask: u32 = @bitCast(-%@as(i32, @intCast(crc & 1)));
-                    crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-                }
-            }
+        var hasher = std.hash.Crc32.init();
+        for (0..self.height) |y| {
+            hasher.update(self.pixels[y * self.stride ..][0..row_bytes]);
         }
-        return crc ^ 0xFFFF_FFFF;
+        return hasher.final();
     }
 
     fn readPanelRowImpl(ctx: *const anyopaque, y: u16, out_row: *[ed060khe.packed_row_bytes]u8) void {

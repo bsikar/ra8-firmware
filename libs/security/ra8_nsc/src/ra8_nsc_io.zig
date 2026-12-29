@@ -35,11 +35,6 @@ fn glcdcFbSpanBytes(w: u16, h: u16, bpp: u8) ?u32 {
 
 const s_tag = "NSCIO";
 
-inline fn nullErr(msg: [:0]const u8) abi.Err {
-    abi.ra8_log_emit_error(s_tag, msg.ptr);
-    return abi.null_ptr;
-}
-
 const hal_abi = @import("ra8_hal").abi;
 fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err {
     return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
@@ -69,14 +64,14 @@ const ra8_eth_init = hal_abi.ra8_eth_init;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("gpt_init: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "gpt_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GptCfg))) return abi.invalid_arg;
     const local_cfg = cfg_ptr.*;
     return ra8_gpt_init(channel, &local_cfg);
 }
 
 pub fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
-    const out_ptr = out orelse return nullErr("gpt_read: out");
+    const out_ptr = out orelse return abi.nullErr(s_tag, "gpt_read: out");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.invalid_arg;
     var local_val: u32 = 0;
     const err = ra8_gpt_read(channel, &local_val);
@@ -90,7 +85,7 @@ pub fn adcInit() callconv(.c) abi.Err {
 }
 
 pub fn adcReadChannel(channel: u8, out_raw: ?*u16) callconv(.c) abi.Err {
-    const out_ptr = out_raw orelse return nullErr("adc_read: out_raw");
+    const out_ptr = out_raw orelse return abi.nullErr(s_tag, "adc_read: out_raw");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u16))) return abi.invalid_arg;
     var local_raw: u16 = 0;
     const err = ra8_adc_read_channel(channel, &local_raw);
@@ -112,7 +107,7 @@ pub fn acmphsInit() callconv(.c) abi.Err {
 }
 
 pub fn acmphsReadOutput(channel: u8, out: ?*u8) callconv(.c) abi.Err {
-    const out_ptr = out orelse return nullErr("acmphs_read: out");
+    const out_ptr = out orelse return abi.nullErr(s_tag, "acmphs_read: out");
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u8))) return abi.invalid_arg;
     var local_val: u8 = 0;
     const err = ra8_acmphs_read_output(channel, &local_val);
@@ -126,8 +121,8 @@ pub fn crcInit(poly: u8) callconv(.c) abi.Err {
 }
 
 pub fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err {
-    const data_ptr = data orelse return nullErr("crc_compute: data");
-    const out_ptr = out_crc orelse return nullErr("crc_compute: out_crc");
+    const data_ptr = data orelse return abi.nullErr(s_tag, "crc_compute: data");
+    const out_ptr = out_crc orelse return abi.nullErr(s_tag, "crc_compute: out_crc");
     if (!cmse.nsRangeR(data_ptr, len)) return abi.invalid_arg;
     if (!cmse.nsRangeRW(out_ptr, @sizeOf(u32))) return abi.invalid_arg;
     var local_crc: u32 = 0;
@@ -138,7 +133,7 @@ pub fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi
 }
 
 pub fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse return nullErr("glcdc_init: cfg");
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "glcdc_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.GlcdcConfig))) return abi.invalid_arg;
     // Copy onto Secure stack before validating/forwarding (eliminates NS TOCTOU).
     const local_cfg = cfg_ptr.*;
@@ -194,7 +189,7 @@ pub fn sdramcInit() callconv(.c) abi.Err {
 }
 
 pub fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
-    const addr_ptr = addr orelse return nullErr("dcache_clean: addr");
+    const addr_ptr = addr orelse return abi.nullErr(s_tag, "dcache_clean: addr");
     if (size == 0) return abi.ok;
     if (!cmse.nsRangeR(addr_ptr, size)) return abi.invalid_arg;
     return ra8_cache_dcache_clean_by_addr(addr_ptr, size);

@@ -106,7 +106,7 @@ pub const ThdProfile = struct {
         writeI16Le(out[10..12], self.comp.c2_ch2);
         writeI16Le(out[12..14], self.comp.c3_ch1);
         writeI16Le(out[14..16], self.comp.c3_ch2);
-        const crc = ieeeCrc32(out[0..16]);
+        const crc = std.hash.Crc32.hash(out[0..16]);
         writeU32Le(out[16..20], crc);
     }
 
@@ -114,7 +114,7 @@ pub const ThdProfile = struct {
         if (!std.mem.eql(u8, in[0..4], &thd_record_magic)) return error.CorruptCalibrationRecord;
         if (in[4] != thd_record_version) return error.CorruptCalibrationRecord;
         const expected_crc = readU32Le(in[16..20]);
-        if (ieeeCrc32(in[0..16]) != expected_crc) return error.CorruptCalibrationRecord;
+        if (std.hash.Crc32.hash(in[0..16]) != expected_crc) return error.CorruptCalibrationRecord;
         const stage = stageFromU8(in[5]) orelse return error.CorruptCalibrationRecord;
         if (in[6] > 1) return error.CorruptCalibrationRecord;
 
@@ -300,19 +300,6 @@ fn readU32Le(src: *const [4]u8) u32 {
         (@as(u32, src[1]) << 8) |
         (@as(u32, src[2]) << 16) |
         (@as(u32, src[3]) << 24);
-}
-
-fn ieeeCrc32(data: []const u8) u32 {
-    var crc: u32 = 0xFFFF_FFFF;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u4 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @as(u32, 0) -% (crc & 1);
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    return ~crc;
 }
 
 fn simDacBehavior(dev: *mock.MockI2cBus.Device, r: u8, val: u8) void {

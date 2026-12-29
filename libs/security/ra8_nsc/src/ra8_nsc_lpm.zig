@@ -88,10 +88,7 @@ pub fn idleDisarm() callconv(.c) abi.Err {
 }
 
 pub fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
-    const dst = out_count orelse {
-        abi.ra8_log_emit_error(s_tag, "lpm_get_wake_count: out_count");
-        return abi.null_ptr;
-    };
+    const dst = out_count orelse return abi.nullErr(s_tag, "lpm_get_wake_count: out_count");
     if (!cmse.nsRangeRW(dst, @sizeOf(u32))) return abi.invalid_arg;
     const local_count = s_nsc_lpm_wake_count;
     dst.* = local_count;

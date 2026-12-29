@@ -41,11 +41,6 @@ const magic = [4]u8{ 0x54, 0x43, 0x41, 0x4C };
 /// Reserved bytes between the version and the coefficients; always zero.
 const reserved_len: usize = 3;
 
-/// IEEE 802.3 CRC-32 seed, shared with `fw_epd_cal`.
-const crc_init: u32 = 0xFFFFFFFF;
-/// Reversed IEEE 802.3 polynomial.
-const crc_poly: u32 = 0xEDB88320;
-
 /// Floor for `|det|` below which the normal equations count as singular.
 ///
 /// A real 1024x600 panel produces `|det|` in the 1e8..1e10 range, so 1e-3
@@ -100,20 +95,8 @@ const EncodeError = error{
 };
 
 /// Compute the IEEE 802.3 CRC-32 of a byte span.
-///
-/// Bit-banged reflected-polynomial form, so the module stays independent of
-/// `ra8_crc` and carries no 1 KiB lookup table for a 32-byte checksum.
 fn crc32(data: []const u8) u32 {
-    var crc: u32 = crc_init;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @bitCast(-%@as(i32, @intCast(crc & 1)));
-            crc = (crc >> 1) ^ (crc_poly & mask);
-        }
-    }
-    return crc ^ crc_init;
+    return std.hash.Crc32.hash(data);
 }
 
 /// Write a 32-bit word little-endian, because the blob's byte order is a

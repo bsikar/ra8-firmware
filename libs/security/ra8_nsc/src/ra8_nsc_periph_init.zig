@@ -23,7 +23,6 @@ const ra8_cgc_get_clock_hz = hal_abi.ra8_cgc_get_clock_hz;
 const ra8_time_init = core.time.init;
 const ra8_board_uart_console_init = board_abi.ra8_board_uart_console_init;
 const ra8_board_uart_console_write = board_abi.ra8_board_uart_console_write;
-const ra8_log_set_byte_sink = core.log.setByteSink;
 
 var s_initialized: bool = false;
 
@@ -38,25 +37,25 @@ pub fn periphInit() callconv(.c) abi.Err {
 
     var err = ra8_mstp_init();
     if (err != abi.ok) {
-        abi.ra8_log_emit_error_val(s_tag, "ra8_mstp_init", err);
+        abi.logErrorVal(s_tag, "ra8_mstp_init", err);
         return abi.hw_init_failed;
     }
 
     err = ra8_pwr_init();
     if (err != abi.ok) {
-        abi.ra8_log_emit_error_val(s_tag, "ra8_pwr_init", err);
+        abi.logErrorVal(s_tag, "ra8_pwr_init", err);
         return abi.hw_init_failed;
     }
 
     err = ra8_isr_init();
     if (err != abi.ok) {
-        abi.ra8_log_emit_error_val(s_tag, "ra8_isr_init", err);
+        abi.logErrorVal(s_tag, "ra8_isr_init", err);
         return abi.hw_init_failed;
     }
 
     err = ra8_dma_init();
     if (err != abi.ok) {
-        abi.ra8_log_emit_error_val(s_tag, "ra8_dma_init", err);
+        abi.logErrorVal(s_tag, "ra8_dma_init", err);
         return abi.hw_init_failed;
     }
 
@@ -67,12 +66,12 @@ pub fn periphInit() callconv(.c) abi.Err {
 
     if (nsc_options.app_uart_log) {
         if (ra8_board_uart_console_init(ra8_nsc_uart_log_baud) == abi.ok) {
-            ra8_log_set_byte_sink(&uartLogSink, null);
+            core.log.setByteSink(&uartLogSink, null);
         }
     }
 
     s_initialized = true;
-    abi.ra8_log_emit_info(s_tag, "secure substrate up");
+    abi.logInfo(s_tag, "secure substrate up");
     return abi.ok;
 }
 

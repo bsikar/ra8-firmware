@@ -109,11 +109,11 @@ var log_hooks: LogHooks = if (builtin.is_test) .{} else .{
 };
 
 fn defaultLogError(log_tag: [:0]const u8, message: [:0]const u8) void {
-    fw_core.log.emitError(log_tag.ptr, message.ptr);
+    fw_core.logError(log_tag, message);
 }
 
 fn defaultLogWarn(log_tag: [:0]const u8, message: [:0]const u8) void {
-    fw_core.log.emitWarn(log_tag.ptr, message.ptr);
+    fw_core.logWarn(log_tag, message);
 }
 
 fn emitError(message: [:0]const u8) void {

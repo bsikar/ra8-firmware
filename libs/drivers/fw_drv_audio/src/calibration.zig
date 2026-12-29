@@ -225,14 +225,14 @@ pub const UnitCalibration = struct {
         out[14] = self.se_atten_floor_half_db;
         out[15] = 0;
         writeU32Le(out[16..20], self.unit_serial_hash);
-        const crc = ieeeCrc32(out[0..20]);
+        const crc = std.hash.Crc32.hash(out[0..20]);
         writeU32Le(out[20..24], crc);
     }
 
     pub fn decode(in: *const [record_bytes]u8) Error!UnitCalibration {
         if (!std.mem.eql(u8, in[0..4], &record_magic)) return error.CorruptCalibrationRecord;
         if (in[4] != record_version) return error.CorruptCalibrationRecord;
-        if (ieeeCrc32(in[0..20]) != readU32Le(in[20..24])) return error.CorruptCalibrationRecord;
+        if (std.hash.Crc32.hash(in[0..20]) != readU32Le(in[20..24])) return error.CorruptCalibrationRecord;
         if ((in[5] & 0xFC) != 0) return error.CorruptCalibrationRecord;
 
         const cal = UnitCalibration{
@@ -279,19 +279,6 @@ fn readU32Le(src: *const [4]u8) u32 {
         (@as(u32, src[1]) << 8) |
         (@as(u32, src[2]) << 16) |
         (@as(u32, src[3]) << 24);
-}
-
-fn ieeeCrc32(data: []const u8) u32 {
-    var crc: u32 = 0xFFFF_FFFF;
-    for (data) |byte| {
-        crc ^= byte;
-        var bit: u4 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask: u32 = @as(u32, 0) -% (crc & 1);
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    return ~crc;
 }
 
 test "ACAL 24-byte calibration record encodes, decodes, and rejects corruption or out-of-range fields" {

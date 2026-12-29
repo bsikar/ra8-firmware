@@ -100,10 +100,7 @@ fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err {
-    const cfg_ptr = cfg orelse {
-        abi.ra8_log_emit_error(s_tag, "drw_init: cfg");
-        return abi.null_ptr;
-    };
+    const cfg_ptr = cfg orelse return abi.nullErr(s_tag, "drw_init: cfg");
     if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.DrwConfig))) return abi.invalid_arg;
 
     const local_cfg = cfg_ptr.*;
@@ -143,10 +140,7 @@ pub fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err 
 }
 
 pub fn drwFillRect(rect: ?*const abi.DrwRect) callconv(.c) abi.Err {
-    const rect_ptr = rect orelse {
-        abi.ra8_log_emit_error(s_tag, "drw_fill: rect");
-        return abi.null_ptr;
-    };
+    const rect_ptr = rect orelse return abi.nullErr(s_tag, "drw_fill: rect");
     if (!s_drw_state.ready) return abi.not_initialized;
     if (!cmse.nsRangeR(rect_ptr, @sizeOf(abi.DrwRect))) return abi.invalid_arg;
 
