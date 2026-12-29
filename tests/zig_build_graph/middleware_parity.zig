@@ -11,19 +11,19 @@ test "middleware resolve expands requires once in dependency order" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const mws = middleware.resolve(a, &.{ "usbx", "netxduo", "mbedtls" });
+    const mws = middleware.resolve(a, &.{ "usbx", "netxduo", "fw_tls" });
     try std.testing.expectEqual(@as(usize, 4), mws.len);
     try std.testing.expectEqualStrings("fw_rtos", mws[0].name);
     try std.testing.expectEqualStrings("usbx", mws[1].name);
     try std.testing.expectEqualStrings("netxduo", mws[2].name);
-    try std.testing.expectEqualStrings("mbedtls", mws[3].name);
+    try std.testing.expectEqualStrings("fw_tls", mws[3].name);
 
     const opts = middleware.appLinkOptions(a, mws);
     try std.testing.expectEqual(@as(usize, 0), opts.len);
 }
 
 test "all known pure-Zig middleware records are discoverable via find" {
-    for ([_][]const u8{ "fw_rtos", "usbx", "levelx_standalone", "levelx", "netxduo", "mbedtls", "esp_hosted", "nimble" }) |name| {
+    for ([_][]const u8{ "fw_rtos", "usbx", "levelx_standalone", "levelx", "netxduo", "fw_tls", "esp_hosted", "nimble" }) |name| {
         const mw = middleware.find(name) orelse return error.MissingMiddleware;
         try std.testing.expectEqualStrings(name, mw.name);
     }

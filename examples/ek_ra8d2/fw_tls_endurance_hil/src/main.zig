@@ -31,7 +31,7 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const MbedtlsAesContext = extern struct {
+const AesContext = extern struct {
     words: [128]u32 = @splat(0),
 };
 
@@ -73,17 +73,17 @@ const fw_tls_key_destroy = tls.crypto_api.fw_tls_key_destroy;
 const fw_tls_hash_compute = tls.crypto_api.fw_tls_hash_compute;
 const fw_tls_aead_encrypt = tls.crypto_api.fw_tls_aead_encrypt;
 const fw_tls_aead_decrypt = tls.crypto_api.fw_tls_aead_decrypt;
-fn fw_tls_aes_init(ctx: *MbedtlsAesContext) void {
+fn fw_tls_aes_init(ctx: *AesContext) void {
     tls.crypto_api.fw_tls_aes_init(@ptrCast(@alignCast(ctx)));
 }
-fn fw_tls_aes_free(ctx: *MbedtlsAesContext) void {
+fn fw_tls_aes_free(ctx: *AesContext) void {
     tls.crypto_api.fw_tls_aes_free(@ptrCast(@alignCast(ctx)));
 }
-fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+fn fw_tls_aes_setkey_enc(ctx: *AesContext, key: [*]const u8, keybits: u32) i32 {
     return tls.crypto_api.fw_tls_aes_setkey_enc(@ptrCast(@alignCast(ctx)), key, keybits);
 }
 fn fw_tls_aes_crypt_ctr(
-    ctx: *MbedtlsAesContext,
+    ctx: *AesContext,
     length: usize,
     nc_off: *usize,
     nonce_counter: *[16]u8,
@@ -154,7 +154,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
         return false;
     }
 
-    var aes: MbedtlsAesContext = .{};
+    var aes: AesContext = .{};
     fw_tls_aes_init(&aes);
     if (fw_tls_aes_setkey_enc(&aes, &key, 128) != 0) return false;
 

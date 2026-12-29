@@ -53,14 +53,14 @@ pub const PsaKeyAttributes = extern struct {
     id: u32 = 0,
 };
 
-pub const MbedtlsAesContext = extern struct {
+pub const AesContext = extern struct {
     bits: u32 = 0,
     key: [32]u8 = @splat(0),
     _pad: [256 - 36]u8 = @splat(0),
 };
 
 comptime {
-    if (@sizeOf(MbedtlsAesContext) != 256) @compileError("MbedtlsAesContext size mismatch");
+    if (@sizeOf(AesContext) != 256) @compileError("AesContext size mismatch");
 }
 
 const max_key_slots: usize = 32;
@@ -338,18 +338,18 @@ pub fn fw_tls_mem_init(buf: ?[*]u8, len: usize) void {
     _ = len;
 }
 
-pub fn fw_tls_aes_init(ctx_opt: ?*MbedtlsAesContext) void {
+pub fn fw_tls_aes_init(ctx_opt: ?*AesContext) void {
     const ctx = ctx_opt orelse return;
     ctx.* = .{};
 }
 
-pub fn fw_tls_aes_free(ctx_opt: ?*MbedtlsAesContext) void {
+pub fn fw_tls_aes_free(ctx_opt: ?*AesContext) void {
     const ctx = ctx_opt orelse return;
     zcrypto.secureZero(&ctx.key);
     ctx.bits = 0;
 }
 
-pub fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8, keybits: u32) i32 {
+pub fn fw_tls_aes_setkey_enc(ctx_opt: ?*AesContext, key_opt: ?[*]const u8, keybits: u32) i32 {
     const ctx = ctx_opt orelse return -1;
     const key = key_opt orelse return -1;
     if (keybits != 128 and keybits != 192 and keybits != 256) return -1;
@@ -360,13 +360,13 @@ pub fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8
     return 0;
 }
 
-fn aesEncryptBlock(ctx: *const MbedtlsAesContext, in_blk: *const [16]u8, out_blk: *[16]u8) void {
+fn aesEncryptBlock(ctx: *const AesContext, in_blk: *const [16]u8, out_blk: *[16]u8) void {
     const kbytes: usize = if (ctx.bits == 256) 32 else if (ctx.bits == 192) 24 else 16;
     aes_compact.encryptBlock(ctx.key[0..kbytes], in_blk, out_blk);
 }
 
 pub fn fw_tls_aes_crypt_ctr(
-    ctx_opt: ?*MbedtlsAesContext,
+    ctx_opt: ?*AesContext,
     length: usize,
     nc_off_opt: ?*usize,
     nonce_counter_opt: ?*[16]u8,
@@ -488,8 +488,8 @@ const crypto_client_api_tests = struct {
         try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_random(&rng_buf, rng_buf.len));
     }
 
-    test "Mbed TLS AES-CTR chunked and fw_tls_p256_ecdh_shared" {
-        var ctx = cc.MbedtlsAesContext{};
+    test "fw_tls AES-CTR chunked and fw_tls_p256_ecdh_shared" {
+        var ctx = cc.AesContext{};
         cc.fw_tls_aes_init(&ctx);
         defer cc.fw_tls_aes_free(&ctx);
         const key: [16]u8 = @splat(0x42);
@@ -542,7 +542,7 @@ const crypto_client_api_tests = struct {
         );
 
         // Switching from a 256-bit key to a 128-bit key scrubs the upper 16 bytes of ctx.key.
-        var ctx = cc.MbedtlsAesContext{};
+        var ctx = cc.AesContext{};
         cc.fw_tls_aes_init(&ctx);
         defer cc.fw_tls_aes_free(&ctx);
         const key256: [32]u8 = @splat(0xAB);

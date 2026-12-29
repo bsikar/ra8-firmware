@@ -4,7 +4,7 @@
 //! The `RA8_OFF_TARGET` backend: no TLS at all, just enough to drive the
 //! transport seam end to end. A handshake is one byte out and one byte back,
 //! and payloads pass straight through, so the host suite exercises the BIO
-//! contract with Mbed TLS unlinked.
+//! contract with the TLS crypto backend unlinked.
 
 const cfg = @import("cfg.zig");
 const vocab = @import("vocab.zig");

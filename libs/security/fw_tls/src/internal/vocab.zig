@@ -3,8 +3,8 @@
 //!
 //! The words this facade speaks: the `ra8_err_t` subset it returns, the
 //! static pool bounds, the network constants behind the MSS clamp, and the
-//! peer-verification policy `fw_tls` publishes. Nothing here knows what
-//! Mbed TLS is.
+//! peer-verification policy `fw_tls` publishes. Nothing here depends on
+//! TLS backend internals.
 
 /// `ra8_err_t` values this library can return.
 pub const Err = struct {

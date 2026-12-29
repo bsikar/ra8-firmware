@@ -8,8 +8,8 @@ test "stack_usage parses .su lines, flags dynamic, critical > 256 B, and first-p
     const alloc = std.testing.allocator;
     const ok = g.stack_usage.parseSuLine(alloc, "apps/foo/a.c:10:1:ok_fn\t128\tstatic", "app").?;
     const crit = g.stack_usage.parseSuLine(alloc, "libs/hal/ra8_hal/src/ra8_isr.c:5:1:isr_fn\t512\tstatic", "app").?;
-    const soup = g.stack_usage.parseSuLine(alloc, "/libs/third_party/mbedtls/sha256.c:1:1:sha\t4096\tstatic", "app").?;
-    const fp_big = g.stack_usage.parseSuLine(alloc, "apps/foo/big.c:9:1:big_fn\t3072\tstatic", "app").?;
+    const soup = g.stack_usage.parseSuLine(alloc, "/zig-pkg/third_party_crypto/sha256.zig:1:1:sha\t4096\tstatic", "app").?;
+    const fp_big = g.stack_usage.parseSuLine(alloc, "libs/security/fw_tls/src/sha256.zig:9:1:big_fn\t3072\tstatic", "app").?;
     const dyn = g.stack_usage.parseSuLine(alloc, "apps/foo/vla.c:3:1:vla_fn\t64\tdynamic,bounded", "app").?;
     defer for ([_]g.stack_usage.StackEntry{ ok, crit, soup, fp_big, dyn }) |e| {
         alloc.free(e.app);
