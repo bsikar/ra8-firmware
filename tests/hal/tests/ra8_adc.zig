@@ -348,8 +348,10 @@ test "adc status read + clear" {
     try std.testing.expect((mask & ht.ra8_adc_status_ie) != 0);
 
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_clear_status());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_get_status(&mask));
-    try std.testing.expect((mask & ht.ra8_adc_status_busy) == 0);
+    try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adsr_mask_adact0), soc.adc_b.ra8_adc_b_adsr().*);
+    try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adscanendsr_all), soc.adc_b.ra8_adc_b_adscanendscr().*);
+    try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_aderscr_mask_all), soc.adc_b.ra8_adc_b_aderscr().*);
+    try std.testing.expectEqual(@as(u32, 0x3), soc.adc_b.ra8_adc_b_adcalendscr().*);
 }
 
 test "adc status null" {

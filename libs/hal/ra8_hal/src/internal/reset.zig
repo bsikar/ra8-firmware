@@ -92,14 +92,26 @@ pub fn decode(raw: Raw) u8 {
     return if (raw.rstsr2 & 0x01 != 0) cause.warm_start else cause.unknown;
 }
 
+/// Valid W0C flag masks in RSTSR0 and RSTSR1 (HUM Ch 6.2.2-6.2.3 pp 256-261).
+pub const rstsr0_w0c_mask: u8 = 0xEF;
+pub const rstsr1_w0c_mask: u32 = 0x0072_4437;
+
 /// mask bits 0..7 select RSTSR0 flags, bits 8..30 select RSTSR1 flags
-/// (shifted down by 8), bit 31 sets RSTSR2.CWSF. RSTSR0/1 flags clear by
-/// writing 0 over a flag read as 1; CWSF is set by writing 1.
+/// (shifted down by 8), bit 31 sets RSTSR2.CWSF. RSTSR0/1 flags are W0C
+/// after read: read first, then write 0 only to targeted flags and 1 to
+/// un-cleared W0C flags so concurrent flags are never wiped. CWSF is set by
+/// writing 1.
 pub fn clear(hw: anytype, mask: u32) void {
     const c0: u8 = @truncate(mask & 0xFF);
-    if (c0 != 0) hw.write8(off.rstsr0, hw.read8(off.rstsr0) & ~c0);
+    if (c0 != 0) {
+        _ = hw.read8(off.rstsr0);
+        hw.write8(off.rstsr0, rstsr0_w0c_mask & ~c0);
+    }
     const c1 = (mask & 0x7FFF_FF00) >> 8;
-    if (c1 != 0) hw.write32(off.rstsr1, hw.read32(off.rstsr1) & ~c1);
+    if (c1 != 0) {
+        _ = hw.read32(off.rstsr1);
+        hw.write32(off.rstsr1, rstsr1_w0c_mask & ~c1);
+    }
     if (mask & 0x8000_0000 != 0) hw.write8(off.rstsr2, 0x01);
 }
 
@@ -199,13 +211,13 @@ test "decode priority: RSTSR0, then RSTSR3, then RSTSR1, then CWSF" {
     try std.testing.expectEqual(rs.cause.unknown, rs.decode(.{ .rstsr0 = 0x10, .rstsr1 = 0x8, .rstsr3 = 0x6E }));
 }
 
-test "clear writes 0 over selected RSTSR0/RSTSR1 flags and 1 to CWSF" {
+test "clear writes W0C mask with 0 only on targeted RSTSR0/RSTSR1 flags and 1 to CWSF" {
     var r = Regs{};
-    r.write8(off.rstsr0, 0xFF);
-    r.write32(off.rstsr1, 0x0060_0007);
+    r.write8(off.rstsr0, 0x81);
+    r.write32(off.rstsr1, 0x0020_0002);
     rs.clear(&r, 0x8000_0000 | (0x0020_0002 << 8) | 0x81);
-    try std.testing.expectEqual(@as(u8, 0x7E), r.read8(off.rstsr0));
-    try std.testing.expectEqual(@as(u32, 0x0040_0005), r.read32(off.rstsr1));
+    try std.testing.expectEqual(rs.rstsr0_w0c_mask & ~@as(u8, 0x81), r.read8(off.rstsr0));
+    try std.testing.expectEqual(rs.rstsr1_w0c_mask & ~@as(u32, 0x0020_0002), r.read32(off.rstsr1));
     try std.testing.expectEqual(@as(u8, 0x01), r.read8(off.rstsr2));
 }
 

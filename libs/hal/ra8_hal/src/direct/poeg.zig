@@ -1,12 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the nine ra8_poeg_* functions in ra8_poeg (RA8FW-598). The
+//! HAL exports for ra8_poeg_* functions in ra8_poeg (RA8FW-598). The
 //! register sequences are in internal/poeg.zig; the per-group handler table
 //! is this file's state, as the C static was.
 
 const common = @import("../hal_common.zig");
 const poeg = @import("../internal/poeg.zig");
+
+pub const ExtCfg = poeg.ExtCfg;
 
 const tag = "POEG";
 
@@ -37,6 +39,14 @@ const C = struct {
 
 pub fn ra8_poeg_init(group: u8, cfg: ?*const poeg.Cfg) u16 {
     return poeg.init(Mmio{}, C{}, group, cfg);
+}
+
+pub fn ra8_poeg_init_ext(group: u8, cfg: ?*const poeg.ExtCfg) u16 {
+    return poeg.initExt(Mmio{}, C{}, group, cfg);
+}
+
+pub fn ra8_poeg_set_noise_filter(group: u8, enable: bool, clk_div: u8) u16 {
+    return poeg.setNoiseFilter(Mmio{}, C{}, group, enable, clk_div);
 }
 
 pub fn ra8_poeg_deinit(group: u8) u16 {

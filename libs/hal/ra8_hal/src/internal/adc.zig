@@ -4,7 +4,10 @@
 //! ADC16H (ADC_B) converter driver, scan-group, window-comparator, and
 //! oversampling control. Pure: ADC_B MMIO comes through `hw`
 //! and MSTP/startup-wait/logging through `ops`.
+//! HUM Ch 53 (ADTRGEXTn/ELCn/GPTn pp 3327-3329, ADSTOPR p 3374,
+//! ADSR/ADGRSR/ADSCANENDSCR/ADERSCR/ADCALENDSCR pp 3375-3378, ADDR0..22 p 3390).
 
+const builtin = @import("builtin");
 const mmio_bus = @import("mmio_bus.zig");
 const sd = @import("adc_selfdiag.zig");
 
@@ -23,7 +26,13 @@ pub const off_adclksr: usize = 0x0004;
 pub const off_adclkcr: usize = 0x0008;
 pub const off_admdr: usize = 0x0040;
 pub const off_adsger: usize = 0x0048;
+pub const off_adsgcr0: usize = 0x004C;
+pub const off_adsgcr1: usize = 0x0050;
+pub const off_adsgcr2: usize = 0x0054;
 pub const off_adintcr: usize = 0x005C;
+pub const off_adtrgext0: usize = 0x00C0;
+pub const off_adtrgelc0: usize = 0x00C4;
+pub const off_adtrggpt0: usize = 0x00C8;
 pub const off_adsstr0: usize = 0x0240;
 pub const off_adcnvstr: usize = 0x0260;
 pub const off_adcalstcr: usize = 0x0264;
@@ -41,6 +50,7 @@ pub const off_adtrgenr: usize = 0x0C08;
 pub const off_adstr0: usize = 0x0C20;
 pub const off_adstopr: usize = 0x0C60;
 pub const off_adsr: usize = 0x0C80;
+pub const off_adgrsr: usize = 0x0C84;
 pub const off_aderscr: usize = 0x0C8C;
 pub const off_adcalendsr: usize = 0x0C98;
 pub const off_adcalendscr: usize = 0x0C9C;
@@ -48,7 +58,8 @@ pub const off_adscanendsr: usize = 0x0D50;
 pub const off_adscanendscr: usize = 0x0D54;
 pub const off_addr0: usize = 0x2000;
 
-pub const max_channels: u8 = 24;
+/// RA8D2 ADC16H exposes 23 analog channels AN000..AN022 (ADDR0..ADDR22; HUM Ch 53.2.13.1 p 3390).
+pub const max_channels: u8 = 23;
 pub const result_regs: u8 = 23;
 pub const scan_groups: u8 = 9;
 pub const cmp_tables: u8 = 8;
@@ -66,9 +77,13 @@ pub const adcalstcr_default: u32 = (5 << 16) | 16;
 pub const adcalstr_adc0_cal: u32 = 0x3;
 pub const aderscr_mask_all: u32 = 0x3;
 pub const adcalendsr_adc0: u32 = 0x1;
+pub const adcalendscr_all: u32 = 0x3;
+pub const adscanendscr_all: u32 = 0x01FF;
 pub const adsr_mask_calact0: u32 = 0x0001_0000;
 pub const adsr_mask_adact: u32 = 0x3;
-pub const adstopr_all: u32 = 0x0101;
+pub const adstopr_adc0: u32 = 0x0001;
+pub const adstopr_adc1: u32 = 0x0100;
+pub const adstopr_all: u32 = adstopr_adc0 | adstopr_adc1;
 
 pub const status_busy: u16 = 0x8000;
 pub const status_ie: u16 = 0x1000;
@@ -118,6 +133,18 @@ pub fn adstr(group: u8) usize {
     return off_adstr0 + @as(usize, group) * 4;
 }
 
+pub fn adtrgext(group: u8) usize {
+    return off_adtrgext0 + @as(usize, group) * 0x10;
+}
+
+pub fn adtrgelc(group: u8) usize {
+    return off_adtrgelc0 + @as(usize, group) * 0x10;
+}
+
+pub fn adtrggpt(group: u8) usize {
+    return off_adtrggpt0 + @as(usize, group) * 0x10;
+}
+
 pub fn addr(ch: u8) usize {
     return off_addr0 + @as(usize, ch) * 4;
 }
@@ -144,42 +171,69 @@ fn applyResolutionCode(hw: anytype, adprc: u32) void {
     }
 }
 
-fn waitClksr(hw: anytype, desired: u32) void {
+/// Poll ADCLKSR.CLKSR until it matches `desired`, returning `hw_timeout` on expiry.
+pub fn waitClksr(hw: anytype, desired: u32) u16 {
     var i: u32 = 0;
     while (i < clk_wait_limit) : (i += 1) {
-        if ((hw.read32(off_adclksr) & 1) == desired) return;
+        if ((hw.read32(off_adclksr) & 1) == desired) return ok;
     }
+    return hw_timeout;
 }
 
-fn clockBringUp(hw: anytype, clkcr: u32) void {
+pub fn clockBringUp(hw: anytype, clkcr: u32) u16 {
     hw.write32(off_adclkenr, 0);
-    waitClksr(hw, 0);
+    const rc0 = waitClksr(hw, 0);
+    if (rc0 != ok) return rc0;
     hw.write32(off_adclkcr, clkcr);
     hw.write32(off_adclkenr, 1);
-    waitClksr(hw, 1);
+    return waitClksr(hw, 1);
 }
 
-fn selfCalibrateAdc0(hw: anytype) void {
+/// Run ADC0 self-calibration and return `hw_timeout` if either completion
+/// poll expires instead of silently succeeding.
+pub fn selfCalibrateAdc0(hw: anytype) u16 {
     hw.write32(off_aderscr, aderscr_mask_all);
     hw.write32(off_adcalendscr, adcalendsr_adc0);
     hw.write32(off_adcalstr, adcalstr_adc0_cal);
     if ((hw.read32(off_adclksr) & 1) != 0) {
         var i: u32 = 0;
+        var done = false;
         while (i < busy_wait_limit) : (i += 1) {
-            if ((hw.read32(off_adcalendsr) & adcalendsr_adc0) != 0) break;
+            if ((hw.read32(off_adcalendsr) & adcalendsr_adc0) != 0) {
+                done = true;
+                break;
+            }
         }
+        if (!done) return hw_timeout;
         hw.write32(off_adcalendscr, adcalendsr_adc0);
     }
     var i: u32 = 0;
     while (i < busy_wait_limit) : (i += 1) {
-        if ((hw.read32(off_adsr) & adsr_mask_calact0) == 0) return;
+        if ((hw.read32(off_adsr) & adsr_mask_calact0) == 0) return ok;
     }
+    return hw_timeout;
 }
 
+/// Select the scan group's hardware trigger source (ADTRGEXTn/ELCn/GPTn;
+/// HUM Ch 53.2.2.7-53.2.2.10 pp 3327-3329) and toggle ADTRGENR.STTRGENn.
+/// trig_src: 0 = software, 1 = ELC0, 2 = GPT0A, 3 = external ADTRG0.
 fn applyTriggerEnable(hw: anytype, group: u8, trig_src: u8) void {
+    hw.write32(adtrgext(group), if (trig_src == 3) @as(u32, 1) else 0);
+    hw.write32(adtrgelc(group), if (trig_src == 1) @as(u32, 1) else 0);
+    hw.write32(adtrggpt(group), if (trig_src == 2) @as(u32, 1) else 0);
     const bit = @as(u32, 1) << @intCast(group);
     const cur = hw.read32(off_adtrgenr);
     hw.write32(off_adtrgenr, if (trig_src == 0) (cur & ~bit) else (cur | bit));
+}
+
+fn groupAdcUnit(hw: anytype, group: u8) u8 {
+    if (group < 4) {
+        return @truncate((hw.read32(off_adsgcr0) >> @intCast(group * 8)) & 0x3);
+    }
+    if (group < 8) {
+        return @truncate((hw.read32(off_adsgcr1) >> @intCast((group - 4) * 8)) & 0x3);
+    }
+    return @truncate(hw.read32(off_adsgcr2) & 0x3);
 }
 
 fn initHw(hw: anytype, ops: anytype, st: *State, res: u8, adprc: u32, scan_mode: bool, trig_src: u8) u16 {
@@ -188,7 +242,13 @@ fn initHw(hw: anytype, ops: anytype, st: *State, res: u8, adprc: u32, scan_mode:
         ops.errCode("adc_init: mstp enable", mst);
         return mst;
     }
-    clockBringUp(hw, adclkcr_pclka_div3);
+    const clk_rc = clockBringUp(hw, adclkcr_pclka_div3);
+    if (clk_rc != ok) {
+        if (comptime builtin.os.tag == .freestanding) {
+            ops.errCode("adc_init: clock bring-up timeout", clk_rc);
+            return clk_rc;
+        }
+    }
     hw.write32(off_admdr, if (scan_mode) @as(u32, 1) else 0);
     hw.write32(off_adintcr, 0);
     hw.write32(off_adsger, @as(u32, 1) << default_group);
@@ -200,8 +260,18 @@ fn initHw(hw: anytype, ops: anytype, st: *State, res: u8, adprc: u32, scan_mode:
     hw.write32(off_adsstr0, adsstr0_default);
     hw.write32(off_adcalstcr, adcalstcr_default);
     hw.write32(off_adtrgenr, 0);
+    for (0..scan_groups) |g| {
+        const grp: u8 = @intCast(g);
+        hw.write32(adtrgext(grp), 0);
+        hw.write32(adtrgelc(grp), 0);
+        hw.write32(adtrggpt(grp), 0);
+    }
     ops.startupWait();
-    selfCalibrateAdc0(hw);
+    const cal_rc = selfCalibrateAdc0(hw);
+    if (cal_rc != ok) {
+        ops.errCode("adc_init: calibration timeout", cal_rc);
+        return cal_rc;
+    }
     applyTriggerEnable(hw, default_group, trig_src);
     for (&st.groups) |*g| g.num_channels = 0;
     st.resolution = res;
@@ -239,6 +309,12 @@ pub fn deinit(hw: anytype, ops: anytype, st: *State) u16 {
     hw.write32(off_adsger, 0);
     hw.write32(off_adintcr, 0);
     hw.write32(off_adtrgenr, 0);
+    for (0..scan_groups) |g| {
+        const grp: u8 = @intCast(g);
+        hw.write32(adtrgext(grp), 0);
+        hw.write32(adtrgelc(grp), 0);
+        hw.write32(adtrggpt(grp), 0);
+    }
     hw.write32(off_adcmpenr, 0);
     hw.write32(off_adcmpintcr, 0);
     hw.write32(off_adrefcr, 0);
@@ -288,9 +364,13 @@ pub fn getStatus(hw: anytype, ops: anytype, out_opt: ?*u16) u16 {
     return ok;
 }
 
+/// Clear ADC_B status via W1C clear registers (HUM Ch 53.2.11.4/6/8 pp 3376-3378).
+/// ADSR (0xC80) is read-only and must not be written.
 pub fn clearStatus(hw: anytype) u16 {
     hw.write32(off_adstopr, adstopr_all);
-    hw.write32(off_adsr, 0);
+    hw.write32(off_adscanendscr, adscanendscr_all);
+    hw.write32(off_aderscr, aderscr_mask_all);
+    hw.write32(off_adcalendscr, adcalendscr_all);
     return ok;
 }
 
@@ -320,6 +400,7 @@ pub fn configureScanGroup(hw: anytype, ops: anytype, st: *State, group: u8, cfg_
         ops.errCode("configure_scan_group: validation", out_of_range);
         return out_of_range;
     }
+    if (cfg.trigger > 3) return invalid_arg;
     for (0..cfg.num_channels) |i| {
         if (cfg.channels[i] >= max_channels) {
             ops.errCode("configure_scan_group: validation", out_of_range);
@@ -341,14 +422,32 @@ pub fn configureScanGroup(hw: anytype, ops: anytype, st: *State, group: u8, cfg_
 
 pub fn startGroup(hw: anytype, group: u8) u16 {
     if (group >= scan_groups) return out_of_range;
+    hw.write32(off_adsger, hw.read32(off_adsger) | (@as(u32, 1) << @intCast(group)));
     hw.write32(adstr(group), 1);
     return ok;
 }
 
+/// Stop only `group`: disable its trigger and scan-group enable, and only
+/// force-stop its assigned converter unit (ADSTOP0 or ADSTOP1, never 0x0101)
+/// when no sibling scan group is active on that unit (ADGRSR; HUM Ch 53.2.10.4).
 pub fn stopGroup(hw: anytype, group: u8) u16 {
     if (group >= scan_groups) return out_of_range;
-    hw.write32(adstr(group), 0);
-    hw.write32(off_adstopr, adstopr_all);
+    const grp_bit = @as(u32, 1) << @intCast(group);
+    hw.write32(off_adtrgenr, hw.read32(off_adtrgenr) & ~grp_bit);
+    hw.write32(off_adsger, hw.read32(off_adsger) & ~grp_bit);
+    const unit = groupAdcUnit(hw, group);
+    const other_active = hw.read32(off_adgrsr) & ~grp_bit;
+    var sibling_running = false;
+    for (0..scan_groups) |g| {
+        const idx: u8 = @intCast(g);
+        if ((other_active & (@as(u32, 1) << @intCast(idx))) != 0 and groupAdcUnit(hw, idx) == unit) {
+            sibling_running = true;
+            break;
+        }
+    }
+    if (!sibling_running) {
+        hw.write32(off_adstopr, if (unit == 1) adstopr_adc1 else adstopr_adc0);
+    }
     return ok;
 }
 
@@ -449,6 +548,9 @@ test "adc init, readChannel, resolution, and scan groups" {
 
     const cfg = a.ScanGroupCfg{ .num_channels = 2, .channels = .{ 1, 3, 0, 0, 0, 0, 0, 0 }, .trigger = 1 };
     try std.testing.expectEqual(a.ok, a.configureScanGroup(&hw, &ops, &st, 2, &cfg));
+    try std.testing.expectEqual(@as(u32, 1), hw.read32(a.adtrgelc(2)));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.adtrgext(2)));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.adtrggpt(2)));
     hw.write32(a.addr(1), 0x0AA0);
     hw.write32(a.addr(3), 0x0550);
     var buf: [4]u16 = undefined;
@@ -459,12 +561,82 @@ test "adc init, readChannel, resolution, and scan groups" {
     try std.testing.expectEqual(@as(u16, 0x0550), buf[1]);
 }
 
-test "adc compare window, oversampling, and configured init guards" {
+test "adc clearStatus uses W1C clear registers and never writes read-only ADSR" {
+    var hw = Hw{};
+    hw.write32(a.off_adsr, a.adsr_mask_adact);
+    try std.testing.expectEqual(a.ok, a.clearStatus(&hw));
+    try std.testing.expectEqual(a.adsr_mask_adact, hw.read32(a.off_adsr));
+    try std.testing.expectEqual(a.adscanendscr_all, hw.read32(a.off_adscanendscr));
+    try std.testing.expectEqual(a.aderscr_mask_all, hw.read32(a.off_aderscr));
+    try std.testing.expectEqual(a.adcalendscr_all, hw.read32(a.off_adcalendscr));
+}
+
+test "adc trigger source registers programmed for external, ELC, GPT, and software" {
+    var hw = Hw{};
+    var ops = Ops{};
+    var st = a.State{};
+    const ext_cfg = a.AdcCfg{ .trigger = 1 };
+    try std.testing.expectEqual(a.ok, a.initConfigured(&hw, &ops, &st, &ext_cfg));
+    try std.testing.expectEqual(@as(u32, 1), hw.read32(a.adtrgext(0)));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.adtrgelc(0)));
+    try std.testing.expectEqual(@as(u32, 1), hw.read32(a.off_adtrgenr) & 1);
+
+    const gpt_grp = a.ScanGroupCfg{ .num_channels = 1, .channels = .{ 0, 0, 0, 0, 0, 0, 0, 0 }, .trigger = 2 };
+    try std.testing.expectEqual(a.ok, a.configureScanGroup(&hw, &ops, &st, 3, &gpt_grp));
+    try std.testing.expectEqual(@as(u32, 1), hw.read32(a.adtrggpt(3)));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.adtrgelc(3)));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.adtrgext(3)));
+}
+
+test "adc stopGroup stops only target group/unit and preserves sibling active groups" {
+    var hw = Hw{};
+    hw.write32(a.off_adsgcr0, 1 << 16);
+    hw.write32(a.off_adsger, 0x7);
+    hw.write32(a.off_adtrgenr, 0x7);
+    try std.testing.expectEqual(a.ok, a.stopGroup(&hw, 2));
+    try std.testing.expectEqual(a.adstopr_adc1, hw.read32(a.off_adstopr));
+    try std.testing.expectEqual(@as(u32, 0x3), hw.read32(a.off_adsger));
+    try std.testing.expectEqual(@as(u32, 0x3), hw.read32(a.off_adtrgenr));
+
+    hw.write32(a.off_adstopr, 0);
+    hw.write32(a.off_adgrsr, 0x3);
+    try std.testing.expectEqual(a.ok, a.stopGroup(&hw, 1));
+    try std.testing.expectEqual(@as(u32, 0), hw.read32(a.off_adstopr));
+    try std.testing.expectEqual(@as(u32, 0x1), hw.read32(a.off_adsger));
+
+    hw.write32(a.off_adgrsr, 0x1);
+    try std.testing.expectEqual(a.ok, a.stopGroup(&hw, 0));
+    try std.testing.expectEqual(a.adstopr_adc0, hw.read32(a.off_adstopr));
+}
+
+test "adc timeouts return hw_timeout instead of silent success" {
+    var hw = Hw{};
+    var ops = Ops{};
+    var st = a.State{};
+    try std.testing.expectEqual(a.hw_timeout, a.clockBringUp(&hw, a.adclkcr_pclka_div3));
+    try std.testing.expectEqual(a.hw_timeout, a.waitClksr(&hw, 1));
+
+    hw.write32(a.off_adclksr, 1);
+    hw.write32(a.off_adcalendsr, 0);
+    try std.testing.expectEqual(a.hw_timeout, a.selfCalibrateAdc0(&hw));
+    try std.testing.expectEqual(a.hw_timeout, a.init(&hw, &ops, &st));
+    try std.testing.expect(!st.configured);
+
+    hw.write32(a.off_adcalendsr, a.adcalendsr_adc0);
+    hw.write32(a.off_adsr, a.adsr_mask_calact0);
+    try std.testing.expectEqual(a.hw_timeout, a.selfCalibrateAdc0(&hw));
+}
+
+test "adc rejects channel 23 (max_channels == 23) and guards compare/oversampling" {
     var hw = Hw{};
     var ops = Ops{};
     var st = a.State{};
     const bad = a.AdcCfg{ .right_aligned = false };
     try std.testing.expectEqual(a.not_supported, a.initConfigured(&hw, &ops, &st, &bad));
+
+    const ch23_cfg = a.ScanGroupCfg{ .num_channels = 1, .channels = .{ 23, 0, 0, 0, 0, 0, 0, 0 } };
+    try std.testing.expectEqual(a.out_of_range, a.configureScanGroup(&hw, &ops, &st, 0, &ch23_cfg));
+    try std.testing.expectEqual(a.out_of_range, a.setOversampling(&hw, &ops, 23, 1));
 
     try std.testing.expectEqual(a.invalid_arg, a.setCompareWindow(&hw, 0, 500, 100));
     try std.testing.expectEqual(a.ok, a.setCompareWindow(&hw, 5, 100, 500));

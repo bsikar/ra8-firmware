@@ -37,7 +37,7 @@ Where each column comes from:
 |---|---:|---:|---:|---:|
 | `ra8_abi` | 1 | 0 | 0 | 0 |
 | `ra8_acmphs` | 3 | 12 | 3 | 1 |
-| `ra8_adc` | 5 | 86 | 82 | 79 |
+| `ra8_adc` | 5 | 92 | 82 | 79 |
 | `ra8_agt` | 3 | 11 | 2 | 3 |
 | `ra8_audio_npu` | 1 | 62 | 10 | 6 |
 | `ra8_audio_source_pdm` | 2 | 3 | 16 | 6 |
@@ -79,7 +79,7 @@ Where each column comes from:
 | `ra8_fuelgauge` | 3 | 9 | 13 | 1 |
 | `ra8_glcdc` | 7 | 52 | 4 | 1 |
 | `ra8_gpio` | 3 | 27 | 2 | 4 |
-| `ra8_gpt` | 3 | 50 | 14 | 11 |
+| `ra8_gpt` | 3 | 53 | 14 | 11 |
 | `ra8_hw_cache` | 1 | 6 | 0 | 0 |
 | `ra8_hw_eth_gwca_mode` | 1 | 3 | 0 | 0 |
 | `ra8_hw_eth_gwca_rx` | 1 | 4 | 0 | 0 |
@@ -112,7 +112,7 @@ Where each column comes from:
 | `ra8_pdg` | 3 | 44 | 2 | 4 |
 | `ra8_pdm` | 3 | 12 | 2 | 0 |
 | `ra8_pfs` | 1 | 5 | 6 | 1 |
-| `ra8_poeg` | 3 | 27 | 2 | 1 |
+| `ra8_poeg` | 3 | 32 | 2 | 1 |
 | `ra8_port` | 1 | 16 | 7 | 1 |
 | `ra8_power_analog` | 1 | 78 | 12 | 8 |
 | `ra8_prcr` | 1 | 2 | 0 | 0 |
@@ -144,5 +144,5 @@ Where each column comes from:
 | `ra8_vector_table` | 1 | 10 | 1 | 0 |
 | `ra8_vin` | 3 | 38 | 3 | 0 |
 | `ra8_vreg` | 3 | 19 | 1 | 0 |
-| `ra8_wdt` | 9 | 43 | 5 | 4 |
+| `ra8_wdt` | 9 | 48 | 5 | 4 |
 | `ra8_xspi` | 14 | 68 | 11 | 0 |

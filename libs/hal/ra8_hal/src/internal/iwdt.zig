@@ -4,6 +4,7 @@
 //! Independent watchdog refresh, status and event dispatch (RA8FW-541).
 //! The counter auto-starts from OFS0 on RA8D2, so there is nothing to
 //! configure at run time.
+//! HUM Ch 28.2.3 "IWDTSR" pp 1275-1276.
 
 pub const base: usize = 0x4020_2200;
 const off_iwdtrr: usize = 0x00;
@@ -14,7 +15,7 @@ const refresh_b: u8 = 0xFF;
 
 pub const sr_cnt_mask: u16 = 0x3FFF;
 pub const status_underflow: u16 = 0x4000;
-const status_refresh: u16 = 0x8000;
+pub const status_refresh: u16 = 0x8000;
 pub const status_all: u16 = status_underflow | status_refresh;
 
 /// `ra8_iwdt_event_fn_t`.
@@ -54,10 +55,11 @@ pub fn status(w: Window) u16 {
     return w.iwdtsr().* & status_all;
 }
 
-/// UNDFF and REFEF are write-0-to-clear; other bits are written back as read.
+/// UNDFF and REFEF are write-0-to-clear (HUM Ch 28.2.3 pp 1275-1276);
+/// CNTVAL[13:0] is read-only. Write 0 only to targeted flags and 1 to
+/// un-cleared W0C flags so concurrent fault flags are never wiped.
 pub fn clearStatus(w: Window, mask: u16) void {
-    const sr = w.iwdtsr();
-    sr.* = sr.* & ~mask;
+    w.iwdtsr().* = status_all & ~mask;
 }
 
 pub fn counter(w: Window) u16 {
@@ -104,10 +106,14 @@ test "status keeps only UNDFF and REFEF; counter keeps only CNTVAL" {
     try std.testing.expectEqual(@as(u16, 0x0123), iwdt.counter(w));
 }
 
-test "clearStatus zeroes both flags and writes CNTVAL back unchanged" {
-    const w = fake(0xC5A5);
+test "clearStatus writes W0C mask preserving un-cleared flag without RMW wipe" {
+    const w = fake(0x45A5);
+    iwdt.clearStatus(w, iwdt.status_underflow);
+    try std.testing.expectEqual(iwdt.status_refresh, testSr());
+    iwdt.clearStatus(w, iwdt.status_refresh);
+    try std.testing.expectEqual(iwdt.status_underflow, testSr());
     iwdt.clearStatus(w, iwdt.status_all);
-    try std.testing.expectEqual(@as(u16, 0x05A5), testSr());
+    try std.testing.expectEqual(@as(u16, 0x0000), testSr());
 }
 
 const Seen = struct { calls: u32 = 0, mask: u16 = 0 };
@@ -118,17 +124,17 @@ fn record(ctx: ?*anyopaque, mask: u16) void {
     seen.mask = mask;
 }
 
-test "dispatch clears the latched flags before the handler sees the snapshot" {
+test "dispatch clears only observed flags with W0C-safe write before handler" {
     var seen: Seen = .{};
     const w = fake(0x8007);
     iwdt.dispatch(w, .{ .func = record, .ctx = &seen });
     try std.testing.expectEqual(@as(u32, 1), seen.calls);
     try std.testing.expectEqual(iwdt.status_refresh, seen.mask);
-    try std.testing.expectEqual(@as(u16, 0x0007), testSr());
+    try std.testing.expectEqual(iwdt.status_underflow, testSr());
 }
 
-test "dispatch with no handler still clears the flags" {
+test "dispatch with no handler still clears observed flags with W0C-safe write" {
     const w = fake(0x4001);
     iwdt.dispatch(w, .{});
-    try std.testing.expectEqual(@as(u16, 0x0001), testSr());
+    try std.testing.expectEqual(iwdt.status_refresh, testSr());
 }
