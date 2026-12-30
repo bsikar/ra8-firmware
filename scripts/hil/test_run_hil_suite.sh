@@ -253,7 +253,7 @@ cat >"${scen_e}/hil-manifest.json" <<EOF
 {
   "schema_version": 1,
   "board": "ek-ra8d2",
-  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00",
   "uart_baud": 115200,
   "lease_duration": "45m",
   "cases": [
@@ -273,7 +273,7 @@ cat >"${scen_e}/hil-manifest.json" <<EOF
       "expect_negative": "HardFault|hw_init_failed",
       "timeout_s": 10,
       "baud": 115200,
-      "serial_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00"
+      "serial_device": "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00"
     }
   ]
 }
@@ -300,7 +300,7 @@ assert_file_exact "${scen_e}/probe.log" \
   "--board ek-ra8d2 --hex ${scen_e}/blink.elf --symbol g_blink_tick --min-advance 5 --seconds 3" \
   "scenario E probe log"
 assert_file_exact "${scen_e}/uart.log" \
-  "--board ek-ra8d2 --elf ${scen_e}/uart_hello.elf --expect hello, ra8d2! --timeout 10 --baud 115200 --expect-negative HardFault|hw_init_failed --serial-dev /dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00" \
+  "--board ek-ra8d2 --elf ${scen_e}/uart_hello.elf --expect hello, ra8d2! --timeout 10 --baud 115200 --expect-negative HardFault|hw_init_failed --serial-dev /dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00" \
   "scenario E uart log"
 assert_file_exact "${scen_e}/ra8_ci.log" \
   $'board take ek-ra8d2 --class ci --why scenario-e --duration 45m\nboard status ek-ra8d2\nboard status ek-ra8d2\npost-run-check check --board-id ek-ra8d2 --deployment-file '"${scen_e}/deploy.yml"$' --mode swd --json\nboard free ek-ra8d2' \
@@ -428,7 +428,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
 {
   "schema_version": 1,
   "board": "ek-ra8d2",
-  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00",
   "uart_baud": 115200,
   "lease_duration": "60m",
   "recovery_elf": "blink.elf",

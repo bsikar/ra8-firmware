@@ -330,7 +330,7 @@ PY
   local tty_dev
   tty_dev="$(cat "$pty_info")"
   RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "hello, ra8d2!" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null
   kill "$_ra8_uart_st_pid" 2>/dev/null || true
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
@@ -341,7 +341,7 @@ PY
   start_pty_emitter $'hello, ra8d2!\r\nHardFault detected\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
   if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "hello, ra8d2!" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null 2>&1; then
     echo "FAIL: negative regex did not reject matching output" >&2
     return 1
@@ -355,7 +355,7 @@ PY
   start_pty_emitter $'booting...\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
   if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "hello, ra8d2!" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --timeout 1 --serial-dev "$tty_dev" >/dev/null 2>&1; then
     echo "FAIL: timeout did not fail when expected banner was absent" >&2
     return 1
@@ -476,9 +476,9 @@ fi
 
 if [ -z "$serial" ]; then
   case "$board" in
-    ek-ra8d2) serial="001086567198" ;;
-    fpb-ra8e1) serial="001083322193" ;;
-    fpb-ra4t1) serial="001088957027" ;;
+    ek-ra8d2) serial="${RA8_HIL_SERIAL_EK_RA8D2:-${JLINK_SN:-}}" ;;
+    fpb-ra8e1) serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${JLINK_SN:-}}" ;;
+    fpb-ra4t1) serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${JLINK_SN:-}}" ;;
     *)
       printf 'uart_scrape.sh: unknown board %s (specify --serial)\n' "$board" >&2
       exit 2
@@ -486,14 +486,18 @@ if [ -z "$serial" ]; then
   esac
 fi
 
+if [ -z "$serial" ]; then
+  printf 'uart_scrape.sh: J-Link serial required for board %s (pass --serial or set RA8_HIL_SERIAL / JLINK_SN)\n' "$board" >&2
+  exit 2
+fi
+
 if [ -z "$serial_dev" ]; then
-  case "$board" in
-    ek-ra8d2) serial_dev="/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00" ;;
-    *)
-      printf 'uart_scrape.sh: --serial-dev is required for board %s\n' "$board" >&2
-      exit 2
-      ;;
-  esac
+  if [ "$board" = "ek-ra8d2" ] && [ -n "${RA8_CONSOLE_TTY:-}" ]; then
+    serial_dev="${RA8_CONSOLE_TTY}"
+  else
+    printf 'uart_scrape.sh: --serial-dev is required for board %s (or set RA8_CONSOLE_TTY)\n' "$board" >&2
+    exit 2
+  fi
 fi
 
 is_local_pi=0
@@ -506,11 +510,18 @@ if [ "$is_local_pi" -eq 1 ]; then
   exit $?
 fi
 
-pi_host="${PI_HOST:-star}"
-remote_elf="/tmp/ra8-hil-uart-$$-${RANDOM}.elf"
+pi_host="${PI_HOST:-}"
+if [ -z "$pi_host" ]; then
+  printf 'uart_scrape.sh: PI_HOST is required for remote HIL execution (or set RA8_HIL_LOCAL=1)\n' >&2
+  exit 2
+fi
+
+remote_elf="$(ssh -n "$pi_host" "mktemp /tmp/ra8-hil-uart.XXXXXX.elf")"
+printf -v quoted_remote_elf '%q' "$remote_elf"
 # shellcheck disable=SC2329  # invoked via EXIT/INT/TERM trap
 cleanup_remote() {
-  ssh -n "$pi_host" "rm -f '$remote_elf'" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2029  # quoted_remote_elf is escaped locally via printf %q
+  ssh -n "$pi_host" "rm -f -- $quoted_remote_elf" >/dev/null 2>&1 || true
 }
 trap cleanup_remote EXIT INT TERM
 
@@ -528,4 +539,4 @@ remote_args=(
 [ "$short_ok" = "1" ] && remote_args+=(--short-ok)
 printf -v quoted_args '%q ' "${remote_args[@]}"
 # shellcheck disable=SC2029  # quoted_args is escaped locally via printf %q
-ssh -n "$pi_host" "RA8_HIL_LOCAL=1 /bin/bash -p -s -- $quoted_args" <"$0"
+ssh "$pi_host" "RA8_HIL_LOCAL=1 /bin/bash -p -s -- $quoted_args" <"$0"

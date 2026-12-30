@@ -24,30 +24,28 @@ but reports are taken seriously and acknowledged as time permits.
 
 CI runs on self-hosted runners -- the maintainer's own hardware, some of it
 wired to a board it can flash. Untrusted code must therefore never execute on
-them. Fork PRs instead receive a bounded, read-only check set on GitHub-hosted
-ephemeral runners through the fork-PR workflow. Three
-controls keep that feedback path separate from the trusted suite:
+them. Three controls enforce that boundary in `.github/workflows/ci.yml`:
 
-- **Self-hosted jobs are gated to this repository.** Each runs only for pushes
-  and for pull requests whose head repo is this repo
-  (`github.event.pull_request.head.repo.full_name == github.repository`), never
-  from a fork. The hosted fork workflow uses the inverse condition, a read-only
-  token, no repository secrets, and no self-hosted labels.
+- **All CI jobs are gated to trusted same-repo branches and PRs.** The `plan`
+  job runs only for non-PR events or pull requests whose head repo is this repo
+  (`github.event.pull_request.head.repo.full_name == github.repository`) from
+  `OWNER`, `MEMBER`, or `COLLABORATOR` authors. Fork pull requests skip the
+  workflow completely (no separate hosted fork-PR workflow is currently enabled).
 - **No `pull_request_target`.** No workflow combines elevated permissions with
   a checkout of pull-request head code.
-- **Minimal token scope.** `GITHUB_TOKEN` defaults to read-only; a workflow
-  that needs write access requests it explicitly and narrowly.
+- **Minimal token scope.** `GITHUB_TOKEN` defaults to read-only (`contents: read`,
+  `actions: read`); a workflow that needs write access requests it explicitly
+  and narrowly.
 
-Contributions are not expected. Viewing and forking the code is harmless; the
-hosted feedback lane cannot touch the maintainer's machines, and fork code has
-no path onto a self-hosted runner.
+Contributions are not expected. Viewing and forking the code is harmless; fork
+pull request code has no path onto a self-hosted runner.
 
 ## Supply chain
 
 No external C/C++ packages are linked into the RA8 firmware image. The only
 external components in this repository are:
 
-- **Bundled font assets** under `libs/os/fw_fonts/` (Literata, DejaVu Sans).
+- **Bundled font assets** under `libs/os/fw_fonts/` (Literata, DejaVu Sans) and `tests/fixtures/ahem.ttf` (W3C Ahem, host test fixture).
 - **ESP32-C6 co-processor firmware** (`esp-hosted-mcu`), fetched at build time
   from the pin in `coprocessor/esp32c6/pins.env` (not linked into the RA8 image).
 - **Host build tools** (`ethos-u-vela` in `pyproject.toml` / `uv.lock`, and
@@ -56,7 +54,7 @@ external components in this repository are:
 A CycloneDX SBOM is published under `docs/sbom/` and attribution lives in
 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md). CI scans that SBOM for
 known CVEs, builds host tests with runtime safety checks, and fuzzes parsers
-that ingest untrusted content (EPUB, image, font, and archive data).
+that ingest untrusted content (image, font, network protocol, and archive data).
 
 ## Scope and honesty
 

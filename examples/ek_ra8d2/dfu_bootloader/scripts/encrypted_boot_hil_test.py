@@ -877,7 +877,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="optional path to bench.sh on star (auto-detected when local --hil-root lacks it)",
     )
-    ap.add_argument("--star-host", default="star")
+    ap.add_argument("--star-host", default=os.environ.get("PI_HOST", "hil-host.example"))
     ap.add_argument("--uart", default=base_hil.DEFAULT_UART)
     ap.add_argument("--jlink-sn", default=base_hil.DEFAULT_JLINK_SN)
     ap.add_argument("--jlink-device", default=base_hil.DEFAULT_JLINK_DEVICE)

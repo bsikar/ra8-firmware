@@ -128,7 +128,7 @@ def _base_config() -> dict[str, object]:
         "schema_version": 1,
         "hil": {
             "ek-ra8d2": {
-                "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+                "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00",
                 "uart_baud": 115200,
                 "lease_duration": "30m",
                 "selectors": {

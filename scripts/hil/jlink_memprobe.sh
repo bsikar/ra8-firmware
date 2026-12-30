@@ -44,9 +44,9 @@ EOF
 
   touch "${tmp}/blink_fpb_ra8e1.elf" "${tmp}/blink_fpb_ra8e1.hex" "${tmp}/demo.elf"
 
-  # 1. Sibling .hex -> .elf resolution + board/serial inference + failure-symbol forwarding
+  # 1. Sibling .hex -> .elf resolution + board/env serial inference + failure-symbol forwarding
   local cap1="${tmp}/cap1.txt"
-  RA8_HIL_LOCAL=1 RA8_EMULATOR_BIN="${tmp}/fake_emu" RA8_MEMPROBE_CAPTURE="$cap1" \
+  RA8_HIL_LOCAL=1 RA8_HIL_SERIAL_FPB_RA8E1="000000000002" RA8_EMULATOR_BIN="${tmp}/fake_emu" RA8_MEMPROBE_CAPTURE="$cap1" \
     /bin/bash -p "$self" \
       --hex "${tmp}/blink_fpb_ra8e1.hex" \
       --symbol g_tick \
@@ -54,19 +54,26 @@ EOF
       --seconds 2 \
       --failure-symbol g_err \
       --max-failure-advance 1
-  grep -qF -- "--board fpb-ra8e1 --serial 001083322193 --elf ${tmp}/blink_fpb_ra8e1.elf --symbol g_tick --min-advance 3 --seconds 2 --failure-symbol g_err --max-failure-advance 1" "$cap1" || {
+  grep -qF -- "--board fpb-ra8e1 --serial 000000000002 --elf ${tmp}/blink_fpb_ra8e1.elf --symbol g_tick --min-advance 3 --seconds 2 --failure-symbol g_err --max-failure-advance 1" "$cap1" || {
     echo "selftest FAIL: unexpected argv: $(cat "$cap1")" >&2
     return 1
   }
 
-  # 2. Direct .elf + default ek-ra8d2 board/serial
+  # 2. Direct .elf + default ek-ra8d2 board + env serial
   local cap2="${tmp}/cap2.txt"
-  RA8_HIL_LOCAL=1 RA8_EMULATOR_BIN="${tmp}/fake_emu" RA8_MEMPROBE_CAPTURE="$cap2" \
+  RA8_HIL_LOCAL=1 RA8_HIL_SERIAL_EK_RA8D2="000000000001" RA8_EMULATOR_BIN="${tmp}/fake_emu" RA8_MEMPROBE_CAPTURE="$cap2" \
     /bin/bash -p "$self" --hex "${tmp}/demo.elf" --symbol g_cnt
-  grep -qF -- "--board ek-ra8d2 --serial 001086567198 --elf ${tmp}/demo.elf --symbol g_cnt" "$cap2" || {
+  grep -qF -- "--board ek-ra8d2 --serial 000000000001 --elf ${tmp}/demo.elf --symbol g_cnt" "$cap2" || {
     echo "selftest FAIL: unexpected default argv: $(cat "$cap2")" >&2
     return 1
   }
+
+  # 2b. Missing serial fails closed -> rc 2
+  rc=0
+  env -u RA8_HIL_SERIAL -u RA8_HIL_SERIAL_EK_RA8D2 -u JLINK_SN \
+    RA8_HIL_LOCAL=1 RA8_EMULATOR_BIN="${tmp}/fake_emu" \
+    /bin/bash -p "$self" --hex "${tmp}/demo.elf" --symbol g_cnt >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || { echo "selftest FAIL: expected rc=2 when serial unset, got $rc" >&2; return 1; }
 
   # 3. Missing value for --hex -> rc 2
   rc=0
@@ -194,9 +201,9 @@ fi
 
 if [ -z "$serial" ]; then
   case "$board" in
-    ek-ra8d2) serial="001086567198" ;;
-    fpb-ra8e1) serial="001083322193" ;;
-    fpb-ra4t1) serial="001088957027" ;;
+    ek-ra8d2) serial="${RA8_HIL_SERIAL_EK_RA8D2:-${JLINK_SN:-}}" ;;
+    fpb-ra8e1) serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${JLINK_SN:-}}" ;;
+    fpb-ra4t1) serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${JLINK_SN:-}}" ;;
     *)
       echo "jlink_memprobe.sh: unknown board '$board' (specify --serial)" >&2
       exit 2
@@ -204,8 +211,13 @@ if [ -z "$serial" ]; then
   esac
 fi
 
+if [ -z "$serial" ]; then
+  echo "jlink_memprobe.sh: J-Link serial required for board '$board' (pass --serial or set RA8_HIL_SERIAL / JLINK_SN)" >&2
+  exit 2
+fi
+
 emu_bin="${RA8_EMULATOR_BIN:-/usr/local/bin/ra8_emulator}"
-pi_host="${PI_HOST:-star}"
+pi_host="${PI_HOST:-}"
 
 build_args() {
   local target_elf="$1"
@@ -245,14 +257,23 @@ if [ "$is_local_pi" -eq 1 ]; then
   exit 0
 fi
 
-remote_elf="/tmp/ra8-hil-$$-${RANDOM}.elf"
+if [ -z "$pi_host" ]; then
+  echo "jlink_memprobe.sh: PI_HOST is required for remote HIL execution (or set RA8_HIL_LOCAL=1)" >&2
+  exit 2
+fi
+
+remote_elf="$(ssh -n "$pi_host" "mktemp /tmp/ra8-hil.XXXXXX.elf")"
+printf -v quoted_remote_elf '%q' "$remote_elf"
 # shellcheck disable=SC2329  # invoked indirectly by trap below
 cleanup() {
-  ssh -n "$pi_host" "rm -f '$remote_elf'" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2029  # quoted_remote_elf is escaped locally via printf %q
+  ssh -n "$pi_host" "rm -f -- $quoted_remote_elf" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
 scp -q "$elf_path" "${pi_host}:${remote_elf}"
 build_args "$remote_elf"
-quoted_args="$(printf '%q ' "${args[@]}")"
-ssh -n "$pi_host" "if id -nG | grep -qw ra8-probe || [ \$(id -u) -eq 0 ]; then '$emu_bin' $quoted_args; elif sudo -n true >/dev/null 2>&1; then sudo -n '$emu_bin' $quoted_args; else '$emu_bin' $quoted_args; fi"
+printf -v quoted_emu_bin '%q' "$emu_bin"
+printf -v quoted_args '%q ' "${args[@]}"
+# shellcheck disable=SC2029  # quoted_emu_bin and quoted_args are escaped locally via printf %q
+ssh -n "$pi_host" "if id -nG | grep -qw ra8-probe || [ \$(id -u) -eq 0 ]; then $quoted_emu_bin $quoted_args; elif sudo -n true >/dev/null 2>&1; then sudo -n $quoted_emu_bin $quoted_args; else $quoted_emu_bin $quoted_args; fi"

@@ -12,10 +12,11 @@ debug directly through `ra8_emulator`.
 - **OpenOCD + `arm-none-eabi-gdb`:** GPL alternative requiring no vendor
   download. Attaches and debugs RAM-resident images (`load` into SRAM), using
   `scripts/dev/openocd/ek-ra8d2.cfg`.
-- **`ra8-emulator` GDB RSP, DAP & browser workbench:** Exposes a built-in GDB
-  remote stub (`ra8_emulator app.elf --gdb <port>`, each core as a GDB thread),
-  an interactive terminal debugger (`--debug`), and the browser workbench
-  (`just apps::emulator::serve`).
+- **`ra8-emulator` GDB RSP, DAP & CLI debugger:** Build the standalone CLI via
+  `just apps::emulator::cli-canary` (or run single-app EIL via
+  `just apps::emulator::only <app>`). The emulator exposes a built-in GDB
+  remote stub (`ra8_emulator app.elf --gdb <port>`, each core as a GDB thread)
+  and an interactive terminal debugger (`--debug`).
 
 Hardware wrapper scripts live in `scripts/dev/` (`flash.sh`, `debug.sh`,
 `ozone.sh`, `openocd_flash.sh`, `openocd_debug.sh`), exposed via

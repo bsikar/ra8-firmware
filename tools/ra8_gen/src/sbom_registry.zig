@@ -107,7 +107,7 @@ pub const registry = [_]Component{
         .license_file = "libs/os/fw_fonts/DejaVu-LICENSE.txt",
         .upstream_commit = "0eda8a319c08835009849583cd090bb5b141ce25",
         .upstream_ref = "version_2_37",
-        .copyright = "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. DejaVu changes are in public domain.",
+        .copyright = "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved. DejaVu changes are in public domain.",
         .extra_notes = &.{
             "The regular and bold DejaVu Sans TTF sources are renamed RA8UISans-Regular.ttf and RA8UISans-Bold.ttf. The Bitstream Vera notice allows redistribution and requires modified fonts to use names that do not contain Bitstream or Vera.",
             "The 38 px and 68 px Latin-1 and the 120 px clock glyph atlases are deterministically generated from these sources plus Literata using scripts/gen/display_atlases.py; the generated tables are in libs/os/fw_gfx/src/internal/display_atlases/.",
@@ -133,6 +133,24 @@ pub const registry = [_]Component{
             "SIL Open Font License 1.1 -- open and redistributable. Static Regular instance from the googlefonts/literata upstream; the shipped OFL.txt is libs/os/fw_fonts/Literata-OFL.txt.",
             "Also bundled: libs/os/fw_fonts/literata_latin1.ttf and the baked libs/os/fw_fonts/literata_latin1.zig (Latin-1 subset). Same provenance.",
             "Replaces the previously bundled proprietary Adobe Arno Pro face (a redistribution blocker); see THIRD_PARTY_LICENSES.md.",
+        },
+    },
+    .{
+        .key = "fonts/Ahem",
+        .name = "W3C Ahem (host test fixture font)",
+        .version = "WPT",
+        .ctype = "data",
+        .url = "https://github.com/web-platform-tests/wpt",
+        .path = "tests/fixtures/ahem.ttf",
+        .provenance = "open-asset-versioned",
+        .description = "Deterministic metric test font used strictly in host-side font and layout unit tests.",
+        .group = "w3c",
+        .purl = "pkg:github/web-platform-tests/wpt",
+        .spdx = "CC0-1.0",
+        .license_note = "CC0-1.0 Public Domain Dedication (W3C CSS Test Suite Ahem font); host test fixture only, never linked into firmware.",
+        .scope = "excluded",
+        .extra_notes = &.{
+            "Embedded in host tests via tests/fixtures/ahem_fixture.zig (SPDX-License-Identifier: MIT AND CC0-1.0).",
         },
     },
 };

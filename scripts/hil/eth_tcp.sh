@@ -439,13 +439,13 @@ PY_SRV
   read -r tcp_port udp_port http_port <"$info_file"
 
   RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$tcp_port" --proto tcp --payload-bytes 256 >/dev/null
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$tcp_port" --proto tcp --payload-bytes 256 >/dev/null
 
   RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$udp_port" --proto udp --payload-bytes 128 >/dev/null
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$udp_port" --proto udp --payload-bytes 128 >/dev/null
 
   RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$http_port" --proto http >/dev/null
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$http_port" --proto http >/dev/null
 
   printf 'eth_tcp.sh --selftest: all checks passed\n'
 }

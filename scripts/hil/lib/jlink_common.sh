@@ -17,20 +17,26 @@ ra8_hil_resolve_board() {
 }
 
 ra8_hil_default_serial() {
-  local board="$1" serial="${2:-}"
+  local board="$1" serial="${2:-}" env_serial=""
   if [ -n "$serial" ]; then
     printf '%s\n' "$serial"
     return 0
   fi
   case "$board" in
-    ek-ra8d2) printf '001086567198\n' ;;
-    fpb-ra8e1) printf '001083322193\n' ;;
-    fpb-ra4t1) printf '001088957027\n' ;;
+    ek-ra8d2) env_serial="${RA8_HIL_SERIAL_EK_RA8D2:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
+    fpb-ra8e1) env_serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
+    fpb-ra4t1) env_serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
     *)
       printf 'jlink_common.sh: unknown board %s (specify --serial)\n' "$board" >&2
       return 2
       ;;
   esac
+  if [ -n "$env_serial" ]; then
+    printf '%s\n' "$env_serial"
+    return 0
+  fi
+  printf 'jlink_common.sh: J-Link serial required for board %s (pass --serial or set RA8_HIL_SERIAL / JLINK_SN)\n' "$board" >&2
+  return 2
 }
 
 ra8_hil_jlink_device() {

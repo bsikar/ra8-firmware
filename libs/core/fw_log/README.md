@@ -20,8 +20,8 @@ build/test conventions):
 - **Host & freestanding (`RA8FW-1817`):** Ring-log wraparound/filtering/CRC
   panic flush, crashdump NOR erase/program/torn-write recovery, and power
   governor transitions pass in-repo host and Cortex-M85 freestanding builds.
-- **EK-RA8D2 Silicon HIL (`RA8FW-1818`, 2026-12-19):** Validated on `star`
-  EK-RA8D2 (`001086567198`, 1 GHz,
+- **EK-RA8D2 Silicon HIL (`RA8FW-1818`, 2026-12-19):** Validated on EK-RA8D2 silicon
+  (1 GHz,
   `examples/ek_ra8d2/fw_sys_diag_hil`):
   - `SYSDIAG_METRIC|cpu_hz=1000000000|ring_entries=3|dump_bytes=180|shell_bytes=5|cyccnt=30688`
   - `fw_sys_diag_hil: ring=3 dump=ok pwr=ok shell=ok PASS`

@@ -242,7 +242,7 @@ zig build-obj -j1 -O ReleaseSmall \
 
 - **Board / MCU:** Renesas EK-RA8D2 v1 (`R7KA8D2KFLCAC`, Cortex-M85 @ up to 480 MHz with Helium MVE + FPU, 64 KiB ITCM, 64 KiB DTCM, 1,664 KiB ECC SRAM, 64 MiB external SDRAM).
 - **Audio Codec & Bus:** On-board Dialog **DA7212** connected via **SSIE0** (`P403` BCLK, `P404` WCLK, `P405` DATIN, `P406` DATOUT; 32-word TX FIFO + DMAC0 ping-pong) and **IIC** (`P511` SDA, `P512` SCL) per `libs/boards/ra8_board_ek_ra8d2/src/internal/audio_pins.zig`.
-- **Debug / Bench Runner:** `star-hil` runner with SEGGER J-Link (`001086567198`), Armv8-M DWT `CYCCNT` (`0xE000_1004`), and SWO/RTT telemetry log capture.
+- **Debug / Bench Runner:** `star-hil` runner with on-board SEGGER J-Link, Armv8-M DWT `CYCCNT` (`0xE000_1004`), and SWO/RTT telemetry log capture.
 - **Build Profile:** `thumb-freestanding-eabihf`, `-mcpu cortex_m85+fp_armv8d16sp`, `-O ReleaseFast` for DSP/decoders (or `-O ReleaseSmall` for size-gated images).
 
 ### 8.2 Physical Silicon HIL Execution Procedure
@@ -268,7 +268,7 @@ zig build-obj -j1 -O ReleaseSmall \
 
 ## EK-RA8D2 Silicon HIL (`RA8FW-1706`, 2026-12-19)
 
-Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/fw_audio_hil`):
+Validated on EK-RA8D2 silicon (1 GHz, `examples/ek_ra8d2/fw_audio_hil`):
 
 - `AUDIO_METRIC|cpu_hz=1000000000|frames=1024|bytes=262144|cyccnt=1145429|cyc_per_frame=1118|chk=4288984576`
 - `fw_audio_hil: frames=1024 rate=48000 PASS` (~228.9 MB/s frame capture/validation throughput)

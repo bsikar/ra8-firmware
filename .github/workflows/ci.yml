@@ -52,7 +52,7 @@ on:
   push:
     branches: [dev, main]
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
 
 concurrency:
   group: ra8-ci-${{ github.workflow }}-${{ github.ref }}
@@ -88,14 +88,14 @@ jobs:
       emu_optimize: ${{ steps.plan.outputs.emu_optimize }}
       harness_key: ${{ steps.harness-key.outputs.key }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Checkout ra8-ci hoisted plan evaluator
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: bsikar/ra8-ci
-          ref: main
+          ref: 69f7534b2f90fe58212443b6b3553dbe7776a38d # main
           path: .ra8-ci
           sparse-checkout: scripts/ci/hoisted_plan.sh
       - name: Compute hoisted VM-pruning plan
@@ -103,7 +103,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          INPUT_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
+          INPUT_FORCE_REBUILD_HARNESS: ${{ inputs.force_rebuild_harness }}
+          INPUT_EMU_OPTIMIZE: ${{ inputs.emu_optimize }}
         run: |
+          if [ -n "${INPUT_EMULATOR_COMMIT}" ] && [[ ! "${INPUT_EMULATOR_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Invalid emulator_commit format (expected 40-hex SHA)" >&2
+            exit 2
+          fi
+          if [ -n "${INPUT_FORCE_REBUILD_HARNESS}" ] && [[ ! "${INPUT_FORCE_REBUILD_HARNESS}" =~ ^(true|false)$ ]]; then
+            echo "Invalid force_rebuild_harness value" >&2
+            exit 2
+          fi
+          if [ -n "${INPUT_EMU_OPTIMIZE}" ] && [[ ! "${INPUT_EMU_OPTIMIZE}" =~ ^(ReleaseSafe|ReleaseFast)$ ]]; then
+            echo "Invalid emu_optimize value" >&2
+            exit 2
+          fi
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
             main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha' 2>/dev/null || true)"
             if [ "${main_sha}" = "${GITHUB_SHA}" ]; then
@@ -123,17 +138,24 @@ jobs:
             --event "${GITHUB_EVENT_NAME}" \
             --ref "${GITHUB_REF}" \
             --changed-list "${changed_file}" \
-            --emulator-commit "${{ inputs.emulator_commit }}" \
-            --force-rebuild-harness "${{ inputs.force_rebuild_harness }}" \
-            --emu-optimize "${{ inputs.emu_optimize }}" \
+            --emulator-commit "${INPUT_EMULATOR_COMMIT}" \
+            --force-rebuild-harness "${INPUT_FORCE_REBUILD_HARNESS}" \
+            --emu-optimize "${INPUT_EMU_OPTIMIZE}" \
             --github-output "${GITHUB_OUTPUT}"
           rm -rf "${changed_file}" .ra8-ci
       - name: Compute compile-once harness content key
         id: harness-key
+        env:
+          PLAN_EMU_OPTIMIZE: ${{ steps.plan.outputs.emu_optimize }}
+          PLAN_IS_TEST_ONLY: ${{ steps.plan.outputs.is_test_only_dispatch }}
         run: |
+          if [[ ! "${PLAN_EMU_OPTIMIZE}" =~ ^(ReleaseSafe|ReleaseFast)$ ]]; then
+            echo "Invalid plan emu_optimize value" >&2
+            exit 2
+          fi
           key="$(cat tools/eil_harness/build.zig.zon tools/eil_harness/build.zig build.zig.zon 2>/dev/null | sha256sum | awk '{print $1}' | cut -c1-24)"
-          opt="${{ steps.plan.outputs.emu_optimize }}"
-          if [ "${{ steps.plan.outputs.is_test_only_dispatch }}" = "true" ]; then
+          opt="${PLAN_EMU_OPTIMIZE}"
+          if [ "${PLAN_IS_TEST_ONLY}" = "true" ]; then
             key="testonly-${GITHUB_RUN_ID}-${opt}"
           else
             key="v0170-${opt}-${key}"
@@ -148,7 +170,7 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Layer-0 seed and Layer-3 prefetch (eil-harness)
@@ -160,39 +182,76 @@ jobs:
           --cache-dir "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}" || true
       - name: Stage 1 - Materialize hash-verified --test-only candidates (online)
         if: needs.plan.outputs.is_test_only_dispatch == 'true' && inputs.emulator_zig_hash != ''
+        env:
+          INPUT_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
+          INPUT_EMULATOR_ZIG_HASH: ${{ inputs.emulator_zig_hash }}
+          INPUT_FW_RPC_COMMIT: ${{ inputs.fw_rpc_commit }}
+          INPUT_FW_RPC_ZIG_HASH: ${{ inputs.fw_rpc_zig_hash }}
+          INPUT_TARGET_MODEL_COMMIT: ${{ inputs.target_model_commit }}
+          INPUT_TARGET_MODEL_ZIG_HASH: ${{ inputs.target_model_zig_hash }}
+          PLAN_EMU_OPTIMIZE: ${{ needs.plan.outputs.emu_optimize }}
         run: |
+          for sha in "${INPUT_EMULATOR_COMMIT}" "${INPUT_FW_RPC_COMMIT}" "${INPUT_TARGET_MODEL_COMMIT}"; do
+            if [ -n "${sha}" ] && [[ ! "${sha}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+              echo "Invalid commit SHA input" >&2
+              exit 2
+            fi
+          done
+          for zhash in "${INPUT_EMULATOR_ZIG_HASH}" "${INPUT_FW_RPC_ZIG_HASH}" "${INPUT_TARGET_MODEL_ZIG_HASH}"; do
+            if [ -n "${zhash}" ] && [[ ! "${zhash}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+              echo "Invalid Zig package hash input" >&2
+              exit 2
+            fi
+          done
+          if [[ ! "${PLAN_EMU_OPTIMIZE}" =~ ^(ReleaseSafe|ReleaseFast)$ ]]; then
+            echo "Invalid emu_optimize value" >&2
+            exit 2
+          fi
+          candidate_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/ra8-candidates.XXXXXX")"
           ra8-ci deps materialize \
-            --emulator-commit "${{ inputs.emulator_commit }}" \
-            --emulator-zig-hash "${{ inputs.emulator_zig_hash }}" \
-            --fw-rpc-commit "${{ inputs.fw_rpc_commit }}" \
-            --fw-rpc-zig-hash "${{ inputs.fw_rpc_zig_hash }}" \
-            --target-model-commit "${{ inputs.target_model_commit }}" \
-            --target-model-zig-hash "${{ inputs.target_model_zig_hash }}" \
+            --emulator-commit "${INPUT_EMULATOR_COMMIT}" \
+            --emulator-zig-hash "${INPUT_EMULATOR_ZIG_HASH}" \
+            --fw-rpc-commit "${INPUT_FW_RPC_COMMIT}" \
+            --fw-rpc-zig-hash "${INPUT_FW_RPC_ZIG_HASH}" \
+            --target-model-commit "${INPUT_TARGET_MODEL_COMMIT}" \
+            --target-model-zig-hash "${INPUT_TARGET_MODEL_ZIG_HASH}" \
             --system-dir "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}" \
-            --candidate-dir /tmp/ra8-candidates \
-            --emu-optimize "${{ needs.plan.outputs.emu_optimize }}" \
+            --candidate-dir "${candidate_dir}" \
+            --emu-optimize "${PLAN_EMU_OPTIMIZE}" \
             --receipt dep-receipt.json
       - name: Stage 2 - Offline compile-once ra8_eil (--test-only --fork)
         if: needs.plan.outputs.is_test_only_dispatch == 'true' && inputs.emulator_zig_hash != ''
+        env:
+          PLAN_EMU_OPTIMIZE: ${{ needs.plan.outputs.emu_optimize }}
         run: |
+          if [[ ! "${PLAN_EMU_OPTIMIZE}" =~ ^(ReleaseSafe|ReleaseFast)$ ]]; then
+            echo "Invalid emu_optimize value" >&2
+            exit 2
+          fi
           mapfile -t fork_args < <(python3 -c 'import json; d=json.load(open("dep-receipt.json")); print("\n".join("--fork="+c["fork_path"] for c in d["candidates"]))')
           zig build --build-file tools/eil_harness/build.zig \
             --system "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}/p" \
             "${fork_args[@]}" \
-            "-Demu-optimize=${{ needs.plan.outputs.emu_optimize }}" \
+            "-Demu-optimize=${PLAN_EMU_OPTIMIZE}" \
             -Dcpu=baseline
           test -z "$(git status --porcelain)"
       - name: Compile-once ra8_eil (normal cold path)
         if: needs.plan.outputs.is_test_only_dispatch != 'true' || inputs.emulator_zig_hash == ''
         run: ra8-ci eil-harness-build
       - name: Publish ra8_eil.zst to Layer-2 cache
-        run: >-
-          ra8-ci cache artifact-put
-          --repo "${GITHUB_REPOSITORY}"
-          --name ra8_eil
-          --key "${{ needs.plan.outputs.harness_key }}"
-          --file tools/eil_harness/zig-out/bin/ra8_eil
-          --compress || true
+        env:
+          HARNESS_KEY: ${{ needs.plan.outputs.harness_key }}
+        run: |
+          if [[ ! "${HARNESS_KEY}" =~ ^[A-Za-z0-9_.-]+\.zst$ ]]; then
+            echo "Invalid harness_key format" >&2
+            exit 2
+          fi
+          ra8-ci cache artifact-put \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name ra8_eil \
+            --key "${HARNESS_KEY}" \
+            --file tools/eil_harness/zig-out/bin/ra8_eil \
+            --compress || true
 
   regen-drift:
     needs: [plan]
@@ -203,7 +262,7 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: /bin/bash -p scripts/dev/setup_python.sh
       - name: Ensure Pillow RAQM libraries
         run: |
@@ -225,11 +284,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -248,11 +307,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -269,11 +328,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -297,11 +356,11 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -318,7 +377,9 @@ jobs:
         run: zig build test test-codecs shapes
       - name: Build and run host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name != 'pull_request'
-        run: zig build host-tests -Dshard=${{ matrix.shard }}/4
+        env:
+          TEST_SHARD: ${{ matrix.shard }}/4
+        run: zig build host-tests -Dshard="${TEST_SHARD}"
 
   eil-ek-ra8d2:
     needs: [plan, eil-harness]
@@ -333,11 +394,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -345,10 +406,16 @@ jobs:
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Pull prebuilt ra8_eil.zst from Layer-2 cache
         if: needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped'
-        run: >-
-          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil
-          --key "${{ needs.plan.outputs.harness_key }}"
-          --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
+        env:
+          HARNESS_KEY: ${{ needs.plan.outputs.harness_key }}
+        run: |
+          if [[ ! "${HARNESS_KEY}" =~ ^[A-Za-z0-9_.-]+\.zst$ ]]; then
+            echo "Invalid harness_key format" >&2
+            exit 2
+          fi
+          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil \
+            --key "${HARNESS_KEY}" \
+            --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
       - name: Run affected or full EIL (ek-ra8d2)
         if: github.event_name == 'pull_request'
         env:
@@ -374,11 +441,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -386,10 +453,16 @@ jobs:
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Pull prebuilt ra8_eil.zst from Layer-2 cache
         if: needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped'
-        run: >-
-          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil
-          --key "${{ needs.plan.outputs.harness_key }}"
-          --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
+        env:
+          HARNESS_KEY: ${{ needs.plan.outputs.harness_key }}
+        run: |
+          if [[ ! "${HARNESS_KEY}" =~ ^[A-Za-z0-9_.-]+\.zst$ ]]; then
+            echo "Invalid harness_key format" >&2
+            exit 2
+          fi
+          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil \
+            --key "${HARNESS_KEY}" \
+            --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
       - name: Run affected or full EIL (fpb-ra8e1)
         if: github.event_name == 'pull_request'
         env:
@@ -418,11 +491,11 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
@@ -430,10 +503,16 @@ jobs:
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Pull prebuilt ra8_eil.zst from Layer-2 cache
         if: needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped'
-        run: >-
-          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil
-          --key "${{ needs.plan.outputs.harness_key }}"
-          --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
+        env:
+          HARNESS_KEY: ${{ needs.plan.outputs.harness_key }}
+        run: |
+          if [[ ! "${HARNESS_KEY}" =~ ^[A-Za-z0-9_.-]+\.zst$ ]]; then
+            echo "Invalid harness_key format" >&2
+            exit 2
+          fi
+          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil \
+            --key "${HARNESS_KEY}" \
+            --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
       - name: Run affected or full EIL (fpb-ra4t1)
         if: github.event_name == 'pull_request'
         env:
@@ -457,7 +536,7 @@ jobs:
     runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: ra8-ci emu-cli-canary
 
   hil-ek-ra8d2:
@@ -466,7 +545,7 @@ jobs:
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Fetch target HIL ELF(s) from lab artifact store
         run: >-
           /bin/bash -p scripts/hil/artifact_store.sh fetch
@@ -487,7 +566,7 @@ jobs:
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Fetch target HIL ELF(s) from lab artifact store
         run: >-
           /bin/bash -p scripts/hil/artifact_store.sh fetch
@@ -508,7 +587,7 @@ jobs:
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Fetch target HIL ELF(s) from lab artifact store
         run: >-
           /bin/bash -p scripts/hil/artifact_store.sh fetch

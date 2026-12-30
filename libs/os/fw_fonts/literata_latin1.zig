@@ -1,5 +1,6 @@
-//! SPDX-License-Identifier: MIT
-//! Copyright (c) 2026 Brighton Sikarskie
+//! SPDX-License-Identifier: MIT AND OFL-1.1
+//! Copyright (c) 2026 Brighton Sikarskie (Zig wrapper, MIT)
+//! Copyright 2017 The Literata Project Authors (embedded font data, SIL OFL 1.1; see Literata-OFL.txt)
 //!
 //! Curated Latin-1 Literata fallback font embedded via `@embedFile`.
 

@@ -27,10 +27,10 @@ assert_eq() {
 }
 
 # 1. ra8_tty_by_id: unique match, no match, ambiguous, serial hint disambiguation
-touch "${TMP_DIR}/usb-SEGGER_J-Link_001086567198-if00"
+touch "${TMP_DIR}/usb-SEGGER_J-Link_000000000001-if00"
 assert_eq \
   "$(ra8_tty_by_id "${TMP_DIR}/usb-SEGGER_J-Link_*-if00")" \
-  "${TMP_DIR}/usb-SEGGER_J-Link_001086567198-if00" \
+  "${TMP_DIR}/usb-SEGGER_J-Link_000000000001-if00" \
   "single by-id match"
 
 assert_eq \
@@ -38,7 +38,7 @@ assert_eq \
   "" \
   "no by-id match prints empty"
 
-touch "${TMP_DIR}/usb-SEGGER_J-Link_001083322193-if00"
+touch "${TMP_DIR}/usb-SEGGER_J-Link_000000000002-if00"
 ambig_err="${TMP_DIR}/ambig.err"
 ambig_out="$(ra8_tty_by_id "${TMP_DIR}/usb-SEGGER_J-Link_*-if00" 2>"$ambig_err")"
 assert_eq "$ambig_out" "" "ambiguous match prints empty stdout"
@@ -49,8 +49,8 @@ grep -q "ambiguous -- 2 devices" "$ambig_err" || {
 pass=$((pass + 1))
 
 assert_eq \
-  "$(ra8_tty_by_id "${TMP_DIR}/usb-SEGGER_J-Link_*-if00" "001083322193")" \
-  "${TMP_DIR}/usb-SEGGER_J-Link_001083322193-if00" \
+  "$(ra8_tty_by_id "${TMP_DIR}/usb-SEGGER_J-Link_*-if00" "000000000002")" \
+  "${TMP_DIR}/usb-SEGGER_J-Link_000000000002-if00" \
   "serial hint disambiguates two probes"
 
 # 2. ra8_tty_resolve: explicit env overrides win immediately

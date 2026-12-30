@@ -344,8 +344,10 @@ def _populate_uart_fields(
         maximum=MAX_BAUD,
     )
     serial_device = ovr.get("serial_device", board_cfg.get("uart_device"))
-    if not isinstance(serial_device, str) or not serial_device.startswith("/dev/"):
-        _fail(f"case '{case_id}': uart_scrape requires a valid board uart_device or serial_device")
+    if serial_device is not None and (
+        not isinstance(serial_device, str) or not serial_device.startswith("/dev/")
+    ):
+        _fail(f"case '{case_id}': uart_scrape serial_device must be null or /dev/... path")
     record["expect"] = expect
     record["expect_negative"] = expect_negative
     record["timeout_s"] = timeout_s

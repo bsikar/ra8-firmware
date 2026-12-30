@@ -46,9 +46,11 @@ assert_eq "$(ra8_hil_resolve_board "" "examples/ek_ra8d2/blink")" "ek-ra8d2" "de
 
 # 2. Serial lookup
 assert_eq "$(ra8_hil_default_serial "ek-ra8d2" "999999")" "999999" "explicit serial"
-assert_eq "$(ra8_hil_default_serial "ek-ra8d2")" "001086567198" "default ek-ra8d2 serial"
-assert_eq "$(ra8_hil_default_serial "fpb-ra8e1")" "001083322193" "default fpb-ra8e1 serial"
-assert_eq "$(ra8_hil_default_serial "fpb-ra4t1")" "001088957027" "default fpb-ra4t1 serial"
+assert_eq "$(RA8_HIL_SERIAL_EK_RA8D2="000000000001" ra8_hil_default_serial "ek-ra8d2")" "000000000001" "env ek-ra8d2 serial"
+assert_eq "$(RA8_HIL_SERIAL_FPB_RA8E1="000000000002" ra8_hil_default_serial "fpb-ra8e1")" "000000000002" "env fpb-ra8e1 serial"
+assert_eq "$(RA8_HIL_SERIAL_FPB_RA4T1="000000000003" ra8_hil_default_serial "fpb-ra4t1")" "000000000003" "env fpb-ra4t1 serial"
+assert_eq "$(RA8_HIL_SERIAL="000000000099" ra8_hil_default_serial "ek-ra8d2")" "000000000099" "generic RA8_HIL_SERIAL fallback"
+assert_rc 2 "unset serial fails closed" env -u RA8_HIL_SERIAL -u RA8_HIL_SERIAL_EK_RA8D2 -u JLINK_SN bash -c '. "$1"; ra8_hil_default_serial "ek-ra8d2"' _ "${SCRIPT_DIR}/lib/jlink_common.sh"
 assert_rc 2 "unknown board serial" ra8_hil_default_serial "bad-board"
 
 # 3. J-Link device lookup
@@ -82,8 +84,8 @@ echo "Programming flash ... Done."
 EOF
 chmod +x "${TMP_DIR}/fake_jlink"
 touch "${TMP_DIR}/cmds.jlink"
-RA8_JLINK_EXE="${TMP_DIR}/fake_jlink" ra8_hil_run_jlink "001086567198" "${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" 5
-grep -qF -- "-SelectEmuBySN 001086567198 -commanderscript ${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" || {
+RA8_JLINK_EXE="${TMP_DIR}/fake_jlink" ra8_hil_run_jlink "000000000001" "${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" 5
+grep -qF -- "-SelectEmuBySN 000000000001 -commanderscript ${TMP_DIR}/cmds.jlink" "${TMP_DIR}/flash.log" || {
   echo "FAIL: ra8_hil_run_jlink args mismatch" >&2
   exit 1
 }
