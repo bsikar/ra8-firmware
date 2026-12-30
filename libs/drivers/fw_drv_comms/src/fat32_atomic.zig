@@ -14,7 +14,12 @@ const Fat32Volume = fat32.Fat32Volume;
 const Fat32Error = fat32.Fat32Error;
 
 pub const TEMP_PREFIX = "~TMP";
+pub const OPT_TEMP_PREFIX = "~OPT";
 pub const TEMP_EXT = "TMP";
+
+const FSINFO_LEAD_SIG: u32 = 0x4161_5252;
+const FSINFO_STRUC_SIG: u32 = 0x6141_7272;
+const FSINFO_TRAIL_SIG: u32 = 0xAA55_0000;
 
 pub const AtomicError = Fat32Error || error{
     WriteProtected,
@@ -152,7 +157,7 @@ pub const AtomicFileWriter = struct {
         var off: usize = 0;
         while (off < data.len) {
             if (self.cur_cluster == 0) {
-                const clus = allocCluster(self.vol) catch |err| {
+                const clus = allocCluster(self.vol, false) catch |err| {
                     self.faulted = true;
                     return err;
                 };
@@ -161,8 +166,18 @@ pub const AtomicFileWriter = struct {
                 self.sector_in_cluster = 0;
                 self.byte_in_sector = 0;
                 self.stage_sector = @splat(0);
+                // Persist first_cluster into temp_slot immediately upon allocating cluster #1
+                // so power loss mid-write lets cleanupOrphanTemps() reclaim the entire chain.
+                writeDirSlot(self.vol, self.temp_slot.lba, self.temp_slot.offset, &self.temp_short, 0x20, clus, 0) catch |err| {
+                    self.faulted = true;
+                    return err;
+                };
+                syncDevice(self.vol) catch |err| {
+                    self.faulted = true;
+                    return err;
+                };
             } else if (self.sector_in_cluster >= self.vol.bpb.sectors_per_cluster) {
-                const next_clus = allocCluster(self.vol) catch |err| {
+                const next_clus = allocCluster(self.vol, false) catch |err| {
                     self.faulted = true;
                     return err;
                 };
@@ -270,11 +285,13 @@ pub const AtomicFileWriter = struct {
                 return err;
             };
             syncDevice(self.vol) catch {};
-            // Remove temp directory entry and reclaim old file's cluster chain.
-            markDirSlotDeleted(self.vol, self.temp_slot.lba, self.temp_slot.offset) catch {};
+            // Reclaim old file's cluster chain, remove temp entry, flush FSInfo, and sync.
             if (existing.first_cluster >= 2 and existing.first_cluster != self.first_cluster) {
                 _ = freeClusterChain(self.vol, existing.first_cluster) catch {};
             }
+            markDirSlotDeleted(self.vol, self.temp_slot.lba, self.temp_slot.offset) catch {};
+            flushFsInfo(self.vol) catch {};
+            syncDevice(self.vol) catch {};
             replaced = true;
         } else {
             // Single-sector atomic rename of temp slot -> final 8.3 name.
@@ -282,6 +299,7 @@ pub const AtomicFileWriter = struct {
                 self.abort();
                 return err;
             };
+            flushFsInfo(self.vol) catch {};
             syncDevice(self.vol) catch {};
         }
 
@@ -298,10 +316,12 @@ pub const AtomicFileWriter = struct {
     /// Roll back staged temp entry and reclaim all allocated clusters; original file untouched.
     pub fn abort(self: *AtomicFileWriter) void {
         if (self.finalized) return;
-        markDirSlotDeleted(self.vol, self.temp_slot.lba, self.temp_slot.offset) catch {};
         if (self.first_cluster >= 2) {
             _ = freeClusterChain(self.vol, self.first_cluster) catch {};
         }
+        markDirSlotDeleted(self.vol, self.temp_slot.lba, self.temp_slot.offset) catch {};
+        flushFsInfo(self.vol) catch {};
+        syncDevice(self.vol) catch {};
         self.first_cluster = 0;
         self.cur_cluster = 0;
         self.open = false;
@@ -328,7 +348,8 @@ pub fn verifyFileCrc32(vol: *Fat32Volume, abs_path: []const u8) Fat32Error!u32 {
     return crc.final();
 }
 
-/// Crash-recovery sweep: reclaim any orphaned `~TMP*.TMP` temp files and free their clusters.
+/// Crash-recovery sweep: reclaim any orphaned `~TMP*.TMP` or `~OPT*.TMP` temp files
+/// and free their cluster chains.
 pub fn cleanupOrphanTemps(vol: *Fat32Volume, dir_path: []const u8) AtomicError!u32 {
     try checkWritable(vol);
     const dir_ent = try vol.statPath(dir_path);
@@ -345,7 +366,7 @@ pub fn cleanupOrphanTemps(vol: *Fat32Volume, dir_path: []const u8) AtomicError!u
         const base_lba = try vol.bpb.clusterToLba(cluster);
         var s: u32 = 0;
         while (s < vol.bpb.sectors_per_cluster) : (s += 1) {
-            const lba = base_lba + s;
+            const lba = std.math.add(u32, base_lba, s) catch return AtomicError.BadCluster;
             var sec: [SECTOR_SIZE]u8 = undefined;
             vol.io.readSector(vol.io.ptr, lba, &sec) catch return AtomicError.IoFailed;
 
@@ -357,20 +378,24 @@ pub fn cleanupOrphanTemps(vol: *Fat32Volume, dir_path: []const u8) AtomicError!u
                     if (dirty) {
                         vol.io.writeSector(vol.io.ptr, lba, &sec) catch return AtomicError.IoFailed;
                     }
+                    if (cleaned > 0) flushFsInfo(vol) catch {};
                     try syncDevice(vol);
                     return cleaned;
                 }
                 if (ent[0] == 0xE5 or ent[11] == 0x0F or (ent[11] & 0x18) != 0) continue;
 
-                if (std.mem.eql(u8, ent[0..4], TEMP_PREFIX) and std.mem.eql(u8, ent[8..11], TEMP_EXT)) {
+                const is_orphan = (std.mem.eql(u8, ent[0..4], TEMP_PREFIX) or
+                    std.mem.eql(u8, ent[0..4], OPT_TEMP_PREFIX)) and
+                    std.mem.eql(u8, ent[8..11], TEMP_EXT);
+                if (is_orphan) {
                     const clus_hi: u32 = std.mem.readInt(u16, ent[20..22], .little);
                     const clus_lo: u32 = std.mem.readInt(u16, ent[26..28], .little);
                     const first_clus = (clus_hi << 16) | clus_lo;
-                    ent[0] = 0xE5;
-                    dirty = true;
                     if (first_clus >= 2) {
                         _ = freeClusterChain(vol, first_clus) catch {};
                     }
+                    ent[0] = 0xE5;
+                    dirty = true;
                     cleaned += 1;
                 }
             }
@@ -380,6 +405,7 @@ pub fn cleanupOrphanTemps(vol: *Fat32Volume, dir_path: []const u8) AtomicError!u
         }
         cur = try vol.nextCluster(cluster);
     }
+    if (cleaned > 0) flushFsInfo(vol) catch {};
     try syncDevice(vol);
     return cleaned;
 }
@@ -445,19 +471,69 @@ fn writeFatEntryAll(vol: *Fat32Volume, cluster: u32, value_28: u32) AtomicError!
     }
 }
 
-fn allocCluster(vol: *Fat32Volume) AtomicError!u32 {
-    var idx: u32 = 0;
-    while (idx < vol.bpb.total_clusters) : (idx += 1) {
+fn flushFsInfo(vol: *Fat32Volume) AtomicError!void {
+    const lba = vol.fsinfo_lba orelse return;
+    vol.io.readSector(vol.io.ptr, lba, &vol.sector_buf) catch return AtomicError.IoFailed;
+    const lead = std.mem.readInt(u32, vol.sector_buf[0..4], .little);
+    const struc = std.mem.readInt(u32, vol.sector_buf[484..488], .little);
+    const trail = std.mem.readInt(u32, vol.sector_buf[508..512], .little);
+    if (lead != FSINFO_LEAD_SIG or struc != FSINFO_STRUC_SIG or trail != FSINFO_TRAIL_SIG) return;
+
+    std.mem.writeInt(u32, vol.sector_buf[488..492], vol.free_count_hint, .little);
+    std.mem.writeInt(u32, vol.sector_buf[492..496], vol.next_free_hint, .little);
+    vol.io.writeSector(vol.io.ptr, lba, &vol.sector_buf) catch return AtomicError.IoFailed;
+}
+
+/// Allocate one free cluster starting from `vol.next_free_hint` (honoring FSInfo
+/// `FSI_Nxt_Free` with wrap-around and FAT-sector caching). Only zero-fills the
+/// allocated cluster when `zero_fill` is true (required for directory clusters;
+/// skipped for file data clusters that are about to be overwritten).
+fn allocCluster(vol: *Fat32Volume, zero_fill: bool) AtomicError!u32 {
+    const total = vol.bpb.total_clusters;
+    if (total == 0) return AtomicError.DiskFull;
+    const start_idx: u32 = if (vol.next_free_hint >= 2 and vol.next_free_hint - 2 < total)
+        vol.next_free_hint - 2
+    else
+        0;
+
+    var cached_lba: ?u32 = null;
+    var checked: u32 = 0;
+    while (checked < total) : (checked += 1) {
+        const idx: u32 = if (total - start_idx > checked)
+            start_idx + checked
+        else
+            checked - (total - start_idx);
         const clus = std.math.add(u32, idx, 2) catch return AtomicError.BadCluster;
         if (clus == vol.bpb.root_cluster) continue;
-        if ((try readFatRaw(vol, clus)) == 0) {
+
+        const fat_byte_off: u64 = @as(u64, clus) * 4;
+        const fat_sector_off: u32 = @intCast(fat_byte_off / SECTOR_SIZE);
+        const entry_off: usize = @intCast(fat_byte_off % SECTOR_SIZE);
+        if (fat_sector_off >= vol.bpb.fat_size_sectors) return AtomicError.BadCluster;
+        const fat_lba = std.math.add(u32, vol.bpb.fat_start_lba, fat_sector_off) catch
+            return AtomicError.BadCluster;
+
+        if (cached_lba == null or cached_lba.? != fat_lba) {
+            vol.io.readSector(vol.io.ptr, fat_lba, &vol.sector_buf) catch
+                return AtomicError.IoFailed;
+            cached_lba = fat_lba;
+        }
+        const raw = std.mem.readInt(u32, vol.sector_buf[entry_off..][0..4], .little) & 0x0FFF_FFFF;
+        if (raw == 0) {
             try writeFatEntryAll(vol, clus, 0x0FFF_FFFF);
-            const base_lba = try vol.bpb.clusterToLba(clus);
-            const zero_sec: [SECTOR_SIZE]u8 = @splat(0);
-            var s: u32 = 0;
-            while (s < vol.bpb.sectors_per_cluster) : (s += 1) {
-                const sec_lba = std.math.add(u32, base_lba, s) catch return AtomicError.BadCluster;
-                vol.io.writeSector(vol.io.ptr, sec_lba, &zero_sec) catch return AtomicError.IoFailed;
+            const next_idx = if (idx + 1 < total) idx + 1 else 0;
+            vol.next_free_hint = std.math.add(u32, next_idx, 2) catch 2;
+            if (vol.free_count_hint != 0xFFFF_FFFF and vol.free_count_hint > 0) {
+                vol.free_count_hint -= 1;
+            }
+            if (zero_fill) {
+                const base_lba = try vol.bpb.clusterToLba(clus);
+                const zero_sec: [SECTOR_SIZE]u8 = @splat(0);
+                var s: u32 = 0;
+                while (s < vol.bpb.sectors_per_cluster) : (s += 1) {
+                    const sec_lba = std.math.add(u32, base_lba, s) catch return AtomicError.BadCluster;
+                    vol.io.writeSector(vol.io.ptr, sec_lba, &zero_sec) catch return AtomicError.IoFailed;
+                }
             }
             return clus;
         }
@@ -474,6 +550,16 @@ fn freeClusterChain(vol: *Fat32Volume, start_cluster: u32) AtomicError!u32 {
         if (steps > fat32.MAX_CHAIN_STEPS) return AtomicError.ClusterLoopDetected;
         const next = vol.nextCluster(clus) catch null;
         try writeFatEntryAll(vol, clus, 0);
+        if (clus >= 2 and clus < vol.next_free_hint) {
+            vol.next_free_hint = clus;
+        }
+        if (vol.free_count_hint != 0xFFFF_FFFF) {
+            if (vol.free_count_hint < vol.bpb.total_clusters) {
+                vol.free_count_hint += 1;
+            } else {
+                vol.free_count_hint = 0xFFFF_FFFF;
+            }
+        }
         freed += 1;
         cur = next;
     }
@@ -544,14 +630,17 @@ fn findEntryInDir(vol: *Fat32Volume, dir_cluster: u32, short_11: *const [11]u8) 
 
 fn reserveFreeDirSlot(vol: *Fat32Volume, dir_cluster: u32) AtomicError!DirSlot {
     var cur: ?u32 = dir_cluster;
+    var slow: ?u32 = dir_cluster;
+    var last_cluster: u32 = dir_cluster;
     var steps: u32 = 0;
     while (cur) |cluster| {
         steps += 1;
         if (steps > fat32.MAX_CHAIN_STEPS) return AtomicError.ClusterLoopDetected;
+        last_cluster = cluster;
         const base_lba = try vol.bpb.clusterToLba(cluster);
         var s: u32 = 0;
         while (s < vol.bpb.sectors_per_cluster) : (s += 1) {
-            const lba = base_lba + s;
+            const lba = std.math.add(u32, base_lba, s) catch return AtomicError.BadCluster;
             vol.io.readSector(vol.io.ptr, lba, &vol.sector_buf) catch return AtomicError.IoFailed;
             var off: usize = 0;
             while (off < SECTOR_SIZE) : (off += 32) {
@@ -568,8 +657,35 @@ fn reserveFreeDirSlot(vol: *Fat32Volume, dir_cluster: u32) AtomicError!DirSlot {
             }
         }
         cur = try vol.nextCluster(cluster);
+        if ((steps & 1) == 0) {
+            if (slow) |sl| {
+                slow = try vol.nextCluster(sl);
+            }
+        }
+        if (cur != null and slow != null and cur.? == slow.?) {
+            return AtomicError.ClusterLoopDetected;
+        }
     }
-    return AtomicError.DirectoryFull;
+    // Existing directory chain is full: extend with a freshly zero-filled cluster.
+    if (steps >= fat32.MAX_CHAIN_STEPS) return AtomicError.DirectoryFull;
+    const new_cluster = try allocCluster(vol, true);
+    // Flush zeroed directory cluster before linking it into the directory chain.
+    syncDevice(vol) catch |err| {
+        _ = freeClusterChain(vol, new_cluster) catch {};
+        return err;
+    };
+    writeFatEntryAll(vol, last_cluster, new_cluster) catch |err| {
+        _ = freeClusterChain(vol, new_cluster) catch {};
+        return err;
+    };
+    const new_base_lba = try vol.bpb.clusterToLba(new_cluster);
+    return .{
+        .lba = new_base_lba,
+        .offset = 0,
+        .first_cluster = 0,
+        .file_size = 0,
+        .is_dir = false,
+    };
 }
 
 fn writeDirSlot(
@@ -713,22 +829,161 @@ test "AtomicFileWriter refuses write-protected disk, invalid 8.3 names, and recl
     try testing.expectError(comms.AtomicError.InvalidFileName, comms.AtomicFileWriter.begin(&vol, "/", "toolongname.txt", 1));
     try testing.expectError(comms.AtomicError.InvalidFileName, comms.AtomicFileWriter.begin(&vol, "/", "../evil.bin", 1));
 
-    // Simulate power loss after writing temp clusters (never calling commit or abort).
+    // Simulate sudden power loss mid-write (never calling commit or abort, no manual dir poke).
     const free_before = try comms.fat32_atomic.countFreeClusters(&vol);
     var crashed = try comms.AtomicFileWriter.begin(&vol, "/", "BOOK.EPU", 42);
     const partial: [600]u8 = @splat('X');
     try crashed.write(&partial);
-    // Persist temp dir entry as if power cut right before atomic rename.
+    // Cluster #1 must already be persisted in the on-disk temp dir entry so crash recovery works.
     const lba = crashed.temp_slot.lba;
     const off = crashed.temp_slot.offset;
-    std.mem.writeInt(u16, disk.sectors[lba][off + 26 ..][0..2], @intCast(crashed.first_cluster & 0xFFFF), .little);
-    std.mem.writeInt(u32, disk.sectors[lba][off + 28 ..][0..4], 600, .little);
-    try testing.expect(try comms.fat32_atomic.countFreeClusters(&vol) < free_before);
+    const clus_hi: u32 = std.mem.readInt(u16, disk.sectors[lba][off + 20 ..][0..2], .little);
+    const clus_lo: u32 = std.mem.readInt(u16, disk.sectors[lba][off + 26 ..][0..2], .little);
+    try testing.expectEqual(crashed.first_cluster, (clus_hi << 16) | clus_lo);
+    try testing.expectEqual(free_before - 2, try comms.fat32_atomic.countFreeClusters(&vol));
 
     // Crash recovery sweep reclaims the orphaned ~TMP002A.TMP entry and frees all its clusters!
     const cleaned = try comms.fat32_atomic.cleanupOrphanTemps(&vol, "/");
     try testing.expectEqual(@as(u32, 1), cleaned);
     try testing.expectEqual(free_before, try comms.fat32_atomic.countFreeClusters(&vol));
+}
+
+test "cleanupOrphanTemps reclaims both ~TMP*.TMP and ~OPT*.TMP orphan chains in subdirs (RA8FW-2511)" {
+    var disk = WritableFat32Disk.initFormatted();
+    // Create /BOOKS directory at cluster 3.
+    disk.setFatBoth(3, 0x0FFF_FFFF);
+    const root_lba: usize = 6; // cluster 2
+    @memcpy(disk.sectors[root_lba][0..11], "BOOKS      ");
+    disk.sectors[root_lba][11] = 0x10;
+    std.mem.writeInt(u16, disk.sectors[root_lba][26..28], 3, .little);
+
+    // Plant an orphaned ~OPT0007.TMP (clusters 4 -> 5) inside /BOOKS (cluster 3 -> LBA 7).
+    disk.setFatBoth(4, 5);
+    disk.setFatBoth(5, 0x0FFF_FFFF);
+    const books_lba: usize = 7;
+    @memcpy(disk.sectors[books_lba][0..11], "~OPT0007TMP");
+    disk.sectors[books_lba][11] = 0x20;
+    std.mem.writeInt(u16, disk.sectors[books_lba][26..28], 4, .little);
+    std.mem.writeInt(u32, disk.sectors[books_lba][28..32], 1024, .little);
+
+    var vol = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    const free_with_opt = try comms.fat32_atomic.countFreeClusters(&vol);
+
+    // Also stage a crashed ~TMP writer inside /BOOKS (2 clusters, power lost before commit).
+    var crashed = try comms.AtomicFileWriter.begin(&vol, "/BOOKS", "NOVEL.EPU", 9);
+    const data: [700]u8 = @splat('K');
+    try crashed.write(&data);
+    try testing.expectEqual(free_with_opt - 2, try comms.fat32_atomic.countFreeClusters(&vol));
+
+    const cleaned = try comms.fat32_atomic.cleanupOrphanTemps(&vol, "/BOOKS");
+    try testing.expectEqual(@as(u32, 2), cleaned);
+    // Both ~OPT0007.TMP (2 clusters) and ~TMP0009.TMP (2 clusters) are reclaimed!
+    try testing.expectEqual(free_with_opt + 2, try comms.fat32_atomic.countFreeClusters(&vol));
+}
+
+test "AtomicFileWriter extends directory cluster chain when existing dir cluster is full (RA8FW-2511)" {
+    var disk = WritableFat32Disk.initFormattedSized(64, 1, false);
+    var vol = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+
+    // With sectors_per_cluster = 1, cluster 2 holds 16 32-byte dir slots.
+    // Creating 18 files must extend root dir with a second zero-filled cluster.
+    var idx: u16 = 0;
+    while (idx < 18) : (idx += 1) {
+        var name_buf: [12]u8 = undefined;
+        const name = std.fmt.bufPrint(&name_buf, "F{d:0>2}.TXT", .{idx}) catch unreachable;
+        var w = try comms.AtomicFileWriter.begin(&vol, "/", name, idx);
+        var payload: [16]u8 = @splat(@intCast('A' + (idx % 26)));
+        try w.write(&payload);
+        _ = try w.commit(.{ .verify_readback = true });
+    }
+
+    // Root directory cluster 2 must now link to an extension cluster.
+    const next_dir_clus = try vol.nextCluster(vol.bpb.root_cluster);
+    try testing.expect(next_dir_clus != null);
+
+    var entries_buf: [24]comms.DirEntry = undefined;
+    const entries = try vol.listDir(vol.bpb.root_cluster, &entries_buf);
+    try testing.expectEqual(@as(usize, 18), entries.len);
+
+    // Verify files in the extension cluster are readable with exact CRC-32.
+    var expected_17: [16]u8 = @splat(@intCast('A' + (17 % 26)));
+    try testing.expectEqual(
+        std.hash.Crc32.hash(&expected_17),
+        try comms.fat32_atomic.verifyFileCrc32(&vol, "/F17.TXT"),
+    );
+}
+
+test "AtomicFileWriter.abort syncs device, reclaims clusters, and updates FSInfo (RA8FW-2511)" {
+    var disk = WritableFat32Disk.initFormattedSized(32, 1, true);
+    var vol = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    const free_before = try comms.fat32_atomic.countFreeClusters(&vol);
+
+    var w = try comms.AtomicFileWriter.begin(&vol, "/", "ABORTED.BIN", 7);
+    const payload: [800]u8 = @splat(0x5A);
+    try w.write(&payload);
+    try testing.expectEqual(free_before - 2, try comms.fat32_atomic.countFreeClusters(&vol));
+
+    const syncs_before_abort = disk.sync_calls;
+    w.abort();
+
+    // abort() must flush device cache via syncHardware and reclaim all clusters.
+    try testing.expect(disk.sync_calls > syncs_before_abort);
+    try testing.expectEqual(free_before, try comms.fat32_atomic.countFreeClusters(&vol));
+
+    // FSInfo on disk must reflect restored free_count and lowered next_free hint.
+    const fsi_free = std.mem.readInt(u32, disk.sectors[1][488..492], .little);
+    const fsi_next = std.mem.readInt(u32, disk.sectors[1][492..496], .little);
+    try testing.expectEqual(free_before, fsi_free);
+    try testing.expectEqual(@as(u32, 3), fsi_next);
+}
+
+test "allocCluster honors FSInfo next_free, persists updates across remount, wraps around, and skips data zero-fill (RA8FW-2511)" {
+    // 64 sectors, sectors_per_cluster = 2, valid FSInfo at LBA 1.
+    var disk = WritableFat32Disk.initFormattedSized(64, 2, true);
+    // Point FSInfo next_free to cluster 12 (with clusters 3..11 still free, simulating high watermark).
+    std.mem.writeInt(u32, disk.sectors[1][492..496], 12, .little);
+
+    var vol = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    try testing.expectEqual(@as(?u32, 1), vol.fsinfo_lba);
+    try testing.expectEqual(@as(u32, 12), vol.next_free_hint);
+    const free_before = try comms.fat32_atomic.countFreeClusters(&vol);
+    std.mem.writeInt(u32, disk.sectors[1][488..492], free_before, .little);
+    vol.free_count_hint = free_before;
+
+    // Write a 1-cluster (1024-byte = 2-sector) file; track writes to the allocated cluster's LBAs.
+    const clus12_lba = try vol.bpb.clusterToLba(12);
+    disk.track_range_start = clus12_lba;
+    disk.track_range_end = clus12_lba + 2;
+    disk.tracked_writes = 0;
+
+    var buf: [1024]u8 = undefined;
+    for (&buf, 0..) |*b, i| b.* = @intCast((i * 13 + 7) & 0xFF);
+    var w1 = try comms.AtomicFileWriter.begin(&vol, "/", "HINT1.BIN", 1);
+    try w1.write(&buf);
+    const r1 = try w1.commit(.{ .verify_readback = true });
+
+    // Must allocate cluster 12 directly from FSInfo hint and write each data sector ONCE (no zero-fill!).
+    try testing.expectEqual(@as(u32, 12), r1.first_cluster);
+    try testing.expectEqual(@as(u32, 2), disk.tracked_writes);
+    try testing.expectEqual(@as(u32, 13), std.mem.readInt(u32, disk.sectors[1][492..496], .little));
+    try testing.expectEqual(free_before - 1, std.mem.readInt(u32, disk.sectors[1][488..492], .little));
+
+    // Remount and verify persisted FSInfo next_free = 13 is honored.
+    var vol2 = try comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    try testing.expectEqual(@as(u32, 13), vol2.next_free_hint);
+    var w2 = try comms.AtomicFileWriter.begin(&vol2, "/", "HINT2.BIN", 2);
+    try w2.write("HELLO");
+    const r2 = try w2.commit(.{ .verify_readback = true });
+    try testing.expectEqual(@as(u32, 13), r2.first_cluster);
+
+    // Hint at last cluster when last cluster is already occupied must wrap around to cluster 3.
+    const last_clus = vol2.bpb.total_clusters + 1;
+    disk.setFatBoth(last_clus, 0x0FFF_FFFF);
+    vol2.next_free_hint = last_clus;
+    var w3 = try comms.AtomicFileWriter.begin(&vol2, "/", "WRAP.BIN", 3);
+    try w3.write("WRAP");
+    const r3 = try w3.commit(.{ .verify_readback = true });
+    try testing.expectEqual(@as(u32, 3), r3.first_cluster);
 }
 
 test "fat32_atomic guards against u32 total_clusters and fat_start_lba overflow without panicking" {
@@ -748,26 +1003,44 @@ const comms = @import("root.zig");
 const testing = std.testing;
 
 const WritableFat32Disk = struct {
-    sectors: [32][comms.SECTOR_SIZE]u8 = @splat(@splat(0)),
+    sectors: [64][comms.SECTOR_SIZE]u8 = @splat(@splat(0)),
+    active_sectors: u32 = 32,
     inserted: bool = true,
     write_protected: bool = false,
     sync_calls: u32 = 0,
     corrupt_read_lba: ?u32 = null,
     fail_write_after: ?u32 = null,
     writes_seen: u32 = 0,
+    track_range_start: u32 = 0,
+    track_range_end: u32 = 0,
+    tracked_writes: u32 = 0,
 
     fn initFormatted() WritableFat32Disk {
-        var d = WritableFat32Disk{};
+        return initFormattedSized(32, 1, false);
+    }
+
+    fn initFormattedSized(total_sectors: u32, spc: u8, with_fsinfo: bool) WritableFat32Disk {
+        var d = WritableFat32Disk{ .active_sectors = total_sectors };
         // Superfloppy FAT32 BPB at LBA 0:
-        // reserved=2, num_fats=2, fat_size=2 -> data starts at LBA 6, 26 clusters (2..27).
+        // reserved=2, num_fats=2, fat_size=2 -> data starts at LBA 6.
         var bpb = &d.sectors[0];
         std.mem.writeInt(u16, bpb[11..13], 512, .little);
-        bpb[13] = 1; // sectors_per_cluster
+        bpb[13] = spc; // sectors_per_cluster
         std.mem.writeInt(u16, bpb[14..16], 2, .little); // reserved_sectors
         bpb[16] = 2; // num_fats
-        std.mem.writeInt(u32, bpb[32..36], 32, .little); // total_sectors
+        std.mem.writeInt(u32, bpb[32..36], total_sectors, .little); // total_sectors
         std.mem.writeInt(u32, bpb[36..40], 2, .little); // fat_size_sectors
         std.mem.writeInt(u32, bpb[44..48], 2, .little); // root_cluster
+        if (with_fsinfo) {
+            std.mem.writeInt(u16, bpb[48..50], 1, .little); // FSInfo at LBA 1
+            const total_clusters = (total_sectors - 6) / spc;
+            var fsi = &d.sectors[1];
+            std.mem.writeInt(u32, fsi[0..4], FSINFO_LEAD_SIG, .little);
+            std.mem.writeInt(u32, fsi[484..488], FSINFO_STRUC_SIG, .little);
+            std.mem.writeInt(u32, fsi[488..492], total_clusters - 1, .little); // cluster 2 used by root
+            std.mem.writeInt(u32, fsi[492..496], 3, .little); // next_free = 3
+            std.mem.writeInt(u32, fsi[508..512], FSINFO_TRAIL_SIG, .little);
+        }
         bpb[510] = 0x55;
         bpb[511] = 0xAA;
 
@@ -814,7 +1087,7 @@ const WritableFat32Disk = struct {
 
     fn readSectorFn(raw: *anyopaque, lba: u32, out: *[comms.SECTOR_SIZE]u8) comms.BusError!void {
         const self: *WritableFat32Disk = @ptrCast(@alignCast(raw));
-        if (lba >= self.sectors.len) return comms.BusError.OutOfRange;
+        if (lba >= self.active_sectors) return comms.BusError.OutOfRange;
         out.* = self.sectors[lba];
         if (self.corrupt_read_lba) |bad_lba| {
             if (lba == bad_lba) out[7] ^= 0xFF; // simulated silent bit-flip on read-back!
@@ -824,11 +1097,14 @@ const WritableFat32Disk = struct {
     fn writeSectorFn(raw: *anyopaque, lba: u32, data: *const [comms.SECTOR_SIZE]u8) comms.BusError!void {
         const self: *WritableFat32Disk = @ptrCast(@alignCast(raw));
         if (self.write_protected) return comms.BusError.WriteProtected;
-        if (lba >= self.sectors.len) return comms.BusError.OutOfRange;
+        if (lba >= self.active_sectors) return comms.BusError.OutOfRange;
         if (self.fail_write_after) |limit| {
             if (self.writes_seen >= limit) return comms.BusError.IoError;
         }
         self.writes_seen += 1;
+        if (lba >= self.track_range_start and lba < self.track_range_end) {
+            self.tracked_writes += 1;
+        }
         self.sectors[lba] = data.*;
     }
 

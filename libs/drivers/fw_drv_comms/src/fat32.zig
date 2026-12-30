@@ -53,6 +53,7 @@ pub const Fat32Bpb = struct {
     fat_start_lba: u32 = 0,
     data_start_lba: u32 = 0,
     total_clusters: u32 = 0,
+    fsinfo_sector: u16 = 0,
 
     pub fn clusterToLba(self: Fat32Bpb, cluster: u32) Fat32Error!u32 {
         if (cluster < 2 or cluster - 2 >= self.total_clusters) return Fat32Error.BadCluster;
@@ -75,6 +76,9 @@ pub const Fat32Volume = struct {
     io: BlockIo,
     bpb: Fat32Bpb = .{},
     sector_buf: [SECTOR_SIZE]u8 = @splat(0),
+    fsinfo_lba: ?u32 = null,
+    next_free_hint: u32 = 2,
+    free_count_hint: u32 = 0xFFFF_FFFF,
 
     /// Mount a FAT32 filesystem from either an MBR partition (`0x0B`/`0x0C`) or
     /// a superfloppy BPB directly at LBA 0.
@@ -89,13 +93,38 @@ pub const Fat32Volume = struct {
         // Try direct BPB at LBA 0 first; if not a valid FAT32 BPB, scan MBR partition entries.
         if (parseBpb(&vol.sector_buf, 0, opts)) |bpb| {
             vol.bpb = bpb;
+            vol.loadFsInfo();
             return vol;
         } else |_| {}
 
         const part_lba = findMbrFat32Partition(&vol.sector_buf) orelse return Fat32Error.InvalidBootSector;
         vol.io.readSector(vol.io.ptr, part_lba, &vol.sector_buf) catch return Fat32Error.IoFailed;
         vol.bpb = try parseBpb(&vol.sector_buf, part_lba, opts);
+        vol.loadFsInfo();
         return vol;
+    }
+
+    /// Load advisory FSInfo sector (`FSI_Free_Count` and `FSI_Nxt_Free`) if declared
+    /// in the BPB and all three FAT32 FSInfo signatures match (MS FAT spec sec. 5).
+    fn loadFsInfo(self: *Fat32Volume) void {
+        const fsi_sec = self.bpb.fsinfo_sector;
+        if (fsi_sec == 0 or fsi_sec == 0xFFFF or fsi_sec >= self.bpb.reserved_sectors) return;
+        const lba = std.math.add(u32, self.bpb.partition_lba, fsi_sec) catch return;
+        self.io.readSector(self.io.ptr, lba, &self.sector_buf) catch return;
+        const lead = std.mem.readInt(u32, self.sector_buf[0..4], .little);
+        const struc = std.mem.readInt(u32, self.sector_buf[484..488], .little);
+        const trail = std.mem.readInt(u32, self.sector_buf[508..512], .little);
+        if (lead != 0x4161_5252 or struc != 0x6141_7272 or trail != 0xAA55_0000) return;
+
+        self.fsinfo_lba = lba;
+        const free_cnt = std.mem.readInt(u32, self.sector_buf[488..492], .little);
+        if (free_cnt != 0xFFFF_FFFF and free_cnt <= self.bpb.total_clusters) {
+            self.free_count_hint = free_cnt;
+        }
+        const nxt_free = std.mem.readInt(u32, self.sector_buf[492..496], .little);
+        if (nxt_free >= 2 and nxt_free - 2 < self.bpb.total_clusters) {
+            self.next_free_hint = nxt_free;
+        }
     }
 
     /// Look up the next cluster in the FAT32 table (`null` on end-of-chain).
@@ -447,6 +476,7 @@ fn parseBpb(sec: *const [SECTOR_SIZE]u8, part_lba: u32, opts: MountOptions) Fat3
     const tot_sec_32 = std.mem.readInt(u32, sec[32..36], .little);
     const fat_sz_32 = std.mem.readInt(u32, sec[36..40], .little);
     const root_clus = std.mem.readInt(u32, sec[44..48], .little);
+    const fsinfo_sec = std.mem.readInt(u16, sec[48..50], .little);
 
     if (rsvd == 0 or num_fats == 0 or root_ent_cnt != 0 or fat_sz_16 != 0 or fat_sz_32 == 0) {
         return Fat32Error.InvalidBpb;
@@ -473,6 +503,7 @@ fn parseBpb(sec: *const [SECTOR_SIZE]u8, part_lba: u32, opts: MountOptions) Fat3
         .fat_start_lba = part_lba + rsvd,
         .data_start_lba = part_lba + @as(u32, @intCast(data_offset)),
         .total_clusters = total_clusters,
+        .fsinfo_sector = fsinfo_sec,
     };
 }
 
