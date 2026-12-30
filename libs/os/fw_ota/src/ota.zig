@@ -56,6 +56,9 @@ pub const RuntimeState = struct {
     last_err: u16 = impl.err.ok,
     pipeline: ota_pl.State = .{},
     reset_hook: ?impl.ResetHook = null,
+    trial_state: u8 = impl.trial_state.inactive,
+    trial_ticks_remaining: u32 = 0,
+    trial_wdt_feeds: u32 = 0,
 };
 
 var runtime: RuntimeState = .{};
@@ -155,6 +158,9 @@ pub fn init(cfg_or_null: ?*const impl.Cfg) u16 {
     runtime.manifest_valid = false;
     runtime.bytes_done = 0;
     runtime.last_err = impl.err.ok;
+    runtime.trial_state = impl.trial_state.inactive;
+    runtime.trial_ticks_remaining = 0;
+    runtime.trial_wdt_feeds = 0;
     runtime.initialized = true;
     return impl.err.ok;
 }
@@ -165,6 +171,9 @@ pub fn deinit() u16 {
     runtime.manifest_valid = false;
     runtime.bytes_done = 0;
     runtime.last_err = impl.err.ok;
+    runtime.trial_state = impl.trial_state.inactive;
+    runtime.trial_ticks_remaining = 0;
+    runtime.trial_wdt_feeds = 0;
     runtime.pipeline.reset();
     runtime.cfg = .{};
     return impl.err.ok;
@@ -456,6 +465,108 @@ pub fn runFullUpdate() u16 {
         if (e != impl.err.ok) return e;
     }
     return runtime.last_err;
+}
+
+/// Return the current post-boot WDT0 trial-boot state (`impl.trial_state.*`).
+pub fn getTrialState() u8 {
+    return runtime.trial_state;
+}
+
+/// Return remaining trial countdown ticks before automatic rollback.
+pub fn trialTicksRemaining() u32 {
+    return runtime.trial_ticks_remaining;
+}
+
+/// Return the number of WDT0 refreshes issued during the current trial boot.
+pub fn trialWdtFeeds() u32 {
+    return runtime.trial_wdt_feeds;
+}
+
+fn executeTrialRollback() u16 {
+    const rb_fn = runtime.cfg.trial_wdt.rollback_bank orelse return impl.err.invalid_arg;
+    const rb_err = rb_fn(runtime.cfg.trial_wdt.ctx, runtime.cfg.trial_wdt.fallback_bank_index);
+    if (rb_err != impl.err.ok) return rb_err;
+    runtime.trial_state = impl.trial_state.rolled_back;
+    runtime.trial_ticks_remaining = 0;
+    if (runtime.cfg.reset_hook orelse runtime.reset_hook) |hook| {
+        hook();
+    }
+    return impl.err.ok;
+}
+
+/// Arm WDT0 and start the post-boot trial rollback countdown (RA8FW-A-46 §6).
+///
+/// Fails closed if `Cfg.trial_wdt` is incomplete or already armed.
+pub fn beginTrialBoot() u16 {
+    if (!runtime.initialized) return impl.err.not_initialized;
+    if (runtime.trial_state != impl.trial_state.inactive) return impl.err.invalid_state;
+    if (!impl.trialIfaceComplete(runtime.cfg.trial_wdt)) return impl.err.invalid_arg;
+
+    const arm_err = runtime.cfg.trial_wdt.arm.?(
+        runtime.cfg.trial_wdt.ctx,
+        runtime.cfg.trial_wdt.timeout_ms,
+    );
+    if (arm_err != impl.err.ok) return arm_err;
+
+    runtime.trial_state = impl.trial_state.armed;
+    runtime.trial_ticks_remaining = runtime.cfg.trial_wdt.max_trial_ticks;
+    runtime.trial_wdt_feeds = 0;
+    return impl.err.ok;
+}
+
+/// Advance the post-boot trial countdown by one tick.
+///
+/// While ticks remain, feeds WDT0 so startup self-tests can complete. Once the
+/// countdown reaches zero without `confirmTrialBoot()`, stops feeding WDT0,
+/// rolls back the boot bank to `fallback_bank_index`, invokes the reset hook,
+/// and returns `err.timeout`.
+pub fn tickTrialBoot() u16 {
+    if (!runtime.initialized) return impl.err.not_initialized;
+    if (runtime.trial_state != impl.trial_state.armed) return impl.err.invalid_state;
+
+    if (impl.trialCountdownExpired(runtime.trial_ticks_remaining)) {
+        const rb_err = executeTrialRollback();
+        return if (rb_err != impl.err.ok) rb_err else impl.err.timeout;
+    }
+
+    runtime.trial_ticks_remaining -= 1;
+    if (impl.trialCountdownExpired(runtime.trial_ticks_remaining)) {
+        const rb_err = executeTrialRollback();
+        return if (rb_err != impl.err.ok) rb_err else impl.err.timeout;
+    }
+
+    const feed_err = runtime.cfg.trial_wdt.refresh.?(runtime.cfg.trial_wdt.ctx);
+    if (feed_err != impl.err.ok) {
+        _ = executeTrialRollback();
+        return feed_err;
+    }
+    runtime.trial_wdt_feeds += 1;
+    return impl.err.ok;
+}
+
+/// Confirm the running trial image healthy, persisting the active bank and
+/// clearing the rollback countdown.
+pub fn confirmTrialBoot() u16 {
+    if (!runtime.initialized) return impl.err.not_initialized;
+    if (runtime.trial_state != impl.trial_state.armed) return impl.err.invalid_state;
+
+    const confirm_err = runtime.cfg.trial_wdt.confirm_bank.?(
+        runtime.cfg.trial_wdt.ctx,
+        runtime.cfg.trial_wdt.active_bank_index,
+    );
+    if (confirm_err != impl.err.ok) return confirm_err;
+
+    runtime.trial_state = impl.trial_state.confirmed;
+    runtime.trial_ticks_remaining = 0;
+    return impl.err.ok;
+}
+
+/// Explicitly abort the trial boot, revert startup to `fallback_bank_index`,
+/// and trigger the reset hook.
+pub fn rollbackTrialBoot() u16 {
+    if (!runtime.initialized) return impl.err.not_initialized;
+    if (runtime.trial_state != impl.trial_state.armed) return impl.err.invalid_state;
+    return executeTrialRollback();
 }
 
 test "init refuses a second init with invalid_state and mutates nothing" {
@@ -1508,4 +1619,162 @@ fn stubTag() [:0]const u8 {
 
 fn stubMessage() [:0]const u8 {
     return std.mem.span(@as([*:0]const u8, @ptrCast(&stub_last_message)));
+}
+
+// Post-boot WDT0 trial countdown & rollback (RA8FW-2477 / RA8FW-A-46 §6)
+
+const TrialMock = struct {
+    arm_calls: u32 = 0,
+    last_timeout_ms: u32 = 0,
+    refresh_calls: u32 = 0,
+    confirm_calls: u32 = 0,
+    confirmed_bank: u8 = 0xFF,
+    rollback_calls: u32 = 0,
+    rolled_back_bank: u8 = 0xFF,
+    arm_status: u16 = impl.err.ok,
+    refresh_status: u16 = impl.err.ok,
+    confirm_status: u16 = impl.err.ok,
+    rollback_status: u16 = impl.err.ok,
+
+    fn arm(ctx: ?*anyopaque, timeout_ms: u32) u16 {
+        const self: *TrialMock = @ptrCast(@alignCast(ctx.?));
+        self.arm_calls += 1;
+        self.last_timeout_ms = timeout_ms;
+        return self.arm_status;
+    }
+
+    fn refresh(ctx: ?*anyopaque) u16 {
+        const self: *TrialMock = @ptrCast(@alignCast(ctx.?));
+        self.refresh_calls += 1;
+        return self.refresh_status;
+    }
+
+    fn confirm(ctx: ?*anyopaque, bank: u8) u16 {
+        const self: *TrialMock = @ptrCast(@alignCast(ctx.?));
+        self.confirm_calls += 1;
+        if (self.confirm_status == impl.err.ok) self.confirmed_bank = bank;
+        return self.confirm_status;
+    }
+
+    fn rollback(ctx: ?*anyopaque, bank: u8) u16 {
+        const self: *TrialMock = @ptrCast(@alignCast(ctx.?));
+        self.rollback_calls += 1;
+        if (self.rollback_status == impl.err.ok) self.rolled_back_bank = bank;
+        return self.rollback_status;
+    }
+
+    fn iface(self: *TrialMock, max_ticks: u32) impl.TrialWdtIface {
+        return .{
+            .arm = arm,
+            .refresh = refresh,
+            .confirm_bank = confirm,
+            .rollback_bank = rollback,
+            .active_bank_index = 1,
+            .fallback_bank_index = 0,
+            .timeout_ms = impl.default_trial_wdt_timeout_ms,
+            .max_trial_ticks = max_ticks,
+            .ctx = self,
+        };
+    }
+};
+
+test "init rejects partially configured trial_wdt callbacks" {
+    reset();
+    var mock: TrialMock = .{};
+    var cfg = baseCfg();
+    cfg.trial_wdt = mock.iface(3);
+    cfg.trial_wdt.rollback_bank = null;
+    try std.testing.expectEqual(impl.err.invalid_arg, abi.init(&cfg));
+    try std.testing.expect(!abi.stateView().initialized);
+}
+
+test "trial boot arms WDT0, refreshes during countdown, and confirms active bank" {
+    reset();
+    var mock: TrialMock = .{};
+    var cfg = baseCfg();
+    cfg.trial_wdt = mock.iface(4);
+    try std.testing.expectEqual(ok, abi.init(&cfg));
+
+    try std.testing.expectEqual(impl.trial_state.inactive, abi.getTrialState());
+    try std.testing.expectEqual(ok, abi.beginTrialBoot());
+    try std.testing.expectEqual(impl.trial_state.armed, abi.getTrialState());
+    try std.testing.expectEqual(@as(u32, 1), mock.arm_calls);
+    try std.testing.expectEqual(impl.default_trial_wdt_timeout_ms, mock.last_timeout_ms);
+    try std.testing.expectEqual(@as(u32, 4), abi.trialTicksRemaining());
+
+    // Double-arm is refused.
+    try std.testing.expectEqual(impl.err.invalid_state, abi.beginTrialBoot());
+
+    try std.testing.expectEqual(ok, abi.tickTrialBoot());
+    try std.testing.expectEqual(@as(u32, 3), abi.trialTicksRemaining());
+    try std.testing.expectEqual(@as(u32, 1), mock.refresh_calls);
+    try std.testing.expectEqual(@as(u32, 1), abi.trialWdtFeeds());
+
+    try std.testing.expectEqual(ok, abi.confirmTrialBoot());
+    try std.testing.expectEqual(impl.trial_state.confirmed, abi.getTrialState());
+    try std.testing.expectEqual(@as(u8, 1), mock.confirmed_bank);
+    try std.testing.expectEqual(@as(u32, 0), abi.trialTicksRemaining());
+    try std.testing.expectEqual(@as(u32, 0), reset_hook_calls);
+
+    // Further ticks after confirmation are refused.
+    try std.testing.expectEqual(impl.err.invalid_state, abi.tickTrialBoot());
+}
+
+test "trial boot countdown expiry triggers automatic rollback to fallback bank and reset" {
+    reset();
+    var mock: TrialMock = .{};
+    var cfg = baseCfg();
+    cfg.trial_wdt = mock.iface(3);
+    try std.testing.expectEqual(ok, abi.init(&cfg));
+    try std.testing.expectEqual(ok, abi.beginTrialBoot());
+
+    try std.testing.expectEqual(ok, abi.tickTrialBoot()); // remaining: 2
+    try std.testing.expectEqual(ok, abi.tickTrialBoot()); // remaining: 1
+    try std.testing.expectEqual(@as(u32, 2), mock.refresh_calls);
+    try std.testing.expectEqual(@as(u32, 0), mock.rollback_calls);
+
+    // Third tick reaches 0: must NOT feed WDT0, must roll back to bank 0 and reset.
+    try std.testing.expectEqual(impl.err.timeout, abi.tickTrialBoot());
+    try std.testing.expectEqual(@as(u32, 2), mock.refresh_calls);
+    try std.testing.expectEqual(@as(u32, 1), mock.rollback_calls);
+    try std.testing.expectEqual(@as(u8, 0), mock.rolled_back_bank);
+    try std.testing.expectEqual(impl.trial_state.rolled_back, abi.getTrialState());
+    try std.testing.expectEqual(@as(u32, 1), reset_hook_calls);
+}
+
+test "trial boot WDT0 refresh failure triggers immediate rollback, and confirm failure stays armed" {
+    reset();
+    var mock: TrialMock = .{};
+    var cfg = baseCfg();
+    cfg.trial_wdt = mock.iface(4);
+    try std.testing.expectEqual(ok, abi.init(&cfg));
+    try std.testing.expectEqual(ok, abi.beginTrialBoot());
+
+    // Confirm failure keeps the trial armed so WDT0 supervision continues.
+    mock.confirm_status = impl.err.hw_error;
+    try std.testing.expectEqual(impl.err.hw_error, abi.confirmTrialBoot());
+    try std.testing.expectEqual(impl.trial_state.armed, abi.getTrialState());
+
+    // WDT refresh failure aborts trial and rolls back to bank 0.
+    mock.refresh_status = impl.err.hw_error;
+    try std.testing.expectEqual(impl.err.hw_error, abi.tickTrialBoot());
+    try std.testing.expectEqual(@as(u32, 1), mock.rollback_calls);
+    try std.testing.expectEqual(@as(u8, 0), mock.rolled_back_bank);
+    try std.testing.expectEqual(impl.trial_state.rolled_back, abi.getTrialState());
+    try std.testing.expectEqual(@as(u32, 1), reset_hook_calls);
+}
+
+test "explicit rollbackTrialBoot reverts to fallback bank and invokes reset hook" {
+    reset();
+    var mock: TrialMock = .{};
+    var cfg = baseCfg();
+    cfg.trial_wdt = mock.iface(5);
+    try std.testing.expectEqual(ok, abi.init(&cfg));
+    try std.testing.expectEqual(ok, abi.beginTrialBoot());
+
+    try std.testing.expectEqual(ok, abi.rollbackTrialBoot());
+    try std.testing.expectEqual(@as(u32, 1), mock.rollback_calls);
+    try std.testing.expectEqual(@as(u8, 0), mock.rolled_back_bank);
+    try std.testing.expectEqual(impl.trial_state.rolled_back, abi.getTrialState());
+    try std.testing.expectEqual(@as(u32, 1), reset_hook_calls);
 }

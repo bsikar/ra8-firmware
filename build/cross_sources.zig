@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
+const device = @import("device.zig");
 const src_tree = @import("src_tree.zig");
 const app_manifest = @import("app_manifest.zig");
 
@@ -32,6 +33,9 @@ pub const library_aliases = [_]LibraryAlias{
 };
 
 pub const zig_target_query = arm_flags.hardFloatQuery(&std.Target.arm.cpu.cortex_m85, null);
+pub fn zigTargetQueryForBoard(board: []const u8) std.Target.Query {
+    return device.zigTargetQuery(board);
+}
 pub const soc_boot_dir = "libs/hal/ra8_hal/src/boot";
 
 pub const BootOptions = struct {

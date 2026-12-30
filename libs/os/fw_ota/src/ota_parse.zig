@@ -75,6 +75,9 @@ pub fn validateCfg(cfg_or_null: ?*const impl.Cfg) u16 {
     if (flash_status != impl.err.ok) return flash_status;
 
     if (impl.manifestUrlEmpty(cfg.manifest_url[0])) return impl.err.invalid_arg;
+    if (impl.trialIfaceConfigured(cfg.trial_wdt) and !impl.trialIfaceComplete(cfg.trial_wdt)) {
+        return impl.err.invalid_arg;
+    }
     return impl.err.ok;
 }
 

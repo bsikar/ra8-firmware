@@ -101,7 +101,7 @@ test "app.zon index parses all checked-in manifests including dfu_selftest_*" {
     _ = app_shapes;
 }
 
-test "app.zon index includes standalone FPB blink manifests" {
+test "app.zon index derives standalone FPB targets automatically from .board" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const alloc = arena.allocator();
@@ -110,16 +110,34 @@ test "app.zon index includes standalone FPB blink manifests" {
     var seen_ra8e1 = false;
     for (app_zon_index.entries) |entry| {
         const m = try app_manifest.parseZon(std.testing.allocator, alloc, entry.path, entry.zon);
+        const cross = app_manifest.toCrossApp(alloc, entry.dir, m);
         if (std.mem.eql(u8, m.name, "blink_fpb_ra4t1")) {
             try std.testing.expectEqualStrings("fpb_ra4t1", m.board);
-            try std.testing.expect(m.local.standalone_board_zig);
+            try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
+            try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m33, graph.device.rtCpu(cross.board));
+            try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, graph.device.zigTargetQuery(cross.board).cpu_model.explicit);
             seen_ra4t1 = true;
         } else if (std.mem.eql(u8, m.name, "blink_fpb_ra8e1")) {
             try std.testing.expectEqualStrings("fpb_ra8e1", m.board);
-            try std.testing.expect(m.local.standalone_board_zig);
+            try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
+            try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m85, graph.device.rtCpu(cross.board));
+            try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m85, graph.device.zigTargetQuery(cross.board).cpu_model.explicit);
             seen_ra8e1 = true;
         }
     }
     try std.testing.expect(seen_ra4t1);
     try std.testing.expect(seen_ra8e1);
+
+    // A brand-new minimal fpb_ra4t1 manifest with no .local block still targets Cortex-M33.
+    const minimal_zon =
+        \\.{
+        \\    .name = "new_fpb_ra4t1_app",
+        \\    .board = "fpb_ra4t1",
+        \\}
+    ;
+    const parsed = try app_manifest.parseZon(std.testing.allocator, alloc, "examples/fpb_ra4t1/new/app.zon", minimal_zon);
+    const cross = app_manifest.toCrossApp(alloc, "examples/fpb_ra4t1/new", parsed);
+    try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
+    try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m33, graph.device.rtCpu(cross.board));
+    try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, graph.cross_sources.zigTargetQueryForBoard(cross.board).cpu_model.explicit);
 }

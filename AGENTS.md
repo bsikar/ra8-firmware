@@ -109,7 +109,7 @@ docs/                  Durable reference docs, architecture, diagrams, SBOM, and
 ### Adding a New Application
 
 1. Create `examples/<board>/<newapp>/` with `src/main.zig`,
-   `app.zon` (`.name`, `.stack_bytes`, `.description`, `.libs`/`.uses`),
+   `app.zon` (`.name`, `.board` — defaults to `"ek_ra8d2"`, also supports `"ra8p1"`, `"fpb_ra8e1"`, `"fpb_ra4t1"`; CPU target and standalone board build path are derived automatically from `.board` — `.stack_bytes`, `.description`, `.libs`/`.uses`),
    `verify.zon` (EIL/HIL verification manifest), and `README.md`.
 2. Reuse `libs/boards/ra8_board_<board>/` for vector tables, boot code, and linker
    scripts.

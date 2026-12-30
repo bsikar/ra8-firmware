@@ -28,17 +28,26 @@ The app's build requires the `fw_rtos`, `ra8_tcpip`, and `fw_tls` build-table op
 build graph **skips this app** unless all three are enabled -- which is
 what keeps the bare-metal default configuration building cleanly.
 
-## Blocked on
+## Bench & emulator prerequisites
 
-Two things nothing off-target can supply, so this app cannot be gated by an
-emulator run the way `rtos_tcpip_tcp_echo` is:
-
-- **A crypto-complete TLS server on the wire.** The in-process peer is a
-  plaintext Ethernet/ARP/IPv4/ICMP/TCP stack with no TLS. It can echo TCP bytes,
-  but it cannot complete a TLS handshake.
-- **An entropy source under emulation.** The handshake seeds PSA from the RSIP
-  TRNG, which is not modelled -- the RSIP register file is vendor-invented and is
-  routed to software crypto on silicon.
+- **RSIP initialization (`run_bist = false`) & fail-closed entropy:** Per
+  `docs/HARDWARE_BRINGUP.md`, `hal.rsip.init(.{ .run_bist = true })` cannot
+  succeed on RA8D2 silicon without Renesas's sealed RSIP procedure driver, so
+  `tls_client` initializes RSIP with `.run_bist = false`. On default
+  freestanding builds (`insecure_stub_crypto=false`), `hal.rsip.init` fails
+  closed with `not_supported` (`0x107`), and `tls_client` logs a UART diagnostic
+  (`[tls] FATAL: RSIP hardware entropy unavailable (not_supported); halting`)
+  before halting in `wfi`.
+- **Bench TLS server:** Connect EK-RA8D2 RMII Ethernet directly to a host
+  configured with `192.168.1.1/24` (board uses static `192.168.1.42/24`,
+  gateway `192.168.1.1`) and run a TLS 1.3 endpoint on port `4433`, e.g.
+  `openssl s_server -accept 4433 -cert cert.pem -key key.pem -tls1_3`.
+- **Emulator limitations:** Two things nothing off-target currently supplies, so
+  this app cannot be gated by default EIL runs the way `rtos_tcpip_tcp_echo` is:
+  - **A crypto-complete TLS server on the wire.** The in-process peer is a
+    plaintext Ethernet/ARP/IPv4/ICMP/TCP stack with no TLS.
+  - **A modelled RSIP TRNG entropy source.** Default freestanding builds fail
+    closed rather than supplying weak stub entropy.
 
 Closing that needs a TLS-server role in the emulated network peer plus a modelled
 or deterministic entropy source under the open board-emulator fidelity epic;

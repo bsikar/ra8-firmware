@@ -80,8 +80,8 @@ pub const State = struct {
             },
             .commit = .{
                 .commit = otaCommit,
-                .confirm = null,
-                .rollback = null,
+                .confirm = otaConfirm,
+                .rollback = otaRollback,
                 .ctx = self,
             },
         };
@@ -339,4 +339,18 @@ fn otaCommit(ctx: ?*anyopaque, _: u32, bank_idx: u32, _: bool, _: u8) u16 {
     const cfg = st.activeCfg() orelse return impl.err.not_initialized;
     if (bank_idx > std.math.maxInt(u8)) return Err.invalid_arg.raw();
     return cfg.flash.set_startup.?(cfg.flash.ctx, @intCast(bank_idx), true);
+}
+
+fn otaConfirm(ctx: ?*anyopaque) u16 {
+    const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
+    const cfg = st.activeCfg() orelse return impl.err.not_initialized;
+    const confirm_fn = cfg.trial_wdt.confirm_bank orelse return impl.err.not_supported;
+    return confirm_fn(cfg.trial_wdt.ctx, cfg.trial_wdt.active_bank_index);
+}
+
+fn otaRollback(ctx: ?*anyopaque, _: u16) u16 {
+    const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
+    const cfg = st.activeCfg() orelse return impl.err.not_initialized;
+    const rollback_fn = cfg.trial_wdt.rollback_bank orelse return impl.err.not_supported;
+    return rollback_fn(cfg.trial_wdt.ctx, cfg.trial_wdt.fallback_bank_index);
 }

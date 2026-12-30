@@ -7,6 +7,7 @@
 const std = @import("std");
 const tm = @import("ra8_target_model");
 const soc = @import("ra8_regs");
+const build_graph = @import("build_graph");
 
 test "ra8_target_model SYSC base and offsets match ra8_regs" {
     try std.testing.expectEqual(soc.system.ra8_system_base_addr, tm.sysc.base);
@@ -88,4 +89,31 @@ test "ra8_target_model fpb_ra4t1 single-core geometry matches FPB-RA4T1 board co
     try std.testing.expectEqual(@as(u32, 4 * 1024), b.data_flash.size);
     try std.testing.expectEqual(@as(?tm.board.Region, null), b.itcm);
     try std.testing.expectEqual(@as(?tm.board.Region, null), b.dtcm);
+}
+
+test "build/device.zig CPU and standalone board derivation matches ra8_target_model" {
+    const dev = build_graph.device;
+    const Cpu = build_graph.cross_image.lld_toolchain.Cpu;
+
+    const cases = [_]struct {
+        board: []const u8,
+        id: tm.device.DeviceId,
+    }{
+        .{ .board = "libs/boards/ra8_board_ek_ra8d2", .id = .ra8d2 },
+        .{ .board = "libs/boards/ra8_board_ra8p1", .id = .ra8p1 },
+        .{ .board = "libs/boards/ra8_board_fpb_ra8e1", .id = .ra8e1 },
+        .{ .board = "libs/boards/ra8_board_fpb_ra4t1", .id = .ra4t1 },
+    };
+
+    for (cases) |c| {
+        const entry = dev.forBoard(c.board);
+        const expect_m33 = c.id.hasM33() and !c.id.hasM85();
+        const expect_standalone = tm.board.SingleCoreBoardMemmap.fromDeviceId(c.id) != null;
+
+        try std.testing.expectEqual(expect_standalone, entry.standalone_board);
+        try std.testing.expectEqual(if (expect_m33) Cpu.cortex_m33 else Cpu.cortex_m85, entry.rt_cpu);
+        const q = dev.zigTargetQuery(c.board);
+        const expected_model = if (expect_m33) &std.Target.arm.cpu.cortex_m33 else &std.Target.arm.cpu.cortex_m85;
+        try std.testing.expectEqual(expected_model, q.cpu_model.explicit);
+    }
 }

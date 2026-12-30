@@ -147,6 +147,9 @@ pub fn build(b: *std.Build) void {
     graph_test_module.addAnonymousImport("app_shape_ledger_source", .{
         .root_source_file = b.path(app_shapes.ledger_path),
     });
+    graph_test_module.addAnonymousImport("tls_client_main", .{
+        .root_source_file = b.path("examples/ek_ra8d2/tls_client/src/main.zig"),
+    });
 
     app_manifest.addTests(b, zig_test_step, graph_test_module);
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
@@ -186,6 +189,7 @@ pub fn build(b: *std.Build) void {
     });
     tm_parity_module.addImport("ra8_target_model", target_model_dep.module("ra8_target_model"));
     tm_parity_module.addImport("ra8_regs", ra8_hal_dep.module("ra8_regs"));
+    tm_parity_module.addImport("build_graph", graph_test_module.import_table.get("build_graph").?);
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
     const arch_dep = workspace.dependency(b, "fw_arch_armv8m", .{
