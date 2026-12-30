@@ -12,6 +12,8 @@ pub const err = struct {
     pub const invalid_arg: u16 = 0x103;
     pub const invalid_state: u16 = 0x104;
     pub const invalid_size: u16 = 0x105;
+    pub const not_supported: u16 = 0x107;
+    pub const timeout: u16 = 0x108;
     pub const not_initialized: u16 = 0x10F;
     pub const hw_error: u16 = 0x204;
     pub const crc_mismatch: u16 = 0x405;
@@ -29,6 +31,19 @@ pub const state = struct {
     pub const failed: u8 = 6;
     pub const count: u8 = 7;
 };
+
+/// Post-boot WDT0 trial-boot rollback countdown states (RA8FW-A-46 §6).
+pub const trial_state = struct {
+    pub const inactive: u8 = 0;
+    pub const armed: u8 = 1;
+    pub const confirmed: u8 = 2;
+    pub const rolled_back: u8 = 3;
+};
+
+/// Default RA8D2 WDT0 trial timeout (~2.15 s at 16384 cycles / 8192 div / 60 MHz).
+pub const default_trial_wdt_timeout_ms: u32 = 2150;
+/// Default bounded trial-boot health-check tick budget before forced rollback.
+pub const default_trial_max_ticks: u32 = 30;
 
 pub const chunk_bytes: u32 = 4096;
 pub const manifest_max_bytes: u32 = 2048;
@@ -79,6 +94,19 @@ pub const FlashIface = struct {
     ctx: ?*anyopaque = null,
 };
 
+/// Post-boot WDT0 trial-boot watchdog and bank-confirmation/rollback hooks.
+pub const TrialWdtIface = struct {
+    arm: ?*const fn (?*anyopaque, u32) u16 = null,
+    refresh: ?*const fn (?*anyopaque) u16 = null,
+    confirm_bank: ?*const fn (?*anyopaque, u8) u16 = null,
+    rollback_bank: ?*const fn (?*anyopaque, u8) u16 = null,
+    active_bank_index: u8 = 0,
+    fallback_bank_index: u8 = 0,
+    timeout_ms: u32 = default_trial_wdt_timeout_ms,
+    max_trial_ticks: u32 = default_trial_max_ticks,
+    ctx: ?*anyopaque = null,
+};
+
 /// Configuration passed to `fw_ota.init`.
 pub const Cfg = struct {
     manifest_url: [url_max_bytes]u8 = @splat(0),
@@ -87,6 +115,7 @@ pub const Cfg = struct {
     net: NetIface = .{},
     crypto: CryptoIface = .{},
     flash: FlashIface = .{},
+    trial_wdt: TrialWdtIface = .{},
     run_as_thread: bool = false,
     reset_hook: ?ResetHook = null,
 };
@@ -331,6 +360,28 @@ pub fn stepAction(s: u8, manifest_valid: bool) StepAction {
         state.committing => .commit,
         else => .settle,
     };
+}
+
+/// Returns true if any trial-boot WDT0 callback was supplied in `Cfg.trial_wdt`.
+pub fn trialIfaceConfigured(t: TrialWdtIface) bool {
+    return (t.arm != null) or (t.refresh != null) or (t.confirm_bank != null) or (t.rollback_bank != null);
+}
+
+/// Returns true if `TrialWdtIface` has all four callbacks, non-zero timeout and
+/// tick budget, and distinct active vs fallback banks.
+pub fn trialIfaceComplete(t: TrialWdtIface) bool {
+    return (t.arm != null) and
+        (t.refresh != null) and
+        (t.confirm_bank != null) and
+        (t.rollback_bank != null) and
+        (t.timeout_ms > 0) and
+        (t.max_trial_ticks > 0) and
+        (t.active_bank_index != t.fallback_bank_index);
+}
+
+/// Returns true when the post-boot trial countdown has reached zero.
+pub fn trialCountdownExpired(remaining: u32) bool {
+    return remaining == 0;
 }
 
 test "charInRange is a closed interval on both ends" {
@@ -649,3 +700,50 @@ test "the progress snapshot layout is ABI" {
 }
 
 const impl = @This();
+
+test "trialIfaceConfigured and trialIfaceComplete enforce full WDT0 rollback wiring" {
+    const dummy_arm = struct {
+        fn f(_: ?*anyopaque, _: u32) u16 {
+            return err.ok;
+        }
+    }.f;
+    const dummy_refresh = struct {
+        fn f(_: ?*anyopaque) u16 {
+            return err.ok;
+        }
+    }.f;
+    const dummy_bank = struct {
+        fn f(_: ?*anyopaque, _: u8) u16 {
+            return err.ok;
+        }
+    }.f;
+
+    const empty: TrialWdtIface = .{};
+    try std.testing.expect(!trialIfaceConfigured(empty));
+    try std.testing.expect(!trialIfaceComplete(empty));
+
+    var t: TrialWdtIface = .{
+        .arm = dummy_arm,
+        .refresh = dummy_refresh,
+        .confirm_bank = dummy_bank,
+        .rollback_bank = dummy_bank,
+        .active_bank_index = 1,
+        .fallback_bank_index = 0,
+    };
+    try std.testing.expect(trialIfaceConfigured(t));
+    try std.testing.expect(trialIfaceComplete(t));
+
+    // Same active and fallback bank must be rejected.
+    t.fallback_bank_index = 1;
+    try std.testing.expect(!trialIfaceComplete(t));
+    t.fallback_bank_index = 0;
+
+    // Zero tick budget or timeout must be rejected.
+    t.max_trial_ticks = 0;
+    try std.testing.expect(!trialIfaceComplete(t));
+    t.max_trial_ticks = 3;
+    t.timeout_ms = 0;
+    try std.testing.expect(!trialIfaceComplete(t));
+    try std.testing.expect(trialCountdownExpired(0));
+    try std.testing.expect(!trialCountdownExpired(1));
+}

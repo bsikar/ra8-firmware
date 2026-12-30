@@ -48,7 +48,7 @@ pub const abi = struct {
     pub fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) u16 {
         const src = key orelse return Err.null_ptr.code();
         if (key_len != vault.Limits.mac_key_128 and key_len != vault.Limits.mac_key_256) {
-            return if (vault.enabled) Err.invalid_arg.code() else Err.not_supported.code();
+            return if (vault.isAvailable()) Err.invalid_arg.code() else Err.not_supported.code();
         }
         return vault.setMacKey(src[0..key_len]).code();
     }
@@ -160,11 +160,11 @@ test {
     _ = cmac;
     _ = key_handle;
     _ = vocab;
+    _ = vault;
     if (vault.enabled) {
         _ = key_import;
         _ = ota;
         _ = trng;
-        _ = vault;
     }
 }
 

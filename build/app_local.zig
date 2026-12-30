@@ -18,7 +18,6 @@ pub const AppLocal = struct {
     ns_memory_map: bool = false,
     zig_archives: []const ZigArchive = &.{},
     zig_objects: []const []const u8 = &.{},
-    standalone_board_zig: bool = false,
 };
 
 pub fn appDefines(local: AppLocal) []const []const u8 {

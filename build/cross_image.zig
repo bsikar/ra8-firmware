@@ -28,11 +28,15 @@ const rtos_module_target = @import("rtos_module_target.zig");
 
 const CrossApp = cross_sources.CrossApp;
 
-pub fn base() build_type.Base {
+pub fn baseForBoard(board: []const u8) build_type.Base {
     return .{
-        .cpu_flags = &arm_flags.cpu_flags,
+        .cpu_flags = device.cpuFlags(board),
         .link_flags = &arm_flags.link_flags,
     };
+}
+
+pub fn base() build_type.Base {
+    return baseForBoard("libs/boards/ra8_board_ek_ra8d2");
 }
 
 pub fn needsMathLib(libraries: []const []const u8) bool {
@@ -202,13 +206,13 @@ pub fn addCrossAppWithExtra(
     globals: build_type.Globals,
     extra_archive: ?std.Build.LazyPath,
 ) void {
-    if (app.local.standalone_board_zig) {
+    if (device.isStandaloneBoard(app.board)) {
         cross_image_zig.addStandaloneBoardZigApp(b, arm_step, tools, app);
         return;
     }
-    const app_globals = build_type.globalsForTarget(b.allocator, globals, app.min_build_type, base());
+    const app_globals = build_type.globalsForTarget(b.allocator, globals, app.min_build_type, baseForBoard(app.board));
     const global_defines = arm_flags.globalDefines(app_globals.production_build);
-    const arm_target = b.resolveTargetQuery(cross_sources.zig_target_query);
+    const arm_target = b.resolveTargetQuery(device.zigTargetQuery(app.board));
     const opt = app_globals.configuration.zig_optimize;
 
     // Zero legacy C-ABI `.a` archives: all libraries are compiled
@@ -334,7 +338,7 @@ pub fn addCrossAppWithExtra(
         link.addFileArg(archive);
         lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     }
-    if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85) else link.addArg("-lgcc");
+    if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, device.rtCpu(app.board)) else link.addArg("-lgcc");
     if (needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 

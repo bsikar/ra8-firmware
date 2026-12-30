@@ -123,7 +123,7 @@ Where each column comes from:
 | `ra8_rtc` | 9 | 9 | 2 | 6 |
 | `ra8_sau` | 3 | 20 | 5 | 1 |
 | `ra8_sci` | 13 | 89 | 15 | 33 |
-| `ra8_sdcard` | 2 | 8 | 7 | 2 |
+| `ra8_sdcard` | 2 | 8 | 7 | 3 |
 | `ra8_sdhi` | 3 | 25 | 5 | 1 |
 | `ra8_sdramc` | 3 | 31 | 3 | 7 |
 | `ra8_secure_exception` | 1 | 0 | 0 | 0 |

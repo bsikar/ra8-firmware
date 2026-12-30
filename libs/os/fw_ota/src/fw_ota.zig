@@ -12,6 +12,9 @@ pub const RuntimeState = ota.RuntimeState;
 
 pub const err = impl.err;
 pub const state = impl.state;
+pub const trial_state = impl.trial_state;
+pub const default_trial_wdt_timeout_ms = impl.default_trial_wdt_timeout_ms;
+pub const default_trial_max_ticks = impl.default_trial_max_ticks;
 pub const chunk_bytes = impl.chunk_bytes;
 pub const manifest_max_bytes = impl.manifest_max_bytes;
 pub const sha256_bytes = impl.sha256_bytes;
@@ -24,6 +27,7 @@ pub const ResetHook = impl.ResetHook;
 pub const NetIface = impl.NetIface;
 pub const CryptoIface = impl.CryptoIface;
 pub const FlashIface = impl.FlashIface;
+pub const TrialWdtIface = impl.TrialWdtIface;
 pub const Cfg = impl.Cfg;
 pub const Manifest = impl.Manifest;
 pub const Progress = impl.Progress;
@@ -43,6 +47,13 @@ pub const setErrorLogHook = ota.setErrorLogHook;
 pub const stateView = ota.stateView;
 pub const stateMut = ota.stateMut;
 pub const pipelineState = ota.pipelineState;
+pub const beginTrialBoot = ota.beginTrialBoot;
+pub const tickTrialBoot = ota.tickTrialBoot;
+pub const confirmTrialBoot = ota.confirmTrialBoot;
+pub const rollbackTrialBoot = ota.rollbackTrialBoot;
+pub const getTrialState = ota.getTrialState;
+pub const trialTicksRemaining = ota.trialTicksRemaining;
+pub const trialWdtFeeds = ota.trialWdtFeeds;
 
 test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
     try initOtaEnv();

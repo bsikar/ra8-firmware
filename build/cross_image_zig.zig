@@ -457,11 +457,12 @@ const StandaloneTarget = struct {
 };
 
 fn standaloneTargetFor(b: *std.Build, board: []const u8) StandaloneTarget {
+    const dev = device.forBoard(board);
     const force_m33 = if (b.graph.environ_map.get("RA8_ZIG_EIL_M33")) |v| std.mem.eql(u8, v, "1") else false;
-    if (std.mem.endsWith(u8, board, "fpb_ra4t1") or (force_m33 and std.mem.endsWith(u8, board, "fpb_ra8e1"))) {
+    if (force_m33 and std.mem.eql(u8, dev.name, "fpb_ra8e1")) {
         return .{ .cpu_model = &std.Target.arm.cpu.cortex_m33, .rt_cpu = .cortex_m33, .select_flags = &arm_flags.m33_cpu_select_flags };
     }
-    return .{ .cpu_model = &std.Target.arm.cpu.cortex_m85, .rt_cpu = .cortex_m85, .select_flags = &arm_flags.cpu_select_flags };
+    return .{ .cpu_model = dev.cpu_model, .rt_cpu = dev.rt_cpu, .select_flags = dev.cpu_select_flags };
 }
 
 pub fn addStandaloneBoardZigApp(

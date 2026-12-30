@@ -13,6 +13,7 @@ const net_types = @import("net_types");
 const Ra8Err = u16;
 const ok: Ra8Err = 0;
 const invalid_arg: Ra8Err = 259;
+const not_supported: Ra8Err = 0x107;
 const timeout: Ra8Err = 264;
 const would_block: Ra8Err = 267;
 const comm_error: Ra8Err = 1025;
@@ -282,11 +283,20 @@ fn demoSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = demo_baud };
     var bringup_out = Ra8BoardBringupOut{};
     if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) demoPanicHalt();
-    if (board.ethernet.init() != ok) demoPanicHalt();
-    const rsip_cfg = Ra8RsipConfig{ .run_bist = true };
-    const rsip_not_supported: Ra8Err = 0x10B;
+    if (board.ethernet.init() != ok) {
+        demoPrint("[tls] FATAL: board ethernet init failed; halting\r\n");
+        demoPanicHalt();
+    }
+    const rsip_cfg = Ra8RsipConfig{ .run_bist = false };
     const rsip_rc = hal.rsip.init(@ptrCast(&rsip_cfg));
-    if (rsip_rc != ok and rsip_rc != rsip_not_supported) demoPanicHalt();
+    if (rsip_rc != ok) {
+        if (rsip_rc == not_supported) {
+            demoPrint("[tls] FATAL: RSIP hardware entropy unavailable (not_supported); halting\r\n");
+        } else {
+            demoPrint("[tls] FATAL: RSIP init failed; halting\r\n");
+        }
+        demoPanicHalt();
+    }
 }
 
 fn demoPrint(s: []const u8) void {
@@ -486,7 +496,7 @@ fn demoRunTls() Ra8Err {
 
 fn demoThreadEntry(_: u32) void {
     if (fw_tls_crypto_init() != PSA_SUCCESS) {
-        demoPrint("[tls] fw_tls_crypto_init failed\r\n");
+        demoPrint("[tls] fw_tls_crypto_init failed (hardware entropy unavailable)\r\n");
         return;
     }
     demoPrint("[tls] bringing NetX Duo up...\r\n");

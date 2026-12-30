@@ -93,6 +93,14 @@ test "nscOptionsForAppWithFullSurface narrows veneers unless full surface is req
     try std.testing.expect(sources.nscOptionsForAppWithFullSurface(alloc, app, true) == null);
 }
 
+test "tls_client never passes run_bist = true or bogus 0x10B rsip error" {
+    const tls_src = @embedFile("tls_client_main");
+    try std.testing.expect(std.mem.indexOf(u8, tls_src, ".run_bist = true") == null);
+    try std.testing.expect(std.mem.indexOf(u8, tls_src, ".run_bist = false") != null);
+    try std.testing.expect(std.mem.indexOf(u8, tls_src, "0x10B") == null);
+    try std.testing.expect(std.mem.indexOf(u8, tls_src, "RSIP hardware entropy unavailable") != null);
+}
+
 comptime {
     _ = @import("app_local.zig");
     _ = @import("app_shapes.zig");
