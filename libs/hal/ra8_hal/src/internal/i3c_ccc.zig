@@ -8,7 +8,12 @@
 pub const off_ncmdqp: usize = 0x150;
 pub const off_ntdtbp0: usize = 0x158;
 pub const off_ntst: usize = 0x1E0;
+/// NTST.TDBEF0 (bit 0): Normal Transmit Data Buffer Empty Flag 0 (RA8FW-2461).
+pub const ntst_tdbef0: u32 = 1 << 0;
+/// NTST.RDBFF0 (bit 1): Normal Receive Data Buffer Full Flag 0 (RA8FW-2461).
+pub const ntst_rdbff0: u32 = 1 << 1;
 pub const ntst_cmdqef: u32 = 0x8;
+pub const fifo_poll_limit: u32 = 100_000;
 
 pub const ccc_rstdaa: u8 = 0x06;
 pub const ccc_entdaa: u8 = 0x07;
@@ -47,14 +52,23 @@ pub fn pack(bytes: []const u8) u32 {
     return w;
 }
 
+fn waitNtstFlag(regs: anytype, mask: u32) void {
+    var spin: u32 = 0;
+    while (spin < fifo_poll_limit and (regs.read32(off_ntst) & mask) == 0) : (spin += 1) {}
+}
+
 pub fn fifoWrite(regs: anytype, data: []const u8) void {
     var i: usize = 0;
-    while (i < data.len) : (i += 4) regs.write32(off_ntdtbp0, pack(data[i..@min(i + 4, data.len)]));
+    while (i < data.len) : (i += 4) {
+        waitNtstFlag(regs, ntst_tdbef0);
+        regs.write32(off_ntdtbp0, pack(data[i..@min(i + 4, data.len)]));
+    }
 }
 
 pub fn fifoRead(regs: anytype, out: []u8) void {
     var i: usize = 0;
     while (i < out.len) : (i += 4) {
+        waitNtstFlag(regs, ntst_rdbff0);
         const w = regs.read32(off_ntdtbp0);
         for (out[i..@min(i + 4, out.len)], 0..) |*b, k| b.* = @truncate(w >> @intCast(k * 8));
     }
@@ -197,4 +211,37 @@ test "recv declares the length and reads the FIFO" {
 test "cccWord and entdaaWord mask addr and count to their descriptor bitfields" {
     try std.testing.expectEqual(test_sut.cccWord(0x06, 0x7F, false), test_sut.cccWord(0x06, 0xFF, false));
     try std.testing.expectEqual(test_sut.entdaaWord(0x0F), test_sut.entdaaWord(0xFF));
+}
+
+test "fifoWrite and fifoRead poll NTST.TDBEF0/RDBFF0 before touching NTDTBP0 (RA8FW-2461)" {
+    const PollRegs = struct {
+        tx_polls: u32 = 0,
+        rx_polls: u32 = 0,
+        wrote: u32 = 0,
+        pub fn read32(self: *@This(), off: usize) u32 {
+            if (off == test_sut.off_ntst) {
+                if (self.tx_polls < 2) {
+                    self.tx_polls += 1;
+                    return 0;
+                }
+                if (self.wrote != 0 and self.rx_polls < 2) {
+                    self.rx_polls += 1;
+                    return test_sut.ntst_tdbef0;
+                }
+                return test_sut.ntst_tdbef0 | test_sut.ntst_rdbff0;
+            }
+            return 0x4433_2211;
+        }
+        pub fn write32(self: *@This(), off: usize, v: u32) void {
+            if (off == test_sut.off_ntdtbp0) self.wrote = v;
+        }
+    };
+    var r = PollRegs{};
+    test_sut.fifoWrite(&r, &.{ 0xAA, 0xBB, 0xCC, 0xDD });
+    try std.testing.expectEqual(@as(u32, 2), r.tx_polls);
+    try std.testing.expectEqual(@as(u32, 0xDDCC_BBAA), r.wrote);
+    var out: [4]u8 = @splat(0);
+    test_sut.fifoRead(&r, &out);
+    try std.testing.expectEqual(@as(u32, 2), r.rx_polls);
+    try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44 }, &out);
 }

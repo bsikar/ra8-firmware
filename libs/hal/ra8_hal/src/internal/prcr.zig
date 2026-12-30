@@ -18,6 +18,8 @@ pub const key: u16 = 0xA500;
 pub const grp0_cgc: u16 = 0x0001;
 /// PRC1: low-power and VBATT registers.
 pub const grp1_lpm: u16 = 0x0002;
+/// PRC3: voltage monitor / PVD (LVD) registers (HUM Ch 13.2.1).
+pub const grp3_pvd: u16 = 0x0008;
 /// PRC4: security attribution registers.
 pub const grp4_sar: u16 = 0x0010;
 /// PRC5: reset control registers.
@@ -26,6 +28,8 @@ pub const grp5_rst: u16 = 0x0020;
 pub const unlock_cgc: u16 = key | grp0_cgc;
 /// PRCR unlock word for LPM/VBATT (PRC1).
 pub const unlock_lpm: u16 = key | grp1_lpm;
+/// PRCR unlock word for PVD/LVD (PRC3).
+pub const unlock_pvd: u16 = key | grp3_pvd;
 /// PRCR unlock word for SAR (PRC4).
 pub const unlock_sar: u16 = key | grp4_sar;
 /// PRCR unlock word for reset control (PRC5).

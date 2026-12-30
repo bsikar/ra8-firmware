@@ -361,15 +361,19 @@ pub fn canAccess(hw: anytype, channel: u8, req_opt: ?*const Attr, out_opt: ?*boo
     return ok;
 }
 
+/// Hardware RX FIFO depth per IPC channel (HUM Ch 16, 4 words).
+pub const fifo_depth: u32 = 4;
+
 pub fn dispatch(hw: anytype, st: *const DispatcherState, channel: u8, ns_alias: bool) void {
     if (channel >= channel_count) return;
-    const sta = hw.read32(channelAddr(channel, ns_alias, off_sta));
+    const sta_addr = channelAddr(channel, ns_alias, off_sta);
+    const rxd_addr = channelAddr(channel, ns_alias, off_rxd);
+    const clr_addr = channelAddr(channel, ns_alias, off_clr);
+    const sta = hw.read32(sta_addr);
     const configured = st.channels[channel].event_mask;
     const fired = sta & configured & evt_full_mask;
-    var message: u32 = 0;
-    if ((fired & evt_msg_ready) != 0) {
-        message = hw.read32(channelAddr(channel, ns_alias, off_rxd));
-    }
+    if (fired == 0) return;
+
     const irq_bits = fired & evt_irq_all;
     if (irq_bits != 0) {
         var i: u8 = 0;
@@ -380,10 +384,22 @@ pub fn dispatch(hw: anytype, st: *const DispatcherState, channel: u8, ns_alias: 
             }
         }
     }
-    if (fired != 0) {
-        if (st.callback) |cb| cb(st.context, channel, fired, message);
-        const clr = eventToClr(fired);
-        if (clr != 0) hw.write32(channelAddr(channel, ns_alias, off_clr), clr);
+
+    // Clear only IRQ and error latches; NEVER write IPCCLR.RST on message
+    // receive because RST flushes all remaining queued RX FIFO words (RA8FW-2211).
+    const clr = eventToClr(fired & ~evt_msg_ready);
+    if (clr != 0) hw.write32(clr_addr, clr);
+
+    if ((fired & evt_msg_ready) != 0) {
+        var popped: u32 = 0;
+        while (popped < fifo_depth) : (popped += 1) {
+            if (popped > 0 and (hw.read32(sta_addr) & sta_rdy) == 0) break;
+            const message = hw.read32(rxd_addr);
+            const ev = if (popped == 0) fired else evt_msg_ready;
+            if (st.callback) |cb| cb(st.context, channel, ev, message);
+        }
+    } else {
+        if (st.callback) |cb| cb(st.context, channel, fired, 0);
     }
 }
 
@@ -443,4 +459,63 @@ test "ipc Config layout, channel routing, NS alias, messaging, attribution" {
 
     try std.testing.expectEqual(ipc.ok, ipc.deinit(&hw, &st, 0, false));
     try std.testing.expect(!st.channels[0].active);
+}
+
+test "dispatch drains multi-word RX FIFO without writing IPCCLR.RST (RA8FW-2211)" {
+    const FifoHw = struct {
+        fifo: [4]u32 = .{ 0x1111, 0x2222, 0x3333, 0 },
+        head: usize = 0,
+        count: usize = 3,
+        irq_sta: u32 = 0x01,
+        last_clr: u32 = 0,
+        clr_writes: u32 = 0,
+
+        pub fn read32(self: *@This(), addr: usize) u32 {
+            const rel = (addr & ~ipc.ns_alias_offset) - ipc.ipc_base - ipc.off_ipc0_ch0;
+            const reg_off = rel % ipc.channel_stride;
+            if (reg_off == ipc.off_sta) {
+                return self.irq_sta | (if (self.head < self.count) ipc.sta_rdy else 0);
+            }
+            if (reg_off == ipc.off_rxd) {
+                const v = self.fifo[self.head];
+                self.head += 1;
+                return v;
+            }
+            return 0;
+        }
+        pub fn write32(self: *@This(), addr: usize, val: u32) void {
+            const rel = (addr & ~ipc.ns_alias_offset) - ipc.ipc_base - ipc.off_ipc0_ch0;
+            const reg_off = rel % ipc.channel_stride;
+            if (reg_off == ipc.off_clr) {
+                self.last_clr = val;
+                self.clr_writes += 1;
+                self.irq_sta &= ~(val & ipc.clr_irq_all);
+            }
+        }
+        pub fn barrier(_: *@This()) void {}
+        pub const err = mmio_bus.NoopOps.err;
+        pub const infoVal = mmio_bus.NoopOps.infoVal;
+    };
+    const Rec = struct {
+        msgs: [4]u32 = @splat(0),
+        n: usize = 0,
+        fn cb(ctx: ?*anyopaque, _: u8, _: u32, msg: u32) void {
+            const r: *@This() = @ptrCast(@alignCast(ctx.?));
+            r.msgs[r.n] = msg;
+            r.n += 1;
+        }
+    };
+    var hw = FifoHw{};
+    var st = ipc.DispatcherState{};
+    var rec = Rec{};
+    const cfg = ipc.Config{ .channel = 0, .reset_fifo = false, .clear_status = false, .event_mask = ipc.evt_msg_ready | 0x01 };
+    try std.testing.expectEqual(ipc.ok, ipc.init(&hw, &st, &cfg, false));
+    st.callback = Rec.cb;
+    st.context = &rec;
+
+    ipc.dispatch(&hw, &st, 0, false);
+    try std.testing.expectEqual(@as(usize, 3), rec.n);
+    try std.testing.expectEqualSlices(u32, &.{ 0x1111, 0x2222, 0x3333 }, rec.msgs[0..3]);
+    try std.testing.expectEqual(@as(u32, 0x01), hw.last_clr);
+    try std.testing.expectEqual(@as(u32, 0), hw.last_clr & ipc.clr_rst);
 }

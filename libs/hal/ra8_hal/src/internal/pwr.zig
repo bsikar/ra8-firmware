@@ -2,11 +2,12 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Power-management glue: wake-source decode and the WUPEN0/WUPEN1
-//! enables in the SYSTEM block (HUM Ch 14.2.19-20, RA8FW-570); HAL exports
-//! live in pwr.zig.
+//! enables in the ICU block (0x4000_C000 + 0x1A0/0x1A4, HUM Ch 14.2.19-20,
+//! RA8FW-570 / RA8FW-2455); HAL exports live in direct/pwr.zig.
 
 const builtin = @import("builtin");
 
+pub const icu_base: usize = 0x4000C000;
 pub const system_base: usize = 0x4001E000;
 pub const off_wupen0: usize = 0x1A0;
 pub const off_wupen1: usize = 0x1A4;
@@ -34,7 +35,7 @@ pub const Wake = struct {
 };
 
 pub const Block = struct {
-    base: usize = system_base,
+    base: usize = icu_base,
 
     fn wupen(b: Block, reg: u1) *volatile u32 {
         return @ptrFromInt(b.base + if (reg == 0) off_wupen0 else off_wupen1);

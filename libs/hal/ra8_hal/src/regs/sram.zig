@@ -151,6 +151,13 @@ pub const ra8_sram_cr_base_off: Ra8SramIndexed = 0x10;
 pub const ra8_sram_eccrgn_base_off: Ra8SramIndexed = 0x30;
 pub const ra8_sram_sparse_stride: Ra8SramIndexed = 4;
 
+/// 8-bit register placed on a 4-byte stride (SRAMCRn at 0x10+4*n, SRAMECCRGNn at 0x30+4*n,
+/// HUM Ch 58.2, RA8FW-2465).
+pub const RSramSparseReg8 = extern struct {
+    val: u8,
+    _pad: [3]u8 = .{ 0, 0, 0 },
+};
+
 pub const RSramRegs = extern struct {
     SRAMPRCR_S: u16,
     _r0: u16,
@@ -158,11 +165,9 @@ pub const RSramRegs = extern struct {
     _r1: u16,
     SRAMWTSC: u8,
     _r2: [ra8_sram_pad_wtsc_to_cr]u8,
-    SRAMCR: [ra8_sram_bank_count]u8,
-    _r3: [ra8_sram_pad_cr_sparse_bytes]u8,
+    SRAMCR: [ra8_sram_bank_count]RSramSparseReg8,
     _r4: [16]u8,
-    SRAMECCRGN: [ra8_sram_bank_count]u8,
-    _r5: [ra8_sram_pad_eccrgn_sparse]u8,
+    SRAMECCRGN: [ra8_sram_bank_count]RSramSparseReg8,
     SRAMESR: u16,
     _r6: u16,
     _r7: [4]u8,
@@ -171,6 +176,15 @@ pub const RSramRegs = extern struct {
     _r9: [4]u8,
     SRAMEAR: [ra8_sram_bank_count][ra8_sram_ear_pair_count]u32,
 };
+
+comptime {
+    if (@sizeOf(RSramSparseReg8) != 4) @compileError("RSramSparseReg8 stride must be 4");
+    if (@offsetOf(RSramRegs, "SRAMCR") != 0x10) @compileError("RSramRegs.SRAMCR offset");
+    if (@offsetOf(RSramRegs, "SRAMECCRGN") != 0x30) @compileError("RSramRegs.SRAMECCRGN offset");
+    if (@offsetOf(RSramRegs, "SRAMESR") != 0x40) @compileError("RSramRegs.SRAMESR offset");
+    if (@offsetOf(RSramRegs, "SRAMESCLR") != 0x48) @compileError("RSramRegs.SRAMESCLR offset");
+    if (@offsetOf(RSramRegs, "SRAMEAR") != 0x50) @compileError("RSramRegs.SRAMEAR offset");
+}
 
 pub const RSramCpscuRegs = extern struct {
     _r0: [0x010]u8,

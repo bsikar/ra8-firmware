@@ -113,6 +113,9 @@ pub fn icacheDisable(hw: anytype) void {
 }
 
 pub fn dcacheEnable(hw: anytype) void {
+    // If CCR.DC is already set, running DCISW would silently discard live
+    // dirty cache lines (RA8FW-2229). Return without invalidating.
+    if ((hw.read32(ccr) & ccr_dc) != 0) return;
     hw.dsb();
     hw.isb();
     setwayAll(hw, dcisw);
@@ -255,4 +258,13 @@ test "span saturates at top of address space instead of wrapping to 0" {
     const s = test_sut.span(top - 31, 64, 32);
     try std.testing.expectEqual(top - 31, s.start);
     try std.testing.expectEqual(@as(u32, 1), s.lines);
+}
+
+test "dcacheEnable is a no-op when CCR.DC is already set (RA8FW-2229)" {
+    var f = Fake{ .ccr_val = test_sut.ccr_dc };
+    test_sut.dcacheEnable(&f);
+    for (f.log[0..f.n]) |op| {
+        try std.testing.expect(op.addr != test_sut.dcisw);
+    }
+    try std.testing.expectEqual(test_sut.ccr_dc, f.ccr_val);
 }

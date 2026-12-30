@@ -179,16 +179,16 @@ test "the boot partition matches the in-tree board partition" {
     try std.testing.expectEqual(@as(u8, ht.ra8_sau_boot_region_count), cfg.*.region_count);
     try std.testing.expect(!cfg.*.all_ns);
 
-    try std.testing.expectEqual(@as(u32, 0x02080000), @as(u32, @intCast(cfg.*.regions.?[0].base)));
+    try std.testing.expectEqual(@as(u32, 0x12080000), @as(u32, @intCast(cfg.*.regions.?[0].base)));
     try std.testing.expectEqual(
-        @as(u32, 0x020FFFE0),
+        @as(u32, 0x120FFFE0),
         @as(u32, @intCast(cfg.*.regions.?[0].base)) + cfg.*.regions.?[0].size - 32,
     );
     try std.testing.expectEqual(ht.ra8_sau_attr_ns, cfg.*.regions.?[0].attr);
 
-    try std.testing.expectEqual(@as(u32, 0x22100000), @as(u32, @intCast(cfg.*.regions.?[1].base)));
+    try std.testing.expectEqual(@as(u32, 0x32100000), @as(u32, @intCast(cfg.*.regions.?[1].base)));
     try std.testing.expectEqual(
-        @as(u32, 0x221FFFE0),
+        @as(u32, 0x321FFFE0),
         @as(u32, @intCast(cfg.*.regions.?[1].base)) + cfg.*.regions.?[1].size - 32,
     );
 
@@ -204,6 +204,13 @@ test "the boot partition matches the in-tree board partition" {
         @as(u32, @intCast(cfg.*.regions.?[3].base)) + cfg.*.regions.?[3].size - 32,
     );
     try std.testing.expectEqual(ht.ra8_sau_attr_nsc, cfg.*.regions.?[3].attr);
+
+    try std.testing.expectEqual(@as(u32, 0x50000000), @as(u32, @intCast(cfg.*.regions.?[4].base)));
+    try std.testing.expectEqual(
+        @as(u32, 0x5FFFFFE0),
+        @as(u32, @intCast(cfg.*.regions.?[4].base)) + cfg.*.regions.?[4].size - 32,
+    );
+    try std.testing.expectEqual(ht.ra8_sau_attr_ns, cfg.*.regions.?[4].attr);
 }
 
 test "ra8_sau_apply_boot_map installs the partition or refuses" {

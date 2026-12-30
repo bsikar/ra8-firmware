@@ -196,9 +196,10 @@ test "acmphs status read + clear" {
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_get_status(ra8_acmphs_test_ch_first, &mask));
     try std.testing.expect((mask & @as(u8, @intCast(soc.acmphs.ra8_acmphs_mask_hcen))) != 0);
 
+    // RA8FW-2463: clear_status must NOT zero CMPCTL (would kill HCEN/CEG/CDFS/COE).
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_clear_status(ra8_acmphs_test_ch_first));
     try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_get_status(ra8_acmphs_test_ch_first, &mask));
-    try std.testing.expectEqual(@as(u8, 0), mask);
+    try std.testing.expect((mask & @as(u8, @intCast(soc.acmphs.ra8_acmphs_mask_hcen))) != 0);
 
     try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_acmphs_get_status(ra8_acmphs_test_ch_first, null));
     try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_acmphs_get_status(ra8_acmphs_test_ch_bad, &mask));

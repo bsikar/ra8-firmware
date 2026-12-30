@@ -42,6 +42,10 @@ fn stubIpcCb(ctx: ?*anyopaque, channel: u8, event_mask: u32, message: u32) void 
     ipc_cb_last_event_mask = event_mask;
     ipc_cb_last_message = message;
     ipc_cb_last_ctx = ctx;
+    // Emulate hardware RX FIFO emptying on pop in static fake MMIO.
+    if (soc.ipc.ra8_ipc_channel(channel)) |reg| {
+        reg.*.STA &= ~@as(u32, soc.ipc.ra8_ipc_sta_mask_rdy);
+    }
 }
 
 fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) void {
@@ -106,7 +110,8 @@ test "ipc attach + dispatch message" {
     try std.testing.expect((ipc_cb_last_event_mask & @as(u32, ht.ra8_ipc_event_msg_ready)) != 0);
     try std.testing.expect((ipc_cb_last_event_mask & @as(u32, ht.ra8_ipc_event_irq0)) != 0);
     try std.testing.expectEqual(ra8_ipc_test_attr_ctx, @intFromPtr(ipc_cb_last_ctx));
-    const expected_clr: u32 = 1 | @as(u32, soc.ipc.ra8_ipc_clr_mask_rst);
+    // RA8FW-2211: dispatch must clear IRQ bits without setting IPCCLR.RST.
+    const expected_clr: u32 = 1;
     try std.testing.expectEqual(expected_clr, reg.?.*.CLR);
 }
 

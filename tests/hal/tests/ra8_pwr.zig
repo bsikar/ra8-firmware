@@ -14,11 +14,11 @@ const t_wupen0_pattern: u32 = 0xDEADBEEF;
 const t_wupen1_pattern: u32 = 0xCAFEBABE;
 
 fn wupen0Ptr() *volatile u32 {
-    return @ptrFromInt(@as(usize, @intCast(soc.system.ra8_system_base_addr)) + @as(usize, @intCast(soc.lpm.ra8_lpm_wupen0_off)));
+    return @ptrFromInt(@as(usize, @intCast(soc.lpm.ra8_lpm_icu_base_addr)) + @as(usize, @intCast(soc.lpm.ra8_lpm_wupen0_off)));
 }
 
 fn wupen1Ptr() *volatile u32 {
-    return @ptrFromInt(@as(usize, @intCast(soc.system.ra8_system_base_addr)) + @as(usize, @intCast(soc.lpm.ra8_lpm_wupen1_off)));
+    return @ptrFromInt(@as(usize, @intCast(soc.lpm.ra8_lpm_icu_base_addr)) + @as(usize, @intCast(soc.lpm.ra8_lpm_wupen1_off)));
 }
 
 test "ra8_pwr_init: WUPEN0/1 cleared, MSTP table reset" {

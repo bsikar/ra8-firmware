@@ -13,6 +13,8 @@ const tag = "DMAC";
 const dmac0_base: usize = 0x4000A000;
 const channel_stride: usize = 0x40;
 const dma_shared_base: usize = 0x4000A800;
+/// ICU.DELSR0..7 base address (HUM Ch 14.2.14, 0x4000_C280 + 4*ch).
+const delsr_base: usize = 0x4000C280;
 
 var slots: dmac.Slots = .{};
 
@@ -23,6 +25,9 @@ const Hw = struct {
     }
     pub fn dmast(_: Hw) *volatile u8 {
         return @ptrFromInt(dma_shared_base);
+    }
+    pub fn delsr(_: Hw, ch: u8) *volatile u32 {
+        return @ptrFromInt(delsr_base + @as(usize, ch) * 4);
     }
     pub const mstpEnable = common.Log(tag).mstpEnable;
     pub const mstpDisable = common.Log(tag).mstpDisable;
@@ -37,6 +42,10 @@ const Hw = struct {
 
 pub fn ra8_dmac_start(channel: u8, cfg: ?*const dma.Config) u16 {
     return dmac.start(Hw{}, channel, cfg);
+}
+
+pub fn ra8_dmac_start_triggered(channel: u8, cfg: ?*const dma.Config, trigger: u16) u16 {
+    return dmac.startWithTrigger(Hw{}, channel, cfg, trigger);
 }
 
 pub fn ra8_dmac_stop(channel: u8) u16 {

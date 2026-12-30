@@ -343,7 +343,7 @@ pub const Ra8SauCfg = extern struct {
     all_ns: bool = false,
 };
 pub const Ra8SauBootLayout = u8;
-pub const ra8_sau_boot_region_count: Ra8SauBootLayout = 4;
+pub const ra8_sau_boot_region_count: Ra8SauBootLayout = 5;
 pub const Ra8SciParity = u8;
 pub const ra8_sci_parity_none: Ra8SciParity = 0;
 pub const ra8_sci_parity_even: Ra8SciParity = 1;

@@ -206,6 +206,84 @@ pub const Fat32Volume = struct {
         return out[0..count];
     }
 
+    /// Stream directory entries across all clusters looking for `target_name`
+    /// case-insensitively without any fixed entry-count buffer cap (RA8FW-2514).
+    fn findEntry(self: *Fat32Volume, dir_cluster: u32, target_name: []const u8) Fat32Error!?DirEntry {
+        var lfn = LfnAccumulator{};
+        var cur: ?u32 = dir_cluster;
+        var slow: ?u32 = dir_cluster;
+        var steps: u32 = 0;
+
+        while (cur) |cluster| {
+            steps += 1;
+            if (steps > MAX_CHAIN_STEPS) return Fat32Error.ClusterLoopDetected;
+
+            const base_lba = try self.bpb.clusterToLba(cluster);
+            var s: u32 = 0;
+            while (s < self.bpb.sectors_per_cluster) : (s += 1) {
+                self.io.readSector(self.io.ptr, base_lba + s, &self.sector_buf) catch
+                    return Fat32Error.IoFailed;
+
+                var off: usize = 0;
+                while (off < SECTOR_SIZE) : (off += 32) {
+                    const ent = self.sector_buf[off .. off + 32];
+                    const first = ent[0];
+                    if (first == 0x00) return null;
+                    if (first == 0xE5) {
+                        lfn.reset();
+                        continue;
+                    }
+                    const attr = ent[11];
+                    if (attr == 0x0F) {
+                        lfn.feed(ent);
+                        continue;
+                    }
+                    if ((attr & 0x08) != 0) {
+                        lfn.reset();
+                        continue;
+                    }
+
+                    const is_dir = (attr & 0x10) != 0;
+                    const clus_hi: u32 = std.mem.readInt(u16, ent[20..22], .little);
+                    const clus_lo: u32 = std.mem.readInt(u16, ent[26..28], .little);
+                    const first_cluster = (clus_hi << 16) | clus_lo;
+                    const file_size = std.mem.readInt(u32, ent[28..32], .little);
+
+                    var item = DirEntry{
+                        .is_dir = is_dir,
+                        .first_cluster = first_cluster,
+                        .file_size = file_size,
+                    };
+                    const csum = lfnChecksum(ent[0..11]);
+                    if (lfn.finalize(csum, &item.name_buf)) |lfn_len| {
+                        item.name_len = lfn_len;
+                    } else {
+                        item.name_len = decodeShortName(ent[0..11], &item.name_buf);
+                    }
+                    lfn.reset();
+
+                    if (std.mem.eql(u8, item.name(), ".") or std.mem.eql(u8, item.name(), "..")) {
+                        continue;
+                    }
+                    if (std.ascii.eqlIgnoreCase(item.name(), target_name)) {
+                        return item;
+                    }
+                }
+            }
+
+            cur = try self.nextCluster(cluster);
+            if ((steps & 1) == 0) {
+                if (slow) |sl| {
+                    slow = try self.nextCluster(sl);
+                }
+            }
+            if (cur != null and slow != null and cur.? == slow.?) {
+                return Fat32Error.ClusterLoopDetected;
+            }
+        }
+        return null;
+    }
+
     /// Resolve an absolute FAT32 path (e.g. `"/books/Frankenstein.epub"`) case-insensitively.
     pub fn statPath(self: *Fat32Volume, abs_path: []const u8) Fat32Error!DirEntry {
         if (abs_path.len == 0 or abs_path[0] != '/') return Fat32Error.InvalidPath;
@@ -220,22 +298,13 @@ pub const Fat32Volume = struct {
         cur_entry.name_len = 1;
 
         var it = std.mem.splitScalar(u8, abs_path[1..], '/');
-        var list_buf: [32]DirEntry = undefined;
 
         while (it.next()) |seg| {
             if (seg.len == 0) continue;
             if (std.mem.eql(u8, seg, ".") or std.mem.eql(u8, seg, "..")) return Fat32Error.InvalidPath;
             if (!cur_entry.is_dir) return Fat32Error.NotADirectory;
 
-            const entries = try self.listDir(cur_cluster, &list_buf);
-            var found: ?DirEntry = null;
-            for (entries) |e| {
-                if (std.ascii.eqlIgnoreCase(e.name(), seg)) {
-                    found = e;
-                    break;
-                }
-            }
-            const next = found orelse return Fat32Error.NotFound;
+            const next = (try self.findEntry(cur_cluster, seg)) orelse return Fat32Error.NotFound;
             cur_entry = next;
             cur_cluster = next.first_cluster;
         }
@@ -721,3 +790,35 @@ const SyntheticFat32Disk = struct {
         self.sectors[lba] = data.*;
     }
 };
+
+test "statPath resolves entries past the 32nd directory slot (RA8FW-2514)" {
+    var disk = SyntheticFat32Disk.initFormatted();
+    // Chain 3 clusters for root dir (2 -> 10 -> 11 -> EOC) holding 40 files.
+    // 1 sector per cluster = 16 dir entries per cluster -> 40 entries span 3 clusters.
+    disk.setFat(2, 10);
+    disk.setFat(10, 11);
+    disk.setFat(11, 0x0FFFFFFF);
+    disk.setFat(12, 0x0FFFFFFF);
+    const payload = "found-past-32";
+    @memcpy(disk.clusterSlice(12)[0..payload.len], payload);
+
+    var idx: usize = 0;
+    while (idx < 40) : (idx += 1) {
+        const clus: u32 = if (idx < 16) 2 else if (idx < 32) 10 else 11;
+        const slot = idx % 16;
+        var name83: [11]u8 = "F00     TXT".*;
+        name83[1] = @intCast('0' + (idx / 10));
+        name83[2] = @intCast('0' + (idx % 10));
+        const target_clus: u32 = if (idx == 38) 12 else 0;
+        const sz: u32 = if (idx == 38) payload.len else 0;
+        disk.writeDirEntry(clus, slot, &name83, 0x20, target_clus, sz);
+    }
+
+    var vol = try Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false });
+    const st = try vol.statPath("/f38.txt");
+    try std.testing.expectEqual(@as(u32, payload.len), st.file_size);
+    var file = try vol.openFile("/F38.TXT");
+    var buf: [32]u8 = undefined;
+    const n = try file.read(&buf);
+    try std.testing.expectEqualStrings(payload, buf[0..n]);
+}

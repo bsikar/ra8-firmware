@@ -5,7 +5,8 @@
 pub const Ra8MpuAddr = usize;
 pub const ra8_mpu_core_base_addr: Ra8MpuAddr = 0xE000ED90;
 pub const ra8_mpu_mmpu_base_addr: Ra8MpuAddr = 0x40000000;
-pub const ra8_mpu_spmon_base_addr: Ra8MpuAddr = 0x40000D00;
+// Note: RA8D2/RA8P1 (Cortex-M85) has no legacy SPMON peripheral (uses MSPLIM/PSPLIM);
+// 0x4000_0D00 is MMPUENCEU (RA8FW-2465).
 
 pub const RMpuRegs = extern struct {
     TYPE: u32,

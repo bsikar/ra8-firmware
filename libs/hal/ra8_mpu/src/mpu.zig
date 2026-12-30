@@ -425,8 +425,9 @@ test "apply_boot_map installs the map and enables the MPU" {
 test "apply_boot_map issues the barriers the reset path needs" {
     setup(16);
     try std.testing.expectEqual(ok, abi.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(@as(usize, 2), dsb_calls);
-    try std.testing.expectEqual(@as(usize, 1), isb_calls);
+    // RA8FW-2192: DSB before CTRL=0, DSB+ISB after CTRL=0, DSB before CTRL=en, DSB+ISB after CTRL=en.
+    try std.testing.expectEqual(@as(usize, 4), dsb_calls);
+    try std.testing.expectEqual(@as(usize, 2), isb_calls);
 }
 
 test "apply_boot_map never logs" {

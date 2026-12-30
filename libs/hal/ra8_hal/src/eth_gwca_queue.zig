@@ -7,6 +7,7 @@
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
+const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 const q = @import("internal/eth_gwca_queue.zig");
 
 const tag = "ETHGWC";
@@ -29,6 +30,10 @@ const Hw = struct {
         const cond = (reg.* & q.gwdcc_balr) == 0;
         return common.waitEval(reg, iter, cond);
     }
+    pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_clean_by_addr(addr, size);
+    }
+    pub const dsb = common.Ops(tag).dsb;
     pub const logError = common.Log(tag).logError;
 };
 

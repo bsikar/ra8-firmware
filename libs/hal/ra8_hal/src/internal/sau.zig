@@ -121,7 +121,10 @@ pub const Block = struct {
     /// Program a validated descriptor, clear the rest, then enable.
     pub fn install(b: Block, cfg: *const Cfg) void {
         const implemented = b.sregionCount();
+        dsb();
         b.regs().ctrl = 0;
+        dsb();
+        isb();
         const count = @min(cfg.region_count, implemented);
         var i: u8 = 0;
         if (cfg.regions) |regions| {
@@ -148,13 +151,16 @@ pub const Block = struct {
     }
 };
 
-/// The canonical boot partition (NS MRAM, NS SRAM, NS SDRAM, NSC alias).
-pub const boot_region_count: u8 = 4;
+/// The canonical EK-RA8D2 boot partition matching tz.TzBoundary.ekRa8d2Canonical():
+/// NS MRAM (bit-28 NS alias), NS SRAM (bit-28 NS alias), NS SDRAM, NSC alias,
+/// and NS peripheral MMIO window (RA8FW-2194).
+pub const boot_region_count: u8 = 5;
 pub const boot_regions = [boot_region_count]Region{
-    .{ .base = 0x02080000, .size = 0x00080000, .attr = attr_ns },
-    .{ .base = 0x22100000, .size = 0x00100000, .attr = attr_ns },
+    .{ .base = 0x12080000, .size = 0x00080000, .attr = attr_ns },
+    .{ .base = 0x32100000, .size = 0x00100000, .attr = attr_ns },
     .{ .base = 0x6A000000, .size = 0x02000000, .attr = attr_ns },
     .{ .base = 0x10000000, .size = 0x00100000, .attr = attr_nsc },
+    .{ .base = 0x50000000, .size = 0x10000000, .attr = attr_ns },
 };
 pub const boot_cfg = Cfg{
     .regions = &boot_regions,
@@ -229,7 +235,7 @@ test "install clears unused regions and enables with ALLNS on request" {
     try std.testing.expectEqual(@as(u8, 2), f.block().sregionCount());
 }
 
-test "enable and disable touch only CTRL.ENABLE; the boot map is the documented four" {
+test "enable and disable touch only CTRL.ENABLE; the boot map is the canonical five" {
     var f = Fake{};
     f.regs.ctrl = sau.ctrl_allns;
     f.block().setEnabled(true);
@@ -238,10 +244,17 @@ test "enable and disable touch only CTRL.ENABLE; the boot map is the documented 
     f.block().setEnabled(false);
     try std.testing.expect(!f.block().isEnabled());
     try std.testing.expectEqual(sau.ctrl_allns, f.regs.ctrl);
-    try std.testing.expectEqual(@as(u8, 4), sau.boot_cfg.region_count);
+    try std.testing.expectEqual(@as(u8, 5), sau.boot_cfg.region_count);
+    try std.testing.expectEqual(@as(usize, 0x12080000), sau.boot_regions[0].base);
+    try std.testing.expectEqual(@as(u32, 0x00080000), sau.boot_regions[0].size);
+    try std.testing.expectEqual(@as(usize, 0x32100000), sau.boot_regions[1].base);
+    try std.testing.expectEqual(@as(u32, 0x00100000), sau.boot_regions[1].size);
+    try std.testing.expectEqual(@as(usize, 0x6A000000), sau.boot_regions[2].base);
     try std.testing.expectEqual(@as(usize, 0x10000000), sau.boot_regions[3].base);
     try std.testing.expectEqual(sau.attr_nsc, sau.boot_regions[3].attr);
-    try std.testing.expectEqual(@as(u32, 0x00080000), sau.boot_regions[0].size);
+    try std.testing.expectEqual(@as(usize, 0x50000000), sau.boot_regions[4].base);
+    try std.testing.expectEqual(@as(u32, 0x10000000), sau.boot_regions[4].size);
+    try std.testing.expectEqual(sau.attr_ns, sau.boot_regions[4].attr);
 }
 
 test "install handles null regions and clamps region_count to implemented count" {

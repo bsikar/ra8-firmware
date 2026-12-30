@@ -354,7 +354,7 @@ fn unlink_locate(handle: *const Mount, path: [*:0]const u8, out: *c.DirTarget, o
 /// Delete a file: free the cluster chain (if any) and mark the dir entry
 /// deleted by writing 0xE5 to the first byte of the name field. Refuses a
 /// directory: use `ra8_fs_rmdir()` for those.
-fn unlink_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8) u16 {
+pub fn unlink_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const path = path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
@@ -473,7 +473,7 @@ fn fat_rename(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]cons
 /// Rename: dispatch to the FAT re-filing path or the exFAT entry-set
 /// rewrite. On success the new name resolves to the same data; on failure
 /// the directory is unchanged.
-fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, new_path_opt: ?[*:0]const u8) u16 {
+pub fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, new_path_opt: ?[*:0]const u8) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const old_path = old_path_opt orelse return err_null_ptr;
     const new_path = new_path_opt orelse return err_null_ptr;

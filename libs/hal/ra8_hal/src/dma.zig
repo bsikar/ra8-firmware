@@ -16,6 +16,11 @@ inline fn ra8_dmac_start(_p0: u8, _p1: *const dma.Config) u16 {
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
 }
+inline fn ra8_dmac_start_triggered(_p0: u8, _p1: *const dma.Config, _p2: u16) u16 {
+    const target = @import("direct/dmac.zig").ra8_dmac_start_triggered;
+    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
+    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
+}
 inline fn ra8_dmac_stop(_p0: u8) u16 {
     const target = @import("direct/dmac.zig").ra8_dmac_stop;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
@@ -29,6 +34,9 @@ const C = struct {
     pub const mstpDisable = common.Log(tag).mstpDisable;
     pub fn dmacStart(_: C, channel: u8, cfg: *const dma.Config) u16 {
         return ra8_dmac_start(channel, cfg);
+    }
+    pub fn dmacStartTriggered(_: C, channel: u8, cfg: *const dma.Config, trigger: u16) u16 {
+        return ra8_dmac_start_triggered(channel, cfg, trigger);
     }
     pub fn dmacStop(_: C, channel: u8) u16 {
         return ra8_dmac_stop(channel);

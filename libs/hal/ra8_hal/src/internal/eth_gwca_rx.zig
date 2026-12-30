@@ -13,7 +13,7 @@ pub fn drainSlot(hw: anytype, desc: *volatile q.Desc, out: [*]u8, capacity: u32,
     const buf = q.decodePtr(desc) orelse return q.invalid_arg;
     const ds = q.getDs(desc);
     if (ds > capacity) return q.invalid_arg;
-    if (ds > 0) {
+    if (ds > 0 and !q.isNonCacheableSpan(@intFromPtr(buf), ds)) {
         const inv_err = hw.dcacheInvalidate(buf, ds);
         if (inv_err != q.ok) return inv_err;
     }
@@ -21,8 +21,14 @@ pub fn drainSlot(hw: anytype, desc: *volatile q.Desc, out: [*]u8, capacity: u32,
     out_len.* = ds;
     q.setDs(desc, slot_bytes);
     q.setDt(desc, q.dt_fempty);
-    const cln_err = hw.dcacheClean(@ptrCast(@volatileCast(desc)), @sizeOf(q.Desc));
-    if (cln_err != q.ok) return cln_err;
+    // Avoid cleaning 8B descriptors when the ring lives in non-cacheable SRAM
+    // (0x2210_0000..0x2219_FFFF) so adjacent descriptors on a 32B cache line
+    // are never clobbered (RA8FW-2197).
+    const desc_ptr: *const anyopaque = @ptrCast(@volatileCast(desc));
+    if (!q.isNonCacheableSpan(@intFromPtr(desc_ptr), @sizeOf(q.Desc))) {
+        const cln_err = hw.dcacheClean(desc_ptr, @sizeOf(q.Desc));
+        if (cln_err != q.ok) return cln_err;
+    }
     hw.dsb();
     return q.ok;
 }
@@ -46,8 +52,13 @@ pub fn rxFrame(
     if (capacity == 0 or depth < 2) return q.invalid_arg;
     const ring_bytes_res = @mulWithOverflow(depth, @as(u32, @sizeOf(q.Desc)));
     if (ring_bytes_res[1] != 0) return q.invalid_arg;
-    const inv_ring_err = hw.dcacheInvalidate(@ptrCast(@volatileCast(ch)), ring_bytes_res[0]);
-    if (inv_ring_err != q.ok) return inv_ring_err;
+    const ring_ptr: *const anyopaque = @ptrCast(@volatileCast(ch));
+    if (!q.isNonCacheableSpan(@intFromPtr(ring_ptr), ring_bytes_res[0])) {
+        const inv_ring_err = hw.dcacheInvalidate(ring_ptr, ring_bytes_res[0]);
+        if (inv_ring_err != q.ok) return inv_ring_err;
+    } else {
+        hw.dsb();
+    }
     const count = depth - 1;
     var slot: u32 = 0;
     const err = hw.findSlot(ch, depth, q.dt_fsingle, h.* % count, &slot);

@@ -293,7 +293,7 @@ fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
 /// FAT lookup. Nothing is opened on any path, so no file-table slot is
 /// consumed and a directory never has to be mistaken for a zero-byte file to
 /// be reported at all.
-fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
+pub fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const dst = out orelse return err_null_ptr;

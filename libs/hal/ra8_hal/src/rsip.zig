@@ -4,10 +4,16 @@
 //! HAL exports for RSIP core, SHA-256, HMAC-SHA-256, and shared MMIO helpers
 //! (`ra8_rsip_internal`).
 
+const options = @import("ra8_hal_options");
 const common = @import("hal_common.zig");
 const rsip = @import("internal/rsip.zig");
 
 const tag: [:0]const u8 = "RSIP";
+/// RSIP-E50D hardware register programming on RA8D2/RA8P1 requires Renesas's
+/// proprietary RSIP procedure driver (not publicly documented in the HUM).
+/// Fail closed on freestanding silicon unless explicitly opted in via
+/// insecure_stub_crypto or running off-target host tests (RA8FW-2258 / RA8FW-2459).
+const guarded = options.insecure_stub_crypto or options.off_target;
 
 var state: rsip.State = .{};
 
@@ -36,10 +42,12 @@ const Hw = struct {
 };
 
 pub fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
+    if (comptime !guarded) return common.err_not_supported;
     return rsip.init(Hw{}, cfg);
 }
 
 pub fn ra8_rsip_deinit() u16 {
+    if (comptime !guarded) return common.err_not_supported;
     return rsip.deinit(Hw{}, &state);
 }
 
@@ -48,11 +56,13 @@ pub fn ra8_rsip_get_status(out: ?*u32) u16 {
         common.logError(tag, "out must not be nullptr");
         return common.err_null_ptr;
     };
+    if (comptime !guarded) return common.err_not_supported;
     p.* = Hw.read32(Hw{}, rsip.off_status);
     return common.ok;
 }
 
 pub fn ra8_rsip_clear_status(mask: u32) u16 {
+    if (comptime !guarded) return common.err_not_supported;
     return rsip.clearStatus(Hw{}, mask);
 }
 
@@ -65,6 +75,7 @@ pub fn ra8_rsip_attach_handler(fn_cb: ?rsip.EventFn, ctx: ?*anyopaque) u16 {
 }
 
 pub fn ra8_rsip_dispatch() void {
+    if (comptime !guarded) return;
     rsip.dispatch(Hw{}, &state);
 }
 
@@ -101,10 +112,12 @@ pub fn ra8_rsip_hmac_sha256_final(ctx: ?*rsip.HmacSha256Ctx, mac_out: ?[*]u8) u1
 }
 
 pub fn ra8_rsip_enter_stop() u16 {
+    if (comptime !guarded) return common.err_not_supported;
     return rsip.enterStop(Hw{});
 }
 
 pub fn ra8_rsip_exit_stop() u16 {
+    if (comptime !guarded) return common.err_not_supported;
     return rsip.exitStop(Hw{});
 }
 

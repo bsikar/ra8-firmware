@@ -183,9 +183,16 @@ test "sdhi send_command: bad instance" {
 
 test "sdhi set_clock" {
     prep();
+    // SD_INFO2.SD_CLK_CTRLEN (bit 13) must be set before writing SD_CLK_CTRL (RA8FW-2460).
+    soc.sdhi.ra8_sdhi(inst_0).?.*.SD_INFO2 = 1 << 13;
     try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_sdhi_set_clock(inst_0, 0x0080));
     try std.testing.expectEqual(@as(u32, 0x0080), soc.sdhi.ra8_sdhi(inst_0).?.*.SD_CLK_CTRL);
     try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_sdhi_set_clock(inst_bad, 0));
+
+    // Verify init masks all SDHI interrupts (1 = masked in SD_INFO1_MASK/SD_INFO2_MASK).
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_sdhi_init(inst_0));
+    try std.testing.expectEqual(@as(u32, 0x0000_031D), soc.sdhi.ra8_sdhi(inst_0).?.*.SD_INFO1_MASK);
+    try std.testing.expectEqual(@as(u32, 0x0000_8B7F), soc.sdhi.ra8_sdhi(inst_0).?.*.SD_INFO2_MASK);
 }
 
 test "sdhi read_block: single block fills 512B with pattern" {

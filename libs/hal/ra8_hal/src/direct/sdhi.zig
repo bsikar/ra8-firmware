@@ -90,8 +90,9 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             reg.SDIF_MODE = 0;
             reg.EXT_SWAP = 0;
             reg.SD_OPTION = sdhi.option_bus_1bit;
-            reg.SD_INFO1_MASK = 0;
-            reg.SD_INFO2_MASK = 0;
+            // Mask all SDHI interrupts (1 = masked in SD_INFO1_MASK / SD_INFO2_MASK, RA8FW-2460).
+            reg.SD_INFO1_MASK = sdhi.info1_mask_all;
+            reg.SD_INFO2_MASK = sdhi.info2_mask_all;
             reg.SD_INFO2 = 0;
 
             common.logInfoVal(tag, "sdhi_init inst", @as(u32, instance));
@@ -105,8 +106,8 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             reg.SOFT_RST = sdhi.soft_rst_assert;
             reg.SD_INFO1 = 0;
             reg.SD_INFO2 = 0;
-            reg.SD_INFO1_MASK = 0;
-            reg.SD_INFO2_MASK = 0;
+            reg.SD_INFO1_MASK = sdhi.info1_mask_all;
+            reg.SD_INFO2_MASK = sdhi.info2_mask_all;
             reg.SD_CLK_CTRL = 0;
             return common.ra8_mstp_disable(mstp_id);
         }
@@ -131,6 +132,10 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
 
         pub fn ra8_sdhi_set_clock(instance: u8, divider: u32) u16 {
             const reg = regPtr(instance) orelse return common.nullPtr(tag, "instance out of range");
+            // HUM Ch 47.2.14: SD_CLK_CTRL.CLKSEL/CLKEN cannot be written while SD_INFO2.SD_CLK_CTRLEN == 0.
+            if (!pollBit(&reg.SD_INFO2, sdhi.info2_clk_ctrlen_mask, sdhi.cmd_spin)) {
+                return common.err_hw_timeout;
+            }
             reg.SD_CLK_CTRL = sdhi.clockControlWord(reg.SD_CLK_CTRL, divider);
             return ok;
         }

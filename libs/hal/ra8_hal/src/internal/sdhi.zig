@@ -19,6 +19,12 @@ const clk_ctrl_clkctrlen_mask: u32 = 0x0000_0200;
 pub const clk_ctrl_setting_mask: u32 = 0x0000_00FF;
 pub const info1_rspend_mask: u32 = 0x0000_0001;
 
+/// SD_INFO1_MASK / SD_INFO2_MASK all-masked values (1 = masked, 0 = unmasked,
+/// HUM Ch 47.2.12-13 pp 3136-3137, RA8FW-2460).
+pub const info1_mask_all: u32 = 0x0000_031D;
+pub const info2_mask_all: u32 = 0x0000_8B7F;
+/// SD_INFO2.SD_CLK_CTRLEN (bit 13): must be 1 before writing SD_CLK_CTRL (HUM p 3132).
+pub const info2_clk_ctrlen_mask: u32 = 1 << 13;
 pub const info2_bre_mask: u32 = 0x0000_0100;
 pub const info2_bwe_mask: u32 = 0x0000_0200;
 pub const info2_brem_bwem: u32 = 0x0000_0300;
