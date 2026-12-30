@@ -60,8 +60,8 @@ Where each column comes from:
 | `ra8_dac_b` | 3 | 32 | 4 | 4 |
 | `ra8_direct` | 2 | 9 | 0 | 0 |
 | `ra8_dlm` | 3 | 10 | 1 | 1 |
-| `ra8_dma` | 2 | 11 | 7 | 1 |
-| `ra8_dmac` | 3 | 35 | 30 | 13 |
+| `ra8_dma` | 2 | 12 | 7 | 1 |
+| `ra8_dmac` | 3 | 38 | 30 | 13 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
 | `ra8_drw` | 9 | 48 | 4 | 3 |
