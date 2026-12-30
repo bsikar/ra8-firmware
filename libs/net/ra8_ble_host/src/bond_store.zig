@@ -148,19 +148,25 @@ pub const BondStore = struct {
         return null;
     }
 
-    pub fn put(
+    /// Insert or update a bond. Refuses to overwrite an existing bond with a
+    /// lower `SecurityLevel` (e.g. unauthenticated Just Works overwriting an
+    /// authenticated bond) unless the caller explicitly removed it first.
+    pub fn upsert(
         self: *BondStore,
         addr_type: AddrType,
         addr: BdAddr,
         ltk_le: [16]u8,
         sec: SecurityLevel,
-    ) void {
+    ) bool {
         if (self.findMut(addr_type, addr)) |existing| {
+            if (!sec.meets(existing.security)) {
+                return false;
+            }
             existing.peer_addr_type = addr_type;
             existing.peer_addr = addr;
             existing.ltk_le = ltk_le;
             existing.security = sec;
-            return;
+            return true;
         }
         for (&self.entries) |*e| {
             if (!e.in_use) {
@@ -171,19 +177,38 @@ pub const BondStore = struct {
                     .ltk_le = ltk_le,
                     .security = sec,
                 };
-                return;
+                return true;
             }
         }
-        const idx = self.next_evict % max_bonds;
-        self.next_evict = (idx + 1) % max_bonds;
-        self.entries[idx].zeroize();
-        self.entries[idx] = .{
+        // Prefer evicting an unauthenticated bond before an authenticated bond.
+        var evict_idx = self.next_evict % max_bonds;
+        for (0..max_bonds) |offset| {
+            const candidate = (self.next_evict + offset) % max_bonds;
+            if (!self.entries[candidate].security.meets(.authenticated)) {
+                evict_idx = candidate;
+                break;
+            }
+        }
+        self.next_evict = (evict_idx + 1) % max_bonds;
+        self.entries[evict_idx].zeroize();
+        self.entries[evict_idx] = .{
             .in_use = true,
             .peer_addr_type = addr_type,
             .peer_addr = addr,
             .ltk_le = ltk_le,
             .security = sec,
         };
+        return true;
+    }
+
+    pub fn put(
+        self: *BondStore,
+        addr_type: AddrType,
+        addr: BdAddr,
+        ltk_le: [16]u8,
+        sec: SecurityLevel,
+    ) void {
+        _ = self.upsert(addr_type, addr, ltk_le, sec);
     }
 
     pub fn setPeerIrk(self: *BondStore, addr_type: AddrType, addr: BdAddr, irk_le: [16]u8) bool {
@@ -382,4 +407,24 @@ test "BondStore serialize/deserialize round-trip, corruption rejection, and RPA 
     for (restored.entries[0].ltk_le) |b| try testing.expectEqual(@as(u8, 0), b);
     for (restored.entries[0].irk_le) |b| try testing.expectEqual(@as(u8, 0), b);
     for (restored.entries[0].csrk_le) |b| try testing.expectEqual(@as(u8, 0), b);
+}
+
+test "BondStore.upsert blocks unauthenticated/lower-security overwrite of authenticated bond" {
+    var store = BondStore{};
+    const addr = BdAddr{ .bytes = .{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 } };
+    const auth_ltk: [16]u8 = @splat(0xAA);
+    const jw_ltk: [16]u8 = @splat(0xBB);
+
+    try std.testing.expect(store.upsert(.public, addr, auth_ltk, .lesc_authenticated));
+    // Downgrade to .encrypted or .authenticated must be rejected without modifying LTK.
+    try std.testing.expect(!store.upsert(.public, addr, jw_ltk, .encrypted));
+    try std.testing.expect(!store.upsert(.public, addr, jw_ltk, .authenticated));
+    const got = store.find(.public, addr).?;
+    try std.testing.expectEqual(SecurityLevel.lesc_authenticated, got.security);
+    try std.testing.expectEqualSlices(u8, &auth_ltk, &got.ltk_le);
+
+    // Equal security overwrite succeeds.
+    const new_auth_ltk: [16]u8 = @splat(0xCC);
+    try std.testing.expect(store.upsert(.public, addr, new_auth_ltk, .lesc_authenticated));
+    try std.testing.expectEqualSlices(u8, &new_auth_ltk, &store.find(.public, addr).?.ltk_le);
 }

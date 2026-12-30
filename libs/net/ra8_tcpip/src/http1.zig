@@ -115,6 +115,7 @@ pub const RequestOptions = struct {
     keep_alive: bool = true,
     follow_redirects: bool = true,
     max_redirects: u8 = 5,
+    allow_https_downgrade: bool = false,
 };
 
 /// Format a complete RFC 9112 HTTP/1.1 request into `out`.
@@ -284,9 +285,14 @@ pub const ChunkedDecoder = struct {
         done,
     };
 
+    pub const max_chunk_ext_bytes: usize = 256;
+    pub const max_trailer_bytes: usize = 2048;
+
     state: State = .size_hex,
     chunk_remaining: u64 = 0,
     saw_hex_digit: bool = false,
+    ext_bytes: usize = 0,
+    trailer_bytes: usize = 0,
 
     pub const StepResult = struct {
         consumed: usize,
@@ -311,6 +317,7 @@ pub const ChunkedDecoder = struct {
                         in_pos += 1;
                     } else if (b == ';' or b == ' ' or b == '\t') {
                         if (!self.saw_hex_digit) return error.MalformedPacket;
+                        self.ext_bytes = 0;
                         self.state = .size_ext;
                         in_pos += 1;
                     } else if (b == '\r') {
@@ -323,7 +330,14 @@ pub const ChunkedDecoder = struct {
                 },
                 .size_ext => {
                     in_pos += 1;
-                    if (b == '\r') self.state = .size_lf;
+                    if (b == '\r') {
+                        self.state = .size_lf;
+                    } else if (b == '\n') {
+                        return error.MalformedPacket;
+                    } else {
+                        self.ext_bytes += 1;
+                        if (self.ext_bytes > max_chunk_ext_bytes) return error.MessageTooLarge;
+                    }
                 },
                 .size_lf => {
                     if (b != '\n') return error.MalformedPacket;
@@ -358,6 +372,8 @@ pub const ChunkedDecoder = struct {
                     } else if (b == '\n') {
                         return error.MalformedPacket;
                     } else {
+                        self.trailer_bytes += 1;
+                        if (self.trailer_bytes > max_trailer_bytes) return error.MessageTooLarge;
                         self.state = .trailer_line;
                     }
                 },
@@ -367,11 +383,16 @@ pub const ChunkedDecoder = struct {
                         self.state = .trailer_line_lf;
                     } else if (b == '\n') {
                         return error.MalformedPacket;
+                    } else {
+                        self.trailer_bytes += 1;
+                        if (self.trailer_bytes > max_trailer_bytes) return error.MessageTooLarge;
                     }
                 },
                 .trailer_line_lf => {
                     if (b != '\n') return error.MalformedPacket;
                     in_pos += 1;
+                    self.trailer_bytes += 1;
+                    if (self.trailer_bytes > max_trailer_bytes) return error.MessageTooLarge;
                     self.state = .trailer_start;
                 },
                 .trailer_end_lf => {
@@ -521,30 +542,53 @@ pub const Client = struct {
     ) types.Error!Response {
         var cur_opts = opts;
         var redirects: u8 = 0;
+        var safe_headers: [32]Header = undefined;
 
         while (true) {
             const url = try parseUrl(cur_opts.url);
             const use_tls = (url.scheme == .https);
             const conn = try self.pool.acquire(dialer, url.host, url.port, use_tls, now_ms);
+            var conn_released = false;
+            errdefer if (!conn_released) conn.close();
 
             const req_len = try formatRequest(&self.req_buf, url, cur_opts);
-            conn.writeAll(self.req_buf[0..req_len]) catch |err| {
-                conn.close();
-                return err;
-            };
+            try conn.writeAll(self.req_buf[0..req_len]);
 
-            const res = self.readResponse(conn, cur_opts.method, body_out) catch |err| {
-                conn.close();
-                return err;
-            };
+            const res = try self.readResponse(conn, cur_opts.method, body_out);
 
+            conn_released = true;
             self.pool.release(url.host, url.port, use_tls, conn, cur_opts.keep_alive and res.head.keep_alive, now_ms);
 
             if (cur_opts.follow_redirects and isRedirectStatus(res.head.status_code)) {
                 if (res.head.location) |loc| {
                     if (redirects >= cur_opts.max_redirects) return error.InvalidState;
                     redirects += 1;
+                    // Snapshot origin before `resolveLocation` mutates `self.url_buf`.
+                    var prev_host_buf: [256]u8 = undefined;
+                    if (url.host.len > prev_host_buf.len) return error.BufferTooSmall;
+                    @memcpy(prev_host_buf[0..url.host.len], url.host);
+                    const prev_host = prev_host_buf[0..url.host.len];
+                    const prev_scheme = url.scheme;
+                    const prev_port = url.port;
+
                     const next_url = try resolveLocation(&self.url_buf, url, loc);
+                    const next_parsed = try parseUrl(next_url);
+                    if (prev_scheme == .https and next_parsed.scheme == .http and !cur_opts.allow_https_downgrade) {
+                        return error.InvalidState;
+                    }
+                    const same_origin = (prev_scheme == next_parsed.scheme) and
+                        (prev_port == next_parsed.port) and
+                        eqlIgnoreCase(prev_host, next_parsed.host);
+                    if (!same_origin and hasSensitiveHeader(cur_opts.headers)) {
+                        var kept: usize = 0;
+                        for (cur_opts.headers) |h| {
+                            if (isSensitiveRedirectHeader(h.name)) continue;
+                            if (kept >= safe_headers.len) return error.BufferTooSmall;
+                            safe_headers[kept] = h;
+                            kept += 1;
+                        }
+                        cur_opts.headers = safe_headers[0..kept];
+                    }
                     cur_opts.url = next_url;
                     if (res.head.status_code == 303 or
                         ((res.head.status_code == 301 or res.head.status_code == 302) and cur_opts.method == .POST))
@@ -643,16 +687,46 @@ fn isRedirectStatus(code: u16) bool {
     return code == 301 or code == 302 or code == 303 or code == 307 or code == 308;
 }
 
+fn isSensitiveRedirectHeader(name: []const u8) bool {
+    return eqlIgnoreCase(name, "authorization") or
+        eqlIgnoreCase(name, "cookie") or
+        eqlIgnoreCase(name, "proxy-authorization");
+}
+
+fn hasSensitiveHeader(headers: []const Header) bool {
+    for (headers) |h| {
+        if (isSensitiveRedirectHeader(h.name)) return true;
+    }
+    return false;
+}
+
 fn resolveLocation(out: []u8, base: ParsedUrl, loc: []const u8) types.Error![]const u8 {
     if (startsWithIgnoreCase(loc, "http://") or startsWithIgnoreCase(loc, "https://")) {
         if (loc.len > out.len) return error.BufferTooSmall;
-        @memcpy(out[0..loc.len], loc);
+        std.mem.copyForwards(u8, out[0..loc.len], loc);
         return out[0..loc.len];
     }
+    // Copy `base.host` (and `loc` if aliasing `out`) into stack storage so
+    // chained relative redirects never invoke overlapping `@memcpy` on `out`.
+    var host_copy: [256]u8 = undefined;
+    if (base.host.len > host_copy.len) return error.BufferTooSmall;
+    @memcpy(host_copy[0..base.host.len], base.host);
+    const host_slice = host_copy[0..base.host.len];
+
+    var loc_copy: [256]u8 = undefined;
+    const out_start = @intFromPtr(out.ptr);
+    const out_end = out_start + out.len;
+    const loc_start = @intFromPtr(loc.ptr);
+    const loc_slice: []const u8 = if (loc.len > 0 and loc_start >= out_start and loc_start < out_end) blk: {
+        if (loc.len > loc_copy.len) return error.BufferTooSmall;
+        @memcpy(loc_copy[0..loc.len], loc);
+        break :blk loc_copy[0..loc.len];
+    } else loc;
+
     var pos: usize = 0;
     try appendSlice(out, &pos, if (base.scheme == .https) "https://" else "http://");
     if (base.is_ipv6_literal) try appendSlice(out, &pos, "[");
-    try appendSlice(out, &pos, base.host);
+    try appendSlice(out, &pos, host_slice);
     if (base.is_ipv6_literal) try appendSlice(out, &pos, "]");
     const default_port: u16 = if (base.scheme == .https) 443 else 80;
     if (base.port != default_port) {
@@ -661,8 +735,8 @@ fn resolveLocation(out: []u8, base: ParsedUrl, loc: []const u8) types.Error![]co
         const pstr = std.fmt.bufPrint(&pbuf, "{d}", .{base.port}) catch return error.BufferTooSmall;
         try appendSlice(out, &pos, pstr);
     }
-    if (loc.len == 0 or loc[0] != '/') try appendSlice(out, &pos, "/");
-    try appendSlice(out, &pos, loc);
+    if (loc_slice.len == 0 or loc_slice[0] != '/') try appendSlice(out, &pos, "/");
+    try appendSlice(out, &pos, loc_slice);
     return out[0..pos];
 }
 
@@ -789,4 +863,151 @@ test "HTTP/1.1 chunked decoder, keep-alive pooling, range 206, and redirect foll
     try testing.expectEqual(@as(u32, 1), client.pool.new_dials);
     try testing.expectEqual(@as(u32, 1), client.pool.reused_hits);
     client.pool.closeAll();
+}
+
+test "ChunkedDecoder caps chunk extensions and trailers against zero-progress DoS" {
+    var dec: ChunkedDecoder = .{};
+    var out: [64]u8 = undefined;
+    var ext_input: [ChunkedDecoder.max_chunk_ext_bytes + 16]u8 = @splat('a');
+    ext_input[0] = '1';
+    ext_input[1] = ';';
+    try std.testing.expectError(error.MessageTooLarge, dec.decode(&ext_input, &out));
+
+    var dec2: ChunkedDecoder = .{};
+    const zero_chunk = "0\r\n";
+    _ = try dec2.decode(zero_chunk, &out);
+    var trailer_chunk: [256]u8 = @splat('x');
+    var hit_limit = false;
+    for (0..16) |_| {
+        _ = dec2.decode(&trailer_chunk, &out) catch |err| {
+            try std.testing.expectEqual(error.MessageTooLarge, err);
+            hit_limit = true;
+            break;
+        };
+    }
+    try std.testing.expect(hit_limit);
+}
+
+test "HTTP client chained relative redirects, cross-origin header stripping, HTTPS downgrade block, and conn close on format error" {
+    const MockServer = struct {
+        responses: []const []const u8,
+        idx: usize = 0,
+        last_req_buf: [2048]u8 = @splat(0),
+        last_req_len: usize = 0,
+        cur_rx: []const u8 = &.{},
+        cur_rx_pos: usize = 0,
+        closed_count: usize = 0,
+        last_tls: bool = false,
+
+        fn dial(ctx: *anyopaque, _: []const u8, _: u16, use_tls: bool, _: u64) types.Error!transport_mod.StreamTransport {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            s.last_tls = use_tls;
+            return .{
+                .ctx = s,
+                .vtable = &.{
+                    .read = readFn,
+                    .write = writeFn,
+                    .close = closeFn,
+                    .isEncrypted = isEncFn,
+                },
+            };
+        }
+        fn writeFn(ctx: *anyopaque, data: []const u8) types.Error!usize {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            const n = @min(data.len, s.last_req_buf.len);
+            @memcpy(s.last_req_buf[0..n], data[0..n]);
+            s.last_req_len = n;
+            if (s.idx < s.responses.len) {
+                s.cur_rx = s.responses[s.idx];
+                s.cur_rx_pos = 0;
+                s.idx += 1;
+            }
+            return data.len;
+        }
+        fn readFn(ctx: *anyopaque, out: []u8) types.Error!usize {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            if (s.cur_rx_pos >= s.cur_rx.len) return 0;
+            const n = @min(out.len, s.cur_rx.len - s.cur_rx_pos);
+            @memcpy(out[0..n], s.cur_rx[s.cur_rx_pos .. s.cur_rx_pos + n]);
+            s.cur_rx_pos += n;
+            return n;
+        }
+        fn closeFn(ctx: *anyopaque) void {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            s.closed_count += 1;
+        }
+        fn isEncFn(ctx: *anyopaque) bool {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            return s.last_tls;
+        }
+    };
+
+    // 1. Chained relative redirects (hop 1 -> hop 2 -> 200 OK) must not panic on overlapping @memcpy.
+    {
+        const resps = [_][]const u8{
+            "HTTP/1.1 302 Found\r\nLocation: /step2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 302 Found\r\nLocation: /step3\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        };
+        var srv: MockServer = .{ .responses = &resps };
+        var cli: Client = .{};
+        var body: [32]u8 = undefined;
+        const r = try cli.execute(.{ .ctx = &srv, .connectFn = MockServer.dial }, .{
+            .url = "http://example.com:8080/step1",
+        }, &body, 100);
+        try std.testing.expectEqual(@as(u16, 200), r.status_code);
+        try std.testing.expectEqual(@as(u8, 2), r.redirects_followed);
+        try std.testing.expectEqualStrings("ok", body[0..r.body_len]);
+    }
+
+    // 2. Cross-origin redirect strips Authorization and Cookie, preserves benign headers.
+    {
+        const resps = [_][]const u8{
+            "HTTP/1.1 302 Found\r\nLocation: https://other.example/dest\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        };
+        var srv: MockServer = .{ .responses = &resps };
+        var cli: Client = .{};
+        var body: [32]u8 = undefined;
+        const hdrs = [_]Header{
+            .{ .name = "Authorization", .value = "Bearer secret" },
+            .{ .name = "Cookie", .value = "sid=topsecret" },
+            .{ .name = "Accept", .value = "application/json" },
+        };
+        const r = try cli.execute(.{ .ctx = &srv, .connectFn = MockServer.dial }, .{
+            .url = "https://origin.example/start",
+            .headers = &hdrs,
+        }, &body, 100);
+        try std.testing.expectEqual(@as(u16, 200), r.status_code);
+        const last_req = srv.last_req_buf[0..srv.last_req_len];
+        try std.testing.expect(std.mem.indexOf(u8, last_req, "Authorization") == null);
+        try std.testing.expect(std.mem.indexOf(u8, last_req, "Cookie") == null);
+        try std.testing.expect(std.mem.indexOf(u8, last_req, "Accept: application/json") != null);
+    }
+
+    // 3. HTTPS -> HTTP downgrade rejected by default.
+    {
+        const resps = [_][]const u8{
+            "HTTP/1.1 302 Found\r\nLocation: http://origin.example/plain\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        };
+        var srv: MockServer = .{ .responses = &resps };
+        var cli: Client = .{};
+        var body: [32]u8 = undefined;
+        try std.testing.expectError(error.InvalidState, cli.execute(.{ .ctx = &srv, .connectFn = MockServer.dial }, .{
+            .url = "https://origin.example/secure",
+        }, &body, 100));
+    }
+
+    // 4. formatRequest failure closes acquired connection via errdefer.
+    {
+        var srv: MockServer = .{ .responses = &.{} };
+        var cli: Client = .{};
+        var body: [32]u8 = undefined;
+        const bad_hdrs = [_]Header{.{ .name = "X-Bad", .value = "a\r\nb" }};
+        try std.testing.expectError(error.MalformedPacket, cli.execute(.{ .ctx = &srv, .connectFn = MockServer.dial }, .{
+            .url = "http://example.com/",
+            .headers = &bad_hdrs,
+        }, &body, 100));
+        try std.testing.expectEqual(@as(usize, 1), srv.closed_count);
+    }
 }

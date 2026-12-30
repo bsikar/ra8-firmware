@@ -484,44 +484,78 @@ pub fn ServerSession(comptime rx_cap: usize, comptime body_cap: usize, comptime 
 
             var body_len: usize = 0;
             var consumed: usize = head.header_bytes;
+            // Preserve `self.rx_buf[0..head.header_bytes]` immutable until `handler_fn`
+            // returns so `RequestHead` slices (`path`, `host`, `headers`) are never
+            // overwritten by subsequent wire reads for multi-read chunked bodies.
+            var chunk_rx: [@min(rx_cap, 512)]u8 = undefined;
+            var chunk_pos: usize = 0;
+            var chunk_len: usize = 0;
+            var used_chunk_rx = false;
 
             if (head.chunked) {
                 var dec: http1.ChunkedDecoder = .{};
-                while (true) {
-                    if (consumed < self.rx_len) {
-                        const step = dec.decode(
-                            self.rx_buf[consumed..self.rx_len],
-                            self.body_buf[body_len..],
-                        ) catch {
-                            writer.sendText(.bad_request, "Malformed Chunked Body", false) catch {};
-                            self.rx_len = 0;
-                            return .close;
-                        };
-                        consumed += step.consumed;
-                        body_len += step.written;
-                        if (step.done) break;
-                        if (body_len == body_cap and !step.done) {
-                            writer.sendText(.content_too_large, "Body Too Large", false) catch {};
-                            self.rx_len = 0;
-                            return .close;
-                        }
-                    }
-                    if (consumed == self.rx_len) {
+                var chunk_done = false;
+                while (consumed < self.rx_len) {
+                    const step = dec.decode(
+                        self.rx_buf[consumed..self.rx_len],
+                        self.body_buf[body_len..],
+                    ) catch |err| {
+                        const st: StatusCode = if (err == error.MessageTooLarge) .content_too_large else .bad_request;
+                        writer.sendText(st, "Malformed Chunked Body", false) catch {};
                         self.rx_len = 0;
-                        consumed = 0;
-                    } else if (self.rx_len == rx_cap and consumed > 0) {
-                        const rem = self.rx_len - consumed;
-                        std.mem.copyForwards(u8, self.rx_buf[0..rem], self.rx_buf[consumed..self.rx_len]);
-                        self.rx_len = rem;
-                        consumed = 0;
+                        return .close;
+                    };
+                    consumed += step.consumed;
+                    body_len += step.written;
+                    if (step.done) {
+                        chunk_done = true;
+                        break;
                     }
-                    const n = try stream.read(self.rx_buf[self.rx_len..]);
-                    if (n == 0) {
-                        writer.sendText(.bad_request, "Truncated Chunked Body", false) catch {};
+                    if ((body_len == body_cap or (step.consumed == 0 and step.written == 0)) and !step.done) {
+                        writer.sendText(.content_too_large, "Body Too Large", false) catch {};
                         self.rx_len = 0;
                         return .close;
                     }
-                    self.rx_len += n;
+                }
+                if (!chunk_done) {
+                    used_chunk_rx = true;
+                    while (true) {
+                        if (chunk_pos < chunk_len) {
+                            const step = dec.decode(
+                                chunk_rx[chunk_pos..chunk_len],
+                                self.body_buf[body_len..],
+                            ) catch |err| {
+                                const st: StatusCode = if (err == error.MessageTooLarge) .content_too_large else .bad_request;
+                                writer.sendText(st, "Malformed Chunked Body", false) catch {};
+                                self.rx_len = 0;
+                                return .close;
+                            };
+                            chunk_pos += step.consumed;
+                            body_len += step.written;
+                            if (step.done) break;
+                            if ((body_len == body_cap or (step.consumed == 0 and step.written == 0)) and !step.done) {
+                                writer.sendText(.content_too_large, "Body Too Large", false) catch {};
+                                self.rx_len = 0;
+                                return .close;
+                            }
+                        }
+                        if (chunk_pos == chunk_len) {
+                            chunk_pos = 0;
+                            chunk_len = 0;
+                        } else if (chunk_len == chunk_rx.len and chunk_pos > 0) {
+                            const rem = chunk_len - chunk_pos;
+                            std.mem.copyForwards(u8, chunk_rx[0..rem], chunk_rx[chunk_pos..chunk_len]);
+                            chunk_len = rem;
+                            chunk_pos = 0;
+                        }
+                        const n = try stream.read(chunk_rx[chunk_len..]);
+                        if (n == 0) {
+                            writer.sendText(.bad_request, "Truncated Chunked Body", false) catch {};
+                            self.rx_len = 0;
+                            return .close;
+                        }
+                        chunk_len += n;
+                    }
                 }
             } else if (head.content_length) |cl| {
                 if (cl > body_cap) {
@@ -552,7 +586,15 @@ pub fn ServerSession(comptime rx_cap: usize, comptime body_cap: usize, comptime 
                 try writer.sendText(.internal_server_error, "No Response", false);
             }
 
-            if (consumed < self.rx_len) {
+            if (used_chunk_rx) {
+                if (chunk_pos < chunk_len) {
+                    const rem = chunk_len - chunk_pos;
+                    @memcpy(self.rx_buf[0..rem], chunk_rx[chunk_pos..chunk_len]);
+                    self.rx_len = rem;
+                } else {
+                    self.rx_len = 0;
+                }
+            } else if (consumed < self.rx_len) {
                 const rem = self.rx_len - consumed;
                 std.mem.copyForwards(u8, self.rx_buf[0..rem], self.rx_buf[consumed..self.rx_len]);
                 self.rx_len = rem;
@@ -834,4 +876,78 @@ test "ServerSession rejects oversized POST body with HTTP 413" {
     var resp_buf: [256]u8 = undefined;
     const n = try cli.transport().read(&resp_buf);
     try std.testing.expect(std.mem.indexOf(u8, resp_buf[0..n], "413 Content Too Large") != null);
+}
+
+test "HTTP/1.1 server preserves RequestHead slices across multi-read chunked body" {
+    const SegStream = struct {
+        segments: []const []const u8,
+        idx: usize = 0,
+        tx_buf: [512]u8 = @splat(0),
+        tx_len: usize = 0,
+
+        fn readFn(ctx: *anyopaque, out: []u8) types.Error!usize {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            if (s.idx >= s.segments.len) return 0;
+            const seg = s.segments[s.idx];
+            s.idx += 1;
+            const n = @min(out.len, seg.len);
+            @memcpy(out[0..n], seg[0..n]);
+            return n;
+        }
+        fn writeFn(ctx: *anyopaque, data: []const u8) types.Error!usize {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            const n = @min(data.len, s.tx_buf.len - s.tx_len);
+            @memcpy(s.tx_buf[s.tx_len .. s.tx_len + n], data[0..n]);
+            s.tx_len += n;
+            return data.len;
+        }
+        fn closeFn(_: *anyopaque) void {}
+        fn isEncFn(_: *anyopaque) bool {
+            return false;
+        }
+        fn asTransport(self: *@This()) transport_mod.StreamTransport {
+            return .{
+                .ctx = self,
+                .vtable = &.{
+                    .read = readFn,
+                    .write = writeFn,
+                    .close = closeFn,
+                    .isEncrypted = isEncFn,
+                },
+            };
+        }
+    };
+
+    const segs = [_][]const u8{
+        "POST /api/protected HTTP/1.1\r\nHost: device.local\r\nX-Auth: token123\r\nTransfer-Encoding: chunked\r\n\r\n",
+        "10\r\nGET /public HTTP\r\n",
+        "5\r\nhello\r\n0\r\n\r\n",
+    };
+    var stream: SegStream = .{ .segments = &segs };
+    var srv: ServerSession(512, 256, 512) = .{};
+
+    const Ctx = struct {
+        path_ok: bool = false,
+        host_ok: bool = false,
+        auth_ok: bool = false,
+        body_ok: bool = false,
+    };
+    var ctx: Ctx = .{};
+
+    const Handler = struct {
+        fn handle(c: *Ctx, head: *const RequestHead, body: []const u8, w: *ResponseWriter) types.Error!void {
+            c.path_ok = std.mem.eql(u8, head.path, "/api/protected");
+            c.host_ok = if (head.host) |h| std.mem.eql(u8, h, "device.local") else false;
+            c.auth_ok = if (head.getHeader("X-Auth")) |v| std.mem.eql(u8, v, "token123") else false;
+            c.body_ok = std.mem.eql(u8, body, "GET /public HTTPhello");
+            try w.sendText(.ok, "ok", true);
+        }
+    };
+
+    const outcome = try srv.serveOne(stream.asTransport(), &ctx, Handler.handle);
+    try std.testing.expectEqual(ServeOutcome.keep_alive, outcome);
+    try std.testing.expect(ctx.path_ok);
+    try std.testing.expect(ctx.host_ok);
+    try std.testing.expect(ctx.auth_ok);
+    try std.testing.expect(ctx.body_ok);
 }

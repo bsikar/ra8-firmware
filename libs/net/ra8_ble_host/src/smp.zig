@@ -375,6 +375,9 @@ pub const StepOutput = struct {
 
 /// Single-connection LE Secure Connections SMP session.
 pub const Session = struct {
+    /// Minimum accepted encryption key size (16 bytes / 128-bit; blocks 7-byte KNOB).
+    pub const min_enc_key_size: u8 = 16;
+
     state: State = .idle,
     conn_handle: u12 = 0,
     role: Role = .peripheral,
@@ -404,20 +407,67 @@ pub const Session = struct {
 
     // Passkey Entry (20 rounds) & Numeric Comparison state.
     passkey: u32 = 0,
+    passkey_used: bool = false,
+    failed_attempts: u8 = 0,
     passkey_round: u5 = 0,
     numeric_value: u32 = 0,
     pending_peer_dhkey_check: ?[16]u8 = null,
 
+    /// Scrub ephemeral ECDH, nonce, MAC, and LTK secrets from session memory.
+    pub fn zeroizeSecrets(self: *Session) void {
+        if (self.has_local_kp) {
+            self.local_kp.zeroize();
+            self.has_local_kp = false;
+        }
+        std.crypto.secureZero(u8, &self.dhkey);
+        std.crypto.secureZero(u8, &self.na);
+        std.crypto.secureZero(u8, &self.nb);
+        std.crypto.secureZero(u8, &self.peer_confirm);
+        std.crypto.secureZero(u8, &self.mac_key);
+        std.crypto.secureZero(u8, &self.ltk_be);
+    }
+
     pub fn reset(self: *Session) void {
         const lf = self.local_features;
         const pk = self.passkey;
-        self.* = .{ .local_features = lf, .passkey = pk };
+        const pk_used = self.passkey_used;
+        const fails = self.failed_attempts;
+        self.zeroizeSecrets();
+        self.* = .{
+            .local_features = lf,
+            .passkey = pk,
+            .passkey_used = pk_used,
+            .failed_attempts = fails,
+        };
     }
 
-    /// Configure the 6-digit passkey (`0..999_999`) for Passkey Entry pairing.
+    /// Configure a fresh 6-digit passkey (`0..999_999`) for Passkey Entry pairing.
     pub fn setPasskey(self: *Session, passkey: u32) BleError!void {
         if (passkey > 999_999) return error.InvalidParameter;
         self.passkey = passkey;
+        self.passkey_used = false;
+    }
+
+    /// Generate a fresh unbiased 6-digit passkey (`0..999_999`) from `rng`.
+    pub fn regeneratePasskey(self: *Session, rng: types.Rng) u32 {
+        // Rejection sampling on 20-bit draws avoids modulo bias over 0..999_999.
+        while (true) {
+            var buf: [4]u8 = undefined;
+            rng.fill(&buf);
+            const v = std.mem.readInt(u32, &buf, .little) & 0x000F_FFFF;
+            if (v < 1_000_000) {
+                self.passkey = v;
+                self.passkey_used = false;
+                return v;
+            }
+        }
+    }
+
+    /// Bluetooth Core Spec Vol 3 Part H Â§2.3.6 exponential backoff interval (ms).
+    pub fn retryBackoffMs(self: *const Session) u32 {
+        if (self.failed_attempts == 0) return 0;
+        const shift: u5 = @intCast(@min(self.failed_attempts - 1, 10));
+        return @as(u32, 1000) << shift;
     }
 
     pub fn isActive(self: *const Session) bool {
@@ -456,6 +506,13 @@ pub const Session = struct {
     }
 
     fn fail(self: *Session, reason: Reason) BleError!StepOutput {
+        const was_passkey = (self.method == .passkey_entry);
+        self.zeroizeSecrets();
+        if (was_passkey) {
+            self.passkey = 0;
+            self.passkey_used = true;
+            self.failed_attempts +|= 1;
+        }
         self.state = .failed;
         var out = StepOutput{};
         try out.setPdu1(.{ .pairing_failed = reason });
@@ -594,6 +651,12 @@ pub const Session = struct {
         }
 
         if (pdu == .pairing_failed) {
+            if (self.method == .passkey_entry) {
+                self.passkey = 0;
+                self.passkey_used = true;
+                self.failed_attempts +|= 1;
+            }
+            self.zeroizeSecrets();
             self.state = .failed;
             return .{ .event = .{ .pairing_failed = .{
                 .conn_handle = conn_handle,
@@ -613,6 +676,10 @@ pub const Session = struct {
                     self.conn_handle = conn_handle;
                     return self.fail(.authentication_requirements);
                 }
+                if (req.max_enc_key_size < min_enc_key_size or self.local_features.max_enc_key_size < min_enc_key_size) {
+                    self.conn_handle = conn_handle;
+                    return self.fail(.encryption_key_size);
+                }
                 self.reset();
                 self.conn_handle = conn_handle;
                 self.role = .peripheral;
@@ -624,6 +691,16 @@ pub const Session = struct {
                 self.resp_features = self.local_features;
                 self.resp_features.auth_req |= AuthReq.sc;
                 self.method = selectLescMethod(self.init_features, self.resp_features);
+                // Block MITM downgrade to unauthenticated Just Works.
+                if (((self.init_features.auth_req | self.resp_features.auth_req) & AuthReq.mitm) != 0 and
+                    self.method == .just_works)
+                {
+                    return self.fail(.authentication_requirements);
+                }
+                // Block reuse of a stale/consumed passkey across retries (20-bit oracle defense).
+                if (self.method == .passkey_entry and self.passkey_used) {
+                    return self.fail(.repeated_attempts);
+                }
                 self.state = .resp_wait_pub_key;
 
                 var out = StepOutput{};
@@ -635,8 +712,19 @@ pub const Session = struct {
                 if (self.state != .init_wait_pairing_rsp) return self.fail(.unspecified);
                 if (rsp.oob_flag != 0) return self.fail(.oob_not_available);
                 if ((rsp.auth_req & AuthReq.sc) == 0) return self.fail(.authentication_requirements);
+                if (rsp.max_enc_key_size < min_enc_key_size or self.init_features.max_enc_key_size < min_enc_key_size) {
+                    return self.fail(.encryption_key_size);
+                }
                 self.resp_features = rsp;
                 self.method = selectLescMethod(self.init_features, self.resp_features);
+                if (((self.init_features.auth_req | self.resp_features.auth_req) & AuthReq.mitm) != 0 and
+                    self.method == .just_works)
+                {
+                    return self.fail(.authentication_requirements);
+                }
+                if (self.method == .passkey_entry and self.passkey_used) {
+                    return self.fail(.repeated_attempts);
+                }
                 self.local_kp = try sc.KeyPair.generate(rng);
                 self.has_local_kp = true;
                 self.state = .init_wait_pub_key;
@@ -647,7 +735,7 @@ pub const Session = struct {
             },
 
             .pairing_public_key => |pk_wire| {
-                const peer_pk = sc.PublicKey.fromWire(&pk_wire) catch {
+                const peer_pk = sc.PublicKey.fromWireStrict(&pk_wire) catch {
                     return self.fail(.invalid_parameters);
                 };
                 if (self.state == .resp_wait_pub_key) {
@@ -808,8 +896,16 @@ pub const Session = struct {
                     const ltk_le = sc.reverseBytes(16, self.ltk_be);
                     const sec = self.securityLevel();
                     if ((self.init_features.auth_req & self.resp_features.auth_req & AuthReq.bonding) != 0) {
-                        bonds.put(self.peer_addr_type, self.peer_addr, ltk_le, sec);
+                        if (!bonds.upsert(self.peer_addr_type, self.peer_addr, ltk_le, sec)) {
+                            return self.fail(.authentication_requirements);
+                        }
                     }
+                    if (self.method == .passkey_entry) {
+                        self.passkey = 0;
+                        self.passkey_used = true;
+                        self.failed_attempts = 0;
+                    }
+                    self.zeroizeSecrets();
                     self.state = .complete;
                     return .{ .event = .{ .pairing_complete = .{
                         .conn_handle = self.conn_handle,
@@ -896,8 +992,16 @@ pub const Session = struct {
         const ltk_le = sc.reverseBytes(16, self.ltk_be);
         const sec = self.securityLevel();
         if ((self.init_features.auth_req & self.resp_features.auth_req & AuthReq.bonding) != 0) {
-            bonds.put(self.peer_addr_type, self.peer_addr, ltk_le, sec);
+            if (!bonds.upsert(self.peer_addr_type, self.peer_addr, ltk_le, sec)) {
+                return self.fail(.authentication_requirements);
+            }
         }
+        if (self.method == .passkey_entry) {
+            self.passkey = 0;
+            self.passkey_used = true;
+            self.failed_attempts = 0;
+        }
+        self.zeroizeSecrets();
         self.state = .complete;
         var out = StepOutput{};
         try out.setPdu1(.{ .pairing_dhkey_check = sc.reverseBytes(16, eb) });
@@ -1174,4 +1278,85 @@ test "SMP key distribution PDUs (IRK, IdentityAddr, CSRK) and Security Request" 
     const entry = bonds.find(.public, peer_a).?;
     try testing.expectEqualSlices(u8, &irk, &entry.irk_le);
     try testing.expectEqualSlices(u8, &csrk, &entry.csrk_le);
+}
+
+test "SMP blocks MITM downgrade to Just Works, 7-byte KNOB key, debug key, passkey reuse, and zeroizes secrets" {
+    var prng = sim.DeterministicRng.init(0xA1B2_C3D4);
+    const rng = prng.rng();
+    const local_addr = BdAddr{ .bytes = .{ 1, 2, 3, 4, 5, 6 } };
+    const peer_addr = BdAddr{ .bytes = .{ 6, 5, 4, 3, 2, 1 } };
+    var bonds = BondStore{};
+
+    // 1. MITM downgrade to Just Works (local requires MITM, peer claims no_input_no_output).
+    {
+        var resp = Session{
+            .local_features = .{
+                .io_cap = .display_yes_no,
+                .auth_req = AuthReq.bonding | AuthReq.sc | AuthReq.mitm,
+            },
+        };
+        var pdu_buf: [16]u8 = undefined;
+        const req_raw = try encode(&pdu_buf, .{
+            .pairing_req = .{
+                .io_cap = .no_input_no_output,
+                .auth_req = AuthReq.bonding | AuthReq.sc, // cleared MITM
+                .max_enc_key_size = 16,
+            },
+        });
+        const step = try resp.handlePdu(1, .peripheral, .public, local_addr, .public, peer_addr, req_raw, rng, &bonds);
+        try testing.expectEqual(State.failed, resp.state);
+        try testing.expectEqual(Reason.authentication_requirements, step.event.pairing_failed.reason);
+    }
+
+    // 2. 7-byte KNOB encryption key size rejected with encryption_key_size.
+    {
+        var resp = Session{ .local_features = .{ .io_cap = .no_input_no_output, .auth_req = AuthReq.bonding | AuthReq.sc } };
+        var pdu_buf: [16]u8 = undefined;
+        const req_raw = try encode(&pdu_buf, .{ .pairing_req = .{
+            .io_cap = .no_input_no_output,
+            .auth_req = AuthReq.bonding | AuthReq.sc,
+            .max_enc_key_size = 7,
+        } });
+        const step = try resp.handlePdu(1, .peripheral, .public, local_addr, .public, peer_addr, req_raw, rng, &bonds);
+        try testing.expectEqual(State.failed, resp.state);
+        try testing.expectEqual(Reason.encryption_key_size, step.event.pairing_failed.reason);
+    }
+
+    // 3. Passkey failure clears passkey, increments backoff, and blocks reuse until regenerated.
+    {
+        var resp = Session{
+            .local_features = .{
+                .io_cap = .display_only,
+                .auth_req = AuthReq.bonding | AuthReq.sc | AuthReq.mitm,
+            },
+        };
+        try resp.setPasskey(123456);
+        var pdu_buf: [70]u8 = undefined;
+        const req_raw = try encode(&pdu_buf, .{ .pairing_req = .{
+            .io_cap = .keyboard_only,
+            .auth_req = AuthReq.bonding | AuthReq.sc | AuthReq.mitm,
+            .max_enc_key_size = 16,
+        } });
+        _ = try resp.handlePdu(1, .peripheral, .public, local_addr, .public, peer_addr, req_raw, rng, &bonds);
+        // Send debug public key -> fails with invalid_parameters and invalidates passkey + zeroizes secrets.
+        var pk_buf: [70]u8 = undefined;
+        const dbg_pk = sc.PublicKey{ .x = sc.PublicKey.debug_x, .y = sc.PublicKey.debug_y };
+        const pk_raw = try encode(&pk_buf, .{ .pairing_public_key = dbg_pk.toWire() });
+        const fail_step = try resp.handlePdu(1, .peripheral, .public, local_addr, .public, peer_addr, pk_raw, rng, &bonds);
+        try testing.expectEqual(Reason.invalid_parameters, fail_step.event.pairing_failed.reason);
+        try testing.expectEqual(@as(u32, 0), resp.passkey);
+        try testing.expect(resp.passkey_used);
+        try testing.expect(resp.retryBackoffMs() >= 1000);
+        for (resp.dhkey) |b| try testing.expectEqual(@as(u8, 0), b);
+        for (resp.ltk_be) |b| try testing.expectEqual(@as(u8, 0), b);
+
+        // Retrying without regenerating passkey is rejected with repeated_attempts.
+        const retry_step = try resp.handlePdu(1, .peripheral, .public, local_addr, .public, peer_addr, req_raw, rng, &bonds);
+        try testing.expectEqual(Reason.repeated_attempts, retry_step.event.pairing_failed.reason);
+
+        // Regenerating a fresh passkey re-enables pairing.
+        const fresh_pk = resp.regeneratePasskey(rng);
+        try testing.expect(fresh_pk < 1_000_000);
+        try testing.expect(!resp.passkey_used);
+    }
 }

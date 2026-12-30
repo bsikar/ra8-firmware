@@ -212,6 +212,8 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         /// thread, switches PMSAv8 MPU map, and returns incoming `ArchContext`.
         pub var fault_handler: ?*const fn (frame: *tcb_mod.HardwareFrame, cfsr: u32, mmfar: u32, bfar: u32, shcsr: u32) bool = null;
         pub var switch_notify_hook: ?*const fn (new_tid: cfg_mod.ThreadId) void = null;
+        /// Optional host-test hook invoked when `faultDispatch` clears faulting `PSP`/`PSPLIM`.
+        pub var fault_psp_reset_hook: ?*const fn () void = null;
 
         pub fn pendsvSelect(outgoing_psp: usize, entry_lr: u32) callconv(.c) *const tcb_mod.ArchContext {
             const k = active_kernel orelse unreachable;
@@ -265,7 +267,8 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             }
         }
 
-        /// Called from `MemManage_Handler` / `BusFault_Handler` on MSP with stacked `HardwareFrame`.
+        /// Called from `MemManage_Handler` / `BusFault_Handler` / `UsageFault_Handler`
+        /// on MSP with stacked `HardwareFrame`.
         pub fn faultDispatch(frame: *tcb_mod.HardwareFrame) callconv(.c) void {
             const shcsr = if (comptime is_armv8m_target) mmioRead(scs.shcsr) else 0;
             const cfsr = if (comptime is_armv8m_target) mmioRead(0xE000_ED28) else 0;
@@ -274,15 +277,21 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
 
             if (fault_handler) |cb| {
                 if (cb(frame, cfsr, mmfar, bfar, shcsr)) {
+                    if (fault_psp_reset_hook) |hook| hook();
                     if (comptime is_armv8m_target) {
                         mmioWrite(0xE000_ED28, cfsr);
                         if (comptime has_fpu) {
                             mmioWrite(scs.fpccr, mmioRead(scs.fpccr) & ~@as(u32, 1));
                         }
+                        // Zero PSP (and PSPLIM) after terminating the faulting thread so
+                        // `PendSV_Handler`'s `cbz r0, 1f` skips pushing onto the corrupt PSP.
                         asm volatile (
+                            \\mov r0, #0
+                            \\msr psplim, r0
+                            \\msr psp, r0
                             \\dsb sy
                             \\isb
-                            ::: .{ .memory = true });
+                            ::: .{ .r0 = true, .memory = true });
                         pendContextSwitch();
                     }
                     return;
@@ -291,7 +300,8 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             while (true) {}
         }
 
-        /// Naked `MemManage_Handler` / `BusFault_Handler` isolating faulting modules.
+        /// Naked `MemManage_Handler` / `BusFault_Handler` / `UsageFault_Handler`
+        /// isolating faulting modules (including `PSPLIM` `UFSR.STKOF` stack overflows).
         pub fn faultHandler() callconv(.naked) void {
             if (comptime is_armv8m_target) {
                 asm volatile (
@@ -315,6 +325,7 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
                 @export(&faultDispatch, .{ .name = "ra8_rtos_fault_dispatch" });
                 @export(&faultHandler, .{ .name = "MemManage_Handler" });
                 @export(&faultHandler, .{ .name = "BusFault_Handler" });
+                @export(&faultHandler, .{ .name = "UsageFault_Handler" });
             }
         }
 
@@ -424,4 +435,78 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             }
         }
     };
+}
+
+test "faultDispatch zeroes faulting PSP and pendsvSelect skips saving when PSP is zero" {
+    const TestCfg = cfg_mod.KernelConfig{
+        .max_threads = 4,
+        .max_modules = 2,
+        .max_grants_per_module = 0,
+    };
+    const Port = Armv8mPort(TestCfg);
+    var kernel = sched_mod.Kernel(TestCfg).init();
+    Port.bind(&kernel);
+    defer {
+        Port.active_kernel = null;
+        Port.fault_handler = null;
+        Port.fault_psp_reset_hook = null;
+    }
+
+    var stack_a: [512]u8 align(8) = @splat(0);
+    var stack_b: [512]u8 align(8) = @splat(0);
+    const tid_a = try kernel.createThread(.{
+        .name = "faulting",
+        .entry_addr = 0x1000,
+        .priority = 1,
+        .stack = &stack_a,
+        .auto_start = true,
+    });
+    const tid_b = try kernel.createThread(.{
+        .name = "healthy",
+        .entry_addr = 0x2000,
+        .priority = 2,
+        .stack = &stack_b,
+        .auto_start = true,
+    });
+    kernel.started = true;
+    _ = kernel.commitSwitch();
+    try std.testing.expectEqual(tid_a, kernel.current_tid);
+
+    const State = struct {
+        var reset_called: bool = false;
+        var k: ?*sched_mod.Kernel(TestCfg) = null;
+        var bad_tid: cfg_mod.ThreadId = 0;
+
+        fn onFault(_: *tcb_mod.HardwareFrame, _: u32, _: u32, _: u32, _: u32) bool {
+            k.?.terminateThread(bad_tid) catch {};
+            return true;
+        }
+        fn onPspReset() void {
+            reset_called = true;
+        }
+    };
+    State.reset_called = false;
+    State.k = &kernel;
+    State.bad_tid = tid_a;
+    Port.fault_handler = State.onFault;
+    Port.fault_psp_reset_hook = State.onPspReset;
+
+    var frame: tcb_mod.HardwareFrame = .{
+        .r0 = 0,
+        .r1 = 0,
+        .r2 = 0,
+        .r3 = 0,
+        .r12 = 0,
+        .lr = 0,
+        .pc = 0x1004,
+        .xpsr = 0x0100_0000,
+    };
+    Port.faultDispatch(&frame);
+    try std.testing.expect(State.reset_called);
+
+    // Passing outgoing_psp = 0 (from msr psp, #0) skips saving onto the dead thread
+    // and switches cleanly to the healthy thread.
+    const next_ctx = Port.pendsvSelect(0, 0xFFFF_FFFD);
+    try std.testing.expectEqual(tid_b, kernel.current_tid);
+    try std.testing.expectEqual(kernel.tcbs[tid_b].arch.sp, next_ctx.sp);
 }

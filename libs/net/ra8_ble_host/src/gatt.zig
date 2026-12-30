@@ -748,6 +748,11 @@ pub const Server = struct {
                     self.db.signed_writes_rejected +|= 1;
                     return .{};
                 }
+                // Enforce attribute `write_sec` against the bonded CSRK's security level.
+                if (entry.security == .none or !entry.security.meets(attr.perms.write_sec)) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
                 const mac_ok = att.verifySignedWriteRaw(raw_pdu, entry.csrk_le) catch false;
                 if (!mac_ok) {
                     self.db.signed_writes_rejected +|= 1;
@@ -1216,3 +1221,39 @@ const att_gatt_tests = struct {
         try testing.expectEqual(@as(usize, 0), db.prepare_queue.countForConnection(1));
     }
 };
+
+test "GATT signed_write_cmd enforces attr.perms.write_sec against bond security level" {
+    var db = Database{};
+    _ = try db.addPrimaryService(Uuid.from16(0xFFE0));
+    const ch = try db.addCharacteristic(
+        Uuid.from16(0xFFE1),
+        CharProp.read | CharProp.auth_signed_writes,
+        .{ .read = true, .signed_write = true, .write_sec = .authenticated },
+        "init",
+    );
+    const val_h = ch.value_handle;
+    var srv = Server{ .db = &db };
+    var bonds = bond_store.BondStore{};
+    const peer = BdAddr{ .bytes = .{ 1, 2, 3, 4, 5, 6 } };
+    const csrk: [16]u8 = @splat(0x5A);
+
+    // 1. Unauthenticated (.encrypted) bond must be rejected when write_sec == .authenticated.
+    bonds.put(.public, peer, @splat(0x11), .encrypted);
+    try std.testing.expect(bonds.setPeerCsrk(.public, peer, csrk));
+
+    var pdu_buf: [64]u8 = undefined;
+    const raw_pdu = try att.encodeSignedWriteCmd(&pdu_buf, val_h, "hack", csrk, 0, 64);
+    var mtu: u16 = 64;
+    var rsp_buf: [64]u8 = undefined;
+    const res1 = try srv.handlePduWithPeer(1, &mtu, .none, .public, peer, &bonds, raw_pdu, &rsp_buf);
+    try std.testing.expect(res1.event == null);
+    try std.testing.expectEqual(@as(u32, 1), db.signed_writes_rejected);
+    try std.testing.expectEqualStrings("init", db.findByHandleConst(val_h).?.value.slice());
+
+    // 2. Authenticated (.lesc_authenticated) bond succeeds.
+    try std.testing.expect(bonds.upsert(.public, peer, @splat(0x22), .lesc_authenticated));
+    try std.testing.expect(bonds.setPeerCsrk(.public, peer, csrk));
+    const res2 = try srv.handlePduWithPeer(1, &mtu, .none, .public, peer, &bonds, raw_pdu, &rsp_buf);
+    try std.testing.expect(res2.event != null and res2.event.? == .attr_written);
+    try std.testing.expectEqualStrings("hack", db.findByHandleConst(val_h).?.value.slice());
+}

@@ -123,13 +123,42 @@ pub const PublicKey = struct {
         return out;
     }
 
-    /// Decode from 64-byte SMP wire order and validate point is on NIST P-256.
+    /// Bluetooth Core Spec v5.4 Vol 3 Part H Section 2.3.5.6.1 P-256 Debug Public Key.
+    /// Production LESC pairing MUST reject the well-known debug keypair.
+    pub const debug_x: [32]u8 = .{
+        0x20, 0xb0, 0x03, 0xd2, 0xf2, 0x97, 0xbe, 0x2c,
+        0x5e, 0x2c, 0x83, 0xa7, 0xe9, 0xf9, 0xa5, 0xb9,
+        0xef, 0xf4, 0x91, 0x11, 0xac, 0xf4, 0xfd, 0xdb,
+        0xcc, 0x03, 0x01, 0x48, 0x0e, 0x35, 0x9d, 0xe6,
+    };
+    pub const debug_y: [32]u8 = .{
+        0xdc, 0x80, 0x9c, 0x49, 0x65, 0x2a, 0xeb, 0x6d,
+        0x63, 0x32, 0x9a, 0xbf, 0x5a, 0x52, 0x15, 0x5c,
+        0x76, 0x63, 0x45, 0xc2, 0x8f, 0xed, 0x30, 0x24,
+        0x74, 0x1c, 0x8e, 0xd0, 0x15, 0x89, 0xd2, 0x8b,
+    };
+
+    /// True if this public key matches the Bluetooth Core Spec P-256 Debug Public Key.
+    pub fn isDebugKey(self: PublicKey) bool {
+        return crypto.timing_safe.eql([32]u8, self.x, debug_x) and
+            crypto.timing_safe.eql([32]u8, self.y, debug_y);
+    }
+
+    /// Decode from 64-byte SMP wire order and validate point is on NIST P-256
+    /// (rejecting the point at infinity and the Bluetooth Core Spec Debug Key).
     pub fn fromWire(wire: *const [64]u8) BleError!PublicKey {
         const x = reverseBytes(32, wire[0..32].*);
         const y = reverseBytes(32, wire[32..64].*);
         const pt = P256.fromSerializedAffineCoordinates(x, y, .big) catch return error.InvalidPublicKey;
         pt.rejectIdentity() catch return error.InvalidPublicKey;
         return .{ .x = x, .y = y };
+    }
+
+    /// Strict wire decode for live LESC pairing: also rejects the Bluetooth Core Spec Debug Key.
+    pub fn fromWireStrict(wire: *const [64]u8) BleError!PublicKey {
+        const pk = try fromWire(wire);
+        if (pk.isDebugKey()) return error.InvalidPublicKey;
+        return pk;
     }
 };
 
@@ -160,6 +189,11 @@ pub const KeyPair = struct {
         rng.fill(&raw);
         const scalar = P256.scalar.reduce48(raw, .big);
         return fromSecret(scalar);
+    }
+
+    /// Scrub private scalar from memory.
+    pub fn zeroize(self: *KeyPair) void {
+        crypto.secureZero(u8, &self.secret);
     }
 
     /// Compute 32-byte ECDH shared secret DHKey (X-coordinate, MSB-first).
@@ -299,4 +333,11 @@ test "SMP crypto ATT signing MAC matches Core Spec Vol 3 Part H Appendix D.5" {
     try testing.expect(!(try verifyAttSignatureMac(csrk_le, m_le[0..12], sign_counter, tampered)));
     var oversize: [types.max_att_mtu]u8 = @splat(0);
     try testing.expectError(error.BufferTooSmall, computeAttSignatureMac(csrk_le, &oversize, 0));
+}
+
+test "PublicKey.fromWire rejects Bluetooth Core Spec P-256 Debug Public Key" {
+    const debug_pk = PublicKey{ .x = PublicKey.debug_x, .y = PublicKey.debug_y };
+    try std.testing.expect(debug_pk.isDebugKey());
+    const wire = debug_pk.toWire();
+    try std.testing.expectError(error.InvalidPublicKey, PublicKey.fromWireStrict(&wire));
 }

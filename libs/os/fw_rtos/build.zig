@@ -63,6 +63,7 @@ pub fn build(b: *std.Build) void {
     const perf_harness_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/perf_harness.zig"),
+            .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
             .target = target,
             .optimize = optimize,
         }),
@@ -85,6 +86,9 @@ pub fn build(b: *std.Build) void {
         "src/fw_os_rtos.zig",
         "src/fault_contain.zig",
         "src/ipc_ring.zig",
+        "src/module_loader.zig",
+        "src/arch_armv8m.zig",
+        "src/cpu1_boot.zig",
     };
 
     for (test_files) |path| {

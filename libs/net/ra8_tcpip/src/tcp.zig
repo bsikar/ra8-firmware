@@ -324,7 +324,7 @@ pub const TcpManager = struct {
 
             if (tcb.rto_active and now_ms >= tcb.rto_deadline_ms) {
                 if (tcb.rto_retries >= max_rto_retries) {
-                    const release_unaccepted = (tcb.state == .syn_received and !tcb.accepted);
+                    const release_unaccepted = (!tcb.accepted and tcb.parent_listen_idx != null);
                     tcb.last_error = error.Timeout;
                     tcb.state = .closed;
                     tcb.rto_active = false;
@@ -545,18 +545,32 @@ pub const TcpManager = struct {
             }
         }
 
-        // RST handling.
+        // RST handling (RFC 5961 Section 3.2): exact `seq_num == rcv_nxt` resets;
+        // any other in-window RST triggers a challenge ACK instead of blind reset.
         if (hdr.hasFlag(wire.flag_rst)) {
+            if (hdr.seq_num != tcb.rcv_nxt) {
+                tcb.ack_pending = true;
+                return;
+            }
             tcb.last_error = error.ConnectionReset;
             tcb.state = .closed;
             tcb.rto_active = false;
             tcb.retransmit_pending = false;
             tcb.ack_pending = false;
+            if (!tcb.accepted and tcb.parent_listen_idx != null) {
+                self.releaseSlot(tcb);
+            }
             return;
         }
 
-        // Unexpected SYN in synchronized state triggers RST.
+        // SYN handling (RFC 5961 Section 4.2): in synchronized states send a
+        // challenge ACK rather than blind-resetting; in SYN_RECEIVED reset and
+        // immediately release an unaccepted child slot.
         if (hdr.hasFlag(wire.flag_syn)) {
+            if (tcb.state != .syn_received) {
+                tcb.ack_pending = true;
+                return;
+            }
             tcb.last_error = error.ConnectionReset;
             tcb.state = .closed;
             tcb.rto_active = false;
@@ -568,6 +582,9 @@ pub const TcpManager = struct {
                 .flags = wire.flag_rst,
                 .window = 0,
             });
+            if (!tcb.accepted and tcb.parent_listen_idx != null) {
+                self.releaseSlot(tcb);
+            }
             return;
         }
 
@@ -1734,3 +1751,112 @@ const tcp_torture_tests = struct {
         try mgr_a.abort(ha);
     }
 };
+
+test "TCP unaccepted child SYN+RST releases TCB slot and RFC 5961 blocks blind in-window RST/SYN" {
+    const srv_ip = types.Ipv4Addr.init(10, 0, 0, 1);
+    const cli_ip = types.Ipv4Addr.init(10, 0, 0, 2);
+    var server = TcpManager.init(0x5500_0000);
+    _ = try server.listen(80);
+    var wire_buf: [256]u8 = undefined;
+
+    // 1. Repeated SYN + exact RST (> max_sockets times) must never leak TCB slots.
+    for (0..20) |i| {
+        const sport: u16 = @intCast(40000 + i);
+        const seq0: u32 = @intCast(1000 + i * 10);
+        const syn_len = try wire.encode(&wire_buf, cli_ip, srv_ip, .{
+            .src_port = sport,
+            .dst_port = 80,
+            .seq_num = seq0,
+            .ack_num = 0,
+            .flags = wire.flag_syn,
+            .window = 4096,
+        }, &.{});
+        const syn_seg = try wire.parse(cli_ip, srv_ip, wire_buf[0..syn_len]);
+        server.handleSegment(cli_ip, syn_seg, 100 + i * 10);
+
+        const rst_len = try wire.encode(&wire_buf, cli_ip, srv_ip, .{
+            .src_port = sport,
+            .dst_port = 80,
+            .seq_num = seq0 +% 1, // exact rcv_nxt
+            .ack_num = 0,
+            .flags = wire.flag_rst,
+            .window = 0,
+        }, &.{});
+        const rst_seg = try wire.parse(cli_ip, srv_ip, wire_buf[0..rst_len]);
+        server.handleSegment(cli_ip, rst_seg, 105 + i * 10);
+    }
+
+    // All non-listener slots must still be free.
+    const h = try server.connect(.{ .ip = cli_ip, .port = 9999 }, 500);
+    try server.release(h);
+
+    // 2. Establish a connection and test RFC 5961 Â§3.2 (in-window non-exact RST) & Â§4.2 (in-window SYN).
+    var client = TcpManager.init(0x6600_0000);
+    const listen_h = try server.listen(8080);
+    const cli_h = try client.connect(.{ .ip = srv_ip, .port = 8080 }, 1000);
+    var srv_h: ?SocketHandle = null;
+    for (0..6) |step| {
+        var tmp: [512]u8 = undefined;
+        while (try client.pollTx(cli_ip, &tmp, 1000 + step * 10)) |m| {
+            const s = try wire.parse(cli_ip, srv_ip, tmp[0..m.len]);
+            server.handleSegment(cli_ip, s, 1000 + step * 10);
+        }
+        while (try server.pollTx(srv_ip, &tmp, 1000 + step * 10)) |m| {
+            const s = try wire.parse(srv_ip, cli_ip, tmp[0..m.len]);
+            client.handleSegment(srv_ip, s, 1000 + step * 10);
+        }
+        if (srv_h == null) srv_h = try server.accept(listen_h);
+    }
+    try testing.expect(srv_h != null);
+    try testing.expectEqual(State.established, try server.socketState(srv_h.?));
+
+    const srv_tcb = &server.tcbs[srv_h.?.index];
+    const expected_rcv_nxt = srv_tcb.rcv_nxt;
+    const peer_port = srv_tcb.remote.port;
+
+    // In-window non-exact RST (seq = rcv_nxt + 10) -> must NOT close, must trigger challenge ACK.
+    const bad_rst_len = try wire.encode(&wire_buf, cli_ip, srv_ip, .{
+        .src_port = peer_port,
+        .dst_port = 8080,
+        .seq_num = expected_rcv_nxt +% 10,
+        .ack_num = 0,
+        .flags = wire.flag_rst,
+        .window = 0,
+    }, &.{});
+    server.handleSegment(cli_ip, try wire.parse(cli_ip, srv_ip, wire_buf[0..bad_rst_len]), 1200);
+    try testing.expectEqual(State.established, try server.socketState(srv_h.?));
+    const chal_rst = (try server.pollTx(srv_ip, &wire_buf, 1200)).?;
+    const chal_rst_seg = try wire.parse(srv_ip, cli_ip, wire_buf[0..chal_rst.len]);
+    try testing.expect(chal_rst_seg.header.hasFlag(wire.flag_ack));
+    try testing.expect(!chal_rst_seg.header.hasFlag(wire.flag_rst));
+
+    // In-window SYN on established connection -> must NOT close, must trigger challenge ACK.
+    const bad_syn_len = try wire.encode(&wire_buf, cli_ip, srv_ip, .{
+        .src_port = peer_port,
+        .dst_port = 8080,
+        .seq_num = expected_rcv_nxt +% 5,
+        .ack_num = 0,
+        .flags = wire.flag_syn,
+        .window = 4096,
+    }, &.{});
+    server.handleSegment(cli_ip, try wire.parse(cli_ip, srv_ip, wire_buf[0..bad_syn_len]), 1210);
+    try testing.expectEqual(State.established, try server.socketState(srv_h.?));
+    const chal_syn = (try server.pollTx(srv_ip, &wire_buf, 1210)).?;
+    const chal_syn_seg = try wire.parse(srv_ip, cli_ip, wire_buf[0..chal_syn.len]);
+    try testing.expect(chal_syn_seg.header.hasFlag(wire.flag_ack));
+    try testing.expect(!chal_syn_seg.header.hasFlag(wire.flag_rst));
+
+    // Exact RST (seq == rcv_nxt) -> MUST close with ConnectionReset.
+    const exact_rst_len = try wire.encode(&wire_buf, cli_ip, srv_ip, .{
+        .src_port = peer_port,
+        .dst_port = 8080,
+        .seq_num = expected_rcv_nxt,
+        .ack_num = 0,
+        .flags = wire.flag_rst,
+        .window = 0,
+    }, &.{});
+    server.handleSegment(cli_ip, try wire.parse(cli_ip, srv_ip, wire_buf[0..exact_rst_len]), 1220);
+    try testing.expectEqual(State.closed, try server.socketState(srv_h.?));
+    try testing.expectEqual(@as(?types.Error, error.ConnectionReset), try server.lastError(srv_h.?));
+    _ = cli_h;
+}
