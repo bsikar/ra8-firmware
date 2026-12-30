@@ -34,6 +34,7 @@ const ok: u16 = c.ra8_ok;
 const err_null_ptr: u16 = c.ra8_err_null_ptr;
 const err_invalid_state: u16 = c.ra8_err_invalid_state;
 const err_invalid_size: u16 = c.ra8_err_invalid_size;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
 const err_not_found: u16 = c.ra8_err_not_found;
 const err_access_denied: u16 = c.ra8_err_access_denied;
 const attr_read_only: u8 = @intCast(c.ra8_fs_attr_read_only);
@@ -422,7 +423,10 @@ pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const 
     var st: c.FsStat = .{};
     const serr = fs_stat.stat_locked(m, p, &st);
     if (serr == ok) {
-        if (st.is_directory or (st.attr & attr_read_only) != 0) {
+        if (st.is_directory) {
+            return err_invalid_arg;
+        }
+        if ((st.attr & attr_read_only) != 0) {
             return err_access_denied;
         }
         var tmp_buf: [260]u8 = undefined;

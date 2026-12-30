@@ -39,6 +39,7 @@ fn covRspendHook() void {
     const reg = soc.sdhi.ra8_sdhi(cov_inst);
     if (reg == null) return;
     reg.?.*.SD_INFO1 = reg.?.*.SD_INFO1 | cov_sdhi_rspend_bit;
+    reg.?.*.SD_INFO2 = reg.?.*.SD_INFO2 | (1 << 13);
 }
 
 fn covHookArm(inst: u8) !void {

@@ -504,7 +504,7 @@ test "run stops at the first failure and never reaches the branch" {
 test "the board map the ABI hands out is the one the validator accepts" {
     fresh();
     const map = abi.ra8_tz_partition_board_map();
-    try std.testing.expectEqual(@as(u8, 4), map.sau_region_count);
+    try std.testing.expectEqual(@as(u8, 5), map.sau_region_count);
     try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_partition_validate(map));
 }
 

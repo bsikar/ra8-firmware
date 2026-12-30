@@ -179,6 +179,14 @@ pub fn forC(comptime C: type) type {
         }
 
         pub fn markFirstFileAsDirectory(h: ?*const C.Ra8FsMount) void {
+            var idx: u32 = mut_root_file0_idx;
+            while (idx < 32) : (idx += 1) {
+                const entry_off = rootByte(h, idx);
+                if (disk.bytes[entry_off] == 0x85) {
+                    disk.bytes[entry_off + mut_file_attr_off] |= @intCast(mut_attr_directory);
+                    return;
+                }
+            }
             const entry_off = rootByte(h, mut_root_file0_idx);
             disk.bytes[entry_off + mut_file_attr_off] |= @intCast(mut_attr_directory);
         }

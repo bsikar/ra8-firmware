@@ -135,6 +135,8 @@ fn covDispatchCmd(reg: ?*volatile soc.sdhi.RSdhiRegs, cmd: u32) bool {
 fn covSdcardStep() void {
     const reg = soc.sdhi.ra8_sdhi(cov_inst);
     if (reg == null) return;
+    // SD_INFO2.SD_CLK_CTRLEN (bit 13) is a hardware RO status bit asserted when idle.
+    reg.?.*.SD_INFO2 = reg.?.*.SD_INFO2 | (1 << 13);
 
     const cmd = reg.?.*.SD_CMD;
     if (cmd > cov_sd_cmd_max_valid) return;

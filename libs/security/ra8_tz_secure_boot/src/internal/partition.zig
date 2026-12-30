@@ -83,6 +83,7 @@ pub const board_regions = [_]SauRegion{
     .{ .base = 0x32100000, .size = 0x100000, .attr = .ns },
     .{ .base = 0x6A000000, .size = 0x2000000, .attr = .ns },
     .{ .base = 0x10000000, .size = 0x100000, .attr = .nsc },
+    .{ .base = 0x50000000, .size = 0x10000000, .attr = .ns },
 };
 
 /// The board map as a descriptor, ready to hand to `apply`.
@@ -96,15 +97,15 @@ pub const board_map: Partition = .{
 test "partition: the board map validates against the silicon it is written for" {
     const std = @import("std");
     try std.testing.expectEqual(regs.Err.ok, validate(&board_map, 8));
-    try std.testing.expectEqual(@as(u8, 4), board_map.sau_region_count);
+    try std.testing.expectEqual(@as(u8, 5), board_map.sau_region_count);
     try std.testing.expect(!board_map.sau_all_ns);
     try std.testing.expect(board_map.sram_boundary == null);
 }
 
 test "partition: a count the silicon cannot serve is not supported" {
     const std = @import("std");
-    try std.testing.expectEqual(regs.Err.not_supported, validate(&board_map, 3));
-    try std.testing.expectEqual(regs.Err.ok, validate(&board_map, 4));
+    try std.testing.expectEqual(regs.Err.not_supported, validate(&board_map, 4));
+    try std.testing.expectEqual(regs.Err.ok, validate(&board_map, 5));
 }
 
 test "partition: a non-zero count with no table is a null pointer" {

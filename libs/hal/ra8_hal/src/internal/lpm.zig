@@ -46,6 +46,7 @@ pub const prcr_prc1: u16 = 0x0002;
 pub const sbycr_reset: u8 = 0x40;
 pub const dpsbycr_reset: u8 = 0x14;
 pub const sleepdeep: u32 = 0x4;
+pub const software_standby: u8 = 0x5;
 pub const deep_standby_1: u8 = 0x8;
 
 pub const Config = extern struct {
