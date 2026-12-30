@@ -311,6 +311,7 @@ pub const HostStack = struct {
     }
 
     pub fn openPipe(self: *HostStack, dev: *const EnumeratedDevice, ep: desc.EndpointDesc) UsbError!PipeHandle {
+        if ((ep.max_packet_size & 0x07FF) == 0) return error.InvalidArg;
         return self.hcd.openPipe(.{
             .dev_addr = dev.address,
             .speed = dev.speed,
@@ -321,3 +322,72 @@ pub const HostStack = struct {
         });
     }
 };
+
+test "HostStack.openPipe rejects wMaxPacketSize == 0" {
+    const hcd_dummy = struct {
+        fn init(_: *anyopaque) UsbError!void {}
+        fn deinit(_: *anyopaque) void {}
+        fn portPower(_: *anyopaque, _: bool) UsbError!void {}
+        fn portReset(_: *anyopaque) UsbError!void {}
+        fn portStatus(_: *anyopaque) hcd_mod.RootPortStatus {
+            return .{};
+        }
+        fn setBusActive(_: *anyopaque, _: bool) UsbError!void {}
+        fn openPipe(_: *anyopaque, _: hcd_mod.PipeConfig) UsbError!PipeHandle {
+            return error.NoResources;
+        }
+        fn closePipe(_: *anyopaque, _: PipeHandle) void {}
+        fn controlTransfer(_: *anyopaque, _: u7, _: u16, _: ch9.SetupPacket, _: []const u8, _: []u8) UsbError!usize {
+            return 0;
+        }
+        fn bulkOut(_: *anyopaque, _: PipeHandle, _: []const u8) UsbError!usize {
+            return 0;
+        }
+        fn bulkIn(_: *anyopaque, _: PipeHandle, _: []u8) UsbError!usize {
+            return 0;
+        }
+        fn interruptOut(_: *anyopaque, _: PipeHandle, _: []const u8) UsbError!usize {
+            return 0;
+        }
+        fn interruptIn(_: *anyopaque, _: PipeHandle, _: []u8) UsbError!usize {
+            return 0;
+        }
+        fn isoOut(_: *anyopaque, _: PipeHandle, _: []const u8) UsbError!usize {
+            return 0;
+        }
+        fn isoIn(_: *anyopaque, _: PipeHandle, _: []u8) UsbError!usize {
+            return 0;
+        }
+        fn clearPipeHalt(_: *anyopaque, _: PipeHandle) UsbError!void {}
+    };
+    var ctx: u8 = 0;
+    var hs = HostStack.init(.{
+        .ptr = &ctx,
+        .vtable = &.{
+            .init = hcd_dummy.init,
+            .deinit = hcd_dummy.deinit,
+            .portPower = hcd_dummy.portPower,
+            .portReset = hcd_dummy.portReset,
+            .portStatus = hcd_dummy.portStatus,
+            .setBusActive = hcd_dummy.setBusActive,
+            .openPipe = hcd_dummy.openPipe,
+            .closePipe = hcd_dummy.closePipe,
+            .controlTransfer = hcd_dummy.controlTransfer,
+            .bulkOut = hcd_dummy.bulkOut,
+            .bulkIn = hcd_dummy.bulkIn,
+            .interruptOut = hcd_dummy.interruptOut,
+            .interruptIn = hcd_dummy.interruptIn,
+            .isoOut = hcd_dummy.isoOut,
+            .isoIn = hcd_dummy.isoIn,
+            .clearPipeHalt = hcd_dummy.clearPipeHalt,
+        },
+    });
+    const dev: EnumeratedDevice = .{ .address = 1, .speed = .full };
+    const zero_ep: desc.EndpointDesc = .{
+        .address = .{ .raw = 0x81 },
+        .attributes = 0x02,
+        .max_packet_size = 0,
+        .interval = 0,
+    };
+    try std.testing.expectError(error.InvalidArg, hs.openPipe(&dev, zero_ep));
+}

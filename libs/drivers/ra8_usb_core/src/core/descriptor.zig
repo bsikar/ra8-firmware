@@ -216,10 +216,12 @@ pub const EndpointDesc = struct {
         {
             return error.InvalidDescriptor;
         }
+        const mps = std.mem.readInt(u16, data[4..6], .little);
+        if ((mps & 0x07FF) == 0) return error.InvalidDescriptor;
         return .{
             .address = .{ .raw = data[2] },
             .attributes = data[3],
-            .max_packet_size = std.mem.readInt(u16, data[4..6], .little),
+            .max_packet_size = mps,
             .interval = data[6],
         };
     }
@@ -740,3 +742,11 @@ const ch9_desc_tests = struct {
         try std.testing.expectError(error.InvalidDescriptor, desc.parseHexMac("0211"));
     }
 };
+
+test "EndpointDesc.decode rejects wMaxPacketSize == 0" {
+    const bad = [_]u8{ 7, @backingInt(ch9.DescriptorType.endpoint), 0x81, 0x02, 0x00, 0x00, 0 };
+    try std.testing.expectError(error.InvalidDescriptor, EndpointDesc.decode(&bad));
+    // Non-zero upper transaction-opportunity bits with zero base packet size must also fail.
+    const bad_hs = [_]u8{ 7, @backingInt(ch9.DescriptorType.endpoint), 0x81, 0x01, 0x00, 0x08, 1 };
+    try std.testing.expectError(error.InvalidDescriptor, EndpointDesc.decode(&bad_hs));
+}

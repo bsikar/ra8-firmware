@@ -48,6 +48,7 @@ SECTIONS
     {
         g_ra8_ls_cpu1_data_start = .;
         *(.data*)
+        . = ALIGN(4);
         g_ra8_ls_cpu1_data_end   = .;
     } > SRAM_CPU1 AT > MRAM_CPU1
     g_ra8_ls_cpu1_data_load = LOADADDR(.data);
@@ -57,6 +58,7 @@ SECTIONS
         g_ra8_ls_cpu1_bss_start = .;
         *(.bss*)
         *(COMMON)
+        . = ALIGN(4);
         g_ra8_ls_cpu1_bss_end   = .;
     } > SRAM_CPU1
 

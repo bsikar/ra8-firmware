@@ -19,7 +19,19 @@ pub const PsaKeyUsage = u32;
 
 pub const psa_success: PsaStatus = 0;
 pub const psa_error_generic: PsaStatus = -132;
+pub const psa_error_not_permitted: PsaStatus = -133;
 pub const psa_error_not_supported: PsaStatus = -134;
+
+const psa_usage_encrypt: PsaKeyUsage = 0x0000_0100;
+const psa_usage_decrypt: PsaKeyUsage = 0x0000_0200;
+const psa_usage_sign_message: PsaKeyUsage = 0x0000_0400;
+const psa_usage_verify_message: PsaKeyUsage = 0x0000_0800;
+const psa_usage_sign_hash: PsaKeyUsage = 0x0000_1000;
+const psa_usage_verify_hash: PsaKeyUsage = 0x0000_2000;
+
+fn keyPolicyPermits(slot: *const KeySlot, alg: PsaAlgorithm, required_usage_mask: PsaKeyUsage) bool {
+    return slot.alg == alg and (slot.usage & required_usage_mask) != 0;
+}
 pub const psa_error_invalid_argument: PsaStatus = -135;
 pub const psa_error_insufficient_memory: PsaStatus = -141;
 pub const psa_error_hardware_failure: PsaStatus = -147;
@@ -278,6 +290,7 @@ pub fn fw_tls_sign_hash(
     if (alg != psa_alg_ecdsa_sha256) return psa_error_not_supported;
     const slot = findSlot(key) orelse return psa_error_invalid_argument;
     if (slot.key_type != psa_key_type_ecc_priv_r1 or slot.len != 32) return psa_error_invalid_argument;
+    if (!keyPolicyPermits(slot, alg, psa_usage_sign_hash | psa_usage_sign_message)) return psa_error_not_permitted;
     const h = hash_opt orelse return psa_error_invalid_argument;
     const sig = sig_opt orelse return psa_error_invalid_argument;
     const sig_len = sig_len_opt orelse return psa_error_invalid_argument;
@@ -301,6 +314,7 @@ pub fn fw_tls_verify_hash(
     if (alg != psa_alg_ecdsa_sha256) return psa_error_not_supported;
     const slot = findSlot(key) orelse return psa_error_invalid_argument;
     if (slot.key_type != psa_key_type_ecc_pub_r1) return psa_error_invalid_argument;
+    if (!keyPolicyPermits(slot, alg, psa_usage_verify_hash | psa_usage_verify_message)) return psa_error_not_permitted;
     const h = hash_opt orelse return psa_error_invalid_argument;
     const sig = sig_opt orelse return psa_error_invalid_argument;
     if (hash_len != 32 or sig_len != 64) return psa_error_invalid_signature;
@@ -329,6 +343,7 @@ pub fn fw_tls_aead_encrypt(
     if (alg != psa_alg_gcm) return psa_error_not_supported;
     const slot = findSlot(key) orelse return psa_error_invalid_argument;
     if (slot.key_type != psa_key_type_aes) return psa_error_invalid_argument;
+    if (!keyPolicyPermits(slot, alg, psa_usage_encrypt)) return psa_error_not_permitted;
     const nonce = nonce_opt orelse return psa_error_invalid_argument;
     const ct = ct_opt orelse return psa_error_invalid_argument;
     const ct_len = ct_len_opt orelse return psa_error_invalid_argument;
@@ -361,6 +376,7 @@ pub fn fw_tls_aead_decrypt(
     if (alg != psa_alg_gcm) return psa_error_not_supported;
     const slot = findSlot(key) orelse return psa_error_invalid_argument;
     if (slot.key_type != psa_key_type_aes) return psa_error_invalid_argument;
+    if (!keyPolicyPermits(slot, alg, psa_usage_decrypt)) return psa_error_not_permitted;
     const nonce = nonce_opt orelse return psa_error_invalid_argument;
     const ct = ct_opt orelse return psa_error_invalid_argument;
     const pt_len = pt_len_opt orelse return psa_error_invalid_argument;
@@ -734,5 +750,66 @@ const crypto_client_api_tests = struct {
         try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&r1));
         try std.testing.expectEqual(cc.psa_success, cc.fillRandomBytes(&r2));
         try std.testing.expect(!std.mem.eql(u8, &r1, &r2));
+    }
+
+    test "PSA key policy enforces usage flags and algorithm on sign, verify, and AEAD" {
+        try std.testing.expectEqual(@as(i32, 0), cc.fw_tls_crypto_init());
+        defer cc.fw_tls_crypto_deinit();
+
+        // 1. Encrypt-only AES-GCM key must fail decrypt with psa_error_not_permitted.
+        var aes_attr = cc.fw_tls_key_attributes_init();
+        cc.fw_tls_set_key_type(&aes_attr, cc.psa_key_type_aes);
+        cc.fw_tls_set_key_algorithm(&aes_attr, cc.psa_alg_gcm);
+        cc.fw_tls_set_key_usage_flags(&aes_attr, cc.usage_encrypt);
+        const aes_key: [16]u8 = @splat(0x44);
+        var enc_only_id: u32 = 0;
+        try std.testing.expectEqual(cc.psa_success, cc.fw_tls_key_import(&aes_attr, &aes_key, aes_key.len, &enc_only_id));
+        defer _ = cc.fw_tls_key_destroy(enc_only_id);
+
+        const nonce: [12]u8 = @splat(0x05);
+        const pt = "hello";
+        var ct: [32]u8 = undefined;
+        var ct_len: usize = 0;
+        try std.testing.expectEqual(
+            cc.psa_success,
+            cc.fw_tls_aead_encrypt(enc_only_id, cc.psa_alg_gcm, &nonce, nonce.len, null, 0, pt.ptr, pt.len, &ct, ct.len, &ct_len),
+        );
+        var dec_out: [32]u8 = undefined;
+        var dec_len: usize = 0;
+        try std.testing.expectEqual(
+            cc.psa_error_not_permitted,
+            cc.fw_tls_aead_decrypt(enc_only_id, cc.psa_alg_gcm, &nonce, nonce.len, null, 0, &ct, ct_len, &dec_out, dec_out.len, &dec_len),
+        );
+
+        // 2. Key with wrong algorithm policy fails encrypt with psa_error_not_permitted.
+        var wrong_alg_attr = cc.fw_tls_key_attributes_init();
+        cc.fw_tls_set_key_type(&wrong_alg_attr, cc.psa_key_type_aes);
+        cc.fw_tls_set_key_algorithm(&wrong_alg_attr, cc.psa_alg_sha256);
+        cc.fw_tls_set_key_usage_flags(&wrong_alg_attr, cc.usage_encrypt | cc.usage_decrypt);
+        var wrong_alg_id: u32 = 0;
+        try std.testing.expectEqual(cc.psa_success, cc.fw_tls_key_import(&wrong_alg_attr, &aes_key, aes_key.len, &wrong_alg_id));
+        defer _ = cc.fw_tls_key_destroy(wrong_alg_id);
+        try std.testing.expectEqual(
+            cc.psa_error_not_permitted,
+            cc.fw_tls_aead_encrypt(wrong_alg_id, cc.psa_alg_gcm, &nonce, nonce.len, null, 0, pt.ptr, pt.len, &ct, ct.len, &ct_len),
+        );
+
+        // 3. ECC private key without sign usage fails sign_hash with psa_error_not_permitted.
+        const kp = try std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(@splat(0x22));
+        var ecc_attr = cc.fw_tls_key_attributes_init();
+        cc.fw_tls_set_key_type(&ecc_attr, cc.psa_key_type_ecc_priv_r1);
+        cc.fw_tls_set_key_algorithm(&ecc_attr, cc.psa_alg_ecdsa_sha256);
+        cc.fw_tls_set_key_usage_flags(&ecc_attr, cc.usage_verify_hash);
+        const sk = kp.secret_key.toBytes();
+        var ecc_id: u32 = 0;
+        try std.testing.expectEqual(cc.psa_success, cc.fw_tls_key_import(&ecc_attr, &sk, sk.len, &ecc_id));
+        defer _ = cc.fw_tls_key_destroy(ecc_id);
+        const digest: [32]u8 = @splat(0x99);
+        var sig: [64]u8 = undefined;
+        var sig_len: usize = 0;
+        try std.testing.expectEqual(
+            cc.psa_error_not_permitted,
+            cc.fw_tls_sign_hash(ecc_id, cc.psa_alg_ecdsa_sha256, &digest, digest.len, &sig, sig.len, &sig_len),
+        );
     }
 };

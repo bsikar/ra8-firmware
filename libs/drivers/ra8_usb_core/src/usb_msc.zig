@@ -86,11 +86,18 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
     var blocks: u32 = be16(cbw[22..]);
     const last_lba: u64 = lun.ux_slave_class_storage_media_last_lba;
     if (blocks > 0) {
+        // Enforce strict capacity bounds even when `last_lba == 0` (single-block or empty media).
         if (@as(u64, lba) + @as(u64, blocks - 1) > std.math.maxInt(u32) or
-            (last_lba > 0 and (@as(u64, lba) > last_lba or @as(u64, blocks - 1) > last_lba - @as(u64, lba))))
+            @as(u64, lba) > last_lba or
+            @as(u64, blocks - 1) > last_lba - @as(u64, lba))
         {
             lun.ux_slave_class_storage_request_sense_status = 0x00052100; // ILLEGAL REQUEST / LBA out of range
             storage_state.ux_slave_class_storage_csw_status = csw_failed;
+            return;
+        }
+        const total_bytes: u64 = @as(u64, blocks) * @as(u64, blk_len);
+        if (total_bytes > storage_state.ux_slave_class_storage_host_length) {
+            storage_state.ux_slave_class_storage_csw_status = csw_phase_error;
             return;
         }
     }
@@ -146,12 +153,28 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
 }
 
 pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []u8) void {
-    if (cbw.len < cbw_len or cbw[0] != 'U' or cbw[1] != 'S' or cbw[2] != 'B' or cbw[3] != 'C') return;
+    // USB MSC BOT Â§6.2.1: CBW MUST be exactly 31 bytes with valid signature,
+    // zero reserved bits in bmCBWFlags/bCBWLUN/bCBWCBLength, and cb_len in 1..16.
+    if (cbw.len != cbw_len or cbw[0] != 'U' or cbw[1] != 'S' or cbw[2] != 'B' or cbw[3] != 'C') {
+        _ = dev.endpointStall(ep_in);
+        _ = dev.endpointStall(ep_out);
+        return;
+    }
+    const cbw_flags = cbw[12];
+    const cbw_lun_raw = cbw[13];
+    const cb_len_raw = cbw[14];
+    const cb_len: u8 = cb_len_raw & 0x1F;
+    if ((cbw_flags & 0x7F) != 0 or (cbw_lun_raw & 0xF0) != 0 or (cb_len_raw & 0xE0) != 0 or cb_len == 0 or cb_len > 16) {
+        _ = dev.endpointStall(ep_in);
+        _ = dev.endpointStall(ep_out);
+        return;
+    }
+
     storage_state.ux_slave_class_storage_scsi_tag = @as(u32, cbw[4]) | (@as(u32, cbw[5]) << 8) | (@as(u32, cbw[6]) << 16) | (@as(u32, cbw[7]) << 24);
     const host_len: usize = @as(u32, cbw[8]) | (@as(u32, cbw[9]) << 8) | (@as(u32, cbw[10]) << 16) | (@as(u32, cbw[11]) << 24);
     storage_state.ux_slave_class_storage_host_length = host_len;
-    storage_state.ux_slave_class_storage_cbw_flags = cbw[12];
-    const lun_idx: usize = cbw[13] & 0x0F;
+    storage_state.ux_slave_class_storage_cbw_flags = cbw_flags;
+    const lun_idx: usize = cbw_lun_raw & 0x0F;
     storage_state.ux_slave_class_storage_cbw_lun = @truncate(lun_idx);
     storage_state.ux_slave_class_storage_csw_residue = host_len;
     storage_state.ux_slave_class_storage_csw_status = csw_passed;
@@ -162,8 +185,28 @@ pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []
         return;
     }
 
+    const dir_in = (cbw_flags & 0x80) != 0;
     const lun = &storage_state.ux_slave_class_storage_lun[lun_idx];
     const opcode = cbw[15];
+
+    // Enforce command-specific minimum CDB length and data transfer direction.
+    const dir_or_len_bad: bool = switch (opcode) {
+        0x12, 0x03, 0x1A => cb_len < 6 or (host_len > 0 and !dir_in),
+        0x25, 0x23 => cb_len < 10 or (host_len > 0 and !dir_in),
+        0x28 => cb_len < 10 or (host_len > 0 and !dir_in),
+        0x2A => cb_len < 10 or (host_len > 0 and dir_in),
+        0x1E, 0x1B => cb_len < 6,
+        else => false,
+    };
+    if (dir_or_len_bad) {
+        storage_state.ux_slave_class_storage_csw_status = csw_phase_error;
+        if (host_len > 0) {
+            if (dir_in) _ = dev.endpointStall(ep_in) else _ = dev.endpointStall(ep_out);
+        }
+        sendCsw(ep_in);
+        return;
+    }
+
     switch (opcode) {
         0x12 => { // INQUIRY
             ep_in.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_data_pointer = &data_buf;
@@ -254,7 +297,8 @@ fn storageThreadEntry(_: usize) void {
             continue;
         };
         if (recvBulkOut(ep_out, cbw_buf[0..cbw_len]) == t.UX_SUCCESS) {
-            processCbw(ep_in, ep_out, &cbw_buf);
+            const actual = ep_out.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_actual_length;
+            processCbw(ep_in, ep_out, cbw_buf[0..@min(actual, cbw_buf.len)]);
         }
     }
 }
@@ -335,4 +379,67 @@ pub fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) u32 {
         },
         else => return t.UX_SUCCESS,
     }
+}
+
+test "usb_msc processCbw enforces exact 31-byte CBW, valid cb_len, direction flags, and last_lba==0 bounds" {
+    resetState();
+    storage_state.ux_slave_class_storage_number_lun = 1;
+    storage_state.ux_slave_class_storage_lun[0].ux_slave_class_storage_media_block_length = 512;
+    storage_state.ux_slave_class_storage_lun[0].ux_slave_class_storage_media_last_lba = 0;
+
+    var ep_in: t.UxSlaveEndpoint = .{};
+    var ep_out: t.UxSlaveEndpoint = .{};
+
+    // 1. Short CBW (< 31 bytes) must be rejected without touching scsi_tag.
+    var short_cbw: [20]u8 = @splat(0);
+    @memcpy(short_cbw[0..4], "USBC");
+    short_cbw[4] = 0xAA;
+    storage_state.ux_slave_class_storage_scsi_tag = 0x1234;
+    processCbw(&ep_in, &ep_out, &short_cbw);
+    try std.testing.expectEqual(@as(usize, 0x1234), storage_state.ux_slave_class_storage_scsi_tag);
+
+    // 2. Invalid cb_len == 0 or cb_len > 16 must be rejected.
+    var bad_len_cbw: [31]u8 = @splat(0);
+    @memcpy(bad_len_cbw[0..4], "USBC");
+    bad_len_cbw[4] = 0x55;
+    bad_len_cbw[14] = 0; // cb_len == 0
+    processCbw(&ep_in, &ep_out, &bad_len_cbw);
+    try std.testing.expectEqual(@as(usize, 0x1234), storage_state.ux_slave_class_storage_scsi_tag);
+
+    bad_len_cbw[14] = 17; // cb_len == 17 > 16
+    processCbw(&ep_in, &ep_out, &bad_len_cbw);
+    try std.testing.expectEqual(@as(usize, 0x1234), storage_state.ux_slave_class_storage_scsi_tag);
+
+    // 3. Reserved bmCBWFlags bit must be rejected.
+    var bad_flags_cbw: [31]u8 = @splat(0);
+    @memcpy(bad_flags_cbw[0..4], "USBC");
+    bad_flags_cbw[12] = 0x01; // reserved bit set
+    bad_flags_cbw[14] = 10;
+    processCbw(&ep_in, &ep_out, &bad_flags_cbw);
+    try std.testing.expectEqual(@as(usize, 0x1234), storage_state.ux_slave_class_storage_scsi_tag);
+
+    // 4. READ(10) with OUT direction flag fails with phase error.
+    var bad_dir_cbw: [31]u8 = @splat(0);
+    @memcpy(bad_dir_cbw[0..4], "USBC");
+    bad_dir_cbw[4] = 0x01;
+    putLe32(bad_dir_cbw[8..], 512);
+    bad_dir_cbw[12] = 0x00; // OUT, invalid for READ(10)
+    bad_dir_cbw[14] = 10;
+    bad_dir_cbw[15] = 0x28; // READ(10)
+    processCbw(&ep_in, &ep_out, &bad_dir_cbw);
+    try std.testing.expectEqual(csw_phase_error, storage_state.ux_slave_class_storage_csw_status);
+
+    // 5. READ(10) to LBA 1 when last_lba == 0 MUST fail with LBA out of range (not bypass check).
+    var oob_cbw: [31]u8 = @splat(0);
+    @memcpy(oob_cbw[0..4], "USBC");
+    oob_cbw[4] = 0x02;
+    putLe32(oob_cbw[8..], 512);
+    oob_cbw[12] = 0x80; // IN
+    oob_cbw[14] = 10;
+    oob_cbw[15] = 0x28; // READ(10)
+    putBe32(oob_cbw[17..], 1); // LBA 1 > last_lba 0
+    oob_cbw[23] = 1; // 1 block
+    processCbw(&ep_in, &ep_out, &oob_cbw);
+    try std.testing.expectEqual(csw_failed, storage_state.ux_slave_class_storage_csw_status);
+    try std.testing.expectEqual(@as(usize, 0x00052100), storage_state.ux_slave_class_storage_lun[0].ux_slave_class_storage_request_sense_status);
 }

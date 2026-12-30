@@ -169,6 +169,7 @@ pub const HostMsc = struct {
 
         // Data phase (split into max-packet-sized transactions for portable HCDs).
         if (is_in) {
+            if (self.pipe_in.max_packet_size == 0) return error.InvalidArg;
             var offset: usize = 0;
             while (offset < data_in.len) {
                 const n = host.hcd.bulkIn(self.pipe_in, data_in[offset..]) catch |err| switch (err) {
@@ -183,6 +184,7 @@ pub const HostMsc = struct {
                 if (n == 0 or (n % self.pipe_in.max_packet_size) != 0) break;
             }
         } else if (data_out.len > 0) {
+            if (self.pipe_out.max_packet_size == 0) return error.InvalidArg;
             var offset: usize = 0;
             while (offset < data_out.len) {
                 const chunk = @min(data_out.len - offset, @as(usize, self.pipe_out.max_packet_size));
@@ -194,6 +196,7 @@ pub const HostMsc = struct {
                     },
                     else => return err,
                 };
+                if (n == 0) return error.IoError;
                 offset += n;
             }
         }

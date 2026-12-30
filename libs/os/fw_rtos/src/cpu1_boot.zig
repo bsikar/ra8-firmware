@@ -108,21 +108,50 @@ fn exportPtr(comptime h: anytype) @TypeOf(if (@typeInfo(@TypeOf(h)) == .@"fn") &
     return if (@typeInfo(@TypeOf(h)) == .@"fn") &h else h;
 }
 
+/// Copy `byte_len` bytes of `.data` from `src` to `dst`, using 32-bit word
+/// transfers while aligned and safely copying any 1..3 trailing bytes.
+pub fn copyDataBytes(dst: [*]volatile u8, src: [*]const volatile u8, byte_len: usize) void {
+    var offset: usize = 0;
+    if ((@intFromPtr(dst) & 3) == 0 and (@intFromPtr(src) & 3) == 0) {
+        const dst_words: [*]volatile u32 = @ptrCast(@alignCast(dst));
+        const src_words: [*]const volatile u32 = @ptrCast(@alignCast(src));
+        const word_count = byte_len / 4;
+        for (0..word_count) |i| dst_words[i] = src_words[i];
+        offset = word_count * 4;
+    }
+    while (offset < byte_len) : (offset += 1) {
+        dst[offset] = src[offset];
+    }
+}
+
+/// Zero `byte_len` bytes of `.bss` at `dst`, using 32-bit word stores while
+/// aligned and safely zeroing any 1..3 trailing bytes.
+pub fn zeroBssBytes(dst: [*]volatile u8, byte_len: usize) void {
+    var offset: usize = 0;
+    if ((@intFromPtr(dst) & 3) == 0) {
+        const dst_words: [*]volatile u32 = @ptrCast(@alignCast(dst));
+        const word_count = byte_len / 4;
+        for (0..word_count) |i| dst_words[i] = 0;
+        offset = word_count * 4;
+    }
+    while (offset < byte_len) : (offset += 1) {
+        dst[offset] = 0;
+    }
+}
+
 fn initMemory() void {
-    const data: [*]volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_data_start));
-    const load: [*]const volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_data_load));
-    const data_start_addr = @intFromPtr(data);
+    const data_start_addr = @intFromPtr(&g_ra8_ls_cpu1_data_start);
     const data_end_addr = @intFromPtr(&g_ra8_ls_cpu1_data_end);
     if (data_end_addr > data_start_addr) {
-        const data_words = (data_end_addr - data_start_addr) / 4;
-        for (0..data_words) |i| data[i] = load[i];
+        const dst: [*]volatile u8 = @ptrCast(&g_ra8_ls_cpu1_data_start);
+        const src: [*]const volatile u8 = @ptrCast(&g_ra8_ls_cpu1_data_load);
+        copyDataBytes(dst, src, data_end_addr - data_start_addr);
     }
-    const bss: [*]volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_bss_start));
-    const bss_start_addr = @intFromPtr(bss);
+    const bss_start_addr = @intFromPtr(&g_ra8_ls_cpu1_bss_start);
     const bss_end_addr = @intFromPtr(&g_ra8_ls_cpu1_bss_end);
     if (bss_end_addr > bss_start_addr) {
-        const bss_words = (bss_end_addr - bss_start_addr) / 4;
-        for (0..bss_words) |i| bss[i] = 0;
+        const dst: [*]volatile u8 = @ptrCast(&g_ra8_ls_cpu1_bss_start);
+        zeroBssBytes(dst, bss_end_addr - bss_start_addr);
     }
 }
 
@@ -266,4 +295,21 @@ pub fn exportWeakHandlersWith(comptime handlers: anytype) void {
         }
     };
     _ = Emitter;
+}
+
+test "cpu1_boot copyDataBytes and zeroBssBytes handle unaligned tail bytes without truncation" {
+    const std = @import("std");
+    const lengths = [_]usize{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+    for (lengths) |len| {
+        var src align(4) = [_]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC };
+        var dst: [12]u8 align(4) = @splat(0xEE);
+        copyDataBytes(&dst, &src, len);
+        try std.testing.expectEqualSlices(u8, src[0..len], dst[0..len]);
+        for (dst[len..]) |b| try std.testing.expectEqual(@as(u8, 0xEE), b);
+
+        var bss: [12]u8 align(4) = @splat(0xDD);
+        zeroBssBytes(&bss, len);
+        for (bss[0..len]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+        for (bss[len..]) |b| try std.testing.expectEqual(@as(u8, 0xDD), b);
+    }
 }

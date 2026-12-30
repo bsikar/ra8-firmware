@@ -308,6 +308,7 @@ fn bindSessionPointers(state: *SlotState, session: *const cfg.Session) zclient.T
 
 pub fn handshake(state: *SlotState, session: *const cfg.Session) u16 {
     if (!state.active) return Err.invalid_arg;
+    if (state.client.state == .connected) return Err.ok;
     const tr = bindSessionPointers(state, session);
     if (state.client.state == .init) {
         state.client.startHandshake(tr) catch |err| switch (err) {

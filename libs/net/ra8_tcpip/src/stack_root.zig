@@ -388,8 +388,55 @@ const fuzz_tests = struct {
         @memcpy(ra_pkt[56..72], &dns6.bytes);
         const csum = net.checksum.pseudoHeaderChecksumV6(router_ll.bytes, dst_all.bytes, net.ipv6.next_icmpv6, &ra_pkt);
         std.mem.writeInt(u16, ra_pkt[2..4], csum, .big);
-        _ = try slaac.handleIcmpv6(router_ll, dst_all, &ra_pkt, &reply_buf, 100);
+        _ = try slaac.handleIcmpv6(router_ll, dst_all, icmpv6_ndp.ndp_hop_limit, &ra_pkt, &reply_buf, 100);
         try testing.expect(slaac.global_addr == null);
         try testing.expect(slaac.rdnss_server == null);
     }
 };
+
+test "Stack drops IPv6 frames when ipv6_enabled is false and does not populate neighbor cache before validation" {
+    const std_mod = @import("std");
+    const t = std_mod.testing;
+    var s = stack.Stack.init(.{
+        .mac = types.MacAddr.init(.{ 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0x01 }),
+        .ip = types.Ipv4Addr.init(192, 168, 1, 10),
+    });
+    // ipv6_enabled defaults to false.
+    const attacker_mac = types.MacAddr.init(.{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 });
+    const src_ip = try ipv6.Ipv6Addr.parse("fe80::99");
+    const dst_ip = ipv6.Ipv6Addr.all_nodes_link_local;
+    var ra_icmp: [16]u8 = @splat(0);
+    ra_icmp[0] = icmpv6_ndp.type_router_advertisement;
+    std_mod.mem.writeInt(u16, ra_icmp[6..8], 1800, .big);
+    const csum = checksum.pseudoHeaderChecksumV6(src_ip.bytes, dst_ip.bytes, ipv6.next_icmpv6, &ra_icmp);
+    std_mod.mem.writeInt(u16, ra_icmp[2..4], csum, .big);
+
+    var v6_pkt: [128]u8 = undefined;
+    const v6_len = try ipv6.encode(&v6_pkt, .{
+        .next_header = ipv6.next_icmpv6,
+        .hop_limit = 255,
+        .src = src_ip,
+        .dst = dst_ip,
+    }, &ra_icmp);
+    var frame: [256]u8 = undefined;
+    const frame_len = try eth_arp.encodeEthFrame(&frame, .{ .dst = dst_ip.multicastMac(), .src = attacker_mac, .ethertype = .ipv6 }, v6_pkt[0..v6_len]);
+
+    s.injectFrame(frame[0..frame_len], 100);
+    try t.expectEqual(@as(u64, 0), s.stats.ipv6_rx);
+    try t.expect(s.slaac.default_router == null);
+    try t.expect(s.slaac.neighbors.lookup(src_ip, 100) == null);
+
+    // Now enable IPv6 and inject an off-link (hop_limit=64) RA: must be rejected and NOT poison neighbor cache.
+    s.enableIpv6();
+    const bad_v6_len = try ipv6.encode(&v6_pkt, .{
+        .next_header = ipv6.next_icmpv6,
+        .hop_limit = 64,
+        .src = src_ip,
+        .dst = dst_ip,
+    }, &ra_icmp);
+    const bad_frame_len = try eth_arp.encodeEthFrame(&frame, .{ .dst = dst_ip.multicastMac(), .src = attacker_mac, .ethertype = .ipv6 }, v6_pkt[0..bad_v6_len]);
+    s.injectFrame(frame[0..bad_frame_len], 200);
+    try t.expectEqual(@as(u64, 1), s.stats.ipv6_rx);
+    try t.expect(s.slaac.default_router == null);
+    try t.expect(s.slaac.neighbors.lookup(src_ip, 200) == null);
+}

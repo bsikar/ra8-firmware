@@ -212,6 +212,7 @@ pub const HostCdcEcm = struct {
     pub fn sendFrame(self: *const HostCdcEcm, host: *HostStack, frame: []const u8) UsbError!void {
         if (frame.len == 0 or frame.len > self.max_segment_size) return error.InvalidArg;
         const mps: usize = self.pipe_bulk_out.max_packet_size;
+        if (mps == 0) return error.InvalidArg;
         var offset: usize = 0;
         while (offset < frame.len) {
             const chunk = @min(frame.len - offset, mps);
@@ -226,6 +227,7 @@ pub const HostCdcEcm = struct {
     /// Receive one Ethernet frame over Bulk IN (terminates on short packet or ZLP).
     pub fn recvFrame(self: *const HostCdcEcm, host: *HostStack, out: []u8) UsbError!usize {
         const mps: usize = self.pipe_bulk_in.max_packet_size;
+        if (mps == 0) return error.InvalidArg;
         var total: usize = 0;
         while (total < out.len) {
             const cap = @min(out.len - total, mps);

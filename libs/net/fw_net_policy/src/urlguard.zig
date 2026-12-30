@@ -28,9 +28,9 @@ pub fn addrFetchable(class: AddrClass, allow_private: bool) bool {
     return policy.fetchable(class, allow_private);
 }
 
-/// Whether an integer class value may be fetched; unrecognized values ride `allow_private`.
+/// Whether an integer class value may be fetched; unrecognized values fail closed.
 pub fn addrFetchableRaw(cls: u8, allow_private: bool) bool {
-    const class = std.enums.fromInt(AddrClass, cls) orelse return allow_private;
+    const class = std.enums.fromInt(AddrClass, cls) orelse return false;
     return policy.fetchable(class, allow_private);
 }
 
@@ -63,7 +63,7 @@ test "urlguard pure-Zig guards capacities, schemes, and classification" {
     try testing.expect(!addrFetchable(.private, false));
     try testing.expect(addrFetchable(.private, true));
     try testing.expect(!addrFetchableRaw(255, false));
-    try testing.expect(addrFetchableRaw(255, true));
+    try testing.expect(!addrFetchableRaw(255, true));
     try testing.expect(sizeExceeds(10, 5, 14));
     try testing.expect(!sizeExceeds(10, 4, 14));
 
@@ -75,4 +75,25 @@ test "urlguard pure-Zig guards capacities, schemes, and classification" {
     try testing.expectEqual(err.invalid_arg, copyPath("https://example.test/a", buf[0..0]));
     try testing.expectEqual(err.ok, copyPath("https://example.test/book/ch1?q=1#top", &buf));
     try testing.expectEqualStrings("/book/ch1", std.mem.sliceTo(&buf, 0));
+}
+
+test "urlguard hardens special-use IPv6, embedded NUL, double-@ userinfo, backslash, and CRLF" {
+    const testing = std.testing;
+    // Special-use IPv6 classifications (IPv4-compatible, NAT64, 6to4, Teredo, site-local).
+    try testing.expectEqual(AddrClass.loopback, classifyIp("::127.0.0.1"));
+    try testing.expectEqual(AddrClass.loopback, classifyIp("64:ff9b::127.0.0.1"));
+    try testing.expectEqual(AddrClass.private, classifyIp("64:ff9b::10.0.0.1"));
+    try testing.expectEqual(AddrClass.loopback, classifyIp("2002:7f00:0001::1"));
+    try testing.expectEqual(AddrClass.unknown, classifyIp("2001:0000::1"));
+    try testing.expectEqual(AddrClass.private, classifyIp("fec0::1"));
+    // Embedded NUL in IPv6 literal must fail parse -> .unknown.
+    try testing.expectEqual(AddrClass.unknown, classifyIp("2606:2800::1\x00junk"));
+
+    // Authority splits on last @ and rejects backslash/CRLF/CTLs.
+    var buf: [64]u8 = @splat(0);
+    try testing.expectEqual(err.ok, copyHost("https://a@evil.example@real.example/p", &buf));
+    try testing.expectEqualStrings("real.example", std.mem.sliceTo(&buf, 0));
+    try testing.expectEqual(err.invalid_arg, copyHost("https://evil.example\\@real.example/", &buf));
+    try testing.expectEqual(err.invalid_arg, copyHost("https://example.com\r\nX-Inj: 1/", &buf));
+    try testing.expectEqual(err.invalid_arg, copyPath("https://example.com/ok\r\nInjected", &buf));
 }

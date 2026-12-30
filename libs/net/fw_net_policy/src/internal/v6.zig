@@ -53,6 +53,10 @@ const Step = enum { done, more, bad };
 
 /// Parse an IPv6 literal spanning the whole of `text`.
 pub fn parse(text: []const u8) ?[limits.v6_bytes]u8 {
+    // Reject embedded NUL bytes rather than truncating at the first NUL.
+    for (text) |ch| {
+        if (ch == 0) return null;
+    }
     var st = Parse{};
     var at: usize = 0;
 
@@ -95,8 +99,26 @@ pub fn classify(b: [limits.v6_bytes]u8) AddrClass {
     }
     if (isLoopback(b)) return .loopback;
     if (isUnspecified(b)) return .unknown;
+    // Deprecated IPv4-compatible IPv6 (::/96, e.g. ::127.0.0.1) embeds IPv4 in bytes 12..16.
+    if (isV4Compatible(b)) {
+        return v4.classify(b[12..16].*);
+    }
+    // RFC 6052 Well-Known NAT64 prefix (64:ff9b::/96) embeds IPv4 in bytes 12..16.
+    if (isNat64WellKnown(b)) {
+        return v4.classify(b[12..16].*);
+    }
+    // RFC 3056 6to4 (2002::/16) embeds IPv4 in bytes 2..6.
+    if (b[0] == 0x20 and b[1] == 0x02) {
+        return v4.classify(b[2..6].*);
+    }
+    // RFC 4380 Teredo (2001:0000::/32) is non-public tunneling space.
+    if (b[0] == 0x20 and b[1] == 0x01 and b[2] == 0x00 and b[3] == 0x00) {
+        return .unknown;
+    }
     if (b[0] == prefix.byte_ff) return .unknown; // multicast
     if (b[0] == prefix.ll_lead and (b[1] & prefix.ll_mask) == prefix.ll_value) return .linklocal;
+    // Deprecated site-local (fec0::/10, RFC 3879).
+    if (b[0] == 0xfe and (b[1] & 0xc0) == 0xc0) return .private;
     if ((b[0] & prefix.ula_mask) == prefix.ula_value) return .private;
     return .public;
 }
@@ -173,6 +195,21 @@ fn finish(st: *const Parse) ?[limits.v6_bytes]u8 {
         out[(g * 2) + 1] = @intCast(st.tail[i] & 0xFF);
     }
     return out;
+}
+
+fn isV4Compatible(b: [limits.v6_bytes]u8) bool {
+    for (0..12) |i| {
+        if (b[i] != 0) return false;
+    }
+    return true;
+}
+
+fn isNat64WellKnown(b: [limits.v6_bytes]u8) bool {
+    if (b[0] != 0x00 or b[1] != 0x64 or b[2] != 0xff or b[3] != 0x9b) return false;
+    for (4..12) |i| {
+        if (b[i] != 0) return false;
+    }
+    return true;
 }
 
 fn isV4Mapped(b: [limits.v6_bytes]u8) bool {

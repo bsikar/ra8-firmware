@@ -288,7 +288,13 @@ pub const Stack = struct {
         switch (eth.header.ethertype) {
             .arp => self.handleArpFrame(eth.payload, now_ms),
             .ipv4 => self.handleIpv4Frame(eth.header.src, eth.payload, now_ms),
-            .ipv6 => self.handleIpv6Frame(eth.header.src, eth.payload, now_ms),
+            .ipv6 => {
+                if (self.ipv6_enabled) {
+                    self.handleIpv6Frame(eth.header.src, eth.payload, now_ms);
+                } else {
+                    self.stats.rx_dropped_unhandled += 1;
+                }
+            },
             else => self.stats.rx_dropped_unhandled += 1,
         }
     }
@@ -533,7 +539,9 @@ pub const Stack = struct {
             return;
         }
 
-        if (dgram.header.dst_port == dns_client_port and dgram.header.src_port == dns.dns_port) {
+        if (dgram.header.dst_port == dns_client_port and dgram.header.src_port == dns.dns_port and
+            !self.config.dns_server.isUnspecified() and src_ip.eql(self.config.dns_server))
+        {
             const handled = self.dns_resolver.handleResponse(dgram.payload, now_ms) catch {
                 self.stats.rx_dropped_malformed += 1;
                 return;
@@ -546,6 +554,8 @@ pub const Stack = struct {
     }
 
     fn handleIpv6Frame(self: *Stack, src_mac: types.MacAddr, payload: []const u8, now_ms: u64) void {
+        _ = src_mac;
+        if (!self.ipv6_enabled) return;
         const pkt = ipv6.parse(payload) catch |err| {
             if (err == error.FragmentedPacket) {
                 self.stats.rx_dropped_fragmented += 1;
@@ -555,9 +565,6 @@ pub const Stack = struct {
             return;
         };
         self.stats.ipv6_rx += 1;
-        if (!pkt.header.src.isUnspecified() and !pkt.header.src.isMulticast()) {
-            self.slaac.neighbors.insertOrUpdate(pkt.header.src, src_mac, false, now_ms);
-        }
         if (!pkt.header.dst.isMulticast() and !self.slaac.hasAddress(pkt.header.dst)) return;
 
         switch (pkt.upper_proto) {
@@ -566,6 +573,7 @@ pub const Stack = struct {
                 const reply = self.slaac.handleIcmpv6(
                     pkt.header.src,
                     pkt.header.dst,
+                    pkt.header.hop_limit,
                     pkt.payload,
                     &self.scratch_app,
                     now_ms,

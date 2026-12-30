@@ -623,15 +623,84 @@ pub const DnsResolver = struct {
         slot.done = false;
     }
 
+    /// Maximum TTL cached from any DNS response (24 hours) to prevent cache pinning.
+    pub const max_cache_ttl_s: u32 = 86_400;
+
+    fn responseMatchesQuestion(packet: []const u8, expected_name: []const u8, expected_qtype: QType) bool {
+        if (packet.len < header_len) return false;
+        const qdcount = std.mem.readInt(u16, packet[4..6], .big);
+        if (qdcount != 1) return false;
+        var qname_buf: [max_name_len]u8 = undefined;
+        const dec = decodeName(packet, header_len, &qname_buf) catch return false;
+        if (dec.next_offset + 4 > packet.len) return false;
+        const qtype = std.mem.readInt(u16, packet[dec.next_offset..][0..2], .big);
+        const qclass = std.mem.readInt(u16, packet[dec.next_offset + 2 ..][0..2], .big);
+        if (qtype != @backingInt(expected_qtype) or qclass != class_in) return false;
+        return asciiEqlIgnoreCase(qname_buf[0..dec.name_len], expected_name);
+    }
+
+    fn verifyAnswerOwners(packet: []const u8, expected_name: []const u8, expected_qtype: QType) bool {
+        if (packet.len < header_len) return false;
+        const qdcount = std.mem.readInt(u16, packet[4..6], .big);
+        const ancount = std.mem.readInt(u16, packet[6..8], .big);
+        var pos: usize = header_len;
+        if (qdcount != 1) return false;
+        const qdec = decodeName(packet, pos, null) catch return false;
+        pos = qdec.next_offset + 4;
+        if (pos > packet.len) return false;
+
+        var target_buf: [max_name_len]u8 = undefined;
+        if (expected_name.len > target_buf.len) return false;
+        @memcpy(target_buf[0..expected_name.len], expected_name);
+        var target_len: usize = expected_name.len;
+
+        var matched_answer = false;
+        const max_answers = @min(@as(usize, ancount), 64);
+        for (0..max_answers) |_| {
+            if (pos >= packet.len) return false;
+            var owner_buf: [max_name_len]u8 = undefined;
+            const odec = decodeName(packet, pos, &owner_buf) catch return false;
+            pos = odec.next_offset;
+            if (pos + 10 > packet.len) return false;
+            const rtype = std.mem.readInt(u16, packet[pos..][0..2], .big);
+            const rclass = std.mem.readInt(u16, packet[pos + 2 ..][0..2], .big);
+            const rdlength = std.mem.readInt(u16, packet[pos + 8 ..][0..2], .big);
+            pos += 10;
+            if (pos + rdlength > packet.len) return false;
+
+            const owner = owner_buf[0..odec.name_len];
+            if (rclass == class_in and asciiEqlIgnoreCase(owner, target_buf[0..target_len])) {
+                if (rtype == @backingInt(QType.cname)) {
+                    var cname_buf: [max_name_len]u8 = undefined;
+                    const cdec = decodeName(packet, pos, &cname_buf) catch return false;
+                    if (cdec.next_offset != pos + rdlength) return false;
+                    @memcpy(target_buf[0..cdec.name_len], cname_buf[0..cdec.name_len]);
+                    target_len = cdec.name_len;
+                } else if (rtype == @backingInt(expected_qtype)) {
+                    matched_answer = true;
+                }
+            }
+            pos += rdlength;
+        }
+        return matched_answer;
+    }
+
     pub fn handleResponse(self: *DnsResolver, payload: []const u8, now_ms: u64) types.Error!bool {
         if (payload.len < header_len) return error.MalformedPacket;
         const resp_id = std.mem.readInt(u16, payload[0..2], .big);
 
         for (&self.pending) |*slot| {
             if (!slot.active or slot.done or slot.id != resp_id) continue;
+            const qname = slot.name[0..slot.name_len];
+            // RFC 5452: reject responses whose question section does not match the pending query.
+            if (!responseMatchesQuestion(payload, qname, slot.qtype)) continue;
+
             if (slot.qtype == .aaaa) {
                 var addrs6: [4]ipv6.Ipv6Addr = undefined;
                 const parsed = try parseResponseV6(payload, resp_id, &addrs6);
+                if (parsed.rcode == 0 and parsed.addr_count > 0 and !verifyAnswerOwners(payload, qname, .aaaa)) {
+                    continue;
+                }
                 slot.done = true;
                 if (parsed.rcode != 0 or parsed.addr_count == 0) {
                     slot.err = error.NoAnswer;
@@ -639,13 +708,17 @@ pub const DnsResolver = struct {
                 }
                 slot.result_ip6 = addrs6[0];
                 if (parsed.min_ttl_s > 0) {
-                    const ttl_ms: u64 = @as(u64, parsed.min_ttl_s) * 1_000;
-                    self.insertCacheV6(slot.name[0..slot.name_len], addrs6[0], now_ms +| ttl_ms);
+                    const capped_ttl_s = @min(parsed.min_ttl_s, max_cache_ttl_s);
+                    const ttl_ms: u64 = @as(u64, capped_ttl_s) * 1_000;
+                    self.insertCacheV6(qname, addrs6[0], now_ms +| ttl_ms);
                 }
                 return true;
             }
             var addrs: [4]types.Ipv4Addr = undefined;
             const parsed = try parseResponse(payload, resp_id, &addrs);
+            if (parsed.rcode == 0 and parsed.addr_count > 0 and !verifyAnswerOwners(payload, qname, .a)) {
+                continue;
+            }
             slot.done = true;
             if (parsed.rcode != 0 or parsed.addr_count == 0) {
                 slot.err = error.NoAnswer;
@@ -653,8 +726,9 @@ pub const DnsResolver = struct {
             }
             slot.result_ip = addrs[0];
             if (parsed.min_ttl_s > 0) {
-                const ttl_ms: u64 = @as(u64, parsed.min_ttl_s) * 1_000;
-                self.insertCache(slot.name[0..slot.name_len], addrs[0], now_ms +| ttl_ms);
+                const capped_ttl_s = @min(parsed.min_ttl_s, max_cache_ttl_s);
+                const ttl_ms: u64 = @as(u64, capped_ttl_s) * 1_000;
+                self.insertCache(qname, addrs[0], now_ms +| ttl_ms);
             }
             return true;
         }
@@ -823,4 +897,36 @@ test "DNS TXID uses CSPRNG / SipHash hook instead of sequential 0x1000++" {
     try testing.expect(ent.calls >= 2);
     try testing.expect(qe.id != 0);
     try resolver.releaseQuery(qe);
+}
+
+test "DNS handleResponse rejects mismatched QNAME/QTYPE/owner and caps cached TTL" {
+    var resolver = DnsResolver.init(0x7700);
+    const q = try resolver.startQuery("api.example.org", 100);
+    var qbuf: [256]u8 = undefined;
+    _ = try resolver.poll(&qbuf, 100);
+
+    // 1. Response with matching TXID but wrong QNAME must be ignored (slot stays pending).
+    var bad_buf: [256]u8 = undefined;
+    const bad_len = try buildResponseA(&bad_buf, q.id, "evil.example.org", types.Ipv4Addr.init(1, 2, 3, 4), 300);
+    try testing.expect(!(try resolver.handleResponse(bad_buf[0..bad_len], 120)));
+    switch (try resolver.queryStatus(q)) {
+        .pending => {},
+        else => return error.TestUnexpectedResult,
+    }
+
+    // 2. Matching response with excessive TTL (u32 max) is accepted and TTL is capped at max_cache_ttl_s.
+    var good_buf: [256]u8 = undefined;
+    const want_ip = types.Ipv4Addr.init(93, 184, 216, 34);
+    const good_len = try buildResponseA(&good_buf, q.id, "api.example.org", want_ip, std.math.maxInt(u32));
+    try testing.expect(try resolver.handleResponse(good_buf[0..good_len], 1000));
+    switch (try resolver.queryStatus(q)) {
+        .resolved => |ip| try testing.expect(ip.eql(want_ip)),
+        else => return error.TestUnexpectedResult,
+    }
+    try resolver.releaseQuery(q);
+
+    // Cache hit at t = 1000 + max_cache_ttl_s*1000 - 1, expired at t = 1000 + max_cache_ttl_s*1000 + 1.
+    const cap_ms: u64 = @as(u64, DnsResolver.max_cache_ttl_s) * 1_000;
+    try testing.expect(resolver.lookupCache("api.example.org", 1000 + cap_ms - 1) != null);
+    try testing.expect(resolver.lookupCache("api.example.org", 1000 + cap_ms + 1) == null);
 }

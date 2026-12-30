@@ -102,6 +102,84 @@ pub const LoaderError = error{
     ThreadCreateFailed,
 };
 
+/// Architectural Armv8-M SCB cache-maintenance register addresses for I/D-cache
+/// coherence when loading executable module code into write-back cached RAM.
+const scb_ccr: usize = 0xE000_ED14;
+const scb_ctr: usize = 0xE000_ED7C;
+const scb_iciallu: usize = 0xE000_EF50;
+const scb_dccmvac: usize = 0xE000_EF68;
+const ccr_dc_mask: u32 = 1 << 16;
+const ccr_ic_mask: u32 = 1 << 17;
+const default_dcache_line_bytes: usize = 32;
+
+/// Optional cache-coherence hooks for host verification or board-specific overrides.
+pub const CodeCacheOps = struct {
+    clean_dcache_range: *const fn (addr: usize, len: usize) void,
+    invalidate_icache_all: *const fn () void,
+    barrier: *const fn () void,
+};
+
+var s_code_cache_ops: ?CodeCacheOps = null;
+
+/// Install or clear cache-coherence hooks used by `syncCodeCache`.
+pub fn setCodeCacheOps(ops: ?CodeCacheOps) void {
+    s_code_cache_ops = ops;
+}
+
+inline fn readScbReg32(addr: usize) u32 {
+    const ptr: *const volatile u32 = @ptrFromInt(addr);
+    return ptr.*;
+}
+
+inline fn writeScbReg32(addr: usize, val: u32) void {
+    const ptr: *volatile u32 = @ptrFromInt(addr);
+    ptr.* = val;
+}
+
+fn dcacheLineBytes() usize {
+    if (comptime cfg_mod.is_armv8m_target) {
+        const dmin: u5 = @intCast((readScbReg32(scb_ctr) >> 16) & 0xF);
+        const bytes: usize = @as(usize, 4) << dmin;
+        return if (bytes >= 4) bytes else default_dcache_line_bytes;
+    }
+    return default_dcache_line_bytes;
+}
+
+/// Clean D-cache over `[code_addr, code_addr + code_size)`, invalidate the
+/// I-cache (`ICIALLU`), and execute `dsb sy; isb` so newly loaded module
+/// instructions are visible to instruction fetch on Cortex-M85 / Armv8-M.
+pub fn syncCodeCache(code_addr: usize, code_size: usize) void {
+    if (s_code_cache_ops) |ops| {
+        ops.clean_dcache_range(code_addr, code_size);
+        ops.invalidate_icache_all();
+        ops.barrier();
+        return;
+    }
+    if (comptime cfg_mod.is_armv8m_target) {
+        const ccr = readScbReg32(scb_ccr);
+        if (code_size > 0 and (ccr & ccr_dc_mask) != 0) {
+            const line = dcacheLineBytes();
+            const mask = line - 1;
+            const start = code_addr & ~mask;
+            const end_ov = @addWithOverflow(code_addr, code_size - 1);
+            const last_byte: usize = if (end_ov[1] != 0) ~@as(usize, 0) else end_ov[0];
+            const last_line = last_byte & ~mask;
+            asm volatile ("dsb sy" ::: .{ .memory = true });
+            var cur = start;
+            while (true) {
+                writeScbReg32(scb_dccmvac, @truncate(cur));
+                if (cur >= last_line) break;
+                cur +%= line;
+            }
+            asm volatile ("dsb sy" ::: .{ .memory = true });
+        }
+        if ((ccr & ccr_ic_mask) != 0) {
+            writeScbReg32(scb_iciallu, 0);
+        }
+        asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
+    }
+}
+
 /// Compute standard IEEE 802.3 CRC-32 without lookup table (tiny footprint).
 pub fn crc32(bytes: []const u8) u32 {
     var crc: u32 = 0xFFFF_FFFF;
@@ -303,6 +381,10 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 std.mem.writeInt(u32, arena[target_pos..][0..4], relocated, .little);
                 relocs_applied += 1;
             }
+
+            // Ensure newly copied executable code is cleaned from D-cache and
+            // I-cache is invalidated with full synchronization before scheduling.
+            syncCodeCache(@as(usize, code_base), @as(usize, code_region_size));
 
             self.modules[slot_idx] = .{
                 .active = true,
@@ -659,4 +741,96 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             };
         }
     };
+}
+
+test "loadModule cleans D-cache, invalidates I-cache, and issues barrier before runnable" {
+    const TestCfg = cfg_mod.KernelConfig{
+        .max_threads = 8,
+        .max_modules = 2,
+        .max_grants_per_module = 4,
+    };
+    var kernel = sched_mod.Kernel(TestCfg).init();
+    var loader = ModuleManager(TestCfg).init(&kernel, null);
+
+    const Hooks = struct {
+        var events: [8]u8 = @splat(0);
+        var count: usize = 0;
+        var cleaned_addr: usize = 0;
+        var cleaned_len: usize = 0;
+        var thread_was_runnable_during_sync: bool = false;
+        var k_ptr: ?*sched_mod.Kernel(TestCfg) = null;
+
+        fn reset(k: *sched_mod.Kernel(TestCfg)) void {
+            events = @splat(0);
+            count = 0;
+            cleaned_addr = 0;
+            cleaned_len = 0;
+            thread_was_runnable_during_sync = false;
+            k_ptr = k;
+        }
+
+        fn push(ev: u8) void {
+            if (count < events.len) events[count] = ev;
+            count += 1;
+        }
+
+        fn cleanDcache(addr: usize, len: usize) void {
+            cleaned_addr = addr;
+            cleaned_len = len;
+            if (k_ptr) |k| {
+                for (k.tcbs) |tcb| {
+                    if (tcb.module_id != cfg_mod.kernel_module_id and (tcb.state == .ready or tcb.state == .running)) {
+                        thread_was_runnable_during_sync = true;
+                    }
+                }
+            }
+            push('D');
+        }
+
+        fn invalidateIcache() void {
+            push('I');
+        }
+
+        fn barrier() void {
+            push('B');
+        }
+    };
+
+    Hooks.reset(&kernel);
+    setCodeCacheOps(.{
+        .clean_dcache_range = Hooks.cleanDcache,
+        .invalidate_icache_all = Hooks.invalidateIcache,
+        .barrier = Hooks.barrier,
+    });
+    defer setCodeCacheOps(null);
+
+    var code: [32]u8 = undefined;
+    for (0..16) |i| {
+        code[i * 2] = 0x00;
+        code[i * 2 + 1] = 0xBF;
+    }
+    var hdr = ModuleHeader{
+        .code_size = code.len,
+        .data_size = 0,
+        .bss_size = 0,
+        .entry_offset = 0,
+        .stack_size = 512,
+        .reloc_count = 0,
+        .requested_caps = 0,
+    };
+    hdr.payload_crc32 = crc32(&code);
+
+    var image: [@sizeOf(ModuleHeader) + code.len]u8 = undefined;
+    @memcpy(image[0..@sizeOf(ModuleHeader)], std.mem.asBytes(&hdr));
+    @memcpy(image[@sizeOf(ModuleHeader)..], &code);
+
+    var arena: [4096]u8 align(32) = @splat(0xAA);
+    const arena_base: u32 = 0x2201_0000;
+    const mid = try loader.loadModule(&image, &arena, arena_base, .{}, true);
+    try std.testing.expectEqual(@as(ModuleId, 0), mid);
+    try std.testing.expectEqual(@as(usize, 3), Hooks.count);
+    try std.testing.expectEqualStrings("DIB", Hooks.events[0..3]);
+    try std.testing.expectEqual(@as(usize, arena_base), Hooks.cleaned_addr);
+    try std.testing.expectEqual(@as(usize, alignUp32(code.len)), Hooks.cleaned_len);
+    try std.testing.expect(!Hooks.thread_was_runnable_during_sync);
 }

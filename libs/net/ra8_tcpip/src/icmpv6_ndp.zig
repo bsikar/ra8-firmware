@@ -13,6 +13,7 @@ const ipv6 = @import("ipv6.zig");
 pub const type_dest_unreachable: u8 = 1;
 pub const type_packet_too_big: u8 = 2;
 pub const type_time_exceeded: u8 = 3;
+pub const ndp_hop_limit: u8 = 255;
 pub const type_echo_request: u8 = 128;
 pub const type_echo_reply: u8 = 129;
 pub const type_router_solicitation: u8 = 133;
@@ -515,6 +516,7 @@ pub const SlaacState = struct {
         self: *SlaacState,
         src_ip: ipv6.Ipv6Addr,
         dst_ip: ipv6.Ipv6Addr,
+        hop_limit: u8,
         icmp_buf: []const u8,
         out_reply_icmp: []u8,
         now_ms: u64,
@@ -522,6 +524,7 @@ pub const SlaacState = struct {
         const hdr = try parseIcmpv6(src_ip, dst_ip, icmp_buf);
         switch (hdr.icmp_type) {
             type_echo_request => {
+                if (hdr.code != 0) return error.MalformedPacket;
                 const echo = try parseEcho(hdr);
                 const reply_src = if (self.global_addr != null and dst_ip.eql(self.global_addr.?))
                     self.global_addr.?
@@ -539,6 +542,10 @@ pub const SlaacState = struct {
                 return .{ .src_ip = reply_src, .dst_ip = src_ip, .len = len };
             },
             type_router_advertisement => {
+                // RFC 4861 Section 6.1.2 mandatory RA validation.
+                if (hop_limit != ndp_hop_limit or hdr.code != 0 or !src_ip.isLinkLocal()) {
+                    return error.MalformedPacket;
+                }
                 const ra = try parseRouterAdvertisement(hdr);
                 if (ra.src_mac) |rmac| {
                     self.neighbors.insertOrUpdate(src_ip, rmac, true, now_ms);
@@ -567,7 +574,13 @@ pub const SlaacState = struct {
                 return null;
             },
             type_neighbor_solicitation => {
+                // RFC 4861 Section 7.1.1 mandatory NS validation.
+                if (hop_limit != ndp_hop_limit or hdr.code != 0) {
+                    return error.MalformedPacket;
+                }
                 const ns = try parseNeighborSolicitation(hdr);
+                if (ns.target.isMulticast()) return error.MalformedPacket;
+                if (src_ip.isUnspecified() and ns.src_mac != null) return error.MalformedPacket;
                 // DAD conflict check: another node is probing our tentative link-local.
                 if (self.phase == .dad_link_local and ns.target.eql(self.link_local)) {
                     self.phase = .dad_failed;
@@ -595,7 +608,15 @@ pub const SlaacState = struct {
                 return .{ .src_ip = ns.target, .dst_ip = reply_dst, .len = len };
             },
             type_neighbor_advertisement => {
+                // RFC 4861 Section 7.1.2 mandatory NA validation.
+                if (hop_limit != ndp_hop_limit or hdr.code != 0) {
+                    return error.MalformedPacket;
+                }
                 const na = try parseNeighborAdvertisement(hdr);
+                if (na.target.isMulticast()) return error.MalformedPacket;
+                if (dst_ip.isMulticast() and (na.flags & na_flag_solicited) != 0) {
+                    return error.MalformedPacket;
+                }
                 if (self.phase == .dad_link_local and na.target.eql(self.link_local)) {
                     self.phase = .dad_failed;
                     return null;
@@ -611,6 +632,7 @@ pub const SlaacState = struct {
                 return null;
             },
             type_packet_too_big => {
+                if (hdr.code != 0) return error.MalformedPacket;
                 if (hdr.body.len >= 4) {
                     const mtu = std.mem.readInt(u32, hdr.body[0..4], .big);
                     if (mtu >= ipv6.min_mtu and mtu < self.path_mtu) {
@@ -675,7 +697,7 @@ test "SLAAC DAD -> RS -> RA autoconfigures global IPv6, router, MTU, and RDNSS" 
     finalizeIcmpv6Checksum(router_ip, ipv6.Ipv6Addr.all_nodes_link_local, ra_buf[0..88]);
 
     var reply_buf: [128]u8 = undefined;
-    _ = try slaac.handleIcmpv6(router_ip, ipv6.Ipv6Addr.all_nodes_link_local, ra_buf[0..88], &reply_buf, 1300);
+    _ = try slaac.handleIcmpv6(router_ip, ipv6.Ipv6Addr.all_nodes_link_local, ndp_hop_limit, ra_buf[0..88], &reply_buf, 1300);
 
     try testing.expectEqual(SlaacState.Phase.configured, slaac.phase);
     try testing.expect(slaac.global_addr != null);
@@ -701,7 +723,7 @@ test "NDP DAD conflict detection, NS->NA resolution, and zero-length option reje
         na_flag_override,
         peer_mac,
     );
-    _ = try slaac.handleIcmpv6(slaac.link_local, ipv6.Ipv6Addr.all_nodes_link_local, buf[0..na_len], &reply, 50);
+    _ = try slaac.handleIcmpv6(slaac.link_local, ipv6.Ipv6Addr.all_nodes_link_local, ndp_hop_limit, buf[0..na_len], &reply, 50);
     try testing.expectEqual(SlaacState.Phase.dad_failed, slaac.phase);
 
     // Malformed RA with opt_len == 0 must return error.MalformedPacket without looping.
@@ -713,4 +735,56 @@ test "NDP DAD conflict detection, NS->NA resolution, and zero-length option reje
     finalizeIcmpv6Checksum(r_ip, ipv6.Ipv6Addr.all_nodes_link_local, &bad_ra);
     const hdr = try parseIcmpv6(r_ip, ipv6.Ipv6Addr.all_nodes_link_local, &bad_ra);
     try testing.expectError(error.MalformedPacket, parseRouterAdvertisement(hdr));
+}
+
+test "NDP rejects off-link hop_limit, non-zero code, non-link-local RA, and multicast NS/NA targets" {
+    const mac = types.MacAddr.init(.{ 0x02, 0x10, 0x20, 0x30, 0x40, 0x50 });
+    var slaac = SlaacState.init(mac);
+    var reply: [128]u8 = undefined;
+
+    // 1. Build valid RA payload, test hop_limit != 255, code != 0, and non-link-local src.
+    const router_ll = try ipv6.Ipv6Addr.parse("fe80::1");
+    const global_src = try ipv6.Ipv6Addr.parse("2001:db8::1");
+    const dst_all = ipv6.Ipv6Addr.all_nodes_link_local;
+    var ra_pkt: [16]u8 = @splat(0);
+    ra_pkt[0] = type_router_advertisement;
+    ra_pkt[1] = 0; // code
+    ra_pkt[4] = 64; // cur hop limit
+    std.mem.writeInt(u16, ra_pkt[6..8], 1800, .big); // router lifetime
+    finalizeIcmpv6Checksum(router_ll, dst_all, &ra_pkt);
+
+    // hop_limit = 64 (off-link) must fail.
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(router_ll, dst_all, 64, &ra_pkt, &reply, 100));
+    try testing.expect(slaac.default_router == null);
+
+    // non-link-local source IP must fail.
+    var ra_global = ra_pkt;
+    finalizeIcmpv6Checksum(global_src, dst_all, &ra_global);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(global_src, dst_all, 255, &ra_global, &reply, 100));
+    try testing.expect(slaac.default_router == null);
+
+    // non-zero ICMPv6 code must fail.
+    var ra_bad_code = ra_pkt;
+    ra_bad_code[1] = 1;
+    finalizeIcmpv6Checksum(router_ll, dst_all, &ra_bad_code);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(router_ll, dst_all, 255, &ra_bad_code, &reply, 100));
+    try testing.expect(slaac.default_router == null);
+
+    // 2. NS with hop_limit != 255 must NOT trigger dad_failed, and multicast target must fail.
+    var ns_buf: [64]u8 = undefined;
+    const ns_len = try encodeNeighborSolicitation(&ns_buf, ipv6.Ipv6Addr.unspecified, dst_all, slaac.link_local, null);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(ipv6.Ipv6Addr.unspecified, dst_all, 64, ns_buf[0..ns_len], &reply, 100));
+    try testing.expectEqual(SlaacState.Phase.dad_link_local, slaac.phase);
+
+    const mcast_ns_len = try encodeNeighborSolicitation(&ns_buf, router_ll, dst_all, dst_all, null);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(router_ll, dst_all, 255, ns_buf[0..mcast_ns_len], &reply, 100));
+
+    // 3. NA with hop_limit != 255 or multicast target must fail.
+    var na_buf: [64]u8 = undefined;
+    const na_len = try encodeNeighborAdvertisement(&na_buf, slaac.link_local, dst_all, slaac.link_local, na_flag_override, mac);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(slaac.link_local, dst_all, 1, na_buf[0..na_len], &reply, 100));
+    try testing.expectEqual(SlaacState.Phase.dad_link_local, slaac.phase);
+
+    const mcast_na_len = try encodeNeighborAdvertisement(&na_buf, router_ll, dst_all, dst_all, na_flag_override, mac);
+    try testing.expectError(error.MalformedPacket, slaac.handleIcmpv6(router_ll, dst_all, 255, na_buf[0..mcast_na_len], &reply, 100));
 }

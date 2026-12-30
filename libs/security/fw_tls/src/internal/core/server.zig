@@ -306,6 +306,10 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
 
         /// Reads ClientHello (or ClientHello2 after `sendHelloRetry`) and sends ServerHello .. Server Finished flight.
         pub fn acceptClientHello(self: *Self, transport: cli.Transport) cli.TlsError!void {
+            // Fail closed: requiring a client certificate without a trust store is invalid.
+            if (self.cfg.require_client_cert and self.cfg.client_auth_trust_store == null) {
+                return cli.TlsError.MissingTrustStore;
+            }
             const ch_buf = self.tx_buf[0..@min(buf_cfg.hs_buf_size, self.tx_buf.len)];
             const ch_msg = try self.readPlaintextClientHello(transport, ch_buf);
             if (ch_msg[0] != @backingInt(hs.HandshakeType.client_hello)) {
@@ -634,6 +638,9 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
                 if (count == 0) {
                     if (self.cfg.require_client_cert) return cli.TlsError.EmptyChain;
                 } else {
+                    if (self.cfg.require_client_cert and self.cfg.client_auth_trust_store == null) {
+                        return cli.TlsError.MissingTrustStore;
+                    }
                     const leaf = if (self.cfg.client_auth_trust_store) |store|
                         try verify.verifyChainWithPurpose(
                             self.provider,
@@ -1308,5 +1315,109 @@ const hrr_frag_tests = struct {
         try std.testing.expect(in_place.sni() == null);
         try std.testing.expect(in_place.negotiatedAlpn() == null);
         try std.testing.expect(!in_place.isResumed());
+    }
+
+    test "TlsServer fails closed when require_client_cert=true with null trust store and TlsClient resumes handshake across WouldBlock" {
+        const t = std.testing;
+        var c_rng = crypto.DeterministicRng.init(@splat(0x55));
+        var s_rng = crypto.DeterministicRng.init(@splat(0x11));
+        var c_prov = crypto.SoftwareProvider.init(&c_rng);
+        var s_prov = crypto.SoftwareProvider.init(&s_rng);
+        const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
+
+        var ca_sk: [32]u8 = undefined;
+        var ca_pk: [32]u8 = undefined;
+        var srv_sk: [32]u8 = undefined;
+        var srv_pk: [32]u8 = undefined;
+        try s_prov.ed25519Keypair(&ca_sk, &ca_pk);
+        try s_prov.ed25519Keypair(&srv_sk, &srv_pk);
+        var ca_b: [1280]u8 = undefined;
+        var srv_b: [1280]u8 = undefined;
+        const ca_der = try makeEdCert(&s_prov, 1, "WB Root CA", "WB Root CA", true, ca_pk, ca_sk, &ca_b);
+        const srv_der = try makeEdCert(&s_prov, 2, "ra8.local", "WB Root CA", false, srv_pk, ca_sk, &srv_b);
+        const srv_chain = [_][]const u8{srv_der};
+
+        // 1. TlsServer with require_client_cert=true and client_auth_trust_store=null fails closed.
+        {
+            var pipe = LoopbackPipe(8192){};
+            var server = srv.TlsServer(crypto.SoftwareProvider, TestBufCfg).init(&s_prov, .{
+                .cert_chain_ders = &srv_chain,
+                .signer = .{ .ed25519 = srv_sk },
+                .require_client_cert = true,
+                .client_auth_trust_store = null,
+            });
+            defer server.deinit();
+            try t.expectError(cli.TlsError.MissingTrustStore, server.acceptClientHello(pipe.serverTransport()));
+        }
+
+        // 2. TlsClient preserves resumable handshake state across repeated WouldBlock returns (including mid-record).
+        {
+            var pipe = LoopbackPipe(8192){};
+            const TrickleCtx = struct {
+                inner: cli.Transport,
+                calls: usize = 0,
+                max_bytes_per_read: usize = 7,
+
+                fn readFn(raw: *anyopaque, out: []u8) cli.TransportError!usize {
+                    const self: *@This() = @ptrCast(@alignCast(raw));
+                    self.calls += 1;
+                    if ((self.calls & 1) == 1) return cli.TransportError.WouldBlock;
+                    const cap = @min(out.len, self.max_bytes_per_read);
+                    return self.inner.read(out[0..cap]);
+                }
+                fn writeFn(raw: *anyopaque, data: []const u8) cli.TransportError!usize {
+                    const self: *@This() = @ptrCast(@alignCast(raw));
+                    return self.inner.write(data);
+                }
+                fn transport(self: *@This()) cli.Transport {
+                    return .{ .ctx = self, .read_fn = readFn, .write_fn = writeFn };
+                }
+            };
+
+            var trust: verify.TrustStore = .{};
+            try trust.addDer(ca_der);
+
+            var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
+                .server_name = "ra8.local",
+                .verify_mode = .required,
+                .trust_store = &trust,
+                .now_unix = now,
+            });
+            defer client.deinit();
+
+            var server = srv.TlsServer(crypto.SoftwareProvider, TestBufCfg).init(&s_prov, .{
+                .cert_chain_ders = &srv_chain,
+                .signer = .{ .ed25519 = srv_sk },
+                .faults = .{ .coalesce_flight = false },
+            });
+            defer server.deinit();
+
+            var trickle = TrickleCtx{ .inner = pipe.clientTransport() };
+            try client.startHandshake(trickle.transport());
+            try t.expectEqual(cli.State.await_server_hello, client.state);
+
+            // Before server responds, completeHandshake returns WouldBlock and keeps .await_server_hello.
+            try t.expectError(cli.TlsError.WouldBlock, client.completeHandshake(trickle.transport()));
+            try t.expectEqual(cli.State.await_server_hello, client.state);
+
+            try server.acceptClientHello(pipe.serverTransport());
+
+            var would_blocks: usize = 0;
+            var iters: usize = 0;
+            while (client.state != .connected) : (iters += 1) {
+                try t.expect(iters < 4096);
+                client.completeHandshake(trickle.transport()) catch |err| switch (err) {
+                    cli.TlsError.WouldBlock => {
+                        would_blocks += 1;
+                        try t.expect(client.state != .failed);
+                        continue;
+                    },
+                    else => return err,
+                };
+            }
+            try t.expect(would_blocks > 5);
+            try server.finishHandshake(pipe.serverTransport());
+            try t.expect(server.connected);
+        }
     }
 };

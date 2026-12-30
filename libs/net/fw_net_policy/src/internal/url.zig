@@ -23,15 +23,23 @@ pub fn schemeAllowed(url: []const u8) bool {
     return ascii.startsWithCi(url, scheme.http) or ascii.startsWithCi(url, scheme.https);
 }
 
+fn hasCtlOrBackslash(s: []const u8) bool {
+    for (s) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f or ch == '\\') return true;
+    }
+    return false;
+}
+
 /// The authority of `url`: everything after the first `://` and after any
-/// userinfo that sits ahead of the first path separator.
+/// userinfo (split on the *last* `@` before any authority delimiter).
 pub fn authority(url: []const u8) ?[]const u8 {
+    if (hasCtlOrBackslash(url)) return null;
     const sep = indexOfSep(url) orelse return null;
     const host = url[sep + scheme.authority_sep.len ..];
-    const at = indexOfScalar(host, '@') orelse return host;
-    const path = indexOfAny(host, "/?#");
-    if (path != null and at > path.?) return host;
-    return host[at + 1 ..];
+    const end = indexOfAny(host, "/?#\\") orelse host.len;
+    const auth_part = host[0..end];
+    const last_at = lastIndexOfScalar(auth_part, '@') orelse return host;
+    return host[last_at + 1 ..];
 }
 
 /// Copy the lower-cased authority of `url` into `out`, NUL-terminated.
@@ -41,9 +49,10 @@ pub fn authority(url: []const u8) ?[]const u8 {
 /// origin. Only userinfo is dropped, in `authority`.
 pub fn copyHost(url: []const u8, out: []u8) u16 {
     out[0] = 0;
+    if (hasCtlOrBackslash(url)) return err.invalid_arg;
     const host = authority(url) orelse return err.not_found;
     var n: usize = 0;
-    while (n < host.len and host[n] != '/' and host[n] != '?' and host[n] != '#') {
+    while (n < host.len and host[n] != '/' and host[n] != '?' and host[n] != '#' and host[n] != '\\') {
         if ((n + 1) >= out.len) {
             out[0] = 0;
             return err.no_mem;
@@ -62,6 +71,7 @@ pub fn copyHost(url: []const u8, out: []u8) u16 {
 /// the empty path when it builds a request line.
 pub fn copyPath(url: []const u8, out: []u8) u16 {
     out[0] = 0;
+    if (hasCtlOrBackslash(url)) return err.invalid_arg;
     const sep = indexOfSep(url) orelse return err.not_found;
     const host = url[sep + scheme.authority_sep.len ..];
     const start = indexOfScalar(host, '/') orelse return emptyPath(out);
@@ -106,6 +116,15 @@ fn std_eql(a: []const u8, b: []const u8) bool {
 fn indexOfScalar(s: []const u8, needle: u8) ?usize {
     for (s, 0..) |c, i| {
         if (c == needle) return i;
+    }
+    return null;
+}
+
+fn lastIndexOfScalar(s: []const u8, needle: u8) ?usize {
+    var i = s.len;
+    while (i > 0) {
+        i -= 1;
+        if (s[i] == needle) return i;
     }
     return null;
 }
